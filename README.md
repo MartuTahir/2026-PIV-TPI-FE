@@ -85,15 +85,22 @@ El proyecto está diseñado como un **esqueleto arquitectónico (scaffolding)** 
 ### 1. Prerrequisitos
 - **Node.js**: `v22.x` o `v24.15.0+` (LTS recomendado).
 - **NPM**: `v10+` o `v11+`.
-- Acceso a GitHub Packages para instalar `@tpi/ui` (configurado en `.npmrc`).
+- Acceso a GitHub Packages para instalar `@2026-p4-fe/ui` (como miembro de la organización).
 
-### 2. Instalación de Dependencias
+### 2. Configuración de Acceso a `@2026-p4-fe/ui` e Instalación
+La librería de componentes es privada y accesible exclusivamente para miembros de la organización **2026-P4-FE**.
+
+Para configurar el acceso en tu máquina e instalar todo en **un solo paso**, ejecutá:
 ```bash
-# Autenticarse contra GitHub Packages si es la primera vez:
-# npm login --scope=@tpi --registry=https://npm.pkg.github.com
-
-npm ci
+npm run auth
 ```
+
+> 💡 **¿Qué hace este script?**
+> 1. Detecta si tenés **GitHub CLI (`gh`)** autenticado y extrae tu token con permiso de paquetes. Si no tenés `gh`, te guía para ingresar un Personal Access Token (Classic) con permiso `read:packages`.
+> 2. Configura tu `npm` global (`~/.npmrc`) de forma permanente.
+> 3. Ejecuta `npm install` descargando `@2026-p4-fe/ui` y todas las dependencias del proyecto.
+> 
+> *A partir de ese momento, cualquier `npm install` o `npm update` funcionará directo en tu terminal o IDE sin volver a pedir autenticación.*
 
 ### 3. Conexión a tu Microservicio Local (Sin API Gateway)
 En este proyecto **no hay BFF**. Para desarrollar tu feature:

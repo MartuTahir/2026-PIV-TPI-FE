@@ -10,6 +10,7 @@
     "build:prod": "ng build --configuration=production",
     "test": "ng test",
     "lint": "ng lint",
+    "auth": "node scripts/auth.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint:all": "ng lint && stylelint \"src/**/*.{css,scss}\" && prettier --check ."
