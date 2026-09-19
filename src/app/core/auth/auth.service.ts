@@ -1,6 +1,6 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, tap, catchError, of } from 'rxjs';
+import { Observable, tap, map, catchError, of } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { User, LoginCredentials } from '../../features/auth/data-access/auth.models';
 import { Router } from '@angular/router';
@@ -33,7 +33,7 @@ export class AuthService {
         this.currentUser.set(user);
         this.isAuthenticated.set(true);
       }),
-      tap(() => undefined) // Map to void
+      map(() => undefined)
     );
   }
 
@@ -57,11 +57,11 @@ export class AuthService {
         this.currentUser.set(user);
         this.isAuthenticated.set(true);
       }),
+      map(() => undefined),
       catchError(() => {
         this.clearSession(false);
         return of(undefined);
-      }),
-      tap(() => undefined) // Map to void
+      })
     );
   }
 
