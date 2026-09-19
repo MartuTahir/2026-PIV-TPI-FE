@@ -2,32 +2,24 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
-import { GenericButton, GenericNavbar, GenericNavItem } from '@2026-p4-fe/ui';
-import { AuthService } from '../../auth/auth.service';
+import { GenericNavbar, GenericNavItem } from '@2026-p4-fe/ui';
 
 /**
  * Main application navbar. Integrates the arcade neon `GenericNavbar` from `@2026-p4-fe/ui`,
  * rendering feature navigation items with arcade icons, a reactive active route indicator,
- * theme toggle, responsive mobile panel, and logout wired to `AuthService`.
+ * theme toggle, and responsive mobile panel.
  */
 @Component({
   selector: 'app-navbar',
   standalone: true,
-  imports: [GenericNavbar, GenericButton],
+  imports: [GenericNavbar],
   template: `
     <generic-navbar
       brandLabel="TPI 2026"
       [items]="items"
       [activeId]="activeId()"
       (itemClick)="onItemClick($event)"
-    >
-      <div account class="navbar-account">
-        @if (currentUser(); as user) {
-          <span class="user-greeting">{{ user.firstName }} {{ user.lastName }}</span>
-        }
-        <generic-button variant="ghost" size="sm" (click)="onLogout()">Logout</generic-button>
-      </div>
-    </generic-navbar>
+    />
   `,
   styles: [
     `
@@ -37,31 +29,13 @@ import { AuthService } from '../../auth/auth.service';
         max-width: 100vw;
         overflow-x: clip;
       }
-
-      .navbar-account {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        flex-shrink: 0;
-      }
-
-      .user-greeting {
-        font-size: 0.875rem;
-        font-weight: 500;
-        color: var(--tpi-text, currentColor);
-        white-space: nowrap;
-      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NavbarComponent {
-  private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
-
-  /** Current authenticated user, used to render a friendly greeting. */
-  readonly currentUser = this.authService.currentUser;
 
   /** Active route id tracked for highlighting in the navbar. */
   readonly activeId = signal<string>(this.router.url);
@@ -97,10 +71,5 @@ export class NavbarComponent {
   /** Navigates to the selected feature route. */
   onItemClick(item: GenericNavItem): void {
     void this.router.navigateByUrl(item.id);
-  }
-
-  /** Logs the current user out via the shared AuthService. */
-  onLogout(): void {
-    this.authService.logout();
   }
 }
