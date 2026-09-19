@@ -11,7 +11,7 @@ Este proyecto implementa la plataforma web de aprendizaje gamificado, estructura
 El proyecto está diseñado como un **esqueleto arquitectónico (scaffolding)** para que los equipos de alumnos desarrollen la solución funcional durante el ciclo lectivo:
 1. **Vertical Slices (`src/app/features/`)**: Cada dominio del PRD tiene su carpeta autocontenida con páginas inteligentes (`pages/`), componentes presentacionales (`ui/`), contratos y servicios (`data-access/`), y sus propias rutas hijas lazy-loaded (`*.routes.ts`).
 2. **Core Singleton (`src/app/core/`)**: Infraestructura transversal que se carga una sola vez en la raíz: interceptores funcionales HTTP (`auth`, `logging`, `case-converter`), manejo global de errores (`global-error-handler`) y logger centralizado (`LoggerService`).
-3. **Librería de Componentes (`@tpi/ui`)**: Los componentes visuales genéricos (botones, modales, spinners, tablas, badges, tokens de diseño) no se duplican; se consumen desde la librería empaquetada.
+3. **Librería de Componentes ([`@2026-p4-fe/ui`](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT))**: Los componentes visuales genéricos (botones, modales, spinners, tablas, badges, tokens de diseño) no se duplican; se consumen desde la librería empaquetada.
 4. **Zoneless & Signals**: No se utiliza `zone.js` ni `BehaviorSubject` para la UI. El estado reactivo y la detección de cambios se gobiernan exclusivamente mediante Angular Signals (`signal()`, `computed()`, `linkedSignal()`, `input()`, `output()`) y `ChangeDetectionStrategy.OnPush`.
 5. **AI-First Ready**: Incluye `CLAUDE.md` y `AGENTS.md` con guardrails estrictos para programar con asistentes de IA (Claude, Gemini, Cursor, Copilot) garantizando que no generen código de versiones obsoletas de Angular.
 
@@ -60,10 +60,10 @@ El proyecto está diseñado como un **esqueleto arquitectónico (scaffolding)** 
 │   ├── environments/                    # Variables de entorno (/api)
 │   ├── index.html                       # Base HTML con Google Fonts (Inter)
 │   ├── main.ts                          # Bootstrap standalone
-│   └── styles.css                       # Tokens importados de @tpi/ui
+│   └── styles.css                       # Tokens importados de @2026-p4-fe/ui
 │
 ├── .editorconfig                        # 2 espacios, LF, comillas simples
-├── .npmrc                               # Scope @tpi hacia npm.pkg.github.com
+├── .npmrc                               # Scope @2026-p4-fe hacia npm.pkg.github.com
 ├── .prettierrc.json                     # Formateo estricto
 ├── .stylelintrc.json                    # Linter de CSS/SCSS
 ├── AGENTS.md                            # Reglas mandatorias para asistentes de IA
@@ -168,7 +168,7 @@ fix: correct XP calculation overflow on bonus modifier
 refactor: migrate auth service to signal-based state
 test: add unit tests for bank ledger transactions
 docs: update README with development setup instructions
-chore: bump @tpi/ui to 1.1.0
+chore: bump @2026-p4-fe/ui to 0.2.0
 ```
 
 ---

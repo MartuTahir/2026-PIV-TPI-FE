@@ -34,6 +34,9 @@ Cualquier agente de IA (Claude, Gemini, Cursor, Copilot) o desarrollador debe cu
    - La sesión se gestiona con cookies seguras de servidor (`__Host-tpi-session`, `HttpOnly`, `SameSite=Strict`, `Secure`) o tokens inyectados por el API Gateway / servicio de Auth.
 10. **Desarrollo Desacoplado con `proxy.conf.json`**:
    - No hay BFF intermedio. Para desarrollo local, cada equipo configura el puerto de su microservicio en `proxy.conf.json` para pegarle directo sin levantar el Gateway (ver `PROXY.md`).
+11. **PROHIBIDO Duplicar Componentes Base de UI**:
+   - No crees botones, badges, spinners, modales de confirmación, estados de error o estados vacíos en tus features.
+   - **Obligatorio**: Consumir siempre los componentes institucionales de la librería compartida [`@2026-p4-fe/ui`](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT) importando desde sus secondary entry points.
 
 ---
 
@@ -57,15 +60,30 @@ Cada dominio funcional en `src/app/features/{domain}/` se estructura bajo el pat
 - **`data-access/`**:
   - Centraliza el estado del dominio (`*.store.ts` con NgRx SignalStore), servicios HTTP (`*.service.ts`) y modelos/interfaces (`*.models.ts`).
 
-### 3. Orden de Imports
+### 3. Librería Institucional Compartida (`@2026-p4-fe/ui`)
+La librería `@2026-p4-fe/ui` está empaquetada con **ng-packagr** y publicada en el registro privado de **GitHub Packages**.
+- **Instalación y Autenticación**:
+  - Los desarrolladores o alumnos deben ejecutar `npm run auth` una sola vez en su máquina local. Este script detecta GitHub CLI (`gh`) o solicita un Personal Access Token con scope `read:packages`, lo persiste globalmente en `~/.npmrc` y ejecuta `npm install`.
+  - En CI (GitHub Actions), la autenticación es transparente vía `GITHUB_TOKEN` con permisos `packages: read`.
+- **Secondary Entry Points Obligatorios**:
+  - Botones: `import { TpiButtonComponent } from '@2026-p4-fe/ui/button';`
+  - Badges: `import { TpiBadgeComponent } from '@2026-p4-fe/ui/badge';`
+  - Spinners / Loaders: `import { TpiSpinnerComponent } from '@2026-p4-fe/ui/spinner';`
+  - Modal de Confirmación: `import { TpiConfirmationModalComponent } from '@2026-p4-fe/ui/confirmation';`
+  - Estados Vacíos: `import { TpiEmptyStateComponent } from '@2026-p4-fe/ui/empty-state';`
+  - Estados de Error: `import { TpiErrorStateComponent } from '@2026-p4-fe/ui/error-state';`
+  - Pipes utilitarios: `import { TpiTruncatePipe } from '@2026-p4-fe/ui/pipes';`
+  - Tokens de Diseño: `@import '@2026-p4-fe/ui/theme/tokens.css';` en `src/styles.css`.
+
+### 4. Orden de Imports
 Mantén un orden estricto de importación con separaciones de línea entre grupos:
 1. Angular core y paquetes oficiales (`@angular/core`, `@angular/router`, etc.)
 2. Librerías externas (`rxjs`, `@ngrx/signals`, etc.)
-3. Librería compartida institucional (`@tpi/ui`, `@tpi/ui/theme`, etc.)
+3. Librería institucional `@2026-p4-fe/ui/*`
 4. Core de la aplicación (`src/app/core/...`)
 5. Data access del feature o imports relativos
 
-### 4. Buenas Prácticas TypeScript
+### 5. Buenas Prácticas TypeScript
 - **Modo Estricto**: `strict: true`. No uses `any`. Si el tipo es dinámico, tipa con `unknown` y usa Type Guards.
 - Usa optional chaining (`?.`) y nullish coalescing (`??`) para valores nulos o indefinidos.
 - Nombres significativos y descriptivos: `isUserLoggedIn`, `hasExceededRetries`, `fetchChallengeDetails()`.
