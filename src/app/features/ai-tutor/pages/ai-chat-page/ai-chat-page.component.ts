@@ -1,16 +1,14 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { JsonPipe } from '@angular/common';
 
-import { TpiEmptyStateComponent } from '@2026-p4-fe/ui/empty-state';
-import { TpiErrorStateComponent } from '@2026-p4-fe/ui/error-state';
-import { TpiSpinnerComponent } from '@2026-p4-fe/ui/spinner';
+import { GenericEmptyState, GenericErrorState, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { AiTutorService } from '../../data-access/ai-tutor.service';
 
 @Component({
   selector: 'app-ai-chat-page',
   standalone: true,
-  imports: [JsonPipe, TpiEmptyStateComponent, TpiErrorStateComponent, TpiSpinnerComponent],
+  imports: [JsonPipe, GenericEmptyState, GenericErrorState, GenericSpinner],
   template: `
     <section class="placeholder-page">
       <header>
@@ -23,19 +21,19 @@ import { AiTutorService } from '../../data-access/ai-tutor.service';
       }
 
       @if (itemsResource.isLoading()) {
-        <tpi-spinner message="Loading placeholder data..."></tpi-spinner>
+        <generic-spinner message="Loading placeholder data..." />
       } @else if (itemsResource.error()) {
-        <tpi-error-state
+        <generic-error-state
           message="Unable to load the placeholder example for this feature."
           retryLabel="Retry"
-          (retryClicked)="itemsResource.reload()"
-        ></tpi-error-state>
+          (retry)="itemsResource.reload()"
+        />
       } @else if ((itemsResource.value()?.length ?? 0) === 0) {
-        <tpi-empty-state
+        <generic-empty-state
           title="No placeholder items available"
           description="This scaffold is only here to demonstrate HttpGenericService usage until the real endpoint exists."
-          icon="🧪"
-        ></tpi-empty-state>
+          icon="folder"
+        />
       } @else {
         <!-- Placeholder rendering until the real models for this feature are defined. -->
         <ul class="items-list">
