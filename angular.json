@@ -91,7 +91,6 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "polyfills": [],
             "tsConfig": "tsconfig.spec.json",
             "assets": [
               "src/favicon.ico",

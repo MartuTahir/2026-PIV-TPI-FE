@@ -23,7 +23,7 @@
     "@angular/forms": "^22.0.0",
     "@angular/platform-browser": "^22.0.0",
     "@angular/router": "^22.0.0",
-    "@ngrx/signals": "^19.0.0",
+    "@ngrx/signals": "^22.0.0",
     "@2026-p4-fe/ui": "^1.0.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
@@ -40,6 +40,6 @@
     "prettier": "^3.0.0",
     "stylelint": "^16.0.0",
     "stylelint-config-standard": "^39.0.0",
-    "typescript": "~5.8.0"
+    "typescript": "~6.0.0"
   }
 }
