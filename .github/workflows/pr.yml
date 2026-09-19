@@ -14,6 +14,53 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Guard (Protected Configuration Files)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "🛡️ Checking for modifications to protected configuration files..."
+          git fetch origin ${{ github.base_ref }} --depth=1
+
+          CHANGED_FILES=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
+
+          PROTECTED_PATTERN="^(package\.json|package-lock\.json|angular\.json|tsconfig(\..+)?\.json|eslint\.config\..+|\.prettierrc(\..+)?|\.prettierignore|\.stylelintrc(\..+)?|\.editorconfig|\.gitignore|\.npmrc|\.github/.*|\.husky/.*)$"
+
+          PROTECTED_MODIFIED=$(echo "$CHANGED_FILES" | grep -E "$PROTECTED_PATTERN" || true)
+
+          if [ -n "$PROTECTED_MODIFIED" ]; then
+            AUTHOR="${{ github.event.pull_request.user.login }}"
+            ACTOR="${{ github.actor }}"
+            echo "Archivos protegidos modificados detectados:"
+            echo "$PROTECTED_MODIFIED"
+
+            IS_AUTHORIZED=false
+            CODEOWNERS=("MercadoFabio" "JoaquinBenegas2" "Chapadiex")
+            for owner in "${CODEOWNERS[@]}"; do
+              if [ "${AUTHOR,,}" = "${owner,,}" ] || [ "${ACTOR,,}" = "${owner,,}" ]; then
+                IS_AUTHORIZED=true
+                break
+              fi
+            done
+
+            if [ "$IS_AUTHORIZED" = false ]; then
+              ROLE=$(gh api "repos/${{ github.repository }}/collaborators/${AUTHOR}/permission" --jq .permission 2>/dev/null || echo "none")
+              if [ "$ROLE" = "admin" ]; then
+                IS_AUTHORIZED=true
+              fi
+            fi
+
+            if [ "$IS_AUTHORIZED" = false ]; then
+              echo "::error::⛔ ACCESO DENEGADO: El usuario @$AUTHOR no tiene permisos para modificar archivos protegidos de configuración del proyecto."
+              echo "::error::Archivos afectados: $(echo "$PROTECTED_MODIFIED" | tr '\n' ' ')"
+              echo "Solo los CODEOWNERS (@MercadoFabio, @JoaquinBenegas2, @Chapadiex) o administradores del repositorio pueden modificar estos archivos."
+              exit 1
+            else
+              echo "✅ Modificación autorizada para @$AUTHOR (CODEOWNER/Admin)."
+            fi
+          else
+            echo "✅ No se detectaron modificaciones en archivos de configuración protegidos."
+          fi
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
