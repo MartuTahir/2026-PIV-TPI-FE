@@ -1,0 +1,177 @@
+{
+  "_README_INSTRUCCIONES": "Configuración de desarrollo para proxy inverso de Angular. Cada grupo (Tema 01 al 12) debe cambiar el puerto del 'target' por el puerto donde corre su microservicio local (ej. http://localhost:8081). Esto permite levantar el frontend y pegarle directo a su propio servicio sin necesidad de levantar el API Gateway.",
+
+  "/api/v1/auth": {
+    "_tema": "Tema 01 - Identidad y Usuarios (Auth/Registro/2FA)",
+    "target": "http://localhost:8001",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+  "/api/v1/users": {
+    "_tema": "Tema 01 - Identidad y Usuarios (Perfil/Auditoría)",
+    "target": "http://localhost:8001",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+
+  "/api/v1/courses": {
+    "_tema": "Tema 02 - Cursos y Matrícula (Comisiones/Padrón/Ciclo de Vida)",
+    "target": "http://localhost:8002",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+  "/api/v1/cohorts": {
+    "_tema": "Tema 02 - Cursos y Matrícula (Cohortes)",
+    "target": "http://localhost:8002",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+
+  "/api/v1/challenges": {
+    "_tema": "Tema 03 - Motor de Desafíos (Publicación/Entregas/Estados)",
+    "target": "http://localhost:8003",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+
+  "/api/v1/theory-items": {
+    "_tema": "Tema 04 - Teóricos y Encuestas (Ítems Teóricos)",
+    "target": "http://localhost:8004",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+  "/api/v1/surveys": {
+    "_tema": "Tema 04 - Teóricos y Encuestas (Encuestas CSAT Anónimas)",
+    "target": "http://localhost:8004",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+
+  "/api/v1/practical-challenges": {
+    "_tema": "Tema 05 - Desafíos Prácticos (Consignas de Código/Suites)",
+    "target": "http://localhost:8005",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+  "/api/v1/submissions": {
+    "_tema": "Tema 05 - Desafíos Prácticos (Entregas y Feedback)",
+    "target": "http://localhost:8005",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+
+  "/api/v1/sandbox": {
+    "_tema": "Tema 06 - Sandbox / Runtime (Ejecución Aislada de Código)",
+    "target": "http://localhost:8006",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+
+  "/api/v1/ai-tutor": {
+    "_tema": "Tema 07 - Evaluación LLM (Tutor IA Asistente en Vivo)",
+    "target": "http://localhost:8007",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+  "/api/v1/ai-eval": {
+    "_tema": "Tema 07 - Evaluación LLM (Evaluador Asíncrono y Calibración)",
+    "target": "http://localhost:8007",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+
+  "/api/v1/bank": {
+    "_tema": "Tema 08 - Banco (Ledger Contable, Monedas, XP, Vidas)",
+    "target": "http://localhost:8008",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+  "/api/v1/ledger": {
+    "_tema": "Tema 08 - Banco (Historial de Transacciones)",
+    "target": "http://localhost:8008",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+
+  "/api/v1/marketplace": {
+    "_tema": "Tema 09 - Mercado y Subastas (Catálogo e Inventario)",
+    "target": "http://localhost:8009",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+  "/api/v1/auctions": {
+    "_tema": "Tema 09 - Mercado y Subastas (Pujas y Subastas Activas)",
+    "target": "http://localhost:8009",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+
+  "/api/v1/roadmap": {
+    "_tema": "Tema 10 - Roadmap y Progreso (Grafo de Aprendizaje/Niveles)",
+    "target": "http://localhost:8010",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+  "/api/v1/ranking": {
+    "_tema": "Tema 10 - Roadmap y Progreso (Tabla de Posiciones P90/P10)",
+    "target": "http://localhost:8010",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+
+  "/api/v1/chat": {
+    "_tema": "Tema 11 - Social y Notificaciones (Canales y Mensajes Moderados)",
+    "target": "http://localhost:8011",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+  "/api/v1/notifications": {
+    "_tema": "Tema 11 - Social y Notificaciones (Campana de Notificaciones)",
+    "target": "http://localhost:8011",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+
+  "/api/v1/admin": {
+    "_tema": "Tema 12 - Backoffice (Panel de Administración y Proveedores LLM)",
+    "target": "http://localhost:8012",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+  "/api/v1/parameters": {
+    "_tema": "Tema 12 - Backoffice (Catálogo de Parámetros Globales PAR)",
+    "target": "http://localhost:8012",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+
+  "/api": {
+    "_tema": "FALLBACK GENERAL: Si tenés levantado el API Gateway unificado (ej: :8080), cualquier ruta no interceptada arriba cae acá",
+    "target": "http://localhost:8080",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  }
+}

@@ -1,0 +1,155 @@
+import { Routes } from '@angular/router';
+import { authGuard } from './core/auth/auth.guard';
+
+/**
+ * Root application routes.
+ *
+ * Public routes (no auth required): login, register, verify-email.
+ * Protected routes (auth required): everything else, lazy-loaded per feature.
+ */
+export const routes: Routes = [
+  // ── Public Routes ──────────────────────────────────────────────
+  {
+    path: '',
+    pathMatch: 'full',
+    redirectTo: 'login',
+  },
+  {
+    path: 'login',
+    loadComponent: () =>
+      import('./features/auth/pages/login-page/login-page.component').then(
+        m => m.LoginPageComponent,
+      ),
+  },
+  {
+    path: 'register',
+    loadComponent: () =>
+      import('./features/auth/pages/register-page/register-page.component').then(
+        m => m.RegisterPageComponent,
+      ),
+  },
+  {
+    path: 'verify-email',
+    loadComponent: () =>
+      import('./features/auth/pages/verify-email-page/verify-email-page.component').then(
+        m => m.VerifyEmailPageComponent,
+      ),
+  },
+
+  // ── Protected Routes (require authentication) ──────────────────
+  {
+    path: 'onboarding',
+    loadChildren: () =>
+      import('./features/onboarding/onboarding.routes').then(m => m.ONBOARDING_ROUTES),
+    canActivate: [authGuard],
+  },
+  {
+    path: 'profile',
+    loadChildren: () =>
+      import('./features/profile/profile.routes').then(m => m.PROFILE_ROUTES),
+    canActivate: [authGuard],
+  },
+
+  // ── G02: Courses & Enrollment ──────────────────────────────────
+  {
+    path: 'courses',
+    loadChildren: () =>
+      import('./features/courses/courses.routes').then(m => m.COURSES_ROUTES),
+    canActivate: [authGuard],
+  },
+
+  // ── G03 + G04 + G05: Challenges (Engine + Theory + Practice) ──
+  {
+    path: 'challenges',
+    loadChildren: () =>
+      import('./features/challenges/challenges.routes').then(m => m.CHALLENGES_ROUTES),
+    canActivate: [authGuard],
+  },
+
+  // ── G07: AI Tutor & Evaluation ─────────────────────────────────
+  {
+    path: 'ai-tutor',
+    loadChildren: () =>
+      import('./features/ai-tutor/ai-tutor.routes').then(m => m.AI_TUTOR_ROUTES),
+    canActivate: [authGuard],
+  },
+
+  // ── G08: Bank (Gamification Ledger) ────────────────────────────
+  {
+    path: 'bank',
+    loadChildren: () =>
+      import('./features/bank/bank.routes').then(m => m.BANK_ROUTES),
+    canActivate: [authGuard],
+  },
+
+  // ── G09: Marketplace & Auctions ────────────────────────────────
+  {
+    path: 'marketplace',
+    loadChildren: () =>
+      import('./features/marketplace/marketplace.routes').then(m => m.MARKETPLACE_ROUTES),
+    canActivate: [authGuard],
+  },
+
+  // ── G10: Roadmap & Progress (Ranking, Levels, Achievements) ───
+  {
+    path: 'roadmap',
+    loadChildren: () =>
+      import('./features/roadmap/roadmap.routes').then(m => m.ROADMAP_ROUTES),
+    canActivate: [authGuard],
+  },
+
+  // ── G10: Ranking ───────────────────────────────────────────────
+  {
+    path: 'ranking',
+    loadChildren: () =>
+      import('./features/ranking/ranking.routes').then(m => m.RANKING_ROUTES),
+    canActivate: [authGuard],
+  },
+
+  // ── G11: Social (Chat & Notifications) ─────────────────────────
+  {
+    path: 'chat',
+    loadChildren: () =>
+      import('./features/chat/chat.routes').then(m => m.CHAT_ROUTES),
+    canActivate: [authGuard],
+  },
+
+  // ── G11: Notifications ─────────────────────────────────────────
+  {
+    path: 'notifications',
+    loadChildren: () =>
+      import('./features/notifications/notifications.routes').then(m => m.NOTIFICATIONS_ROUTES),
+    canActivate: [authGuard],
+  },
+
+  // ── G04: Surveys (CSAT) ────────────────────────────────────────
+  {
+    path: 'surveys',
+    loadChildren: () =>
+      import('./features/surveys/surveys.routes').then(m => m.SURVEYS_ROUTES),
+    canActivate: [authGuard],
+  },
+
+  // ── G12: Backoffice (Admin) ────────────────────────────────────
+  {
+    path: 'admin',
+    loadChildren: () =>
+      import('./features/admin/admin.routes').then(m => m.ADMIN_ROUTES),
+    canActivate: [authGuard],
+    // TODO: Add roleGuard for ADMIN role
+  },
+
+  // ── Dashboard ──────────────────────────────────────────────────
+  {
+    path: 'dashboard',
+    loadChildren: () =>
+      import('./features/dashboard/dashboard.routes').then(m => m.DASHBOARD_ROUTES),
+    canActivate: [authGuard],
+  },
+
+  // ── Fallback ───────────────────────────────────────────────────
+  {
+    path: '**',
+    redirectTo: 'login',
+  },
+];

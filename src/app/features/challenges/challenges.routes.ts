@@ -1,0 +1,13 @@
+import { Routes } from '@angular/router';
+import { ChallengeListPageComponent } from './pages/challenge-list-page/challenge-list-page.component';
+import { ChallengeDetailPageComponent } from './pages/challenge-detail-page/challenge-detail-page.component';
+import { ChallengeSolvePageComponent } from './pages/challenge-solve-page/challenge-solve-page.component';
+
+/**
+ * Routes for the challenges feature.
+ */
+export const CHALLENGES_ROUTES: Routes = [
+  { path: '', component: ChallengeListPageComponent },
+  { path: ':challengeId', component: ChallengeDetailPageComponent },
+  { path: ':challengeId/submit', component: ChallengeSolvePageComponent }
+];

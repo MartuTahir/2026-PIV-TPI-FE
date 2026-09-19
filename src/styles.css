@@ -1,0 +1,17 @@
+@import '@2026-p4-fe/ui/theme/tokens.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--tpi-font-family, 'Inter', system-ui, sans-serif);
+  background-color: var(--tpi-bg, #fafafa);
+  color: var(--tpi-text, #1a1a2e);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}

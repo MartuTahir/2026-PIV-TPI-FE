@@ -1,0 +1,12 @@
+import { Routes } from '@angular/router';
+import { CourseListPageComponent } from './pages/course-list-page/course-list-page.component';
+import { CourseDetailPageComponent } from './pages/course-detail-page/course-detail-page.component';
+
+/**
+ * Routes for the courses feature.
+ */
+export const COURSES_ROUTES: Routes = [
+  { path: '', component: CourseListPageComponent },
+  { path: ':courseId', component: CourseDetailPageComponent },
+  { path: ':courseId/roster', loadComponent: () => import('./pages/course-list-page/course-list-page.component').then(m => m.CourseListPageComponent) }
+];

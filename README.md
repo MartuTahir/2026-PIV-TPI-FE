@@ -1,0 +1,181 @@
+# 2026-PIV-TPI-FE · Frontend Scaffolding (TUP UTN FRC)
+
+Repositorio base y scaffolding para el **Trabajo Práctico Integrador (TPI) 2026** de **Programación IV** — **Tecnicatura Universitaria en Programación (TUP - UTN Facultad Regional Córdoba)**.
+
+Este proyecto implementa la plataforma web de aprendizaje gamificado, estructurada bajo estándares modernos de **Angular 22+**, arquitectura orientada a dominios (**Vertical Slices / Feature-First**), reactividad basada en **Signals**, ejecución **Zoneless** y consumo de componentes transversales desde la librería compartida [`@2026-p4-fe/ui`](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT) publicada en **GitHub Packages**.
+
+---
+
+## 🏛️ Filosofía y Arquitectura
+
+El proyecto está diseñado como un **esqueleto arquitectónico (scaffolding)** para que los equipos de alumnos desarrollen la solución funcional durante el ciclo lectivo:
+1. **Vertical Slices (`src/app/features/`)**: Cada dominio del PRD tiene su carpeta autocontenida con páginas inteligentes (`pages/`), componentes presentacionales (`ui/`), contratos y servicios (`data-access/`), y sus propias rutas hijas lazy-loaded (`*.routes.ts`).
+2. **Core Singleton (`src/app/core/`)**: Infraestructura transversal que se carga una sola vez en la raíz: interceptores funcionales HTTP (`auth`, `logging`, `case-converter`), manejo global de errores (`global-error-handler`) y logger centralizado (`LoggerService`).
+3. **Librería de Componentes (`@tpi/ui`)**: Los componentes visuales genéricos (botones, modales, spinners, tablas, badges, tokens de diseño) no se duplican; se consumen desde la librería empaquetada.
+4. **Zoneless & Signals**: No se utiliza `zone.js` ni `BehaviorSubject` para la UI. El estado reactivo y la detección de cambios se gobiernan exclusivamente mediante Angular Signals (`signal()`, `computed()`, `linkedSignal()`, `input()`, `output()`) y `ChangeDetectionStrategy.OnPush`.
+5. **AI-First Ready**: Incluye `CLAUDE.md` y `AGENTS.md` con guardrails estrictos para programar con asistentes de IA (Claude, Gemini, Cursor, Copilot) garantizando que no generen código de versiones obsoletas de Angular.
+
+---
+
+## 📂 Mapa del Repositorio
+
+```text
+2026-PIV-TPI-FE/
+├── .github/
+│   ├── CODEOWNERS                       # Asignación de cátedra y equipos
+│   ├── pull_request_template.md         # Checklist mandatorio para PRs
+│   └── workflows/
+│       ├── branching-name-check.yml     # Validación regex de nombres de ramas
+│       ├── pr.yml                       # CI: Lint + Test + Build + SourceMap Guard
+│       └── release.yml                  # Release a main, tag, Docker a GHCR y backport
+├── src/
+│   ├── app/
+│   │   ├── core/                        # Servicios singleton e interceptores
+│   │   │   ├── auth/                    # AuthService, AuthGuard
+│   │   │   ├── error-handling/          # GlobalErrorHandler
+│   │   │   ├── interceptors/            # auth, case-converter, logging
+│   │   │   └── logger/                  # LoggerService sanitizado
+│   │   │
+│   │   ├── features/                    # 12 Dominios del PRD (Vertical Slices)
+│   │   │   ├── admin/                   # G12: Backoffice, parámetros PAR, proveedores LLM
+│   │   │   ├── ai-tutor/                # G07: Tutor IA conversacional
+│   │   │   ├── auth/                    # G01: Login, registro, 2FA, verificación
+│   │   │   ├── bank/                    # G08: Banco, ledger de monedas, XP, vidas
+│   │   │   ├── challenges/              # G03, G04, G05: Desafíos teóricos y prácticos
+│   │   │   ├── chat/                    # G11: Canales grupales y 1:1 moderados
+│   │   │   ├── courses/                 # G02: Cursos, comisiones y padrón
+│   │   │   ├── dashboard/               # Vista resumen post-login
+│   │   │   ├── marketplace/             # G09: Catálogo, inventario y subastas
+│   │   │   ├── notifications/           # G11: Centro de notificaciones
+│   │   │   ├── onboarding/              # G01: GitHub link, avatar, guided tour
+│   │   │   ├── profile/                 # G01: Perfil de usuario
+│   │   │   ├── ranking/                 # G10: Tabla de posiciones (P90 / P10)
+│   │   │   ├── roadmap/                 # G10: Grafo de aprendizaje y niveles
+│   │   │   └── surveys/                 # G04: Encuestas CSAT de 5 estrellas
+│   │   │
+│   │   ├── app.component.ts             # Shell raíz (<router-outlet />)
+│   │   ├── app.config.ts                # Bootstrap zoneless, interceptores, router
+│   │   └── app.routes.ts                # Lazy loading de todos los features
+│   │
+│   ├── environments/                    # Variables de entorno (/api)
+│   ├── index.html                       # Base HTML con Google Fonts (Inter)
+│   ├── main.ts                          # Bootstrap standalone
+│   └── styles.css                       # Tokens importados de @tpi/ui
+│
+├── .editorconfig                        # 2 espacios, LF, comillas simples
+├── .npmrc                               # Scope @tpi hacia npm.pkg.github.com
+├── .prettierrc.json                     # Formateo estricto
+├── .stylelintrc.json                    # Linter de CSS/SCSS
+├── AGENTS.md                            # Reglas mandatorias para asistentes de IA
+├── angular.json                         # Configuración Angular 22 (builder application)
+├── CLAUDE.md                            # Guía rápida de comandos y convenciones
+├── Dockerfile                           # Multi-stage build (Node 22 -> Nginx Alpine)
+├── eslint.config.mjs                    # ESLint Flat Config moderno
+├── nginx.conf                           # Servidor Nginx de producción
+├── package.json                         # Dependencias y scripts de desarrollo
+├── proxy.conf.json                      # Proxy local configurable por grupo (ver PROXY.md)
+├── PROXY.md                             # Guía para conectar el front a tu microservicio
+└── tsconfig.json                        # TypeScript strict mode
+```
+
+---
+
+## 🚀 Inicio Rápido (Desarrollo Local)
+
+### 1. Prerrequisitos
+- **Node.js**: `v22.x` o `v24.15.0+` (LTS recomendado).
+- **NPM**: `v10+` o `v11+`.
+- Acceso a GitHub Packages para instalar `@tpi/ui` (configurado en `.npmrc`).
+
+### 2. Instalación de Dependencias
+```bash
+# Autenticarse contra GitHub Packages si es la primera vez:
+# npm login --scope=@tpi --registry=https://npm.pkg.github.com
+
+npm ci
+```
+
+### 3. Conexión a tu Microservicio Local (Sin API Gateway)
+En este proyecto **no hay BFF**. Para desarrollar tu feature:
+1. Abrí `proxy.conf.json`.
+2. Buscá la ruta de tu grupo (ej: `/api/v1/bank` para Tema 08) y poné el puerto donde levantaste tu microservicio (ej: `http://localhost:8080`).
+3. Consultá la guía completa en [`PROXY.md`](./PROXY.md).
+
+### 4. Ejecución del Servidor de Desarrollo
+```bash
+# Levanta el frontend en http://localhost:4200 con proxy dinámico
+npm run dev
+
+# O si solo querés compilar en watch mode:
+npm run start
+```
+
+---
+
+## 🛠️ Comandos de Calidad y Testing
+
+Antes de abrir un Pull Request, **todas** estas verificaciones deben pasar con 0 errores:
+
+```bash
+# 1. Verificar formato Prettier
+npm run format:check
+
+# 2. Corregir formato automáticamente
+npm run format
+
+# 3. Linter de TypeScript y Templates HTML (ESLint Flat Config)
+npm run lint
+
+# 4. Linter de estilos (Stylelint)
+npm run lint:all
+
+# 5. Tests unitarios con Vitest (sin Karma/Jasmine)
+npm test
+
+# 6. Compilación de producción (verifica tipado y budgets)
+npm run build:prod
+```
+
+---
+
+## 🌿 Flujo de Trabajo en Git (GitFlow)
+
+El repositorio cuenta con validación automatizada mediante GitHub Actions (`branching-name-check.yml`):
+
+### Convención de Ramas
+- **Ramas base**:
+  - `main`: Código en producción, versión estable, releases oficiales taggeadas (`vX.Y.Z`).
+  - `develop`: Rama de integración activa del equipo.
+- **Hacia `develop`**:
+  - `feature/<descripcion>` (ej: `feature/ranking-p90-indicators`)
+  - `fix/<descripcion>` (ej: `fix/token-expiration-redirect`)
+- **Hacia `main`**:
+  - `release/<semver>` (ej: `release/1.0.0`)
+  - `hotfix/<descripcion>` (ej: `hotfix/login-csrf-cookie`)
+
+### Convención de Commits (Conventional Commits)
+Los mensajes de commit deben redactarse en inglés y seguir el estándar:
+```text
+feat: add student ranking table with P90/P10 indicators
+fix: correct XP calculation overflow on bonus modifier
+refactor: migrate auth service to signal-based state
+test: add unit tests for bank ledger transactions
+docs: update README with development setup instructions
+chore: bump @tpi/ui to 1.1.0
+```
+
+---
+
+## ⚠️ Regla de Oro: Prohibido Hardcodear APIs
+
+> **FALTA GRAVE**: Cualquier Pull Request que contenga URLs absolutas o hardcodeadas (ej. `http://localhost:3000`, `http://192.168.1.50/api`, `https://api.miapp.com`) será **RECHAZADO DE INMEDIATO**.
+> 
+> Todas las llamadas HTTP deben utilizar `environment.apiUrl` (`/api`), que es resuelto localmente por `proxy.conf.json` (hacia tu propio microservicio o hacia el API Gateway) y en producción mediante el reverse proxy Nginx.
+
+---
+
+## 🤖 Guías para Agentes de Inteligencia Artificial
+
+Si trabajás con Claude, Gemini, Cursor o Copilot, referenciá siempre los archivos:
+- [`CLAUDE.md`](./CLAUDE.md): Resumen ejecutivo de comandos, arquitectura y directivas rápidas.
+- [`AGENTS.md`](./AGENTS.md): Reglas canónicas prohibidas y obligatorias de Angular 22+.

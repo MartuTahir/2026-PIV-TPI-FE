@@ -1,0 +1,40 @@
+name: Branching Name Check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+jobs:
+  check-branch-name:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Validate Branch Name (Develop)
+        if: github.base_ref == 'develop'
+        run: |
+          if [[ ! "${{ github.head_ref }}" =~ ^(feature|fix|backport)/[A-Za-z0-9]+.*$ ]] && [[ "${{ github.head_ref }}" != "main" ]]; then
+            echo "::error::Invalid branch name for PR to develop. Must match '^(feature|fix|backport)/[A-Za-z0-9]+.*$' or be 'main'."
+            exit 1
+          fi
+
+      - name: Validate Branch Name (Main)
+        if: github.base_ref == 'main'
+        run: |
+          if [[ ! "${{ github.head_ref }}" =~ ^(release|hotfix)/[A-Za-z0-9]+.*$ ]]; then
+            echo "::error::Invalid branch name for PR to main. Must match '^(release|hotfix)/[A-Za-z0-9]+.*$'."
+            exit 1
+          fi
+
+      - name: Comment on PR
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: "❌ **El nombre de la rama es inválido.** Por favor revisa la convención de nombres para PRs a la rama objetivo."
+            })

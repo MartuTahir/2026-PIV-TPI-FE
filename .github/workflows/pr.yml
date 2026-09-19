@@ -1,0 +1,43 @@
+name: Pull Request Check
+
+on:
+  pull_request:
+    branches: [develop, main]
+
+jobs:
+  lint-test-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint Code
+        run: npx ng lint
+
+      - name: Style Lint
+        run: npx stylelint "src/**/*.{css,scss}" --allow-empty-input
+
+      - name: Prettier Check
+        run: npx prettier --check .
+
+      - name: Run Tests
+        run: npx ng test --watch=false
+
+      - name: Build Production
+        run: npx ng build --configuration production
+
+      - name: Guard (Check for map files)
+        run: |
+          if find dist -name "*.map" | grep -q .; then
+            echo "::error::Source maps found in dist context!"
+            exit 1
+          fi

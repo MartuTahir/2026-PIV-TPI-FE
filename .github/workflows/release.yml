@@ -1,0 +1,68 @@
+name: Release
+
+on:
+  pull_request:
+    types: [closed]
+    branches:
+      - main
+
+jobs:
+  release:
+    if: github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'release/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract Version
+        id: extract_version
+        run: |
+          BRANCH_NAME="${{ github.event.pull_request.head.ref }}"
+          VERSION=${BRANCH_NAME#release/}
+          echo "version=${VERSION}" >> $GITHUB_OUTPUT
+
+      - name: Create Tag
+        run: |
+          git tag v${{ steps.extract_version.outputs.version }}
+          git push origin v${{ steps.extract_version.outputs.version }}
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.extract_version.outputs.version }}
+          name: Release v${{ steps.extract_version.outputs.version }}
+          generate_release_notes: true
+
+      - name: Log in to Docker Hub/GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and Push Docker Image
+        run: |
+          IMAGE_NAME=ghcr.io/${{ github.repository }}/frontend
+          docker build -t $IMAGE_NAME:latest -t $IMAGE_NAME:v${{ steps.extract_version.outputs.version }} .
+          docker push $IMAGE_NAME:latest
+          docker push $IMAGE_NAME:v${{ steps.extract_version.outputs.version }}
+
+      - name: Create Backport Branch
+        run: |
+          git checkout -b backport/v${{ steps.extract_version.outputs.version }}
+          git push origin backport/v${{ steps.extract_version.outputs.version }}
+
+      - name: Create Backport PR
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.pulls.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `chore: Backport release v${{ steps.extract_version.outputs.version }} to develop`,
+              head: `backport/v${{ steps.extract_version.outputs.version }}`,
+              base: 'develop',
+              body: 'Automated backport of release to develop.'
+            })
