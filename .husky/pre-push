@@ -4,9 +4,9 @@ BRANCH_NAME=$(git rev-parse --abbrev-ref HEAD)
 
 # Si no estamos en main ni develop ni detached HEAD, validar convencion de ramas
 if [ "$BRANCH_NAME" != "main" ] && [ "$BRANCH_NAME" != "develop" ] && [ "$BRANCH_NAME" != "HEAD" ]; then
-  if ! echo "$BRANCH_NAME" | grep -Eq '^(feature|fix|hotfix|release|backport)/[A-Za-z0-9._-]+$'; then
+  if ! echo "$BRANCH_NAME" | grep -Eq '^(feature|fix|bugfix|hotfix|release|backport)/[A-Za-z0-9._-]+$'; then
     echo "❌ [pre-push] Nombre de rama invalido: '$BRANCH_NAME'"
-    echo "📌 Las ramas deben seguir GitFlow: feature/*, fix/*, hotfix/*, release/*, backport/*"
+    echo "📌 Las ramas deben seguir GitFlow: feature/*, fix/*, bugfix/*, hotfix/*, release/*, backport/*"
     echo "Ejemplo: feature/login-page o fix/navbar-bug"
     exit 1
   fi
