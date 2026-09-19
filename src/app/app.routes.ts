@@ -1,11 +1,13 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth/auth.guard';
+import { MainLayoutComponent } from './core/layout/main-layout/main-layout.component';
 
 /**
  * Root application routes.
  *
  * Public routes (no auth required): login, register, verify-email.
- * Protected routes (auth required): everything else, lazy-loaded per feature.
+ * Protected routes (auth required): rendered under `MainLayoutComponent`
+ * (navbar + router-outlet) and lazy-loaded per feature.
  */
 export const routes: Routes = [
   // ── Public Routes ──────────────────────────────────────────────
@@ -36,106 +38,107 @@ export const routes: Routes = [
       ),
   },
 
-  // ── Protected Routes (require authentication) ──────────────────
+  // ── Protected Routes (require authentication, rendered with the navbar) ─
   {
-    path: 'onboarding',
-    loadChildren: () =>
-      import('./features/onboarding/onboarding.routes').then(m => m.ONBOARDING_ROUTES),
+    path: '',
+    component: MainLayoutComponent,
     canActivate: [authGuard],
-  },
-  {
-    path: 'profile',
-    loadChildren: () => import('./features/profile/profile.routes').then(m => m.PROFILE_ROUTES),
-    canActivate: [authGuard],
-  },
+    children: [
+      {
+        path: 'onboarding',
+        loadChildren: () =>
+          import('./features/onboarding/onboarding.routes').then(m => m.ONBOARDING_ROUTES),
+      },
+      {
+        path: 'profile',
+        loadChildren: () =>
+          import('./features/profile/profile.routes').then(m => m.PROFILE_ROUTES),
+      },
 
-  // ── G02: Courses & Enrollment ──────────────────────────────────
-  {
-    path: 'courses',
-    loadChildren: () => import('./features/courses/courses.routes').then(m => m.COURSES_ROUTES),
-    canActivate: [authGuard],
-  },
+      // ── G02: Courses & Enrollment ──────────────────────────────
+      {
+        path: 'courses',
+        loadChildren: () =>
+          import('./features/courses/courses.routes').then(m => m.COURSES_ROUTES),
+      },
 
-  // ── G03 + G04 + G05: Challenges (Engine + Theory + Practice) ──
-  {
-    path: 'challenges',
-    loadChildren: () =>
-      import('./features/challenges/challenges.routes').then(m => m.CHALLENGES_ROUTES),
-    canActivate: [authGuard],
-  },
+      // ── G03 + G04 + G05: Challenges (Engine + Theory + Practice) ─
+      {
+        path: 'challenges',
+        loadChildren: () =>
+          import('./features/challenges/challenges.routes').then(m => m.CHALLENGES_ROUTES),
+      },
 
-  // ── G07: AI Tutor & Evaluation ─────────────────────────────────
-  {
-    path: 'ai-tutor',
-    loadChildren: () => import('./features/ai-tutor/ai-tutor.routes').then(m => m.AI_TUTOR_ROUTES),
-    canActivate: [authGuard],
-  },
+      // ── G07: AI Tutor & Evaluation ─────────────────────────────
+      {
+        path: 'ai-tutor',
+        loadChildren: () =>
+          import('./features/ai-tutor/ai-tutor.routes').then(m => m.AI_TUTOR_ROUTES),
+      },
 
-  // ── G08: Bank (Gamification Ledger) ────────────────────────────
-  {
-    path: 'bank',
-    loadChildren: () => import('./features/bank/bank.routes').then(m => m.BANK_ROUTES),
-    canActivate: [authGuard],
-  },
+      // ── G08: Bank (Gamification Ledger) ────────────────────────
+      {
+        path: 'bank',
+        loadChildren: () => import('./features/bank/bank.routes').then(m => m.BANK_ROUTES),
+      },
 
-  // ── G09: Marketplace & Auctions ────────────────────────────────
-  {
-    path: 'marketplace',
-    loadChildren: () =>
-      import('./features/marketplace/marketplace.routes').then(m => m.MARKETPLACE_ROUTES),
-    canActivate: [authGuard],
-  },
+      // ── G09: Marketplace & Auctions ─────────────────────────────
+      {
+        path: 'marketplace',
+        loadChildren: () =>
+          import('./features/marketplace/marketplace.routes').then(m => m.MARKETPLACE_ROUTES),
+      },
 
-  // ── G10: Roadmap & Progress (Ranking, Levels, Achievements) ───
-  {
-    path: 'roadmap',
-    loadChildren: () => import('./features/roadmap/roadmap.routes').then(m => m.ROADMAP_ROUTES),
-    canActivate: [authGuard],
-  },
+      // ── G10: Roadmap & Progress (Ranking, Levels, Achievements) ─
+      {
+        path: 'roadmap',
+        loadChildren: () =>
+          import('./features/roadmap/roadmap.routes').then(m => m.ROADMAP_ROUTES),
+      },
 
-  // ── G10: Ranking ───────────────────────────────────────────────
-  {
-    path: 'ranking',
-    loadChildren: () => import('./features/ranking/ranking.routes').then(m => m.RANKING_ROUTES),
-    canActivate: [authGuard],
-  },
+      // ── G10: Ranking ────────────────────────────────────────────
+      {
+        path: 'ranking',
+        loadChildren: () =>
+          import('./features/ranking/ranking.routes').then(m => m.RANKING_ROUTES),
+      },
 
-  // ── G11: Social (Chat & Notifications) ─────────────────────────
-  {
-    path: 'chat',
-    loadChildren: () => import('./features/chat/chat.routes').then(m => m.CHAT_ROUTES),
-    canActivate: [authGuard],
-  },
+      // ── G11: Social (Chat & Notifications) ──────────────────────
+      {
+        path: 'chat',
+        loadChildren: () => import('./features/chat/chat.routes').then(m => m.CHAT_ROUTES),
+      },
 
-  // ── G11: Notifications ─────────────────────────────────────────
-  {
-    path: 'notifications',
-    loadChildren: () =>
-      import('./features/notifications/notifications.routes').then(m => m.NOTIFICATIONS_ROUTES),
-    canActivate: [authGuard],
-  },
+      // ── G11: Notifications ──────────────────────────────────────
+      {
+        path: 'notifications',
+        loadChildren: () =>
+          import('./features/notifications/notifications.routes').then(
+            m => m.NOTIFICATIONS_ROUTES,
+          ),
+      },
 
-  // ── G04: Surveys (CSAT) ────────────────────────────────────────
-  {
-    path: 'surveys',
-    loadChildren: () => import('./features/surveys/surveys.routes').then(m => m.SURVEYS_ROUTES),
-    canActivate: [authGuard],
-  },
+      // ── G04: Surveys (CSAT) ──────────────────────────────────────
+      {
+        path: 'surveys',
+        loadChildren: () =>
+          import('./features/surveys/surveys.routes').then(m => m.SURVEYS_ROUTES),
+      },
 
-  // ── G12: Backoffice (Admin) ────────────────────────────────────
-  {
-    path: 'admin',
-    loadChildren: () => import('./features/admin/admin.routes').then(m => m.ADMIN_ROUTES),
-    canActivate: [authGuard],
-    // TODO: Add roleGuard for ADMIN role
-  },
+      // ── G12: Backoffice (Admin) ──────────────────────────────────
+      {
+        path: 'admin',
+        loadChildren: () => import('./features/admin/admin.routes').then(m => m.ADMIN_ROUTES),
+        // TODO: Add roleGuard for ADMIN role
+      },
 
-  // ── Dashboard ──────────────────────────────────────────────────
-  {
-    path: 'dashboard',
-    loadChildren: () =>
-      import('./features/dashboard/dashboard.routes').then(m => m.DASHBOARD_ROUTES),
-    canActivate: [authGuard],
+      // ── Dashboard ─────────────────────────────────────────────────
+      {
+        path: 'dashboard',
+        loadChildren: () =>
+          import('./features/dashboard/dashboard.routes').then(m => m.DASHBOARD_ROUTES),
+      },
+    ],
   },
 
   // ── Fallback ───────────────────────────────────────────────────
