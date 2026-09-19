@@ -146,11 +146,17 @@ Credenciales dummy: **admin@utn.edu.ar / admin123**. Reemplazá `AuthService` (`
 
 ---
 
-## 🛠️ Comandos de Calidad y Testing
+## 🛠️ Comandos de Calidad, Testing y Git Hooks
 
-Antes de abrir un Pull Request, **todas** estas verificaciones deben pasar con 0 errores:
+El repositorio cuenta con **Husky** configurado para protegerte automáticamente:
+
+- **`pre-commit`**: Valida que el código cumpla con el formato de Prettier (`npm run format:check`).
+- **`pre-push`**: Ejecuta la suite de verificación completa (`npm run verify`) antes de que subas tus cambios a GitHub. Si algo falla, el push se cancela en tu máquina para que el CI nunca se rompa.
 
 ```bash
+# 🚀 COMANDO TODO-EN-UNO (Linter + Stylelint + Prettier + Tests)
+npm run verify
+
 # 1. Verificar formato Prettier
 npm run format:check
 
@@ -160,14 +166,14 @@ npm run format
 # 3. Linter de TypeScript y Templates HTML (ESLint Flat Config)
 npm run lint
 
-# 4. Linter de estilos (Stylelint)
+# 4. Linter de estilos (Stylelint) + Prettier + ESLint
 npm run lint:all
 
 # 5. Tests unitarios con Vitest (sin Karma/Jasmine)
 npm test
 
-# 6. Compilación de producción (verifica tipado y budgets)
-npm run build:prod
+# 6. Tests unitarios en modo watch interactivo
+npm run test:watch
 ```
 
 ---

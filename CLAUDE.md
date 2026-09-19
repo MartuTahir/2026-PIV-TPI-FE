@@ -41,8 +41,9 @@ _Note for Claude/Agents_: Always use skills from `skillhub` for cátedra-specifi
 
 - `npm run auth` — Configure GitHub Packages auth & install dependencies
 - `npm run dev` — Start dev server on port 4200 with proxy
-- `npm run build` — Production build
-- `npm run test` — Run unit tests
+- `npm run verify` — Complete verification suite (lint:all + test) executed automatically before push via Husky
+- `npm run test` — Run unit tests once (Vitest)
+- `npm run test:watch` — Run unit tests in interactive watch mode
 - `npm run lint` — ESLint flat config
 - `npm run lint:all` — Full validation (ESLint + Stylelint + Prettier check)
 - `npm run format` — Prettier code formatter

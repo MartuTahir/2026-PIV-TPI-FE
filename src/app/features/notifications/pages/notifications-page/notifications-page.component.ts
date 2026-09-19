@@ -15,7 +15,9 @@ import { NotificationsService } from '../../data-access/notifications.service';
     <section class="placeholder-page">
       <header>
         <h2>Notifications</h2>
-        <p>Notification placeholder data. Replace this example once the real API contract exists.</p>
+        <p>
+          Notification placeholder data. Replace this example once the real API contract exists.
+        </p>
       </header>
 
       @if (itemsResource.isLoading()) {

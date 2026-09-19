@@ -12,7 +12,7 @@ Any AI agent (Claude, Gemini, Cursor, Copilot, Antigravity) or human developer m
    - Do NOT ask for user confirmation for standard development steps, directory creation, or running lint/format commands.
 2. **Safety Guardrails**:
    - NEVER run destructive commands (`rm -rf` indiscriminately, `git push --force` to `main` or `develop`, `git reset --hard` without verifying uncommitted work).
-   - NEVER run `ng build` locally after changes — rely on static linting (`npm run lint:all`) and tests.
+   - NEVER run `ng build` locally after changes — rely on static verification (`npm run verify` which runs `npm run lint:all` and `npm run test`).
 3. **Commit Integrity**:
    - Conventional Commits ONLY (`feat(...)`, `fix(...)`, `refactor(...)`, `docs(...)`, `test(...)`, `chore(...)`).
    - NEVER add `Co-Authored-By` or AI attribution lines to Git commits.

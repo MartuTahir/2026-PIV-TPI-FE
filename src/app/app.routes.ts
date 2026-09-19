@@ -51,15 +51,13 @@ export const routes: Routes = [
       },
       {
         path: 'profile',
-        loadChildren: () =>
-          import('./features/profile/profile.routes').then(m => m.PROFILE_ROUTES),
+        loadChildren: () => import('./features/profile/profile.routes').then(m => m.PROFILE_ROUTES),
       },
 
       // ── G02: Courses & Enrollment ──────────────────────────────
       {
         path: 'courses',
-        loadChildren: () =>
-          import('./features/courses/courses.routes').then(m => m.COURSES_ROUTES),
+        loadChildren: () => import('./features/courses/courses.routes').then(m => m.COURSES_ROUTES),
       },
 
       // ── G03 + G04 + G05: Challenges (Engine + Theory + Practice) ─
@@ -92,15 +90,13 @@ export const routes: Routes = [
       // ── G10: Roadmap & Progress (Ranking, Levels, Achievements) ─
       {
         path: 'roadmap',
-        loadChildren: () =>
-          import('./features/roadmap/roadmap.routes').then(m => m.ROADMAP_ROUTES),
+        loadChildren: () => import('./features/roadmap/roadmap.routes').then(m => m.ROADMAP_ROUTES),
       },
 
       // ── G10: Ranking ────────────────────────────────────────────
       {
         path: 'ranking',
-        loadChildren: () =>
-          import('./features/ranking/ranking.routes').then(m => m.RANKING_ROUTES),
+        loadChildren: () => import('./features/ranking/ranking.routes').then(m => m.RANKING_ROUTES),
       },
 
       // ── G11: Social (Chat & Notifications) ──────────────────────
@@ -113,16 +109,13 @@ export const routes: Routes = [
       {
         path: 'notifications',
         loadChildren: () =>
-          import('./features/notifications/notifications.routes').then(
-            m => m.NOTIFICATIONS_ROUTES,
-          ),
+          import('./features/notifications/notifications.routes').then(m => m.NOTIFICATIONS_ROUTES),
       },
 
       // ── G04: Surveys (CSAT) ──────────────────────────────────────
       {
         path: 'surveys',
-        loadChildren: () =>
-          import('./features/surveys/surveys.routes').then(m => m.SURVEYS_ROUTES),
+        loadChildren: () => import('./features/surveys/surveys.routes').then(m => m.SURVEYS_ROUTES),
       },
 
       // ── G12: Backoffice (Admin) ──────────────────────────────────
