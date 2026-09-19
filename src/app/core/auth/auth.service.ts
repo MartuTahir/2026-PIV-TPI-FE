@@ -1,16 +1,21 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable, tap, map, catchError, of } from 'rxjs';
-import { environment } from '../../../environments/environment';
-import { User, LoginCredentials } from '../../features/auth/data-access/auth.models';
 import { Router } from '@angular/router';
+import { Observable, tap, map, catchError, of } from 'rxjs';
+import { HttpGenericService } from '../http';
+import { User, LoginCredentials } from '../../features/auth/data-access/auth.models';
 
 /**
  * Service to manage authentication state and operations.
+ *
+ * NOTE: The real Auth microservice (Tema 01 - Identidad y Usuarios) does not
+ * exist yet. These calls go through `proxy.conf.json` (`/api/v1/auth`) to a
+ * local dummy mock server (see `mock-server/`, seeded from `db.json`) so the
+ * full login flow can be exercised end-to-end. Swap the endpoints/payloads
+ * below for the real contract once Tema 01 is available.
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private readonly http = inject(HttpClient);
+  private readonly httpService = inject(HttpGenericService);
   private readonly router = inject(Router);
 
   /** Signal indicating if the user is currently authenticated */
@@ -24,11 +29,12 @@ export class AuthService {
 
   /**
    * Attempts to log in with the provided credentials.
+   * TODO: Replace `/v1/auth/login` with the real endpoint/payload once Tema 01 exists.
    * @param credentials The user's login credentials
    * @returns An observable that resolves when the login completes
    */
   login(credentials: LoginCredentials): Observable<void> {
-    return this.http.post<User>(`${environment.apiUrl}/auth/login`, credentials).pipe(
+    return this.httpService.post<User>('/v1/auth/login', credentials).pipe(
       tap(user => {
         this.currentUser.set(user);
         this.isAuthenticated.set(true);
@@ -39,9 +45,10 @@ export class AuthService {
 
   /**
    * Logs out the current user and redirects to login.
+   * TODO: Replace `/v1/auth/logout` with the real endpoint once Tema 01 exists.
    */
   logout(): void {
-    this.http.post(`${environment.apiUrl}/auth/logout`, {}).subscribe({
+    this.httpService.post('/v1/auth/logout', {}).subscribe({
       next: () => this.clearSession(),
       error: () => this.clearSession(),
     });
@@ -49,10 +56,11 @@ export class AuthService {
 
   /**
    * Checks the current session status. Usually called on app initialization.
+   * TODO: Replace `/v1/auth/me` with the real endpoint once Tema 01 exists.
    * @returns An observable that resolves when the session check completes
    */
   checkSession(): Observable<void> {
-    return this.http.get<User>(`${environment.apiUrl}/auth/me`).pipe(
+    return this.httpService.get<User>('/v1/auth/me').pipe(
       tap(user => {
         this.currentUser.set(user);
         this.isAuthenticated.set(true);

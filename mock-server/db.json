@@ -1,0 +1,12 @@
+{
+  "users": [
+    {
+      "id": "1",
+      "email": "admin@utn.edu.ar",
+      "password": "admin123",
+      "first_name": "Admin",
+      "last_name": "Demo",
+      "role": "admin"
+    }
+  ]
+}
