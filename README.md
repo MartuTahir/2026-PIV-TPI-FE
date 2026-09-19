@@ -133,6 +133,17 @@ npm run dev
 npm run start
 ```
 
+### 5. Probar el Login (Mock Server Dummy)
+
+El microservicio real de Auth (Tema 01) todavía no existe. Para poder probar el flujo completo de login → navbar → logout sin depender de él, el repo incluye un mock server mínimo en `mock-server/` (seedeado desde `mock-server/db.json`) que responde en `http://localhost:8001`, exactamente el puerto que ya apunta `/api/v1/auth` en `proxy.conf.json`.
+
+```bash
+# En otra terminal, con npm run dev corriendo:
+npm run mock:auth
+```
+
+Credenciales dummy: **admin@utn.edu.ar / admin123**. Reemplazá `AuthService` (`src/app/core/auth/auth.service.ts`) por las llamadas reales cuando el Tema 01 esté disponible (hay comentarios `TODO` marcando qué cambiar).
+
 ---
 
 ## 🛠️ Comandos de Calidad y Testing
