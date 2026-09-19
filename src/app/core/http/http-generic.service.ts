@@ -64,13 +64,13 @@ export class HttpGenericService {
     urlOrRequestFn: () => string | HttpResourceRequest | undefined,
     options?: HttpResourceOptions<T, unknown>,
   ): HttpResourceRef<T | undefined> {
-    return httpResource<T>(() => {
+    return httpResource<T>((): HttpResourceRequest | undefined => {
       const result = urlOrRequestFn();
       if (!result) {
         return undefined;
       }
       if (typeof result === 'string') {
-        return this.resolveUrl(result);
+        return { url: this.resolveUrl(result) };
       }
       return {
         ...result,
