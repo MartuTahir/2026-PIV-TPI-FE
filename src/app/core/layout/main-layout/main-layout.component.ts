@@ -21,11 +21,15 @@ import { NavbarComponent } from '../navbar/navbar.component';
       :host {
         display: block;
         min-height: 100vh;
+        max-width: 100vw;
+        overflow-x: hidden;
       }
 
       .main-layout-content {
         display: block;
         background-color: var(--tpi-bg, #fafafa);
+        max-width: 100vw;
+        overflow-x: hidden;
       }
     `,
   ],

@@ -31,16 +31,24 @@ import { AuthService } from '../../auth/auth.service';
   `,
   styles: [
     `
+      :host {
+        display: block;
+        width: 100%;
+        max-width: 100vw;
+        overflow-x: clip;
+      }
+
       .navbar-account {
         display: flex;
         align-items: center;
         gap: 0.75rem;
+        flex-shrink: 0;
       }
 
       .user-greeting {
         font-size: 0.875rem;
         font-weight: 500;
-        opacity: 0.9;
+        color: var(--tpi-text, currentColor);
         white-space: nowrap;
       }
     `,
