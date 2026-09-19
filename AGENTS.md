@@ -1,109 +1,109 @@
 # AGENTS.md — AI Agents & Developer Guidelines (TPI 2026)
 
-Este documento define las reglas de diseño, arquitectura, codificación y estilo para el repositorio frontend del **Trabajo Práctico Integrador (TPI 2026)** de la cátedra de Programación IV (UTN FRC).
-Cualquier agente de IA (Claude, Gemini, Cursor, Copilot) o desarrollador debe cumplir estrictamente estas directivas.
+This document defines the architecture, design patterns, coding standards, and strict rules for the frontend repository of the **Trabajo Práctico Integrador (TPI 2026)** — Programación IV (UTN FRC).
+Any AI agent (Claude, Gemini, Cursor, Copilot) or human developer must strictly comply with these guidelines.
 
 ---
 
-## 🚫 FORBIDDEN (Falta Grave / Rechazo Inmediato de PR)
+## 🚫 FORBIDDEN (Critical Violations / Immediate PR Rejection)
 
-1. **PROHIBIDO Hardcodear Endpoints o URLs de APIs**:
-   - Nunca escribas `http://localhost:3000`, `http://localhost:8080`, IPs o dominios absolutos en servicios o componentes.
-   - **Obligatorio**: Todo servicio HTTP debe utilizar `environment.apiUrl` (`/api`).
-   - El enrutamiento hacia el backend es responsabilidad exclusiva de `proxy.conf.json` en desarrollo y de Nginx en producción.
-2. **PROHIBIDO Usar `NgModule` o decoradores `@NgModule`**:
-   - Todo componente, directiva o pipe es **Standalone por defecto** (no agregar `standalone: true` en Angular 22+).
-   - No usar `declarations` bajo ninguna circunstancia.
-3. **PROHIBIDO Usar Sintaxis de Templates Legacy**:
-   - No uses `*ngIf`, `*ngFor` ni `*ngSwitch`.
-   - **Obligatorio**: Usar los bloques de control nativos: `@if`, `@for (item of items(); track item.id)`, `@switch` y `@defer`.
-4. **PROHIBIDO Usar Decoradores Legacy en Clases**:
-   - No usar `@Input()`, `@Output()` ni `@Input()/@Output()` en tándem. Usar `input()`, `input.required()`, `output()` y `model()`.
-   - No usar `@ViewChild()`, `@ContentChild()`, `@ViewChildren()`. Usar `viewChild()`, `contentChild()`, `viewChildren()`.
-5. **PROHIBIDO Inyectar Dependencias por Constructor**:
-   - No uses constructores `constructor(private myService: MyService)`.
-   - **Obligatorio**: Usar la función `inject()`: `private readonly myService = inject(MyService);`.
-6. **PROHIBIDO Usar `BehaviorSubject` para Estado Local de UI**:
-   - La reactividad de componentes se resuelve exclusivamente con **Signals**: `signal()`, `computed()`, `linkedSignal()`.
-7. **PROHIBIDO `zone.js`, Karma o Jasmine**:
-   - El proyecto es **Zoneless** (`provideZonelessChangeDetection()`). No agregues `zone.js` a polyfills.
-   - Las pruebas unitarias se ejecutan con **Vitest**.
-8. **PROHIBIDO `console.log` en Código Productivo**:
-   - Usar el `LoggerService` centralizado (`src/app/core/logger/logger.service.ts`), el cual sanitiza secretos y ajusta niveles según el entorno.
-9. **PROHIBIDO `localStorage` para Tokens de Autenticación o Roles**:
-   - La sesión se gestiona con cookies seguras de servidor (`__Host-tpi-session`, `HttpOnly`, `SameSite=Strict`, `Secure`) o tokens inyectados por el API Gateway / servicio de Auth.
-10. **Desarrollo Desacoplado con `proxy.conf.json`**:
-   - No hay BFF intermedio. Para desarrollo local, cada equipo configura el puerto de su microservicio en `proxy.conf.json` para pegarle directo sin levantar el Gateway (ver `PROXY.md`).
-11. **PROHIBIDO Duplicar Componentes Base de UI**:
-   - No crees botones, badges, spinners, modales de confirmación, estados de error o estados vacíos en tus features.
-   - **Obligatorio**: Consumir siempre los componentes institucionales de la librería compartida [`@2026-p4-fe/ui`](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT) importando desde sus secondary entry points.
+1. **FORBIDDEN: Hardcoding API Endpoints or Base URLs**:
+   - Never write `http://localhost:3000`, `http://localhost:8080`, IP addresses, or absolute domains in services or components.
+   - **Mandatory**: All HTTP services must use `environment.apiUrl` (`/api`).
+   - Routing to microservices is handled exclusively by `proxy.conf.json` in development and by Nginx in production.
+2. **FORBIDDEN: Using `NgModule` or `@NgModule` Decorators**:
+   - Every component, directive, and pipe is **Standalone by default** (do not add `standalone: true` in Angular 22+).
+   - Never use `declarations` under any circumstance.
+3. **FORBIDDEN: Legacy Template Syntax**:
+   - Do not use `*ngIf`, `*ngFor`, or `*ngSwitch`.
+   - **Mandatory**: Use native control flow blocks: `@if`, `@for (item of items(); track item.id)`, `@switch`, and `@defer`.
+4. **FORBIDDEN: Legacy Class Decorators**:
+   - Do NOT use `@Input()`, `@Output()`, or `@Input()/@Output()` tandem. Use `input()`, `input.required()`, `output()`, and `model()`.
+   - Do NOT use `@ViewChild()`, `@ContentChild()`, `@ViewChildren()`. Use `viewChild()`, `contentChild()`, and `viewChildren()`.
+5. **FORBIDDEN: Constructor Dependency Injection**:
+   - Do NOT use constructor injection like `constructor(private myService: MyService)`.
+   - **Mandatory**: Use the `inject()` function: `private readonly myService = inject(MyService);`.
+6. **FORBIDDEN: Using `BehaviorSubject` for Local UI State**:
+   - Component reactivity is governed exclusively by **Signals**: `signal()`, `computed()`, and `linkedSignal()`.
+7. **FORBIDDEN: `zone.js`, Karma, or Jasmine**:
+   - The application is **Zoneless** (`provideZonelessChangeDetection()`). Do not add `zone.js` to polyfills.
+   - Unit tests are executed exclusively with **Vitest**.
+8. **FORBIDDEN: `console.log` in Production Code**:
+   - Use the centralized `LoggerService` (`src/app/core/logger/logger.service.ts`), which sanitizes secrets and configures log levels based on environment.
+9. **FORBIDDEN: `localStorage` for Authentication Tokens or Roles**:
+   - Sessions are managed with secure server-side cookies (`__Host-tpi-session`, `HttpOnly`, `SameSite=Strict`, `Secure`) or token headers injected by the API Gateway / Auth service.
+10. **Decoupled Development with `proxy.conf.json`**:
+   - There is no BFF intermediate layer. For local development, each team configures their microservice port in `proxy.conf.json` to communicate directly without running the API Gateway (see `PROXY.md`).
+11. **FORBIDDEN: Duplicating Base UI Components**:
+   - Do NOT create custom buttons, badges, spinners, confirmation modals, error states, or empty states inside features.
+   - **Mandatory**: Always consume institutional components from the shared library [`@2026-p4-fe/ui`](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT) importing from its secondary entry points.
 
 ---
 
-## ✅ REQUIRED STANDARDS (Estándares Obligatorios)
+## ✅ REQUIRED STANDARDS
 
-### 1. Idioma del Código y Documentación
-- **Todo el código, nombres de archivos, interfaces, tipos, clases, métodos y variables deben estar redactados en INGLÉS**.
-- **Toda la documentación JSDoc debe estar escrita en INGLÉS**.
-- Los textos de cara al usuario final en la interfaz gráfica (UI) deben estar en **Español** según los requisitos del PRD.
+### 1. Code & Documentation Language
+- **All source code, filenames, interfaces, types, classes, methods, variables, and comments must be written in ENGLISH**.
+- **All JSDoc documentation must be written in ENGLISH**.
+- End-user facing UI strings (button labels, page titles, notifications) may be in Spanish per PRD product requirements.
 
-### 2. Arquitectura Vertical Slice (Feature-First)
-Cada dominio funcional en `src/app/features/{domain}/` se estructura bajo el patrón **Container / Presentational**:
+### 2. Vertical Slice Architecture (Feature-First)
+Each functional domain in `src/app/features/{domain}/` is organized following the **Container / Presentational** pattern:
 - **`pages/` (Smart / Container Components)**:
-  - Inyectan stores o servicios (`inject()`), coordinan la lógica, escuchan outputs y pasan signals a componentes hijos.
-  - Tienen su propia ruta asignada en `*.routes.ts`.
+  - Inject stores or services (`inject()`), coordinate domain logic, listen to outputs, and pass signals down to child components.
+  - Bound to their own route in `*.routes.ts`.
 - **`ui/` (Dumb / Presentational Components)**:
-  - Componentes puros sin inyección de servicios de negocio.
-  - Reciben datos vía `input()` o `input.required()`.
-  - Emiten eventos hacia arriba mediante `output()`.
-  - Configurados con `changeDetection: ChangeDetectionStrategy.OnPush`.
+  - Pure visual components without business service injections.
+  - Receive data via `input()` or `input.required()`.
+  - Emit user interactions upward via `output()`.
+  - Configured with `changeDetection: ChangeDetectionStrategy.OnPush`.
 - **`data-access/`**:
-  - Centraliza el estado del dominio (`*.store.ts` con NgRx SignalStore), servicios HTTP (`*.service.ts`) y modelos/interfaces (`*.models.ts`).
+  - Encapsulates domain state (`*.store.ts` using NgRx SignalStore), HTTP services (`*.service.ts`), and models/interfaces (`*.models.ts`).
 
-### 3. Librería Institucional Compartida (`@2026-p4-fe/ui`)
-La librería `@2026-p4-fe/ui` está empaquetada con **ng-packagr** y publicada en el registro privado de **GitHub Packages**.
-- **Instalación y Autenticación**:
-  - Los desarrolladores o alumnos deben ejecutar `npm run auth` una sola vez en su máquina local. Este script detecta GitHub CLI (`gh`) o solicita un Personal Access Token con scope `read:packages`, lo persiste globalmente en `~/.npmrc` y ejecuta `npm install`.
-  - En CI (GitHub Actions), la autenticación es transparente vía `GITHUB_TOKEN` con permisos `packages: read`.
-- **Secondary Entry Points Obligatorios**:
-  - Botones: `import { TpiButtonComponent } from '@2026-p4-fe/ui/button';`
+### 3. Institutional Shared Library (`@2026-p4-fe/ui`)
+The library `@2026-p4-fe/ui` is packaged with **ng-packagr** and published to the private **GitHub Packages** registry.
+- **Setup & Authentication**:
+  - Developers and students must run `npm run auth` once on their local machine. This script detects GitHub CLI (`gh`) or requests a Personal Access Token with `read:packages` scope, persists it to global `~/.npmrc`, and runs `npm install`.
+  - In CI (GitHub Actions), authentication is handled transparently via `GITHUB_TOKEN` with `packages: read` permissions.
+- **Mandatory Secondary Entry Points**:
+  - Buttons: `import { TpiButtonComponent } from '@2026-p4-fe/ui/button';`
   - Badges: `import { TpiBadgeComponent } from '@2026-p4-fe/ui/badge';`
-  - Spinners / Loaders: `import { TpiSpinnerComponent } from '@2026-p4-fe/ui/spinner';`
-  - Modal de Confirmación: `import { TpiConfirmationModalComponent } from '@2026-p4-fe/ui/confirmation';`
-  - Estados Vacíos: `import { TpiEmptyStateComponent } from '@2026-p4-fe/ui/empty-state';`
-  - Estados de Error: `import { TpiErrorStateComponent } from '@2026-p4-fe/ui/error-state';`
-  - Pipes utilitarios: `import { TpiTruncatePipe } from '@2026-p4-fe/ui/pipes';`
-  - Tokens de Diseño: `@import '@2026-p4-fe/ui/theme/tokens.css';` en `src/styles.css`.
+  - Spinners: `import { TpiSpinnerComponent } from '@2026-p4-fe/ui/spinner';`
+  - Confirmation Modal: `import { TpiConfirmationModalComponent } from '@2026-p4-fe/ui/confirmation';`
+  - Empty State: `import { TpiEmptyStateComponent } from '@2026-p4-fe/ui/empty-state';`
+  - Error State: `import { TpiErrorStateComponent } from '@2026-p4-fe/ui/error-state';`
+  - Utility Pipes: `import { TpiTruncatePipe } from '@2026-p4-fe/ui/pipes';`
+  - Design Tokens: `@import '@2026-p4-fe/ui/theme/tokens.css';` in `src/styles.css`.
 
-### 4. Orden de Imports
-Mantén un orden estricto de importación con separaciones de línea entre grupos:
-1. Angular core y paquetes oficiales (`@angular/core`, `@angular/router`, etc.)
-2. Librerías externas (`rxjs`, `@ngrx/signals`, etc.)
-3. Librería institucional `@2026-p4-fe/ui/*`
-4. Core de la aplicación (`src/app/core/...`)
-5. Data access del feature o imports relativos
+### 4. Import Ordering
+Maintain strict import ordering separated by newlines between groups:
+1. Angular core and official packages (`@angular/core`, `@angular/router`, etc.)
+2. External third-party libraries (`rxjs`, `@ngrx/signals`, etc.)
+3. Institutional library `@2026-p4-fe/ui/*`
+4. Application core singletons (`src/app/core/...`)
+5. Feature data-access or relative imports
 
-### 5. Buenas Prácticas TypeScript
-- **Modo Estricto**: `strict: true`. No uses `any`. Si el tipo es dinámico, tipa con `unknown` y usa Type Guards.
-- Usa optional chaining (`?.`) y nullish coalescing (`??`) para valores nulos o indefinidos.
-- Nombres significativos y descriptivos: `isUserLoggedIn`, `hasExceededRetries`, `fetchChallengeDetails()`.
-- Convención de nombres de archivo: **kebab-case** consistente (`challenge-list-page.component.ts`, `courses.service.ts`).
+### 5. TypeScript Best Practices
+- **Strict Mode**: `strict: true`. Never use `any`. For dynamic structures, use `unknown` with Type Guards.
+- Use optional chaining (`?.`) and nullish coalescing (`??`) for nullable or undefined properties.
+- Descriptive, intention-revealing names: `isUserLoggedIn`, `hasExceededRetries`, `fetchChallengeDetails()`.
+- Consistent kebab-case filenames: `challenge-list-page.component.ts`, `courses.service.ts`.
 
 ---
 
 ## 🧪 Testing Guidelines (Vitest)
 
-- Ubica cada archivo de test junto a su implementación (`*.spec.ts`).
-- Para servicios puros, funciones utilitarias y SignalStores, evita usar `TestBed` si no es estrictamente necesario: testéalos como clases/funciones TypeScript puras para mayor velocidad.
-- Para componentes, usa `ComponentFixture` de `@angular/core/testing` seteando inputs con `fixture.componentRef.setInput(...)`.
-- Mantén `npm test` siempre en verde antes de abrir o actualizar un Pull Request.
+- Place each spec file next to its implementation (`*.spec.ts`).
+- For pure services, utility functions, and SignalStores, avoid `TestBed` when possible: test as pure TypeScript classes/functions for optimal performance.
+- For components, use `ComponentFixture` from `@angular/core/testing` and set inputs via `fixture.componentRef.setInput(...)`.
+- Ensure `npm test` passes cleanly before opening or updating a Pull Request.
 
 ---
 
 ## 🌿 Git & Pull Request Guidelines
 
-### Estilo de Commits (Conventional Commits)
-Sigue el formato estandarizado en inglés:
+### Conventional Commits
+Commit messages must be written in English and follow the Conventional Commits specification:
 ```text
 feat(ranking): add P90 promotion and P10 regular risk badges
 fix(auth): prevent infinite redirect loop on expired session
@@ -112,11 +112,12 @@ test(bank): add unit tests for coin transaction ledger
 docs(readme): update local setup instructions for Docker proxy
 ```
 
-### Proceso de Pull Requests
-1. Abre el PR como **Draft**.
-2. Verifica que el nombre de tu rama cumpla la convención validada por CI:
-   - Hacia `develop`: `feature/<nombre>` o `fix/<nombre>`.
-   - Hacia `main`: `release/<version>` o `hotfix/<nombre>`.
-3. Completa **todos** los puntos del checklist en [.github/pull_request_template.md](./.github/pull_request_template.md).
-4. Agrega capturas de pantalla o GIFs si el cambio involucra modificaciones visuales en la interfaz.
-5. Pasa el PR a **Ready for review** únicamente cuando los checks de CI (lint, build, tests, no source maps en dist) estén aprobados.
+### Pull Request Process
+1. Open the PR as a **Draft**.
+2. Ensure your branch name adheres to the naming convention validated by CI:
+   - Target `develop`: `feature/<name>` or `fix/<name>`.
+   - Target `main`: `release/<version>` or `hotfix/<name>`.
+3. Complete **all** items in the checklist at [.github/pull_request_template.md](./.github/pull_request_template.md).
+4. Include screenshots or screen recordings if the changes introduce visual UI modifications.
+5. Mark the PR as **Ready for review** only when CI checks (lint, build, unit tests, source map guard) pass.
+

@@ -1,35 +1,36 @@
-## Descripción
-[Agrega una breve descripción del cambio aquí]
+## Description
+[Provide a brief description of the changes introduced by this PR]
 
-## Contexto/Motivación
-[¿Por qué se hace este cambio? ¿Qué problema resuelve?]
+## Context / Motivation
+[Why is this change needed? What problem does it solve?]
 
-## Tipo de cambio
-- [ ] Fix (corrección de un error)
-- [ ] Feature (nueva característica)
-- [ ] Refactor/Chore (refactorización de código o tareas de mantenimiento)
-- [ ] Docs (actualización de documentación)
-- [ ] Breaking change (cambio que rompe retrocompatibilidad)
+## Type of Change
+- [ ] Fix (bug fix)
+- [ ] Feature (new user-facing functionality)
+- [ ] Refactor / Chore (code improvements, cleanup, or maintenance)
+- [ ] Docs (documentation update)
+- [ ] Breaking change (fix or feature that breaks backwards compatibility)
 
-## Alcance
-- Frontend Angular
+## Scope
+- Angular Frontend
 
-## Cómo probar
-1. [Paso 1]
-2. [Paso 2]
-3. [Paso 3]
+## How to Test
+1. [Step 1]
+2. [Step 2]
+3. [Step 3]
 
-## Screenshots/Evidencia
-[Si aplica, agrega capturas de pantalla o videos]
+## Screenshots / Evidence
+[If applicable, attach screenshots or video recordings]
 
-## Riesgos/Mitigación
-[¿Existe algún riesgo al desplegar esto? ¿Cómo se mitiga?]
+## Risks & Mitigation
+[Are there any risks associated with deploying this change? How are they mitigated?]
 
 ## Checklist
-- [ ] Lint OK (`npm run lint` y `npm run stylelint` pasan)
-- [ ] Build OK (`npm run build` pasa sin errores)
-- [ ] Tests OK (`npm run test` pasa al 100%)
-- [ ] Docs actualizados
-- [ ] No hay secrets o credenciales hardcodeadas
-- [ ] Accesibilidad revisada y OK
-- [ ] Los mensajes de commit siguen Conventional Commits
+- [ ] Lint OK (`npm run lint` and `npm run stylelint` pass)
+- [ ] Build OK (`npm run build` completes with zero errors)
+- [ ] Tests OK (`npm run test` passes 100%)
+- [ ] Documentation updated
+- [ ] No hardcoded secrets, tokens, or backend URLs
+- [ ] Accessibility reviewed and verified
+- [ ] Commit messages strictly adhere to Conventional Commits
+

@@ -36,5 +36,5 @@ jobs:
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
-              body: "❌ **El nombre de la rama es inválido.** Por favor revisa la convención de nombres para PRs a la rama objetivo."
+              body: "❌ **Invalid branch name.** Please adhere to the GitFlow branching naming conventions for pull requests."
             })
