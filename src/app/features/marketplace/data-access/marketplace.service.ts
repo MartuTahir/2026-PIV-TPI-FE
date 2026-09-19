@@ -1,42 +1,30 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { environment } from '../../../../environments/environment';
 import { Observable } from 'rxjs';
-import { CatalogItem, Auction, InventoryItem } from './marketplace.models';
 
+import { HttpGenericService } from '../../../core/http';
+
+/**
+ * Example data-access service for the Marketplace feature.
+ *
+ * This is intentionally a minimal scaffolding example. Replace the
+ * placeholder endpoint and add real typed models once the actual API
+ * contract for this feature is defined.
+ */
 @Injectable({ providedIn: 'root' })
 export class MarketplaceService {
-  private readonly http = inject(HttpClient);
-  private readonly apiUrl = environment.apiUrl;
+  private readonly httpService = inject(HttpGenericService);
 
-  getCatalog(courseId: string): Observable<CatalogItem[]> {
-    return this.http.get<CatalogItem[]>(
-      `${this.apiUrl}/api/v1/courses/${courseId}/marketplace/catalog`,
-    );
-  }
+  /**
+   * Example reactive query using httpResource. Replace '/v1/marketplace'
+   * with the real endpoint when it exists.
+   */
+  readonly items = this.httpService.resource<unknown[]>(() => '/v1/marketplace');
 
-  purchase(courseId: string, itemId: string): Observable<void> {
-    return this.http.post<void>(`${this.apiUrl}/api/v1/courses/${courseId}/marketplace/purchase`, {
-      itemId,
-    });
-  }
-
-  getAuctions(courseId: string): Observable<Auction[]> {
-    return this.http.get<Auction[]>(
-      `${this.apiUrl}/api/v1/courses/${courseId}/marketplace/auctions`,
-    );
-  }
-
-  placeBid(courseId: string, auctionId: string, amount: number): Observable<void> {
-    return this.http.post<void>(
-      `${this.apiUrl}/api/v1/courses/${courseId}/marketplace/auctions/${auctionId}/bid`,
-      { amount },
-    );
-  }
-
-  getInventory(courseId: string): Observable<InventoryItem[]> {
-    return this.http.get<InventoryItem[]>(
-      `${this.apiUrl}/api/v1/courses/${courseId}/marketplace/inventory`,
-    );
+  /**
+   * Example imperative mutation. Replace with the real endpoint/payload
+   * type once the API contract is defined.
+   */
+  exampleCreate(payload: unknown): Observable<unknown> {
+    return this.httpService.post('/v1/marketplace', payload);
   }
 }

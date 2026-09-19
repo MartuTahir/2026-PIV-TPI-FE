@@ -1,19 +1,30 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { environment } from '../../../../environments/environment';
 import { Observable } from 'rxjs';
-import { Survey, SurveyResponse } from './surveys.models';
 
+import { HttpGenericService } from '../../../core/http';
+
+/**
+ * Example data-access service for the Surveys feature.
+ *
+ * This is intentionally a minimal scaffolding example. Replace the
+ * placeholder endpoint and add real typed models once the actual API
+ * contract for this feature is defined.
+ */
 @Injectable({ providedIn: 'root' })
 export class SurveysService {
-  private readonly http = inject(HttpClient);
-  private readonly apiUrl = environment.apiUrl;
+  private readonly httpService = inject(HttpGenericService);
 
-  getPending(courseId: string): Observable<Survey[]> {
-    return this.http.get<Survey[]>(`${this.apiUrl}/api/v1/courses/${courseId}/surveys/pending`);
-  }
+  /**
+   * Example reactive query using httpResource. Replace '/v1/surveys'
+   * with the real endpoint when it exists.
+   */
+  readonly items = this.httpService.resource<unknown[]>(() => '/v1/surveys');
 
-  respond(surveyId: string, payload: SurveyResponse): Observable<void> {
-    return this.http.post<void>(`${this.apiUrl}/api/v1/surveys/${surveyId}/respond`, payload);
+  /**
+   * Example imperative mutation. Replace with the real endpoint/payload
+   * type once the API contract is defined.
+   */
+  exampleCreate(payload: unknown): Observable<unknown> {
+    return this.httpService.post('/v1/surveys', payload);
   }
 }

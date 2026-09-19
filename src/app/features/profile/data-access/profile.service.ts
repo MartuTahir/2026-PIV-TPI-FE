@@ -1,28 +1,30 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { environment } from '../../../../environments/environment';
-import { UserProfile } from './profile.models';
+
+import { HttpGenericService } from '../../../core/http';
 
 /**
- * Service for profile CRUD operations.
+ * Example data-access service for the Profile feature.
+ *
+ * This is intentionally a minimal scaffolding example. Replace the
+ * placeholder endpoint and add real typed models once the actual API
+ * contract for this feature is defined.
  */
 @Injectable({ providedIn: 'root' })
 export class ProfileService {
-  private readonly http = inject(HttpClient);
+  private readonly httpService = inject(HttpGenericService);
 
   /**
-   * Fetch the user's profile.
+   * Example reactive query using httpResource. Replace '/v1/profile'
+   * with the real endpoint when it exists.
    */
-  getProfile(): Observable<UserProfile> {
-    return this.http.get<UserProfile>(`${environment.apiUrl}/profile`);
-  }
+  readonly items = this.httpService.resource<unknown[]>(() => '/v1/profile');
 
   /**
-   * Update the user's profile.
-   * @param profile Data to update
+   * Example imperative mutation. Replace with the real endpoint/payload
+   * type once the API contract is defined.
    */
-  updateProfile(profile: Partial<UserProfile>): Observable<UserProfile> {
-    return this.http.patch<UserProfile>(`${environment.apiUrl}/profile`, profile);
+  exampleCreate(payload: unknown): Observable<unknown> {
+    return this.httpService.post('/v1/profile', payload);
   }
 }

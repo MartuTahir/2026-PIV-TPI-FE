@@ -1,49 +1,30 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { environment } from '../../../../environments/environment';
 import { Observable } from 'rxjs';
-import { Course, CreateCoursePayload } from './courses.models';
+
+import { HttpGenericService } from '../../../core/http';
 
 /**
- * Service to manage courses.
+ * Example data-access service for the Courses feature.
+ *
+ * This is intentionally a minimal scaffolding example. Replace the
+ * placeholder endpoint and add real typed models once the actual API
+ * contract for this feature is defined.
  */
 @Injectable({ providedIn: 'root' })
 export class CoursesService {
-  private readonly http = inject(HttpClient);
-  private readonly apiUrl = environment.apiUrl;
+  private readonly httpService = inject(HttpGenericService);
 
   /**
-   * Get all courses.
-   * @returns Observable of courses
+   * Example reactive query using httpResource. Replace '/v1/courses'
+   * with the real endpoint when it exists.
    */
-  getAll(): Observable<Course[]> {
-    return this.http.get<Course[]>(`${this.apiUrl}/api/v1/courses`);
-  }
+  readonly items = this.httpService.resource<unknown[]>(() => '/v1/courses');
 
   /**
-   * Get a course by its ID.
-   * @param id The course ID
-   * @returns Observable of the course
+   * Example imperative mutation. Replace with the real endpoint/payload
+   * type once the API contract is defined.
    */
-  getById(id: string): Observable<Course> {
-    return this.http.get<Course>(`${this.apiUrl}/api/v1/courses/${id}`);
-  }
-
-  /**
-   * Create a new course.
-   * @param payload The creation payload
-   * @returns Observable of the created course
-   */
-  create(payload: CreateCoursePayload): Observable<Course> {
-    return this.http.post<Course>(`${this.apiUrl}/api/v1/courses`, payload);
-  }
-
-  /**
-   * Archive a course.
-   * @param id The course ID
-   * @returns Observable of the archive action
-   */
-  archive(id: string): Observable<void> {
-    return this.http.post<void>(`${this.apiUrl}/api/v1/courses/${id}/archive`, {});
+  exampleCreate(payload: unknown): Observable<unknown> {
+    return this.httpService.post('/v1/courses', payload);
   }
 }

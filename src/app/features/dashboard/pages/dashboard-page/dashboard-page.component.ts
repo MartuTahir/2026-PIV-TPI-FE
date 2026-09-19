@@ -1,24 +1,86 @@
-import { Component, ChangeDetectionStrategy, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { DashboardOverview } from '../../data-access/dashboard.models';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { JsonPipe } from '@angular/common';
+
+import { TpiEmptyStateComponent } from '@2026-p4-fe/ui/empty-state';
+import { TpiErrorStateComponent } from '@2026-p4-fe/ui/error-state';
+import { TpiSpinnerComponent } from '@2026-p4-fe/ui/spinner';
+
+import { DashboardService } from '../../data-access/dashboard.service';
 
 @Component({
   selector: 'app-dashboard-page',
   standalone: true,
-  imports: [CommonModule],
+  imports: [JsonPipe, TpiEmptyStateComponent, TpiErrorStateComponent, TpiSpinnerComponent],
   template: `
-    <section>
-      <h2>My Dashboard</h2>
-      @if (overview()) {
-        <p>Active Courses: {{ overview()?.activeCourses }}</p>
+    <section class="placeholder-page">
+      <header>
+        <h2>My Dashboard</h2>
+        <p>Dashboard placeholder data. Replace this example once the real API contract exists.</p>
+      </header>
+
+      @if (itemsResource.isLoading()) {
+        <tpi-spinner message="Loading placeholder data..."></tpi-spinner>
+      } @else if (itemsResource.error()) {
+        <tpi-error-state
+          message="Unable to load the placeholder example for this feature."
+          retryLabel="Retry"
+          (retryClicked)="itemsResource.reload()"
+        ></tpi-error-state>
+      } @else if ((itemsResource.value()?.length ?? 0) === 0) {
+        <tpi-empty-state
+          title="No placeholder items available"
+          description="This scaffold is only here to demonstrate HttpGenericService usage until the real endpoint exists."
+          icon="🧪"
+        ></tpi-empty-state>
       } @else {
-        <p>Loading dashboard...</p>
+        <!-- Placeholder rendering until the real models for this feature are defined. -->
+        <ul class="items-list">
+          @for (item of itemsResource.value() ?? []; track $index) {
+            <li>
+              <pre class="item-card">{{ item | json }}</pre>
+            </li>
+          }
+        </ul>
       }
     </section>
   `,
-  styles: [':host { display: block; padding: 1.5rem; }'],
+  styles: [
+    `
+      :host {
+        display: block;
+        padding: 1.5rem;
+      }
+
+      .placeholder-page {
+        display: grid;
+        gap: 1rem;
+      }
+
+      .context {
+        margin: 0;
+        color: var(--tpi-text-secondary, #4b5563);
+      }
+
+      .items-list {
+        display: grid;
+        gap: 1rem;
+        padding: 0;
+        list-style: none;
+      }
+
+      .item-card {
+        margin: 0;
+        padding: 1rem;
+        border: 1px solid var(--tpi-border, #e5e7eb);
+        border-radius: var(--tpi-radius-md, 0.375rem);
+        background: var(--tpi-surface, #ffffff);
+        overflow-x: auto;
+      }
+    `,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardPageComponent {
-  readonly overview = signal<DashboardOverview | null>(null);
+  private readonly service = inject(DashboardService);
+  readonly itemsResource = this.service.items;
 }

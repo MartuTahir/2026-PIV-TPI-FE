@@ -1,24 +1,30 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { environment } from '../../../../environments/environment';
 import { Observable } from 'rxjs';
-import { ChatMessage } from './ai-tutor.models';
 
+import { HttpGenericService } from '../../../core/http';
+
+/**
+ * Example data-access service for the AI Tutor feature.
+ *
+ * This is intentionally a minimal scaffolding example. Replace the
+ * placeholder endpoint and add real typed models once the actual API
+ * contract for this feature is defined.
+ */
 @Injectable({ providedIn: 'root' })
 export class AiTutorService {
-  private readonly http = inject(HttpClient);
-  private readonly apiUrl = environment.apiUrl;
+  private readonly httpService = inject(HttpGenericService);
 
-  sendMessage(courseId: string, challengeId: string, message: string): Observable<ChatMessage> {
-    return this.http.post<ChatMessage>(
-      `${this.apiUrl}/api/v1/courses/${courseId}/challenges/${challengeId}/chat`,
-      { message },
-    );
-  }
+  /**
+   * Example reactive query using httpResource. Replace '/v1/ai-tutor'
+   * with the real endpoint when it exists.
+   */
+  readonly items = this.httpService.resource<unknown[]>(() => '/v1/ai-tutor');
 
-  getHistory(courseId: string, challengeId: string): Observable<ChatMessage[]> {
-    return this.http.get<ChatMessage[]>(
-      `${this.apiUrl}/api/v1/courses/${courseId}/challenges/${challengeId}/chat/history`,
-    );
+  /**
+   * Example imperative mutation. Replace with the real endpoint/payload
+   * type once the API contract is defined.
+   */
+  exampleCreate(payload: unknown): Observable<unknown> {
+    return this.httpService.post('/v1/ai-tutor', payload);
   }
 }

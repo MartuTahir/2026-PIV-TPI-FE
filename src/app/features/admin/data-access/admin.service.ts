@@ -1,23 +1,30 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { environment } from '../../../../environments/environment';
 import { Observable } from 'rxjs';
-import { GlobalParameter, LlmProvider } from './admin.models';
 
+import { HttpGenericService } from '../../../core/http';
+
+/**
+ * Example data-access service for the Admin feature.
+ *
+ * This is intentionally a minimal scaffolding example. Replace the
+ * placeholder endpoint and add real typed models once the actual API
+ * contract for this feature is defined.
+ */
 @Injectable({ providedIn: 'root' })
 export class AdminService {
-  private readonly http = inject(HttpClient);
-  private readonly apiUrl = environment.apiUrl;
+  private readonly httpService = inject(HttpGenericService);
 
-  getParameters(): Observable<GlobalParameter[]> {
-    return this.http.get<GlobalParameter[]>(`${this.apiUrl}/api/v1/admin/parameters`);
-  }
+  /**
+   * Example reactive query using httpResource. Replace '/v1/admin'
+   * with the real endpoint when it exists.
+   */
+  readonly items = this.httpService.resource<unknown[]>(() => '/v1/admin');
 
-  updateParameter(key: string, value: string): Observable<void> {
-    return this.http.put<void>(`${this.apiUrl}/api/v1/admin/parameters/${key}`, { value });
-  }
-
-  getLlmProviders(): Observable<LlmProvider[]> {
-    return this.http.get<LlmProvider[]>(`${this.apiUrl}/api/v1/admin/llm-providers`);
+  /**
+   * Example imperative mutation. Replace with the real endpoint/payload
+   * type once the API contract is defined.
+   */
+  exampleCreate(payload: unknown): Observable<unknown> {
+    return this.httpService.post('/v1/admin', payload);
   }
 }

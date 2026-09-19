@@ -1,29 +1,92 @@
-import { Component, ChangeDetectionStrategy, signal, input } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { ChatMessage } from '../../data-access/chat.models';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { JsonPipe } from '@angular/common';
+
+import { TpiEmptyStateComponent } from '@2026-p4-fe/ui/empty-state';
+import { TpiErrorStateComponent } from '@2026-p4-fe/ui/error-state';
+import { TpiSpinnerComponent } from '@2026-p4-fe/ui/spinner';
+
+import { ChatService } from '../../data-access/chat.service';
 
 @Component({
   selector: 'app-channel-page',
   standalone: true,
-  imports: [CommonModule],
+  imports: [JsonPipe, TpiEmptyStateComponent, TpiErrorStateComponent, TpiSpinnerComponent],
   template: `
-    <section>
-      <h2>Channel Chat</h2>
-      @if (messages().length === 0) {
-        <p>No messages in this channel.</p>
+    <section class="placeholder-page">
+      <header>
+        <h2>Channel Chat</h2>
+        <p>Chat placeholder data. Replace this example once the real API contract exists.</p>
+      </header>
+
+      @if (channelId(); as currentContext) {
+        <p class="context">Channel context: {{ currentContext }}</p>
+      }
+
+      @if (itemsResource.isLoading()) {
+        <tpi-spinner message="Loading placeholder data..."></tpi-spinner>
+      } @else if (itemsResource.error()) {
+        <tpi-error-state
+          message="Unable to load the placeholder example for this feature."
+          retryLabel="Retry"
+          (retryClicked)="itemsResource.reload()"
+        ></tpi-error-state>
+      } @else if ((itemsResource.value()?.length ?? 0) === 0) {
+        <tpi-empty-state
+          title="No placeholder items available"
+          description="This scaffold is only here to demonstrate HttpGenericService usage until the real endpoint exists."
+          icon="🧪"
+        ></tpi-empty-state>
       } @else {
-        <ul>
-          @for (m of messages(); track m.id) {
-            <li>{{ m.content }}</li>
+        <!-- Placeholder rendering until the real models for this feature are defined. -->
+        <ul class="items-list">
+          @for (item of itemsResource.value() ?? []; track $index) {
+            <li>
+              <pre class="item-card">{{ item | json }}</pre>
+            </li>
           }
         </ul>
       }
     </section>
   `,
-  styles: [':host { display: block; padding: 1.5rem; }'],
+  styles: [
+    `
+      :host {
+        display: block;
+        padding: 1.5rem;
+      }
+
+      .placeholder-page {
+        display: grid;
+        gap: 1rem;
+      }
+
+      .context {
+        margin: 0;
+        color: var(--tpi-text-secondary, #4b5563);
+      }
+
+      .items-list {
+        display: grid;
+        gap: 1rem;
+        padding: 0;
+        list-style: none;
+      }
+
+      .item-card {
+        margin: 0;
+        padding: 1rem;
+        border: 1px solid var(--tpi-border, #e5e7eb);
+        border-radius: var(--tpi-radius-md, 0.375rem);
+        background: var(--tpi-surface, #ffffff);
+        overflow-x: auto;
+      }
+    `,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChannelPageComponent {
+  private readonly service = inject(ChatService);
+
   readonly channelId = input<string>();
-  readonly messages = signal<ChatMessage[]>([]);
+  readonly itemsResource = this.service.items;
 }

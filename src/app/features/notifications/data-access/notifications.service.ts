@@ -1,19 +1,30 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { environment } from '../../../../environments/environment';
 import { Observable } from 'rxjs';
-import { Notification } from './notifications.models';
 
+import { HttpGenericService } from '../../../core/http';
+
+/**
+ * Example data-access service for the Notifications feature.
+ *
+ * This is intentionally a minimal scaffolding example. Replace the
+ * placeholder endpoint and add real typed models once the actual API
+ * contract for this feature is defined.
+ */
 @Injectable({ providedIn: 'root' })
 export class NotificationsService {
-  private readonly http = inject(HttpClient);
-  private readonly apiUrl = environment.apiUrl;
+  private readonly httpService = inject(HttpGenericService);
 
-  getAll(): Observable<Notification[]> {
-    return this.http.get<Notification[]>(`${this.apiUrl}/api/v1/notifications`);
-  }
+  /**
+   * Example reactive query using httpResource. Replace '/v1/notifications'
+   * with the real endpoint when it exists.
+   */
+  readonly items = this.httpService.resource<unknown[]>(() => '/v1/notifications');
 
-  markAsRead(id: string): Observable<void> {
-    return this.http.post<void>(`${this.apiUrl}/api/v1/notifications/${id}/read`, {});
+  /**
+   * Example imperative mutation. Replace with the real endpoint/payload
+   * type once the API contract is defined.
+   */
+  exampleCreate(payload: unknown): Observable<unknown> {
+    return this.httpService.post('/v1/notifications', payload);
   }
 }

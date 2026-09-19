@@ -1,35 +1,30 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { environment } from '../../../../environments/environment';
+
+import { HttpGenericService } from '../../../core/http';
 
 /**
- * Service to manage onboarding operations.
+ * Example data-access service for the Onboarding feature.
+ *
+ * This is intentionally a minimal scaffolding example. Replace the
+ * placeholder endpoint and add real typed models once the actual API
+ * contract for this feature is defined.
  */
 @Injectable({ providedIn: 'root' })
 export class OnboardingService {
-  private readonly http = inject(HttpClient);
+  private readonly httpService = inject(HttpGenericService);
 
   /**
-   * Link a user's GitHub account.
-   * @param username The GitHub username
+   * Example reactive query using httpResource. Replace '/v1/onboarding'
+   * with the real endpoint when it exists.
    */
-  linkGithub(username: string): Observable<void> {
-    return this.http.post<void>(`${environment.apiUrl}/onboarding/github`, { username });
-  }
+  readonly items = this.httpService.resource<unknown[]>(() => '/v1/onboarding');
 
   /**
-   * Save the selected avatar.
-   * @param avatarId The avatar identifier
+   * Example imperative mutation. Replace with the real endpoint/payload
+   * type once the API contract is defined.
    */
-  saveAvatar(avatarId: string): Observable<void> {
-    return this.http.post<void>(`${environment.apiUrl}/onboarding/avatar`, { avatarId });
-  }
-
-  /**
-   * Mark the onboarding tour as completed.
-   */
-  completeTour(): Observable<void> {
-    return this.http.post<void>(`${environment.apiUrl}/onboarding/complete`, {});
+  exampleCreate(payload: unknown): Observable<unknown> {
+    return this.httpService.post('/v1/onboarding', payload);
   }
 }
