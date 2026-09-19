@@ -49,32 +49,64 @@ import { AuthService } from '../../../../core/auth/auth.service';
         max-width: 400px;
         margin: 4rem auto;
         padding: 2rem;
-        border: 1px solid #ddd;
+        background: var(--tpi-surface, #fff);
+        color: var(--tpi-text, #16130f);
+        border: 1px solid var(--tpi-border, #ddd);
         border-radius: 8px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.15);
+      }
+      .login-container h2 {
+        color: var(--tpi-text, inherit);
+        margin-bottom: 1.5rem;
       }
       .form-group {
         margin-bottom: 1rem;
         display: flex;
         flex-direction: column;
       }
+      label {
+        color: var(--tpi-text, inherit);
+        font-weight: 500;
+        font-size: 0.875rem;
+      }
       input {
-        padding: 0.5rem;
+        padding: 0.6rem;
         margin-top: 0.25rem;
+        background: var(--tpi-bg, #fff);
+        color: var(--tpi-text, inherit);
+        border: 1px solid var(--tpi-border, #ccc);
+        border-radius: 4px;
+      }
+      input:focus {
+        outline: 2px solid var(--tpi-primary, #00fff7);
+        border-color: transparent;
       }
       button {
-        padding: 0.5rem 1rem;
-        background: #0056b3;
+        width: 100%;
+        padding: 0.75rem 1rem;
+        background: var(--tpi-primary, #0056b3);
         color: white;
         border: none;
         border-radius: 4px;
         cursor: pointer;
+        font-weight: 600;
+        margin-top: 1rem;
       }
       button:disabled {
-        background: #ccc;
+        opacity: 0.6;
+        cursor: not-allowed;
       }
       .error-banner {
-        color: red;
+        color: var(--tpi-danger, #ff4d4f);
         margin-bottom: 1rem;
+        font-size: 0.875rem;
+      }
+      p {
+        color: var(--tpi-text-secondary, #666);
+        margin-top: 1rem;
+      }
+      a {
+        color: var(--tpi-primary, #0056b3);
       }
     `,
   ],

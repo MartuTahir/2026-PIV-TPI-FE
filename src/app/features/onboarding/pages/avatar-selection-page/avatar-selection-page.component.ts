@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { GenericButton } from '@2026-p4-fe/ui';
 
 /**
  * Avatar selection page in the onboarding flow.
@@ -7,6 +8,7 @@ import { Router } from '@angular/router';
 @Component({
   selector: 'app-avatar-selection-page',
   standalone: true,
+  imports: [GenericButton],
   template: `
     <div class="onboarding-step">
       <h2>Select Your Avatar</h2>
@@ -25,9 +27,14 @@ import { Router } from '@angular/router';
       </div>
 
       <div class="actions">
-        <button class="primary-btn" (click)="continue()" [disabled]="!selectedAvatar()">
+        <generic-button
+          variant="cyan"
+          size="md"
+          [disabled]="!selectedAvatar()"
+          (click)="continue()"
+        >
           Continue
-        </button>
+        </generic-button>
       </div>
     </div>
   `,
@@ -37,9 +44,18 @@ import { Router } from '@angular/router';
         max-width: 500px;
         margin: 3rem auto;
         padding: 2rem;
-        background: white;
+        background: var(--tpi-surface, #fff);
+        color: var(--tpi-text, #16130f);
+        border: 1px solid var(--tpi-border, #ddd);
         border-radius: 8px;
-        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.15);
+      }
+      h2 {
+        color: var(--tpi-text, inherit);
+        margin-bottom: 0.5rem;
+      }
+      p {
+        color: var(--tpi-text-secondary, #666);
       }
       .avatar-grid {
         display: grid;
@@ -49,7 +65,8 @@ import { Router } from '@angular/router';
       }
       .avatar-btn {
         font-size: 2rem;
-        background: #f0f0f0;
+        background: var(--tpi-surface-alt, #f0f0f0);
+        color: var(--tpi-text, inherit);
         border: 2px solid transparent;
         border-radius: 50%;
         padding: 1rem;
@@ -57,27 +74,16 @@ import { Router } from '@angular/router';
         transition: all 0.2s;
       }
       .avatar-btn:hover {
-        background: #e0e0e0;
+        background: var(--tpi-border, #e0e0e0);
       }
       .avatar-btn.selected {
-        border-color: #0056b3;
-        background: #e6f0ff;
+        border-color: var(--tpi-primary, #00fff7);
+        background: var(--tpi-surface, #e6f0ff);
+        box-shadow: 0 0 8px var(--tpi-primary, #00fff7);
       }
       .actions {
         display: flex;
         justify-content: flex-end;
-      }
-      .primary-btn {
-        padding: 0.75rem 1.5rem;
-        background: #0056b3;
-        color: white;
-        border: none;
-        border-radius: 4px;
-        cursor: pointer;
-      }
-      .primary-btn:disabled {
-        background: #ccc;
-        cursor: not-allowed;
       }
     `,
   ],

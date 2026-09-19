@@ -1,14 +1,14 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { JsonPipe } from '@angular/common';
 
-import { GenericEmptyState, GenericErrorState, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { ChallengesService } from '../../data-access/challenges.service';
 
 @Component({
   selector: 'app-challenge-detail-page',
   standalone: true,
-  imports: [JsonPipe, GenericEmptyState, GenericErrorState, GenericSpinner],
+  imports: [JsonPipe, GenericEmptyState, GenericCallout, GenericButton, GenericSpinner],
   template: `
     <section class="placeholder-page">
       <header>
@@ -21,18 +21,18 @@ import { ChallengesService } from '../../data-access/challenges.service';
       }
 
       @if (itemsResource.isLoading()) {
-        <generic-spinner message="Loading placeholder data..." />
+        <generic-spinner label="Loading placeholder data..." />
       } @else if (itemsResource.error()) {
-        <generic-error-state
-          message="Unable to load the placeholder example for this feature."
-          retryLabel="Retry"
-          (retry)="itemsResource.reload()"
-        />
+        <generic-callout tone="red" title="Error">
+          <p>Unable to load the placeholder example for this feature.</p>
+          <generic-button variant="ghost" size="sm" (click)="itemsResource.reload()">
+            Retry
+          </generic-button>
+        </generic-callout>
       } @else if ((itemsResource.value()?.length ?? 0) === 0) {
         <generic-empty-state
           title="No placeholder items available"
           description="This scaffold is only here to demonstrate HttpGenericService usage until the real endpoint exists."
-          icon="folder"
         />
       } @else {
         <!-- Placeholder rendering until the real models for this feature are defined. -->

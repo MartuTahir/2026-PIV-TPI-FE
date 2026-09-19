@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router } from '@angular/router';
+import { GenericButton } from '@2026-p4-fe/ui';
 
 /**
  * Guided tour wrapper page for new users.
@@ -7,6 +8,7 @@ import { Router } from '@angular/router';
 @Component({
   selector: 'app-guided-tour-page',
   standalone: true,
+  imports: [GenericButton],
   template: `
     <div class="tour-container">
       <h2>Welcome to the Platform!</h2>
@@ -18,7 +20,7 @@ import { Router } from '@angular/router';
       </div>
 
       <div class="actions">
-        <button (click)="finishTour()">Finish Tour</button>
+        <generic-button variant="cyan" size="md" (click)="finishTour()">Finish Tour</generic-button>
       </div>
     </div>
   `,
@@ -29,23 +31,26 @@ import { Router } from '@angular/router';
         margin: 3rem auto;
         padding: 2rem;
         text-align: center;
+        color: var(--tpi-text, inherit);
+      }
+      h2 {
+        color: var(--tpi-text, inherit);
+      }
+      p {
+        color: var(--tpi-text-secondary, #666);
       }
       .tour-card {
-        background: white;
-        border: 1px solid #ddd;
+        background: var(--tpi-surface, #fff);
+        color: var(--tpi-text, #16130f);
+        border: 1px solid var(--tpi-border, #ddd);
         padding: 2rem;
         border-radius: 8px;
         margin: 2rem 0;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
       }
-      button {
-        padding: 0.75rem 2rem;
-        background: #0056b3;
-        color: white;
-        border: none;
-        border-radius: 4px;
-        cursor: pointer;
-        font-weight: bold;
+      .tour-card h3 {
+        color: var(--tpi-text, inherit);
+        margin-bottom: 0.5rem;
       }
     `,
   ],

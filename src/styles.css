@@ -15,4 +15,23 @@ body {
   color: var(--tpi-text, #1a1a2e);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  color: var(--tpi-text);
+}
+
+input,
+textarea,
+select {
+  font-family: inherit;
+  color: var(--tpi-text);
+  background-color: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
 }

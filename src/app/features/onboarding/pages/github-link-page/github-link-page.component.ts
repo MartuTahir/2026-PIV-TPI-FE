@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { GenericButton } from '@2026-p4-fe/ui';
 
 /**
  * Page component to link the user's GitHub account during onboarding.
@@ -8,7 +9,7 @@ import { Router } from '@angular/router';
 @Component({
   selector: 'app-github-link-page',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, GenericButton],
   template: `
     <div class="onboarding-step">
       <h2>Link your GitHub Account</h2>
@@ -29,7 +30,14 @@ import { Router } from '@angular/router';
       }
 
       <div class="actions">
-        <button (click)="submit()" [disabled]="!isValid() || isLoading()">Continue</button>
+        <generic-button
+          variant="cyan"
+          size="md"
+          [disabled]="!isValid() || isLoading()"
+          (click)="submit()"
+        >
+          Continue
+        </generic-button>
       </div>
     </div>
   `,
@@ -39,9 +47,18 @@ import { Router } from '@angular/router';
         max-width: 500px;
         margin: 3rem auto;
         padding: 2rem;
-        background: white;
+        background: var(--tpi-surface, #fff);
+        color: var(--tpi-text, #16130f);
+        border: 1px solid var(--tpi-border, #ddd);
         border-radius: 8px;
-        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.15);
+      }
+      h2 {
+        color: var(--tpi-text, inherit);
+        margin-bottom: 0.5rem;
+      }
+      p {
+        color: var(--tpi-text-secondary, #666);
       }
       .input-group {
         margin: 1.5rem 0;
@@ -49,31 +66,30 @@ import { Router } from '@angular/router';
         flex-direction: column;
         gap: 0.5rem;
       }
+      label {
+        color: var(--tpi-text, inherit);
+        font-weight: 500;
+      }
       input {
         padding: 0.75rem;
-        border: 1px solid #ccc;
+        background: var(--tpi-bg, #fff);
+        color: var(--tpi-text, inherit);
+        border: 1px solid var(--tpi-border, #ccc);
         border-radius: 4px;
+        font-size: 1rem;
+      }
+      input:focus {
+        outline: 2px solid var(--tpi-primary, #00fff7);
+        border-color: transparent;
       }
       .error {
-        color: red;
+        color: var(--tpi-danger, #ff4d4f);
         font-size: 0.875rem;
       }
       .actions {
         display: flex;
         justify-content: flex-end;
         margin-top: 2rem;
-      }
-      button {
-        padding: 0.75rem 1.5rem;
-        background: #2ea043;
-        color: white;
-        border: none;
-        border-radius: 4px;
-        cursor: pointer;
-      }
-      button:disabled {
-        background: #94d3a2;
-        cursor: not-allowed;
       }
     `,
   ],
