@@ -16,9 +16,18 @@ import { RouterLink } from '@angular/router';
       <a routerLink="/login">Return to Login</a>
     </div>
   `,
-  styles: [`
-    .verify-container { max-width: 500px; margin: 4rem auto; text-align: center; padding: 2rem; border: 1px solid #ddd; border-radius: 8px; }
-  `],
-  changeDetection: ChangeDetectionStrategy.OnPush
+  styles: [
+    `
+      .verify-container {
+        max-width: 500px;
+        margin: 4rem auto;
+        text-align: center;
+        padding: 2rem;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+      }
+    `,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VerifyEmailPageComponent {}

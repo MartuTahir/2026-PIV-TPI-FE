@@ -9,10 +9,17 @@ Este proyecto implementa la plataforma web de aprendizaje gamificado, estructura
 ## 🏛️ Filosofía y Arquitectura
 
 El proyecto está diseñado como un **esqueleto arquitectónico (scaffolding)** para que los equipos de alumnos desarrollen la solución funcional durante el ciclo lectivo:
+
 1. **Vertical Slices (`src/app/features/`)**: Cada dominio del PRD tiene su carpeta autocontenida con páginas inteligentes (`pages/`), componentes presentacionales (`ui/`), contratos y servicios (`data-access/`), y sus propias rutas hijas lazy-loaded (`*.routes.ts`).
-2. **Core Singleton (`src/app/core/`)**: Infraestructura transversal que se carga una sola vez en la raíz: interceptores funcionales HTTP (`auth`, `logging`, `case-converter`), manejo global de errores (`global-error-handler`) y logger centralizado (`LoggerService`).
-3. **Librería de Componentes ([`@2026-p4-fe/ui`](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT))**: Los componentes visuales genéricos (botones, modales, spinners, tablas, badges, tokens de diseño) no se duplican; se consumen desde la librería empaquetada.
-4. **Zoneless & Signals**: No se utiliza `zone.js` ni `BehaviorSubject` para la UI. El estado reactivo y la detección de cambios se gobiernan exclusivamente mediante Angular Signals (`signal()`, `computed()`, `linkedSignal()`, `input()`, `output()`) y `ChangeDetectionStrategy.OnPush`.
+2. **Core Singleton (`src/app/core/`)**: Infraestructura transversal que se carga una sola vez en la raíz:
+   - **HTTP Genérico (`http/`)**: `HttpGenericService` centralizado para peticiones a los microservicios.
+   - **Contratos de API (`models/`)**: `ApiResponse<T>`, `PaginatedResponse<T>`, `PaginationMeta` y `ApiErrorResponse` compartidos.
+   - **Interceptores funcionales**: `auth`, `logging`, `case-converter`.
+   - **Manejo de errores y logging**: `global-error-handler` y `LoggerService` sanitizado.
+3. **Librería de Componentes ([`@2026-p4-fe/ui`](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT))**: Es estrictamente una librería visual/presentacional (botones, modales, spinners, tablas, badges, tokens CSS). **No contiene contratos de backend ni lógica de negocio**.
+4. **Zoneless, Signals & `httpResource`**:
+   - Para **lecturas/consultas (Queries)**: Se utiliza **`httpResource`** de Angular 22. Devuelve un recurso reactivo basado en Signals (`.value()`, `.isLoading()`, `.error()`, `.status()`, `.reload()`) que re-consulta automáticamente cuando cambian los signals asociados, eliminando suscripciones manuales y pipes `async`.
+   - Para **mutaciones (Commands: POST, PUT, DELETE)**: Se utiliza `HttpGenericService` con llamadas imperativas activadas por eventos de usuario (ej. envío de formularios).
 5. **AI-First Ready**: Incluye `CLAUDE.md` y `AGENTS.md` con guardrails estrictos para programar con asistentes de IA (Claude, Gemini, Cursor, Copilot) garantizando que no generen código de versiones obsoletas de Angular.
 
 ---
@@ -33,8 +40,10 @@ El proyecto está diseñado como un **esqueleto arquitectónico (scaffolding)** 
 │   │   ├── core/                        # Servicios singleton e interceptores
 │   │   │   ├── auth/                    # AuthService, AuthGuard
 │   │   │   ├── error-handling/          # GlobalErrorHandler
+│   │   │   ├── http/                    # HttpGenericService con soporte httpResource
 │   │   │   ├── interceptors/            # auth, case-converter, logging
-│   │   │   └── logger/                  # LoggerService sanitizado
+│   │   │   ├── logger/                  # LoggerService sanitizado
+│   │   │   └── models/                  # ApiResponse<T>, PaginatedResponse<T>
 │   │   │
 │   │   ├── features/                    # 12 Dominios del PRD (Vertical Slices)
 │   │   │   ├── admin/                   # G12: Backoffice, parámetros PAR, proveedores LLM
@@ -83,32 +92,39 @@ El proyecto está diseñado como un **esqueleto arquitectónico (scaffolding)** 
 ## 🚀 Inicio Rápido (Desarrollo Local)
 
 ### 1. Prerrequisitos
+
 - **Node.js**: `v22.x` o `v24.15.0+` (LTS recomendado).
 - **NPM**: `v10+` o `v11+`.
 - Acceso a GitHub Packages para instalar `@2026-p4-fe/ui` (como miembro de la organización).
 
 ### 2. Configuración de Acceso a `@2026-p4-fe/ui` e Instalación
+
 La librería de componentes es privada y accesible exclusivamente para miembros de la organización **2026-P4-FE**.
 
 Para configurar el acceso en tu máquina e instalar todo en **un solo paso**, ejecutá:
+
 ```bash
 npm run auth
 ```
 
 > 💡 **¿Qué hace este script?**
+>
 > 1. Detecta si tenés **GitHub CLI (`gh`)** autenticado y extrae tu token con permiso de paquetes. Si no tenés `gh`, te guía para ingresar un Personal Access Token (Classic) con permiso `read:packages`.
 > 2. Configura tu `npm` global (`~/.npmrc`) de forma permanente.
 > 3. Ejecuta `npm install` descargando `@2026-p4-fe/ui` y todas las dependencias del proyecto.
-> 
-> *A partir de ese momento, cualquier `npm install` o `npm update` funcionará directo en tu terminal o IDE sin volver a pedir autenticación.*
+>
+> _A partir de ese momento, cualquier `npm install` o `npm update` funcionará directo en tu terminal o IDE sin volver a pedir autenticación._
 
 ### 3. Conexión a tu Microservicio Local (Sin API Gateway)
+
 En este proyecto **no hay BFF**. Para desarrollar tu feature:
+
 1. Abrí `proxy.conf.json`.
 2. Buscá la ruta de tu grupo (ej: `/api/v1/bank` para Tema 08) y poné el puerto donde levantaste tu microservicio (ej: `http://localhost:8080`).
 3. Consultá la guía completa en [`PROXY.md`](./PROXY.md).
 
 ### 4. Ejecución del Servidor de Desarrollo
+
 ```bash
 # Levanta el frontend en http://localhost:4200 con proxy dinámico
 npm run dev
@@ -150,6 +166,7 @@ npm run build:prod
 El repositorio cuenta con validación automatizada mediante GitHub Actions (`branching-name-check.yml`):
 
 ### Convención de Ramas
+
 - **Ramas base**:
   - `main`: Código en producción, versión estable, releases oficiales taggeadas (`vX.Y.Z`).
   - `develop`: Rama de integración activa del equipo.
@@ -161,7 +178,9 @@ El repositorio cuenta con validación automatizada mediante GitHub Actions (`bra
   - `hotfix/<descripcion>` (ej: `hotfix/login-csrf-cookie`)
 
 ### Convención de Commits (Conventional Commits)
+
 Los mensajes de commit deben redactarse en inglés y seguir el estándar:
+
 ```text
 feat: add student ranking table with P90/P10 indicators
 fix: correct XP calculation overflow on bonus modifier
@@ -176,7 +195,7 @@ chore: bump @2026-p4-fe/ui to 0.2.0
 ## ⚠️ Regla de Oro: Prohibido Hardcodear APIs
 
 > **FALTA GRAVE**: Cualquier Pull Request que contenga URLs absolutas o hardcodeadas (ej. `http://localhost:3000`, `http://192.168.1.50/api`, `https://api.miapp.com`) será **RECHAZADO DE INMEDIATO**.
-> 
+>
 > Todas las llamadas HTTP deben utilizar `environment.apiUrl` (`/api`), que es resuelto localmente por `proxy.conf.json` (hacia tu propio microservicio o hacia el API Gateway) y en producción mediante el reverse proxy Nginx.
 
 ---
@@ -184,5 +203,6 @@ chore: bump @2026-p4-fe/ui to 0.2.0
 ## 🤖 Guías para Agentes de Inteligencia Artificial
 
 Si trabajás con Claude, Gemini, Cursor o Copilot, referenciá siempre los archivos:
+
 - [`CLAUDE.md`](./CLAUDE.md): Resumen ejecutivo de comandos, arquitectura y directivas rápidas.
 - [`AGENTS.md`](./AGENTS.md): Reglas canónicas prohibidas y obligatorias de Angular 22+.

@@ -1,11 +1,11 @@
 export enum ItemType {
   LIFE = 'LIFE',
-  EQUIPMENT = 'EQUIPMENT'
+  EQUIPMENT = 'EQUIPMENT',
 }
 
 export enum AuctionStatus {
   ACTIVE = 'ACTIVE',
-  CLOSED = 'CLOSED'
+  CLOSED = 'CLOSED',
 }
 
 export interface CatalogItem {

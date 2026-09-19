@@ -1,5 +1,6 @@
-import { Component, ChangeDetectionStrategy, inject, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { GlobalParameter } from '../../data-access/admin.models';
 
 @Component({
   selector: 'app-parameters-page',
@@ -20,8 +21,8 @@ import { CommonModule } from '@angular/common';
     </section>
   `,
   styles: [':host { display: block; padding: 1.5rem; }'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ParametersPageComponent {
-  parameters = signal<any[]>([]);
+  readonly parameters = signal<GlobalParameter[]>([]);
 }

@@ -1,5 +1,6 @@
-import { Component, ChangeDetectionStrategy, inject, signal, input } from '@angular/core';
+import { Component, ChangeDetectionStrategy, signal, input } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Challenge } from '../../data-access/challenges.models';
 
 @Component({
   selector: 'app-challenge-detail-page',
@@ -15,9 +16,9 @@ import { CommonModule } from '@angular/common';
     </section>
   `,
   styles: [':host { display: block; padding: 1.5rem; }'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeDetailPageComponent {
-  challengeId = input<string>();
-  challenge = signal<any>(null);
+  readonly challengeId = input<string>();
+  readonly challenge = signal<Challenge | null>(null);
 }

@@ -4,5 +4,5 @@ import { SurveyRespondPageComponent } from './pages/survey-respond-page/survey-r
 
 export const SURVEYS_ROUTES: Routes = [
   { path: '', component: SurveyListPageComponent },
-  { path: ':surveyId', component: SurveyRespondPageComponent }
+  { path: ':surveyId', component: SurveyRespondPageComponent },
 ];

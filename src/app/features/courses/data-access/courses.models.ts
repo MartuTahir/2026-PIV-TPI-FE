@@ -4,7 +4,7 @@
 export enum CourseStatus {
   DRAFT = 'DRAFT',
   ACTIVE = 'ACTIVE',
-  ARCHIVED = 'ARCHIVED'
+  ARCHIVED = 'ARCHIVED',
 }
 
 /**
@@ -26,9 +26,18 @@ export interface CreateCoursePayload {
 }
 
 /**
+ * Student in a roster.
+ */
+export interface RosterStudent {
+  id: string;
+  name: string;
+  email: string;
+}
+
+/**
  * Student roster domain model.
  */
 export interface StudentRoster {
   courseId: string;
-  students: any[];
+  students: RosterStudent[];
 }

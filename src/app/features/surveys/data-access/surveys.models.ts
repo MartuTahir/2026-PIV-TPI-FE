@@ -1,6 +1,6 @@
 export enum SurveyType {
   COURSE = 'COURSE',
-  PLATFORM = 'PLATFORM'
+  PLATFORM = 'PLATFORM',
 }
 
 export interface Survey {

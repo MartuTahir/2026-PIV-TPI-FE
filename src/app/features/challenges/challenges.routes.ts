@@ -9,5 +9,5 @@ import { ChallengeSolvePageComponent } from './pages/challenge-solve-page/challe
 export const CHALLENGES_ROUTES: Routes = [
   { path: '', component: ChallengeListPageComponent },
   { path: ':challengeId', component: ChallengeDetailPageComponent },
-  { path: ':challengeId/submit', component: ChallengeSolvePageComponent }
+  { path: ':challengeId/submit', component: ChallengeSolvePageComponent },
 ];

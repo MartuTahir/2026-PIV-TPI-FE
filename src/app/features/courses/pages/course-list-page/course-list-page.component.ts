@@ -24,18 +24,23 @@ import { Course } from '../../data-access/courses.models';
       }
     </section>
   `,
-  styles: [`
-    :host { display: block; padding: 1.5rem; }
-  `],
-  changeDetection: ChangeDetectionStrategy.OnPush
+  styles: [
+    `
+      :host {
+        display: block;
+        padding: 1.5rem;
+      }
+    `,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseListPageComponent implements OnInit {
   private readonly coursesService = inject(CoursesService);
-  
-  /** Signal holding the list of courses. */
-  courses = signal<Course[]>([]);
 
-  ngOnInit() {
+  /** Signal holding the list of courses. */
+  readonly courses = signal<Course[]>([]);
+
+  ngOnInit(): void {
     this.coursesService.getAll().subscribe(data => this.courses.set(data));
   }
 }

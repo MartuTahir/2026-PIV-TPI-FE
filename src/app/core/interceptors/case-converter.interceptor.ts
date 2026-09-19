@@ -24,6 +24,6 @@ export const caseConverterInterceptor: HttpInterceptorFn = (req, next) => {
         });
       }
       return event;
-    })
+    }),
   );
 };

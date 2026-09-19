@@ -8,10 +8,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   // Only add withCredentials to API requests
   if (req.url.startsWith(environment.apiUrl)) {
     const authReq = req.clone({
-      withCredentials: true
+      withCredentials: true,
     });
     return next(authReq);
   }
-  
+
   return next(req);
 };

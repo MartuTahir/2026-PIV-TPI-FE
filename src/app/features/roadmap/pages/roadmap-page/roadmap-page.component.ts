@@ -1,5 +1,6 @@
-import { Component, ChangeDetectionStrategy, inject, signal, input } from '@angular/core';
+import { Component, ChangeDetectionStrategy, signal, input } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Roadmap } from '../../data-access/roadmap.models';
 
 @Component({
   selector: 'app-roadmap-page',
@@ -16,9 +17,9 @@ import { CommonModule } from '@angular/common';
     </section>
   `,
   styles: [':host { display: block; padding: 1.5rem; }'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RoadmapPageComponent {
-  courseId = input<string>();
-  roadmap = signal<any>(null);
+  readonly courseId = input<string>();
+  readonly roadmap = signal<Roadmap | null>(null);
 }

@@ -53,14 +53,14 @@ async function promptToken() {
     output: process.stdout,
   });
 
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     console.log('ℹ️ To generate your Personal Access Token (Classic):');
     console.log('   1. Navigate to: https://github.com/settings/tokens/new');
     console.log('   2. Note: "TPI 2026 Packages"');
     console.log('   3. Select the permission scope: [x] read:packages');
     console.log('   4. Click "Generate token" and copy it.\n');
 
-    rl.question('👉 Paste your GitHub token (ghp_...): ', (token) => {
+    rl.question('👉 Paste your GitHub token (ghp_...): ', token => {
       rl.close();
       resolve(token.trim());
     });
@@ -102,7 +102,9 @@ async function main() {
     console.log('\n🎉 Installation completed successfully! Your environment is ready.');
   } catch {
     console.log('\n⚠️ If you encountered a 403 or 401 error:');
-    console.log('   1. Verify that your account is a member of the "2026-P4-FE" organization on GitHub.');
+    console.log(
+      '   1. Verify that your account is a member of the "2026-P4-FE" organization on GitHub.',
+    );
     console.log('   2. If using GitHub CLI, ensure it has the read:packages scope by running:');
     console.log('      gh auth refresh -s read:packages');
     console.log('   3. Then run again: npm run auth');
@@ -110,4 +112,3 @@ async function main() {
 }
 
 main();
-

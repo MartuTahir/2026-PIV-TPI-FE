@@ -1,5 +1,6 @@
-import { Component, ChangeDetectionStrategy, inject, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { DashboardOverview } from '../../data-access/dashboard.models';
 
 @Component({
   selector: 'app-dashboard-page',
@@ -16,8 +17,8 @@ import { CommonModule } from '@angular/common';
     </section>
   `,
   styles: [':host { display: block; padding: 1.5rem; }'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardPageComponent {
-  overview = signal<any>(null);
+  readonly overview = signal<DashboardOverview | null>(null);
 }

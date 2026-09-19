@@ -4,5 +4,5 @@ import { ChannelPageComponent } from './pages/channel-page/channel-page.componen
 
 export const CHAT_ROUTES: Routes = [
   { path: '', component: ChannelListPageComponent },
-  { path: ':channelId', component: ChannelPageComponent }
+  { path: ':channelId', component: ChannelPageComponent },
 ];

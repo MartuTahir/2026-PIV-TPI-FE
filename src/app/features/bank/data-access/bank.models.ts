@@ -1,6 +1,6 @@
 export enum TransactionType {
   EARN = 'EARN',
-  SPEND = 'SPEND'
+  SPEND = 'SPEND',
 }
 
 export interface Balance {

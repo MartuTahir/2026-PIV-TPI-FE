@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { environment } from '../../environments/environment';
+import { environment } from '../../../../environments/environment';
 import { Observable } from 'rxjs';
 import { Balance, Transaction } from './bank.models';
 
@@ -14,6 +14,8 @@ export class BankService {
   }
 
   getTransactions(courseId: string): Observable<Transaction[]> {
-    return this.http.get<Transaction[]>(`${this.apiUrl}/api/v1/courses/${courseId}/bank/transactions`);
+    return this.http.get<Transaction[]>(
+      `${this.apiUrl}/api/v1/courses/${courseId}/bank/transactions`,
+    );
   }
 }

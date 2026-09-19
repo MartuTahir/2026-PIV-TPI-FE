@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { environment } from '../../environments/environment';
+import { environment } from '../../../../environments/environment';
 import { Observable } from 'rxjs';
 import { Challenge, Submission } from './challenges.models';
 
@@ -17,7 +17,10 @@ export class ChallengesService {
     return this.http.get<Challenge>(`${this.apiUrl}/api/v1/courses/${courseId}/challenges/${id}`);
   }
 
-  submit(courseId: string, id: string, payload: any): Observable<Submission> {
-    return this.http.post<Submission>(`${this.apiUrl}/api/v1/courses/${courseId}/challenges/${id}/submit`, payload);
+  submit(courseId: string, id: string, payload: unknown): Observable<Submission> {
+    return this.http.post<Submission>(
+      `${this.apiUrl}/api/v1/courses/${courseId}/challenges/${id}/submit`,
+      payload,
+    );
   }
 }

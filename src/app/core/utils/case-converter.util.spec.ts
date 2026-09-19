@@ -1,4 +1,3 @@
-import { describe, it, expect } from 'vitest';
 import { camelToSnake, snakeToCamel, transformKeys } from './case-converter.util';
 
 describe('CaseConverter Utilities', () => {

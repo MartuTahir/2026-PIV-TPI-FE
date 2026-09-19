@@ -6,5 +6,5 @@ import { InventoryPageComponent } from './pages/inventory-page/inventory-page.co
 export const MARKETPLACE_ROUTES: Routes = [
   { path: '', component: CatalogPageComponent },
   { path: 'auctions', component: AuctionsPageComponent },
-  { path: 'inventory', component: InventoryPageComponent }
+  { path: 'inventory', component: InventoryPageComponent },
 ];

@@ -1,5 +1,6 @@
-import { Component, ChangeDetectionStrategy, inject, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Channel } from '../../data-access/chat.models';
 
 @Component({
   selector: 'app-channel-list-page',
@@ -20,8 +21,8 @@ import { CommonModule } from '@angular/common';
     </section>
   `,
   styles: [':host { display: block; padding: 1.5rem; }'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChannelListPageComponent {
-  channels = signal<any[]>([]);
+  readonly channels = signal<Channel[]>([]);
 }

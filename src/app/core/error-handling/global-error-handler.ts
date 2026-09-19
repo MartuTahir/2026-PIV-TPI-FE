@@ -14,9 +14,8 @@ export class GlobalErrorHandler implements ErrorHandler {
    */
   handleError(error: unknown): void {
     this.logger.error('Unhandled application error', error);
-    
+
     // In a real application, you would inject a toast or notification service here
     // to display a user-friendly message.
-    console.error('Showing toast to user: An unexpected error occurred.');
   }
 }

@@ -1,18 +1,18 @@
 export enum ChallengeDifficulty {
   BASIC = 'BASIC',
   INTERMEDIATE = 'INTERMEDIATE',
-  ADVANCED = 'ADVANCED'
+  ADVANCED = 'ADVANCED',
 }
 
 export enum ChallengeType {
   THEORY = 'THEORY',
-  PRACTICE = 'PRACTICE'
+  PRACTICE = 'PRACTICE',
 }
 
 export enum SubmissionStatus {
   PENDING = 'PENDING',
   APPROVED = 'APPROVED',
-  REJECTED = 'REJECTED'
+  REJECTED = 'REJECTED',
 }
 
 export interface Challenge {

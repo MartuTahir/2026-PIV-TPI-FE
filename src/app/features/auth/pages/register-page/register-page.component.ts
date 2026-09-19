@@ -15,32 +15,32 @@ import { Router, RouterLink } from '@angular/router';
       <form [formGroup]="registerForm" (ngSubmit)="onSubmit()">
         <div class="form-group">
           <label for="firstName">First Name</label>
-          <input id="firstName" formControlName="firstName">
+          <input id="firstName" formControlName="firstName" />
         </div>
 
         <div class="form-group">
           <label for="lastName">Last Name</label>
-          <input id="lastName" formControlName="lastName">
+          <input id="lastName" formControlName="lastName" />
         </div>
 
         <div class="form-group">
           <label for="studentId">Student ID (Legajo)</label>
-          <input id="studentId" formControlName="studentId">
+          <input id="studentId" formControlName="studentId" />
         </div>
 
         <div class="form-group">
           <label for="email">Institutional Email</label>
-          <input id="email" type="email" formControlName="email">
+          <input id="email" type="email" formControlName="email" />
         </div>
 
         <div class="form-group">
           <label for="password">Password</label>
-          <input id="password" type="password" formControlName="password">
+          <input id="password" type="password" formControlName="password" />
         </div>
 
         <div class="form-group">
           <label for="invitationCode">Invitation Code</label>
-          <input id="invitationCode" formControlName="invitationCode">
+          <input id="invitationCode" formControlName="invitationCode" />
         </div>
 
         <button type="submit" [disabled]="registerForm.invalid || isLoading()">
@@ -51,18 +51,45 @@ import { Router, RouterLink } from '@angular/router';
           }
         </button>
 
-        <p>Already have an account? <a routerLink="/login">Log in here</a></p>
+        <p>
+          Already have an account?
+          <a routerLink="/login">Log in here</a>
+        </p>
       </form>
     </div>
   `,
-  styles: [`
-    .register-container { max-width: 400px; margin: 2rem auto; padding: 2rem; border: 1px solid #ddd; border-radius: 8px; }
-    .form-group { margin-bottom: 1rem; display: flex; flex-direction: column; }
-    input { padding: 0.5rem; margin-top: 0.25rem; }
-    button { padding: 0.5rem 1rem; background: #0056b3; color: white; border: none; border-radius: 4px; cursor: pointer; }
-    button:disabled { background: #ccc; }
-  `],
-  changeDetection: ChangeDetectionStrategy.OnPush
+  styles: [
+    `
+      .register-container {
+        max-width: 400px;
+        margin: 2rem auto;
+        padding: 2rem;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+      }
+      .form-group {
+        margin-bottom: 1rem;
+        display: flex;
+        flex-direction: column;
+      }
+      input {
+        padding: 0.5rem;
+        margin-top: 0.25rem;
+      }
+      button {
+        padding: 0.5rem 1rem;
+        background: #0056b3;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+      button:disabled {
+        background: #ccc;
+      }
+    `,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RegisterPageComponent {
   private readonly fb = inject(NonNullableFormBuilder);
@@ -78,7 +105,7 @@ export class RegisterPageComponent {
     studentId: ['', [Validators.required]],
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.minLength(8)]],
-    invitationCode: ['', [Validators.required]]
+    invitationCode: ['', [Validators.required]],
   });
 
   /**
@@ -93,7 +120,7 @@ export class RegisterPageComponent {
     // Simulate HTTP call
     setTimeout(() => {
       this.isLoading.set(false);
-      this.router.navigate(['/verify-email']);
+      void this.router.navigate(['/verify-email']);
     }, 1000);
   }
 }

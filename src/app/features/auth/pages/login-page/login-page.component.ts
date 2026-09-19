@@ -16,12 +16,12 @@ import { AuthService } from '../../../../core/auth/auth.service';
       <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
         <div class="form-group">
           <label for="email">Email</label>
-          <input id="email" type="email" formControlName="email" placeholder="student@utn.edu.ar">
+          <input id="email" type="email" formControlName="email" placeholder="student@utn.edu.ar" />
         </div>
-        
+
         <div class="form-group">
           <label for="password">Password</label>
-          <input id="password" type="password" formControlName="password">
+          <input id="password" type="password" formControlName="password" />
         </div>
 
         @if (errorMsg()) {
@@ -35,20 +35,50 @@ import { AuthService } from '../../../../core/auth/auth.service';
             Log In
           }
         </button>
-        
-        <p>Don't have an account? <a routerLink="/register">Register here</a></p>
+
+        <p>
+          Don't have an account?
+          <a routerLink="/register">Register here</a>
+        </p>
       </form>
     </div>
   `,
-  styles: [`
-    .login-container { max-width: 400px; margin: 4rem auto; padding: 2rem; border: 1px solid #ddd; border-radius: 8px; }
-    .form-group { margin-bottom: 1rem; display: flex; flex-direction: column; }
-    input { padding: 0.5rem; margin-top: 0.25rem; }
-    button { padding: 0.5rem 1rem; background: #0056b3; color: white; border: none; border-radius: 4px; cursor: pointer; }
-    button:disabled { background: #ccc; }
-    .error-banner { color: red; margin-bottom: 1rem; }
-  `],
-  changeDetection: ChangeDetectionStrategy.OnPush
+  styles: [
+    `
+      .login-container {
+        max-width: 400px;
+        margin: 4rem auto;
+        padding: 2rem;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+      }
+      .form-group {
+        margin-bottom: 1rem;
+        display: flex;
+        flex-direction: column;
+      }
+      input {
+        padding: 0.5rem;
+        margin-top: 0.25rem;
+      }
+      button {
+        padding: 0.5rem 1rem;
+        background: #0056b3;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+      button:disabled {
+        background: #ccc;
+      }
+      .error-banner {
+        color: red;
+        margin-bottom: 1rem;
+      }
+    `,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LoginPageComponent {
   private readonly fb = inject(NonNullableFormBuilder);
@@ -58,7 +88,7 @@ export class LoginPageComponent {
   /** Form group for the login inputs */
   readonly loginForm = this.fb.group({
     email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required]]
+    password: ['', [Validators.required]],
   });
 
   /** Loading state signal */
@@ -82,12 +112,12 @@ export class LoginPageComponent {
     this.authService.login(credentials).subscribe({
       next: () => {
         this.isLoading.set(false);
-        this.router.navigate(['/onboarding']);
+        void this.router.navigate(['/onboarding']);
       },
       error: () => {
         this.isLoading.set(false);
         this.errorMsg.set('Invalid email or password.');
-      }
+      },
     });
   }
 }

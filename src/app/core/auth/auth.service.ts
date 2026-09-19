@@ -15,10 +15,10 @@ export class AuthService {
 
   /** Signal indicating if the user is currently authenticated */
   readonly isAuthenticated = signal(false);
-  
+
   /** Signal holding the current user data, or null if not logged in */
   readonly currentUser = signal<User | null>(null);
-  
+
   /** Computed signal for the current user's role */
   readonly roles = computed(() => this.currentUser()?.role);
 
@@ -29,11 +29,11 @@ export class AuthService {
    */
   login(credentials: LoginCredentials): Observable<void> {
     return this.http.post<User>(`${environment.apiUrl}/auth/login`, credentials).pipe(
-      tap((user) => {
+      tap(user => {
         this.currentUser.set(user);
         this.isAuthenticated.set(true);
       }),
-      map(() => undefined)
+      map(() => undefined),
     );
   }
 
@@ -53,7 +53,7 @@ export class AuthService {
    */
   checkSession(): Observable<void> {
     return this.http.get<User>(`${environment.apiUrl}/auth/me`).pipe(
-      tap((user) => {
+      tap(user => {
         this.currentUser.set(user);
         this.isAuthenticated.set(true);
       }),
@@ -61,7 +61,7 @@ export class AuthService {
       catchError(() => {
         this.clearSession(false);
         return of(undefined);
-      })
+      }),
     );
   }
 
@@ -73,7 +73,7 @@ export class AuthService {
     this.currentUser.set(null);
     this.isAuthenticated.set(false);
     if (redirect) {
-      this.router.navigate(['/login']);
+      void this.router.navigate(['/login']);
     }
   }
 }

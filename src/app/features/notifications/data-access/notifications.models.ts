@@ -1,7 +1,7 @@
 export enum NotificationType {
   SYSTEM = 'SYSTEM',
   COURSE = 'COURSE',
-  SOCIAL = 'SOCIAL'
+  SOCIAL = 'SOCIAL',
 }
 
 export interface Notification {

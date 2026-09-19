@@ -20,21 +20,26 @@ import { Course } from '../../data-access/courses.models';
       }
     </section>
   `,
-  styles: [`
-    :host { display: block; padding: 1.5rem; }
-  `],
-  changeDetection: ChangeDetectionStrategy.OnPush
+  styles: [
+    `
+      :host {
+        display: block;
+        padding: 1.5rem;
+      }
+    `,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseDetailPageComponent implements OnInit {
   private readonly coursesService = inject(CoursesService);
-  
-  /** The course ID input from the router. */
-  courseId = input<string>();
-  
-  /** Signal holding the course data. */
-  course = signal<Course | null>(null);
 
-  ngOnInit() {
+  /** The course ID input from the router. */
+  readonly courseId = input<string>();
+
+  /** Signal holding the course data. */
+  readonly course = signal<Course | null>(null);
+
+  ngOnInit(): void {
     const id = this.courseId();
     if (id) {
       this.coursesService.getById(id).subscribe(data => this.course.set(data));

@@ -1,5 +1,6 @@
-import { Component, ChangeDetectionStrategy, inject, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { LlmProvider } from '../../data-access/admin.models';
 
 @Component({
   selector: 'app-llm-providers-page',
@@ -20,8 +21,8 @@ import { CommonModule } from '@angular/common';
     </section>
   `,
   styles: [':host { display: block; padding: 1.5rem; }'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LlmProvidersPageComponent {
-  providers = signal<any[]>([]);
+  readonly providers = signal<LlmProvider[]>([]);
 }

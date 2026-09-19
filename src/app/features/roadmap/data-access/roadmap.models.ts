@@ -1,7 +1,7 @@
 export enum SectionStatus {
   LOCKED = 'LOCKED',
   UNLOCKED = 'UNLOCKED',
-  COMPLETED = 'COMPLETED'
+  COMPLETED = 'COMPLETED',
 }
 
 export interface RoadmapSection {

@@ -11,12 +11,12 @@ export default tseslint.config(
       ...tseslint.configs.recommendedTypeChecked,
       ...tseslint.configs.stylisticTypeChecked,
       ...angular.configs.tsRecommended,
-      prettier
+      prettier,
     ],
     languageOptions: {
       parserOptions: {
-        project: ['./tsconfig.json']
-      }
+        project: ['./tsconfig.app.json', './tsconfig.spec.json'],
+      },
     },
     processor: angular.processInlineTemplates,
     rules: {
@@ -24,21 +24,29 @@ export default tseslint.config(
       '@angular-eslint/prefer-on-push-component-change-detection': 'error',
       '@angular-eslint/prefer-signals': 'warn',
       '@typescript-eslint/explicit-function-return-type': 'warn',
+      '@typescript-eslint/unbound-method': ['error', { ignoreStatic: true }],
       '@typescript-eslint/no-unused-vars': [
         'error',
-        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }
-      ]
-    }
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
+    },
+  },
+  {
+    files: ['**/*.spec.ts'],
+    rules: {
+      '@typescript-eslint/no-floating-promises': 'off',
+      '@typescript-eslint/unbound-method': 'off',
+    },
   },
   {
     files: ['**/*.html'],
     extends: [
       ...angular.configs.templateRecommended,
       ...angular.configs.templateAccessibility,
-      prettier
+      prettier,
     ],
     rules: {
-      '@angular-eslint/template/prefer-control-flow': 'error'
-    }
-  }
+      '@angular-eslint/template/prefer-control-flow': 'error',
+    },
+  },
 );

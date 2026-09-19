@@ -9,19 +9,19 @@ import { LoggerService } from '../logger/logger.service';
 export const loggingInterceptor: HttpInterceptorFn = (req, next) => {
   const logger = inject(LoggerService);
   const started = Date.now();
-  
+
   return next(req).pipe(
     tap({
-      next: (event) => {
+      next: event => {
         if (event instanceof HttpResponse) {
           const elapsed = Date.now() - started;
           logger.info(`[HTTP] ${req.method} ${req.urlWithParams} succeeded in ${elapsed} ms.`);
         }
       },
-      error: (error) => {
+      error: error => {
         const elapsed = Date.now() - started;
         logger.error(`[HTTP] ${req.method} ${req.urlWithParams} failed in ${elapsed} ms.`, error);
-      }
-    })
+      },
+    }),
   );
 };

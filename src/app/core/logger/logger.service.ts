@@ -52,6 +52,7 @@ export class LoggerService {
       data: this.sanitizeData(data),
     };
 
+    /* eslint-disable no-console */
     switch (level) {
       case 'DEBUG':
         console.debug(JSON.stringify(logEntry));
@@ -66,6 +67,7 @@ export class LoggerService {
         console.error(JSON.stringify(logEntry));
         break;
     }
+    /* eslint-enable no-console */
   }
 
   private sanitizeData(data: unknown): unknown {
@@ -73,13 +75,17 @@ export class LoggerService {
       return data;
     }
 
+    if (Array.isArray(data)) {
+      return data.map(item => this.sanitizeData(item));
+    }
+
     const sensitiveKeys = ['password', 'token', 'authorization', 'secret'];
-    const sanitized: any = Array.isArray(data) ? [] : {};
+    const sanitized: Record<string, unknown> = {};
 
     for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
       if (sensitiveKeys.some(k => key.toLowerCase().includes(k))) {
         sanitized[key] = '[REDACTED]';
-      } else if (typeof value === 'object') {
+      } else if (typeof value === 'object' && value !== null) {
         sanitized[key] = this.sanitizeData(value);
       } else {
         sanitized[key] = value;

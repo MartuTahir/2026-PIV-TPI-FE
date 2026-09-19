@@ -45,16 +45,14 @@ export const routes: Routes = [
   },
   {
     path: 'profile',
-    loadChildren: () =>
-      import('./features/profile/profile.routes').then(m => m.PROFILE_ROUTES),
+    loadChildren: () => import('./features/profile/profile.routes').then(m => m.PROFILE_ROUTES),
     canActivate: [authGuard],
   },
 
   // ── G02: Courses & Enrollment ──────────────────────────────────
   {
     path: 'courses',
-    loadChildren: () =>
-      import('./features/courses/courses.routes').then(m => m.COURSES_ROUTES),
+    loadChildren: () => import('./features/courses/courses.routes').then(m => m.COURSES_ROUTES),
     canActivate: [authGuard],
   },
 
@@ -69,16 +67,14 @@ export const routes: Routes = [
   // ── G07: AI Tutor & Evaluation ─────────────────────────────────
   {
     path: 'ai-tutor',
-    loadChildren: () =>
-      import('./features/ai-tutor/ai-tutor.routes').then(m => m.AI_TUTOR_ROUTES),
+    loadChildren: () => import('./features/ai-tutor/ai-tutor.routes').then(m => m.AI_TUTOR_ROUTES),
     canActivate: [authGuard],
   },
 
   // ── G08: Bank (Gamification Ledger) ────────────────────────────
   {
     path: 'bank',
-    loadChildren: () =>
-      import('./features/bank/bank.routes').then(m => m.BANK_ROUTES),
+    loadChildren: () => import('./features/bank/bank.routes').then(m => m.BANK_ROUTES),
     canActivate: [authGuard],
   },
 
@@ -93,24 +89,21 @@ export const routes: Routes = [
   // ── G10: Roadmap & Progress (Ranking, Levels, Achievements) ───
   {
     path: 'roadmap',
-    loadChildren: () =>
-      import('./features/roadmap/roadmap.routes').then(m => m.ROADMAP_ROUTES),
+    loadChildren: () => import('./features/roadmap/roadmap.routes').then(m => m.ROADMAP_ROUTES),
     canActivate: [authGuard],
   },
 
   // ── G10: Ranking ───────────────────────────────────────────────
   {
     path: 'ranking',
-    loadChildren: () =>
-      import('./features/ranking/ranking.routes').then(m => m.RANKING_ROUTES),
+    loadChildren: () => import('./features/ranking/ranking.routes').then(m => m.RANKING_ROUTES),
     canActivate: [authGuard],
   },
 
   // ── G11: Social (Chat & Notifications) ─────────────────────────
   {
     path: 'chat',
-    loadChildren: () =>
-      import('./features/chat/chat.routes').then(m => m.CHAT_ROUTES),
+    loadChildren: () => import('./features/chat/chat.routes').then(m => m.CHAT_ROUTES),
     canActivate: [authGuard],
   },
 
@@ -125,16 +118,14 @@ export const routes: Routes = [
   // ── G04: Surveys (CSAT) ────────────────────────────────────────
   {
     path: 'surveys',
-    loadChildren: () =>
-      import('./features/surveys/surveys.routes').then(m => m.SURVEYS_ROUTES),
+    loadChildren: () => import('./features/surveys/surveys.routes').then(m => m.SURVEYS_ROUTES),
     canActivate: [authGuard],
   },
 
   // ── G12: Backoffice (Admin) ────────────────────────────────────
   {
     path: 'admin',
-    loadChildren: () =>
-      import('./features/admin/admin.routes').then(m => m.ADMIN_ROUTES),
+    loadChildren: () => import('./features/admin/admin.routes').then(m => m.ADMIN_ROUTES),
     canActivate: [authGuard],
     // TODO: Add roleGuard for ADMIN role
   },

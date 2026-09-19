@@ -1,12 +1,12 @@
 export enum ChannelType {
   COURSE = 'COURSE',
-  DIRECT = 'DIRECT'
+  DIRECT = 'DIRECT',
 }
 
 export enum ModerationSeverity {
   LOW = 'LOW',
   MEDIUM = 'MEDIUM',
-  HIGH = 'HIGH'
+  HIGH = 'HIGH',
 }
 
 export interface Channel {

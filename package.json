@@ -16,7 +16,7 @@
     "lint:all": "ng lint && stylelint \"src/**/*.{css,scss}\" && prettier --check ."
   },
   "dependencies": {
-    "@2026-p4-fe/ui": "^0.1.1",
+    "@2026-p4-fe/ui": "^0.2.0",
     "@angular/animations": "^22.0.0",
     "@angular/cdk": "^22.0.0",
     "@angular/common": "^22.0.0",
@@ -34,6 +34,7 @@
     "@angular/cli": "^22.0.0",
     "@angular/compiler-cli": "^22.0.0",
     "@eslint/js": "^9.0.0",
+    "@types/jasmine": "^6.0.0",
     "angular-eslint": "^22.0.0",
     "eslint": "^9.0.0",
     "eslint-config-prettier": "^10.0.0",

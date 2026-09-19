@@ -18,7 +18,7 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes, withComponentInputBinding()),
     provideHttpClient(
       withFetch(),
-      withInterceptors([loggingInterceptor, authInterceptor, caseConverterInterceptor])
+      withInterceptors([loggingInterceptor, authInterceptor, caseConverterInterceptor]),
     ),
     provideAnimationsAsync(),
     { provide: ErrorHandler, useClass: GlobalErrorHandler },

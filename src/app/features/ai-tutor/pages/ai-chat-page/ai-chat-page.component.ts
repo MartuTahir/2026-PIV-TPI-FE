@@ -1,5 +1,6 @@
-import { Component, ChangeDetectionStrategy, inject, signal, input } from '@angular/core';
+import { Component, ChangeDetectionStrategy, signal, input } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { ChatMessage } from '../../data-access/ai-tutor.models';
 
 @Component({
   selector: 'app-ai-chat-page',
@@ -20,9 +21,9 @@ import { CommonModule } from '@angular/common';
     </section>
   `,
   styles: [':host { display: block; padding: 1.5rem; }'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AiChatPageComponent {
-  challengeId = input<string>();
-  messages = signal<any[]>([]);
+  readonly challengeId = input<string>();
+  readonly messages = signal<ChatMessage[]>([]);
 }
