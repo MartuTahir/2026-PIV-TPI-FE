@@ -200,9 +200,37 @@ chore: bump @2026-p4-fe/ui to 0.2.0
 
 ---
 
-## 🤖 Guías para Agentes de Inteligencia Artificial
+## 🤖 Ecosistema de Agentes de IA y Marketplace de Skills (TPI 2026)
 
-Si trabajás con Claude, Gemini, Cursor o Copilot, referenciá siempre los archivos:
+Si programás con asistentes de IA (**Claude, Cursor, Cline, Copilot, Antigravity**), este repositorio está preparado con guardrails estrictos y herramientas oficiales de cátedra:
 
-- [`CLAUDE.md`](./CLAUDE.md): Resumen ejecutivo de comandos, arquitectura y directivas rápidas.
-- [`AGENTS.md`](./AGENTS.md): Reglas canónicas prohibidas y obligatorias de Angular 22+.
+### 1. Documentación Mandatoria para Agentes
+
+- [`AGENTS.md`](./AGENTS.md): Reglas canónicas obligatorias y prohibiciones arquitectónicas (Zoneless, Signals-first, `httpResource`, `inject()`, cero `NgModule`).
+- [`CLAUDE.md`](./CLAUDE.md): Directivas de ejecución rápida, comandos de testing y linters.
+
+### 2. Marketplace Oficial de Skills del TPI
+
+La cátedra cuenta con un catálogo centralizado de skills y herramientas para el desarrollo del TPI:
+
+- **Portal Web**: [https://marketplace-utn.tech/](https://marketplace-utn.tech/)
+
+### 3. Configuración del Servidor MCP (`skillhub`)
+
+Podés conectar tus herramientas de IA (Cline, Cursor, Claude Desktop, Antigravity) directamente al servidor MCP oficial de la cátedra agregando la siguiente configuración a tu archivo de configuración de MCP (`mcpServers`):
+
+```json
+{
+  "mcpServers": {
+    "skillhub": {
+      "url": "https://marketplace-utn.tech/api/mcp",
+      "headers": {
+        "Authorization": "Bearer TU_KEY"
+      }
+    }
+  }
+}
+```
+
+> 🎯 **¿Para qué sirve?**
+> Con este MCP conectado, tu asistente de IA accede de forma nativa a las skills especializadas de la cátedra: generación de contenido técnico, diagramas de arquitectura, rúbricas de evaluación, casos de prueba, cuestionarios y ejercicios adaptados a los estándares de la UTN TUP.

@@ -1,7 +1,47 @@
 # AGENTS.md — AI Agents & Developer Guidelines (TPI 2026)
 
-This document defines the architecture, design patterns, coding standards, and strict rules for the frontend repository of the **Trabajo Práctico Integrador (TPI 2026)** — Programación IV (UTN FRC).
-Any AI agent (Claude, Gemini, Cursor, Copilot) or human developer must strictly comply with these guidelines.
+This document defines the architecture, design patterns, coding standards, and strict operational guidelines for the frontend repository of the **Trabajo Práctico Integrador (TPI 2026)** — Programación IV (UTN FRC).
+Any AI agent (Claude, Gemini, Cursor, Copilot, Antigravity) or human developer must strictly comply with these guidelines.
+
+---
+
+## 🤖 AI Agent Operating Protocol
+
+1. **Autonomous Execution**:
+   - Operate autonomously on reading, writing, static analysis, linting, formatting, and file creation.
+   - Do NOT ask for user confirmation for standard development steps, directory creation, or running lint/format commands.
+2. **Safety Guardrails**:
+   - NEVER run destructive commands (`rm -rf` indiscriminately, `git push --force` to `main` or `develop`, `git reset --hard` without verifying uncommitted work).
+   - NEVER run `ng build` locally after changes — rely on static linting (`npm run lint:all`) and tests.
+3. **Commit Integrity**:
+   - Conventional Commits ONLY (`feat(...)`, `fix(...)`, `refactor(...)`, `docs(...)`, `test(...)`, `chore(...)`).
+   - NEVER add `Co-Authored-By` or AI attribution lines to Git commits.
+
+---
+
+## 🌐 TPI Skills Marketplace & MCP Server
+
+The cátedra provides an official AI Skills Marketplace and Model Context Protocol (MCP) server:
+
+- **Marketplace URL**: [https://marketplace-utn.tech/](https://marketplace-utn.tech/)
+- **MCP Server Configuration** (for Claude Desktop, Cline, Cursor, Antigravity, etc.):
+
+```json
+{
+  "mcpServers": {
+    "skillhub": {
+      "url": "https://marketplace-utn.tech/api/mcp",
+      "headers": {
+        "Authorization": "Bearer TU_KEY"
+      }
+    }
+  }
+}
+```
+
+### Agent Instruction for SkillHub
+
+Whenever an AI agent works on this project (scaffolding features, generating documentation, reviewing code, creating diagrams, or building pedagogical exercises), the agent **must check and utilize the available cátedra skills from the TPI Skill Hub (`skillhub`)**. This ensures alignment with the institutional domain models, architecture guidelines, and evaluation rubrics.
 
 ---
 
@@ -10,12 +50,12 @@ Any AI agent (Claude, Gemini, Cursor, Copilot) or human developer must strictly 
 1. **FORBIDDEN: Hardcoding API Endpoints or Base URLs**:
    - Never write `http://localhost:3000`, `http://localhost:8080`, IP addresses, or absolute domains in services or components.
    - **Mandatory**: All HTTP services must use `environment.apiUrl` (`/api`).
-   - Routing to microservices is handled exclusively by `proxy.conf.json` in development and by Nginx in production.
+   - Routing to microservices is handled exclusively by `proxy.conf.json` in development and by Nginx in production (see `PROXY.md`).
 2. **FORBIDDEN: Using `NgModule` or `@NgModule` Decorators**:
-   - Every component, directive, and pipe is **Standalone by default** (do not add `standalone: true` in Angular 22+).
+   - Every component, directive, and pipe is **Standalone by default** (Angular 22+ standard).
    - Never use `declarations` under any circumstance.
 3. **FORBIDDEN: Legacy Template Syntax**:
-   - Do not use `*ngIf`, `*ngFor`, or `*ngSwitch`.
+   - Do NOT use `*ngIf`, `*ngFor`, or `*ngSwitch`.
    - **Mandatory**: Use native control flow blocks: `@if`, `@for (item of items(); track item.id)`, `@switch`, and `@defer`.
 4. **FORBIDDEN: Legacy Class Decorators**:
    - Do NOT use `@Input()`, `@Output()`, or `@Input()/@Output()` tandem. Use `input()`, `input.required()`, `output()`, and `model()`.
@@ -23,23 +63,24 @@ Any AI agent (Claude, Gemini, Cursor, Copilot) or human developer must strictly 
 5. **FORBIDDEN: Constructor Dependency Injection**:
    - Do NOT use constructor injection like `constructor(private myService: MyService)`.
    - **Mandatory**: Use the `inject()` function: `private readonly myService = inject(MyService);`.
-6. **FORBIDDEN: Using `BehaviorSubject` for Local UI State**:
+6. **FORBIDDEN: Mutable Signal Property Declarations**:
+   - Properties initialized with `signal()`, `computed()`, `input()`, or `output()` must always be declared as `readonly`:
+     ```typescript
+     readonly isLoading = signal(false);
+     readonly courseId = input<string>();
+     readonly saved = output<void>();
+     ```
+7. **FORBIDDEN: Using `BehaviorSubject` for Local UI State**:
    - Component reactivity is governed exclusively by **Signals**: `signal()`, `computed()`, and `linkedSignal()`.
-7. **FORBIDDEN: `zone.js`, Karma, or Jasmine**:
-   - The application is **Zoneless** (`provideZonelessChangeDetection()`). Do not add `zone.js` to polyfills.
-   - Unit tests are executed exclusively with **Vitest**.
-8. **FORBIDDEN: `console.log` in Production Code**:
-   - Use the centralized `LoggerService` (`src/app/core/logger/logger.service.ts`), which sanitizes secrets and configures log levels based on environment.
-9. **FORBIDDEN: `localStorage` for Authentication Tokens or Roles**:
-   - Sessions are managed with secure server-side cookies (`__Host-tpi-session`, `HttpOnly`, `SameSite=Strict`, `Secure`) or token headers injected by the API Gateway / Auth service.
-10. **Decoupled Development with `proxy.conf.json`**:
-
-- There is no BFF intermediate layer. For local development, each team configures their microservice port in `proxy.conf.json` to communicate directly without running the API Gateway (see `PROXY.md`).
-
+8. **FORBIDDEN: `zone.js` and Karma**:
+   - The application is **Zoneless** (`provideZonelessChangeDetection()`). Do NOT add `zone.js` to polyfills.
+9. **FORBIDDEN: `console.log` in Production Code**:
+   - Use the centralized `LoggerService` (`src/app/core/logger/logger.service.ts`), which sanitizes sensitive fields (`password`, `token`, `secret`) and configures log levels based on the environment.
+10. **FORBIDDEN: `localStorage` for Authentication Tokens or Roles**:
+    - Sessions are managed with secure server-side cookies (`HttpOnly`, `SameSite=Strict`) or gateway-injected session headers.
 11. **FORBIDDEN: Duplicating Base UI Components**:
-
-- Do NOT create custom buttons, badges, spinners, confirmation modals, error states, or empty states inside features.
-- **Mandatory**: Always consume institutional components from the shared library [`@2026-p4-fe/ui`](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT) importing from its secondary entry points.
+    - Do NOT create custom buttons, badges, spinners, confirmation modals, error states, or empty states inside features.
+    - **Mandatory**: Always consume institutional components from [`@2026-p4-fe/ui`](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT) importing from its secondary entry points.
 
 ---
 
@@ -49,11 +90,12 @@ Any AI agent (Claude, Gemini, Cursor, Copilot) or human developer must strictly 
 
 - **All source code, filenames, interfaces, types, classes, methods, variables, and comments must be written in ENGLISH**.
 - **All JSDoc documentation must be written in ENGLISH**.
-- End-user facing UI strings (button labels, page titles, notifications) may be in Spanish per PRD product requirements.
+- End-user facing UI strings (labels, titles, messages) may be in Spanish per PRD requirements.
+- Repository documentation: `README.md` and `PROXY.md` are in Spanish for student onboarding; all other docs (`AGENTS.md`, `CLAUDE.md`, templates, workflows) are in English.
 
 ### 2. Vertical Slice Architecture (Feature-First)
 
-Each functional domain in `src/app/features/{domain}/` is organized following the **Container / Presentational** pattern:
+Each functional domain in `src/app/features/{domain}/` follows the **Container / Presentational** pattern:
 
 - **`pages/` (Smart / Container Components)**:
   - Inject stores or services (`inject()`), coordinate domain logic, listen to outputs, and pass signals down to child components.
@@ -121,12 +163,14 @@ Maintain strict import ordering separated by newlines between groups:
 
 ---
 
-## 🧪 Testing Guidelines (Vitest)
+## 🧪 Testing Guidelines
 
 - Place each spec file next to its implementation (`*.spec.ts`).
-- For pure services, utility functions, and SignalStores, avoid `TestBed` when possible: test as pure TypeScript classes/functions for optimal performance.
+- Spec files use standard testing assertions (`describe`, `it`, `expect`). Do NOT import runner functions from uninstalled packages.
+- `tsconfig.app.json` excludes `src/**/*.spec.ts` while `tsconfig.spec.json` includes them with Jasmine types.
+- For pure services, utility functions, and SignalStores, test as pure TypeScript classes/functions without `TestBed` when possible for optimal performance.
 - For components, use `ComponentFixture` from `@angular/core/testing` and set inputs via `fixture.componentRef.setInput(...)`.
-- Ensure `npm test` passes cleanly before opening or updating a Pull Request.
+- Validate all code quality gates with `npm run lint:all` before opening or updating a Pull Request.
 
 ---
 
@@ -152,4 +196,4 @@ docs(readme): update local setup instructions for Docker proxy
    - Target `main`: `release/<version>` or `hotfix/<name>`.
 3. Complete **all** items in the checklist at [.github/pull_request_template.md](./.github/pull_request_template.md).
 4. Include screenshots or screen recordings if the changes introduce visual UI modifications.
-5. Mark the PR as **Ready for review** only when CI checks (lint, build, unit tests, source map guard) pass.
+5. Mark the PR as **Ready for review** only when CI checks (lint:all, build, unit tests) pass.

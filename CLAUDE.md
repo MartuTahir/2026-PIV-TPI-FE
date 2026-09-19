@@ -15,13 +15,36 @@
 
 - `npm run auth` — **Mandatory first step**. Automatically configures GitHub Packages authentication in global npm config (via GitHub CLI or Personal Access Token with `read:packages` scope) and runs `npm install`.
 
+## TPI Skills Marketplace & MCP Server
+
+The cátedra provides an official AI Skills Marketplace and Model Context Protocol (MCP) server:
+
+- **Marketplace**: [https://marketplace-utn.tech/](https://marketplace-utn.tech/)
+- **MCP Server Config** (for Claude Desktop, Cline, Cursor, Antigravity, etc.):
+
+```json
+{
+  "mcpServers": {
+    "skillhub": {
+      "url": "https://marketplace-utn.tech/api/mcp",
+      "headers": {
+        "Authorization": "Bearer TU_KEY"
+      }
+    }
+  }
+}
+```
+
+_Note for Claude/Agents_: Always use skills from `skillhub` for cátedra-specific workflows (diagrams, rubrics, slides, content, exercises).
+
 ## Commands
 
 - `npm run auth` — Configure GitHub Packages auth & install dependencies
 - `npm run dev` — Start dev server on port 4200 with proxy
 - `npm run build` — Production build
-- `npm run test` — Run Vitest unit tests
+- `npm run test` — Run unit tests
 - `npm run lint` — ESLint flat config
+- `npm run lint:all` — Full validation (ESLint + Stylelint + Prettier check)
 - `npm run format` — Prettier code formatter
 - `npm run format:check` — Prettier check mode
 
