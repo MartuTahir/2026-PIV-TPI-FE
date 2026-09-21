@@ -149,7 +149,6 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       display: block;
       height: 100%;
     }
-
     .cohort-card {
       display: flex;
       flex-direction: column;
@@ -159,72 +158,38 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       background: var(--surface-card, #131722);
       border: 1px solid var(--border-subtle, #272d3f);
       border-radius: var(--radius-lg, 0.5rem);
-      transition:
-        border-color 0.2s ease,
-        box-shadow 0.2s ease,
-        transform 0.2s ease;
       outline: none;
+      transition:
+        border-color 0.2s,
+        box-shadow 0.2s;
     }
-
     .cohort-card:focus-visible {
       border-color: var(--color-cyan, #00e5ff);
       box-shadow: 0 0 0 2px var(--color-cyan, #00e5ff);
-      transform: translateY(-2px);
     }
-
-    .cohort-card:hover {
-      border-color: var(--border-hover, #3d4663);
-    }
-
     .card-header {
       display: flex;
-      align-items: flex-start;
       justify-content: space-between;
-      gap: 0.75rem;
+      gap: 0.5rem;
       padding-bottom: 0.75rem;
       border-bottom: 1px solid var(--border-subtle, #272d3f);
     }
-
-    .header-main {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-      min-width: 0;
-    }
-
     .cohort-id {
       font-size: 0.75rem;
       color: var(--text-muted, #7c8ba1);
       font-family: monospace;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
     }
-
     .course-name {
-      margin: 0;
+      margin: 0.25rem 0 0;
       font-size: 1.125rem;
       font-weight: 600;
       color: var(--text-primary, #f1f5f9);
-      line-height: 1.3;
-      word-break: break-word;
     }
-
-    .status-badge-container {
-      flex-shrink: 0;
-    }
-
     .badge-content {
       display: inline-flex;
       align-items: center;
       gap: 0.375rem;
     }
-
-    .badge-text {
-      font-weight: 600;
-      font-size: 0.75rem;
-    }
-
     .card-body {
       display: flex;
       flex-direction: column;
@@ -232,7 +197,6 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       padding: 1rem 0;
       flex-grow: 1;
     }
-
     .info-row {
       display: flex;
       align-items: center;
@@ -240,63 +204,49 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       font-size: 0.875rem;
       color: var(--text-secondary, #cbd5e1);
     }
-
-    .dates-text strong,
-    .role-text strong,
-    .invitation-label strong {
+    .info-row strong {
       color: var(--text-primary, #f1f5f9);
     }
-
     .role-badge {
       display: inline-block;
-      margin-left: 0.25rem;
       padding: 0.125rem 0.5rem;
-      border-radius: var(--radius-sm, 0.25rem);
+      border-radius: 0.25rem;
       font-size: 0.75rem;
       font-weight: 600;
     }
-
     .role-write {
       background: rgba(0, 229, 255, 0.12);
       color: var(--color-cyan, #00e5ff);
-      border: 1px solid rgba(0, 229, 255, 0.3);
     }
-
     .role-readonly {
       background: rgba(148, 163, 184, 0.12);
       color: var(--text-muted, #94a3b8);
-      border: 1px solid rgba(148, 163, 184, 0.3);
     }
-
     .invitation-details {
       display: inline-flex;
       align-items: center;
       gap: 0.5rem;
       flex-wrap: wrap;
     }
-
     .invitation-code {
       padding: 0.125rem 0.375rem;
       background: var(--surface-code, #1a2030);
       border: 1px solid var(--border-subtle, #272d3f);
-      border-radius: var(--radius-sm, 0.25rem);
+      border-radius: 0.25rem;
       font-family: monospace;
-      font-size: 0.8125rem;
       color: var(--color-gold, #ffd700);
+      font-size: 0.8125rem;
     }
-
     .card-footer {
       padding-top: 0.75rem;
       border-top: 1px solid var(--border-subtle, #272d3f);
     }
-
     .actions {
       display: flex;
       align-items: center;
       justify-content: flex-end;
       gap: 0.5rem;
     }
-
     .read-only-indicator {
       font-size: 0.75rem;
       color: var(--text-muted, #94a3b8);
