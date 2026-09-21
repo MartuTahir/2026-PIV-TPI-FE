@@ -22,6 +22,13 @@ export const ADMIN_ROUTES: Routes = [
       ),
   },
   {
+    path: 'ingestion',
+    loadComponent: () =>
+      import('./slices/06-ingestion-monitor/pages/ingestion-monitor-page/ingestion-monitor-page.component').then(
+        m => m.IngestionMonitorPageComponent,
+      ),
+  },
+  {
     path: 'audit',
     loadComponent: () =>
       import('./pages/admin-dashboard-page/admin-dashboard-page.component').then(
