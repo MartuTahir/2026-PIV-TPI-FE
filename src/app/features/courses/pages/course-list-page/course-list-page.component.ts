@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
 
@@ -15,6 +15,7 @@ import {
 import { CreateCourseBaseRequest } from '../../data-access/course-base.models';
 import { CohortStatus, CourseCohortItem } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
+import { CohortFacade } from '../../data-access/cohort.facade';
 import { CohortCardComponent } from '../../ui/cohort-card/cohort-card.component';
 import { CourseBaseFormModalComponent } from '../../ui/course-base-form-modal/course-base-form-modal.component';
 
@@ -52,13 +53,15 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
             Visualizá y gestioná las cohortes a las que estás asociado según tus permisos.
           </p>
         </div>
-        <generic-button
-          variant="cyan"
-          [disabled]="isLoadingInstitution()"
-          (click)="openCreateModal()"
-        >
-          {{ isLoadingInstitution() ? 'Cargando...' : 'Crear curso base' }}
-        </generic-button>
+        @if (isGestor()) {
+          <generic-button
+            variant="cyan"
+            [disabled]="isLoadingInstitution()"
+            (click)="openCreateModal()"
+          >
+            {{ isLoadingInstitution() ? 'Cargando...' : 'Crear curso base' }}
+          </generic-button>
+        }
       </header>
 
       @if (institutionLookupError()) {
@@ -84,17 +87,17 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
 
       <!-- Cohorts Grid & UI States -->
       <main class="cohorts-section" aria-live="polite">
-        @if (cohortsResource.isLoading()) {
-          <div class="state-container" aria-label="Cargando cohortes">
+        @if (isLoading()) {
+          <div class="state-container" aria-label="Cargando cohortes" aria-busy="true">
             <generic-spinner label="Cargando tus cursos y cohortes..." />
           </div>
-        } @else if (cohortsResource.error()) {
+        } @else if (error()) {
           <generic-callout tone="red" title="Error al cargar las cohortes">
             <p>
               No se pudieron obtener las cohortes asignadas. Verificá que el backend esté activo.
             </p>
             <div class="retry-action">
-              <generic-button variant="ghost" size="sm" (click)="cohortsResource.reload()">
+              <generic-button variant="ghost" size="sm" (click)="reloadCohorts()">
                 Reintentar
               </generic-button>
             </div>
@@ -281,6 +284,7 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseListPageComponent {
+  readonly facade = inject(CohortFacade);
   private readonly service = inject(CoursesService);
   private readonly router = inject(Router);
 
@@ -291,40 +295,15 @@ export class CourseListPageComponent {
     { id: 'ALL', label: 'Todas' },
   ];
 
-  readonly selectedTab = signal<string>('ACTIVE');
-  readonly page = signal<number>(0);
-  readonly pageSize = signal<number>(10);
-
-  readonly cohortsResource = this.service.getMyCohortsResource(
-    () => this.selectedTab() as CohortStatus | 'ALL',
-    () => this.page(),
-    () => this.pageSize(),
-  );
-
-  readonly cohorts = computed<CourseCohortItem[]>(() => {
-    return this.cohortsResource.value()?.content ?? [];
-  });
-
-  readonly totalElements = computed<number>(() => {
-    return this.cohortsResource.value()?.totalElements ?? 0;
-  });
-
-  readonly totalPages = computed<number>(() => {
-    return this.cohortsResource.value()?.totalPages ?? 0;
-  });
-
-  readonly emptyStateDescription = computed<string>(() => {
-    switch (this.selectedTab()) {
-      case 'ACTIVE':
-        return 'No tenés cohortes activas asociadas actualmente.';
-      case 'DRAFT':
-        return 'No tenés cohortes en estado borrador.';
-      case 'ARCHIVED':
-        return 'No tenés cohortes archivadas.';
-      default:
-        return 'No tenés ninguna cohorte asociada a tu cuenta docente.';
-    }
-  });
+  readonly selectedTab = this.facade.selectedTab;
+  readonly page = this.facade.page;
+  readonly cohorts = this.facade.cohorts;
+  readonly totalElements = this.facade.totalElements;
+  readonly totalPages = this.facade.totalPages;
+  readonly isLoading = this.facade.isLoading;
+  readonly error = this.facade.error;
+  readonly emptyStateDescription = this.facade.emptyStateDescription;
+  readonly isGestor = this.facade.isGestor;
 
   // Modal & Course Base state
   readonly isCreateModalOpen = signal(false);
@@ -336,20 +315,19 @@ export class CourseListPageComponent {
   readonly createdCourseName = signal('');
 
   onTabChange(tabId: string): void {
-    this.selectedTab.set(tabId);
-    this.page.set(0);
+    this.facade.setTab(tabId as CohortStatus | 'ALL');
   }
 
   nextPage(): void {
-    if (this.page() < this.totalPages() - 1) {
-      this.page.update(p => p + 1);
-    }
+    this.facade.nextPage();
   }
 
   prevPage(): void {
-    if (this.page() > 0) {
-      this.page.update(p => p - 1);
-    }
+    this.facade.prevPage();
+  }
+
+  reloadCohorts(): void {
+    this.facade.reload();
   }
 
   /** Navigates to the cohort detail overview page. */
@@ -363,6 +341,9 @@ export class CourseListPageComponent {
   }
 
   openCreateModal(): void {
+    if (!this.isGestor()) {
+      return;
+    }
     this.requestError.set('');
     this.createdCourseName.set('');
     this.institutionLookupError.set('');
@@ -393,6 +374,9 @@ export class CourseListPageComponent {
   }
 
   createCourseBase(payload: CreateCourseBaseRequest): void {
+    if (!this.isGestor()) {
+      return;
+    }
     this.isSubmitting.set(true);
     this.requestError.set('');
     this.service

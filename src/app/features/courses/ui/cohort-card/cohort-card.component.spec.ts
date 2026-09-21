@@ -113,8 +113,8 @@ describe('CohortCardComponent', () => {
     });
   });
 
-  describe('Role-based Actions & Permissions', () => {
-    it('shows WRITE role badge and enables "Gestionar" action button for WRITE role', () => {
+  describe('Role-based Actions & Permissions (CA3)', () => {
+    it('shows WRITE role badge and enables "Gestionar" button for WRITE role', () => {
       fixture.componentRef.setInput('cohort', mockCohortActive);
       fixture.detectChanges();
 
@@ -122,22 +122,43 @@ describe('CohortCardComponent', () => {
         'Profesor con Escritura',
       );
 
-      const manageBtn = compiled.querySelector('.actions generic-button[variant="ghost"]');
-      expect(manageBtn).toBeTruthy();
-      expect(manageBtn?.textContent).toContain('Gestionar');
+      const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
+      const buttonLabels = buttons.map(b => b.textContent?.trim());
+      expect(buttonLabels).toContain('Ver curso');
+      expect(buttonLabels).toContain('Gestionar');
       expect(compiled.querySelector('.read-only-indicator')).toBeFalsy();
     });
 
-    it('shows READ_ONLY badge and hides "Gestionar" button for READ_ONLY role', () => {
+    it('shows GESTOR badge and enables "Gestionar" button for GESTOR role', () => {
+      const mockCohortGestor: CourseCohortItem = {
+        ...mockCohortActive,
+        id: 'c-gestor-1',
+        professorRole: 'GESTOR',
+      };
+      fixture.componentRef.setInput('cohort', mockCohortGestor);
+      fixture.detectChanges();
+
+      expect(compiled.querySelector('.role-badge')?.textContent).toContain('Gestor');
+      expect(component.canMutate()).toBe(true);
+
+      const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
+      const buttonLabels = buttons.map(b => b.textContent?.trim());
+      expect(buttonLabels).toContain('Ver curso');
+      expect(buttonLabels).toContain('Gestionar');
+      expect(compiled.querySelector('.read-only-indicator')).toBeFalsy();
+    });
+
+    it('shows READ_ONLY badge and removes "Gestionar" button for READ_ONLY role', () => {
       fixture.componentRef.setInput('cohort', mockCohortDraft);
       fixture.detectChanges();
 
       expect(compiled.querySelector('.role-badge')?.textContent).toContain('Profesor Solo Lectura');
+      expect(component.canMutate()).toBe(false);
 
-      const manageBtn = Array.from(compiled.querySelectorAll('generic-button')).find(btn =>
-        btn.textContent?.includes('Gestionar'),
-      );
-      expect(manageBtn).toBeFalsy();
+      const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
+      const buttonLabels = buttons.map(b => b.textContent?.trim());
+      expect(buttonLabels).toContain('Ver curso');
+      expect(buttonLabels).not.toContain('Gestionar');
 
       const readOnlyIndicator = compiled.querySelector('.read-only-indicator');
       expect(readOnlyIndicator).toBeTruthy();

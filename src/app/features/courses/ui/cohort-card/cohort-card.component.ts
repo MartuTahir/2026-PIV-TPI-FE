@@ -137,7 +137,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
             Ver curso
           </generic-button>
 
-          @if (isWriteRole()) {
+          @if (canMutate()) {
             <generic-button
               variant="ghost"
               size="sm"
@@ -218,6 +218,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 
     .actions {
       justify-content: flex-end;
+      flex-wrap: wrap;
     }
 
     .card-body {
@@ -314,11 +315,20 @@ export class CohortCardComponent {
   });
 
   readonly isWriteRole = computed<boolean>(() => {
-    return this.cohort().professorRole === 'WRITE';
+    return this.cohort().professorRole === 'WRITE' || this.cohort().professorRole === 'GESTOR';
   });
 
+  readonly canMutate = this.isWriteRole;
+
   readonly roleLabel = computed<string>(() => {
-    return this.isWriteRole() ? 'Profesor con Escritura' : 'Profesor Solo Lectura';
+    switch (this.cohort().professorRole) {
+      case 'GESTOR':
+        return 'Gestor';
+      case 'WRITE':
+        return 'Profesor con Escritura';
+      default:
+        return 'Profesor Solo Lectura';
+    }
   });
 
   readonly formattedStartDate = computed<string>(() => {
@@ -341,7 +351,7 @@ export class CohortCardComponent {
   }
 
   onManageCohort(): void {
-    if (this.isWriteRole()) {
+    if (this.canMutate()) {
       this.manageCohort.emit(this.cohort());
     }
   }

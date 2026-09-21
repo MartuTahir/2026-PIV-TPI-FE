@@ -4,6 +4,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
+import { AuthService } from '../../../../core/auth/auth.service';
+import { User } from '../../../auth/data-access/auth.models';
 import {
   CourseBaseResponse,
   CreateCourseBaseRequest,
@@ -16,6 +18,17 @@ import {
 } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CourseListPageComponent } from './course-list-page.component';
+
+class AuthServiceStub {
+  readonly currentUser = signal<User | null>({
+    id: 'user-gestor-1',
+    email: 'gestor@utn.edu.ar',
+    firstName: 'Prof',
+    lastName: 'Gestor',
+    role: 'gestor' as unknown as 'teacher',
+  });
+  readonly isAuthenticated = signal(true);
+}
 
 class CoursesServiceStub {
   institutionResponse: Observable<InstitutionResponse> = of({
@@ -87,13 +100,19 @@ describe('CourseListPageComponent', () => {
   let fixture: ComponentFixture<CourseListPageComponent>;
   let compiled: HTMLElement;
   let coursesService: CoursesServiceStub;
+  let authService: AuthServiceStub;
   let router: Router;
 
   beforeEach(async () => {
     coursesService = new CoursesServiceStub();
+    authService = new AuthServiceStub();
     await TestBed.configureTestingModule({
       imports: [CourseListPageComponent],
-      providers: [provideRouter([]), { provide: CoursesService, useValue: coursesService }],
+      providers: [
+        provideRouter([]),
+        { provide: CoursesService, useValue: coursesService },
+        { provide: AuthService, useValue: authService },
+      ],
     }).compileComponents();
 
     router = TestBed.inject(Router);
@@ -133,6 +152,74 @@ describe('CourseListPageComponent', () => {
       expect(component.isCreateModalOpen()).toBe(false);
       expect(component.isSubmitting()).toBe(false);
     });
+
+    it('renders "Crear curso base" button when user is a gestor', () => {
+      expect(component.isGestor()).toBe(true);
+
+      const createBtn = Array.from(compiled.querySelectorAll('.page-header generic-button')).find(
+        btn => btn.textContent?.includes('Crear curso base'),
+      );
+      expect(createBtn).toBeTruthy();
+    });
+
+    it('hides "Crear curso base" button and prevents openCreateModal when user is not a gestor', () => {
+      authService.currentUser.set({
+        id: 'user-regular',
+        email: 'prof@utn.edu.ar',
+        firstName: 'Prof',
+        lastName: 'Regular',
+        role: 'teacher',
+      });
+      coursesService.mockCohortsSignal.set({
+        content: [
+          {
+            id: 'cohort-write',
+            courseBaseName: 'Programación',
+            status: 'ACTIVE',
+            startDate: '2026-03-01',
+            endDate: '2026-07-15',
+            professorRole: 'WRITE',
+          },
+        ],
+        page: 0,
+        size: 10,
+        totalElements: 1,
+        totalPages: 1,
+      });
+      fixture.detectChanges();
+
+      expect(component.isGestor()).toBe(false);
+
+      const createBtn = Array.from(compiled.querySelectorAll('.page-header generic-button')).find(
+        btn => btn.textContent?.includes('Crear curso base'),
+      );
+      expect(createBtn).toBeFalsy();
+
+      component.openCreateModal();
+      expect(component.isCreateModalOpen()).toBe(false);
+    });
+
+    it('blocks createCourseBase if user is not a gestor', () => {
+      authService.currentUser.set({
+        id: 'user-regular',
+        email: 'prof@utn.edu.ar',
+        firstName: 'Prof',
+        lastName: 'Regular',
+        role: 'teacher',
+      });
+      coursesService.mockCohortsSignal.set({
+        content: [],
+        page: 0,
+        size: 10,
+        totalElements: 0,
+        totalPages: 0,
+      });
+      fixture.detectChanges();
+
+      component.createCourseBase({ institutionId: 'institution-1', name: 'Unauthorized Course' });
+      expect(component.isSubmitting()).toBe(false);
+      expect(component.createdCourseName()).toBe('');
+    });
   });
 
   describe('Home Mis Cursos — Tabs & Cohorts Grid (US-14 / T03)', () => {
@@ -159,25 +246,34 @@ describe('CourseListPageComponent', () => {
       expect(component.page()).toBe(0);
     });
 
-    it('shows loading spinner when cohorts are loading', () => {
+    it('shows loading spinner with aria-busy when cohorts are loading (CA1)', () => {
       coursesService.isLoadingSignal.set(true);
       fixture.detectChanges();
 
+      const stateContainer = compiled.querySelector('.state-container');
+      expect(stateContainer?.getAttribute('aria-busy')).toBe('true');
       const spinner = compiled.querySelector('generic-spinner');
       expect(spinner).toBeTruthy();
       expect(compiled.querySelector('.cohorts-grid')).toBeFalsy();
     });
 
-    it('shows error callout when cohort query fails', () => {
+    it('shows error callout when cohort query fails and allows retry', () => {
       coursesService.errorSignal.set(new Error('Network error'));
       fixture.detectChanges();
 
       const errorCallout = compiled.querySelector('generic-callout[tone="red"]');
       expect(errorCallout).toBeTruthy();
       expect(errorCallout?.textContent).toContain('Error al cargar las cohortes');
+
+      let reloadCalled = false;
+      component.facade.reload = (): void => {
+        reloadCalled = true;
+      };
+      component.reloadCohorts();
+      expect(reloadCalled).toBe(true);
     });
 
-    it('shows empty state when cohorts list is empty', () => {
+    it('shows friendly empty state when cohorts list is empty (CA2)', () => {
       coursesService.mockCohortsSignal.set({
         content: [],
         page: 0,
