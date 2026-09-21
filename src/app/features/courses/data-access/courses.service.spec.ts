@@ -71,15 +71,6 @@ describe('CoursesService', () => {
     expect(response?.id).toBe('course-1');
   });
 
-  it('queries professor cohorts with pagination and status filters via getMyCohorts', () => {
-    service.getMyCohorts({ status: 'ACTIVE', page: 1, size: 20 }).subscribe();
-
-    expect(httpService.getEndpoint).toBe('/course/course-cohorts/me');
-    expect(httpService.getOptions).toEqual({
-      params: { page: 1, size: 20, status: 'ACTIVE' },
-    });
-  });
-
   it('builds the reactive query resource with correct parameters via getMyCohortsResource', () => {
     service.getMyCohortsResource(
       () => 'DRAFT',

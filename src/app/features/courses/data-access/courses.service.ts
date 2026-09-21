@@ -34,7 +34,7 @@ export class CoursesService {
 
   /** Creates a Course Base in the courses microservice. */
   createCourseBase(payload: CreateCourseBaseRequest): Observable<CourseBaseResponse> {
-    // ponytail: JSON text bypasses the global snake_case conversion until both API contracts agree.
+    // Note: serializing payload to JSON text bypasses snake_case conversion in caseConverterInterceptor until API contract agrees.
     return this.httpService.post<CourseBaseResponse, string>(
       '/course/course-base',
       JSON.stringify(payload),
@@ -62,26 +62,6 @@ export class CoursesService {
         params.set('status', status);
       }
       return `/course/course-cohorts/me?${params.toString()}`;
-    });
-  }
-
-  /**
-   * Imperative fetch for cohorts associated with the authenticated professor.
-   */
-  getMyCohorts(params?: {
-    status?: CohortStatus;
-    page?: number;
-    size?: number;
-  }): Observable<CourseCohortPageResponse> {
-    const queryParams: Record<string, string | number> = {
-      page: params?.page ?? 0,
-      size: params?.size ?? 10,
-    };
-    if (params?.status) {
-      queryParams['status'] = params.status;
-    }
-    return this.httpService.get<CourseCohortPageResponse>('/course/course-cohorts/me', {
-      params: queryParams,
     });
   }
 }

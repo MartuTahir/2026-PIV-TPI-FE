@@ -352,10 +352,12 @@ export class CourseListPageComponent {
     }
   }
 
+  /** Navigates to the cohort detail overview page. */
   onViewCohort(cohort: CourseCohortItem): void {
     void this.router.navigate(['/courses', cohort.id]);
   }
 
+  /** Navigates to manage cohort context (currently routes to cohort view pending subroutes). */
   onManageCohort(cohort: CourseCohortItem): void {
     void this.router.navigate(['/courses', cohort.id]);
   }
