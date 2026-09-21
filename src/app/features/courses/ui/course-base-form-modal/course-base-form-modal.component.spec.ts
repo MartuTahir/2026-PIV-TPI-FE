@@ -1,0 +1,44 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { CreateCourseBaseRequest } from '../../data-access/course-base.models';
+import { CourseBaseFormModalComponent } from './course-base-form-modal.component';
+
+describe('CourseBaseFormModalComponent', () => {
+  let component: CourseBaseFormModalComponent;
+  let fixture: ComponentFixture<CourseBaseFormModalComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [CourseBaseFormModalComponent],
+    }).compileComponents();
+    fixture = TestBed.createComponent(CourseBaseFormModalComponent);
+    fixture.componentRef.setInput('institutionId', 'institution-1');
+    fixture.detectChanges();
+    component = fixture.componentInstance;
+  });
+
+  it('does not submit an empty name', () => {
+    let emitted = false;
+    component.submitted.subscribe(() => (emitted = true));
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(emitted).toBe(false);
+    expect(component.nameError()).toBe('El nombre es obligatorio.');
+  });
+
+  it('emits a trimmed payload with its internal institution id', () => {
+    let payload: CreateCourseBaseRequest | undefined;
+    component.submitted.subscribe(value => (payload = value));
+    component.name.set('  Programación IV  ');
+    component.description.set('  Curso anual  ');
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(payload).toEqual({
+      institutionId: 'institution-1',
+      name: 'Programación IV',
+      description: 'Curso anual',
+    });
+  });
+});
