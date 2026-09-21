@@ -2,7 +2,7 @@
 // Pure functions, without Angular or rxjs: tested directly with Vitest. Consumed by the
 // `InMemoryRankingAdapter` today and reused by the `HttpRankingAdapter` / backend in Phase 3.
 
-import { RankingRow, Zone } from '../../core/data/ranking.models';
+import { RankingRow, Zone } from '../../data-access/ranking/ranking.models';
 
 /** RF-RNK-09: the P90/P10 percentiles are only activated with 10 or more enrolled. */
 const MIN_ENROLLED_PERCENTILES = 10;

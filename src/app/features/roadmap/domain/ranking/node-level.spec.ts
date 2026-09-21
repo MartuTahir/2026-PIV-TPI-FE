@@ -1,4 +1,5 @@
-import { Progress } from '../../core/data/roadmap.models';
+import { describe, expect, it } from 'vitest';
+import { Progress } from '../../data-access/roadmap/roadmap.models';
 import { nodeLevel } from './node-level';
 
 function progress(statuses: Progress['nodes'][number]['status'][]): Progress {

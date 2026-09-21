@@ -3,7 +3,7 @@
 // level shown is the node the student is standing on (RF-NIV-05: the level is a
 // cosmetic label; the ranking sorts by real XP).
 
-import { Progress } from '../../core/data/roadmap.models';
+import { Progress } from '../../data-access/roadmap/roadmap.models';
 
 /**
  * Current node = number of already completed nodes + 1, capped at the course's total nodes.

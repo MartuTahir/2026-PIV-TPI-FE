@@ -1,5 +1,6 @@
-import { defaultAvatar } from '../../core/avatar/avatar.models';
-import { RankingRow } from '../../core/data/ranking.models';
+import { describe, expect, it } from 'vitest';
+import { defaultAvatar } from '../../data-access/avatar/avatar.models';
+import { RankingRow } from '../../data-access/ranking/ranking.models';
 import {
   activeCutoffs,
   inRiskRegularity,

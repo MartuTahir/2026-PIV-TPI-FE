@@ -1,0 +1,14 @@
+<main class="w-[98vw] h-[98vh] mx-auto flex flex-col justify-center items-center p-0 overflow-hidden">
+  <router-outlet />
+</main>
+
+@if (!isDesktop()) {
+  <div class="neon-scene fixed inset-0 z-50 flex items-center justify-center p-8 text-center">
+    <div>
+      <p class="title-font text-2xl leading-relaxed text-primary">Esta sección requiere una computadora</p>
+      <p class="ui-font mt-4 text-[9px] leading-relaxed opacity-70">
+        RF-NFR-05 — EL EDITOR Y EL MAPA NO FUNCIONAN EN PANTALLAS CHICAS.
+      </p>
+    </div>
+  </div>
+}
