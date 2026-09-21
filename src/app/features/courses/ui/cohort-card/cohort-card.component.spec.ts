@@ -48,14 +48,13 @@ describe('CohortCardComponent', () => {
     compiled = fixture.nativeElement as HTMLElement;
   });
 
-  it('renders base course name, cohort id and formatted dates', () => {
+  it('renders base course name and formatted dates', () => {
     fixture.componentRef.setInput('cohort', mockCohortActive);
     fixture.detectChanges();
 
     expect(compiled.querySelector('.course-name')?.textContent).toContain(
       'Programación Web Frontend',
     );
-    expect(compiled.querySelector('.cohort-id')?.textContent).toContain('ID: c1-1111-2222');
     expect(compiled.querySelector('.dates-text')?.textContent).toContain('01/03/2026');
     expect(compiled.querySelector('.dates-text')?.textContent).toContain('15/07/2026');
   });

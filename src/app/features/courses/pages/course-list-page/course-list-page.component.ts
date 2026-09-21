@@ -160,12 +160,15 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
     :host {
       display: block;
       padding: 1.5rem;
+      background-color: var(--bg-app);
+      min-height: 100vh;
+      color: var(--text-primary);
     }
 
     .course-page {
       display: grid;
-      gap: 1.5rem;
-      max-width: 76rem;
+      gap: 1.75rem;
+      max-width: 78rem;
       margin: 0 auto;
     }
 
@@ -174,14 +177,14 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
       align-items: flex-end;
       justify-content: space-between;
       gap: 1.5rem;
-      padding-bottom: 1rem;
-      border-bottom: 1px solid var(--border-subtle, #272d3f);
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid var(--border-subtle, #c4b396);
     }
 
     .page-titles {
       display: flex;
       flex-direction: column;
-      gap: 0.25rem;
+      gap: 0.35rem;
     }
 
     h1,
@@ -191,18 +194,38 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
     }
 
     h1 {
-      color: var(--text-primary, #f1f5f9);
+      color: var(--text-primary, #16130f);
       font-family: var(--font-retro);
-      font-size: clamp(1.5rem, 4vw, 2.25rem);
+      font-size: clamp(1.5rem, 3.5vw, 2.25rem);
+      letter-spacing: -0.02em;
     }
 
     .page-subtitle {
-      color: var(--text-secondary, #94a3b8);
-      font-size: 0.9375rem;
+      color: var(--text-muted, #3a342c);
+      font-family: var(--font-arcade), sans-serif;
+      font-size: 0.95rem;
     }
 
     .filter-tabs-nav {
       margin-bottom: 0.5rem;
+    }
+
+    .filter-tabs-nav ::ng-deep .tablist {
+      scrollbar-width: none; /* Firefox */
+      -ms-overflow-style: none; /* IE/Edge */
+      border-bottom: 2px solid var(--border-subtle, #3a3b3e);
+    }
+
+    .filter-tabs-nav ::ng-deep .tablist::-webkit-scrollbar {
+      display: none; /* Chrome, Safari, Edge */
+    }
+
+    .filter-tabs-nav ::ng-deep .tab.active {
+      position: relative;
+      z-index: 2;
+      color: var(--color-cyan, var(--accent-secondary-fill, #00e5ff)) !important;
+      border-bottom: 3px solid var(--color-cyan, var(--accent-secondary-fill, #00e5ff)) !important;
+      margin-bottom: -2px !important;
     }
 
     .cohorts-section {
@@ -222,8 +245,9 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
 
     .cohorts-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
       gap: 1.5rem;
+      align-items: stretch;
     }
 
     .pagination-bar {
@@ -232,9 +256,9 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
       justify-content: space-between;
       padding-top: 1.5rem;
       margin-top: 1.5rem;
-      border-top: 1px solid var(--border-subtle, #272d3f);
+      border-top: 1px solid var(--border-subtle, #c4b396);
       font-size: 0.875rem;
-      color: var(--text-secondary, #94a3b8);
+      color: var(--text-muted, #3a342c);
     }
 
     .pagination-buttons {
@@ -246,10 +270,6 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
       .page-header {
         align-items: stretch;
         flex-direction: column;
-      }
-
-      .cohorts-grid {
-        grid-template-columns: 1fr;
       }
 
       .pagination-bar {

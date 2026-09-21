@@ -43,16 +43,18 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
   template: `
     <article
       class="cohort-card"
+      [class.status-active]="cohort().status === 'ACTIVE'"
+      [class.status-draft]="cohort().status === 'DRAFT'"
+      [class.status-archived]="cohort().status === 'ARCHIVED'"
       tabindex="0"
       role="article"
       [attr.aria-labelledby]="'cohort-title-' + cohort().id"
       (keydown.enter)="onCardEnter($event)"
     >
+      <div class="card-accent-bar" aria-hidden="true"></div>
+
       <header class="card-header">
         <div class="header-main">
-          <span class="cohort-id" [attr.aria-label]="'Identificador de cohorte: ' + cohort().id">
-            ID: {{ cohort().id }}
-          </span>
           <h2 class="course-name" [id]="'cohort-title-' + cohort().id">
             {{ cohort().courseBaseName }}
           </h2>
@@ -74,35 +76,42 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       </header>
 
       <div class="card-body">
-        <div class="info-row dates-row" aria-label="Período de cursada">
-          <generic-icon name="clock" [size]="16" label="Fechas de cursada" />
-          <span class="dates-text">
-            <strong>Inicio:</strong>
-            {{ formattedStartDate() }} —
-            <strong>Fin:</strong>
-            {{ formattedEndDate() }}
-          </span>
-        </div>
+        <div class="meta-chips-grid">
+          <div class="info-chip dates-chip" aria-label="Período de cursada">
+            <generic-icon name="clock" [size]="16" label="Fechas de cursada" />
+            <div class="chip-content">
+              <span class="chip-label">Período</span>
+              <span class="chip-value dates-text">
+                {{ formattedStartDate() }} — {{ formattedEndDate() }}
+              </span>
+            </div>
+          </div>
 
-        <div class="info-row role-row" aria-label="Rol docente">
-          <generic-icon name="user" [size]="16" label="Rol docente" />
-          <span class="role-text">
-            <strong>Rol:</strong>
-            <span
-              class="role-badge"
-              [class.role-write]="isWriteRole()"
-              [class.role-readonly]="!isWriteRole()"
-            >
-              {{ roleLabel() }}
-            </span>
-          </span>
+          <div class="info-chip role-chip" aria-label="Rol docente">
+            <generic-icon name="user" [size]="16" label="Rol docente" />
+            <div class="chip-content">
+              <span class="chip-label">Permiso</span>
+              <span
+                class="role-badge"
+                [class.role-write]="isWriteRole()"
+                [class.role-readonly]="!isWriteRole()"
+              >
+                {{ roleLabel() }}
+              </span>
+            </div>
+          </div>
         </div>
 
         @if (cohort().invitationCode) {
-          <div class="info-row invitation-row" aria-label="Código de invitación">
-            <generic-icon name="link" [size]="16" label="Código de invitación" />
-            <div class="invitation-details">
-              <span class="invitation-label"><strong>Código:</strong></span>
+          <div class="invitation-container" aria-label="Código de invitación">
+            <div class="invitation-header">
+              <span class="invitation-label">
+                <generic-icon name="link" [size]="14" label="Enlace de invitación" />
+                Código de invitación
+              </span>
+              <span class="invitation-hint" aria-hidden="true">Compartí con tus alumnos</span>
+            </div>
+            <div class="invitation-box">
               <code class="invitation-code">{{ cohort().invitationCode }}</code>
               <generic-button
                 variant="ghost"
@@ -110,7 +119,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
                 [attr.aria-label]="'Copiar código de invitación: ' + cohort().invitationCode"
                 (click)="copyInvitationCode()"
               >
-                {{ copySuccess() ? 'Copiado' : 'Copiar' }}
+                {{ copySuccess() ? '¡Copiado!' : 'Copiar' }}
               </generic-button>
             </div>
           </div>
@@ -149,107 +158,234 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       display: block;
       height: 100%;
     }
+
     .cohort-card {
+      position: relative;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       height: 100%;
-      padding: 1.25rem;
-      background: var(--surface-card, #131722);
-      border: 1px solid var(--border-subtle, #272d3f);
-      border-radius: var(--radius-lg, 0.5rem);
+      padding: 1.25rem 1.35rem;
+      background: var(--bg-surface, #f7f1e4);
+      color: var(--text-primary, #16130f);
+      border: 1px solid var(--border-subtle, #c4b396);
+      border-radius: 12px;
+      overflow: hidden;
       outline: none;
+      box-shadow:
+        0 1px 3px rgba(0, 0, 0, 0.05),
+        0 4px 12px rgba(0, 0, 0, 0.03);
       transition:
-        border-color 0.2s,
-        box-shadow 0.2s;
+        transform 0.18s ease,
+        border-color 0.18s ease,
+        box-shadow 0.18s ease;
     }
+
+    .cohort-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-highlight, #8a6a1a);
+      box-shadow:
+        0 4px 6px -1px rgba(0, 0, 0, 0.08),
+        0 10px 20px -3px rgba(0, 0, 0, 0.08);
+    }
+
     .cohort-card:focus-visible {
-      border-color: var(--color-cyan, #00e5ff);
-      box-shadow: 0 0 0 2px var(--color-cyan, #00e5ff);
+      border-color: var(--accent-primary, #0c2e32);
+      box-shadow: 0 0 0 3px rgba(94, 184, 194, 0.35);
     }
+
+    /* Top accent bar indicating cohort lifecycle status */
+    .card-accent-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: var(--border-subtle, #c4b396);
+      transition: background-color 0.2s ease;
+    }
+
+    .cohort-card.status-active .card-accent-bar {
+      background: var(--accent-success-fill, #146c43);
+    }
+
+    .cohort-card.status-draft .card-accent-bar {
+      background: var(--accent-gold-fill, #c4921a);
+    }
+
+    .cohort-card.status-archived .card-accent-bar {
+      background: var(--border-subtle, #c4b396);
+      opacity: 0.6;
+    }
+
     .card-header {
       display: flex;
+      align-items: flex-start;
       justify-content: space-between;
-      gap: 0.5rem;
-      padding-bottom: 0.75rem;
-      border-bottom: 1px solid var(--border-subtle, #272d3f);
+      gap: 0.75rem;
+      padding-top: 0.25rem;
+      padding-bottom: 0.85rem;
+      border-bottom: 1px solid var(--border-subtle, #c4b396);
     }
-    .cohort-id {
-      font-size: 0.75rem;
-      color: var(--text-muted, #7c8ba1);
-      font-family: monospace;
+
+    .header-main {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      min-width: 0;
     }
+
     .course-name {
-      margin: 0.25rem 0 0;
-      font-size: 1.125rem;
-      font-weight: 600;
-      color: var(--text-primary, #f1f5f9);
+      margin: 0;
+      font-family: var(--font-arcade), sans-serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+      line-height: 1.35;
+      color: var(--text-primary, #16130f);
+      letter-spacing: -0.01em;
     }
+
+    .status-badge-container {
+      flex-shrink: 0;
+    }
+
     .badge-content {
       display: inline-flex;
       align-items: center;
-      gap: 0.375rem;
+      gap: 0.35rem;
     }
+
     .card-body {
       display: flex;
       flex-direction: column;
-      gap: 0.75rem;
+      gap: 0.85rem;
       padding: 1rem 0;
       flex-grow: 1;
     }
-    .info-row {
+
+    .meta-chips-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.6rem;
+    }
+
+    .info-chip {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
-      font-size: 0.875rem;
-      color: var(--text-secondary, #cbd5e1);
+      gap: 0.65rem;
+      padding: 0.55rem 0.75rem;
+      background: var(--bg-surface-alt, #eadfc8);
+      border: 1px solid var(--border-subtle, #c4b396);
+      border-radius: 8px;
+      font-size: 0.8125rem;
+      color: var(--text-primary, #16130f);
     }
-    .info-row strong {
-      color: var(--text-primary, #f1f5f9);
+
+    .info-chip generic-icon {
+      flex-shrink: 0;
+      color: var(--text-muted, #3a342c);
     }
+
+    .chip-content {
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+      min-width: 0;
+    }
+
+    .chip-label {
+      font-size: 0.6875rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted, #3a342c);
+      font-weight: 600;
+    }
+
+    .chip-value {
+      font-size: 0.8125rem;
+      color: var(--text-primary, #16130f);
+      font-weight: 500;
+    }
+
     .role-badge {
       display: inline-block;
-      padding: 0.125rem 0.5rem;
-      border-radius: 0.25rem;
       font-size: 0.75rem;
       font-weight: 600;
     }
+
     .role-write {
-      background: rgba(0, 229, 255, 0.12);
-      color: var(--color-cyan, #00e5ff);
+      color: var(--accent-success, #146c43);
     }
+
     .role-readonly {
-      background: rgba(148, 163, 184, 0.12);
-      color: var(--text-muted, #94a3b8);
+      color: var(--text-muted, #3a342c);
     }
-    .invitation-details {
+
+    .invitation-container {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      padding: 0.65rem 0.75rem;
+      background: var(--bg-surface-alt, #eadfc8);
+      border: 1px dashed var(--border-highlight, #8a6a1a);
+      border-radius: 8px;
+    }
+
+    .invitation-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .invitation-label {
       display: inline-flex;
       align-items: center;
+      gap: 0.35rem;
+      font-size: 0.6875rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted, #3a342c);
+      font-weight: 600;
+    }
+
+    .invitation-hint {
+      font-size: 0.6875rem;
+      color: var(--text-muted, #3a342c);
+      font-style: italic;
+    }
+
+    .invitation-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       gap: 0.5rem;
-      flex-wrap: wrap;
     }
+
     .invitation-code {
-      padding: 0.125rem 0.375rem;
-      background: var(--surface-code, #1a2030);
-      border: 1px solid var(--border-subtle, #272d3f);
-      border-radius: 0.25rem;
       font-family: monospace;
-      color: var(--color-gold, #ffd700);
-      font-size: 0.8125rem;
+      font-size: 0.875rem;
+      font-weight: 700;
+      color: var(--accent-gold, #2a1c0a);
+      letter-spacing: 0.05em;
+      user-select: all;
     }
+
     .card-footer {
-      padding-top: 0.75rem;
-      border-top: 1px solid var(--border-subtle, #272d3f);
+      padding-top: 0.85rem;
+      border-top: 1px solid var(--border-subtle, #c4b396);
     }
+
     .actions {
       display: flex;
       align-items: center;
       justify-content: flex-end;
       gap: 0.5rem;
     }
+
     .read-only-indicator {
       font-size: 0.75rem;
-      color: var(--text-muted, #94a3b8);
+      color: var(--text-muted, #3a342c);
       font-style: italic;
       padding: 0.25rem 0.5rem;
     }
