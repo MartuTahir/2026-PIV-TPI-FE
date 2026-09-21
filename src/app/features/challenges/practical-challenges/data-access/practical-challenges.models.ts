@@ -1,0 +1,114 @@
+/**
+ * Domain models for the practical-challenge attempt workspace (G05).
+ *
+ * These types mirror the raw camelCase DTOs returned by the
+ * `tpi-practical-challenge` microservice. They are intentionally NOT wrapped
+ * in the standard `ApiResponse`/`PaginatedResponse` envelopes because the
+ * microservice returns bare objects and arrays.
+ */
+
+/**
+ * Programming languages supported to solve a practical challenge.
+ */
+export enum ProgrammingLanguage {
+  Java = 'JAVA',
+}
+
+/**
+ * Difficulty level of a practical challenge, reported by the Engine.
+ */
+export enum Difficulty {
+  Basic = 'BASIC',
+  Medium = 'MEDIUM',
+  Advanced = 'ADVANCED',
+}
+
+/**
+ * Type (modality) of practical challenge supported by the domain.
+ */
+export enum ChallengeType {
+  AlgorithmsWithAutomaticTests = 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+}
+
+/**
+ * Status of a student's attempt.
+ */
+export enum AttemptStatus {
+  Started = 'STARTED',
+  Submitted = 'SUBMITTED',
+}
+
+/**
+ * Full detail of an attempt, matching `AttemptDetailResponse`.
+ *
+ * Only student-visible fields are modelled: correction-reserved content is not
+ * part of this contract and MUST NOT be requested or rendered.
+ */
+export interface AttemptDetail {
+  readonly id: string;
+  readonly practicalChallengeId: string;
+  readonly challengeTitle: string;
+  readonly statement: string;
+  readonly challengeRepositoryUrl: string;
+  readonly challengeVersionCommitSha: string;
+  readonly attemptRepositoryUrl: string;
+  readonly draftCode: string | null;
+  readonly status: AttemptStatus;
+  readonly creationDatetime: string;
+}
+
+/**
+ * Full detail of a practical challenge, matching `PracticalChallengeResponse`.
+ */
+export interface PracticalChallengeDetail {
+  readonly id: string;
+  readonly title: string;
+  readonly statement: string;
+  readonly difficulty: Difficulty;
+  readonly type: ChallengeType;
+  readonly language: ProgrammingLanguage;
+  readonly repositoryUrl: string;
+  readonly versionCommitSha: string;
+}
+
+/**
+ * The three identifiers carried by a valid opening notice for a practical
+ * attempt. They correspond to `desafioId` (challenge), `alumnoId` (student) and
+ * `intentoId` (attempt).
+ */
+export interface AttemptOpenContext {
+  readonly intentoId: string;
+  readonly desafioId: string;
+  readonly alumnoId: string;
+}
+
+/**
+ * End-user labels for every supported practical modality.
+ */
+export const PRACTICAL_MODALITY_LABELS: Record<ChallengeType, string> = {
+  [ChallengeType.AlgorithmsWithAutomaticTests]: 'Algoritmo con pruebas automáticas',
+};
+
+/**
+ * End-user labels for every supported programming language.
+ */
+export const PROGRAMMING_LANGUAGE_LABELS: Record<ProgrammingLanguage, string> = {
+  [ProgrammingLanguage.Java]: 'Java',
+};
+
+/**
+ * End-user labels for attempt statuses.
+ */
+export const ATTEMPT_STATUS_LABELS: Record<AttemptStatus, string> = {
+  [AttemptStatus.Started]: 'En curso',
+  [AttemptStatus.Submitted]: 'Entregado',
+};
+
+/**
+ * End-user labels for challenge difficulties.
+ */
+export const DIFFICULTY_LABELS: Record<Difficulty, string> = {
+  [Difficulty.Basic]: 'Básica',
+  [Difficulty.Medium]: 'Media',
+  [Difficulty.Advanced]: 'Avanzada',
+};

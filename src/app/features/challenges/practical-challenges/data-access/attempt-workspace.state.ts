@@ -1,0 +1,107 @@
+/**
+ * Pure state resolution for the practical-challenge attempt workspace.
+ *
+ * Keeping this logic framework-free lets the workspace states be unit tested
+ * without rendering the container component and without the UI kit.
+ */
+
+/**
+ * Every state the attempt workspace can present.
+ */
+export type WorkspaceState =
+  | 'invalid-notice'
+  | 'mobile'
+  | 'loading'
+  | 'attempt-not-found'
+  | 'challenge-not-found'
+  | 'incomplete'
+  | 'error'
+  | 'ready';
+
+/**
+ * Inputs required to resolve the workspace state.
+ */
+export interface WorkspaceStateInput {
+  readonly hasValidNotice: boolean;
+  readonly isDesktop: boolean;
+  readonly attemptLoading: boolean;
+  readonly challengeLoading: boolean;
+  readonly attemptStatus: number | undefined;
+  readonly challengeStatus: number | undefined;
+  readonly attemptPresent: boolean;
+  readonly challengePresent: boolean;
+  readonly statement: string | null | undefined;
+  readonly modalityDefined: boolean;
+  readonly languageDefined: boolean;
+  readonly challengeMatches: boolean;
+}
+
+/**
+ * Indicates whether an opening identifier is present and well-formed. An
+ * identifier must be a non-empty string without surrounding or embedded
+ * whitespace.
+ * @param value identifier received from the opening notice
+ * @returns whether the identifier can be used to open the attempt
+ */
+export const isWellFormedIdentifier = (value: string | null | undefined): value is string =>
+  typeof value === 'string' && value.trim().length > 0 && !/\s/.test(value);
+
+/**
+ * Indicates whether a statement is present and usable.
+ * @param statement statement to inspect
+ * @returns whether the statement can be displayed
+ */
+export const hasUsableStatement = (statement: string | null | undefined): boolean =>
+  typeof statement === 'string' && statement.trim().length > 0;
+
+/**
+ * Extracts the HTTP status code from an unknown error value, when present.
+ * @param error error thrown by an HTTP resource
+ * @returns the status code, or `undefined` when it cannot be determined
+ */
+export const httpStatus = (error: unknown): number | undefined => {
+  if (typeof error !== 'object' || error === null || !('status' in error)) {
+    return undefined;
+  }
+  const status = (error as { status?: unknown }).status;
+  return typeof status === 'number' ? status : undefined;
+};
+
+/**
+ * Resolves the workspace state from the current inputs, in priority order.
+ *
+ * Priority: invalid notice → mobile → loading → not-found → transient error →
+ * identifier conflict → incomplete content → ready.
+ * @param input current workspace inputs
+ * @returns the state the workspace must present
+ */
+export const resolveWorkspaceState = (input: WorkspaceStateInput): WorkspaceState => {
+  if (!input.hasValidNotice) {
+    return 'invalid-notice';
+  }
+  if (!input.isDesktop) {
+    return 'mobile';
+  }
+  if (input.attemptLoading || input.challengeLoading) {
+    return 'loading';
+  }
+  if (input.attemptStatus === 404) {
+    return 'attempt-not-found';
+  }
+  if (input.challengeStatus === 404) {
+    return 'challenge-not-found';
+  }
+  if (input.attemptStatus !== undefined || input.challengeStatus !== undefined) {
+    return 'error';
+  }
+  if (!input.attemptPresent || !input.challengePresent) {
+    return 'loading';
+  }
+  if (!input.challengeMatches) {
+    return 'invalid-notice';
+  }
+  if (!hasUsableStatement(input.statement) || !input.modalityDefined || !input.languageDefined) {
+    return 'incomplete';
+  }
+  return 'ready';
+};
