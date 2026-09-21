@@ -2,6 +2,11 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import {
+  CourseBaseResponse,
+  CreateCourseBaseRequest,
+  InstitutionResponse,
+} from './course-base.models';
 
 /**
  * Example data-access service for the Courses feature.
@@ -20,11 +25,18 @@ export class CoursesService {
    */
   readonly items = this.httpService.resource<unknown[]>(() => '/v1/courses');
 
-  /**
-   * Example imperative mutation. Replace with the real endpoint/payload
-   * type once the API contract is defined.
-   */
-  exampleCreate(payload: unknown): Observable<unknown> {
-    return this.httpService.post('/v1/courses', payload);
+  /** Retrieves the active Institution used to create Course Bases. */
+  getInstitutionByName(name: string): Observable<InstitutionResponse> {
+    return this.httpService.get<InstitutionResponse>('/course/institution', { params: { name } });
+  }
+
+  /** Creates a Course Base in the courses microservice. */
+  createCourseBase(payload: CreateCourseBaseRequest): Observable<CourseBaseResponse> {
+    // ponytail: JSON text bypasses the global snake_case conversion until both API contracts agree.
+    return this.httpService.post<CourseBaseResponse, string>(
+      '/course/course-base',
+      JSON.stringify(payload),
+      { headers: { 'Content-Type': 'application/json' } },
+    );
   }
 }

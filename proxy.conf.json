@@ -16,12 +16,17 @@
     "logLevel": "debug"
   },
 
-  "/api/v1/courses": {
-    "_tema": "Tema 02 - Cursos y Matrícula (Comisiones/Padrón/Ciclo de Vida)",
-    "target": "http://localhost:8002",
+  "/api/course": {
+    "_tema": "Tema 02 - Integración local temporal con Course Base",
+    "target": "http://localhost:8080",
     "secure": false,
     "changeOrigin": true,
-    "logLevel": "debug"
+    "logLevel": "debug",
+    "headers": {
+      "X-Principal-Type": "user",
+      "X-User-Id": "2db91e4f-a408-4b4f-85ec-a68804984cad",
+      "X-User-Roles": "GESTOR"
+    }
   },
   "/api/v1/cohorts": {
     "_tema": "Tema 02 - Cursos y Matrícula (Cohortes)",
