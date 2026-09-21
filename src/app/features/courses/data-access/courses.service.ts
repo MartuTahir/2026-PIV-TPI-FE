@@ -1,3 +1,4 @@
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -7,6 +8,7 @@ import {
   CreateCourseBaseRequest,
   InstitutionResponse,
 } from './course-base.models';
+import { CohortStatus, CourseCohortPageResponse } from './course-cohort.models';
 
 /**
  * Example data-access service for the Courses feature.
@@ -38,5 +40,48 @@ export class CoursesService {
       JSON.stringify(payload),
       { headers: { 'Content-Type': 'application/json' } },
     );
+  }
+
+  /**
+   * Declarative query resource to fetch cohorts associated with the authenticated professor.
+   * Dynamically tracks signal reads for status, page, and size.
+   */
+  getMyCohortsResource(
+    statusSignal?: () => CohortStatus | 'ALL' | null | undefined,
+    pageSignal?: () => number,
+    sizeSignal?: () => number,
+  ): HttpResourceRef<CourseCohortPageResponse | undefined> {
+    return this.httpService.resource<CourseCohortPageResponse>(() => {
+      const status = statusSignal?.();
+      const page = pageSignal?.() ?? 0;
+      const size = sizeSignal?.() ?? 10;
+      const params = new URLSearchParams();
+      params.set('page', page.toString());
+      params.set('size', size.toString());
+      if (status && status !== 'ALL') {
+        params.set('status', status);
+      }
+      return `/course/course-cohorts/me?${params.toString()}`;
+    });
+  }
+
+  /**
+   * Imperative fetch for cohorts associated with the authenticated professor.
+   */
+  getMyCohorts(params?: {
+    status?: CohortStatus;
+    page?: number;
+    size?: number;
+  }): Observable<CourseCohortPageResponse> {
+    const queryParams: Record<string, string | number> = {
+      page: params?.page ?? 0,
+      size: params?.size ?? 10,
+    };
+    if (params?.status) {
+      queryParams['status'] = params.status;
+    }
+    return this.httpService.get<CourseCohortPageResponse>('/course/course-cohorts/me', {
+      params: queryParams,
+    });
   }
 }
