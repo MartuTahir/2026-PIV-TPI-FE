@@ -1,0 +1,212 @@
+/*
+ * Art of the vertical world map (roads, signs, start, castle). Its markup is generated as SVG/HTML
+ * strings (`domain/vertical-world`), so the rules are global (view encapsulation off) and scoped
+ * by the `.vertical-world` root. Each biome only redefines the palette variables.
+ */
+.vertical-terrain {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.vertical-terrain .vertical-road,
+.vertical-terrain .desert-scenery {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.vertical-road path {
+  fill: none;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+  shape-rendering: crispedges;
+}
+
+.vertical-road .road-shadow {
+  stroke: var(--road-shadow);
+  stroke-width: 44;
+  opacity: 0.5;
+  transform: translate(3px, 4px);
+}
+
+.vertical-road .road-edge {
+  stroke: var(--road-edge);
+  stroke-width: 40;
+}
+
+.vertical-road .road-sand {
+  stroke: var(--road-fill);
+  stroke-width: 32;
+}
+
+.vertical-road .support-road-edge {
+  stroke: var(--road-edge);
+  stroke-width: 22;
+  opacity: 0.85;
+}
+
+.vertical-road .support-road {
+  stroke: var(--road-fill);
+  stroke-width: 14;
+  stroke-dasharray: 8 8;
+}
+
+.desert-flower {
+  animation: desert-flower-peek 4s ease-in-out infinite;
+}
+
+.desert-cloud > g {
+  animation: desert-cloud-drift 7s ease-in-out infinite;
+}
+
+.torch-flame {
+  transform-origin: center;
+  animation: torch-glow 2s ease-in-out infinite;
+}
+
+.support-sign {
+  position: absolute;
+  z-index: 10;
+  translate: -50% 0;
+  padding: 6px 8px;
+  border: 2px solid var(--sign-bd);
+  background: var(--sign-bg);
+  color: var(--sign-fg);
+  font-family: var(--font-pixel, monospace);
+  font-size: 8px;
+  text-align: center;
+  white-space: nowrap;
+  box-shadow: 2px 3px rgb(118 80 45 / 27%);
+}
+
+.support-sign small {
+  display: block;
+  margin-top: 4px;
+  font-family: inherit;
+  font-size: 10px;
+}
+
+.support-sign.life-sign {
+  border-color: var(--sign-life-bd);
+  background: var(--sign-life-bg);
+  color: var(--sign-life-fg);
+}
+
+.vertical-castle {
+  position: absolute;
+  left: 41.25%;
+  z-index: 5;
+  width: 17.5%;
+  text-align: center;
+}
+
+.map-node .node-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.vertical-castle svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(3px 5px 0 rgb(137 84 39 / 27%));
+}
+
+.vertical-castle > span,
+.ascent-milestone {
+  border: 2px solid var(--pill-bd);
+  background: var(--pill-bg);
+  color: var(--pill-fg);
+  font-family: var(--font-pixel, monospace);
+  font-size: 8px;
+}
+
+.vertical-castle > span {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 7px 10px;
+  box-shadow: 2px 3px var(--pill-sh);
+  white-space: nowrap;
+}
+
+.vertical-start {
+  position: absolute;
+  left: 50%;
+  z-index: 5;
+  translate: -50% 0;
+  text-align: center;
+}
+
+.vertical-start svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(2px 3px 0 rgb(0 0 0 / 35%));
+}
+
+.vertical-start > span {
+  color: var(--pill-fg);
+}
+
+.vertical-start > small {
+  display: block;
+  margin-top: 10px;
+  color: var(--start-fg);
+  font-family: var(--font-pixel, monospace);
+  font-size: 12px;
+  text-shadow: 1px 1px 2px #000;
+  white-space: nowrap;
+}
+
+.road-joint {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  filter: drop-shadow(1px 2px 0 rgb(0 0 0 / 25%));
+}
+
+.road-joint svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ascent-milestone {
+  position: absolute;
+  left: 10px;
+  z-index: 5;
+  translate: 0 -50%;
+  padding: 7px 8px;
+  border-width: 1px;
+}
+
+.ascent-milestone span {
+  margin-right: 6px;
+  font-size: 16px;
+  vertical-align: middle;
+}
+
+@keyframes desert-flower-peek {
+  50% {
+    transform: translateY(8px);
+  }
+}
+
+@keyframes desert-cloud-drift {
+  50% {
+    transform: translateX(10px);
+  }
+}
+
+@keyframes torch-glow {
+  50% {
+    opacity: 0.7;
+    transform: translateY(3px);
+  }
+}
