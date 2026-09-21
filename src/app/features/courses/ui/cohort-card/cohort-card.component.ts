@@ -159,235 +159,144 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       height: 100%;
     }
 
-    .cohort-card {
-      position: relative;
+    .cohort-card,
+    .card-body,
+    .chip-content,
+    .invitation-container {
       display: flex;
       flex-direction: column;
+    }
+
+    .cohort-card {
+      position: relative;
       justify-content: space-between;
       height: 100%;
-      padding: 1.25rem 1.35rem;
-      background: var(--bg-surface, #f7f1e4);
-      color: var(--text-primary, #16130f);
-      border: 1px solid var(--border-subtle, #c4b396);
+      padding: 1.25rem;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
       border-radius: 12px;
       overflow: hidden;
-      outline: none;
-      box-shadow:
-        0 1px 3px rgba(0, 0, 0, 0.05),
-        0 4px 12px rgba(0, 0, 0, 0.03);
-      transition:
-        transform 0.18s ease,
-        border-color 0.18s ease,
-        box-shadow 0.18s ease;
     }
 
     .cohort-card:hover {
       transform: translateY(-2px);
-      border-color: var(--border-highlight, #8a6a1a);
-      box-shadow:
-        0 4px 6px -1px rgba(0, 0, 0, 0.08),
-        0 10px 20px -3px rgba(0, 0, 0, 0.08);
+      border-color: var(--border-highlight);
     }
 
     .cohort-card:focus-visible {
-      border-color: var(--accent-primary, #0c2e32);
-      box-shadow: 0 0 0 3px rgba(94, 184, 194, 0.35);
+      outline: 2px solid var(--accent-primary);
     }
 
-    /* Top accent bar indicating cohort lifecycle status */
     .card-accent-bar {
       position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
+      inset: 0 0 auto 0;
       height: 4px;
-      background: var(--border-subtle, #c4b396);
-      transition: background-color 0.2s ease;
+      background: var(--border-subtle);
+    }
+    .status-active .card-accent-bar {
+      background: var(--accent-success-fill);
+    }
+    .status-draft .card-accent-bar {
+      background: var(--accent-gold-fill);
     }
 
-    .cohort-card.status-active .card-accent-bar {
-      background: var(--accent-success-fill, #146c43);
-    }
-
-    .cohort-card.status-draft .card-accent-bar {
-      background: var(--accent-gold-fill, #c4921a);
-    }
-
-    .cohort-card.status-archived .card-accent-bar {
-      background: var(--border-subtle, #c4b396);
-      opacity: 0.6;
+    .card-header,
+    .invitation-header,
+    .invitation-box,
+    .actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
     }
 
     .card-header {
-      display: flex;
       align-items: flex-start;
-      justify-content: space-between;
-      gap: 0.75rem;
-      padding-top: 0.25rem;
-      padding-bottom: 0.85rem;
-      border-bottom: 1px solid var(--border-subtle, #c4b396);
+      padding: 0.25rem 0 0.75rem;
+      border-bottom: 1px solid var(--border-subtle);
     }
 
-    .header-main {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-      min-width: 0;
+    .actions {
+      justify-content: flex-end;
+    }
+
+    .card-body {
+      gap: 0.75rem;
+      padding: 0.75rem 0;
+      flex-grow: 1;
     }
 
     .course-name {
       margin: 0;
-      font-family: var(--font-arcade), sans-serif;
-      font-size: 1.15rem;
+      font-size: 1.125rem;
       font-weight: 700;
-      line-height: 1.35;
-      color: var(--text-primary, #16130f);
-      letter-spacing: -0.01em;
-    }
-
-    .status-badge-container {
-      flex-shrink: 0;
-    }
-
-    .badge-content {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-    }
-
-    .card-body {
-      display: flex;
-      flex-direction: column;
-      gap: 0.85rem;
-      padding: 1rem 0;
-      flex-grow: 1;
     }
 
     .meta-chips-grid {
       display: grid;
-      grid-template-columns: 1fr;
-      gap: 0.6rem;
-    }
-
-    .info-chip {
-      display: flex;
-      align-items: center;
-      gap: 0.65rem;
-      padding: 0.55rem 0.75rem;
-      background: var(--bg-surface-alt, #eadfc8);
-      border: 1px solid var(--border-subtle, #c4b396);
-      border-radius: 8px;
-      font-size: 0.8125rem;
-      color: var(--text-primary, #16130f);
-    }
-
-    .info-chip generic-icon {
-      flex-shrink: 0;
-      color: var(--text-muted, #3a342c);
-    }
-
-    .chip-content {
-      display: flex;
-      flex-direction: column;
-      gap: 0.1rem;
-      min-width: 0;
-    }
-
-    .chip-label {
-      font-size: 0.6875rem;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--text-muted, #3a342c);
-      font-weight: 600;
-    }
-
-    .chip-value {
-      font-size: 0.8125rem;
-      color: var(--text-primary, #16130f);
-      font-weight: 500;
-    }
-
-    .role-badge {
-      display: inline-block;
-      font-size: 0.75rem;
-      font-weight: 600;
-    }
-
-    .role-write {
-      color: var(--accent-success, #146c43);
-    }
-
-    .role-readonly {
-      color: var(--text-muted, #3a342c);
-    }
-
-    .invitation-container {
-      display: flex;
-      flex-direction: column;
-      gap: 0.4rem;
-      padding: 0.65rem 0.75rem;
-      background: var(--bg-surface-alt, #eadfc8);
-      border: 1px dashed var(--border-highlight, #8a6a1a);
-      border-radius: 8px;
-    }
-
-    .invitation-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
       gap: 0.5rem;
     }
 
+    .info-chip,
+    .invitation-container {
+      padding: 0.5rem 0.75rem;
+      background: var(--bg-surface-alt);
+      border-radius: 8px;
+    }
+
+    .info-chip,
+    .badge-content,
     .invitation-label {
       display: inline-flex;
       align-items: center;
       gap: 0.35rem;
+    }
+
+    .info-chip {
+      gap: 0.65rem;
+      border: 1px solid var(--border-subtle);
+      font-size: 0.8125rem;
+    }
+
+    .chip-label,
+    .invitation-label {
       font-size: 0.6875rem;
       text-transform: uppercase;
       letter-spacing: 0.04em;
-      color: var(--text-muted, #3a342c);
+      color: var(--text-muted);
       font-weight: 600;
     }
 
-    .invitation-hint {
-      font-size: 0.6875rem;
-      color: var(--text-muted, #3a342c);
-      font-style: italic;
+    .role-badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .role-write {
+      color: var(--accent-success);
     }
 
-    .invitation-box {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
+    .invitation-container {
+      gap: 0.35rem;
+      border: 1px dashed var(--border-highlight);
+    }
+
+    .invitation-hint,
+    .read-only-indicator {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      font-style: italic;
     }
 
     .invitation-code {
-      font-family: monospace;
       font-size: 0.875rem;
       font-weight: 700;
-      color: var(--accent-gold, #2a1c0a);
-      letter-spacing: 0.05em;
-      user-select: all;
+      color: var(--accent-gold);
     }
 
     .card-footer {
-      padding-top: 0.85rem;
-      border-top: 1px solid var(--border-subtle, #c4b396);
-    }
-
-    .actions {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 0.5rem;
-    }
-
-    .read-only-indicator {
-      font-size: 0.75rem;
-      color: var(--text-muted, #3a342c);
-      font-style: italic;
-      padding: 0.25rem 0.5rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--border-subtle);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
