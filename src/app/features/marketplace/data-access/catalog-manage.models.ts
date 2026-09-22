@@ -1,0 +1,98 @@
+/**
+ * Closed set of catalog item types a course offer can represent.
+ * No additional values are planned by the backend contract.
+ */
+export type ItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE';
+
+/** Exam scope a Shield offer's charges apply to. */
+export type ApplicableChallenges = 'ALL' | 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY' | 'NO_EXAMS';
+
+/** Whether a Boost offer's multiplier is time-bound or attempt-bound. */
+export type BoostMode = 'TTL' | 'PER_EXAM';
+
+/** Whether a Boost offer's charge is spent regardless of outcome, or only on a passing attempt. */
+export type ConsumptionRule = 'ALWAYS_CONSUME' | 'CONSUME_ON_PASS_ONLY';
+
+/** Configuration shape for a SHIELD offer. */
+export interface ShieldConfiguration {
+  itemType: 'SHIELD';
+  /** Number of protections granted by one unit of this offer. */
+  charges: number;
+  applicableChallenges: ApplicableChallenges;
+}
+
+/** Configuration shape shared by BOOST_XP and BOOST_COINS offers. */
+export interface BoostConfiguration {
+  itemType: 'BOOST_XP' | 'BOOST_COINS';
+  /** Positive decimal factor applied while the boost is active. */
+  multiplier: number;
+  boostMode: BoostMode;
+  /** Only meaningful when boostMode is 'TTL'. */
+  durationMinutes?: number;
+  /** Only meaningful when boostMode is 'PER_EXAM'. */
+  attempts?: number;
+  consumptionRule?: ConsumptionRule;
+}
+
+/** Configuration shape for a LIFE offer. */
+export interface LifeConfiguration {
+  itemType: 'LIFE';
+  /** Number of extra lives granted by one unit of this offer. */
+  livesGranted: number;
+}
+
+/** Discriminated union of the per-itemType configuration shapes, keyed on `itemType`. */
+export type CatalogOfferConfiguration =
+  ShieldConfiguration | BoostConfiguration | LifeConfiguration;
+
+/** Payload to publish a new catalog offer. Mirrors the backend `CatalogOfferPublishDto`. */
+export interface CatalogOfferPublishRequest {
+  /** Id of the reusable item template this offer is based on. Max 50 chars. */
+  templateId: string;
+  itemType: ItemType;
+  /** Display name shown to students. Max 150 chars. */
+  customName: string;
+  /** Optional display description. Max 500 chars. */
+  customDescription?: string;
+  /** Positive integer price in coins. */
+  coinPrice: number;
+  /** Positive integer. Omitted means unlimited stock. */
+  totalStock?: number;
+  configuration: CatalogOfferConfiguration;
+}
+
+/**
+ * Payload to update an existing catalog offer. Mirrors the backend `CatalogOfferUpdateDto`.
+ * `templateId`, `itemType`, and `configuration` are structurally absent: the backend treats
+ * them as immutable once an offer is published.
+ */
+export interface CatalogOfferUpdateRequest {
+  customName?: string;
+  customDescription?: string;
+  coinPrice?: number;
+  /** Mutually exclusive with `unlimitedStock`. */
+  totalStock?: number;
+  /** Mutually exclusive with `totalStock`. */
+  unlimitedStock?: boolean;
+  active?: boolean;
+}
+
+/**
+ * Full catalog offer shape, as returned by the backend for a professor's course catalog.
+ * Used to pre-fill the edit form with mock data.
+ */
+export interface CourseCatalogManageOffer {
+  id: number;
+  courseId: string;
+  templateId: string;
+  itemType: ItemType;
+  customName: string;
+  customDescription?: string;
+  coinPrice: number;
+  totalStock?: number;
+  /** Informational, read-only: the floor a stock reduction cannot go below. */
+  unitsSold: number;
+  availableStock: number;
+  active: boolean;
+  configuration: CatalogOfferConfiguration;
+}
