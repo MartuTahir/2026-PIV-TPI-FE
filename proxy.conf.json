@@ -16,6 +16,13 @@
     "logLevel": "debug"
   },
 
+  "/api/v1/courses": {
+    "_tema": "Tema 02 - Cursos y Matrícula (Comisiones/Padrón/Ciclo de Vida)",
+    "target": "http://localhost:8002",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
   "/api/course": {
     "_tema": "Tema 02 - Integración local temporal con Course Base",
     "target": "http://localhost:8080",
