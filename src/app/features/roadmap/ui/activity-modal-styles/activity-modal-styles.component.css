@@ -1,0 +1,182 @@
+/* Content of the activity (challenge) modal shared by the 3D world page and the map page. */
+.quest-body {
+  margin-block: 1rem;
+}
+
+.quest-text {
+  margin-bottom: 0.75rem;
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  opacity: 0.9;
+}
+
+.quest-frame {
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 0.5rem;
+  background: rgb(0 0 0 / 30%);
+}
+
+.quest-frame iframe {
+  width: 100%;
+  height: 100%;
+}
+
+.quest-link {
+  display: inline-block;
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--accent-primary-fill);
+  text-decoration: underline;
+}
+
+.quest-question {
+  margin-bottom: 1rem;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--text-primary);
+}
+
+.quest-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.quest-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem;
+  border: 2px solid rgb(255 255 255 / 10%);
+  border-radius: 0.5rem;
+  background: rgb(0 0 0 / 30%);
+  color: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.quest-option:hover {
+  border-color: color-mix(in srgb, var(--accent-primary-fill) 50%, transparent);
+}
+
+.quest-option-on {
+  border-color: var(--accent-primary-fill);
+  background: color-mix(in srgb, var(--accent-primary-fill) 20%, transparent);
+}
+
+.quest-letter {
+  font-size: 9px;
+  color: var(--accent-gold-fill);
+}
+
+.quest-mark {
+  font-weight: 700;
+  color: var(--accent-primary-fill);
+}
+
+.quest-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-block: 1.5rem;
+  text-align: center;
+}
+
+.quest-trophy {
+  margin-bottom: 0.75rem;
+  font-size: 3rem;
+  animation: quest-bounce 1s infinite;
+}
+
+.quest-trophy-lg {
+  font-size: 3.75rem;
+}
+
+@keyframes quest-bounce {
+  0%,
+  100% {
+    transform: translateY(-25%);
+  }
+
+  50% {
+    transform: none;
+  }
+}
+
+.quest-done-title {
+  margin-top: 0.25rem;
+  font-size: 1.5rem;
+  color: var(--accent-primary-fill);
+}
+
+.quest-explain {
+  max-width: 28rem;
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  opacity: 0.9;
+}
+
+.quest-reward {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 1.25rem;
+  padding: 0.625rem 1.25rem;
+  border: 1px solid color-mix(in srgb, var(--accent-primary-fill) 40%, transparent);
+  border-radius: 0.75rem;
+  background: rgb(0 0 0 / 40%);
+}
+
+.quest-reward-label {
+  font-size: 9px;
+  color: var(--text-muted);
+}
+
+.quest-reward-value {
+  font-size: 0.875rem;
+  color: var(--accent-gold-fill);
+}
+
+.quest-actions {
+  padding-top: 0.75rem;
+  border-top: 2px solid rgb(255 255 255 / 10%);
+}
+
+.quest-cta {
+  display: flex;
+  width: 100%;
+}
+
+.quest-cta ::ng-deep .btn {
+  flex: 1;
+}
+
+.quest-cta-lg {
+  margin-top: 1.5rem;
+}
+
+.unit-done {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1rem 0;
+  overflow: hidden;
+  text-align: center;
+}
+
+.quest-option-main {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.quest-save-error {
+  font-size: 0.875rem;
+  color: #fca5a5;
+}

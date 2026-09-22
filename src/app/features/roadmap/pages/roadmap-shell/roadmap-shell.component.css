@@ -1,0 +1,36 @@
+/*
+ * Layout of the roadmap feature. The app layout already provides the navbar and <main>, so the shell adds no
+ * wrapper: pages size themselves under the navbar. The look (tokens, fonts, page chrome) is in
+ * ui/roadmap-theme; view encapsulation is off here because the pages read `--roadmap-navbar-h`.
+ */
+app-roadmap-shell {
+  --roadmap-navbar-h: 62px;
+
+  display: block;
+  min-height: calc(100vh - var(--roadmap-navbar-h));
+}
+
+.desktop-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 2rem;
+  text-align: center;
+  background: var(--bg-app);
+}
+
+.desktop-gate-title {
+  font-size: 1.5rem;
+  line-height: 1.4;
+  color: var(--accent-primary);
+}
+
+.desktop-gate-note {
+  font-size: 0.6rem;
+  opacity: 0.7;
+}
