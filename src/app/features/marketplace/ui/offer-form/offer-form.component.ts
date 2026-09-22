@@ -983,7 +983,7 @@ export class OfferFormComponent {
         config.durationMinutes !== undefined ? String(config.durationMinutes) : '',
       );
       this.attempts.set(config.attempts !== undefined ? String(config.attempts) : '');
-      this.consumptionRule.set(config.consumptionRule);
+      this.consumptionRule.set(config.consumptionRule ?? '');
     }
   }
 
