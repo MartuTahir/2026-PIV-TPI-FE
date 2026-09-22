@@ -1,0 +1,41 @@
+import { inject } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { CanActivateFn, Router } from '@angular/router';
+import { Observable, catchError, map, of } from 'rxjs';
+
+import { LoggerService } from '../logger/logger.service';
+import { CohortMembershipService } from './cohort-membership.service';
+
+/** Route param expected to carry the Course Cohort identifier. */
+export const COHORT_ID_PARAM = 'cohortId';
+
+/** Path of the page shown when the user does not belong to a Course Cohort. */
+export const ACCESS_DENIED_PATH = '/access-denied';
+
+/**
+ * Resolves the authenticated user's membership for the `cohortId` route
+ * param before activating a cohort-scoped route. This guard only controls
+ * navigation; the backend enforces the actual authorization independently
+ * on every request, so it must never be treated as the security boundary.
+ */
+export const cohortMembershipGuard: CanActivateFn = route => {
+  const membershipService = inject(CohortMembershipService);
+  const router = inject(Router);
+  const logger = inject(LoggerService);
+
+  const cohortId = route.paramMap.get(COHORT_ID_PARAM);
+  if (!cohortId) {
+    logger.warn('Cohort membership guard activated without a cohort id route param');
+    return router.parseUrl(ACCESS_DENIED_PATH);
+  }
+
+  return membershipService.getMembership(cohortId).pipe(
+    map(() => true),
+    catchError((error: unknown): Observable<boolean | ReturnType<Router['parseUrl']>> => {
+      if (!(error instanceof HttpErrorResponse) || error.status !== 403) {
+        logger.error('Failed to resolve cohort membership', error);
+      }
+      return of(router.parseUrl(ACCESS_DENIED_PATH));
+    }),
+  );
+};

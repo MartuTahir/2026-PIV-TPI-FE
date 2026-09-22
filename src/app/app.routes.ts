@@ -53,6 +53,11 @@ export const routes: Routes = [
         path: 'profile',
         loadChildren: () => import('./features/profile/profile.routes').then(m => m.PROFILE_ROUTES),
       },
+      {
+        path: 'access-denied',
+        loadChildren: () =>
+          import('./features/access-denied/access-denied.routes').then(m => m.ACCESS_DENIED_ROUTES),
+      },
 
       // ── G02: Courses & Enrollment ──────────────────────────────
       {
