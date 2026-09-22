@@ -49,7 +49,6 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       tabindex="0"
       role="article"
       [attr.aria-labelledby]="'cohort-title-' + cohort().id"
-      (keydown.enter)="onCardEnter($event)"
     >
       <div class="card-accent-bar" aria-hidden="true"></div>
 
@@ -338,13 +337,6 @@ export class CohortCardComponent {
   readonly formattedEndDate = computed<string>(() => {
     return this.formatDate(this.cohort().endDate);
   });
-
-  onCardEnter(event: Event): void {
-    // Only trigger if the article itself was the focus target
-    if (event.target === event.currentTarget) {
-      this.onViewCohort();
-    }
-  }
 
   onViewCohort(): void {
     this.viewCohort.emit(this.cohort());

@@ -1,11 +1,12 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { PaginatedResponse } from '../../../core/models';
 import {
   CohortProfessorRole,
   CohortStatus,
   CourseCohortItem,
-  CourseCohortPageResponse,
+  toCourseCohortPaginatedResponse,
 } from './course-cohort.models';
 import { CoursesService } from './courses.service';
 
@@ -36,20 +37,26 @@ export class CohortFacade {
     () => this.pageSize(),
   );
 
+  /**
+   * Standard PaginatedResponse adapted from the backend Spring Page response.
+   */
+  readonly paginatedCohorts = computed<PaginatedResponse<CourseCohortItem>>(() => {
+    return toCourseCohortPaginatedResponse(this.cohortsResource.value());
+  });
+
   /** List of cohort items for the current page and filter. */
   readonly cohorts = computed<CourseCohortItem[]>(() => {
-    const data: CourseCohortPageResponse | undefined = this.cohortsResource.value();
-    return data?.content ?? [];
+    return this.paginatedCohorts().data;
   });
 
   /** Total number of elements across all pages for the current filter. */
   readonly totalElements = computed<number>(() => {
-    return this.cohortsResource.value()?.totalElements ?? 0;
+    return this.paginatedCohorts().pagination.totalItems;
   });
 
   /** Total number of pages available. */
   readonly totalPages = computed<number>(() => {
-    return this.cohortsResource.value()?.totalPages ?? 0;
+    return this.paginatedCohorts().pagination.totalPages;
   });
 
   /** Whether the cohort query is currently loading. */
@@ -83,14 +90,16 @@ export class CohortFacade {
 
   /**
    * Whether the authenticated professor has 'GESTOR' privileges.
-   * Evaluated via professor user role ('gestor') or cohort-level 'GESTOR' assignment.
+   * Evaluated strictly via authenticated user identity/role claims,
+   * avoiding fragile dependencies on current-page paginated cohort lists.
    */
   readonly isGestor = computed<boolean>(() => {
-    const role = this.authService.currentUser()?.role?.toLowerCase();
-    if (role === 'gestor') {
-      return true;
+    const user = this.authService.currentUser();
+    if (!user) {
+      return false;
     }
-    return this.cohorts().some(c => c.professorRole === 'GESTOR');
+    const role = (user.role as string | undefined)?.toLowerCase();
+    return role === 'gestor';
   });
 
   /**

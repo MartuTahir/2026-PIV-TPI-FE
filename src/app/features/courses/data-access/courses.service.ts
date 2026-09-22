@@ -21,12 +21,6 @@ import { CohortStatus, CourseCohortPageResponse } from './course-cohort.models';
 export class CoursesService {
   private readonly httpService = inject(HttpGenericService);
 
-  /**
-   * Example reactive query using httpResource. Replace '/v1/courses'
-   * with the real endpoint when it exists.
-   */
-  readonly items = this.httpService.resource<unknown[]>(() => '/v1/courses');
-
   /** Retrieves the active Institution used to create Course Bases. */
   getInstitutionByName(name: string): Observable<InstitutionResponse> {
     return this.httpService.get<InstitutionResponse>('/course/institution', { params: { name } });

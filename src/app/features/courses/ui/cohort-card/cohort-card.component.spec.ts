@@ -197,21 +197,6 @@ describe('CohortCardComponent', () => {
       component.onManageCohort();
       expect(emittedCohort).toBeUndefined();
     });
-
-    it('emits viewCohort when pressing Enter on the card article', () => {
-      fixture.componentRef.setInput('cohort', mockCohortActive);
-      fixture.detectChanges();
-
-      let emitted = false;
-      component.viewCohort.subscribe(() => (emitted = true));
-
-      const card = compiled.querySelector('.cohort-card');
-      if (card) {
-        component.onCardEnter({ target: card, currentTarget: card } as unknown as Event);
-      }
-
-      expect(emitted).toBe(true);
-    });
   });
 
   describe('Invitation Code', () => {
@@ -268,22 +253,6 @@ describe('CohortCardComponent', () => {
 
       await component.copyInvitationCode();
       expect(component.copySuccess()).toBe(false);
-    });
-
-    it('does not emit viewCohort when pressing Enter on a child element', () => {
-      fixture.componentRef.setInput('cohort', mockCohortActive);
-      fixture.detectChanges();
-
-      let emitted = false;
-      component.viewCohort.subscribe(() => (emitted = true));
-
-      const card = compiled.querySelector('.cohort-card');
-      const child = compiled.querySelector('.course-name');
-      if (card && child) {
-        component.onCardEnter({ target: child, currentTarget: card } as unknown as Event);
-      }
-
-      expect(emitted).toBe(false);
     });
 
     it('handles empty or malformed date strings', () => {
