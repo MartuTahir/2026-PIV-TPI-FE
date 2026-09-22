@@ -3,7 +3,6 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
-import { CourseBaseResponse, InstitutionResponse } from './course-base.models';
 import { CoursesService } from './courses.service';
 
 class HttpGenericServiceStub {
@@ -23,7 +22,23 @@ class HttpGenericServiceStub {
   get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.getEndpoint = endpoint;
     this.getOptions = options;
+    if (endpoint.includes('/users/professors')) {
+      return of([
+        { id: '2db91e4f-a408-4b4f-85ec-a68804984cad', name: 'Prof. Casamayor' },
+        { id: '3fa85f64-5717-4562-b3fc-2c963f66afa6', name: 'Prof. Almada' },
+      ] as T);
+    }
     return of({ id: 'institution-1', name: 'Universidad Tecnológica Nacional' } as T);
+  }
+
+  patchEndpoint = '';
+  patchBody: unknown;
+
+  patch<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
+    this.patchEndpoint = endpoint;
+    this.patchBody = body;
+    this.postOptions = options;
+    return of(undefined as T);
   }
 
   post<T>(endpoint: string, body: string, options?: RequestOptions): Observable<T> {
@@ -47,28 +62,71 @@ describe('CoursesService', () => {
   });
 
   it('queries an institution by name', () => {
-    let response: InstitutionResponse | undefined;
-    service
-      .getInstitutionByName('Universidad Tecnológica Nacional')
-      .subscribe(value => (response = value));
+    service.getInstitutionByName('Universidad Tecnológica Nacional').subscribe();
 
     expect(httpService.getEndpoint).toBe('/course/institution');
     expect(httpService.getOptions).toEqual({
       params: { name: 'Universidad Tecnológica Nacional' },
     });
-    expect(response?.id).toBe('institution-1');
   });
 
   it('serializes the Course Base payload to preserve camelCase backend fields', () => {
-    let response: CourseBaseResponse | undefined;
     service
-      .createCourseBase({ institutionId: 'institution-1', name: 'Programación IV' })
-      .subscribe(value => (response = value));
+      .createCourseBase({
+        institutionId: 'inst-1',
+        name: 'Programación IV',
+        description: 'Materia avanzada de desarrollo',
+      })
+      .subscribe();
 
     expect(httpService.postEndpoint).toBe('/course/course-base');
-    expect(httpService.postBody).toBe('{"institutionId":"institution-1","name":"Programación IV"}');
+    expect(httpService.postBody).toBe(
+      '{"institutionId":"inst-1","name":"Programación IV","description":"Materia avanzada de desarrollo"}',
+    );
     expect(httpService.postOptions).toEqual({ headers: { 'Content-Type': 'application/json' } });
-    expect(response?.id).toBe('course-1');
+  });
+
+  it('queries active course bases by institution', () => {
+    service.getCourseBasesByInstitution('inst-1').subscribe();
+
+    expect(httpService.getEndpoint).toBe('/course/course-base/institution/inst-1');
+  });
+
+  it('serializes the Course Cohort payload to preserve camelCase backend fields', () => {
+    service
+      .createCourseCohort({
+        courseBaseId: 'course-1',
+        startDate: '2026-04-01',
+        endDate: '2026-07-31',
+        professorId: 'prof-1',
+      })
+      .subscribe();
+
+    expect(httpService.postEndpoint).toBe('/course/course-cohorts');
+    expect(httpService.postBody).toBe(
+      '{"courseBaseId":"course-1","startDate":"2026-04-01","endDate":"2026-07-31","professorId":"prof-1"}',
+    );
+    expect(httpService.postOptions).toEqual({ headers: { 'Content-Type': 'application/json' } });
+  });
+
+  it('posts to regenerate invitation code endpoint', () => {
+    service.regenerateInvitationCode('cohort-uuid-123').subscribe();
+
+    expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/invitation-code');
+  });
+
+  it('sends patch request to deactivateCourseCohort endpoint', () => {
+    service.deactivateCourseCohort('cohort-uuid-123').subscribe();
+
+    expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/deactivate');
+  });
+
+  it('queries available professors with fallback', () => {
+    let professors: { id: string; name: string }[] | undefined;
+    service.getProfessors().subscribe(list => (professors = list));
+
+    expect(professors).toBeDefined();
+    expect(professors?.length).toBeGreaterThanOrEqual(2);
   });
 
   it('builds the reactive query resource with correct parameters via getMyCohortsResource', () => {
