@@ -6,6 +6,8 @@ import { AttemptStatusBadgeComponent } from './attempt-status-badge.component';
 describe('AttemptStatusBadgeComponent', () => {
   let fixture: ComponentFixture<AttemptStatusBadgeComponent>;
 
+  const nativeText = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
   beforeEach(() => {
     TestBed.configureTestingModule({ imports: [AttemptStatusBadgeComponent] });
     fixture = TestBed.createComponent(AttemptStatusBadgeComponent);
@@ -15,13 +17,13 @@ describe('AttemptStatusBadgeComponent', () => {
     fixture.componentRef.setInput('status', AttemptStatus.Started);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('En curso');
+    expect(nativeText()).toContain('En curso');
   });
 
   it('renders the submitted label', () => {
     fixture.componentRef.setInput('status', AttemptStatus.Submitted);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Entregado');
+    expect(nativeText()).toContain('Entregado');
   });
 });

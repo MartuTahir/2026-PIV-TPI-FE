@@ -52,7 +52,8 @@ export interface AttemptDetail {
   readonly challengeRepositoryUrl: string;
   readonly challengeVersionCommitSha: string;
   readonly attemptRepositoryUrl: string;
-  readonly draftCode: string | null;
+  // DRAFT OFF: backend dropped draft. Restore on Git integration.
+  // readonly draftCode: string | null;
   readonly status: AttemptStatus;
   readonly creationDatetime: string;
 }
@@ -82,6 +83,15 @@ export interface AttemptOpenContext {
   readonly alumnoId: string;
 }
 
+// DRAFT OFF: backend dropped draft. Restore on Git integration.
+// /**
+//  * Payload to persist the code draft of an attempt, matching
+//  * `AttemptDraftSaveRequest`.
+//  */
+// export interface AttemptDraftSavePayload {
+//   readonly content: string;
+// }
+
 /**
  * End-user labels for every supported practical modality.
  */
@@ -94,6 +104,14 @@ export const PRACTICAL_MODALITY_LABELS: Record<ChallengeType, string> = {
  */
 export const PROGRAMMING_LANGUAGE_LABELS: Record<ProgrammingLanguage, string> = {
   [ProgrammingLanguage.Java]: 'Java',
+};
+
+/**
+ * Monaco language identifiers used to configure the embedded IDE for every
+ * supported practical programming language.
+ */
+export const PROGRAMMING_LANGUAGE_MONACO_IDS: Record<ProgrammingLanguage, string> = {
+  [ProgrammingLanguage.Java]: 'java',
 };
 
 /**

@@ -76,9 +76,9 @@ describe('Attempt workspace state', () => {
     });
 
     it('reports attempt-not-found on a 404 from the attempt resource', () => {
-      expect(
-        resolveWorkspaceState(validInput({ attemptStatus: 404, attemptPresent: false })),
-      ).toBe('attempt-not-found');
+      expect(resolveWorkspaceState(validInput({ attemptStatus: 404, attemptPresent: false }))).toBe(
+        'attempt-not-found',
+      );
     });
 
     it('reports challenge-not-found on a 404 from the challenge resource', () => {

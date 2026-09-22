@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { ATTEMPT_STATUS_LABELS, AttemptStatus } from '../../data-access/practical-challenges.models';
+import {
+  ATTEMPT_STATUS_LABELS,
+  AttemptStatus,
+} from '../../data-access/practical-challenges.models';
 
 /**
  * Presentational badge that renders the status of a practical attempt.

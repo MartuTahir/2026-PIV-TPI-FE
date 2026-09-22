@@ -42,13 +42,22 @@ import {
       @if (hasResources()) {
         <ul class="context-panel__resources">
           @if (challengeRepositoryUrl(); as challengeRepository) {
-            <li><span class="context-panel__label">Repositorio base:</span> {{ challengeRepository }}</li>
+            <li>
+              <span class="context-panel__label">Repositorio base:</span>
+              {{ challengeRepository }}
+            </li>
           }
           @if (challengeVersionCommitSha(); as versionCommit) {
-            <li><span class="context-panel__label">Versión:</span> {{ versionCommit }}</li>
+            <li>
+              <span class="context-panel__label">Versión:</span>
+              {{ versionCommit }}
+            </li>
           }
           @if (attemptRepositoryUrl(); as attemptRepository) {
-            <li><span class="context-panel__label">Tu repositorio:</span> {{ attemptRepository }}</li>
+            <li>
+              <span class="context-panel__label">Tu repositorio:</span>
+              {{ attemptRepository }}
+            </li>
           }
         </ul>
       } @else {
@@ -175,8 +184,8 @@ export class AttemptContextPanelComponent {
   readonly hasResources = computed(() =>
     Boolean(
       this.challengeRepositoryUrl() ??
-        this.challengeVersionCommitSha() ??
-        this.attemptRepositoryUrl(),
+      this.challengeVersionCommitSha() ??
+      this.attemptRepositoryUrl(),
     ),
   );
 
