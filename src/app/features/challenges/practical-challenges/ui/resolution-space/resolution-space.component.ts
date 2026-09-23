@@ -1,14 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, input, signal } from '@angular/core';
 
+import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
 
 /**
  * Resolution space of a valid practical attempt: the integrated IDE area where
- * the student works on the solution draft.
+ * the student works on the files of the attempt Git workspace.
  *
- * Presentational component: it exposes an editable buffer seeded from the last
- * saved draft and emits a `saveRequest` on every explicit "save draft" action.
- * Persistence is delegated to the container page.
+ * Presentational component: it exposes one editor per file in an on-demand
+ * buffer seeded from the last known content and switched through file tabs.
+ * Persistence of the edited content is delegated to the container page.
  */
 @Component({
   selector: 'app-resolution-space',
@@ -21,37 +22,38 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
           <h2 class="resolution-space__title">Espacio de resolución</h2>
           <p class="resolution-space__hint">{{ statusLabel() }}</p>
         </div>
-        <!-- DRAFT OFF: backend dropped draft. Restore on Git integration.
-        @if (!readOnly()) {
-          <generic-button
-            variant="cyan"
-            size="sm"
-            [disabled]="!dirty() || saving()"
-            (click)="save()"
-          >
-            Guardar borrador
-          </generic-button>
-        }
-        -->
       </header>
 
-      <!-- DRAFT OFF: backend dropped draft. Restore on Git integration.
-      @if (saveError(); as error) {
-        <generic-callout tone="red" title="No se pudo guardar el borrador">
-          <p>{{ error }}</p>
-        </generic-callout>
-      }
-      -->
+      @if (files().length > 0) {
+        <div class="resolution-space__tabs" role="tablist">
+          @for (file of files(); track file.path) {
+            <button
+              type="button"
+              class="resolution-space__tab"
+              [class.resolution-space__tab--active]="file.path === activePath()"
+              [title]="file.path"
+              (click)="selectFile(file.path)"
+            >
+              {{ basename(file.path) }}
+            </button>
+          }
+        </div>
 
-      @defer {
-        <app-monaco-editor
-          class="resolution-space__editor"
-          [(value)]="draft"
-          [language]="language()"
-          [readOnly]="readOnly()"
-        />
-      } @placeholder {
-        <div class="resolution-space__editor-loading">Preparando el editor…</div>
+        @defer {
+          <app-monaco-editor
+            class="resolution-space__editor"
+            [(value)]="buffer"
+            [language]="language()"
+            [readOnly]="readOnly()"
+          />
+        } @placeholder {
+          <div class="resolution-space__editor-loading">Preparando el editor…</div>
+        }
+      } @else {
+        <p class="resolution-space__empty">
+          El proyecto aún no tiene archivos. Cuando el workspace se inicialice, vas a poder resolver
+          el desafío acá.
+        </p>
       }
     </section>
   `,
@@ -97,6 +99,30 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
         font-size: 0.875rem;
       }
 
+      .resolution-space__tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem;
+        border-bottom: 1px solid var(--tpi-border, #e5e7eb);
+      }
+
+      .resolution-space__tab {
+        padding: 0.375rem 0.75rem;
+        font-size: 0.875rem;
+        color: var(--tpi-text-secondary, #4b5563);
+        background: transparent;
+        border: 1px solid transparent;
+        border-bottom: none;
+        border-radius: var(--tpi-radius-sm, 0.25rem) var(--tpi-radius-sm, 0.25rem) 0 0;
+        cursor: pointer;
+      }
+
+      .resolution-space__tab--active {
+        color: var(--tpi-text, #111827);
+        background: var(--tpi-surface-muted, #f3f4f6);
+        border-color: var(--tpi-border, #e5e7eb);
+      }
+
       .resolution-space__editor {
         display: block;
         min-height: 28rem;
@@ -114,11 +140,26 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
         border: 1px dashed var(--tpi-border, #e5e7eb);
         border-radius: var(--tpi-radius-md, 0.375rem);
       }
+
+      .resolution-space__empty {
+        margin: 0;
+        padding: 2rem 1rem;
+        color: var(--tpi-text-secondary, #4b5563);
+        font-size: 0.875rem;
+        border: 1px dashed var(--tpi-border, #e5e7eb);
+        border-radius: var(--tpi-radius-md, 0.375rem);
+        text-align: center;
+      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ResolutionSpaceComponent {
+  /**
+   * Files of the attempt Git workspace, projected to the editor root.
+   */
+  readonly files = input<WorkspaceFileDto[]>([]);
+
   /**
    * Whether the space is read-only (e.g. the attempt was already submitted).
    */
@@ -130,9 +171,14 @@ export class ResolutionSpaceComponent {
   readonly language = input('plaintext');
 
   /**
-   * Editable code buffer of the resolution space.
+   * Path of the file whose content is currently shown in the editor.
    */
-  readonly draft = signal('');
+  readonly activePath = signal<string | undefined>(undefined);
+
+  /**
+   * Editable code buffer of the active file.
+   */
+  readonly buffer = signal('');
 
   /**
    * Human-readable status of the resolution space.
@@ -144,56 +190,28 @@ export class ResolutionSpaceComponent {
     return 'Listo para resolver.';
   });
 
-  // DRAFT OFF: backend dropped draft. Restore on Git integration.
-  //
-  // /**
-  //  * Last draft persisted for the attempt, when it exists.
-  //  */
-  // readonly draftCode = input<string | null | undefined>(null);
-  //
-  // /**
-  //  * Whether a draft save is currently in flight.
-  //  */
-  // readonly saving = input(false);
-  //
-  // /**
-  //  * Message of the last failed save, when it happened.
-  //  */
-  // readonly saveError = input<string | null | undefined>(null);
-  //
-  // /**
-  //  * Emitted with the current content when the student requests saving the
-  //  * draft.
-  //  */
-  // readonly saveRequest = output<string>();
-  //
-  // /**
-  //  * Whether the buffer differs from the last persisted draft.
-  //  */
-  // readonly dirty = computed(() => this.draft() !== (this.draftCode() ?? ''));
-  //
-  // private readonly syncFromSaved = effect(() => {
-  //   if (this.saving()) {
-  //     return;
-  //   }
-  //   this.draft.set(this.draftCode() ?? '');
-  // });
-  //
-  // /**
-  //  * Requests persisting the current buffer content.
-  //  */
-  // save(): void {
-  //   if (this.readOnly() || this.saving() || !this.dirty()) {
-  //     return;
-  //   }
-  //   this.saveRequest.emit(this.draft());
-  // }
-  //
-  // @HostListener('window:keydown', ['$event'])
-  // protected onKeydown(event: KeyboardEvent): void {
-  //   if (event.ctrlKey && (event.key === 's' || event.key === 'S')) {
-  //     event.preventDefault();
-  //     this.save();
-  //   }
-  // }
+  private readonly syncFromFiles = effect(() => {
+    const files = this.files();
+    const active = files.find(file => file.path === this.activePath()) ?? files[0];
+    this.buffer.set(active ? active.content : '');
+    this.activePath.set(active ? active.path : undefined);
+  });
+
+  /**
+   * Selects a file tab, seeding the buffer with its content.
+   * @param path path of the file to open
+   */
+  selectFile(path: string): void {
+    this.activePath.set(path);
+  }
+
+  /**
+   * Last path segment of a file, used as its tab label.
+   * @param path editor relative path of the file
+   * @returns the file name
+   */
+  basename(path: string): string {
+    const segments = path.split('/');
+    return segments[segments.length - 1] || path;
+  }
 }

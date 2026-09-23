@@ -53,12 +53,6 @@ import {
               {{ versionCommit }}
             </li>
           }
-          @if (attemptRepositoryUrl(); as attemptRepository) {
-            <li>
-              <span class="context-panel__label">Tu repositorio:</span>
-              {{ attemptRepository }}
-            </li>
-          }
         </ul>
       } @else {
         <p class="context-panel__empty">No hay recursos adicionales para mostrar.</p>
@@ -150,19 +144,14 @@ export class AttemptContextPanelComponent {
   readonly difficulty = input<Difficulty | undefined>();
 
   /**
-   * Reference repository of the challenge.
+   * Reference repository of the challenge, when available to the student.
    */
-  readonly challengeRepositoryUrl = input<string | undefined>();
+  readonly challengeRepositoryUrl = input<string | null | undefined>();
 
   /**
-   * Fixed version of the challenge content.
+   * Fixed version of the challenge content, when available to the student.
    */
-  readonly challengeVersionCommitSha = input<string | undefined>();
-
-  /**
-   * Repository that holds the student's work for this attempt.
-   */
-  readonly attemptRepositoryUrl = input<string | undefined>();
+  readonly challengeVersionCommitSha = input<string | null | undefined>();
 
   /**
    * Human-readable label for the modality.
@@ -182,11 +171,7 @@ export class AttemptContextPanelComponent {
    * Whether any enabled resource is available to display.
    */
   readonly hasResources = computed(() =>
-    Boolean(
-      this.challengeRepositoryUrl() ??
-      this.challengeVersionCommitSha() ??
-      this.attemptRepositoryUrl(),
-    ),
+    Boolean(this.challengeRepositoryUrl() ?? this.challengeVersionCommitSha()),
   );
 
   /**

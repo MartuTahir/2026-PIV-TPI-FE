@@ -16,10 +16,13 @@ const validInput = (overrides: Partial<WorkspaceStateInput> = {}): WorkspaceStat
   isDesktop: true,
   attemptLoading: false,
   challengeLoading: false,
+  filesLoading: false,
   attemptStatus: undefined,
   challengeStatus: undefined,
+  filesStatus: undefined,
   attemptPresent: true,
   challengePresent: true,
+  filesPresent: true,
   statement: 'Implementá la función solicitada',
   modalityDefined: true,
   languageDefined: true,
@@ -73,6 +76,11 @@ describe('Attempt workspace state', () => {
     it('reports loading while either resource is loading', () => {
       expect(resolveWorkspaceState(validInput({ attemptLoading: true }))).toBe('loading');
       expect(resolveWorkspaceState(validInput({ challengeLoading: true }))).toBe('loading');
+      expect(resolveWorkspaceState(validInput({ filesLoading: true }))).toBe('loading');
+    });
+
+    it('reports loading while the workspace files are not resolved yet', () => {
+      expect(resolveWorkspaceState(validInput({ filesPresent: false }))).toBe('loading');
     });
 
     it('reports attempt-not-found on a 404 from the attempt resource', () => {
@@ -90,6 +98,13 @@ describe('Attempt workspace state', () => {
     it('reports a transient error on any other failure', () => {
       expect(resolveWorkspaceState(validInput({ attemptStatus: 500 }))).toBe('error');
       expect(resolveWorkspaceState(validInput({ challengeStatus: 503 }))).toBe('error');
+      expect(resolveWorkspaceState(validInput({ filesStatus: 500 }))).toBe('error');
+    });
+
+    it('treats a 404 on the workspace files as an empty project', () => {
+      expect(resolveWorkspaceState(validInput({ filesStatus: 404, filesPresent: false }))).toBe(
+        'ready',
+      );
     });
 
     it('reports an inconsistent notice when the challenge does not match', () => {

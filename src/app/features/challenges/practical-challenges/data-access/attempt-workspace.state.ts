@@ -26,10 +26,13 @@ export interface WorkspaceStateInput {
   readonly isDesktop: boolean;
   readonly attemptLoading: boolean;
   readonly challengeLoading: boolean;
+  readonly filesLoading: boolean;
   readonly attemptStatus: number | undefined;
   readonly challengeStatus: number | undefined;
+  readonly filesStatus: number | undefined;
   readonly attemptPresent: boolean;
   readonly challengePresent: boolean;
+  readonly filesPresent: boolean;
   readonly statement: string | null | undefined;
   readonly modalityDefined: boolean;
   readonly languageDefined: boolean;
@@ -71,7 +74,9 @@ export const httpStatus = (error: unknown): number | undefined => {
  * Resolves the workspace state from the current inputs, in priority order.
  *
  * Priority: invalid notice → mobile → loading → not-found → transient error →
- * identifier conflict → incomplete content → ready.
+ * identifier conflict → incomplete content → files pending → ready. A 404 on
+ * the workspace files means an empty project: it does not fail the workspace,
+ * it simply yields no files to show.
  * @param input current workspace inputs
  * @returns the state the workspace must present
  */
@@ -82,7 +87,7 @@ export const resolveWorkspaceState = (input: WorkspaceStateInput): WorkspaceStat
   if (!input.isDesktop) {
     return 'mobile';
   }
-  if (input.attemptLoading || input.challengeLoading) {
+  if (input.attemptLoading || input.challengeLoading || input.filesLoading) {
     return 'loading';
   }
   if (input.attemptStatus === 404) {
@@ -91,7 +96,11 @@ export const resolveWorkspaceState = (input: WorkspaceStateInput): WorkspaceStat
   if (input.challengeStatus === 404) {
     return 'challenge-not-found';
   }
-  if (input.attemptStatus !== undefined || input.challengeStatus !== undefined) {
+  if (
+    input.attemptStatus !== undefined ||
+    input.challengeStatus !== undefined ||
+    (input.filesStatus !== undefined && input.filesStatus !== 404)
+  ) {
     return 'error';
   }
   if (!input.attemptPresent || !input.challengePresent) {
@@ -102,6 +111,9 @@ export const resolveWorkspaceState = (input: WorkspaceStateInput): WorkspaceStat
   }
   if (!hasUsableStatement(input.statement) || !input.modalityDefined || !input.languageDefined) {
     return 'incomplete';
+  }
+  if (!input.filesPresent && input.filesStatus !== 404) {
+    return 'loading';
   }
   return 'ready';
 };

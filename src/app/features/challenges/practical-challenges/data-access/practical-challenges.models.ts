@@ -49,11 +49,8 @@ export interface AttemptDetail {
   readonly practicalChallengeId: string;
   readonly challengeTitle: string;
   readonly statement: string;
-  readonly challengeRepositoryUrl: string;
-  readonly challengeVersionCommitSha: string;
-  readonly attemptRepositoryUrl: string;
-  // DRAFT OFF: backend dropped draft. Restore on Git integration.
-  // readonly draftCode: string | null;
+  readonly challengeRepositoryUrl: string | null;
+  readonly challengeVersionCommitSha: string | null;
   readonly status: AttemptStatus;
   readonly creationDatetime: string;
 }
@@ -83,14 +80,15 @@ export interface AttemptOpenContext {
   readonly alumnoId: string;
 }
 
-// DRAFT OFF: backend dropped draft. Restore on Git integration.
-// /**
-//  * Payload to persist the code draft of an attempt, matching
-//  * `AttemptDraftSaveRequest`.
-//  */
-// export interface AttemptDraftSavePayload {
-//   readonly content: string;
-// }
+/**
+ * A file exposed by the Git workspace of an attempt, matching
+ * `WorkspaceFileResponse`. It is projected to the editor root and never
+ * carries the repository url or identifier.
+ */
+export interface WorkspaceFileDto {
+  readonly path: string;
+  readonly content: string;
+}
 
 /**
  * End-user labels for every supported practical modality.

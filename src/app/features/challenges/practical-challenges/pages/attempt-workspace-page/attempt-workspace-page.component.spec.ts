@@ -8,26 +8,20 @@ import { ViewportService } from '../../data-access/viewport.service';
 import { AttemptWorkspacePageComponent } from './attempt-workspace-page.component';
 
 describe('AttemptWorkspacePageComponent', () => {
+  const resourceStub = {
+    isLoading: (): boolean => false,
+    error: (): undefined => undefined,
+    hasValue: (): boolean => false,
+    value: (): undefined => undefined,
+    reload: (): void => undefined,
+  };
+
   const serviceStub = {
-    attempt: {
-      isLoading: (): boolean => false,
-      error: (): undefined => undefined,
-      hasValue: (): boolean => false,
-      value: (): undefined => undefined,
-      reload: (): void => undefined,
-    },
-    challenge: {
-      isLoading: (): boolean => false,
-      error: (): undefined => undefined,
-      hasValue: (): boolean => false,
-      value: (): undefined => undefined,
-      reload: (): void => undefined,
-    },
+    attempt: { ...resourceStub },
+    challenge: { ...resourceStub },
+    files: { ...resourceStub },
     select: vi.fn(),
     reload: vi.fn(),
-    ensureContext: vi.fn((): { subscribe: () => void } => ({
-      subscribe: (): void => undefined,
-    })),
   };
 
   const isDesktop = signal(true);
@@ -74,10 +68,9 @@ describe('AttemptWorkspacePageComponent', () => {
     fixture.detectChanges();
 
     expect(serviceStub.select).not.toHaveBeenCalled();
-    expect(serviceStub.ensureContext).not.toHaveBeenCalled();
   });
 
-  it('requests the attempt context on desktop with well-formed identifiers', () => {
+  it('selects the attempt context on desktop with well-formed identifiers', () => {
     fixture.componentRef.setInput('intentoId', 'intento-1');
     fixture.componentRef.setInput('desafioId', 'desafio-1');
     fixture.componentRef.setInput('alumnoId', 'alumno-1');
@@ -88,6 +81,5 @@ describe('AttemptWorkspacePageComponent', () => {
       desafioId: 'desafio-1',
       alumnoId: 'alumno-1',
     });
-    expect(serviceStub.ensureContext).not.toHaveBeenCalled();
   });
 });

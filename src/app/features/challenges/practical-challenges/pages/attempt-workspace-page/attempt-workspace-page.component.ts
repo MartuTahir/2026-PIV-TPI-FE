@@ -1,12 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  inject,
-  input,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -30,9 +22,9 @@ import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-s
  * Container page for HU04: opening a valid practical attempt.
  *
  * It validates the opening identifiers (`desafioId`, `alumnoId`, `intentoId`),
- * recovers or registers the attempt context idempotently (G05), retrieves the
- * challenge resource, and drives the workspace states. The integrated IDE is
- * mounted inside the resolution space, whose draft is persisted on demand.
+ * retrieves the attempt context (created upstream by Tema 03), the challenge
+ * resource and the editor files of the attempt Git workspace, and drives the
+ * workspace states. The integrated IDE is mounted inside the resolution space.
  */
 @Component({
   selector: 'app-attempt-workspace-page',
@@ -108,19 +100,10 @@ import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-s
                 [difficulty]="challengeDetail.difficulty"
                 [challengeRepositoryUrl]="attemptDetail.challengeRepositoryUrl"
                 [challengeVersionCommitSha]="attemptDetail.challengeVersionCommitSha"
-                [attemptRepositoryUrl]="attemptDetail.attemptRepositoryUrl"
               />
 
-              <!-- DRAFT OFF: backend dropped draft. Restore on Git integration.
               <app-resolution-space
-                [draftCode]="draftOverride() ?? attemptDetail.draftCode"
-                [readOnly]="attemptDetail.status === AttemptStatus.Submitted"
-                [saving]="saving()"
-                [saveError]="saveError()"
-                (saveRequest)="saveDraft($event)"
-              />
-              -->
-              <app-resolution-space
+                [files]="files.value() ?? []"
                 [language]="monacoLanguageIds[challengeDetail.language]"
                 [readOnly]="attemptDetail.status === AttemptStatus.Submitted"
               />
@@ -186,6 +169,11 @@ export class AttemptWorkspacePageComponent {
   readonly challenge = this.service.challenge;
 
   /**
+   * Editor files of the attempt Git workspace, exposed for the template.
+   */
+  readonly files = this.service.files;
+
+  /**
    * Attempt status enum, exposed for the template.
    */
   readonly AttemptStatus = AttemptStatus;
@@ -194,29 +182,6 @@ export class AttemptWorkspacePageComponent {
    * Monaco language identifiers, exposed for the template.
    */
   readonly monacoLanguageIds = PROGRAMMING_LANGUAGE_MONACO_IDS;
-
-  // DRAFT OFF: backend dropped draft. Restore on Git integration.
-  // /**
-  //  * Whether a draft save request is currently in flight.
-  //  */
-  // readonly saving = signal(false);
-  //
-  // /**
-  //  * Message of the last failed draft save, when it happened.
-  //  */
-  // readonly saveError = signal<string | null>(null);
-  //
-  // /**
-  //  * Draft content confirmed by the backend after the last successful save,
-  //  * used as the save baseline until the attempt resource reloads.
-  //  */
-  // readonly draftOverride = signal<string | null>(null);
-
-  /**
-   * Attempt id for which the context was already ensured, to keep the
-   * registration retry-safe against repeated attempts.
-   */
-  private readonly contextEnsuredFor = signal<string | undefined>(undefined);
 
   /**
    * Whether all three opening identifiers are present and well-formed.
@@ -237,10 +202,13 @@ export class AttemptWorkspacePageComponent {
       isDesktop: this.viewport.isDesktop(),
       attemptLoading: this.attempt.isLoading(),
       challengeLoading: this.challenge.isLoading(),
+      filesLoading: this.files.isLoading(),
       attemptStatus: httpStatus(this.attempt.error()),
       challengeStatus: httpStatus(this.challenge.error()),
+      filesStatus: httpStatus(this.files.error()),
       attemptPresent: this.attempt.hasValue(),
       challengePresent: this.challenge.hasValue(),
+      filesPresent: this.files.hasValue(),
       statement: this.attempt.value()?.statement,
       modalityDefined: Boolean(this.challenge.value()?.type),
       languageDefined: Boolean(this.challenge.value()?.language),
@@ -251,9 +219,9 @@ export class AttemptWorkspacePageComponent {
   constructor() {
     // STUB PARCIAL: el corte definitivo va en el front del Tema 03, donde no se
     // ofrece el botón de resolver desde móvil. Acá gateamos con isDesktop() como red
-    // de seguridad: desde un dispositivo móvil no se consulta ni se registra nada y
-    // solo se renderiza el aviso. Cuando el Tema 03 bloquee el inicio, se puede
-    // revisar si este gate sigue siendo necesario.
+    // de seguridad: desde un dispositivo móvil no se consulta nada y solo se
+    // renderiza el aviso. Cuando el Tema 03 bloquee el inicio, se puede revisar
+    // si este gate sigue siendo necesario.
     effect(() => {
       const intentoId = this.intentoId();
       const desafioId = this.desafioId();
@@ -265,49 +233,7 @@ export class AttemptWorkspacePageComponent {
         this.service.select({ intentoId, desafioId, alumnoId: this.alumnoId() ?? '' });
       }
     });
-
-    effect(() => {
-      const intentoId = this.intentoId();
-      const desafioId = this.desafioId();
-      if (
-        isWellFormedIdentifier(intentoId) &&
-        isWellFormedIdentifier(desafioId) &&
-        isWellFormedIdentifier(this.alumnoId()) &&
-        this.viewport.isDesktop() &&
-        httpStatus(this.attempt.error()) === 404 &&
-        this.contextEnsuredFor() !== intentoId
-      ) {
-        this.contextEnsuredFor.set(intentoId);
-        this.service
-          .ensureContext({ intentoId, desafioId, alumnoId: this.alumnoId() ?? '' })
-          .subscribe({ next: () => this.service.reload() });
-      }
-    });
   }
-
-  // DRAFT OFF: backend dropped draft. Restore on Git integration.
-  // /**
-  //  * Persists the current code draft of the attempt.
-  //  * @param content draft content to persist
-  //  */
-  // saveDraft(content: string): void {
-  //   const intentoId = this.intentoId();
-  //   if (!isWellFormedIdentifier(intentoId) || this.saving()) {
-  //     return;
-  //   }
-  //   this.saving.set(true);
-  //   this.saveError.set(null);
-  //   this.service.saveDraft(intentoId, content).subscribe({
-  //     next: updated => {
-  //       this.draftOverride.set(updated.draftCode);
-  //       this.saving.set(false);
-  //     },
-  //     error: () => {
-  //       this.saveError.set('Volvé a intentarlo en unos instantes.');
-  //       this.saving.set(false);
-  //     },
-  //   });
-  // }
 
   /**
    * Retries the retrieval after a transient failure.
