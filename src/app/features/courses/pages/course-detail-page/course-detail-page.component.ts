@@ -1,49 +1,36 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
-import { JsonPipe } from '@angular/common';
+import { Router } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
-
-import { CoursesService } from '../../data-access/courses.service';
+import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
 @Component({
   selector: 'app-course-detail-page',
   standalone: true,
-  imports: [JsonPipe, GenericEmptyState, GenericCallout, GenericButton, GenericSpinner],
+  imports: [GenericEmptyState, GenericButton],
   template: `
     <section class="placeholder-page">
       <header>
-        <h2>Course Detail</h2>
-        <p>Course placeholder data. Replace this example once the real API contract exists.</p>
+        <h2>Detalle del Curso / Cohorte</h2>
+        <p>Vista de gestión y detalle de cohorte.</p>
       </header>
 
       @if (courseId(); as currentContext) {
-        <p class="context">Course context: {{ currentContext }}</p>
+        <p class="context">
+          Identificador de cohorte / curso:
+          <strong>{{ currentContext }}</strong>
+        </p>
       }
 
-      @if (itemsResource.isLoading()) {
-        <generic-spinner label="Loading placeholder data..." />
-      } @else if (itemsResource.error()) {
-        <generic-callout tone="red" title="Error">
-          <p>Unable to load the placeholder example for this feature.</p>
-          <generic-button variant="ghost" size="sm" (click)="itemsResource.reload()">
-            Retry
-          </generic-button>
-        </generic-callout>
-      } @else if ((itemsResource.value()?.length ?? 0) === 0) {
-        <generic-empty-state
-          title="No placeholder items available"
-          description="This scaffold is only here to demonstrate HttpGenericService usage until the real endpoint exists."
-        />
-      } @else {
-        <!-- Placeholder rendering until the real models for this feature are defined. -->
-        <ul class="items-list">
-          @for (item of itemsResource.value() ?? []; track $index) {
-            <li>
-              <pre class="item-card">{{ item | json }}</pre>
-            </li>
-          }
-        </ul>
-      }
+      <generic-empty-state
+        title="Vista en desarrollo"
+        description="Esta pantalla de detalle y administración de cohorte se encuentra planificada para la siguiente entrega del sprint."
+      />
+
+      <div>
+        <generic-button variant="ghost" size="sm" (click)="goBack()">
+          Volver a Mis Cursos
+        </generic-button>
+      </div>
     </section>
   `,
   styles: [
@@ -55,36 +42,23 @@ import { CoursesService } from '../../data-access/courses.service';
 
       .placeholder-page {
         display: grid;
-        gap: 1rem;
+        gap: 1.5rem;
       }
 
       .context {
         margin: 0;
         color: var(--tpi-text-secondary, #4b5563);
       }
-
-      .items-list {
-        display: grid;
-        gap: 1rem;
-        padding: 0;
-        list-style: none;
-      }
-
-      .item-card {
-        margin: 0;
-        padding: 1rem;
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.375rem);
-        background: var(--tpi-surface, #ffffff);
-        overflow-x: auto;
-      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseDetailPageComponent {
-  private readonly service = inject(CoursesService);
+  private readonly router = inject(Router);
 
   readonly courseId = input<string>();
-  readonly itemsResource = this.service.items;
+
+  goBack(): void {
+    void this.router.navigate(['/courses']);
+  }
 }

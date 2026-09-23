@@ -12,8 +12,11 @@ class HttpGenericServiceStub {
   postEndpoint = '';
   postBody: string | undefined;
   postOptions: RequestOptions | undefined;
+  resourceEndpoint = '';
 
-  resource<T>(): HttpResourceRef<T | undefined> {
+  resource<T>(urlOrRequestFn: () => string | undefined): HttpResourceRef<T | undefined> {
+    const res = urlOrRequestFn();
+    this.resourceEndpoint = typeof res === 'string' ? res : '';
     return {} as HttpResourceRef<T | undefined>;
   }
 
@@ -66,5 +69,27 @@ describe('CoursesService', () => {
     expect(httpService.postBody).toBe('{"institutionId":"institution-1","name":"Programación IV"}');
     expect(httpService.postOptions).toEqual({ headers: { 'Content-Type': 'application/json' } });
     expect(response?.id).toBe('course-1');
+  });
+
+  it('builds the reactive query resource with correct parameters via getMyCohortsResource', () => {
+    service.getMyCohortsResource(
+      () => 'DRAFT',
+      () => 2,
+      () => 15,
+    );
+
+    expect(httpService.resourceEndpoint).toBe(
+      '/course/course-cohorts/me?page=2&size=15&status=DRAFT',
+    );
+  });
+
+  it('omits status filter in getMyCohortsResource when status is ALL', () => {
+    service.getMyCohortsResource(
+      () => 'ALL',
+      () => 0,
+      () => 10,
+    );
+
+    expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
   });
 });
