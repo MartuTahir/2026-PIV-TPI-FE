@@ -132,7 +132,11 @@ app.post('/api/v1/auth/logout', (req, res) => {
 app.post('/api/v1/dev/practical-attempt', async (req, res) => {
   const body = req.body ?? {};
   const empty = Boolean(body.empty);
-  const challengeId = empty ? `empty-${randomUUID()}` : randomUUID();
+  // The backend stores the challenge id in a varchar(36), so the empty
+  // scenario cannot prefix the whole UUID (that would be 42 chars). It keeps
+  // the "empty" marker the Git mock looks for, within the 36-char id limit.
+  const emptySuffix = randomUUID().replace(/-/g, '').slice(0, 30);
+  const challengeId = empty ? `empty-${emptySuffix}` : randomUUID();
   const attemptId = randomUUID();
   const studentId = body.student_id ?? body.studentId ?? 'dev-student-1';
   const challenge = {
