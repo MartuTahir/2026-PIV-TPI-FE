@@ -264,7 +264,7 @@ export class World3dService {
       ).clone() as THREE.MeshStandardMaterial & {
         onBeforeCompile: (s: { fragmentShader: string }) => void;
       };
-      mat.onBeforeCompile = s => {
+      mat.onBeforeCompile = (s): void => {
         s.fragmentShader = s.fragmentShader.replace(
           '#include <map_fragment>',
           `#include <map_fragment>
@@ -311,7 +311,7 @@ export class World3dService {
       ).clone() as THREE.MeshStandardMaterial & {
         onBeforeCompile: (s: { fragmentShader: string; vertexShader: string }) => void;
       };
-      mat.onBeforeCompile = s => {
+      mat.onBeforeCompile = (s): void => {
         s.vertexShader = s.vertexShader.replace(
           '#include <common>',
           `#include <common>
@@ -358,7 +358,7 @@ export class World3dService {
           uniforms: Record<string, { value: unknown }>;
         }) => void;
       };
-      mat.onBeforeCompile = s => {
+      mat.onBeforeCompile = (s): void => {
         s.uniforms['uTime'] = uniforms.uTime;
         s.uniforms['uEruptionIntensity'] = uniforms.uEruptionIntensity;
 

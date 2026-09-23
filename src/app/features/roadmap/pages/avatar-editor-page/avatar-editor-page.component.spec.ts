@@ -23,15 +23,15 @@ describe('AvatarEditor', () => {
 
   afterEach(() => localStorage.clear());
 
-  const button = (text: string) =>
+  const button = (text: string): HTMLButtonElement | undefined =>
     [...el.querySelectorAll('button')].find(b => b.textContent?.trim() === text);
-  const click = (text: string) => {
+  const click = (text: string): void => {
     const b = button(text);
     expect(b, `botón "${text}"`).toBeTruthy();
     b!.click();
     fixture.detectChanges();
   };
-  const panel = () => el.querySelector('[role="tabpanel"]')?.textContent ?? '';
+  const panel = (): string => el.querySelector('[role="tabpanel"]')?.textContent ?? '';
 
   it('starts on the CUERPO tab with skin tone', () => {
     expect(button('CUERPO')!.getAttribute('aria-selected')).toBe('true');

@@ -1166,7 +1166,9 @@ export class SectionMapPageComponent {
     if (targetId === from) return [];
 
     const points: [number, number][] = [];
-    const push = (pts: [number, number][]) => points.push(...(points.length ? pts.slice(1) : pts));
+    const push = (pts: [number, number][]): void => {
+      points.push(...(points.length ? pts.slice(1) : pts));
+    };
     if (targetId > from) {
       for (let id = from + 1; id <= targetId; id++) push(w.roads[id]);
     } else {
@@ -1230,7 +1232,9 @@ export class SectionMapPageComponent {
     const w = this.world();
     const from = this.currentStopId();
     const points: [number, number][] = [];
-    const push = (pts: [number, number][]) => points.push(...(points.length ? pts.slice(1) : pts));
+    const push = (pts: [number, number][]): void => {
+      points.push(...(points.length ? pts.slice(1) : pts));
+    };
 
     if (branchStopId === from) {
       push([...w.roads[branchStopId]].slice(17).reverse());
@@ -1293,7 +1297,7 @@ export class SectionMapPageComponent {
     let previousTime: number | undefined;
     let lastFootstep = -200;
 
-    const step = (time: number) => {
+    const step = (time: number): void => {
       if (previousTime !== undefined) elapsed += Math.min(64, time - previousTime);
       previousTime = time;
       const progress = duration === 0 ? 1 : Math.min(1, elapsed / duration);

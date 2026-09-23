@@ -605,7 +605,7 @@ export class CourseMapPageComponent {
     if (!a) return [];
     const byId = new Map(this.nodes().map(n => [n.id, n]));
     const es: E[] = [];
-    const link = (f: string, t: string) => {
+    const link = (f: string, t: string): void => {
       const p = byId.get(f);
       const q = byId.get(t);
       if (p && q) es.push({ x1: p.x, y1: p.y, x2: q.x, y2: q.y });
@@ -930,7 +930,7 @@ export class CourseMapPageComponent {
       new Blob([new XMLSerializer().serializeToString(el)], { type: 'image/svg+xml' }),
     );
     const img = new Image();
-    img.onload = () => {
+    img.onload = (): void => {
       const c = document.createElement('canvas');
       c.width = 1600;
       c.height = 1200;

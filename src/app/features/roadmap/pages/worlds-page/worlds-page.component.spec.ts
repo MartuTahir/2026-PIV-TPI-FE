@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
 import type { Signal, WritableSignal } from '@angular/core';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
@@ -36,7 +37,9 @@ describe('WorldsComponent (island map)', () => {
   });
   afterEach(() => localStorage.clear());
 
-  async function create(modeInitial?: '3d' | '2.5d') {
+  async function create(
+    modeInitial?: '3d' | '2.5d',
+  ): Promise<ComponentFixture<WorldsPageComponent>> {
     if (modeInitial) {
       localStorage.setItem('educa_islands_mode', modeInitial);
     }
@@ -49,7 +52,9 @@ describe('WorldsComponent (island map)', () => {
         {
           provide: ActivatedRoute,
           useValue: {
-            snapshot: { paramMap: { get: (k: string) => (k === 'id' ? COURSE_SEED_ID : null) } },
+            snapshot: {
+              paramMap: { get: (k: string): string | null => (k === 'id' ? COURSE_SEED_ID : null) },
+            },
           },
         },
       ],

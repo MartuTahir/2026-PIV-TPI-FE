@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
@@ -12,7 +13,24 @@ describe('Secure first steps bridge', () => {
   });
   afterEach(() => localStorage.clear());
 
-  async function setup(role: 'student' | 'teacher' = 'student') {
+  async function setup(role: 'student' | 'teacher' = 'student'): Promise<{
+    fixture: ComponentFixture<World3dPageComponent>;
+    root: HTMLElement;
+    message: (data: unknown, source?: MessageEventSource | null, origin?: string) => void;
+    snapshot: {
+      type: string;
+      ready: boolean;
+      busy: boolean;
+      zone: string;
+      destinations: {
+        unitId: string;
+        activityId: string;
+        unitName: string;
+        activityName: string;
+        completed: boolean;
+      }[];
+    };
+  }> {
     await TestBed.configureTestingModule({
       imports: [World3dPageComponent],
       providers: [
@@ -20,7 +38,11 @@ describe('Secure first steps bridge', () => {
         provideSessionRole(role),
         {
           provide: RoadmapStore,
-          useValue: { progress: signal(null), sections: signal([]), sectionById: () => undefined },
+          useValue: {
+            progress: signal(null),
+            sections: signal([]),
+            sectionById: (): undefined => undefined,
+          },
         },
       ],
     }).compileComponents();
@@ -32,7 +54,7 @@ describe('Secure first steps bridge', () => {
       data: unknown,
       source: MessageEventSource | null = frame.contentWindow,
       origin = location.origin,
-    ) => {
+    ): void => {
       window.dispatchEvent(new MessageEvent('message', { source, origin, data }));
       fixture.detectChanges();
     };

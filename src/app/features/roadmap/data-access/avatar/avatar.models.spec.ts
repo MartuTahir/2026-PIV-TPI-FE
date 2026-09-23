@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ACCESSORIES,
+  type AvatarConfig,
   GLASSES,
   visibleGlasses,
   defaultAvatar,
@@ -30,7 +31,13 @@ describe('defaultAvatar', () => {
     expect(defaultAvatar('female').hair).toBe('long');
     expect(defaultAvatar('male').hair).toBe('short');
     expect(defaultAvatar('unspecified').hair).toBe('messy');
-    const withoutHair = (g: GenderId) => ({ ...defaultAvatar(g), gender: null, hair: null });
+    const withoutHair = (
+      g: GenderId,
+    ): Omit<AvatarConfig, 'gender' | 'hair'> & { gender: null; hair: null } => ({
+      ...defaultAvatar(g),
+      gender: null,
+      hair: null,
+    });
     expect(withoutHair('female')).toEqual(withoutHair('male'));
     expect(withoutHair('male')).toEqual(withoutHair('unspecified'));
   });
