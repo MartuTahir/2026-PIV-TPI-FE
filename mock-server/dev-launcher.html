@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Launcher dev — Desafíos prácticos</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        margin: 0;
+        padding: 1.5rem;
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+      }
+      h1 {
+        margin: 0 0 0.5rem;
+        font-size: 1.4rem;
+      }
+      h2 {
+        margin: 1.5rem 0 0.5rem;
+        font-size: 1rem;
+      }
+      .hint {
+        margin: 0;
+        color: #6b7280;
+      }
+      .buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      button {
+        padding: 0.4rem 0.75rem;
+        border: 1px solid #9ca3af;
+        border-radius: 0.375rem;
+        background: transparent;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:hover:enabled {
+        background: #f3f4f6;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .manual {
+        padding: 0.75rem;
+        border: 1px solid #e5e7eb;
+        border-radius: 0.375rem;
+        margin-bottom: 0.5rem;
+      }
+      .manual h3 {
+        margin: 0 0 0.25rem;
+        font-size: 0.9rem;
+      }
+      .manual ol {
+        margin: 0;
+        padding-left: 1.25rem;
+        color: #6b7280;
+        font-size: 0.85rem;
+      }
+      .error {
+        margin-top: 1rem;
+        padding: 0.75rem;
+        border: 1px solid #dc2626;
+        border-radius: 0.375rem;
+        color: #dc2626;
+      }
+      .status {
+        margin-top: 1rem;
+        color: #6b7280;
+        font-size: 0.9rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Desafíos prácticos — launcher dev</h1>
+    <p class="hint">
+      Escenarios de apertura del intento (HU04). Se crean desafíos e intentos reales en el backend.
+    </p>
+
+    <div id="error" class="error" hidden></div>
+
+    <section>
+      <h2>Abre en el IDE</h2>
+      <div class="buttons">
+        <button data-scenario="ready">Demo (algoritmo)</button>
+        <button data-scenario="empty-project">Proyecto vacío</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>No abre</h2>
+      <div class="buttons">
+        <button data-scenario="unsupported-modality">Otra modalidad (refactorización)</button>
+        <button data-scenario="other-student">Otro alumno</button>
+        <button data-scenario="invalid-notice-client">Aviso incompleto</button>
+        <button data-scenario="invalid-notice-mismatch">Aviso que no corresponde</button>
+        <button data-scenario="unknown-attempt">Intento inexistente</button>
+        <button data-scenario="unknown-challenge">Desafío inexistente</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Manual</h2>
+      <article class="manual">
+        <h3>Móvil — esperado: mobile</h3>
+        <ol>
+          <li>
+            Abrí el workspace en un dispositivo móvil, o usá DevTools → device emulation con pointer
+            coarse o ancho menor a 1024px.
+          </li>
+        </ol>
+      </article>
+      <article class="manual">
+        <h3>Error transitorio — esperado: error</h3>
+        <ol>
+          <li>Detené el backend.</li>
+          <li>Abrí el workspace de un intento válido (por ejemplo, el del botón Demo).</li>
+          <li>Verificá el callout de error y probá Reintentar al volver a levantar el backend.</li>
+        </ol>
+      </article>
+    </section>
+
+    <p id="status" class="status"></p>
+
+    <script>
+      const FE_URL = 'http://localhost:4200';
+      const STUDENT_ID = 'dev-student-1';
+
+      const statusEl = document.getElementById('status');
+      const errorEl = document.getElementById('error');
+
+      const randomId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+      const setStatus = message => {
+        statusEl.textContent = message;
+      };
+      const setError = message => {
+        errorEl.textContent = message;
+        errorEl.hidden = !message;
+      };
+      const setBusy = busy => {
+        document.querySelectorAll('button[data-scenario]').forEach(button => {
+          button.disabled = busy;
+        });
+      };
+
+      async function bootstrap(options) {
+        const response = await fetch('/api/v1/dev/practical-attempt', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(options ?? {}),
+        });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status} ${body.message ?? ''} ${body.detail ?? ''}`);
+        }
+        return body;
+      }
+
+      function open(intentoId, desafioId) {
+        const url = `${FE_URL}/challenges/practical/attempts/${intentoId}?desafioId=${encodeURIComponent(
+          desafioId,
+        )}&alumnoId=${STUDENT_ID}`;
+        setStatus(`Abriendo ${url}`);
+        window.location.href = url;
+      }
+
+      function openRaw(path) {
+        const url = `${FE_URL}${path}`;
+        setStatus(`Abriendo ${url}`);
+        window.location.href = url;
+      }
+
+      const handlers = {
+        ready: async () => {
+          const context = await bootstrap({});
+          open(context.intentoId, context.desafioId);
+        },
+        'empty-project': async () => {
+          const context = await bootstrap({ empty: true });
+          open(context.intentoId, context.desafioId);
+        },
+        'unsupported-modality': async () => {
+          const context = await bootstrap({ type: 'REFACTORING' });
+          open(context.intentoId, context.desafioId);
+        },
+        'other-student': async () => {
+          const context = await bootstrap({ studentId: 'dev-student-2' });
+          open(context.intentoId, context.desafioId);
+        },
+        'invalid-notice-client': async () => {
+          openRaw(`/challenges/practical/attempts/${randomId()}`);
+        },
+        'invalid-notice-mismatch': async () => {
+          const [first, second] = await Promise.all([bootstrap({}), bootstrap({})]);
+          open(first.intentoId, second.desafioId);
+        },
+        'unknown-attempt': async () => {
+          open(randomId(), randomId());
+        },
+        'unknown-challenge': async () => {
+          const context = await bootstrap({});
+          open(context.intentoId, randomId());
+        },
+      };
+
+      document.querySelectorAll('button[data-scenario]').forEach(button => {
+        button.addEventListener('click', async () => {
+          setError('');
+          setStatus('Preparando…');
+          setBusy(true);
+          try {
+            await handlers[button.dataset.scenario]();
+          } catch (error) {
+            setStatus('');
+            setError(`No se pudo preparar el escenario. ${error.message}`);
+            setBusy(false);
+          }
+        });
+      });
+
+      // The browser restores this page from the back-forward cache with the
+      // buttons still disabled after navigating away. Reset the state whenever
+      // the page is shown again.
+      window.addEventListener('pageshow', () => {
+        setBusy(false);
+        setStatus('');
+        setError('');
+      });
+    </script>
+  </body>
+</html>
