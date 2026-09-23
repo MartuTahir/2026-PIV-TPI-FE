@@ -1,8 +1,20 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { DatePipe } from '@angular/common';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
-import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
+import {
+  PracticalChallengesService,
+  WorkspaceWriteError,
+} from '../../data-access/practical-challenges.service';
 import {
   httpStatus,
   isWellFormedIdentifier,
@@ -12,6 +24,7 @@ import { ViewportService } from '../../data-access/viewport.service';
 import {
   AttemptStatus,
   PROGRAMMING_LANGUAGE_MONACO_IDS,
+  WorkspaceFileDto,
   isSupportedModality,
 } from '../../data-access/practical-challenges.models';
 import { AttemptContextPanelComponent } from '../../ui/attempt-context-panel/attempt-context-panel.component';
@@ -30,6 +43,7 @@ import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-s
 @Component({
   selector: 'app-attempt-workspace-page',
   imports: [
+    DatePipe,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -111,10 +125,30 @@ import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-s
                 [resources]="resourcePaths()"
               />
 
+              @if (saveError(); as message) {
+                <generic-callout tone="red" title="No se pudo guardar">
+                  <p>{{ message }}</p>
+                </generic-callout>
+              }
+              @if (submitError(); as message) {
+                <generic-callout tone="red" title="No se pudo entregar">
+                  <p>{{ message }}</p>
+                </generic-callout>
+              }
+              @if (lastSavedAt(); as savedAt) {
+                <generic-callout tone="gold" title="Guardado">
+                  <p>Último guardado: {{ savedAt | date: 'HH:mm:ss' }}</p>
+                </generic-callout>
+              }
+
               <app-resolution-space
                 [files]="workspaceFiles()"
                 [language]="monacoLanguageIds[challengeData.language]"
                 [readOnly]="attemptData.status === AttemptStatus.Submitted"
+                [saving]="saving()"
+                [submitting]="submitting()"
+                (saveRequested)="onSave($event)"
+                (submitRequested)="onSubmit($event)"
               />
             </section>
           }
@@ -260,6 +294,31 @@ export class AttemptWorkspacePageComponent {
     }),
   );
 
+  /**
+   * Whether a save is currently in flight.
+   */
+  readonly saving = signal(false);
+
+  /**
+   * Message of the last save failure, or undefined once a save succeeds.
+   */
+  readonly saveError = signal<string | undefined>(undefined);
+
+  /**
+   * Instant of the last successful save, shown as a transient confirmation.
+   */
+  readonly lastSavedAt = signal<Date | undefined>(undefined);
+
+  /**
+   * Whether a submit is currently in flight.
+   */
+  readonly submitting = signal(false);
+
+  /**
+   * Message of the last submit failure, or undefined once it succeeds.
+   */
+  readonly submitError = signal<string | undefined>(undefined);
+
   constructor() {
     // STUB PARCIAL: el corte definitivo va en el front del Tema 03, donde no se
     // ofrece el botón de resolver desde móvil. Acá gateamos con isDesktop() como red
@@ -284,5 +343,54 @@ export class AttemptWorkspacePageComponent {
    */
   retry(): void {
     this.service.reload();
+  }
+
+  /**
+   * Persists a manual save of the files the resolution space emitted.
+   * @param files current content of every file in the resolution space
+   */
+  onSave(files: WorkspaceFileDto[]): void {
+    this.saving.set(true);
+    this.saveError.set(undefined);
+    this.service.sync(files).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.lastSavedAt.set(new Date());
+        this.files.reload();
+      },
+      error: (error: unknown) => {
+        this.saving.set(false);
+        this.saveError.set(
+          error instanceof WorkspaceWriteError && error.status === 409
+            ? 'Otro guardado está en curso. Esperá unos segundos y volvé a intentar.'
+            : 'No se pudo guardar. Revisá tu conexión e intentá de nuevo.',
+        );
+      },
+    });
+  }
+
+  /**
+   * Persists the entrega of the files the resolution space emitted after the
+   * student confirmed it in the modal.
+   * @param files final content of every file in the resolution space
+   */
+  onSubmit(files: WorkspaceFileDto[]): void {
+    this.submitting.set(true);
+    this.submitError.set(undefined);
+    this.service.submit(files).subscribe({
+      next: () => {
+        this.submitting.set(false);
+        this.attempt.reload();
+        this.files.reload();
+      },
+      error: (error: unknown) => {
+        this.submitting.set(false);
+        this.submitError.set(
+          error instanceof WorkspaceWriteError && error.status === 409
+            ? 'El intento ya fue entregado.'
+            : 'No se pudo entregar. Revisá tu conexión e intentá de nuevo.',
+        );
+      },
+    });
   }
 }

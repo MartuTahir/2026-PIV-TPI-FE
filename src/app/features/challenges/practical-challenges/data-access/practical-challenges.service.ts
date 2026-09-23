@@ -1,12 +1,17 @@
 import { Injectable, inject, signal } from '@angular/core';
 
+import { Observable, from, throwError } from 'rxjs';
+
 import { HttpGenericService } from '../../../../core/http';
+import { environment } from '../../../../../environments/environment';
 
 import {
   AttemptDetail,
   AttemptOpenContext,
   PracticalChallengeDetail,
   WorkspaceFileDto,
+  WorkspaceSyncRequest,
+  WorkspaceSyncResult,
 } from './practical-challenges.models';
 
 /**
@@ -32,6 +37,22 @@ export const attemptEndpoint = (intentoId: string): string =>
  */
 export const workspaceFilesEndpoint = (intentoId: string): string =>
   `${attemptEndpoint(intentoId)}/workspace/files`;
+
+/**
+ * Builds the endpoint that commits a manual save on the attempt branch.
+ * @param intentoId attempt identifier
+ * @returns the workspace sync endpoint
+ */
+export const workspaceSyncEndpoint = (intentoId: string): string =>
+  `${attemptEndpoint(intentoId)}/workspace/sync`;
+
+/**
+ * Builds the endpoint that commits and freezes the delivered attempt.
+ * @param intentoId attempt identifier
+ * @returns the workspace submit endpoint
+ */
+export const workspaceSubmitEndpoint = (intentoId: string): string =>
+  `${attemptEndpoint(intentoId)}/workspace/submit`;
 
 /**
  * Builds the endpoint that retrieves a practical challenge by id.
@@ -101,5 +122,76 @@ export class PracticalChallengesService {
     this.attempt.reload();
     this.challenge.reload();
     this.files.reload();
+  }
+
+  /**
+   * Commits a manual save of the given files on the attempt branch.
+   * @param files current content of every file in the resolution space
+   * @returns the resulting commit
+   */
+  sync(files: readonly WorkspaceFileDto[]): Observable<WorkspaceSyncResult> {
+    return this.write(workspaceSyncEndpoint, files);
+  }
+
+  /**
+   * Commits and freezes the delivered attempt. A second submit is rejected
+   * by the backend with a 409.
+   * @param files final content of every file in the resolution space
+   * @returns the resulting commit
+   */
+  submit(files: readonly WorkspaceFileDto[]): Observable<WorkspaceSyncResult> {
+    return this.write(workspaceSubmitEndpoint, files);
+  }
+
+  private write(
+    endpointFor: (intentoId: string) => string,
+    files: readonly WorkspaceFileDto[],
+  ): Observable<WorkspaceSyncResult> {
+    const intentoId = this.attemptId();
+    if (!intentoId) {
+      return throwError(() => new Error('No attempt selected: call select() first'));
+    }
+    const request: WorkspaceSyncRequest = { files };
+    return this.writeJson<WorkspaceSyncResult>(endpointFor(intentoId), request);
+  }
+
+  // TEMPORARY WORKAROUND — see 2026-P4-FE/2026-PIV-TPI-FE#18. The shared
+  // case-converter interceptor mangles camelCase request bodies to
+  // snake_case, which the tpi-practical-challenge backend (plain camelCase)
+  // rejects. Bypassing HttpGenericService here (against AGENTS.md's HTTP
+  // convention) only for writes, only for this feature, until the
+  // interceptor excludes our path. Remove and switch back to
+  // httpService.post() once 2026-P4-FE/2026-PIV-TPI-FE#18 lands.
+  private writeJson<T>(path: string, body: unknown): Observable<T> {
+    const url = path.startsWith('http') ? path : `${environment.apiUrl}${path}`;
+    return from(
+      fetch(url, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }).then(async response => {
+        if (!response.ok) {
+          throw new WorkspaceWriteError(response.status, `POST ${path} failed`);
+        }
+        return (await response.json()) as T;
+      }),
+    );
+  }
+}
+
+/**
+ * Error thrown by the temporary fetch-based write path when the backend
+ * responds with a non-2xx status. Carries the HTTP status so callers can
+ * branch on 409 (write conflict, or an attempt already submitted) without
+ * depending on Angular's HttpErrorResponse, which this path does not
+ * produce.
+ */
+export class WorkspaceWriteError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
   }
 }

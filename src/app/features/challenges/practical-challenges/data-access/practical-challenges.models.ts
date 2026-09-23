@@ -99,6 +99,22 @@ export interface WorkspaceFileDto {
 }
 
 /**
+ * Body of a manual save or a submit, matching `WorkspaceSyncRequest`.
+ */
+export interface WorkspaceSyncRequest {
+  readonly files: readonly WorkspaceFileDto[];
+}
+
+/**
+ * Result of a manual save or a submit, matching `WorkspaceSyncResponse`.
+ */
+export interface WorkspaceSyncResult {
+  readonly commitSha: string;
+  readonly branch: string;
+  readonly timestamp: string;
+}
+
+/**
  * End-user labels for every supported practical modality.
  */
 export const PRACTICAL_MODALITY_LABELS: Record<ChallengeType, string> = {
