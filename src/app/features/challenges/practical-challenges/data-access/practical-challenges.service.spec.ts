@@ -48,10 +48,10 @@ describe('PracticalChallengesService', () => {
   });
 
   it('builds the attempt, challenge and workspace files endpoints', () => {
-    expect(attemptEndpoint('intento-1')).toBe('/practical-challenge/attempts/intento-1');
-    expect(challengeEndpoint('desafio-1')).toBe('/practical-challenge/challenges/desafio-1');
+    expect(attemptEndpoint('intento-1')).toBe('/v1/practical-challenges/attempts/intento-1');
+    expect(challengeEndpoint('desafio-1')).toBe('/v1/practical-challenges/challenges/desafio-1');
     expect(workspaceFilesEndpoint('intento-1')).toBe(
-      '/practical-challenge/attempts/intento-1/workspace/files',
+      '/v1/practical-challenges/attempts/intento-1/workspace/files',
     );
   });
 
@@ -64,8 +64,8 @@ describe('PracticalChallengesService', () => {
 
     service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
 
-    expect(resourceCallbacks[0]()).toBe('/practical-challenge/attempts/intento-1');
-    expect(resourceCallbacks[1]()).toBe('/practical-challenge/challenges/desafio-1');
+    expect(resourceCallbacks[0]()).toBe('/v1/practical-challenges/attempts/intento-1');
+    expect(resourceCallbacks[1]()).toBe('/v1/practical-challenges/challenges/desafio-1');
   });
 
   it('keeps the workspace files disabled until the attempt context is loaded', () => {
@@ -81,7 +81,9 @@ describe('PracticalChallengesService', () => {
 
     resourceStubs[0].hasValue = (): boolean => true;
 
-    expect(resourceCallbacks[2]()).toBe('/practical-challenge/attempts/intento-1/workspace/files');
+    expect(resourceCallbacks[2]()).toBe(
+      '/v1/practical-challenges/attempts/intento-1/workspace/files',
+    );
   });
 
   it('exposes the attempt resource whose value is the loaded context', () => {

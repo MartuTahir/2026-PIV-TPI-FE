@@ -14,7 +14,7 @@ import {
  * prefixes it with `environment.apiUrl` (`/api`), and the dev proxy / gateway
  * routes it to the service.
  */
-export const PRACTICAL_CHALLENGE_API_PATH = '/practical-challenge';
+export const PRACTICAL_CHALLENGE_API_PATH = '/v1/practical-challenges';
 
 /**
  * Builds the endpoint that retrieves an attempt context by attempt id.
