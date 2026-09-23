@@ -49,6 +49,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       tabindex="0"
       role="article"
       [attr.aria-labelledby]="'cohort-title-' + cohort().id"
+      (keydown.enter)="onCardEnter($event)"
     >
       <div class="card-accent-bar" aria-hidden="true"></div>
 
@@ -329,7 +330,7 @@ export class CohortCardComponent {
   });
 
   readonly isWriteRole = computed<boolean>(() => {
-    return this.cohort().professorRole === 'WRITE' || this.cohort().professorRole === 'GESTOR';
+    return this.cohort().professorRole === 'PROFESOR' || this.cohort().professorRole === 'GESTOR';
   });
 
   readonly canMutate = this.isWriteRole;
@@ -353,7 +354,8 @@ export class CohortCardComponent {
   readonly professorsDisplay = computed<string>(() => {
     const role = this.cohort().professorRole;
     if (role === 'GESTOR') return 'Gestor Académico / Titular';
-    if (role === 'WRITE') return 'Profesor Titular';
+    if (role === 'PROFESOR') return 'Profesor Titular';
+    if (role === 'PROFESOR_LECTURA') return 'Profesor (Solo Lectura)';
     return 'Profesor Asignado';
   });
 
@@ -364,6 +366,12 @@ export class CohortCardComponent {
   readonly formattedEndDate = computed<string>(() => {
     return this.formatDate(this.cohort().endDate);
   });
+
+  onCardEnter(event: Event): void {
+    if (event.target === event.currentTarget) {
+      this.onViewCohort();
+    }
+  }
 
   onViewCohort(): void {
     this.viewCohort.emit(this.cohort());
