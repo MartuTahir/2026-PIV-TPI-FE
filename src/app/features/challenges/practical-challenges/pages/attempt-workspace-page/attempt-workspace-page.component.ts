@@ -130,6 +130,11 @@ import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-s
                   <p>{{ message }}</p>
                 </generic-callout>
               }
+              @if (submitError(); as message) {
+                <generic-callout tone="red" title="No se pudo entregar">
+                  <p>{{ message }}</p>
+                </generic-callout>
+              }
               @if (lastSavedAt(); as savedAt) {
                 <generic-callout tone="gold" title="Guardado">
                   <p>Último guardado: {{ savedAt | date: 'HH:mm:ss' }}</p>
@@ -141,7 +146,9 @@ import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-s
                 [language]="monacoLanguageIds[challengeData.language]"
                 [readOnly]="attemptData.status === AttemptStatus.Submitted"
                 [saving]="saving()"
+                [submitting]="submitting()"
                 (saveRequested)="onSave($event)"
+                (submitRequested)="onSubmit($event)"
               />
             </section>
           }
@@ -302,6 +309,16 @@ export class AttemptWorkspacePageComponent {
    */
   readonly lastSavedAt = signal<Date | undefined>(undefined);
 
+  /**
+   * Whether a submit is currently in flight.
+   */
+  readonly submitting = signal(false);
+
+  /**
+   * Message of the last submit failure, or undefined once it succeeds.
+   */
+  readonly submitError = signal<string | undefined>(undefined);
+
   constructor() {
     // STUB PARCIAL: el corte definitivo va en el front del Tema 03, donde no se
     // ofrece el botón de resolver desde móvil. Acá gateamos con isDesktop() como red
@@ -347,6 +364,31 @@ export class AttemptWorkspacePageComponent {
           error instanceof WorkspaceWriteError && error.status === 409
             ? 'Otro guardado está en curso. Esperá unos segundos y volvé a intentar.'
             : 'No se pudo guardar. Revisá tu conexión e intentá de nuevo.',
+        );
+      },
+    });
+  }
+
+  /**
+   * Persists the entrega of the files the resolution space emitted after the
+   * student confirmed it in the modal.
+   * @param files final content of every file in the resolution space
+   */
+  onSubmit(files: WorkspaceFileDto[]): void {
+    this.submitting.set(true);
+    this.submitError.set(undefined);
+    this.service.submit(files).subscribe({
+      next: () => {
+        this.submitting.set(false);
+        this.attempt.reload();
+        this.files.reload();
+      },
+      error: (error: unknown) => {
+        this.submitting.set(false);
+        this.submitError.set(
+          error instanceof WorkspaceWriteError && error.status === 409
+            ? 'El intento ya fue entregado.'
+            : 'No se pudo entregar. Revisá tu conexión e intentá de nuevo.',
         );
       },
     });

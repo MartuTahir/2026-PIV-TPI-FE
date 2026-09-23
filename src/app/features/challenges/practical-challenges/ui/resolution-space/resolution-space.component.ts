@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericModal } from '@2026-p4-fe/ui';
 
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
@@ -24,7 +24,7 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
 @Component({
   selector: 'app-resolution-space',
   standalone: true,
-  imports: [MonacoEditorComponent, GenericButton],
+  imports: [MonacoEditorComponent, GenericButton, GenericModal],
   template: `
     <section class="resolution-space">
       <header class="resolution-space__header">
@@ -34,14 +34,24 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
         </div>
 
         @if (!readOnly()) {
-          <generic-button
-            variant="green"
-            size="sm"
-            [disabled]="saving() || files().length === 0"
-            (click)="requestSave()"
-          >
-            {{ saving() ? 'Guardando…' : 'Guardar' }}
-          </generic-button>
+          <div class="resolution-space__actions">
+            <generic-button
+              variant="green"
+              size="sm"
+              [disabled]="saving() || files().length === 0"
+              (click)="requestSave()"
+            >
+              {{ saving() ? 'Guardando…' : 'Guardar' }}
+            </generic-button>
+            <generic-button
+              variant="gold"
+              size="sm"
+              [disabled]="submitting() || files().length === 0"
+              (click)="confirmOpen.set(true)"
+            >
+              {{ submitting() ? 'Entregando…' : 'Entregar' }}
+            </generic-button>
+          </div>
         }
       </header>
 
@@ -76,6 +86,24 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
           el desafío acá.
         </p>
       }
+
+      <generic-modal
+        [open]="confirmOpen()"
+        (openChange)="confirmOpen.set($event)"
+        title="¿Entregar el intento?"
+        subtitle="Esta acción es irreversible: no vas a poder volver a guardar después de entregar."
+        tone="gold"
+      >
+        <p>Se va a entregar el contenido actual de todos los archivos del workspace.</p>
+        <div footer class="resolution-space__modal-actions">
+          <generic-button variant="ghost" size="sm" (click)="confirmOpen.set(false)">
+            Cancelar
+          </generic-button>
+          <generic-button variant="gold" size="sm" (click)="confirmSubmit()">
+            Confirmar entrega
+          </generic-button>
+        </div>
+      </generic-modal>
     </section>
   `,
   styles: [
@@ -99,6 +127,17 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
         justify-content: space-between;
         gap: 1rem;
         flex-wrap: wrap;
+      }
+
+      .resolution-space__actions {
+        display: flex;
+        gap: 0.5rem;
+      }
+
+      .resolution-space__modal-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.5rem;
       }
 
       .resolution-space__heading {
@@ -198,6 +237,22 @@ export class ResolutionSpaceComponent {
   readonly saveRequested = output<WorkspaceFileDto[]>();
 
   /**
+   * Whether a submit is currently in flight, disabling the Entregar button.
+   */
+  readonly submitting = input(false);
+
+  /**
+   * Emits the files with the active buffer's edits merged in once the
+   * student confirms the entrega. Persistence is the container page's job.
+   */
+  readonly submitRequested = output<WorkspaceFileDto[]>();
+
+  /**
+   * Whether the entrega confirmation modal is open.
+   */
+  readonly confirmOpen = signal(false);
+
+  /**
    * Monaco language identifier of the code being edited.
    */
   readonly language = input('plaintext');
@@ -243,12 +298,28 @@ export class ResolutionSpaceComponent {
    * today, so a file left on another tab keeps its last saved content.
    */
   requestSave(): void {
+    this.saveRequested.emit(this.mergedFiles());
+  }
+
+  /**
+   * Confirms the entrega from the modal: closes it and emits the merged
+   * files for the container page to submit.
+   */
+  confirmSubmit(): void {
+    this.confirmOpen.set(false);
+    this.submitRequested.emit(this.mergedFiles());
+  }
+
+  /**
+   * Files with the active buffer's current content merged in.
+   * @returns the files to persist on a save or a submit
+   */
+  private mergedFiles(): WorkspaceFileDto[] {
     const active = this.activePath();
     const current = this.buffer();
-    const merged = this.files().map(file =>
+    return this.files().map(file =>
       file.path === active ? { path: file.path, content: current } : file,
     );
-    this.saveRequested.emit(merged);
   }
 
   /**
