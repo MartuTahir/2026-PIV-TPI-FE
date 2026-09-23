@@ -18,8 +18,10 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
  * the student works on the files of the attempt Git workspace.
  *
  * Presentational component: it exposes one editor per file in an on-demand
- * buffer seeded from the last known content and switched through file tabs.
- * Persistence of the edited content is delegated to the container page.
+ * buffer, seeded from the working copy the container owns and switched through
+ * file tabs. Every edit is emitted upward so the container can track unsaved
+ * changes and persist the local draft; persistence itself is the container's
+ * job.
  */
 @Component({
   selector: 'app-resolution-space',
@@ -35,6 +37,22 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
 
         @if (!readOnly()) {
           <div class="resolution-space__actions">
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="!hasUnsavedChanges() || saving() || submitting() || resetting()"
+              (click)="discardRequested.emit()"
+            >
+              Descartar cambios
+            </generic-button>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="saving() || submitting() || resetting()"
+              (click)="resetRequested.emit()"
+            >
+              Restablecer originales
+            </generic-button>
             <generic-button
               variant="green"
               size="sm"
@@ -66,6 +84,13 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
               (click)="selectFile(file.path)"
             >
               {{ basename(file.path) }}
+              @if (isDirty(file.path)) {
+                <span
+                  class="resolution-space__dot"
+                  aria-label="Con cambios sin guardar"
+                  title="Con cambios sin guardar"
+                ></span>
+              }
             </button>
           }
         </div>
@@ -73,7 +98,8 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
         @defer {
           <app-monaco-editor
             class="resolution-space__editor"
-            [(value)]="buffer"
+            [value]="activeContent()"
+            (valueChange)="onContentChange($event)"
             [language]="language()"
             [readOnly]="readOnly()"
           />
@@ -167,6 +193,9 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
       }
 
       .resolution-space__tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
         padding: 0.375rem 0.75rem;
         font-size: 0.875rem;
         color: var(--tpi-text-secondary, #4b5563);
@@ -181,6 +210,13 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
         color: var(--tpi-text, #111827);
         background: var(--tpi-surface-muted, #f3f4f6);
         border-color: var(--tpi-border, #e5e7eb);
+      }
+
+      .resolution-space__dot {
+        width: 0.5rem;
+        height: 0.5rem;
+        border-radius: 9999px;
+        background: var(--tpi-tone-gold, #b45309);
       }
 
       .resolution-space__editor {
@@ -216,7 +252,7 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
 })
 export class ResolutionSpaceComponent {
   /**
-   * Files of the attempt Git workspace, projected to the editor root.
+   * Files of the working copy the container owns, projected to the editor root.
    */
   readonly files = input<WorkspaceFileDto[]>([]);
 
@@ -231,19 +267,50 @@ export class ResolutionSpaceComponent {
   readonly saving = input(false);
 
   /**
-   * Emits the files with the active buffer's edits merged in when the
-   * student clicks Guardar. Persistence itself is the container page's job.
-   */
-  readonly saveRequested = output<WorkspaceFileDto[]>();
-
-  /**
    * Whether a submit is currently in flight, disabling the Entregar button.
    */
   readonly submitting = input(false);
 
   /**
-   * Emits the files with the active buffer's edits merged in once the
-   * student confirms the entrega. Persistence is the container page's job.
+   * Whether the original files are being fetched, disabling the reset actions.
+   */
+  readonly resetting = input(false);
+
+  /**
+   * Paths with changes not yet saved, used to flag the affected file tabs.
+   */
+  readonly dirtyPaths = input<readonly string[]>([]);
+
+  /**
+   * Monaco language identifier of the code being edited.
+   */
+  readonly language = input('plaintext');
+
+  /**
+   * Emitted when the student asks to discard the unsaved changes and go back
+   * to the last saved version.
+   */
+  readonly discardRequested = output<void>();
+
+  /**
+   * Emitted when the student asks to reset the workspace to the original files
+   * of the challenge.
+   */
+  readonly resetRequested = output<void>();
+
+  /**
+   * Emits the working copy with the active file's edits merged in on every
+   * change, so the container can track unsaved changes and persist the draft.
+   */
+  readonly filesChanged = output<WorkspaceFileDto[]>();
+
+  /**
+   * Emits the whole working copy when the student clicks Guardar.
+   */
+  readonly saveRequested = output<WorkspaceFileDto[]>();
+
+  /**
+   * Emits the whole working copy once the student confirms the entrega.
    */
   readonly submitRequested = output<WorkspaceFileDto[]>();
 
@@ -253,19 +320,25 @@ export class ResolutionSpaceComponent {
   readonly confirmOpen = signal(false);
 
   /**
-   * Monaco language identifier of the code being edited.
-   */
-  readonly language = input('plaintext');
-
-  /**
    * Path of the file whose content is currently shown in the editor.
    */
   readonly activePath = signal<string | undefined>(undefined);
 
   /**
-   * Editable code buffer of the active file.
+   * Content of the active file, resolved from the working copy.
    */
-  readonly buffer = signal('');
+  readonly activeContent = computed(() => {
+    const path = this.activePath();
+    if (!path) {
+      return '';
+    }
+    return this.files().find(file => file.path === path)?.content ?? '';
+  });
+
+  /**
+   * Whether the working copy has changes not yet saved.
+   */
+  readonly hasUnsavedChanges = computed(() => this.dirtyPaths().length > 0);
 
   /**
    * Human-readable status of the resolution space.
@@ -274,18 +347,19 @@ export class ResolutionSpaceComponent {
     if (this.readOnly()) {
       return 'Intento entregado: el espacio está en solo lectura.';
     }
-    return 'Listo para resolver.';
+    return this.hasUnsavedChanges() ? 'Tenés cambios sin guardar.' : 'Todo guardado.';
   });
 
-  private readonly syncFromFiles = effect(() => {
-    const files = this.files();
-    const active = files.find(file => file.path === this.activePath()) ?? files[0];
-    this.buffer.set(active ? active.content : '');
-    this.activePath.set(active ? active.path : undefined);
-  });
+  constructor() {
+    effect(() => {
+      const files = this.files();
+      const active = files.find(file => file.path === this.activePath()) ?? files[0];
+      this.activePath.set(active?.path);
+    });
+  }
 
   /**
-   * Selects a file tab, seeding the buffer with its content.
+   * Selects a file tab, showing its content from the working copy.
    * @param path path of the file to open
    */
   selectFile(path: string): void {
@@ -293,33 +367,42 @@ export class ResolutionSpaceComponent {
   }
 
   /**
-   * Emits the files to persist: the active file with the buffer's current
-   * content, the rest as last received. Only one file is editable at a time
-   * today, so a file left on another tab keeps its last saved content.
+   * Merges an editor edit into the working copy and emits the result.
+   * @param content current content of the active file
    */
-  requestSave(): void {
-    this.saveRequested.emit(this.mergedFiles());
+  onContentChange(content: string): void {
+    const path = this.activePath();
+    if (!path) {
+      return;
+    }
+    this.filesChanged.emit(
+      this.files().map(file => (file.path === path ? { path, content } : file)),
+    );
   }
 
   /**
-   * Confirms the entrega from the modal: closes it and emits the merged
-   * files for the container page to submit.
+   * Indicates whether a file has changes not yet saved.
+   * @param path path of the file
+   * @returns whether the file is dirty
+   */
+  isDirty(path: string): boolean {
+    return this.dirtyPaths().includes(path);
+  }
+
+  /**
+   * Emits the whole working copy for the container to save.
+   */
+  requestSave(): void {
+    this.saveRequested.emit(this.files());
+  }
+
+  /**
+   * Confirms the entrega from the modal: closes it and emits the whole working
+   * copy for the container to submit.
    */
   confirmSubmit(): void {
     this.confirmOpen.set(false);
-    this.submitRequested.emit(this.mergedFiles());
-  }
-
-  /**
-   * Files with the active buffer's current content merged in.
-   * @returns the files to persist on a save or a submit
-   */
-  private mergedFiles(): WorkspaceFileDto[] {
-    const active = this.activePath();
-    const current = this.buffer();
-    return this.files().map(file =>
-      file.path === active ? { path: file.path, content: current } : file,
-    );
+    this.submitRequested.emit(this.files());
   }
 
   /**

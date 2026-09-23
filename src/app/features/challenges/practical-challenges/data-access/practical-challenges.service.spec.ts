@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../core/http';
@@ -8,6 +8,7 @@ import { HttpGenericService } from '../../../../core/http';
 import {
   attemptEndpoint,
   challengeEndpoint,
+  ORIGINAL_FILES_REF,
   PracticalChallengesService,
   workspaceFilesEndpoint,
   workspaceSubmitEndpoint,
@@ -26,6 +27,8 @@ describe('PracticalChallengesService', () => {
 
   const resourceCallbacks: (() => string | undefined)[] = [];
   const resourceStubs: HttpResourceStub[] = [];
+  let getResult: unknown;
+  let lastGetUrl: string | undefined;
 
   const httpStub = {
     resource: (urlOrRequestFn: () => string | undefined): HttpResourceStub => {
@@ -40,7 +43,10 @@ describe('PracticalChallengesService', () => {
       resourceStubs.push(stub);
       return stub;
     },
-    get: (): unknown => undefined,
+    get: (endpoint: string): unknown => {
+      lastGetUrl = endpoint;
+      return of(getResult);
+    },
     post: (): unknown => undefined,
     put: (): unknown => undefined,
   };
@@ -48,6 +54,8 @@ describe('PracticalChallengesService', () => {
   beforeEach(() => {
     resourceCallbacks.length = 0;
     resourceStubs.length = 0;
+    getResult = undefined;
+    lastGetUrl = undefined;
     TestBed.configureTestingModule({
       providers: [{ provide: HttpGenericService, useValue: httpStub }],
     });
@@ -98,6 +106,33 @@ describe('PracticalChallengesService', () => {
     expect(service.attempt).toBeDefined();
     expect(service.challenge).toBeDefined();
     expect(service.files).toBeDefined();
+  });
+
+  describe('original files', () => {
+    it('reads the original files from the default branch of the student repository', () => {
+      const service = TestBed.inject(PracticalChallengesService);
+      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
+      const files = [{ path: 'src/Main.java', content: 'class Main {}' }];
+      getResult = files;
+
+      let result: unknown;
+      service.originalFiles().subscribe(value => (result = value));
+
+      expect(lastGetUrl).toBe(
+        `/v1/practical-challenges/attempts/intento-1/workspace/files?ref=${ORIGINAL_FILES_REF}`,
+      );
+      expect(result).toEqual(files);
+    });
+
+    it('rejects originalFiles when no attempt has been selected', async () => {
+      const service = TestBed.inject(PracticalChallengesService);
+
+      const error = await firstValueFrom(service.originalFiles()).catch(
+        (caught: unknown) => caught,
+      );
+
+      expect((error as Error).message).toContain('No attempt selected');
+    });
   });
 
   describe('sync and submit', () => {

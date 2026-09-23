@@ -9,6 +9,14 @@ import {
   WorkspaceWriteError,
 } from '../../data-access/practical-challenges.service';
 import { ViewportService } from '../../data-access/viewport.service';
+import {
+  DRAFT_STORAGE,
+  DRAFT_VERSION,
+  MemoryDraftStorage,
+  WorkspaceDraft,
+  readDraft,
+  writeDraft,
+} from '../../data-access/workspace-draft.store';
 import { AttemptWorkspacePageComponent } from './attempt-workspace-page.component';
 
 describe('AttemptWorkspacePageComponent', () => {
@@ -28,24 +36,75 @@ describe('AttemptWorkspacePageComponent', () => {
     reload: vi.fn(),
     sync: vi.fn(),
     submit: vi.fn(),
+    originalFiles: vi.fn(),
   };
 
   const isDesktop = signal(true);
+  let storage: MemoryDraftStorage;
   let fixture: ComponentFixture<AttemptWorkspacePageComponent>;
 
   const nativeText = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
+  const readyAttempt = {
+    id: 'intento-1',
+    practicalChallengeId: 'desafio-1',
+    challengeTitle: 'Suma',
+    statement: 'Sumá dos enteros.',
+    challengeRepositoryUrl: null,
+    challengeVersionCommitSha: null,
+    status: 'STARTED',
+    creationDatetime: '2026-01-01T00:00:00Z',
+  };
+
+  const readyChallenge = {
+    id: 'desafio-1',
+    title: 'Suma',
+    statement: 'Sumá dos enteros.',
+    difficulty: 'BASIC',
+    type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+    language: 'JAVA',
+    repositoryUrl: 'https://git.test/org/repo',
+    versionCommitSha: 'sha-0',
+  };
+
+  const draftOf = (files: { path: string; content: string }[]): WorkspaceDraft => ({
+    version: DRAFT_VERSION,
+    attemptId: 'intento-1',
+    baseCommitSha: null,
+    savedAt: '2026-01-01T00:00:00.000Z',
+    files,
+  });
+
+  const setNoticeInputs = (): void => {
+    fixture.componentRef.setInput('intentoId', 'intento-1');
+    fixture.componentRef.setInput('desafioId', 'desafio-1');
+    fixture.componentRef.setInput('alumnoId', 'alumno-1');
+  };
+
+  const makeReady = (files: { path: string; content: string }[]): void => {
+    serviceStub.attempt.hasValue = (): boolean => true;
+    serviceStub.attempt.value = (): unknown => readyAttempt;
+    serviceStub.challenge.hasValue = (): boolean => true;
+    serviceStub.challenge.value = (): unknown => readyChallenge;
+    serviceStub.files.hasValue = (): boolean => true;
+    serviceStub.files.value = (): unknown => files;
+    setNoticeInputs();
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
     isDesktop.set(true);
+    storage = new MemoryDraftStorage();
     serviceStub.attempt = { ...resourceStub };
     serviceStub.challenge = { ...resourceStub };
     serviceStub.files = { ...resourceStub };
+    serviceStub.originalFiles = vi.fn();
     TestBed.configureTestingModule({
       imports: [AttemptWorkspacePageComponent],
       providers: [
         { provide: PracticalChallengesService, useValue: serviceStub },
         { provide: ViewportService, useValue: { isDesktop } },
+        { provide: DRAFT_STORAGE, useValue: storage },
       ],
     });
     fixture = TestBed.createComponent(AttemptWorkspacePageComponent);
@@ -59,9 +118,7 @@ describe('AttemptWorkspacePageComponent', () => {
 
   it('shows the desktop-only notice on mobile and never the workspace', () => {
     isDesktop.set(false);
-    fixture.componentRef.setInput('intentoId', 'intento-1');
-    fixture.componentRef.setInput('desafioId', 'desafio-1');
-    fixture.componentRef.setInput('alumnoId', 'alumno-1');
+    setNoticeInputs();
     fixture.detectChanges();
 
     const content = nativeText();
@@ -71,18 +128,14 @@ describe('AttemptWorkspacePageComponent', () => {
 
   it('does not consult the backend on mobile even with well-formed identifiers', () => {
     isDesktop.set(false);
-    fixture.componentRef.setInput('intentoId', 'intento-1');
-    fixture.componentRef.setInput('desafioId', 'desafio-1');
-    fixture.componentRef.setInput('alumnoId', 'alumno-1');
+    setNoticeInputs();
     fixture.detectChanges();
 
     expect(serviceStub.select).not.toHaveBeenCalled();
   });
 
   it('selects the attempt context on desktop with well-formed identifiers', () => {
-    fixture.componentRef.setInput('intentoId', 'intento-1');
-    fixture.componentRef.setInput('desafioId', 'desafio-1');
-    fixture.componentRef.setInput('alumnoId', 'alumno-1');
+    setNoticeInputs();
     fixture.detectChanges();
 
     expect(serviceStub.select).toHaveBeenCalledWith({
@@ -94,9 +147,7 @@ describe('AttemptWorkspacePageComponent', () => {
 
   it('shows attempt-not-found without throwing when the attempt resource is in error', () => {
     serviceStub.attempt.error = (): unknown => ({ status: 404 });
-    fixture.componentRef.setInput('intentoId', 'intento-1');
-    fixture.componentRef.setInput('desafioId', 'desafio-1');
-    fixture.componentRef.setInput('alumnoId', 'alumno-1');
+    setNoticeInputs();
 
     expect(() => fixture.detectChanges()).not.toThrow();
     expect(nativeText()).toContain('No se pudo recuperar la resolución');
@@ -104,23 +155,160 @@ describe('AttemptWorkspacePageComponent', () => {
 
   it('shows challenge-not-found without throwing when the challenge resource is in error', () => {
     serviceStub.attempt.hasValue = (): boolean => true;
-    serviceStub.attempt.value = (): unknown => ({
-      id: 'intento-1',
-      practicalChallengeId: 'desafio-1',
-      challengeTitle: 'Suma',
-      statement: 'Sumá dos enteros.',
-      challengeRepositoryUrl: null,
-      challengeVersionCommitSha: null,
-      status: 'STARTED',
-      creationDatetime: '2026-01-01T00:00:00Z',
-    });
+    serviceStub.attempt.value = (): unknown => readyAttempt;
     serviceStub.challenge.error = (): unknown => ({ status: 404 });
-    fixture.componentRef.setInput('intentoId', 'intento-1');
-    fixture.componentRef.setInput('desafioId', 'desafio-1');
-    fixture.componentRef.setInput('alumnoId', 'alumno-1');
+    setNoticeInputs();
 
     expect(() => fixture.detectChanges()).not.toThrow();
     expect(nativeText()).toContain('No se pudo iniciar la resolución');
+  });
+
+  describe('local draft', () => {
+    const savedFiles = [
+      { path: 'src/Main.java', content: 'class Main {}' },
+      { path: 'src/Solver.java', content: 'class Solver {}' },
+    ];
+
+    it('seeds the working copy from the saved version when there is no draft', () => {
+      makeReady(savedFiles);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.workingFiles()).toEqual(savedFiles);
+      expect(fixture.componentInstance.draftConflict()).toBeNull();
+    });
+
+    it('opens the conflict when the local draft differs from the saved version', () => {
+      writeDraft(storage, draftOf([{ path: 'src/Main.java', content: 'edited' }]));
+      makeReady(savedFiles);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.draftConflict()).not.toBeNull();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-draft-conflict-dialog'),
+      ).not.toBeNull();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.workspace')).toBeNull();
+    });
+
+    it('drops a stale draft that already matches the saved version', () => {
+      writeDraft(storage, draftOf(savedFiles));
+      makeReady(savedFiles);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.draftConflict()).toBeNull();
+      expect(readDraft(storage, 'intento-1')).toBeNull();
+    });
+
+    it('keeps the draft content when the student chooses to keep it', () => {
+      const draftFiles = [{ path: 'src/Main.java', content: 'edited' }];
+      writeDraft(storage, draftOf(draftFiles));
+      makeReady(savedFiles);
+      fixture.detectChanges();
+
+      fixture.componentInstance.onKeepDraft();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.workingFiles()).toEqual(draftFiles);
+      expect(fixture.componentInstance.draftConflict()).toBeNull();
+    });
+
+    it('falls back to the saved version and clears the draft on discard', () => {
+      writeDraft(storage, draftOf([{ path: 'src/Main.java', content: 'edited' }]));
+      makeReady(savedFiles);
+      fixture.detectChanges();
+
+      fixture.componentInstance.onDiscardDraft();
+
+      expect(fixture.componentInstance.workingFiles()).toEqual(savedFiles);
+      expect(readDraft(storage, 'intento-1')).toBeNull();
+    });
+
+    it('tracks unsaved changes from the working copy', () => {
+      makeReady(savedFiles);
+      fixture.detectChanges();
+
+      fixture.componentInstance.onFilesChanged([
+        { path: 'src/Main.java', content: 'edited' },
+        savedFiles[1],
+      ]);
+
+      expect(fixture.componentInstance.hasUnsavedChanges()).toBe(true);
+      expect(fixture.componentInstance.dirtyPaths()).toEqual(['src/Main.java']);
+    });
+
+    it('registers a beforeunload warning while there are unsaved changes', () => {
+      const addSpy = vi.spyOn(window, 'addEventListener');
+      makeReady(savedFiles);
+      fixture.detectChanges();
+      fixture.componentInstance.onFilesChanged([{ path: 'src/Main.java', content: 'edited' }]);
+      fixture.detectChanges();
+
+      const beforeUnloadCalls = addSpy.mock.calls.filter(call => call[0] === 'beforeunload');
+      expect(beforeUnloadCalls.length).toBeGreaterThan(0);
+      expect(typeof beforeUnloadCalls[0][1]).toBe('function');
+      addSpy.mockRestore();
+    });
+  });
+
+  describe('reset actions', () => {
+    const savedFiles = [
+      { path: 'src/Main.java', content: 'class Main {}' },
+      { path: 'src/Solver.java', content: 'class Solver {}' },
+    ];
+
+    it('discards unsaved changes back to the saved version', () => {
+      makeReady(savedFiles);
+      fixture.detectChanges();
+      fixture.componentInstance.onFilesChanged([{ path: 'src/Main.java', content: 'edited' }]);
+      fixture.componentInstance.requestDiscard();
+
+      fixture.componentInstance.confirmPendingAction();
+
+      expect(fixture.componentInstance.workingFiles()).toEqual(savedFiles);
+      expect(readDraft(storage, 'intento-1')).toBeNull();
+    });
+
+    it('resets the workspace to the original files', () => {
+      serviceStub.originalFiles.mockReturnValue(
+        of([{ path: 'src/Main.java', content: 'original' }]),
+      );
+      makeReady(savedFiles);
+      fixture.detectChanges();
+      fixture.componentInstance.onFilesChanged([{ path: 'src/Main.java', content: 'edited' }]);
+      fixture.componentInstance.requestReset();
+
+      fixture.componentInstance.confirmPendingAction();
+
+      expect(serviceStub.originalFiles).toHaveBeenCalled();
+      expect(fixture.componentInstance.workingFiles()).toEqual([
+        { path: 'src/Main.java', content: 'original' },
+      ]);
+    });
+
+    it('shows an error when the original files cannot be fetched', () => {
+      serviceStub.originalFiles.mockReturnValue(throwError(() => new Error('boom')));
+      makeReady(savedFiles);
+      fixture.detectChanges();
+      fixture.componentInstance.requestReset();
+
+      fixture.componentInstance.confirmPendingAction();
+
+      expect(fixture.componentInstance.resetError()).toContain('No se pudieron recuperar');
+    });
+
+    it('cancels a pending reset without touching the working copy', () => {
+      makeReady(savedFiles);
+      fixture.detectChanges();
+      fixture.componentInstance.onFilesChanged([{ path: 'src/Main.java', content: 'edited' }]);
+      fixture.componentInstance.requestReset();
+
+      fixture.componentInstance.onPendingOpenChange(false);
+
+      expect(fixture.componentInstance.pendingAction()).toBeNull();
+      expect(serviceStub.originalFiles).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.workingFiles()).toEqual([
+        { path: 'src/Main.java', content: 'edited' },
+      ]);
+    });
   });
 
   describe('onSave', () => {
@@ -137,6 +325,19 @@ describe('AttemptWorkspacePageComponent', () => {
       expect(component.saveError()).toBeUndefined();
       expect(component.lastSavedAt()).toBeInstanceOf(Date);
       expect(serviceStub.files.reload).toHaveBeenCalled();
+    });
+
+    it('clears the local draft on a successful save', () => {
+      serviceStub.sync.mockReturnValue(
+        of({ commitSha: 'sha-1', branch: 'intento-1', timestamp: '2026-01-01T00:00:00Z' }),
+      );
+      writeDraft(storage, draftOf([{ path: 'a.java', content: 'x' }]));
+      setNoticeInputs();
+      fixture.detectChanges();
+
+      fixture.componentInstance.onSave([{ path: 'a.java', content: 'x' }]);
+
+      expect(readDraft(storage, 'intento-1')).toBeNull();
     });
 
     it('shows a conflict message on a 409 without touching the files', () => {

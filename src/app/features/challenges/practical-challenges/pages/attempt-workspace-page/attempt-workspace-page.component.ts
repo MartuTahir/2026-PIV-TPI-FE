@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   effect,
   inject,
@@ -9,7 +10,13 @@ import {
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericModal,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 import {
   PracticalChallengesService,
@@ -27,18 +34,38 @@ import {
   WorkspaceFileDto,
   isSupportedModality,
 } from '../../data-access/practical-challenges.models';
+import {
+  DRAFT_STORAGE,
+  DRAFT_VERSION,
+  WorkspaceDraft,
+  clearDraft,
+  diffFiles,
+  draftStatus,
+  readDraft,
+  writeDraft,
+} from '../../data-access/workspace-draft.store';
 import { AttemptContextPanelComponent } from '../../ui/attempt-context-panel/attempt-context-panel.component';
 import { AttemptStatusBadgeComponent } from '../../ui/attempt-status-badge/attempt-status-badge.component';
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
+import { DraftConflictDialogComponent } from '../../ui/draft-conflict-dialog/draft-conflict-dialog.component';
 import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-space.component';
+import { WorkspaceDiffViewerComponent } from '../../ui/workspace-diff-viewer/workspace-diff-viewer.component';
+
+/**
+ * Delay before a local draft is persisted, so a burst of keystrokes collapses
+ * into a single storage write.
+ */
+const DRAFT_DEBOUNCE_MS = 500;
 
 /**
  * Container page for HU04: opening a valid practical attempt.
  *
  * It validates the opening identifiers (`desafioId`, `alumnoId`, `intentoId`),
  * retrieves the attempt context (created upstream by Tema 03), the challenge
- * resource and the editor files of the attempt Git workspace, and drives the
- * workspace states. The integrated IDE is mounted inside the resolution space.
+ * resource and the saved version of the attempt Git workspace, and drives the
+ * workspace states. It also owns the local working copy: it detects unsaved
+ * changes, persists a per-device draft and resolves the conflict between a
+ * draft and the saved version before the student keeps working.
  */
 @Component({
   selector: 'app-attempt-workspace-page',
@@ -47,11 +74,14 @@ import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-s
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericModal,
     GenericSpinner,
     AttemptContextPanelComponent,
     AttemptStatusBadgeComponent,
     DesktopOnlyNoticeComponent,
+    DraftConflictDialogComponent,
     ResolutionSpaceComponent,
+    WorkspaceDiffViewerComponent,
   ],
   template: `
     @switch (state()) {
@@ -111,50 +141,122 @@ import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-s
       @case ('ready') {
         @if (attemptDetail(); as attemptData) {
           @if (challengeDetail(); as challengeData) {
-            <section class="workspace">
-              <header class="workspace__header">
-                <h1 class="workspace__title">{{ attemptData.challengeTitle }}</h1>
-                <app-attempt-status-badge [status]="attemptData.status" />
-              </header>
-
-              <app-attempt-context-panel
-                [statement]="attemptData.statement"
-                [modality]="challengeData.type"
-                [language]="challengeData.language"
-                [difficulty]="challengeData.difficulty"
-                [resources]="resourcePaths()"
-              />
-
-              @if (saveError(); as message) {
-                <generic-callout tone="red" title="No se pudo guardar">
-                  <p>{{ message }}</p>
-                </generic-callout>
-              }
-              @if (submitError(); as message) {
-                <generic-callout tone="red" title="No se pudo entregar">
-                  <p>{{ message }}</p>
-                </generic-callout>
-              }
-              @if (lastSavedAt(); as savedAt) {
-                <generic-callout tone="gold" title="Guardado">
-                  <p>Último guardado: {{ savedAt | date: 'HH:mm:ss' }}</p>
-                </generic-callout>
-              }
-
-              <app-resolution-space
-                [files]="workspaceFiles()"
+            @if (draftConflict(); as conflict) {
+              <app-draft-conflict-dialog
+                [open]="true"
+                [original]="serverFiles()"
+                [modified]="conflict.files"
                 [language]="monacoLanguageIds[challengeData.language]"
-                [readOnly]="attemptData.status === AttemptStatus.Submitted"
-                [saving]="saving()"
-                [submitting]="submitting()"
-                (saveRequested)="onSave($event)"
-                (submitRequested)="onSubmit($event)"
+                (keep)="onKeepDraft()"
+                (discard)="onDiscardDraft()"
               />
-            </section>
+            } @else {
+              <section class="workspace">
+                <header class="workspace__header">
+                  <h1 class="workspace__title">{{ attemptData.challengeTitle }}</h1>
+                  <app-attempt-status-badge [status]="attemptData.status" />
+                </header>
+
+                <app-attempt-context-panel
+                  [statement]="attemptData.statement"
+                  [modality]="challengeData.type"
+                  [language]="challengeData.language"
+                  [difficulty]="challengeData.difficulty"
+                  [resources]="resourcePaths()"
+                />
+
+                @if (saveError(); as message) {
+                  <generic-callout tone="red" title="No se pudo guardar">
+                    <p>{{ message }}</p>
+                  </generic-callout>
+                }
+                @if (submitError(); as message) {
+                  <generic-callout tone="red" title="No se pudo entregar">
+                    <p>{{ message }}</p>
+                  </generic-callout>
+                }
+                @if (resetError(); as message) {
+                  <generic-callout tone="red" title="No se pudieron restablecer los originales">
+                    <p>{{ message }}</p>
+                  </generic-callout>
+                }
+                @if (lastSavedAt(); as savedAt) {
+                  <generic-callout tone="gold" title="Guardado">
+                    <p>Último guardado: {{ savedAt | date: 'HH:mm:ss' }}</p>
+                  </generic-callout>
+                }
+                @if (hasUnsavedChanges() && attemptData.status !== AttemptStatus.Submitted) {
+                  <div class="workspace__dirty">
+                    <generic-callout tone="gold" title="Cambios sin guardar">
+                      <p>
+                        Modificaste la resolución y todavía no la guardaste. Guardá para conservar
+                        una versión.
+                      </p>
+                    </generic-callout>
+                    <generic-button variant="ghost" size="sm" (click)="openChanges()">
+                      Ver cambios sin guardar
+                    </generic-button>
+                  </div>
+                }
+
+                <app-resolution-space
+                  [files]="workingFiles()"
+                  [language]="monacoLanguageIds[challengeData.language]"
+                  [readOnly]="attemptData.status === AttemptStatus.Submitted"
+                  [saving]="saving()"
+                  [submitting]="submitting()"
+                  [resetting]="resetting()"
+                  [dirtyPaths]="dirtyPaths()"
+                  (filesChanged)="onFilesChanged($event)"
+                  (saveRequested)="onSave($event)"
+                  (submitRequested)="onSubmit($event)"
+                  (discardRequested)="requestDiscard()"
+                  (resetRequested)="requestReset()"
+                />
+              </section>
+            }
           }
         }
       }
     }
+
+    <generic-modal
+      [open]="showChanges()"
+      (openChange)="showChanges.set($event)"
+      title="Cambios sin guardar"
+      subtitle="Comparación entre tu borrador local y la última versión guardada."
+      tone="gold"
+      size="xl"
+    >
+      <app-workspace-diff-viewer
+        [original]="serverFiles()"
+        [modified]="workingFiles()"
+        [language]="workspaceLanguage()"
+      />
+    </generic-modal>
+
+    <generic-modal
+      [open]="pendingAction() !== null"
+      (openChange)="onPendingOpenChange($event)"
+      [title]="pendingTitle()"
+      [subtitle]="pendingSubtitle()"
+      tone="gold"
+    >
+      <p>{{ pendingMessage() }}</p>
+      <div footer class="workspace__modal-actions">
+        <generic-button variant="ghost" size="sm" (click)="pendingAction.set(null)">
+          Cancelar
+        </generic-button>
+        <generic-button
+          variant="gold"
+          size="sm"
+          [disabled]="resetting()"
+          (click)="confirmPendingAction()"
+        >
+          {{ pendingConfirmLabel() }}
+        </generic-button>
+      </div>
+    </generic-modal>
   `,
   styles: [
     `
@@ -178,6 +280,18 @@ import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-s
       .workspace__title {
         margin: 0;
       }
+
+      .workspace__dirty {
+        display: grid;
+        gap: 0.5rem;
+        justify-items: start;
+      }
+
+      .workspace__modal-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.5rem;
+      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -185,6 +299,8 @@ import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-s
 export class AttemptWorkspacePageComponent {
   private readonly service = inject(PracticalChallengesService);
   private readonly viewport = inject(ViewportService);
+  private readonly draftStorage = inject(DRAFT_STORAGE);
+  private readonly destroyRef = inject(DestroyRef);
 
   /**
    * Attempt identifier carried by the opening notice.
@@ -253,11 +369,44 @@ export class AttemptWorkspacePageComponent {
   );
 
   /**
-   * Workspace files, empty while the files resource has no value.
+   * Saved version of the workspace files, empty while the files resource has no
+   * value. It is the reference the local draft is compared against.
    */
-  readonly workspaceFiles = computed(() =>
-    this.files.hasValue() ? (this.files.value() ?? []) : [],
+  readonly serverFiles = computed(() => (this.files.hasValue() ? (this.files.value() ?? []) : []));
+
+  /**
+   * Local working copy the editor edits. It is seeded from the saved version or
+   * from the kept draft, and it is the content a save or a submit sends.
+   */
+  readonly workingFiles = signal<WorkspaceFileDto[]>([]);
+
+  /**
+   * Pending draft conflict, or null when there is none. While it is set, the
+   * student must decide whether to keep or discard the draft.
+   */
+  readonly draftConflict = signal<WorkspaceDraft | null>(null);
+
+  /**
+   * Whether the "changes" comparison modal is open.
+   */
+  readonly showChanges = signal(false);
+
+  /**
+   * Paths with changes not yet saved.
+   */
+  readonly dirtyPaths = computed(() =>
+    diffFiles(this.serverFiles(), this.workingFiles()).map(change => change.path),
   );
+
+  /**
+   * Whether the working copy has changes not yet saved.
+   */
+  readonly hasUnsavedChanges = computed(() => this.dirtyPaths().length > 0);
+
+  /**
+   * Whether the attempt was already submitted, so the space is read-only.
+   */
+  readonly isSubmitted = computed(() => this.attemptDetail()?.status === AttemptStatus.Submitted);
 
   /**
    * Whether the challenge modality is one the workspace can currently host.
@@ -268,7 +417,15 @@ export class AttemptWorkspacePageComponent {
    * Paths of the workspace files enabled for the student, listed by the context
    * panel. The challenge repository references are never passed to the panel.
    */
-  readonly resourcePaths = computed(() => this.workspaceFiles().map(file => file.path));
+  readonly resourcePaths = computed(() => this.workingFiles().map(file => file.path));
+
+  /**
+   * Monaco language identifier of the workspace, used by the diff viewer.
+   */
+  readonly workspaceLanguage = computed(() => {
+    const language = this.challengeDetail()?.language;
+    return language ? this.monacoLanguageIds[language] : 'plaintext';
+  });
 
   /**
    * State the workspace must present, resolved from the current inputs.
@@ -319,6 +476,67 @@ export class AttemptWorkspacePageComponent {
    */
   readonly submitError = signal<string | undefined>(undefined);
 
+  /**
+   * Whether the original files are being fetched.
+   */
+  readonly resetting = signal(false);
+
+  /**
+   * Message of the last reset-to-original failure, or undefined once it succeeds.
+   */
+  readonly resetError = signal<string | undefined>(undefined);
+
+  /**
+   * Destructive reset action waiting for the student's confirmation, or null
+   * when no confirmation is open.
+   */
+  readonly pendingAction = signal<'discard' | 'reset' | null>(null);
+
+  /**
+   * Title of the pending confirmation dialog.
+   */
+  readonly pendingTitle = computed(() =>
+    this.pendingAction() === 'reset'
+      ? '¿Restablecer los archivos originales?'
+      : '¿Descartar los cambios sin guardar?',
+  );
+
+  /**
+   * Subtitle of the pending confirmation dialog.
+   */
+  readonly pendingSubtitle = computed(() =>
+    this.pendingAction() === 'reset'
+      ? 'Vas a volver a los archivos iniciales del desafío.'
+      : 'Vas a volver a la última versión guardada.',
+  );
+
+  /**
+   * Message of the pending confirmation dialog.
+   */
+  readonly pendingMessage = computed(() =>
+    this.pendingAction() === 'reset'
+      ? 'El editor va a mostrar los archivos originales del desafío y se descartan los cambios locales sin guardar. La versión guardada no se modifica hasta que guardes.'
+      : 'Se van a perder los cambios locales que todavía no guardaste. La versión guardada no se modifica.',
+  );
+
+  /**
+   * Label of the confirm action of the pending dialog.
+   */
+  readonly pendingConfirmLabel = computed(() =>
+    this.pendingAction() === 'reset' ? 'Restablecer originales' : 'Descartar cambios',
+  );
+
+  /**
+   * Attempt id whose working copy was already seeded, so a resource refresh
+   * never clobbers local edits.
+   */
+  private seededAttemptId: string | undefined;
+
+  /**
+   * Pending debounced draft write.
+   */
+  private draftTimer: ReturnType<typeof setTimeout> | undefined;
+
   constructor() {
     // STUB PARCIAL: el corte definitivo va en el front del Tema 03, donde no se
     // ofrece el botón de resolver desde móvil. Acá gateamos con isDesktop() como red
@@ -336,6 +554,77 @@ export class AttemptWorkspacePageComponent {
         this.service.select({ intentoId, desafioId, alumnoId: this.alumnoId() ?? '' });
       }
     });
+
+    // Seeds the working copy once the saved version is available, resolving a
+    // local draft first: a draft that differs opens the conflict dialog, a
+    // stale one is dropped.
+    effect(() => {
+      const attemptId = this.intentoId();
+      if (!isWellFormedIdentifier(attemptId) || !this.files.hasValue()) {
+        return;
+      }
+      if (this.seededAttemptId === attemptId) {
+        return;
+      }
+      this.seededAttemptId = attemptId;
+      const serverFiles = this.serverFiles();
+      const draft = readDraft(this.draftStorage, attemptId);
+      this.draftConflict.set(null);
+      if (draft && draftStatus(draft, serverFiles) === 'different') {
+        this.draftConflict.set(draft);
+        return;
+      }
+      if (draft) {
+        clearDraft(this.draftStorage, attemptId);
+      }
+      this.workingFiles.set(serverFiles);
+    });
+
+    // Persists the draft while the working copy differs from the saved version,
+    // and clears it as soon as they match again.
+    effect(() => {
+      const attemptId = this.intentoId();
+      const working = this.workingFiles();
+      const server = this.serverFiles();
+      if (
+        !isWellFormedIdentifier(attemptId) ||
+        this.seededAttemptId !== attemptId ||
+        this.draftConflict()
+      ) {
+        return;
+      }
+      if (diffFiles(server, working).length === 0) {
+        clearDraft(this.draftStorage, attemptId);
+        return;
+      }
+      this.scheduleDraftWrite(attemptId, working);
+    });
+
+    // Warns before the tab is closed or reloaded while there are unsaved
+    // changes. The draft is already persisted, so the warning only protects the
+    // student from leaving by accident.
+    effect(onCleanup => {
+      if (
+        !this.hasUnsavedChanges() ||
+        this.isSubmitted() ||
+        this.draftConflict() ||
+        typeof window === 'undefined'
+      ) {
+        return;
+      }
+      const handler = (event: BeforeUnloadEvent): void => {
+        event.preventDefault();
+        event.returnValue = '';
+      };
+      window.addEventListener('beforeunload', handler);
+      onCleanup(() => window.removeEventListener('beforeunload', handler));
+    });
+
+    this.destroyRef.onDestroy(() => {
+      if (this.draftTimer !== undefined) {
+        clearTimeout(this.draftTimer);
+      }
+    });
   }
 
   /**
@@ -343,6 +632,116 @@ export class AttemptWorkspacePageComponent {
    */
   retry(): void {
     this.service.reload();
+  }
+
+  /**
+   * Replaces the working copy with the files the resolution space emitted.
+   * @param files working copy after an edit
+   */
+  onFilesChanged(files: WorkspaceFileDto[]): void {
+    this.workingFiles.set(files);
+  }
+
+  /**
+   * Keeps the local draft: the working copy continues from the draft content.
+   */
+  onKeepDraft(): void {
+    const draft = this.draftConflict();
+    if (!draft) {
+      return;
+    }
+    this.workingFiles.set([...draft.files]);
+    this.draftConflict.set(null);
+  }
+
+  /**
+   * Discards the local draft: the draft is removed and the editor falls back to
+   * the saved version.
+   */
+  onDiscardDraft(): void {
+    const attemptId = this.intentoId();
+    if (isWellFormedIdentifier(attemptId)) {
+      clearDraft(this.draftStorage, attemptId);
+    }
+    this.workingFiles.set(this.serverFiles());
+    this.draftConflict.set(null);
+  }
+
+  /**
+   * Opens the comparison between the working copy and the saved version.
+   */
+  openChanges(): void {
+    this.showChanges.set(true);
+  }
+
+  /**
+   * Asks for confirmation before discarding the unsaved changes.
+   */
+  requestDiscard(): void {
+    this.pendingAction.set('discard');
+  }
+
+  /**
+   * Asks for confirmation before resetting the workspace to the original files.
+   */
+  requestReset(): void {
+    this.pendingAction.set('reset');
+  }
+
+  /**
+   * Keeps the pending action in sync with the confirmation dialog open state.
+   * @param open whether the dialog stays open
+   */
+  onPendingOpenChange(open: boolean): void {
+    if (!open) {
+      this.pendingAction.set(null);
+    }
+  }
+
+  /**
+   * Runs the destructive action the student confirmed.
+   */
+  confirmPendingAction(): void {
+    const action = this.pendingAction();
+    if (action === 'discard') {
+      this.discardChanges();
+      this.pendingAction.set(null);
+      return;
+    }
+    if (action === 'reset') {
+      this.resetToOriginal();
+    }
+  }
+
+  /**
+   * Discards the unsaved changes: the working copy goes back to the saved
+   * version and the local draft is removed.
+   */
+  private discardChanges(): void {
+    this.workingFiles.set([...this.serverFiles()]);
+    this.clearDraft();
+  }
+
+  /**
+   * Fetches the original files of the challenge and replaces the working copy
+   * with them, discarding the unsaved changes.
+   */
+  private resetToOriginal(): void {
+    this.resetting.set(true);
+    this.resetError.set(undefined);
+    this.service.originalFiles().subscribe({
+      next: files => {
+        this.resetting.set(false);
+        this.workingFiles.set([...files]);
+        this.clearDraft();
+        this.pendingAction.set(null);
+      },
+      error: () => {
+        this.resetting.set(false);
+        this.resetError.set('No se pudieron recuperar los archivos originales del desafío.');
+        this.pendingAction.set(null);
+      },
+    });
   }
 
   /**
@@ -356,6 +755,8 @@ export class AttemptWorkspacePageComponent {
       next: () => {
         this.saving.set(false);
         this.lastSavedAt.set(new Date());
+        this.clearDraft();
+        this.workingFiles.set([...files]);
         this.files.reload();
       },
       error: (error: unknown) => {
@@ -380,6 +781,7 @@ export class AttemptWorkspacePageComponent {
     this.service.submit(files).subscribe({
       next: () => {
         this.submitting.set(false);
+        this.clearDraft();
         this.attempt.reload();
         this.files.reload();
       },
@@ -392,5 +794,36 @@ export class AttemptWorkspacePageComponent {
         );
       },
     });
+  }
+
+  /**
+   * Schedules a debounced draft write for the current attempt.
+   * @param attemptId attempt identifier
+   * @param files working copy to persist
+   */
+  private scheduleDraftWrite(attemptId: string, files: readonly WorkspaceFileDto[]): void {
+    if (this.draftTimer !== undefined) {
+      clearTimeout(this.draftTimer);
+    }
+    this.draftTimer = setTimeout(() => {
+      this.draftTimer = undefined;
+      writeDraft(this.draftStorage, {
+        version: DRAFT_VERSION,
+        attemptId,
+        baseCommitSha: null,
+        savedAt: new Date().toISOString(),
+        files,
+      });
+    }, DRAFT_DEBOUNCE_MS);
+  }
+
+  /**
+   * Clears the draft of the current attempt, if any.
+   */
+  private clearDraft(): void {
+    const attemptId = this.intentoId();
+    if (isWellFormedIdentifier(attemptId)) {
+      clearDraft(this.draftStorage, attemptId);
+    }
   }
 }

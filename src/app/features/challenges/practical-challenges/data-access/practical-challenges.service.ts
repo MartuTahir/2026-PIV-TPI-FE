@@ -22,6 +22,13 @@ import {
 export const PRACTICAL_CHALLENGE_API_PATH = '/v1/practical-challenges';
 
 /**
+ * Branch of the student repository that holds the original files generated from
+ * the challenge template. Manual saves commit to the attempt branch, so the
+ * default branch of the repository stays at the original content.
+ */
+export const ORIGINAL_FILES_REF = 'main';
+
+/**
  * Builds the endpoint that retrieves an attempt context by attempt id.
  * @param intentoId attempt identifier
  * @returns the attempt endpoint
@@ -122,6 +129,22 @@ export class PracticalChallengesService {
     this.attempt.reload();
     this.challenge.reload();
     this.files.reload();
+  }
+
+  /**
+   * Reads the original files of the attempt, from the default branch of the
+   * student repository, which holds the content generated from the challenge
+   * template before any save.
+   * @returns the original files under the editor root
+   */
+  originalFiles(): Observable<WorkspaceFileDto[]> {
+    const intentoId = this.attemptId();
+    if (!intentoId) {
+      return throwError(() => new Error('No attempt selected: call select() first'));
+    }
+    return this.httpService.get<WorkspaceFileDto[]>(
+      `${workspaceFilesEndpoint(intentoId)}?ref=${ORIGINAL_FILES_REF}`,
+    );
   }
 
   /**
