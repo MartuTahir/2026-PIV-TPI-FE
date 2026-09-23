@@ -10,9 +10,9 @@ import { AttemptWorkspacePageComponent } from './attempt-workspace-page.componen
 describe('AttemptWorkspacePageComponent', () => {
   const resourceStub = {
     isLoading: (): boolean => false,
-    error: (): undefined => undefined,
+    error: (): unknown => undefined,
     hasValue: (): boolean => false,
-    value: (): undefined => undefined,
+    value: (): unknown => undefined,
     reload: (): void => undefined,
   };
 
@@ -32,6 +32,9 @@ describe('AttemptWorkspacePageComponent', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     isDesktop.set(true);
+    serviceStub.attempt = { ...resourceStub };
+    serviceStub.challenge = { ...resourceStub };
+    serviceStub.files = { ...resourceStub };
     TestBed.configureTestingModule({
       imports: [AttemptWorkspacePageComponent],
       providers: [
@@ -81,5 +84,36 @@ describe('AttemptWorkspacePageComponent', () => {
       desafioId: 'desafio-1',
       alumnoId: 'alumno-1',
     });
+  });
+
+  it('shows attempt-not-found without throwing when the attempt resource is in error', () => {
+    serviceStub.attempt.error = (): unknown => ({ status: 404 });
+    fixture.componentRef.setInput('intentoId', 'intento-1');
+    fixture.componentRef.setInput('desafioId', 'desafio-1');
+    fixture.componentRef.setInput('alumnoId', 'alumno-1');
+
+    expect(() => fixture.detectChanges()).not.toThrow();
+    expect(nativeText()).toContain('No se pudo recuperar la resolución');
+  });
+
+  it('shows challenge-not-found without throwing when the challenge resource is in error', () => {
+    serviceStub.attempt.hasValue = (): boolean => true;
+    serviceStub.attempt.value = (): unknown => ({
+      id: 'intento-1',
+      practicalChallengeId: 'desafio-1',
+      challengeTitle: 'Suma',
+      statement: 'Sumá dos enteros.',
+      challengeRepositoryUrl: null,
+      challengeVersionCommitSha: null,
+      status: 'STARTED',
+      creationDatetime: '2026-01-01T00:00:00Z',
+    });
+    serviceStub.challenge.error = (): unknown => ({ status: 404 });
+    fixture.componentRef.setInput('intentoId', 'intento-1');
+    fixture.componentRef.setInput('desafioId', 'desafio-1');
+    fixture.componentRef.setInput('alumnoId', 'alumno-1');
+
+    expect(() => fixture.detectChanges()).not.toThrow();
+    expect(nativeText()).toContain('No se pudo iniciar la resolución');
   });
 });

@@ -95,26 +95,26 @@ import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-s
       }
 
       @case ('ready') {
-        @if (attempt.value(); as attemptDetail) {
-          @if (challenge.value(); as challengeDetail) {
+        @if (attemptDetail(); as attemptData) {
+          @if (challengeDetail(); as challengeData) {
             <section class="workspace">
               <header class="workspace__header">
-                <h1 class="workspace__title">{{ attemptDetail.challengeTitle }}</h1>
-                <app-attempt-status-badge [status]="attemptDetail.status" />
+                <h1 class="workspace__title">{{ attemptData.challengeTitle }}</h1>
+                <app-attempt-status-badge [status]="attemptData.status" />
               </header>
 
               <app-attempt-context-panel
-                [statement]="attemptDetail.statement"
-                [modality]="challengeDetail.type"
-                [language]="challengeDetail.language"
-                [difficulty]="challengeDetail.difficulty"
+                [statement]="attemptData.statement"
+                [modality]="challengeData.type"
+                [language]="challengeData.language"
+                [difficulty]="challengeData.difficulty"
                 [resources]="resourcePaths()"
               />
 
               <app-resolution-space
-                [files]="files.value() ?? []"
-                [language]="monacoLanguageIds[challengeDetail.language]"
-                [readOnly]="attemptDetail.status === AttemptStatus.Submitted"
+                [files]="workspaceFiles()"
+                [language]="monacoLanguageIds[challengeData.language]"
+                [readOnly]="attemptData.status === AttemptStatus.Submitted"
               />
             </section>
           }
@@ -203,15 +203,38 @@ export class AttemptWorkspacePageComponent {
   );
 
   /**
+   * Attempt detail, or undefined while the attempt resource has no value. It
+   * never reads a resource in an error state, because `resource.value()` throws
+   * when the resource is in error.
+   */
+  protected readonly attemptDetail = computed(() =>
+    this.attempt.hasValue() ? this.attempt.value() : undefined,
+  );
+
+  /**
+   * Challenge detail, or undefined while the challenge resource has no value.
+   */
+  protected readonly challengeDetail = computed(() =>
+    this.challenge.hasValue() ? this.challenge.value() : undefined,
+  );
+
+  /**
+   * Workspace files, empty while the files resource has no value.
+   */
+  readonly workspaceFiles = computed(() =>
+    this.files.hasValue() ? (this.files.value() ?? []) : [],
+  );
+
+  /**
    * Whether the challenge modality is one the workspace can currently host.
    */
-  readonly modalitySupported = computed(() => isSupportedModality(this.challenge.value()?.type));
+  readonly modalitySupported = computed(() => isSupportedModality(this.challengeDetail()?.type));
 
   /**
    * Paths of the workspace files enabled for the student, listed by the context
    * panel. The challenge repository references are never passed to the panel.
    */
-  readonly resourcePaths = computed(() => (this.files.value() ?? []).map(file => file.path));
+  readonly resourcePaths = computed(() => this.workspaceFiles().map(file => file.path));
 
   /**
    * State the workspace must present, resolved from the current inputs.
@@ -229,11 +252,11 @@ export class AttemptWorkspacePageComponent {
       attemptPresent: this.attempt.hasValue(),
       challengePresent: this.challenge.hasValue(),
       filesPresent: this.files.hasValue(),
-      statement: this.attempt.value()?.statement,
-      modalityDefined: Boolean(this.challenge.value()?.type),
+      statement: this.attemptDetail()?.statement,
+      modalityDefined: Boolean(this.challengeDetail()?.type),
       modalitySupported: this.modalitySupported(),
-      languageDefined: Boolean(this.challenge.value()?.language),
-      challengeMatches: this.attempt.value()?.practicalChallengeId === this.desafioId(),
+      languageDefined: Boolean(this.challengeDetail()?.language),
+      challengeMatches: this.attemptDetail()?.practicalChallengeId === this.desafioId(),
     }),
   );
 
