@@ -1098,12 +1098,6 @@ export class CourseCohortFormModalComponent {
       endDate: this.endDate().trim(),
       ...(primaryProfId ? { professorId: primaryProfId } : {}),
       ...(allProfIds ? { professorIds: allProfIds } : {}),
-      ...(deadline ? { enrollmentDeadline: deadline } : {}),
-      ...(maxStudentsNum ? { maxStudents: maxStudentsNum } : {}),
-      ...(classroomVal ? { classroom: classroomVal } : {}),
-      ...(startT ? { startTime: startT } : {}),
-      ...(endT ? { endTime: endT } : {}),
-      modality: this.modality(),
       settings: settingsPayload,
     });
   }

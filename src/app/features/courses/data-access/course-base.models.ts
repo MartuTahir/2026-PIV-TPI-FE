@@ -29,12 +29,6 @@ export interface CreateCourseCohortRequest {
   endDate: string;
   professorId?: string;
   professorIds?: string[];
-  modality?: CohortModality;
-  startTime?: string;
-  endTime?: string;
-  classroom?: string;
-  maxStudents?: number;
-  enrollmentDeadline?: string;
   settings?: Record<string, unknown>;
 }
 

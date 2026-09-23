@@ -53,9 +53,19 @@ export class CoursesService {
 
   /** Creates a Course Cohort in the courses microservice. */
   createCourseCohort(payload: CreateCourseCohortRequest): Observable<CourseCohortResponse> {
+    const cleanPayload: CreateCourseCohortRequest = {
+      courseBaseId: payload.courseBaseId,
+      startDate: payload.startDate,
+      endDate: payload.endDate,
+      ...(payload.professorId ? { professorId: payload.professorId } : {}),
+      ...(payload.professorIds && payload.professorIds.length > 0
+        ? { professorIds: payload.professorIds }
+        : {}),
+      ...(payload.settings ? { settings: payload.settings } : {}),
+    };
     return this.httpService.post<CourseCohortResponse, string>(
       '/course/course-cohorts',
-      JSON.stringify(payload),
+      JSON.stringify(cleanPayload),
       { headers: { 'Content-Type': 'application/json' } },
     );
   }
