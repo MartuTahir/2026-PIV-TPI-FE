@@ -15,7 +15,7 @@ describe('CohortCardComponent', () => {
     status: 'ACTIVE',
     startDate: '2026-03-01',
     endDate: '2026-07-15',
-    professorRole: 'WRITE',
+    professorRole: 'PROFESOR',
     invitationCode: 'FRONT-2026',
   };
 
@@ -25,7 +25,7 @@ describe('CohortCardComponent', () => {
     status: 'DRAFT',
     startDate: '2026-08-01',
     endDate: '2026-12-10',
-    professorRole: 'READ_ONLY',
+    professorRole: 'PROFESOR_LECTURA',
   };
 
   const mockCohortArchived: CourseCohortItem = {
@@ -34,7 +34,7 @@ describe('CohortCardComponent', () => {
     status: 'ARCHIVED',
     startDate: '2025-03-01',
     endDate: '2025-07-15',
-    professorRole: 'WRITE',
+    professorRole: 'PROFESOR',
     invitationCode: 'BD-2025',
   };
 
@@ -130,7 +130,7 @@ describe('CohortCardComponent', () => {
     it('shows "Editar" button for draft cohort when user can mutate', () => {
       const mockDraftWritable: CourseCohortItem = {
         ...mockCohortDraft,
-        professorRole: 'WRITE',
+        professorRole: 'PROFESOR',
       };
       fixture.componentRef.setInput('cohort', mockDraftWritable);
       fixture.detectChanges();
@@ -162,7 +162,7 @@ describe('CohortCardComponent', () => {
       expect(compiled.querySelector('.read-only-indicator')).toBeFalsy();
     });
 
-    it('shows solo lectura indicator and disables mutation buttons for READ_ONLY role', () => {
+    it('shows solo lectura indicator and disables mutation buttons for PROFESOR_LECTURA role', () => {
       fixture.componentRef.setInput('cohort', mockCohortDraft);
       fixture.detectChanges();
 
@@ -204,7 +204,7 @@ describe('CohortCardComponent', () => {
     it('emits deleteCohort output when clicking "Dar de baja" button for DRAFT', () => {
       const mockDraftWritable: CourseCohortItem = {
         ...mockCohortDraft,
-        professorRole: 'WRITE',
+        professorRole: 'PROFESOR',
       };
       fixture.componentRef.setInput('cohort', mockDraftWritable);
       fixture.detectChanges();
@@ -216,7 +216,7 @@ describe('CohortCardComponent', () => {
       expect(emittedCohort).toEqual(mockDraftWritable);
     });
 
-    it('does not emit manageCohort when role is READ_ONLY', () => {
+    it('does not emit manageCohort when role is PROFESOR_LECTURA', () => {
       fixture.componentRef.setInput('cohort', mockCohortDraft);
       fixture.detectChanges();
 
@@ -225,6 +225,21 @@ describe('CohortCardComponent', () => {
 
       component.onManageCohort();
       expect(emittedCohort).toBeUndefined();
+    });
+
+    it('emits viewCohort when pressing Enter on the card article', () => {
+      fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.detectChanges();
+
+      let emitted = false;
+      component.viewCohort.subscribe(() => (emitted = true));
+
+      const card = compiled.querySelector('.cohort-card');
+      if (card) {
+        component.onCardEnter({ target: card, currentTarget: card } as unknown as Event);
+      }
+
+      expect(emitted).toBe(true);
     });
   });
 
@@ -282,6 +297,22 @@ describe('CohortCardComponent', () => {
 
       await component.copyInvitationCode();
       expect(component.copySuccess()).toBe(false);
+    });
+
+    it('does not emit viewCohort when pressing Enter on a child element', () => {
+      fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.detectChanges();
+
+      let emitted = false;
+      component.viewCohort.subscribe(() => (emitted = true));
+
+      const card = compiled.querySelector('.cohort-card');
+      const child = compiled.querySelector('.course-name');
+      if (card && child) {
+        component.onCardEnter({ target: child, currentTarget: card } as unknown as Event);
+      }
+
+      expect(emitted).toBe(false);
     });
 
     it('handles empty or malformed date strings', () => {
