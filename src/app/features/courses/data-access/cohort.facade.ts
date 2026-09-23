@@ -1,0 +1,155 @@
+import { computed, inject, Injectable, signal } from '@angular/core';
+
+import { AuthService } from '../../../core/auth/auth.service';
+import {
+  CohortProfessorRole,
+  CohortStatus,
+  CourseCohortItem,
+  CourseCohortPageResponse,
+} from './course-cohort.models';
+import { CoursesService } from './courses.service';
+
+/**
+ * Facade coordinating course cohort state, pagination, filtering,
+ * asynchronous loading states, and professor role-based permissions.
+ */
+@Injectable({ providedIn: 'root' })
+export class CohortFacade {
+  private readonly coursesService = inject(CoursesService);
+  private readonly authService = inject(AuthService);
+
+  /** Active lifecycle status filter tab. */
+  readonly selectedTab = signal<CohortStatus | 'ALL'>('ACTIVE');
+
+  /** Zero-based pagination page index. */
+  readonly page = signal<number>(0);
+
+  /** Maximum number of cohort items per page. */
+  readonly pageSize = signal<number>(10);
+
+  /**
+   * Reactive HTTP resource querying cohorts for the authenticated professor.
+   */
+  readonly cohortsResource = this.coursesService.getMyCohortsResource(
+    () => this.selectedTab(),
+    () => this.page(),
+    () => this.pageSize(),
+  );
+
+  /** List of cohort items for the current page and filter. */
+  readonly cohorts = computed<CourseCohortItem[]>(() => {
+    const data: CourseCohortPageResponse | undefined = this.cohortsResource.value();
+    return data?.content ?? [];
+  });
+
+  /** Total number of elements across all pages for the current filter. */
+  readonly totalElements = computed<number>(() => {
+    return this.cohortsResource.value()?.totalElements ?? 0;
+  });
+
+  /** Total number of pages available. */
+  readonly totalPages = computed<number>(() => {
+    return this.cohortsResource.value()?.totalPages ?? 0;
+  });
+
+  /** Whether the cohort query is currently loading. */
+  readonly isLoading = computed<boolean>(() => {
+    return this.cohortsResource.isLoading();
+  });
+
+  /** Error state if the cohort request fails. */
+  readonly error = computed<unknown>(() => {
+    return this.cohortsResource.error();
+  });
+
+  /** Whether there are no cohorts returned and the query is not in a loading or error state. */
+  readonly isEmpty = computed<boolean>(() => {
+    return !this.isLoading() && !this.error() && this.cohorts().length === 0;
+  });
+
+  /** Context-aware empty state message matching the active tab. */
+  readonly emptyStateDescription = computed<string>(() => {
+    switch (this.selectedTab()) {
+      case 'ACTIVE':
+        return 'No tenés cohortes activas asociadas actualmente.';
+      case 'DRAFT':
+        return 'No tenés cohortes en estado borrador.';
+      case 'ARCHIVED':
+        return 'No tenés cohortes archivadas.';
+      default:
+        return 'No tenés ninguna cohorte asociada a tu cuenta docente.';
+    }
+  });
+
+  /**
+   * Whether the authenticated professor has 'GESTOR' privileges.
+   * Evaluated via professor user role ('gestor') or cohort-level 'GESTOR' assignment.
+   */
+  readonly isGestor = computed<boolean>(() => {
+    const role = this.authService.currentUser()?.role?.toLowerCase();
+    if (role === 'gestor') {
+      return true;
+    }
+    return this.cohorts().some(c => c.professorRole === 'GESTOR');
+  });
+
+  /**
+   * Switches the active lifecycle filter tab and resets page index to 0.
+   */
+  setTab(tab: CohortStatus | 'ALL'): void {
+    this.selectedTab.set(tab);
+    this.page.set(0);
+  }
+
+  /**
+   * Navigates to the next page if not on the last page.
+   */
+  nextPage(): void {
+    if (this.page() < this.totalPages() - 1) {
+      this.page.update(p => p + 1);
+    }
+  }
+
+  /**
+   * Navigates to the previous page if not on the first page.
+   */
+  prevPage(): void {
+    if (this.page() > 0) {
+      this.page.update(p => p - 1);
+    }
+  }
+
+  /**
+   * Sets an explicit page index within bounds.
+   */
+  goToPage(pageIndex: number): void {
+    if (pageIndex >= 0 && (this.totalPages() === 0 || pageIndex < this.totalPages())) {
+      this.page.set(pageIndex);
+    }
+  }
+
+  /**
+   * Reloads the underlying reactive HTTP resource.
+   */
+  reload(): void {
+    this.cohortsResource.reload();
+  }
+
+  /**
+   * Evaluates if a role or cohort item permits mutation actions (managing, editing).
+   * 'WRITE' and 'GESTOR' are granted mutation permissions; 'READ_ONLY' is strictly query-only.
+   */
+  canMutate(roleOrCohort: CohortProfessorRole | CourseCohortItem): boolean {
+    const role: CohortProfessorRole =
+      typeof roleOrCohort === 'string' ? roleOrCohort : roleOrCohort.professorRole;
+    return role === 'WRITE' || role === 'GESTOR';
+  }
+
+  /**
+   * Evaluates if the authenticated professor is authorized to create a Course Base.
+   * Business rule: Course Base creation is strictly restricted to Gestors.
+   */
+  canCreateCourseBase(): boolean {
+    return this.isGestor();
+  }
+}
