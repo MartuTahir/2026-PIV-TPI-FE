@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, effect, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+
+import { GenericButton } from '@2026-p4-fe/ui';
 
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
@@ -14,7 +24,7 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
 @Component({
   selector: 'app-resolution-space',
   standalone: true,
-  imports: [MonacoEditorComponent],
+  imports: [MonacoEditorComponent, GenericButton],
   template: `
     <section class="resolution-space">
       <header class="resolution-space__header">
@@ -22,6 +32,17 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
           <h2 class="resolution-space__title">Espacio de resolución</h2>
           <p class="resolution-space__hint">{{ statusLabel() }}</p>
         </div>
+
+        @if (!readOnly()) {
+          <generic-button
+            variant="green"
+            size="sm"
+            [disabled]="saving() || files().length === 0"
+            (click)="requestSave()"
+          >
+            {{ saving() ? 'Guardando…' : 'Guardar' }}
+          </generic-button>
+        }
       </header>
 
       @if (files().length > 0) {
@@ -166,6 +187,17 @@ export class ResolutionSpaceComponent {
   readonly readOnly = input(false);
 
   /**
+   * Whether a save is currently in flight, disabling the Guardar button.
+   */
+  readonly saving = input(false);
+
+  /**
+   * Emits the files with the active buffer's edits merged in when the
+   * student clicks Guardar. Persistence itself is the container page's job.
+   */
+  readonly saveRequested = output<WorkspaceFileDto[]>();
+
+  /**
    * Monaco language identifier of the code being edited.
    */
   readonly language = input('plaintext');
@@ -203,6 +235,20 @@ export class ResolutionSpaceComponent {
    */
   selectFile(path: string): void {
     this.activePath.set(path);
+  }
+
+  /**
+   * Emits the files to persist: the active file with the buffer's current
+   * content, the rest as last received. Only one file is editable at a time
+   * today, so a file left on another tab keeps its last saved content.
+   */
+  requestSave(): void {
+    const active = this.activePath();
+    const current = this.buffer();
+    const merged = this.files().map(file =>
+      file.path === active ? { path: file.path, content: current } : file,
+    );
+    this.saveRequested.emit(merged);
   }
 
   /**
