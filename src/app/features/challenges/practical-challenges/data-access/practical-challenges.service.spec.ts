@@ -1,5 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 
+import { firstValueFrom } from 'rxjs';
+import { vi } from 'vitest';
+
 import { HttpGenericService } from '../../../../core/http';
 
 import {
@@ -7,6 +10,9 @@ import {
   challengeEndpoint,
   PracticalChallengesService,
   workspaceFilesEndpoint,
+  workspaceSubmitEndpoint,
+  workspaceSyncEndpoint,
+  WorkspaceWriteError,
 } from './practical-challenges.service';
 
 describe('PracticalChallengesService', () => {
@@ -92,5 +98,95 @@ describe('PracticalChallengesService', () => {
     expect(service.attempt).toBeDefined();
     expect(service.challenge).toBeDefined();
     expect(service.files).toBeDefined();
+  });
+
+  describe('sync and submit', () => {
+    let fetchSpy: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      fetchSpy = vi.fn();
+      vi.stubGlobal('fetch', fetchSpy);
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('builds the sync and submit endpoints', () => {
+      expect(workspaceSyncEndpoint('intento-1')).toBe(
+        '/v1/practical-challenges/attempts/intento-1/workspace/sync',
+      );
+      expect(workspaceSubmitEndpoint('intento-1')).toBe(
+        '/v1/practical-challenges/attempts/intento-1/workspace/submit',
+      );
+    });
+
+    it('rejects sync and submit when no attempt has been selected', async () => {
+      const service = TestBed.inject(PracticalChallengesService);
+
+      const syncError = await firstValueFrom(service.sync([])).catch((caught: unknown) => caught);
+      const submitError = await firstValueFrom(service.submit([])).catch(
+        (caught: unknown) => caught,
+      );
+
+      expect((syncError as Error).message).toContain('No attempt selected');
+      expect((submitError as Error).message).toContain('No attempt selected');
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('posts the files to the sync endpoint and resolves the commit', async () => {
+      const service = TestBed.inject(PracticalChallengesService);
+      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
+      fetchSpy.mockResolvedValue({
+        ok: true,
+        json: (): Promise<unknown> =>
+          Promise.resolve({
+            commitSha: 'sha-1',
+            branch: 'intento-1',
+            timestamp: '2026-01-01T00:00:00Z',
+          }),
+      });
+
+      const result = await firstValueFrom(service.sync([{ path: 'a.java', content: 'x' }]));
+
+      expect(result.commitSha).toBe('sha-1');
+      const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('/api/v1/practical-challenges/attempts/intento-1/workspace/sync');
+      expect(init.method).toBe('POST');
+      expect(init.credentials).toBe('include');
+      expect(JSON.parse(init.body as string)).toEqual({
+        files: [{ path: 'a.java', content: 'x' }],
+      });
+    });
+
+    it('posts to the submit endpoint', async () => {
+      const service = TestBed.inject(PracticalChallengesService);
+      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
+      fetchSpy.mockResolvedValue({
+        ok: true,
+        json: (): Promise<unknown> =>
+          Promise.resolve({
+            commitSha: 'sha-2',
+            branch: 'intento-1',
+            timestamp: '2026-01-01T00:00:00Z',
+          }),
+      });
+
+      await firstValueFrom(service.submit([]));
+
+      const [url] = fetchSpy.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('/api/v1/practical-challenges/attempts/intento-1/workspace/submit');
+    });
+
+    it('throws a WorkspaceWriteError carrying the status on a non-2xx response', async () => {
+      const service = TestBed.inject(PracticalChallengesService);
+      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
+      fetchSpy.mockResolvedValue({ ok: false, status: 409 });
+
+      const error = await firstValueFrom(service.sync([])).catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(WorkspaceWriteError);
+      expect((error as WorkspaceWriteError).status).toBe(409);
+    });
   });
 });
