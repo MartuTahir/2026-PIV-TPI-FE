@@ -25,6 +25,7 @@ const validInput = (overrides: Partial<WorkspaceStateInput> = {}): WorkspaceStat
   filesPresent: true,
   statement: 'Implementá la función solicitada',
   modalityDefined: true,
+  modalitySupported: true,
   languageDefined: true,
   challengeMatches: true,
   ...overrides,
@@ -116,6 +117,12 @@ describe('Attempt workspace state', () => {
       expect(resolveWorkspaceState(validInput({ statement: null }))).toBe('incomplete');
       expect(resolveWorkspaceState(validInput({ modalityDefined: false }))).toBe('incomplete');
       expect(resolveWorkspaceState(validInput({ languageDefined: false }))).toBe('incomplete');
+    });
+
+    it('reports an unsupported modality when the workspace cannot host it', () => {
+      expect(resolveWorkspaceState(validInput({ modalitySupported: false }))).toBe(
+        'unsupported-modality',
+      );
     });
 
     it('reports ready when every input is satisfied', () => {

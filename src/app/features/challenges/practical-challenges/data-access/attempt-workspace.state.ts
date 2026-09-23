@@ -15,6 +15,7 @@ export type WorkspaceState =
   | 'attempt-not-found'
   | 'challenge-not-found'
   | 'incomplete'
+  | 'unsupported-modality'
   | 'error'
   | 'ready';
 
@@ -35,6 +36,7 @@ export interface WorkspaceStateInput {
   readonly filesPresent: boolean;
   readonly statement: string | null | undefined;
   readonly modalityDefined: boolean;
+  readonly modalitySupported: boolean;
   readonly languageDefined: boolean;
   readonly challengeMatches: boolean;
 }
@@ -74,9 +76,9 @@ export const httpStatus = (error: unknown): number | undefined => {
  * Resolves the workspace state from the current inputs, in priority order.
  *
  * Priority: invalid notice → mobile → loading → not-found → transient error →
- * identifier conflict → incomplete content → files pending → ready. A 404 on
- * the workspace files means an empty project: it does not fail the workspace,
- * it simply yields no files to show.
+ * identifier conflict → incomplete content → unsupported modality → files
+ * pending → ready. A 404 on the workspace files means an empty project: it does
+ * not fail the workspace, it simply yields no files to show.
  * @param input current workspace inputs
  * @returns the state the workspace must present
  */
@@ -111,6 +113,9 @@ export const resolveWorkspaceState = (input: WorkspaceStateInput): WorkspaceStat
   }
   if (!hasUsableStatement(input.statement) || !input.modalityDefined || !input.languageDefined) {
     return 'incomplete';
+  }
+  if (!input.modalitySupported) {
+    return 'unsupported-modality';
   }
   if (!input.filesPresent && input.filesStatus !== 404) {
     return 'loading';

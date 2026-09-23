@@ -24,10 +24,18 @@ export enum Difficulty {
 }
 
 /**
- * Type (modality) of practical challenge supported by the domain.
+ * Type (modality) of practical challenge supported by the domain. It mirrors
+ * the `ChallengeType` enum of the microservice, so every modality the API can
+ * return is representable on the client.
  */
 export enum ChallengeType {
   AlgorithmsWithAutomaticTests = 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+  Refactoring = 'REFACTORING',
+  TimedHackathon = 'TIMED_HACKATHON',
+  ArchitectureAndMicroservicesModeling = 'ARCHITECTURE_AND_MICROSERVICES_MODELING',
+  CodeCompletion = 'CODE_COMPLETION',
+  BugHunting = 'BUG_HUNTING',
+  VirtualPeerCodeReview = 'VIRTUAL_PEER_CODE_REVIEW',
 }
 
 /**
@@ -95,7 +103,32 @@ export interface WorkspaceFileDto {
  */
 export const PRACTICAL_MODALITY_LABELS: Record<ChallengeType, string> = {
   [ChallengeType.AlgorithmsWithAutomaticTests]: 'Algoritmo con pruebas automáticas',
+  [ChallengeType.Refactoring]: 'Refactorización',
+  [ChallengeType.TimedHackathon]: 'Hackathon con límite de tiempo',
+  [ChallengeType.ArchitectureAndMicroservicesModeling]: 'Modelado de arquitectura o microservicios',
+  [ChallengeType.CodeCompletion]: 'Completado de bloques de código',
+  [ChallengeType.BugHunting]: 'Encontrá el bug',
+  [ChallengeType.VirtualPeerCodeReview]: 'Simulación de code review',
 };
+
+/**
+ * Modalities the attempt workspace can currently host. Every other modality of
+ * the domain is modelled and labelled, but the resolution space does not
+ * support its workflow yet, so the workspace must reject it explicitly instead
+ * of rendering a partial one.
+ */
+export const SUPPORTED_PRACTICAL_MODALITIES: readonly ChallengeType[] = [
+  ChallengeType.AlgorithmsWithAutomaticTests,
+];
+
+/**
+ * Indicates whether a challenge type is one the attempt workspace can host.
+ * @param value challenge type received from the API
+ * @returns whether the modality is supported by the workspace
+ */
+export const isSupportedModality = (value: string | null | undefined): value is ChallengeType =>
+  typeof value === 'string' &&
+  (SUPPORTED_PRACTICAL_MODALITIES as readonly string[]).includes(value);
 
 /**
  * End-user labels for every supported programming language.

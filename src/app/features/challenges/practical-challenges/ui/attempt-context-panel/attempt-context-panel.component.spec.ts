@@ -29,6 +29,15 @@ describe('AttemptContextPanelComponent', () => {
     expect(content).toContain('Java');
   });
 
+  it('labels every modality of the domain, not only the hostable one', () => {
+    fixture.componentRef.setInput('statement', 'Refactorizá el código');
+    fixture.componentRef.setInput('modality', ChallengeType.Refactoring);
+    fixture.componentRef.setInput('language', ProgrammingLanguage.Java);
+    fixture.detectChanges();
+
+    expect(nativeText()).toContain('Refactorización');
+  });
+
   it('omits optional fields that are not provided', () => {
     createPanel();
 
@@ -41,11 +50,14 @@ describe('AttemptContextPanelComponent', () => {
     expect(nativeText()).toContain('No hay recursos adicionales');
   });
 
-  it('renders the enabled resources when provided', () => {
+  it('lists the workspace resources enabled for the student', () => {
     createPanel();
-    fixture.componentRef.setInput('challengeRepositoryUrl', 'https://github.com/org/base');
+    fixture.componentRef.setInput('resources', ['template/src/Main.java', 'template/README.md']);
     fixture.detectChanges();
 
-    expect(nativeText()).toContain('https://github.com/org/base');
+    const content = nativeText();
+    expect(content).toContain('template/src/Main.java');
+    expect(content).toContain('template/README.md');
+    expect(content).not.toContain('No hay recursos adicionales');
   });
 });

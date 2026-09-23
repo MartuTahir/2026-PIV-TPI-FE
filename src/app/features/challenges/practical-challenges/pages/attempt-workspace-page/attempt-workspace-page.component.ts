@@ -12,6 +12,7 @@ import { ViewportService } from '../../data-access/viewport.service';
 import {
   AttemptStatus,
   PROGRAMMING_LANGUAGE_MONACO_IDS,
+  isSupportedModality,
 } from '../../data-access/practical-challenges.models';
 import { AttemptContextPanelComponent } from '../../ui/attempt-context-panel/attempt-context-panel.component';
 import { AttemptStatusBadgeComponent } from '../../ui/attempt-status-badge/attempt-status-badge.component';
@@ -77,6 +78,15 @@ import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-s
         </generic-callout>
       }
 
+      @case ('unsupported-modality') {
+        <generic-callout tone="gold" title="Modalidad no disponible">
+          <p>
+            Esta modalidad de desafío práctico todavía no está disponible para resolverse en la
+            plataforma.
+          </p>
+        </generic-callout>
+      }
+
       @case ('error') {
         <generic-callout tone="red" title="No se pudo cargar el intento">
           <p>Ocurrió un problema temporal al recuperar el intento. Volvé a intentarlo.</p>
@@ -98,8 +108,7 @@ import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-s
                 [modality]="challengeDetail.type"
                 [language]="challengeDetail.language"
                 [difficulty]="challengeDetail.difficulty"
-                [challengeRepositoryUrl]="attemptDetail.challengeRepositoryUrl"
-                [challengeVersionCommitSha]="attemptDetail.challengeVersionCommitSha"
+                [resources]="resourcePaths()"
               />
 
               <app-resolution-space
@@ -194,6 +203,17 @@ export class AttemptWorkspacePageComponent {
   );
 
   /**
+   * Whether the challenge modality is one the workspace can currently host.
+   */
+  readonly modalitySupported = computed(() => isSupportedModality(this.challenge.value()?.type));
+
+  /**
+   * Paths of the workspace files enabled for the student, listed by the context
+   * panel. The challenge repository references are never passed to the panel.
+   */
+  readonly resourcePaths = computed(() => (this.files.value() ?? []).map(file => file.path));
+
+  /**
    * State the workspace must present, resolved from the current inputs.
    */
   readonly state = computed(() =>
@@ -211,6 +231,7 @@ export class AttemptWorkspacePageComponent {
       filesPresent: this.files.hasValue(),
       statement: this.attempt.value()?.statement,
       modalityDefined: Boolean(this.challenge.value()?.type),
+      modalitySupported: this.modalitySupported(),
       languageDefined: Boolean(this.challenge.value()?.language),
       challengeMatches: this.attempt.value()?.practicalChallengeId === this.desafioId(),
     }),

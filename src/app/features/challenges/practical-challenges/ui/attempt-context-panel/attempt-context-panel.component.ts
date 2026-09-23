@@ -10,9 +10,10 @@ import {
 } from '../../data-access/practical-challenges.models';
 
 /**
- * Presentational panel with the statement, modality, language and the enabled
- * resources of a practical attempt. It never renders correction-reserved
- * content because that content is not part of its inputs.
+ * Presentational panel with the statement, modality, language and the workspace
+ * resources enabled for the student. It never renders correction-reserved
+ * content nor the challenge repository references, because none of them is part
+ * of its inputs.
  */
 @Component({
   selector: 'app-attempt-context-panel',
@@ -41,17 +42,8 @@ import {
       <h3 class="context-panel__subtitle">Recursos habilitados</h3>
       @if (hasResources()) {
         <ul class="context-panel__resources">
-          @if (challengeRepositoryUrl(); as challengeRepository) {
-            <li>
-              <span class="context-panel__label">Repositorio base:</span>
-              {{ challengeRepository }}
-            </li>
-          }
-          @if (challengeVersionCommitSha(); as versionCommit) {
-            <li>
-              <span class="context-panel__label">Versión:</span>
-              {{ versionCommit }}
-            </li>
+          @for (resource of resources(); track resource) {
+            <li>{{ resource }}</li>
           }
         </ul>
       } @else {
@@ -110,10 +102,6 @@ import {
         word-break: break-all;
       }
 
-      .context-panel__label {
-        font-weight: 600;
-      }
-
       .context-panel__empty {
         margin: 0;
         color: var(--tpi-text-secondary, #4b5563);
@@ -144,14 +132,11 @@ export class AttemptContextPanelComponent {
   readonly difficulty = input<Difficulty | undefined>();
 
   /**
-   * Reference repository of the challenge, when available to the student.
+   * Paths of the workspace files the student is enabled to see, in the same
+   * order they were loaded. They are the only resources exposed here: the
+   * challenge repository references stay hidden from the student.
    */
-  readonly challengeRepositoryUrl = input<string | null | undefined>();
-
-  /**
-   * Fixed version of the challenge content, when available to the student.
-   */
-  readonly challengeVersionCommitSha = input<string | null | undefined>();
+  readonly resources = input<readonly string[]>([]);
 
   /**
    * Human-readable label for the modality.
@@ -170,9 +155,7 @@ export class AttemptContextPanelComponent {
   /**
    * Whether any enabled resource is available to display.
    */
-  readonly hasResources = computed(() =>
-    Boolean(this.challengeRepositoryUrl() ?? this.challengeVersionCommitSha()),
-  );
+  readonly hasResources = computed(() => this.resources().length > 0);
 
   /**
    * Human-readable label for a difficulty value.
