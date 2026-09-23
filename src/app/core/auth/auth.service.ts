@@ -2,7 +2,6 @@ import { Injectable, signal, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, tap, map, catchError, of } from 'rxjs';
 import { HttpGenericService } from '../http';
-import { CohortMembershipService } from '../cohort-access/cohort-membership.service';
 import { User, LoginCredentials } from '../../features/auth/data-access/auth.models';
 
 /**
@@ -18,7 +17,6 @@ import { User, LoginCredentials } from '../../features/auth/data-access/auth.mod
 export class AuthService {
   private readonly httpService = inject(HttpGenericService);
   private readonly router = inject(Router);
-  private readonly cohortMembershipService = inject(CohortMembershipService);
 
   /** Signal indicating if the user is currently authenticated */
   readonly isAuthenticated = signal(false);
@@ -76,15 +74,12 @@ export class AuthService {
   }
 
   /**
-   * Clears local session state, including any cached Course Cohort
-   * membership, so a following session never reuses another user's
-   * permissions.
+   * Clears local session state.
    * @param redirect Whether to redirect to the login page
    */
   private clearSession(redirect = true): void {
     this.currentUser.set(null);
     this.isAuthenticated.set(false);
-    this.cohortMembershipService.clearAll();
     if (redirect) {
       void this.router.navigate(['/login']);
     }

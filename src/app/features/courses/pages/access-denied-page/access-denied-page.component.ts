@@ -29,13 +29,13 @@ import { GenericButton, GenericIcon } from '@2026-p4-fe/ui';
       <h1 tabindex="-1" #heading>Acceso denegado</h1>
 
       <p>
-        No tenés permisos para acceder a este recurso, o el recurso no existe. Si creés que esto es
+        No tenés permisos para acceder a esta cohorte, o la cohorte no existe. Si creés que esto es
         un error, comunicate con quien administra el curso.
       </p>
 
       <div class="actions">
-        <generic-button variant="cyan" size="md" (click)="goHome()">
-          Volver al inicio
+        <generic-button variant="cyan" size="md" (click)="goToCourses()">
+          Volver a mis cursos
         </generic-button>
       </div>
     </section>
@@ -96,7 +96,7 @@ export class AccessDeniedPageComponent implements AfterViewInit {
     this.heading().nativeElement.focus();
   }
 
-  goHome(): void {
-    void this.router.navigate(['/dashboard']);
+  goToCourses(): void {
+    void this.router.navigate(['/courses']);
   }
 }

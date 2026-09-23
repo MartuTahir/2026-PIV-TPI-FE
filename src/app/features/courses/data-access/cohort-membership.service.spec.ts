@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
 
-import { HttpGenericService, RequestOptions } from '../http/http-generic.service';
+import { AuthService } from '../../../core/auth/auth.service';
+import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { CohortMembership } from './cohort-membership.model';
 import { CohortMembershipService } from './cohort-membership.service';
 
@@ -20,14 +22,23 @@ class HttpGenericServiceStub {
   }
 }
 
+class AuthServiceStub {
+  readonly isAuthenticated = signal(true);
+}
+
 describe('CohortMembershipService', () => {
   let service: CohortMembershipService;
   let httpService: HttpGenericServiceStub;
+  let authService: AuthServiceStub;
 
   beforeEach(() => {
     httpService = new HttpGenericServiceStub();
+    authService = new AuthServiceStub();
     TestBed.configureTestingModule({
-      providers: [{ provide: HttpGenericService, useValue: httpService }],
+      providers: [
+        { provide: HttpGenericService, useValue: httpService },
+        { provide: AuthService, useValue: authService },
+      ],
     });
     service = TestBed.inject(CohortMembershipService);
   });
@@ -72,6 +83,16 @@ describe('CohortMembershipService', () => {
   it('clears every cached cohort on clearAll', () => {
     service.getMembership('cohort-1').subscribe();
     service.clearAll();
+    service.getMembership('cohort-1').subscribe();
+
+    expect(httpService.getCalls.length).toBe(2);
+  });
+
+  it('clears the cache reactively when the session ends, without AuthService calling back into it', () => {
+    service.getMembership('cohort-1').subscribe();
+    authService.isAuthenticated.set(false);
+    TestBed.tick();
+
     service.getMembership('cohort-1').subscribe();
 
     expect(httpService.getCalls.length).toBe(2);

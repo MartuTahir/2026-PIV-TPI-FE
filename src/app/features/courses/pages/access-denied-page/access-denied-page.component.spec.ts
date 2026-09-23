@@ -30,16 +30,16 @@ describe('AccessDeniedPageComponent', () => {
   });
 
   it('explains the denial in plain text, not only through an icon', () => {
-    expect(root.textContent).toContain('No tenés permisos para acceder a este recurso');
+    expect(root.textContent).toContain('No tenés permisos para acceder a esta cohorte');
   });
 
-  it('navigates home when the action button is clicked', () => {
+  it('navigates to the courses list when the action button is clicked', () => {
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate');
 
     const button = root.querySelector('generic-button');
     button?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
-    expect(navigateSpy).toHaveBeenCalledWith(['/dashboard']);
+    expect(navigateSpy).toHaveBeenCalledWith(['/courses']);
   });
 });

@@ -56,7 +56,7 @@ describe('cohortMembershipGuard', () => {
   }
 
   it('allows activation when the user belongs to the cohort', async () => {
-    const result = await runGuard({ cohortId: 'cohort-1' });
+    const result = await runGuard({ courseId: 'cohort-1' });
 
     expect(result).toBe(true);
   });
@@ -70,7 +70,7 @@ describe('cohortMembershipGuard', () => {
   it('redirects to access-denied on a 403 response', async () => {
     membershipService.nextResponse = throwError(() => new HttpErrorResponse({ status: 403 }));
 
-    const result = await runGuard({ cohortId: 'cohort-1' });
+    const result = await runGuard({ courseId: 'cohort-1' });
 
     expect((result as UrlTree).toString()).toBe(ACCESS_DENIED_PATH);
   });
@@ -78,7 +78,7 @@ describe('cohortMembershipGuard', () => {
   it('redirects to access-denied on an unexpected error', async () => {
     membershipService.nextResponse = throwError(() => new HttpErrorResponse({ status: 500 }));
 
-    const result = await runGuard({ cohortId: 'cohort-1' });
+    const result = await runGuard({ courseId: 'cohort-1' });
 
     expect((result as UrlTree).toString()).toBe(ACCESS_DENIED_PATH);
   });

@@ -1,23 +1,36 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, effect, inject } from '@angular/core';
 import { Observable, catchError, shareReplay, tap, throwError } from 'rxjs';
 
-import { HttpGenericService } from '../http/http-generic.service';
-import { LoggerService } from '../logger/logger.service';
+import { AuthService } from '../../../core/auth/auth.service';
+import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { LoggerService } from '../../../core/logger/logger.service';
 import { CohortMembership } from './cohort-membership.model';
 
 /**
  * Resolves and caches the authenticated user's membership for a Course
  * Cohort. Only one Course Cohort is kept cached at a time: activating a
  * different cohort drops the previous entry, so a stale role or permission
- * is never reused when the user comes back to it later.
+ * is never reused when the user comes back to it later. The cache is also
+ * cleared reactively whenever the session ends, by observing
+ * {@link AuthService} rather than requiring it to call back into this
+ * service, so a following session never reuses another user's permissions.
  */
 @Injectable({ providedIn: 'root' })
 export class CohortMembershipService {
   private readonly httpService = inject(HttpGenericService);
   private readonly logger = inject(LoggerService);
+  private readonly authService = inject(AuthService);
 
   private readonly cache = new Map<string, Observable<CohortMembership>>();
   private activeCohortId: string | null = null;
+
+  constructor() {
+    effect(() => {
+      if (!this.authService.isAuthenticated()) {
+        this.clearAll();
+      }
+    });
+  }
 
   /**
    * Resolves the membership for a Course Cohort, reusing the in-flight or
@@ -50,8 +63,7 @@ export class CohortMembershipService {
   }
 
   /**
-   * Clears every cached membership, including the active cohort. Called on
-   * logout so a new session never reuses another user's permissions.
+   * Clears every cached membership, including the active cohort.
    */
   clearAll(): void {
     this.cache.clear();
