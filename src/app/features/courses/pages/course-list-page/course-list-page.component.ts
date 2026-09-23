@@ -53,15 +53,26 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
             Visualizá y gestioná las cohortes a las que estás asociado según tus permisos.
           </p>
         </div>
-        @if (isGestor()) {
-          <generic-button
-            variant="cyan"
-            [disabled]="isLoadingInstitution()"
-            (click)="openCreateModal()"
-          >
-            {{ isLoadingInstitution() ? 'Cargando...' : 'Crear curso base' }}
-          </generic-button>
-        }
+        <div class="page-actions">
+          @if (canManageRoster()) {
+            <generic-button
+              variant="ghost"
+              [disabled]="isLoadingInstitution()"
+              (click)="goToImport()"
+            >
+              Importar padrón CSV
+            </generic-button>
+          }
+          @if (isGestor()) {
+            <generic-button
+              variant="cyan"
+              [disabled]="isLoadingInstitution()"
+              (click)="openCreateModal()"
+            >
+              {{ isLoadingInstitution() ? 'Cargando...' : 'Crear curso base' }}
+            </generic-button>
+          }
+        </div>
       </header>
 
       @if (institutionLookupError()) {
@@ -190,6 +201,14 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
       gap: 0.35rem;
     }
 
+    .page-actions {
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
     h1,
     .page-subtitle,
     generic-callout p {
@@ -275,6 +294,11 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
         flex-direction: column;
       }
 
+      .page-actions {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
       .pagination-bar {
         flex-direction: column;
         gap: 0.75rem;
@@ -304,6 +328,7 @@ export class CourseListPageComponent {
   readonly error = this.facade.error;
   readonly emptyStateDescription = this.facade.emptyStateDescription;
   readonly isGestor = this.facade.isGestor;
+  readonly canManageRoster = this.facade.canManageRoster;
 
   // Modal & Course Base state
   readonly isCreateModalOpen = signal(false);
@@ -316,6 +341,14 @@ export class CourseListPageComponent {
 
   onTabChange(tabId: string): void {
     this.facade.setTab(tabId as CohortStatus | 'ALL');
+  }
+
+  /** Navigates to the CSV roster import page (WRITE professor or Gestor only). */
+  goToImport(): void {
+    if (!this.canManageRoster()) {
+      return;
+    }
+    void this.router.navigate(['/courses/import']);
   }
 
   nextPage(): void {

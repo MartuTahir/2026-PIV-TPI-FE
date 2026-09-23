@@ -7,6 +7,13 @@ import { CourseDetailPageComponent } from './pages/course-detail-page/course-det
  */
 export const COURSES_ROUTES: Routes = [
   { path: '', component: CourseListPageComponent },
+  {
+    path: 'import',
+    loadComponent: () =>
+      import('./pages/csv-import-page/csv-import-page.component').then(
+        m => m.CsvImportPageComponent,
+      ),
+  },
   { path: ':courseId', component: CourseDetailPageComponent },
   {
     path: ':courseId/roster',

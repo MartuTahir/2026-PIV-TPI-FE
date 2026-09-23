@@ -103,6 +103,18 @@ export class CohortFacade {
   });
 
   /**
+   * Whether the authenticated professor is allowed to manage the CSV roster
+   * import. Business rule: the operation is restricted to a Professor with
+   * WRITE (mutation) access on at least one associated cohort, or to a Gestor.
+   */
+  readonly canManageRoster = computed<boolean>(() => {
+    if (this.isGestor()) {
+      return true;
+    }
+    return this.cohorts().some(cohort => this.canMutate(cohort));
+  });
+
+  /**
    * Switches the active lifecycle filter tab and resets page index to 0.
    */
   setTab(tab: CohortStatus | 'ALL'): void {
