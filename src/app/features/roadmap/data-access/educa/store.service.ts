@@ -19,7 +19,7 @@ import type {
 } from '../roadmap/roadmap.models';
 import type { Biome } from '../roadmap/biomes';
 
-const uid = () =>
+const uid = (): string =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()
     : Math.random().toString(36).slice(2);

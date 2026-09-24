@@ -289,13 +289,19 @@ export function skinById(id: SkinId): SkinOption {
 export function sanitizeAvatar(v: SavedAvatar | null | undefined): AvatarConfig {
   if (!v || typeof v !== 'object') return defaultAvatar('unspecified');
 
-  const valid = <K extends keyof AvatarConfig>(field: K, x: unknown, fb: AvatarConfig[K]) =>
+  const valid = <K extends keyof AvatarConfig>(
+    field: K,
+    x: unknown,
+    fb: AvatarConfig[K],
+  ): AvatarConfig[K] =>
     OPTIONS_BY_FIELD[field].some(o => o.id === x) ? (x as AvatarConfig[K]) : fb;
 
   const gender = valid('gender', v.gender, 'unspecified');
   const d = defaultAvatar(gender);
-  const withLegacy = <K extends 'garment' | 'emblem'>(field: K, classic: AvatarConfig[K]) =>
-    v[field] === undefined ? classic : valid(field, v[field], d[field]);
+  const withLegacy = <K extends 'garment' | 'emblem'>(
+    field: K,
+    classic: AvatarConfig[K],
+  ): AvatarConfig[K] => (v[field] === undefined ? classic : valid(field, v[field], d[field]));
 
   return {
     gender,

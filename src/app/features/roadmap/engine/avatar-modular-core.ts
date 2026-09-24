@@ -251,7 +251,7 @@ export function applyShoesTint(shoesMesh: THREE.SkinnedMesh, colorHex: string): 
   }
   geom.setAttribute('color', new THREE.BufferAttribute(colorAttr, 3));
   const prev = mat.onBeforeCompile.bind(mat);
-  mat.onBeforeCompile = (shader, renderer) => {
+  mat.onBeforeCompile = (shader, renderer): void => {
     prev(shader, renderer);
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <color_fragment>',

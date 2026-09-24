@@ -28,7 +28,7 @@ describe('BuilderComponent (Educa)', () => {
         {
           provide: ActivatedRoute,
           useValue: {
-            snapshot: { paramMap: { get: () => '11111111-1111-1111-1111-111111111111' } },
+            snapshot: { paramMap: { get: (): string => '11111111-1111-1111-1111-111111111111' } },
           },
         },
       ],

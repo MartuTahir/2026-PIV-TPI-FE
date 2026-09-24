@@ -32,7 +32,7 @@ describe('PlayComponent', () => {
           useValue: {
             snapshot: {
               paramMap: {
-                get: (key: string) =>
+                get: (key: string): string | null =>
                   key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
               },
             },
@@ -75,7 +75,7 @@ describe('PlayComponent', () => {
           useValue: {
             snapshot: {
               paramMap: {
-                get: (key: string) =>
+                get: (key: string): string | null =>
                   key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u2' : null,
               },
             },
@@ -118,7 +118,7 @@ describe('PlayComponent', () => {
           useValue: {
             snapshot: {
               paramMap: {
-                get: (key: string) =>
+                get: (key: string): string | null =>
                   key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
               },
             },
@@ -163,7 +163,7 @@ describe('PlayComponent', () => {
           useValue: {
             snapshot: {
               paramMap: {
-                get: (key: string) =>
+                get: (key: string): string | null =>
                   key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
               },
             },

@@ -535,7 +535,7 @@ export class World3dPageComponent implements OnInit, OnDestroy {
   private readonly educaStore = inject(StoreService);
   private readonly frame = viewChild<ElementRef<HTMLIFrameElement>>('frame');
   protected readonly tutorial = new TutorialState(
-    (() => {
+    ((): Storage | undefined => {
       try {
         return window.localStorage;
       } catch {
@@ -704,7 +704,7 @@ export class World3dPageComponent implements OnInit, OnDestroy {
         // Old activities (from before the editor asked for difficulty when creating them)
         // may not have it saved — treat them as BASICO instead of 0 XP, so they do not
         // become invisible to the section's progress calculation.
-        const xpFor = (a: (typeof u.activities)[number]) =>
+        const xpFor = (a: (typeof u.activities)[number]): number =>
           a.type === 'theory' ? 0 : XP_BY_DIFFICULTY[a.difficulty ?? 'BASIC'];
         // XP of THIS section (not the student's total): how much they earned from its challenges vs. how much
         // they would earn by completing all of them — it is what the card shows for the section in progress.

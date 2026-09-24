@@ -134,7 +134,7 @@ export function createGamerKeyboard(): THREE.Group {
   port.position.set(0, 0.13, 0);
   keyboardGroup.add(port);
 
-  keyboardGroup.userData['updateRGB'] = ((time: number) => {
+  keyboardGroup.userData['updateRGB'] = ((time: number): void => {
     const color = new THREE.Color().setHSL((time * 0.35) % 1, 1.0, 0.52);
     plateMat.emissive.copy(color);
     plateMat.color.copy(color);
@@ -159,7 +159,7 @@ export function createKeyboardBack(): THREE.Group {
   kb.rotation.set(0, Math.PI, Math.PI / 3);
   kb.position.set(0.05, 0, -0.1);
   group.add(kb);
-  group.userData['updateRGB'] = ((time: number) => {
+  group.userData['updateRGB'] = ((time: number): void => {
     (kb.userData['updateRGB'] as RgbTick | undefined)?.(time);
   }) satisfies RgbTick;
   return group;
@@ -270,7 +270,7 @@ export function createGamerHeadphones(): THREE.Group {
   micTip.position.set(-0.16, 0.22, 0.6);
   group.add(micTip);
 
-  group.userData['updateRGB'] = ((time: number) => {
+  group.userData['updateRGB'] = ((time: number): void => {
     const c = new THREE.Color().setHSL((time * 0.4) % 1, 1, 0.5);
     rgbMat.color.copy(c);
     rgbMat.emissive.copy(c);
@@ -342,7 +342,7 @@ export function createPropellerHat(): THREE.Group {
   propGroup.add(tip2);
   group.add(propGroup);
 
-  group.userData['updateRGB'] = ((time: number) => {
+  group.userData['updateRGB'] = ((time: number): void => {
     propGroup.rotation.y = time * 24;
   }) satisfies RgbTick;
   group.scale.set(0.8, 0.56, 0.8);
@@ -362,7 +362,7 @@ export function createStarOrbit(color: string, load: LoadScene): THREE.Group {
     holders.push(holder);
   }
 
-  group.userData['updateRGB'] = ((time: number) => {
+  group.userData['updateRGB'] = ((time: number): void => {
     for (let i = 0; i < holders.length; i++) {
       const a = time * 1.8 + (i / holders.length) * Math.PI * 2;
       holders[i].position.set(
@@ -400,7 +400,7 @@ export function createFlowerAntennae(load: LoadScene): THREE.Group {
     { x: -0.3, tilt: 0.35 },
     { x: 0.3, tilt: -0.35 },
   ];
-  group.userData['updateRGB'] = ((time: number) => {
+  group.userData['updateRGB'] = ((time: number): void => {
     group.rotation.z = Math.sin(time * 1.6) * 0.04;
   }) satisfies RgbTick;
 
@@ -531,7 +531,7 @@ export function createGamingMouse(): THREE.Group {
   ]);
   group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.008, 6, false), cordMat));
 
-  group.userData['updateRGB'] = ((time: number) => {
+  group.userData['updateRGB'] = ((time: number): void => {
     const c = new THREE.Color().setHSL((time * 0.4) % 1, 1, 0.5);
     rgbMat.color.copy(c);
     rgbMat.emissive.copy(c);
@@ -751,7 +751,7 @@ export function createFlyingDrone(): THREE.Group {
     props.push(propBlade);
   });
 
-  group.userData['updateAnim'] = ((_time: number, delta: number) => {
+  group.userData['updateAnim'] = ((_time: number, delta: number): void => {
     for (const p of props) p.rotation.y += delta * 30;
   }) satisfies AnimTick;
   return group;
@@ -874,7 +874,7 @@ export function createFlyingOwl(): THREE.Group {
   const wingL = makeWing(-1);
   const wingR = makeWing(1);
 
-  group.userData['updateAnim'] = ((time: number, delta: number) => {
+  group.userData['updateAnim'] = ((time: number, delta: number): void => {
     const glide = 0.55 + 0.45 * Math.sin(time * 0.6);
     const amp = 0.18 + 0.5 * Math.max(0, glide);
     const flap = Math.sin(time * 10) * amp + Math.sin(time * 23) * 0.06;
@@ -962,7 +962,7 @@ export function createFlyingBat(): THREE.Group {
   group.add(wingL);
   group.add(wingR);
 
-  group.userData['updateAnim'] = ((time: number) => {
+  group.userData['updateAnim'] = ((time: number): void => {
     const flap = Math.sin(time * 11) * 0.65;
     wingL.rotation.y = flap * 0.5;
     wingL.rotation.z = flap;
@@ -1087,7 +1087,7 @@ export function createFlyingGhost(): THREE.Group {
   mouth.scale.set(0.9, 1.2, 0.5);
   group.add(mouth);
 
-  group.userData['updateAnim'] = ((time: number) => {
+  group.userData['updateAnim'] = ((time: number): void => {
     const floatY = Math.sin(time * 2.2) * 0.5 + Math.sin(time * 5.1) * 0.12;
     ghostMat.emissiveIntensity = 0.42 + Math.sin(time * 3.2) * 0.14 + Math.sin(time * 7.7) * 0.04;
     rimMat.opacity = 0.22 + Math.sin(time * 3.2) * 0.07;

@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AvatarPanelComponent } from './avatar-panel.component';
 import { MODULAR_CONFIG_KEY } from '../../engine/avatar-config';
@@ -7,7 +7,7 @@ describe('AvatarPanel (guitar picker)', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => localStorage.clear());
 
-  async function create() {
+  async function create(): Promise<ComponentFixture<AvatarPanelComponent>> {
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({ imports: [AvatarPanelComponent] }).compileComponents();
     const fixture = TestBed.createComponent(AvatarPanelComponent);
