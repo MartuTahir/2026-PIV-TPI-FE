@@ -1,0 +1,500 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+
+import { Observable, catchError, map, switchMap, throwError } from 'rxjs';
+
+import { HttpGenericService } from '../../../../core/http/http-generic.service';
+import { ApiResponse } from '../../../../core/models/api-response.model';
+import {
+  Activity,
+  Connection,
+  CourseSummary,
+  NewActivity,
+  NewSection,
+  NodeRules,
+  PrerequisiteMode,
+  Progress,
+  Roadmap,
+  Section,
+  Student,
+} from '../roadmap/roadmap.models';
+import { RoadmapDataPort } from '../roadmap/roadmap-data.port';
+import { BackendRoadmapResponse, BackendRulesResponse } from './backend-roadmap.dto';
+import {
+  backendNodeToActivity,
+  backendRoadmapToRoadmap,
+  backendRulesToNodeRules,
+  effectiveModeOf,
+  toBackendNodeBody,
+  toBackendNodeUpdateBody,
+  toBackendRulesBody,
+  toBackendSectionBody,
+} from './roadmap-mapper';
+
+/** API prefix under `environment.apiUrl` (see tech-debt D3 for the gateway alignment). */
+const ROADMAP_API_PREFIX = '/v1/roadmap';
+
+const JSON_HEADERS = { 'Content-Type': 'application/json' };
+
+/**
+ * Error thrown by the HTTP adapter. `code` carries the backend machine-readable
+ * code (e.g. `node.prerequisite-cycle` on 409); `status` the HTTP status.
+ */
+export class RoadmapApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(operation: string, status: number, code: string, message: string) {
+    super(`Roadmap ${operation} failed: ${message}`);
+    this.name = 'RoadmapApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function backendErrorBody(error: unknown): { code?: unknown; message?: unknown } | undefined {
+  if (error instanceof HttpErrorResponse) {
+    const body: unknown = error.error;
+    if (typeof body === 'object' && body !== null) {
+      return body;
+    }
+  }
+  return undefined;
+}
+
+function toRoadmapApiError(operation: string, error: unknown): RoadmapApiError {
+  const status = error instanceof HttpErrorResponse ? error.status : 0;
+  const body = backendErrorBody(error);
+  const code = typeof body?.code === 'string' ? body.code : 'unknown';
+  const message =
+    typeof body?.message === 'string'
+      ? body.message
+      : error instanceof Error
+        ? error.message
+        : 'Unknown error';
+  return new RoadmapApiError(operation, status, code, message);
+}
+
+/**
+ * HTTP implementation of `RoadmapDataPort` against `tpi-roadmap`.
+ * Inactive until the providers switch (one line in `roadmap.providers.ts`);
+ * the mock stays the default. Name translation lives in `roadmap-mapper.ts`.
+ */
+@Injectable()
+export class HttpRoadmapAdapter extends RoadmapDataPort {
+  private readonly http = inject(HttpGenericService);
+
+  /**
+   * Catches HTTP failures and rethrows them as `RoadmapApiError`.
+   */
+  private fail<T>(operation: string): (source: Observable<T>) => Observable<T> {
+    return (source: Observable<T>): Observable<T> =>
+      source.pipe(
+        catchError((error: unknown) => throwError(() => toRoadmapApiError(operation, error))),
+      );
+  }
+
+  /**
+   * Sends a JSON body as text so the global snake_case interceptor leaves the
+   * backend camelCase contract alone (tech-debt D2, same pattern as courses).
+   */
+  private postJson<T>(url: string, body: unknown): Observable<T> {
+    return this.http.post<T, string>(url, JSON.stringify(body), { headers: JSON_HEADERS });
+  }
+
+  /**
+   * Sends a JSON body as text (see `postJson`).
+   */
+  private putJson<T>(url: string, body: unknown): Observable<T> {
+    return this.http.put<T, string>(url, JSON.stringify(body), { headers: JSON_HEADERS });
+  }
+
+  /**
+   * Sends a JSON body as text (see `postJson`).
+   */
+  private patchJson<T>(url: string, body: unknown): Observable<T> {
+    return this.http.patch<T, string>(url, JSON.stringify(body), { headers: JSON_HEADERS });
+  }
+
+  override getRoadmap(courseCohortId: string): Observable<Roadmap> {
+    return this.http
+      .get<ApiResponse<BackendRoadmapResponse>>(`${ROADMAP_API_PREFIX}/courses/${courseCohortId}`)
+      .pipe(
+        map((response: ApiResponse<BackendRoadmapResponse>) =>
+          backendRoadmapToRoadmap(courseCohortId, response.data),
+        ),
+        this.fail('getRoadmap'),
+      );
+  }
+
+  override addSection(courseCohortId: string, dto: NewSection): Observable<Section> {
+    return this.getRoadmap(courseCohortId).pipe(
+      switchMap((roadmap: Roadmap) =>
+        this.postJson<ApiResponse<BackendRoadmapResponse>>(
+          `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/sections`,
+          toBackendSectionBody(dto.name, roadmap.sections.length),
+        ),
+      ),
+      map((response: ApiResponse<BackendRoadmapResponse>) => {
+        const created = response.data.sections[response.data.sections.length - 1];
+        return {
+          id: created.id,
+          name: created.name,
+          xpThreshold: dto.xpThreshold,
+          order: created.sortOrder,
+          activities: [],
+          biome: dto.biome,
+        };
+      }),
+      this.fail('addSection'),
+    );
+  }
+
+  override updateSection(
+    courseCohortId: string,
+    sectionId: string,
+    dto: NewSection,
+  ): Observable<Section> {
+    return this.getRoadmap(courseCohortId).pipe(
+      switchMap((roadmap: Roadmap) => {
+        const current = roadmap.sections.find((section: Section) => section.id === sectionId);
+        if (!current) {
+          return throwError(
+            () => new RoadmapApiError('updateSection', 404, 'section.not-found', sectionId),
+          );
+        }
+        return this.putJson<ApiResponse<BackendRoadmapResponse>>(
+          `${ROADMAP_API_PREFIX}/sections/${sectionId}`,
+          toBackendSectionBody(dto.name, current.order),
+        );
+      }),
+      map((response: ApiResponse<BackendRoadmapResponse>) => {
+        const saved = response.data.sections.find(section => section.id === sectionId);
+        if (!saved) {
+          throw new RoadmapApiError('updateSection', 404, 'section.not-found', sectionId);
+        }
+        return {
+          id: saved.id,
+          name: saved.name,
+          xpThreshold: dto.xpThreshold,
+          order: saved.sortOrder,
+          activities: saved.nodes.map(backendNodeToActivity),
+          biome: dto.biome,
+        };
+      }),
+      this.fail('updateSection'),
+    );
+  }
+
+  override removeSection(courseCohortId: string, sectionId: string): Observable<void> {
+    void courseCohortId;
+    return this.http
+      .delete<void>(`${ROADMAP_API_PREFIX}/sections/${sectionId}`)
+      .pipe(this.fail('removeSection'));
+  }
+
+  override moveSection(
+    courseCohortId: string,
+    sectionId: string,
+    direction: 'up' | 'down',
+  ): Observable<void> {
+    return this.getRoadmap(courseCohortId).pipe(
+      switchMap((roadmap: Roadmap) => {
+        const ordered = [...roadmap.sections].sort((a: Section, b: Section) => a.order - b.order);
+        const index = ordered.findIndex((section: Section) => section.id === sectionId);
+        const neighbor = direction === 'up' ? ordered[index - 1] : ordered[index + 1];
+        if (index < 0 || !neighbor) {
+          return throwError(
+            () => new RoadmapApiError('moveSection', 400, 'section.cannot-move', sectionId),
+          );
+        }
+        const current = ordered[index];
+        return this.putJson<ApiResponse<BackendRoadmapResponse>>(
+          `${ROADMAP_API_PREFIX}/sections/${sectionId}`,
+          toBackendSectionBody(current.name, neighbor.order),
+        ).pipe(map((): void => undefined));
+      }),
+      this.fail('moveSection'),
+    );
+  }
+
+  override addActivity(
+    courseCohortId: string,
+    sectionId: string,
+    dto: NewActivity,
+  ): Observable<Activity> {
+    return this.getRoadmap(courseCohortId).pipe(
+      switchMap((roadmap: Roadmap) => {
+        const section = roadmap.sections.find((entry: Section) => entry.id === sectionId);
+        if (!section) {
+          return throwError(
+            () => new RoadmapApiError('addActivity', 404, 'section.not-found', sectionId),
+          );
+        }
+        return this.postJson<ApiResponse<BackendRoadmapResponse>>(
+          `${ROADMAP_API_PREFIX}/sections/${sectionId}/nodes`,
+          toBackendNodeBody(dto, section.activities.length),
+        );
+      }),
+      map((response: ApiResponse<BackendRoadmapResponse>) => {
+        const nodes = response.data.sections.flatMap(section => section.nodes);
+        const created = nodes[nodes.length - 1];
+        return backendNodeToActivity(created);
+      }),
+      this.fail('addActivity'),
+    );
+  }
+
+  override updateActivity(
+    courseCohortId: string,
+    sectionId: string,
+    activityId: string,
+    dto: NewActivity,
+  ): Observable<Activity> {
+    void sectionId;
+    return this.getRoadmap(courseCohortId).pipe(
+      switchMap((roadmap: Roadmap) => {
+        const activities = roadmap.sections.flatMap((section: Section) => section.activities);
+        const index = activities.findIndex((activity: Activity) => activity.id === activityId);
+        if (index < 0) {
+          return throwError(
+            () => new RoadmapApiError('updateActivity', 404, 'node.not-found', activityId),
+          );
+        }
+        const current: Activity = { ...activities[index], ...dto };
+        return this.putJson<ApiResponse<BackendRoadmapResponse>>(
+          `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
+          toBackendNodeUpdateBody(current, index),
+        );
+      }),
+      map((response: ApiResponse<BackendRoadmapResponse>) => {
+        const nodes = response.data.sections.flatMap(section => section.nodes);
+        const saved = nodes.find(node => node.id === activityId);
+        if (!saved) {
+          throw new RoadmapApiError('updateActivity', 404, 'node.not-found', activityId);
+        }
+        return backendNodeToActivity(saved);
+      }),
+      this.fail('updateActivity'),
+    );
+  }
+
+  override removeActivity(
+    courseCohortId: string,
+    sectionId: string,
+    activityId: string,
+  ): Observable<void> {
+    void courseCohortId;
+    void sectionId;
+    return this.http
+      .delete<void>(`${ROADMAP_API_PREFIX}/nodes/${activityId}`)
+      .pipe(this.fail('removeActivity'));
+  }
+
+  override moveActivity(
+    courseCohortId: string,
+    sectionId: string,
+    activityId: string,
+    direction: 'up' | 'down',
+  ): Observable<void> {
+    void sectionId;
+    return this.getRoadmap(courseCohortId).pipe(
+      switchMap((roadmap: Roadmap) => {
+        const activities = roadmap.sections.flatMap((section: Section) => section.activities);
+        const index = activities.findIndex((activity: Activity) => activity.id === activityId);
+        const neighbor = direction === 'up' ? activities[index - 1] : activities[index + 1];
+        if (index < 0 || !neighbor) {
+          return throwError(
+            () => new RoadmapApiError('moveActivity', 400, 'node.cannot-move', activityId),
+          );
+        }
+        const current = activities[index];
+        return this.putJson<ApiResponse<BackendRoadmapResponse>>(
+          `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
+          toBackendNodeUpdateBody(current, index + (direction === 'up' ? -1 : 1)),
+        ).pipe(map((): void => undefined));
+      }),
+      this.fail('moveActivity'),
+    );
+  }
+
+  override moveNode(
+    courseCohortId: string,
+    sectionId: string,
+    activityId: string,
+    x: number,
+    y: number,
+  ): Observable<void> {
+    void courseCohortId;
+    void sectionId;
+    void activityId;
+    void x;
+    void y;
+    // Tech-debt D4: node position has no backend counterpart yet.
+    return throwError(
+      () => new RoadmapApiError('moveNode', 501, 'node.position-local-only', activityId),
+    );
+  }
+
+  /**
+   * The backend has no connections endpoint: adding an edge means replacing
+   * the destination node's rules with the origin appended.
+   */
+  override addConnection(
+    courseCohortId: string,
+    nodeOriginId: string,
+    nodeDestinationId: string,
+  ): Observable<Connection> {
+    return this.getRoadmap(courseCohortId).pipe(
+      switchMap((roadmap: Roadmap) => {
+        const activities = roadmap.sections.flatMap((section: Section) => section.activities);
+        const destination = activities.find(
+          (activity: Activity) => activity.id === nodeDestinationId,
+        );
+        if (!destination) {
+          return throwError(
+            () => new RoadmapApiError('addConnection', 404, 'node.not-found', nodeDestinationId),
+          );
+        }
+        const origins = roadmap.connections
+          .filter((connection: Connection) => connection.nodeDestinationId === nodeDestinationId)
+          .map((connection: Connection) => connection.nodeOriginId);
+        return this.updateRules(courseCohortId, nodeDestinationId, effectiveModeOf(destination), [
+          ...origins,
+          nodeOriginId,
+        ]).pipe(
+          map((): Connection => ({
+            id: `${nodeOriginId}->${nodeDestinationId}`,
+            nodeOriginId,
+            nodeDestinationId,
+          })),
+        );
+      }),
+      this.fail('addConnection'),
+    );
+  }
+
+  /**
+   * Connection ids are synthesized as `originId->destinationId` (see the
+   * mapper): removing an edge means replacing the rules without the origin.
+   */
+  override removeConnection(courseCohortId: string, connectionId: string): Observable<void> {
+    const separator = connectionId.indexOf('->');
+    if (separator < 0) {
+      return throwError(
+        () => new RoadmapApiError('removeConnection', 400, 'connection.invalid-id', connectionId),
+      );
+    }
+    const nodeOriginId = connectionId.slice(0, separator);
+    const nodeDestinationId = connectionId.slice(separator + 2);
+    return this.getRoadmap(courseCohortId).pipe(
+      switchMap((roadmap: Roadmap) => {
+        const activities = roadmap.sections.flatMap((section: Section) => section.activities);
+        const destination = activities.find(
+          (activity: Activity) => activity.id === nodeDestinationId,
+        );
+        if (!destination) {
+          return throwError(
+            () => new RoadmapApiError('removeConnection', 404, 'node.not-found', nodeDestinationId),
+          );
+        }
+        const remaining = roadmap.connections
+          .filter((connection: Connection) => connection.nodeDestinationId === nodeDestinationId)
+          .map((connection: Connection) => connection.nodeOriginId)
+          .filter((originId: string) => originId !== nodeOriginId);
+        return this.updateRules(
+          courseCohortId,
+          nodeDestinationId,
+          effectiveModeOf(destination),
+          remaining,
+        ).pipe(map((): void => undefined));
+      }),
+      this.fail('removeConnection'),
+    );
+  }
+
+  override updateRules(
+    courseCohortId: string,
+    nodeId: string,
+    mode: PrerequisiteMode,
+    prerequisiteNodeIds: string[],
+  ): Observable<NodeRules> {
+    void courseCohortId;
+    return this.patchJson<BackendRulesResponse>(
+      `${ROADMAP_API_PREFIX}/nodes/${nodeId}/rules`,
+      toBackendRulesBody(mode, prerequisiteNodeIds),
+    ).pipe(
+      map((response: BackendRulesResponse) =>
+        backendRulesToNodeRules(nodeId, response, prerequisiteNodeIds),
+      ),
+      this.fail('updateRules'),
+    );
+  }
+
+  /**
+   * Tech-debt D6: course listing comes from Courses (Topic 02), not roadmap.
+   */
+  override listCourses(): Observable<CourseSummary[]> {
+    return throwError(
+      () => new RoadmapApiError('listCourses', 501, 'courses.not-owned-by-roadmap', 'listCourses'),
+    );
+  }
+
+  /**
+   * Tech-debt D6: progress lives in Bank (Topic 08), not roadmap.
+   */
+  override getProgress(studentId: string, courseCohortId: string): Observable<Progress> {
+    void studentId;
+    void courseCohortId;
+    return throwError(
+      () => new RoadmapApiError('getProgress', 501, 'progress.not-owned-by-roadmap', studentId),
+    );
+  }
+
+  /**
+   * Tech-debt D6: progress lives in Bank (Topic 08), not roadmap.
+   */
+  override registerProgress(
+    studentId: string,
+    courseCohortId: string,
+    earnedXp: number,
+    nodeId?: string,
+    lives?: number,
+  ): Observable<Progress> {
+    void studentId;
+    void courseCohortId;
+    void earnedXp;
+    void nodeId;
+    void lives;
+    return throwError(
+      () =>
+        new RoadmapApiError('registerProgress', 501, 'progress.not-owned-by-roadmap', studentId),
+    );
+  }
+
+  /**
+   * Tech-debt D6: progress lives in Bank (Topic 08), not roadmap.
+   */
+  override markContentRead(
+    studentId: string,
+    courseCohortId: string,
+    nodeId: string,
+  ): Observable<Progress> {
+    void studentId;
+    void courseCohortId;
+    void nodeId;
+    return throwError(
+      () => new RoadmapApiError('markContentRead', 501, 'progress.not-owned-by-roadmap', studentId),
+    );
+  }
+
+  /**
+   * Tech-debt D6: students come from Identity, not roadmap.
+   */
+  override getStudents(courseCohortId: string): Observable<Student[]> {
+    void courseCohortId;
+    return throwError(
+      () => new RoadmapApiError('getStudents', 501, 'students.not-owned-by-roadmap', 'getStudents'),
+    );
+  }
+}

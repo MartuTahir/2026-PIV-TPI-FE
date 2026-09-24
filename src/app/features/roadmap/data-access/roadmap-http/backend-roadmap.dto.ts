@@ -1,0 +1,77 @@
+/**
+ * Backend DTOs for the roadmap microservice (`tpi-roadmap`, base `/api/roadmap`).
+ * camelCase as the backend speaks it. Front-only fields (description, difficulty,
+ * allowedRetries, resourceUrl/Type, positionX/Y, xpThreshold, biome) have no
+ * counterpart here on purpose — see tech-debt D4.
+ */
+
+import type { PrerequisiteMode } from '../roadmap/roadmap.models';
+
+/** Node types as the backend names them (plan §3). */
+export type BackendNodeType =
+  'UNIT' | 'CONTENT' | 'THEORETICAL_CHALLENGE' | 'PRACTICAL_CHALLENGE' | 'EXAM';
+
+/** Single node as returned by the backend. */
+export interface BackendNodeResponse {
+  id: string;
+  type: BackendNodeType;
+  name: string;
+  sortOrder: number;
+  mandatory: boolean;
+  challengeId?: string;
+  lifeRecovery?: boolean;
+  prerequisiteMode?: PrerequisiteMode;
+  /**
+   * Tech-debt D1: the backend does not return this yet. Optional so the mapper
+   * keeps working until `NodeResponse` gains it.
+   */
+  prerequisiteNodeIds?: string[];
+}
+
+/** Single section as returned by the backend (only what the backend owns). */
+export interface BackendSectionResponse {
+  id: string;
+  name: string;
+  sortOrder: number;
+  nodes: BackendNodeResponse[];
+}
+
+/** Full roadmap as returned by `GET /courses/{courseId}`. */
+export interface BackendRoadmapResponse {
+  id: string;
+  name: string;
+  sections: BackendSectionResponse[];
+}
+
+/** Body for `POST /courses/{courseId}/sections` and `PUT /sections/{sectionId}`. */
+export interface BackendSectionRequest {
+  name: string;
+  sortOrder: number;
+}
+
+/** Body for `POST /sections/{sectionId}/nodes` and `PUT /nodes/{nodeId}`. */
+export interface BackendNodeRequest {
+  type: BackendNodeType;
+  name: string;
+  sortOrder: number;
+  challengeId?: string;
+  mandatory: boolean;
+  lifeRecovery?: boolean;
+}
+
+/** Body for `PATCH /nodes/{nodeId}/prerequisite-mode`. */
+export interface BackendPrerequisiteModeRequest {
+  mode: PrerequisiteMode;
+}
+
+/** Body for `PATCH /nodes/{nodeId}/rules` (HU-13). */
+export interface BackendRulesRequest {
+  mode: PrerequisiteMode;
+  prerequisiteNodeIds: string[];
+}
+
+/** Response of `PATCH /nodes/{nodeId}/rules`. */
+export interface BackendRulesResponse {
+  mode: PrerequisiteMode;
+  prerequisiteNodeIds: string[];
+}
