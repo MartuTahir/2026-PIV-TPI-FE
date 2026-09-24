@@ -13,6 +13,10 @@ import {
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import { ENTITY_KIND_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import { RoleSwitchComponent } from '../../ui/role-switch/role-switch.component';
+import {
+  UnlockRulesFormComponent,
+  type UnlockRulesChange,
+} from '../../ui/unlock-rules-form/unlock-rules-form.component';
 
 import { GenericBadge, GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
@@ -94,6 +98,14 @@ function toRoadmapBiome(biome: EducaBiome): RoadmapBiome {
   return 'Forest';
 }
 
+/** Text for a rejected rules save: 403 has its own message, the rest carries the server's. */
+function rulesErrorMessage(err: unknown): string {
+  const status = (err as { status?: unknown } | null)?.status;
+  if (status === 403) return 'No sos profesor de este curso: no podés cambiar sus reglas.';
+  if (err instanceof Error && err.message) return err.message;
+  return 'No se pudieron guardar las reglas. Intentá de nuevo.';
+}
+
 function linesFor(s: string): string[] {
   const t = s.trim() || '(sin título)';
   if (t.length <= 16) return [t];
@@ -118,6 +130,7 @@ function linesFor(s: string): string[] {
     RouterLink,
     EntityEditorDialogComponent,
     RoleSwitchComponent,
+    UnlockRulesFormComponent,
     GenericBadge,
     GenericButton,
     GenericEmptyState,
@@ -304,6 +317,17 @@ function linesFor(s: string): string[] {
                 </generic-button>
               }
             </div>
+
+            @if (selectedActivity(); as activity) {
+              <app-unlock-rules-form
+                [node]="activity"
+                [sections]="sections()"
+                [connections]="store.connections()"
+                [error]="rulesError()"
+                [saving]="savingRules()"
+                (saved)="saveRules(activity.id, $event)"
+              />
+            }
           } @else {
             <h2 class="side-heading title-font">🗺 Vista de Mapa</h2>
             <p class="side-text">
@@ -639,6 +663,15 @@ export class CourseMapPageComponent {
   });
 
   readonly selected = computed(() => this.nodes().find(n => n.id === this.selId()) ?? null);
+  /** Roadmap node behind the selection, when a node (not a section or the course) is selected. */
+  readonly selectedActivity = computed<Activity | null>(() => {
+    const s = this.selected();
+    if (s?.kind !== 'node' || !s.sectionId) return null;
+    return this.store.sectionById(s.sectionId)?.activities.find(a => a.id === s.id) ?? null;
+  });
+  /** Unlock rules form (HU-13): last rejected save and in-flight flag. */
+  readonly rulesError = signal<string | null>(null);
+  readonly savingRules = signal(false);
   readonly allCollapsed = computed(() => {
     const sections = this.store.sections();
     return !!sections.length && sections.every(u => this.collapsed().includes(u.id));
@@ -699,6 +732,23 @@ export class CourseMapPageComponent {
 
   select(id: string): void {
     this.selId.set(id);
+    this.rulesError.set(null);
+  }
+
+  /** Saves the unlock rules of a node (HU-13); the map redraws its edges from the store. */
+  saveRules(nodeId: string, change: UnlockRulesChange): void {
+    this.savingRules.set(true);
+    this.rulesError.set(null);
+    this.store.updateRules(
+      nodeId,
+      change.mode,
+      change.prerequisiteNodeIds,
+      () => this.savingRules.set(false),
+      err => {
+        this.savingRules.set(false);
+        this.rulesError.set(rulesErrorMessage(err));
+      },
+    );
   }
 
   reset(): void {
