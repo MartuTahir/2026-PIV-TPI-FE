@@ -1,6 +1,17 @@
 import type { BadgeOrigin } from '../data-access/badges/badges.models';
 import type { Difficulty, NodeType } from '../data-access/roadmap/roadmap.models';
 import type { AttachmentType } from '../data-access/educa/models';
+import type { Biome } from '../data-access/roadmap/biomes';
+
+/** Biome of a section (3D world setting), as the teacher sees it in the list editor. */
+export const BIOME_LABEL: Record<Biome, { icon: string; label: string }> = {
+  Desert: { icon: '🏜️', label: 'Desierto' },
+  Forest: { icon: '🌲', label: 'Bosque' },
+  Sandstone: { icon: '🏰', label: 'Arenisca' },
+  Snow: { icon: '❄️', label: 'Nieve' },
+  Nether: { icon: '🌋', label: 'Lava' },
+  Space: { icon: '🚀', label: 'Espacio' },
+};
 
 export const DIFFICULTY_LABEL: Record<Difficulty, string> = {
   BASIC: 'BASIC',
