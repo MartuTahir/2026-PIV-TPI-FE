@@ -1,4 +1,4 @@
-import type { Biome as EducaBiome } from '../../data-access/educa/models';
+import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import type { Biome as RoadmapBiome } from '../../data-access/roadmap/biomes';
 import type { Activity, NewActivity } from '../../data-access/roadmap/roadmap.models';
 import type { EditorResult } from './entity-editor-dialog.component';
@@ -6,14 +6,14 @@ import type { EditorResult } from './entity-editor-dialog.component';
 // Shared by the teacher map and the list editor, so both save nodes and sections the same way.
 
 /** Roadmap biomes (3D asset folders) predate the editor palette — map for the dialog only. */
-export function toEducaBiome(biome: RoadmapBiome | undefined): EducaBiome {
+export function toEditorBiome(biome: RoadmapBiome | undefined): EditorBiome {
   if (biome === 'Desert') return 'desert';
   if (biome === 'Snow') return 'snow';
   return 'meadow';
 }
 
 /** Dialog palette back to roadmap biomes. */
-export function toRoadmapBiome(biome: EducaBiome): RoadmapBiome {
+export function toRoadmapBiome(biome: EditorBiome): RoadmapBiome {
   if (biome === 'desert') return 'Desert';
   if (biome === 'snow') return 'Snow';
   if (biome === 'lava') return 'Nether';

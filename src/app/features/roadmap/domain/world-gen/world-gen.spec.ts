@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Section } from '../../data-access/educa/models';
+import type { Section } from './world-types';
 import { biomeOf, colorFor, genSectionWorld } from './world-gen';
 
 const section = (over: Partial<Section> = {}): Section => ({

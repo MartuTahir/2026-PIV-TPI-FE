@@ -28,7 +28,7 @@ import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
       </div>
 
       <!-- Main title -->
-      <h1 class="rm-heading title-font">🎮 Educa — constructor de asignaturas</h1>
+      <h1 class="rm-heading title-font">🎮 Roadmap — constructor de cursos</h1>
       <p class="rm-lead">Crea una asignatura y constrúyela por unidades y nodos.</p>
 
       <!-- Quick subject creation form -->
