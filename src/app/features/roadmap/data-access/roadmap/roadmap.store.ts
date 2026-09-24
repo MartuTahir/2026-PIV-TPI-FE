@@ -75,14 +75,31 @@ export class RoadmapStore {
     });
   }
 
-  /** Opens the roadmap of another course-cohort; every later read and mutation targets it. */
+  /**
+   * Opens the roadmap of another course-cohort; every later read and mutation targets it.
+   * The previous course's roadmap is cleared right away, so a screen never shows it under the
+   * new course while loading, nor if the new course has no roadmap yet.
+   */
   open(courseCohortId: string): void {
     this._courseCohortId.set(courseCohortId);
+    this._roadmap.set(null);
     this.reload();
   }
 
+  /**
+   * Re-reads the open course. A course without roadmap (404) leaves it empty (`null`), and a
+   * late answer for a course that is no longer open is ignored.
+   */
   reload(): void {
-    this.port.getRoadmap(this.courseCohortId()).subscribe(r => this._roadmap.set(r));
+    const courseCohortId = this.courseCohortId();
+    this.port.getRoadmap(courseCohortId).subscribe({
+      next: r => {
+        if (this.courseCohortId() === courseCohortId) this._roadmap.set(r);
+      },
+      error: () => {
+        if (this.courseCohortId() === courseCohortId) this._roadmap.set(null);
+      },
+    });
   }
 
   /**
