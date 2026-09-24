@@ -145,6 +145,50 @@ describe('AttemptWorkspacePageComponent', () => {
     });
   });
 
+  describe('tutor panel', () => {
+    const files = [{ path: 'src/Main.java', content: 'class Main {}' }];
+
+    it('renders next to a ready workspace and can be collapsed', () => {
+      makeReady(files);
+      fixture.detectChanges();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-attempt-tutor-panel'),
+      ).not.toBeNull();
+
+      fixture.componentInstance.tutorOpen.set(false);
+      fixture.detectChanges();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-attempt-tutor-panel'),
+      ).not.toBeNull();
+      expect(
+        (fixture.nativeElement as HTMLElement)
+          .querySelector('app-attempt-tutor-panel')
+          ?.classList.contains('workspace__tutor-panel--hidden'),
+      ).toBe(true);
+      expect(nativeText()).toContain('Abrir tutor IA');
+    });
+
+    it('adds submitted questions to the local conversation without an HTTP call', () => {
+      makeReady(files);
+      fixture.detectChanges();
+
+      fixture.componentInstance.onTutorQuestionSubmitted('¿Qué caso límite debería revisar?');
+
+      expect(
+        fixture.componentInstance
+          .tutorMessages()
+          .some(
+            message =>
+              message.id === 'local-question-1' &&
+              message.text === '¿Qué caso límite debería revisar?' &&
+              message.from === 'me',
+          ),
+      ).toBe(true);
+    });
+  });
+
   it('shows attempt-not-found without throwing when the attempt resource is in error', () => {
     serviceStub.attempt.error = (): unknown => ({ status: 404 });
     setNoticeInputs();
