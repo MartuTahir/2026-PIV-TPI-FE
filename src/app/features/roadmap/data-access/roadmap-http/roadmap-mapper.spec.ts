@@ -32,7 +32,7 @@ describe('roadmap-mapper', () => {
       id: 'n-1',
       type: 'THEORETICAL_CHALLENGE',
       name: 'Quiz',
-      sortOrder: 0,
+      sortOrder: 1,
       mandatory: true,
       challengeId: 'ch-1',
       lifeRecovery: true,
@@ -49,7 +49,21 @@ describe('roadmap-mapper', () => {
       positionY: 0,
       prerequisiteMode: 'AND',
       lifeRecovery: true,
+      available: true,
     });
+  });
+
+  it('keeps the backend availability flag when present', () => {
+    const activity = backendNodeToActivity({
+      id: 'n-1',
+      type: 'CONTENT',
+      name: 'Intro',
+      sortOrder: 1,
+      mandatory: false,
+      available: false,
+    });
+
+    expect(activity.available).toBe(false);
   });
 
   it('keeps the backend prerequisite mode when present', () => {
@@ -67,26 +81,27 @@ describe('roadmap-mapper', () => {
 
   it('rebuilds sections and connections from a backend roadmap', () => {
     const dto: BackendRoadmapResponse = {
-      id: 'c-1',
-      name: 'Course',
+      id: 'r-1',
+      courseId: 'c-1',
+      archived: false,
       sections: [
         {
           id: 's-1',
           name: 'Unit',
-          sortOrder: 0,
+          sortOrder: 1,
           nodes: [
             {
               id: 'n-1',
               type: 'CONTENT',
               name: 'Intro',
-              sortOrder: 0,
+              sortOrder: 1,
               mandatory: false,
             },
             {
               id: 'n-2',
               type: 'EXAM',
               name: 'Final',
-              sortOrder: 1,
+              sortOrder: 2,
               mandatory: true,
               prerequisiteMode: 'OR',
               prerequisiteNodeIds: ['n-1'],
@@ -99,7 +114,8 @@ describe('roadmap-mapper', () => {
     const roadmap = backendRoadmapToRoadmap('c-1', dto);
 
     expect(roadmap.courseCohortId).toBe('c-1');
-    expect(roadmap.sections[0]?.order).toBe(0);
+    expect(roadmap.name).toBe('c-1');
+    expect(roadmap.sections[0]?.order).toBe(1);
     expect(roadmap.sections[0]?.activities.map(activity => activity.id)).toEqual(['n-1', 'n-2']);
     expect(roadmap.connections).toEqual([
       { id: 'n-1->n-2', nodeOriginId: 'n-1', nodeDestinationId: 'n-2' },
@@ -108,14 +124,15 @@ describe('roadmap-mapper', () => {
 
   it('arrives without edges while the backend omits prerequisiteNodeIds', () => {
     const roadmap = backendRoadmapToRoadmap('c-1', {
-      id: 'c-1',
-      name: 'Course',
+      id: 'r-1',
+      courseId: 'c-1',
+      archived: false,
       sections: [
         {
           id: 's-1',
           name: 'Unit',
-          sortOrder: 0,
-          nodes: [{ id: 'n-1', type: 'CONTENT', name: 'Intro', sortOrder: 0, mandatory: false }],
+          sortOrder: 1,
+          nodes: [{ id: 'n-1', type: 'CONTENT', name: 'Intro', sortOrder: 1, mandatory: false }],
         },
       ],
     });

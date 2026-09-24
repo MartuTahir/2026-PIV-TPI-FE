@@ -12,6 +12,8 @@ import type { Activity, NodeType, Section } from '../../data-access/roadmap/road
 // game and their generator, and only this translates a section of nodes into the towers and chests
 // they draw. The world types still live in `educa/models.ts`; phase 5 moves them here before
 // deleting Educa.
+// TODO(gateway): the backend `available` flag is ignored here — unavailable nodes still draw.
+// Decide with the group whether worlds hide them or badge them like the teacher map does.
 
 /** Node types that are a tower (a challenge to beat); the rest are chests (material to read). */
 const TOWER_TYPES: ReadonlySet<NodeType> = new Set([

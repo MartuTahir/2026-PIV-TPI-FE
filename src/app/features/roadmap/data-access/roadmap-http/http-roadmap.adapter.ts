@@ -31,14 +31,19 @@ import {
   toBackendSectionBody,
 } from './roadmap-mapper';
 
-/** API prefix under `environment.apiUrl` (see tech-debt D3 for the gateway alignment). */
-const ROADMAP_API_PREFIX = '/v1/roadmap';
+/**
+ * API prefix under `environment.apiUrl`. The gateway routes `/api/{name}/**`
+ * without rewriting, so roadmap lives at `/api/roadmap/**` (tech-debt D3
+ * tracks the local `/api/roadmap` proxy entry).
+ */
+const ROADMAP_API_PREFIX = '/roadmap';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
 /**
- * Error thrown by the HTTP adapter. `code` carries the backend machine-readable
- * code (e.g. `node.prerequisite-cycle` on 409); `status` the HTTP status.
+ * Error thrown by the HTTP adapter. `code` is the suffix of the problem+json
+ * `type` (e.g. `node.prerequisite-cycle`); gateway types (`access-denied`,
+ * `route-not-found`, ...) pass through untouched for the global handler.
  */
 export class RoadmapApiError extends Error {
   readonly status: number;
@@ -52,7 +57,12 @@ export class RoadmapApiError extends Error {
   }
 }
 
-function backendErrorBody(error: unknown): { code?: unknown; message?: unknown } | undefined {
+/** Prefix of every gateway problem+json `type` (see the gateway contract skill). */
+const PROBLEM_TYPE_PREFIX = 'https://tpi.utn.frc/errors/';
+
+function problemBody(
+  error: unknown,
+): { type?: unknown; title?: unknown; detail?: unknown } | undefined {
   if (error instanceof HttpErrorResponse) {
     const body: unknown = error.error;
     if (typeof body === 'object' && body !== null) {
@@ -64,14 +74,14 @@ function backendErrorBody(error: unknown): { code?: unknown; message?: unknown }
 
 function toRoadmapApiError(operation: string, error: unknown): RoadmapApiError {
   const status = error instanceof HttpErrorResponse ? error.status : 0;
-  const body = backendErrorBody(error);
-  const code = typeof body?.code === 'string' ? body.code : 'unknown';
-  const message =
-    typeof body?.message === 'string'
-      ? body.message
-      : error instanceof Error
-        ? error.message
-        : 'Unknown error';
+  const body = problemBody(error);
+  const rawType = typeof body?.type === 'string' ? body.type : '';
+  const code = rawType.startsWith(PROBLEM_TYPE_PREFIX)
+    ? rawType.slice(PROBLEM_TYPE_PREFIX.length)
+    : rawType || 'unknown';
+  const detail = typeof body?.detail === 'string' ? body.detail : undefined;
+  const title = typeof body?.title === 'string' ? body.title : undefined;
+  const message = detail ?? title ?? (error instanceof Error ? error.message : 'Unknown error');
   return new RoadmapApiError(operation, status, code, message);
 }
 
@@ -132,7 +142,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       switchMap((roadmap: Roadmap) =>
         this.postJson<ApiResponse<BackendRoadmapResponse>>(
           `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/sections`,
-          toBackendSectionBody(dto.name, roadmap.sections.length),
+          toBackendSectionBody(dto.name, roadmap.sections.length + 1),
         ),
       ),
       map((response: ApiResponse<BackendRoadmapResponse>) => {
@@ -233,7 +243,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
         }
         return this.postJson<ApiResponse<BackendRoadmapResponse>>(
           `${ROADMAP_API_PREFIX}/sections/${sectionId}/nodes`,
-          toBackendNodeBody(dto, section.activities.length),
+          toBackendNodeBody(dto, section.activities.length + 1),
         );
       }),
       map((response: ApiResponse<BackendRoadmapResponse>) => {

@@ -9,20 +9,21 @@ import { BackendRoadmapResponse } from './backend-roadmap.dto';
 import { HttpRoadmapAdapter, RoadmapApiError } from './http-roadmap.adapter';
 
 const ROADMAP: BackendRoadmapResponse = {
-  id: 'c-1',
-  name: 'Course',
+  id: 'r-1',
+  courseId: 'c-1',
+  archived: false,
   sections: [
     {
       id: 's-1',
       name: 'Unit',
-      sortOrder: 0,
+      sortOrder: 1,
       nodes: [
-        { id: 'n-1', type: 'CONTENT', name: 'Intro', sortOrder: 0, mandatory: false },
+        { id: 'n-1', type: 'CONTENT', name: 'Intro', sortOrder: 1, mandatory: false },
         {
           id: 'n-2',
           type: 'EXAM',
           name: 'Final',
-          sortOrder: 1,
+          sortOrder: 2,
           mandatory: true,
           prerequisiteMode: 'OR',
           prerequisiteNodeIds: ['n-1'],
@@ -94,24 +95,27 @@ describe('HttpRoadmapAdapter', () => {
 
   it('maps the backend roadmap to front sections and connections', () => {
     let roadmapId = '';
+    let roadmapName = '';
     let connectionId = '';
     adapter.getRoadmap('c-1').subscribe(roadmap => {
       roadmapId = roadmap.courseCohortId;
+      roadmapName = roadmap.name;
       connectionId = roadmap.connections[0]?.id ?? '';
     });
 
-    expect(httpService.lastEndpoint).toBe('/v1/roadmap/courses/c-1');
+    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1');
     expect(roadmapId).toBe('c-1');
+    expect(roadmapName).toBe('c-1');
     expect(connectionId).toBe('n-1->n-2');
   });
 
-  it('creates sections with the next sort order and a serialized body', () => {
+  it('creates sections with the next sort order starting at 1 and a serialized body', () => {
     adapter
       .addSection('c-1', { name: 'Unit 2', xpThreshold: 100 })
-      .subscribe(section => expect(section.order).toBe(1));
+      .subscribe(section => expect(section.order).toBe(2));
 
-    expect(httpService.lastEndpoint).toBe('/v1/roadmap/courses/c-1/sections');
-    expect(httpService.lastBody).toBe('{"name":"Unit 2","sortOrder":1}');
+    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/sections');
+    expect(httpService.lastBody).toBe('{"name":"Unit 2","sortOrder":2}');
     expect(httpService.lastOptions).toEqual({ headers: { 'Content-Type': 'application/json' } });
   });
 
@@ -120,17 +124,22 @@ describe('HttpRoadmapAdapter', () => {
       expect(rules).toEqual({ nodeId: 'n-2', mode: 'OR', prerequisiteNodeIds: ['n-1'] });
     });
 
-    expect(httpService.lastEndpoint).toBe('/v1/roadmap/nodes/n-2/rules');
+    expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2/rules');
     expect(httpService.lastBody).toBe('{"mode":"OR","prerequisiteNodeIds":["n-1"]}');
   });
 
-  it('maps a 409 cycle rejection to RoadmapApiError with its backend code', () => {
+  it('maps a 409 cycle rejection to RoadmapApiError reading the problem type', () => {
     httpService.patchHandler = (): Observable<never> =>
       throwError(
         () =>
           new HttpErrorResponse({
             status: 409,
-            error: { code: 'node.prerequisite-cycle', message: 'Cycle detected' },
+            error: {
+              type: 'https://tpi.utn.frc/errors/node.prerequisite-cycle',
+              title: 'Prerequisite cycle',
+              detail: 'Cycle detected',
+              status: 409,
+            },
           }),
       );
 
@@ -142,6 +151,30 @@ describe('HttpRoadmapAdapter', () => {
     expect(failure).toBeInstanceOf(RoadmapApiError);
     expect(failure?.status).toBe(409);
     expect(failure?.code).toBe('node.prerequisite-cycle');
+    expect(failure?.message).toContain('Cycle detected');
+  });
+
+  it('passes gateway types through untouched for the global handler', () => {
+    httpService.patchHandler = (): Observable<never> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            error: {
+              type: 'https://tpi.utn.frc/errors/access-denied',
+              title: 'Access denied',
+              status: 403,
+            },
+          }),
+      );
+
+    let failure: RoadmapApiError | undefined;
+    adapter.updateRules('c-1', 'n-1', 'AND', []).subscribe({
+      error: (error: RoadmapApiError) => (failure = error),
+    });
+
+    expect(failure?.status).toBe(403);
+    expect(failure?.code).toBe('access-denied');
   });
 
   it('removes connections by replacing the destination rules', () => {
@@ -150,7 +183,7 @@ describe('HttpRoadmapAdapter', () => {
       completed = true;
     });
 
-    expect(httpService.lastEndpoint).toBe('/v1/roadmap/nodes/n-2/rules');
+    expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2/rules');
     expect(httpService.lastBody).toBe('{"mode":"OR","prerequisiteNodeIds":[]}');
     expect(completed).toBe(true);
   });
