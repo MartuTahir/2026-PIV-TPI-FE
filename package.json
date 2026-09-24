@@ -6,6 +6,7 @@
     "ng": "ng",
     "start": "ng serve",
     "dev": "ng serve --port 4200 --open",
+    "dev:professor": "ng serve --port 4200 --open --proxy-config proxy.conf.professor.cjs",
     "build": "ng build",
     "build:prod": "ng build --configuration=production",
     "test": "ng test --no-watch",

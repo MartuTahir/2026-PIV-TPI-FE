@@ -6,10 +6,26 @@ import { AttemptWorkspacePageComponent } from './pages/attempt-workspace-page/at
  * Routes for the practical challenges (G05) slice, mounted by the challenges
  * hub under `/challenges/practical`.
  *
- * Opening an attempt carries the notice identifiers: the attempt id is a path
- * parameter, while the challenge and student ids arrive as query parameters.
+ * The attempt workspace carries the opening notice identifiers: the attempt id
+ * is a path parameter, while the challenge and student ids arrive as query
+ * parameters. The professor authoring routes are lazy loaded, so the authoring
+ * pages never add weight to opening an attempt.
  */
 export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
   { path: '', component: AttemptWorkspacePageComponent },
   { path: 'attempts/:intentoId', component: AttemptWorkspacePageComponent },
+  {
+    path: 'authoring',
+    loadComponent: () =>
+      import('./pages/challenge-authoring-page/challenge-authoring-page.component').then(
+        m => m.ChallengeAuthoringPageComponent,
+      ),
+  },
+  {
+    path: 'authoring/:challengeId',
+    loadComponent: () =>
+      import('./pages/challenge-content-page/challenge-content-page.component').then(
+        m => m.ChallengeContentPageComponent,
+      ),
+  },
 ];
