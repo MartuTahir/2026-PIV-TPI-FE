@@ -18,7 +18,7 @@
  * point it to a backend other than http://localhost:8086.
  *
  * A dev launcher page at `GET /dev` drives the different opening scenarios
- * (valid notice, other modalities, invalid notices, empty project, ...).
+ * (valid notice, other modalities, invalid notices, ...).
  *
  * Seeded credentials (see db.json): admin@utn.edu.ar / admin123
  *
@@ -120,10 +120,9 @@ app.post('/api/v1/auth/logout', (req, res) => {
  * opening identifiers so the frontend can open the resolution workspace.
  *
  * It accepts optional body fields to drive scenarios: `type` (challenge
- * modality), `student_id`/`studentId` (attempt owner), `title`, `statement`
- * and `empty` (creates a challenge whose repository has no files). The
- * frontend case converter sends the body in snake_case, so both spellings are
- * accepted.
+ * modality), `student_id`/`studentId` (attempt owner), `title` and `statement`.
+ * The frontend case converter sends the body in snake_case, so both spellings
+ * are accepted.
  *
  * It injects the gateway identity headers by hand (PROFESSOR for the authoring
  * call, MS for the notice), which is exactly what production does through the
@@ -131,12 +130,7 @@ app.post('/api/v1/auth/logout', (req, res) => {
  */
 app.post('/api/v1/dev/practical-attempt', async (req, res) => {
   const body = req.body ?? {};
-  const empty = Boolean(body.empty);
-  // The backend stores the challenge id in a varchar(36), so the empty
-  // scenario cannot prefix the whole UUID (that would be 42 chars). It keeps
-  // the "empty" marker the Git mock looks for, within the 36-char id limit.
-  const emptySuffix = randomUUID().replace(/-/g, '').slice(0, 30);
-  const challengeId = empty ? `empty-${emptySuffix}` : randomUUID();
+  const challengeId = randomUUID();
   const attemptId = randomUUID();
   const studentId = body.student_id ?? body.studentId ?? 'dev-student-1';
   const challenge = {

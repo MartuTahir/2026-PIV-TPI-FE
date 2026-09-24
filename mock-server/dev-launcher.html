@@ -74,7 +74,6 @@
       <h2>Abre en el IDE</h2>
       <div class="buttons">
         <button data-scenario="ready">Demo (algoritmo)</button>
-        <button data-scenario="empty-project">Proyecto vacío</button>
       </div>
     </section>
 
@@ -143,10 +142,6 @@
       const handlers = {
         ready: async () => {
           const context = await bootstrap({});
-          open(context.intentoId, context.desafioId);
-        },
-        'empty-project': async () => {
-          const context = await bootstrap({ empty: true });
           open(context.intentoId, context.desafioId);
         },
         'unsupported-modality': async () => {
