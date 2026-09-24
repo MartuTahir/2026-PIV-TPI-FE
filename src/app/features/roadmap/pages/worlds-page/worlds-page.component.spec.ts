@@ -37,9 +37,14 @@ describe('WorldsComponent (island map)', () => {
   });
   afterEach(() => localStorage.clear());
 
+  // Course id in the simulated route; a test can change it before the page is created.
+  let routeCourseId = COURSE_SEED_ID;
+
   async function create(
     modeInitial?: '3d' | '2.5d',
+    beforeCreate: () => void = () => undefined,
   ): Promise<ComponentFixture<WorldsPageComponent>> {
+    routeCourseId = COURSE_SEED_ID;
     if (modeInitial) {
       localStorage.setItem('educa_islands_mode', modeInitial);
     }
@@ -53,12 +58,15 @@ describe('WorldsComponent (island map)', () => {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
-              paramMap: { get: (k: string): string | null => (k === 'id' ? COURSE_SEED_ID : null) },
+              paramMap: {
+                get: (k: string): string | null => (k === 'id' ? routeCourseId : null),
+              },
             },
           },
         },
       ],
     }).compileComponents();
+    beforeCreate();
     const fixture = TestBed.createComponent(WorldsPageComponent);
     fixture.detectChanges();
     return fixture;
@@ -66,17 +74,34 @@ describe('WorldsComponent (island map)', () => {
 
   it('draws one island per section of the seed course on the 2.5D Nautical Chart', async () => {
     const fixture = await create('2.5d');
+    const comp = fixture.componentInstance as unknown as WorldsInternals;
     const islands = fixture.debugElement.queryAll(By.css('svg g[role="option"]'));
-    expect(islands.length).toBe(4);
+    expect(islands.length).toBeGreaterThan(0);
+    expect(islands.length).toBe(comp.store.sections().length);
+  });
+
+  it('draws the islands of a course created in the node model (not in Educa)', async () => {
+    const fixture = await create('2.5d', () => {
+      const port = TestBed.inject(RoadmapDataPort);
+      port.createCourse('Álgebra').subscribe(c => (routeCourseId = c.courseCohortId));
+      port.addSection(routeCourseId, { name: 'Matrices', xpThreshold: 0 }).subscribe();
+      port.addSection(routeCourseId, { name: 'Vectores', xpThreshold: 0 }).subscribe();
+    });
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).not.toContain('Archipiélago no encontrado');
+    expect(text).toContain('Álgebra');
+    expect(fixture.debugElement.queryAll(By.css('svg g[role="option"]'))).toHaveLength(2);
   });
 
   it('clicking an island shows its floating arcade card', async () => {
     const fixture = await create('2.5d');
+    const comp = fixture.componentInstance as unknown as WorldsInternals;
     const islands = fixture.debugElement.queryAll(By.css('svg g[role="option"]'));
     (islands[1].nativeElement as HTMLElement).dispatchEvent(new MouseEvent('click'));
     fixture.detectChanges();
     const card = fixture.nativeElement as HTMLElement;
-    expect(card.textContent).toContain('Estructuras de Control');
+    expect(card.textContent).toContain(comp.store.sections()[1].name);
     expect(card.textContent).toContain('ENTRAR A LA ISLA');
     expect(card.textContent).toContain('ZARPAR');
   });
@@ -115,16 +140,16 @@ describe('WorldsComponent (island map)', () => {
   it('in 3D mode it shows the floating card when hovering over an island', async () => {
     const fixture = await create('3d');
     const comp = fixture.componentInstance as unknown as WorldsInternals;
-    const sectionSeed = comp.store.current()?.sections[0];
+    const sectionSeed = comp.store.sections()[0];
     expect(sectionSeed).toBeTruthy();
 
-    comp.hoveredId.set(sectionSeed!.id);
+    comp.hoveredId.set(sectionSeed.id);
     comp.hoverPos.set({ x: 300, y: 300 });
     fixture.detectChanges();
 
     const tooltip = (fixture.nativeElement as HTMLElement).querySelector('.hover-card');
     expect(tooltip).toBeTruthy();
-    expect(tooltip?.textContent).toContain(sectionSeed!.title);
+    expect(tooltip?.textContent).toContain(sectionSeed.name);
     expect(tooltip?.textContent).toContain('torres');
     expect(tooltip?.textContent).toContain('Clic para navegar y atracar');
   });

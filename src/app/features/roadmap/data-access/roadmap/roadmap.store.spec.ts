@@ -37,6 +37,43 @@ describe('RoadmapStore', () => {
     expect(store.sections().length).toBeGreaterThan(0);
   });
 
+  it('loadCourses() lists the courses with the real size of their roadmap', async () => {
+    await firstValueFrom(port.addSection(OTHER_COURSE, { name: 'Intro', xpThreshold: 0 }));
+
+    store.loadCourses();
+
+    const seed = store.courses().find(c => c.courseCohortId === COURSE_SEED_ID);
+    const other = store.courses().find(c => c.courseCohortId === OTHER_COURSE);
+    expect(seed?.sections).toBe(store.sections().length);
+    expect(seed?.nodes).toBe(store.sections().reduce((n, s) => n + s.activities.length, 0));
+    expect(other).toMatchObject({ sections: 1, nodes: 0 });
+  });
+
+  it('createCourse() creates the course, reloads the list and returns it', () => {
+    let created = '';
+
+    store.createCourse('Álgebra', course => (created = course.courseCohortId));
+
+    expect(created).not.toBe('');
+    expect(store.courses().find(c => c.courseCohortId === created)).toMatchObject({
+      name: 'Álgebra',
+      sections: 0,
+      nodes: 0,
+    });
+  });
+
+  it('removeCourse() removes it from the list, but never the seed course', () => {
+    let created = '';
+    store.createCourse('Álgebra', course => (created = course.courseCohortId));
+
+    store.removeCourse(created);
+    store.removeCourse(COURSE_SEED_ID);
+
+    const ids = store.courses().map(c => c.courseCohortId);
+    expect(ids).not.toContain(created);
+    expect(ids).toContain(COURSE_SEED_ID);
+  });
+
   it('open() switches the roadmap and the later mutations target that course', async () => {
     await firstValueFrom(port.addSection(OTHER_COURSE, { name: 'Intro', xpThreshold: 0 }));
 

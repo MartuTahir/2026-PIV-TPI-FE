@@ -4,13 +4,18 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { Activity, NodeType, Section } from '../../data-access/roadmap/roadmap.models';
 import type { Biome as EducaBiome } from '../../data-access/educa/models';
-import type { Biome as RoadmapBiome } from '../../data-access/roadmap/biomes';
 import { VisitService } from '../../data-access/educa/visit.service';
 import {
   EntityEditorDialogComponent,
   type EditorKind,
   type EditorResult,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
+import {
+  editedNodeFromEditor,
+  newNodeFromEditor,
+  toEducaBiome,
+  toRoadmapBiome,
+} from '../../ui/entity-editor-dialog/editor-mappers';
 import { ENTITY_KIND_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import { RoleSwitchComponent } from '../../ui/role-switch/role-switch.component';
 import {
@@ -81,21 +86,6 @@ function nodeRadius(type: NodeType): number {
   if (type === 'theory') return 15;
   if (type === 'boss') return 22;
   return 18;
-}
-
-/** Roadmap biomes (3D asset folders) predate the editor palette — map for the dialog only. */
-function toEducaBiome(biome: RoadmapBiome | undefined): EducaBiome {
-  if (biome === 'Desert') return 'desert';
-  if (biome === 'Snow') return 'snow';
-  return 'meadow';
-}
-
-/** Dialog palette back to roadmap biomes. */
-function toRoadmapBiome(biome: EducaBiome): RoadmapBiome {
-  if (biome === 'desert') return 'Desert';
-  if (biome === 'snow') return 'Snow';
-  if (biome === 'lava') return 'Nether';
-  return 'Forest';
 }
 
 /** Text for a rejected rules save: 403 has its own message, the rest carries the server's. */
@@ -834,23 +824,11 @@ export class CourseMapPageComponent {
           },
         );
       } else if (d.kind === 'node' && d.sectionId) {
-        const nodeType = r.nodeType ?? 'theory';
-        this.store.addActivity(
-          d.sectionId,
-          {
-            name: r.title.trim(),
-            type: nodeType,
-            isMandatory: true,
-            allowedRetries: 1,
-            description: r.description,
-            resourceUrl: nodeType === 'theory' ? r.url : undefined,
-          },
-          () => {
-            const activities = this.store.sectionById(d.sectionId ?? '')?.activities ?? [];
-            const a = activities[activities.length - 1];
-            if (a) this.selId.set(a.id);
-          },
-        );
+        this.store.addActivity(d.sectionId, newNodeFromEditor(r), () => {
+          const activities = this.store.sectionById(d.sectionId ?? '')?.activities ?? [];
+          const a = activities[activities.length - 1];
+          if (a) this.selId.set(a.id);
+        });
       }
     } else {
       if (d.kind === 'section' && d.sectionId) {
@@ -872,21 +850,8 @@ export class CourseMapPageComponent {
           .sectionById(d.sectionId)
           ?.activities.find(x => x.id === d.nodeId);
         if (!current) return;
-        const nodeType = r.nodeType ?? current.type;
-        this.store.editActivity(
-          d.sectionId,
-          d.nodeId,
-          {
-            name: r.title.trim() || current.name,
-            type: nodeType,
-            isMandatory: current.isMandatory,
-            allowedRetries: current.allowedRetries,
-            description: r.description,
-            difficulty: current.difficulty,
-            resourceUrl: nodeType === 'theory' ? r.url : undefined,
-            resourceType: current.resourceType,
-          },
-          () => this.dlg.set(null),
+        this.store.editActivity(d.sectionId, d.nodeId, editedNodeFromEditor(r, current), () =>
+          this.dlg.set(null),
         );
         return;
       }

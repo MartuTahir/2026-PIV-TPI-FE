@@ -1,10 +1,15 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { StoreService } from '../../data-access/educa/store.service';
+import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoleSwitchComponent } from '../../ui/role-switch/role-switch.component';
 
 import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
 
+/**
+ * Teacher home (phase 4a of the move to nodes): the courses with the size of their roadmap, from
+ * the `RoadmapStore`. Links pass the `courseCohortId`. Creating and removing courses only works
+ * with the mock: in production the courses come from Courses (Topic 02).
+ */
 @Component({
   selector: 'app-teacher-home-page',
   standalone: true,
@@ -24,9 +29,7 @@ import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
 
       <!-- Main title -->
       <h1 class="rm-heading title-font">🎮 Educa — constructor de asignaturas</h1>
-      <p class="rm-lead">
-        Crea una asignatura y constrúyela por niveles, unidades, módulos y anexos.
-      </p>
+      <p class="rm-lead">Crea una asignatura y constrúyela por unidades y nodos.</p>
 
       <!-- Quick subject creation form -->
       <div class="rm-section">
@@ -35,19 +38,11 @@ import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
             <input
               #n
               placeholder="Nombre (p. ej. Programación 1º)"
+              aria-label="Nombre de la nueva asignatura"
               class="create-input"
-              (keydown.enter)="create(n.value, d.value); n.value = ''; d.value = ''"
+              (keydown.enter)="create(n.value); n.value = ''"
             />
-            <input
-              #d
-              placeholder="Descripción (opcional)"
-              class="create-input"
-              (keydown.enter)="create(n.value, d.value); n.value = ''; d.value = ''"
-            />
-            <generic-button
-              size="sm"
-              (click)="create(n.value, d.value); n.value = ''; d.value = ''"
-            >
+            <generic-button size="sm" (click)="create(n.value); n.value = ''">
               + Nueva
             </generic-button>
           </div>
@@ -56,26 +51,30 @@ import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
 
       <!-- Subject list -->
       <div class="rm-list">
-        @for (a of items(); track a.id) {
+        @for (a of store.courses(); track a.courseCohortId) {
           <generic-card>
             <div class="subject-row">
               <div class="subject-info">
-                <a [routerLink]="['/roadmap/teacher/build', a.id]" class="subject-name">
+                <a [routerLink]="['/roadmap/teacher/build', a.courseCohortId]" class="subject-name">
                   {{ a.name }}
                 </a>
                 <p class="subject-desc">
-                  {{ a.description || 'Sin descripción' }} · {{ a.sections.length }} unidades
+                  {{ a.sections }} {{ a.sections === 1 ? 'unidad' : 'unidades' }} · {{ a.nodes }}
+                  {{ a.nodes === 1 ? 'nodo' : 'nodos' }}
                 </p>
               </div>
 
               <div class="rm-bar-actions">
-                <generic-button size="sm" [routerLink]="['/roadmap/teacher/build', a.id]">
+                <generic-button
+                  size="sm"
+                  [routerLink]="['/roadmap/teacher/build', a.courseCohortId]"
+                >
                   🧩 Editar Curso
                 </generic-button>
                 <generic-button
                   size="sm"
                   variant="green"
-                  [routerLink]="['/roadmap/teacher/map', a.id]"
+                  [routerLink]="['/roadmap/teacher/map', a.courseCohortId]"
                 >
                   🗺️ Mapa
                 </generic-button>
@@ -83,7 +82,7 @@ import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
                   size="sm"
                   variant="magenta"
                   aria-label="Eliminar {{ a.name }}"
-                  (click)="del(a.id)"
+                  (click)="store.removeCourse(a.courseCohortId)"
                 >
                   Eliminar
                 </generic-button>
@@ -151,19 +150,17 @@ import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
   `,
 })
 export class TeacherHomePageComponent {
-  private store = inject(StoreService);
-  private router = inject(Router);
-  readonly items = signal(this.store.listAll());
+  readonly store = inject(RoadmapStore);
+  private readonly router = inject(Router);
 
-  create(name: string, description: string): void {
-    if (!name.trim()) return;
-    const a = this.store.create(name, description);
-    this.items.set(this.store.listAll());
-    void this.router.navigate(['/roadmap/teacher/build', a.id]);
+  constructor() {
+    this.store.loadCourses();
   }
 
-  del(id: string): void {
-    this.store.delete(id);
-    this.items.set(this.store.listAll());
+  create(name: string): void {
+    if (!name.trim()) return;
+    this.store.createCourse(name, course => {
+      void this.router.navigate(['/roadmap/teacher/build', course.courseCohortId]);
+    });
   }
 }

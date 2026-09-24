@@ -1,7 +1,10 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { catchError, forkJoin, map, of, switchMap, type Observable } from 'rxjs';
 import { RoadmapDataPort } from './roadmap-data.port';
 import {
+  CourseOverview,
+  CourseSummary,
   NewActivity,
   NewSection,
   PrerequisiteMode,
@@ -39,6 +42,9 @@ export class RoadmapStore {
   readonly sections = computed(() => this._roadmap()?.sections ?? []);
   readonly connections = computed(() => this._roadmap()?.connections ?? []);
   readonly progress = toSignal(this.port.getProgress('stu-01', COURSE_SEED_ID));
+  // Courses with the size of their roadmap (teacher home, student's "my courses").
+  private readonly _courses = signal<CourseOverview[]>([]);
+  readonly courses = this._courses.asReadonly();
 
   constructor() {
     this.reload();
@@ -264,6 +270,59 @@ export class RoadmapStore {
         onError(err);
       },
     });
+  }
+
+  /**
+   * Loads the courses with the size of their roadmap. A course whose roadmap cannot be read is
+   * still listed, with 0 sections, instead of hiding it.
+   */
+  loadCourses(): void {
+    this.port
+      .listCourses()
+      .pipe(
+        switchMap(courses =>
+          courses.length === 0 ? of([]) : forkJoin(courses.map(course => this.overviewOf(course))),
+        ),
+      )
+      .subscribe({
+        next: courses => this._courses.set(courses),
+        error: err => this.feedback.error(this.message(err, 'No se pudieron cargar los cursos')),
+      });
+  }
+
+  /** Creates a course (mock only, see `RoadmapDataPort.createCourse`) and reloads the list. */
+  createCourse(name: string, onOk: (course: CourseSummary) => void = noop): void {
+    this.port.createCourse(name).subscribe({
+      next: course => {
+        this.loadCourses();
+        this.feedback.ok('Curso creado ✓');
+        onOk(course);
+      },
+      error: err => this.feedback.error(this.message(err, 'No se pudo crear el curso')),
+    });
+  }
+
+  /** Removes a course (mock only, see `RoadmapDataPort.removeCourse`) and reloads the list. */
+  removeCourse(courseCohortId: string): void {
+    this.port.removeCourse(courseCohortId).subscribe({
+      next: () => {
+        this.loadCourses();
+        this.feedback.ok('Curso eliminado ✓');
+      },
+      error: err => this.feedback.error(this.message(err, 'No se pudo eliminar el curso')),
+    });
+  }
+
+  private overviewOf(course: CourseSummary): Observable<CourseOverview> {
+    return this.port.getRoadmap(course.courseCohortId).pipe(
+      map(roadmap => ({
+        ...course,
+        sections: roadmap.sections.length,
+        nodes: roadmap.sections.reduce((n, s) => n + s.activities.length, 0),
+        firstBiome: roadmap.sections[0]?.biome,
+      })),
+      catchError(() => of({ ...course, sections: 0, nodes: 0 })),
+    );
   }
 
   private message(err: unknown, fallback: string): string {
