@@ -7,6 +7,11 @@ import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+/** Lets the page finish finding its section, which waits for the data port. */
+async function settle(): Promise<void> {
+  await new Promise(resolve => setTimeout(resolve, 0));
+}
+
 describe('PlayComponent', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -33,7 +38,7 @@ describe('PlayComponent', () => {
             snapshot: {
               paramMap: {
                 get: (key: string): string | null =>
-                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
               },
             },
           },
@@ -49,6 +54,7 @@ describe('PlayComponent', () => {
 
     const fixture = TestBed.createComponent(HexWorldPageComponent);
     fixture.detectChanges();
+    await settle();
 
     const comp = fixture.componentInstance;
     expect(comp.missing()).toBe(false);
@@ -56,7 +62,7 @@ describe('PlayComponent', () => {
     expect(mockWorld3d.init).toHaveBeenCalled();
   });
 
-  it('resolves section by numeric index (u1) if the id is not an exact id', async () => {
+  it('resolves section by numeric index if the id is not an exact id', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
       applyTheme: vi.fn(),
@@ -76,7 +82,7 @@ describe('PlayComponent', () => {
             snapshot: {
               paramMap: {
                 get: (key: string): string | null =>
-                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u2' : null,
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'unidad-2' : null,
               },
             },
           },
@@ -92,10 +98,63 @@ describe('PlayComponent', () => {
 
     const fixture = TestBed.createComponent(HexWorldPageComponent);
     fixture.detectChanges();
+    await settle();
 
     const comp = fixture.componentInstance;
     expect(comp.missing()).toBe(false);
-    expect(comp.title()).toContain('Control');
+    expect(comp.title()).toMatch(/control/i);
+    expect(mockWorld3d.init).toHaveBeenCalled();
+  });
+
+  it('plays a section of a course created in the node model (not in Educa)', async () => {
+    const mockWorld3d = {
+      init: vi.fn().mockResolvedValue(undefined),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+    };
+    let courseId = '';
+    let sectionId = '';
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? courseId : key === 'sectionId' ? sectionId : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: {
+          providers: [{ provide: World3dService, useValue: mockWorld3d }],
+        },
+      })
+      .compileComponents();
+    const port = TestBed.inject(RoadmapDataPort);
+    port.createCourse('Álgebra').subscribe(c => (courseId = c.courseCohortId));
+    port
+      .addSection(courseId, { name: 'Matrices', xpThreshold: 0 })
+      .subscribe(s => (sectionId = s.id));
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    await settle();
+
+    const comp = fixture.componentInstance;
+    expect(comp.missing()).toBe(false);
+    expect(comp.title()).toBe('Matrices');
+    expect(comp.aid()).toBe(courseId);
     expect(mockWorld3d.init).toHaveBeenCalled();
   });
 

@@ -11,12 +11,15 @@ import {
   viewChild,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Subscription } from 'rxjs';
-import { StoreService } from '../../data-access/educa/store.service';
+import { Subscription, firstValueFrom } from 'rxjs';
+import type { Section as WorldSection } from '../../data-access/educa/models';
 import { SyncChannelService } from '../../data-access/educa/sync-channel.service';
 import { VisitService } from '../../data-access/educa/visit.service';
+import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
+import type { Roadmap } from '../../data-access/roadmap/roadmap.models';
+import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
-import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
+import { worldSectionOf } from '../../domain/world-gen/from-nodes';
 import {
   ATTACHMENT_EMOJI,
   genSectionWorld,
@@ -516,7 +519,8 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
   `,
 })
 export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
-  private store = inject(StoreService);
+  private store = inject(RoadmapStore);
+  private port = inject(RoadmapDataPort);
   private visits = inject(VisitService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -630,59 +634,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       sectionId = id;
       id = '';
     }
-    if (!id) {
-      const all = this.store.listAll();
-      const found = all.find(c => c.sections.some(u => u.id === sectionId));
-      id = found ? found.id : (this.store.current()?.id ?? COURSE_SEED_ID);
-    }
-    this.aid.set(id);
-    this.store.open(id);
-    let u = this.store.current()?.sections.find(x => x.id === sectionId);
-    if (!u) {
-      for (const course of this.store.listAll()) {
-        const foundU = course.sections.find(x => x.id === sectionId);
-        if (foundU) {
-          id = course.id;
-          this.aid.set(id);
-          this.store.open(id);
-          u = foundU;
-          break;
-        }
-      }
-    }
-    if (!u) {
-      const currentUnits = this.store.current()?.sections ?? [];
-      const num = parseInt(sectionId.replace(/\D/g, ''), 10);
-      if (!isNaN(num) && num >= 1 && num <= currentUnits.length) {
-        u = currentUnits[num - 1];
-      } else {
-        u =
-          currentUnits.find(x => x.id.startsWith(sectionId) || sectionId.startsWith(x.id)) ??
-          currentUnits[0];
-      }
-    }
-    if (!u) {
-      const all = this.store.listAll();
-      const fallbackCourse = all[0];
-      if (fallbackCourse && fallbackCourse.sections.length > 0) {
-        id = fallbackCourse.id;
-        this.aid.set(id);
-        this.store.open(id);
-        const num = parseInt(sectionId.replace(/\D/g, ''), 10);
-        if (!isNaN(num) && num >= 1 && num <= fallbackCourse.sections.length) {
-          u = fallbackCourse.sections[num - 1];
-        } else {
-          u =
-            fallbackCourse.sections.find(
-              x => x.id.startsWith(sectionId) || sectionId.startsWith(x.id),
-            ) ?? fallbackCourse.sections[0];
-        }
-      }
-    }
-    if (!u) {
+    const found = await this.findSection(id, sectionId);
+    if (!found) {
       this.missing.set(true);
       return;
     }
+    id = found.courseCohortId;
+    const u = found.section;
+    this.aid.set(id);
+    this.store.open(id);
     this.activeUnitId.set(u.id);
     this.title.set(u.title);
     this.layout = genSectionWorld(u, id);
@@ -931,15 +891,52 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   private handleCourseUpdated(): void {
     this.store.open(this.aid());
-    const u = this.store.current()?.sections.find(x => x.id === this.activeUnitId());
+    const u = this.store.sectionById(this.activeUnitId());
     if (!u) {
       this.handleDeletedSection();
       return;
     }
-    if (this.title() !== u.title) {
-      this.title.set(u.title);
-      this.showToast(`📝 Unidad actualizada: ${u.title}`);
+    if (this.title() !== u.name) {
+      this.title.set(u.name);
+      this.showToast(`📝 Unidad actualizada: ${u.name}`);
     }
+  }
+
+  /**
+   * Finds the section to play (phase 4b: in the node model) and translates it to towers and
+   * chests. Same fallbacks as before the move: the section in the given course, then in any
+   * course; else, in the given course (or the first one), by number ("u2") or by id prefix, or
+   * its first section.
+   */
+  private async findSection(
+    courseCohortId: string,
+    sectionId: string,
+  ): Promise<{ courseCohortId: string; section: WorldSection } | null> {
+    const courses = await firstValueFrom(this.port.listCourses()).catch(() => []);
+    const ids = [
+      ...(courseCohortId ? [courseCohortId] : []),
+      ...courses.map(c => c.courseCohortId).filter(c => c !== courseCohortId),
+    ];
+    const roadmaps: Roadmap[] = [];
+    for (const id of ids) {
+      const roadmap = await firstValueFrom(this.port.getRoadmap(id)).catch(() => null);
+      if (roadmap) roadmaps.push(roadmap);
+    }
+    const exact = roadmaps.find(r => r.sections.some(s => s.id === sectionId));
+    if (exact) {
+      const section = exact.sections.find(s => s.id === sectionId)!;
+      return { courseCohortId: exact.courseCohortId, section: worldSectionOf(section) };
+    }
+    const fallback = roadmaps.find(r => r.sections.length > 0);
+    if (!fallback) return null;
+    const num = parseInt(sectionId.replace(/\D/g, ''), 10);
+    const sections = fallback.sections;
+    const section =
+      !isNaN(num) && num >= 1 && num <= sections.length
+        ? sections[num - 1]
+        : (sections.find(x => x.id.startsWith(sectionId) || sectionId.startsWith(x.id)) ??
+          sections[0]);
+    return { courseCohortId: fallback.courseCohortId, section: worldSectionOf(section) };
   }
 
   ngOnDestroy(): void {
