@@ -71,6 +71,7 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     positionY: 0,
     prerequisiteMode: node.prerequisiteMode ?? 'AND',
     lifeRecovery: node.lifeRecovery,
+    available: node.available ?? true,
   };
 }
 
@@ -88,7 +89,8 @@ export function backendSectionToSection(section: BackendSectionResponse): Sectio
 /**
  * Backend roadmap -> front roadmap. Connections are rebuilt from each node's
  * `prerequisiteNodeIds`; while the backend omits them (D1) the graph arrives
- * without edges.
+ * without edges. The backend carries no display name (tech-debt D11: the
+ * course name comes from Courses, Tema 02), so the course id stands in.
  */
 export function backendRoadmapToRoadmap(
   courseCohortId: string,
@@ -107,7 +109,7 @@ export function backendRoadmapToRoadmap(
       }
     }
   }
-  return { courseCohortId, name: dto.name, sections, connections };
+  return { courseCohortId, name: dto.courseId, sections, connections };
 }
 
 /** Front section draft -> backend create/update body. */
