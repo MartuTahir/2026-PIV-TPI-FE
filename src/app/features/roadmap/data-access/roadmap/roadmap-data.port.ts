@@ -3,8 +3,11 @@ import {
   Activity,
   Student,
   Connection,
+  CourseSummary,
   NewActivity,
   NewSection,
+  NodeRules,
+  PrerequisiteMode,
   Progress,
   Roadmap,
   Section,
@@ -75,6 +78,21 @@ export abstract class RoadmapDataPort {
     nodeDestinationId: string,
   ): Observable<Connection>;
   abstract removeConnection(courseCohortId: string, connectionId: string): Observable<void>;
+
+  /**
+   * Replaces the unlock rules of a node (HU-13) — mirrors PATCH /nodes/{nodeId}/rules: saves the
+   * mode and leaves exactly `prerequisiteNodeIds` as the node's prerequisites. Fails with 400 if a
+   * prerequisite is not in the same roadmap and with 409 if it would close a cycle.
+   */
+  abstract updateRules(
+    courseCohortId: string,
+    nodeId: string,
+    mode: PrerequisiteMode,
+    prerequisiteNodeIds: string[],
+  ): Observable<NodeRules>;
+
+  /** Course-cohorts that have a roadmap. In production they come from Courses (Topic 02). */
+  abstract listCourses(): Observable<CourseSummary[]>;
 
   abstract getProgress(studentId: string, courseCohortId: string): Observable<Progress>;
   abstract registerProgress(
