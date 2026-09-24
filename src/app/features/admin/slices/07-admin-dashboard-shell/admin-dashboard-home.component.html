@@ -1,0 +1,83 @@
+<section class="admin-dashboard-shell">
+  <!-- Header de Bienvenida y Estado -->
+  <header class="dashboard-header">
+    <div class="header-main">
+      <div class="header-badge-row">
+        <generic-badge tone="cyan">Tema 12</generic-badge>
+        <generic-badge tone="gold">Backoffice Console</generic-badge>
+      </div>
+      <h1 class="dashboard-title">Panel de Control & Gobernanza</h1>
+      <p class="dashboard-subtitle">
+        Administración centralizada de parámetros globales, auditoría de plataforma y monitoreo de eventos.
+      </p>
+    </div>
+  </header>
+
+  <!-- Feedback de Error (FE-5a) -->
+  @if (errorMessage()) {
+    <div class="feedback-alert">
+      <generic-callout tone="red" title="Error de Operación">
+        {{ errorMessage() }}
+        <div class="alert-actions">
+          <generic-button variant="ghost" size="sm" (click)="retry()">Reintentar</generic-button>
+        </div>
+      </generic-callout>
+    </div>
+  }
+
+  <!-- Feedback de Carga (FE-5a) -->
+  @if (loading()) {
+    <div class="loading-state">
+      <generic-spinner size="lg" label="Actualizando métricas del Backoffice..."></generic-spinner>
+    </div>
+  } @else {
+    <!-- Bento Grid de KPIs -->
+    <div class="bento-kpi-grid">
+      @for (kpi of kpis(); track kpi.id) {
+        <generic-card [tone]="kpi.tone" padding="md">
+          <div class="kpi-card-content">
+            <div class="kpi-header">
+              <span class="kpi-title">{{ kpi.title }}</span>
+              <generic-icon [name]="$any(kpi.icon)"></generic-icon>
+            </div>
+            <div class="kpi-value">{{ kpi.value }}</div>
+            @if (kpi.changeLabel) {
+              <div class="kpi-sub">{{ kpi.changeLabel }}</div>
+            }
+          </div>
+        </generic-card>
+      }
+    </div>
+
+    <!-- Herramientas de Exportación en 1 clic (Slice 7) -->
+    <div class="export-section">
+      <app-export-tools [loading]="loading()"></app-export-tools>
+    </div>
+
+    <!-- Bento Grid de Módulos y Navegación Rápida -->
+    <div class="modules-section">
+      <h2 class="section-title">Módulos del Sistema</h2>
+      <div class="modules-grid">
+        @for (card of navCards(); track card.route) {
+          <generic-card [tone]="card.tone" padding="md" class="module-card">
+            <div class="module-card-body">
+              <div class="module-card-header">
+                <div class="module-icon-badge">
+                  <generic-icon [name]="$any(card.icon)"></generic-icon>
+                  <generic-badge [tone]="card.tone">{{ card.badgeText }}</generic-badge>
+                </div>
+                <h3 class="module-title">{{ card.title }}</h3>
+              </div>
+              <p class="module-description">{{ card.description }}</p>
+              <div class="module-footer">
+                <generic-button [variant]="$any(card.tone)" size="sm" [routerLink]="card.route">
+                  Acceder al Módulo →
+                </generic-button>
+              </div>
+            </div>
+          </generic-card>
+        }
+      </div>
+    </div>
+  }
+</section>
