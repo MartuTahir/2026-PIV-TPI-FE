@@ -1,5 +1,5 @@
-import type { Biome, AttachmentType, Section } from '../../data-access/educa/models';
-export type { Biome } from '../../data-access/educa/models';
+import type { Biome, AttachmentType, Section } from './world-types';
+export type { Biome } from './world-types';
 
 // ponytail: absent = meadow (old worlds not yet migrated)
 export function biomeOf(u: Pick<Section, 'biome'>): Biome {

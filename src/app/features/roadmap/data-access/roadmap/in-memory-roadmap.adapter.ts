@@ -16,9 +16,8 @@ import {
 } from './roadmap.models';
 import { COURSE_SEED_ID, studentsSeed, seedProgress, roadmapSeed } from '../mocks/seed';
 
-// The seed course keeps this exact key: the Educa editor (`educa/store.service.ts`) writes the
-// roadmap straight into it, so changing it would break that sync. Any other course is stored
-// under `${LS_KEY}:${courseCohortId}`.
+// Storage keys frozen (phase 5): the seed course keeps this exact key, and any
+// other course is stored under `${LS_KEY}:${courseCohortId}`.
 const LS_KEY = 'roadmap-mock-v3';
 const PROGRESS_LS_KEY = 'progress-mock-v3';
 
@@ -75,7 +74,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   private readonly students: Student[] = studentsSeed();
 
   getRoadmap(courseCohortId: string): Observable<Roadmap> {
-    // Always re-read: the Educa editor may have rewritten the seed course in localStorage.
+    // Always re-read: another tab may have rewritten the course in localStorage.
     const roadmap = this.load(courseCohortId);
     if (roadmap?.courseCohortId !== courseCohortId) {
       return throwError(() => new Error(`No hay roadmap mock para ${courseCohortId}`));

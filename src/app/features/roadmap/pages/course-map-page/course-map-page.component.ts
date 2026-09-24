@@ -3,8 +3,8 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { Activity, NodeType, Section } from '../../data-access/roadmap/roadmap.models';
-import type { Biome as EducaBiome } from '../../data-access/educa/models';
-import { VisitService } from '../../data-access/educa/visit.service';
+import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
+import { VisitService } from '../../data-access/roadmap/visit.service';
 import {
   EntityEditorDialogComponent,
   type EditorKind,
@@ -13,7 +13,7 @@ import {
 import {
   editedNodeFromEditor,
   newNodeFromEditor,
-  toEducaBiome,
+  toEditorBiome,
   toRoadmapBiome,
 } from '../../ui/entity-editor-dialog/editor-mappers';
 import { ENTITY_KIND_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
@@ -56,7 +56,7 @@ interface Dlg {
   heading: string;
   title: string;
   description: string;
-  biome: EducaBiome;
+  biome: EditorBiome;
   nodeType: NodeType;
   url: string;
 }
@@ -787,7 +787,7 @@ export class CourseMapPageComponent {
         heading: 'Editar unidad',
         title: u.name,
         description: '',
-        biome: toEducaBiome(u.biome),
+        biome: toEditorBiome(u.biome),
         nodeType: 'theory',
         url: '',
       });

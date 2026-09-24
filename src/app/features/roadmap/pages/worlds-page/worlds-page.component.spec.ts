@@ -9,7 +9,7 @@ import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { Archipelago3dService } from '../../engine/archipelago-3d.service';
-import { SyncChannelService } from '../../data-access/educa/sync-channel.service';
+import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 
 /** Members the component keeps `protected`, seen from the test. */
 interface WorldsInternals {
@@ -80,7 +80,7 @@ describe('WorldsComponent (island map)', () => {
     expect(islands.length).toBe(comp.store.sections().length);
   });
 
-  it('draws the islands of a course created in the node model (not in Educa)', async () => {
+  it('draws the islands of a course created in the node model (not in the legacy model)', async () => {
     const fixture = await create('2.5d', () => {
       const port = TestBed.inject(RoadmapDataPort);
       port.createCourse('Álgebra').subscribe(c => (routeCourseId = c.courseCohortId));

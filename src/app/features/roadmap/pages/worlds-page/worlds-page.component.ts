@@ -12,9 +12,9 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
-import { SyncChannelService } from '../../data-access/educa/sync-channel.service';
-import type { Biome, Section } from '../../data-access/educa/models';
-import { VisitService } from '../../data-access/educa/visit.service';
+import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
+import type { Biome, Section } from '../../domain/world-gen/world-types';
+import { VisitService } from '../../data-access/roadmap/visit.service';
 import { worldSectionOf } from '../../domain/world-gen/from-nodes';
 import { genIslandsLayout } from '../../domain/world-gen/world-gen';
 import { AvatarPanelComponent } from '../../ui/avatar-panel/avatar-panel.component';

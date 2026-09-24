@@ -12,9 +12,9 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription, firstValueFrom } from 'rxjs';
-import type { Section as WorldSection } from '../../data-access/educa/models';
-import { SyncChannelService } from '../../data-access/educa/sync-channel.service';
-import { VisitService } from '../../data-access/educa/visit.service';
+import type { Section as WorldSection } from '../../domain/world-gen/world-types';
+import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
+import { VisitService } from '../../data-access/roadmap/visit.service';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import type { Roadmap } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';

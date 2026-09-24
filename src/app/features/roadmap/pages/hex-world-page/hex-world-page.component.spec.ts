@@ -106,7 +106,7 @@ describe('PlayComponent', () => {
     expect(mockWorld3d.init).toHaveBeenCalled();
   });
 
-  it('plays a section of a course created in the node model (not in Educa)', async () => {
+  it('plays a section of a course created in the node model (not in the legacy model)', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
       applyTheme: vi.fn(),

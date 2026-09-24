@@ -14,7 +14,7 @@ import {
 } from './roadmap.models';
 import { COURSE_SEED_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
-import { SyncChannelService } from '../educa/sync-channel.service';
+import { SyncChannelService } from './sync-channel.service';
 
 /**
  * Graph state shared between the editor (PROFESOR) and the map (ALUMNO): when adding

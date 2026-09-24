@@ -4,14 +4,13 @@ import type {
   Biome as WorldBiome,
   Module,
   Section as WorldSection,
-} from '../../data-access/educa/models';
+} from './world-types';
 import type { Biome } from '../../data-access/roadmap/biomes';
 import type { Activity, NodeType, Section } from '../../data-access/roadmap/roadmap.models';
 
 // Phase 4b of the move to nodes: the student worlds (archipelago and hexagonal world) keep their
 // game and their generator, and only this translates a section of nodes into the towers and chests
-// they draw. The world types still live in `educa/models.ts`; phase 5 moves them here before
-// deleting Educa.
+// they draw. The world types live in `world-types.ts` next to it.
 
 /** Node types that are a tower (a challenge to beat); the rest are chests (material to read). */
 const TOWER_TYPES: ReadonlySet<NodeType> = new Set([

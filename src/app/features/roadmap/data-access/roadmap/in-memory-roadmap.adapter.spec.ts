@@ -62,7 +62,7 @@ describe('InMemoryRoadmapAdapter', () => {
       expect(again.sections).toHaveLength(seed.sections.length);
     });
 
-    it('keeps the seed course under the key the Educa editor writes to', async () => {
+    it('keeps the seed course under the frozen storage key', async () => {
       await firstValueFrom(adapter.addSection(OTHER_COURSE, { name: 'Intro', xpThreshold: 0 }));
 
       const stored = JSON.parse(localStorage.getItem('roadmap-mock-v3')!) as Roadmap;
@@ -70,12 +70,12 @@ describe('InMemoryRoadmapAdapter', () => {
       expect(localStorage.getItem(`roadmap-mock-v3:${OTHER_COURSE}`)).toBeTruthy();
     });
 
-    it('reads what the Educa editor writes straight into localStorage', async () => {
-      const rewritten: Roadmap = { ...seed, name: 'Reescrito por Educa' };
+    it('reads what another tab writes straight into localStorage', async () => {
+      const rewritten: Roadmap = { ...seed, name: 'Reescrito por otra pestaña' };
       localStorage.setItem('roadmap-mock-v3', JSON.stringify(rewritten));
 
       const read = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
-      expect(read.name).toBe('Reescrito por Educa');
+      expect(read.name).toBe('Reescrito por otra pestaña');
     });
 
     it('lists the seed course and every course with a roadmap', async () => {

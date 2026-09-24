@@ -2,7 +2,7 @@ import { Component, input, output, signal } from '@angular/core';
 
 import { GenericButton, GenericModal } from '@2026-p4-fe/ui';
 
-import type { Biome, AttachmentType } from '../../data-access/educa/models';
+import type { Biome, AttachmentType } from '../../domain/world-gen/world-types';
 import type { NodeType } from '../../data-access/roadmap/roadmap.models';
 import { ATTACHMENT_TYPE_LABEL, NODE_TYPE_LABEL } from '../labels';
 

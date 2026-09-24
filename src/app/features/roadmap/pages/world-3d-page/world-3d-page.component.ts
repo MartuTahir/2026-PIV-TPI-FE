@@ -59,7 +59,7 @@ function isMessageEnterActivity(data: unknown): data is MessageEnterActivity {
 }
 
 /**
- * Message to navigate to the Educa hexagonal map corresponding to the section.
+ * Message to navigate to the hexagonal map corresponding to the section.
  */
 interface MessageOpenUnitPlay {
   type: 'openUnitPlay';
