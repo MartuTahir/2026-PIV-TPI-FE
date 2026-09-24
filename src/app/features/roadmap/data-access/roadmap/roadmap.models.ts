@@ -93,6 +93,14 @@ export interface CourseSummary {
   name: string;
 }
 
+/** A course with the size of its roadmap, for the teacher home and the student's "my courses". */
+export interface CourseOverview extends CourseSummary {
+  sections: number;
+  nodes: number;
+  /** Biome of the first section, for the course cover; absent when it has no sections. */
+  firstBiome?: Biome;
+}
+
 /** Creation/edition of an activity from the teacher's editor (Phase 2). */
 export interface NewActivity {
   name: string;

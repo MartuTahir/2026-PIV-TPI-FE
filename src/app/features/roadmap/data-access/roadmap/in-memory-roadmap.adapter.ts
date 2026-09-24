@@ -38,6 +38,13 @@ function positionDefault(index: number): { positionX: number; positionY: number 
   };
 }
 
+/** Id for a course created in the mock (a UUID, like the courseCohortId of Courses). */
+function newCourseId(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `curso-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
 function storageKey(courseCohortId: string): string {
   return courseCohortId === COURSE_SEED_ID ? LS_KEY : `${LS_KEY}:${courseCohortId}`;
 }
@@ -84,6 +91,26 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       .filter((rm): rm is Roadmap => rm !== undefined)
       .map(rm => ({ courseCohortId: rm.courseCohortId, name: rm.name }));
     return of(courses);
+  }
+
+  createCourse(name: string): Observable<CourseSummary> {
+    const roadmap = this.create(newCourseId(), name.trim());
+    this.save(roadmap);
+    return of({ courseCohortId: roadmap.courseCohortId, name: roadmap.name });
+  }
+
+  removeCourse(courseCohortId: string): Observable<void> {
+    // The seed course would come back from the seed on the next read: refuse it instead.
+    if (courseCohortId === COURSE_SEED_ID) {
+      return throwError(() => new RoadmapApiError('El curso de ejemplo no se puede eliminar', 409));
+    }
+    this.roadmaps.delete(courseCohortId);
+    try {
+      localStorage.removeItem(storageKey(courseCohortId));
+    } catch {
+      /* localStorage unavailable — it only lived in memory */
+    }
+    return of(void 0);
   }
 
   addSection(courseCohortId: string, dto: NewSection): Observable<Section> {
@@ -406,11 +433,11 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return loaded;
   }
 
-  private create(courseCohortId: string): Roadmap {
-    // Placeholder name: in production the course name comes from Courses (Topic 02).
+  private create(courseCohortId: string, name?: string): Roadmap {
+    // Placeholder name when none is given: in production the name comes from Courses (Topic 02).
     const roadmap: Roadmap = {
       courseCohortId,
-      name: `Curso ${courseCohortId}`,
+      name: name?.trim() ? name.trim() : `Curso ${courseCohortId}`,
       sections: [],
       connections: [],
     };

@@ -440,6 +440,21 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     );
   }
 
+  /** Tech-debt D6: courses are created in Courses (Topic 02); Roadmap never creates them. */
+  override createCourse(name: string): Observable<CourseSummary> {
+    return throwError(
+      () => new RoadmapApiError('createCourse', 501, 'courses.not-owned-by-roadmap', name),
+    );
+  }
+
+  /** Tech-debt D6: courses are removed in Courses (Topic 02), not in roadmap. */
+  override removeCourse(courseCohortId: string): Observable<void> {
+    return throwError(
+      () =>
+        new RoadmapApiError('removeCourse', 501, 'courses.not-owned-by-roadmap', courseCohortId),
+    );
+  }
+
   /**
    * Tech-debt D6: progress lives in Bank (Topic 08), not roadmap.
    */

@@ -97,6 +97,42 @@ describe('InMemoryRoadmapAdapter', () => {
     });
   });
 
+  describe('courses (mock only: in production they come from Courses)', () => {
+    it('creates a course with its name and an empty roadmap, and lists it', async () => {
+      const course = await firstValueFrom(adapter.createCourse('  Álgebra  '));
+
+      expect(course.name).toBe('Álgebra');
+      const roadmap = await firstValueFrom(adapter.getRoadmap(course.courseCohortId));
+      expect(roadmap.sections).toEqual([]);
+      expect(await firstValueFrom(adapter.listCourses())).toContainEqual(course);
+    });
+
+    it('keeps a created course after a refresh', async () => {
+      const course = await firstValueFrom(adapter.createCourse('Álgebra'));
+
+      const fresh = new InMemoryRoadmapAdapter();
+      expect(await firstValueFrom(fresh.listCourses())).toContainEqual(course);
+    });
+
+    it('removes a course and its roadmap', async () => {
+      const course = await firstValueFrom(adapter.createCourse('Álgebra'));
+
+      await firstValueFrom(adapter.removeCourse(course.courseCohortId));
+
+      const ids = (await firstValueFrom(adapter.listCourses())).map(c => c.courseCohortId);
+      expect(ids).not.toContain(course.courseCohortId);
+      const err = await failure(firstValueFrom(adapter.getRoadmap(course.courseCohortId)));
+      expect(err.message).toContain(course.courseCohortId);
+    });
+
+    it('refuses to remove the seed course (it would come back from the seed)', async () => {
+      const err = await failure(firstValueFrom(adapter.removeCourse(COURSE_SEED_ID)));
+
+      expect(err.status).toBe(409);
+      expect(await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID))).toEqual(seed);
+    });
+  });
+
   describe('updateRules (HU-13, mirror of PATCH /nodes/{id}/rules)', () => {
     it('saves OR over two prerequisites and returns the effective rule', async () => {
       const [a, b, target] = nodeIds.slice(-3);

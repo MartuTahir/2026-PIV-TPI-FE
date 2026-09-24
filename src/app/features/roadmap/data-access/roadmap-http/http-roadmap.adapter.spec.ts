@@ -169,6 +169,12 @@ describe('HttpRoadmapAdapter', () => {
     const codes: string[] = [];
     adapter.listCourses().subscribe({ error: (error: RoadmapApiError) => codes.push(error.code) });
     adapter
+      .createCourse('Nuevo')
+      .subscribe({ error: (error: RoadmapApiError) => codes.push(error.code) });
+    adapter
+      .removeCourse('c-1')
+      .subscribe({ error: (error: RoadmapApiError) => codes.push(error.code) });
+    adapter
       .getProgress('stu-1', 'c-1')
       .subscribe({ error: (error: RoadmapApiError) => codes.push(error.code) });
     adapter
@@ -177,8 +183,11 @@ describe('HttpRoadmapAdapter', () => {
 
     expect(codes).toEqual([
       'courses.not-owned-by-roadmap',
+      'courses.not-owned-by-roadmap',
+      'courses.not-owned-by-roadmap',
       'progress.not-owned-by-roadmap',
       'students.not-owned-by-roadmap',
     ]);
+    expect(httpService.lastEndpoint).toBe('');
   });
 });

@@ -94,6 +94,15 @@ export abstract class RoadmapDataPort {
   /** Course-cohorts that have a roadmap. In production they come from Courses (Topic 02). */
   abstract listCourses(): Observable<CourseSummary[]>;
 
+  /**
+   * Creates a course-cohort with an empty roadmap. Only the mock does it: in production the courses
+   * come from Courses (Topic 02) and Roadmap never creates them.
+   */
+  abstract createCourse(name: string): Observable<CourseSummary>;
+
+  /** Removes a course-cohort and its roadmap. Only the mock does it, same as `createCourse`. */
+  abstract removeCourse(courseCohortId: string): Observable<void>;
+
   abstract getProgress(studentId: string, courseCohortId: string): Observable<Progress>;
   abstract registerProgress(
     studentId: string,
