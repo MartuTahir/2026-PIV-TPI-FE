@@ -115,6 +115,34 @@ export interface WorkspaceSyncResult {
 }
 
 /**
+ * Body used to send a student's question to the tutor associated with the
+ * selected attempt.
+ */
+export interface TutorMessageRequest {
+  readonly content: string;
+  readonly currentCode?: string;
+}
+
+/**
+ * Roles exposed by the tutor message contract.
+ */
+export enum TutorRole {
+  Student = 'STUDENT',
+  Tutor = 'TUTOR',
+}
+
+/**
+ * Tutor message returned after a question is accepted by the backend.
+ */
+export interface TutorMessageResponse {
+  readonly messageId: string;
+  readonly sessionId: string;
+  readonly role: TutorRole;
+  readonly content: string;
+  readonly createdAt: string;
+}
+
+/**
  * End-user labels for every supported practical modality.
  */
 export const PRACTICAL_MODALITY_LABELS: Record<ChallengeType, string> = {

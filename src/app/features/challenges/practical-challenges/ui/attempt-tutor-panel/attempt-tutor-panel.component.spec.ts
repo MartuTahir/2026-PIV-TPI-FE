@@ -59,6 +59,21 @@ describe('AttemptTutorPanelComponent', () => {
     expect(nativeText()).toContain('modo lectura');
   });
 
+  it('renders a tutor submission error inside the panel', () => {
+    fixture.componentRef.setInput(
+      'error',
+      'La sesión del tutor todavía no está disponible para este intento.',
+    );
+    fixture.detectChanges();
+
+    const panel = (fixture.nativeElement as HTMLElement).querySelector('.tutor-panel');
+    const callout = panel?.querySelector('generic-callout');
+
+    expect(callout).not.toBeNull();
+    expect(callout?.textContent).toContain('No se pudo enviar la consulta');
+    expect(callout?.textContent).toContain('La sesión del tutor');
+  });
+
   it('asks the container to close the panel', () => {
     let closed = false;
     fixture.componentInstance.closed.subscribe(() => (closed = true));

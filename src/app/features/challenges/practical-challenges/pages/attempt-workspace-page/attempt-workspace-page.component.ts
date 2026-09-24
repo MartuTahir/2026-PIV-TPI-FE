@@ -234,6 +234,7 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
                   <app-attempt-tutor-panel
                     [class.workspace__tutor-panel--hidden]="!tutorOpen()"
                     [messages]="tutorMessages()"
+                    [error]="tutorError()"
                     [disabled]="attemptData.status === AttemptStatus.Submitted"
                     (closed)="tutorOpen.set(false)"
                     (questionSubmitted)="onTutorQuestionSubmitted($event)"
@@ -475,9 +476,15 @@ export class AttemptWorkspacePageComponent {
   readonly tutorOpen = signal(true);
 
   /**
-   * Local-only conversation used while the tutor backend is not connected.
+   * Conversation rendered in the tutor panel. Student questions are kept
+   * locally; rendering the received tutor response belongs to the next task.
    */
   readonly tutorMessages = signal<GenericChatMessage[]>(createInitialTutorMessages());
+
+  /**
+   * Message shown when the backend rejects or cannot receive a tutor question.
+   */
+  readonly tutorError = signal<string | undefined>(undefined);
 
   /**
    * Whether the challenge modality is one the workspace can currently host.
@@ -719,8 +726,8 @@ export class AttemptWorkspacePageComponent {
   }
 
   /**
-   * Adds the student's question to the local conversation. The backend
-   * integration will extend this boundary without coupling HTTP to the panel.
+   * Adds the student's question to the local conversation and delegates the
+   * HTTP mutation to the feature data-access service.
    * @param question normalized question emitted by the tutor panel
    */
   onTutorQuestionSubmitted(question: string): void {
@@ -729,6 +736,28 @@ export class AttemptWorkspacePageComponent {
       ...messages,
       { id: `local-question-${this.tutorMessageSequence}`, text: question, from: 'me' },
     ]);
+    this.tutorError.set(undefined);
+    this.service.sendTutorMessage(question, this.buildTutorCodeContext()).subscribe({
+      error: (error: unknown) => {
+        this.tutorError.set(
+          error instanceof WorkspaceWriteError && error.status === 409
+            ? 'La sesión del tutor todavía no está disponible para este intento.'
+            : 'Revisá tu conexión e intentá enviar la consulta nuevamente.',
+        );
+      },
+    });
+  }
+
+  /**
+   * Serializes the current working copy without exposing repository metadata.
+   * File markers preserve enough structure for a future real tutor provider.
+   * @returns the current code context, or undefined when the workspace is empty
+   */
+  private buildTutorCodeContext(): string | undefined {
+    const context = this.workingFiles()
+      .map(file => `--- ${file.path} ---\n${file.content}`)
+      .join('\n\n');
+    return context || undefined;
   }
 
   /**

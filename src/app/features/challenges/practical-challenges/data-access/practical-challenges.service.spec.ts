@@ -10,6 +10,7 @@ import {
   challengeEndpoint,
   ORIGINAL_FILES_REF,
   PracticalChallengesService,
+  tutorMessagesEndpoint,
   workspaceFilesEndpoint,
   workspaceSubmitEndpoint,
   workspaceSyncEndpoint,
@@ -154,6 +155,9 @@ describe('PracticalChallengesService', () => {
       expect(workspaceSubmitEndpoint('intento-1')).toBe(
         '/v1/practical-challenges/attempts/intento-1/workspace/submit',
       );
+      expect(tutorMessagesEndpoint('intento-1')).toBe(
+        '/v1/practical-challenges/attempts/intento-1/tutor/messages',
+      );
     });
 
     it('rejects sync and submit when no attempt has been selected', async () => {
@@ -211,6 +215,46 @@ describe('PracticalChallengesService', () => {
 
       const [url] = fetchSpy.mock.calls[0] as [string, RequestInit];
       expect(url).toBe('/api/v1/practical-challenges/attempts/intento-1/workspace/submit');
+    });
+
+    it('posts a tutor question and current code to the selected attempt', async () => {
+      const service = TestBed.inject(PracticalChallengesService);
+      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
+      fetchSpy.mockResolvedValue({
+        ok: true,
+        json: (): Promise<unknown> =>
+          Promise.resolve({
+            messageId: 'message-1',
+            sessionId: 'session-1',
+            role: 'TUTOR',
+            content: 'Consider the empty input.',
+            createdAt: '2026-01-01T00:00:00Z',
+          }),
+      });
+
+      const result = await firstValueFrom(
+        service.sendTutorMessage('¿Qué caso límite debería revisar?', 'class Main {}'),
+      );
+
+      expect(result.messageId).toBe('message-1');
+      const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('/api/v1/practical-challenges/attempts/intento-1/tutor/messages');
+      expect(init.method).toBe('POST');
+      expect(JSON.parse(init.body as string)).toEqual({
+        content: '¿Qué caso límite debería revisar?',
+        currentCode: 'class Main {}',
+      });
+    });
+
+    it('rejects a tutor question when no attempt has been selected', async () => {
+      const service = TestBed.inject(PracticalChallengesService);
+
+      const error = await firstValueFrom(service.sendTutorMessage('Help')).catch(
+        (caught: unknown) => caught,
+      );
+
+      expect((error as Error).message).toContain('No attempt selected');
+      expect(fetchSpy).not.toHaveBeenCalled();
     });
 
     it('throws a WorkspaceWriteError carrying the status on a non-2xx response', async () => {
