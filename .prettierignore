@@ -4,4 +4,3 @@ node_modules/
 .angular/
 .husky/
 package-lock.json
-.skill-hub/
