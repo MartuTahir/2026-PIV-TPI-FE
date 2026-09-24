@@ -13,6 +13,7 @@ import { DatePipe } from '@angular/common';
 import {
   GenericButton,
   GenericCallout,
+  GenericChatMessage,
   GenericEmptyState,
   GenericModal,
   GenericSpinner,
@@ -49,6 +50,7 @@ import { AttemptStatusBadgeComponent } from '../../ui/attempt-status-badge/attem
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
 import { DraftConflictDialogComponent } from '../../ui/draft-conflict-dialog/draft-conflict-dialog.component';
 import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-space.component';
+import { AttemptTutorPanelComponent } from '../../ui/attempt-tutor-panel/attempt-tutor-panel.component';
 import { WorkspaceDiffViewerComponent } from '../../ui/workspace-diff-viewer/workspace-diff-viewer.component';
 
 /**
@@ -56,6 +58,19 @@ import { WorkspaceDiffViewerComponent } from '../../ui/workspace-diff-viewer/wor
  * into a single storage write.
  */
 const DRAFT_DEBOUNCE_MS = 500;
+
+/**
+ * Creates the initial local conversation shown before the real tutor service is
+ * connected. A fresh array keeps attempts isolated from each other.
+ * @returns the initial tutor conversation
+ */
+const createInitialTutorMessages = (): GenericChatMessage[] => [
+  {
+    id: 'tutor-welcome',
+    text: 'Puedo ayudarte a razonar sobre el desafío. Contame en qué parte estás trabado.',
+    from: 'them',
+  },
+];
 
 /**
  * Container page for HU04: opening a valid practical attempt.
@@ -78,6 +93,7 @@ const DRAFT_DEBOUNCE_MS = 500;
     GenericSpinner,
     AttemptContextPanelComponent,
     AttemptStatusBadgeComponent,
+    AttemptTutorPanelComponent,
     DesktopOnlyNoticeComponent,
     DraftConflictDialogComponent,
     ResolutionSpaceComponent,
@@ -199,20 +215,38 @@ const DRAFT_DEBOUNCE_MS = 500;
                   </div>
                 }
 
-                <app-resolution-space
-                  [files]="workingFiles()"
-                  [language]="monacoLanguageIds[challengeData.language]"
-                  [readOnly]="attemptData.status === AttemptStatus.Submitted"
-                  [saving]="saving()"
-                  [submitting]="submitting()"
-                  [resetting]="resetting()"
-                  [dirtyPaths]="dirtyPaths()"
-                  (filesChanged)="onFilesChanged($event)"
-                  (saveRequested)="onSave($event)"
-                  (submitRequested)="onSubmit($event)"
-                  (discardRequested)="requestDiscard()"
-                  (resetRequested)="requestReset()"
-                />
+                <div class="workspace__main" [class.workspace__main--tutor-open]="tutorOpen()">
+                  <app-resolution-space
+                    [files]="workingFiles()"
+                    [language]="monacoLanguageIds[challengeData.language]"
+                    [readOnly]="attemptData.status === AttemptStatus.Submitted"
+                    [saving]="saving()"
+                    [submitting]="submitting()"
+                    [resetting]="resetting()"
+                    [dirtyPaths]="dirtyPaths()"
+                    (filesChanged)="onFilesChanged($event)"
+                    (saveRequested)="onSave($event)"
+                    (submitRequested)="onSubmit($event)"
+                    (discardRequested)="requestDiscard()"
+                    (resetRequested)="requestReset()"
+                  />
+
+                  <app-attempt-tutor-panel
+                    [class.workspace__tutor-panel--hidden]="!tutorOpen()"
+                    [messages]="tutorMessages()"
+                    [disabled]="attemptData.status === AttemptStatus.Submitted"
+                    (closed)="tutorOpen.set(false)"
+                    (questionSubmitted)="onTutorQuestionSubmitted($event)"
+                  />
+
+                  @if (!tutorOpen()) {
+                    <div class="workspace__tutor-launcher">
+                      <generic-button variant="gold" size="sm" (click)="tutorOpen.set(true)">
+                        Abrir tutor IA
+                      </generic-button>
+                    </div>
+                  }
+                </div>
               </section>
             }
           }
@@ -285,6 +319,33 @@ const DRAFT_DEBOUNCE_MS = 500;
         display: grid;
         gap: 0.5rem;
         justify-items: start;
+      }
+
+      .workspace__main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: stretch;
+        gap: 1rem;
+        min-width: 0;
+      }
+
+      .workspace__main--tutor-open {
+        grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem);
+      }
+
+      .workspace__tutor-launcher {
+        display: flex;
+        align-items: flex-start;
+      }
+
+      .workspace__tutor-panel--hidden {
+        display: none;
+      }
+
+      @media (max-width: 72rem) {
+        .workspace__main--tutor-open {
+          grid-template-columns: minmax(0, 1fr) 20rem;
+        }
       }
 
       .workspace__modal-actions {
@@ -407,6 +468,16 @@ export class AttemptWorkspacePageComponent {
    * Whether the attempt was already submitted, so the space is read-only.
    */
   readonly isSubmitted = computed(() => this.attemptDetail()?.status === AttemptStatus.Submitted);
+
+  /**
+   * Whether the tutor panel is visible next to the editor.
+   */
+  readonly tutorOpen = signal(true);
+
+  /**
+   * Local-only conversation used while the tutor backend is not connected.
+   */
+  readonly tutorMessages = signal<GenericChatMessage[]>(createInitialTutorMessages());
 
   /**
    * Whether the challenge modality is one the workspace can currently host.
@@ -537,6 +608,11 @@ export class AttemptWorkspacePageComponent {
    */
   private draftTimer: ReturnType<typeof setTimeout> | undefined;
 
+  /**
+   * Monotonic local id used to track optimistic student questions.
+   */
+  private tutorMessageSequence = 0;
+
   constructor() {
     // STUB PARCIAL: el corte definitivo va en el front del Tema 03, donde no se
     // ofrece el botón de resolver desde móvil. Acá gateamos con isDesktop() como red
@@ -640,6 +716,19 @@ export class AttemptWorkspacePageComponent {
    */
   onFilesChanged(files: WorkspaceFileDto[]): void {
     this.workingFiles.set(files);
+  }
+
+  /**
+   * Adds the student's question to the local conversation. The backend
+   * integration will extend this boundary without coupling HTTP to the panel.
+   * @param question normalized question emitted by the tutor panel
+   */
+  onTutorQuestionSubmitted(question: string): void {
+    this.tutorMessageSequence += 1;
+    this.tutorMessages.update(messages => [
+      ...messages,
+      { id: `local-question-${this.tutorMessageSequence}`, text: question, from: 'me' },
+    ]);
   }
 
   /**
