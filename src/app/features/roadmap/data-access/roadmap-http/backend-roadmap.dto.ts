@@ -11,7 +11,7 @@ import type { PrerequisiteMode } from '../roadmap/roadmap.models';
 export type BackendNodeType =
   'UNIT' | 'CONTENT' | 'THEORETICAL_CHALLENGE' | 'PRACTICAL_CHALLENGE' | 'EXAM';
 
-/** Single node as returned by the backend. */
+/** Single node as returned by the backend (flat `NodeResponse` with unwrapped `NodeRequest`). */
 export interface BackendNodeResponse {
   id: string;
   type: BackendNodeType;
@@ -21,11 +21,9 @@ export interface BackendNodeResponse {
   challengeId?: string;
   lifeRecovery?: boolean;
   prerequisiteMode?: PrerequisiteMode;
-  /**
-   * Tech-debt D1: the backend does not return this yet. Optional so the mapper
-   * keeps working until `NodeResponse` gains it.
-   */
   prerequisiteNodeIds?: string[];
+  /** Visible but not startable when false (T-01.4). Absent means available. */
+  available?: boolean;
 }
 
 /** Single section as returned by the backend (only what the backend owns). */
@@ -36,10 +34,15 @@ export interface BackendSectionResponse {
   nodes: BackendNodeResponse[];
 }
 
-/** Full roadmap as returned by `GET /courses/{courseId}`. */
+/**
+ * Full roadmap as returned by `GET /courses/{courseId}` (`RoadmapResponse`).
+ * Carries no display name: the course name comes from Courses (Tema 02).
+ * `archived` courses are out of the MVP (tech-debt D11).
+ */
 export interface BackendRoadmapResponse {
   id: string;
-  name: string;
+  courseId: string;
+  archived: boolean;
   sections: BackendSectionResponse[];
 }
 

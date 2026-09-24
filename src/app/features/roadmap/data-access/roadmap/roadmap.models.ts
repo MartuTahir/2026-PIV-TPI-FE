@@ -70,6 +70,8 @@ export interface Activity {
   prerequisiteMode?: PrerequisiteMode;
   // Life-recovery challenge (mirror of the backend's `lifeRecovery`). Absent means false.
   lifeRecovery?: boolean;
+  // Visible but not startable when false (backend T-01.4). Absent means available.
+  available?: boolean;
 }
 
 /** Mirror of the backend's PrerequisiteMode: all prerequisites (AND) or any one of them (OR). */

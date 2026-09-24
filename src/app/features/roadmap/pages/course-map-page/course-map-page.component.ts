@@ -37,6 +37,7 @@ interface N {
   sectionId?: string;
   nodeType?: NodeType;
   url?: string;
+  available?: boolean;
   visited?: boolean;
   passed?: boolean;
 }
@@ -263,6 +264,11 @@ function linesFor(s: string): string[] {
             </div>
 
             <h2 class="side-title title-font">{{ emojiFor(s) }} {{ s.label }}</h2>
+            @if (s.kind === 'node' && s.available === false) {
+              <generic-badge tone="gold" appearance="outline" size="sm">
+                No disponible
+              </generic-badge>
+            }
             <p class="side-text">{{ s.detail }}</p>
 
             @if (s.kind === 'section') {
@@ -622,6 +628,7 @@ export class CourseMapPageComponent {
           sectionId: u.id,
           nodeType: a.type,
           url: a.resourceUrl,
+          available: a.available ?? true,
           visited: done.has(a.id),
           passed: passed.has(a.id),
         });
