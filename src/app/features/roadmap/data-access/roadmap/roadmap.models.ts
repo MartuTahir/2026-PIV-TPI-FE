@@ -64,6 +64,33 @@ export interface Activity {
   // adapter assigns it a non-overlapping default on creation; the teacher relocates it by dragging.
   positionX: number;
   positionY: number;
+  // How the node combines its prerequisites (HU-13): 'AND' needs all of them, 'OR' any one.
+  // Optional so nodes saved before this field keep working: read it through
+  // `prerequisiteModeOf()`, which treats absent as 'AND' (backend default).
+  prerequisiteMode?: PrerequisiteMode;
+  // Life-recovery challenge (mirror of the backend's `lifeRecovery`). Absent means false.
+  lifeRecovery?: boolean;
+}
+
+/** Mirror of the backend's PrerequisiteMode: all prerequisites (AND) or any one of them (OR). */
+export type PrerequisiteMode = 'AND' | 'OR';
+
+/** Mode a node applies to its prerequisites; nodes saved without one use 'AND' (backend default). */
+export function prerequisiteModeOf(node: Pick<Activity, 'prerequisiteMode'>): PrerequisiteMode {
+  return node.prerequisiteMode ?? 'AND';
+}
+
+/** Effective unlock rules of a node after saving — mirror of the backend's RulesResponse. */
+export interface NodeRules {
+  nodeId: string;
+  mode: PrerequisiteMode;
+  prerequisiteNodeIds: string[];
+}
+
+/** A course-cohort that has a roadmap, as listed for the teacher and the student. */
+export interface CourseSummary {
+  courseCohortId: string;
+  name: string;
 }
 
 /** Creation/edition of an activity from the teacher's editor (Phase 2). */

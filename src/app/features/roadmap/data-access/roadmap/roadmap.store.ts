@@ -1,7 +1,14 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RoadmapDataPort } from './roadmap-data.port';
-import { NewActivity, NewSection, Progress, Roadmap, Section } from './roadmap.models';
+import {
+  NewActivity,
+  NewSection,
+  PrerequisiteMode,
+  Progress,
+  Roadmap,
+  Section,
+} from './roadmap.models';
 import { COURSE_SEED_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from '../educa/sync-channel.service';
@@ -23,6 +30,10 @@ export class RoadmapStore {
   private readonly feedback = inject(SaveFeedbackService);
   private readonly syncChannel = inject(SyncChannelService, { optional: true });
 
+  // Course whose roadmap is open. Defaults to the seed course so every screen that does not call
+  // `open()` yet keeps working exactly as before the move to one roadmap per course.
+  private readonly _courseCohortId = signal(COURSE_SEED_ID);
+  readonly courseCohortId = this._courseCohortId.asReadonly();
   private readonly _roadmap = signal<Roadmap | null>(null);
   readonly roadmap = this._roadmap.asReadonly();
   readonly sections = computed(() => this._roadmap()?.sections ?? []);
@@ -45,7 +56,7 @@ export class RoadmapStore {
     onOk: (progress: Progress) => void = noop,
     onError: () => void = noop,
   ): void {
-    this.port.registerProgress('stu-01', COURSE_SEED_ID, earnedXp, nodeId, lives).subscribe({
+    this.port.registerProgress('stu-01', this.courseCohortId(), earnedXp, nodeId, lives).subscribe({
       next: onOk,
       error: () => {
         this.feedback.error('No se pudo guardar el progreso. Intentá nuevamente.');
@@ -55,7 +66,7 @@ export class RoadmapStore {
   }
 
   markContentRead(nodeId: string, onOk: () => void = noop): void {
-    this.port.markContentRead('stu-01', COURSE_SEED_ID, nodeId).subscribe({
+    this.port.markContentRead('stu-01', this.courseCohortId(), nodeId).subscribe({
       next: () => {
         this.feedback.ok('Lectura registrada ✓');
         onOk();
@@ -64,8 +75,14 @@ export class RoadmapStore {
     });
   }
 
+  /** Opens the roadmap of another course-cohort; every later read and mutation targets it. */
+  open(courseCohortId: string): void {
+    this._courseCohortId.set(courseCohortId);
+    this.reload();
+  }
+
   reload(): void {
-    this.port.getRoadmap(COURSE_SEED_ID).subscribe(r => this._roadmap.set(r));
+    this.port.getRoadmap(this.courseCohortId()).subscribe(r => this._roadmap.set(r));
   }
 
   /**
@@ -74,7 +91,7 @@ export class RoadmapStore {
    * of discarding it (05 §6: "do not lose the user's change in the form/canvas").
    */
   addSection(dto: NewSection, onOk: () => void = noop): void {
-    this.port.addSection(COURSE_SEED_ID, dto).subscribe({
+    this.port.addSection(this.courseCohortId(), dto).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok('Unidad agregada ✓');
@@ -85,7 +102,7 @@ export class RoadmapStore {
   }
 
   editSection(sectionId: string, dto: NewSection, onOk: () => void = noop): void {
-    this.port.updateSection(COURSE_SEED_ID, sectionId, dto).subscribe({
+    this.port.updateSection(this.courseCohortId(), sectionId, dto).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok('Unidad guardada ✓');
@@ -96,7 +113,7 @@ export class RoadmapStore {
   }
 
   removeSection(sectionId: string): void {
-    this.port.removeSection(COURSE_SEED_ID, sectionId).subscribe({
+    this.port.removeSection(this.courseCohortId(), sectionId).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok('Unidad eliminada ✓');
@@ -106,7 +123,7 @@ export class RoadmapStore {
   }
 
   moveSection(sectionId: string, direction: 'up' | 'down'): void {
-    this.port.moveSection(COURSE_SEED_ID, sectionId, direction).subscribe({
+    this.port.moveSection(this.courseCohortId(), sectionId, direction).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok('Orden guardado ✓');
@@ -120,7 +137,7 @@ export class RoadmapStore {
   }
 
   addActivity(sectionId: string, dto: NewActivity, onOk: () => void = noop): void {
-    this.port.addActivity(COURSE_SEED_ID, sectionId, dto).subscribe({
+    this.port.addActivity(this.courseCohortId(), sectionId, dto).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok('Contenido agregado ✓');
@@ -136,7 +153,7 @@ export class RoadmapStore {
     dto: NewActivity,
     onOk: () => void = noop,
   ): void {
-    this.port.updateActivity(COURSE_SEED_ID, sectionId, activityId, dto).subscribe({
+    this.port.updateActivity(this.courseCohortId(), sectionId, activityId, dto).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok('Contenido guardado ✓');
@@ -147,7 +164,7 @@ export class RoadmapStore {
   }
 
   removeActivity(sectionId: string, activityId: string): void {
-    this.port.removeActivity(COURSE_SEED_ID, sectionId, activityId).subscribe({
+    this.port.removeActivity(this.courseCohortId(), sectionId, activityId).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok('Contenido eliminado ✓');
@@ -157,7 +174,7 @@ export class RoadmapStore {
   }
 
   moveActivity(sectionId: string, activityId: string, direction: 'up' | 'down'): void {
-    this.port.moveActivity(COURSE_SEED_ID, sectionId, activityId, direction).subscribe({
+    this.port.moveActivity(this.courseCohortId(), sectionId, activityId, direction).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok('Orden guardado ✓');
@@ -178,7 +195,7 @@ export class RoadmapStore {
     y: number,
     onOk: () => void = noop,
   ): void {
-    this.port.moveNode(COURSE_SEED_ID, sectionId, activityId, x, y).subscribe({
+    this.port.moveNode(this.courseCohortId(), sectionId, activityId, x, y).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok('Posición guardada ✓');
@@ -189,7 +206,7 @@ export class RoadmapStore {
   }
 
   addConnection(nodeOriginId: string, nodeDestinationId: string): void {
-    this.port.addConnection(COURSE_SEED_ID, nodeOriginId, nodeDestinationId).subscribe({
+    this.port.addConnection(this.courseCohortId(), nodeOriginId, nodeDestinationId).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok('Conexión creada ✓');
@@ -199,12 +216,36 @@ export class RoadmapStore {
   }
 
   removeConnection(connectionId: string): void {
-    this.port.removeConnection(COURSE_SEED_ID, connectionId).subscribe({
+    this.port.removeConnection(this.courseCohortId(), connectionId).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok('Conexión eliminada ✓');
       },
       error: err => this.feedback.error(this.message(err, 'No se pudo eliminar la conexión')),
+    });
+  }
+
+  /**
+   * Saves the unlock rules of a node (HU-13): the mode and the full list of prerequisites.
+   * `onError` lets the form keep what the teacher chose and show why it was rejected.
+   */
+  updateRules(
+    nodeId: string,
+    mode: PrerequisiteMode,
+    prerequisiteNodeIds: string[],
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+  ): void {
+    this.port.updateRules(this.courseCohortId(), nodeId, mode, prerequisiteNodeIds).subscribe({
+      next: () => {
+        this.reload();
+        this.feedback.ok('Reglas guardadas ✓');
+        onOk();
+      },
+      error: err => {
+        this.feedback.error(this.message(err, 'No se pudieron guardar las reglas'));
+        onError(err);
+      },
     });
   }
 
