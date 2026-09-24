@@ -151,4 +151,62 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(component.nodes().length).toBeLessThan(total);
     expect(component.hiddenCount(sectionId)).toBeGreaterThan(0);
   });
+
+  it('shows the unlock rules form for a selected node and redraws the edges on save', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const root = fixture.nativeElement as HTMLElement;
+    const ids = component.sections().flatMap(s => s.activities.map(a => a.id));
+    const [a, b, target] = ids.slice(-3);
+
+    component.select(target);
+    fixture.detectChanges();
+    expect(root.querySelector('app-unlock-rules-form')).not.toBeNull();
+
+    component.saveRules(target, { mode: 'OR', prerequisiteNodeIds: [a, b] });
+    fixture.detectChanges();
+
+    const incoming = component.store
+      .connections()
+      .filter(c => c.nodeDestinationId === target)
+      .map(c => c.nodeOriginId);
+    expect(incoming.sort()).toEqual([a, b].sort());
+    expect(component.selectedActivity()?.prerequisiteMode).toBe('OR');
+    // Hierarchy links (one per section and node) + one line per prerequisite edge.
+    expect(component.edges().length).toBe(
+      component.nodes().length - 1 + component.store.connections().length,
+    );
+    expect(component.savingRules()).toBe(false);
+    expect(component.rulesError()).toBeNull();
+  });
+
+  it('shows the cycle rejection in the form and keeps the edges', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const root = fixture.nativeElement as HTMLElement;
+    const ids = component.sections().flatMap(s => s.activities.map(a => a.id));
+    const [a, b] = ids.slice(-2);
+    component.saveRules(b, { mode: 'AND', prerequisiteNodeIds: [a] });
+    const before = component.store.connections();
+
+    component.select(a);
+    component.saveRules(a, { mode: 'AND', prerequisiteNodeIds: [b] });
+    fixture.detectChanges();
+
+    expect(component.rulesError()).toContain('ciclo');
+    expect(component.store.connections()).toEqual(before);
+    expect(root.querySelector('app-unlock-rules-form [role=alert]')).not.toBeNull();
+  });
+
+  it('does not show the rules form for a section', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const root = fixture.nativeElement as HTMLElement;
+
+    component.select(component.sections()[0]?.id ?? '');
+    fixture.detectChanges();
+
+    expect(component.selectedActivity()).toBeNull();
+    expect(root.querySelector('app-unlock-rules-form')).toBeNull();
+  });
 });
