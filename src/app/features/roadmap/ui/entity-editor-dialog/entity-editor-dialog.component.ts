@@ -3,9 +3,10 @@ import { Component, input, output, signal } from '@angular/core';
 import { GenericButton, GenericModal } from '@2026-p4-fe/ui';
 
 import type { Biome, AttachmentType } from '../../data-access/educa/models';
-import { ATTACHMENT_TYPE_LABEL } from '../labels';
+import type { NodeType } from '../../data-access/roadmap/roadmap.models';
+import { ATTACHMENT_TYPE_LABEL, NODE_TYPE_LABEL } from '../labels';
 
-export type EditorKind = 'section' | 'module' | 'attachment';
+export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
 
 export interface EditorResult {
   title: string;
@@ -14,6 +15,7 @@ export interface EditorResult {
   biome?: Biome;
   type?: AttachmentType;
   url?: string;
+  nodeType?: NodeType;
 }
 
 @Component({
@@ -98,6 +100,34 @@ export interface EditorResult {
         </div>
       }
 
+      @if (kind() === 'node') {
+        <div class="field-grid">
+          <label class="field">
+            Tipo de nodo
+            <select
+              [value]="nodeType()"
+              (change)="nodeType.set(inputNodeType($event))"
+              class="field-input"
+            >
+              @for (t of nodeTypes; track t) {
+                <option [value]="t">{{ nodeTypeLabel[t] }}</option>
+              }
+            </select>
+          </label>
+          @if (nodeType() === 'theory') {
+            <label class="field">
+              URL del recurso
+              <input
+                [value]="url()"
+                (input)="url.set(inputValue($event))"
+                placeholder="https://…"
+                class="field-input"
+              />
+            </label>
+          }
+        </div>
+      }
+
       <div footer class="dialog-actions">
         <generic-button variant="ghost" size="sm" (click)="cancelled.emit()">
           Cancelar
@@ -174,6 +204,7 @@ export class EntityEditorDialogComponent {
   readonly initialBiome = input<Biome>('meadow');
   readonly initialType = input<AttachmentType>('document');
   readonly initialUrl = input('');
+  readonly initialNodeType = input<NodeType>('theory');
 
   saveResult = output<EditorResult>();
   cancelled = output<void>();
@@ -184,8 +215,11 @@ export class EntityEditorDialogComponent {
   readonly biome = signal<Biome>('meadow');
   readonly type = signal<AttachmentType>('document');
   readonly url = signal('');
+  readonly nodeType = signal<NodeType>('theory');
   typeLabel = ATTACHMENT_TYPE_LABEL;
   types: AttachmentType[] = ['document', 'video', 'link', 'image', 'exercise'];
+  nodeTypeLabel = NODE_TYPE_LABEL;
+  nodeTypes: NodeType[] = ['theory', 'theoretical-challenge', 'practical-challenge', 'boss'];
 
   constructor() {
     queueMicrotask(() => {
@@ -195,6 +229,7 @@ export class EntityEditorDialogComponent {
       this.biome.set(this.initialBiome());
       this.type.set(this.initialType());
       this.url.set(this.initialUrl());
+      this.nodeType.set(this.initialNodeType());
     });
   }
 
@@ -208,13 +243,17 @@ export class EntityEditorDialogComponent {
     const val = (e.target as HTMLSelectElement | null)?.value;
     return (this.types.includes(val as AttachmentType) ? val : 'document') as AttachmentType;
   }
-
   inputBiome(e: Event): Biome {
     const val = (e.target as HTMLSelectElement | null)?.value;
     if (val === 'desert') return 'desert';
     if (val === 'snow') return 'snow';
     if (val === 'lava') return 'lava';
     return 'meadow';
+  }
+
+  inputNodeType(e: Event): NodeType {
+    const val = (e.target as HTMLSelectElement | null)?.value;
+    return (this.nodeTypes.includes(val as NodeType) ? val : 'theory') as NodeType;
   }
 
   iconOf(t: AttachmentType): string {
@@ -242,6 +281,7 @@ export class EntityEditorDialogComponent {
       biome: this.biome(),
       type: this.type(),
       url: this.url(),
+      nodeType: this.nodeType(),
     });
   }
 }
