@@ -51,12 +51,17 @@
     "logLevel": "debug"
   },
 
-  "/api/v1/theory-items": {
-    "_tema": "Tema 04 - Teóricos y Encuestas (Ítems Teóricos)",
-    "target": "http://localhost:8004",
+  "/api/theoretical-challenge": {
+    "_tema": "Tema 04 - Desafíos Teóricos (Banco de preguntas/Contenidos/Borradores)",
+    "target": "http://localhost:8088",
     "secure": false,
     "changeOrigin": true,
-    "logLevel": "debug"
+    "logLevel": "debug",
+    "headers": {
+      "X-Principal-Type": "user",
+      "X-User-Id": "dev-professor-1",
+      "X-User-Roles": "PROFESSOR"
+    }
   },
   "/api/v1/surveys": {
     "_tema": "Tema 04 - Teóricos y Encuestas (Encuestas CSAT Anónimas)",

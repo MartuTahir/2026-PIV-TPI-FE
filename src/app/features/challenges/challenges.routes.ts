@@ -8,6 +8,13 @@ import { ChallengeSolvePageComponent } from './pages/challenge-solve-page/challe
  */
 export const CHALLENGES_ROUTES: Routes = [
   { path: '', component: ChallengeListPageComponent },
+  {
+    path: 'theoretical',
+    loadChildren: () =>
+      import('./theoretical-challenges/theoretical-challenges.routes').then(
+        m => m.THEORETICAL_CHALLENGES_ROUTES,
+      ),
+  },
   { path: ':challengeId', component: ChallengeDetailPageComponent },
   { path: ':challengeId/submit', component: ChallengeSolvePageComponent },
 ];
