@@ -13,4 +13,26 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
         m => m.TheoryBankPageComponent,
       ),
   },
+  {
+    path: 'quizzes',
+    pathMatch: 'full',
+    loadComponent: () =>
+      import('./pages/my-quizzes-page/my-quizzes-page.component').then(
+        m => m.MyQuizzesPageComponent,
+      ),
+  },
+  {
+    path: 'quizzes/new',
+    loadComponent: () =>
+      import('./pages/compose-quiz-page/compose-quiz-page.component').then(
+        m => m.ComposeQuizPageComponent,
+      ),
+  },
+  {
+    path: 'quizzes/:contentId/preview',
+    loadComponent: () =>
+      import('./pages/quiz-preview-page/quiz-preview-page.component').then(
+        m => m.QuizPreviewPageComponent,
+      ),
+  },
 ];
