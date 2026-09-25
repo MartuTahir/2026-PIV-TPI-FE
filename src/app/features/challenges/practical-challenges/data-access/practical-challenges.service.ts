@@ -9,6 +9,8 @@ import {
   AttemptDetail,
   AttemptOpenContext,
   PracticalChallengeDetail,
+  TutorMessageRequest,
+  TutorMessageResponse,
   WorkspaceFileDto,
   WorkspaceSyncRequest,
   WorkspaceSyncResult,
@@ -60,6 +62,15 @@ export const workspaceSyncEndpoint = (intentoId: string): string =>
  */
 export const workspaceSubmitEndpoint = (intentoId: string): string =>
   `${attemptEndpoint(intentoId)}/workspace/submit`;
+
+/**
+ * Builds the endpoint that sends a question to the tutor session associated
+ * with an attempt.
+ * @param intentoId attempt identifier
+ * @returns the tutor messages endpoint
+ */
+export const tutorMessagesEndpoint = (intentoId: string): string =>
+  `${attemptEndpoint(intentoId)}/tutor/messages`;
 
 /**
  * Builds the endpoint that retrieves a practical challenge by id.
@@ -164,6 +175,22 @@ export class PracticalChallengesService {
    */
   submit(files: readonly WorkspaceFileDto[]): Observable<WorkspaceSyncResult> {
     return this.write(workspaceSubmitEndpoint, files);
+  }
+
+  /**
+   * Sends a student question and the current workspace context to the tutor of
+   * the selected attempt.
+   * @param content normalized student question
+   * @param currentCode serialized current workspace, when available
+   * @returns the tutor message accepted by the backend
+   */
+  sendTutorMessage(content: string, currentCode?: string): Observable<TutorMessageResponse> {
+    const intentoId = this.attemptId();
+    if (!intentoId) {
+      return throwError(() => new Error('No attempt selected: call select() first'));
+    }
+    const request: TutorMessageRequest = { content, currentCode };
+    return this.writeJson<TutorMessageResponse>(tutorMessagesEndpoint(intentoId), request);
   }
 
   private write(

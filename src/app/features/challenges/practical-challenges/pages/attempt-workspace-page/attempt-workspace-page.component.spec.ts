@@ -36,6 +36,7 @@ describe('AttemptWorkspacePageComponent', () => {
     reload: vi.fn(),
     sync: vi.fn(),
     submit: vi.fn(),
+    sendTutorMessage: vi.fn(),
     originalFiles: vi.fn(),
   };
 
@@ -99,6 +100,7 @@ describe('AttemptWorkspacePageComponent', () => {
     serviceStub.challenge = { ...resourceStub };
     serviceStub.files = { ...resourceStub };
     serviceStub.originalFiles = vi.fn();
+    serviceStub.sendTutorMessage = vi.fn();
     TestBed.configureTestingModule({
       imports: [AttemptWorkspacePageComponent],
       providers: [
@@ -170,7 +172,16 @@ describe('AttemptWorkspacePageComponent', () => {
       expect(nativeText()).toContain('Abrir tutor IA');
     });
 
-    it('adds submitted questions to the local conversation without an HTTP call', () => {
+    it('adds and sends submitted questions with the current workspace context', () => {
+      serviceStub.sendTutorMessage.mockReturnValue(
+        of({
+          messageId: 'message-1',
+          sessionId: 'session-1',
+          role: 'TUTOR',
+          content: 'Considerá el caso vacío.',
+          createdAt: '2026-01-01T00:00:00Z',
+        }),
+      );
       makeReady(files);
       fixture.detectChanges();
 
@@ -186,6 +197,29 @@ describe('AttemptWorkspacePageComponent', () => {
               message.from === 'me',
           ),
       ).toBe(true);
+      expect(serviceStub.sendTutorMessage).toHaveBeenCalledWith(
+        '¿Qué caso límite debería revisar?',
+        '--- src/Main.java ---\nclass Main {}',
+      );
+      expect(fixture.componentInstance.tutorError()).toBeUndefined();
+    });
+
+    it('shows a session error when the backend rejects a tutor question with 409', () => {
+      serviceStub.sendTutorMessage.mockReturnValue(
+        throwError(() => new WorkspaceWriteError(409, 'conflict')),
+      );
+      makeReady(files);
+      fixture.detectChanges();
+
+      fixture.componentInstance.onTutorQuestionSubmitted('Ayuda');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.tutorError()).toContain('sesión del tutor');
+      const tutorPanel = (fixture.nativeElement as HTMLElement).querySelector(
+        'app-attempt-tutor-panel',
+      );
+      expect(tutorPanel?.querySelector('generic-callout')).not.toBeNull();
+      expect(tutorPanel?.textContent).toContain('No se pudo enviar la consulta');
     });
   });
 

@@ -1,6 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
-import { GenericButton, GenericChat, GenericChatMessage, GenericTextarea } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericChat,
+  GenericChatMessage,
+  GenericTextarea,
+} from '@2026-p4-fe/ui';
 
 /**
  * Maximum length of one tutor question. It limits the local composer before the
@@ -16,7 +22,7 @@ const MAX_QUESTION_LENGTH = 1000;
  */
 @Component({
   selector: 'app-attempt-tutor-panel',
-  imports: [GenericButton, GenericChat, GenericTextarea],
+  imports: [GenericButton, GenericCallout, GenericChat, GenericTextarea],
   template: `
     <aside class="tutor-panel" aria-label="Asistencia del tutor de IA">
       <header class="tutor-panel__header">
@@ -30,6 +36,14 @@ const MAX_QUESTION_LENGTH = 1000;
       <div class="tutor-panel__history">
         <generic-chat name="Tutor IA" tone="gold" [messages]="messages()" />
       </div>
+
+      @if (error(); as message) {
+        <div class="tutor-panel__error">
+          <generic-callout tone="red" title="No se pudo enviar la consulta">
+            <p>{{ message }}</p>
+          </generic-callout>
+        </div>
+      }
 
       <div class="tutor-panel__composer">
         <generic-textarea
@@ -68,7 +82,7 @@ const MAX_QUESTION_LENGTH = 1000;
 
       .tutor-panel {
         display: grid;
-        grid-template-rows: auto minmax(0, 1fr) auto;
+        grid-template-rows: auto minmax(0, 1fr) auto auto;
         height: 100%;
         min-height: 32rem;
         border: 1px solid var(--tpi-border, #e5e7eb);
@@ -118,6 +132,14 @@ const MAX_QUESTION_LENGTH = 1000;
         width: 100%;
       }
 
+      .tutor-panel__error {
+        padding: 0 1rem 1rem;
+      }
+
+      .tutor-panel__error p {
+        margin: 0;
+      }
+
       .tutor-panel__composer {
         display: grid;
         gap: 0.75rem;
@@ -145,6 +167,11 @@ export class AttemptTutorPanelComponent {
    * Messages already available in the current attempt conversation.
    */
   readonly messages = input<GenericChatMessage[]>([]);
+
+  /**
+   * Error associated exclusively with the latest tutor submission.
+   */
+  readonly error = input<string | undefined>(undefined);
 
   /**
    * Whether the composer must reject new questions, for example after submit.
