@@ -1,0 +1,64 @@
+<div class="onboarding-step">
+  <h1 class="text-xl mb-1" style="color: var(--color-text)">¡Bienvenido!</h1>
+  <p class="text-sm mb-4" style="color: var(--color-text-muted)">Un par de pasos antes de arrancar</p>
+
+  @if (phase() === 'tour') {
+    <div class="flex justify-center gap-2 mb-6">
+      @for (s of steps; track $index) {
+        <span
+          class="h-2.5 transition-all duration-150"
+          style="border-radius: var(--radius-sm)"
+          [style.width.px]="$index === stepIndex() ? 26 : 10"
+          [style.background]="$index <= stepIndex() ? 'var(--color-primary)' : 'var(--color-surface-2)'"
+          [style.border]="'2px solid var(--color-border)'"
+        ></span>
+      }
+    </div>
+
+    <div class="text-center py-4" style="animation: fu-pop-in .25s ease-out" [attr.data-step]="stepIndex()">
+      <div class="text-6xl mb-5" style="animation: fu-float 3s ease-in-out infinite">{{ steps[stepIndex()].icon }}</div>
+      <h2 class="text-lg mb-3" style="color: var(--color-text)">{{ steps[stepIndex()].title }}</h2>
+      <p class="text-lg max-w-xs mx-auto" style="color: var(--color-text-muted)">{{ steps[stepIndex()].body }}</p>
+    </div>
+
+    @if (errorMessage()) {
+      <div class="fu-alert fu-alert--danger">
+        {{ errorMessage() }}
+      </div>
+    }
+
+    <generic-button variant="cyan" size="md" class="mt-6 w-full" [disabled]="loading()" (click)="next()">
+      {{ stepIndex() === steps.length - 1 ? 'Continuar' : 'Siguiente' }}
+    </generic-button>
+  } @else {
+    <div class="text-center py-4">
+      <div class="text-6xl mb-5">🐙</div>
+      <h2 class="text-lg mb-3" style="color: var(--color-text)">Vinculá tu GitHub</h2>
+      @if (githubDisabled()) {
+        <p class="text-lg max-w-xs mx-auto" style="color: var(--color-text-muted)">
+          GitHub no está disponible ahora. Podés entrar igual.
+        </p>
+      } @else {
+        <p class="text-lg max-w-xs mx-auto" style="color: var(--color-text-muted)">
+          Usá la cuenta institucional, no una personal. Si te equivocás, después la podés cambiar desde tu perfil.
+        </p>
+      }
+    </div>
+
+    @if (errorMessage()) {
+      <div class="fu-alert fu-alert--danger">
+        {{ errorMessage() }}
+      </div>
+    }
+
+    @if (githubDisabled()) {
+      <generic-button variant="cyan" size="md" class="mt-6 w-full" [disabled]="loading()" (click)="enter()">
+        Terminar e ingresar
+      </generic-button>
+    } @else {
+      <generic-button variant="cyan" size="md" class="mt-6 w-full" [disabled]="loading()" (click)="linkGithub()">
+        Continuar con GitHub
+      </generic-button>
+    }
+  }
+</div>

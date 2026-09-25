@@ -50,6 +50,13 @@ export const routes: Routes = [
           import('./features/onboarding/onboarding.routes').then(m => m.ONBOARDING_ROUTES),
       },
       {
+        path: 'vinculacion/callback',
+        loadComponent: () =>
+          import(
+            './features/onboarding/pages/git-link-callback-page/git-link-callback-page.component'
+          ).then(m => m.GitLinkCallbackPageComponent),
+      },
+      {
         path: 'profile',
         loadChildren: () => import('./features/profile/profile.routes').then(m => m.PROFILE_ROUTES),
       },
