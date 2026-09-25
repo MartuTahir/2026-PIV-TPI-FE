@@ -59,6 +59,33 @@ describe('AttemptTutorPanelComponent', () => {
     expect(nativeText()).toContain('modo lectura');
   });
 
+  it('disables the composer and shows sending status while sending is true', () => {
+    let submitted: string | undefined;
+    fixture.componentInstance.questionSubmitted.subscribe(value => (submitted = value));
+    fixture.componentRef.setInput('sending', true);
+    fixture.componentInstance.draft.set('Pregunta');
+    fixture.detectChanges();
+
+    fixture.componentInstance.submitQuestion();
+
+    expect(fixture.componentInstance.canSubmit()).toBe(false);
+    expect(submitted).toBeUndefined();
+    expect(nativeText()).toContain('Enviando…');
+    expect(nativeText()).toContain('procesando');
+  });
+
+  it('renders the thinking indicator with animated dots when sending is true', () => {
+    fixture.componentRef.setInput('sending', true);
+    fixture.detectChanges();
+
+    const thinking = (fixture.nativeElement as HTMLElement).querySelector('.tutor-panel__thinking');
+    expect(thinking).not.toBeNull();
+    expect(thinking?.textContent).toContain('El tutor está pensando');
+
+    const dots = thinking?.querySelectorAll('.tutor-panel__dot');
+    expect(dots?.length).toBe(3);
+  });
+
   it('renders a tutor submission error inside the panel', () => {
     fixture.componentRef.setInput(
       'error',

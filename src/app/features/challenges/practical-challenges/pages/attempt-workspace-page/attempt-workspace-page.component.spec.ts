@@ -37,6 +37,9 @@ describe('AttemptWorkspacePageComponent', () => {
     sync: vi.fn(),
     submit: vi.fn(),
     sendTutorMessage: vi.fn(),
+    ensureTutorSession: vi.fn(() => of({ attemptId: 'intento-1', sessionId: 'session-1' })),
+    initTutorSession: vi.fn(() => of({ attemptId: 'intento-1', sessionId: 'session-1' })),
+    getTutorSession: vi.fn(() => of({ attemptId: 'intento-1', sessionId: 'session-1' })),
     originalFiles: vi.fn(),
   };
 
@@ -501,6 +504,57 @@ describe('AttemptWorkspacePageComponent', () => {
       component.onSubmit([]);
 
       expect(component.submitError()).toContain('No se pudo entregar');
+    });
+  });
+
+  describe('onTutorQuestionSubmitted', () => {
+    it('appends the student question and the received tutor response', () => {
+      serviceStub.sendTutorMessage.mockReturnValue(
+        of({
+          messageId: 'msg-1',
+          sessionId: 'session-1',
+          role: 'TUTOR',
+          content: 'Podés usar una variable int.',
+          createdAt: '2026-01-01T00:00:00Z',
+        }),
+      );
+      const component = fixture.componentInstance;
+
+      component.onTutorQuestionSubmitted('¿Cómo declaro un entero?');
+
+      expect(component.tutorSending()).toBe(false);
+      expect(component.tutorError()).toBeUndefined();
+      const messages = component.tutorMessages();
+      expect(messages.some(m => m.text === '¿Cómo declaro un entero?' && m.from === 'me')).toBe(
+        true,
+      );
+      expect(
+        messages.some(m => m.text === 'Podés usar una variable int.' && m.from === 'them'),
+      ).toBe(true);
+    });
+
+    it('sets tutorError and resets tutorSending on 409 conflict', () => {
+      serviceStub.sendTutorMessage.mockReturnValue(
+        throwError(() => new WorkspaceWriteError(409, 'Conflict')),
+      );
+      const component = fixture.componentInstance;
+
+      component.onTutorQuestionSubmitted('Pregunta');
+
+      expect(component.tutorSending()).toBe(false);
+      expect(component.tutorError()).toContain('La sesión del tutor todavía no está disponible');
+    });
+
+    it('sets generic tutorError and resets tutorSending on connection error', () => {
+      serviceStub.sendTutorMessage.mockReturnValue(
+        throwError(() => new Error('Connection failed')),
+      );
+      const component = fixture.componentInstance;
+
+      component.onTutorQuestionSubmitted('Pregunta');
+
+      expect(component.tutorSending()).toBe(false);
+      expect(component.tutorError()).toContain('Revisá tu conexión');
     });
   });
 });
