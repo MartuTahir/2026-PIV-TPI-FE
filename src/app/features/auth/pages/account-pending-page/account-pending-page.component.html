@@ -1,0 +1,78 @@
+<div class="account-pending">
+  <div class="account-pending__card">
+    <div class="account-pending__emoji" aria-hidden="true">
+      @if (isPendingEmail()) {
+        📧
+      } @else {
+        ⏳
+      }
+    </div>
+
+    <h1 class="account-pending__title">
+      @if (isPendingEmail()) {
+        Verificá tu email
+      } @else {
+        Cuenta en validación
+      }
+    </h1>
+
+    <p class="account-pending__subtitle">
+      @if (isPendingEmail()) {
+        Tu cuenta ya fue registrada
+      } @else {
+        Ya activaste tu cuenta, pero falta un paso más
+      }
+    </p>
+
+    <p class="account-pending__copy">
+      @if (isPendingEmail()) {
+        Abrí el enlace que enviamos a tu email y presioná el botón de activación. Si sos docente y tu email está en
+        la lista habilitada, después de verificarlo tu cuenta quedará activa sin pasar por el padrón.
+      } @else {
+        El sistema de Cursos todavía tiene que validar tu padrón. Esto pasa de forma automática y no hay nada que
+        puedas hacer para acelerarlo — pero podés volver a chequear en cualquier momento.
+      }
+    </p>
+
+    @switch (checkState()) {
+      @case ('still-pending') {
+        <div class="account-pending__alert account-pending__alert--warning">
+          @if (isPendingEmail()) {
+            Tu email todavía no fue verificado.
+          } @else {
+            Todavía sigue pendiente. Probá de nuevo más tarde.
+          }
+        </div>
+      }
+      @case ('now-active') {
+        <div class="account-pending__alert account-pending__alert--success">
+          ¡Tu cuenta ya está activa! Iniciá sesión de nuevo para que se actualice.
+        </div>
+      }
+    }
+
+    @if (checkState() === 'now-active') {
+      <button generic-button variant="magenta" size="lg" class="account-pending__action" (click)="reLogin()">
+        Iniciar sesión de nuevo
+      </button>
+    } @else {
+      <button
+        generic-button
+        variant="cyan"
+        size="lg"
+        class="account-pending__action"
+        [disabled]="checkState() === 'checking'"
+        (click)="checkStatus()"
+      >
+        @if (checkState() === 'checking') {
+          Verificando…
+        } @else {
+          Verificar estado
+        }
+      </button>
+      <button generic-button variant="ghost" size="md" class="account-pending__action" (click)="reLogin()">
+        Cerrar sesión
+      </button>
+    }
+  </div>
+</div>

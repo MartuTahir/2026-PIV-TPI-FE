@@ -37,6 +37,13 @@ export const routes: Routes = [
         m => m.VerifyEmailPageComponent,
       ),
   },
+  {
+    path: 'cuenta-pendiente',
+    loadComponent: () =>
+      import('./features/auth/pages/account-pending-page/account-pending-page.component').then(
+        m => m.AccountPendingPageComponent,
+      ),
+  },
 
   // ── Protected Routes (require authentication, rendered with the navbar) ─
   {
