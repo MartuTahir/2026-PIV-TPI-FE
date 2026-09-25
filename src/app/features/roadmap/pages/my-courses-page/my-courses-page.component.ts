@@ -65,6 +65,22 @@ import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@20
             title="Aún no hay clases disponibles"
             description="Pedile a tu profesor que cree la primera 👆"
           />
+          <!-- TEMPORAL (sacar cuando listCourses ya no dé 501, Cursos/Tema 02): acceso directo
+               al curso de prueba para no depender de la lista mientras se prueba contra el
+               backend real. Navegación interna (routerLink), no recarga la página. -->
+          <p class="temp-demo-link">
+            <a [routerLink]="['/roadmap/play', '11111111-1111-1111-1111-111111111111']">
+              🔧 Ir al curso de prueba (temporal, mientras listCourses da 501)
+            </a>
+          </p>
+          <!-- TEMPORAL (sacar junto con el link de arriba): world-3d-page no tiene ningún link
+               propio en la app (ruta huérfana) y es la única pantalla que hoy lee
+               RoadmapStore.progress() — sirve para probar getProgress contra el back real. -->
+          <p class="temp-demo-link">
+            <a [routerLink]="['/roadmap/student/course', '11111111-1111-1111-1111-111111111111']">
+              🔧 Ir al mundo 3D del curso de prueba (temporal, para probar el progreso real)
+            </a>
+          </p>
         }
       </div>
     </div>
@@ -99,6 +115,12 @@ import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@20
     .course-meta {
       font-size: 0.875rem;
       color: var(--text-muted);
+    }
+    .temp-demo-link {
+      margin-top: 0.75rem;
+      font-size: 0.8rem;
+      text-align: center;
+      opacity: 0.8;
     }
   `,
 })

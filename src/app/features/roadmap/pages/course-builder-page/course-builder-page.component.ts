@@ -31,6 +31,7 @@ interface Editing {
   biome: EditorBiome;
   nodeType: NodeType;
   url: string;
+  challengeId?: string;
 }
 
 const SECTION_COLOR = '#6366f1';
@@ -210,6 +211,7 @@ const NODE_ICON: Record<NodeType, string> = {
           [initialBiome]="e.biome"
           [initialNodeType]="e.nodeType"
           [initialUrl]="e.url"
+          [initialChallengeId]="e.challengeId ?? ''"
           (cancelled)="editing.set(null)"
           (saveResult)="onSave($event)"
         />
@@ -405,6 +407,7 @@ export class CourseBuilderPageComponent {
       biome: 'meadow',
       nodeType: node.type,
       url: node.resourceUrl ?? '',
+      challengeId: node.challengeId,
     });
   }
 

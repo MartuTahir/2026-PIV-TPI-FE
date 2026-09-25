@@ -12,6 +12,7 @@ import {
   NodeRules,
   NodeType,
   PrerequisiteMode,
+  Progress,
   Roadmap,
   Section,
   prerequisiteModeOf,
@@ -25,6 +26,7 @@ import {
   BackendRulesResponse,
   BackendSectionRequest,
   BackendSectionResponse,
+  BackendStudentProgress,
 } from './backend-roadmap.dto';
 
 const FRONT_TO_BACKEND_TYPE: Record<NodeType, BackendNodeType> = {
@@ -119,13 +121,12 @@ export function toBackendSectionBody(name: string, sortOrder: number): BackendSe
 
 /** Front activity draft -> backend create body (known fields only, D4). */
 export function toBackendNodeBody(dto: NewActivity, sortOrder: number): BackendNodeRequest {
-  // NewActivity carries no challengeId yet (the Phase 2 editor adds challenge
-  // picking); the backend field stays unset until then.
   return {
     type: frontNodeTypeToBackend(dto.type),
     name: dto.name,
     sortOrder,
     mandatory: dto.isMandatory,
+    challengeId: dto.challengeId,
   };
 }
 
@@ -165,4 +166,18 @@ export function backendRulesToNodeRules(
 /** Reads the effective mode of a front activity (missing means AND). */
 export function effectiveModeOf(activity: Pick<Activity, 'prerequisiteMode'>): PrerequisiteMode {
   return prerequisiteModeOf(activity);
+}
+
+/**
+ * Backend progress -> front progress. `readingsContent` has no backend counterpart
+ * (it was the mock's own bookkeeping of `markContentRead` calls) and stays undefined.
+ */
+export function backendProgressToProgress(dto: BackendStudentProgress): Progress {
+  return {
+    studentId: dto.studentId,
+    courseCohortId: dto.courseId,
+    xpTotal: dto.xpTotal,
+    currentLives: dto.currentLives,
+    nodes: dto.nodes.map(node => ({ nodeId: node.nodeId, status: node.status })),
+  };
 }

@@ -17,6 +17,14 @@ import { Biome } from '../roadmap/biomes';
 
 export const COURSE_SEED_ID = '11111111-1111-1111-1111-111111111111';
 
+// "Current session" student for RoadmapStore.progress/addProgress/markContentRead, used only
+// against HttpRoadmapAdapter (the mock path below keeps its own separate 'stu-01' convention —
+// see seedProgress() — since InMemoryRoadmapAdapter has no notion of a backend UUID). Against
+// the real backend this id must have an enrollment row (student_course) or getProgress 403s with
+// student.not-enrolled — there is no enrollment endpoint yet (Cursos/Tema 02 gap), so it has to
+// be inserted by hand for local testing.
+export const DEMO_STUDENT_ID = '30000000-0000-4000-8000-000000000099';
+
 const SECTION_NAMES = [
   'Fundamentos',
   'Estructuras de control',
