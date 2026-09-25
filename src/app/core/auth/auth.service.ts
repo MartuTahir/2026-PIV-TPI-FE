@@ -86,10 +86,10 @@ export class AuthService {
     this.refreshInFlight$ = this.postRefresh(context).pipe(
       tap(session => this.scheduleSilentRefresh(session.expiresIn)),
       switchMap(session => this.populateClaims(session)),
-      shareReplay(1),
       finalize(() => {
         this.refreshInFlight$ = null;
       }),
+      shareReplay(1),
     );
     return this.refreshInFlight$;
   }
@@ -125,7 +125,7 @@ export class AuthService {
     }
     const fireInMilliseconds = Math.max((expiresInSeconds - 60) * 1000, 5000);
     this.silentRefreshTimer = setTimeout(() => {
-      this.refresh().subscribe({ error: () => undefined });
+      this.refresh({ silent: true }).subscribe({ error: () => undefined });
     }, fireInMilliseconds);
   }
 
@@ -154,7 +154,9 @@ export class AuthService {
       catchError((error: unknown) => {
         const isGate =
           error instanceof ApiError &&
-          !['not-authenticated', 'session-closed', 'session-superseded'].includes(error.slug ?? '');
+          ['pending-account', 'password-change-required', 'onboarding-pending'].includes(
+            error.slug ?? '',
+          );
         if (isGate) {
           this.tokenStore.markSessionEstablished();
           return this.silentRefresh();
@@ -173,7 +175,7 @@ export class AuthService {
 
   /** Re-establishes the in-memory refresh timer after a page reload. */
   private silentRefresh(): Observable<void> {
-    return this.refresh().pipe(
+    return this.refresh({ silent: true }).pipe(
       map(() => undefined),
       catchError(() => of(undefined)),
     );

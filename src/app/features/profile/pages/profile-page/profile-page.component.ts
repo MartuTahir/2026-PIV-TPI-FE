@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { JsonPipe } from '@angular/common';
+import { Router } from '@angular/router';
+
 import { GenericButton } from '@2026-p4-fe/ui';
+
 import { AuthService } from '../../../../core/auth/auth.service';
 
 /**
@@ -113,6 +116,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 })
 export class ProfilePageComponent {
   private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
 
   /** Signal holding the current user data */
   readonly user = this.authService.currentUser;
@@ -121,6 +125,9 @@ export class ProfilePageComponent {
    * Triggers the logout process.
    */
   logout(): void {
-    this.authService.logout();
+    this.authService.logout().subscribe({
+      next: () => void this.router.navigateByUrl('/login'),
+      error: () => void this.router.navigateByUrl('/login'),
+    });
   }
 }

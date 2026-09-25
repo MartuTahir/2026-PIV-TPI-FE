@@ -96,6 +96,8 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
     this.intervalId = setInterval(() => {
       this.secondsLeft.update(seconds => Math.max(seconds - 1, 0));
       if (this.secondsLeft() === 0) {
+        clearInterval(this.intervalId);
+        this.intervalId = undefined;
         this.errorMessage.set('El código venció. Volvé a iniciar sesión para pedir uno nuevo.');
       }
     }, 1000);
