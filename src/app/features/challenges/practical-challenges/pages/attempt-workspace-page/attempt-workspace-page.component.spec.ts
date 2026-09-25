@@ -224,6 +224,32 @@ describe('AttemptWorkspacePageComponent', () => {
       expect(tutorPanel?.querySelector('generic-callout')).not.toBeNull();
       expect(tutorPanel?.textContent).toContain('No se pudo enviar la consulta');
     });
+
+    it('keeps the submitted question and warns when the tutor usage limit is reached', () => {
+      serviceStub.sendTutorMessage.mockReturnValue(
+        throwError(() => new WorkspaceWriteError(429, 'usage limit reached')),
+      );
+      makeReady(files);
+      fixture.detectChanges();
+
+      fixture.componentInstance.onTutorQuestionSubmitted('¿Podés darme otra pista?');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.tutorUsageLimitReached()).toBe(true);
+      expect(fixture.componentInstance.tutorError()).toBeUndefined();
+      expect(
+        fixture.componentInstance
+          .tutorMessages()
+          .some(message => message.text === '¿Podés darme otra pista?' && message.from === 'me'),
+      ).toBe(true);
+      expect(nativeText()).toContain('Límite de consultas alcanzado');
+      expect(nativeText()).toContain('continuar resolviendo');
+      expect(nativeText()).not.toContain('No se pudo enviar la consulta');
+
+      fixture.componentInstance.onTutorQuestionSubmitted('No debería enviarse');
+
+      expect(serviceStub.sendTutorMessage).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('shows attempt-not-found without throwing when the attempt resource is in error', () => {

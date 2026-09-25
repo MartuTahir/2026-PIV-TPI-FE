@@ -238,6 +238,7 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
                     [error]="tutorError()"
                     [disabled]="attemptData.status === AttemptStatus.Submitted"
                     [sending]="tutorSending()"
+                    [usageLimitReached]="tutorUsageLimitReached()"
                     (closed)="tutorOpen.set(false)"
                     (questionSubmitted)="onTutorQuestionSubmitted($event)"
                   />
@@ -494,6 +495,12 @@ export class AttemptWorkspacePageComponent {
   readonly tutorError = signal<string | undefined>(undefined);
 
   /**
+   * Whether the tutor provider exhausted the allowance for this conversation.
+   * It disables only new tutor questions, never the challenge workspace.
+   */
+  readonly tutorUsageLimitReached = signal(false);
+
+  /**
    * Whether the challenge modality is one the workspace can currently host.
    */
   readonly modalitySupported = computed(() => isSupportedModality(this.challengeDetail()?.type));
@@ -634,6 +641,23 @@ export class AttemptWorkspacePageComponent {
   private initializedTutorAttemptId: string | undefined;
 
   constructor() {
+    // STUB PARCIAL: el corte definitivo va en el front del Tema 03, donde no se
+    // ofrece el botón de resolver desde móvil. Acá gateamos con isDesktop() como red
+    // de seguridad: desde un dispositivo móvil no se consulta nada y solo se
+    // renderiza el aviso. Cuando el Tema 03 bloquee el inicio, se puede revisar
+    // si este gate sigue siendo necesario.
+    effect(() => {
+      const intentoId = this.intentoId();
+      const desafioId = this.desafioId();
+      if (
+        isWellFormedIdentifier(intentoId) &&
+        isWellFormedIdentifier(desafioId) &&
+        this.viewport.isDesktop()
+      ) {
+        this.service.select({ intentoId, desafioId, alumnoId: this.alumnoId() ?? '' });
+      }
+    });
+
     // Ensures the AI tutor conversation session exists for the active attempt as
     // soon as the workspace files become ready, keeping subsequent questions
     // scoped to the same session.
@@ -651,22 +675,6 @@ export class AttemptWorkspacePageComponent {
           // A transient failure will be retried when the student submits a question.
         },
       });
-    });
-    // STUB PARCIAL: el corte definitivo va en el front del Tema 03, donde no se
-    // ofrece el botón de resolver desde móvil. Acá gateamos con isDesktop() como red
-    // de seguridad: desde un dispositivo móvil no se consulta nada y solo se
-    // renderiza el aviso. Cuando el Tema 03 bloquee el inicio, se puede revisar
-    // si este gate sigue siendo necesario.
-    effect(() => {
-      const intentoId = this.intentoId();
-      const desafioId = this.desafioId();
-      if (
-        isWellFormedIdentifier(intentoId) &&
-        isWellFormedIdentifier(desafioId) &&
-        this.viewport.isDesktop()
-      ) {
-        this.service.select({ intentoId, desafioId, alumnoId: this.alumnoId() ?? '' });
-      }
     });
 
     // Seeds the working copy once the saved version is available, resolving a
@@ -763,6 +771,9 @@ export class AttemptWorkspacePageComponent {
    * @param question normalized question emitted by the tutor panel
    */
   onTutorQuestionSubmitted(question: string): void {
+    if (this.tutorUsageLimitReached() || this.tutorSending()) {
+      return;
+    }
     this.tutorMessageSequence += 1;
     this.tutorMessages.update(messages => [
       ...messages,
@@ -785,6 +796,11 @@ export class AttemptWorkspacePageComponent {
       },
       error: (error: unknown) => {
         this.tutorSending.set(false);
+        if (error instanceof WorkspaceWriteError && error.status === 429) {
+          this.tutorUsageLimitReached.set(true);
+          this.tutorError.set(undefined);
+          return;
+        }
         this.tutorError.set(
           error instanceof WorkspaceWriteError && error.status === 409
             ? 'La sesión del tutor todavía no está disponible para este intento.'

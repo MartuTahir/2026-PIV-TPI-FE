@@ -59,6 +59,17 @@ const MAX_QUESTION_LENGTH = 1000;
             </span>
           </div>
         }
+
+        @if (usageLimitReached()) {
+          <div class="tutor-panel__limit" role="status" aria-live="polite">
+            <generic-callout tone="gold" title="Límite de consultas alcanzado">
+              <p>
+                Alcanzaste el límite de consultas disponible. Podés continuar resolviendo y entregar
+                el desafío normalmente.
+              </p>
+            </generic-callout>
+          </div>
+        }
       </div>
 
       @if (error(); as message) {
@@ -76,7 +87,7 @@ const MAX_QUESTION_LENGTH = 1000;
           [rows]="4"
           [maxLength]="maxQuestionLength"
           [showCount]="true"
-          [disabled]="disabled() || sending()"
+          [disabled]="disabled() || sending() || usageLimitReached()"
           [value]="draft()"
           (valueChange)="draft.set($event)"
           (keydown.control.enter)="$event.preventDefault(); submitQuestion()"
@@ -147,6 +158,8 @@ const MAX_QUESTION_LENGTH = 1000;
       }
 
       .tutor-panel__history {
+        display: grid;
+        gap: 1rem;
         min-height: 0;
         padding: 1rem;
         overflow-y: auto;
@@ -211,6 +224,10 @@ const MAX_QUESTION_LENGTH = 1000;
         margin: 0;
       }
 
+      .tutor-panel__limit p {
+        margin: 0;
+      }
+
       .tutor-panel__composer {
         display: grid;
         gap: 0.75rem;
@@ -250,6 +267,12 @@ export class AttemptTutorPanelComponent {
   readonly disabled = input(false);
 
   /**
+   * Whether the AI provider rejected further questions for reaching its usage
+   * allowance. This state does not disable the practical challenge workspace.
+   */
+  readonly usageLimitReached = input(false);
+
+  /**
    * Whether a question is currently in flight to the tutor backend.
    */
   readonly sending = input(false);
@@ -278,7 +301,11 @@ export class AttemptTutorPanelComponent {
    * Whether the current draft can be submitted.
    */
   readonly canSubmit = computed(
-    () => !this.disabled() && !this.sending() && this.draft().trim().length > 0,
+    () =>
+      !this.disabled() &&
+      !this.sending() &&
+      !this.usageLimitReached() &&
+      this.draft().trim().length > 0,
   );
 
   /**
@@ -287,6 +314,9 @@ export class AttemptTutorPanelComponent {
   readonly composerHint = computed(() => {
     if (this.disabled()) {
       return 'El intento entregado queda disponible en modo lectura.';
+    }
+    if (this.usageLimitReached()) {
+      return 'El límite del tutor fue alcanzado para este intento.';
     }
     if (this.sending()) {
       return 'El tutor está procesando tu consulta…';
@@ -314,7 +344,7 @@ export class AttemptTutorPanelComponent {
    */
   submitQuestion(): void {
     const question = this.draft().trim();
-    if (!question || this.disabled() || this.sending()) {
+    if (!question || this.disabled() || this.sending() || this.usageLimitReached()) {
       return;
     }
     this.questionSubmitted.emit(question);
