@@ -32,6 +32,7 @@ import { ViewportService } from '../../data-access/viewport.service';
 import {
   AttemptStatus,
   PROGRAMMING_LANGUAGE_MONACO_IDS,
+  TutorMessageResponse,
   WorkspaceFileDto,
   isSupportedModality,
 } from '../../data-access/practical-challenges.models';
@@ -236,6 +237,7 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
                     [messages]="tutorMessages()"
                     [error]="tutorError()"
                     [disabled]="attemptData.status === AttemptStatus.Submitted"
+                    [sending]="tutorSending()"
                     (closed)="tutorOpen.set(false)"
                     (questionSubmitted)="onTutorQuestionSubmitted($event)"
                   />
@@ -476,10 +478,15 @@ export class AttemptWorkspacePageComponent {
   readonly tutorOpen = signal(true);
 
   /**
-   * Conversation rendered in the tutor panel. Student questions are kept
-   * locally; rendering the received tutor response belongs to the next task.
+   * Conversation rendered in the tutor panel, keeping the student's questions
+   * and the received tutor responses in sequence.
    */
   readonly tutorMessages = signal<GenericChatMessage[]>(createInitialTutorMessages());
+
+  /**
+   * Whether a tutor question is currently in flight to the backend.
+   */
+  readonly tutorSending = signal(false);
 
   /**
    * Message shown when the backend rejects or cannot receive a tutor question.
@@ -620,7 +627,31 @@ export class AttemptWorkspacePageComponent {
    */
   private tutorMessageSequence = 0;
 
+  /**
+   * Attempt id whose tutor session has already been requested, so a re-render
+   * does not trigger redundant session creations.
+   */
+  private initializedTutorAttemptId: string | undefined;
+
   constructor() {
+    // Ensures the AI tutor conversation session exists for the active attempt as
+    // soon as the workspace files become ready, keeping subsequent questions
+    // scoped to the same session.
+    effect(() => {
+      const attemptId = this.intentoId();
+      if (!isWellFormedIdentifier(attemptId) || !this.files.hasValue()) {
+        return;
+      }
+      if (this.initializedTutorAttemptId === attemptId) {
+        return;
+      }
+      this.initializedTutorAttemptId = attemptId;
+      this.service.ensureTutorSession().subscribe({
+        error: () => {
+          // A transient failure will be retried when the student submits a question.
+        },
+      });
+    });
     // STUB PARCIAL: el corte definitivo va en el front del Tema 03, donde no se
     // ofrece el botón de resolver desde móvil. Acá gateamos con isDesktop() como red
     // de seguridad: desde un dispositivo móvil no se consulta nada y solo se
@@ -727,7 +758,8 @@ export class AttemptWorkspacePageComponent {
 
   /**
    * Adds the student's question to the local conversation and delegates the
-   * HTTP mutation to the feature data-access service.
+   * HTTP mutation to the feature data-access service, appending the tutor's
+   * response once received.
    * @param question normalized question emitted by the tutor panel
    */
   onTutorQuestionSubmitted(question: string): void {
@@ -737,8 +769,22 @@ export class AttemptWorkspacePageComponent {
       { id: `local-question-${this.tutorMessageSequence}`, text: question, from: 'me' },
     ]);
     this.tutorError.set(undefined);
+    this.tutorSending.set(true);
     this.service.sendTutorMessage(question, this.buildTutorCodeContext()).subscribe({
+      next: (response: TutorMessageResponse) => {
+        this.tutorSending.set(false);
+        this.tutorMessageSequence += 1;
+        this.tutorMessages.update(messages => [
+          ...messages,
+          {
+            id: response.messageId || `tutor-answer-${this.tutorMessageSequence}`,
+            text: response.content,
+            from: 'them',
+          },
+        ]);
+      },
       error: (error: unknown) => {
+        this.tutorSending.set(false);
         this.tutorError.set(
           error instanceof WorkspaceWriteError && error.status === 409
             ? 'La sesión del tutor todavía no está disponible para este intento.'

@@ -193,6 +193,56 @@ app.post('/api/v1/dev/practical-attempt', async (req, res) => {
   }
 });
 
+/** In-memory tutor sessions per attempt: attemptId -> sessionId. */
+const tutorSessions = new Map();
+
+app.get('/api/practical-challenge/attempts/:attemptId/tutor/session', (req, res) => {
+  const { attemptId } = req.params;
+  const sessionId = tutorSessions.get(attemptId);
+  if (!sessionId) {
+    res.status(409).json({
+      timestamp: new Date().toISOString(),
+      status: 409,
+      error: 'Conflict',
+      message: `The attempt ${attemptId} does not have an initialized tutor session`,
+    });
+    return;
+  }
+  res.status(200).json({ attemptId, sessionId });
+});
+
+app.post('/api/practical-challenge/attempts/:attemptId/tutor/session', (req, res) => {
+  const { attemptId } = req.params;
+  let sessionId = tutorSessions.get(attemptId);
+  if (!sessionId) {
+    sessionId = `fake-tutor-session-${randomUUID()}`;
+    tutorSessions.set(attemptId, sessionId);
+  }
+  res.status(200).json({ attemptId, sessionId });
+});
+
+app.post('/api/practical-challenge/attempts/:attemptId/tutor/messages', (req, res) => {
+  const { attemptId } = req.params;
+  const sessionId = tutorSessions.get(attemptId);
+  if (!sessionId) {
+    res.status(409).json({
+      timestamp: new Date().toISOString(),
+      status: 409,
+      error: 'Conflict',
+      message: `The attempt ${attemptId} does not have an initialized tutor session`,
+    });
+    return;
+  }
+  const { content } = req.body ?? {};
+  res.status(200).json({
+    messageId: `fake-tutor-message-${randomUUID()}`,
+    sessionId,
+    role: 'TUTOR',
+    content: `[Mock Tutor] Recibí tu consulta: "${content ?? ''}". Pensá en cómo descomponer el problema en partes más pequeñas antes de codificar.`,
+    createdAt: new Date().toISOString(),
+  });
+});
+
 app.get('/dev', async (req, res) => {
   try {
     const html = await readFile(path.join(__dirname, 'dev-launcher.html'), 'utf-8');

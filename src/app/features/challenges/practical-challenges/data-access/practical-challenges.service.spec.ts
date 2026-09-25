@@ -11,6 +11,7 @@ import {
   ORIGINAL_FILES_REF,
   PracticalChallengesService,
   tutorMessagesEndpoint,
+  tutorSessionEndpoint,
   workspaceFilesEndpoint,
   workspaceSubmitEndpoint,
   workspaceSyncEndpoint,
@@ -67,6 +68,9 @@ describe('PracticalChallengesService', () => {
     expect(challengeEndpoint('desafio-1')).toBe('/practical-challenge/challenges/desafio-1');
     expect(workspaceFilesEndpoint('intento-1')).toBe(
       '/practical-challenge/attempts/intento-1/workspace/files',
+    );
+    expect(tutorSessionEndpoint('intento-1')).toBe(
+      '/practical-challenge/attempts/intento-1/tutor/session',
     );
   });
 
@@ -253,6 +257,80 @@ describe('PracticalChallengesService', () => {
 
       expect((error as Error).message).toContain('No attempt selected');
       expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('initializes the tutor session for the selected attempt', async () => {
+      const service = TestBed.inject(PracticalChallengesService);
+      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
+      fetchSpy.mockResolvedValue({
+        ok: true,
+        json: (): Promise<unknown> =>
+          Promise.resolve({
+            attemptId: 'intento-1',
+            sessionId: 'session-xyz',
+          }),
+      });
+
+      const result = await firstValueFrom(service.initTutorSession());
+
+      expect(result).toEqual({ attemptId: 'intento-1', sessionId: 'session-xyz' });
+      const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('/api/practical-challenge/attempts/intento-1/tutor/session');
+      expect(init.method).toBe('POST');
+    });
+
+    it('retrieves the tutor session for the selected attempt', async () => {
+      const service = TestBed.inject(PracticalChallengesService);
+      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
+      fetchSpy.mockResolvedValue({
+        ok: true,
+        json: (): Promise<unknown> =>
+          Promise.resolve({
+            attemptId: 'intento-1',
+            sessionId: 'session-xyz',
+          }),
+      });
+
+      const result = await firstValueFrom(service.getTutorSession());
+
+      expect(result).toEqual({ attemptId: 'intento-1', sessionId: 'session-xyz' });
+      const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('/api/practical-challenge/attempts/intento-1/tutor/session');
+      expect(init.method).toBe('GET');
+    });
+
+    it('ensures the tutor session by calling initTutorSession', async () => {
+      const service = TestBed.inject(PracticalChallengesService);
+      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
+      fetchSpy.mockResolvedValue({
+        ok: true,
+        json: (): Promise<unknown> =>
+          Promise.resolve({
+            attemptId: 'intento-1',
+            sessionId: 'session-xyz',
+          }),
+      });
+
+      const result = await firstValueFrom(service.ensureTutorSession());
+
+      expect(result).toEqual({ attemptId: 'intento-1', sessionId: 'session-xyz' });
+      const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('/api/practical-challenge/attempts/intento-1/tutor/session');
+      expect(init.method).toBe('POST');
+    });
+
+    it('rejects tutor session actions when no attempt is selected', async () => {
+      const service = TestBed.inject(PracticalChallengesService);
+
+      const initError = await firstValueFrom(service.initTutorSession()).catch(
+        (caught: unknown) => caught,
+      );
+      const getError = await firstValueFrom(service.getTutorSession()).catch(
+        (caught: unknown) => caught,
+      );
+
+      expect((initError as Error).message).toContain('No attempt selected');
+      expect((getError as Error).message).toContain('No attempt selected');
     });
 
     it('throws a WorkspaceWriteError carrying the status on a non-2xx response', async () => {

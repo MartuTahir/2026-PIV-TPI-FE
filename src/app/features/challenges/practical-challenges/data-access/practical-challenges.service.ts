@@ -11,6 +11,7 @@ import {
   PracticalChallengeDetail,
   TutorMessageRequest,
   TutorMessageResponse,
+  TutorSessionResponse,
   WorkspaceFileDto,
   WorkspaceSyncRequest,
   WorkspaceSyncResult,
@@ -71,6 +72,15 @@ export const workspaceSubmitEndpoint = (intentoId: string): string =>
  */
 export const tutorMessagesEndpoint = (intentoId: string): string =>
   `${attemptEndpoint(intentoId)}/tutor/messages`;
+
+/**
+ * Builds the endpoint that retrieves or initializes the tutor session associated
+ * with an attempt.
+ * @param intentoId attempt identifier
+ * @returns the tutor session endpoint
+ */
+export const tutorSessionEndpoint = (intentoId: string): string =>
+  `${attemptEndpoint(intentoId)}/tutor/session`;
 
 /**
  * Builds the endpoint that retrieves a practical challenge by id.
@@ -191,6 +201,54 @@ export class PracticalChallengesService {
     }
     const request: TutorMessageRequest = { content, currentCode };
     return this.writeJson<TutorMessageResponse>(tutorMessagesEndpoint(intentoId), request);
+  }
+
+  /**
+   * Retrieves the tutor conversation session for the selected attempt.
+   * Throws a {@link WorkspaceWriteError} with status 409 if uninitialized.
+   * @returns the active tutor session
+   */
+  getTutorSession(): Observable<TutorSessionResponse> {
+    const intentoId = this.attemptId();
+    if (!intentoId) {
+      return throwError(() => new Error('No attempt selected: call select() first'));
+    }
+    const path = tutorSessionEndpoint(intentoId);
+    const url = path.startsWith('http') ? path : `${environment.apiUrl}${path}`;
+    return from(
+      fetch(url, {
+        method: 'GET',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+      }).then(async response => {
+        if (!response.ok) {
+          throw new WorkspaceWriteError(response.status, `GET ${path} failed`);
+        }
+        return (await response.json()) as TutorSessionResponse;
+      }),
+    );
+  }
+
+  /**
+   * Initializes or retrieves the tutor conversation session for the selected attempt.
+   * Idempotent on the backend: returns the existing session if one already exists,
+   * or provisions a new one.
+   * @returns the active tutor session
+   */
+  initTutorSession(): Observable<TutorSessionResponse> {
+    const intentoId = this.attemptId();
+    if (!intentoId) {
+      return throwError(() => new Error('No attempt selected: call select() first'));
+    }
+    return this.writeJson<TutorSessionResponse>(tutorSessionEndpoint(intentoId), {});
+  }
+
+  /**
+   * Ensures an active tutor session exists for the selected attempt.
+   * @returns the active tutor session
+   */
+  ensureTutorSession(): Observable<TutorSessionResponse> {
+    return this.initTutorSession();
   }
 
   private write(
