@@ -21,11 +21,4 @@ export const AUTH_ROUTES: Routes = [
         m => m.VerifyEmailPageComponent,
       ),
   },
-  {
-    path: 'account-pending',
-    loadComponent: () =>
-      import('./pages/account-pending-page/account-pending-page.component').then(
-        m => m.AccountPendingPageComponent,
-      ),
-  },
 ];
