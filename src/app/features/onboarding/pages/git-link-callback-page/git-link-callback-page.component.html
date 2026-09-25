@@ -1,0 +1,15 @@
+<div class="onboarding-step">
+  <h1 class="text-xl mb-1" style="color: var(--color-text)">Vinculación con GitHub</h1>
+  <p class="text-sm mb-4" style="color: var(--color-text-muted)">Completando la vinculación</p>
+
+  @if (status() === 'working') {
+    <p class="text-center text-lg" style="color: var(--color-text-muted)">Estamos vinculando tu cuenta…</p>
+  } @else {
+    <div class="fu-alert fu-alert--danger">
+      {{ errorMessage() }}
+    </div>
+    <generic-button variant="cyan" size="md" class="mt-6 w-full" (click)="retry()">
+      Volver a intentar
+    </generic-button>
+  }
+</div>
