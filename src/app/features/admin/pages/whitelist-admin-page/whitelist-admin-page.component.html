@@ -1,0 +1,169 @@
+<div class="max-w-3xl mx-auto">
+  <h1 class="text-lg mb-1" style="color: var(--color-text)">Whitelist</h1>
+  <p class="text-sm mb-6" style="color: var(--color-text-muted)">
+    Gestioná los emails habilitados y resolvé los pedidos de habilitación.
+  </p>
+
+  <generic-card tone="cyan" padding="sm" class="mb-8">
+    <h2 class="text-base mb-1" style="color: var(--color-text)">Habilitar email directo</h2>
+    <p class="text-sm mb-4" style="color: var(--color-text-muted)">
+      Agregá un email docente a la whitelist sin esperar su solicitud.
+    </p>
+    <label class="sr-only" for="whitelistEmailDirecto">Email a habilitar</label>
+    <div class="flex flex-col sm:flex-row gap-2">
+      <input
+        id="whitelistEmailDirecto"
+        type="email"
+        class="fu-input flex-1"
+        aria-label="Email a habilitar"
+        placeholder="email@frc.utn.edu.ar"
+        [value]="directEmail()"
+        (input)="directEmail.set($any($event.target).value)"
+      />
+      <select class="fu-input sm:w-40" aria-label="Rol a habilitar" [value]="directRole()" (change)="directRole.set($any($event.target).value)">
+        <option value="PROFESSOR">Profesor</option>
+        <option value="GESTOR">Gestor</option>
+      </select>
+      <generic-button variant="cyan" size="sm" [disabled]="adding()" (click)="addDirect(directEmail())">
+        {{ adding() ? 'Agregando…' : 'Habilitar' }}
+      </generic-button>
+    </div>
+  </generic-card>
+
+  <h2 class="text-base mb-3" style="color: var(--color-text)">Emails habilitados</h2>
+
+  @if (entries() === undefined) {
+    <div class="flex justify-center py-8"><generic-spinner size="sm" /></div>
+  } @else if (entries() === null) {
+    <generic-card tone="red" padding="sm" class="text-center">
+      No pudimos cargar la whitelist.
+    </generic-card>
+  } @else {
+    @if (entries()!.length === 0) {
+      <generic-card tone="default" padding="sm" class="text-center">
+        Todavía no hay emails habilitados.
+      </generic-card>
+    } @else {
+      <generic-card tone="default" padding="none" class="overflow-hidden mb-8">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr style="background: var(--color-surface-2)">
+                <th class="text-left px-5 py-3 font-semibold" style="color: var(--color-text-muted)">Email</th>
+                <th class="text-left px-5 py-3 font-semibold" style="color: var(--color-text-muted)">Rol</th>
+                <th class="text-left px-5 py-3 font-semibold" style="color: var(--color-text-muted)">Agregado</th>
+                <th class="text-right px-5 py-3 font-semibold" style="color: var(--color-text-muted)">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (entry of entries()!; track entry.id) {
+                <tr class="border-t" style="border-color: var(--color-border)">
+                  <td class="px-5 py-3 break-all" style="color: var(--color-text)">{{ entry.email }}</td>
+                  <td class="px-5 py-3">
+                    <generic-badge tone="cyan">{{ entry.role }}</generic-badge>
+                  </td>
+                  <td class="px-5 py-3" style="color: var(--color-text-muted)">
+                    @if (entry.createdAt) {
+                      {{ entry.createdAt | date: "dd/MM/yyyy HH:mm" }}
+                    }
+                  </td>
+                  <td class="px-5 py-3 text-right whitespace-nowrap">
+                    @if (removingId() === entry.id) {
+                      <generic-spinner size="sm" />
+                    } @else {
+                      <button
+                        class="text-xs font-medium hover:underline"
+                        style="color: var(--color-danger)"
+                        (click)="removeEntry(entry)"
+                      >
+                        Quitar
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </generic-card>
+    }
+  }
+
+  @if (requests() === undefined) {
+    <div class="flex justify-center py-16"><generic-spinner size="md" /></div>
+  } @else if (requests() === null) {
+    <generic-card tone="red" padding="md" class="text-center">
+      No pudimos cargar las solicitudes de whitelist. Revisá que el servicio esté activo.
+    </generic-card>
+  } @else {
+    <h2 class="text-base mb-3" style="color: var(--color-text)">Pendientes</h2>
+    <div class="flex flex-col gap-4">
+      @for (request of pending(); track request.id) {
+        <generic-card tone="gold" padding="sm">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <p class="font-semibold break-all" style="color: var(--color-text)">{{ request.email }}</p>
+              @if (request.createdAt) {
+                <p class="text-xs mt-1" style="color: var(--color-text-faint)">
+                  {{ request.createdAt | date: "dd/MM/yyyy HH:mm" }}
+                </p>
+              }
+              @if (request.reason) {
+                <p class="text-sm mt-1" style="color: var(--color-text-muted)">{{ request.reason }}</p>
+              }
+            </div>
+            <generic-badge tone="gold" class="shrink-0">Pendiente</generic-badge>
+          </div>
+
+          <div class="mt-4">
+            <label class="fu-label" [for]="'rechazoMotivo-' + request.id">Motivo del rechazo (obligatorio al rechazar)</label>
+            <textarea
+              [id]="'rechazoMotivo-' + request.id"
+              class="fu-input"
+              rows="2"
+              [ngModel]="rejectionReasons()[request.id]"
+              (ngModelChange)="setRejectionReason(request.id, $event)"
+              placeholder="ej. el email no corresponde a la cátedra"
+            ></textarea>
+          </div>
+
+          @if (processingId() === request.id) {
+            <div class="mt-4"><generic-spinner size="sm" /></div>
+          } @else {
+            <div class="mt-4 flex flex-wrap gap-2">
+              <generic-button variant="ghost" size="sm" (click)="reject(request)">Rechazar</generic-button>
+              <generic-button variant="green" size="sm" (click)="approve(request)">Aprobar</generic-button>
+            </div>
+          }
+        </generic-card>
+      } @empty {
+        <generic-card tone="default" padding="md" class="text-center">
+          No hay solicitudes pendientes.
+        </generic-card>
+      }
+    </div>
+
+    @if (resolved().length) {
+      <h2 class="text-base mt-8 mb-3" style="color: var(--color-text)">Resueltas</h2>
+      <div class="flex flex-col gap-3">
+        @for (request of resolved(); track request.id) {
+          <generic-card [tone]="request.status === 'APPROVED' ? 'green' : 'red'" padding="sm">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0 flex-1">
+                <p class="font-semibold break-all" style="color: var(--color-text)">{{ request.email }}</p>
+                @if (request.rejectionReason) {
+                  <p class="text-sm mt-1" style="color: var(--color-text-muted)">
+                    Motivo: {{ request.rejectionReason }}
+                  </p>
+                }
+              </div>
+              <generic-badge [tone]="request.status === 'APPROVED' ? 'green' : 'red'">
+                {{ statusLabel(request.status) }}
+              </generic-badge>
+            </div>
+          </generic-card>
+        }
+      </div>
+    }
+  }
+</div>
