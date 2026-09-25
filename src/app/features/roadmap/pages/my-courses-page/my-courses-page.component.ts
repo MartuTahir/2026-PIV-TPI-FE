@@ -81,6 +81,13 @@ import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@20
               🔧 Ir al mundo 3D del curso de prueba (temporal, para probar el progreso real)
             </a>
           </p>
+          <!-- TEMPORAL (sacar junto con los de arriba): curso nuevo armado por curl contra el
+               back real, para el "tour con un curso nuevo" de la Fase 6 (no el de ejemplo). -->
+          <p class="temp-demo-link">
+            <a [routerLink]="['/roadmap/play', '22222222-2222-2222-2222-222222222222']">
+              🔧 Ir al curso NUEVO (Introduccion / Estructuras de control)
+            </a>
+          </p>
         }
       </div>
     </div>

@@ -102,6 +102,13 @@ import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
               🔧 Ir al curso de prueba (temporal, mientras listCourses da 501)
             </a>
           </p>
+          <!-- TEMPORAL (sacar junto con el link de arriba): curso nuevo armado por curl contra el
+               back real, para el "tour con un curso nuevo" de la Fase 6 (no el de ejemplo). -->
+          <p class="temp-demo-link">
+            <a [routerLink]="['/roadmap/teacher/build', '22222222-2222-2222-2222-222222222222']">
+              🔧 Ir al curso NUEVO (Introduccion / Estructuras de control)
+            </a>
+          </p>
         }
       </div>
     </div>
