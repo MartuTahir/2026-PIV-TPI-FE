@@ -12,9 +12,9 @@ type Status = 'idle' | 'loading' | 'success' | 'error';
   standalone: true,
   imports: [AuthShell, FuButton, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './activate.html',
+  templateUrl: './activate-page.component.html',
 })
-export class Activate {
+export class ActivatePageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);

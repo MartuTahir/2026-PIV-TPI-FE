@@ -34,7 +34,7 @@ import { FuButton } from '../../../shared/ui/button/button';
     </fu-auth-shell>
   `,
 })
-export class RegisterConfirmation {
+export class RegisterConfirmationPageComponent {
   private readonly router = inject(Router);
   protected readonly email = (history.state?.email as string) ?? '';
 

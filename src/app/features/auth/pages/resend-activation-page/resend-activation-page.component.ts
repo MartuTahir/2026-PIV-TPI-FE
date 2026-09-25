@@ -10,9 +10,9 @@ import { AuthService } from '../../../core/services/auth.service';
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink, AuthShell, FuButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './resend-activation.html',
+  templateUrl: './resend-activation-page.component.html',
 })
-export class ResendActivation {
+export class ResendActivationPageComponent {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
 
