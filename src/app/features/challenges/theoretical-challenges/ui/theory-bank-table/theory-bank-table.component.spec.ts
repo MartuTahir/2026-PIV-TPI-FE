@@ -1,0 +1,54 @@
+import { TestBed } from '@angular/core/testing';
+
+import { TheoryItem } from '../../data-access/theory-bank.models';
+
+import {
+  TheoryBankTableComponent,
+  formatBankDate,
+  toBankRows,
+} from './theory-bank-table.component';
+
+const item = (overrides: Partial<TheoryItem> = {}): TheoryItem => ({
+  itemId: 7,
+  itemVersionId: 12,
+  versionNumber: 2,
+  statement: '¿Capital de Francia?',
+  type: 'MULTIPLE_CHOICE',
+  payload: { options: ['París', 'Roma'] },
+  criterion: { correctIndex: 0 },
+  authorId: 'dev-professor-1',
+  totalVersions: 3,
+  createdAt: '2026-09-24T15:30:00Z',
+  ...overrides,
+});
+
+describe('TheoryBankTableComponent', () => {
+  it('turns each question into a row with a readable type and version', () => {
+    const [row] = toBankRows([item()]);
+
+    expect(row['itemId']).toBe(7);
+    expect(row['statement']).toBe('¿Capital de Francia?');
+    expect(row['type']).toBe('Opción múltiple');
+    expect(row['version']).toBe('v2 de 3');
+  });
+
+  it('never shows the correction key or the payload in the listing', () => {
+    const [row] = toBankRows([item()]);
+
+    expect(Object.keys(row)).toEqual(['itemId', 'statement', 'type', 'version', 'createdAt']);
+  });
+
+  it('keeps an unparseable date as it came instead of showing "Invalid Date"', () => {
+    expect(formatBankDate('not-a-date')).toBe('not-a-date');
+    expect(formatBankDate('2026-09-24T15:30:00Z')).not.toBe('Invalid Date');
+  });
+
+  it('renders one row per question', () => {
+    const fixture = TestBed.createComponent(TheoryBankTableComponent);
+    fixture.componentRef.setInput('items', [item(), item({ itemId: 8, type: 'NUMERIC' })]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.rows().length).toBe(2);
+    expect(fixture.componentInstance.rows()[1]['type']).toBe('Numérica');
+  });
+});
