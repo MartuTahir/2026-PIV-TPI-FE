@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { GenericCard, GenericTable, GenericTableColumn, GenericTableRow } from '@2026-p4-fe/ui';
 
@@ -53,6 +53,7 @@ export const toBankRows = (items: readonly TheoryItem[]): GenericTableRow[] =>
         searchPlaceholder="Buscar por enunciado..."
         [pageSize]="10"
         emptyMessage="Ninguna pregunta coincide con la búsqueda."
+        (rowClick)="onRowClick($event)"
       />
     </generic-card>
   `,
@@ -61,6 +62,9 @@ export const toBankRows = (items: readonly TheoryItem[]): GenericTableRow[] =>
 export class TheoryBankTableComponent {
   /** Questions to show. */
   readonly items = input.required<readonly TheoryItem[]>();
+
+  /** Emitted when a question row is clicked. */
+  readonly rowClick = output<GenericTableRow>();
 
   /** Columns of the bank table. */
   readonly columns: GenericTableColumn[] = [
@@ -73,4 +77,9 @@ export class TheoryBankTableComponent {
 
   /** Questions flattened into table rows. */
   readonly rows = computed(() => toBankRows(this.items()));
+
+  /** Handles row click and forwards the clicked question row. */
+  onRowClick(row: GenericTableRow): void {
+    this.rowClick.emit(row);
+  }
 }

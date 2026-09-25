@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 import { HttpGenericService } from '../../../../core/http';
 
-import { isTheoryItemType } from './theory-bank.models';
+import { isTheoryItemType, TheoryItemRequest } from './theory-bank.models';
 import {
   THEORETICAL_CHALLENGE_API_PATH,
   TheoryBankService,
@@ -17,10 +19,15 @@ describe('TheoryBankService', () => {
       resourceCallbacks.push(urlOrRequestFn);
       return {};
     },
+    get: vi.fn().mockReturnValue(of({ itemId: 1 })),
+    post: vi.fn().mockReturnValue(of({ itemId: 1 })),
+    put: vi.fn().mockReturnValue(of({ itemId: 1 })),
+    delete: vi.fn().mockReturnValue(of(undefined)),
   };
 
   beforeEach(() => {
     resourceCallbacks.length = 0;
+    vi.clearAllMocks();
     TestBed.configureTestingModule({
       providers: [{ provide: HttpGenericService, useValue: httpStub }],
     });
@@ -52,5 +59,27 @@ describe('TheoryBankService', () => {
     expect(isTheoryItemType('RANDOM_MATCHING')).toBe(true);
     expect(isTheoryItemType('ALL')).toBe(false);
     expect(isTheoryItemType('multiple_choice')).toBe(false);
+  });
+
+  it('performs CRUD mutations through HttpGenericService', () => {
+    const service = TestBed.inject(TheoryBankService);
+    const request: TheoryItemRequest = {
+      statement: 'Test statement',
+      itemType: 'MULTIPLE_CHOICE',
+      payload: { options: ['A', 'B'] },
+      criterion: { correctIndex: 0 },
+    };
+
+    service.getItem(42).subscribe();
+    expect(httpStub.get).toHaveBeenCalledWith('/theoretical-challenge/items/42');
+
+    service.createItem(request).subscribe();
+    expect(httpStub.post).toHaveBeenCalledWith('/theoretical-challenge/items', request);
+
+    service.updateItem(42, request).subscribe();
+    expect(httpStub.put).toHaveBeenCalledWith('/theoretical-challenge/items/42', request);
+
+    service.deleteItem(42).subscribe();
+    expect(httpStub.delete).toHaveBeenCalledWith('/theoretical-challenge/items/42');
   });
 });

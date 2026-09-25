@@ -1,8 +1,9 @@
 import { Injectable, inject, signal } from '@angular/core';
+import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 
-import { TheoryItem, TheoryItemType } from './theory-bank.models';
+import { TheoryItem, TheoryItemRequest, TheoryItemType } from './theory-bank.models';
 
 /**
  * API path of the theoretical-challenge microservice. `HttpGenericService`
@@ -46,5 +47,45 @@ export class TheoryBankService {
    */
   filterByType(type: TheoryItemType | undefined): void {
     this.typeFilter.set(type);
+  }
+
+  /**
+   * Fetches an individual question by its itemId.
+   * @param itemId the ID of the item
+   * @returns observable with the question details
+   */
+  getItem(itemId: number): Observable<TheoryItem> {
+    return this.httpService.get<TheoryItem>(`${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}`);
+  }
+
+  /**
+   * Creates a new question in the theory bank.
+   * @param request the question creation payload
+   * @returns observable with the created question
+   */
+  createItem(request: TheoryItemRequest): Observable<TheoryItem> {
+    return this.httpService.post<TheoryItem>(`${THEORETICAL_CHALLENGE_API_PATH}/items`, request);
+  }
+
+  /**
+   * Updates an existing question, creating a new immutable version in the bank.
+   * @param itemId the ID of the item to update
+   * @param request the new question data
+   * @returns observable with the updated question
+   */
+  updateItem(itemId: number, request: TheoryItemRequest): Observable<TheoryItem> {
+    return this.httpService.put<TheoryItem>(
+      `${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}`,
+      request,
+    );
+  }
+
+  /**
+   * Logically deletes a question from the bank.
+   * @param itemId the ID of the item to delete
+   * @returns observable that completes upon deletion
+   */
+  deleteItem(itemId: number): Observable<void> {
+    return this.httpService.delete<void>(`${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}`);
   }
 }

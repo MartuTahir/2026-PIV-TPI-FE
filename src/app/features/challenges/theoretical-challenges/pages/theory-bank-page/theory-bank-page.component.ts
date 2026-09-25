@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { Router } from '@angular/router';
 
 import {
   GenericBadge,
@@ -9,6 +10,7 @@ import {
   GenericSelectOption,
   GenericSpinner,
   GenericSubtitle,
+  GenericTableRow,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -49,11 +51,16 @@ export const ALL_TYPES = 'ALL';
             Las preguntas que cargaste. Editar una crea una versión nueva sin tocar las anteriores.
           </generic-subtitle>
         </div>
-        @if (items.hasValue()) {
-          <generic-badge tone="cyan" appearance="outline">
-            {{ totalItems() }} {{ totalItems() === 1 ? 'pregunta' : 'preguntas' }}
-          </generic-badge>
-        }
+        <div class="bank-header-actions">
+          <generic-button variant="magenta" (click)="goToCreateQuestion()">
+            Nueva pregunta
+          </generic-button>
+          @if (items.hasValue()) {
+            <generic-badge tone="cyan" appearance="outline">
+              {{ totalItems() }} {{ totalItems() === 1 ? 'pregunta' : 'preguntas' }}
+            </generic-badge>
+          }
+        </div>
       </header>
 
       <div class="bank-filter">
@@ -78,9 +85,13 @@ export const ALL_TYPES = 'ALL';
         <generic-empty-state
           [title]="emptyTitle()"
           description="Cuando cargues una pregunta, va a aparecer acá con su número de versión."
-        />
+        >
+          <generic-button action variant="magenta" (click)="goToCreateQuestion()">
+            Nueva pregunta
+          </generic-button>
+        </generic-empty-state>
       } @else {
-        <app-theory-bank-table [items]="items.value() ?? []" />
+        <app-theory-bank-table [items]="items.value() ?? []" (rowClick)="onRowClick($event)" />
       }
     </section>
   `,
@@ -104,6 +115,13 @@ export const ALL_TYPES = 'ALL';
         justify-content: space-between;
       }
 
+      .bank-header-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem;
+      }
+
       .bank-filter {
         max-width: 18rem;
       }
@@ -113,6 +131,7 @@ export const ALL_TYPES = 'ALL';
 })
 export class TheoryBankPageComponent {
   private readonly service = inject(TheoryBankService);
+  private readonly router = inject(Router);
 
   /** Reactive bank listing. */
   readonly items = this.service.items;
@@ -143,5 +162,21 @@ export class TheoryBankPageComponent {
    */
   onTypeChange(value: string): void {
     this.service.filterByType(isTheoryItemType(value) ? value : undefined);
+  }
+
+  /**
+   * Navigates to create a new question in the bank.
+   */
+  goToCreateQuestion(): void {
+    void this.router.navigate(['/challenges/theoretical/questions/new']);
+  }
+
+  /**
+   * Navigates to edit a question when its table row is clicked.
+   */
+  onRowClick(row: GenericTableRow): void {
+    if (row['itemId']) {
+      void this.router.navigate(['/challenges/theoretical/questions', row['itemId'], 'edit']);
+    }
   }
 }

@@ -1,0 +1,482 @@
+<section class="question-editor-container">
+  <!-- Top Navigation & Header -->
+  <header class="editor-header">
+    <div class="header-titles">
+      <nav class="breadcrumb-nav">
+        <a routerLink="/challenges/theoretical/bank" class="back-link">
+          ← Volver al banco de preguntas
+        </a>
+      </nav>
+
+      <div class="title-row">
+        <h1 class="page-title">
+          @if (isEditMode()) {
+            Editar Pregunta
+          } @else {
+            Nueva Pregunta de Desafío Teórico
+          }
+        </h1>
+        @if (isEditMode() && activeItem(); as item) {
+          <div class="version-badges">
+            <generic-badge tone="cyan" appearance="solid" size="md">
+              Versión activa: v{{ item.versionNumber }}
+            </generic-badge>
+            <generic-badge tone="neutral" appearance="outline" size="md">
+              Total histórico: {{ item.totalVersions }}
+              {{ item.totalVersions === 1 ? 'versión' : 'versiones' }}
+            </generic-badge>
+          </div>
+        }
+      </div>
+      <p class="subtitle">
+        @if (isEditMode()) {
+          Al guardar los cambios se creará una nueva versión inmutable (HU10 / HU59), preservando
+          los intentos y entregas anteriores de los alumnos.
+        } @else {
+          Cree una nueva pregunta pedagógica para los desafíos teóricos eligiendo uno de los 4
+          formatos autocorregibles.
+        }
+      </p>
+    </div>
+
+    @if (isEditMode()) {
+      <div class="header-actions">
+        <generic-button variant="ghost" size="sm" (click)="openDeleteModal()">
+          🗑️ Dar de baja
+        </generic-button>
+      </div>
+    }
+  </header>
+
+  @if (isLoading()) {
+    <div class="loading-state">
+      <generic-spinner label="Cargando datos de la pregunta..." />
+    </div>
+  } @else {
+    <!-- Feedback Alerts -->
+    @if (generalError()) {
+      <div class="alert-container">
+        <generic-callout tone="red" title="Atención">
+          <p>{{ generalError() }}</p>
+        </generic-callout>
+      </div>
+    }
+
+    @if (successMessage()) {
+      <div class="alert-container">
+        <generic-callout tone="green" title="Éxito">
+          <p>{{ successMessage() }}</p>
+        </generic-callout>
+      </div>
+    }
+
+    <!-- Main Editor Form -->
+    <form class="editor-form" (submit)="$event.preventDefault(); saveQuestion()">
+      <!-- General Metadata Section -->
+      <fieldset class="form-section">
+        <legend class="section-legend">1. Configuración General</legend>
+
+        <div class="form-row">
+          <div class="form-control-full">
+            <generic-textarea
+              label="Enunciado o Consigna de la Pregunta"
+              placeholder="Escriba aquí la consigna detallada..."
+              [rows]="4"
+              [value]="statement()"
+              (valueChange)="statement.set($event)"
+              [error]="getFieldError('statement')"
+            />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-control-half">
+            <generic-select
+              label="Tipo de Pregunta"
+              [options]="typeOptions"
+              [value]="selectedType()"
+              (valueChange)="selectedType.set($any($event))"
+              [disabled]="isEditMode()"
+              [error]="getFieldError('type')"
+            />
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- Type Specific Sub-Editors (HU59 #3021) -->
+      @switch (selectedType()) {
+        <!-- 1. MULTIPLE CHOICE -->
+        @case ('MULTIPLE_CHOICE') {
+          <fieldset class="form-section">
+            <legend class="section-legend">2. Opciones y Clave de Corrección</legend>
+            <p class="section-desc">
+              Defina al menos 2 opciones de respuesta y seleccione cuál de ellas es la correcta.
+            </p>
+
+            @if (getFieldError('payload.options') || getFieldError('payload')) {
+              <div class="field-error-banner">
+                {{ getFieldError('payload.options') || getFieldError('payload') }}
+              </div>
+            }
+
+            <div class="options-list">
+              @for (opt of mcOptions(); track $index) {
+                <div class="option-row" [class.is-correct]="mcCorrectIndex() === $index">
+                  <button
+                    type="button"
+                    class="correct-selector-btn"
+                    [class.selected]="mcCorrectIndex() === $index"
+                    (click)="setMcCorrectIndex($index)"
+                    title="Marcar como opción correcta"
+                  >
+                    @if (mcCorrectIndex() === $index) {
+                      ✓ Correcta
+                    } @else {
+                      Marcar correcta
+                    }
+                  </button>
+
+                  <div class="option-input-wrapper">
+                    <generic-input
+                      [placeholder]="'Texto de la opción ' + ($index + 1)"
+                      [value]="opt"
+                      (valueChange)="updateMcOption($index, $event)"
+                    />
+                  </div>
+
+                  @if (mcOptions().length > 2) {
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      (click)="removeMcOption($index)"
+                      title="Eliminar opción"
+                    >
+                      ✕
+                    </generic-button>
+                  }
+                </div>
+              }
+            </div>
+
+            @if (getFieldError('criterion.correctIndex') || getFieldError('criterion')) {
+              <div class="field-error-banner">
+                {{ getFieldError('criterion.correctIndex') || getFieldError('criterion') }}
+              </div>
+            }
+
+            <div class="section-actions">
+              <generic-button variant="cyan" size="sm" (click)="addMcOption()">
+                + Agregar Opción
+              </generic-button>
+            </div>
+          </fieldset>
+        }
+
+        <!-- 2. TRUE / FALSE -->
+        @case ('TRUE_FALSE') {
+          <fieldset class="form-section">
+            <legend class="section-legend">2. Clave de Corrección (Verdadero / Falso)</legend>
+            <p class="section-desc">
+              Seleccione la respuesta esperada para el enunciado propuesto.
+            </p>
+
+            <div class="tf-selector-group">
+              <button
+                type="button"
+                class="tf-card"
+                [class.selected]="tfCorrectValue() === true"
+                (click)="tfCorrectValue.set(true)"
+              >
+                <span class="tf-icon">🟢</span>
+                <span class="tf-label">Verdadero</span>
+                <span class="tf-sub">La afirmación es correcta</span>
+              </button>
+
+              <button
+                type="button"
+                class="tf-card"
+                [class.selected]="tfCorrectValue() === false"
+                (click)="tfCorrectValue.set(false)"
+              >
+                <span class="tf-icon">🔴</span>
+                <span class="tf-label">Falso</span>
+                <span class="tf-sub">La afirmación es incorrecta</span>
+              </button>
+            </div>
+
+            @if (getFieldError('criterion.correctValue') || getFieldError('criterion')) {
+              <div class="field-error-banner">
+                {{ getFieldError('criterion.correctValue') || getFieldError('criterion') }}
+              </div>
+            }
+          </fieldset>
+        }
+
+        <!-- 3. MATCHING -->
+        @case ('MATCHING') {
+          <fieldset class="form-section">
+            <legend class="section-legend">2. Columnas de Emparejamiento</legend>
+            <p class="section-desc">
+              Ingrese los conceptos en la columna izquierda y las opciones o definiciones en la
+              columna derecha.
+            </p>
+
+            <div class="matching-columns-grid">
+              <!-- Left Column -->
+              <div class="matching-col">
+                <h3 class="col-title">Columna Izquierda (Conceptos)</h3>
+                @if (getFieldError('payload.left')) {
+                  <div class="field-error-banner">{{ getFieldError('payload.left') }}</div>
+                }
+                <div class="col-items-list">
+                  @for (item of matchingLeft(); track $index) {
+                    <div class="matching-item-row">
+                      <span class="item-badge">{{ $index + 1 }}</span>
+                      <div class="item-input">
+                        <generic-input
+                          [placeholder]="'Concepto ' + ($index + 1)"
+                          [value]="item"
+                          (valueChange)="updateMatchingLeft($index, $event)"
+                        />
+                      </div>
+                      @if (matchingLeft().length > 1) {
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          (click)="removeMatchingLeft($index)"
+                          title="Eliminar"
+                        >
+                          ✕
+                        </generic-button>
+                      }
+                    </div>
+                  }
+                </div>
+                <generic-button variant="cyan" size="sm" (click)="addMatchingLeft()">
+                  + Agregar Concepto
+                </generic-button>
+              </div>
+
+              <!-- Right Column -->
+              <div class="matching-col">
+                <h3 class="col-title">Columna Derecha (Definiciones / Opciones)</h3>
+                @if (getFieldError('payload.right')) {
+                  <div class="field-error-banner">{{ getFieldError('payload.right') }}</div>
+                }
+                <div class="col-items-list">
+                  @for (item of matchingRight(); track $index) {
+                    <div class="matching-item-row">
+                      <span class="item-badge">{{ $index + 1 }}</span>
+                      <div class="item-input">
+                        <generic-input
+                          [placeholder]="'Definición ' + ($index + 1)"
+                          [value]="item"
+                          (valueChange)="updateMatchingRight($index, $event)"
+                        />
+                      </div>
+                      @if (matchingRight().length > 1) {
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          (click)="removeMatchingRight($index)"
+                          title="Eliminar"
+                        >
+                          ✕
+                        </generic-button>
+                      }
+                    </div>
+                  }
+                </div>
+                <generic-button variant="cyan" size="sm" (click)="addMatchingRight()">
+                  + Agregar Opción
+                </generic-button>
+              </div>
+            </div>
+
+            <!-- Pairs Matching Sub-section -->
+            <div class="pairs-definition-section">
+              <h3 class="col-title">Asignación de Pares Correctos</h3>
+              <p class="section-desc">
+                Asocie cada concepto izquierdo con su correspondiente respuesta correcta del lado
+                derecho.
+              </p>
+
+              @if (getFieldError('criterion.pairs') || getFieldError('criterion')) {
+                <div class="field-error-banner">
+                  {{ getFieldError('criterion.pairs') || getFieldError('criterion') }}
+                </div>
+              }
+
+              <div class="pairs-list">
+                @for (leftItem of matchingLeft(); track $index) {
+                  @if (leftItem.trim()) {
+                    <div class="pair-assignment-row">
+                      <span class="pair-left-name">«{{ leftItem }}»</span>
+                      <span class="pair-arrow">➔ corresponde a:</span>
+                      <select
+                        class="pair-select"
+                        [value]="getMatchedRightFor(leftItem)"
+                        (change)="setMatchingPair(leftItem, $any($event.target).value)"
+                      >
+                        <option value="">-- Seleccionar respuesta correspondiente --</option>
+                        @for (rightItem of matchingRight(); track rightItem) {
+                          @if (rightItem.trim()) {
+                            <option [value]="rightItem">{{ rightItem }}</option>
+                          }
+                        }
+                      </select>
+                    </div>
+                  }
+                }
+              </div>
+            </div>
+          </fieldset>
+        }
+
+        <!-- 4. ORDERING -->
+        @case ('ORDERING') {
+          <fieldset class="form-section">
+            <legend class="section-legend">2. Elementos a Ordenar</legend>
+            <p class="section-desc">
+              Ingrese los elementos en el **orden cronológico o lógico correcto**. El alumno los
+              verá desordenados al resolver.
+            </p>
+
+            @if (
+              getFieldError('payload.items') ||
+              getFieldError('payload') ||
+              getFieldError('criterion.order')
+            ) {
+              <div class="field-error-banner">
+                {{
+                  getFieldError('payload.items') ||
+                    getFieldError('payload') ||
+                    getFieldError('criterion.order')
+                }}
+              </div>
+            }
+
+            <div class="ordering-list">
+              @for (item of orderingItems(); track $index) {
+                <div class="ordering-item-row">
+                  <span class="order-rank">{{ $index + 1 }}º</span>
+                  <div class="ordering-input">
+                    <generic-input
+                      [placeholder]="'Elemento en la posición ' + ($index + 1)"
+                      [value]="item"
+                      (valueChange)="updateOrderingItem($index, $event)"
+                    />
+                  </div>
+                  <div class="reorder-buttons">
+                    <button
+                      type="button"
+                      class="move-btn"
+                      [disabled]="$index === 0"
+                      (click)="moveOrderingItemUp($index)"
+                      title="Subir posición"
+                    >
+                      ▲
+                    </button>
+                    <button
+                      type="button"
+                      class="move-btn"
+                      [disabled]="$index === orderingItems().length - 1"
+                      (click)="moveOrderingItemDown($index)"
+                      title="Bajar posición"
+                    >
+                      ▼
+                    </button>
+                  </div>
+                  @if (orderingItems().length > 2) {
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      (click)="removeOrderingItem($index)"
+                      title="Eliminar elemento"
+                    >
+                      ✕
+                    </generic-button>
+                  }
+                </div>
+              }
+            </div>
+
+            <div class="section-actions">
+              <generic-button variant="cyan" size="sm" (click)="addOrderingItem()">
+                + Agregar Elemento
+              </generic-button>
+            </div>
+          </fieldset>
+        }
+      }
+
+      <!-- Form Submission Controls -->
+      <footer class="form-actions-footer">
+        <generic-button variant="ghost" size="md" routerLink="/challenges/theoretical/bank">
+          Cancelar
+        </generic-button>
+
+        <generic-button variant="magenta" size="md" [type]="'submit'" [disabled]="isSaving()">
+          @if (isSaving()) {
+            Guardando...
+          } @else if (isEditMode()) {
+            Guardar Nueva Versión
+          } @else {
+            Crear Pregunta
+          }
+        </generic-button>
+      </footer>
+    </form>
+  }
+
+  <!-- Logical Deletion Modal (HU59 #3023) -->
+  <generic-modal
+    [open]="isDeleteModalOpen()"
+    [title]="'Confirmar Baja de Pregunta'"
+    [subtitle]="'Identificador #' + itemId()"
+    [tone]="'magenta'"
+    [size]="'md'"
+    [dismissable]="!isDeleting()"
+    (closed)="closeDeleteModal()"
+  >
+    <div class="modal-body-content">
+      <p class="modal-warning">
+        ⚠️
+        <strong>Atención:</strong>
+        Esta acción dará de
+        <strong>baja lógica</strong>
+        la pregunta del banco pedagógico.
+      </p>
+      <p class="modal-detail">
+        La pregunta ya no estará disponible para nuevos cuestionarios, pero se preservarán intactas
+        todas las versiones anteriores y entregas de alumnos asociadas.
+      </p>
+      @if (statement()) {
+        <blockquote class="question-preview">«{{ statement() }}»</blockquote>
+      }
+    </div>
+
+    <div footer class="modal-footer-actions">
+      <generic-button
+        variant="ghost"
+        size="sm"
+        [disabled]="isDeleting()"
+        (click)="closeDeleteModal()"
+      >
+        Cancelar
+      </generic-button>
+      <generic-button
+        variant="magenta"
+        size="sm"
+        [disabled]="isDeleting()"
+        (click)="confirmDelete()"
+      >
+        @if (isDeleting()) {
+          Dando de baja...
+        } @else {
+          Confirmar Baja
+        }
+      </generic-button>
+    </div>
+  </generic-modal>
+</section>

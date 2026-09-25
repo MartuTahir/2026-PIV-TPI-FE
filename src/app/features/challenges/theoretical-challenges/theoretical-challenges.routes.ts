@@ -14,6 +14,21 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
+    path: 'questions/new',
+    loadComponent: () =>
+      import('./pages/question-editor-page/question-editor-page.component').then(
+        m => m.QuestionEditorPageComponent,
+      ),
+  },
+  {
+    path: 'questions/:itemId/edit',
+    loadComponent: () =>
+      import('./pages/question-editor-page/question-editor-page.component').then(
+        m => m.QuestionEditorPageComponent,
+      ),
+  },
+
+  {
     path: 'quizzes',
     pathMatch: 'full',
     loadComponent: () =>

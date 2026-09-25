@@ -1,7 +1,8 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 
-import { vi } from 'vitest';
+import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 import { TheoryItem, TheoryItemType } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
@@ -41,7 +42,7 @@ describe('TheoryBankPageComponent', () => {
     error.set(undefined);
     filterByType.mockClear();
     TestBed.configureTestingModule({
-      providers: [{ provide: TheoryBankService, useValue: serviceStub }],
+      providers: [provideRouter([]), { provide: TheoryBankService, useValue: serviceStub }],
     });
   });
 
@@ -70,5 +71,19 @@ describe('TheoryBankPageComponent', () => {
 
     page.onTypeChange('NUMERIC');
     expect(page.emptyTitle()).toBe('No tenés preguntas de tipo numérica');
+  });
+
+  it('navigates to create question and edit question routes', () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi
+      .spyOn(router, 'navigate')
+      .mockImplementation(() => Promise.resolve(true));
+    const page = render();
+
+    page.goToCreateQuestion();
+    expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/questions/new']);
+
+    page.onRowClick({ itemId: 42 });
+    expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/questions', 42, 'edit']);
   });
 });

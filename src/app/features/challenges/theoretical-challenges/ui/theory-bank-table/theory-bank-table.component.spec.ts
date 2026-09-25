@@ -51,4 +51,20 @@ describe('TheoryBankTableComponent', () => {
     expect(fixture.componentInstance.rows().length).toBe(2);
     expect(fixture.componentInstance.rows()[1]['type']).toBe('Numérica');
   });
+
+  it('forwards rowClick event when onRowClick is triggered', () => {
+    const fixture = TestBed.createComponent(TheoryBankTableComponent);
+    fixture.componentRef.setInput('items', [item()]);
+    fixture.detectChanges();
+
+    let clickedRow: Record<string, unknown> | undefined;
+    fixture.componentInstance.rowClick.subscribe((row: Record<string, unknown>) => {
+      clickedRow = row;
+    });
+
+    const targetRow = fixture.componentInstance.rows()[0];
+    fixture.componentInstance.onRowClick(targetRow);
+
+    expect(clickedRow).toEqual(targetRow);
+  });
 });
