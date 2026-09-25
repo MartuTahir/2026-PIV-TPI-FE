@@ -63,10 +63,10 @@ describe('PracticalChallengesService', () => {
   });
 
   it('builds the attempt, challenge and workspace files endpoints', () => {
-    expect(attemptEndpoint('intento-1')).toBe('/v1/practical-challenges/attempts/intento-1');
-    expect(challengeEndpoint('desafio-1')).toBe('/v1/practical-challenges/challenges/desafio-1');
+    expect(attemptEndpoint('intento-1')).toBe('/practical-challenge/attempts/intento-1');
+    expect(challengeEndpoint('desafio-1')).toBe('/practical-challenge/challenges/desafio-1');
     expect(workspaceFilesEndpoint('intento-1')).toBe(
-      '/v1/practical-challenges/attempts/intento-1/workspace/files',
+      '/practical-challenge/attempts/intento-1/workspace/files',
     );
   });
 
@@ -79,8 +79,8 @@ describe('PracticalChallengesService', () => {
 
     service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
 
-    expect(resourceCallbacks[0]()).toBe('/v1/practical-challenges/attempts/intento-1');
-    expect(resourceCallbacks[1]()).toBe('/v1/practical-challenges/challenges/desafio-1');
+    expect(resourceCallbacks[0]()).toBe('/practical-challenge/attempts/intento-1');
+    expect(resourceCallbacks[1]()).toBe('/practical-challenge/challenges/desafio-1');
   });
 
   it('keeps the workspace files disabled until the attempt context is loaded', () => {
@@ -96,9 +96,7 @@ describe('PracticalChallengesService', () => {
 
     resourceStubs[0].hasValue = (): boolean => true;
 
-    expect(resourceCallbacks[2]()).toBe(
-      '/v1/practical-challenges/attempts/intento-1/workspace/files',
-    );
+    expect(resourceCallbacks[2]()).toBe('/practical-challenge/attempts/intento-1/workspace/files');
   });
 
   it('exposes the attempt resource whose value is the loaded context', () => {
@@ -120,7 +118,7 @@ describe('PracticalChallengesService', () => {
       service.originalFiles().subscribe(value => (result = value));
 
       expect(lastGetUrl).toBe(
-        `/v1/practical-challenges/attempts/intento-1/workspace/files?ref=${ORIGINAL_FILES_REF}`,
+        `/practical-challenge/attempts/intento-1/workspace/files?ref=${ORIGINAL_FILES_REF}`,
       );
       expect(result).toEqual(files);
     });
@@ -150,13 +148,13 @@ describe('PracticalChallengesService', () => {
 
     it('builds the sync and submit endpoints', () => {
       expect(workspaceSyncEndpoint('intento-1')).toBe(
-        '/v1/practical-challenges/attempts/intento-1/workspace/sync',
+        '/practical-challenge/attempts/intento-1/workspace/sync',
       );
       expect(workspaceSubmitEndpoint('intento-1')).toBe(
-        '/v1/practical-challenges/attempts/intento-1/workspace/submit',
+        '/practical-challenge/attempts/intento-1/workspace/submit',
       );
       expect(tutorMessagesEndpoint('intento-1')).toBe(
-        '/v1/practical-challenges/attempts/intento-1/tutor/messages',
+        '/practical-challenge/attempts/intento-1/tutor/messages',
       );
     });
 
@@ -190,7 +188,7 @@ describe('PracticalChallengesService', () => {
 
       expect(result.commitSha).toBe('sha-1');
       const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-      expect(url).toBe('/api/v1/practical-challenges/attempts/intento-1/workspace/sync');
+      expect(url).toBe('/api/practical-challenge/attempts/intento-1/workspace/sync');
       expect(init.method).toBe('POST');
       expect(init.credentials).toBe('include');
       expect(JSON.parse(init.body as string)).toEqual({
@@ -214,7 +212,7 @@ describe('PracticalChallengesService', () => {
       await firstValueFrom(service.submit([]));
 
       const [url] = fetchSpy.mock.calls[0] as [string, RequestInit];
-      expect(url).toBe('/api/v1/practical-challenges/attempts/intento-1/workspace/submit');
+      expect(url).toBe('/api/practical-challenge/attempts/intento-1/workspace/submit');
     });
 
     it('posts a tutor question and current code to the selected attempt', async () => {
@@ -238,7 +236,7 @@ describe('PracticalChallengesService', () => {
 
       expect(result.messageId).toBe('message-1');
       const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-      expect(url).toBe('/api/v1/practical-challenges/attempts/intento-1/tutor/messages');
+      expect(url).toBe('/api/practical-challenge/attempts/intento-1/tutor/messages');
       expect(init.method).toBe('POST');
       expect(JSON.parse(init.body as string)).toEqual({
         content: '¿Qué caso límite debería revisar?',

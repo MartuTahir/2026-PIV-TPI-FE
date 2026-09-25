@@ -48,18 +48,18 @@ describe('ChallengeAuthoringService', () => {
   });
 
   it('builds the authoring endpoints', () => {
-    expect(challengeListEndpoint()).toBe('/v1/practical-challenges/challenges');
+    expect(challengeListEndpoint()).toBe('/practical-challenge/challenges');
     expect(templateFilesEndpoint('challenge-1')).toBe(
-      '/v1/practical-challenges/challenges/challenge-1/template/files',
+      '/practical-challenge/challenges/challenge-1/template/files',
     );
     expect(templateSyncEndpoint('challenge-1')).toBe(
-      '/v1/practical-challenges/challenges/challenge-1/template/sync',
+      '/practical-challenge/challenges/challenge-1/template/sync',
     );
     expect(templateSyncEndpoint('challenge-1', 'Fix the starter')).toBe(
-      '/v1/practical-challenges/challenges/challenge-1/template/sync?message=Fix%20the%20starter',
+      '/practical-challenge/challenges/challenge-1/template/sync?message=Fix%20the%20starter',
     );
     expect(contentStatusEndpoint('challenge-1')).toBe(
-      '/v1/practical-challenges/challenges/challenge-1/content/status',
+      '/practical-challenge/challenges/challenge-1/content/status',
     );
   });
 
@@ -67,19 +67,19 @@ describe('ChallengeAuthoringService', () => {
     const service = TestBed.inject(ChallengeAuthoringService);
 
     // The challenge listing is always enabled; the challenge-scoped reads are not.
-    expect(resourceCallbacks[0]()).toBe('/v1/practical-challenges/challenges');
+    expect(resourceCallbacks[0]()).toBe('/practical-challenge/challenges');
     expect(resourceCallbacks[1]()).toBeUndefined();
     expect(resourceCallbacks[2]()).toBeUndefined();
     expect(resourceCallbacks[3]()).toBeUndefined();
 
     service.select('challenge-1');
 
-    expect(resourceCallbacks[1]()).toBe('/v1/practical-challenges/challenges/challenge-1');
+    expect(resourceCallbacks[1]()).toBe('/practical-challenge/challenges/challenge-1');
     expect(resourceCallbacks[2]()).toBe(
-      '/v1/practical-challenges/challenges/challenge-1/template/files',
+      '/practical-challenge/challenges/challenge-1/template/files',
     );
     expect(resourceCallbacks[3]()).toBe(
-      '/v1/practical-challenges/challenges/challenge-1/content/status',
+      '/practical-challenge/challenges/challenge-1/content/status',
     );
   });
 
@@ -115,7 +115,7 @@ describe('ChallengeAuthoringService', () => {
 
       expect(created.id).toBe('challenge-1');
       const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-      expect(url).toBe('/api/v1/practical-challenges/challenges');
+      expect(url).toBe('/api/practical-challenge/challenges');
       expect(init.method).toBe('POST');
       expect(JSON.parse(init.body as string)).toEqual(request);
     });
@@ -131,7 +131,7 @@ describe('ChallengeAuthoringService', () => {
       await firstValueFrom(service.updateStatement('Edited'));
 
       const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-      expect(url).toBe('/api/v1/practical-challenges/challenges/challenge-1');
+      expect(url).toBe('/api/practical-challenge/challenges/challenge-1');
       expect(init.method).toBe('PATCH');
       expect(JSON.parse(init.body as string)).toEqual({ statement: 'Edited' });
     });
@@ -153,7 +153,7 @@ describe('ChallengeAuthoringService', () => {
       );
 
       const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-      expect(url).toBe('/api/v1/practical-challenges/challenges/challenge-1/template/sync');
+      expect(url).toBe('/api/practical-challenge/challenges/challenge-1/template/sync');
       expect(JSON.parse(init.body as string)).toEqual({
         files: [{ path: 'template/starter/Main.java', content: 'x' }],
         deletedPaths: ['template/tests/private/case-2.json'],

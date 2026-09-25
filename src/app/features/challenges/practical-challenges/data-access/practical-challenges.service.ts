@@ -21,7 +21,7 @@ import {
  * prefixes it with `environment.apiUrl` (`/api`), and the dev proxy / gateway
  * routes it to the service.
  */
-export const PRACTICAL_CHALLENGE_API_PATH = '/v1/practical-challenges';
+export const PRACTICAL_CHALLENGE_API_PATH = '/practical-challenge';
 
 /**
  * Branch of the student repository that holds the original files generated from
