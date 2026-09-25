@@ -10,19 +10,19 @@ import { Router } from '@angular/router';
 
 import { GenericButton } from '@2026-p4-fe/ui';
 
-import { ApiError } from '../../../core/models/problem-details.model';
-import { AuthService } from '../../../core/services/auth.service';
-import { LoginFlowState } from '../../../core/services/login-flow-state.service';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { LoginFlowState } from '../../../../core/services/login-flow-state.service';
 
 const CHALLENGE_TTL_SECONDS = 5 * 60;
 
 /** Verification-code step of the login flow. */
 @Component({
-  selector: 'app-verify-2fa',
+  selector: 'app-verify-2fa-page',
   standalone: true,
   imports: [GenericButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './verify-2fa.html',
+  templateUrl: './verify-2fa-page.component.html',
   styles: `
     .auth-page {
       min-height: 100vh;
@@ -74,7 +74,7 @@ const CHALLENGE_TTL_SECONDS = 5 * 60;
     }
   `,
 })
-export class Verify2fa implements OnInit, OnDestroy {
+export class Verify2faPageComponent implements OnInit, OnDestroy {
   private readonly authService = inject(AuthService);
   private readonly loginFlowState = inject(LoginFlowState);
   private readonly router = inject(Router);

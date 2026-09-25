@@ -18,11 +18,17 @@ export const routes: Routes = [
   },
   {
     path: 'login',
-    loadComponent: () => import('./features/auth/login/login').then(m => m.Login),
+    loadComponent: () =>
+      import('./features/auth/pages/login-page/login-page.component').then(
+        m => m.LoginPageComponent,
+      ),
   },
   {
     path: 'verificar-codigo',
-    loadComponent: () => import('./features/auth/verify-2fa/verify-2fa').then(m => m.Verify2fa),
+    loadComponent: () =>
+      import('./features/auth/pages/verify-2fa-page/verify-2fa-page.component').then(
+        m => m.Verify2faPageComponent,
+      ),
   },
   {
     path: 'register',

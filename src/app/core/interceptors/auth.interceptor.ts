@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { catchError, switchMap, throwError, timer } from 'rxjs';
 import { ApiError, ProblemDetails, problemTypeSlug } from '../models/problem-details.model';
 import { ToastService } from '../services/toast.service';
-import { AuthService } from '../services/auth.service';
+import { AuthService } from '../auth/auth.service';
 
 /** Types the component itself is expected to show inline (form errors, countdowns). */
 const INLINE_HANDLED = new Set([

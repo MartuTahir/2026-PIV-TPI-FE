@@ -3,9 +3,7 @@
   <p class="text-sm mb-4" style="color: var(--color-text-muted)">Completando la vinculación</p>
 
   @if (status() === 'working') {
-    <p class="text-center text-lg" style="color: var(--color-text-muted)">
-      Estamos vinculando tu cuenta…
-    </p>
+    <p class="text-center text-lg" style="color: var(--color-text-muted)">Estamos vinculando tu cuenta…</p>
   } @else {
     <div class="fu-alert fu-alert--danger">
       {{ errorMessage() }}

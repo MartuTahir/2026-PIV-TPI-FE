@@ -6,7 +6,7 @@
     </header>
 
     @if (banner()) {
-    <div class="alert alert--warning" role="status">{{ banner() }}</div>
+      <div class="alert alert--warning" role="status">{{ banner() }}</div>
     }
 
     <form [formGroup]="form" (ngSubmit)="submit()" class="auth-form" novalidate>
@@ -22,7 +22,7 @@
           aria-describedby="email-error"
         />
         @if (form.controls.email.invalid && form.controls.email.touched) {
-        <p id="email-error" class="field-error">Ingresá un email válido.</p>
+          <p id="email-error" class="field-error">Ingresá un email válido.</p>
         }
       </div>
 
@@ -37,18 +37,19 @@
           aria-describedby="password-error"
         />
         @if (form.controls.password.invalid && form.controls.password.touched) {
-        <p id="password-error" class="field-error">La contraseña es obligatoria.</p>
+          <p id="password-error" class="field-error">La contraseña es obligatoria.</p>
         }
       </div>
 
       <a routerLink="/recuperar-password" class="actions-link">¿Olvidaste tu contraseña?</a>
 
       @if (errorMessage()) {
-      <div class="alert alert--danger" role="alert">
-        {{ errorMessage() }} @if (retryAfter()) {
-        <strong>Reintentá en {{ retryAfter() }} segundos.</strong>
-        }
-      </div>
+        <div class="alert alert--danger" role="alert">
+          {{ errorMessage() }}
+          @if (retryAfter()) {
+            <strong>Reintentá en {{ retryAfter() }} segundos.</strong>
+          }
+        </div>
       }
 
       <generic-button type="submit" variant="cyan" [disabled]="loading()">

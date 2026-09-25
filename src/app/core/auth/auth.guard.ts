@@ -1,15 +1,15 @@
 import { inject } from '@angular/core';
 import { Router, type CanActivateFn } from '@angular/router';
-import { TokenStoreService } from '../services/token-store.service';
+import { AuthService } from './auth.service';
 
 /**
  * Guard to prevent unauthenticated users from accessing protected routes.
  */
 export const authGuard: CanActivateFn = () => {
-  const tokenStore = inject(TokenStoreService);
+  const authService = inject(AuthService);
   const router = inject(Router);
 
-  if (tokenStore.isAuthenticated()) {
+  if (authService.isAuthenticated()) {
     return true;
   }
 

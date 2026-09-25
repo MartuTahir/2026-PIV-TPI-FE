@@ -16,7 +16,7 @@ import { loggingInterceptor } from './core/interceptors/logging.interceptor';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from './core/interceptors/case-converter.interceptor';
 import { GlobalErrorHandler } from './core/error-handling/global-error-handler';
-import { AuthService } from './core/services/auth.service';
+import { AuthService } from './core/auth/auth.service';
 
 /**
  * Main application configuration.

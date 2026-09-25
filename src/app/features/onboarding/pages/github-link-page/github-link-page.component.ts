@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { GenericButton } from '@2026-p4-fe/ui';
-import { AuthService } from '../../../../core/services/auth.service';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { GitLinkService } from '../../data-access/git-link.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
@@ -12,16 +12,8 @@ interface TourStep {
 }
 
 const TOUR_STEPS: TourStep[] = [
-  {
-    icon: '🛡️',
-    title: 'Tu identidad, un solo lugar',
-    body: 'Iniciás sesión una vez y esa cuenta te sigue por toda la plataforma.',
-  },
-  {
-    icon: '🔐',
-    title: 'Doble verificación',
-    body: 'Cada login pide un código que te llega por email, además de tu contraseña.',
-  },
+  { icon: '🛡️', title: 'Tu identidad, un solo lugar', body: 'Iniciás sesión una vez y esa cuenta te sigue por toda la plataforma.' },
+  { icon: '🔐', title: 'Doble verificación', body: 'Cada login pide un código que te llega por email, además de tu contraseña.' },
 ];
 
 type Phase = 'tour' | 'link';
@@ -56,7 +48,7 @@ export class GithubLinkPageComponent {
     // The callback closed the link but the refresh failed before navigating:
     // GET /me already carries the mirror — do not show the button again.
     this.authService.me().subscribe({
-      next: me => {
+      next: (me) => {
         if (me.githubUsername) this.enter();
       },
       error: () => void 0,
@@ -65,7 +57,7 @@ export class GithubLinkPageComponent {
 
   next(): void {
     if (this.stepIndex() < this.steps.length - 1) {
-      this.stepIndex.update(i => i + 1);
+      this.stepIndex.update((i) => i + 1);
     } else {
       this.submitTour();
     }
@@ -83,11 +75,9 @@ export class GithubLinkPageComponent {
       },
       error: (error: unknown) => {
         this.loading.set(false);
-        this.errorMessage.set(
-          error instanceof ApiError && error.slug === 'validation'
-            ? 'No pudimos registrar el tour. Probá de nuevo.'
-            : 'No pudimos completar el onboarding. Probá de nuevo.',
-        );
+        this.errorMessage.set(error instanceof ApiError && error.slug === 'validation'
+          ? 'No pudimos registrar el tour. Probá de nuevo.'
+          : 'No pudimos completar el onboarding. Probá de nuevo.');
       },
     });
   }
@@ -98,7 +88,7 @@ export class GithubLinkPageComponent {
     this.loading.set(true);
     this.errorMessage.set(null);
     this.gitLinks.start('GITHUB').subscribe({
-      next: res => {
+      next: (res) => {
         this.gitLinks.rememberReturn('onboarding');
         window.location.assign(res.authorizationUrl);
       },
@@ -119,12 +109,8 @@ export class GithubLinkPageComponent {
   enter(): void {
     this.authService.patchOnboardingClaims();
     this.authService.refresh().subscribe({
-      next: () => {
-        void this.router.navigateByUrl('/dashboard');
-      },
-      error: () => {
-        void this.router.navigateByUrl('/dashboard');
-      },
+      next: () => this.router.navigateByUrl('/home'),
+      error: () => this.router.navigateByUrl('/home'),
     });
   }
 }
