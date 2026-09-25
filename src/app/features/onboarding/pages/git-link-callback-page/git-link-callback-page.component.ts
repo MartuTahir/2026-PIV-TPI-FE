@@ -66,7 +66,7 @@ export class GitLinkCallbackPageComponent {
             error: () => this.router.navigateByUrl('/home'),
           });
         } else {
-          this.router.navigateByUrl('/perfil');
+          this.router.navigateByUrl('/profile');
         }
       },
       error: (error: unknown) => {
@@ -93,6 +93,6 @@ export class GitLinkCallbackPageComponent {
   retry(): void {
     const backTo = this.gitLinks.takeReturn()
       ?? (this.tokenStore.onboardingPending() ? 'onboarding' : 'profile');
-    this.router.navigateByUrl(backTo === 'onboarding' ? '/onboarding' : '/perfil');
+    this.router.navigateByUrl(backTo === 'onboarding' ? '/onboarding' : '/profile');
   }
 }
