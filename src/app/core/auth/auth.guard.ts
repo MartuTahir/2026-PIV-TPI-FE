@@ -1,17 +1,17 @@
 import { inject } from '@angular/core';
-import { Router, type CanActivateFn } from '@angular/router';
-import { AuthService } from './auth.service';
+import { CanActivateFn, Router } from '@angular/router';
+import { TokenStoreService } from '../services/token-store.service';
 
-/**
- * Guard to prevent unauthenticated users from accessing protected routes.
- */
-export const authGuard: CanActivateFn = () => {
-  const authService = inject(AuthService);
+export const authGuard: CanActivateFn = (_route, state) => {
+  const tokenStore = inject(TokenStoreService);
   const router = inject(Router);
+  if (tokenStore.isAuthenticated()) return true;
+  return router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
+};
 
-  if (authService.isAuthenticated()) {
-    return true;
-  }
-
-  return router.parseUrl('/login');
+export const guestGuard: CanActivateFn = () => {
+  const tokenStore = inject(TokenStoreService);
+  const router = inject(Router);
+  if (!tokenStore.isAuthenticated()) return true;
+  return router.createUrlTree(['/home']);
 };

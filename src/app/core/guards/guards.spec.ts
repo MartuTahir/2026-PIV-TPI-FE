@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { PartialMatchRouteSnapshot, Route, Router, UrlTree, provideRouter } from '@angular/router';
 import { Role } from '../models/auth.model';
 import { TokenStoreService } from '../services/token-store.service';
-import { authGuard, guestGuard } from './auth.guard';
+import { authGuard, guestGuard } from '../auth/auth.guard';
 import { permissionGuard } from './permission.guard';
 import { safeReturnUrl } from '../utils/safe-return-url';
 

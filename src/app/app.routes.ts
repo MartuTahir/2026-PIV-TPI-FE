@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth/auth.guard';
+import { gatesGuard } from './core/guards/gates.guard';
 import { MainLayoutComponent } from './core/layout/main-layout/main-layout.component';
 
 /**
@@ -63,6 +64,12 @@ export const routes: Routes = [
             './features/onboarding/pages/git-link-callback-page/git-link-callback-page.component'
           ).then(m => m.GitLinkCallbackPageComponent),
       },
+      // Account-ready check. Onboarding and the GitHub return stay outside:
+      // they are the screens this guard sends people to while setup is unfinished.
+      {
+        path: '',
+        canActivate: [gatesGuard],
+        children: [
       {
         path: 'profile',
         loadChildren: () => import('./features/profile/profile.routes').then(m => m.PROFILE_ROUTES),
@@ -144,6 +151,8 @@ export const routes: Routes = [
         path: 'dashboard',
         loadChildren: () =>
           import('./features/dashboard/dashboard.routes').then(m => m.DASHBOARD_ROUTES),
+      },
+        ],
       },
     ],
   },
