@@ -78,3 +78,31 @@ export interface BackendRulesResponse {
   mode: PrerequisiteMode;
   prerequisiteNodeIds: string[];
 }
+
+/** Node status as the backend names it (only these three; no `failed` — see `NodeStatus`, FE model). */
+export type BackendNodeStatus = 'locked' | 'enabled' | 'completed';
+
+/** One node's status within `BackendStudentProgress.nodes`. */
+export interface BackendNodeProgressView {
+  nodeId: string;
+  status: BackendNodeStatus;
+}
+
+/** Response of `GET /courses/{courseId}/students/{studentId}/progress`. */
+export interface BackendStudentProgress {
+  studentId: string;
+  courseId: string;
+  xpTotal: number;
+  currentLives: number;
+  nodes: BackendNodeProgressView[];
+}
+
+/**
+ * Response of `POST /nodes/{nodeId}/read`. `studentId` is the authenticated principal
+ * (Gateway header), not whatever the caller passed — the endpoint ignores request identity.
+ */
+export interface BackendContentRead {
+  studentId: string;
+  nodeId: string;
+  readAt: string;
+}

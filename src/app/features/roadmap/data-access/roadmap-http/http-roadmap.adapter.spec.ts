@@ -5,8 +5,13 @@ import { Observable, of, throwError } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http/http-generic.service';
 import { ApiResponse } from '../../../../core/models/api-response.model';
-import { BackendRoadmapResponse } from './backend-roadmap.dto';
+import {
+  BackendRoadmapResponse,
+  BackendSectionResponse,
+  BackendStudentProgress,
+} from './backend-roadmap.dto';
 import { HttpRoadmapAdapter, RoadmapApiError } from './http-roadmap.adapter';
+import type { Progress } from '../roadmap/roadmap.models';
 
 const ROADMAP: BackendRoadmapResponse = {
   id: 'r-1',
@@ -37,6 +42,22 @@ function envelope(): ApiResponse<BackendRoadmapResponse> {
   return { data: ROADMAP, success: true, timestamp: '2026-09-24T00:00:00Z' };
 }
 
+/** Wraps a single entity the way the backend's ApiEnvelopeAdvice does for every controller. */
+function wrap<T>(data: T): ApiResponse<T> {
+  return { data, success: true, timestamp: '2026-09-24T00:00:00Z' };
+}
+
+const PROGRESS: BackendStudentProgress = {
+  studentId: 'stu-1',
+  courseId: 'c-1',
+  xpTotal: 120,
+  currentLives: 2,
+  nodes: [
+    { nodeId: 'n-1', status: 'completed' },
+    { nodeId: 'n-2', status: 'enabled' },
+  ],
+};
+
 class HttpGenericServiceStub {
   lastEndpoint = '';
   lastBody: string | undefined;
@@ -45,6 +66,9 @@ class HttpGenericServiceStub {
 
   get<T>(endpoint: string): Observable<T> {
     this.lastEndpoint = endpoint;
+    if (endpoint.endsWith('/progress')) {
+      return of(wrap(PROGRESS) as T);
+    }
     return of(envelope() as T);
   }
 
@@ -52,17 +76,23 @@ class HttpGenericServiceStub {
     this.lastEndpoint = endpoint;
     this.lastBody = body;
     this.lastOptions = options;
+    // POST /sections returns the created section itself, not the whole roadmap.
     const parsed = JSON.parse(body) as { name: string; sortOrder: number };
-    const created = { id: 's-2', name: parsed.name, sortOrder: parsed.sortOrder, nodes: [] };
-    const data: BackendRoadmapResponse = { ...ROADMAP, sections: [...ROADMAP.sections, created] };
-    return of({ ...envelope(), data } as T);
+    const created: BackendSectionResponse = {
+      id: 's-2',
+      name: parsed.name,
+      sortOrder: parsed.sortOrder,
+      nodes: [],
+    };
+    return of(wrap(created) as T);
   }
 
   put<T>(endpoint: string, body: string, options?: RequestOptions): Observable<T> {
     this.lastEndpoint = endpoint;
     this.lastBody = body;
     this.lastOptions = options;
-    return of(envelope() as T);
+    // PUT /sections/{id} and PUT /nodes/{id} return the updated entity itself.
+    return of(wrap(ROADMAP.sections[0]) as T);
   }
 
   patch<T>(endpoint: string, body: string, options?: RequestOptions): Observable<T> {
@@ -72,7 +102,7 @@ class HttpGenericServiceStub {
     if (this.patchHandler) {
       return this.patchHandler(endpoint, body);
     }
-    return of({ mode: 'OR', prerequisiteNodeIds: ['n-1'] } as T);
+    return of(wrap({ mode: 'OR', prerequisiteNodeIds: ['n-1'] }) as T);
   }
 
   delete<T>(endpoint: string): Observable<T> {
@@ -208,7 +238,7 @@ describe('HttpRoadmapAdapter', () => {
       .removeCourse('c-1')
       .subscribe({ error: (error: RoadmapApiError) => codes.push(error.code) });
     adapter
-      .getProgress('stu-1', 'c-1')
+      .registerProgress('stu-1', 'c-1', 100)
       .subscribe({ error: (error: RoadmapApiError) => codes.push(error.code) });
     adapter
       .getStudents('c-1')
@@ -222,5 +252,30 @@ describe('HttpRoadmapAdapter', () => {
       'students.not-owned-by-roadmap',
     ]);
     expect(httpService.lastEndpoint).toBe('');
+  });
+
+  it('reads student progress from the courses/{id}/students/{id}/progress endpoint', () => {
+    let progress: Progress | undefined;
+    adapter.getProgress('stu-1', 'c-1').subscribe(p => (progress = p));
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/students/stu-1/progress');
+    expect(progress).toEqual({
+      studentId: 'stu-1',
+      courseCohortId: 'c-1',
+      xpTotal: 120,
+      currentLives: 2,
+      nodes: [
+        { nodeId: 'n-1', status: 'completed' },
+        { nodeId: 'n-2', status: 'enabled' },
+      ],
+    });
+  });
+
+  it('marks a node as read, then refetches progress (the endpoint only confirms the reading)', () => {
+    let progress: Progress | undefined;
+    adapter.markContentRead('stu-1', 'c-1', 'n-1').subscribe(p => (progress = p));
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/students/stu-1/progress');
+    expect(progress?.xpTotal).toBe(120);
   });
 });

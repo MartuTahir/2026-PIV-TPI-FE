@@ -113,6 +113,9 @@ export interface NewActivity {
   difficulty?: Difficulty;
   resourceUrl?: string;
   resourceType?: ResourceTheoryType;
+  // Required by the backend for challenge types (theoretical/practical); it validates it
+  // against the Motor catalog, degrading gracefully if Motor is unreachable.
+  challengeId?: string;
 }
 
 export interface Section {
