@@ -7,6 +7,7 @@ import { HttpGenericService } from '../../../../core/http';
 
 import {
   attemptEndpoint,
+  attemptResultEndpoint,
   challengeEndpoint,
   ORIGINAL_FILES_REF,
   PracticalChallengesService,
@@ -72,6 +73,9 @@ describe('PracticalChallengesService', () => {
     expect(tutorSessionEndpoint('intento-1')).toBe(
       '/practical-challenge/attempts/intento-1/tutor/session',
     );
+    expect(attemptResultEndpoint('intento-1')).toBe(
+      '/practical-challenge/attempts/intento-1/result',
+    );
   });
 
   it('disables all resources until identifiers are selected', () => {
@@ -80,11 +84,63 @@ describe('PracticalChallengesService', () => {
     expect(resourceCallbacks[0]()).toBeUndefined();
     expect(resourceCallbacks[1]()).toBeUndefined();
     expect(resourceCallbacks[2]()).toBeUndefined();
+    expect(resourceCallbacks[3]()).toBeUndefined();
 
     service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
 
     expect(resourceCallbacks[0]()).toBe('/practical-challenge/attempts/intento-1');
     expect(resourceCallbacks[1]()).toBe('/practical-challenge/challenges/desafio-1');
+  });
+
+  describe('result polling', () => {
+    it('keeps the evaluation result disabled until polling starts', () => {
+      const service = TestBed.inject(PracticalChallengesService);
+      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
+
+      expect(resourceCallbacks[3]()).toBeUndefined();
+    });
+
+    it('enables the result endpoint for the selected attempt when polling starts', () => {
+      const service = TestBed.inject(PracticalChallengesService);
+      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
+
+      service.startResultPolling();
+
+      expect(resourceCallbacks[3]()).toBe('/practical-challenge/attempts/intento-1/result');
+    });
+
+    it('does not enable polling until an attempt has been selected', () => {
+      const service = TestBed.inject(PracticalChallengesService);
+
+      service.startResultPolling();
+
+      expect(resourceCallbacks[3]()).toBeUndefined();
+    });
+
+    it('disables the result endpoint when polling stops', () => {
+      const service = TestBed.inject(PracticalChallengesService);
+      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
+      service.startResultPolling();
+
+      service.stopResultPolling();
+
+      expect(resourceCallbacks[3]()).toBeUndefined();
+    });
+
+    it('reloads the result only while polling is active', () => {
+      const service = TestBed.inject(PracticalChallengesService);
+      const reloadSpy = vi.fn();
+      resourceStubs[3].reload = reloadSpy;
+
+      service.reloadResult();
+      expect(reloadSpy).not.toHaveBeenCalled();
+
+      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
+      service.startResultPolling();
+      service.reloadResult();
+
+      expect(reloadSpy).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('keeps the workspace files disabled until the attempt context is loaded', () => {

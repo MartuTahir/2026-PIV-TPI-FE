@@ -20,6 +20,10 @@
  * A dev launcher page at `GET /dev` drives the different opening scenarios
  * (valid notice, other modalities, invalid notices, ...).
  *
+ * It also fakes the practical evaluation-result endpoint and forwards any other
+ * practical-challenge request to the real backend, so the submitted workspace
+ * can present the evaluation flow while the backend still lacks that endpoint.
+ *
  * Seeded credentials (see db.json): admin@utn.edu.ar / admin123
  *
  * Run with: npm run mock:auth
@@ -52,6 +56,29 @@ const DEMO_CHALLENGE = {
   language: 'JAVA',
   courseId: 'curso-prog4-2026',
 };
+
+/**
+ * Editor root the backend commits under. It matches the backend default
+ * (`app.git.editor-root`), overridable when a local setup changes it.
+ */
+const EDITOR_ROOT = process.env.EDITOR_ROOT ?? 'template';
+
+/**
+ * Minimal solution seeded when the demo challenge has no template content, so
+ * the workspace can be edited and delivered from the IDE. The submit endpoint
+ * requires at least one file, and every path must live under the editor root.
+ */
+const DEMO_SOLUTION_FILES = [
+  {
+    path: `${EDITOR_ROOT}/src/Main.java`,
+    content:
+      'public class Main {\n' +
+      '    public static int sum(int a, int b) {\n' +
+      '        return a + b;\n' +
+      '    }\n' +
+      '}\n',
+  },
+];
 
 /** In-memory session store: sessionToken -> userId. Reset on server restart. */
 const sessions = new Map();
@@ -122,7 +149,8 @@ app.post('/api/v1/auth/logout', (req, res) => {
  * It accepts optional body fields to drive scenarios: `type` (challenge
  * modality), `student_id`/`studentId` (attempt owner), `title` and `statement`.
  * The frontend case converter sends the body in snake_case, so both spellings
- * are accepted.
+ * are accepted. When `seed` is truthy it seeds a starter file so the IDE opens
+ * editable and the delivery can be exercised in one flow.
  *
  * It injects the gateway identity headers by hand (PROFESSOR for the authoring
  * call, MS for the notice), which is exactly what production does through the
@@ -184,6 +212,14 @@ app.post('/api/v1/dev/practical-attempt', async (req, res) => {
       return;
     }
 
+    if (body.seed) {
+      const seeded = await seedDemoAttemptWorkspace(attemptId, studentId);
+      if (!seeded.ok) {
+        res.status(502).json(seeded.error);
+        return;
+      }
+    }
+
     res.status(201).json({ intentoId: attemptId, desafioId: challengeId, alumnoId: studentId });
   } catch (error) {
     res.status(502).json({
@@ -192,6 +228,88 @@ app.post('/api/v1/dev/practical-attempt', async (req, res) => {
     });
   }
 });
+
+/**
+ * Identity headers the mock uses to act as the owner of a demo attempt.
+ * @param {string} studentId the attempt owner
+ * @returns {Record<string, string>} the gateway identity headers
+ */
+function studentHeaders(studentId) {
+  return {
+    'Content-Type': 'application/json',
+    'X-Principal-Type': 'user',
+    'X-User-Id': studentId,
+    'X-User-Roles': 'STUDENT',
+  };
+}
+
+/**
+ * Reads the editor files of a demo attempt.
+ * @param {string} attemptId the attempt to read
+ * @param {string} studentId the owner of the attempt
+ * @returns {Promise<{ ok: true, files: object[] } | { ok: false, error: object }>}
+ */
+async function readDemoAttemptFiles(attemptId, studentId) {
+  const response = await fetch(`${PRACTICAL_BASE_URL}/attempts/${attemptId}/workspace/files`, {
+    headers: studentHeaders(studentId),
+  });
+  if (!response.ok) {
+    return {
+      ok: false,
+      error: {
+        message: 'Could not read the demo attempt workspace files',
+        status: response.status,
+        detail: await response.text(),
+      },
+    };
+  }
+  return { ok: true, files: await response.json() };
+}
+
+/**
+ * Commits the given files on the attempt branch through the workspace sync
+ * endpoint, so the IDE opens with the seeded content.
+ * @param {string} attemptId the attempt to commit to
+ * @param {string} studentId the owner of the attempt
+ * @param {object[]} files the files to commit
+ * @returns {Promise<{ ok: true } | { ok: false, error: object }>}
+ */
+async function syncDemoWorkspace(attemptId, studentId, files) {
+  const response = await fetch(`${PRACTICAL_BASE_URL}/attempts/${attemptId}/workspace/sync`, {
+    method: 'POST',
+    headers: studentHeaders(studentId),
+    body: JSON.stringify({ files }),
+  });
+  if (!response.ok) {
+    return {
+      ok: false,
+      error: {
+        message: 'Could not seed the demo attempt workspace',
+        status: response.status,
+        detail: await response.text(),
+      },
+    };
+  }
+  return { ok: true };
+}
+
+/**
+ * Seeds a starter file into an empty demo attempt workspace, leaving the
+ * attempt in progress so it can be edited and delivered from the IDE.
+ * @param {string} attemptId the attempt to seed
+ * @param {string} studentId the owner of the attempt
+ * @returns {Promise<{ ok: true } | { ok: false, error: object }>}
+ */
+async function seedDemoAttemptWorkspace(attemptId, studentId) {
+  const files = await readDemoAttemptFiles(attemptId, studentId);
+  if (!files.ok) {
+    return files;
+  }
+  if (files.files.length > 0) {
+    return { ok: true };
+  }
+  return syncDemoWorkspace(attemptId, studentId, DEMO_SOLUTION_FILES);
+}
 
 /** In-memory tutor sessions per attempt: attemptId -> sessionId. */
 const tutorSessions = new Map();
@@ -241,6 +359,59 @@ app.post('/api/practical-challenge/attempts/:attemptId/tutor/messages', (req, re
     content: `[Mock Tutor] Recibí tu consulta: "${content ?? ''}". Pensá en cómo descomponer el problema en partes más pequeñas antes de codificar.`,
     createdAt: new Date().toISOString(),
   });
+});
+
+/**
+ * In-memory count of result polls per attempt. The first polls report the
+ * evaluation as pending and a later one completes it, so the workspace can
+ * exercise the evaluation polling without the real engine.
+ */
+const resultPolls = new Map();
+
+app.get('/api/practical-challenge/attempts/:attemptId/result', (req, res) => {
+  const { attemptId } = req.params;
+  const polls = (resultPolls.get(attemptId) ?? 0) + 1;
+  resultPolls.set(attemptId, polls);
+  if (polls <= 2) {
+    res.status(200).json({ status: 'PARTIAL_PENDING', verdict: null });
+    return;
+  }
+  res.status(200).json({ status: 'COMPLETED', verdict: 'PASSED' });
+});
+
+/**
+ * Dev-only fallback for the practical-challenge domain: anything not handled
+ * above (attempt, challenge, workspace files/sync/submit, ...) is forwarded to
+ * the real backend. It lets the mock stand in for the not-yet-implemented
+ * evaluation-result endpoint while the rest of the workspace keeps using the
+ * real service. Point the `/api/practical-challenge` proxy target at this mock
+ * (port 8001) to use it, instead of the backend (port 8086).
+ */
+app.use('/api/practical-challenge', async (req, res) => {
+  const headers = {};
+  for (const [name, value] of Object.entries(req.headers)) {
+    const lower = name.toLowerCase();
+    if (lower.startsWith('x-') || lower === 'content-type' || lower === 'accept') {
+      headers[name] = value;
+    }
+  }
+  const init = { method: req.method, headers };
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    init.body = JSON.stringify(req.body ?? {});
+  }
+  try {
+    const response = await fetch(`${BE_BASE_URL}${req.originalUrl}`, init);
+    const contentType = response.headers.get('content-type') ?? 'application/json';
+    res
+      .status(response.status)
+      .type(contentType)
+      .send(await response.text());
+  } catch (error) {
+    res.status(502).json({
+      message: 'The practical-challenge backend is not reachable',
+      detail: String(error),
+    });
+  }
 });
 
 app.get('/dev', async (req, res) => {

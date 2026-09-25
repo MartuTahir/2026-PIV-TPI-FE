@@ -1,10 +1,13 @@
 import {
+  EvaluationStateInput,
   hasUsableStatement,
   httpStatus,
   isWellFormedIdentifier,
+  resolveEvaluationState,
   resolveWorkspaceState,
   WorkspaceStateInput,
 } from './attempt-workspace.state';
+import { EvaluationStatus } from './practical-challenges.models';
 
 /**
  * Builds a fully valid workspace input, overridable per test.
@@ -127,6 +130,90 @@ describe('Attempt workspace state', () => {
 
     it('reports ready when every input is satisfied', () => {
       expect(resolveWorkspaceState(validInput())).toBe('ready');
+    });
+  });
+
+  describe('resolveEvaluationState', () => {
+    /**
+     * Builds an idle evaluation input, overridable per test.
+     * @param overrides input fields to override
+     * @returns the evaluation input
+     */
+    const evaluationInput = (
+      overrides: Partial<EvaluationStateInput> = {},
+    ): EvaluationStateInput => ({
+      hasResult: false,
+      status: undefined,
+      errored: false,
+      exhausted: false,
+      ...overrides,
+    });
+
+    it('reports idle while no result has been requested or loaded', () => {
+      expect(resolveEvaluationState(evaluationInput())).toBe('idle');
+    });
+
+    it('reports evaluating while the runner has not answered yet', () => {
+      expect(
+        resolveEvaluationState(
+          evaluationInput({ hasResult: true, status: EvaluationStatus.PartialPending }),
+        ),
+      ).toBe('evaluating');
+    });
+
+    it('reports evaluated once a final status arrives', () => {
+      expect(
+        resolveEvaluationState(
+          evaluationInput({ hasResult: true, status: EvaluationStatus.Completed }),
+        ),
+      ).toBe('evaluated');
+      expect(
+        resolveEvaluationState(
+          evaluationInput({ hasResult: true, status: EvaluationStatus.NoCompile }),
+        ),
+      ).toBe('evaluated');
+      expect(
+        resolveEvaluationState(
+          evaluationInput({ hasResult: true, status: EvaluationStatus.Error }),
+        ),
+      ).toBe('evaluated');
+    });
+
+    it('keeps evaluating on a transient read failure so it can be retried', () => {
+      expect(resolveEvaluationState(evaluationInput({ errored: true }))).toBe('evaluating');
+    });
+
+    it('reports unavailable only once the retries are exhausted', () => {
+      expect(resolveEvaluationState(evaluationInput({ errored: true, exhausted: true }))).toBe(
+        'unavailable',
+      );
+      expect(
+        resolveEvaluationState(
+          evaluationInput({
+            hasResult: true,
+            status: EvaluationStatus.PartialPending,
+            exhausted: true,
+          }),
+        ),
+      ).toBe('unavailable');
+    });
+
+    it('keeps presenting the known result even if a later poll fails', () => {
+      expect(
+        resolveEvaluationState(
+          evaluationInput({ hasResult: true, status: EvaluationStatus.Completed, errored: true }),
+        ),
+      ).toBe('evaluated');
+      expect(
+        resolveEvaluationState(
+          evaluationInput({
+            hasResult: true,
+            status: EvaluationStatus.Completed,
+            errored: true,
+            exhausted: true,
+          }),
+        ),
+      ).toBe('evaluated');
     });
   });
 });

@@ -26,6 +26,7 @@ import {
 import {
   httpStatus,
   isWellFormedIdentifier,
+  resolveEvaluationState,
   resolveWorkspaceState,
 } from '../../data-access/attempt-workspace.state';
 import { ViewportService } from '../../data-access/viewport.service';
@@ -50,6 +51,7 @@ import { AttemptContextPanelComponent } from '../../ui/attempt-context-panel/att
 import { AttemptStatusBadgeComponent } from '../../ui/attempt-status-badge/attempt-status-badge.component';
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
 import { DraftConflictDialogComponent } from '../../ui/draft-conflict-dialog/draft-conflict-dialog.component';
+import { EvaluationResultPanelComponent } from '../../ui/evaluation-result-panel/evaluation-result-panel.component';
 import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-space.component';
 import { AttemptTutorPanelComponent } from '../../ui/attempt-tutor-panel/attempt-tutor-panel.component';
 import { WorkspaceDiffViewerComponent } from '../../ui/workspace-diff-viewer/workspace-diff-viewer.component';
@@ -59,6 +61,17 @@ import { WorkspaceDiffViewerComponent } from '../../ui/workspace-diff-viewer/wor
  * into a single storage write.
  */
 const DRAFT_DEBOUNCE_MS = 500;
+
+/**
+ * Delay between evaluation-result polls while the runner has not answered yet.
+ */
+const RESULT_POLL_INTERVAL_MS = 3000;
+
+/**
+ * Maximum number of evaluation-result polls before the workspace gives up and
+ * reports the result as unavailable, instead of retrying forever.
+ */
+const RESULT_POLL_MAX_ATTEMPTS = 40;
 
 /**
  * Creates the initial local conversation shown before the real tutor service is
@@ -97,6 +110,7 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
     AttemptTutorPanelComponent,
     DesktopOnlyNoticeComponent,
     DraftConflictDialogComponent,
+    EvaluationResultPanelComponent,
     ResolutionSpaceComponent,
     WorkspaceDiffViewerComponent,
   ],
@@ -181,6 +195,14 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
                   [difficulty]="challengeData.difficulty"
                   [resources]="resourcePaths()"
                 />
+
+                @if (isSubmitted()) {
+                  <app-evaluation-result-panel
+                    [state]="evaluationState()"
+                    [status]="evaluationStatus()"
+                    [verdict]="evaluationVerdict()"
+                  />
+                }
 
                 @if (saveError(); as message) {
                   <generic-callout tone="red" title="No se pudo guardar">
@@ -474,6 +496,45 @@ export class AttemptWorkspacePageComponent {
   readonly isSubmitted = computed(() => this.attemptDetail()?.status === AttemptStatus.Submitted);
 
   /**
+   * Evaluation result resource of the submitted attempt, exposed for the
+   * template and the polling effects.
+   */
+  readonly result = this.service.result;
+
+  /**
+   * Whether the result polling gave up after the maximum number of attempts.
+   */
+  readonly evaluationExhausted = signal(false);
+
+  /**
+   * Presentation state of the evaluation, resolved from the current result
+   * inputs. It is `idle` until the result polling starts, and only becomes
+   * `unavailable` once the retries are exhausted.
+   */
+  readonly evaluationState = computed(() =>
+    resolveEvaluationState({
+      hasResult: this.result.hasValue(),
+      status: this.result.hasValue() ? this.result.value()?.status : undefined,
+      errored: this.result.error() !== undefined,
+      exhausted: this.evaluationExhausted(),
+    }),
+  );
+
+  /**
+   * Status of the evaluation, or null while no result has loaded yet.
+   */
+  readonly evaluationStatus = computed(() =>
+    this.result.hasValue() ? (this.result.value()?.status ?? null) : null,
+  );
+
+  /**
+   * Verdict of the evaluation, or null while it is still pending.
+   */
+  readonly evaluationVerdict = computed(() =>
+    this.result.hasValue() ? (this.result.value()?.verdict ?? null) : null,
+  );
+
+  /**
    * Whether the tutor panel is visible next to the editor.
    */
   readonly tutorOpen = signal(true);
@@ -630,6 +691,12 @@ export class AttemptWorkspacePageComponent {
   private draftTimer: ReturnType<typeof setTimeout> | undefined;
 
   /**
+   * Number of evaluation-result polls issued for the current submission, used
+   * to bound the retry loop.
+   */
+  private resultPollAttempts = 0;
+
+  /**
    * Monotonic local id used to track optimistic student questions.
    */
   private tutorMessageSequence = 0;
@@ -720,6 +787,41 @@ export class AttemptWorkspacePageComponent {
         return;
       }
       this.scheduleDraftWrite(attemptId, working);
+    });
+
+    // Starts polling the evaluation result once the attempt is submitted, and
+    // stops it when the workspace is left or the attempt stops being submitted.
+    // Each new submission resets the retry budget.
+    effect(onCleanup => {
+      if (!this.isSubmitted()) {
+        return;
+      }
+      this.resultPollAttempts = 0;
+      this.evaluationExhausted.set(false);
+      this.service.startResultPolling();
+      onCleanup(() => this.service.stopResultPolling());
+    });
+
+    // Re-fetches the result while the evaluation is still pending (or a read
+    // failed), so the panel reflects the verdict as soon as the runner answers.
+    // It gives up after a bounded number of attempts instead of polling
+    // forever, and the interval is cleared once a final state is reached.
+    effect(onCleanup => {
+      if (this.evaluationState() !== 'evaluating') {
+        return;
+      }
+      const timer = setInterval(() => {
+        if (this.evaluationState() !== 'evaluating') {
+          return;
+        }
+        this.resultPollAttempts += 1;
+        if (this.resultPollAttempts >= RESULT_POLL_MAX_ATTEMPTS) {
+          this.evaluationExhausted.set(true);
+          return;
+        }
+        this.service.reloadResult();
+      }, RESULT_POLL_INTERVAL_MS);
+      onCleanup(() => clearInterval(timer));
     });
 
     // Warns before the tab is closed or reloaded while there are unsaved

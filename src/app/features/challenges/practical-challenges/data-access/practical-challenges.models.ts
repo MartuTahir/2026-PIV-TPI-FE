@@ -115,6 +115,55 @@ export interface WorkspaceSyncResult {
 }
 
 /**
+ * Lifecycle status of the evaluation of a submitted attempt. It mirrors the
+ * evaluation status reported by the `tpi-practical-challenge` microservice:
+ * `PARTIAL_PENDING` while the runner has not answered yet, and a final status
+ * once the correction is stored.
+ */
+export enum EvaluationStatus {
+  PartialPending = 'PARTIAL_PENDING',
+  Completed = 'COMPLETED',
+  NoCompile = 'NO_COMPILE',
+  Error = 'ERROR',
+}
+
+/**
+ * Outcome of a completed evaluation.
+ */
+export enum EvaluationVerdict {
+  Passed = 'PASSED',
+  NotPassed = 'NOT_PASSED',
+}
+
+/**
+ * Evaluation result of a submitted attempt, matching the retrieval contract of
+ * the microservice. Only the fields the student workspace consumes are
+ * modelled: the verdict is null while the evaluation is still pending.
+ */
+export interface EvaluationResult {
+  readonly status: EvaluationStatus;
+  readonly verdict: EvaluationVerdict | null;
+}
+
+/**
+ * End-user labels for the evaluation statuses.
+ */
+export const EVALUATION_STATUS_LABELS: Record<EvaluationStatus, string> = {
+  [EvaluationStatus.PartialPending]: 'Evaluando tu entrega...',
+  [EvaluationStatus.Completed]: 'Evaluación completada',
+  [EvaluationStatus.NoCompile]: 'La entrega no compila',
+  [EvaluationStatus.Error]: 'No se pudo evaluar la entrega',
+};
+
+/**
+ * End-user labels for the evaluation verdicts.
+ */
+export const EVALUATION_VERDICT_LABELS: Record<EvaluationVerdict, string> = {
+  [EvaluationVerdict.Passed]: 'Aprobado',
+  [EvaluationVerdict.NotPassed]: 'No aprobado',
+};
+
+/**
  * Body used to send a student's question to the tutor associated with the
  * selected attempt.
  */

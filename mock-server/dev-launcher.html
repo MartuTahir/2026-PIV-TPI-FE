@@ -26,6 +26,46 @@
         margin: 0;
         color: #6b7280;
       }
+      .modes {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+        gap: 1rem;
+        margin: 1rem 0;
+      }
+      .mode {
+        border: 1px solid #d1d5db;
+        border-left-width: 4px;
+        border-radius: 0.5rem;
+        padding: 1rem;
+      }
+      .mode--dev {
+        border-left-color: #2563eb;
+      }
+      .mode--mock {
+        border-left-color: #16a34a;
+      }
+      .mode__title {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin: 0 0 0.5rem;
+        font-size: 1rem;
+      }
+      .mode__badge {
+        padding: 0.1rem 0.4rem;
+        border-radius: 9999px;
+        background: #e5e7eb;
+        color: #374151;
+        font-size: 0.75rem;
+        font-weight: 400;
+      }
+      .mode__list {
+        margin: 0;
+        padding-left: 1.1rem;
+      }
+      .mode__list li {
+        margin-bottom: 0.25rem;
+      }
       .buttons {
         display: flex;
         flex-wrap: wrap;
@@ -63,9 +103,73 @@
   <body>
     <h1>Desafíos prácticos — launcher dev</h1>
     <p class="hint">
-      Escenarios del espacio de resolución de desafíos prácticos: apertura del intento (HU04),
-      resolución (HU05) y entrega (HU06) dentro del IDE, con el versionado del intento (EP06). Se
-      crean desafíos e intentos reales en el backend.
+      Crea un desafío y un intento de prueba en el backend de Tema 05 y abre el espacio de
+      resolución (IDE) del frontend, para recorrer la apertura (HU04), la resolución (HU05) y la
+      entrega (HU06), incluido el versionado del intento (EP06).
+    </p>
+
+    <div class="modes">
+      <article class="mode mode--dev">
+        <h2 class="mode__title">
+          <code>npm run dev</code>
+          <span class="mode__badge">backend real</span>
+        </h2>
+        <ul class="mode__list">
+          <li>
+            El frontend llama directo a
+            <code>tpi-practical-challenge</code>
+            (
+            <code>:8086</code>
+            ), que opera contra GitHub con el proveedor configurado.
+          </li>
+          <li>
+            El desafío y el intento son reales (los crea el backend, descartables y sin plantilla).
+          </li>
+          <li>
+            El archivo que abre el IDE es una
+            <strong>semilla del launcher</strong>
+            , no contenido de GitHub.
+          </li>
+          <li>La entrega funciona: congela el intento.</li>
+          <li>
+            El
+            <strong>resultado de la evaluación</strong>
+            todavía no existe (el backend no expone el endpoint y el frontend no dispara el motor),
+            así que el panel queda pendiente / no disponible.
+          </li>
+        </ul>
+      </article>
+
+      <article class="mode mode--mock">
+        <h2 class="mode__title">
+          <code>npm run dev:mock</code>
+          <span class="mode__badge">resultado simulado</span>
+        </h2>
+        <ul class="mode__list">
+          <li>
+            Igual que
+            <code>dev</code>
+            , pero
+            <code>/api/practical-challenge</code>
+            pasa por el mock local (
+            <code>:8001</code>
+            ).
+          </li>
+          <li>
+            El mock reemplaza
+            <strong>solo</strong>
+            el resultado y el tutor; reenvía el resto (incluida la entrega) al backend real.
+          </li>
+          <li>El flujo llega hasta el veredicto, con resultado simulado.</li>
+          <li>También abre con la semilla del launcher.</li>
+        </ul>
+      </article>
+    </div>
+
+    <p class="hint">
+      En ambos modos necesitás
+      <code>npm run mock:auth</code>
+      para el login, porque el microservicio de identidad (Tema 01) todavía no existe.
     </p>
 
     <div id="error" class="error" hidden></div>
@@ -141,7 +245,7 @@
 
       const handlers = {
         ready: async () => {
-          const context = await bootstrap({});
+          const context = await bootstrap({ seed: true });
           open(context.intentoId, context.desafioId);
         },
         'unsupported-modality': async () => {

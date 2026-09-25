@@ -5,6 +5,8 @@
  * without rendering the container component and without the UI kit.
  */
 
+import { EvaluationStatus } from './practical-challenges.models';
+
 /**
  * Every state the attempt workspace can present.
  */
@@ -121,4 +123,44 @@ export const resolveWorkspaceState = (input: WorkspaceStateInput): WorkspaceStat
     return 'loading';
   }
   return 'ready';
+};
+
+/**
+ * Presentation state of the evaluation of a submitted attempt.
+ */
+export type EvaluationViewState = 'idle' | 'evaluating' | 'evaluated' | 'unavailable';
+
+/**
+ * Inputs required to resolve the evaluation presentation state.
+ */
+export interface EvaluationStateInput {
+  readonly hasResult: boolean;
+  readonly status: EvaluationStatus | undefined;
+  readonly errored: boolean;
+  readonly exhausted: boolean;
+}
+
+/**
+ * Resolves the evaluation presentation state: while the runner is still
+ * working (or a read failed and will be retried) the workspace shows the
+ * "evaluating" state; once a final status arrives the verdict is presented;
+ * and only when the retries are exhausted does it report unavailable.
+ * @param input current evaluation inputs
+ * @returns the evaluation state the workspace must present
+ */
+export const resolveEvaluationState = (input: EvaluationStateInput): EvaluationViewState => {
+  const hasFinalStatus =
+    input.hasResult &&
+    input.status !== undefined &&
+    input.status !== EvaluationStatus.PartialPending;
+  if (hasFinalStatus) {
+    return 'evaluated';
+  }
+  if (input.exhausted) {
+    return 'unavailable';
+  }
+  if (input.status === EvaluationStatus.PartialPending || input.errored) {
+    return 'evaluating';
+  }
+  return 'idle';
 };

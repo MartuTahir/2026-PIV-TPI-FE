@@ -8,6 +8,7 @@ import { environment } from '../../../../../environments/environment';
 import {
   AttemptDetail,
   AttemptOpenContext,
+  EvaluationResult,
   PracticalChallengeDetail,
   TutorMessageRequest,
   TutorMessageResponse,
@@ -65,6 +66,15 @@ export const workspaceSubmitEndpoint = (intentoId: string): string =>
   `${attemptEndpoint(intentoId)}/workspace/submit`;
 
 /**
+ * Builds the endpoint that retrieves the evaluation result of a submitted
+ * attempt. It is polled until the evaluation reaches a final status.
+ * @param intentoId attempt identifier
+ * @returns the attempt result endpoint
+ */
+export const attemptResultEndpoint = (intentoId: string): string =>
+  `${attemptEndpoint(intentoId)}/result`;
+
+/**
  * Builds the endpoint that sends a question to the tutor session associated
  * with an attempt.
  * @param intentoId attempt identifier
@@ -104,6 +114,13 @@ export class PracticalChallengesService {
   private readonly challengeId = signal<string | undefined>(undefined);
 
   /**
+   * Attempt whose evaluation result is being polled, or undefined while no
+   * polling is active. It gates the result resource so a missing endpoint is
+   * never requested before the attempt is submitted.
+   */
+  private readonly resultAttemptId = signal<string | undefined>(undefined);
+
+  /**
    * Attempt context resource. Disabled while no attempt id is selected.
    */
   readonly attempt = this.httpService.resource<AttemptDetail>(() => {
@@ -134,6 +151,15 @@ export class PracticalChallengesService {
   });
 
   /**
+   * Evaluation result of the submitted attempt. Disabled until result polling
+   * is started, so an attempt still in progress never queries the endpoint.
+   */
+  readonly result = this.httpService.resource<EvaluationResult>(() => {
+    const intentoId = this.resultAttemptId();
+    return intentoId ? attemptResultEndpoint(intentoId) : undefined;
+  });
+
+  /**
    * Selects the attempt and challenge to load. Repeated selections of the same
    * identifiers are safe: they resolve to the same single context.
    * @param context opening identifiers to select
@@ -150,6 +176,34 @@ export class PracticalChallengesService {
     this.attempt.reload();
     this.challenge.reload();
     this.files.reload();
+  }
+
+  /**
+   * Starts polling the evaluation result of the selected attempt. It only
+   * enables the result resource; the polling cadence is owned by the caller.
+   */
+  startResultPolling(): void {
+    const intentoId = this.attemptId();
+    if (intentoId) {
+      this.resultAttemptId.set(intentoId);
+    }
+  }
+
+  /**
+   * Stops polling the evaluation result, disabling the result resource.
+   */
+  stopResultPolling(): void {
+    this.resultAttemptId.set(undefined);
+  }
+
+  /**
+   * Re-fetches the evaluation result, used by the polling loop while the
+   * evaluation is still pending.
+   */
+  reloadResult(): void {
+    if (this.resultAttemptId() !== undefined) {
+      this.result.reload();
+    }
   }
 
   /**

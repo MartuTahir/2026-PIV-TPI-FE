@@ -32,10 +32,14 @@ describe('AttemptWorkspacePageComponent', () => {
     attempt: { ...resourceStub },
     challenge: { ...resourceStub },
     files: { ...resourceStub },
+    result: { ...resourceStub },
     select: vi.fn(),
     reload: vi.fn(),
     sync: vi.fn(),
     submit: vi.fn(),
+    startResultPolling: vi.fn(),
+    stopResultPolling: vi.fn(),
+    reloadResult: vi.fn(),
     sendTutorMessage: vi.fn(),
     ensureTutorSession: vi.fn(() => of({ attemptId: 'intento-1', sessionId: 'session-1' })),
     initTutorSession: vi.fn(() => of({ attemptId: 'intento-1', sessionId: 'session-1' })),
@@ -95,6 +99,11 @@ describe('AttemptWorkspacePageComponent', () => {
     setNoticeInputs();
   };
 
+  const makeSubmitted = (files: { path: string; content: string }[]): void => {
+    makeReady(files);
+    serviceStub.attempt.value = (): unknown => ({ ...readyAttempt, status: 'SUBMITTED' });
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
     isDesktop.set(true);
@@ -102,6 +111,7 @@ describe('AttemptWorkspacePageComponent', () => {
     serviceStub.attempt = { ...resourceStub };
     serviceStub.challenge = { ...resourceStub };
     serviceStub.files = { ...resourceStub };
+    serviceStub.result = { ...resourceStub };
     serviceStub.originalFiles = vi.fn();
     serviceStub.sendTutorMessage = vi.fn();
     TestBed.configureTestingModule({
@@ -555,6 +565,133 @@ describe('AttemptWorkspacePageComponent', () => {
 
       expect(component.tutorSending()).toBe(false);
       expect(component.tutorError()).toContain('Revisá tu conexión');
+    });
+  });
+
+  describe('evaluation result', () => {
+    const files = [{ path: 'src/Main.java', content: 'class Main {}' }];
+
+    const panel = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('app-evaluation-result-panel');
+
+    it('starts polling and shows the evaluating panel once the attempt is submitted', () => {
+      serviceStub.result.hasValue = (): boolean => true;
+      serviceStub.result.value = (): unknown => ({ status: 'PARTIAL_PENDING', verdict: null });
+      makeSubmitted(files);
+      fixture.detectChanges();
+
+      expect(serviceStub.startResultPolling).toHaveBeenCalled();
+      expect(panel()).not.toBeNull();
+      expect(nativeText()).toContain('Evaluando tu entrega');
+    });
+
+    it('shows the passed verdict when the evaluation completes', () => {
+      serviceStub.result.hasValue = (): boolean => true;
+      serviceStub.result.value = (): unknown => ({ status: 'COMPLETED', verdict: 'PASSED' });
+      makeSubmitted(files);
+      fixture.detectChanges();
+
+      expect(nativeText()).toContain('Aprobado');
+    });
+
+    it('shows the not-passed verdict when the evaluation completes', () => {
+      serviceStub.result.hasValue = (): boolean => true;
+      serviceStub.result.value = (): unknown => ({ status: 'COMPLETED', verdict: 'NOT_PASSED' });
+      makeSubmitted(files);
+      fixture.detectChanges();
+
+      expect(nativeText()).toContain('No aprobado');
+    });
+
+    it('shows the compile failure when the delivery does not compile', () => {
+      serviceStub.result.hasValue = (): boolean => true;
+      serviceStub.result.value = (): unknown => ({ status: 'NO_COMPILE', verdict: null });
+      makeSubmitted(files);
+      fixture.detectChanges();
+
+      expect(nativeText()).toContain('La entrega no compila');
+    });
+
+    it('shows the evaluation error when the runner could not evaluate', () => {
+      serviceStub.result.hasValue = (): boolean => true;
+      serviceStub.result.value = (): unknown => ({ status: 'ERROR', verdict: null });
+      makeSubmitted(files);
+      fixture.detectChanges();
+
+      expect(nativeText()).toContain('No se pudo evaluar la entrega');
+    });
+
+    it('keeps evaluating and retrying on a transient result read failure', () => {
+      vi.useFakeTimers();
+      try {
+        serviceStub.result.error = (): unknown => ({ status: 500 });
+        makeSubmitted(files);
+        fixture.detectChanges();
+
+        expect(nativeText()).toContain('Evaluando tu entrega');
+
+        vi.advanceTimersByTime(3000);
+
+        expect(serviceStub.reloadResult).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('gives up and warns after exhausting the result retries', () => {
+      vi.useFakeTimers();
+      try {
+        serviceStub.result.error = (): unknown => ({ status: 500 });
+        makeSubmitted(files);
+        fixture.detectChanges();
+
+        vi.advanceTimersByTime(3000 * 40);
+        fixture.detectChanges();
+
+        expect(nativeText()).toContain('No pudimos obtener el resultado');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('does not poll nor render the panel while the attempt is still in progress', () => {
+      makeReady(files);
+      fixture.detectChanges();
+
+      expect(serviceStub.startResultPolling).not.toHaveBeenCalled();
+      expect(panel()).toBeNull();
+    });
+
+    it('keeps re-fetching the result while the evaluation is pending', () => {
+      vi.useFakeTimers();
+      try {
+        serviceStub.result.hasValue = (): boolean => true;
+        serviceStub.result.value = (): unknown => ({ status: 'PARTIAL_PENDING', verdict: null });
+        makeSubmitted(files);
+        fixture.detectChanges();
+
+        vi.advanceTimersByTime(3000);
+
+        expect(serviceStub.reloadResult).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('stops polling when a final status arrives', () => {
+      vi.useFakeTimers();
+      try {
+        serviceStub.result.hasValue = (): boolean => true;
+        serviceStub.result.value = (): unknown => ({ status: 'COMPLETED', verdict: 'PASSED' });
+        makeSubmitted(files);
+        fixture.detectChanges();
+
+        vi.advanceTimersByTime(6000);
+
+        expect(serviceStub.reloadResult).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 });
