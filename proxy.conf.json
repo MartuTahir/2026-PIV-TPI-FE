@@ -54,13 +54,12 @@
     "logLevel": "debug"
   },
 
-  "/api/v1/practical-challenges": {
+  "/api/practical-challenge": {
     "_tema": "Tema 05 - Desafíos Prácticos (Consignas de Código/Suites)",
     "target": "http://localhost:8086",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug",
-    "pathRewrite": { "^/api/v1/practical-challenges": "/api/practical-challenge" },
     "headers": {
       "X-Principal-Type": "user",
       "X-User-Id": "dev-student-1",
