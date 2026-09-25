@@ -143,6 +143,14 @@ export interface TutorMessageResponse {
 }
 
 /**
+ * Tutor conversation session associated with an attempt.
+ */
+export interface TutorSessionResponse {
+  readonly attemptId: string;
+  readonly sessionId: string;
+}
+
+/**
  * End-user labels for every supported practical modality.
  */
 export const PRACTICAL_MODALITY_LABELS: Record<ChallengeType, string> = {

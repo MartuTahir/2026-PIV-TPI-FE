@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  effect,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 
 import {
   GenericButton,
@@ -33,8 +43,22 @@ const MAX_QUESTION_LENGTH = 1000;
         <generic-button variant="ghost" size="sm" (click)="closed.emit()">Ocultar</generic-button>
       </header>
 
-      <div class="tutor-panel__history">
+      <div #history class="tutor-panel__history">
         <generic-chat name="Tutor IA" tone="gold" [messages]="messages()" />
+        @if (sending()) {
+          <div
+            class="tutor-panel__thinking"
+            role="status"
+            aria-label="El tutor está pensando una respuesta"
+          >
+            <span class="tutor-panel__thinking-label">El tutor está pensando</span>
+            <span class="tutor-panel__dots" aria-hidden="true">
+              <span class="tutor-panel__dot"></span>
+              <span class="tutor-panel__dot"></span>
+              <span class="tutor-panel__dot"></span>
+            </span>
+          </div>
+        }
       </div>
 
       @if (error(); as message) {
@@ -52,7 +76,7 @@ const MAX_QUESTION_LENGTH = 1000;
           [rows]="4"
           [maxLength]="maxQuestionLength"
           [showCount]="true"
-          [disabled]="disabled()"
+          [disabled]="disabled() || sending()"
           [value]="draft()"
           (valueChange)="draft.set($event)"
           (keydown.control.enter)="$event.preventDefault(); submitQuestion()"
@@ -66,7 +90,7 @@ const MAX_QUESTION_LENGTH = 1000;
             [disabled]="!canSubmit()"
             (click)="submitQuestion()"
           >
-            Enviar
+            {{ sending() ? 'Enviando…' : 'Enviar' }}
           </generic-button>
         </div>
       </div>
@@ -132,6 +156,53 @@ const MAX_QUESTION_LENGTH = 1000;
         width: 100%;
       }
 
+      .tutor-panel__thinking {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+        padding: 0.5rem 0.875rem;
+        border-radius: var(--tpi-radius-md, 0.375rem);
+        background: var(--tpi-surface-muted, #f3f4f6);
+        color: var(--tpi-text-secondary, #4b5563);
+        font-size: 0.8125rem;
+      }
+
+      .tutor-panel__dots {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+      }
+
+      .tutor-panel__dot {
+        width: 0.375rem;
+        height: 0.375rem;
+        border-radius: 50%;
+        background-color: var(--tpi-accent-gold, #f59e0b);
+        animation: tutor-bounce 1.4s infinite ease-in-out both;
+      }
+
+      .tutor-panel__dot:nth-child(1) {
+        animation-delay: -0.32s;
+      }
+
+      .tutor-panel__dot:nth-child(2) {
+        animation-delay: -0.16s;
+      }
+
+      @keyframes tutor-bounce {
+        0%,
+        80%,
+        100% {
+          transform: scale(0.4);
+          opacity: 0.4;
+        }
+        40% {
+          transform: scale(1);
+          opacity: 1;
+        }
+      }
+
       .tutor-panel__error {
         padding: 0 1rem 1rem;
       }
@@ -179,6 +250,11 @@ export class AttemptTutorPanelComponent {
   readonly disabled = input(false);
 
   /**
+   * Whether a question is currently in flight to the tutor backend.
+   */
+  readonly sending = input(false);
+
+  /**
    * Emitted when the student hides the tutor panel.
    */
   readonly closed = output<void>();
@@ -201,23 +277,44 @@ export class AttemptTutorPanelComponent {
   /**
    * Whether the current draft can be submitted.
    */
-  readonly canSubmit = computed(() => !this.disabled() && this.draft().trim().length > 0);
+  readonly canSubmit = computed(
+    () => !this.disabled() && !this.sending() && this.draft().trim().length > 0,
+  );
 
   /**
    * Contextual explanation shown next to the submit action.
    */
-  readonly composerHint = computed(() =>
-    this.disabled()
-      ? 'El intento entregado queda disponible en modo lectura.'
-      : 'También podés enviar con Ctrl + Enter.',
-  );
+  readonly composerHint = computed(() => {
+    if (this.disabled()) {
+      return 'El intento entregado queda disponible en modo lectura.';
+    }
+    if (this.sending()) {
+      return 'El tutor está procesando tu consulta…';
+    }
+    return 'También podés enviar con Ctrl + Enter.';
+  });
+
+  private readonly historyContainer = viewChild<ElementRef<HTMLDivElement>>('history');
+
+  constructor() {
+    effect(() => {
+      this.messages();
+      this.sending();
+      const container = this.historyContainer()?.nativeElement;
+      if (container) {
+        queueMicrotask(() => {
+          container.scrollTop = container.scrollHeight;
+        });
+      }
+    });
+  }
 
   /**
    * Emits the normalized question and clears the composer.
    */
   submitQuestion(): void {
     const question = this.draft().trim();
-    if (!question || this.disabled()) {
+    if (!question || this.disabled() || this.sending()) {
       return;
     }
     this.questionSubmitted.emit(question);
