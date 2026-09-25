@@ -26,11 +26,13 @@
 
     <p class="account-pending__copy">
       @if (isPendingEmail()) {
-        Abrí el enlace que enviamos a tu email y presioná el botón de activación. Si sos docente y tu email está en
-        la lista habilitada, después de verificarlo tu cuenta quedará activa sin pasar por el padrón.
+        Abrí el enlace que enviamos a tu email y presioná el botón de activación. Si sos docente y
+        tu email está en la lista habilitada, después de verificarlo tu cuenta quedará activa sin
+        pasar por el padrón.
       } @else {
-        El sistema de Cursos todavía tiene que validar tu padrón. Esto pasa de forma automática y no hay nada que
-        puedas hacer para acelerarlo — pero podés volver a chequear en cualquier momento.
+        El sistema de Cursos todavía tiene que validar tu padrón. Esto pasa de forma automática y no
+        hay nada que puedas hacer para acelerarlo — pero podés volver a chequear en cualquier
+        momento.
       }
     </p>
 
@@ -52,7 +54,13 @@
     }
 
     @if (checkState() === 'now-active') {
-      <button generic-button variant="magenta" size="lg" class="account-pending__action" (click)="reLogin()">
+      <button
+        generic-button
+        variant="magenta"
+        size="lg"
+        class="account-pending__action"
+        (click)="reLogin()"
+      >
         Iniciar sesión de nuevo
       </button>
     } @else {
@@ -70,7 +78,13 @@
           Verificar estado
         }
       </button>
-      <button generic-button variant="ghost" size="md" class="account-pending__action" (click)="reLogin()">
+      <button
+        generic-button
+        variant="ghost"
+        size="md"
+        class="account-pending__action"
+        (click)="reLogin()"
+      >
         Cerrar sesión
       </button>
     }

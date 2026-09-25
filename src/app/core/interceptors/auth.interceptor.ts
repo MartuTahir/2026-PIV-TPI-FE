@@ -81,21 +81,27 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           // holding the live session — until cookies are wiped by hand.
           authService.clearLocalSession();
           if (!req.context.get(SILENT_AUTH_CHECK) && !router.url.startsWith('/login')) {
-            router.navigate(['/login'], { queryParams: { reason: slug } });
+            void router.navigate(['/login'], { queryParams: { reason: slug } });
           }
           return throwError(() => apiError);
         }
 
         case 'pending-account':
-          if (router.url !== '/cuenta-pendiente') router.navigateByUrl('/cuenta-pendiente');
+          if (router.url !== '/cuenta-pendiente') {
+            void router.navigateByUrl('/cuenta-pendiente');
+          }
           return throwError(() => apiError);
 
         case 'password-change-required':
-          if (router.url !== '/cambiar-password') router.navigateByUrl('/cambiar-password');
+          if (router.url !== '/cambiar-password') {
+            void router.navigateByUrl('/cambiar-password');
+          }
           return throwError(() => apiError);
 
         case 'onboarding-pending':
-          if (router.url !== '/onboarding') router.navigateByUrl('/onboarding');
+          if (router.url !== '/onboarding') {
+            void router.navigateByUrl('/onboarding');
+          }
           return throwError(() => apiError);
 
         case 'service-unavailable': {
@@ -105,7 +111,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           }
           const retryAfterSeconds = Number(error.headers.get('Retry-After')) || 1;
           return timer(retryAfterSeconds * 1000).pipe(
-            switchMap(() => next(req.clone({ context: req.context.set(RETRIED_503, true) })))
+            switchMap(() => next(req.clone({ context: req.context.set(RETRIED_503, true) }))),
           );
         }
 
@@ -115,6 +121,6 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           }
           return throwError(() => apiError);
       }
-    })
+    }),
   );
 };

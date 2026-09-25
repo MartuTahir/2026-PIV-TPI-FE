@@ -1,0 +1,43 @@
+<main class="auth-page">
+  <section class="auth-card" aria-labelledby="verification-title">
+    <h1 id="verification-title">Revisá tu email</h1>
+    <p class="subtitle">Te enviamos un código de seis dígitos a {{ email }}</p>
+
+    <label for="verification-code">Código de verificación</label>
+    <input
+      id="verification-code"
+      class="verification-code"
+      type="text"
+      inputmode="numeric"
+      autocomplete="one-time-code"
+      maxlength="6"
+      pattern="[0-9]{6}"
+      [value]="code()"
+      [disabled]="loading() || secondsLeft() === 0"
+      (input)="updateCode($event)"
+    />
+
+    <p class="countdown">
+      El código vence en
+      <strong>{{ formattedCountdown }}</strong>
+    </p>
+
+    @if (errorMessage()) {
+    <div class="alert" role="alert">{{ errorMessage() }}</div>
+    }
+
+    <div class="actions">
+      <generic-button
+        type="button"
+        variant="cyan"
+        [disabled]="code().length !== 6 || loading() || secondsLeft() === 0"
+        (click)="submit()"
+      >
+        {{ loading() ? 'Verificando...' : 'Verificar código' }}
+      </generic-button>
+      <generic-button type="button" variant="ghost" (click)="backToLogin()">
+        Volver al inicio de sesión
+      </generic-button>
+    </div>
+  </section>
+</main>

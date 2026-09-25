@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { GenericButton } from '@2026-p4-fe/ui';
-import { AuthService } from '../../../../core/auth/auth.service';
+import { AuthService } from '../../../../core/services/auth.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 
 type CheckState = 'idle' | 'checking' | 'still-pending' | 'now-active';
@@ -89,7 +89,7 @@ export class AccountPendingPageComponent {
     // only way to see *why* we're blocked, and whether Cursos already
     // validated the padrón asynchronously.
     this.authService.me().subscribe({
-      next: (me) => {
+      next: me => {
         this.accountStatus.set(me.accountStatus);
         this.checkState.set(me.accountStatus === 'ACTIVE' ? 'now-active' : 'still-pending');
       },
@@ -106,8 +106,12 @@ export class AccountPendingPageComponent {
    */
   reLogin(): void {
     this.authService.logout().subscribe({
-      next: () => this.router.navigateByUrl('/login'),
-      error: () => this.router.navigateByUrl('/login'),
+      next: () => {
+        void this.router.navigateByUrl('/login');
+      },
+      error: () => {
+        void this.router.navigateByUrl('/login');
+      },
     });
   }
 }

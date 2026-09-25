@@ -18,10 +18,11 @@ export const routes: Routes = [
   },
   {
     path: 'login',
-    loadComponent: () =>
-      import('./features/auth/pages/login-page/login-page.component').then(
-        m => m.LoginPageComponent,
-      ),
+    loadComponent: () => import('./features/auth/login/login').then(m => m.Login),
+  },
+  {
+    path: 'verificar-codigo',
+    loadComponent: () => import('./features/auth/verify-2fa/verify-2fa').then(m => m.Verify2fa),
   },
   {
     path: 'register',
@@ -59,9 +60,9 @@ export const routes: Routes = [
       {
         path: 'vinculacion/callback',
         loadComponent: () =>
-          import(
-            './features/onboarding/pages/git-link-callback-page/git-link-callback-page.component'
-          ).then(m => m.GitLinkCallbackPageComponent),
+          import('./features/onboarding/pages/git-link-callback-page/git-link-callback-page.component').then(
+            m => m.GitLinkCallbackPageComponent,
+          ),
       },
       {
         path: 'profile',
