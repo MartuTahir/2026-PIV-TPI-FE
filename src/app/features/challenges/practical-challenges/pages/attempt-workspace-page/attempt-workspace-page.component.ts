@@ -236,6 +236,7 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
                     [messages]="tutorMessages()"
                     [error]="tutorError()"
                     [disabled]="attemptData.status === AttemptStatus.Submitted"
+                    [usageLimitReached]="tutorUsageLimitReached()"
                     (closed)="tutorOpen.set(false)"
                     (questionSubmitted)="onTutorQuestionSubmitted($event)"
                   />
@@ -487,6 +488,12 @@ export class AttemptWorkspacePageComponent {
   readonly tutorError = signal<string | undefined>(undefined);
 
   /**
+   * Whether the tutor provider exhausted the allowance for this conversation.
+   * It disables only new tutor questions, never the challenge workspace.
+   */
+  readonly tutorUsageLimitReached = signal(false);
+
+  /**
    * Whether the challenge modality is one the workspace can currently host.
    */
   readonly modalitySupported = computed(() => isSupportedModality(this.challengeDetail()?.type));
@@ -731,6 +738,9 @@ export class AttemptWorkspacePageComponent {
    * @param question normalized question emitted by the tutor panel
    */
   onTutorQuestionSubmitted(question: string): void {
+    if (this.tutorUsageLimitReached()) {
+      return;
+    }
     this.tutorMessageSequence += 1;
     this.tutorMessages.update(messages => [
       ...messages,
@@ -739,6 +749,11 @@ export class AttemptWorkspacePageComponent {
     this.tutorError.set(undefined);
     this.service.sendTutorMessage(question, this.buildTutorCodeContext()).subscribe({
       error: (error: unknown) => {
+        if (error instanceof WorkspaceWriteError && error.status === 429) {
+          this.tutorUsageLimitReached.set(true);
+          this.tutorError.set(undefined);
+          return;
+        }
         this.tutorError.set(
           error instanceof WorkspaceWriteError && error.status === 409
             ? 'La sesión del tutor todavía no está disponible para este intento.'

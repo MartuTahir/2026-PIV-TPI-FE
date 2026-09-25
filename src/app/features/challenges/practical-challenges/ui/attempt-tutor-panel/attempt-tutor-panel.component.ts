@@ -35,6 +35,17 @@ const MAX_QUESTION_LENGTH = 1000;
 
       <div class="tutor-panel__history">
         <generic-chat name="Tutor IA" tone="gold" [messages]="messages()" />
+
+        @if (usageLimitReached()) {
+          <div class="tutor-panel__limit" role="status" aria-live="polite">
+            <generic-callout tone="gold" title="Límite de consultas alcanzado">
+              <p>
+                Alcanzaste el límite de consultas disponible. Podés continuar resolviendo y entregar
+                el desafío normalmente.
+              </p>
+            </generic-callout>
+          </div>
+        }
       </div>
 
       @if (error(); as message) {
@@ -52,7 +63,7 @@ const MAX_QUESTION_LENGTH = 1000;
           [rows]="4"
           [maxLength]="maxQuestionLength"
           [showCount]="true"
-          [disabled]="disabled()"
+          [disabled]="disabled() || usageLimitReached()"
           [value]="draft()"
           (valueChange)="draft.set($event)"
           (keydown.control.enter)="$event.preventDefault(); submitQuestion()"
@@ -123,6 +134,8 @@ const MAX_QUESTION_LENGTH = 1000;
       }
 
       .tutor-panel__history {
+        display: grid;
+        gap: 1rem;
         min-height: 0;
         padding: 1rem;
         overflow-y: auto;
@@ -137,6 +150,10 @@ const MAX_QUESTION_LENGTH = 1000;
       }
 
       .tutor-panel__error p {
+        margin: 0;
+      }
+
+      .tutor-panel__limit p {
         margin: 0;
       }
 
@@ -179,6 +196,12 @@ export class AttemptTutorPanelComponent {
   readonly disabled = input(false);
 
   /**
+   * Whether the AI provider rejected further questions for reaching its usage
+   * allowance. This state does not disable the practical challenge workspace.
+   */
+  readonly usageLimitReached = input(false);
+
+  /**
    * Emitted when the student hides the tutor panel.
    */
   readonly closed = output<void>();
@@ -201,23 +224,28 @@ export class AttemptTutorPanelComponent {
   /**
    * Whether the current draft can be submitted.
    */
-  readonly canSubmit = computed(() => !this.disabled() && this.draft().trim().length > 0);
+  readonly canSubmit = computed(
+    () => !this.disabled() && !this.usageLimitReached() && this.draft().trim().length > 0,
+  );
 
   /**
    * Contextual explanation shown next to the submit action.
    */
-  readonly composerHint = computed(() =>
-    this.disabled()
-      ? 'El intento entregado queda disponible en modo lectura.'
-      : 'También podés enviar con Ctrl + Enter.',
-  );
+  readonly composerHint = computed(() => {
+    if (this.disabled()) {
+      return 'El intento entregado queda disponible en modo lectura.';
+    }
+    return this.usageLimitReached()
+      ? 'El límite del tutor fue alcanzado para este intento.'
+      : 'También podés enviar con Ctrl + Enter.';
+  });
 
   /**
    * Emits the normalized question and clears the composer.
    */
   submitQuestion(): void {
     const question = this.draft().trim();
-    if (!question || this.disabled()) {
+    if (!question || this.disabled() || this.usageLimitReached()) {
       return;
     }
     this.questionSubmitted.emit(question);

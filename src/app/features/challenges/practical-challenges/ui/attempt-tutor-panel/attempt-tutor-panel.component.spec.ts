@@ -74,6 +74,26 @@ describe('AttemptTutorPanelComponent', () => {
     expect(callout?.textContent).toContain('La sesión del tutor');
   });
 
+  it('shows the usage limit as a warning and disables only new questions', () => {
+    let submitted: string | undefined;
+    fixture.componentInstance.questionSubmitted.subscribe(value => (submitted = value));
+    fixture.componentRef.setInput('usageLimitReached', true);
+    fixture.componentInstance.draft.set('Quiero hacer otra consulta');
+    fixture.detectChanges();
+
+    fixture.componentInstance.submitQuestion();
+
+    const warning = (fixture.nativeElement as HTMLElement).querySelector(
+      '.tutor-panel__limit generic-callout',
+    );
+    expect(warning).not.toBeNull();
+    expect(warning?.textContent).toContain('Límite de consultas alcanzado');
+    expect(warning?.textContent).toContain('continuar resolviendo');
+    expect(fixture.componentInstance.canSubmit()).toBe(false);
+    expect(submitted).toBeUndefined();
+    expect(nativeText()).toContain('límite del tutor');
+  });
+
   it('asks the container to close the panel', () => {
     let closed = false;
     fixture.componentInstance.closed.subscribe(() => (closed = true));
