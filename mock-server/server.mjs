@@ -89,6 +89,6 @@ app.post('/api/v1/auth/logout', (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`🔐 Dummy auth server running at http://localhost:${PORT}`);
+  console.log(`🔐 Dummy auth mock server running at http://localhost:${PORT}`);
   console.log('   Seeded login: admin@utn.edu.ar / admin123');
 });
