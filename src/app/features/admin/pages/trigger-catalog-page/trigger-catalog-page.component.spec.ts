@@ -144,4 +144,92 @@ describe('TriggerCatalogPageComponent', () => {
     expect(component.selectedTriggerId()).toBeNull();
     expect(serviceStub.reloadCalled).toBe(true);
   });
+
+  describe('T18 Status Transition & Quick Controls', () => {
+    it('renders quick action buttons: Pausar for active and Activar for inactive triggers', () => {
+      const rows = compiled.querySelectorAll('.table-row');
+      const firstRowActions = rows[0]?.querySelector('.actions-group');
+      const secondRowActions = rows[1]?.querySelector('.actions-group');
+
+      expect(firstRowActions?.textContent).toContain('Pausar');
+      expect(secondRowActions?.textContent).toContain('Activar');
+    });
+
+    it('disables Pausar button when trigger is systemRequired and active', () => {
+      serviceStub.triggersSignal.set([
+        {
+          triggerId: 'SISTEMA_OBLIGATORIO',
+          triggerName: 'Trigger del Sistema',
+          templateId: 'TPL_SYS',
+          status: 'ACTIVO',
+          channel: 'IN_APP',
+          systemRequired: true,
+        },
+      ]);
+      fixture.detectChanges();
+
+      const pauseButton = compiled.querySelector('.btn-quick-status') as HTMLButtonElement;
+      expect(pauseButton.disabled).toBe(true);
+    });
+
+    it('opens status dialog when onOpenStatusDialog is invoked', () => {
+      const trigger = serviceStub.triggersSignal()![0];
+      component.onOpenStatusDialog(trigger);
+
+      expect(component.statusDialogTrigger()).toBe(trigger);
+      expect(component.operationError()).toBeNull();
+    });
+
+    it('closes status dialog when onCloseStatusDialog is invoked', () => {
+      const trigger = serviceStub.triggersSignal()![0];
+      component.onOpenStatusDialog(trigger);
+      component.onCloseStatusDialog();
+
+      expect(component.statusDialogTrigger()).toBeNull();
+    });
+
+    it('updates status and reloads catalog when onConfirmStatusChange succeeds', () => {
+      const trigger = serviceStub.triggersSignal()![0]; // ACTIVO
+      let updateCalledWithId = '';
+      let updatePayload: any = null;
+
+      spyOn(serviceStub, 'updateTrigger').and.callFake((id, payload) => {
+        updateCalledWithId = id;
+        updatePayload = payload;
+        return of({ ...trigger, status: 'INACTIVO' });
+      });
+
+      component.onOpenStatusDialog(trigger);
+      component.onConfirmStatusChange('Pausa temporal de mantenimiento');
+
+      expect(updateCalledWithId).toBe('CURSO_NUEVO');
+      expect(updatePayload).toEqual({
+        status: 'INACTIVO',
+        modificationReason: 'Pausa temporal de mantenimiento',
+      });
+      expect(component.statusDialogTrigger()).toBeNull();
+      expect(serviceStub.reloadCalled).toBe(true);
+    });
+
+    it('sets operationError banner when status update fails with SYSTEM_TRIGGER_CANNOT_BE_DISABLED', () => {
+      const trigger = serviceStub.triggersSignal()![0];
+      const { throwError } = require('rxjs');
+
+      spyOn(serviceStub, 'updateTrigger').and.returnValue(
+        throwError(() => ({
+          error: { code: 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED' },
+          status: 400,
+        }))
+      );
+
+      component.onOpenStatusDialog(trigger);
+      component.onConfirmStatusChange('Intento desactivar');
+
+      expect(component.operationError()).toBe(
+        'El disparador es obligatorio para el sistema y no puede ser desactivado.'
+      );
+      expect(component.statusDialogTrigger()).toBeNull();
+      expect(serviceStub.reloadCalled).toBe(true);
+    });
+  });
 });

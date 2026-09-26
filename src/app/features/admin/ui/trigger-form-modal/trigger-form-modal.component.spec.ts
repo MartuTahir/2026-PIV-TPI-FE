@@ -218,5 +218,59 @@ describe('TriggerFormModalComponent', () => {
       component.onCancel();
       expect(cancelledEmitted).toBe(true);
     });
+
+    it('displays template reassignment label and current template indicator', () => {
+      const templateLabel = compiled.querySelector('label[for="templateId"]')?.textContent;
+      expect(templateLabel).toContain('Reasignar Plantilla (Template ID)');
+
+      const currentTemplateBox = compiled.querySelector('.current-template-box');
+      expect(currentTemplateBox).not.toBeNull();
+      expect(currentTemplateBox?.textContent).toContain('Plantilla actual:');
+      expect(currentTemplateBox?.textContent).toContain('TPL_CURSO_V1');
+    });
+
+    it('protects mandatory trigger (systemRequired = true) from deactivation', () => {
+      fixture.componentRef.setInput('trigger', {
+        ...existingTrigger,
+        systemRequired: true,
+      });
+      fixture.detectChanges();
+
+      const warningText = compiled.querySelector('.system-warning');
+      expect(warningText).not.toBeNull();
+      expect(warningText?.textContent).toContain('Disparador obligatorio del sistema');
+
+      // Attempt to force INACTIVO and submit
+      component.form.controls.status.setValue('INACTIVO');
+      component.form.controls.modificationReason.setValue('Intento deshabilitar');
+      component.onSubmit();
+
+      expect(component.errorMessage()).toContain('obligatorio por política del sistema');
+      expect(serviceStub.updatePayload).toBeNull();
+    });
+
+    it('translates backend error code SYSTEM_TRIGGER_CANNOT_BE_DISABLED and resets status to ACTIVO', () => {
+      serviceStub.shouldFail = true;
+      serviceStub.failureMessage = 'Backend error';
+      // Simulate backend response with code
+      spyOn(serviceStub, 'updateTrigger').and.returnValue(
+        throwError(() => ({
+          error: { code: 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED', message: 'Trigger cannot be disabled' },
+          status: 400,
+        }))
+      );
+
+      fixture.componentRef.setInput('trigger', {
+        ...existingTrigger,
+        systemRequired: true,
+      });
+      fixture.detectChanges();
+
+      component.form.controls.modificationReason.setValue('Motivo auditoría');
+      component.onSubmit();
+
+      expect(component.errorMessage()).toContain('El disparador es obligatorio para el sistema y no puede ser desactivado.');
+      expect(component.form.controls.status.value).toBe('ACTIVO');
+    });
   });
 });

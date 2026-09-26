@@ -11,6 +11,7 @@ import {
 import { NotificationTrigger } from '../../data-access/notification-trigger.models';
 import { NotificationTriggerService } from '../../data-access/notification-trigger.service';
 import { TriggerFormModalComponent } from '../../ui/trigger-form-modal/trigger-form-modal.component';
+import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/trigger-status-dialog.component';
 
 /**
  * ADMIN page component for managing the Notification Trigger Catalog.
@@ -27,6 +28,7 @@ import { TriggerFormModalComponent } from '../../ui/trigger-form-modal/trigger-f
     GenericEmptyState,
     GenericCallout,
     TriggerFormModalComponent,
+    TriggerStatusDialogComponent,
   ],
   template: `
     <section class="catalog-page" aria-labelledby="catalog-heading">
@@ -48,6 +50,14 @@ import { TriggerFormModalComponent } from '../../ui/trigger-form-modal/trigger-f
           </generic-button>
         </div>
       </header>
+
+      @if (operationError()) {
+        <div class="state-container error-banner-container" role="alert">
+          <generic-callout tone="red" title="Error en la operación">
+            <p>{{ operationError() }}</p>
+          </generic-callout>
+        </div>
+      }
 
       @if (triggersResource.isLoading()) {
         <div class="state-container loading-state" role="status" aria-live="polite">
@@ -128,14 +138,45 @@ import { TriggerFormModalComponent } from '../../ui/trigger-form-modal/trigger-f
                     </generic-badge>
                   </td>
                   <td class="actions-cell">
-                    <generic-button
-                      variant="secondary"
-                      size="sm"
-                      (click)="onEditTrigger(trigger.triggerId)"
-                      [attr.aria-label]="'Editar disparador ' + trigger.triggerName"
-                    >
-                      Editar
-                    </generic-button>
+                    <div class="actions-group">
+                      @if (trigger.status === 'ACTIVO') {
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          [disabled]="trigger.systemRequired"
+                          (click)="onOpenStatusDialog(trigger)"
+                          [attr.aria-label]="
+                            trigger.systemRequired
+                              ? 'Disparador obligatorio del sistema; no puede pausarse'
+                              : 'Pausar disparador ' + trigger.triggerName
+                          "
+                          [attr.title]="
+                            trigger.systemRequired
+                              ? 'Disparador obligatorio del sistema; no puede desactivarse'
+                              : 'Pausar disparador'
+                          "
+                        >
+                          Pausar
+                        </generic-button>
+                      } @else {
+                        <generic-button
+                          variant="secondary"
+                          size="sm"
+                          (click)="onOpenStatusDialog(trigger)"
+                          [attr.aria-label]="'Activar disparador ' + trigger.triggerName"
+                        >
+                          Activar
+                        </generic-button>
+                      }
+                      <generic-button
+                        variant="secondary"
+                        size="sm"
+                        (click)="onEditTrigger(trigger.triggerId)"
+                        [attr.aria-label]="'Editar disparador ' + trigger.triggerName"
+                      >
+                        Editar
+                      </generic-button>
+                    </div>
                   </td>
                 </tr>
               }
@@ -159,6 +200,15 @@ import { TriggerFormModalComponent } from '../../ui/trigger-form-modal/trigger-f
           [trigger]="selectedTrigger()"
           (saved)="onCloseModal()"
           (cancelled)="onCloseModal()"
+        />
+      }
+
+      <!-- Status confirmation dialog for T18 -->
+      @if (statusDialogTrigger()) {
+        <app-trigger-status-dialog
+          [trigger]="statusDialogTrigger()!"
+          (confirmed)="onConfirmStatusChange($event)"
+          (cancelled)="onCloseStatusDialog()"
         />
       }
     </section>
@@ -284,37 +334,15 @@ import { TriggerFormModalComponent } from '../../ui/trigger-form-modal/trigger-f
         text-align: right;
       }
 
-      /* Modal styling placeholders */
-      .modal-placeholder {
-        position: fixed;
-        inset: 0;
+      .actions-group {
         display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 50;
-      }
-
-      .modal-backdrop {
-        position: absolute;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.5);
-      }
-
-      .modal-card {
-        position: relative;
-        background: var(--tpi-surface, #ffffff);
-        padding: 2rem;
-        border-radius: var(--tpi-radius-lg, 0.75rem);
-        max-width: 480px;
-        width: 90%;
-        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
-        z-index: 51;
-      }
-
-      .modal-footer {
-        margin-top: 1.5rem;
-        display: flex;
+        gap: 0.5rem;
         justify-content: flex-end;
+        align-items: center;
+      }
+
+      .error-banner-container {
+        padding: 0;
       }
     `,
   ],
@@ -360,10 +388,17 @@ export class TriggerCatalogPageComponent {
     return this.triggers().find(t => t.triggerId === id) ?? null;
   });
 
+  /** Trigger target of the status transition dialog */
+  readonly statusDialogTrigger = signal<NotificationTrigger | null>(null);
+
+  /** Operation error message banner */
+  readonly operationError = signal<string | null>(null);
+
   /**
    * Opens the create trigger flow (T17 entry point).
    */
   onCreateTrigger(): void {
+    this.operationError.set(null);
     this.activeModal.set('create');
   }
 
@@ -373,8 +408,64 @@ export class TriggerCatalogPageComponent {
    * @param triggerId Technical identifier of the trigger to edit.
    */
   onEditTrigger(triggerId: string): void {
+    this.operationError.set(null);
     this.selectedTriggerId.set(triggerId);
     this.activeModal.set('edit');
+  }
+
+  /**
+   * Opens the activation/deactivation confirmation dialog (T18).
+   *
+   * @param trigger target trigger.
+   */
+  onOpenStatusDialog(trigger: NotificationTrigger): void {
+    this.operationError.set(null);
+    this.statusDialogTrigger.set(trigger);
+  }
+
+  /**
+   * Closes the activation/deactivation confirmation dialog.
+   */
+  onCloseStatusDialog(): void {
+    this.statusDialogTrigger.set(null);
+  }
+
+  /**
+   * Confirms activation or deactivation of the selected trigger (T18).
+   *
+   * @param reason mandatory audit modification reason.
+   */
+  onConfirmStatusChange(reason: string): void {
+    const target = this.statusDialogTrigger();
+    if (!target) {
+      return;
+    }
+
+    const nextStatus = target.status === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
+    this.triggerService
+      .updateTrigger(target.triggerId, {
+        status: nextStatus,
+        modificationReason: reason,
+      })
+      .subscribe({
+        next: () => {
+          this.statusDialogTrigger.set(null);
+          this.operationError.set(null);
+          this.triggerService.reload();
+        },
+        error: err => {
+          this.statusDialogTrigger.set(null);
+          const serverCode = err?.error?.code;
+          const msg =
+            serverCode === 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED'
+              ? 'El disparador es obligatorio para el sistema y no puede ser desactivado.'
+              : err?.error?.message ??
+                err?.message ??
+                'Ocurrió un error al cambiar el estado del disparador.';
+          this.operationError.set(msg);
+          this.triggerService.reload();
+        },
+      });
   }
 
   /**

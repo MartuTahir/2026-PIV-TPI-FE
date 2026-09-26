@@ -136,9 +136,15 @@ interface TriggerForm {
           <!-- Template ID -->
           <div class="form-field">
             <label for="templateId" class="field-label">
-              Plantilla Asignada (Template ID)
+              {{ mode() === 'edit' ? 'Reasignar Plantilla (Template ID)' : 'Plantilla Asignada (Template ID)' }}
               <span class="required-indicator" aria-hidden="true">*</span>
             </label>
+            @if (mode() === 'edit' && trigger()?.templateId) {
+              <div class="current-template-box">
+                <span class="current-template-label">Plantilla actual:</span>
+                <code class="current-template-value">{{ trigger()?.templateId }}</code>
+              </div>
+            }
             <input
               id="templateId"
               type="text"
@@ -164,8 +170,15 @@ interface TriggerForm {
               </label>
               <select id="status" formControlName="status" class="field-select">
                 <option value="ACTIVO">ACTIVO</option>
-                <option value="INACTIVO">INACTIVO</option>
+                <option value="INACTIVO" [disabled]="trigger()?.systemRequired">
+                  INACTIVO {{ trigger()?.systemRequired ? '(Bloqueado por sistema)' : '' }}
+                </option>
               </select>
+              @if (trigger()?.systemRequired) {
+                <span class="system-warning">
+                  Disparador obligatorio del sistema: no puede desactivarse.
+                </span>
+              }
             </div>
 
             <div class="form-field">
@@ -349,6 +362,35 @@ interface TriggerForm {
         cursor: not-allowed;
       }
 
+      .current-template-box {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        background: var(--tpi-bg-subtle, #f9fafb);
+        padding: 0.375rem 0.625rem;
+        border-radius: var(--tpi-radius-md, 0.375rem);
+        border: 1px solid var(--tpi-border, #e5e7eb);
+        margin-bottom: 0.25rem;
+      }
+
+      .current-template-label {
+        font-size: 0.75rem;
+        color: var(--tpi-text-secondary, #6b7280);
+      }
+
+      .current-template-value {
+        font-family: monospace;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--tpi-text, #111827);
+      }
+
+      .system-warning {
+        font-size: 0.75rem;
+        color: var(--tpi-warning, #d97706);
+        margin-top: 0.25rem;
+      }
+
       .input-error {
         border-color: var(--tpi-danger, #ef4444);
       }
@@ -487,7 +529,14 @@ export class TriggerFormModalComponent {
         },
       });
     } else {
-      const targetId = this.trigger()?.triggerId ?? this.form.controls.triggerId.value;
+      const current = this.trigger();
+      if (current?.systemRequired && this.form.controls.status.value === 'INACTIVO') {
+        this.isSubmitting.set(false);
+        this.errorMessage.set('Este disparador es obligatorio por política del sistema y no puede desactivarse.');
+        return;
+      }
+
+      const targetId = current?.triggerId ?? this.form.controls.triggerId.value;
       const payload: UpdateNotificationTriggerRequest = {
         triggerName: this.form.controls.triggerName.value.trim(),
         templateId: this.form.controls.templateId.value.trim(),
@@ -503,10 +552,23 @@ export class TriggerFormModalComponent {
         },
         error: err => {
           this.isSubmitting.set(false);
+          const serverCode = err?.error?.code;
           const serverMsg =
-            err?.error?.message ??
-            err?.message ??
-            'Ocurrió un error al intentar actualizar el disparador.';
+            serverCode === 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED'
+              ? 'El disparador es obligatorio para el sistema y no puede ser desactivado.'
+              : serverCode === 'TEMPLATE_NOT_FOUND'
+                ? 'La plantilla especificada no existe en el catálogo.'
+                : serverCode === 'TEMPLATE_NOT_APPROVED'
+                  ? 'La plantilla asociada debe estar en estado APROBADA.'
+                  : serverCode === 'TEMPLATE_NOT_ACTIVE'
+                    ? 'La plantilla asociada no se encuentra activa.'
+                    : err?.error?.message ??
+                      err?.message ??
+                      'Ocurrió un error al intentar actualizar el disparador.';
+
+          if (serverCode === 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED' || current?.systemRequired) {
+            this.form.controls.status.setValue('ACTIVO');
+          }
           this.errorMessage.set(serverMsg);
         },
       });
