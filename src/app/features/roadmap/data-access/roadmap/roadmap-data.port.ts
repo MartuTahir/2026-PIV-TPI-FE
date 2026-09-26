@@ -1,0 +1,120 @@
+import { Observable } from 'rxjs';
+import {
+  Activity,
+  Student,
+  Connection,
+  CourseSummary,
+  NewActivity,
+  NewSection,
+  NodeRules,
+  PrerequisiteMode,
+  Progress,
+  Roadmap,
+  Section,
+} from './roadmap.models';
+
+/**
+ * Single data gateway of the front (01-arquitectura-y-stack.md §4). No component
+ * calls `HttpClient` directly: everything goes through here. Two interchangeable implementations
+ * with one line in `app.config.ts`:
+ *   - `InMemoryRoadmapAdapter` (Phases 0-2): reads the seed, mutates in memory, persists in
+ *     localStorage. Simulates the already consolidated JSON the BFF would return.
+ *   - `HttpRoadmapAdapter` (Phase 3): hits the real BFF.
+ */
+export abstract class RoadmapDataPort {
+  abstract getRoadmap(courseCohortId: string): Observable<Roadmap>;
+  abstract addSection(courseCohortId: string, dto: NewSection): Observable<Section>;
+  abstract updateSection(
+    courseCohortId: string,
+    sectionId: string,
+    dto: NewSection,
+  ): Observable<Section>;
+  abstract removeSection(courseCohortId: string, sectionId: string): Observable<void>;
+  /** Moves a section one position up/down (same pattern as moveActivity). */
+  abstract moveSection(
+    courseCohortId: string,
+    sectionId: string,
+    direction: 'up' | 'down',
+  ): Observable<void>;
+
+  // Activities within a section (Phase 2 — Moodle-style editor).
+  abstract addActivity(
+    courseCohortId: string,
+    sectionId: string,
+    dto: NewActivity,
+  ): Observable<Activity>;
+  abstract updateActivity(
+    courseCohortId: string,
+    sectionId: string,
+    activityId: string,
+    dto: NewActivity,
+  ): Observable<Activity>;
+  abstract removeActivity(
+    courseCohortId: string,
+    sectionId: string,
+    activityId: string,
+  ): Observable<void>;
+  /** Moves an activity one position up/down (linear movement, 05 §5). */
+  abstract moveActivity(
+    courseCohortId: string,
+    sectionId: string,
+    activityId: string,
+    direction: 'up' | 'down',
+  ): Observable<void>;
+
+  /** Relocates a node in the graphic editor (posicion_x/posicion_y, 05 §5/§6). */
+  abstract moveNode(
+    courseCohortId: string,
+    sectionId: string,
+    activityId: string,
+    x: number,
+    y: number,
+  ): Observable<void>;
+
+  // Connections (prerequisites) between nodes — mirrors POST/DELETE /conexiones.
+  abstract addConnection(
+    courseCohortId: string,
+    nodeOriginId: string,
+    nodeDestinationId: string,
+  ): Observable<Connection>;
+  abstract removeConnection(courseCohortId: string, connectionId: string): Observable<void>;
+
+  /**
+   * Replaces the unlock rules of a node (HU-13) — mirrors PATCH /nodes/{nodeId}/rules: saves the
+   * mode and leaves exactly `prerequisiteNodeIds` as the node's prerequisites. Fails with 400 if a
+   * prerequisite is not in the same roadmap and with 409 if it would close a cycle.
+   */
+  abstract updateRules(
+    courseCohortId: string,
+    nodeId: string,
+    mode: PrerequisiteMode,
+    prerequisiteNodeIds: string[],
+  ): Observable<NodeRules>;
+
+  /** Course-cohorts that have a roadmap. In production they come from Courses (Topic 02). */
+  abstract listCourses(): Observable<CourseSummary[]>;
+
+  /**
+   * Creates a course-cohort with an empty roadmap. Only the mock does it: in production the courses
+   * come from Courses (Topic 02) and Roadmap never creates them.
+   */
+  abstract createCourse(name: string): Observable<CourseSummary>;
+
+  /** Removes a course-cohort and its roadmap. Only the mock does it, same as `createCourse`. */
+  abstract removeCourse(courseCohortId: string): Observable<void>;
+
+  abstract getProgress(studentId: string, courseCohortId: string): Observable<Progress>;
+  abstract registerProgress(
+    studentId: string,
+    courseCohortId: string,
+    earnedXp: number,
+    nodeId?: string,
+    lives?: number,
+  ): Observable<Progress>;
+  abstract markContentRead(
+    studentId: string,
+    courseCohortId: string,
+    nodeId: string,
+  ): Observable<Progress>;
+  abstract getStudents(courseCohortId: string): Observable<Student[]>;
+}

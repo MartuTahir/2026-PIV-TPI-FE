@@ -1,0 +1,10 @@
+<app-roadmap-theme />
+<router-outlet />
+<app-feedback-toast />
+
+@if (!isDesktop()) {
+  <div class="desktop-gate" role="alert">
+    <p class="desktop-gate-title title-font">Esta sección requiere una computadora</p>
+    <p class="desktop-gate-note ui-font">El editor y el mapa no funcionan en pantallas chicas.</p>
+  </div>
+}

@@ -1,0 +1,440 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import type { Activity, NodeType } from '../../data-access/roadmap/roadmap.models';
+import type { Biome } from '../../data-access/roadmap/biomes';
+import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
+import {
+  EntityEditorDialogComponent,
+  type EditorKind,
+  type EditorResult,
+} from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
+import {
+  editedNodeFromEditor,
+  newNodeFromEditor,
+  toEditorBiome,
+  toRoadmapBiome,
+} from '../../ui/entity-editor-dialog/editor-mappers';
+import { BIOME_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
+import { RoleSwitchComponent } from '../../ui/role-switch/role-switch.component';
+
+import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
+
+interface Editing {
+  isNew: boolean;
+  kind: EditorKind;
+  sectionId?: string;
+  nodeId?: string;
+  heading: string;
+  title: string;
+  description: string;
+  biome: EditorBiome;
+  nodeType: NodeType;
+  url: string;
+  challengeId?: string;
+}
+
+const SECTION_COLOR = '#6366f1';
+
+const NODE_ICON: Record<NodeType, string> = {
+  theory: '📄',
+  'theoretical-challenge': '✏️',
+  'practical-challenge': '🧪',
+  boss: '👹',
+  milestone: '🏁',
+};
+
+/**
+ * Teacher list editor (phase 2 of the move to nodes): sections and their nodes, straight on the
+ * `RoadmapStore` — the same model as the teacher map and the backend. The course comes from the
+ * route (`:id` = courseCohortId); a course without roadmap shows empty and its first section
+ * creates it. Nodes are created and edited with the same dialog and rules as the map.
+ */
+@Component({
+  selector: 'app-course-builder-page',
+  standalone: true,
+  imports: [
+    RouterLink,
+    EntityEditorDialogComponent,
+    RoleSwitchComponent,
+    GenericBadge,
+    GenericCard,
+    GenericButton,
+    GenericEmptyState,
+  ],
+  template: `
+    <div class="rm-page">
+      <!-- Top navigation bar -->
+      <div class="rm-bar">
+        <generic-button variant="ghost" size="sm" routerLink="/roadmap/teacher">
+          ← Asignaturas
+        </generic-button>
+        <div class="rm-bar-actions">
+          <generic-button
+            variant="green"
+            size="sm"
+            [routerLink]="['/roadmap/teacher/map', store.courseCohortId()]"
+          >
+            🗺️ Generar Mapa
+          </generic-button>
+          <app-role-switch />
+        </div>
+      </div>
+
+      <!-- Course header -->
+      <div class="builder-head">
+        <h1 class="builder-title title-font">🧩 {{ store.roadmap()?.name || 'Curso nuevo' }}</h1>
+        <generic-badge tone="cyan">🌍 {{ counts().sections }} unidades</generic-badge>
+        <generic-badge tone="cyan">🎯 {{ counts().nodes }} nodos</generic-badge>
+        <generic-badge tone="cyan">🔗 {{ counts().prerequisites }} prerrequisitos</generic-badge>
+      </div>
+
+      <!-- Quick section creation (the first one creates the course's roadmap) -->
+      <div class="quick-add quick-add-top">
+        <input
+          #u
+          placeholder="Nueva unidad (mundo/nivel)…"
+          aria-label="Nombre de la nueva unidad"
+          class="quick-input"
+          (keydown.enter)="addSection(u.value); u.value = ''"
+        />
+        <generic-button variant="cyan" size="sm" (click)="addSection(u.value); u.value = ''">
+          + Unidad
+        </generic-button>
+      </div>
+
+      <!-- Section list -->
+      <div class="rm-list">
+        @for (un of store.sections(); track un.id) {
+          <generic-card>
+            <div class="section-row">
+              <span class="section-dot" [style.background]="sectionColor"></span>
+              <strong class="section-name">{{ $index + 1 }}. {{ un.name }}</strong>
+
+              <!-- 3D Biome badge -->
+              <generic-badge tone="gold" appearance="outline" size="sm">
+                {{ biomeInfo(un.biome).icon }} {{ biomeInfo(un.biome).label }}
+              </generic-badge>
+
+              <span class="spacer"></span>
+
+              <div class="row-actions">
+                <button
+                  (click)="store.moveSection(un.id, 'up')"
+                  aria-label="Subir unidad"
+                  class="icon-btn"
+                  [disabled]="$index === 0"
+                >
+                  ↑
+                </button>
+                <button
+                  (click)="store.moveSection(un.id, 'down')"
+                  aria-label="Bajar unidad"
+                  class="icon-btn"
+                  [disabled]="$last"
+                >
+                  ↓
+                </button>
+                <generic-button variant="cyan" size="sm" (click)="editSection(un.id)">
+                  Editar
+                </generic-button>
+                <generic-button variant="magenta" size="sm" (click)="store.removeSection(un.id)">
+                  ✕
+                </generic-button>
+              </div>
+            </div>
+
+            <!-- Section nodes -->
+            <div class="node-list">
+              @for (no of un.activities; track no.id) {
+                <div class="node-row">
+                  <span class="node-icon" aria-hidden="true">{{ nodeIcon[no.type] }}</span>
+                  <span class="node-name">{{ no.name }}</span>
+                  <generic-badge tone="neutral" size="sm">
+                    {{ nodeTypeLabel[no.type] }}
+                  </generic-badge>
+                  @if (no.resourceUrl) {
+                    <a [href]="no.resourceUrl" target="_blank" rel="noopener" class="node-link">
+                      ↗ enlace
+                    </a>
+                  }
+                  <span class="spacer"></span>
+                  <button
+                    (click)="store.moveActivity(un.id, no.id, 'up')"
+                    aria-label="Subir nodo"
+                    class="icon-btn"
+                    [disabled]="$index === 0"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    (click)="store.moveActivity(un.id, no.id, 'down')"
+                    aria-label="Bajar nodo"
+                    class="icon-btn"
+                    [disabled]="$last"
+                  >
+                    ↓
+                  </button>
+                  <generic-button variant="ghost" size="sm" (click)="editNode(un.id, no)">
+                    Editar
+                  </generic-button>
+                  <generic-button
+                    variant="magenta"
+                    size="sm"
+                    (click)="store.removeActivity(un.id, no.id)"
+                  >
+                    ✕
+                  </generic-button>
+                </div>
+              } @empty {
+                <p class="node-empty">Todavía no hay nodos en esta unidad.</p>
+              }
+              <generic-button variant="ghost" size="sm" (click)="newNode(un.id)">
+                + Nodo
+              </generic-button>
+            </div>
+          </generic-card>
+        } @empty {
+          <generic-empty-state
+            title="Vacío"
+            description="Añade tu primera unidad para empezar a construir el curso 👾"
+          />
+        }
+      </div>
+
+      @if (editing(); as e) {
+        <app-entity-editor-dialog
+          [kind]="e.kind"
+          [heading]="e.heading"
+          [initialTitle]="e.title"
+          [initialDescription]="e.description"
+          [initialBiome]="e.biome"
+          [initialNodeType]="e.nodeType"
+          [initialUrl]="e.url"
+          [initialChallengeId]="e.challengeId ?? ''"
+          (cancelled)="editing.set(null)"
+          (saveResult)="onSave($event)"
+        />
+      }
+    </div>
+  `,
+  styles: `
+    :host {
+      display: block;
+    }
+    .builder-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+      margin-top: 1rem;
+    }
+    .builder-title {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--accent-primary);
+    }
+    .quick-add {
+      display: flex;
+      gap: 0.5rem;
+    }
+    .quick-add-top {
+      margin-top: 1.25rem;
+    }
+    .quick-input {
+      flex: 1;
+      padding: 0.375rem 0.625rem;
+      border-radius: 0.25rem;
+      font-size: 0.875rem;
+    }
+    .section-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .section-dot {
+      flex-shrink: 0;
+      width: 1rem;
+      height: 1rem;
+      border-radius: 50%;
+      box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+    }
+    .section-name {
+      font-size: 1rem;
+    }
+    .spacer {
+      flex: 1;
+    }
+    .row-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+    .icon-btn {
+      padding: 0.125rem 0.5rem;
+      border: 0;
+      border-radius: 0.25rem;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+    .icon-btn:hover:not(:disabled) {
+      background: var(--bg-surface-alt);
+    }
+    .icon-btn:disabled {
+      opacity: 0.3;
+      cursor: default;
+    }
+    .node-list {
+      display: grid;
+      gap: 0.375rem;
+      margin-top: 0.75rem;
+      margin-left: 0.5rem;
+      justify-items: start;
+    }
+    .node-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      width: 100%;
+      padding: 0.375rem;
+      border-radius: 0.25rem;
+      background: var(--bg-surface-alt);
+      font-size: 0.75rem;
+    }
+    .node-icon {
+      flex-shrink: 0;
+      font-size: 0.875rem;
+    }
+    .node-name {
+      overflow: hidden;
+      font-weight: 500;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .node-link {
+      max-width: 10rem;
+      overflow: hidden;
+      font-size: 10px;
+      color: var(--accent-primary);
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .node-empty {
+      margin: 0;
+      font-size: 0.75rem;
+      opacity: 0.7;
+    }
+    @media (min-width: 640px) {
+      .node-list {
+        margin-left: 1.25rem;
+      }
+    }
+  `,
+})
+export class CourseBuilderPageComponent {
+  protected readonly nodeIcon = NODE_ICON;
+  protected readonly nodeTypeLabel = NODE_TYPE_LABEL;
+  protected readonly sectionColor = SECTION_COLOR;
+  readonly store = inject(RoadmapStore);
+  readonly editing = signal<Editing | null>(null);
+
+  readonly counts = computed(() => {
+    const sections = this.store.sections();
+    return {
+      sections: sections.length,
+      nodes: sections.reduce((n, s) => n + s.activities.length, 0),
+      prerequisites: this.store.connections().length,
+    };
+  });
+
+  constructor() {
+    const id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
+    this.store.open(id);
+  }
+
+  biomeInfo(biome?: Biome): { icon: string; label: string } {
+    return BIOME_LABEL[biome ?? 'Forest'];
+  }
+
+  addSection(name: string): void {
+    if (name.trim()) {
+      this.store.addSection({ name: name.trim(), xpThreshold: 0, biome: toRoadmapBiome('meadow') });
+    }
+  }
+
+  editSection(sectionId: string): void {
+    const section = this.store.sectionById(sectionId);
+    if (!section) return;
+    this.editing.set({
+      isNew: false,
+      kind: 'section',
+      sectionId,
+      heading: 'Editar unidad',
+      title: section.name,
+      description: '',
+      biome: toEditorBiome(section.biome),
+      nodeType: 'theory',
+      url: '',
+    });
+  }
+
+  newNode(sectionId: string): void {
+    this.editing.set({
+      isNew: true,
+      kind: 'node',
+      sectionId,
+      heading: 'Nuevo nodo',
+      title: '',
+      description: '',
+      biome: 'meadow',
+      nodeType: 'theory',
+      url: '',
+    });
+  }
+
+  editNode(sectionId: string, node: Activity): void {
+    this.editing.set({
+      isNew: false,
+      kind: 'node',
+      sectionId,
+      nodeId: node.id,
+      heading: 'Editar nodo',
+      title: node.name,
+      description: node.description ?? '',
+      biome: 'meadow',
+      nodeType: node.type,
+      url: node.resourceUrl ?? '',
+      challengeId: node.challengeId,
+    });
+  }
+
+  /** Saves the dialog; it only closes once the store confirms, so an error keeps what was typed. */
+  onSave(r: EditorResult): void {
+    const e = this.editing();
+    if (!e?.sectionId) return;
+    const close = (): void => this.editing.set(null);
+    if (e.kind === 'section') {
+      const current = this.store.sectionById(e.sectionId);
+      if (!current) return;
+      this.store.editSection(
+        e.sectionId,
+        {
+          name: r.title.trim() || current.name,
+          xpThreshold: current.xpThreshold,
+          biome: toRoadmapBiome(r.biome ?? 'meadow'),
+        },
+        close,
+      );
+    } else if (e.kind === 'node' && e.isNew) {
+      if (!r.title.trim()) return;
+      this.store.addActivity(e.sectionId, newNodeFromEditor(r), close);
+    } else if (e.kind === 'node' && e.nodeId) {
+      const current = this.store.sectionById(e.sectionId)?.activities.find(a => a.id === e.nodeId);
+      if (!current) return;
+      this.store.editActivity(e.sectionId, e.nodeId, editedNodeFromEditor(r, current), close);
+    }
+  }
+}

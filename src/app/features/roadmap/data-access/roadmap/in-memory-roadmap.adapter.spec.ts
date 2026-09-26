@@ -1,0 +1,221 @@
+import { firstValueFrom } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
+import { Activity, Roadmap } from './roadmap.models';
+import { COURSE_SEED_ID } from '../mocks/seed';
+
+const OTHER_COURSE = '22222222-2222-2222-2222-222222222222';
+
+/** Error thrown by the mock, with the HTTP status the backend would answer. */
+async function failure(promise: Promise<unknown>): Promise<{ status?: number; message: string }> {
+  try {
+    await promise;
+  } catch (err) {
+    return err as { status?: number; message: string };
+  }
+  throw new Error('Expected the call to fail');
+}
+
+function prerequisitesOf(roadmap: Roadmap, nodeId: string): string[] {
+  return roadmap.connections.filter(c => c.nodeDestinationId === nodeId).map(c => c.nodeOriginId);
+}
+
+function node(roadmap: Roadmap, nodeId: string): Activity | undefined {
+  return roadmap.sections.flatMap(s => s.activities).find(a => a.id === nodeId);
+}
+
+describe('InMemoryRoadmapAdapter', () => {
+  let adapter: InMemoryRoadmapAdapter;
+  let seed: Roadmap;
+  let nodeIds: string[];
+
+  beforeEach(async () => {
+    localStorage.clear();
+    adapter = new InMemoryRoadmapAdapter();
+    seed = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
+    nodeIds = seed.sections.flatMap(s => s.activities).map(a => a.id);
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  describe('one roadmap per course', () => {
+    it('keeps serving the seed course as before', () => {
+      expect(seed.courseCohortId).toBe(COURSE_SEED_ID);
+      expect(seed.sections.length).toBeGreaterThan(0);
+    });
+
+    it('fails for a course that has no roadmap yet, like the backend (404)', async () => {
+      const err = await failure(firstValueFrom(adapter.getRoadmap(OTHER_COURSE)));
+      expect(err.message).toContain(OTHER_COURSE);
+    });
+
+    it('creates the roadmap of a new course when its first section is added', async () => {
+      await firstValueFrom(adapter.addSection(OTHER_COURSE, { name: 'Intro', xpThreshold: 0 }));
+
+      const other = await firstValueFrom(adapter.getRoadmap(OTHER_COURSE));
+      expect(other.courseCohortId).toBe(OTHER_COURSE);
+      expect(other.sections.map(s => s.name)).toEqual(['Intro']);
+      // The seed course is untouched.
+      const again = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
+      expect(again.sections).toHaveLength(seed.sections.length);
+    });
+
+    it('keeps the seed course under the frozen storage key', async () => {
+      await firstValueFrom(adapter.addSection(OTHER_COURSE, { name: 'Intro', xpThreshold: 0 }));
+
+      const stored = JSON.parse(localStorage.getItem('roadmap-mock-v3')!) as Roadmap;
+      expect(stored.courseCohortId).toBe(COURSE_SEED_ID);
+      expect(localStorage.getItem(`roadmap-mock-v3:${OTHER_COURSE}`)).toBeTruthy();
+    });
+
+    it('reads what another tab writes straight into localStorage', async () => {
+      const rewritten: Roadmap = { ...seed, name: 'Reescrito por otra pestaña' };
+      localStorage.setItem('roadmap-mock-v3', JSON.stringify(rewritten));
+
+      const read = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
+      expect(read.name).toBe('Reescrito por otra pestaña');
+    });
+
+    it('lists the seed course and every course with a roadmap', async () => {
+      expect(await firstValueFrom(adapter.listCourses())).toEqual([
+        { courseCohortId: COURSE_SEED_ID, name: seed.name },
+      ]);
+
+      await firstValueFrom(adapter.addSection(OTHER_COURSE, { name: 'Intro', xpThreshold: 0 }));
+      const ids = (await firstValueFrom(adapter.listCourses())).map(c => c.courseCohortId);
+      expect(ids).toEqual([COURSE_SEED_ID, OTHER_COURSE]);
+    });
+
+    it('survives a new instance (refresh) for a non-seed course', async () => {
+      await firstValueFrom(adapter.addSection(OTHER_COURSE, { name: 'Intro', xpThreshold: 0 }));
+
+      const fresh = new InMemoryRoadmapAdapter();
+      const other = await firstValueFrom(fresh.getRoadmap(OTHER_COURSE));
+      expect(other.sections.map(s => s.name)).toEqual(['Intro']);
+    });
+  });
+
+  describe('courses (mock only: in production they come from Courses)', () => {
+    it('creates a course with its name and an empty roadmap, and lists it', async () => {
+      const course = await firstValueFrom(adapter.createCourse('  Álgebra  '));
+
+      expect(course.name).toBe('Álgebra');
+      const roadmap = await firstValueFrom(adapter.getRoadmap(course.courseCohortId));
+      expect(roadmap.sections).toEqual([]);
+      expect(await firstValueFrom(adapter.listCourses())).toContainEqual(course);
+    });
+
+    it('keeps a created course after a refresh', async () => {
+      const course = await firstValueFrom(adapter.createCourse('Álgebra'));
+
+      const fresh = new InMemoryRoadmapAdapter();
+      expect(await firstValueFrom(fresh.listCourses())).toContainEqual(course);
+    });
+
+    it('removes a course and its roadmap', async () => {
+      const course = await firstValueFrom(adapter.createCourse('Álgebra'));
+
+      await firstValueFrom(adapter.removeCourse(course.courseCohortId));
+
+      const ids = (await firstValueFrom(adapter.listCourses())).map(c => c.courseCohortId);
+      expect(ids).not.toContain(course.courseCohortId);
+      const err = await failure(firstValueFrom(adapter.getRoadmap(course.courseCohortId)));
+      expect(err.message).toContain(course.courseCohortId);
+    });
+
+    it('refuses to remove the seed course (it would come back from the seed)', async () => {
+      const err = await failure(firstValueFrom(adapter.removeCourse(COURSE_SEED_ID)));
+
+      expect(err.status).toBe(409);
+      expect(await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID))).toEqual(seed);
+    });
+  });
+
+  describe('updateRules (HU-13, mirror of PATCH /nodes/{id}/rules)', () => {
+    it('saves OR over two prerequisites and returns the effective rule', async () => {
+      const [a, b, target] = nodeIds.slice(-3);
+
+      const rules = await firstValueFrom(adapter.updateRules(COURSE_SEED_ID, target, 'OR', [a, b]));
+
+      expect(rules).toEqual({ nodeId: target, mode: 'OR', prerequisiteNodeIds: [a, b] });
+      const saved = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
+      expect(node(saved, target)?.prerequisiteMode).toBe('OR');
+      expect(prerequisitesOf(saved, target).sort()).toEqual([a, b].sort());
+    });
+
+    it('replaces the previous prerequisites and keeps the id of the ones that stay', async () => {
+      const [a, b, c, target] = nodeIds.slice(-4);
+      await firstValueFrom(adapter.updateRules(COURSE_SEED_ID, target, 'AND', [a, b]));
+      const before = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
+      const keptId = before.connections.find(
+        x => x.nodeOriginId === b && x.nodeDestinationId === target,
+      )?.id;
+
+      await firstValueFrom(adapter.updateRules(COURSE_SEED_ID, target, 'AND', [b, c]));
+
+      const after = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
+      expect(prerequisitesOf(after, target).sort()).toEqual([b, c].sort());
+      expect(
+        after.connections.find(x => x.nodeOriginId === b && x.nodeDestinationId === target)?.id,
+      ).toBe(keptId);
+    });
+
+    it('does not touch the edges that point to other nodes', async () => {
+      const target = nodeIds[nodeIds.length - 1];
+      const others = seed.connections.filter(c => c.nodeDestinationId !== target);
+
+      await firstValueFrom(adapter.updateRules(COURSE_SEED_ID, target, 'AND', []));
+
+      const after = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
+      expect(after.connections).toEqual(others);
+    });
+
+    it('ignores repeated prerequisites', async () => {
+      const [a, target] = nodeIds.slice(-2);
+      const rules = await firstValueFrom(
+        adapter.updateRules(COURSE_SEED_ID, target, 'AND', [a, a]),
+      );
+      expect(rules.prerequisiteNodeIds).toEqual([a]);
+    });
+
+    it('rejects with 409 a prerequisite that closes a cycle and saves nothing', async () => {
+      const [a, b] = nodeIds.slice(-2);
+      await firstValueFrom(adapter.updateRules(COURSE_SEED_ID, b, 'AND', [a]));
+      const before = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
+
+      const err = await failure(firstValueFrom(adapter.updateRules(COURSE_SEED_ID, a, 'OR', [b])));
+
+      expect(err.status).toBe(409);
+      expect(err.message).toContain('ciclo');
+      expect(await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID))).toEqual(before);
+    });
+
+    it('rejects a node as its own prerequisite (409)', async () => {
+      const target = nodeIds[0];
+      const err = await failure(
+        firstValueFrom(adapter.updateRules(COURSE_SEED_ID, target, 'AND', [target])),
+      );
+      expect(err.status).toBe(409);
+    });
+
+    it('rejects with 400 a prerequisite that is not in the roadmap and saves nothing', async () => {
+      const target = nodeIds[0];
+
+      const err = await failure(
+        firstValueFrom(adapter.updateRules(COURSE_SEED_ID, target, 'OR', ['no-existe'])),
+      );
+
+      expect(err.status).toBe(400);
+      expect(await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID))).toEqual(seed);
+    });
+
+    it('rejects with 404 a node that does not exist', async () => {
+      const err = await failure(
+        firstValueFrom(adapter.updateRules(COURSE_SEED_ID, 'no-existe', 'AND', [])),
+      );
+      expect(err.status).toBe(404);
+    });
+  });
+});
