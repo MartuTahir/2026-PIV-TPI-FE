@@ -4,6 +4,8 @@ import { Observable, of } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { CohortFacade } from '../../data-access/cohort.facade';
+import { CohortMembership } from '../../data-access/cohort-membership.model';
+import { CohortMembershipService } from '../../data-access/cohort-membership.service';
 import { CourseCohortResponse } from '../../data-access/course-base.models';
 import { CourseCohortItem } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
@@ -53,17 +55,49 @@ describe('CourseDetailPageComponent', () => {
     isLoading: (): boolean => false,
     error: (): null => null,
     reload: (): boolean => true,
-    canMutate: (c: CourseCohortItem): boolean =>
-      c.professorRole === 'WRITE' || c.professorRole === 'GESTOR',
   };
 
+  const membershipServiceStub = {
+    canWrite: true,
+    getMembershipCalls: 0,
+    getMembership(cohortId: string): Observable<CohortMembership> {
+      this.getMembershipCalls++;
+      return of({
+        courseCohortId: cohortId,
+        role: this.canWrite ? 'PROFESOR' : 'PROFESOR_LECTURA',
+        canRead: true,
+        canWrite: this.canWrite,
+      });
+    },
+  };
+
+  async function renderFor(courseId: string): Promise<void> {
+    fixture = TestBed.createComponent(CourseDetailPageComponent);
+    fixture.componentRef.setInput('courseId', courseId);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    component = fixture.componentInstance;
+    compiled = fixture.nativeElement as HTMLElement;
+  }
+
+  function buttonLabels(): string[] {
+    return Array.from(compiled.querySelectorAll('generic-button')).map(
+      button => button.textContent?.trim() ?? '',
+    );
+  }
+
   beforeEach(async () => {
+    membershipServiceStub.canWrite = true;
+    membershipServiceStub.getMembershipCalls = 0;
+
     await TestBed.configureTestingModule({
       imports: [CourseDetailPageComponent],
       providers: [
         provideRouter([]),
         { provide: CoursesService, useValue: coursesServiceStub },
         { provide: CohortFacade, useValue: cohortFacadeStub },
+        { provide: CohortMembershipService, useValue: membershipServiceStub },
         {
           provide: AuthService,
           useValue: {
@@ -74,11 +108,7 @@ describe('CourseDetailPageComponent', () => {
     }).compileComponents();
 
     router = TestBed.inject(Router);
-    fixture = TestBed.createComponent(CourseDetailPageComponent);
-    fixture.componentRef.setInput('courseId', 'cohort-101');
-    fixture.detectChanges();
-    component = fixture.componentInstance;
-    compiled = fixture.nativeElement as HTMLElement;
+    await renderFor('cohort-101');
   });
 
   it('renders course name, status badge, dates and invitation code', () => {
@@ -139,5 +169,44 @@ describe('CourseDetailPageComponent', () => {
 
     component.deleteCohort();
     expect(navigatedUrl).toEqual(['/courses']);
+  });
+
+  it('shows write actions when the membership grants write access', () => {
+    expect(buttonLabels()).toContain('Editar Cohorte');
+    expect(buttonLabels()).toContain('Regenerar Código');
+    expect(compiled.textContent).not.toContain('Acceso de solo lectura');
+  });
+
+  it('hides write actions and explains why in text when the membership is read-only', async () => {
+    membershipServiceStub.canWrite = false;
+    await renderFor('cohort-101');
+
+    expect(buttonLabels()).not.toContain('Editar Cohorte');
+    expect(buttonLabels()).not.toContain('Regenerar Código');
+    expect(buttonLabels()).toContain('Copiar Código');
+    expect(compiled.textContent).toContain('Acceso de solo lectura');
+    expect(compiled.textContent).toContain('no podés editarla');
+  });
+
+  it('does not deactivate the cohort when the membership is read-only', async () => {
+    membershipServiceStub.canWrite = false;
+    await renderFor('cohort-101');
+    let navigated = false;
+    router.navigate = (): Promise<boolean> => {
+      navigated = true;
+      return Promise.resolve(true);
+    };
+
+    component.deleteCohort();
+    expect(navigated).toBe(false);
+  });
+
+  it('resolves write access from the membership service, not from the cohort role', async () => {
+    membershipServiceStub.canWrite = false;
+    await renderFor('cohort-101');
+
+    expect(mockCohortItem.professorRole).toBe('WRITE');
+    expect(component.canMutate()).toBe(false);
+    expect(membershipServiceStub.getMembershipCalls).toBeGreaterThan(0);
   });
 });

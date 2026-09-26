@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { finalize, forkJoin, switchMap } from 'rxjs';
 
@@ -13,6 +14,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { CohortFacade } from '../../data-access/cohort.facade';
+import { CohortMembershipService } from '../../data-access/cohort-membership.service';
 import {
   CourseBaseResponse,
   CreateCourseCohortRequest,
@@ -134,6 +136,15 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
           </div>
         </div>
       </header>
+
+      @if (isReadOnly()) {
+        <generic-callout tone="neutral" title="Acceso de solo lectura">
+          <p>
+            Tenés acceso de solo lectura en esta cohorte, por eso no podés editarla, darla de baja
+            ni generar o regenerar su código de invitación.
+          </p>
+        </generic-callout>
+      }
 
       @if (actionSuccess()) {
         <generic-callout tone="green" title="Operación exitosa">
@@ -442,8 +453,15 @@ export class CourseDetailPageComponent {
   private readonly router = inject(Router);
   private readonly facade = inject(CohortFacade);
   private readonly service = inject(CoursesService);
+  private readonly membershipService = inject(CohortMembershipService);
 
   readonly courseId = input<string>();
+
+  // Reuses the membership already cached by cohortMembershipGuard, so it adds no extra request.
+  private readonly membership = rxResource({
+    params: () => this.courseId(),
+    stream: ({ params }) => this.membershipService.getMembership(params),
+  });
 
   // State signals
   readonly isEditModalOpen = signal(false);
@@ -477,11 +495,17 @@ export class CourseDetailPageComponent {
     return (status ? STATUS_CONFIGS[status] : null) ?? STATUS_CONFIGS.DRAFT;
   });
 
+  /**
+   * Write actions follow the backend's effective `canWrite` permission instead of
+   * deriving it from roles on the client. Hiding them is a UX aid only: the
+   * backend rejects any write from a user without permission on its own.
+   */
   readonly canMutate = computed(() => {
-    const c = this.cohort();
-    if (!c) return false;
-    return this.facade.canMutate(c);
+    if (!this.cohort()) return false;
+    return this.membership.value()?.canWrite === true;
   });
+
+  readonly isReadOnly = computed(() => this.membership.value()?.canWrite === false);
 
   readonly invitationCode = computed(() => this.cohort()?.invitationCode ?? '');
 
