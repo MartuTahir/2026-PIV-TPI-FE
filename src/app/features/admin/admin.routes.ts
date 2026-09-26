@@ -15,10 +15,31 @@ export const ADMIN_ROUTES: Routes = [
       ),
   },
   {
-    path: 'users',
+    path: 'usuarios',
     loadComponent: () =>
-      import('./pages/admin-dashboard-page/admin-dashboard-page.component').then(
-        m => m.AdminDashboardPageComponent,
+      import('./pages/users-list-page/users-list-page.component').then(
+        m => m.UsersListPageComponent,
+      ),
+  },
+  {
+    path: 'usuarios/nuevo',
+    loadComponent: () =>
+      import('./pages/user-create-page/user-create-page.component').then(
+        m => m.UserCreatePageComponent,
+      ),
+  },
+  {
+    path: 'usuarios/:id/rol',
+    loadComponent: () =>
+      import('./pages/user-role-page/user-role-page.component').then(
+        m => m.UserRolePageComponent,
+      ),
+  },
+  {
+    path: 'usuarios/:id/eliminar',
+    loadComponent: () =>
+      import('./pages/user-delete-page/user-delete-page.component').then(
+        m => m.UserDeletePageComponent,
       ),
   },
   {
