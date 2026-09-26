@@ -1,0 +1,30 @@
+<generic-card padding="md">
+  <div class="summary">
+    <div class="identity">
+      <generic-avatar
+        class="square-avatar"
+        [name]="user().name"
+        [src]="user().avatarUrl"
+        size="lg"
+        ring="cyan"
+      />
+      <span class="name">{{ user().name }}</span>
+      <generic-badge tone="cyan" appearance="solid" size="md">
+        NIV. {{ user().level }}
+      </generic-badge>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <generic-coin-counter [count]="user().coins" size="lg" />
+        <span class="caption">Monedas</span>
+      </div>
+
+      <div class="stat">
+        <generic-icon name="star" [size]="28" />
+        <span class="value">{{ formattedXp() }}</span>
+        <span class="caption">XP total</span>
+      </div>
+    </div>
+  </div>
+</generic-card>
