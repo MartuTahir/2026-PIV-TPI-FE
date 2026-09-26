@@ -1,0 +1,281 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+
+import { Observable, of, throwError } from 'rxjs';
+
+import { HttpGenericService, RequestOptions } from '../../../../core/http/http-generic.service';
+import { ApiResponse } from '../../../../core/models/api-response.model';
+import {
+  BackendRoadmapResponse,
+  BackendSectionResponse,
+  BackendStudentProgress,
+} from './backend-roadmap.dto';
+import { HttpRoadmapAdapter, RoadmapApiError } from './http-roadmap.adapter';
+import type { Progress } from '../roadmap/roadmap.models';
+
+const ROADMAP: BackendRoadmapResponse = {
+  id: 'r-1',
+  courseId: 'c-1',
+  archived: false,
+  sections: [
+    {
+      id: 's-1',
+      name: 'Unit',
+      sortOrder: 1,
+      nodes: [
+        { id: 'n-1', type: 'CONTENT', name: 'Intro', sortOrder: 1, mandatory: false },
+        {
+          id: 'n-2',
+          type: 'EXAM',
+          name: 'Final',
+          sortOrder: 2,
+          mandatory: true,
+          prerequisiteMode: 'OR',
+          prerequisiteNodeIds: ['n-1'],
+        },
+      ],
+    },
+  ],
+};
+
+function envelope(): ApiResponse<BackendRoadmapResponse> {
+  return { data: ROADMAP, success: true, timestamp: '2026-09-24T00:00:00Z' };
+}
+
+/** Wraps a single entity the way the backend's ApiEnvelopeAdvice does for every controller. */
+function wrap<T>(data: T): ApiResponse<T> {
+  return { data, success: true, timestamp: '2026-09-24T00:00:00Z' };
+}
+
+const PROGRESS: BackendStudentProgress = {
+  studentId: 'stu-1',
+  courseId: 'c-1',
+  xpTotal: 120,
+  currentLives: 2,
+  nodes: [
+    { nodeId: 'n-1', status: 'completed' },
+    { nodeId: 'n-2', status: 'enabled' },
+  ],
+};
+
+class HttpGenericServiceStub {
+  lastEndpoint = '';
+  lastBody: string | undefined;
+  lastOptions: RequestOptions | undefined;
+  patchHandler: ((endpoint: string, body: string) => Observable<never>) | undefined;
+
+  get<T>(endpoint: string): Observable<T> {
+    this.lastEndpoint = endpoint;
+    if (endpoint.endsWith('/progress')) {
+      return of(wrap(PROGRESS) as T);
+    }
+    return of(envelope() as T);
+  }
+
+  post<T>(endpoint: string, body: string, options?: RequestOptions): Observable<T> {
+    this.lastEndpoint = endpoint;
+    this.lastBody = body;
+    this.lastOptions = options;
+    // POST /sections returns the created section itself, not the whole roadmap.
+    const parsed = JSON.parse(body) as { name: string; sortOrder: number };
+    const created: BackendSectionResponse = {
+      id: 's-2',
+      name: parsed.name,
+      sortOrder: parsed.sortOrder,
+      nodes: [],
+    };
+    return of(wrap(created) as T);
+  }
+
+  put<T>(endpoint: string, body: string, options?: RequestOptions): Observable<T> {
+    this.lastEndpoint = endpoint;
+    this.lastBody = body;
+    this.lastOptions = options;
+    // PUT /sections/{id} and PUT /nodes/{id} return the updated entity itself.
+    return of(wrap(ROADMAP.sections[0]) as T);
+  }
+
+  patch<T>(endpoint: string, body: string, options?: RequestOptions): Observable<T> {
+    this.lastEndpoint = endpoint;
+    this.lastBody = body;
+    this.lastOptions = options;
+    if (this.patchHandler) {
+      return this.patchHandler(endpoint, body);
+    }
+    return of(wrap({ mode: 'OR', prerequisiteNodeIds: ['n-1'] }) as T);
+  }
+
+  delete<T>(endpoint: string): Observable<T> {
+    this.lastEndpoint = endpoint;
+    return of(undefined as T);
+  }
+}
+
+describe('HttpRoadmapAdapter', () => {
+  let adapter: HttpRoadmapAdapter;
+  let httpService: HttpGenericServiceStub;
+
+  beforeEach(() => {
+    httpService = new HttpGenericServiceStub();
+    TestBed.configureTestingModule({
+      providers: [HttpRoadmapAdapter, { provide: HttpGenericService, useValue: httpService }],
+    });
+    adapter = TestBed.inject(HttpRoadmapAdapter);
+  });
+
+  it('maps the backend roadmap to front sections and connections', () => {
+    let roadmapId = '';
+    let roadmapName = '';
+    let connectionId = '';
+    adapter.getRoadmap('c-1').subscribe(roadmap => {
+      roadmapId = roadmap.courseCohortId;
+      roadmapName = roadmap.name;
+      connectionId = roadmap.connections[0]?.id ?? '';
+    });
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1');
+    expect(roadmapId).toBe('c-1');
+    expect(roadmapName).toBe('c-1');
+    expect(connectionId).toBe('n-1->n-2');
+  });
+
+  it('creates sections with the next sort order starting at 1 and a serialized body', () => {
+    adapter
+      .addSection('c-1', { name: 'Unit 2', xpThreshold: 100 })
+      .subscribe(section => expect(section.order).toBe(2));
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/sections');
+    expect(httpService.lastBody).toBe('{"name":"Unit 2","sortOrder":2}');
+    expect(httpService.lastOptions).toEqual({ headers: { 'Content-Type': 'application/json' } });
+  });
+
+  it('saves rules through PATCH /rules with mode and ids', () => {
+    adapter.updateRules('c-1', 'n-2', 'OR', ['n-1']).subscribe(rules => {
+      expect(rules).toEqual({ nodeId: 'n-2', mode: 'OR', prerequisiteNodeIds: ['n-1'] });
+    });
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2/rules');
+    expect(httpService.lastBody).toBe('{"mode":"OR","prerequisiteNodeIds":["n-1"]}');
+  });
+
+  it('maps a 409 cycle rejection to RoadmapApiError reading the problem type', () => {
+    httpService.patchHandler = (): Observable<never> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: {
+              type: 'https://tpi.utn.frc/errors/node.prerequisite-cycle',
+              title: 'Prerequisite cycle',
+              detail: 'Cycle detected',
+              status: 409,
+            },
+          }),
+      );
+
+    let failure: RoadmapApiError | undefined;
+    adapter.updateRules('c-1', 'n-1', 'AND', ['n-2']).subscribe({
+      error: (error: RoadmapApiError) => (failure = error),
+    });
+
+    expect(failure).toBeInstanceOf(RoadmapApiError);
+    expect(failure?.status).toBe(409);
+    expect(failure?.code).toBe('node.prerequisite-cycle');
+    expect(failure?.message).toContain('Cycle detected');
+  });
+
+  it('passes gateway types through untouched for the global handler', () => {
+    httpService.patchHandler = (): Observable<never> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            error: {
+              type: 'https://tpi.utn.frc/errors/access-denied',
+              title: 'Access denied',
+              status: 403,
+            },
+          }),
+      );
+
+    let failure: RoadmapApiError | undefined;
+    adapter.updateRules('c-1', 'n-1', 'AND', []).subscribe({
+      error: (error: RoadmapApiError) => (failure = error),
+    });
+
+    expect(failure?.status).toBe(403);
+    expect(failure?.code).toBe('access-denied');
+  });
+
+  it('removes connections by replacing the destination rules', () => {
+    let completed = false;
+    adapter.removeConnection('c-1', 'n-1->n-2').subscribe(() => {
+      completed = true;
+    });
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2/rules');
+    expect(httpService.lastBody).toBe('{"mode":"OR","prerequisiteNodeIds":[]}');
+    expect(completed).toBe(true);
+  });
+
+  it('rejects malformed connection ids without calling the backend', () => {
+    let failure: RoadmapApiError | undefined;
+    adapter.removeConnection('c-1', 'no-separator').subscribe({
+      error: (error: RoadmapApiError) => (failure = error),
+    });
+
+    expect(failure?.code).toBe('connection.invalid-id');
+    expect(httpService.lastEndpoint).toBe('');
+  });
+
+  it('marks unowned endpoints with explicit 501 errors', () => {
+    const codes: string[] = [];
+    adapter.listCourses().subscribe({ error: (error: RoadmapApiError) => codes.push(error.code) });
+    adapter
+      .createCourse('Nuevo')
+      .subscribe({ error: (error: RoadmapApiError) => codes.push(error.code) });
+    adapter
+      .removeCourse('c-1')
+      .subscribe({ error: (error: RoadmapApiError) => codes.push(error.code) });
+    adapter
+      .registerProgress('stu-1', 'c-1', 100)
+      .subscribe({ error: (error: RoadmapApiError) => codes.push(error.code) });
+    adapter
+      .getStudents('c-1')
+      .subscribe({ error: (error: RoadmapApiError) => codes.push(error.code) });
+
+    expect(codes).toEqual([
+      'courses.not-owned-by-roadmap',
+      'courses.not-owned-by-roadmap',
+      'courses.not-owned-by-roadmap',
+      'progress.not-owned-by-roadmap',
+      'students.not-owned-by-roadmap',
+    ]);
+    expect(httpService.lastEndpoint).toBe('');
+  });
+
+  it('reads student progress from the courses/{id}/students/{id}/progress endpoint', () => {
+    let progress: Progress | undefined;
+    adapter.getProgress('stu-1', 'c-1').subscribe(p => (progress = p));
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/students/stu-1/progress');
+    expect(progress).toEqual({
+      studentId: 'stu-1',
+      courseCohortId: 'c-1',
+      xpTotal: 120,
+      currentLives: 2,
+      nodes: [
+        { nodeId: 'n-1', status: 'completed' },
+        { nodeId: 'n-2', status: 'enabled' },
+      ],
+    });
+  });
+
+  it('marks a node as read, then refetches progress (the endpoint only confirms the reading)', () => {
+    let progress: Progress | undefined;
+    adapter.markContentRead('stu-1', 'c-1', 'n-1').subscribe(p => (progress = p));
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/students/stu-1/progress');
+    expect(progress?.xpTotal).toBe(120);
+  });
+});

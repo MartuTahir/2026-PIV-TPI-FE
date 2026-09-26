@@ -7,12 +7,13 @@ import {
 } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
+import { FeedbackToastComponent } from '../../ui/feedback-toast/feedback-toast.component';
 import { RoadmapThemeComponent } from '../../ui/roadmap-theme/roadmap-theme.component';
 
 /** Layout of the roadmap feature: outlet + desktop-only gate (RF-NFR-05). */
 @Component({
   selector: 'app-roadmap-shell',
-  imports: [RouterOutlet, RoadmapThemeComponent],
+  imports: [RouterOutlet, RoadmapThemeComponent, FeedbackToastComponent],
   templateUrl: './roadmap-shell.component.html',
   styleUrl: './roadmap-shell.component.css',
   encapsulation: ViewEncapsulation.None,

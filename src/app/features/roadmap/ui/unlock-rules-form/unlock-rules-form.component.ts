@@ -1,0 +1,300 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  linkedSignal,
+  output,
+} from '@angular/core';
+
+import { GenericButton } from '@2026-p4-fe/ui';
+
+import {
+  prerequisiteModeOf,
+  type Activity,
+  type Connection,
+  type PrerequisiteMode,
+  type Section,
+} from '../../data-access/roadmap/roadmap.models';
+import {
+  firstUnitWarnings,
+  nodesThatWouldCloseCycle,
+  prerequisitesOf,
+  type FirstUnitWarning,
+} from '../../domain/unlock-rules';
+
+/** What the teacher chose: the same shape PATCH /nodes/{nodeId}/rules expects. */
+export interface UnlockRulesChange {
+  mode: PrerequisiteMode;
+  prerequisiteNodeIds: string[];
+}
+
+interface Candidate {
+  id: string;
+  name: string;
+  closesCycle: boolean;
+}
+
+interface CandidateGroup {
+  id: string;
+  name: string;
+  nodes: Candidate[];
+}
+
+const FIRST_UNIT_WARNING: Record<FirstUnitWarning, string> = {
+  'first-node':
+    'Es el primer nodo del roadmap: normalmente no lleva prerrequisitos, porque es por donde empieza el alumno.',
+  'first-unit-depends-on-other-unit':
+    'La primera unidad no debería depender de otras unidades: es por donde empieza el alumno.',
+};
+
+/**
+ * Unlock rules of one node (HU-13, T-13.4): AND/OR selector plus the list of prerequisites,
+ * with contextual help and text warnings. Presentational: it only emits what the teacher chose;
+ * the page saves it (`RoadmapStore.updateRules`) and passes back the server error, if any.
+ * Its draft resets to the saved rules whenever the node or the graph changes.
+ */
+@Component({
+  selector: 'app-unlock-rules-form',
+  standalone: true,
+  imports: [GenericButton],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <section class="rules" [attr.aria-labelledby]="'rules-title-' + node().id">
+      <h3 class="rules-title" [id]="'rules-title-' + node().id">🔓 Reglas de desbloqueo</h3>
+      <p class="hint">Elegí qué nodos tiene que superar el alumno antes de poder entrar a este.</p>
+
+      <fieldset class="box">
+        <legend>¿Cuántos prerrequisitos hacen falta?</legend>
+        <label class="option">
+          <input
+            type="radio"
+            [name]="'rules-mode-' + node().id"
+            value="AND"
+            [checked]="mode() === 'AND'"
+            (change)="mode.set('AND')"
+          />
+          <span>
+            <strong>Todas</strong>
+            (AND): tiene que superar todos los nodos marcados.
+          </span>
+        </label>
+        <label class="option">
+          <input
+            type="radio"
+            [name]="'rules-mode-' + node().id"
+            value="OR"
+            [checked]="mode() === 'OR'"
+            (change)="mode.set('OR')"
+          />
+          <span>
+            <strong>Alguna</strong>
+            (OR): alcanza con superar uno de los nodos marcados.
+          </span>
+        </label>
+      </fieldset>
+
+      <fieldset class="box">
+        <legend>Prerrequisitos</legend>
+        @for (group of groups(); track group.id) {
+          <p class="group">{{ group.name }}</p>
+          @for (candidate of group.nodes; track candidate.id) {
+            <label class="option" [class.off]="candidate.closesCycle">
+              <input
+                type="checkbox"
+                [checked]="isSelected(candidate.id)"
+                [disabled]="candidate.closesCycle"
+                (change)="toggle(candidate.id, $event)"
+              />
+              <span>
+                {{ candidate.name }}
+                @if (candidate.closesCycle) {
+                  <em>(no se puede: cerraría un ciclo)</em>
+                }
+              </span>
+            </label>
+          }
+        } @empty {
+          <p class="hint">No hay otros nodos en este curso.</p>
+        }
+      </fieldset>
+
+      <div class="notes" role="status" aria-live="polite">
+        @if (selectedIds().length === 0) {
+          <p class="note">ℹ️ Sin prerrequisitos: el nodo queda disponible sin condiciones.</p>
+        }
+        @for (warning of warnings(); track warning) {
+          <p class="note warn">⚠️ {{ warning }}</p>
+        }
+      </div>
+      @if (error(); as message) {
+        <p class="note error" role="alert">❌ {{ message }}</p>
+      }
+
+      <div class="actions">
+        <generic-button variant="green" size="sm" [disabled]="!canSave()" (click)="save()">
+          {{ saving() ? 'Guardando…' : 'Guardar reglas' }}
+        </generic-button>
+        <generic-button variant="ghost" size="sm" [disabled]="!canSave()" (click)="discard()">
+          Descartar cambios
+        </generic-button>
+      </div>
+    </section>
+  `,
+  styles: [
+    `
+      .rules {
+        display: grid;
+        gap: 0.5rem;
+        margin-top: 1rem;
+        padding-top: 0.75rem;
+        border-top: 1px solid var(--border-subtle);
+      }
+      .rules-title {
+        margin: 0;
+        font-size: 1rem;
+      }
+      .hint,
+      .group {
+        margin: 0;
+        font-size: 0.8rem;
+        opacity: 0.8;
+      }
+      .group {
+        margin-top: 0.4rem;
+        font-weight: 600;
+      }
+      .box {
+        display: grid;
+        gap: 0.35rem;
+        margin: 0;
+        padding: 0.5rem 0.6rem;
+        border: 1px solid var(--border-subtle);
+        border-radius: 8px;
+      }
+      legend {
+        padding: 0 0.25rem;
+        font-size: 0.85rem;
+        font-weight: 600;
+      }
+      .option {
+        display: flex;
+        gap: 0.5rem;
+        align-items: flex-start;
+        font-size: 0.85rem;
+        cursor: pointer;
+      }
+      .option.off {
+        cursor: not-allowed;
+        opacity: 0.6;
+      }
+      .notes {
+        display: grid;
+        gap: 0.25rem;
+      }
+      .note {
+        margin: 0;
+        font-size: 0.8rem;
+      }
+      .warn,
+      .error {
+        font-weight: 600;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+    `,
+  ],
+})
+export class UnlockRulesFormComponent {
+  /** Node whose rules are edited. */
+  readonly node = input.required<Activity>();
+  /** Sections of the course, in order: candidates are grouped by them. */
+  readonly sections = input.required<Section[]>();
+  /** Current prerequisite edges of the whole course. */
+  readonly connections = input.required<Connection[]>();
+  /** Message of the last rejected save (e.g. a cycle), shown as an alert. */
+  readonly error = input<string | null>(null);
+  /** True while the page is saving: blocks the buttons. */
+  readonly saving = input(false);
+  /** Emitted with the full rule when the teacher saves. */
+  readonly saved = output<UnlockRulesChange>();
+
+  private readonly savedMode = computed(() => prerequisiteModeOf(this.node()));
+  private readonly savedIds = computed(() => prerequisitesOf(this.connections(), this.node().id));
+
+  /** Draft mode; resets to the saved one when the node or the graph changes. */
+  readonly mode = linkedSignal(() => this.savedMode());
+  /** Draft prerequisites; resets to the saved ones when the node or the graph changes. */
+  readonly selectedIds = linkedSignal(() => this.savedIds());
+
+  readonly groups = computed<CandidateGroup[]>(() => {
+    const nodeId = this.node().id;
+    const closesCycle = nodesThatWouldCloseCycle(this.connections(), nodeId);
+    return this.sections()
+      .map(section => ({
+        id: section.id,
+        name: section.name,
+        nodes: section.activities
+          .filter(activity => activity.id !== nodeId)
+          .map(activity => ({
+            id: activity.id,
+            name: activity.name,
+            closesCycle: closesCycle.has(activity.id),
+          })),
+      }))
+      .filter(group => group.nodes.length > 0);
+  });
+
+  readonly warnings = computed<string[]>(() => {
+    const selected = this.selectedIds();
+    const warnings = firstUnitWarnings(this.sections(), this.node().id, selected).map(
+      warning => FIRST_UNIT_WARNING[warning],
+    );
+    if (this.mode() === 'OR' && selected.length === 1) {
+      warnings.push('Con un solo prerrequisito, "Todas" y "Alguna" funcionan igual.');
+    }
+    return warnings;
+  });
+
+  readonly isDirty = computed(() => {
+    const saved = new Set(this.savedIds());
+    const selected = this.selectedIds();
+    return (
+      this.mode() !== this.savedMode() ||
+      selected.length !== saved.size ||
+      selected.some(id => !saved.has(id))
+    );
+  });
+
+  readonly canSave = computed(() => this.isDirty() && !this.saving());
+
+  isSelected(nodeId: string): boolean {
+    return this.selectedIds().includes(nodeId);
+  }
+
+  toggle(nodeId: string, event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.selectedIds.update(ids =>
+      checked ? [...ids.filter(id => id !== nodeId), nodeId] : ids.filter(id => id !== nodeId),
+    );
+  }
+
+  save(): void {
+    if (!this.canSave()) return;
+    // Same order as on screen (sections, then nodes), not the order they were ticked.
+    const selected = new Set(this.selectedIds());
+    const prerequisiteNodeIds = this.groups()
+      .flatMap(group => group.nodes)
+      .map(candidate => candidate.id)
+      .filter(id => selected.has(id));
+    this.saved.emit({ mode: this.mode(), prerequisiteNodeIds });
+  }
+
+  discard(): void {
+    this.mode.set(this.savedMode());
+    this.selectedIds.set(this.savedIds());
+  }
+}

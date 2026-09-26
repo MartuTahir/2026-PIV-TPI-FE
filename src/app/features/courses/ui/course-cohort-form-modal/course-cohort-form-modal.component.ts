@@ -458,21 +458,43 @@ export const DEFAULT_PROFESSORS: ProfessorOption[] = [
       border-bottom: 1px solid var(--border-subtle, #3a3b3e);
     }
 
-    .modal-form {
+    .modal-form,
+    .step-content,
+    .grid-2 {
       display: grid;
       gap: 1rem;
     }
 
     .step-content {
-      display: grid;
-      gap: 1rem;
       min-height: 17rem;
     }
 
     .grid-2 {
-      display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 1rem;
+    }
+
+    .dropdown-arrow,
+    .quick-add-btn,
+    .chip-remove {
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+    }
+
+    .dropdown-arrow,
+    .dropdown-menu-item .item-sub,
+    .dropdown-empty,
+    .no-prof-hint,
+    .pill-btn,
+    .summary-key {
+      color: var(--text-muted, #a0a0a0);
+    }
+
+    .professors-section,
+    .summary-grid {
+      display: grid;
+      gap: 0.5rem;
     }
 
     .field-label {
@@ -518,12 +540,7 @@ export const DEFAULT_PROFESSORS: ProfessorOption[] = [
     .dropdown-arrow {
       position: absolute;
       right: 0.75rem;
-      background: none;
-      border: none;
-      padding: 0;
       font-size: 0.7rem;
-      color: var(--text-muted, #a0a0a0);
-      cursor: pointer;
       user-select: none;
     }
 
@@ -564,7 +581,6 @@ export const DEFAULT_PROFESSORS: ProfessorOption[] = [
 
     .dropdown-menu-item .item-sub {
       font-size: 0.75rem;
-      color: var(--text-muted, #a0a0a0);
     }
 
     .add-tag {
@@ -576,13 +592,7 @@ export const DEFAULT_PROFESSORS: ProfessorOption[] = [
     .dropdown-empty {
       padding: 0.75rem;
       font-size: 0.85rem;
-      color: var(--text-muted, #a0a0a0);
       text-align: center;
-    }
-
-    .professors-section {
-      display: grid;
-      gap: 0.5rem;
     }
 
     .section-top {
@@ -592,13 +602,9 @@ export const DEFAULT_PROFESSORS: ProfessorOption[] = [
     }
 
     .quick-add-btn {
-      background: none;
-      border: none;
       color: var(--color-cyan, #00e5ff);
       font-size: 0.8rem;
-      cursor: pointer;
       font-weight: 600;
-      padding: 0;
     }
 
     .quick-add-btn:hover {
@@ -615,7 +621,6 @@ export const DEFAULT_PROFESSORS: ProfessorOption[] = [
 
     .no-prof-hint {
       font-size: 0.8rem;
-      color: var(--text-muted, #a0a0a0);
       font-style: italic;
     }
 
@@ -630,11 +635,8 @@ export const DEFAULT_PROFESSORS: ProfessorOption[] = [
     }
 
     .chip-remove {
-      background: none;
-      border: none;
       color: var(--color-cyan, #00e5ff);
       font-size: 0.75rem;
-      cursor: pointer;
       padding: 0 0.15rem;
       font-weight: bold;
     }
@@ -655,7 +657,6 @@ export const DEFAULT_PROFESSORS: ProfessorOption[] = [
       border: 1px solid var(--border-subtle, #3a3b3e);
       border-radius: 4px;
       background: var(--bg-surface, #1e1f22);
-      color: var(--text-muted, #a0a0a0);
       font-size: 0.85rem;
       cursor: pointer;
       transition: all 0.15s ease;
@@ -685,20 +686,11 @@ export const DEFAULT_PROFESSORS: ProfessorOption[] = [
       font-family: var(--font-arcade), sans-serif;
     }
 
-    .summary-grid {
-      display: grid;
-      gap: 0.5rem;
-    }
-
     .summary-item {
       display: flex;
       justify-content: space-between;
       gap: 1rem;
       font-size: 0.85rem;
-    }
-
-    .summary-key {
-      color: var(--text-muted, #a0a0a0);
     }
 
     .summary-val {
