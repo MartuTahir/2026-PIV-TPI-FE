@@ -268,4 +268,41 @@ describe('CohortCardComponent', () => {
       expect(component.formattedEndDate()).toBe('2026/12/31');
     });
   });
+
+  describe('Cohort duration', () => {
+    function durationFor(startDate: string, endDate: string): string {
+      fixture.componentRef.setInput('cohort', { ...mockCohortActive, startDate, endDate });
+      fixture.detectChanges();
+      return component.durationLabel();
+    }
+
+    it('shows the duration under the dates in months and weeks for long cohorts', () => {
+      expect(durationFor('2026-03-01', '2026-07-15')).toBe('5 meses (19 semanas)');
+      expect(compiled.querySelector('.duration-hint')?.textContent).toContain(
+        'Duración: 5 meses (19 semanas)',
+      );
+    });
+
+    it('uses the singular for a one month cohort', () => {
+      expect(durationFor('2026-03-01', '2026-03-29')).toBe('1 mes (4 semanas)');
+    });
+
+    it('shows weeks and days for cohorts shorter than four weeks', () => {
+      expect(durationFor('2026-03-01', '2026-03-20')).toBe('3 semanas (19 días)');
+      expect(durationFor('2026-03-01', '2026-03-09')).toBe('1 semana (8 días)');
+    });
+
+    it('shows only days for cohorts shorter than a week', () => {
+      expect(durationFor('2026-03-01', '2026-03-04')).toBe('3 días');
+      expect(durationFor('2026-03-01', '2026-03-02')).toBe('1 día');
+    });
+
+    it('hides the duration when the range is empty, reversed or unparseable', () => {
+      expect(durationFor('2026-03-01', '2026-03-01')).toBe('');
+      expect(durationFor('2026-07-15', '2026-03-01')).toBe('');
+      expect(durationFor('', '2026-07-15')).toBe('');
+      expect(durationFor('no-es-fecha', '2026-07-15')).toBe('');
+      expect(compiled.querySelector('.duration-hint')).toBeNull();
+    });
+  });
 });

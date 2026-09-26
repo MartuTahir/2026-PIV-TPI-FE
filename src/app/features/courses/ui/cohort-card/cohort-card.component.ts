@@ -4,6 +4,8 @@ import { GenericBadge, GenericButton, GenericIcon } from '@2026-p4-fe/ui';
 
 import { CohortStatus, CourseCohortItem } from '../../data-access/course-cohort.models';
 
+const MILLISECONDS_PER_DAY = 1000 * 60 * 60 * 24;
+
 interface StatusConfig {
   label: string;
   tone: 'green' | 'gold' | 'neutral';
@@ -83,6 +85,9 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
               <span class="chip-value dates-text">
                 {{ formattedStartDate() }} — {{ formattedEndDate() }}
               </span>
+              @if (durationLabel()) {
+                <span class="duration-hint">Duración: {{ durationLabel() }}</span>
+              }
             </div>
           </div>
 
@@ -267,6 +272,13 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       font-weight: 600;
     }
 
+    .duration-hint {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--accent-secondary);
+      margin-top: 0.15rem;
+    }
+
     .role-badge {
       font-size: 0.75rem;
       font-weight: 600;
@@ -338,6 +350,21 @@ export class CohortCardComponent {
 
   readonly formattedEndDate = computed<string>(() => {
     return this.formatDate(this.cohort().endDate);
+  });
+
+  /** Human-readable length of the cohort, e.g. "5 meses (19 semanas)"; empty for invalid ranges. */
+  readonly durationLabel = computed<string>(() => {
+    const { startDate, endDate } = this.cohort();
+    if (!startDate || !endDate) return '';
+    const days = Math.round(
+      (new Date(endDate).getTime() - new Date(startDate).getTime()) / MILLISECONDS_PER_DAY,
+    );
+    if (!Number.isFinite(days) || days <= 0) return '';
+    if (days < 7) return `${days} ${days === 1 ? 'día' : 'días'}`;
+    const weeks = Math.round(days / 7);
+    if (weeks < 4) return `${weeks} ${weeks === 1 ? 'semana' : 'semanas'} (${days} días)`;
+    const months = Math.round(days / 30);
+    return `${months} ${months === 1 ? 'mes' : 'meses'} (${weeks} semanas)`;
   });
 
   onViewCohort(): void {
