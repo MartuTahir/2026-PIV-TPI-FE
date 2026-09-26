@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
 import { Router } from '@angular/router';
 
 import {
@@ -20,20 +20,22 @@ import {
   isTheoryItemType,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
+import { BankPagerComponent } from '../../ui/bank-pager/bank-pager.component';
 import { TheoryBankTableComponent } from '../../ui/theory-bank-table/theory-bank-table.component';
 
 /** Select value that stands for "every type". */
 export const ALL_TYPES = 'ALL';
 
 /**
- * Professor-facing listing of the theory question bank (Tema 04), with a
- * filter by question type.
+ * Professor-facing listing of the theory question bank (Tema 04), paginated on
+ * the server and filtered by question type (HU58).
  */
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 @Component({
   selector: 'app-theory-bank-page',
   imports: [
     TheoryNavComponent,
+    BankPagerComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -94,7 +96,13 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
           </generic-button>
         </generic-empty-state>
       } @else {
-        <app-theory-bank-table [items]="items.value() ?? []" (rowClick)="onRowClick($event)" />
+        <app-theory-bank-table [items]="pageItems()" (rowClick)="onRowClick($event)" />
+        <app-bank-pager
+          label="Paginación del banco"
+          [page]="currentPage()"
+          [totalPages]="totalPages()"
+          (pageChange)="goToPage($event)"
+        />
       }
     </section>
   `,
@@ -148,8 +156,30 @@ export class TheoryBankPageComponent {
   /** Value shown by the type filter. */
   readonly selectedTypeValue = computed(() => this.service.selectedType() ?? ALL_TYPES);
 
-  /** Number of questions currently listed. */
-  readonly totalItems = computed(() => this.items.value()?.length ?? 0);
+  /** Zero-based page currently listed. */
+  readonly currentPage = this.service.currentPage;
+
+  /** Questions of the current page. */
+  readonly pageItems = computed(() => (this.items.hasValue() ? this.items.value().content : []));
+
+  /** Number of questions of the bank across every page, with the current filter. */
+  readonly totalItems = computed(() =>
+    this.items.hasValue() ? this.items.value().totalElements : 0,
+  );
+
+  /** Number of pages of the bank, with the current filter. */
+  readonly totalPages = computed(() => (this.items.hasValue() ? this.items.value().totalPages : 0));
+
+  constructor() {
+    // A page past the end (e.g. after deleting the last question of the last
+    // page) comes back empty: move to the last page that still has questions.
+    effect(() => {
+      const pages = this.totalPages();
+      if (pages > 0 && this.pageItems().length === 0 && this.currentPage() >= pages) {
+        this.service.goToPage(pages - 1);
+      }
+    });
+  }
 
   /** Title of the empty state, which depends on whether a filter is applied. */
   readonly emptyTitle = computed(() => {
@@ -165,6 +195,14 @@ export class TheoryBankPageComponent {
    */
   onTypeChange(value: string): void {
     this.service.filterByType(isTheoryItemType(value) ? value : undefined);
+  }
+
+  /**
+   * Lists another page of the bank.
+   * @param page zero-based page number
+   */
+  goToPage(page: number): void {
+    this.service.goToPage(page);
   }
 
   /**
