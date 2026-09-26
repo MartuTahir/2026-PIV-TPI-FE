@@ -124,10 +124,16 @@ export class CohortProfessorNavComponent {
   readonly canWrite = input<boolean>(true);
 
   readonly navTabs: NavTab[] = [
-    { id: 'overview', label: 'General / Resumen', path: 'overview', icon: 'folder', exact: true },
+    { id: 'general', label: 'General', path: 'general', icon: 'folder', exact: true },
     { id: 'roster', label: 'Padrón de Alumnos', path: 'roster', icon: 'user' },
-    { id: 'staff', label: 'Equipo Docente', path: 'staff', icon: 'user' },
-    { id: 'roadmap', label: 'Hoja de Ruta', path: 'roadmap', icon: 'scroll' },
-    { id: 'ranking', label: 'Ranking', path: 'ranking', icon: 'trophy' },
+    {
+      id: 'pending-requests',
+      label: 'Solicitudes Pendientes',
+      path: 'pending-requests',
+      icon: 'clock',
+    },
+    { id: 'attendance', label: 'Asistencias', path: 'attendance', icon: 'check' },
+    { id: 'grades', label: 'Calificaciones', path: 'grades', icon: 'star' },
+    { id: 'settings', label: 'Configuración', path: 'settings', icon: 'lock' },
   ];
 }

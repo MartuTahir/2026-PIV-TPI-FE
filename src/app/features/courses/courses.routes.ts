@@ -1,8 +1,8 @@
 import { Routes } from '@angular/router';
 
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
+import { CohortGeneralPageComponent } from './pages/cohort-general-page/cohort-general-page.component';
 import { CohortLayoutPageComponent } from './pages/cohort-layout-page/cohort-layout-page.component';
-import { CohortOverviewPageComponent } from './pages/cohort-overview-page/cohort-overview-page.component';
 import { CourseListPageComponent } from './pages/course-list-page/course-list-page.component';
 
 /**
@@ -15,39 +15,62 @@ export const COURSES_ROUTES: Routes = [
     component: CohortLayoutPageComponent,
     canActivate: [cohortProfessorGuard],
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'overview' },
-      { path: 'overview', component: CohortOverviewPageComponent },
+      { path: '', pathMatch: 'full', redirectTo: 'general' },
+      { path: 'general', component: CohortGeneralPageComponent },
       {
         path: 'roster',
         loadComponent: () =>
           import('./pages/cohort-submodule-page/cohort-submodule-page.component').then(
             m => m.CohortSubmodulePageComponent,
           ),
-        data: { title: 'Padrón de Alumnos' },
+        data: {
+          title: 'Padrón de Alumnos',
+          description: 'Gestión y padrón de alumnos matriculados en la cohorte.',
+        },
       },
       {
-        path: 'staff',
+        path: 'pending-requests',
         loadComponent: () =>
           import('./pages/cohort-submodule-page/cohort-submodule-page.component').then(
             m => m.CohortSubmodulePageComponent,
           ),
-        data: { title: 'Equipo Docente' },
+        data: {
+          title: 'Solicitudes Pendientes',
+          description: 'Gestión de excepciones e inscripciones de alumnos fuera de padrón.',
+        },
       },
       {
-        path: 'roadmap',
+        path: 'attendance',
         loadComponent: () =>
           import('./pages/cohort-submodule-page/cohort-submodule-page.component').then(
             m => m.CohortSubmodulePageComponent,
           ),
-        data: { title: 'Hoja de Ruta y Contenidos' },
+        data: {
+          title: 'Asistencias',
+          description: 'Registro y seguimiento de asistencias a clase.',
+        },
       },
       {
-        path: 'ranking',
+        path: 'grades',
         loadComponent: () =>
           import('./pages/cohort-submodule-page/cohort-submodule-page.component').then(
             m => m.CohortSubmodulePageComponent,
           ),
-        data: { title: 'Ranking de la Cohorte' },
+        data: {
+          title: 'Calificaciones',
+          description: 'Libro de calificaciones y evaluaciones de la cursada.',
+        },
+      },
+      {
+        path: 'settings',
+        loadComponent: () =>
+          import('./pages/cohort-submodule-page/cohort-submodule-page.component').then(
+            m => m.CohortSubmodulePageComponent,
+          ),
+        data: {
+          title: 'Configuración',
+          description: 'Parámetros y configuración de la cohorte.',
+        },
       },
     ],
   },

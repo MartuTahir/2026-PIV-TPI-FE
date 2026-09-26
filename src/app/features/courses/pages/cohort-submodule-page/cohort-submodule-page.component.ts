@@ -6,7 +6,7 @@ import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 
 /**
- * Child page for cohort submodules (Roster, Staff, Roadmap, Ranking)
+ * Child page for cohort submodules (Roster, Pending Requests, Attendance, Grades, Settings)
  * rendered within the persistent professor cohort layout.
  */
 @Component({
@@ -21,10 +21,10 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
         <generic-button
           variant="ghost"
           size="sm"
-          aria-label="Volver al resumen de la cohorte"
-          (click)="goBackToOverview()"
+          aria-label="Volver a la vista general de la cohorte"
+          (click)="goBackToGeneral()"
         >
-          Volver al Resumen General
+          Volver a General
         </generic-button>
       </div>
     </section>
@@ -65,10 +65,10 @@ export class CohortSubmodulePageComponent {
     return `Vista del módulo para ${courseName}. Mantiene el contexto y la cabecera activa de la cursada.`;
   });
 
-  goBackToOverview(): void {
+  goBackToGeneral(): void {
     const id = this.facade.cohort()?.id;
     if (id) {
-      void this.router.navigate(['/courses', id, 'overview']);
+      void this.router.navigate(['/courses', id, 'general']);
     }
   }
 }

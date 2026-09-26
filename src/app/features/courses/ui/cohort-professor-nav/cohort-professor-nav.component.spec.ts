@@ -27,20 +27,21 @@ describe('CohortProfessorNavComponent', () => {
   it('renders all main cohort navigation links', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll('.nav-link');
-    expect(links.length).toBe(5);
+    expect(links.length).toBe(6);
 
     const textContent = compiled.textContent;
-    expect(textContent).toContain('General / Resumen');
+    expect(textContent).toContain('General');
     expect(textContent).toContain('Padrón de Alumnos');
-    expect(textContent).toContain('Equipo Docente');
-    expect(textContent).toContain('Hoja de Ruta');
-    expect(textContent).toContain('Ranking');
+    expect(textContent).toContain('Solicitudes Pendientes');
+    expect(textContent).toContain('Asistencias');
+    expect(textContent).toContain('Calificaciones');
+    expect(textContent).toContain('Configuración');
   });
 
   it('constructs correct routerLinks with cohortId', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll('a.nav-link');
     const firstHref = links[0].getAttribute('href');
-    expect(firstHref).toContain('test-cohort-123/overview');
+    expect(firstHref).toContain('test-cohort-123/general');
   });
 });
