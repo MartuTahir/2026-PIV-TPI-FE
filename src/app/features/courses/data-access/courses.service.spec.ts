@@ -1,8 +1,11 @@
-import { TestBed } from '@angular/core/testing';
 import { HttpResourceRef } from '@angular/common/http';
-import { Observable, of } from 'rxjs';
+import { TestBed } from '@angular/core/testing';
+import { Observable, of, throwError } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
+import { CourseBaseResponse, InstitutionResponse } from './course-base.models';
+import { CourseCohortDetail } from './cohort-detail.models';
+import { CourseCohortPageResponse } from './course-cohort.models';
 import { CoursesService } from './courses.service';
 
 class HttpGenericServiceStub {
@@ -13,6 +16,8 @@ class HttpGenericServiceStub {
   postOptions: RequestOptions | undefined;
   resourceEndpoint = '';
 
+  getResponses = new Map<string, Observable<unknown>>();
+
   resource<T>(urlOrRequestFn: () => string | undefined): HttpResourceRef<T | undefined> {
     const res = urlOrRequestFn();
     this.resourceEndpoint = typeof res === 'string' ? res : '';
@@ -22,23 +27,11 @@ class HttpGenericServiceStub {
   get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.getEndpoint = endpoint;
     this.getOptions = options;
-    if (endpoint.includes('/users/professors')) {
-      return of([
-        { id: '2db91e4f-a408-4b4f-85ec-a68804984cad', name: 'Prof. Casamayor' },
-        { id: '3fa85f64-5717-4562-b3fc-2c963f66afa6', name: 'Prof. Almada' },
-      ] as T);
+
+    if (this.getResponses.has(endpoint)) {
+      return this.getResponses.get(endpoint) as Observable<T>;
     }
     return of({ id: 'institution-1', name: 'Universidad Tecnológica Nacional' } as T);
-  }
-
-  patchEndpoint = '';
-  patchBody: unknown;
-
-  patch<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
-    this.patchEndpoint = endpoint;
-    this.patchBody = body;
-    this.postOptions = options;
-    return of(undefined as T);
   }
 
   post<T>(endpoint: string, body: string, options?: RequestOptions): Observable<T> {
@@ -46,6 +39,13 @@ class HttpGenericServiceStub {
     this.postBody = body;
     this.postOptions = options;
     return of({ id: 'course-1', name: 'Programación IV' } as T);
+  }
+
+  patchEndpoint = '';
+
+  patch<T>(endpoint: string): Observable<T> {
+    this.patchEndpoint = endpoint;
+    return of(undefined as T);
   }
 }
 
@@ -62,28 +62,101 @@ describe('CoursesService', () => {
   });
 
   it('queries an institution by name', () => {
-    service.getInstitutionByName('Universidad Tecnológica Nacional').subscribe();
+    let response: InstitutionResponse | undefined;
+    service
+      .getInstitutionByName('Universidad Tecnológica Nacional')
+      .subscribe(value => (response = value));
 
     expect(httpService.getEndpoint).toBe('/course/institution');
     expect(httpService.getOptions).toEqual({
       params: { name: 'Universidad Tecnológica Nacional' },
     });
+    expect(response?.id).toBe('institution-1');
   });
 
   it('serializes the Course Base payload to preserve camelCase backend fields', () => {
+    let response: CourseBaseResponse | undefined;
     service
-      .createCourseBase({
-        institutionId: 'inst-1',
-        name: 'Programación IV',
-        description: 'Materia avanzada de desarrollo',
-      })
-      .subscribe();
+      .createCourseBase({ institutionId: 'institution-1', name: 'Programación IV' })
+      .subscribe(value => (response = value));
 
     expect(httpService.postEndpoint).toBe('/course/course-base');
-    expect(httpService.postBody).toBe(
-      '{"institutionId":"inst-1","name":"Programación IV","description":"Materia avanzada de desarrollo"}',
-    );
+    expect(httpService.postBody).toBe('{"institutionId":"institution-1","name":"Programación IV"}');
     expect(httpService.postOptions).toEqual({ headers: { 'Content-Type': 'application/json' } });
+    expect(response?.id).toBe('course-1');
+  });
+
+  it('builds the reactive query resource with correct parameters via getMyCohortsResource', () => {
+    service.getMyCohortsResource(
+      () => 'DRAFT',
+      () => 2,
+      () => 15,
+    );
+
+    expect(httpService.resourceEndpoint).toBe(
+      '/course/course-cohorts/me?page=2&size=15&status=DRAFT',
+    );
+  });
+
+  it('omits status filter in getMyCohortsResource when status is ALL', () => {
+    service.getMyCohortsResource(
+      () => 'ALL',
+      () => 0,
+      () => 10,
+    );
+
+    expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
+  });
+
+  it('queries cohort detail by ID directly when available', () => {
+    const mockDetail: CourseCohortDetail = {
+      id: 'cohort-99',
+      courseBaseId: 'base-1',
+      courseBaseName: 'Algoritmos',
+      status: 'ACTIVE',
+      startDate: '2026-03-01',
+      endDate: '2026-07-01',
+      professorRole: 'PROFESOR',
+    };
+    httpService.getResponses.set('/course/course-cohorts/cohort-99', of(mockDetail));
+
+    let result: CourseCohortDetail | undefined;
+    service.getCohortById('cohort-99').subscribe(c => (result = c));
+
+    expect(result).toEqual(mockDetail);
+  });
+
+  it('falls back to /course-cohorts/me when getCohortById returns 404', () => {
+    httpService.getResponses.set(
+      '/course/course-cohorts/cohort-fallback',
+      throwError(() => new Error('404 Not Found')),
+    );
+
+    const mockPage: CourseCohortPageResponse = {
+      content: [
+        {
+          id: 'cohort-fallback',
+          courseBaseName: 'Sistemas Operativos',
+          status: 'ACTIVE',
+          startDate: '2026-08-01',
+          endDate: '2026-11-30',
+          professorRole: 'PROFESOR',
+          invitationCode: 'SO-2026',
+        },
+      ],
+      page: 0,
+      size: 100,
+      totalElements: 1,
+      totalPages: 1,
+    };
+    httpService.getResponses.set('/course/course-cohorts/me?size=100', of(mockPage));
+
+    let result: CourseCohortDetail | undefined;
+    service.getCohortById('cohort-fallback').subscribe(c => (result = c));
+
+    expect(result?.id).toBe('cohort-fallback');
+    expect(result?.courseBaseName).toBe('Sistemas Operativos');
+    expect(result?.professorRole).toBe('PROFESOR');
   });
 
   it('queries active course bases by institution', () => {
@@ -121,33 +194,15 @@ describe('CoursesService', () => {
     expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/deactivate');
   });
 
-  it('queries available professors with fallback', () => {
+  it('falls back to the default professors when the identity service is unavailable', () => {
+    httpService.getResponses.set(
+      '/users/professors',
+      throwError(() => new Error('503 Service Unavailable')),
+    );
+
     let professors: { id: string; name: string }[] | undefined;
     service.getProfessors().subscribe(list => (professors = list));
 
-    expect(professors).toBeDefined();
-    expect(professors?.length).toBeGreaterThanOrEqual(2);
-  });
-
-  it('builds the reactive query resource with correct parameters via getMyCohortsResource', () => {
-    service.getMyCohortsResource(
-      () => 'DRAFT',
-      () => 2,
-      () => 15,
-    );
-
-    expect(httpService.resourceEndpoint).toBe(
-      '/course/course-cohorts/me?page=2&size=15&status=DRAFT',
-    );
-  });
-
-  it('omits status filter in getMyCohortsResource when status is ALL', () => {
-    service.getMyCohortsResource(
-      () => 'ALL',
-      () => 0,
-      () => 10,
-    );
-
-    expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
+    expect(professors?.length).toBe(2);
   });
 });

@@ -6,12 +6,8 @@ import { Observable, catchError, map, of } from 'rxjs';
 import { LoggerService } from '../../../core/logger/logger.service';
 import { CohortMembershipService } from './cohort-membership.service';
 
-/**
- * Route param carrying the Course Cohort identifier. Named `courseId` to
- * match the existing `courses.routes.ts` param, even though it identifies a
- * cohort rather than a course base.
- */
-export const COHORT_ID_PARAM = 'courseId';
+/** Route param carrying the Course Cohort identifier. */
+export const COHORT_ID_PARAM = 'cohortId';
 
 /** Path of the page shown when the user does not belong to a Course Cohort. */
 export const ACCESS_DENIED_PATH = '/courses/access-denied';

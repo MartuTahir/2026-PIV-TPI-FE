@@ -1,0 +1,153 @@
+import { TestBed } from '@angular/core/testing';
+import {
+  ActivatedRouteSnapshot,
+  GuardResult,
+  Router,
+  RouterStateSnapshot,
+  UrlTree,
+} from '@angular/router';
+import { firstValueFrom, isObservable, Observable, of, throwError } from 'rxjs';
+
+import { CohortContextFacade } from './cohort-context.facade';
+import { CourseCohortDetail } from './cohort-detail.models';
+import { ACCESS_DENIED_PATH } from './cohort-membership.guard';
+import { CohortMembership } from './cohort-membership.model';
+import { CohortMembershipService } from './cohort-membership.service';
+import { cohortProfessorGuard } from './cohort-professor.guard';
+import { CoursesService } from './courses.service';
+
+class CohortMembershipServiceStub {
+  membershipResponse: Observable<CohortMembership> = of({
+    courseCohortId: 'cohort-123',
+    role: 'PROFESOR',
+    canRead: true,
+    canWrite: true,
+  });
+  getMembershipCallCount = 0;
+
+  getMembership(_cohortId: string): Observable<CohortMembership> {
+    this.getMembershipCallCount++;
+    return this.membershipResponse;
+  }
+}
+
+class CoursesServiceStub {
+  getCohortById(_id: string): Observable<CourseCohortDetail> {
+    return of({} as CourseCohortDetail);
+  }
+}
+
+class RouterStub {
+  lastParsedUrl = '';
+  readonly mockRedirectTree = { redirected: true } as unknown as UrlTree;
+
+  parseUrl(url: string): UrlTree {
+    this.lastParsedUrl = url;
+    return this.mockRedirectTree;
+  }
+}
+
+describe('cohortProfessorGuard', () => {
+  let membershipService: CohortMembershipServiceStub;
+  let router: RouterStub;
+  let facade: CohortContextFacade;
+
+  beforeEach(() => {
+    membershipService = new CohortMembershipServiceStub();
+    router = new RouterStub();
+
+    TestBed.configureTestingModule({
+      providers: [
+        CohortContextFacade,
+        { provide: CohortMembershipService, useValue: membershipService },
+        { provide: CoursesService, useValue: new CoursesServiceStub() },
+        { provide: Router, useValue: router },
+      ],
+    });
+
+    facade = TestBed.inject(CohortContextFacade);
+  });
+
+  function createRouteSnapshot(cohortId: string | null): ActivatedRouteSnapshot {
+    return {
+      paramMap: { get: (param: string) => (param === 'cohortId' ? cohortId : null) },
+    } as unknown as ActivatedRouteSnapshot;
+  }
+
+  async function resolveGuard(route: ActivatedRouteSnapshot): Promise<GuardResult> {
+    const result = TestBed.runInInjectionContext(() =>
+      cohortProfessorGuard(route, {} as RouterStateSnapshot),
+    );
+    if (isObservable(result)) {
+      return firstValueFrom(result);
+    }
+    return result;
+  }
+
+  function membershipAs(role: CohortMembership['role'], canWrite: boolean): CohortMembership {
+    return { courseCohortId: 'cohort-123', role, canRead: true, canWrite };
+  }
+
+  it('redirects to Access Denied if cohort ID is missing in route params', async () => {
+    const result = await resolveGuard(createRouteSnapshot(null));
+
+    expect(result).toBe(router.mockRedirectTree);
+    expect(router.lastParsedUrl).toBe(ACCESS_DENIED_PATH);
+  });
+
+  it('allows access for a PROFESOR and hydrates the layout context', async () => {
+    const membership = membershipAs('PROFESOR', true);
+    membershipService.membershipResponse = of(membership);
+
+    const result = await resolveGuard(createRouteSnapshot('cohort-123'));
+
+    expect(result).toBe(true);
+    expect(facade.membership()).toEqual(membership);
+  });
+
+  it('allows access for GESTOR role with write access', async () => {
+    membershipService.membershipResponse = of(membershipAs('GESTOR', true));
+
+    const result = await resolveGuard(createRouteSnapshot('cohort-123'));
+
+    expect(result).toBe(true);
+    expect(facade.canWrite()).toBe(true);
+  });
+
+  it('allows access for PROFESOR_LECTURA without write access', async () => {
+    membershipService.membershipResponse = of(membershipAs('PROFESOR_LECTURA', false));
+
+    const result = await resolveGuard(createRouteSnapshot('cohort-123'));
+
+    expect(result).toBe(true);
+    expect(facade.canWrite()).toBe(false);
+  });
+
+  it('redirects an ALUMNO member to /courses, since this layout is for teaching staff', async () => {
+    membershipService.membershipResponse = of(membershipAs('ALUMNO', false));
+
+    const result = await resolveGuard(createRouteSnapshot('cohort-123'));
+
+    expect(result).toBe(router.mockRedirectTree);
+    expect(router.lastParsedUrl).toBe('/courses');
+  });
+
+  it('redirects to Access Denied when the membership cannot be resolved', async () => {
+    membershipService.membershipResponse = throwError(() => new Error('403 Forbidden'));
+
+    const result = await resolveGuard(createRouteSnapshot('cohort-123'));
+
+    expect(result).toBe(router.mockRedirectTree);
+    expect(router.lastParsedUrl).toBe(ACCESS_DENIED_PATH);
+  });
+
+  it('never trusts a membership left in the facade by a previous navigation or session', async () => {
+    facade.setMembership(membershipAs('PROFESOR', true));
+    membershipService.membershipResponse = of(membershipAs('ALUMNO', false));
+
+    const result = await resolveGuard(createRouteSnapshot('cohort-123'));
+
+    expect(membershipService.getMembershipCallCount).toBe(1);
+    expect(result).toBe(router.mockRedirectTree);
+  });
+});

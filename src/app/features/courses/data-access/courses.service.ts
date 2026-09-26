@@ -1,8 +1,9 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, of } from 'rxjs';
+import { Observable, catchError, map, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+
 import {
   CourseBaseResponse,
   CourseCohortResponse,
@@ -10,6 +11,7 @@ import {
   CreateCourseCohortRequest,
   InstitutionResponse,
 } from './course-base.models';
+import { CourseCohortDetail } from './cohort-detail.models';
 import { CohortStatus, CourseCohortPageResponse } from './course-cohort.models';
 
 /**
@@ -115,5 +117,39 @@ export class CoursesService {
       }
       return `/course/course-cohorts/me?${params.toString()}`;
     });
+  }
+
+  /**
+   * Retrieves detailed information of a course cohort by its ID.
+   * Includes fallback to /course-cohorts/me if the direct /course-cohorts/{id} endpoint
+   * is not yet available in the backend environment.
+   */
+  getCohortById(id: string): Observable<CourseCohortDetail> {
+    return this.httpService.get<CourseCohortDetail>(`/course/course-cohorts/${id}`).pipe(
+      catchError(() => {
+        // Fallback for tpi-course environments where GET /course-cohorts/{id} (US-07)
+        // is not yet merged: look up within professor's cohorts (/me).
+        return this.httpService
+          .get<CourseCohortPageResponse>(`/course/course-cohorts/me?size=100`)
+          .pipe(
+            map(page => {
+              const match = page.content.find(c => c.id === id);
+              if (!match) {
+                throw new Error('Cohorte no encontrada.');
+              }
+              return {
+                id: match.id,
+                courseBaseId: '',
+                courseBaseName: match.courseBaseName,
+                status: match.status,
+                startDate: match.startDate,
+                endDate: match.endDate,
+                professorRole: match.professorRole,
+                invitationCode: match.invitationCode,
+              } satisfies CourseCohortDetail;
+            }),
+          );
+      }),
+    );
   }
 }

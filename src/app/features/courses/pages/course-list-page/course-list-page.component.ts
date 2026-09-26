@@ -164,7 +164,6 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
                 [cohort]="cohort"
                 (viewCohort)="onViewCohort($event)"
                 (manageCohort)="onManageCohort($event)"
-                (deleteCohort)="onDeleteCohort($event)"
               />
             }
           </div>
