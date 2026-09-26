@@ -6,7 +6,7 @@
       "password": "admin123",
       "first_name": "Admin",
       "last_name": "Demo",
-      "role": "admin"
+      "role": "GESTOR"
     }
   ]
 }
