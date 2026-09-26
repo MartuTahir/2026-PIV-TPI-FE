@@ -586,4 +586,111 @@ describe('QuestionEditorPageComponent', () => {
       expect(page.isDeleteModalOpen()).toBe(true);
     });
   });
+
+  describe('multiple choice with option weights (HU70 #3472)', () => {
+    it('creates a multiple-choice question with weighted options summing to 100%', () => {
+      const page = render();
+      typeInto(query('generic-textarea textarea'), 'Select JVM languages');
+      page.toggleCustomWeights(true);
+      fixture.detectChanges();
+
+      typeByPlaceholder('Texto de la opción 1', 'Kotlin');
+      typeByPlaceholder('Texto de la opción 2', 'Java');
+      clickButton('+ Agregar Opción');
+      typeByPlaceholder('Texto de la opción 3', 'Python');
+
+      page.updateMcWeight(0, 50);
+      page.updateMcWeight(1, 50);
+      page.updateMcWeight(2, 0);
+      fixture.detectChanges();
+
+      expect(page.mcPositiveWeightsSum()).toBe(100);
+      expect(page.mcWeightsValid()).toBe(true);
+
+      submitForm();
+
+      expect(createItem).toHaveBeenCalledTimes(1);
+      expect(sentRequest(createItem)).toEqual({
+        statement: 'Select JVM languages',
+        itemType: 'MULTIPLE_CHOICE',
+        type: 'MULTIPLE_CHOICE',
+        payload: { options: ['Kotlin', 'Java', 'Python'] },
+        criterion: { weights: [50, 50, 0] },
+      });
+    });
+
+    it('allows negative penalty weights as long as positive weights sum to 100%', () => {
+      const page = render();
+      typeInto(query('generic-textarea textarea'), 'Question with penalties');
+      page.toggleCustomWeights(true);
+      fixture.detectChanges();
+
+      page.updateMcWeight(0, 100);
+      page.updateMcWeight(1, -25);
+      fixture.detectChanges();
+
+      expect(page.mcPositiveWeightsSum()).toBe(100);
+      expect(page.mcWeightsValid()).toBe(true);
+
+      submitForm();
+
+      expect(createItem).toHaveBeenCalledTimes(1);
+      expect(sentRequest(createItem).criterion).toEqual({ weights: [100, -25] });
+    });
+
+    it('blocks submission and shows an error when positive weights do not sum to 100%', () => {
+      const page = render();
+      typeInto(query('generic-textarea textarea'), 'Invalid weights');
+      page.toggleCustomWeights(true);
+      fixture.detectChanges();
+
+      page.updateMcWeight(0, 40);
+      page.updateMcWeight(1, 30);
+      fixture.detectChanges();
+
+      expect(page.mcPositiveWeightsSum()).toBe(70);
+      expect(page.mcWeightsValid()).toBe(false);
+
+      submitForm();
+
+      expect(createItem).not.toHaveBeenCalled();
+      expect(page.generalError()).toContain(
+        'Los pesos positivos deben sumar exactamente 100 % (suma actual: 70 %)',
+      );
+    });
+
+    it('blocks submission when an option weight is out of range (-100 to 100)', () => {
+      const page = render();
+      typeInto(query('generic-textarea textarea'), 'Out of range weight');
+      page.toggleCustomWeights(true);
+      fixture.detectChanges();
+
+      page.updateMcWeight(0, 150);
+      page.updateMcWeight(1, 0);
+      fixture.detectChanges();
+
+      expect(page.mcHasInvalidWeightRange()).toBe(true);
+      expect(page.mcWeightsValid()).toBe(false);
+
+      submitForm();
+
+      expect(createItem).not.toHaveBeenCalled();
+      expect(page.generalError()).toContain('Cada peso de opción debe estar entre -100 y 100 %');
+    });
+
+    it('loads an existing question with criterion.weights and enables weights mode', () => {
+      const WEIGHTED_ITEM: TheoryItem = {
+        ...EXISTING_ITEM,
+        criterion: { weights: [60, 40] },
+      };
+      getItem.mockReturnValue(of(WEIGHTED_ITEM));
+
+      const page = render('7');
+
+      expect(page.mcCustomWeights()).toBe(true);
+      expect(page.mcWeights()).toEqual([60, 40]);
+      expect(page.mcPositiveWeightsSum()).toBe(100);
+      expect(page.mcWeightsValid()).toBe(true);
+    });
+  });
 });

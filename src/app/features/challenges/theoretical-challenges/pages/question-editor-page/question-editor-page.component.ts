@@ -12,6 +12,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCheckbox,
   GenericInput,
   GenericModal,
   GenericSelect,
@@ -32,7 +33,7 @@ import { TheoryBankService } from '../../data-access/theory-bank.service';
 
 /**
  * Question Editor Page component for creating, editing, and logically deleting
- * theoretical questions across the 4 supported types (HU59, Tasks #3021, #3022, #3023).
+ * theoretical questions across the 4 supported types (HU59, Tasks #3021, #3022, #3023; HU70, Task #3472).
  */
 @Component({
   selector: 'app-question-editor-page',
@@ -40,6 +41,7 @@ import { TheoryBankService } from '../../data-access/theory-bank.service';
   imports: [
     RouterLink,
     GenericButton,
+    GenericCheckbox,
     GenericInput,
     GenericSelect,
     GenericTextarea,
@@ -75,10 +77,26 @@ export class QuestionEditorPageComponent implements OnInit {
   readonly statement = signal('');
   readonly selectedType = signal<TheoryItemType>('MULTIPLE_CHOICE');
 
-  // Type-specific Editor States (HU59 #3021)
+  // Type-specific Editor States (HU59 #3021, HU70 #3472)
   // 1. MULTIPLE_CHOICE
   readonly mcOptions = signal<string[]>(['', '']);
   readonly mcCorrectIndex = signal<number>(0);
+  readonly mcWeights = signal<number[]>([100, 0]);
+  readonly mcCustomWeights = signal<boolean>(false);
+
+  readonly mcPositiveWeightsSum = computed(() =>
+    this.mcWeights()
+      .filter(w => w > 0)
+      .reduce((acc, w) => acc + w, 0),
+  );
+
+  readonly mcHasInvalidWeightRange = computed(() =>
+    this.mcWeights().some(w => isNaN(w) || w < -100 || w > 100),
+  );
+
+  readonly mcWeightsValid = computed(
+    () => !this.mcHasInvalidWeightRange() && this.mcPositiveWeightsSum() === 100,
+  );
 
   // 2. TRUE_FALSE
   readonly tfCorrectValue = signal<boolean>(true);
@@ -142,12 +160,24 @@ export class QuestionEditorPageComponent implements OnInit {
     switch (item.type) {
       case 'MULTIPLE_CHOICE': {
         const payload = item.payload as { options?: string[] };
-        const criterion = item.criterion as { correctIndex?: number };
+        const criterion = item.criterion as { correctIndex?: number; weights?: number[] };
         if (payload?.options?.length) {
           this.mcOptions.set([...payload.options]);
         }
-        if (typeof criterion?.correctIndex === 'number') {
+        const optCount = payload?.options?.length ?? this.mcOptions().length;
+        if (Array.isArray(criterion?.weights) && criterion.weights.length > 0) {
+          this.mcWeights.set([...criterion.weights]);
+          this.mcCustomWeights.set(true);
+          const positiveIndex = criterion.weights.findIndex(w => w > 0);
+          if (positiveIndex >= 0) {
+            this.mcCorrectIndex.set(positiveIndex);
+          }
+        } else if (typeof criterion?.correctIndex === 'number') {
           this.mcCorrectIndex.set(criterion.correctIndex);
+          const initialWeights = Array.from<number>({ length: optCount }, (_, i) =>
+            i === criterion.correctIndex ? 100 : 0,
+          );
+          this.mcWeights.set(initialWeights);
         }
         break;
       }
@@ -185,10 +215,12 @@ export class QuestionEditorPageComponent implements OnInit {
   // --- Handlers for MULTIPLE_CHOICE ---
   addMcOption(): void {
     this.mcOptions.update(opts => [...opts, '']);
+    this.mcWeights.update(weights => [...weights, 0]);
   }
 
   removeMcOption(index: number): void {
     this.mcOptions.update(opts => opts.filter((_, i) => i !== index));
+    this.mcWeights.update(weights => weights.filter((_, i) => i !== index));
     if (this.mcCorrectIndex() >= this.mcOptions().length) {
       this.mcCorrectIndex.set(Math.max(0, this.mcOptions().length - 1));
     }
@@ -202,8 +234,32 @@ export class QuestionEditorPageComponent implements OnInit {
     });
   }
 
+  updateMcWeight(index: number, weight: number): void {
+    this.mcWeights.update(weights => {
+      const copy = [...weights];
+      copy[index] = isNaN(weight) ? 0 : weight;
+      return copy;
+    });
+  }
+
   setMcCorrectIndex(index: number): void {
     this.mcCorrectIndex.set(index);
+    this.mcWeights.update(weights => weights.map((_, i) => (i === index ? 100 : 0)));
+  }
+
+  toggleCustomWeights(enabled?: boolean): void {
+    const nextVal = typeof enabled === 'boolean' ? enabled : !this.mcCustomWeights();
+    this.mcCustomWeights.set(nextVal);
+    if (nextVal) {
+      if (this.mcPositiveWeightsSum() === 0 && this.mcWeights().length > 0) {
+        const idx = Math.min(this.mcCorrectIndex(), this.mcWeights().length - 1);
+        this.mcWeights.update(weights => weights.map((_, i) => (i === idx ? 100 : 0)));
+      }
+    }
+  }
+
+  getMcWeight(index: number): string {
+    return (this.mcWeights()[index] ?? 0).toString();
   }
 
   // --- Handlers for MATCHING ---
@@ -319,7 +375,11 @@ export class QuestionEditorPageComponent implements OnInit {
     switch (type) {
       case 'MULTIPLE_CHOICE':
         payload = { options: this.mcOptions().map(o => o.trim()) };
-        criterion = { correctIndex: this.mcCorrectIndex() };
+        if (this.mcCustomWeights()) {
+          criterion = { weights: this.mcWeights() };
+        } else {
+          criterion = { correctIndex: this.mcCorrectIndex() };
+        }
         break;
       case 'TRUE_FALSE':
         payload = {};
@@ -357,6 +417,19 @@ export class QuestionEditorPageComponent implements OnInit {
     this.fieldErrors.set({});
     this.generalError.set(null);
     this.successMessage.set(null);
+
+    if (this.selectedType() === 'MULTIPLE_CHOICE' && this.mcCustomWeights()) {
+      if (this.mcHasInvalidWeightRange()) {
+        this.generalError.set('Cada peso de opción debe estar entre -100 y 100 %');
+        return;
+      }
+      if (this.mcPositiveWeightsSum() !== 100) {
+        this.generalError.set(
+          `Los pesos positivos deben sumar exactamente 100 % (suma actual: ${this.mcPositiveWeightsSum()} %)`,
+        );
+        return;
+      }
+    }
 
     const dto = this.buildRequestDto();
     this.isSaving.set(true);

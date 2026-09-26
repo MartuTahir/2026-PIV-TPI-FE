@@ -65,7 +65,8 @@ export interface MultipleChoicePayload {
 }
 
 export interface MultipleChoiceCriterion {
-  correctIndex: number;
+  correctIndex?: number;
+  weights?: number[];
 }
 
 export type TrueFalsePayload = Record<string, never>;

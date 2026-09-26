@@ -141,6 +141,21 @@
 }
 
 /* Multiple Choice Option Rows */
+.weights-toggle-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.weights-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .options-list {
   display: flex;
   flex-direction: column;
@@ -161,6 +176,11 @@
 .option-row.is-correct {
   border-color: var(--tpi-green-400, #4ade80);
   background: rgb(74 222 128 / 5%);
+}
+
+.option-row.is-penalty {
+  border-color: var(--tpi-red-400, #f87171);
+  background: rgb(239 68 68 / 5%);
 }
 
 .correct-selector-btn {
@@ -189,6 +209,20 @@
 
 .option-input-wrapper {
   flex: 1;
+}
+
+.weight-input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 140px;
+}
+
+.weight-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--tpi-text-secondary, #9ca3af);
+  white-space: nowrap;
 }
 
 /* True / False Cards */

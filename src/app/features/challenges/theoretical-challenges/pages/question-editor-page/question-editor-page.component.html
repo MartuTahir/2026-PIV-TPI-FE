@@ -110,8 +110,35 @@
           <fieldset class="form-section">
             <legend class="section-legend">2. Opciones y Clave de Corrección</legend>
             <p class="section-desc">
-              Defina al menos 2 opciones de respuesta y seleccione cuál de ellas es la correcta.
+              Defina al menos 2 opciones de respuesta y configure la clave de corrección (opción
+              única o pesos por opción).
             </p>
+
+            <div class="weights-toggle-row">
+              <generic-checkbox
+                [label]="'Habilitar pesos por opción y opciones que restan (HU69 / HU70)'"
+                [checked]="mcCustomWeights()"
+                (checkedChange)="toggleCustomWeights($event)"
+              />
+
+              @if (mcCustomWeights()) {
+                <div class="weights-summary">
+                  @if (mcWeightsValid()) {
+                    <generic-badge tone="green" appearance="solid" size="md">
+                      ✓ Positivos suman 100 %
+                    </generic-badge>
+                  } @else if (mcHasInvalidWeightRange()) {
+                    <generic-badge tone="red" appearance="solid" size="md">
+                      ⚠️ Pesos fuera de rango (-100 a 100 %)
+                    </generic-badge>
+                  } @else {
+                    <generic-badge tone="red" appearance="solid" size="md">
+                      ⚠️ Positivos deben sumar 100 % (suma actual: {{ mcPositiveWeightsSum() }} %)
+                    </generic-badge>
+                  }
+                </div>
+              }
+            </div>
 
             @if (getFieldError('payload.options') || getFieldError('payload')) {
               <div class="field-error-banner">
@@ -121,20 +148,30 @@
 
             <div class="options-list">
               @for (opt of mcOptions(); track $index) {
-                <div class="option-row" [class.is-correct]="mcCorrectIndex() === $index">
-                  <button
-                    type="button"
-                    class="correct-selector-btn"
-                    [class.selected]="mcCorrectIndex() === $index"
-                    (click)="setMcCorrectIndex($index)"
-                    title="Marcar como opción correcta"
-                  >
-                    @if (mcCorrectIndex() === $index) {
-                      ✓ Correcta
-                    } @else {
-                      Marcar correcta
-                    }
-                  </button>
+                <div
+                  class="option-row"
+                  [class.is-correct]="
+                    !mcCustomWeights()
+                      ? mcCorrectIndex() === $index
+                      : (mcWeights()[$index] ?? 0) > 0
+                  "
+                  [class.is-penalty]="mcCustomWeights() && (mcWeights()[$index] ?? 0) < 0"
+                >
+                  @if (!mcCustomWeights()) {
+                    <button
+                      type="button"
+                      class="correct-selector-btn"
+                      [class.selected]="mcCorrectIndex() === $index"
+                      (click)="setMcCorrectIndex($index)"
+                      title="Marcar como opción correcta"
+                    >
+                      @if (mcCorrectIndex() === $index) {
+                        ✓ Correcta
+                      } @else {
+                        Marcar correcta
+                      }
+                    </button>
+                  }
 
                   <div class="option-input-wrapper">
                     <generic-input
@@ -143,6 +180,17 @@
                       (valueChange)="updateMcOption($index, $event)"
                     />
                   </div>
+
+                  @if (mcCustomWeights()) {
+                    <div class="weight-input-wrapper">
+                      <span class="weight-label">Peso (%):</span>
+                      <generic-input
+                        [placeholder]="'0'"
+                        [value]="getMcWeight($index)"
+                        (valueChange)="updateMcWeight($index, +$event)"
+                      />
+                    </div>
+                  }
 
                   @if (mcOptions().length > 2) {
                     <generic-button
@@ -158,9 +206,17 @@
               }
             </div>
 
-            @if (getFieldError('criterion.correctIndex') || getFieldError('criterion')) {
+            @if (
+              getFieldError('criterion.weights') ||
+              getFieldError('criterion.correctIndex') ||
+              getFieldError('criterion')
+            ) {
               <div class="field-error-banner">
-                {{ getFieldError('criterion.correctIndex') || getFieldError('criterion') }}
+                {{
+                  getFieldError('criterion.weights') ||
+                    getFieldError('criterion.correctIndex') ||
+                    getFieldError('criterion')
+                }}
               </div>
             }
 
@@ -327,7 +383,7 @@
                         (change)="setMatchingPair(leftItem, $any($event.target).value)"
                       >
                         <option value="">-- Seleccionar respuesta correspondiente --</option>
-                        @for (rightItem of matchingRight(); track rightItem) {
+                        @for (rightItem of matchingRight(); track $index) {
                           @if (rightItem.trim()) {
                             <option [value]="rightItem">{{ rightItem }}</option>
                           }
