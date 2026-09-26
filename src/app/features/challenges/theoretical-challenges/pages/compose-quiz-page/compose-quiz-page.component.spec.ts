@@ -1,27 +1,62 @@
+import { HttpErrorResponse, HttpResourceRequest } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
-import { TheoryItem } from '../../data-access/theory-bank.models';
+import { BankPage, TheoryItemSummary } from '../../data-access/theory-bank.models';
 import { ComposeQuizPageComponent } from './compose-quiz-page.component';
 
 describe('ComposeQuizPageComponent', () => {
-  const bankValue = signal<TheoryItem[] | undefined>(undefined);
+  const bankPage = (
+    content: TheoryItemSummary[],
+    page = 0,
+    totalElements = content.length,
+    totalPages = totalElements === 0 ? 0 : 1,
+  ): BankPage<TheoryItemSummary> => ({ content, page, size: 10, totalElements, totalPages });
+
+  const question = (
+    itemVersionId: number,
+    type: TheoryItemSummary['type'],
+    statement: string,
+  ): TheoryItemSummary => ({
+    itemId: itemVersionId,
+    itemVersionId,
+    versionNumber: 1,
+    statement,
+    type,
+    authorId: 'prof-1',
+    totalVersions: 1,
+    createdAt: '2026-09-26T12:00:00Z',
+  });
+
+  const bankValue = signal<BankPage<TheoryItemSummary> | undefined>(undefined);
   const bankLoading = signal(false);
   const bankError = signal<Error | undefined>(undefined);
 
   const httpStub = {
-    resource: vi.fn(() => ({
+    resource: vi.fn((_request: () => HttpResourceRequest) => ({
       value: bankValue,
+      hasValue: (): boolean => bankValue() !== undefined,
       isLoading: bankLoading,
       error: bankError,
     })),
   };
+
+  /** The bank request the page is currently asking for. */
+  const bankRequest = (): HttpResourceRequest => {
+    const requestFn = httpStub.resource.mock.calls[0]?.[0];
+    if (!requestFn) {
+      throw new Error('The page did not create the bank resource');
+    }
+    return requestFn();
+  };
+
+  /** Shortcut to the questions of the current bank page. */
+  const bankItems = (): TheoryItemSummary[] => bankValue()?.content ?? [];
 
   const catalogCompose = vi.fn();
   const catalogReload = vi.fn();
@@ -43,10 +78,12 @@ describe('ComposeQuizPageComponent', () => {
   };
 
   beforeEach(() => {
-    bankValue.set([
-      { itemVersionId: 10, type: 'MULTIPLE_CHOICE', statement: 'Pregunta 1' } as TheoryItem,
-      { itemVersionId: 20, type: 'TRUE_FALSE', statement: 'Pregunta 2' } as TheoryItem,
-    ]);
+    bankValue.set(
+      bankPage([
+        question(10, 'MULTIPLE_CHOICE', 'Pregunta 1'),
+        question(20, 'TRUE_FALSE', 'Pregunta 2'),
+      ]),
+    );
     bankLoading.set(false);
     bankError.set(undefined);
 
@@ -64,12 +101,83 @@ describe('ComposeQuizPageComponent', () => {
     });
   });
 
+  describe('browsing the bank one page at a time (HU58)', () => {
+    it('asks the backend for the first page of every type', () => {
+      render();
+
+      expect(bankRequest()).toEqual({
+        url: '/theoretical-challenge/items',
+        params: { page: 0, size: 10 },
+      });
+    });
+
+    it('asks for another page and filters by type from the first page', () => {
+      const page = render();
+
+      page.goToBankPage(2);
+      expect(bankRequest().params).toEqual({ page: 2, size: 10 });
+
+      page.onTypeChange('ORDERING');
+      expect(page.selectedTypeValue()).toBe('ORDERING');
+      expect(bankRequest().params).toEqual({ page: 0, size: 10, type: 'ORDERING' });
+
+      page.onTypeChange('ALL');
+      expect(bankRequest().params).toEqual({ page: 0, size: 10 });
+    });
+
+    it('keeps the chosen questions when another page arrives', () => {
+      const page = render();
+      page.addItem(bankItems()[0]);
+
+      page.goToBankPage(1);
+      bankValue.set(bankPage([question(30, 'NUMERIC', 'Pregunta 3')], 1, 11, 2));
+      page.addItem(bankItems()[0]);
+
+      expect(page.selected().map(selection => selection.item.itemVersionId)).toEqual([10, 30]);
+    });
+
+    it('does not offer again a question already chosen on this page', () => {
+      const page = render();
+
+      page.addItem(bankItems()[1]);
+
+      expect(page.availableItems().map(item => item.itemVersionId)).toEqual([10]);
+    });
+
+    it('shows the pager only when the bank has more than one page', () => {
+      const fixture = TestBed.createComponent(ComposeQuizPageComponent);
+      fixture.componentRef.setInput('challengeId', CHALLENGE);
+      bankValue.set(bankPage([question(10, 'MULTIPLE_CHOICE', 'Pregunta 1')], 0, 15, 2));
+      fixture.detectChanges();
+
+      const text = (fixture.nativeElement as HTMLElement).textContent?.replace(/\s+/g, ' ');
+      expect(text).toContain('Página 1 de 2');
+    });
+
+    it('tells an empty filter apart from an empty bank', () => {
+      const page = render();
+
+      page.onTypeChange('NUMERIC');
+      bankValue.set(bankPage([]));
+
+      expect(page.bankIsEmpty()).toBe(false);
+      expect(page.pageItems()).toEqual([]);
+    });
+
+    it('treats the bank as empty only without a filter and without chosen questions', () => {
+      bankValue.set(bankPage([]));
+      const page = TestBed.createComponent(ComposeQuizPageComponent).componentInstance;
+
+      expect(page.bankIsEmpty()).toBe(true);
+    });
+  });
+
   it('updates total cents and enables save button when sum is exactly 100', () => {
     const page = render();
 
     // Agregamos dos preguntas al contenido
-    page.addItem(bankValue()![0]);
-    page.addItem(bankValue()![1]);
+    page.addItem(bankItems()[0]);
+    page.addItem(bankItems()[1]);
 
     expect(page.totalCents()).toBe(0);
     expect(page.canSave()).toBe(false);
@@ -92,7 +200,7 @@ describe('ComposeQuizPageComponent', () => {
     const page = render();
     catalogCompose.mockReturnValue(of({})); // Simulamos exito
 
-    page.addItem(bankValue()![0]);
+    page.addItem(bankItems()[0]);
     page.setPoints(0, '100');
 
     page.save();
@@ -118,7 +226,7 @@ describe('ComposeQuizPageComponent', () => {
     );
 
     // 3. Question added with 0 points
-    page.addItem(bankValue()![0]);
+    page.addItem(bankItems()[0]);
     expect(page.canSave()).toBe(false);
     expect(page.disabledReason()).toBe(
       'Todas las preguntas seleccionadas deben tener un puntaje mayor a 0.',
@@ -148,7 +256,7 @@ describe('ComposeQuizPageComponent', () => {
       throwError(() => new HttpErrorResponse({ error: { message: 'Fallo al componer' } })),
     );
 
-    page.addItem(bankValue()![0]);
+    page.addItem(bankItems()[0]);
     page.setPoints(0, '100');
 
     page.save();

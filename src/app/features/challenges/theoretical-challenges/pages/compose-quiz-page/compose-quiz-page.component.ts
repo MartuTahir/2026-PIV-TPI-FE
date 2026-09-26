@@ -9,6 +9,8 @@ import {
   GenericCard,
   GenericEmptyState,
   GenericInput,
+  GenericSelect,
+  GenericSelectOption,
   GenericSpinner,
   GenericSubtitle,
   GenericTitle,
@@ -17,14 +19,26 @@ import {
 import { HttpGenericService } from '../../../../../core/http';
 import { ComposeQuestionRequest } from '../../data-access/content-catalog.models';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
-import { THEORY_ITEM_TYPE_LABELS, TheoryItem } from '../../data-access/theory-bank.models';
-import { itemsEndpoint } from '../../data-access/theory-bank.service';
+import {
+  BANK_PAGE_SIZE,
+  BankPage,
+  THEORY_ITEM_TYPE_LABELS,
+  THEORY_ITEM_TYPES,
+  TheoryItemSummary,
+  TheoryItemType,
+  isTheoryItemType,
+} from '../../data-access/theory-bank.models';
+import { bankPageRequest } from '../../data-access/theory-bank.service';
+import { BankPagerComponent } from '../../ui/bank-pager/bank-pager.component';
 
 /** A question chosen for the content being composed, with its points as raw text. */
 interface SelectedQuestion {
-  item: TheoryItem;
+  item: TheoryItemSummary;
   pointsInput: string;
 }
+
+/** Type filter value that stands for "every type". */
+const ALL_TYPES = 'ALL';
 
 /** An engine challenge id: the UUID the engine sends in the authoring redirect (HU64). */
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -53,6 +67,8 @@ const formatCents = (cents: number): string => (cents / 100).toFixed(2).replace(
 /**
  * "Armar cuestionario" (HU60 CA2): the professor picks questions from the
  * bank, orders them and assigns points that must add up to exactly 100,00.
+ * The bank comes one page at a time and can be filtered by type (HU58); the
+ * chosen questions survive changing the page or the filter.
  */
 @Component({
   selector: 'app-compose-quiz-page',
@@ -63,9 +79,11 @@ const formatCents = (cents: number): string => (cents / 100).toFixed(2).replace(
     GenericCard,
     GenericEmptyState,
     GenericInput,
+    GenericSelect,
     GenericSpinner,
     GenericSubtitle,
     GenericTitle,
+    BankPagerComponent,
     RouterLink,
   ],
   template: `
@@ -77,16 +95,7 @@ const formatCents = (cents: number): string => (cents / 100).toFixed(2).replace(
         </generic-subtitle>
       </header>
 
-      @if (bank.isLoading()) {
-        <generic-spinner label="Buscando tu banco de preguntas..." />
-      } @else if (bank.error()) {
-        <generic-callout tone="red" title="No pudimos traer tu banco">
-          <p>El servicio de desafios teoricos no respondio. Proba de nuevo en unos segundos.</p>
-          <generic-button variant="ghost" size="sm" (click)="bank.reload()">
-            Reintentar
-          </generic-button>
-        </generic-callout>
-      } @else if ((bank.value()?.length ?? 0) === 0 && selected().length === 0) {
+      @if (bankIsEmpty()) {
         <generic-empty-state
           title="Todavia no tenes preguntas en tu banco"
           description="Cargá preguntas en tu banco antes de armar un cuestionario."
@@ -99,24 +108,53 @@ const formatCents = (cents: number): string => (cents / 100).toFixed(2).replace(
         <div class="compose-columns">
           <generic-card padding="md">
             <h3>Banco disponible</h3>
-            @if (availableItems().length === 0) {
-              <p class="hint">Ya agregaste todas tus preguntas al cuestionario.</p>
-            }
-            <ul class="bank-list">
-              @for (item of availableItems(); track item.itemVersionId) {
-                <li class="bank-row">
-                  <div>
-                    <p class="statement">{{ item.statement }}</p>
-                    <generic-badge tone="cyan" appearance="outline" size="sm">
-                      {{ typeLabel(item) }}
-                    </generic-badge>
-                  </div>
-                  <generic-button variant="ghost" size="sm" (click)="addItem(item)">
-                    Agregar
-                  </generic-button>
-                </li>
+            <div class="bank-filter">
+              <generic-select
+                label="Tipo de pregunta"
+                [options]="typeOptions"
+                [value]="selectedTypeValue()"
+                (valueChange)="onTypeChange($event)"
+              />
+            </div>
+            @if (bank.isLoading()) {
+              <generic-spinner label="Buscando tu banco de preguntas..." />
+            } @else if (bank.error()) {
+              <generic-callout tone="red" title="No pudimos traer tu banco">
+                <p>
+                  El servicio de desafios teoricos no respondio. Proba de nuevo en unos segundos.
+                </p>
+                <generic-button variant="ghost" size="sm" (click)="bank.reload()">
+                  Reintentar
+                </generic-button>
+              </generic-callout>
+            } @else {
+              @if (pageItems().length === 0) {
+                <p class="hint">No tenés preguntas de este tipo en tu banco.</p>
+              } @else if (availableItems().length === 0) {
+                <p class="hint">Ya agregaste todas las preguntas de esta página.</p>
               }
-            </ul>
+              <ul class="bank-list">
+                @for (item of availableItems(); track item.itemVersionId) {
+                  <li class="bank-row">
+                    <div>
+                      <p class="statement">{{ item.statement }}</p>
+                      <generic-badge tone="cyan" appearance="outline" size="sm">
+                        {{ typeLabel(item) }}
+                      </generic-badge>
+                    </div>
+                    <generic-button variant="ghost" size="sm" (click)="addItem(item)">
+                      Agregar
+                    </generic-button>
+                  </li>
+                }
+              </ul>
+              <app-bank-pager
+                label="Paginación del banco disponible"
+                [page]="bankPage()"
+                [totalPages]="totalPages()"
+                (pageChange)="goToBankPage($event)"
+              />
+            }
           </generic-card>
 
           <generic-card padding="md">
@@ -217,6 +255,16 @@ const formatCents = (cents: number): string => (cents / 100).toFixed(2).replace(
         margin: 0 0 0.75rem;
       }
 
+      .bank-filter {
+        max-width: 18rem;
+        margin-bottom: 0.75rem;
+      }
+
+      app-bank-pager {
+        display: block;
+        margin-top: 0.75rem;
+      }
+
       .hint {
         color: var(--tpi-text-secondary, #4b5563);
       }
@@ -288,8 +336,43 @@ export class ComposeQuizPageComponent {
    */
   readonly challengeId = input<string>();
 
-  /** The professor's own bank, every type, loaded once for this page. */
-  readonly bank = this.httpService.resource<TheoryItem[]>(() => itemsEndpoint());
+  /** Question type the bank is filtered by, if any. */
+  readonly bankType = signal<TheoryItemType | undefined>(undefined);
+
+  /** Zero-based page of the bank being browsed. */
+  readonly bankPage = signal(0);
+
+  /** One page of the professor's own bank, paginated and filtered on the server. */
+  readonly bank = this.httpService.resource<BankPage<TheoryItemSummary>>(() =>
+    bankPageRequest({ type: this.bankType(), page: this.bankPage(), size: BANK_PAGE_SIZE }),
+  );
+
+  /** Options of the type filter: every type first, then one per type. */
+  readonly typeOptions: GenericSelectOption[] = [
+    { value: ALL_TYPES, label: 'Todos los tipos' },
+    ...THEORY_ITEM_TYPES.map(type => ({ value: type, label: THEORY_ITEM_TYPE_LABELS[type] })),
+  ];
+
+  /** Value shown by the type filter. */
+  readonly selectedTypeValue = computed(() => this.bankType() ?? ALL_TYPES);
+
+  /** Questions of the bank page being browsed. */
+  readonly pageItems = computed(() => (this.bank.hasValue() ? this.bank.value().content : []));
+
+  /** Number of pages of the bank, with the current filter. */
+  readonly totalPages = computed(() => (this.bank.hasValue() ? this.bank.value().totalPages : 0));
+
+  /**
+   * Whether the professor has no question at all to compose with: the whole
+   * bank, without a filter, is empty and nothing was chosen.
+   */
+  readonly bankIsEmpty = computed(
+    () =>
+      this.bank.hasValue() &&
+      this.bank.value().totalElements === 0 &&
+      this.bankType() === undefined &&
+      this.selected().length === 0,
+  );
 
   /** Questions chosen for the content, in their final order. */
   readonly selected = signal<SelectedQuestion[]>([]);
@@ -300,10 +383,10 @@ export class ComposeQuizPageComponent {
   /** The last composition error, or null when there is none to show. */
   readonly submitError = signal<string | null>(null);
 
-  /** Bank questions not chosen yet. */
+  /** Questions of the current bank page not chosen yet. */
   readonly availableItems = computed(() => {
     const chosen = new Set(this.selected().map(selection => selection.item.itemVersionId));
-    return (this.bank.value() ?? []).filter(item => !chosen.has(item.itemVersionId));
+    return this.pageItems().filter(item => !chosen.has(item.itemVersionId));
   });
 
   /** The live sum of the chosen points, in cents to avoid floating-point drift. */
@@ -349,10 +432,27 @@ export class ComposeQuizPageComponent {
   readonly canSave = computed(() => this.disabledReason() === null);
 
   /**
+   * Filters the bank by the type chosen, starting again from its first page.
+   * @param value the selected option value
+   */
+  onTypeChange(value: string): void {
+    this.bankType.set(isTheoryItemType(value) ? value : undefined);
+    this.bankPage.set(0);
+  }
+
+  /**
+   * Browses another page of the bank.
+   * @param page zero-based page number
+   */
+  goToBankPage(page: number): void {
+    this.bankPage.set(page);
+  }
+
+  /**
    * Adds a bank question to the content being composed.
    * @param item the question to add
    */
-  addItem(item: TheoryItem): void {
+  addItem(item: TheoryItemSummary): void {
     this.selected.update(list => [...list, { item, pointsInput: '' }]);
   }
 
@@ -394,7 +494,7 @@ export class ComposeQuizPageComponent {
   }
 
   /** User-facing label of a bank question's type. */
-  typeLabel(item: TheoryItem): string {
+  typeLabel(item: TheoryItemSummary): string {
     return THEORY_ITEM_TYPE_LABELS[item.type] ?? item.type;
   }
 
