@@ -104,8 +104,8 @@ export class CohortFacade {
 
   /**
    * Whether the authenticated professor is allowed to manage the CSV roster
-   * import. Business rule: the operation is restricted to a Professor with
-   * WRITE (mutation) access on at least one associated cohort, or to a Gestor.
+   * import. Business rule: the operation is restricted to a 'PROFESOR' with
+   * mutation access on at least one associated cohort, or to a 'GESTOR'.
    */
   readonly canManageRoster = computed<boolean>(() => {
     if (this.isGestor()) {
@@ -158,12 +158,12 @@ export class CohortFacade {
 
   /**
    * Evaluates if a role or cohort item permits mutation actions (managing, editing).
-   * 'WRITE' and 'GESTOR' are granted mutation permissions; 'READ_ONLY' is strictly query-only.
+   * 'PROFESOR' and 'GESTOR' are granted mutation permissions; 'PROFESOR_LECTURA' is strictly query-only.
    */
   canMutate(roleOrCohort: CohortProfessorRole | CourseCohortItem): boolean {
     const role: CohortProfessorRole =
       typeof roleOrCohort === 'string' ? roleOrCohort : roleOrCohort.professorRole;
-    return role === 'WRITE' || role === 'GESTOR';
+    return role === 'GESTOR' || role === 'PROFESOR';
   }
 
   /**

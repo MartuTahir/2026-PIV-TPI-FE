@@ -269,7 +269,13 @@ export class CohortRosterPageComponent {
   private readonly persistBlob = inject(BLOB_SAVER);
   private readonly router = inject(Router);
 
-  /** Identifier of the cohort taken from the route parameter. */
+  /**
+   * Cohort identifier taken from the route parameter. The cohort layout nests
+   * this page under `:cohortId`, so that is the name `withComponentInputBinding`
+   * resolves; `courseId` is retained as an alias for the former top-level
+   * `:courseId/roster` route shape.
+   */
+  readonly cohortId = input<string>();
   readonly courseId = input<string>();
 
   /** True while the CSV export request is in flight. */
@@ -279,7 +285,7 @@ export class CohortRosterPageComponent {
   readonly exportError = signal('');
 
   constructor() {
-    effect(() => this.facade.setCohortId(this.courseId() ?? ''));
+    effect(() => this.facade.setCohortId(this.cohortId() ?? this.courseId() ?? ''));
   }
 
   readonly students = this.facade.students;

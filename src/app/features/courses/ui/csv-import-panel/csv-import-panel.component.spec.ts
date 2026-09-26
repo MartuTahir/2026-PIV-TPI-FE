@@ -63,6 +63,16 @@ describe('CsvImportPanelComponent', () => {
     expect(component.selectionError()).toContain('5 MB');
   });
 
+  it('accepts a file exactly at the maximum size', () => {
+    const file = new File([new Uint8Array(CSV_MAX_SIZE_BYTES)], 'padron.csv', {
+      type: 'text/csv',
+    });
+    component.onFilesSelected([file]);
+
+    expect(component.selectedFile()).toBe(file);
+    expect(component.selectionError()).toBe('');
+  });
+
   it('clears the staged selection', () => {
     component.onFilesSelected([csvFile()]);
     component.clearSelection();

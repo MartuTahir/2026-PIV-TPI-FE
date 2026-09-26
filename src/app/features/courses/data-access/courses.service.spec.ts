@@ -1,9 +1,11 @@
-import { TestBed } from '@angular/core/testing';
 import { HttpResourceRef } from '@angular/common/http';
-import { Observable, of } from 'rxjs';
+import { TestBed } from '@angular/core/testing';
+import { Observable, of, throwError } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { CourseBaseResponse, InstitutionResponse } from './course-base.models';
+import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
+import { CourseCohortPageResponse } from './course-cohort.models';
 import { CoursesService } from './courses.service';
 
 class HttpGenericServiceStub {
@@ -18,6 +20,8 @@ class HttpGenericServiceStub {
   postOptions: RequestOptions | undefined;
   resourceEndpoint = '';
 
+  getResponses = new Map<string, Observable<unknown>>();
+
   resource<T>(urlOrRequestFn: () => string | undefined): HttpResourceRef<T | undefined> {
     const res = urlOrRequestFn();
     this.resourceEndpoint = typeof res === 'string' ? res : '';
@@ -27,6 +31,10 @@ class HttpGenericServiceStub {
   get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.getEndpoint = endpoint;
     this.getOptions = options;
+
+    if (this.getResponses.has(endpoint)) {
+      return this.getResponses.get(endpoint) as Observable<T>;
+    }
     return this.getResponse as Observable<T>;
   }
 
@@ -158,5 +166,97 @@ describe('CoursesService', () => {
     });
 
     expect(httpService.getEndpoint).toBe('');
+  });
+
+  it('queries cohort detail by ID directly when available', () => {
+    const mockDetail: CourseCohortDetail = {
+      id: 'cohort-99',
+      courseBaseId: 'base-1',
+      courseBaseName: 'Algoritmos',
+      status: 'ACTIVE',
+      startDate: '2026-03-01',
+      endDate: '2026-07-01',
+      professorRole: 'PROFESOR',
+    };
+    httpService.getResponses.set('/course/course-cohorts/cohort-99', of(mockDetail));
+
+    let result: CourseCohortDetail | undefined;
+    service.getCohortById('cohort-99').subscribe(c => (result = c));
+
+    expect(result).toEqual(mockDetail);
+  });
+
+  it('falls back to /course-cohorts/me when getCohortById returns 404', () => {
+    httpService.getResponses.set(
+      '/course/course-cohorts/cohort-fallback',
+      throwError(() => new Error('404 Not Found')),
+    );
+
+    const mockPage: CourseCohortPageResponse = {
+      content: [
+        {
+          id: 'cohort-fallback',
+          courseBaseName: 'Sistemas Operativos',
+          status: 'ACTIVE',
+          startDate: '2026-08-01',
+          endDate: '2026-11-30',
+          professorRole: 'PROFESOR',
+          invitationCode: 'SO-2026',
+        },
+      ],
+      page: 0,
+      size: 100,
+      totalElements: 1,
+      totalPages: 1,
+    };
+    httpService.getResponses.set('/course/course-cohorts/me?size=100', of(mockPage));
+
+    let result: CourseCohortDetail | undefined;
+    service.getCohortById('cohort-fallback').subscribe(c => (result = c));
+
+    expect(result?.id).toBe('cohort-fallback');
+    expect(result?.courseBaseName).toBe('Sistemas Operativos');
+    expect(result?.professorRole).toBe('PROFESOR');
+  });
+
+  it('queries membership directly by cohort ID when available', () => {
+    const mockMembership: CohortMembershipResponse = {
+      courseCohortId: 'cohort-99',
+      role: 'PROFESOR',
+      canRead: true,
+      canWrite: true,
+    };
+    httpService.getResponses.set('/course/course-cohorts/cohort-99/membership', of(mockMembership));
+
+    let result: CohortMembershipResponse | undefined;
+    service.getMembership('cohort-99').subscribe(m => (result = m));
+
+    expect(result).toEqual(mockMembership);
+  });
+
+  it('falls back to deriving membership from cohort data when /membership is not exposed', () => {
+    httpService.getResponses.set(
+      '/course/course-cohorts/cohort-derivation/membership',
+      throwError(() => new Error('404 Not Found')),
+    );
+
+    const mockDetail: CourseCohortDetail = {
+      id: 'cohort-derivation',
+      courseBaseId: 'base-2',
+      courseBaseName: 'Bases de Datos',
+      status: 'ACTIVE',
+      startDate: '2026-03-01',
+      endDate: '2026-07-01',
+      professorRole: 'PROFESOR_LECTURA',
+    };
+    httpService.getResponses.set('/course/course-cohorts/cohort-derivation', of(mockDetail));
+
+    let result: CohortMembershipResponse | undefined;
+    service.getMembership('cohort-derivation').subscribe(m => (result = m));
+
+    expect(result?.courseCohortId).toBe('cohort-derivation');
+    expect(result?.role).toBe('PROFESOR_LECTURA');
+    expect(result?.canRead).toBe(true);
+    expect(result?.canWrite).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import {
   HttpClient,
+  HttpContext,
   HttpHeaders,
   HttpParams,
   httpResource,
@@ -19,6 +20,8 @@ export interface RequestOptions {
   params?:
     HttpParams | Record<string, string | number | boolean | readonly (string | number | boolean)[]>;
   withCredentials?: boolean;
+  /** Per-request metadata (e.g. `SKIP_CASE_CONVERSION`) read by functional interceptors. */
+  context?: HttpContext;
 }
 
 /**

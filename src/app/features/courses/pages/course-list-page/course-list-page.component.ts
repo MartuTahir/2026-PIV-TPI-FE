@@ -343,7 +343,7 @@ export class CourseListPageComponent {
     this.facade.setTab(tabId as CohortStatus | 'ALL');
   }
 
-  /** Navigates to the CSV roster import page (WRITE professor or Gestor only). */
+  /** Navigates to the CSV roster import page (PROFESOR with write access or GESTOR only). */
   goToImport(): void {
     if (!this.canManageRoster()) {
       return;

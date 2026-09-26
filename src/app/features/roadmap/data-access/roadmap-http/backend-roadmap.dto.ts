@@ -98,6 +98,19 @@ export interface BackendStudentProgress {
 }
 
 /**
+ * Response of `GET /courses/{courseId}/nodes/{nodeId}` (`NodeDetailDto`, HU-05). A `LOCKED` node
+ * only carries `id` and `status`: the backend drops the rest (`@JsonInclude(NON_NULL)`).
+ */
+export interface BackendNodeDetail {
+  id: string;
+  status: 'UNLOCKED' | 'LOCKED';
+  title?: string;
+  type?: BackendNodeType;
+  mandatory?: boolean;
+  readByMe?: boolean;
+}
+
+/**
  * Response of `POST /nodes/{nodeId}/read`. `studentId` is the authenticated principal
  * (Gateway header), not whatever the caller passed — the endpoint ignores request identity.
  */

@@ -52,7 +52,7 @@ class CoursesServiceStub {
         status: 'ACTIVE',
         startDate: '2026-03-01',
         endDate: '2026-07-15',
-        professorRole: 'WRITE',
+        professorRole: 'PROFESOR',
         invitationCode: 'PROG-4-2026',
       },
       {
@@ -61,7 +61,7 @@ class CoursesServiceStub {
         status: 'DRAFT',
         startDate: '2026-08-01',
         endDate: '2026-12-15',
-        professorRole: 'READ_ONLY',
+        professorRole: 'PROFESOR_LECTURA',
       },
     ],
     page: 0,
@@ -179,7 +179,7 @@ describe('CourseListPageComponent', () => {
             status: 'ACTIVE',
             startDate: '2026-03-01',
             endDate: '2026-07-15',
-            professorRole: 'WRITE',
+            professorRole: 'PROFESOR',
           },
         ],
         page: 0,
@@ -302,7 +302,7 @@ describe('CourseListPageComponent', () => {
         status: 'ACTIVE',
         startDate: '2026-03-01',
         endDate: '2026-07-15',
-        professorRole: 'WRITE',
+        professorRole: 'PROFESOR',
       };
 
       component.onViewCohort(mockCohort);
@@ -346,7 +346,7 @@ describe('CourseListPageComponent', () => {
             status: 'ACTIVE',
             startDate: '2026-03-01',
             endDate: '2026-07-15',
-            professorRole: 'WRITE',
+            professorRole: 'PROFESOR',
           },
         ],
         page: 0,
@@ -371,7 +371,7 @@ describe('CourseListPageComponent', () => {
       expect(navigatedUrl).toEqual(['/courses/import']);
     });
 
-    it('hides the import button and blocks goToImport for a READ_ONLY professor', () => {
+    it('hides the import button and blocks goToImport for a read-only professor', () => {
       authService.currentUser.set({
         id: 'user-readonly',
         email: 'prof@utn.edu.ar',
@@ -387,7 +387,7 @@ describe('CourseListPageComponent', () => {
             status: 'ACTIVE',
             startDate: '2026-03-01',
             endDate: '2026-07-15',
-            professorRole: 'READ_ONLY',
+            professorRole: 'PROFESOR_LECTURA',
           },
         ],
         page: 0,
@@ -507,7 +507,7 @@ describe('CourseListPageComponent', () => {
         status: 'ACTIVE',
         startDate: '2026-03-01',
         endDate: '2026-07-15',
-        professorRole: 'WRITE',
+        professorRole: 'PROFESOR',
       };
 
       card.triggerEventHandler('viewCohort', mockCohort);
@@ -526,7 +526,7 @@ describe('CourseListPageComponent', () => {
             status: 'ACTIVE',
             startDate: '2026-03-01',
             endDate: '2026-07-15',
-            professorRole: 'WRITE',
+            professorRole: 'PROFESOR',
           },
         ],
         page: 0,
