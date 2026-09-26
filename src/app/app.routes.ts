@@ -5,7 +5,8 @@ import { MainLayoutComponent } from './core/layout/main-layout/main-layout.compo
 /**
  * Root application routes.
  *
- * Public routes (no auth required): login, register, verify-email.
+ * Public routes (no auth required): login, registration, activation and
+ * account-pending pages.
  * Protected routes (auth required): rendered under `MainLayoutComponent`
  * (navbar + router-outlet) and lazy-loaded per feature.
  */
@@ -24,17 +25,41 @@ export const routes: Routes = [
       ),
   },
   {
-    path: 'register',
+    path: 'registro',
     loadComponent: () =>
       import('./features/auth/pages/register-page/register-page.component').then(
         m => m.RegisterPageComponent,
       ),
   },
   {
-    path: 'verify-email',
+    path: 'registro/confirmacion',
     loadComponent: () =>
-      import('./features/auth/pages/verify-email-page/verify-email-page.component').then(
-        m => m.VerifyEmailPageComponent,
+      import('./features/auth/pages/register-confirmation-page/register-confirmation-page.component').then(
+        m => m.RegisterConfirmationPageComponent,
+      ),
+  },
+  {
+    path: 'activar',
+    loadComponent: () =>
+      import('./features/auth/pages/activate-page/activate-page.component').then(
+        m => m.ActivatePageComponent,
+      ),
+  },
+  {
+    // English alias for the link the backend sends: {FRONT_URL}/activate?token=...
+    // Same component as `activar` on purpose, not a redirect: the token is
+    // single-use and must not be dropped during navigation.
+    path: 'activate',
+    loadComponent: () =>
+      import('./features/auth/pages/activate-page/activate-page.component').then(
+        m => m.ActivatePageComponent,
+      ),
+  },
+  {
+    path: 'reenviar-activacion',
+    loadComponent: () =>
+      import('./features/auth/pages/resend-activation-page/resend-activation-page.component').then(
+        m => m.ResendActivationPageComponent,
       ),
   },
   {
