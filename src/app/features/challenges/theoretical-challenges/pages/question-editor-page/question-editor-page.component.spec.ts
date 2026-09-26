@@ -614,8 +614,39 @@ describe('QuestionEditorPageComponent', () => {
         statement: 'Select JVM languages',
         itemType: 'MULTIPLE_CHOICE',
         type: 'MULTIPLE_CHOICE',
-        payload: { options: ['Kotlin', 'Java', 'Python'] },
-        criterion: { weights: [50, 50, 0] },
+        payload: { options: ['Kotlin', 'Java', 'Python'], multipleAnswers: true },
+        criterion: { correctIndex: 0, weights: [50, 50, 0] },
+      });
+    });
+
+    it('toggles multiple correct options with automatic equal weights and multipleAnswers: true (HU70 #3473)', () => {
+      const page = render();
+      typeInto(query('generic-textarea textarea'), 'Which are frontend frameworks?');
+      page.toggleMultipleAnswers(true);
+      fixture.detectChanges();
+
+      typeByPlaceholder('Texto de la opción 1', 'Angular');
+      typeByPlaceholder('Texto de la opción 2', 'React');
+      clickButton('+ Agregar Opción');
+      typeByPlaceholder('Texto de la opción 3', 'Spring Boot');
+
+      // Click "Marcar correcta" on option 2 (React) as well
+      page.toggleMcCorrectOption(1);
+      fixture.detectChanges();
+
+      expect(page.mcMultipleAnswers()).toBe(true);
+      expect(page.mcWeights()).toEqual([50, 50, 0]);
+      expect(page.mcPositiveWeightsSum()).toBe(100);
+
+      submitForm();
+
+      expect(createItem).toHaveBeenCalledTimes(1);
+      expect(sentRequest(createItem)).toEqual({
+        statement: 'Which are frontend frameworks?',
+        itemType: 'MULTIPLE_CHOICE',
+        type: 'MULTIPLE_CHOICE',
+        payload: { options: ['Angular', 'React', 'Spring Boot'], multipleAnswers: true },
+        criterion: { correctIndex: 0, weights: [50, 50, 0] },
       });
     });
 
@@ -635,7 +666,7 @@ describe('QuestionEditorPageComponent', () => {
       submitForm();
 
       expect(createItem).toHaveBeenCalledTimes(1);
-      expect(sentRequest(createItem).criterion).toEqual({ weights: [100, -25] });
+      expect(sentRequest(createItem).criterion).toEqual({ correctIndex: 0, weights: [100, -25] });
     });
 
     it('blocks submission and shows an error when positive weights do not sum to 100%', () => {

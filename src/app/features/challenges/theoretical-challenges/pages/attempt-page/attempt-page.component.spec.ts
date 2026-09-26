@@ -152,4 +152,27 @@ describe('AttemptPageComponent', () => {
     ]);
     expect(page.saveState()).toBe('saved');
   });
+
+  it('loads mock questions with multipleAnswers and submits in dev mode (HU70 #3473)', () => {
+    const fixture = TestBed.createComponent(AttemptPageComponent);
+    fixture.componentRef.setInput('attemptId', 'dev');
+    fixture.detectChanges();
+    TestBed.tick();
+    const page = fixture.componentInstance;
+
+    expect(page.view()?.contenidoId).toBe('dev-content');
+    expect(page.view()?.questions[0].payload).toEqual({
+      options: ['Java', 'TypeScript', 'Python', 'Go'],
+      multipleAnswers: true,
+    });
+    expect(service.view).not.toHaveBeenCalled();
+
+    page.answer(101, { selectedIndexes: [0, 1] });
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+    expect(page.saveState()).toBe('saved');
+
+    page.submit();
+    expect(page.submitted()).toBe(true);
+    expect(page.result()?.grade).toBe(100);
+  });
 });
