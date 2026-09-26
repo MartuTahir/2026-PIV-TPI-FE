@@ -33,9 +33,9 @@ class HttpGenericServiceStub {
         this.reloadCalled = true;
         return true;
       },
-      destroy: () => {},
-      set: () => {},
-      update: () => {},
+      destroy: () => void 0,
+      set: () => void 0,
+      update: () => void 0,
     } as unknown as HttpResourceRef<T | undefined>;
   }
 
@@ -59,10 +59,7 @@ describe('NotificationTriggerService', () => {
   beforeEach(() => {
     httpStub = new HttpGenericServiceStub();
     TestBed.configureTestingModule({
-      providers: [
-        NotificationTriggerService,
-        { provide: HttpGenericService, useValue: httpStub },
-      ],
+      providers: [NotificationTriggerService, { provide: HttpGenericService, useValue: httpStub }],
     });
     service = TestBed.inject(NotificationTriggerService);
   });

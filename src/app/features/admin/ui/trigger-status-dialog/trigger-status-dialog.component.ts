@@ -39,18 +39,16 @@ interface StatusForm {
   standalone: true,
   imports: [ReactiveFormsModule, GenericButton, GenericBadge, GenericCallout],
   template: `
-    <div
-      class="modal-backdrop"
-      (click)="onCancel()"
-      aria-hidden="true"
-    ></div>
+    <div class="modal-backdrop" (click)="onCancel()" aria-hidden="true"></div>
     <div
       #dialogElement
       class="modal-dialog"
       role="dialog"
       aria-modal="true"
       aria-labelledby="status-dialog-title"
-      [attr.aria-describedby]="isBlockedBySystem() ? 'system-blocked-callout' : 'trigger-summary-info'"
+      [attr.aria-describedby]="
+        isBlockedBySystem() ? 'system-blocked-callout' : 'trigger-summary-info'
+      "
     >
       <header class="modal-header">
         <h2 id="status-dialog-title" class="modal-title">
@@ -68,7 +66,12 @@ interface StatusForm {
       </header>
 
       <div class="modal-body">
-        <div id="trigger-summary-info" class="trigger-summary" role="region" aria-label="Datos del disparador seleccionado">
+        <div
+          id="trigger-summary-info"
+          class="trigger-summary"
+          role="region"
+          aria-label="Datos del disparador seleccionado"
+        >
           <p class="summary-label">Disparador:</p>
           <p class="summary-title">{{ trigger().triggerName }}</p>
           <code class="summary-id">{{ trigger().triggerId }}</code>
@@ -98,9 +101,16 @@ interface StatusForm {
         </div>
 
         @if (isBlockedBySystem()) {
-          <div id="system-blocked-callout" class="warning-callout" role="alert" aria-live="assertive">
+          <div
+            id="system-blocked-callout"
+            class="warning-callout"
+            role="alert"
+            aria-live="assertive"
+          >
             <generic-callout tone="red" title="Operación no permitida">
-              <p>Este disparador es obligatorio por política del sistema y no puede desactivarse.</p>
+              <p>
+                Este disparador es obligatorio por política del sistema y no puede desactivarse.
+              </p>
             </generic-callout>
           </div>
         }
@@ -145,7 +155,7 @@ interface StatusForm {
           Cancelar
         </generic-button>
         <generic-button
-          [variant]="isDeactivating() ? 'secondary' : 'primary'"
+          [variant]="isDeactivating() ? 'magenta' : 'cyan'"
           size="md"
           type="submit"
           form="status-form"
@@ -153,7 +163,9 @@ interface StatusForm {
           [attr.aria-label]="
             isBlockedBySystem()
               ? 'Acción deshabilitada: disparador obligatorio del sistema'
-              : (isDeactivating() ? 'Confirmar desactivación del disparador' : 'Confirmar activación del disparador')
+              : isDeactivating()
+                ? 'Confirmar desactivación del disparador'
+                : 'Confirmar activación del disparador'
           "
         >
           @if (isSubmitting()) {
@@ -396,10 +408,7 @@ export class TriggerStatusDialogComponent implements AfterViewInit {
   });
 
   readonly form: FormGroup<StatusForm> = this.fb.group({
-    modificationReason: [
-      '',
-      [Validators.required, Validators.pattern(NON_WHITESPACE_REGEX)],
-    ],
+    modificationReason: ['', [Validators.required, Validators.pattern(NON_WHITESPACE_REGEX)]],
   });
 
   ngAfterViewInit(): void {
@@ -419,7 +428,7 @@ export class TriggerStatusDialogComponent implements AfterViewInit {
    * Closes dialog when Escape key is pressed (A11Y-04).
    */
   @HostListener('document:keydown.escape', ['$event'])
-  onEscape(event: KeyboardEvent): void {
+  onEscape(event: Event): void {
     if (!this.isSubmitting()) {
       event.preventDefault();
       event.stopPropagation();
@@ -442,7 +451,7 @@ export class TriggerStatusDialogComponent implements AfterViewInit {
     }
 
     const focusables = dialog.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
     );
 
     if (focusables.length === 0) {

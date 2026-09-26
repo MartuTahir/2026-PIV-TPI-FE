@@ -141,7 +141,7 @@ describe('TriggerStatusDialogComponent', () => {
     });
 
     it('associates textarea with aria-required and aria-invalid upon error', () => {
-      const textarea = compiled.querySelector('#statusModificationReason') as HTMLTextAreaElement;
+      const textarea = compiled.querySelector<HTMLTextAreaElement>('#statusModificationReason')!;
       expect(textarea.getAttribute('aria-required')).toBe('true');
 
       // Touch and make invalid

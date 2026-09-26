@@ -42,7 +42,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
         </div>
         <div class="header-actions">
           <generic-button
-            variant="primary"
+            variant="cyan"
             size="md"
             (click)="onCreateTrigger()"
             aria-label="Crear nuevo disparador de notificación"
@@ -61,7 +61,12 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
       }
 
       @if (triggersResource.isLoading()) {
-        <div class="state-container loading-state" role="status" aria-live="polite" aria-label="Cargando catálogo de disparadores...">
+        <div
+          class="state-container loading-state"
+          role="status"
+          aria-live="polite"
+          aria-label="Cargando catálogo de disparadores..."
+        >
           <generic-spinner label="Cargando catálogo de disparadores..." />
         </div>
       } @else if (triggersResource.error()) {
@@ -88,7 +93,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
           >
             <div class="empty-actions">
               <generic-button
-                variant="primary"
+                variant="cyan"
                 size="md"
                 (click)="onCreateTrigger()"
                 aria-label="Crear el primer disparador del sistema"
@@ -121,12 +126,18 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
                 <tr class="table-row" role="row">
                   <td class="trigger-info-cell">
                     <span class="trigger-name">{{ trigger.triggerName }}</span>
-                    <code class="trigger-id" [attr.aria-label]="'Identificador técnico: ' + trigger.triggerId">
+                    <code
+                      class="trigger-id"
+                      [attr.aria-label]="'Identificador técnico: ' + trigger.triggerId"
+                    >
                       {{ trigger.triggerId }}
                     </code>
                   </td>
                   <td class="template-cell">
-                    <code class="template-id" [attr.aria-label]="'Identificador de plantilla: ' + trigger.templateId">
+                    <code
+                      class="template-id"
+                      [attr.aria-label]="'Identificador de plantilla: ' + trigger.templateId"
+                    >
                       {{ trigger.templateId }}
                     </code>
                   </td>
@@ -171,7 +182,9 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
                           (click)="onOpenStatusDialog(trigger)"
                           [attr.aria-label]="
                             trigger.systemRequired
-                              ? 'Disparador obligatorio del sistema ' + trigger.triggerName + '; no puede pausarse'
+                              ? 'Disparador obligatorio del sistema ' +
+                                trigger.triggerName +
+                                '; no puede pausarse'
                               : 'Pausar disparador ' + trigger.triggerName
                           "
                           [attr.aria-disabled]="trigger.systemRequired ? 'true' : 'false'"
@@ -185,7 +198,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
                         </generic-button>
                       } @else {
                         <generic-button
-                          variant="secondary"
+                          variant="cyan"
                           size="sm"
                           (click)="onOpenStatusDialog(trigger)"
                           [attr.aria-label]="'Activar disparador ' + trigger.triggerName"
@@ -195,7 +208,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
                         </generic-button>
                       }
                       <generic-button
-                        variant="secondary"
+                        variant="ghost"
                         size="sm"
                         (click)="onEditTrigger(trigger.triggerId)"
                         [attr.aria-label]="'Editar disparador ' + trigger.triggerName"
@@ -405,7 +418,11 @@ export class TriggerCatalogPageComponent {
 
   /** Whether the catalog is loaded but has 0 items */
   readonly isEmpty = computed<boolean>(() => {
-    return !this.triggersResource.isLoading() && !this.triggersResource.error() && this.triggers().length === 0;
+    return (
+      !this.triggersResource.isLoading() &&
+      !this.triggersResource.error() &&
+      this.triggers().length === 0
+    );
   });
 
   /** Active management modal state: 'create' | 'edit' | null */
@@ -493,15 +510,17 @@ export class TriggerCatalogPageComponent {
           this.triggerService.reload();
           this.restoreActiveElement();
         },
-        error: err => {
+        error: (err: unknown) => {
           this.statusDialogTrigger.set(null);
-          const serverCode = err?.error?.code;
+          const errorPayload = err as
+            { error?: { code?: string; message?: string }; message?: string } | undefined;
+          const serverCode = errorPayload?.error?.code;
           const msg =
             serverCode === 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED'
               ? 'El disparador es obligatorio para el sistema y no puede ser desactivado.'
-              : err?.error?.message ??
-                err?.message ??
-                'Ocurrió un error al cambiar el estado del disparador.';
+              : (errorPayload?.error?.message ??
+                errorPayload?.message ??
+                'Ocurrió un error al cambiar el estado del disparador.');
           this.operationError.set(msg);
           this.triggerService.reload();
           this.restoreActiveElement();

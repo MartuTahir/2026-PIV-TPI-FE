@@ -52,4 +52,3 @@ export interface UpdateNotificationTriggerRequest {
   channel?: NotificationChannel;
   modificationReason: string;
 }
-

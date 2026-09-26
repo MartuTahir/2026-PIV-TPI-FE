@@ -1,9 +1,12 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 
-import { NotificationTrigger } from '../../data-access/notification-trigger.models';
+import {
+  NotificationTrigger,
+  UpdateNotificationTriggerRequest,
+} from '../../data-access/notification-trigger.models';
 import { NotificationTriggerService } from '../../data-access/notification-trigger.service';
 import { TriggerCatalogPageComponent } from './trigger-catalog-page.component';
 
@@ -40,21 +43,44 @@ class NotificationTriggerServiceStub {
       this.reloadCalled = true;
       return true;
     },
-    destroy: () => {},
-    set: () => {},
-    update: () => {},
+    destroy: () => void 0,
+    set: () => void 0,
+    update: () => void 0,
   } as unknown as HttpResourceRef<NotificationTrigger[] | undefined>;
 
   reload(): void {
     this.reloadCalled = true;
   }
 
-  createTrigger() {
+  updateCalledWithId = '';
+  updatePayload: UpdateNotificationTriggerRequest | undefined;
+  shouldFail = false;
+  failureCode?: string;
+
+  createTrigger(_payload: unknown): Observable<NotificationTrigger> {
     return of({} as NotificationTrigger);
   }
 
-  updateTrigger() {
-    return of({} as NotificationTrigger);
+  updateTrigger(
+    triggerId: string,
+    payload: UpdateNotificationTriggerRequest,
+  ): Observable<NotificationTrigger> {
+    this.updateCalledWithId = triggerId;
+    this.updatePayload = payload;
+    if (this.shouldFail) {
+      return throwError(() => ({
+        error: { code: this.failureCode },
+        status: 400,
+      }));
+    }
+    return of({
+      triggerId,
+      triggerName: payload.triggerName ?? '',
+      templateId: payload.templateId ?? '',
+      status: payload.status ?? 'INACTIVO',
+      channel: payload.channel ?? 'IN_APP',
+      systemRequired: false,
+    });
   }
 }
 
@@ -69,9 +95,7 @@ describe('TriggerCatalogPageComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [TriggerCatalogPageComponent],
-      providers: [
-        { provide: NotificationTriggerService, useValue: serviceStub },
-      ],
+      providers: [{ provide: NotificationTriggerService, useValue: serviceStub }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TriggerCatalogPageComponent);
@@ -168,8 +192,11 @@ describe('TriggerCatalogPageComponent', () => {
       ]);
       fixture.detectChanges();
 
-      const pauseButton = compiled.querySelector('.btn-quick-status') as HTMLButtonElement;
-      expect(pauseButton.disabled).toBe(true);
+      const pauseButton = compiled.querySelector<HTMLElement>('.actions-group generic-button');
+      const innerButton = pauseButton?.querySelector<HTMLButtonElement>('button');
+      const isDisabled =
+        Boolean(pauseButton?.hasAttribute('disabled')) || Boolean(innerButton?.disabled);
+      expect(isDisabled).toBe(true);
     });
 
     it('opens status dialog when onOpenStatusDialog is invoked', () => {
@@ -190,20 +217,12 @@ describe('TriggerCatalogPageComponent', () => {
 
     it('updates status and reloads catalog when onConfirmStatusChange succeeds', () => {
       const trigger = serviceStub.triggersSignal()![0]; // ACTIVO
-      let updateCalledWithId = '';
-      let updatePayload: any = null;
-
-      spyOn(serviceStub, 'updateTrigger').and.callFake((id, payload) => {
-        updateCalledWithId = id;
-        updatePayload = payload;
-        return of({ ...trigger, status: 'INACTIVO' });
-      });
 
       component.onOpenStatusDialog(trigger);
       component.onConfirmStatusChange('Pausa temporal de mantenimiento');
 
-      expect(updateCalledWithId).toBe('CURSO_NUEVO');
-      expect(updatePayload).toEqual({
+      expect(serviceStub.updateCalledWithId).toBe('CURSO_NUEVO');
+      expect(serviceStub.updatePayload).toEqual({
         status: 'INACTIVO',
         modificationReason: 'Pausa temporal de mantenimiento',
       });
@@ -213,20 +232,14 @@ describe('TriggerCatalogPageComponent', () => {
 
     it('sets operationError banner when status update fails with SYSTEM_TRIGGER_CANNOT_BE_DISABLED', () => {
       const trigger = serviceStub.triggersSignal()![0];
-      const { throwError } = require('rxjs');
-
-      spyOn(serviceStub, 'updateTrigger').and.returnValue(
-        throwError(() => ({
-          error: { code: 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED' },
-          status: 400,
-        }))
-      );
+      serviceStub.shouldFail = true;
+      serviceStub.failureCode = 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED';
 
       component.onOpenStatusDialog(trigger);
       component.onConfirmStatusChange('Intento desactivar');
 
       expect(component.operationError()).toBe(
-        'El disparador es obligatorio para el sistema y no puede ser desactivado.'
+        'El disparador es obligatorio para el sistema y no puede ser desactivado.',
       );
       expect(component.statusDialogTrigger()).toBeNull();
       expect(serviceStub.reloadCalled).toBe(true);
@@ -234,7 +247,7 @@ describe('TriggerCatalogPageComponent', () => {
   });
 
   describe('T19 Accessibility & Focus Restoration', () => {
-    it('restores focus to previously active element when closing modal', (done) => {
+    it('restores focus to previously active element when closing modal', async () => {
       const button = document.createElement('button');
       document.body.appendChild(button);
       button.focus();
@@ -246,14 +259,12 @@ describe('TriggerCatalogPageComponent', () => {
       component.onCloseModal();
       expect(component.activeModal()).toBeNull();
 
-      setTimeout(() => {
-        expect(document.activeElement).toBe(button);
-        document.body.removeChild(button);
-        done();
-      }, 50);
+      await new Promise(r => setTimeout(r, 50));
+      expect(document.activeElement).toBe(button);
+      document.body.removeChild(button);
     });
 
-    it('restores focus to previously active element when closing status dialog', (done) => {
+    it('restores focus to previously active element when closing status dialog', async () => {
       const button = document.createElement('button');
       document.body.appendChild(button);
       button.focus();
@@ -266,11 +277,9 @@ describe('TriggerCatalogPageComponent', () => {
       component.onCloseStatusDialog();
       expect(component.statusDialogTrigger()).toBeNull();
 
-      setTimeout(() => {
-        expect(document.activeElement).toBe(button);
-        document.body.removeChild(button);
-        done();
-      }, 50);
+      await new Promise(r => setTimeout(r, 50));
+      expect(document.activeElement).toBe(button);
+      document.body.removeChild(button);
     });
 
     it('provides accessible names on action buttons referencing trigger context', () => {
@@ -292,7 +301,7 @@ describe('TriggerCatalogPageComponent', () => {
 
       const protectedBadge = secondRow.querySelector('.type-cell generic-badge');
       expect(protectedBadge?.getAttribute('aria-label')).toContain(
-        'Disparador obligatorio del sistema: no puede desactivarse'
+        'Disparador obligatorio del sistema: no puede desactivarse',
       );
     });
   });

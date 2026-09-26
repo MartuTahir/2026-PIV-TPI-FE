@@ -15,12 +15,13 @@ class NotificationTriggerServiceStub {
   updatePayload: UpdateNotificationTriggerRequest | null = null;
   shouldFail = false;
   failureMessage = 'El identificador de disparador ya existe.';
+  failureCode?: string;
 
   createTrigger(payload: CreateNotificationTriggerRequest): Observable<NotificationTrigger> {
     this.createPayload = payload;
     if (this.shouldFail) {
       return throwError(() => ({
-        error: { message: this.failureMessage },
+        error: { code: this.failureCode, message: this.failureMessage },
         status: 409,
       }));
     }
@@ -38,7 +39,7 @@ class NotificationTriggerServiceStub {
     this.updatePayload = payload;
     if (this.shouldFail) {
       return throwError(() => ({
-        error: { message: this.failureMessage },
+        error: { code: this.failureCode, message: this.failureMessage },
         status: 400,
       }));
     }
@@ -64,9 +65,7 @@ describe('TriggerFormModalComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [TriggerFormModalComponent],
-      providers: [
-        { provide: NotificationTriggerService, useValue: serviceStub },
-      ],
+      providers: [{ provide: NotificationTriggerService, useValue: serviceStub }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TriggerFormModalComponent);
@@ -251,14 +250,8 @@ describe('TriggerFormModalComponent', () => {
 
     it('translates backend error code SYSTEM_TRIGGER_CANNOT_BE_DISABLED and resets status to ACTIVO', () => {
       serviceStub.shouldFail = true;
-      serviceStub.failureMessage = 'Backend error';
-      // Simulate backend response with code
-      spyOn(serviceStub, 'updateTrigger').and.returnValue(
-        throwError(() => ({
-          error: { code: 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED', message: 'Trigger cannot be disabled' },
-          status: 400,
-        }))
-      );
+      serviceStub.failureCode = 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED';
+      serviceStub.failureMessage = 'Trigger cannot be disabled';
 
       fixture.componentRef.setInput('trigger', {
         ...existingTrigger,
@@ -269,7 +262,9 @@ describe('TriggerFormModalComponent', () => {
       component.form.controls.modificationReason.setValue('Motivo auditoría');
       component.onSubmit();
 
-      expect(component.errorMessage()).toContain('El disparador es obligatorio para el sistema y no puede ser desactivado.');
+      expect(component.errorMessage()).toContain(
+        'El disparador es obligatorio para el sistema y no puede ser desactivado.',
+      );
       expect(component.form.controls.status.value).toBe('ACTIVO');
     });
   });
@@ -295,11 +290,13 @@ describe('TriggerFormModalComponent', () => {
       expect(compiled.querySelector('#templateId')?.getAttribute('aria-required')).toBe('true');
       expect(compiled.querySelector('#status')?.getAttribute('aria-required')).toBe('true');
       expect(compiled.querySelector('#channel')?.getAttribute('aria-required')).toBe('true');
-      expect(compiled.querySelector('#modificationReason')?.getAttribute('aria-required')).toBe('true');
+      expect(compiled.querySelector('#modificationReason')?.getAttribute('aria-required')).toBe(
+        'true',
+      );
     });
 
     it('associates invalid field with aria-invalid="true" and aria-describedby error message', () => {
-      const input = compiled.querySelector('#triggerName') as HTMLInputElement;
+      const input = compiled.querySelector<HTMLInputElement>('#triggerName')!;
       component.form.controls.triggerName.markAsTouched();
       component.form.controls.triggerName.setValue('');
       fixture.detectChanges();

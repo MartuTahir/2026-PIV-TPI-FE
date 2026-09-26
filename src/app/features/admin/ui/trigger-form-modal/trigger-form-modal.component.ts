@@ -55,11 +55,7 @@ interface TriggerForm {
   standalone: true,
   imports: [ReactiveFormsModule, GenericButton, GenericCallout],
   template: `
-    <div
-      class="modal-backdrop"
-      (click)="onCancel()"
-      aria-hidden="true"
-    ></div>
+    <div class="modal-backdrop" (click)="onCancel()" aria-hidden="true"></div>
     <div
       #modalDialog
       class="modal-dialog"
@@ -112,7 +108,9 @@ interface TriggerForm {
               [attr.aria-describedby]="
                 isFieldInvalid('triggerId')
                   ? 'triggerId-error'
-                  : (mode() === 'edit' ? 'triggerId-help' : null)
+                  : mode() === 'edit'
+                    ? 'triggerId-help'
+                    : null
               "
             />
             @if (isFieldInvalid('triggerId')) {
@@ -125,7 +123,9 @@ interface TriggerForm {
               </span>
             }
             @if (mode() === 'edit') {
-              <span id="triggerId-help" class="help-text">El identificador no puede modificarse una vez creado.</span>
+              <span id="triggerId-help" class="help-text">
+                El identificador no puede modificarse una vez creado.
+              </span>
             }
           </div>
 
@@ -157,11 +157,19 @@ interface TriggerForm {
           <!-- Template ID -->
           <div class="form-field">
             <label for="templateId" class="field-label">
-              {{ mode() === 'edit' ? 'Reasignar Plantilla (Template ID)' : 'Plantilla Asignada (Template ID)' }}
+              {{
+                mode() === 'edit'
+                  ? 'Reasignar Plantilla (Template ID)'
+                  : 'Plantilla Asignada (Template ID)'
+              }}
               <span class="required-indicator" aria-hidden="true">*</span>
             </label>
             @if (mode() === 'edit' && trigger()?.templateId) {
-              <div class="current-template-box" role="region" aria-label="Información de plantilla actualmente asignada">
+              <div
+                class="current-template-box"
+                role="region"
+                aria-label="Información de plantilla actualmente asignada"
+              >
                 <span class="current-template-label">Plantilla actual:</span>
                 <code class="current-template-value">{{ trigger()?.templateId }}</code>
               </div>
@@ -215,7 +223,12 @@ interface TriggerForm {
                 Canal
                 <span class="required-indicator" aria-hidden="true">*</span>
               </label>
-              <select id="channel" formControlName="channel" class="field-select" aria-required="true">
+              <select
+                id="channel"
+                formControlName="channel"
+                class="field-select"
+                aria-required="true"
+              >
                 <option value="IN_APP">IN_APP</option>
               </select>
             </div>
@@ -258,12 +271,14 @@ interface TriggerForm {
           Cancelar
         </generic-button>
         <generic-button
-          variant="primary"
+          variant="cyan"
           size="md"
           type="submit"
           form="trigger-form"
           [disabled]="isSubmitting()"
-          [attr.aria-label]="mode() === 'create' ? 'Crear nuevo disparador' : 'Guardar cambios del disparador'"
+          [attr.aria-label]="
+            mode() === 'create' ? 'Crear nuevo disparador' : 'Guardar cambios del disparador'
+          "
         >
           @if (isSubmitting()) {
             Guardando...
@@ -491,24 +506,12 @@ export class TriggerFormModalComponent implements AfterViewInit {
 
   /** Reactive form definition */
   readonly form: FormGroup<TriggerForm> = this.fb.group({
-    triggerId: [
-      '',
-      [Validators.required, Validators.pattern(UPPER_SNAKE_CASE_REGEX)],
-    ],
-    triggerName: [
-      '',
-      [Validators.required, Validators.pattern(NON_WHITESPACE_REGEX)],
-    ],
-    templateId: [
-      '',
-      [Validators.required, Validators.pattern(NON_WHITESPACE_REGEX)],
-    ],
+    triggerId: ['', [Validators.required, Validators.pattern(UPPER_SNAKE_CASE_REGEX)]],
+    triggerName: ['', [Validators.required, Validators.pattern(NON_WHITESPACE_REGEX)]],
+    templateId: ['', [Validators.required, Validators.pattern(NON_WHITESPACE_REGEX)]],
     status: ['ACTIVO' as TriggerStatus, [Validators.required]],
     channel: ['IN_APP' as NotificationChannel, [Validators.required]],
-    modificationReason: [
-      '',
-      [Validators.required, Validators.pattern(NON_WHITESPACE_REGEX)],
-    ],
+    modificationReason: ['', [Validators.required, Validators.pattern(NON_WHITESPACE_REGEX)]],
   });
 
   constructor() {
@@ -546,7 +549,7 @@ export class TriggerFormModalComponent implements AfterViewInit {
    * Dismisses modal when Escape key is pressed (A11Y-04).
    */
   @HostListener('document:keydown.escape', ['$event'])
-  onEscape(event: KeyboardEvent): void {
+  onEscape(event: Event): void {
     if (!this.isSubmitting()) {
       event.preventDefault();
       event.stopPropagation();
@@ -569,7 +572,7 @@ export class TriggerFormModalComponent implements AfterViewInit {
     }
 
     const focusables = dialog.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
     );
 
     if (focusables.length === 0) {
@@ -628,11 +631,13 @@ export class TriggerFormModalComponent implements AfterViewInit {
           this.isSubmitting.set(false);
           this.saved.emit();
         },
-        error: err => {
+        error: (err: unknown) => {
           this.isSubmitting.set(false);
+          const errorPayload = err as
+            { error?: { code?: string; message?: string }; message?: string } | undefined;
           const serverMsg =
-            err?.error?.message ??
-            err?.message ??
+            errorPayload?.error?.message ??
+            errorPayload?.message ??
             'Ocurrió un error al intentar dar de alta el disparador.';
           this.errorMessage.set(serverMsg);
         },
@@ -641,7 +646,9 @@ export class TriggerFormModalComponent implements AfterViewInit {
       const current = this.trigger();
       if (current?.systemRequired && this.form.controls.status.value === 'INACTIVO') {
         this.isSubmitting.set(false);
-        this.errorMessage.set('Este disparador es obligatorio por política del sistema y no puede desactivarse.');
+        this.errorMessage.set(
+          'Este disparador es obligatorio por política del sistema y no puede desactivarse.',
+        );
         return;
       }
 
@@ -659,9 +666,11 @@ export class TriggerFormModalComponent implements AfterViewInit {
           this.isSubmitting.set(false);
           this.saved.emit();
         },
-        error: err => {
+        error: (err: unknown) => {
           this.isSubmitting.set(false);
-          const serverCode = err?.error?.code;
+          const errorPayload = err as
+            { error?: { code?: string; message?: string }; message?: string } | undefined;
+          const serverCode = errorPayload?.error?.code;
           const serverMsg =
             serverCode === 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED'
               ? 'El disparador es obligatorio para el sistema y no puede ser desactivado.'
@@ -671,9 +680,9 @@ export class TriggerFormModalComponent implements AfterViewInit {
                   ? 'La plantilla asociada debe estar en estado APROBADA.'
                   : serverCode === 'TEMPLATE_NOT_ACTIVE'
                     ? 'La plantilla asociada no se encuentra activa.'
-                    : err?.error?.message ??
-                      err?.message ??
-                      'Ocurrió un error al intentar actualizar el disparador.';
+                    : (errorPayload?.error?.message ??
+                      errorPayload?.message ??
+                      'Ocurrió un error al intentar actualizar el disparador.');
 
           if (serverCode === 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED' || current?.systemRequired) {
             this.form.controls.status.setValue('ACTIVO');
