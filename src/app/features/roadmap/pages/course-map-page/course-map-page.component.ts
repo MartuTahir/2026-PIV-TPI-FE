@@ -60,6 +60,7 @@ interface Dlg {
   biome: EditorBiome;
   nodeType: NodeType;
   url: string;
+  challengeId?: string;
 }
 
 const DX = 220;
@@ -354,6 +355,7 @@ function linesFor(s: string): string[] {
           [initialBiome]="d.biome"
           [initialNodeType]="d.nodeType"
           [initialUrl]="d.url"
+          [initialChallengeId]="d.challengeId ?? ''"
           (cancelled)="dlg.set(null)"
           (saveResult)="onSave($event)"
         />
@@ -812,6 +814,7 @@ export class CourseMapPageComponent {
         biome: 'meadow',
         nodeType: a.type,
         url: a.resourceUrl ?? '',
+        challengeId: a.challengeId,
       });
     }
   }

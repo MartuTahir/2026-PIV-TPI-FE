@@ -1,6 +1,6 @@
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import type { Biome as RoadmapBiome } from '../../data-access/roadmap/biomes';
-import type { Activity, NewActivity } from '../../data-access/roadmap/roadmap.models';
+import type { Activity, NewActivity, NodeType } from '../../data-access/roadmap/roadmap.models';
 import type { EditorResult } from './entity-editor-dialog.component';
 
 // Shared by the teacher map and the list editor, so both save nodes and sections the same way.
@@ -20,6 +20,18 @@ export function toRoadmapBiome(biome: EditorBiome): RoadmapBiome {
   return 'Forest';
 }
 
+/** Challenge-type nodes (theoretical/practical): the backend requires a challengeId. */
+function isChallengeType(type: NodeType): boolean {
+  return type === 'theoretical-challenge' || type === 'practical-challenge';
+}
+
+/** Trims a dialog field and normalizes a blank input to `undefined`. */
+function trimmedOrUndefined(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  if (!trimmed) return undefined;
+  return trimmed;
+}
+
 /** New node from the dialog: mandatory and one retry by default (tech-debt D10). */
 export function newNodeFromEditor(r: EditorResult): NewActivity {
   const nodeType = r.nodeType ?? 'theory';
@@ -30,6 +42,7 @@ export function newNodeFromEditor(r: EditorResult): NewActivity {
     allowedRetries: 1,
     description: r.description,
     resourceUrl: nodeType === 'theory' ? r.url : undefined,
+    challengeId: isChallengeType(nodeType) ? trimmedOrUndefined(r.challengeId) : undefined,
   };
 }
 
@@ -45,5 +58,8 @@ export function editedNodeFromEditor(r: EditorResult, current: Activity): NewAct
     difficulty: current.difficulty,
     resourceUrl: nodeType === 'theory' ? r.url : undefined,
     resourceType: current.resourceType,
+    challengeId: isChallengeType(nodeType)
+      ? (trimmedOrUndefined(r.challengeId) ?? current.challengeId)
+      : undefined,
   };
 }

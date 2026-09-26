@@ -94,6 +94,21 @@ import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
             title="Aún no hay asignaturas"
             description="Crea la primera arriba 👆"
           />
+          <!-- TEMPORAL (sacar cuando listCourses ya no dé 501, Cursos/Tema 02): acceso directo
+               al curso de prueba para no depender de la lista mientras se prueba contra el
+               backend real. Navegación interna (routerLink), no recarga la página. -->
+          <p class="temp-demo-link">
+            <a [routerLink]="['/roadmap/teacher/build', '11111111-1111-1111-1111-111111111111']">
+              🔧 Ir al curso de prueba (temporal, mientras listCourses da 501)
+            </a>
+          </p>
+          <!-- TEMPORAL (sacar junto con el link de arriba): curso nuevo armado por curl contra el
+               back real, para el "tour con un curso nuevo" de la Fase 6 (no el de ejemplo). -->
+          <p class="temp-demo-link">
+            <a [routerLink]="['/roadmap/teacher/build', '22222222-2222-2222-2222-222222222222']">
+              🔧 Ir al curso NUEVO (Introduccion / Estructuras de control)
+            </a>
+          </p>
         }
       </div>
     </div>
@@ -141,6 +156,12 @@ import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
       margin-top: 0.125rem;
       font-size: 0.75rem;
       opacity: 0.7;
+    }
+    .temp-demo-link {
+      margin-top: 0.75rem;
+      font-size: 0.8rem;
+      text-align: center;
+      opacity: 0.8;
     }
     @media (min-width: 640px) {
       .create-form {

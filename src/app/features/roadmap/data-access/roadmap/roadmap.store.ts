@@ -1,5 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, map, of, switchMap, type Observable } from 'rxjs';
 import { RoadmapDataPort } from './roadmap-data.port';
 import {
@@ -12,7 +12,7 @@ import {
   Roadmap,
   Section,
 } from './roadmap.models';
-import { COURSE_SEED_ID } from '../mocks/seed';
+import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
 
@@ -41,7 +41,22 @@ export class RoadmapStore {
   readonly roadmap = this._roadmap.asReadonly();
   readonly sections = computed(() => this._roadmap()?.sections ?? []);
   readonly connections = computed(() => this._roadmap()?.connections ?? []);
-  readonly progress = toSignal(this.port.getProgress('stu-01', COURSE_SEED_ID));
+  // Bumped after addProgress()/markContentRead() so `progress` refetches without waiting for
+  // open() to change the course. `courseCohortId` re-fetches it on its own when the course changes.
+  private readonly _progressTick = signal(0);
+  readonly progress = toSignal(
+    toObservable(
+      computed(() => ({ courseCohortId: this._courseCohortId(), tick: this._progressTick() })),
+    ).pipe(
+      switchMap(({ courseCohortId }) =>
+        this.port.getProgress(DEMO_STUDENT_ID, courseCohortId).pipe(
+          // A course with no progress yet (or, against the real backend, a student.not-enrolled
+          // 403 until Cursos/Tema 02 exists) must not crash every screen that reads `progress()`.
+          catchError(() => of(undefined)),
+        ),
+      ),
+    ),
+  );
   // Courses with the size of their roadmap (teacher home, student's "my courses").
   private readonly _courses = signal<CourseOverview[]>([]);
   readonly courses = this._courses.asReadonly();
@@ -62,18 +77,24 @@ export class RoadmapStore {
     onOk: (progress: Progress) => void = noop,
     onError: () => void = noop,
   ): void {
-    this.port.registerProgress('stu-01', this.courseCohortId(), earnedXp, nodeId, lives).subscribe({
-      next: onOk,
-      error: () => {
-        this.feedback.error('No se pudo guardar el progreso. Intentá nuevamente.');
-        onError();
-      },
-    });
+    this.port
+      .registerProgress(DEMO_STUDENT_ID, this.courseCohortId(), earnedXp, nodeId, lives)
+      .subscribe({
+        next: progress => {
+          this._progressTick.update(n => n + 1);
+          onOk(progress);
+        },
+        error: () => {
+          this.feedback.error('No se pudo guardar el progreso. Intentá nuevamente.');
+          onError();
+        },
+      });
   }
 
   markContentRead(nodeId: string, onOk: () => void = noop): void {
-    this.port.markContentRead('stu-01', this.courseCohortId(), nodeId).subscribe({
+    this.port.markContentRead(DEMO_STUDENT_ID, this.courseCohortId(), nodeId).subscribe({
       next: () => {
+        this._progressTick.update(n => n + 1);
         this.feedback.ok('Lectura registrada ✓');
         onOk();
       },

@@ -19,9 +19,17 @@ import {
   Student,
 } from '../roadmap/roadmap.models';
 import { RoadmapDataPort } from '../roadmap/roadmap-data.port';
-import { BackendRoadmapResponse, BackendRulesResponse } from './backend-roadmap.dto';
+import {
+  BackendContentRead,
+  BackendNodeResponse,
+  BackendRoadmapResponse,
+  BackendRulesResponse,
+  BackendSectionResponse,
+  BackendStudentProgress,
+} from './backend-roadmap.dto';
 import {
   backendNodeToActivity,
+  backendProgressToProgress,
   backendRoadmapToRoadmap,
   backendRulesToNodeRules,
   effectiveModeOf,
@@ -140,19 +148,20 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   override addSection(courseCohortId: string, dto: NewSection): Observable<Section> {
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) =>
-        this.postJson<ApiResponse<BackendRoadmapResponse>>(
+        this.postJson<ApiResponse<BackendSectionResponse>>(
           `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/sections`,
           toBackendSectionBody(dto.name, roadmap.sections.length + 1),
         ),
       ),
-      map((response: ApiResponse<BackendRoadmapResponse>) => {
-        const created = response.data.sections[response.data.sections.length - 1];
+      // POST /sections returns the created section itself, not the whole roadmap.
+      map((response: ApiResponse<BackendSectionResponse>) => {
+        const created = response.data;
         return {
           id: created.id,
           name: created.name,
           xpThreshold: dto.xpThreshold,
           order: created.sortOrder,
-          activities: [],
+          activities: created.nodes.map(backendNodeToActivity),
           biome: dto.biome,
         };
       }),
@@ -173,16 +182,14 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             () => new RoadmapApiError('updateSection', 404, 'section.not-found', sectionId),
           );
         }
-        return this.putJson<ApiResponse<BackendRoadmapResponse>>(
+        return this.putJson<ApiResponse<BackendSectionResponse>>(
           `${ROADMAP_API_PREFIX}/sections/${sectionId}`,
           toBackendSectionBody(dto.name, current.order),
         );
       }),
-      map((response: ApiResponse<BackendRoadmapResponse>) => {
-        const saved = response.data.sections.find(section => section.id === sectionId);
-        if (!saved) {
-          throw new RoadmapApiError('updateSection', 404, 'section.not-found', sectionId);
-        }
+      // PUT /sections/{id} returns the updated section itself, not the whole roadmap.
+      map((response: ApiResponse<BackendSectionResponse>) => {
+        const saved = response.data;
         return {
           id: saved.id,
           name: saved.name,
@@ -219,7 +226,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           );
         }
         const current = ordered[index];
-        return this.putJson<ApiResponse<BackendRoadmapResponse>>(
+        return this.putJson<ApiResponse<BackendSectionResponse>>(
           `${ROADMAP_API_PREFIX}/sections/${sectionId}`,
           toBackendSectionBody(current.name, neighbor.order),
         ).pipe(map((): void => undefined));
@@ -241,16 +248,13 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             () => new RoadmapApiError('addActivity', 404, 'section.not-found', sectionId),
           );
         }
-        return this.postJson<ApiResponse<BackendRoadmapResponse>>(
+        return this.postJson<ApiResponse<BackendNodeResponse>>(
           `${ROADMAP_API_PREFIX}/sections/${sectionId}/nodes`,
           toBackendNodeBody(dto, section.activities.length + 1),
         );
       }),
-      map((response: ApiResponse<BackendRoadmapResponse>) => {
-        const nodes = response.data.sections.flatMap(section => section.nodes);
-        const created = nodes[nodes.length - 1];
-        return backendNodeToActivity(created);
-      }),
+      // POST /nodes returns the created node itself, not the whole roadmap.
+      map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
       this.fail('addActivity'),
     );
   }
@@ -272,19 +276,13 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           );
         }
         const current: Activity = { ...activities[index], ...dto };
-        return this.putJson<ApiResponse<BackendRoadmapResponse>>(
+        return this.putJson<ApiResponse<BackendNodeResponse>>(
           `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
           toBackendNodeUpdateBody(current, index),
         );
       }),
-      map((response: ApiResponse<BackendRoadmapResponse>) => {
-        const nodes = response.data.sections.flatMap(section => section.nodes);
-        const saved = nodes.find(node => node.id === activityId);
-        if (!saved) {
-          throw new RoadmapApiError('updateActivity', 404, 'node.not-found', activityId);
-        }
-        return backendNodeToActivity(saved);
-      }),
+      // PUT /nodes/{id} returns the updated node itself, not the whole roadmap.
+      map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
       this.fail('updateActivity'),
     );
   }
@@ -319,7 +317,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           );
         }
         const current = activities[index];
-        return this.putJson<ApiResponse<BackendRoadmapResponse>>(
+        return this.putJson<ApiResponse<BackendNodeResponse>>(
           `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
           toBackendNodeUpdateBody(current, index + (direction === 'up' ? -1 : 1)),
         ).pipe(map((): void => undefined));
@@ -430,12 +428,12 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     prerequisiteNodeIds: string[],
   ): Observable<NodeRules> {
     void courseCohortId;
-    return this.patchJson<BackendRulesResponse>(
+    return this.patchJson<ApiResponse<BackendRulesResponse>>(
       `${ROADMAP_API_PREFIX}/nodes/${nodeId}/rules`,
       toBackendRulesBody(mode, prerequisiteNodeIds),
     ).pipe(
-      map((response: BackendRulesResponse) =>
-        backendRulesToNodeRules(nodeId, response, prerequisiteNodeIds),
+      map((response: ApiResponse<BackendRulesResponse>) =>
+        backendRulesToNodeRules(nodeId, response.data, prerequisiteNodeIds),
       ),
       this.fail('updateRules'),
     );
@@ -466,14 +464,21 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   }
 
   /**
-   * Tech-debt D6: progress lives in Bank (Topic 08), not roadmap.
+   * Student's XP, current lives and per-node status (`NodeProgressService`, T-03.5).
+   * `studentId` must be a real backend UUID enrolled in the course (`student_course`):
+   * a student with no enrollment row gets 403 `student.not-enrolled`.
    */
   override getProgress(studentId: string, courseCohortId: string): Observable<Progress> {
-    void studentId;
-    void courseCohortId;
-    return throwError(
-      () => new RoadmapApiError('getProgress', 501, 'progress.not-owned-by-roadmap', studentId),
-    );
+    return this.http
+      .get<ApiResponse<BackendStudentProgress>>(
+        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/students/${studentId}/progress`,
+      )
+      .pipe(
+        map((response: ApiResponse<BackendStudentProgress>) =>
+          backendProgressToProgress(response.data),
+        ),
+        this.fail('getProgress'),
+      );
   }
 
   /**
@@ -498,18 +503,23 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   }
 
   /**
-   * Tech-debt D6: progress lives in Bank (Topic 08), not roadmap.
+   * HU-06: marks a content node as read. The backend takes the student from the
+   * Gateway principal, not from the body (`hasRole('STUDENT')` only — ADMIN/PROFESSOR
+   * get 403 here even though they can read `getProgress`). Idempotent (CA2): repeating
+   * it returns the same reading. Refetches progress afterward since the endpoint only
+   * confirms the reading, not the node's new status.
    */
   override markContentRead(
     studentId: string,
     courseCohortId: string,
     nodeId: string,
   ): Observable<Progress> {
-    void studentId;
-    void courseCohortId;
-    void nodeId;
-    return throwError(
-      () => new RoadmapApiError('markContentRead', 501, 'progress.not-owned-by-roadmap', studentId),
+    return this.postJson<ApiResponse<BackendContentRead>>(
+      `${ROADMAP_API_PREFIX}/nodes/${nodeId}/read`,
+      {},
+    ).pipe(
+      switchMap(() => this.getProgress(studentId, courseCohortId)),
+      this.fail('markContentRead'),
     );
   }
 

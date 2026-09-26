@@ -1,10 +1,10 @@
 import {
-  AfterViewInit,
   Component,
   ElementRef,
   HostListener,
   OnDestroy,
   computed,
+  effect,
   inject,
   signal,
   viewChild,
@@ -636,7 +636,7 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
     }
   `,
 })
-export class WorldsPageComponent implements AfterViewInit, OnDestroy {
+export class WorldsPageComponent implements OnDestroy {
   readonly store = inject(RoadmapStore);
   /**
    * The open course as the archipelago draws it (phase 4b): each section of nodes translated to
@@ -666,6 +666,9 @@ export class WorldsPageComponent implements AfterViewInit, OnDestroy {
   protected readonly toast = signal<string | null>(null);
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private syncSub?: Subscription;
+  // Guards the automatic first init: `changeMode()` still starts the engine on its own (with its
+  // own setTimeout) whenever the teacher toggles back into 3D by hand.
+  private engineStarted = false;
 
   protected readonly chosenId = signal<string | null>(null);
   protected readonly chosen = computed(
@@ -721,12 +724,19 @@ export class WorldsPageComponent implements AfterViewInit, OnDestroy {
         this.reloadCourseHot();
       }
     });
-  }
 
-  ngAfterViewInit(): void {
-    if (this.mode() === '3d') {
+    // First automatic start of the 3D engine. `store.open(id)` above is an HTTP call: `course()`
+    // (and the canvas behind its `@if`) are not there yet on the tick ngAfterViewInit used to run
+    // on, so the engine never started until the teacher toggled the view mode by hand (which does
+    // work, since `changeMode()` waits for the canvas with its own setTimeout). This effect keeps
+    // re-checking both `course()` and the `cv3d` viewChild until they are both ready, then starts
+    // it once — same fix, without depending on a fixed delay.
+    effect(() => {
+      if (this.engineStarted || this.mode() !== '3d') return;
+      if (!this.course() || !this.cv3d()) return;
+      this.engineStarted = true;
       this.startEngine3d();
-    }
+    });
   }
 
   ngOnDestroy(): void {

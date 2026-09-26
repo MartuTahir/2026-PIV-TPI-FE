@@ -16,6 +16,7 @@ export interface EditorResult {
   type?: AttachmentType;
   url?: string;
   nodeType?: NodeType;
+  challengeId?: string;
 }
 
 @Component({
@@ -125,6 +126,17 @@ export interface EditorResult {
               />
             </label>
           }
+          @if (isChallengeType()) {
+            <label class="field">
+              ID del desafío (Motor)
+              <input
+                [value]="challengeId()"
+                (input)="challengeId.set(inputValue($event))"
+                placeholder="uuid del desafío…"
+                class="field-input"
+              />
+            </label>
+          }
         </div>
       }
 
@@ -205,6 +217,7 @@ export class EntityEditorDialogComponent {
   readonly initialType = input<AttachmentType>('document');
   readonly initialUrl = input('');
   readonly initialNodeType = input<NodeType>('theory');
+  readonly initialChallengeId = input('');
 
   saveResult = output<EditorResult>();
   cancelled = output<void>();
@@ -216,6 +229,7 @@ export class EntityEditorDialogComponent {
   readonly type = signal<AttachmentType>('document');
   readonly url = signal('');
   readonly nodeType = signal<NodeType>('theory');
+  readonly challengeId = signal('');
   typeLabel = ATTACHMENT_TYPE_LABEL;
   types: AttachmentType[] = ['document', 'video', 'link', 'image', 'exercise'];
   nodeTypeLabel = NODE_TYPE_LABEL;
@@ -230,7 +244,13 @@ export class EntityEditorDialogComponent {
       this.type.set(this.initialType());
       this.url.set(this.initialUrl());
       this.nodeType.set(this.initialNodeType());
+      this.challengeId.set(this.initialChallengeId());
     });
+  }
+
+  /** Theoretical/practical challenges need a challengeId; the backend validates it (Motor). */
+  isChallengeType(): boolean {
+    return this.nodeType() === 'theoretical-challenge' || this.nodeType() === 'practical-challenge';
   }
 
   inputValue(e: Event): string {
@@ -282,6 +302,7 @@ export class EntityEditorDialogComponent {
       type: this.type(),
       url: this.url(),
       nodeType: this.nodeType(),
+      challengeId: this.challengeId(),
     });
   }
 }
