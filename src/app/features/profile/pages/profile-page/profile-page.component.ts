@@ -1,125 +1,138 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { JsonPipe } from '@angular/common';
-import { Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { catchError, of } from 'rxjs';
 
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericCard, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { MeResponse } from '../../../../core/models/auth.model';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { GitLinkService } from '../../../onboarding/data-access/git-link.service';
+import { ProfileService } from '../../data-access/profile.service';
 
-/**
- * User profile view and edit page.
- */
+const ROLE_LABEL: Record<string, string> = {
+  STUDENT: 'Estudiante',
+  PROFESSOR: 'Profesor',
+  GESTOR: 'Gestor',
+  ADMIN: 'Administrador',
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  PENDING_EMAIL: 'Email pendiente de verificación',
+  PENDING_COURSE: 'Padrón pendiente de validación',
+  ACTIVE: 'Cuenta activa',
+  DEACTIVATED: 'Cuenta desactivada',
+};
+
+const UNLINK_COPY: Record<string, string> = {
+  'provider-not-linked': 'No hay una cuenta de GitHub para desvincular.',
+  'provider-not-supported': 'GitHub no está disponible ahora.',
+  'provider-unavailable': 'GitHub no respondió. Probá de nuevo en unos minutos.',
+};
+
+/** Profile: unlink / re-link the GitHub account (DEC-GL-15, §9.3). */
 @Component({
   selector: 'app-profile-page',
   standalone: true,
-  imports: [JsonPipe, GenericButton],
-  template: `
-    <div class="profile-layout">
-      <header class="profile-header">
-        <h2>My Profile</h2>
-        <generic-button variant="magenta" size="sm" (click)="logout()">Logout</generic-button>
-      </header>
-
-      <div class="profile-content">
-        @if (user(); as currentUser) {
-          <div class="user-card">
-            <div class="user-avatar">
-              {{ currentUser.firstName[0] }}{{ currentUser.lastName[0] }}
-            </div>
-            <div class="user-info">
-              <h3>{{ currentUser.firstName }} {{ currentUser.lastName }}</h3>
-              <p>Email: {{ currentUser.email }}</p>
-              <p>Role: {{ currentUser.role }}</p>
-            </div>
-          </div>
-
-          <div class="debug-data">
-            <h4>Raw Session Data</h4>
-            <pre>{{ currentUser | json }}</pre>
-          </div>
-        } @else {
-          <p>No user data available.</p>
-        }
-      </div>
-    </div>
-  `,
-  styles: [
-    `
-      .profile-layout {
-        max-width: 800px;
-        margin: 0 auto;
-        padding: 2rem;
-        color: var(--tpi-text, inherit);
-      }
-      .profile-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        border-bottom: 1px solid var(--tpi-border, #ddd);
-        padding-bottom: 1rem;
-        margin-bottom: 2rem;
-      }
-      .profile-header h2 {
-        color: var(--tpi-text, inherit);
-      }
-      .user-card {
-        display: flex;
-        align-items: center;
-        gap: 2rem;
-        background: var(--tpi-surface, #fff);
-        color: var(--tpi-text, #16130f);
-        border: 1px solid var(--tpi-border, #ddd);
-        padding: 2rem;
-        border-radius: 8px;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
-      }
-      .user-avatar {
-        width: 80px;
-        height: 80px;
-        background: var(--tpi-primary, #0c2e32);
-        color: #ffffff;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 2rem;
-        font-weight: bold;
-        flex-shrink: 0;
-      }
-      .user-info h3 {
-        color: var(--tpi-text, inherit);
-        margin-bottom: 0.5rem;
-      }
-      .user-info p {
-        color: var(--tpi-text-secondary, #666);
-        margin: 0.25rem 0;
-      }
-      .debug-data {
-        margin-top: 2rem;
-        background: var(--tpi-surface, #f8f9fa);
-        color: var(--tpi-text, inherit);
-        border: 1px solid var(--tpi-border, #ddd);
-        padding: 1rem;
-        border-radius: 4px;
-        overflow-x: auto;
-      }
-      .debug-data h4 {
-        color: var(--tpi-text, inherit);
-        margin-bottom: 0.5rem;
-      }
-      .debug-data pre {
-        color: var(--tpi-text-secondary, inherit);
-      }
-    `,
-  ],
+  imports: [RouterLink, GenericSpinner, GenericBadge, GenericCard, GenericButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './profile-page.component.html',
 })
 export class ProfilePageComponent {
+  private readonly profileService = inject(ProfileService);
+  private readonly gitLinks = inject(GitLinkService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
 
-  /** Signal holding the current user data */
-  readonly user = this.authService.currentUser;
+  protected readonly me = signal<MeResponse | null | undefined>(undefined);
+  protected readonly linkedAt = signal<string | null>(null);
+  /** Inline confirmation, not a flow: unlink asks for no password (§9.3). */
+  protected readonly confirmingUnlink = signal(false);
+  protected readonly busy = signal(false);
+  protected readonly gitError = signal<string | null>(null);
+
+  protected readonly details = computed(() => {
+    const me = this.me();
+    if (!me) return [];
+    const rows: { label: string; value: string }[] = [];
+    if (me.legajo) rows.push({ label: 'Legajo', value: me.legajo });
+    if (me.role === 'STUDENT' && !me.legajo) rows.push({ label: 'Legajo', value: '—' });
+    if (me.createdAt)
+      rows.push({
+        label: 'Miembro desde',
+        value: new Date(me.createdAt).toLocaleDateString('es-AR'),
+      });
+    if (me.termsVersion)
+      rows.push({ label: 'Términos aceptados', value: `Versión ${me.termsVersion}` });
+    return rows;
+  });
+
+  constructor() {
+    this.reload();
+  }
+
+  protected readonly roleLabel = (r: string) => ROLE_LABEL[r] ?? r;
+  protected readonly statusLabel = (s: string) => STATUS_LABEL[s] ?? s;
+  protected readonly statusIsActive = (s: string) => s === 'ACTIVE';
+
+  private reload(): void {
+    this.profileService
+      .me()
+      .pipe(catchError(() => of(null)))
+      .subscribe(me => this.me.set(me));
+    this.gitLinks
+      .list()
+      .pipe(catchError(() => of([])))
+      .subscribe(links => {
+        const github = links.find(l => l.provider === 'GITHUB');
+        this.linkedAt.set(
+          github?.linkedAt ? new Date(github.linkedAt).toLocaleDateString('es-AR') : null,
+        );
+      });
+  }
+
+  /** Same start as onboarding; the callback sends back to /perfil (§9.4). */
+  protected linkGithub(): void {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.gitError.set(null);
+    this.gitLinks.start('GITHUB').subscribe({
+      next: res => {
+        this.gitLinks.rememberReturn('profile');
+        window.location.assign(res.authorizationUrl);
+      },
+      error: (error: unknown) => {
+        this.busy.set(false);
+        this.gitError.set(
+          error instanceof ApiError && error.slug && UNLINK_COPY[error.slug]
+            ? UNLINK_COPY[error.slug]
+            : 'No pudimos iniciar la vinculación. Probá de nuevo.',
+        );
+      },
+    });
+  }
+
+  protected unlinkGithub(): void {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.gitError.set(null);
+    this.gitLinks.unlink('GITHUB').subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.confirmingUnlink.set(false);
+        this.reload();
+      },
+      error: (error: unknown) => {
+        this.busy.set(false);
+        this.confirmingUnlink.set(false);
+        this.gitError.set(
+          error instanceof ApiError && error.slug && UNLINK_COPY[error.slug]
+            ? UNLINK_COPY[error.slug]
+            : 'No pudimos desvincular la cuenta. Probá de nuevo.',
+        );
+      },
+    });
+  }
 
   /**
    * Triggers the logout process.

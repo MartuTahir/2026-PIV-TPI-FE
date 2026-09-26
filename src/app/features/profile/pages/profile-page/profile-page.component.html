@@ -1,0 +1,132 @@
+<div class="max-w-2xl mx-auto">
+  @if (me() === undefined) {
+    <div class="flex justify-center py-20"><generic-spinner size="md" /></div>
+  } @else if (me(); as me) {
+    <generic-card tone="cyan" padding="md">
+      <div class="flex items-center gap-5 mb-6">
+        <div
+          class="w-20 h-20 flex items-center justify-center text-2xl font-mono font-bold text-white shrink-0"
+          style="
+            background: var(--color-magenta);
+            border: 3px solid var(--color-border);
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-sm);
+          "
+        >
+          {{ me.firstNames.charAt(0) }}{{ me.lastNames.charAt(0) }}
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-lg truncate" style="color: var(--color-text)">
+            {{ me.firstNames }} {{ me.lastNames }}
+          </h1>
+          <p class="text-lg truncate" style="color: var(--color-text-muted)">{{ me.email }}</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2 mb-6">
+        <generic-badge tone="cyan">{{ roleLabel(me.role) }}</generic-badge>
+        <generic-badge [tone]="statusIsActive(me.accountStatus) ? 'green' : 'gold'">
+          {{ statusLabel(me.accountStatus) }}
+        </generic-badge>
+        @if (me.emailVerified) {
+          <generic-badge tone="green">Email verificado</generic-badge>
+        } @else {
+          <generic-badge tone="gold">Email sin verificar</generic-badge>
+        }
+        @if (me.guidedTourCompleted) {
+          <generic-badge tone="neutral">Onboarding completado</generic-badge>
+        }
+        <generic-button class="ml-auto" variant="magenta" size="sm" (click)="logout()">
+          Cerrar sesión
+        </generic-button>
+      </div>
+
+      <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+        @for (row of details(); track row.label) {
+          <div>
+            <dt style="color: var(--color-text-faint)">{{ row.label }}</dt>
+            <dd class="font-medium break-all" style="color: var(--color-text)">{{ row.value }}</dd>
+          </div>
+        }
+        <div>
+          <dt style="color: var(--color-text-faint)">GitHub</dt>
+          <dd class="font-medium break-all" style="color: var(--color-text)">
+            @if (me.githubUsername) {
+              @{{ me.githubUsername }}
+              @if (linkedAt()) {
+                <span class="font-normal" style="color: var(--color-text-muted)">
+                  · desde el {{ linkedAt() }}
+                </span>
+              }
+            } @else {
+              Sin vincular
+            }
+          </dd>
+        </div>
+      </dl>
+
+      <div class="mt-6">
+        @if (gitError()) {
+          <div class="fu-alert fu-alert--danger mb-4">
+            {{ gitError() }}
+          </div>
+        }
+        @if (me.githubUsername) {
+          @if (!confirmingUnlink()) {
+            <generic-button
+              variant="ghost"
+              size="md"
+              (click)="confirmingUnlink.set(true)"
+              [disabled]="busy()"
+            >
+              Desvincular GitHub
+            </generic-button>
+          } @else {
+            <generic-card tone="default" padding="sm" class="text-sm">
+              <p class="mb-4" style="color: var(--color-text)">
+                ¿Desvincular @{{ me.githubUsername }}? Vas a poder vincular otra cuenta después. Las
+                entregas que ya dependan de este GitHub pueden dejar de asociarse.
+              </p>
+              <div class="flex flex-wrap gap-2">
+                <generic-button
+                  variant="ghost"
+                  size="md"
+                  (click)="confirmingUnlink.set(false)"
+                  [disabled]="busy()"
+                >
+                  Cancelar
+                </generic-button>
+                <generic-button
+                  variant="cyan"
+                  size="md"
+                  (click)="unlinkGithub()"
+                  [disabled]="busy()"
+                >
+                  {{ busy() ? 'Desvinculando…' : 'Desvincular' }}
+                </generic-button>
+              </div>
+            </generic-card>
+          }
+        } @else {
+          <generic-button variant="cyan" size="md" (click)="linkGithub()" [disabled]="busy()">
+            {{ busy() ? 'Vinculando…' : 'Vincular GitHub' }}
+          </generic-button>
+        }
+      </div>
+
+      @if (me.mustChangePassword) {
+        <generic-card tone="red" padding="sm" class="mt-6 text-sm">
+          Te pedimos cambiar tu contraseña en el próximo ingreso.
+        </generic-card>
+      }
+
+      <a routerLink="/cambiar-password" class="fu-btn fu-btn--secondary mt-8 w-full sm:w-auto">
+        Cambiar contraseña
+      </a>
+    </generic-card>
+  } @else {
+    <generic-card tone="red" padding="md" class="text-center">
+      No pudimos cargar tu perfil. Probá recargar la página.
+    </generic-card>
+  }
+</div>
