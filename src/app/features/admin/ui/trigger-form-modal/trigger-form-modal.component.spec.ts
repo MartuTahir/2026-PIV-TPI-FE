@@ -273,4 +273,63 @@ describe('TriggerFormModalComponent', () => {
       expect(component.form.controls.status.value).toBe('ACTIVO');
     });
   });
+
+  describe('T19 Accessibility & Keyboard Navigation', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('mode', 'create');
+      fixture.componentRef.setInput('trigger', null);
+      fixture.detectChanges();
+      compiled = fixture.nativeElement as HTMLElement;
+    });
+
+    it('exposes dialog semantics and aria-labelledby', () => {
+      const dialog = compiled.querySelector('[role="dialog"]');
+      expect(dialog).not.toBeNull();
+      expect(dialog?.getAttribute('aria-modal')).toBe('true');
+      expect(dialog?.getAttribute('aria-labelledby')).toBe('form-dialog-title');
+    });
+
+    it('sets aria-required="true" on all mandatory form controls', () => {
+      expect(compiled.querySelector('#triggerId')?.getAttribute('aria-required')).toBe('true');
+      expect(compiled.querySelector('#triggerName')?.getAttribute('aria-required')).toBe('true');
+      expect(compiled.querySelector('#templateId')?.getAttribute('aria-required')).toBe('true');
+      expect(compiled.querySelector('#status')?.getAttribute('aria-required')).toBe('true');
+      expect(compiled.querySelector('#channel')?.getAttribute('aria-required')).toBe('true');
+      expect(compiled.querySelector('#modificationReason')?.getAttribute('aria-required')).toBe('true');
+    });
+
+    it('associates invalid field with aria-invalid="true" and aria-describedby error message', () => {
+      const input = compiled.querySelector('#triggerName') as HTMLInputElement;
+      component.form.controls.triggerName.markAsTouched();
+      component.form.controls.triggerName.setValue('');
+      fixture.detectChanges();
+
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(input.getAttribute('aria-describedby')).toBe('triggerName-error');
+
+      const errorMsg = compiled.querySelector('#triggerName-error');
+      expect(errorMsg?.getAttribute('role')).toBe('alert');
+      expect(errorMsg?.getAttribute('aria-live')).toBe('polite');
+    });
+
+    it('exposes backend error banner with role="alert" and aria-live="assertive"', () => {
+      component.errorMessage.set('Error en el servidor');
+      fixture.detectChanges();
+
+      const banner = compiled.querySelector('#form-server-error');
+      expect(banner).not.toBeNull();
+      expect(banner?.getAttribute('role')).toBe('alert');
+      expect(banner?.getAttribute('aria-live')).toBe('assertive');
+    });
+
+    it('closes modal when Escape key is pressed', () => {
+      let cancelledEmitted = false;
+      component.cancelled.subscribe(() => (cancelledEmitted = true));
+
+      const event = new KeyboardEvent('keydown', { key: 'Escape' });
+      component.onEscape(event);
+
+      expect(cancelledEmitted).toBe(true);
+    });
+  });
 });

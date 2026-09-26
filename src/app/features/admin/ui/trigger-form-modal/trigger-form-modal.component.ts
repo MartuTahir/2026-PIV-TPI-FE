@@ -1,11 +1,15 @@
 import {
+  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   effect,
+  ElementRef,
+  HostListener,
   inject,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import {
   FormControl,
@@ -43,29 +47,36 @@ interface TriggerForm {
 /**
  * Reusable modal form component supporting CREATE and EDIT modes for notification triggers.
  * Enforces client-side validation, immutable trigger identifiers during edit,
- * mandatory audit modification reasons, and resilient backend error handling.
+ * mandatory audit modification reasons, resilient backend error handling,
+ * and comprehensive accessibility (WCAG / a11y) navigation (T17, T18, T19).
  */
 @Component({
   selector: 'app-trigger-form-modal',
   standalone: true,
   imports: [ReactiveFormsModule, GenericButton, GenericCallout],
   template: `
-    <div class="modal-backdrop" (click)="onCancel()" (keydown.escape)="onCancel()"></div>
     <div
+      class="modal-backdrop"
+      (click)="onCancel()"
+      aria-hidden="true"
+    ></div>
+    <div
+      #modalDialog
       class="modal-dialog"
       role="dialog"
       aria-modal="true"
-      [attr.aria-labelledby]="mode() === 'create' ? 'create-title' : 'edit-title'"
+      aria-labelledby="form-dialog-title"
+      [attr.aria-describedby]="errorMessage() ? 'form-server-error' : null"
     >
       <header class="modal-header">
-        <h2 [id]="mode() === 'create' ? 'create-title' : 'edit-title'" class="modal-title">
+        <h2 id="form-dialog-title" class="modal-title">
           {{ mode() === 'create' ? 'Nuevo Disparador de Notificación' : 'Editar Disparador' }}
         </h2>
         <button
           type="button"
           class="close-button"
           (click)="onCancel()"
-          aria-label="Cerrar modal"
+          aria-label="Cerrar formulario modal"
           [disabled]="isSubmitting()"
         >
           &times;
@@ -74,7 +85,7 @@ interface TriggerForm {
 
       <div class="modal-body">
         @if (errorMessage()) {
-          <div class="error-banner" role="alert">
+          <div id="form-server-error" class="error-banner" role="alert" aria-live="assertive">
             <generic-callout tone="red" title="Error en la operación">
               <p>{{ errorMessage() }}</p>
             </generic-callout>
@@ -89,16 +100,23 @@ interface TriggerForm {
               <span class="required-indicator" aria-hidden="true">*</span>
             </label>
             <input
+              #triggerIdInput
               id="triggerId"
               type="text"
               formControlName="triggerId"
               class="field-input"
               [class.input-error]="isFieldInvalid('triggerId')"
               placeholder="EJ: NUEVO_DESAFIO_PUBLICADO"
-              aria-describedby="triggerId-error"
+              aria-required="true"
+              [attr.aria-invalid]="isFieldInvalid('triggerId') ? 'true' : 'false'"
+              [attr.aria-describedby]="
+                isFieldInvalid('triggerId')
+                  ? 'triggerId-error'
+                  : (mode() === 'edit' ? 'triggerId-help' : null)
+              "
             />
             @if (isFieldInvalid('triggerId')) {
-              <span id="triggerId-error" class="error-message" role="alert">
+              <span id="triggerId-error" class="error-message" role="alert" aria-live="polite">
                 @if (form.controls.triggerId.errors?.['required']) {
                   El identificador del disparador es obligatorio.
                 } @else if (form.controls.triggerId.errors?.['pattern']) {
@@ -107,7 +125,7 @@ interface TriggerForm {
               </span>
             }
             @if (mode() === 'edit') {
-              <span class="help-text">El identificador no puede modificarse una vez creado.</span>
+              <span id="triggerId-help" class="help-text">El identificador no puede modificarse una vez creado.</span>
             }
           </div>
 
@@ -118,16 +136,19 @@ interface TriggerForm {
               <span class="required-indicator" aria-hidden="true">*</span>
             </label>
             <input
+              #triggerNameInput
               id="triggerName"
               type="text"
               formControlName="triggerName"
               class="field-input"
               [class.input-error]="isFieldInvalid('triggerName')"
               placeholder="Ej: Aviso de nuevo desafío disponible"
-              aria-describedby="triggerName-error"
+              aria-required="true"
+              [attr.aria-invalid]="isFieldInvalid('triggerName') ? 'true' : 'false'"
+              [attr.aria-describedby]="isFieldInvalid('triggerName') ? 'triggerName-error' : null"
             />
             @if (isFieldInvalid('triggerName')) {
-              <span id="triggerName-error" class="error-message" role="alert">
+              <span id="triggerName-error" class="error-message" role="alert" aria-live="polite">
                 El nombre del disparador es obligatorio.
               </span>
             }
@@ -140,7 +161,7 @@ interface TriggerForm {
               <span class="required-indicator" aria-hidden="true">*</span>
             </label>
             @if (mode() === 'edit' && trigger()?.templateId) {
-              <div class="current-template-box">
+              <div class="current-template-box" role="region" aria-label="Información de plantilla actualmente asignada">
                 <span class="current-template-label">Plantilla actual:</span>
                 <code class="current-template-value">{{ trigger()?.templateId }}</code>
               </div>
@@ -152,10 +173,12 @@ interface TriggerForm {
               class="field-input"
               [class.input-error]="isFieldInvalid('templateId')"
               placeholder="Ej: TPL_DESAFIO_PUBLICADO"
-              aria-describedby="templateId-error"
+              aria-required="true"
+              [attr.aria-invalid]="isFieldInvalid('templateId') ? 'true' : 'false'"
+              [attr.aria-describedby]="isFieldInvalid('templateId') ? 'templateId-error' : null"
             />
             @if (isFieldInvalid('templateId')) {
-              <span id="templateId-error" class="error-message" role="alert">
+              <span id="templateId-error" class="error-message" role="alert" aria-live="polite">
                 La plantilla asociada es obligatoria.
               </span>
             }
@@ -168,14 +191,20 @@ interface TriggerForm {
                 Estado
                 <span class="required-indicator" aria-hidden="true">*</span>
               </label>
-              <select id="status" formControlName="status" class="field-select">
+              <select
+                id="status"
+                formControlName="status"
+                class="field-select"
+                aria-required="true"
+                [attr.aria-describedby]="trigger()?.systemRequired ? 'system-status-warning' : null"
+              >
                 <option value="ACTIVO">ACTIVO</option>
                 <option value="INACTIVO" [disabled]="trigger()?.systemRequired">
                   INACTIVO {{ trigger()?.systemRequired ? '(Bloqueado por sistema)' : '' }}
                 </option>
               </select>
               @if (trigger()?.systemRequired) {
-                <span class="system-warning">
+                <span id="system-status-warning" class="system-warning" role="note">
                   Disparador obligatorio del sistema: no puede desactivarse.
                 </span>
               }
@@ -186,7 +215,7 @@ interface TriggerForm {
                 Canal
                 <span class="required-indicator" aria-hidden="true">*</span>
               </label>
-              <select id="channel" formControlName="channel" class="field-select">
+              <select id="channel" formControlName="channel" class="field-select" aria-required="true">
                 <option value="IN_APP">IN_APP</option>
               </select>
             </div>
@@ -205,10 +234,12 @@ interface TriggerForm {
               class="field-textarea"
               [class.input-error]="isFieldInvalid('modificationReason')"
               placeholder="Describa el motivo por el cual se da de alta o modifica este disparador..."
-              aria-describedby="reason-error"
+              aria-required="true"
+              [attr.aria-invalid]="isFieldInvalid('modificationReason') ? 'true' : 'false'"
+              [attr.aria-describedby]="isFieldInvalid('modificationReason') ? 'reason-error' : null"
             ></textarea>
             @if (isFieldInvalid('modificationReason')) {
-              <span id="reason-error" class="error-message" role="alert">
+              <span id="reason-error" class="error-message" role="alert" aria-live="polite">
                 El motivo de la operación es obligatorio para auditoría.
               </span>
             }
@@ -222,6 +253,7 @@ interface TriggerForm {
           size="md"
           (click)="onCancel()"
           [disabled]="isSubmitting()"
+          aria-label="Cancelar y cerrar modal"
         >
           Cancelar
         </generic-button>
@@ -231,6 +263,7 @@ interface TriggerForm {
           type="submit"
           form="trigger-form"
           [disabled]="isSubmitting()"
+          [attr.aria-label]="mode() === 'create' ? 'Crear nuevo disparador' : 'Guardar cambios del disparador'"
         >
           @if (isSubmitting()) {
             Guardando...
@@ -291,12 +324,18 @@ interface TriggerForm {
         line-height: 1;
         cursor: pointer;
         color: var(--tpi-text-secondary, #6b7280);
-        padding: 0.25rem;
+        padding: 0.25rem 0.5rem;
         border-radius: 0.25rem;
+        transition: color 0.15s ease-in-out;
       }
 
       .close-button:hover:not(:disabled) {
         color: var(--tpi-text, #111827);
+      }
+
+      .close-button:focus-visible {
+        outline: 2px solid var(--tpi-primary, #2563eb);
+        outline-offset: 2px;
       }
 
       .modal-body {
@@ -348,12 +387,12 @@ interface TriggerForm {
         transition: border-color 0.15s ease-in-out;
       }
 
-      .field-input:focus,
-      .field-select:focus,
-      .field-textarea:focus {
-        outline: none;
-        border-color: var(--tpi-primary, #3b82f6);
-        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+      .field-input:focus-visible,
+      .field-select:focus-visible,
+      .field-textarea:focus-visible {
+        outline: 2px solid var(--tpi-primary, #2563eb);
+        outline-offset: 1px;
+        border-color: var(--tpi-primary, #2563eb);
       }
 
       .field-input:disabled {
@@ -419,7 +458,7 @@ interface TriggerForm {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class TriggerFormModalComponent {
+export class TriggerFormModalComponent implements AfterViewInit {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly triggerService = inject(NotificationTriggerService);
 
@@ -440,6 +479,15 @@ export class TriggerFormModalComponent {
 
   /** Server error message banner */
   readonly errorMessage = signal<string | null>(null);
+
+  /** Reference to modal dialog container for focus trapping */
+  readonly modalDialog = viewChild<ElementRef<HTMLElement>>('modalDialog');
+
+  /** Reference to triggerId input for create mode initial focus */
+  readonly triggerIdInput = viewChild<ElementRef<HTMLInputElement>>('triggerIdInput');
+
+  /** Reference to triggerName input for edit mode initial focus */
+  readonly triggerNameInput = viewChild<ElementRef<HTMLInputElement>>('triggerNameInput');
 
   /** Reactive form definition */
   readonly form: FormGroup<TriggerForm> = this.fb.group({
@@ -481,6 +529,67 @@ export class TriggerFormModalComponent {
         this.form.controls.triggerId.enable();
       }
     });
+  }
+
+  ngAfterViewInit(): void {
+    // Move focus into the modal upon opening (A11Y-13)
+    setTimeout(() => {
+      if (this.mode() === 'create') {
+        this.triggerIdInput()?.nativeElement.focus();
+      } else {
+        this.triggerNameInput()?.nativeElement.focus();
+      }
+    });
+  }
+
+  /**
+   * Dismisses modal when Escape key is pressed (A11Y-04).
+   */
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscape(event: KeyboardEvent): void {
+    if (!this.isSubmitting()) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.onCancel();
+    }
+  }
+
+  /**
+   * Traps Tab focus inside the active modal dialog (A11Y-01, A11Y-13).
+   */
+  @HostListener('keydown', ['$event'])
+  onKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Tab') {
+      return;
+    }
+
+    const dialog = this.modalDialog()?.nativeElement;
+    if (!dialog) {
+      return;
+    }
+
+    const focusables = dialog.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+
+    if (focusables.length === 0) {
+      return;
+    }
+
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+
+    if (event.shiftKey) {
+      if (document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else {
+      if (document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
   }
 
   /**

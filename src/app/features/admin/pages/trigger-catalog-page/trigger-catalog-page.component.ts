@@ -16,7 +16,8 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
 /**
  * ADMIN page component for managing the Notification Trigger Catalog.
  * Provides views for loading, empty, error, and loaded states with trigger listings.
- * Serves as the UI integration entry point for creation (T17) and editing (T18).
+ * Serves as the UI integration entry point for creation (T17), status/template editing (T18),
+ * and accessible keyboard navigation with focus restoration (T19).
  */
 @Component({
   selector: 'app-trigger-catalog-page',
@@ -31,7 +32,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
     TriggerStatusDialogComponent,
   ],
   template: `
-    <section class="catalog-page" aria-labelledby="catalog-heading">
+    <main class="catalog-page" aria-labelledby="catalog-heading">
       <header class="page-header">
         <div class="header-titles">
           <h1 id="catalog-heading" class="page-title">Catálogo de Disparadores</h1>
@@ -52,7 +53,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
       </header>
 
       @if (operationError()) {
-        <div class="state-container error-banner-container" role="alert">
+        <div class="state-container error-banner-container" role="alert" aria-live="assertive">
           <generic-callout tone="red" title="Error en la operación">
             <p>{{ operationError() }}</p>
           </generic-callout>
@@ -60,36 +61,51 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
       }
 
       @if (triggersResource.isLoading()) {
-        <div class="state-container loading-state" role="status" aria-live="polite">
+        <div class="state-container loading-state" role="status" aria-live="polite" aria-label="Cargando catálogo de disparadores...">
           <generic-spinner label="Cargando catálogo de disparadores..." />
         </div>
       } @else if (triggersResource.error()) {
-        <div class="state-container error-state" role="alert">
+        <div class="state-container error-state" role="alert" aria-live="assertive">
           <generic-callout tone="red" title="Error al cargar el catálogo">
             <p>No fue posible obtener el catálogo de disparadores desde el servidor.</p>
             <div class="callout-actions">
-              <generic-button variant="ghost" size="sm" (click)="onRetry()">
+              <generic-button
+                variant="ghost"
+                size="sm"
+                (click)="onRetry()"
+                aria-label="Reintentar carga del catálogo de disparadores"
+              >
                 Reintentar
               </generic-button>
             </div>
           </generic-callout>
         </div>
       } @else if (isEmpty()) {
-        <div class="state-container empty-state">
+        <div class="state-container empty-state" role="region" aria-label="Catálogo sin elementos">
           <generic-empty-state
             title="No hay disparadores configurados"
             description="Aún no se han dado de alta disparadores de notificación en el catálogo del sistema."
           >
             <div class="empty-actions">
-              <generic-button variant="primary" size="md" (click)="onCreateTrigger()">
+              <generic-button
+                variant="primary"
+                size="md"
+                (click)="onCreateTrigger()"
+                aria-label="Crear el primer disparador del sistema"
+              >
                 + Nuevo Disparador
               </generic-button>
             </div>
           </generic-empty-state>
         </div>
       } @else {
-        <div class="table-container" tabindex="0" role="region" aria-label="Tabla de disparadores">
-          <table class="catalog-table" role="table">
+        <div
+          class="table-container"
+          tabindex="0"
+          role="region"
+          aria-label="Tabla de disparadores de notificación registrados"
+        >
+          <table class="catalog-table" role="table" aria-label="Disparadores de notificación">
             <thead>
               <tr role="row">
                 <th scope="col">Disparador (Trigger)</th>
@@ -105,13 +121,19 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
                 <tr class="table-row" role="row">
                   <td class="trigger-info-cell">
                     <span class="trigger-name">{{ trigger.triggerName }}</span>
-                    <code class="trigger-id">{{ trigger.triggerId }}</code>
+                    <code class="trigger-id" [attr.aria-label]="'Identificador técnico: ' + trigger.triggerId">
+                      {{ trigger.triggerId }}
+                    </code>
                   </td>
                   <td class="template-cell">
-                    <code class="template-id">{{ trigger.templateId }}</code>
+                    <code class="template-id" [attr.aria-label]="'Identificador de plantilla: ' + trigger.templateId">
+                      {{ trigger.templateId }}
+                    </code>
                   </td>
                   <td class="channel-cell">
-                    <span class="channel-label">{{ trigger.channel }}</span>
+                    <span class="channel-label" [attr.aria-label]="'Canal: ' + trigger.channel">
+                      {{ trigger.channel }}
+                    </span>
                   </td>
                   <td class="type-cell">
                     @if (trigger.systemRequired) {
@@ -119,12 +141,14 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
                         tone="gold"
                         appearance="solid"
                         size="sm"
-                        aria-label="Disparador protegido del sistema"
+                        aria-label="Disparador obligatorio del sistema: no puede desactivarse"
                       >
                         Protegido
                       </generic-badge>
                     } @else {
-                      <span class="configurable-label">Configurable</span>
+                      <span class="configurable-label" aria-label="Disparador configurable">
+                        Configurable
+                      </span>
                     }
                   </td>
                   <td class="status-cell">
@@ -132,7 +156,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
                       [tone]="trigger.status === 'ACTIVO' ? 'green' : 'neutral'"
                       appearance="solid"
                       size="sm"
-                      [attr.aria-label]="'Estado: ' + trigger.status"
+                      [attr.aria-label]="'Estado actual: ' + trigger.status"
                     >
                       {{ trigger.status }}
                     </generic-badge>
@@ -147,9 +171,10 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
                           (click)="onOpenStatusDialog(trigger)"
                           [attr.aria-label]="
                             trigger.systemRequired
-                              ? 'Disparador obligatorio del sistema; no puede pausarse'
+                              ? 'Disparador obligatorio del sistema ' + trigger.triggerName + '; no puede pausarse'
                               : 'Pausar disparador ' + trigger.triggerName
                           "
+                          [attr.aria-disabled]="trigger.systemRequired ? 'true' : 'false'"
                           [attr.title]="
                             trigger.systemRequired
                               ? 'Disparador obligatorio del sistema; no puede desactivarse'
@@ -164,6 +189,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
                           size="sm"
                           (click)="onOpenStatusDialog(trigger)"
                           [attr.aria-label]="'Activar disparador ' + trigger.triggerName"
+                          title="Activar disparador"
                         >
                           Activar
                         </generic-button>
@@ -173,6 +199,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
                         size="sm"
                         (click)="onEditTrigger(trigger.triggerId)"
                         [attr.aria-label]="'Editar disparador ' + trigger.triggerName"
+                        title="Editar disparador"
                       >
                         Editar
                       </generic-button>
@@ -185,7 +212,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
         </div>
       }
 
-      <!-- Create & Edit modal integration for T17/T18 -->
+      <!-- Create & Edit modal integration for T17/T18/T19 -->
       @if (activeModal() === 'create') {
         <app-trigger-form-modal
           mode="create"
@@ -203,7 +230,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
         />
       }
 
-      <!-- Status confirmation dialog for T18 -->
+      <!-- Status confirmation dialog for T18/T19 -->
       @if (statusDialogTrigger()) {
         <app-trigger-status-dialog
           [trigger]="statusDialogTrigger()!"
@@ -211,7 +238,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
           (cancelled)="onCloseStatusDialog()"
         />
       }
-    </section>
+    </main>
   `,
   styles: [
     `
@@ -266,6 +293,11 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
         border-radius: var(--tpi-radius-md, 0.5rem);
         background: var(--tpi-surface, #ffffff);
         overflow-x: auto;
+      }
+
+      .table-container:focus-visible {
+        outline: 2px solid var(--tpi-primary, #2563eb);
+        outline-offset: 2px;
       }
 
       .catalog-table {
@@ -351,6 +383,9 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
 export class TriggerCatalogPageComponent {
   private readonly triggerService = inject(NotificationTriggerService);
 
+  /** Stores previous active element for accessible focus restoration (A11Y-14) */
+  private lastActiveElement: HTMLElement | null = null;
+
   /** Reactive resource query loading catalog triggers */
   readonly triggersResource = this.triggerService.triggersResource;
 
@@ -395,43 +430,47 @@ export class TriggerCatalogPageComponent {
   readonly operationError = signal<string | null>(null);
 
   /**
-   * Opens the create trigger flow (T17 entry point).
+   * Opens the create trigger flow (T17/T19 entry point).
    */
   onCreateTrigger(): void {
+    this.captureActiveElement();
     this.operationError.set(null);
     this.activeModal.set('create');
   }
 
   /**
-   * Opens the edit trigger flow with the target triggerId (T17/T18 entry point).
+   * Opens the edit trigger flow with the target triggerId (T17/T18/T19 entry point).
    *
    * @param triggerId Technical identifier of the trigger to edit.
    */
   onEditTrigger(triggerId: string): void {
+    this.captureActiveElement();
     this.operationError.set(null);
     this.selectedTriggerId.set(triggerId);
     this.activeModal.set('edit');
   }
 
   /**
-   * Opens the activation/deactivation confirmation dialog (T18).
+   * Opens the activation/deactivation confirmation dialog (T18/T19).
    *
    * @param trigger target trigger.
    */
   onOpenStatusDialog(trigger: NotificationTrigger): void {
+    this.captureActiveElement();
     this.operationError.set(null);
     this.statusDialogTrigger.set(trigger);
   }
 
   /**
-   * Closes the activation/deactivation confirmation dialog.
+   * Closes the activation/deactivation confirmation dialog and restores focus.
    */
   onCloseStatusDialog(): void {
     this.statusDialogTrigger.set(null);
+    this.restoreActiveElement();
   }
 
   /**
-   * Confirms activation or deactivation of the selected trigger (T18).
+   * Confirms activation or deactivation of the selected trigger (T18/T19).
    *
    * @param reason mandatory audit modification reason.
    */
@@ -452,6 +491,7 @@ export class TriggerCatalogPageComponent {
           this.statusDialogTrigger.set(null);
           this.operationError.set(null);
           this.triggerService.reload();
+          this.restoreActiveElement();
         },
         error: err => {
           this.statusDialogTrigger.set(null);
@@ -464,17 +504,19 @@ export class TriggerCatalogPageComponent {
                 'Ocurrió un error al cambiar el estado del disparador.';
           this.operationError.set(msg);
           this.triggerService.reload();
+          this.restoreActiveElement();
         },
       });
   }
 
   /**
-   * Closes active modal and refreshes catalog data without a browser reload (UI-10).
+   * Closes active modal, refreshes catalog data, and restores focus (A11Y-14).
    */
   onCloseModal(): void {
     this.activeModal.set(null);
     this.selectedTriggerId.set(null);
     this.triggerService.reload();
+    this.restoreActiveElement();
   }
 
   /**
@@ -482,5 +524,27 @@ export class TriggerCatalogPageComponent {
    */
   onRetry(): void {
     this.triggerService.reload();
+  }
+
+  /**
+   * Captures the element that had focus before opening an overlay (A11Y-14).
+   */
+  private captureActiveElement(): void {
+    if (typeof document !== 'undefined') {
+      this.lastActiveElement = document.activeElement as HTMLElement | null;
+    }
+  }
+
+  /**
+   * Restores focus to the element that was focused prior to overlay opening (A11Y-14).
+   */
+  private restoreActiveElement(): void {
+    if (this.lastActiveElement) {
+      const el = this.lastActiveElement;
+      setTimeout(() => {
+        el.focus();
+        this.lastActiveElement = null;
+      });
+    }
   }
 }

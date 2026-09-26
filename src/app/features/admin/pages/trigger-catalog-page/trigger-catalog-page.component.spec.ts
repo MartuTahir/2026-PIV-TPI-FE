@@ -232,4 +232,68 @@ describe('TriggerCatalogPageComponent', () => {
       expect(serviceStub.reloadCalled).toBe(true);
     });
   });
+
+  describe('T19 Accessibility & Focus Restoration', () => {
+    it('restores focus to previously active element when closing modal', (done) => {
+      const button = document.createElement('button');
+      document.body.appendChild(button);
+      button.focus();
+      expect(document.activeElement).toBe(button);
+
+      component.onCreateTrigger();
+      expect(component.activeModal()).toBe('create');
+
+      component.onCloseModal();
+      expect(component.activeModal()).toBeNull();
+
+      setTimeout(() => {
+        expect(document.activeElement).toBe(button);
+        document.body.removeChild(button);
+        done();
+      }, 50);
+    });
+
+    it('restores focus to previously active element when closing status dialog', (done) => {
+      const button = document.createElement('button');
+      document.body.appendChild(button);
+      button.focus();
+      expect(document.activeElement).toBe(button);
+
+      const trigger = serviceStub.triggersSignal()![0];
+      component.onOpenStatusDialog(trigger);
+      expect(component.statusDialogTrigger()).toBe(trigger);
+
+      component.onCloseStatusDialog();
+      expect(component.statusDialogTrigger()).toBeNull();
+
+      setTimeout(() => {
+        expect(document.activeElement).toBe(button);
+        document.body.removeChild(button);
+        done();
+      }, 50);
+    });
+
+    it('provides accessible names on action buttons referencing trigger context', () => {
+      const rows = compiled.querySelectorAll('.table-row');
+      const firstRow = rows[0];
+
+      const editBtn = firstRow.querySelector('[aria-label^="Editar disparador"]');
+      expect(editBtn).not.toBeNull();
+      expect(editBtn?.getAttribute('aria-label')).toContain('Nuevo Curso Creado');
+
+      const pauseBtn = firstRow.querySelector('[aria-label^="Pausar disparador"]');
+      expect(pauseBtn).not.toBeNull();
+      expect(pauseBtn?.getAttribute('aria-label')).toContain('Nuevo Curso Creado');
+    });
+
+    it('identifies system-required trigger with accessible label in table', () => {
+      const rows = compiled.querySelectorAll('.table-row');
+      const secondRow = rows[1]; // systemRequired = true
+
+      const protectedBadge = secondRow.querySelector('.type-cell generic-badge');
+      expect(protectedBadge?.getAttribute('aria-label')).toContain(
+        'Disparador obligatorio del sistema: no puede desactivarse'
+      );
+    });
+  });
 });

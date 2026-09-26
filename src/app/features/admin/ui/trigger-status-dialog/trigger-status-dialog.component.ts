@@ -1,11 +1,15 @@
 import {
+  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
+  HostListener,
   inject,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import {
   FormControl,
@@ -26,20 +30,27 @@ interface StatusForm {
 }
 
 /**
- * Accessible confirmation dialog for activating or deactivating a notification trigger.
- * Enforces mandatory audit modification reasons and prevents deactivation of systemRequired triggers.
+ * Accessible confirmation dialog for activating or deactivating a notification trigger (T18, T19).
+ * Enforces keyboard trap, Esc dismissal, focus restoration, screen reader announcements,
+ * and prevents deactivation of systemRequired triggers.
  */
 @Component({
   selector: 'app-trigger-status-dialog',
   standalone: true,
   imports: [ReactiveFormsModule, GenericButton, GenericBadge, GenericCallout],
   template: `
-    <div class="modal-backdrop" (click)="onCancel()" (keydown.escape)="onCancel()"></div>
     <div
+      class="modal-backdrop"
+      (click)="onCancel()"
+      aria-hidden="true"
+    ></div>
+    <div
+      #dialogElement
       class="modal-dialog"
       role="dialog"
       aria-modal="true"
       aria-labelledby="status-dialog-title"
+      [attr.aria-describedby]="isBlockedBySystem() ? 'system-blocked-callout' : 'trigger-summary-info'"
     >
       <header class="modal-header">
         <h2 id="status-dialog-title" class="modal-title">
@@ -49,7 +60,7 @@ interface StatusForm {
           type="button"
           class="close-button"
           (click)="onCancel()"
-          aria-label="Cerrar modal"
+          aria-label="Cerrar diálogo de cambio de estado"
           [disabled]="isSubmitting()"
         >
           &times;
@@ -57,19 +68,20 @@ interface StatusForm {
       </header>
 
       <div class="modal-body">
-        <div class="trigger-summary">
+        <div id="trigger-summary-info" class="trigger-summary" role="region" aria-label="Datos del disparador seleccionado">
           <p class="summary-label">Disparador:</p>
           <p class="summary-title">{{ trigger().triggerName }}</p>
           <code class="summary-id">{{ trigger().triggerId }}</code>
         </div>
 
-        <div class="transition-indicator">
+        <div class="transition-indicator" aria-label="Cambio de estado planeado">
           <span class="transition-label">Transición de estado:</span>
-          <div class="transition-flow">
+          <div class="transition-flow" aria-live="polite">
             <generic-badge
               [tone]="trigger().status === 'ACTIVO' ? 'green' : 'neutral'"
               appearance="solid"
               size="sm"
+              [attr.aria-label]="'Estado actual: ' + trigger().status"
             >
               {{ trigger().status }}
             </generic-badge>
@@ -78,6 +90,7 @@ interface StatusForm {
               [tone]="targetStatus() === 'ACTIVO' ? 'green' : 'neutral'"
               appearance="solid"
               size="sm"
+              [attr.aria-label]="'Nuevo estado proyectado: ' + targetStatus()"
             >
               {{ targetStatus() }}
             </generic-badge>
@@ -85,7 +98,7 @@ interface StatusForm {
         </div>
 
         @if (isBlockedBySystem()) {
-          <div class="warning-callout" role="alert">
+          <div id="system-blocked-callout" class="warning-callout" role="alert" aria-live="assertive">
             <generic-callout tone="red" title="Operación no permitida">
               <p>Este disparador es obligatorio por política del sistema y no puede desactivarse.</p>
             </generic-callout>
@@ -99,6 +112,7 @@ interface StatusForm {
               <span class="required-indicator" aria-hidden="true">*</span>
             </label>
             <textarea
+              #reasonInput
               id="statusModificationReason"
               formControlName="modificationReason"
               rows="3"
@@ -106,10 +120,12 @@ interface StatusForm {
               [class.input-error]="isReasonInvalid()"
               [disabled]="isBlockedBySystem() || isSubmitting()"
               placeholder="Describa el motivo por el cual se activa o desactiva este disparador..."
-              aria-describedby="status-reason-error"
+              aria-required="true"
+              [attr.aria-invalid]="isReasonInvalid() ? 'true' : 'false'"
+              [attr.aria-describedby]="isReasonInvalid() ? 'status-reason-error' : null"
             ></textarea>
             @if (isReasonInvalid()) {
-              <span id="status-reason-error" class="error-message" role="alert">
+              <span id="status-reason-error" class="error-message" role="alert" aria-live="polite">
                 El motivo del cambio de estado es obligatorio para auditoría.
               </span>
             }
@@ -119,10 +135,12 @@ interface StatusForm {
 
       <footer class="modal-footer">
         <generic-button
+          #cancelButton
           variant="ghost"
           size="md"
           (click)="onCancel()"
           [disabled]="isSubmitting()"
+          aria-label="Cancelar cambio de estado"
         >
           Cancelar
         </generic-button>
@@ -132,6 +150,11 @@ interface StatusForm {
           type="submit"
           form="status-form"
           [disabled]="isBlockedBySystem() || isSubmitting()"
+          [attr.aria-label]="
+            isBlockedBySystem()
+              ? 'Acción deshabilitada: disparador obligatorio del sistema'
+              : (isDeactivating() ? 'Confirmar desactivación del disparador' : 'Confirmar activación del disparador')
+          "
         >
           @if (isSubmitting()) {
             Procesando...
@@ -190,12 +213,18 @@ interface StatusForm {
         line-height: 1;
         cursor: pointer;
         color: var(--tpi-text-secondary, #6b7280);
-        padding: 0.25rem;
+        padding: 0.25rem 0.5rem;
         border-radius: 0.25rem;
+        transition: color 0.15s ease-in-out;
       }
 
       .close-button:hover:not(:disabled) {
         color: var(--tpi-text, #111827);
+      }
+
+      .close-button:focus-visible {
+        outline: 2px solid var(--tpi-primary, #2563eb);
+        outline-offset: 2px;
       }
 
       .modal-body {
@@ -295,10 +324,10 @@ interface StatusForm {
         transition: border-color 0.15s ease-in-out;
       }
 
-      .field-textarea:focus {
-        outline: none;
-        border-color: var(--tpi-primary, #3b82f6);
-        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+      .field-textarea:focus-visible {
+        outline: 2px solid var(--tpi-primary, #2563eb);
+        outline-offset: 1px;
+        border-color: var(--tpi-primary, #2563eb);
       }
 
       .field-textarea:disabled {
@@ -330,7 +359,7 @@ interface StatusForm {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class TriggerStatusDialogComponent {
+export class TriggerStatusDialogComponent implements AfterViewInit {
   private readonly fb = inject(NonNullableFormBuilder);
 
   /** Trigger target of the status transition */
@@ -344,6 +373,12 @@ export class TriggerStatusDialogComponent {
 
   /** Progress indicator for pending network request */
   readonly isSubmitting = signal(false);
+
+  /** Reference to modal dialog container for focus trapping */
+  readonly dialogElement = viewChild<ElementRef<HTMLElement>>('dialogElement');
+
+  /** Reference to textarea for initial focus */
+  readonly reasonInput = viewChild<ElementRef<HTMLTextAreaElement>>('reasonInput');
 
   /** Target status after transition */
   readonly targetStatus = computed<TriggerStatus>(() => {
@@ -366,6 +401,69 @@ export class TriggerStatusDialogComponent {
       [Validators.required, Validators.pattern(NON_WHITESPACE_REGEX)],
     ],
   });
+
+  ngAfterViewInit(): void {
+    // Focus the reason textarea or cancel button if blocked (A11Y-13)
+    setTimeout(() => {
+      if (this.isBlockedBySystem()) {
+        const dialog = this.dialogElement()?.nativeElement;
+        const closeBtn = dialog?.querySelector<HTMLElement>('.close-button');
+        closeBtn?.focus();
+      } else {
+        this.reasonInput()?.nativeElement.focus();
+      }
+    });
+  }
+
+  /**
+   * Closes dialog when Escape key is pressed (A11Y-04).
+   */
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscape(event: KeyboardEvent): void {
+    if (!this.isSubmitting()) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.onCancel();
+    }
+  }
+
+  /**
+   * Traps Tab focus inside the active dialog (A11Y-01, A11Y-13).
+   */
+  @HostListener('keydown', ['$event'])
+  onKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Tab') {
+      return;
+    }
+
+    const dialog = this.dialogElement()?.nativeElement;
+    if (!dialog) {
+      return;
+    }
+
+    const focusables = dialog.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+
+    if (focusables.length === 0) {
+      return;
+    }
+
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+
+    if (event.shiftKey) {
+      if (document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else {
+      if (document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+  }
 
   isReasonInvalid(): boolean {
     const control = this.form.controls.modificationReason;

@@ -125,4 +125,46 @@ describe('TriggerStatusDialogComponent', () => {
       expect(compiled.querySelector('.modal-title')?.textContent).toContain('Activar Disparador');
     });
   });
+
+  describe('T19 Accessibility & Keyboard Navigation', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('trigger', normalActiveTrigger);
+      fixture.detectChanges();
+      compiled = fixture.nativeElement as HTMLElement;
+    });
+
+    it('exposes correct dialog semantics and ARIA attributes', () => {
+      const dialog = compiled.querySelector('[role="dialog"]');
+      expect(dialog).not.toBeNull();
+      expect(dialog?.getAttribute('aria-modal')).toBe('true');
+      expect(dialog?.getAttribute('aria-labelledby')).toBe('status-dialog-title');
+    });
+
+    it('associates textarea with aria-required and aria-invalid upon error', () => {
+      const textarea = compiled.querySelector('#statusModificationReason') as HTMLTextAreaElement;
+      expect(textarea.getAttribute('aria-required')).toBe('true');
+
+      // Touch and make invalid
+      component.form.controls.modificationReason.markAsTouched();
+      component.form.controls.modificationReason.setValue('');
+      fixture.detectChanges();
+
+      expect(textarea.getAttribute('aria-invalid')).toBe('true');
+      expect(textarea.getAttribute('aria-describedby')).toBe('status-reason-error');
+
+      const errorMsg = compiled.querySelector('#status-reason-error');
+      expect(errorMsg?.getAttribute('role')).toBe('alert');
+      expect(errorMsg?.getAttribute('aria-live')).toBe('polite');
+    });
+
+    it('cancels dialog when Escape key is pressed', () => {
+      let cancelledEmitted = false;
+      component.cancelled.subscribe(() => (cancelledEmitted = true));
+
+      const event = new KeyboardEvent('keydown', { key: 'Escape' });
+      component.onEscape(event);
+
+      expect(cancelledEmitted).toBe(true);
+    });
+  });
 });
