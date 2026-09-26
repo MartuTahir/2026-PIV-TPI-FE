@@ -71,7 +71,7 @@ import { GenericBadge, GenericButton, GenericModal, GenericSpinner } from '@2026
       }
     </span>
 
-    <generic-modal [(open)]="isConfirmOpen" title="¿Desactivar esta oferta?" tone="red" size="sm">
+    <generic-modal [(open)]="isConfirmOpen" [title]="confirmTitle" tone="red" size="sm">
       <p>
         «{{ offerName() }}» va a dejar de verse en la vitrina de tus alumnos y no se va a poder
         comprar. No se borra nada: podés volver a activarla cuando quieras, con la misma
@@ -144,6 +144,12 @@ export class OfferStatusToggleComponent {
 
   /** Emits the requested status: `false` to deactivate, `true` to activate. */
   readonly statusChange = output<boolean>();
+
+  /**
+   * Bound with `[title]` instead of a static `title` attribute: a static attribute also stays
+   * on the `<generic-modal>` host element and the browser shows it as a native tooltip.
+   */
+  protected readonly confirmTitle = '¿Desactivar esta oferta?';
 
   protected readonly isConfirmOpen = signal(false);
 

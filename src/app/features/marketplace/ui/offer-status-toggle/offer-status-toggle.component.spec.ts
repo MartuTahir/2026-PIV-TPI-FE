@@ -78,6 +78,23 @@ describe('OfferStatusToggleComponent', () => {
     expect(emitted).toEqual([]);
   });
 
+  it('does not leave a title attribute on the modal host (no native browser tooltip)', () => {
+    expect(host.querySelector('generic-modal')?.hasAttribute('title')).toBe(false);
+
+    clickButton('Desactivar');
+
+    expect(host.querySelector('generic-modal')?.hasAttribute('title')).toBe(false);
+  });
+
+  it('still titles the confirmation dialog for assistive technology', () => {
+    clickButton('Desactivar');
+
+    expect(dialog()?.getAttribute('aria-label')).toBe('¿Desactivar esta oferta?');
+    expect(host.querySelector('[role="dialog"] h2')?.textContent).toContain(
+      '¿Desactivar esta oferta?',
+    );
+  });
+
   it('emits false and closes the confirmation when the deactivation is confirmed', () => {
     clickButton('Desactivar');
     clickButton('Sí, desactivar');
