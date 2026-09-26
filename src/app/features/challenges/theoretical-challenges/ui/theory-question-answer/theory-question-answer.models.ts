@@ -4,9 +4,10 @@
  * a response in any other shape is graded as wrong, never rejected.
  */
 
-/** `MULTIPLE_CHOICE`: the index of the chosen option. */
+/** `MULTIPLE_CHOICE`: the index of the chosen option, or chosen indices for multiple answers. */
 export interface MultipleChoiceResponse {
-  selectedIndex: number;
+  selectedIndex?: number;
+  selectedIndexes?: number[];
 }
 
 /** `TRUE_FALSE` and `NUMERIC`: the value itself. */
@@ -153,4 +154,39 @@ export const withGap = (
   );
   selectedIndexes[gapIndex] = option;
   return { selectedIndexes };
+};
+
+/**
+ * Reads the selected indices of a `MULTIPLE_CHOICE` response, whether stored
+ * as `selectedIndexes` or single `selectedIndex`.
+ * @param response the saved response
+ * @returns array of selected indices
+ */
+export const selectedIndexes = (response: unknown): number[] => {
+  const indexes = responseField(response, 'selectedIndexes');
+  if (Array.isArray(indexes)) {
+    return indexes.filter((i): i is number => typeof i === 'number');
+  }
+  const single = responseField(response, 'selectedIndex');
+  if (typeof single === 'number') {
+    return [single];
+  }
+  return [];
+};
+
+/**
+ * Toggles one option index in a multiple choice response.
+ * @param response the current response
+ * @param index the option index to toggle
+ * @returns the new response with sorted selectedIndexes, or undefined if empty
+ */
+export const withToggledIndex = (
+  response: unknown,
+  index: number,
+): MultipleChoiceResponse | undefined => {
+  const current = selectedIndexes(response);
+  const next = current.includes(index)
+    ? current.filter(i => i !== index)
+    : [...current, index].sort((a, b) => a - b);
+  return next.length === 0 ? undefined : { selectedIndexes: next };
 };

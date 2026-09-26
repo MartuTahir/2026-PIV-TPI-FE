@@ -174,7 +174,7 @@ export class QuestionEditorPageComponent implements OnInit {
           }
         } else if (typeof criterion?.correctIndex === 'number') {
           this.mcCorrectIndex.set(criterion.correctIndex);
-          const initialWeights = Array.from<number>({ length: optCount }, (_, i) =>
+          const initialWeights: number[] = Array.from({ length: optCount }, (_, i): number =>
             i === criterion.correctIndex ? 100 : 0,
           );
           this.mcWeights.set(initialWeights);

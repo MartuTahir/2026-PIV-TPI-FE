@@ -122,4 +122,34 @@ describe('AttemptPageComponent', () => {
 
     expect(page.loadError()).toBe('Este intento no es tuyo.');
   });
+
+  it('autosaves multipleAnswers question answers with selectedIndexes in the draft (HU70 #3473)', () => {
+    const multipleChoiceView = {
+      contenidoId: 'c-2',
+      questions: [
+        {
+          itemVersionId: 42,
+          statement: 'Select all functional programming languages',
+          type: 'MULTIPLE_CHOICE',
+          points: 100,
+          payload: {
+            options: ['Haskell', 'C', 'Scala'],
+            multipleAnswers: true,
+          },
+        },
+      ],
+      draft: null,
+    };
+    service.view.mockReturnValue(of(multipleChoiceView));
+    const page = render();
+
+    page.answer(42, { selectedIndexes: [0, 2] });
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+
+    expect(service.saveDraft).toHaveBeenCalledTimes(1);
+    expect(service.saveDraft).toHaveBeenCalledWith(ATTEMPT, [
+      { itemVersionId: 42, response: { selectedIndexes: [0, 2] } },
+    ]);
+    expect(page.saveState()).toBe('saved');
+  });
 });

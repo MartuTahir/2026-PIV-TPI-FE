@@ -1,6 +1,7 @@
 /** Shape of `payload` when `type` is `MULTIPLE_CHOICE`. */
 export interface MultipleChoicePayload {
   options: string[];
+  multipleAnswers?: boolean;
 }
 
 /** Shape of `payload` when `type` is `MATCHING` or `RANDOM_MATCHING`. */

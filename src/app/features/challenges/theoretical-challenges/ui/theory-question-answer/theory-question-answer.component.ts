@@ -5,6 +5,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericCheckbox,
   GenericChoiceOption,
   GenericInput,
   GenericMultipleChoice,
@@ -29,6 +30,7 @@ import {
   matchedRight,
   move,
   responseField,
+  selectedIndexes,
   withGap,
   withPair,
 } from './theory-question-answer.models';
@@ -40,7 +42,7 @@ const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
 ];
 
 /**
- * One theory question the student answers (HU61). The answer is a two-way
+ * One theory question the student answers (HU61, HU70 #3473). The answer is a two-way
  * `response` model already in the shape the backend corrector reads, so the
  * page only stores and sends it. Like the preview, it never receives the key.
  */
@@ -51,6 +53,7 @@ const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericCheckbox,
     GenericInput,
     GenericMultipleChoice,
     GenericRadioGroup,
@@ -78,13 +81,28 @@ const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
         @switch (type()) {
           @case ('MULTIPLE_CHOICE') {
             <!-- El enunciado ya esta en el encabezado de la tarjeta. -->
-            <generic-multiple-choice
-              question=""
-              [options]="choiceOptions()"
-              [disabled]="disabled()"
-              [value]="selectedChoice()"
-              (valueChange)="chooseOption($event)"
-            />
+            @if (isMultipleAnswers()) {
+              <div class="multiple-choice-checkboxes">
+                @for (opt of choiceOptions(); track opt.id) {
+                  <div class="checkbox-option-row">
+                    <generic-checkbox
+                      [label]="opt.label"
+                      [disabled]="disabled()"
+                      [checked]="isOptionChecked(+opt.id)"
+                      (checkedChange)="toggleOption(+opt.id, $event)"
+                    />
+                  </div>
+                }
+              </div>
+            } @else {
+              <generic-multiple-choice
+                question=""
+                [options]="choiceOptions()"
+                [disabled]="disabled()"
+                [value]="selectedChoice()"
+                (valueChange)="chooseOption($event)"
+              />
+            }
           }
           @case ('TRUE_FALSE') {
             <generic-radio-group
@@ -234,6 +252,16 @@ const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
         align-items: center;
         gap: 0.5rem;
       }
+
+      .multiple-choice-checkboxes {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+
+      .checkbox-option-row {
+        padding: 0.25rem 0;
+      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -276,11 +304,49 @@ export class TheoryQuestionAnswerComponent {
     })),
   );
 
+  /** Whether the multiple choice question accepts multiple answers (HU70 #3473). */
+  protected readonly isMultipleAnswers = computed(() => {
+    const payload = this.payload() as MultipleChoicePayload;
+    return Boolean(payload?.multipleAnswers);
+  });
+
   /** The chosen `MULTIPLE_CHOICE` option id, or null. */
   protected readonly selectedChoice = computed<string | null>(() => {
     const selected = responseField(this.response(), 'selectedIndex');
-    return typeof selected === 'number' ? String(selected) : null;
+    if (typeof selected === 'number') {
+      return String(selected);
+    }
+    const indexes = responseField(this.response(), 'selectedIndexes');
+    if (Array.isArray(indexes) && indexes.length > 0 && typeof indexes[0] === 'number') {
+      return String(indexes[0]);
+    }
+    return null;
   });
+
+  /**
+   * Tells whether an option index is currently checked in multiple-answers mode.
+   * @param index the option index
+   */
+  protected isOptionChecked(index: number): boolean {
+    return selectedIndexes(this.response()).includes(index);
+  }
+
+  protected toggleOption(index: number, checked: unknown): void {
+    if (this.disabled()) {
+      return;
+    }
+    const isChecked =
+      typeof checked === 'boolean'
+        ? checked
+        : checked instanceof CustomEvent
+          ? Boolean(checked.detail)
+          : Boolean(checked);
+    const current = selectedIndexes(this.response());
+    const next = isChecked
+      ? [...current.filter(i => i !== index), index].sort((a, b) => a - b)
+      : current.filter(i => i !== index);
+    this.response.set(next.length === 0 ? undefined : { selectedIndexes: next });
+  }
 
   /** `TRUE_FALSE` options, disabled after submitting. */
   protected readonly trueFalseOptions = computed<GenericRadioOption[]>(() =>

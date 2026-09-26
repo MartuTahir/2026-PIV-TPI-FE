@@ -3,8 +3,10 @@ import {
   isAnswerable,
   matchedRight,
   move,
+  selectedIndexes,
   withGap,
   withPair,
+  withToggledIndex,
 } from './theory-question-answer.models';
 
 describe('theory-question-answer models', () => {
@@ -41,5 +43,19 @@ describe('theory-question-answer models', () => {
     expect(withGap({ selectedIndexes: [0, 2, -1] }, 3, 2, 1)).toEqual({
       selectedIndexes: [0, 2, 1],
     });
+  });
+
+  it('extracts selectedIndexes from both new format and single selectedIndex fallback', () => {
+    expect(selectedIndexes({ selectedIndexes: [0, 2] })).toEqual([0, 2]);
+    expect(selectedIndexes({ selectedIndex: 1 })).toEqual([1]);
+    expect(selectedIndexes(undefined)).toEqual([]);
+    expect(selectedIndexes({})).toEqual([]);
+  });
+
+  it('toggles option index preserving order, and clears to undefined when none remain', () => {
+    expect(withToggledIndex(undefined, 2)).toEqual({ selectedIndexes: [2] });
+    expect(withToggledIndex({ selectedIndexes: [2] }, 0)).toEqual({ selectedIndexes: [0, 2] });
+    expect(withToggledIndex({ selectedIndexes: [0, 2] }, 2)).toEqual({ selectedIndexes: [0] });
+    expect(withToggledIndex({ selectedIndexes: [0] }, 0)).toBeUndefined();
   });
 });
