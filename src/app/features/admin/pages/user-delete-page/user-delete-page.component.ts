@@ -18,9 +18,9 @@ type Step = 'confirm' | 'code' | 'done';
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink, OtpInput, FuButton, GenericCard, GenericButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './user-delete.html',
+  templateUrl: './user-delete-page.component.html',
 })
-export class UserDelete {
+export class UserDeletePageComponent {
   private readonly fb = inject(FormBuilder);
   private readonly adminService = inject(AdminService);
   private readonly authService = inject(AuthService);

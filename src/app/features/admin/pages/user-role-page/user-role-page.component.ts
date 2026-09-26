@@ -12,9 +12,9 @@ import { GenericButton, GenericCard } from '@2026-p4-fe/ui';
   standalone: true,
   imports: [RouterLink, GenericCard, GenericButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './user-role.html',
+  templateUrl: './user-role-page.component.html',
 })
-export class UserRole {
+export class UserRolePageComponent {
   private readonly adminService = inject(AdminService);
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);

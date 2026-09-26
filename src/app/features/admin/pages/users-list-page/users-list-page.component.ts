@@ -11,9 +11,9 @@ import { GenericBadge, GenericCard, GenericSpinner } from '@2026-p4-fe/ui';
   standalone: true,
   imports: [RouterLink, GenericSpinner, GenericBadge, GenericCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './users-list.html',
+  templateUrl: './users-list-page.component.html',
 })
-export class UsersList {
+export class UsersListPageComponent {
   private readonly adminService = inject(AdminService);
   protected readonly perms = inject(PermissionsService);
   protected readonly search = signal('');

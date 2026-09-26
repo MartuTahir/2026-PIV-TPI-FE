@@ -14,9 +14,9 @@ import { FuButton } from '../../../shared/ui/button/button';
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink, FuButton, GenericCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './user-create.html',
+  templateUrl: './user-create-page.component.html',
 })
-export class UserCreate {
+export class UserCreatePageComponent {
   private readonly fb = inject(FormBuilder);
   private readonly adminService = inject(AdminService);
   private readonly toast = inject(ToastService);
