@@ -123,15 +123,25 @@ export interface BackendErrorApi {
 }
 
 /**
- * Known translation map for backend validation error codes.
+ * Spanish text of each validation key the theoretical-challenge service returns
+ * for the four editable question types (`ItemRequestDto` and its payload validators).
  */
 export const ERROR_TRANSLATIONS: Readonly<Record<string, string>> = {
   'Statement must not be blank': 'El enunciado no puede estar vacío',
   'item.type.required': 'El tipo de pregunta es obligatorio',
   'item.payload.required': 'La configuración del contenido es obligatoria',
   'item.criterion.required': 'El criterio de corrección es obligatorio',
-  'item.payload.multipleChoice.atLeastTwoOptions': 'Debe ingresar al menos 2 opciones',
-  'item.criterion.multipleChoice.invalidIndex': 'La opción correcta seleccionada no es válida',
+  'item.payload.inconsistent': 'El contenido no corresponde al tipo de pregunta',
+  'item.payload.multipleChoice.optionsMinSize': 'Debe ingresar al menos 2 opciones',
+  'item.payload.multipleChoice.optionsMustBeText': 'Todas las opciones deben ser texto',
+  'item.payload.multipleChoice.optionsDuplicated': 'Hay opciones repetidas',
+  'item.criterion.multipleChoice.correctIndexRequired': 'Debe marcar la opción correcta',
+  'item.criterion.multipleChoice.correctIndexOutOfRange':
+    'La opción correcta seleccionada no es válida',
+  'item.payload.trueFalse.mustBeObject': 'La configuración de verdadero o falso no es válida',
+  'item.criterion.trueFalse.correctValueRequired':
+    'Debe elegir si la afirmación es verdadera o falsa',
+  'item.payload.matching.elementsMustBeText': 'Todos los elementos deben ser texto',
   'item.payload.matching.leftRequired': 'Debe ingresar al menos un elemento a la izquierda',
   'item.payload.matching.rightRequired': 'Debe ingresar al menos un elemento a la derecha',
   'item.payload.matching.duplicateLeftElements':
@@ -147,14 +157,26 @@ export const ERROR_TRANSLATIONS: Readonly<Record<string, string>> = {
     'El par contiene un elemento derecho que no existe',
   'item.criterion.matching.unpairedLeftElement':
     'Todos los elementos izquierdos deben estar emparejados',
-  'item.payload.ordering.atLeastTwoItems': 'Debe ingresar al menos 2 elementos para ordenar',
-  'item.criterion.ordering.invalidOrder': 'El orden especificado no coincide con los elementos',
+  'item.payload.ordering.itemsMinSize': 'Debe ingresar al menos 2 elementos para ordenar',
+  'item.payload.ordering.itemsMustBeText': 'Todos los elementos deben ser texto',
+  'item.payload.ordering.itemsDuplicated': 'Hay elementos repetidos',
+  'item.criterion.ordering.orderRequired': 'Debe definir el orden correcto',
+  'item.criterion.ordering.unknownElement': 'El orden contiene un elemento que no existe',
+  'item.criterion.ordering.duplicateElement': 'El orden repite un elemento',
+  'item.criterion.ordering.missingElement': 'Al orden le falta un elemento',
 };
+
+/**
+ * Shape of the field part of a backend problem (`statement`, `payload.options`,
+ * `criterion.pairs`). Text such as "Item not found with id" is not a field.
+ */
+const FIELD_PATH = /^[A-Za-z_]\w*(\.\w+)*$/;
 
 /**
  * Parses a backend 400 Bad Request error string into field-specific errors.
  *
- * Backend returns: "field1: message1; field2: message2"
+ * Backend returns: "field1: message1; field2: message2". A problem whose part
+ * before the colon is not a field path is reported as a general error.
  *
  * @param error The HttpErrorResponse or unknown error object
  * @returns Parsed field errors dictionary and optional general error message
@@ -191,22 +213,24 @@ export function parseBackendError(error: unknown): {
     .split(';')
     .map(p => p.trim())
     .filter(Boolean);
-  let hasSpecificFields = false;
+  const generalParts: string[] = [];
 
   for (const part of parts) {
     const colonIndex = part.indexOf(':');
-    if (colonIndex > 0) {
-      const field = part.substring(0, colonIndex).trim();
+    const field = colonIndex > 0 ? part.substring(0, colonIndex).trim() : '';
+    if (FIELD_PATH.test(field)) {
       const message = part.substring(colonIndex + 1).trim();
-      const translated = ERROR_TRANSLATIONS[message] ?? message;
-      fieldErrors[field] = translated;
-      hasSpecificFields = true;
+      fieldErrors[field] = ERROR_TRANSLATIONS[message] ?? message;
+    } else {
+      generalParts.push(ERROR_TRANSLATIONS[part] ?? part);
     }
   }
 
-  if (!hasSpecificFields) {
+  if (Object.keys(fieldErrors).length === 0) {
     return { fieldErrors, generalError: ERROR_TRANSLATIONS[rawMessage] ?? rawMessage };
   }
 
-  return { fieldErrors };
+  return generalParts.length
+    ? { fieldErrors, generalError: generalParts.join('; ') }
+    : { fieldErrors };
 }
