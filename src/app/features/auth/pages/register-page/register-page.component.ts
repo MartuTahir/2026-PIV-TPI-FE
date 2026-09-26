@@ -1,157 +1,135 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { catchError, of } from 'rxjs';
+import { AuthShell } from '../../../../shared/ui/auth-shell/auth-shell';
+import { FuButton } from '../../../../shared/ui/button/button';
+import { PasswordStrength } from '../../../../shared/ui/password-strength/password-strength';
+import { AuthService } from '../../../../core/services/auth.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
 
-/**
- * Smart component for user registration.
- */
+type Tab = 'student' | 'professor' | 'gestor';
+
+/** Mirrors PasswordPolicy.MIN_CHARACTERS in users-service — keep both in sync. */
+const PASSWORD_VALIDATORS = [
+  Validators.required,
+  Validators.minLength(12),
+  Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/),
+];
+
 @Component({
-  selector: 'app-register-page',
+  selector: 'fu-register',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
-  template: `
-    <div class="register-container">
-      <h2>Register Account</h2>
-      <form [formGroup]="registerForm" (ngSubmit)="onSubmit()">
-        <div class="form-group">
-          <label for="firstName">First Name</label>
-          <input id="firstName" formControlName="firstName" />
-        </div>
-
-        <div class="form-group">
-          <label for="lastName">Last Name</label>
-          <input id="lastName" formControlName="lastName" />
-        </div>
-
-        <div class="form-group">
-          <label for="studentId">Student ID (Legajo)</label>
-          <input id="studentId" formControlName="studentId" />
-        </div>
-
-        <div class="form-group">
-          <label for="email">Institutional Email</label>
-          <input id="email" type="email" formControlName="email" />
-        </div>
-
-        <div class="form-group">
-          <label for="password">Password</label>
-          <input id="password" type="password" formControlName="password" />
-        </div>
-
-        <div class="form-group">
-          <label for="invitationCode">Invitation Code</label>
-          <input id="invitationCode" formControlName="invitationCode" />
-        </div>
-
-        <button type="submit" [disabled]="registerForm.invalid || isLoading()">
-          @if (isLoading()) {
-            Registering...
-          } @else {
-            Register
-          }
-        </button>
-
-        <p>
-          Already have an account?
-          <a routerLink="/login">Log in here</a>
-        </p>
-      </form>
-    </div>
-  `,
-  styles: [
-    `
-      .register-container {
-        max-width: 400px;
-        margin: 2rem auto;
-        padding: 2rem;
-        background: var(--tpi-surface, #fff);
-        color: var(--tpi-text, #16130f);
-        border: 1px solid var(--tpi-border, #ddd);
-        border-radius: 8px;
-        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.15);
-      }
-      .register-container h2 {
-        color: var(--tpi-text, inherit);
-        margin-bottom: 1.5rem;
-      }
-      .form-group {
-        margin-bottom: 1rem;
-        display: flex;
-        flex-direction: column;
-      }
-      label {
-        color: var(--tpi-text, inherit);
-        font-weight: 500;
-        font-size: 0.875rem;
-      }
-      input {
-        padding: 0.6rem;
-        margin-top: 0.25rem;
-        background: var(--tpi-bg, #fff);
-        color: var(--tpi-text, inherit);
-        border: 1px solid var(--tpi-border, #ccc);
-        border-radius: 4px;
-      }
-      input:focus {
-        outline: 2px solid var(--tpi-primary, #00fff7);
-        border-color: transparent;
-      }
-      button {
-        width: 100%;
-        padding: 0.75rem 1rem;
-        background: var(--tpi-primary, #0056b3);
-        color: white;
-        border: none;
-        border-radius: 4px;
-        cursor: pointer;
-        font-weight: 600;
-        margin-top: 1rem;
-      }
-      button:disabled {
-        opacity: 0.6;
-        cursor: not-allowed;
-      }
-      p {
-        color: var(--tpi-text-secondary, #666);
-        margin-top: 1rem;
-      }
-      a {
-        color: var(--tpi-primary, #0056b3);
-      }
-    `,
-  ],
+  imports: [ReactiveFormsModule, RouterLink, AuthShell, FuButton, PasswordStrength],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './register-page.component.html',
 })
 export class RegisterPageComponent {
-  private readonly fb = inject(NonNullableFormBuilder);
+  private readonly fb = inject(FormBuilder);
+  private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
 
-  /** Loading state signal */
-  readonly isLoading = signal(false);
+  protected readonly tab = signal<Tab>('student');
+  protected readonly loading = signal(false);
+  protected readonly errorMessage = signal<string | null>(null);
+  protected readonly showTerms = signal(false);
 
-  /** Registration form group */
-  readonly registerForm = this.fb.group({
-    firstName: ['', [Validators.required]],
-    lastName: ['', [Validators.required]],
-    studentId: ['', [Validators.required]],
-    email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(8)]],
-    invitationCode: ['', [Validators.required]],
+  protected readonly terms = toSignal(this.authService.terms().pipe(catchError(() => of(null))), {
+    initialValue: null,
   });
 
-  /**
-   * Submit registration payload.
-   */
-  onSubmit(): void {
-    if (this.registerForm.invalid) {
+  protected readonly studentForm = this.fb.nonNullable.group({
+    firstNames: ['', Validators.required],
+    lastNames: ['', Validators.required],
+    legajo: ['', Validators.required],
+    email: ['', [Validators.required, Validators.email]],
+    invitationCode: ['', Validators.required],
+    password: ['', PASSWORD_VALIDATORS],
+    acceptTerms: [false, Validators.requiredTrue],
+  });
+
+  protected readonly professorForm = this.fb.nonNullable.group({
+    firstNames: ['', Validators.required],
+    lastNames: ['', Validators.required],
+    email: ['', [Validators.required, Validators.email]],
+    password: ['', PASSWORD_VALIDATORS],
+    acceptTerms: [false, Validators.requiredTrue],
+  });
+
+  protected readonly gestorForm = this.fb.nonNullable.group({
+    firstNames: ['', Validators.required],
+    lastNames: ['', Validators.required],
+    email: ['', [Validators.required, Validators.email]],
+    password: ['', PASSWORD_VALIDATORS],
+    acceptTerms: [false, Validators.requiredTrue],
+  });
+
+  setTab(tab: Tab): void {
+    this.tab.set(tab);
+    this.errorMessage.set(null);
+  }
+
+  submit(): void {
+    const termsVersion = this.terms()?.version;
+    if (!termsVersion) {
+      this.errorMessage.set('No pudimos cargar los términos y condiciones vigentes. Recargá la página.');
       return;
     }
 
-    this.isLoading.set(true);
-    // Simulate HTTP call
-    setTimeout(() => {
-      this.isLoading.set(false);
-      void this.router.navigate(['/verify-email']);
-    }, 1000);
+    const form =
+      this.tab() === 'student' ? this.studentForm : this.tab() === 'professor' ? this.professorForm : this.gestorForm;
+    if (form.invalid || this.loading()) {
+      form.markAllAsTouched();
+      return;
+    }
+
+    this.errorMessage.set(null);
+    this.loading.set(true);
+
+    const request$ =
+      this.tab() === 'student'
+        ? (() => {
+            const { acceptTerms: _accept, ...body } = this.studentForm.getRawValue();
+            return this.authService.registerStudent({ ...body, termsVersion });
+          })()
+        : this.tab() === 'professor'
+        ? (() => {
+            const { acceptTerms: _accept, ...body } = this.professorForm.getRawValue();
+            return this.authService.registerProfessor({ ...body, termsVersion });
+          })()
+        : (() => {
+            const { acceptTerms: _accept, ...body } = this.gestorForm.getRawValue();
+            return this.authService.registerGestor({ ...body, termsVersion });
+          })();
+
+    request$.subscribe({
+      next: () => {
+        this.loading.set(false);
+        this.router.navigate(['/registro/confirmacion'], {
+          state: { email: form.controls.email.value },
+        });
+      },
+      error: (error: unknown) => {
+        this.loading.set(false);
+        if (error instanceof ApiError) {
+          if (error.slug === 'duplicate-email') {
+            this.errorMessage.set('Ya existe una cuenta registrada con ese email.');
+          } else if (error.slug === 'email-not-whitelisted') {
+            this.errorMessage.set(
+              this.tab() === 'student'
+                ? 'Solo podés registrarte con tu email institucional.'
+                : 'Tu email no está en la lista de habilitados. Contactá a un administrador.'
+            );
+          } else if (error.slug === 'validation') {
+            this.errorMessage.set('Revisá los datos ingresados: alguno no cumple el formato esperado.');
+          } else {
+            this.errorMessage.set(error.problem.detail);
+          }
+        } else {
+          this.errorMessage.set('No pudimos completar el registro. Probá de nuevo.');
+        }
+      },
+    });
   }
 }
