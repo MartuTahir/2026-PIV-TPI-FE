@@ -11,7 +11,14 @@ export type CohortStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
  * with fallback support for legacy mock values ('WRITE', 'READ_ONLY', 'GESTOR').
  */
 export type CohortProfessorRole =
-  'MANAGER' | 'PROFESSOR' | 'PROFESSOR_READ_ONLY' | 'WRITE' | 'READ_ONLY' | 'GESTOR';
+  | 'GESTOR'
+  | 'PROFESOR'
+  | 'PROFESOR_LECTURA'
+  | 'MANAGER'
+  | 'PROFESSOR'
+  | 'PROFESSOR_READ_ONLY'
+  | 'WRITE'
+  | 'READ_ONLY';
 
 /**
  * Cohort summary item returned for the authenticated professor.

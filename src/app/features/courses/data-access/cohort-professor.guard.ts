@@ -5,7 +5,14 @@ import { catchError, map, Observable, of } from 'rxjs';
 import { CohortContextFacade } from './cohort-context.facade';
 import { CoursesService } from './courses.service';
 
-const ALLOWED_PROFESSOR_ROLES = new Set(['PROFESSOR', 'PROFESSOR_READ_ONLY', 'MANAGER', 'GESTOR']);
+const ALLOWED_PROFESSOR_ROLES = new Set([
+  'GESTOR',
+  'PROFESOR',
+  'PROFESOR_LECTURA',
+  'MANAGER',
+  'PROFESSOR',
+  'PROFESSOR_READ_ONLY',
+]);
 
 /**
  * Route guard that ensures only authenticated users with professor/gestor permissions

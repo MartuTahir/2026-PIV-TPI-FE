@@ -188,7 +188,7 @@ describe('CoursesService', () => {
     service.getMembership('cohort-derivation').subscribe(m => (result = m));
 
     expect(result?.courseCohortId).toBe('cohort-derivation');
-    expect(result?.role).toBe('PROFESSOR_READ_ONLY');
+    expect(result?.role).toBe('PROFESOR_LECTURA');
     expect(result?.canRead).toBe(true);
     expect(result?.canWrite).toBe(false);
   });

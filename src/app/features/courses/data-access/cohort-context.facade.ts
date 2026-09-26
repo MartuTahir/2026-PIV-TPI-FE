@@ -39,7 +39,13 @@ export class CohortContextFacade {
     const cohortItem = this.cohort();
     if (cohortItem?.professorRole) {
       const role = cohortItem.professorRole;
-      return role === 'WRITE' || role === 'GESTOR' || role === 'PROFESSOR' || role === 'MANAGER';
+      return (
+        role === 'WRITE' ||
+        role === 'GESTOR' ||
+        role === 'PROFESSOR' ||
+        role === 'PROFESOR' ||
+        role === 'MANAGER'
+      );
     }
     return true;
   });
@@ -53,16 +59,24 @@ export class CohortContextFacade {
     if (memRole === 'GESTOR' || memRole === 'MANAGER') {
       return 'Gestor';
     }
-    if (memRole === 'PROFESSOR_READ_ONLY' || (!this.canWrite() && memRole)) {
+    if (
+      memRole === 'PROFESSOR_READ_ONLY' ||
+      memRole === 'PROFESOR_LECTURA' ||
+      (!this.canWrite() && memRole)
+    ) {
       return 'Profesor Solo Lectura';
     }
-    if (memRole === 'PROFESSOR') {
+    if (memRole === 'PROFESSOR' || memRole === 'PROFESOR') {
       return 'Profesor';
     }
 
     const legacyRole = this.cohort()?.professorRole;
     if (legacyRole === 'GESTOR' || legacyRole === 'MANAGER') return 'Gestor';
-    if (legacyRole === 'READ_ONLY' || legacyRole === 'PROFESSOR_READ_ONLY')
+    if (
+      legacyRole === 'READ_ONLY' ||
+      legacyRole === 'PROFESSOR_READ_ONLY' ||
+      legacyRole === 'PROFESOR_LECTURA'
+    )
       return 'Profesor Solo Lectura';
     return 'Profesor';
   });
