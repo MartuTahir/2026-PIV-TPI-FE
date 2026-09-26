@@ -7,22 +7,21 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
-import { IngestionEvent } from '../../data-access/ingestion-event.model';
+import { IngestedEvent } from '../../data-access/ingestion-event.model';
 
 const COLUMNS: GenericTableColumn[] = [
-  { key: 'eventId', header: 'Event ID', sortable: true },
-  { key: 'eventType', header: 'Tipo', sortable: true, filterable: true },
-  { key: 'sourceTopic', header: 'Topic', sortable: true, filterable: true },
-  { key: 'consumer', header: 'Consumer', sortable: true },
-  { key: 'status', header: 'Estado', sortable: true, filterable: true },
   { key: 'receivedAt', header: 'Recibido', sortable: true },
-  { key: 'dlqReason', header: 'Motivo DLT' },
+  { key: 'sourceTeam', header: 'Tema', sortable: true, filterable: true },
+  { key: 'topic', header: 'Topic', sortable: true, filterable: true },
+  { key: 'eventType', header: 'Tipo', sortable: true, filterable: true },
+  { key: 'producer', header: 'Productor', sortable: true },
+  { key: 'occurredAt', header: 'Ocurrido', sortable: true },
+  { key: 'eventId', header: 'Event ID' },
 ];
 
 /**
- * Presentational, sortable/filterable table of ingestion events. Reused for
- * both the full event list and the Dead Letter Topic-only view (Slice 6);
- * the caller decides which subset of `events` to pass in.
+ * Presentational, sortable/filterable table of the latest ingested events
+ * (S7, HU08). Timestamps stay in ISO-8601 so they sort chronologically.
  */
 @Component({
   selector: 'app-ingestion-events-table',
@@ -30,13 +29,16 @@ const COLUMNS: GenericTableColumn[] = [
   imports: [GenericTable, GenericEmptyState],
   template: `
     @if (events().length === 0) {
-      <generic-empty-state [title]="emptyTitle()" [description]="emptyDescription()" />
+      <generic-empty-state
+        title="Sin eventos de ingesta"
+        description="Todavía no se registró ningún evento para esta selección."
+      />
     } @else {
       <generic-table
         [columns]="columns"
         [rows]="rows()"
         [searchable]="true"
-        searchPlaceholder="Buscar por eventId, tipo o consumer..."
+        searchPlaceholder="Buscar por eventId, tipo o productor..."
         [pageSize]="10"
       />
     }
@@ -44,21 +46,19 @@ const COLUMNS: GenericTableColumn[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IngestionEventsTableComponent {
-  readonly events = input.required<IngestionEvent[]>();
-  readonly emptyTitle = input('Sin eventos');
-  readonly emptyDescription = input('No hay eventos de ingesta para mostrar todavía.');
+  readonly events = input.required<IngestedEvent[]>();
 
   readonly columns = COLUMNS;
 
   readonly rows = computed<GenericTableRow[]>(() =>
     this.events().map(event => ({
-      eventId: event.eventId,
-      eventType: event.eventType,
-      sourceTopic: event.sourceTopic,
-      consumer: event.consumer,
-      status: event.status,
       receivedAt: event.receivedAt,
-      dlqReason: event.dlqReason ?? '',
+      sourceTeam: event.sourceTeam,
+      topic: event.topic,
+      eventType: event.eventType,
+      producer: event.producer,
+      occurredAt: event.occurredAt,
+      eventId: event.eventId,
     })),
   );
 }

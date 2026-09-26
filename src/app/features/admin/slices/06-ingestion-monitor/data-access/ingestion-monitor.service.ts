@@ -1,32 +1,46 @@
 import { Injectable, inject } from '@angular/core';
+import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 
 import { HttpGenericService } from '../../../../../core/http';
-import { PaginatedResponse } from '../../../../../core/models';
 
-import { IngestionEvent } from './ingestion-event.model';
+import {
+  INGESTION_EVENTS_LIMIT,
+  IngestedEvent,
+  SourceIngestionStats,
+} from './ingestion-event.model';
 
 /**
- * Data-access service for the ingestion monitor (Slice 6, HU08).
+ * Data-access service for the ingestion monitor (S7, HU08/HU10).
  *
- * NOTE: no `reporting` read endpoint exists on the Backoffice backend yet
- * (verified against `tpi-backoffice` on 2026-09-21: the Kafka consumers for
- * `courses.lifecycle`/`challenges.results` exist, but
- * `reporting/controllers/` has no REST controller). The path below is a
- * tentative guess following the Gateway prefix convention documented for
- * Tema 12 (`/api/reports/**`) — confirm with Backend before treating it as
- * final.
+ * Both endpoints return a plain JSON array (no `ApiResponse` envelope).
+ * Resources must be created from an injection context (e.g. a component
+ * field initializer).
  */
 @Injectable({ providedIn: 'root' })
 export class IngestionMonitorService {
   private readonly httpService = inject(HttpGenericService);
 
+  /** Reactive query for the per-source counters and freshness. */
+  freshnessResource(): HttpResourceRef<SourceIngestionStats[] | undefined> {
+    return this.httpService.resource<SourceIngestionStats[]>(() => '/reports/health/freshness');
+  }
+
   /**
-   * Reactive query for every event observed by the ingestion consumers.
-   * Typed as `PaginatedResponse<IngestionEvent>` per the collection-endpoint
-   * convention (`AGENTS.md` §4) even though the real endpoint doesn't exist
-   * yet — adjust once the actual contract (paginated or not) is confirmed.
+   * Reactive query for the latest ingested events. Re-fetches whenever
+   * `sourceTeam` changes; an empty value requests every source.
    */
-  readonly events = this.httpService.resource<PaginatedResponse<IngestionEvent>>(
-    () => '/reports/ingestion/events',
-  );
+  eventsResource(sourceTeam: () => string): HttpResourceRef<IngestedEvent[] | undefined> {
+    return this.httpService.resource<IngestedEvent[]>((): HttpResourceRequest =>
+      buildEventsRequest(sourceTeam()),
+    );
+  }
+}
+
+/** Builds the request for `GET /reports/ingestion/events`, omitting an empty `sourceTeam`. */
+export function buildEventsRequest(sourceTeam: string): HttpResourceRequest {
+  const params: Record<string, string | number> = { limit: INGESTION_EVENTS_LIMIT };
+  if (sourceTeam !== '') {
+    params['sourceTeam'] = sourceTeam;
+  }
+  return { url: '/reports/ingestion/events', params };
 }

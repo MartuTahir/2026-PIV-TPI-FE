@@ -1,72 +1,123 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { IngestionEvent } from '../../data-access/ingestion-event.model';
-import { IngestionSummaryPanelComponent } from './ingestion-summary-panel.component';
+import { SourceIngestionStats } from '../../data-access/ingestion-event.model';
+import {
+  describeFreshness,
+  IngestionSummaryPanelComponent,
+} from './ingestion-summary-panel.component';
+
+function buildStats(overrides: Partial<SourceIngestionStats> = {}): SourceIngestionStats {
+  return {
+    sourceTeam: 'T03',
+    lastEventAt: '2026-09-26T10:00:00Z',
+    eventsProcessed: 12,
+    duplicatesDiscarded: 2,
+    deadLettered: 1,
+    stale: false,
+    minutesSinceLastEvent: 15,
+    thresholdMinutes: 15,
+    ...overrides,
+  };
+}
+
+describe('describeFreshness', () => {
+  it('describeFreshness_atThreshold_returnsUpToDateBadge', () => {
+    // GIVEN
+    const stats = buildStats({ minutesSinceLastEvent: 15, stale: false });
+
+    // WHEN
+    const badge = describeFreshness(stats);
+
+    // THEN
+    expect(badge).toEqual({ tone: 'green', label: 'Al día · hace 15 min' });
+  });
+
+  it('describeFreshness_oneMinuteOverThreshold_returnsStaleBadgeWithThreshold', () => {
+    // GIVEN
+    const stats = buildStats({ minutesSinceLastEvent: 16, stale: true });
+
+    // WHEN
+    const badge = describeFreshness(stats);
+
+    // THEN
+    expect(badge).toEqual({ tone: 'red', label: 'Desactualizado · 16 min (umbral 15 min)' });
+  });
+
+  it('describeFreshness_neverPublished_returnsNoEventsBadge', () => {
+    // GIVEN
+    const stats = buildStats({ lastEventAt: null, minutesSinceLastEvent: null, stale: true });
+
+    // WHEN
+    const badge = describeFreshness(stats);
+
+    // THEN
+    expect(badge).toEqual({ tone: 'neutral', label: 'Sin eventos' });
+  });
+});
 
 describe('IngestionSummaryPanelComponent', () => {
-  let component: IngestionSummaryPanelComponent;
   let fixture: ComponentFixture<IngestionSummaryPanelComponent>;
-
-  const events: IngestionEvent[] = [
-    {
-      eventId: 'evt-1',
-      eventType: 'CHALLENGE_COMPLETED',
-      sourceTopic: 'challenges.results',
-      consumer: 'challenges-results-consumer',
-      status: 'processed',
-      receivedAt: '2026-09-21T10:00:00Z',
-      dlqReason: null,
-    },
-    {
-      eventId: 'evt-2',
-      eventType: 'CHALLENGE_COMPLETED',
-      sourceTopic: 'challenges.results',
-      consumer: 'challenges-results-consumer',
-      status: 'duplicate',
-      receivedAt: '2026-09-21T10:05:00Z',
-      dlqReason: null,
-    },
-    {
-      eventId: 'evt-3',
-      eventType: 'ROSTER_UPDATED',
-      sourceTopic: 'courses.lifecycle',
-      consumer: 'courses-lifecycle-consumer',
-      status: 'dead-letter',
-      receivedAt: '2026-09-21T10:10:00Z',
-      dlqReason: 'envelope sin eventId/eventType',
-    },
-  ];
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [IngestionSummaryPanelComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(IngestionSummaryPanelComponent);
-    fixture.componentRef.setInput('events', events);
-    fixture.detectChanges();
-    component = fixture.componentInstance;
   });
 
-  it('counts events by status', () => {
-    expect(component.summary().totalProcessed).toBe(1);
-    expect(component.summary().totalDuplicates).toBe(1);
-    expect(component.summary().totalDeadLettered).toBe(1);
-  });
+  it('cards_statsGiven_pairsEachSourceWithItsFreshness', () => {
+    // GIVEN
+    const upToDate = buildStats({ sourceTeam: 'T03' });
+    const stale = buildStats({ sourceTeam: 'T02', minutesSinceLastEvent: 40, stale: true });
 
-  it('counts events by source topic', () => {
-    expect(component.summary().byTopic['challenges.results']).toBe(2);
-    expect(component.summary().byTopic['courses.lifecycle']).toBe(1);
-  });
-
-  it('returns zeroed counters for an empty event list', () => {
-    fixture.componentRef.setInput('events', []);
+    // WHEN
+    fixture.componentRef.setInput('stats', [upToDate, stale]);
     fixture.detectChanges();
 
-    expect(component.summary()).toEqual({
-      totalProcessed: 0,
-      totalDuplicates: 0,
-      totalDeadLettered: 0,
-      byTopic: { 'courses.lifecycle': 0, 'challenges.results': 0 },
-    });
+    // THEN
+    const cards = fixture.componentInstance.cards();
+    expect(cards.map(card => card.stats.sourceTeam)).toEqual(['T03', 'T02']);
+    expect(cards[1].freshness.label).toBe('Desactualizado · 40 min (umbral 15 min)');
+  });
+
+  it('render_statsGiven_showsSourceBadgeTextAndCounters', () => {
+    // GIVEN
+    fixture.componentRef.setInput('stats', [buildStats()]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('T03');
+    expect(text).toContain('Al día · hace 15 min');
+    expect(text).toContain('12');
+  });
+
+  it('render_neverPublished_showsDashAsLastEvent', () => {
+    // GIVEN
+    fixture.componentRef.setInput('stats', [
+      buildStats({ lastEventAt: null, minutesSinceLastEvent: null, stale: true }),
+    ]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const lastEvent = (fixture.nativeElement as HTMLElement).querySelector('.last-event');
+    expect(lastEvent?.textContent).toContain('—');
+  });
+
+  it('render_emptyStats_showsEmptyState', () => {
+    // GIVEN
+    fixture.componentRef.setInput('stats', []);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('generic-empty-state')).not.toBeNull();
+    expect(element.querySelector('.summary-grid')).toBeNull();
   });
 });
