@@ -44,6 +44,20 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
+    // HU64: el motor redirige al profesor aca con el desafio que esta armando.
+    path: 'authoring/:challengeId',
+    loadComponent: () =>
+      import('./pages/compose-quiz-page/compose-quiz-page.component').then(
+        m => m.ComposeQuizPageComponent,
+      ),
+  },
+  {
+    // HU61/HU62: el motor abre el intento y redirige al alumno con su attemptId.
+    path: 'attempts/:attemptId',
+    loadComponent: () =>
+      import('./pages/attempt-page/attempt-page.component').then(m => m.AttemptPageComponent),
+  },
+  {
     path: 'quizzes/:contentId/preview',
     loadComponent: () =>
       import('./pages/quiz-preview-page/quiz-preview-page.component').then(
