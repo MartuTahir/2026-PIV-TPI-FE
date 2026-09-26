@@ -10,6 +10,7 @@ import {
 
 import { NotificationTrigger } from '../../data-access/notification-trigger.models';
 import { NotificationTriggerService } from '../../data-access/notification-trigger.service';
+import { TriggerFormModalComponent } from '../../ui/trigger-form-modal/trigger-form-modal.component';
 
 /**
  * ADMIN page component for managing the Notification Trigger Catalog.
@@ -25,6 +26,7 @@ import { NotificationTriggerService } from '../../data-access/notification-trigg
     GenericSpinner,
     GenericEmptyState,
     GenericCallout,
+    TriggerFormModalComponent,
   ],
   template: `
     <section class="catalog-page" aria-labelledby="catalog-heading">
@@ -142,31 +144,22 @@ import { NotificationTriggerService } from '../../data-access/notification-trigg
         </div>
       }
 
-      <!-- Entry point indicators for T17/T18 integration -->
+      <!-- Create & Edit modal integration for T17/T18 -->
       @if (activeModal() === 'create') {
-        <div class="modal-placeholder" role="dialog" aria-modal="true" aria-labelledby="create-modal-title">
-          <div class="modal-backdrop" (click)="onCloseModal()"></div>
-          <div class="modal-card">
-            <h2 id="create-modal-title">Nuevo Disparador (T17)</h2>
-            <p>Formulario de alta de disparador pendiente de integración en T17.</p>
-            <div class="modal-footer">
-              <generic-button variant="ghost" size="sm" (click)="onCloseModal()">Cerrar</generic-button>
-            </div>
-          </div>
-        </div>
+        <app-trigger-form-modal
+          mode="create"
+          (saved)="onCloseModal()"
+          (cancelled)="onCloseModal()"
+        />
       }
 
-      @if (activeModal() === 'edit' && selectedTriggerId()) {
-        <div class="modal-placeholder" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
-          <div class="modal-backdrop" (click)="onCloseModal()"></div>
-          <div class="modal-card">
-            <h2 id="edit-modal-title">Editar Disparador (T17/T18)</h2>
-            <p>Edición para disparador: <code>{{ selectedTriggerId() }}</code></p>
-            <div class="modal-footer">
-              <generic-button variant="ghost" size="sm" (click)="onCloseModal()">Cerrar</generic-button>
-            </div>
-          </div>
-        </div>
+      @if (activeModal() === 'edit' && selectedTrigger()) {
+        <app-trigger-form-modal
+          mode="edit"
+          [trigger]="selectedTrigger()"
+          (saved)="onCloseModal()"
+          (cancelled)="onCloseModal()"
+        />
       }
     </section>
   `,
@@ -357,6 +350,15 @@ export class TriggerCatalogPageComponent {
 
   /** Currently selected triggerId for edit flow */
   readonly selectedTriggerId = signal<string | null>(null);
+
+  /** Selected trigger model instance for edit mode */
+  readonly selectedTrigger = computed<NotificationTrigger | null>(() => {
+    const id = this.selectedTriggerId();
+    if (!id) {
+      return null;
+    }
+    return this.triggers().find(t => t.triggerId === id) ?? null;
+  });
 
   /**
    * Opens the create trigger flow (T17 entry point).

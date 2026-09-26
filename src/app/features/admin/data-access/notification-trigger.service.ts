@@ -1,7 +1,12 @@
 import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
-import { NotificationTrigger } from './notification-trigger.models';
+import {
+  CreateNotificationTriggerRequest,
+  NotificationTrigger,
+  UpdateNotificationTriggerRequest,
+} from './notification-trigger.models';
 
 /**
  * Service responsible for interacting with the backend Notification Trigger Catalog API.
@@ -24,5 +29,32 @@ export class NotificationTriggerService {
    */
   reload(): void {
     this.triggersResource.reload();
+  }
+
+  /**
+   * Creates a new notification trigger (POST /api/admin/notification-triggers).
+   *
+   * @param payload creation payload with mandatory triggerId and modificationReason.
+   * @returns Observable emitting the created NotificationTrigger.
+   */
+  createTrigger(payload: CreateNotificationTriggerRequest): Observable<NotificationTrigger> {
+    return this.httpService.post<NotificationTrigger>('/admin/notification-triggers', payload);
+  }
+
+  /**
+   * Updates an existing notification trigger (PATCH /api/admin/notification-triggers/{triggerId}).
+   *
+   * @param triggerId target trigger identifier.
+   * @param payload partial update payload with mandatory modificationReason.
+   * @returns Observable emitting the updated NotificationTrigger.
+   */
+  updateTrigger(
+    triggerId: string,
+    payload: UpdateNotificationTriggerRequest,
+  ): Observable<NotificationTrigger> {
+    return this.httpService.patch<NotificationTrigger>(
+      `/admin/notification-triggers/${triggerId}`,
+      payload,
+    );
   }
 }

@@ -29,3 +29,27 @@ export interface NotificationTrigger {
   /** Optional ID of the admin who performed the last update */
   updatedByAdminId?: string;
 }
+
+/**
+ * Request payload for creating a new notification trigger (POST /api/admin/notification-triggers).
+ */
+export interface CreateNotificationTriggerRequest {
+  triggerId: string;
+  triggerName: string;
+  templateId: string;
+  status: TriggerStatus;
+  channel: NotificationChannel;
+  modificationReason: string;
+}
+
+/**
+ * Request payload for updating an existing notification trigger (PATCH /api/admin/notification-triggers/{trigger_id}).
+ */
+export interface UpdateNotificationTriggerRequest {
+  triggerName?: string;
+  templateId?: string;
+  status?: TriggerStatus;
+  channel?: NotificationChannel;
+  modificationReason: string;
+}
+

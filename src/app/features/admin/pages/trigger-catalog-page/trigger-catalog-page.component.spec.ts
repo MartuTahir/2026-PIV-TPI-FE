@@ -1,6 +1,7 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
 
 import { NotificationTrigger } from '../../data-access/notification-trigger.models';
 import { NotificationTriggerService } from '../../data-access/notification-trigger.service';
@@ -46,6 +47,14 @@ class NotificationTriggerServiceStub {
 
   reload(): void {
     this.reloadCalled = true;
+  }
+
+  createTrigger() {
+    return of({} as NotificationTrigger);
+  }
+
+  updateTrigger() {
+    return of({} as NotificationTrigger);
   }
 }
 

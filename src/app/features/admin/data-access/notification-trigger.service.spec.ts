@@ -1,14 +1,23 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
+import { Observable, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http/http-generic.service';
-import { NotificationTrigger } from './notification-trigger.models';
+import {
+  CreateNotificationTriggerRequest,
+  NotificationTrigger,
+  UpdateNotificationTriggerRequest,
+} from './notification-trigger.models';
 import { NotificationTriggerService } from './notification-trigger.service';
 
 class HttpGenericServiceStub {
   resourceEndpoint = '';
   reloadCalled = false;
+  postEndpoint = '';
+  postBody: unknown = null;
+  patchEndpoint = '';
+  patchBody: unknown = null;
 
   resource<T>(urlOrRequestFn: () => string | undefined): HttpResourceRef<T | undefined> {
     const res = urlOrRequestFn();
@@ -28,6 +37,18 @@ class HttpGenericServiceStub {
       set: () => {},
       update: () => {},
     } as unknown as HttpResourceRef<T | undefined>;
+  }
+
+  post<T>(endpoint: string, body: unknown): Observable<T> {
+    this.postEndpoint = endpoint;
+    this.postBody = body;
+    return of(body as T);
+  }
+
+  patch<T>(endpoint: string, body: unknown): Observable<T> {
+    this.patchEndpoint = endpoint;
+    this.patchBody = body;
+    return of(body as T);
   }
 }
 
@@ -53,5 +74,40 @@ describe('NotificationTriggerService', () => {
   it('delegates reload() to triggersResource.reload()', () => {
     service.reload();
     expect(httpStub.reloadCalled).toBe(true);
+  });
+
+  it('sends POST request to /admin/notification-triggers on createTrigger()', () => {
+    const payload: CreateNotificationTriggerRequest = {
+      triggerId: 'NUEVO_DESAFIO',
+      triggerName: 'Aviso de desafío',
+      templateId: 'TPL_DESAFIO',
+      status: 'ACTIVO',
+      channel: 'IN_APP',
+      modificationReason: 'Alta de disparador',
+    };
+
+    let result: NotificationTrigger | undefined;
+    service.createTrigger(payload).subscribe(res => (result = res));
+
+    expect(httpStub.postEndpoint).toBe('/admin/notification-triggers');
+    expect(httpStub.postBody).toEqual(payload);
+    expect(result?.triggerId).toBe('NUEVO_DESAFIO');
+  });
+
+  it('sends PATCH request to /admin/notification-triggers/{id} on updateTrigger()', () => {
+    const payload: UpdateNotificationTriggerRequest = {
+      triggerName: 'Aviso de desafío v2',
+      templateId: 'TPL_DESAFIO_V2',
+      status: 'ACTIVO',
+      channel: 'IN_APP',
+      modificationReason: 'Actualización de plantilla',
+    };
+
+    let result: NotificationTrigger | undefined;
+    service.updateTrigger('NUEVO_DESAFIO', payload).subscribe(res => (result = res));
+
+    expect(httpStub.patchEndpoint).toBe('/admin/notification-triggers/NUEVO_DESAFIO');
+    expect(httpStub.patchBody).toEqual(payload);
+    expect(result?.templateId).toBe('TPL_DESAFIO_V2');
   });
 });
