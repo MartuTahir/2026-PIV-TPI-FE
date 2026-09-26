@@ -1,3 +1,4 @@
+import { HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
@@ -6,16 +7,17 @@ import { HttpGenericService } from '../../../../core/http';
 
 import { isTheoryItemType, TheoryItemRequest } from './theory-bank.models';
 import {
+  ITEMS_PATH,
   THEORETICAL_CHALLENGE_API_PATH,
   TheoryBankService,
-  itemsEndpoint,
+  bankPageRequest,
 } from './theory-bank.service';
 
 describe('TheoryBankService', () => {
-  const resourceCallbacks: (() => string | undefined)[] = [];
+  const resourceCallbacks: (() => HttpResourceRequest)[] = [];
 
   const httpStub = {
-    resource: (urlOrRequestFn: () => string | undefined): object => {
+    resource: (urlOrRequestFn: () => HttpResourceRequest): object => {
       resourceCallbacks.push(urlOrRequestFn);
       return {};
     },
@@ -35,23 +37,54 @@ describe('TheoryBankService', () => {
 
   it('routes through the gateway prefix of the service, not an /api/v1 alias', () => {
     expect(THEORETICAL_CHALLENGE_API_PATH).toBe('/theoretical-challenge');
-    expect(itemsEndpoint()).toBe('/theoretical-challenge/items');
-    expect(itemsEndpoint('NUMERIC')).toBe('/theoretical-challenge/items?type=NUMERIC');
+    expect(ITEMS_PATH).toBe('/theoretical-challenge/items');
   });
 
-  it('lists every type until a filter is applied, and re-targets the listing when it changes', () => {
+  it('asks the backend for one page, and only sends the type when there is a filter', () => {
+    expect(bankPageRequest({ page: 0, size: 10 })).toEqual({
+      url: '/theoretical-challenge/items',
+      params: { page: 0, size: 10 },
+    });
+    expect(bankPageRequest({ type: 'NUMERIC', page: 2, size: 50 })).toEqual({
+      url: '/theoretical-challenge/items',
+      params: { page: 2, size: 50, type: 'NUMERIC' },
+    });
+  });
+
+  it('lists the first page of every type until a filter or another page is chosen', () => {
     const service = TestBed.inject(TheoryBankService);
     const listing = resourceCallbacks[0];
 
     expect(service.selectedType()).toBeUndefined();
-    expect(listing()).toBe('/theoretical-challenge/items');
+    expect(service.currentPage()).toBe(0);
+    expect(listing().params).toEqual({ page: 0, size: 10 });
+
+    service.goToPage(2);
+    expect(service.currentPage()).toBe(2);
+    expect(listing().params).toEqual({ page: 2, size: 10 });
+  });
+
+  it('goes back to the first page when the type filter changes', () => {
+    const service = TestBed.inject(TheoryBankService);
+    const listing = resourceCallbacks[0];
+    service.goToPage(3);
 
     service.filterByType('TRUE_FALSE');
     expect(service.selectedType()).toBe('TRUE_FALSE');
-    expect(listing()).toBe('/theoretical-challenge/items?type=TRUE_FALSE');
+    expect(listing().params).toEqual({ page: 0, size: 10, type: 'TRUE_FALSE' });
 
+    service.goToPage(1);
     service.filterByType(undefined);
-    expect(listing()).toBe('/theoretical-challenge/items');
+    expect(listing().params).toEqual({ page: 0, size: 10 });
+  });
+
+  it('ignores a negative page', () => {
+    const service = TestBed.inject(TheoryBankService);
+    service.goToPage(1);
+
+    service.goToPage(-1);
+
+    expect(service.currentPage()).toBe(1);
   });
 
   it('recognizes only the question types the service defines', () => {

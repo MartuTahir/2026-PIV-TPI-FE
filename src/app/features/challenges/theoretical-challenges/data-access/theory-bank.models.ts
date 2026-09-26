@@ -33,23 +33,47 @@ export const THEORY_ITEM_TYPE_LABELS: Readonly<Record<TheoryItemType, string>> =
 };
 
 /**
- * A question of the professor's bank with its current version, as returned by
- * `GET /api/theoretical-challenge/items` (`ItemResponseDto`).
- *
- * `payload` and `criterion` are free JSON whose shape depends on `type`; the
- * bank listing does not read them.
+ * A question of the professor's bank with its current version, as listed by
+ * `GET /api/theoretical-challenge/items` (`ItemSummaryResponse`). The listing
+ * never carries the payload nor the correction key (HU58).
  */
-export interface TheoryItem {
+export interface TheoryItemSummary {
   itemId: number;
   itemVersionId: number;
   versionNumber: number;
   statement: string;
   type: TheoryItemType;
-  payload: unknown;
-  criterion: unknown;
   authorId: string;
   totalVersions: number;
   createdAt: string;
+}
+
+/**
+ * A single question with its content, as returned by
+ * `GET /api/theoretical-challenge/items/{itemId}` (`ItemResponseDto`), which
+ * the editor reads.
+ *
+ * `payload` and `criterion` are free JSON whose shape depends on `type`.
+ */
+export interface TheoryItem extends TheoryItemSummary {
+  payload: unknown;
+  criterion: unknown;
+}
+
+/** Questions per page the bank asks for; the service accepts 1 to 50. */
+export const BANK_PAGE_SIZE = 10;
+
+/**
+ * One page of a server-side paginated listing (`PageResponseDto`). `page` is
+ * zero-based. The shape is the service's own, not the app-wide
+ * `PaginatedResponse` envelope.
+ */
+export interface BankPage<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
 }
 
 /**
