@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { AuthShell } from '../../../shared/ui/auth-shell/auth-shell';
-import { FuButton } from '../../../shared/ui/button/button';
-import { AuthService } from '../../../core/services/auth.service';
+import { AuthShell } from '../../../../shared/ui/auth-shell/auth-shell';
+import { FuButton } from '../../../../shared/ui/button/button';
+import { AuthService } from '../../../../core/services/auth.service';
 
 @Component({
   selector: 'fu-resend-activation',

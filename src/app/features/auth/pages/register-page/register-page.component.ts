@@ -3,11 +3,11 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
-import { AuthShell } from '../../../shared/ui/auth-shell/auth-shell';
-import { FuButton } from '../../../shared/ui/button/button';
-import { PasswordStrength } from '../../../shared/ui/password-strength/password-strength';
-import { AuthService } from '../../../core/services/auth.service';
-import { ApiError } from '../../../core/models/problem-details.model';
+import { AuthShell } from '../../../../shared/ui/auth-shell/auth-shell';
+import { FuButton } from '../../../../shared/ui/button/button';
+import { PasswordStrength } from '../../../../shared/ui/password-strength/password-strength';
+import { AuthService } from '../../../../core/services/auth.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
 
 type Tab = 'student' | 'professor' | 'gestor';
 

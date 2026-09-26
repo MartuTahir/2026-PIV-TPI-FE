@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AuthShell } from '../../../shared/ui/auth-shell/auth-shell';
-import { FuButton } from '../../../shared/ui/button/button';
+import { AuthShell } from '../../../../shared/ui/auth-shell/auth-shell';
+import { FuButton } from '../../../../shared/ui/button/button';
 
 @Component({
   selector: 'fu-register-confirmation',
