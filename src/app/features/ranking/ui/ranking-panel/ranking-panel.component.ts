@@ -376,7 +376,7 @@ export class RankingPanelComponent {
   }
 
   protected scrollToMyRow(): void {
-    const ir = () =>
+    const ir = (): void =>
       document.getElementById('rk-me-row')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     if (this.selection()) {
       this.selection.set(null); // go back to the table if we came from the detail

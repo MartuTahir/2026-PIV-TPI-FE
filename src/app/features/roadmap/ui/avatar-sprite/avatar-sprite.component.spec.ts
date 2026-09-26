@@ -25,11 +25,11 @@ function draw(
   return f.nativeElement as HTMLElement;
 }
 
-const layer = (el: HTMLElement, name: string) =>
+const layer = (el: HTMLElement, name: string): SVGGElement | null =>
   el.querySelector<SVGGElement>(`[data-layer="${name}"]`);
-const pixels = (el: HTMLElement, name: string) =>
+const pixels = (el: HTMLElement, name: string): number =>
   layer(el, name)?.querySelectorAll('rect').length ?? 0;
-const fills = (el: HTMLElement, name: string) =>
+const fills = (el: HTMLElement, name: string): (string | null)[] =>
   [...(layer(el, name)?.querySelectorAll('rect') ?? [])].map(r => r.getAttribute('fill'));
 
 const GENDERS_IDS: GenderId[] = ['female', 'male', 'unspecified'];
@@ -104,7 +104,8 @@ describe('AvatarSprite — emblem', () => {
   });
 
   it('contrasts with what is underneath (the t-shirt, if the jacket is open)', () => {
-    const color = (c: Partial<AvatarConfig>) => layer(draw(c), 'emblem')!.getAttribute('fill');
+    const color = (c: Partial<AvatarConfig>): string | null =>
+      layer(draw(c), 'emblem')!.getAttribute('fill');
     expect(color({ garment: 'hoodie', clothesColor: 'violet' })).toBe('#FF2758');
     expect(color({ garment: 'hoodie', clothesColor: 'pink' })).toBe('#F3EAFF');
     expect(color({ garment: 'hoodie', clothesColor: 'pastel-pink' })).toBe('#F3EAFF');
@@ -122,7 +123,7 @@ describe('AvatarSprite — emblem', () => {
 });
 
 describe('AvatarSprite — head and gear', () => {
-  const layersInOrder = (el: HTMLElement) =>
+  const layersInOrder = (el: HTMLElement): (string | null)[] =>
     [...el.querySelectorAll('svg > g[data-layer]')].map(g => g.getAttribute('data-layer'));
 
   it.each(HAIRSTYLES.map(p => p.id))('el pelo %s se dibuja', hair => {

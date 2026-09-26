@@ -1,81 +1,65 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AvatarService } from '../../data-access/avatar/avatar.service';
+import { Component } from '@angular/core';
+import { Router, UrlTree, provideRouter } from '@angular/router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AvatarModularConfig, MODULAR_CONFIG_KEY } from '../../engine/avatar-config';
 import { AvatarEditorPageComponent } from './avatar-editor-page.component';
 
-describe('AvatarEditor', () => {
+@Component({
+  selector: 'app-routed-stub',
+  standalone: true,
+  imports: [],
+  template: `
+    stub
+  `,
+})
+class RoutedStubComponent {}
+
+describe('AvatarEditorPage (3D)', () => {
   let fixture: ComponentFixture<AvatarEditorPageComponent>;
   let el: HTMLElement;
-  let srv: AvatarService;
 
   beforeEach(async () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [AvatarEditorPageComponent],
-      providers: [provideRouter([])],
+      providers: [provideRouter([{ path: 'roadmap/student', component: RoutedStubComponent }])],
     }).compileComponents();
     fixture = TestBed.createComponent(AvatarEditorPageComponent);
-    srv = TestBed.inject(AvatarService);
     fixture.detectChanges();
     el = fixture.nativeElement as HTMLElement;
   });
 
-  afterEach(() => localStorage.clear());
+  const selectByLabel = (label: string): HTMLSelectElement | undefined =>
+    [...el.querySelectorAll('.field')]
+      .find(f => f.textContent?.includes(label))
+      ?.querySelector('select') ?? undefined;
 
-  const button = (text: string) =>
-    [...el.querySelectorAll('button')].find(b => b.textContent?.trim() === text);
-  const click = (text: string) => {
-    const b = button(text);
-    expect(b, `botón "${text}"`).toBeTruthy();
-    b!.click();
+  it('renders the modular 3D editor with controls and the live preview', () => {
+    expect(el.textContent).toContain('ARQUETIPO');
+    expect(el.textContent).toContain('VISTA PREVIA 3D');
+  });
+
+  it('applies an archetype and saves it to the modular config', () => {
+    const archetype = selectByLabel('ARQUETIPO');
+    expect(archetype, 'select de ARQUETIPO').toBeTruthy();
+    archetype!.value = 'Barbarian';
+    archetype!.dispatchEvent(new Event('change'));
     fixture.detectChanges();
-  };
-  const panel = () => el.querySelector('[role="tabpanel"]')?.textContent ?? '';
-
-  it('starts on the CUERPO tab with skin tone', () => {
-    expect(button('CUERPO')!.getAttribute('aria-selected')).toBe('true');
-    expect(panel()).toContain('TONO DE PIEL');
-    expect(panel()).not.toContain('GÉNERO');
+    const saved = JSON.parse(
+      localStorage.getItem(MODULAR_CONFIG_KEY) ?? '{}',
+    ) as AvatarModularConfig;
+    expect(saved.characterClass).toBe('Barbarian');
   });
 
-  it('switching tabs shows only its sections', () => {
-    click('ROPA');
-    expect(button('ROPA')!.getAttribute('aria-selected')).toBe('true');
-    expect(button('CUERPO')!.getAttribute('aria-selected')).toBe('false');
-    expect(panel()).toContain('PRENDA');
-
-    click('EQUIPO');
-    expect(panel()).toContain('OBJETO EN MANO');
-  });
-
-  it('keeps the gender undefined by default', () => {
-    expect(srv.avatar().gender).toBe('unspecified');
-  });
-
-  it('warns when the shirt or the laptop cover the emblem', () => {
-    click('ROPA');
-    expect(panel()).not.toContain('TAPA EL EMBLEMA');
-    click('Camisa y corbata');
-    expect(panel()).toContain('LA CORBATA DE LA CAMISA TAPA EL EMBLEMA');
-    click('Hoodie');
-    srv.set('object', 'laptop');
-    fixture.detectChanges();
-    expect(panel()).toContain('LA LAPTOP TAPA EL EMBLEMA');
-  });
-
-  it('warns when the visor covers the glasses', () => {
-    click('ACCESORIOS');
-    click('Con código');
-    expect(panel()).not.toContain('EL VISOR TAPA LOS ANTEOJOS');
-    click('Visor');
-    expect(panel()).toContain('EL VISOR TAPA LOS ANTEOJOS');
-  });
-
-  it('RESET restarts keeping the gender undefined', () => {
-    srv.set('object', 'mate');
-    click('RESET');
-    expect(srv.avatar().gender).toBe('unspecified');
-    expect(srv.avatar().object).toBe('none');
+  it('navigates back to the student map via AL MAPA', () => {
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const button = [...el.querySelectorAll('button')].find(b => b.textContent?.includes('AL MAPA'));
+    expect(button, 'botón AL MAPA').toBeTruthy();
+    button!.click();
+    expect(navigate).toHaveBeenCalledOnce();
+    const url = router.serializeUrl(navigate.mock.calls[0][0] as UrlTree);
+    expect(url).toBe('/roadmap/student');
   });
 });

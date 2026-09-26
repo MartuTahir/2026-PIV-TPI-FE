@@ -1,31 +1,43 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { StoreService } from '../../data-access/educa/store.service';
-import { VisitService } from '../../data-access/educa/visit.service';
-import type { Biome, AttachmentType } from '../../data-access/educa/models';
+
+import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import type { Activity, NodeType, Section } from '../../data-access/roadmap/roadmap.models';
+import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
+import { VisitService } from '../../data-access/roadmap/visit.service';
 import {
   EntityEditorDialogComponent,
   type EditorKind,
   type EditorResult,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
-import { ENTITY_KIND_LABEL } from '../../ui/labels';
+import {
+  editedNodeFromEditor,
+  newNodeFromEditor,
+  toEditorBiome,
+  toRoadmapBiome,
+} from '../../ui/entity-editor-dialog/editor-mappers';
+import { ENTITY_KIND_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import { RoleSwitchComponent } from '../../ui/role-switch/role-switch.component';
+import {
+  UnlockRulesFormComponent,
+  type UnlockRulesChange,
+} from '../../ui/unlock-rules-form/unlock-rules-form.component';
 
 import { GenericBadge, GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
 interface N {
   id: string;
   label: string;
-  kind: 'subject' | 'section' | 'module' | 'attachment';
+  kind: 'course' | 'section' | 'node';
   detail: string;
   color: string;
   x: number;
   y: number;
   r: number;
   sectionId?: string;
-  moduleId?: string;
-  type?: AttachmentType;
+  nodeType?: NodeType;
   url?: string;
+  available?: boolean;
   visited?: boolean;
   passed?: boolean;
 }
@@ -41,27 +53,50 @@ interface Dlg {
   isNew: boolean;
   kind: EditorKind;
   sectionId?: string;
-  moduleId?: string;
-  attachmentId?: string;
+  nodeId?: string;
   heading: string;
   title: string;
   description: string;
-  color: string;
-  biome: Biome;
-  type: AttachmentType;
+  biome: EditorBiome;
+  nodeType: NodeType;
   url: string;
+  challengeId?: string;
 }
 
 const DX = 220;
 const DY = 150;
 
-const ATTACHMENT_ICON: Record<string, string> = {
-  document: '📄',
-  video: '🎬',
-  link: '🔗',
-  image: '🖼️',
-  exercise: '✏️',
+const SECTION_COLOR = '#6366f1';
+
+const NODE_COLOR: Record<NodeType, string> = {
+  theory: '#f59e0b',
+  'theoretical-challenge': '#22c55e',
+  'practical-challenge': '#0ea5e9',
+  boss: '#ef4444',
+  milestone: '#8b5cf6',
 };
+
+const NODE_EMOJI: Record<NodeType, string> = {
+  theory: '📄',
+  'theoretical-challenge': '✏️',
+  'practical-challenge': '🧪',
+  boss: '👹',
+  milestone: '🏁',
+};
+
+function nodeRadius(type: NodeType): number {
+  if (type === 'theory') return 15;
+  if (type === 'boss') return 22;
+  return 18;
+}
+
+/** Text for a rejected rules save: 403 has its own message, the rest carries the server's. */
+function rulesErrorMessage(err: unknown): string {
+  const status = (err as { status?: unknown } | null)?.status;
+  if (status === 403) return 'No sos profesor de este curso: no podés cambiar sus reglas.';
+  if (err instanceof Error && err.message) return err.message;
+  return 'No se pudieron guardar las reglas. Intentá de nuevo.';
+}
 
 function linesFor(s: string): string[] {
   const t = s.trim() || '(sin título)';
@@ -87,22 +122,27 @@ function linesFor(s: string): string[] {
     RouterLink,
     EntityEditorDialogComponent,
     RoleSwitchComponent,
+    UnlockRulesFormComponent,
     GenericBadge,
     GenericButton,
     GenericEmptyState,
   ],
   template: `
-    @if (store.current(); as a) {
+    @if (store.roadmap(); as a) {
       <!-- Top bar -->
       <div class="map-toolbar">
-        <generic-button variant="ghost" size="sm" [routerLink]="['/roadmap/teacher/build', a.id]">
+        <generic-button
+          variant="ghost"
+          size="sm"
+          [routerLink]="['/roadmap/teacher/build', a.courseCohortId]"
+        >
           ← Volver al editor
         </generic-button>
         <span class="dim-40">|</span>
         <generic-badge tone="neutral" size="sm">🏰 {{ a.name }}</generic-badge>
         <generic-badge tone="neutral" size="sm">🌍 {{ counts().sections }}</generic-badge>
-        <generic-badge tone="neutral" size="sm">🎯 {{ counts().modules }}</generic-badge>
-        <generic-badge tone="neutral" size="sm">📦 {{ counts().attachments }}</generic-badge>
+        <generic-badge tone="neutral" size="sm">🎯 {{ counts().nodes }}</generic-badge>
+        <generic-badge tone="neutral" size="sm">🔗 {{ counts().edges }}</generic-badge>
         <span class="spacer"></span>
         <app-role-switch />
         <generic-button variant="cyan" size="sm" (click)="openNewSection()">
@@ -225,16 +265,21 @@ function linesFor(s: string): string[] {
             </div>
 
             <h2 class="side-title title-font">{{ emojiFor(s) }} {{ s.label }}</h2>
+            @if (s.kind === 'node' && s.available === false) {
+              <generic-badge tone="gold" appearance="outline" size="sm">
+                No disponible
+              </generic-badge>
+            }
             <p class="side-text">{{ s.detail }}</p>
 
             @if (s.kind === 'section') {
               <div class="side-box">
-                <p>🎯 {{ countsFor(s.id).modules }} módulos</p>
-                <p>📦 {{ countsFor(s.id).attachments }} anexos</p>
+                <p>🎯 {{ countsFor(s.id).nodes }} nodos</p>
+                <p>⭐ {{ countsFor(s.id).done }} visitados</p>
               </div>
             }
 
-            @if (s.kind === 'attachment' && s.url) {
+            @if (s.kind === 'node' && s.url) {
               <a [href]="s.url" target="_blank" rel="noopener" class="side-link">↗ {{ s.url }}</a>
             }
 
@@ -246,7 +291,7 @@ function linesFor(s: string): string[] {
                 🗑 Borrar
               </generic-button>
 
-              @if (s.kind === 'section' || s.kind === 'module') {
+              @if (s.kind === 'section' || s.kind === 'node') {
                 <generic-button variant="ghost" size="sm" (click)="moveSelected(-1)">
                   ↑ Subir
                 </generic-button>
@@ -256,8 +301,8 @@ function linesFor(s: string): string[] {
               }
 
               @if (s.kind === 'section') {
-                <generic-button variant="gold" size="sm" class="wide" (click)="openNewModule(s.id)">
-                  + Módulo en esta unidad
+                <generic-button variant="gold" size="sm" class="wide" (click)="openNewNode(s.id)">
+                  + Nodo en esta unidad
                 </generic-button>
                 <generic-button
                   variant="ghost"
@@ -268,18 +313,18 @@ function linesFor(s: string): string[] {
                   {{ isCollapsed(s.id) ? 'Expandir rama' : 'Colapsar rama' }}
                 </generic-button>
               }
-
-              @if (s.kind === 'module' && s.sectionId) {
-                <generic-button
-                  variant="gold"
-                  size="sm"
-                  class="wide"
-                  (click)="openNewAttachment(s.sectionId, s.id)"
-                >
-                  + Anexo en este módulo
-                </generic-button>
-              }
             </div>
+
+            @if (selectedActivity(); as activity) {
+              <app-unlock-rules-form
+                [node]="activity"
+                [sections]="sections()"
+                [connections]="store.connections()"
+                [error]="rulesError()"
+                [saving]="savingRules()"
+                (saved)="saveRules(activity.id, $event)"
+              />
+            }
           } @else {
             <h2 class="side-heading title-font">🗺 Vista de Mapa</h2>
             <p class="side-text">
@@ -288,11 +333,11 @@ function linesFor(s: string): string[] {
             <p class="side-count">{{ nodes().length }} nodos · {{ edges().length }} ramas</p>
 
             <div class="unit-list">
-              @for (u of a.sections; track u.id) {
+              @for (u of sections(); track u.id) {
                 <button (click)="select(u.id)" class="unit-item">
-                  <span class="unit-dot" [style.background]="u.color || '#6366f1'"></span>
-                  <span class="unit-name">{{ u.title }}</span>
-                  <span class="unit-count">{{ countsFor(u.id).modules }}🎯</span>
+                  <span class="unit-dot" [style.background]="sectionColor()"></span>
+                  <span class="unit-name">{{ u.name }}</span>
+                  <span class="unit-count">{{ countsFor(u.id).nodes }}🎯</span>
                 </button>
               }
             </div>
@@ -307,10 +352,10 @@ function linesFor(s: string): string[] {
           [heading]="d.heading"
           [initialTitle]="d.title"
           [initialDescription]="d.description"
-          [initialColor]="d.color"
           [initialBiome]="d.biome"
-          [initialType]="d.type"
+          [initialNodeType]="d.nodeType"
           [initialUrl]="d.url"
+          [initialChallengeId]="d.challengeId ?? ''"
           (cancelled)="dlg.set(null)"
           (saveResult)="onSave($event)"
         />
@@ -377,8 +422,8 @@ function linesFor(s: string): string[] {
       gap: 0.375rem;
       padding: 0.375rem;
       border: 1px solid var(--border-subtle);
-      border-radius: 0.5rem;
       background: var(--bg-surface);
+      border-radius: 0.5rem;
       box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.2);
     }
     .icon-btn {
@@ -507,9 +552,9 @@ function linesFor(s: string): string[] {
 })
 export class CourseMapPageComponent {
   protected readonly kindLabel = ENTITY_KIND_LABEL;
-  store = inject(StoreService);
-  private visits = inject(VisitService);
-  counts = this.store.counts;
+  readonly store = inject(RoadmapStore);
+  private readonly visits = inject(VisitService);
+  readonly sections = this.store.sections;
   readonly zoom = signal(1);
   readonly pan = signal({ x: 40, y: 40 });
   readonly selId = signal('');
@@ -521,19 +566,32 @@ export class CourseMapPageComponent {
   private dragging = false;
   private last = { x: 0, y: 0 };
 
+  readonly counts = computed(() => {
+    const sections = this.store.sections();
+    return {
+      sections: sections.length,
+      nodes: sections.reduce((n: number, s: Section) => n + s.activities.length, 0),
+      edges: this.store.connections().length,
+    };
+  });
+
+  sectionColor(): string {
+    return SECTION_COLOR;
+  }
+
   readonly nodes = computed<N[]>(() => {
-    const a = this.store.current();
-    if (!a) return [];
+    const roadmap = this.store.roadmap();
+    if (!roadmap) return [];
     const done = new Set(this.visitedIds());
     const passed = new Set(this.passedIds());
     void this.collapsed();
     const hide = new Set(this.collapsed());
     const ns: N[] = [
       {
-        id: a.id,
-        label: a.name,
-        kind: 'subject',
-        detail: a.description,
+        id: roadmap.courseCohortId,
+        label: roadmap.name,
+        kind: 'course',
+        detail: roadmap.name,
         color: '#8b5cf6',
         x: 0,
         y: 0,
@@ -541,13 +599,13 @@ export class CourseMapPageComponent {
       },
     ];
     let ux = 0;
-    for (const u of a.sections) {
+    for (const u of roadmap.sections) {
       const uNode: N = {
         id: u.id,
-        label: u.title,
+        label: u.name,
         kind: 'section',
-        detail: u.description,
-        color: u.color ?? '#6366f1',
+        detail: u.name,
+        color: SECTION_COLOR,
         x: ux,
         y: DY * 1.4,
         r: 26,
@@ -557,43 +615,28 @@ export class CourseMapPageComponent {
         ux += DX * 1.5;
         continue;
       }
-      let mx = ux - ((u.modules.length - 1) * DX) / 2;
-      for (const m of u.modules) {
-        const leafCount = Math.max(1, m.attachments.length);
-        const cx = mx + ((leafCount - 1) * DX) / 2;
+      const leafCount = Math.max(1, u.activities.length);
+      let nx = ux - ((leafCount - 1) * DX) / 2;
+      for (const a of u.activities) {
         ns.push({
-          id: m.id,
-          label: m.title,
-          kind: 'module',
-          detail: m.description,
-          color: '#22c55e',
-          x: cx,
+          id: a.id,
+          label: a.name,
+          kind: 'node',
+          detail: nodeDetail(a),
+          color: NODE_COLOR[a.type],
+          x: nx,
           y: DY * 2.8,
-          r: 20,
+          r: nodeRadius(a.type),
           sectionId: u.id,
-          moduleId: m.id,
-          passed: passed.has(m.id),
+          nodeType: a.type,
+          url: a.resourceUrl,
+          available: a.available ?? true,
+          visited: done.has(a.id),
+          passed: passed.has(a.id),
         });
-        m.attachments.forEach((x, i) => {
-          ns.push({
-            id: x.id,
-            label: x.title,
-            kind: 'attachment',
-            detail: `${x.type}${x.description ? ' — ' + x.description : ''}${x.url ? ' · ' + x.url : ''}`,
-            color: '#f59e0b',
-            x: mx + i * DX,
-            y: DY * 4,
-            r: 15,
-            sectionId: u.id,
-            moduleId: m.id,
-            type: x.type,
-            url: x.url,
-            visited: done.has(x.id),
-          });
-        });
-        mx += leafCount * DX;
+        nx += DX;
       }
-      ux = (u.modules.length ? mx : ux + DX) + DX / 2;
+      ux = (u.activities.length ? nx : ux + DX) + DX / 2;
     }
     const kids = ns.filter(n => n.kind === 'section');
     if (kids.length) ns[0].x = (kids[0].x + kids[kids.length - 1].x) / 2;
@@ -601,29 +644,36 @@ export class CourseMapPageComponent {
   });
 
   readonly edges = computed<E[]>(() => {
-    const a = this.store.current();
-    if (!a) return [];
+    const roadmap = this.store.roadmap();
+    if (!roadmap) return [];
     const byId = new Map(this.nodes().map(n => [n.id, n]));
     const es: E[] = [];
-    const link = (f: string, t: string) => {
+    const link = (f: string, t: string): void => {
       const p = byId.get(f);
       const q = byId.get(t);
       if (p && q) es.push({ x1: p.x, y1: p.y, x2: q.x, y2: q.y });
     };
-    for (const u of a.sections) {
-      link(a.id, u.id);
-      for (const m of u.modules) {
-        link(u.id, m.id);
-        for (const x of m.attachments) link(m.id, x.id);
-      }
+    for (const u of roadmap.sections) {
+      link(roadmap.courseCohortId, u.id);
+      for (const a of u.activities) link(u.id, a.id);
     }
+    for (const c of roadmap.connections) link(c.nodeOriginId, c.nodeDestinationId);
     return es;
   });
 
   readonly selected = computed(() => this.nodes().find(n => n.id === this.selId()) ?? null);
+  /** Roadmap node behind the selection, when a node (not a section or the course) is selected. */
+  readonly selectedActivity = computed<Activity | null>(() => {
+    const s = this.selected();
+    if (s?.kind !== 'node' || !s.sectionId) return null;
+    return this.store.sectionById(s.sectionId)?.activities.find(a => a.id === s.id) ?? null;
+  });
+  /** Unlock rules form (HU-13): last rejected save and in-flight flag. */
+  readonly rulesError = signal<string | null>(null);
+  readonly savingRules = signal(false);
   readonly allCollapsed = computed(() => {
-    const a = this.store.current();
-    return !!a?.sections.length && a.sections.every(u => this.collapsed().includes(u.id));
+    const sections = this.store.sections();
+    return !!sections.length && sections.every(u => this.collapsed().includes(u.id));
   });
   readonly viewBox = computed(() => {
     const ns = this.nodes();
@@ -641,22 +691,18 @@ export class CourseMapPageComponent {
     this.refreshProgress();
   }
 
-  emojiFor(n: Pick<N, 'kind' | 'type'>): string {
-    if (n.kind === 'subject') return '🏰';
+  emojiFor(n: Pick<N, 'kind' | 'nodeType'>): string {
+    if (n.kind === 'course') return '🏰';
     if (n.kind === 'section') return '🌍';
-    if (n.kind === 'module') return '🎯';
-    return ATTACHMENT_ICON[n.type ?? ''] ?? '📦';
+    return NODE_EMOJI[n.nodeType ?? 'theory'];
   }
 
-  countsFor(sectionId: string): { modules: number; attachments: number; done: number } {
-    const u = this.store.current()?.sections.find(x => x.id === sectionId);
-    if (!u) return { modules: 0, attachments: 0, done: 0 };
-    const ids = u.modules.flatMap(m => m.attachments.map(x => x.id));
+  countsFor(sectionId: string): { nodes: number; done: number } {
+    const activities = this.store.sectionById(sectionId)?.activities ?? [];
     const done = new Set(this.visitedIds());
     return {
-      modules: u.modules.length,
-      attachments: ids.length,
-      done: ids.filter(id => done.has(id)).length,
+      nodes: activities.length,
+      done: activities.filter(a => done.has(a.id)).length,
     };
   }
 
@@ -665,9 +711,7 @@ export class CourseMapPageComponent {
   }
 
   hiddenCount(sectionId: string): number {
-    const u = this.store.current()?.sections.find(x => x.id === sectionId);
-    if (!u) return 0;
-    return u.modules.length + u.modules.reduce((n, m) => n + m.attachments.length, 0);
+    return this.store.sectionById(sectionId)?.activities.length ?? 0;
   }
 
   toggleCollapse(sectionId: string): void {
@@ -678,7 +722,7 @@ export class CourseMapPageComponent {
 
   toggleAll(): void {
     if (this.allCollapsed()) this.collapsed.set([]);
-    else this.collapsed.set(this.store.current()?.sections.map(u => u.id) ?? []);
+    else this.collapsed.set(this.store.sections().map(u => u.id));
   }
 
   onDbl(n: N): void {
@@ -687,6 +731,23 @@ export class CourseMapPageComponent {
 
   select(id: string): void {
     this.selId.set(id);
+    this.rulesError.set(null);
+  }
+
+  /** Saves the unlock rules of a node (HU-13); the map redraws its edges from the store. */
+  saveRules(nodeId: string, change: UnlockRulesChange): void {
+    this.savingRules.set(true);
+    this.rulesError.set(null);
+    this.store.updateRules(
+      nodeId,
+      change.mode,
+      change.prerequisiteNodeIds,
+      () => this.savingRules.set(false),
+      err => {
+        this.savingRules.set(false);
+        this.rulesError.set(rulesErrorMessage(err));
+      },
+    );
   }
 
   reset(): void {
@@ -701,99 +762,59 @@ export class CourseMapPageComponent {
       heading: 'Nueva unidad',
       title: '',
       description: '',
-      color: '#6366f1',
       biome: 'meadow',
-      type: 'document',
+      nodeType: 'theory',
       url: '',
     });
   }
 
-  openNewModule(sectionId: string): void {
+  openNewNode(sectionId: string): void {
     this.dlg.set({
       isNew: true,
-      kind: 'module',
+      kind: 'node',
       sectionId,
-      heading: 'Nuevo módulo',
+      heading: 'Nuevo nodo',
       title: '',
       description: '',
-      color: '#6366f1',
       biome: 'meadow',
-      type: 'document',
-      url: '',
-    });
-  }
-
-  openNewAttachment(sectionId: string, moduleId: string): void {
-    this.dlg.set({
-      isNew: true,
-      kind: 'attachment',
-      sectionId,
-      moduleId,
-      heading: 'Nuevo anexo',
-      title: '',
-      description: '',
-      color: '#6366f1',
-      biome: 'meadow',
-      type: 'document',
+      nodeType: 'theory',
       url: '',
     });
   }
 
   openEdit(): void {
     const s = this.selected();
-    const a = this.store.current();
-    if (!s || !a) return;
-    if (s.kind === 'subject') return;
+    if (!s) return;
+    if (s.kind === 'course') return;
     if (s.kind === 'section') {
-      const u = a.sections.find(x => x.id === s.id);
+      const u = this.store.sectionById(s.id);
       if (!u) return;
       this.dlg.set({
         isNew: false,
         kind: 'section',
         sectionId: u.id,
         heading: 'Editar unidad',
-        title: u.title,
-        description: u.description,
-        color: u.color ?? '#6366f1',
-        biome: u.biome ?? 'meadow',
-        type: 'document',
+        title: u.name,
+        description: '',
+        biome: toEditorBiome(u.biome),
+        nodeType: 'theory',
         url: '',
       });
-    } else if (s.kind === 'module' && s.sectionId) {
-      const m = a.sections.find(x => x.id === s.sectionId)?.modules.find(x => x.id === s.id);
-      if (!m) return;
+    } else if (s.kind === 'node' && s.sectionId) {
+      const a = this.store.sectionById(s.sectionId)?.activities.find(x => x.id === s.id);
+      if (!a) return;
       this.dlg.set({
         isNew: false,
-        kind: 'module',
+        kind: 'node',
         sectionId: s.sectionId,
-        moduleId: m.id,
-        heading: 'Editar módulo',
-        title: m.title,
-        description: m.description,
-        color: '#6366f1',
+        nodeId: a.id,
+        heading: 'Editar nodo',
+        title: a.name,
+        description: a.description ?? '',
         biome: 'meadow',
-        type: 'document',
-        url: '',
-      });
-    } else if (s.kind === 'attachment' && s.sectionId && s.moduleId) {
-      const x = a.sections
-        .find(u => u.id === s.sectionId)
-        ?.modules.find(m => m.id === s.moduleId)
-        ?.attachments.find(e => e.id === s.id);
-      if (!x) return;
-      this.dlg.set({
-        isNew: false,
-        kind: 'attachment',
-        sectionId: s.sectionId,
-        moduleId: s.moduleId,
-        attachmentId: x.id,
-        heading: 'Editar anexo',
-        title: x.title,
-        description: x.description ?? '',
-        color: '#6366f1',
-        biome: 'meadow',
-        type: x.type,
-        url: x.url ?? '',
+        nodeType: a.type,
+        url: a.resourceUrl ?? '',
+        challengeId: a.challengeId,
       });
     }
   }
@@ -802,84 +823,70 @@ export class CourseMapPageComponent {
     const d = this.dlg();
     if (!d) return;
     if (d.isNew) {
+      if (!r.title.trim()) return;
       if (d.kind === 'section') {
-        if (!r.title.trim()) return;
-        this.store.addSection(r.title.trim());
-        const all = this.store.current()?.sections ?? [];
-        const u = all[all.length - 1];
-        if (u)
-          this.store.editSection(u.id, {
-            description: r.description,
-            color: r.color,
-            biome: r.biome,
-          });
-        if (u) this.selId.set(u.id);
-      } else if (d.kind === 'module' && d.sectionId) {
-        if (!r.title.trim()) return;
-        this.store.addModule(d.sectionId, r.title.trim());
-        const ms = this.store.current()?.sections.find(u => u.id === d.sectionId)?.modules;
-        const m = ms?.[ms.length - 1];
-        if (m) this.store.editModule(d.sectionId, m.id, { description: r.description });
-        if (m) this.selId.set(m.id);
-      } else if (d.kind === 'attachment' && d.sectionId && d.moduleId) {
-        if (!r.title.trim()) return;
-        this.store.addAttachment(d.sectionId, d.moduleId, r.title.trim(), r.type ?? 'document');
-        const xs = this.store
-          .current()
-          ?.sections.find(u => u.id === d.sectionId)
-          ?.modules.find(m => m.id === d.moduleId)?.attachments;
-        const x = xs?.[xs.length - 1];
-        if (x)
-          this.store.editAttachment(d.sectionId, d.moduleId, x.id, {
-            description: r.description,
-            type: r.type,
-            url: r.url,
-          });
-        if (x) this.selId.set(x.id);
+        this.store.addSection(
+          { name: r.title.trim(), xpThreshold: 0, biome: toRoadmapBiome(r.biome ?? 'meadow') },
+          () => {
+            const all = this.store.sections();
+            const u = all[all.length - 1];
+            if (u) this.selId.set(u.id);
+          },
+        );
+      } else if (d.kind === 'node' && d.sectionId) {
+        this.store.addActivity(d.sectionId, newNodeFromEditor(r), () => {
+          const activities = this.store.sectionById(d.sectionId ?? '')?.activities ?? [];
+          const a = activities[activities.length - 1];
+          if (a) this.selId.set(a.id);
+        });
       }
     } else {
-      if (d.kind === 'section' && d.sectionId)
-        this.store.editSection(d.sectionId, {
-          title: r.title,
-          description: r.description,
-          color: r.color,
-          biome: r.biome,
-        });
-      if (d.kind === 'module' && d.sectionId && d.moduleId)
-        this.store.editModule(d.sectionId, d.moduleId, {
-          title: r.title,
-          description: r.description,
-        });
-      if (d.kind === 'attachment' && d.sectionId && d.moduleId && d.attachmentId)
-        this.store.editAttachment(d.sectionId, d.moduleId, d.attachmentId, {
-          title: r.title,
-          description: r.description,
-          type: r.type,
-          url: r.url,
-        });
+      if (d.kind === 'section' && d.sectionId) {
+        const current = this.store.sectionById(d.sectionId);
+        if (!current) return;
+        this.store.editSection(
+          d.sectionId,
+          {
+            name: r.title.trim() || current.name,
+            xpThreshold: current.xpThreshold,
+            biome: toRoadmapBiome(r.biome ?? 'meadow'),
+          },
+          () => this.dlg.set(null),
+        );
+        return;
+      }
+      if (d.kind === 'node' && d.sectionId && d.nodeId) {
+        const current = this.store
+          .sectionById(d.sectionId)
+          ?.activities.find(x => x.id === d.nodeId);
+        if (!current) return;
+        this.store.editActivity(d.sectionId, d.nodeId, editedNodeFromEditor(r, current), () =>
+          this.dlg.set(null),
+        );
+        return;
+      }
     }
     this.dlg.set(null);
   }
 
   removeSelected(): void {
     const s = this.selected();
-    if (!s || s.kind === 'subject') return;
+    if (!s || s.kind === 'course') return;
     if (s.kind === 'section') this.store.removeSection(s.id);
-    else if (s.kind === 'module' && s.sectionId) this.store.removeModule(s.sectionId, s.id);
-    else if (s.kind === 'attachment' && s.sectionId && s.moduleId)
-      this.store.removeAttachment(s.sectionId, s.moduleId, s.id);
+    else if (s.kind === 'node' && s.sectionId) this.store.removeActivity(s.sectionId, s.id);
     this.selId.set('');
   }
 
   moveSelected(dir: -1 | 1): void {
     const s = this.selected();
     if (!s) return;
-    if (s.kind === 'section') this.store.moveSection(s.id, dir);
-    else if (s.kind === 'module' && s.sectionId) this.store.moveModule(s.sectionId, s.id, dir);
+    if (s.kind === 'section') this.store.moveSection(s.id, dir === -1 ? 'up' : 'down');
+    else if (s.kind === 'node' && s.sectionId)
+      this.store.moveActivity(s.sectionId, s.id, dir === -1 ? 'up' : 'down');
   }
 
   private refreshProgress(): void {
-    const id = this.store.current()?.id ?? '';
+    const id = this.store.courseCohortId();
     if (!id) return;
     this.visitedIds.set(this.visits.list(id));
     this.passedIds.set(this.visits.passed(id));
@@ -930,7 +937,7 @@ export class CourseMapPageComponent {
       new Blob([new XMLSerializer().serializeToString(el)], { type: 'image/svg+xml' }),
     );
     const img = new Image();
-    img.onload = () => {
+    img.onload = (): void => {
       const c = document.createElement('canvas');
       c.width = 1600;
       c.height = 1200;
@@ -940,4 +947,11 @@ export class CourseMapPageComponent {
     };
     img.src = svgUrl;
   }
+}
+
+function nodeDetail(a: Activity): string {
+  const parts = [NODE_TYPE_LABEL[a.type]];
+  if (a.description) parts.push(a.description);
+  if (a.resourceUrl) parts.push(a.resourceUrl);
+  return parts.join(' — ');
 }
