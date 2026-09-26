@@ -22,6 +22,20 @@ export const ADMIN_ROUTES: Routes = [
       ),
   },
   {
+    path: 'whitelist',
+    loadComponent: () =>
+      import('./pages/whitelist-admin-page/whitelist-admin-page.component').then(
+        m => m.WhitelistAdminPageComponent,
+      ),
+  },
+  {
+    path: 'configuracion',
+    loadComponent: () =>
+      import('./pages/global-config-page/global-config-page.component').then(
+        m => m.GlobalConfigPageComponent,
+      ),
+  },
+  {
     path: 'audit',
     loadComponent: () =>
       import('./pages/admin-dashboard-page/admin-dashboard-page.component').then(
