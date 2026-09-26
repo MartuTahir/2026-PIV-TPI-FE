@@ -43,7 +43,6 @@
     "@eslint/js": "^9.0.0",
     "@types/jasmine": "^6.0.0",
     "@types/three": "0.186.0",
-    "@vitest/coverage-v8": "^4.1.11",
     "angular-eslint": "^22.0.0",
     "cookie-parser": "^1.4.7",
     "eslint": "^9.0.0",
