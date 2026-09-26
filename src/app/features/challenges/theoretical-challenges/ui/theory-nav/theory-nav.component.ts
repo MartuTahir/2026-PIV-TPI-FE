@@ -10,10 +10,10 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
   imports: [RouterLink, RouterLinkActive],
   template: `
     <nav class="theory-nav" aria-label="Desafios teoricos">
-      <a routerLink="/challenges/theoretical/bank" routerLinkActive="active">Banco de preguntas</a>
       <a routerLink="/challenges/theoretical/quizzes" routerLinkActive="active">
         Mis cuestionarios
       </a>
+      <a routerLink="/challenges/theoretical/bank" routerLinkActive="active">Banco de preguntas</a>
     </nav>
   `,
   styles: [

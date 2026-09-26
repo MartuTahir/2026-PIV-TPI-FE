@@ -5,7 +5,7 @@ import { Routes } from '@angular/router';
  * challenges hub under `/challenges/theoretical`.
  */
 export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'bank' },
+  { path: '', pathMatch: 'full', redirectTo: 'quizzes' },
   {
     path: 'bank',
     loadComponent: () =>
