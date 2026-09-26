@@ -2,7 +2,7 @@ import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
 import { Activity, Roadmap } from './roadmap.models';
-import { COURSE_SEED_ID } from '../mocks/seed';
+import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../mocks/seed';
 
 const OTHER_COURSE = '22222222-2222-2222-2222-222222222222';
 
@@ -216,6 +216,67 @@ describe('InMemoryRoadmapAdapter', () => {
         firstValueFrom(adapter.updateRules(COURSE_SEED_ID, 'no-existe', 'AND', [])),
       );
       expect(err.status).toBe(404);
+    });
+  });
+
+  describe('getNodeDetail (HU-05)', () => {
+    /** First theory node of each seed section: the first one is unlocked, the rest are not. */
+    function theoryNodeOf(sectionIndex: number): Activity {
+      const theory = seed.sections[sectionIndex].activities.find(a => a.type === 'theory');
+      if (!theory) throw new Error('The seed section has no theory node');
+      return theory;
+    }
+
+    it('shows title, type and pending status in an unlocked unit (CA1, CA3)', async () => {
+      const theory = theoryNodeOf(0);
+
+      const detail = await firstValueFrom(adapter.getNodeDetail(COURSE_SEED_ID, theory.id));
+
+      expect(detail).toEqual({
+        id: theory.id,
+        status: 'unlocked',
+        title: theory.name,
+        type: 'theory',
+        isMandatory: theory.isMandatory,
+        readByMe: false,
+      });
+    });
+
+    it('reports the node as read once the student marked it', async () => {
+      const theory = theoryNodeOf(0);
+      await firstValueFrom(adapter.markContentRead(DEMO_STUDENT_ID, COURSE_SEED_ID, theory.id));
+
+      const detail = await firstValueFrom(adapter.getNodeDetail(COURSE_SEED_ID, theory.id));
+
+      expect(detail.status === 'unlocked' && detail.readByMe).toBe(true);
+    });
+
+    it('only reveals that the node exists in a locked unit, never its title (CA2)', async () => {
+      const theory = theoryNodeOf(1);
+
+      const detail = await firstValueFrom(adapter.getNodeDetail(COURSE_SEED_ID, theory.id));
+
+      expect(detail).toEqual({ id: theory.id, status: 'locked' });
+    });
+
+    it('rejects with 403 a node of another course', async () => {
+      await firstValueFrom(adapter.addSection(OTHER_COURSE, { name: 'Intro', xpThreshold: 0 }));
+
+      const err = await failure(
+        firstValueFrom(adapter.getNodeDetail(OTHER_COURSE, theoryNodeOf(0).id)),
+      );
+
+      expect(err.status).toBe(403);
+    });
+
+    it('rejects with 409 a node that is not content', async () => {
+      const challenge = seed.sections[0].activities.find(a => a.type !== 'theory');
+
+      const err = await failure(
+        firstValueFrom(adapter.getNodeDetail(COURSE_SEED_ID, challenge?.id ?? '')),
+      );
+
+      expect(err.status).toBe(409);
     });
   });
 });

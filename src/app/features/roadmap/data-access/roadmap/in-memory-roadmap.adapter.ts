@@ -8,13 +8,20 @@ import {
   CourseSummary,
   NewActivity,
   NewSection,
+  NodeDetail,
   NodeRules,
   PrerequisiteMode,
   Progress,
   Roadmap,
   Section,
 } from './roadmap.models';
-import { COURSE_SEED_ID, studentsSeed, seedProgress, roadmapSeed } from '../mocks/seed';
+import {
+  COURSE_SEED_ID,
+  DEMO_STUDENT_ID,
+  studentsSeed,
+  seedProgress,
+  roadmapSeed,
+} from '../mocks/seed';
 
 // Storage keys frozen (phase 5): the seed course keeps this exact key, and any
 // other course is stored under `${LS_KEY}:${courseCohortId}`.
@@ -391,6 +398,45 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       this.subjectProgress.next(structuredClone(p));
     }
     return of(structuredClone(p));
+  }
+
+  /**
+   * HU-05 over the mock. The backend takes the student from the token; here the session student
+   * is `DEMO_STUDENT_ID`, the same one `RoadmapStore.markContentRead` writes readings for.
+   * Same visibility rule as the backend: a node the teacher disabled or that is still locked
+   * for the student only reveals that it exists.
+   */
+  getNodeDetail(courseCohortId: string, nodeId: string): Observable<NodeDetail> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const activity = roadmap ? this.node(roadmap, nodeId) : undefined;
+    if (!activity) {
+      // Like the backend: a node of another course is a permission error, not a missing one.
+      const inOtherCourse = [COURSE_SEED_ID, ...this.storedCourseIds()]
+        .filter(id => id !== courseCohortId)
+        .some(id => {
+          const other = this.roadmapOf(id);
+          return other !== undefined && this.node(other, nodeId) !== undefined;
+        });
+      return inOtherCourse
+        ? throwError(() => new RoadmapApiError('El nodo no pertenece al curso-cohorte', 403))
+        : throwError(() => new RoadmapApiError('No existe el nodo', 404));
+    }
+    if (activity.type !== 'theory') {
+      return throwError(() => new RoadmapApiError('El nodo no es contenido teórico', 409));
+    }
+    const p = this.loadProgress(DEMO_STUDENT_ID);
+    const status = p.nodes.find(item => item.nodeId === nodeId)?.status;
+    if (activity.available === false || status === 'locked') {
+      return of({ id: nodeId, status: 'locked' });
+    }
+    return of({
+      id: nodeId,
+      status: 'unlocked',
+      title: activity.name,
+      type: activity.type,
+      isMandatory: activity.isMandatory,
+      readByMe: (p.readingsContent ?? []).some(reading => reading.nodeId === nodeId),
+    });
   }
 
   markContentRead(studentId: string, courseCohortId: string, nodeId: string): Observable<Progress> {
