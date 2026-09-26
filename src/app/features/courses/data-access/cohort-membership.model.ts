@@ -2,8 +2,7 @@
  * Role the authenticated user holds in a specific Course Cohort, as resolved
  * by the backend's membership endpoint.
  */
-export type CohortMembershipRole =
-  'STUDENT' | 'PROFESSOR' | 'PROFESSOR_READ_ONLY' | 'MANAGER' | 'GESTOR';
+export type CohortMembershipRole = 'ALUMNO' | 'PROFESOR' | 'PROFESOR_LECTURA' | 'GESTOR';
 
 /**
  * Effective membership and permission the authenticated user has over a

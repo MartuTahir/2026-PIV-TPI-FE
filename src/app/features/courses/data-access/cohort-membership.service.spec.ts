@@ -11,7 +11,7 @@ class HttpGenericServiceStub {
   getCalls: string[] = [];
   nextResponse: Observable<CohortMembership> = of({
     courseCohortId: 'cohort-1',
-    role: 'STUDENT',
+    role: 'ALUMNO',
     canRead: true,
     canWrite: false,
   });
@@ -48,7 +48,7 @@ describe('CohortMembershipService', () => {
     service.getMembership('cohort-1').subscribe(value => (membership = value));
 
     expect(httpService.getCalls).toEqual(['/course/course-cohorts/cohort-1/membership']);
-    expect(membership?.role).toBe('STUDENT');
+    expect(membership?.role).toBe('ALUMNO');
   });
 
   it('reuses the cached result for repeated calls to the same cohort', () => {
