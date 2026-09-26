@@ -20,9 +20,9 @@
  * A dev launcher page at `GET /dev` drives the different opening scenarios
  * (valid notice, other modalities, invalid notices, ...).
  *
- * It also fakes the practical evaluation-result endpoint and forwards any other
- * practical-challenge request to the real backend, so the submitted workspace
- * can present the evaluation flow while the backend still lacks that endpoint.
+ * It forwards every practical-challenge request to the real backend, so the
+ * submitted workspace presents the evaluation flow served by the service's
+ * correction endpoint.
  *
  * Seeded credentials (see db.json): admin@utn.edu.ar / admin123
  *
@@ -58,23 +58,36 @@ const DEMO_CHALLENGE = {
 };
 
 /**
+ * Id of the demo challenge. It matches the fixed suite the backend's local
+ * evaluation provider serves (`demo-sum`), so the dev demo can be evaluated end
+ * to end without a custom test suite. Reusing it makes the launcher idempotent:
+ * a second run reuses the existing challenge.
+ */
+const DEMO_CHALLENGE_ID = 'demo-sum';
+
+/**
  * Editor root the backend commits under. It matches the backend default
  * (`app.git.editor-root`), overridable when a local setup changes it.
  */
 const EDITOR_ROOT = process.env.EDITOR_ROOT ?? 'template';
 
 /**
- * Minimal solution seeded when the demo challenge has no template content, so
- * the workspace can be edited and delivered from the IDE. The submit endpoint
- * requires at least one file, and every path must live under the editor root.
+ * Solution seeded when the demo challenge has no template content, so the
+ * workspace can be edited, delivered and evaluated from the IDE. It reads two
+ * integers and prints their sum, matching the fixed suite the backend serves
+ * for the `demo-sum` challenge. The submit endpoint requires at least one file,
+ * and every path must live under the editor root.
  */
 const DEMO_SOLUTION_FILES = [
   {
     path: `${EDITOR_ROOT}/src/Main.java`,
     content:
+      'import java.util.Scanner;\n' +
+      '\n' +
       'public class Main {\n' +
-      '    public static int sum(int a, int b) {\n' +
-      '        return a + b;\n' +
+      '    public static void main(String[] args) {\n' +
+      '        Scanner in = new Scanner(System.in);\n' +
+      '        System.out.println(in.nextInt() + in.nextInt());\n' +
       '    }\n' +
       '}\n',
   },
@@ -142,6 +155,21 @@ app.post('/api/v1/auth/logout', (req, res) => {
 });
 
 /**
+ * Whether the fixed demo challenge already exists on the backend, so a re-run
+ * of the launcher reuses it instead of trying to create it again.
+ * @param {string} challengeId the requested challenge id
+ * @param {Record<string, string>} headers the identity headers of the creator
+ * @returns {Promise<boolean>} whether the demo challenge exists
+ */
+async function demoChallengeExists(challengeId, headers) {
+  if (challengeId !== DEMO_CHALLENGE_ID) {
+    return false;
+  }
+  const response = await fetch(`${PRACTICAL_BASE_URL}/challenges/${challengeId}`, { headers });
+  return response.ok;
+}
+
+/**
  * Dev-only bootstrap: mocks the Tema 03 opening notice by creating a real
  * challenge and attempt on the practical-challenge backend, then returns the
  * opening identifiers so the frontend can open the resolution workspace.
@@ -158,7 +186,7 @@ app.post('/api/v1/auth/logout', (req, res) => {
  */
 app.post('/api/v1/dev/practical-attempt', async (req, res) => {
   const body = req.body ?? {};
-  const challengeId = randomUUID();
+  const challengeId = body.challenge_id ?? body.challengeId ?? randomUUID();
   const attemptId = randomUUID();
   const studentId = body.student_id ?? body.studentId ?? 'dev-student-1';
   const challenge = {
@@ -170,20 +198,26 @@ app.post('/api/v1/dev/practical-attempt', async (req, res) => {
     language: DEMO_CHALLENGE.language,
     courseId: DEMO_CHALLENGE.courseId,
   };
+  const creatorHeaders = {
+    'Content-Type': 'application/json',
+    'X-Principal-Type': 'user',
+    'X-User-Id': 'prof-1',
+    'X-User-Roles': 'PROFESSOR',
+  };
 
   try {
-    const challengeResponse = await fetch(`${PRACTICAL_BASE_URL}/challenges`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Principal-Type': 'user',
-        'X-User-Id': 'prof-1',
-        'X-User-Roles': 'PROFESSOR',
-      },
-      body: JSON.stringify(challenge),
-    });
+    const reused = await demoChallengeExists(challengeId, creatorHeaders);
+    const challengeResponse = reused
+      ? undefined
+      : await fetch(`${PRACTICAL_BASE_URL}/challenges`, {
+          method: 'POST',
+          headers: creatorHeaders,
+          body: JSON.stringify(challenge),
+        });
 
-    if (!challengeResponse.ok) {
+    // A re-run of the demo finds its challenge already created: a conflict is
+    // not a failure, the attempt is started against the existing challenge.
+    if (challengeResponse && !challengeResponse.ok && challengeResponse.status !== 409) {
       res.status(502).json({
         message: 'Could not create the demo challenge',
         status: challengeResponse.status,
@@ -362,32 +396,11 @@ app.post('/api/practical-challenge/attempts/:attemptId/tutor/messages', (req, re
 });
 
 /**
- * In-memory count of result polls per attempt. The first polls report the
- * evaluation as pending and a later one completes it, so the workspace can
- * exercise the evaluation polling without the real engine.
+ * Copies the identity and content headers the mock forwards upstream.
+ * @param {import('express').Request} req the incoming request
+ * @returns {Record<string, string>} the headers to forward
  */
-const resultPolls = new Map();
-
-app.get('/api/practical-challenge/attempts/:attemptId/result', (req, res) => {
-  const { attemptId } = req.params;
-  const polls = (resultPolls.get(attemptId) ?? 0) + 1;
-  resultPolls.set(attemptId, polls);
-  if (polls <= 2) {
-    res.status(200).json({ status: 'PARTIAL_PENDING', verdict: null });
-    return;
-  }
-  res.status(200).json({ status: 'COMPLETED', verdict: 'PASSED' });
-});
-
-/**
- * Dev-only fallback for the practical-challenge domain: anything not handled
- * above (attempt, challenge, workspace files/sync/submit, ...) is forwarded to
- * the real backend. It lets the mock stand in for the not-yet-implemented
- * evaluation-result endpoint while the rest of the workspace keeps using the
- * real service. Point the `/api/practical-challenge` proxy target at this mock
- * (port 8001) to use it, instead of the backend (port 8086).
- */
-app.use('/api/practical-challenge', async (req, res) => {
+function forwardedHeaders(req) {
   const headers = {};
   for (const [name, value] of Object.entries(req.headers)) {
     const lower = name.toLowerCase();
@@ -395,6 +408,17 @@ app.use('/api/practical-challenge', async (req, res) => {
       headers[name] = value;
     }
   }
+  return headers;
+}
+
+/**
+ * Dev-only forwarding of the practical-challenge domain: attempts, challenges,
+ * workspace files/sync/submit and the correction are served by the real
+ * backend. Point the `/api/practical-challenge` proxy target at this mock
+ * (port 8001) to use it, instead of the backend (port 8086).
+ */
+app.use('/api/practical-challenge', async (req, res) => {
+  const headers = forwardedHeaders(req);
   const init = { method: req.method, headers };
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     init.body = JSON.stringify(req.body ?? {});

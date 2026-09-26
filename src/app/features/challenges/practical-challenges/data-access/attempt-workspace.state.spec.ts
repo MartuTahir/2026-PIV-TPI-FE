@@ -145,6 +145,7 @@ describe('Attempt workspace state', () => {
       hasResult: false,
       status: undefined,
       errored: false,
+      notFound: false,
       exhausted: false,
       ...overrides,
     });
@@ -183,8 +184,15 @@ describe('Attempt workspace state', () => {
       expect(resolveEvaluationState(evaluationInput({ errored: true }))).toBe('evaluating');
     });
 
+    it('keeps evaluating while the attempt has no correction yet', () => {
+      expect(resolveEvaluationState(evaluationInput({ notFound: true }))).toBe('evaluating');
+    });
+
     it('reports unavailable only once the retries are exhausted', () => {
       expect(resolveEvaluationState(evaluationInput({ errored: true, exhausted: true }))).toBe(
+        'unavailable',
+      );
+      expect(resolveEvaluationState(evaluationInput({ notFound: true, exhausted: true }))).toBe(
         'unavailable',
       );
       expect(

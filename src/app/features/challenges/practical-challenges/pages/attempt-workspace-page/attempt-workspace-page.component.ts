@@ -196,12 +196,23 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
                   [resources]="resourcePaths()"
                 />
 
-                @if (isSubmitted()) {
+                @if (isSubmitted() && !evaluationError()) {
                   <app-evaluation-result-panel
                     [state]="evaluationState()"
                     [status]="evaluationStatus()"
                     [verdict]="evaluationVerdict()"
+                    [quality]="evaluationQuality()"
+                    [feedback]="evaluationFeedback()"
                   />
+                }
+
+                @if (evaluationError(); as message) {
+                  <generic-callout tone="gold" title="Entrega registrada">
+                    <p>{{ message }}</p>
+                    <generic-button variant="ghost" size="sm" (click)="retryEvaluation()">
+                      Reintentar evaluación
+                    </generic-button>
+                  </generic-callout>
                 }
 
                 @if (saveError(); as message) {
@@ -511,14 +522,16 @@ export class AttemptWorkspacePageComponent {
    * inputs. It is `idle` until the result polling starts, and only becomes
    * `unavailable` once the retries are exhausted.
    */
-  readonly evaluationState = computed(() =>
-    resolveEvaluationState({
+  readonly evaluationState = computed(() => {
+    const errorStatus = httpStatus(this.result.error());
+    return resolveEvaluationState({
       hasResult: this.result.hasValue(),
       status: this.result.hasValue() ? this.result.value()?.status : undefined,
-      errored: this.result.error() !== undefined,
+      errored: errorStatus !== undefined && errorStatus !== 404,
+      notFound: errorStatus === 404,
       exhausted: this.evaluationExhausted(),
-    }),
-  );
+    });
+  });
 
   /**
    * Status of the evaluation, or null while no result has loaded yet.
@@ -532,6 +545,22 @@ export class AttemptWorkspacePageComponent {
    */
   readonly evaluationVerdict = computed(() =>
     this.result.hasValue() ? (this.result.value()?.verdict ?? null) : null,
+  );
+
+  /**
+   * Overall quality (grade, 0-100) of the evaluation, or null while it is still
+   * pending or when the correction closed without a grade.
+   */
+  readonly evaluationQuality = computed(() =>
+    this.result.hasValue() ? (this.result.value()?.quality ?? null) : null,
+  );
+
+  /**
+   * Student-facing feedback of the evaluation, or null while it is still
+   * pending or when the correction has none.
+   */
+  readonly evaluationFeedback = computed(() =>
+    this.result.hasValue() ? (this.result.value()?.feedback ?? null) : null,
   );
 
   /**
@@ -628,6 +657,12 @@ export class AttemptWorkspacePageComponent {
    * Message of the last submit failure, or undefined once it succeeds.
    */
   readonly submitError = signal<string | undefined>(undefined);
+
+  /**
+   * Message shown when the delivery was persisted but the evaluation could not
+   * be triggered, or undefined while there is no such failure.
+   */
+  readonly evaluationError = signal<string | undefined>(undefined);
 
   /**
    * Whether the original files are being fetched.
@@ -1054,18 +1089,22 @@ export class AttemptWorkspacePageComponent {
 
   /**
    * Persists the entrega of the files the resolution space emitted after the
-   * student confirmed it in the modal.
+   * student confirmed it in the modal, then asks the engine to evaluate the
+   * same snapshot. The submission endpoint only freezes the attempt, so both
+   * steps are reported separately: a failed evaluation never hides a delivery
+   * that was already persisted.
    * @param files final content of every file in the resolution space
    */
   onSubmit(files: WorkspaceFileDto[]): void {
     this.submitting.set(true);
     this.submitError.set(undefined);
+    this.evaluationError.set(undefined);
     this.service.submit(files).subscribe({
       next: () => {
-        this.submitting.set(false);
         this.clearDraft();
         this.attempt.reload();
         this.files.reload();
+        this.triggerEvaluation(files);
       },
       error: (error: unknown) => {
         this.submitting.set(false);
@@ -1073,6 +1112,38 @@ export class AttemptWorkspacePageComponent {
           error instanceof WorkspaceWriteError && error.status === 409
             ? 'El intento ya fue entregado.'
             : 'No se pudo entregar. Revisá tu conexión e intentá de nuevo.',
+        );
+      },
+    });
+  }
+
+  /**
+   * Re-triggers the evaluation of the delivered snapshot after a previous
+   * attempt to start it failed. The attempt is already frozen, so the engine
+   * accepts the evaluation again.
+   */
+  retryEvaluation(): void {
+    this.evaluationError.set(undefined);
+    this.evaluationExhausted.set(false);
+    this.resultPollAttempts = 0;
+    this.service.reloadResult();
+    this.triggerEvaluation(this.workingFiles());
+  }
+
+  /**
+   * Asks the engine to evaluate the delivered snapshot, reporting a failure
+   * without affecting the delivery already recorded.
+   * @param files final content of every file in the resolution space
+   */
+  private triggerEvaluation(files: readonly WorkspaceFileDto[]): void {
+    this.service.evaluate(files).subscribe({
+      next: () => {
+        this.submitting.set(false);
+      },
+      error: () => {
+        this.submitting.set(false);
+        this.evaluationError.set(
+          'La entrega quedó registrada, pero no se pudo iniciar la evaluación. Reintentá en unos minutos.',
         );
       },
     });

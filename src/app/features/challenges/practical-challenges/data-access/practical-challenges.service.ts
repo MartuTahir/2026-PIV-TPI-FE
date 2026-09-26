@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 
-import { Observable, from, throwError } from 'rxjs';
+import { Observable, from, map, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { environment } from '../../../../../environments/environment';
@@ -66,13 +66,22 @@ export const workspaceSubmitEndpoint = (intentoId: string): string =>
   `${attemptEndpoint(intentoId)}/workspace/submit`;
 
 /**
- * Builds the endpoint that retrieves the evaluation result of a submitted
- * attempt. It is polled until the evaluation reaches a final status.
+ * Builds the endpoint that retrieves the correction of a submitted attempt. It
+ * is polled until the evaluation reaches a final status.
  * @param intentoId attempt identifier
- * @returns the attempt result endpoint
+ * @returns the attempt correction endpoint
  */
 export const attemptResultEndpoint = (intentoId: string): string =>
-  `${attemptEndpoint(intentoId)}/result`;
+  `${attemptEndpoint(intentoId)}/correction`;
+
+/**
+ * Builds the endpoint that triggers the evaluation of a submitted attempt. The
+ * submission endpoint only freezes the attempt, so the workspace asks the
+ * engine to evaluate the delivered snapshot explicitly.
+ * @returns the engine evaluation endpoint
+ */
+export const engineEvaluationEndpoint = (): string =>
+  `${PRACTICAL_CHALLENGE_API_PATH}/engine/evaluate`;
 
 /**
  * Builds the endpoint that sends a question to the tutor session associated
@@ -239,6 +248,28 @@ export class PracticalChallengesService {
    */
   submit(files: readonly WorkspaceFileDto[]): Observable<WorkspaceSyncResult> {
     return this.write(workspaceSubmitEndpoint, files);
+  }
+
+  /**
+   * Triggers the engine evaluation of the delivered snapshot, after the
+   * submission has frozen the attempt. The correction is later polled through
+   * the result resource.
+   * @param files final content of every file in the resolution space
+   * @returns an observable that completes once the engine accepted the job
+   */
+  evaluate(files: readonly WorkspaceFileDto[]): Observable<void> {
+    const intentoId = this.attemptId();
+    const challenge = this.challenge.value();
+    if (!intentoId || !challenge) {
+      return throwError(() => new Error('No attempt selected: call select() first'));
+    }
+    const request = {
+      submissionId: intentoId,
+      challengeId: challenge.id,
+      language: challenge.language,
+      files,
+    };
+    return this.writeJson<unknown>(engineEvaluationEndpoint(), request).pipe(map(() => undefined));
   }
 
   /**

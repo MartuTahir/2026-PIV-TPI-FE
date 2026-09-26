@@ -30,7 +30,17 @@ import {
       }
       @case ('evaluated') {
         <generic-callout [tone]="verdictTone()" [title]="verdictTitle()">
+          @if (qualityLabel(); as grade) {
+            <p class="result-panel__grade">Nota: {{ grade }}</p>
+          }
           <p>{{ verdictMessage() }}</p>
+          @if (feedback()?.length) {
+            <ul class="result-panel__feedback">
+              @for (item of feedback() ?? []; track $index) {
+                <li>{{ item }}</li>
+              }
+            </ul>
+          }
         </generic-callout>
       }
       @case ('unavailable') {
@@ -61,6 +71,16 @@ import {
       .result-panel__status {
         margin: 0;
       }
+
+      .result-panel__grade {
+        margin: 0 0 0.25rem;
+        font-weight: 600;
+      }
+
+      .result-panel__feedback {
+        margin: 0.5rem 0 0;
+        padding-left: 1.25rem;
+      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -82,6 +102,26 @@ export class EvaluationResultPanelComponent {
    * Verdict of the evaluation, or null while it is still pending.
    */
   readonly verdict = input<EvaluationVerdict | null>(null);
+
+  /**
+   * Overall quality (grade, 0-100) of the evaluation, or null while it is still
+   * pending or when the correction closed without a grade.
+   */
+  readonly quality = input<number | null>(null);
+
+  /**
+   * Student-facing feedback of the evaluation, or null while it is still
+   * pending or when the correction has none.
+   */
+  readonly feedback = input<readonly string[] | null>(null);
+
+  /**
+   * Grade rendered with two decimals out of 100, or null when there is none.
+   */
+  readonly qualityLabel = computed(() => {
+    const quality = this.quality();
+    return quality === null ? null : `${quality.toFixed(2)} / 100`;
+  });
 
   /**
    * Message shown while the evaluation is still running.

@@ -9,6 +9,7 @@ import {
   attemptEndpoint,
   attemptResultEndpoint,
   challengeEndpoint,
+  engineEvaluationEndpoint,
   ORIGINAL_FILES_REF,
   PracticalChallengesService,
   tutorMessagesEndpoint,
@@ -22,7 +23,7 @@ import {
 describe('PracticalChallengesService', () => {
   interface HttpResourceStub {
     hasValue: () => boolean;
-    value: () => undefined;
+    value: () => unknown;
     isLoading: () => boolean;
     error: () => undefined;
     reload: () => void;
@@ -74,8 +75,9 @@ describe('PracticalChallengesService', () => {
       '/practical-challenge/attempts/intento-1/tutor/session',
     );
     expect(attemptResultEndpoint('intento-1')).toBe(
-      '/practical-challenge/attempts/intento-1/result',
+      '/practical-challenge/attempts/intento-1/correction',
     );
+    expect(engineEvaluationEndpoint()).toBe('/practical-challenge/engine/evaluate');
   });
 
   it('disables all resources until identifiers are selected', () => {
@@ -106,7 +108,7 @@ describe('PracticalChallengesService', () => {
 
       service.startResultPolling();
 
-      expect(resourceCallbacks[3]()).toBe('/practical-challenge/attempts/intento-1/result');
+      expect(resourceCallbacks[3]()).toBe('/practical-challenge/attempts/intento-1/correction');
     });
 
     it('does not enable polling until an attempt has been selected', () => {
@@ -273,6 +275,37 @@ describe('PracticalChallengesService', () => {
 
       const [url] = fetchSpy.mock.calls[0] as [string, RequestInit];
       expect(url).toBe('/api/practical-challenge/attempts/intento-1/workspace/submit');
+    });
+
+    it('posts the delivered snapshot to the engine evaluation endpoint', async () => {
+      const service = TestBed.inject(PracticalChallengesService);
+      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
+      resourceStubs[1].value = (): unknown => ({ id: 'desafio-1', language: 'JAVA' });
+      fetchSpy.mockResolvedValue({
+        ok: true,
+        json: (): Promise<unknown> => Promise.resolve({ status: 'COMPLETED', verdict: 'PASSED' }),
+      });
+
+      await firstValueFrom(service.evaluate([{ path: 'a.java', content: 'x' }]));
+
+      const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('/api/practical-challenge/engine/evaluate');
+      expect(init.method).toBe('POST');
+      expect(JSON.parse(init.body as string)).toEqual({
+        submissionId: 'intento-1',
+        challengeId: 'desafio-1',
+        language: 'JAVA',
+        files: [{ path: 'a.java', content: 'x' }],
+      });
+    });
+
+    it('rejects evaluate when no attempt has been selected', async () => {
+      const service = TestBed.inject(PracticalChallengesService);
+
+      const error = await firstValueFrom(service.evaluate([])).catch((caught: unknown) => caught);
+
+      expect((error as Error).message).toContain('No attempt selected');
+      expect(fetchSpy).not.toHaveBeenCalled();
     });
 
     it('posts a tutor question and current code to the selected attempt', async () => {

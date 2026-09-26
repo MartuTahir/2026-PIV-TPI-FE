@@ -23,13 +23,11 @@ Ambos comparten el mismo código y el mismo build; lo único que cambia es el de
 1. **Tema 01 (Identidad) todavía no existe.** El login se resuelve con el mock server de
    `mock-server/` en `http://localhost:8001`. `proxy.conf.json` ya apunta `/api/v1/auth`
    a ese puerto, así que el mock de auth es necesario en los dos modos.
-2. **Tema 05 (Desafíos Prácticos) tiene backend real, pero sin resultado de evaluación.**
-   El frontend implementa el panel de evaluación y el polling del resultado, pero el
-   backend `tpi-practical-challenge` (`:8086`) todavía no expone el endpoint para
-   consultarlo. El frontend tampoco dispara el motor de evaluación (el submit del
-   workspace solo congela el intento).
+2. **El tutor externo todavía es un fake.** El backend de Tema 05 expone las rutas del
+   tutor, pero el proveedor LLM real aún no está integrado. El mock permite simular la
+   conversación.
 3. **El dev-server tiene un único target por ruta.** Como el mock vive en otro puerto
-   (`:8001`), para que el endpoint de resultado lo sirva el mock hace falta un perfil de
+   (`:8001`), para que las respuestas del tutor las sirva el mock hace falta un perfil de
    proxy distinto. De ahí `dev:mock`.
 
 ## Los dos modos
@@ -45,21 +43,23 @@ Ambos comparten el mismo código y el mismo build; lo único que cambia es el de
 - El archivo que abre el IDE (`template/src/Main.java`) es una semilla que el launcher
   commitea al workspace (vía `POST /workspace/sync`); no proviene del desafío en GitHub.
   El desafío demo no tiene plantilla, así que sin la semilla el proyecto aparecería vacío.
-- La entrega funciona: deja el intento congelado en estado `SUBMITTED`.
-- El **resultado de la evaluación no está disponible**: al no existir el endpoint, el
-  panel reintenta el polling (hasta ~2 minutos) y luego muestra "No pudimos obtener el
-  resultado".
+  La semilla es un `Main` ejecutable (lee dos enteros e imprime la suma).
+- El demo (algoritmo) reutiliza el desafío `demo-sum`: el backend local sirve su suite
+  fija, así que la entrega se evalúa de verdad y llega a una nota sin autorizar tests.
+- La entrega commitea el snapshot final y congela el intento; a continuación el frontend
+  dispara la evaluación (`POST /engine/evaluate`) y consulta la nota en
+  `GET /attempts/{id}/correction` hasta que llega un estado final.
 - Requiere el backend de Tema 05 corriendo en `:8086` con proveedor Git configurado.
 
-### `npm run dev:mock` (resultado simulado)
+### `npm run dev:mock` (tutor simulado)
 
 - Proxy alternativo: copia el de `npm run dev` pero apunta `/api/practical-challenge` a
   `http://localhost:8001` (mock).
-- El mock reemplaza **únicamente** el endpoint de resultado y las respuestas del tutor;
-  reenvía todo lo demás (intento, desafío, archivos del workspace, guardado y entrega) al
-  backend real en `:8086`.
+- El mock reemplaza **únicamente** las respuestas del tutor; reenvía todo lo demás
+  (intento, desafío, archivos del workspace, guardado, entrega, evaluación y corrección)
+  al backend real en `:8086`.
 - Abre el IDE con la misma semilla del launcher (contenido simulado, no de GitHub).
-- Permite recorrer el flujo completo hasta el veredicto, pero con un resultado simulado.
+- Permite recorrer el flujo completo incluida la evaluación real, con el tutor simulado.
 - Requiere el backend de Tema 05 corriendo en `:8086` (el mock le reenvía las requests).
 
 ## Alcance
@@ -71,10 +71,10 @@ Ambos comparten el mismo código y el mismo build; lo único que cambia es el de
 
 ## Limitaciones
 
-- En `dev:mock` el resultado de la evaluación y el tutor son simulados; no validan el
-  contrato real con el backend.
-- En `dev` no hay resultado (endpoint ausente) y el frontend no dispara el motor de
-  evaluación.
+- En `dev:mock` las respuestas del tutor son simuladas; no validan el contrato real con el
+  LLM externo.
+- La nota y el feedback dependen de que el motor de evaluación tenga un sandbox alcanzable;
+  si no, la corrección queda `PARTIAL_PENDING` o `ERROR` y el panel lo refleja.
 - El login siempre pasa por el mock de auth (Tema 01 pendiente).
 - Los desafíos e intentos que crea el launcher son descartables.
 - El contenido que se ve en el IDE es una semilla del launcher, no contenido real del
@@ -93,21 +93,23 @@ Ambos comparten el mismo código y el mismo build; lo único que cambia es el de
 3. Elegí el modo:
 
    ```bash
-   npm run dev        # backend real, sin resultado de evaluación
-   npm run dev:mock   # resultado de evaluación simulado por el mock
+   npm run dev        # backend real (incluye la evaluación)
+   npm run dev:mock   # tutor simulado, resto contra el backend real
    ```
 
-4. Abrí el launcher en `http://localhost:8001/dev` y usá **Demo (algoritmo)**: crea el
-   desafío y el intento, y abre el IDE con un archivo semilla (inyectado por el launcher,
-   no traído de GitHub) para editar, guardar y entregar.
+4. Abrí el launcher en `http://localhost:8001/dev` y usá **Demo (algoritmo)**: crea (o
+   reutiliza) el desafío `demo-sum` y el intento, y abre el IDE con un archivo semilla
+   (inyectado por el launcher, no traído de GitHub) para editar, guardar, entregar y ver
+   la nota.
 
 Credenciales del mock de auth: **admin@utn.edu.ar / admin123**.
 
 ## Referencia rápida
 
-| Ruta                                                                  | `npm run dev`               | `npm run dev:mock`               |
-| --------------------------------------------------------------------- | --------------------------- | -------------------------------- |
-| `/api/v1/auth`                                                        | mock `:8001`                | mock `:8001`                     |
-| `/api/practical-challenge` (intento, desafío, archivos, sync, submit) | backend `:8086`             | mock `:8001` → reenvía a `:8086` |
-| `/api/practical-challenge/.../result`                                 | backend `:8086` (no existe) | mock `:8001` (simulado)          |
-| `/api/practical-challenge/.../tutor/*`                                | backend `:8086`             | mock `:8001` (simulado)          |
+| Ruta                                                                  | `npm run dev`   | `npm run dev:mock`               |
+| --------------------------------------------------------------------- | --------------- | -------------------------------- |
+| `/api/v1/auth`                                                        | mock `:8001`    | mock `:8001`                     |
+| `/api/practical-challenge` (intento, desafío, archivos, sync, submit) | backend `:8086` | mock `:8001` → reenvía a `:8086` |
+| `/api/practical-challenge/engine/evaluate`                            | backend `:8086` | mock `:8001` → reenvía a `:8086` |
+| `/api/practical-challenge/attempts/{id}/correction`                   | backend `:8086` | mock `:8001` → reenvía a `:8086` |
+| `/api/practical-challenge/.../tutor/*`                                | backend `:8086` | mock `:8001` (simulado)          |

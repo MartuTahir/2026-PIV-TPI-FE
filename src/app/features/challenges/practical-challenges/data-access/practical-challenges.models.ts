@@ -136,13 +136,31 @@ export enum EvaluationVerdict {
 }
 
 /**
- * Evaluation result of a submitted attempt, matching the retrieval contract of
- * the microservice. Only the fields the student workspace consumes are
- * modelled: the verdict is null while the evaluation is still pending.
+ * Why a correction ended in a status that is not a plain success. It mirrors
+ * the `CorrectionReason` enum of the microservice, reported next to the
+ * feedback so the cause can be told apart from the outcome.
+ */
+export enum CorrectionReason {
+  StudentNoCompile = 'STUDENT_NO_COMPILE',
+  EnvironmentCompileError = 'ENVIRONMENT_COMPILE_ERROR',
+  StudentJvmExit = 'STUDENT_JVM_EXIT',
+  EnvironmentUnexpectedExit = 'ENVIRONMENT_UNEXPECTED_EXIT',
+  RetryExhausted = 'RETRY_EXHAUSTED',
+}
+
+/**
+ * Evaluation result of a submitted attempt, matching `CorrectionResponse` of
+ * the microservice. The quality is null while the evaluation is still pending;
+ * the feedback is only revealed once the correction is final.
  */
 export interface EvaluationResult {
+  readonly attemptId: string;
   readonly status: EvaluationStatus;
   readonly verdict: EvaluationVerdict | null;
+  readonly quality: number | null;
+  readonly reason: CorrectionReason | null;
+  readonly feedback: readonly string[] | null;
+  readonly evaluatedAt: string | null;
 }
 
 /**
@@ -161,6 +179,22 @@ export const EVALUATION_STATUS_LABELS: Record<EvaluationStatus, string> = {
 export const EVALUATION_VERDICT_LABELS: Record<EvaluationVerdict, string> = {
   [EvaluationVerdict.Passed]: 'Aprobado',
   [EvaluationVerdict.NotPassed]: 'No aprobado',
+};
+
+/**
+ * End-user labels for the correction reasons, shown when the evaluation could
+ * not end as a plain success.
+ */
+export const CORRECTION_REASON_LABELS: Record<CorrectionReason, string> = {
+  [CorrectionReason.StudentNoCompile]: 'Tu código no compila.',
+  [CorrectionReason.EnvironmentCompileError]:
+    'Las pruebas del desafío no compilan por un problema del entorno.',
+  [CorrectionReason.StudentJvmExit]:
+    'Tu código terminó la máquina virtual antes de correr las pruebas.',
+  [CorrectionReason.EnvironmentUnexpectedExit]:
+    'El entorno de ejecución terminó de forma inesperada.',
+  [CorrectionReason.RetryExhausted]:
+    'El entorno no devolvió resultados a tiempo. Quedó pendiente de revisión.',
 };
 
 /**

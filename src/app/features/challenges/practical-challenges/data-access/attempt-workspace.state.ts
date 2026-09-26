@@ -137,14 +137,16 @@ export interface EvaluationStateInput {
   readonly hasResult: boolean;
   readonly status: EvaluationStatus | undefined;
   readonly errored: boolean;
+  readonly notFound: boolean;
   readonly exhausted: boolean;
 }
 
 /**
  * Resolves the evaluation presentation state: while the runner is still
- * working (or a read failed and will be retried) the workspace shows the
- * "evaluating" state; once a final status arrives the verdict is presented;
- * and only when the retries are exhausted does it report unavailable.
+ * working, no correction exists yet, or a read failed and will be retried, the
+ * workspace shows the "evaluating" state; once a final status arrives the
+ * verdict is presented; and only when the retries are exhausted does it report
+ * unavailable.
  * @param input current evaluation inputs
  * @returns the evaluation state the workspace must present
  */
@@ -159,7 +161,7 @@ export const resolveEvaluationState = (input: EvaluationStateInput): EvaluationV
   if (input.exhausted) {
     return 'unavailable';
   }
-  if (input.status === EvaluationStatus.PartialPending || input.errored) {
+  if (input.status === EvaluationStatus.PartialPending || input.errored || input.notFound) {
     return 'evaluating';
   }
   return 'idle';

@@ -1,5 +1,7 @@
 import {
+  CORRECTION_REASON_LABELS,
   ChallengeType,
+  CorrectionReason,
   EVALUATION_STATUS_LABELS,
   EVALUATION_VERDICT_LABELS,
   EvaluationStatus,
@@ -61,6 +63,19 @@ describe('Practical challenge models', () => {
     }
     for (const verdict of Object.values(EvaluationVerdict)) {
       expect(EVALUATION_VERDICT_LABELS[verdict]).toBeTruthy();
+    }
+  });
+
+  it('mirrors every correction reason of the microservice with a label', () => {
+    expect(Object.values(CorrectionReason) as string[]).toEqual([
+      'STUDENT_NO_COMPILE',
+      'ENVIRONMENT_COMPILE_ERROR',
+      'STUDENT_JVM_EXIT',
+      'ENVIRONMENT_UNEXPECTED_EXIT',
+      'RETRY_EXHAUSTED',
+    ]);
+    for (const reason of Object.values(CorrectionReason)) {
+      expect(CORRECTION_REASON_LABELS[reason]).toBeTruthy();
     }
   });
 });

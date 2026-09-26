@@ -37,6 +37,7 @@ describe('AttemptWorkspacePageComponent', () => {
     reload: vi.fn(),
     sync: vi.fn(),
     submit: vi.fn(),
+    evaluate: vi.fn(),
     startResultPolling: vi.fn(),
     stopResultPolling: vi.fn(),
     reloadResult: vi.fn(),
@@ -479,22 +480,25 @@ describe('AttemptWorkspacePageComponent', () => {
   });
 
   describe('onSubmit', () => {
-    it('calls submit and reloads the attempt and the files on success', () => {
+    it('submits, evaluates the snapshot and reloads the attempt and the files on success', () => {
       serviceStub.submit.mockReturnValue(
         of({ commitSha: 'sha-2', branch: 'intento-1', timestamp: '2026-01-01T00:00:00Z' }),
       );
+      serviceStub.evaluate.mockReturnValue(of(undefined));
       const component = fixture.componentInstance;
 
       component.onSubmit([{ path: 'a.java', content: 'x' }]);
 
       expect(serviceStub.submit).toHaveBeenCalledWith([{ path: 'a.java', content: 'x' }]);
+      expect(serviceStub.evaluate).toHaveBeenCalledWith([{ path: 'a.java', content: 'x' }]);
       expect(component.submitting()).toBe(false);
       expect(component.submitError()).toBeUndefined();
+      expect(component.evaluationError()).toBeUndefined();
       expect(serviceStub.attempt.reload).toHaveBeenCalled();
       expect(serviceStub.files.reload).toHaveBeenCalled();
     });
 
-    it('shows an already-submitted message on a 409', () => {
+    it('shows an already-submitted message on a 409 and does not evaluate', () => {
       serviceStub.submit.mockReturnValue(
         throwError(() => new WorkspaceWriteError(409, 'conflict')),
       );
@@ -504,16 +508,44 @@ describe('AttemptWorkspacePageComponent', () => {
 
       expect(component.submitting()).toBe(false);
       expect(component.submitError()).toContain('ya fue entregado');
+      expect(serviceStub.evaluate).not.toHaveBeenCalled();
       expect(serviceStub.attempt.reload).not.toHaveBeenCalled();
     });
 
-    it('shows a generic message on any other failure', () => {
+    it('shows a generic message on any other submit failure', () => {
       serviceStub.submit.mockReturnValue(throwError(() => new Error('network down')));
       const component = fixture.componentInstance;
 
       component.onSubmit([]);
 
       expect(component.submitError()).toContain('No se pudo entregar');
+      expect(serviceStub.evaluate).not.toHaveBeenCalled();
+    });
+
+    it('reports an evaluation failure without hiding the delivery already recorded', () => {
+      serviceStub.submit.mockReturnValue(
+        of({ commitSha: 'sha-2', branch: 'intento-1', timestamp: '2026-01-01T00:00:00Z' }),
+      );
+      serviceStub.evaluate.mockReturnValue(throwError(() => new Error('engine down')));
+      const component = fixture.componentInstance;
+
+      component.onSubmit([]);
+
+      expect(component.submitting()).toBe(false);
+      expect(component.submitError()).toBeUndefined();
+      expect(component.evaluationError()).toContain('no se pudo iniciar la evaluación');
+      expect(serviceStub.attempt.reload).toHaveBeenCalled();
+    });
+
+    it('re-triggers the evaluation on retryEvaluation', () => {
+      serviceStub.evaluate.mockReturnValue(of(undefined));
+      const component = fixture.componentInstance;
+
+      component.retryEvaluation();
+
+      expect(serviceStub.evaluate).toHaveBeenCalled();
+      expect(component.evaluationError()).toBeUndefined();
+      expect(serviceStub.reloadResult).toHaveBeenCalled();
     });
   });
 

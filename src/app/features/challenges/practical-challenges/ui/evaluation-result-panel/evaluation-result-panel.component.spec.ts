@@ -36,6 +36,19 @@ describe('EvaluationResultPanelComponent', () => {
     expect(nativeText()).toContain('No aprobado');
   });
 
+  it('shows the grade and the feedback when the evaluation is complete', () => {
+    fixture.componentRef.setInput('state', 'evaluated');
+    fixture.componentRef.setInput('verdict', EvaluationVerdict.Passed);
+    fixture.componentRef.setInput('quality', 87.5);
+    fixture.componentRef.setInput('feedback', ['Reduce the nesting', 'Rename the variable']);
+    fixture.detectChanges();
+
+    const content = nativeText();
+    expect(content).toContain('Nota: 87.50 / 100');
+    expect(content).toContain('Reduce the nesting');
+    expect(content).toContain('Rename the variable');
+  });
+
   it('shows the compile failure when the delivery does not compile', () => {
     fixture.componentRef.setInput('state', 'evaluated');
     fixture.componentRef.setInput('status', EvaluationStatus.NoCompile);

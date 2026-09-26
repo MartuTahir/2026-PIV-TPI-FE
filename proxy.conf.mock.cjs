@@ -1,10 +1,9 @@
 // Mock dev profile for G05 (Tema 05 — Desafíos Prácticos).
 //
 // It points the practical-challenge routes at the local mock server
-// (mock-server/, port 8001) instead of the backend. The mock fakes the
-// evaluation-result endpoint and forwards every other practical request to the
-// real backend, so the whole workspace keeps working while the backend cannot
-// serve evaluation results yet.
+// (mock-server/, port 8001) instead of the backend. The mock fakes the tutor
+// responses and forwards every other practical request to the real backend, so
+// the whole workspace keeps working against the real service.
 //
 // Run it with:
 //   npm run dev:mock

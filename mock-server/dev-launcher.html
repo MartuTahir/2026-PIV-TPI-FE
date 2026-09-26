@@ -130,12 +130,11 @@
             <strong>semilla del launcher</strong>
             , no contenido de GitHub.
           </li>
-          <li>La entrega funciona: congela el intento.</li>
+          <li>La entrega commitea el snapshot y congela el intento.</li>
           <li>
-            El
-            <strong>resultado de la evaluación</strong>
-            todavía no existe (el backend no expone el endpoint y el frontend no dispara el motor),
-            así que el panel queda pendiente / no disponible.
+            Después de la entrega el frontend dispara la evaluación y consulta la
+            <strong>nota y el feedback</strong>
+            en el endpoint de corrección del backend.
           </li>
         </ul>
       </article>
@@ -143,7 +142,7 @@
       <article class="mode mode--mock">
         <h2 class="mode__title">
           <code>npm run dev:mock</code>
-          <span class="mode__badge">resultado simulado</span>
+          <span class="mode__badge">tutor simulado</span>
         </h2>
         <ul class="mode__list">
           <li>
@@ -158,9 +157,9 @@
           <li>
             El mock reemplaza
             <strong>solo</strong>
-            el resultado y el tutor; reenvía el resto (incluida la entrega) al backend real.
+            el tutor; reenvía el resto (entrega, evaluación y corrección) al backend real.
           </li>
-          <li>El flujo llega hasta el veredicto, con resultado simulado.</li>
+          <li>El flujo llega hasta la nota, con el tutor simulado.</li>
           <li>También abre con la semilla del launcher.</li>
         </ul>
       </article>
@@ -245,7 +244,7 @@
 
       const handlers = {
         ready: async () => {
-          const context = await bootstrap({ seed: true });
+          const context = await bootstrap({ seed: true, challengeId: 'demo-sum' });
           open(context.intentoId, context.desafioId);
         },
         'unsupported-modality': async () => {
