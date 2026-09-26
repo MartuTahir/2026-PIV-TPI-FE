@@ -9,10 +9,10 @@ import { TeacherContent } from './content-catalog.models';
  * Builds the endpoint of the professor's own preview of a content, without
  * revealing anyone else's (HU60 CA5).
  * @param contentId the content to preview
- * @returns the `vista-profesor` endpoint
+ * @returns the `teacher-view` endpoint
  */
 export const teacherViewEndpoint = (contentId: string): string =>
-  `${CONTENTS_PATH}/${contentId}/vista-profesor`;
+  `${CONTENTS_PATH}/${contentId}/teacher-view`;
 
 /**
  * Access to a single content as its owning professor sees it: every question,

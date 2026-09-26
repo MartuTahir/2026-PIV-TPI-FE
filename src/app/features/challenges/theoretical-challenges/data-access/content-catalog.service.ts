@@ -14,7 +14,7 @@ import {
  * API path of the "Mis cuestionarios" resource, shared by the listing and the
  * composition endpoints.
  */
-export const CONTENTS_PATH = '/theoretical-challenge/contenidos';
+export const CONTENTS_PATH = '/theoretical-challenge/contents';
 
 /** Page size used while there is no pager control in "Mis cuestionarios". */
 const DEFAULT_PAGE_SIZE = 20;
@@ -51,11 +51,15 @@ export class ContentCatalogService {
 
   /**
    * Composes a new content from the professor's own bank (HU60 CA2/CA3).
+   * @param challengeId the engine challenge this content belongs to (HU64)
    * @param items the questions, already in their final order and points
    * @returns the created content
    */
-  compose(items: readonly ComposeQuestionRequest[]): Observable<ComposedContent> {
-    const request: ComposeContentRequest = { items: [...items] };
+  compose(
+    challengeId: string,
+    items: readonly ComposeQuestionRequest[],
+  ): Observable<ComposedContent> {
+    const request: ComposeContentRequest = { challengeId, items: [...items] };
     return this.httpService.post<ComposedContent, ComposeContentRequest>(CONTENTS_PATH, request);
   }
 }

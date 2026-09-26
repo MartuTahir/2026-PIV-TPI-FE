@@ -33,8 +33,11 @@ describe('ComposeQuizPageComponent', () => {
   const routerNavigate = vi.fn();
   const routerStub = { navigate: routerNavigate };
 
-  const render = (): ComposeQuizPageComponent => {
+  const CHALLENGE = '8f14e45f-ceea-467a-9a36-dedd4b3b7e11';
+
+  const render = (challengeId: string | null = CHALLENGE): ComposeQuizPageComponent => {
     const fixture = TestBed.createComponent(ComposeQuizPageComponent);
+    fixture.componentRef.setInput('challengeId', challengeId ?? undefined);
     fixture.detectChanges();
     return fixture.componentInstance;
   };
@@ -63,7 +66,7 @@ describe('ComposeQuizPageComponent', () => {
 
   it('updates total cents and enables save button when sum is exactly 100', () => {
     const page = render();
-    
+
     // Agregamos dos preguntas al contenido
     page.addItem(bankValue()![0]);
     page.addItem(bankValue()![1]);
@@ -91,25 +94,42 @@ describe('ComposeQuizPageComponent', () => {
 
     page.addItem(bankValue()![0]);
     page.setPoints(0, '100');
-    
+
     page.save();
-    
-    expect(catalogCompose).toHaveBeenCalledWith([
-      { itemVersionId: 10, orden: 1, puntaje: 100 }
+
+    expect(catalogCompose).toHaveBeenCalledWith(CHALLENGE, [
+      { itemVersionId: 10, orden: 1, puntaje: 100 },
     ]);
     expect(catalogReload).toHaveBeenCalled();
     expect(routerNavigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
   });
 
+  it('needs the engine challenge before saving, from the route or typed by hand (HU64 CA5)', () => {
+    const page = render(null);
+    page.addItem(bankValue()![0]);
+    page.setPoints(0, '100');
+    expect(page.canSave()).toBe(false);
+
+    page.challengeInput.set('no-es-un-uuid');
+    expect(page.challengeError()).not.toBe('');
+    expect(page.canSave()).toBe(false);
+
+    page.challengeInput.set(CHALLENGE);
+    expect(page.challengeError()).toBe('');
+    expect(page.canSave()).toBe(true);
+  });
+
   it('shows an error if saving fails', () => {
     const page = render();
-    catalogCompose.mockReturnValue(throwError(() => new HttpErrorResponse({ error: { message: 'Fallo al componer' } })));
+    catalogCompose.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ error: { message: 'Fallo al componer' } })),
+    );
 
     page.addItem(bankValue()![0]);
     page.setPoints(0, '100');
-    
+
     page.save();
-    
+
     expect(page.submitting()).toBe(false);
     expect(page.submitError()).toBe('Fallo al componer');
     expect(routerNavigate).not.toHaveBeenCalled();

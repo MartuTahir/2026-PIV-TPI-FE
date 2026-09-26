@@ -1,5 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -25,6 +33,9 @@ interface SelectedQuestion {
   item: TheoryItem;
   pointsInput: string;
 }
+
+/** An engine challenge id: the UUID the engine sends in the authoring redirect (HU64). */
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The puntaje every content must add up to exactly (CI-69). */
 const FULL_SCORE_CENTS = 10000;
@@ -73,6 +84,18 @@ const formatCents = (cents: number): string => (cents / 100).toFixed(2).replace(
           Elegi preguntas de tu banco, ordenalas y reparti el puntaje hasta llegar a 100,00.
         </generic-subtitle>
       </header>
+
+      @if (!challengeId()) {
+        <generic-card padding="md">
+          <generic-input
+            label="Desafio del motor"
+            placeholder="Identificador del desafio (UUID)"
+            [value]="challengeInput()"
+            [error]="challengeError()"
+            (valueChange)="challengeInput.set($event)"
+          />
+        </generic-card>
+      }
 
       @if (bank.isLoading()) {
         <generic-spinner label="Buscando tu banco de preguntas..." />
@@ -270,6 +293,22 @@ export class ComposeQuizPageComponent {
   private readonly contentCatalog = inject(ContentCatalogService);
   private readonly router = inject(Router);
 
+  /**
+   * The engine challenge, bound from `/authoring/:challengeId` when the
+   * professor arrives through the engine redirect (HU64 CA5).
+   */
+  readonly challengeId = input<string>();
+
+  /** The challenge actually sent: the route one, or the one typed by hand. */
+  readonly challengeInput = linkedSignal(() => this.challengeId() ?? '');
+
+  /** Validation message for a hand-typed challenge id. */
+  readonly challengeError = computed(() =>
+    this.challengeInput() === '' || UUID_PATTERN.test(this.challengeInput().trim())
+      ? ''
+      : 'Tiene que ser el UUID del desafio del motor.',
+  );
+
   /** The professor's own bank, every type, loaded once for this page. */
   readonly bank = this.httpService.resource<TheoryItem[]>(() => itemsEndpoint());
 
@@ -307,6 +346,7 @@ export class ComposeQuizPageComponent {
   /** Whether "Guardar" can be pressed (HU60 CA2). */
   readonly canSave = computed(
     () =>
+      UUID_PATTERN.test(this.challengeInput().trim()) &&
       this.selected().length > 0 &&
       this.everyPointIsPositive() &&
       this.totalCents() === FULL_SCORE_CENTS,
@@ -374,7 +414,7 @@ export class ComposeQuizPageComponent {
       orden: index + 1,
       puntaje: toCents(selection.pointsInput) / 100,
     }));
-    this.contentCatalog.compose(items).subscribe({
+    this.contentCatalog.compose(this.challengeInput().trim(), items).subscribe({
       next: () => {
         this.submitting.set(false);
         this.contentCatalog.reload();

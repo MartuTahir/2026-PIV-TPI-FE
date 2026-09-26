@@ -7,9 +7,9 @@ export type CorrectionMode = 'INMEDIATA' | 'DIFERIDA';
 
 /**
  * One row of the professor's "Mis cuestionarios" listing, as returned by
- * `GET /api/theoretical-challenge/contenidos` (`ContentSummaryResponse`).
+ * `GET /api/theoretical-challenge/contents` (`ContentSummaryResponse`).
  *
- * It never carries the questions: those come from the `vista-profesor`
+ * It never carries the questions: those come from the `teacher-view`
  * projection ({@link TeacherContent}).
  */
 export interface ContentSummary {
@@ -44,9 +44,11 @@ export interface ComposeQuestionRequest {
 }
 
 /**
- * Body of `POST /api/theoretical-challenge/contenidos` (`ComposeContentRequest`).
+ * Body of `POST /api/theoretical-challenge/contents` (`ComposeContentRequest`).
+ * `challengeId` is the engine challenge the professor arrived from (HU64).
  */
 export interface ComposeContentRequest {
+  challengeId: string;
   items: ComposeQuestionRequest[];
 }
 
