@@ -58,6 +58,11 @@ export interface CatalogOfferPublishRequest {
   coinPrice: number;
   /** Positive integer. Omitted means unlimited stock. */
   totalStock?: number;
+  /**
+   * Days the credited item stays valid after accreditation. Omit for no
+   * expiry. Rejected by the backend for `itemType: 'LIFE'` (US-785).
+   */
+  itemValidityDays?: number;
   configuration: CatalogOfferConfiguration;
 }
 
@@ -92,7 +97,47 @@ export interface CourseCatalogManageOffer {
   totalStock?: number;
   /** Informational, read-only: the floor a stock reduction cannot go below. */
   unitsSold: number;
-  availableStock: number;
+  /** Undefined means unlimited stock. */
+  availableStock?: number;
   active: boolean;
+  itemValidityDays?: number;
   configuration: CatalogOfferConfiguration;
+  /** Backend-computed, human-readable summary of the mechanical effect. */
+  effectSummary?: string;
+}
+
+/** Condition under which a template parameter applies (US-945). */
+export interface TemplateParameterCondition {
+  parameter: string;
+  value: string;
+}
+
+/** One configurable parameter of a base template and the values it accepts. */
+export interface TemplateParameter {
+  /** Key used when publishing: `coinPrice` at the request root, the rest inside `configuration`. */
+  name: string;
+  label: string;
+  type: 'INTEGER' | 'DECIMAL' | 'ENUM';
+  required: boolean;
+  /** Lowest accepted value for numeric parameters. */
+  minValue?: number;
+  /** Accepted values for enum parameters. */
+  allowedValues?: string[];
+  /** Condition under which this parameter applies; absent means it always applies. */
+  appliesWhen?: TemplateParameterCondition;
+}
+
+/**
+ * Platform-wide base template a professor curates an offer from (US-945).
+ * Backed by `GET /api/market/templates`.
+ */
+export interface BaseTemplate {
+  templateId: string;
+  itemType: ItemType;
+  name: string;
+  description?: string;
+  icon?: string;
+  defaultCoinPrice: number;
+  parameters: TemplateParameter[];
+  defaultConfiguration: CatalogOfferConfiguration;
 }

@@ -9,23 +9,30 @@ import {
   untracked,
   WritableSignal,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 
 import {
   ArcadeTone,
   GenericBadge,
   GenericButton,
+  GenericCallout,
   GenericCard,
   GenericCoinCounter,
+  GenericIcon,
+  GenericIconName,
   GenericInput,
+  GenericRadioGroup,
+  GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
+  GenericStep,
+  GenericStepper,
   GenericSwitch,
-  GenericTabItem,
-  GenericTabs,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import {
+  BaseTemplate,
   BoostConfiguration,
   CatalogOfferConfiguration,
   CatalogOfferPublishRequest,
@@ -33,14 +40,8 @@ import {
   CourseCatalogManageOffer,
   ItemType,
   ShieldConfiguration,
+  TemplateParameter,
 } from '../../data-access/catalog-manage.models';
-
-const ITEM_TYPE_OPTIONS: GenericSelectOption[] = [
-  { value: 'SHIELD', label: 'Shield (Defense)' },
-  { value: 'BOOST_XP', label: 'Boost XP (Experience)' },
-  { value: 'BOOST_COINS', label: 'Boost Coins (Rewards)' },
-  { value: 'LIFE', label: 'Life (Course Revival)' },
-];
 
 const APPLICABLE_CHALLENGES_OPTIONS: GenericSelectOption[] = [
   { value: 'ALL', label: 'All challenges' },
@@ -59,55 +60,113 @@ const CONSUMPTION_RULE_OPTIONS: GenericSelectOption[] = [
   { value: 'CONSUME_ON_PASS_ONLY', label: 'Consume only when passed' },
 ];
 
+const ITEM_ICON: Record<ItemType, GenericIconName> = {
+  SHIELD: 'lock',
+  BOOST_XP: 'star',
+  BOOST_COINS: 'coin',
+  LIFE: 'heart',
+};
+
+const ITEM_TONE: Record<ItemType, ArcadeTone> = {
+  SHIELD: 'cyan',
+  BOOST_XP: 'magenta',
+  BOOST_COINS: 'gold',
+  LIFE: 'green',
+};
+
+const CREATE_STEP_IDS = ['template', 'general', 'pricing', 'mechanics'] as const;
+const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
+
 /**
- * Enhanced tabbed form and live card preview for creating and editing course catalog offers.
+ * Tabbed form and live card preview for creating and editing course catalog offers.
  * Presentational component: emits typed payloads and holds no HTTP dependencies.
+ * In create mode, the professor first picks a base template (US-945); its
+ * `templateId`, item type, default price, and default configuration seed the
+ * rest of the form. In edit mode the template is immutable, so that step is
+ * skipped and the offer's current values pre-fill every field.
  */
 @Component({
   selector: 'app-offer-form',
   standalone: true,
   imports: [
+    NgTemplateOutlet,
     GenericInput,
     GenericSelect,
     GenericTextarea,
     GenericSwitch,
     GenericButton,
-    GenericTabs,
+    GenericStepper,
+    GenericRadioGroup,
     GenericCard,
     GenericBadge,
+    GenericCallout,
     GenericCoinCounter,
+    GenericIcon,
   ],
   template: `
     <div class="offer-builder-container">
-      <!-- Left side: Interactive Tabbed Form -->
+      <!-- Left side: Interactive Stepped Form -->
       <generic-card tone="neutral" padding="md" class="form-card-wrapper">
-        <generic-tabs [tabs]="formTabs" [(activeId)]="activeTab" />
+        <generic-stepper
+          [steps]="formSteps()"
+          [currentIndex]="activeStepIndex()"
+          (stepClick)="onStepClick($event)"
+        />
 
         <form class="tabbed-form" (submit)="onSubmit($event)">
-          <!-- Tab 1: General Info -->
-          @if (activeTab() === 'general') {
+          <!-- Step: Base template (create only) -->
+          @if (activeStepId() === 'template') {
+            <div class="tab-pane">
+              <div class="section-intro">
+                <h3>Choose a base template</h3>
+                <p>Every offer is curated from a platform-wide base template.</p>
+              </div>
+
+              <generic-radio-group
+                name="templateId"
+                label="Base template"
+                [options]="templateOptions()"
+                [value]="templateId()"
+                (valueChange)="onTemplateChange($event)"
+                [error]="visibleError('templateId', templateIdError())"
+              />
+
+              <div class="step-actions">
+                <div class="spacer"></div>
+                <generic-button
+                  type="button"
+                  variant="cyan"
+                  [disabled]="!templateId()"
+                  (click)="goToStep('general')"
+                >
+                  Next: General Info →
+                </generic-button>
+              </div>
+            </div>
+          }
+
+          <!-- Step: General Info -->
+          @if (activeStepId() === 'general') {
             <div class="tab-pane">
               <div class="section-intro">
                 <h3>Basic Information</h3>
                 <p>Configure identification and student-facing titles.</p>
               </div>
 
-              <generic-select
-                label="Item Category"
-                placeholder="Select item category"
-                [options]="itemTypeOptions"
-                [value]="itemType()"
-                (valueChange)="onItemTypeChange($event)"
-                [error]="itemTypeError()"
-                [disabled]="isEdit()"
-              />
+              <div class="item-type-row">
+                <span class="item-type-label">Item category</span>
+                <generic-badge [tone]="previewTone()" appearance="solid" size="sm">
+                  <generic-icon [name]="previewIcon()" [size]="14" />
+                  {{ itemType() }}
+                </generic-badge>
+              </div>
 
               <generic-input
                 label="Offer Name"
                 placeholder="e.g. Escudo Rúnico de Laboratorio"
                 [value]="customName()"
-                (valueChange)="customName.set($event)"
-                [error]="customNameError()"
+                (valueChange)="onFieldChange('customName', customName, $event)"
+                [error]="visibleError('customName', customNameRawError())"
               />
 
               <generic-textarea
@@ -116,21 +175,27 @@ const CONSUMPTION_RULE_OPTIONS: GenericSelectOption[] = [
                 [maxLength]="500"
                 [showCount]="true"
                 [value]="customDescription()"
-                (valueChange)="customDescription.set($event)"
-                [error]="customDescriptionError()"
+                (valueChange)="onFieldChange('customDescription', customDescription, $event)"
+                [error]="visibleError('customDescription', customDescriptionRawError())"
               />
 
               <div class="step-actions">
-                <div class="spacer"></div>
-                <generic-button type="button" variant="cyan" (click)="activeTab.set('pricing')">
+                @if (isEdit()) {
+                  <div class="spacer"></div>
+                } @else {
+                  <generic-button type="button" variant="ghost" (click)="goToStep('template')">
+                    ← Back to Template
+                  </generic-button>
+                }
+                <generic-button type="button" variant="cyan" (click)="goToStep('pricing')">
                   Next: Pricing & Stock →
                 </generic-button>
               </div>
             </div>
           }
 
-          <!-- Tab 2: Pricing & Stock -->
-          @if (activeTab() === 'pricing') {
+          <!-- Step: Pricing & Stock -->
+          @if (activeStepId() === 'pricing') {
             <div class="tab-pane">
               <div class="section-intro">
                 <h3>Economics & Inventory</h3>
@@ -143,9 +208,9 @@ const CONSUMPTION_RULE_OPTIONS: GenericSelectOption[] = [
                   type="number"
                   placeholder="e.g. 350"
                   [value]="coinPrice()"
-                  (valueChange)="onPositiveIntChange(coinPrice, $event)"
-                  (keydown)="preventNegativeKey($event)"
-                  [error]="coinPriceError()"
+                  (valueChange)="onIntFieldChange('coinPrice', coinPrice, $event)"
+                  (keydown)="preventIntegerKey($event)"
+                  [error]="visibleError('coinPrice', coinPriceRawError())"
                 />
 
                 <generic-input
@@ -153,20 +218,29 @@ const CONSUMPTION_RULE_OPTIONS: GenericSelectOption[] = [
                   type="number"
                   placeholder="Leave empty for unlimited stock"
                   [value]="totalStock()"
-                  (valueChange)="onPositiveIntChange(totalStock, $event)"
-                  (keydown)="preventNegativeKey($event)"
-                  [error]="totalStockError()"
+                  (valueChange)="onIntFieldChange('totalStock', totalStock, $event)"
+                  (keydown)="preventIntegerKey($event)"
+                  [error]="visibleError('totalStock', totalStockRawError())"
                 />
               </div>
 
+              @if (!isEdit() && itemType() !== 'LIFE') {
+                <generic-input
+                  label="Validity after purchase (days, optional)"
+                  type="number"
+                  placeholder="Leave empty for no expiry"
+                  [value]="itemValidityDays()"
+                  (valueChange)="onIntFieldChange('itemValidityDays', itemValidityDays, $event)"
+                  (keydown)="preventIntegerKey($event)"
+                  [error]="visibleError('itemValidityDays', itemValidityDaysRawError())"
+                />
+              }
+
               @if (isEdit() && initialValue(); as offer) {
-                <div class="alert-box info-alert">
-                  <span class="alert-icon">ℹ️</span>
-                  <span>
-                    <strong>{{ offer.unitsSold }} units already purchased.</strong>
-                    Total stock cannot be reduced below the amount already sold.
-                  </span>
-                </div>
+                <generic-callout tone="cyan" title="Stock floor">
+                  <strong>{{ offer.unitsSold }} units already purchased.</strong>
+                  Total stock cannot be reduced below the amount already sold.
+                </generic-callout>
               }
 
               @if (isEdit()) {
@@ -183,18 +257,18 @@ const CONSUMPTION_RULE_OPTIONS: GenericSelectOption[] = [
               }
 
               <div class="step-actions">
-                <generic-button type="button" variant="ghost" (click)="activeTab.set('general')">
+                <generic-button type="button" variant="ghost" (click)="goToStep('general')">
                   ← Back to Info
                 </generic-button>
-                <generic-button type="button" variant="cyan" (click)="activeTab.set('mechanics')">
+                <generic-button type="button" variant="cyan" (click)="goToStep('mechanics')">
                   Next: Mechanics →
                 </generic-button>
               </div>
             </div>
           }
 
-          <!-- Tab 3: Item Mechanics -->
-          @if (activeTab() === 'mechanics') {
+          <!-- Step: Item Mechanics -->
+          @if (activeStepId() === 'mechanics') {
             <div class="tab-pane">
               <div class="section-intro with-badge">
                 <div>
@@ -202,7 +276,10 @@ const CONSUMPTION_RULE_OPTIONS: GenericSelectOption[] = [
                   <p>Configure specific game effects and trigger conditions.</p>
                 </div>
                 @if (isEdit()) {
-                  <span class="locked-badge">🔒 Locked after publish</span>
+                  <generic-badge tone="neutral" appearance="outline" size="sm">
+                    <generic-icon name="lock" [size]="12" />
+                    Locked after publish
+                  </generic-badge>
                 }
               </div>
 
@@ -214,143 +291,30 @@ const CONSUMPTION_RULE_OPTIONS: GenericSelectOption[] = [
                       type="number"
                       placeholder="e.g. 2"
                       [value]="charges()"
-                      (valueChange)="onPositiveIntChange(charges, $event)"
-                      (keydown)="preventNegativeKey($event)"
-                      [error]="chargesError()"
+                      (valueChange)="onIntFieldChange('charges', charges, $event)"
+                      (keydown)="preventIntegerKey($event)"
+                      [error]="visibleError('charges', chargesRawError())"
                       [disabled]="isEdit()"
                     />
                     <generic-select
                       label="Applicable Challenges"
                       placeholder="Select applicability"
-                      [options]="applicableChallengesOptions"
+                      [options]="applicableChallengesOptions()"
                       [value]="applicableChallenges()"
-                      (valueChange)="applicableChallenges.set($event)"
-                      [error]="applicableChallengesError()"
+                      (valueChange)="
+                        onFieldChange('applicableChallenges', applicableChallenges, $event)
+                      "
+                      [error]="visibleError('applicableChallenges', applicableChallengesRawError())"
                       [disabled]="isEdit()"
                     />
                   </div>
                 }
 
                 @case ('BOOST_XP') {
-                  <div class="fields-grid">
-                    <generic-input
-                      label="Multiplier factor"
-                      type="number"
-                      placeholder="e.g. 1.5"
-                      [value]="multiplier()"
-                      (valueChange)="onPositiveDecimalChange(multiplier, $event)"
-                      (keydown)="preventNegativeKey($event)"
-                      [error]="multiplierError()"
-                      [disabled]="isEdit()"
-                    />
-                    <generic-select
-                      label="Boost Mode"
-                      placeholder="Select mode"
-                      [options]="boostModeOptions"
-                      [value]="boostMode()"
-                      (valueChange)="onBoostModeChange($event)"
-                      [error]="boostModeError()"
-                      [disabled]="isEdit()"
-                    />
-                  </div>
-
-                  @if (boostMode() === 'TTL') {
-                    <generic-input
-                      label="Duration in minutes (TTL)"
-                      type="number"
-                      placeholder="e.g. 120"
-                      [value]="durationMinutes()"
-                      (valueChange)="onPositiveIntChange(durationMinutes, $event)"
-                      (keydown)="preventNegativeKey($event)"
-                      [error]="durationMinutesError()"
-                      [disabled]="isEdit()"
-                    />
-                  }
-
-                  @if (boostMode() === 'PER_EXAM') {
-                    <div class="fields-grid">
-                      <generic-input
-                        label="Attempts (Per Exam)"
-                        type="number"
-                        placeholder="e.g. 3"
-                        [value]="attempts()"
-                        (valueChange)="onPositiveIntChange(attempts, $event)"
-                        (keydown)="preventNegativeKey($event)"
-                        [error]="attemptsError()"
-                        [disabled]="isEdit()"
-                      />
-                      <generic-select
-                        label="Consumption Rule"
-                        placeholder="Select consumption rule"
-                        [options]="consumptionRuleOptions"
-                        [value]="consumptionRule()"
-                        (valueChange)="consumptionRule.set($event)"
-                        [error]="consumptionRuleError()"
-                        [disabled]="isEdit()"
-                      />
-                    </div>
-                  }
+                  <ng-container *ngTemplateOutlet="boostFields" />
                 }
-
                 @case ('BOOST_COINS') {
-                  <div class="fields-grid">
-                    <generic-input
-                      label="Multiplier factor"
-                      type="number"
-                      placeholder="e.g. 2.0"
-                      [value]="multiplier()"
-                      (valueChange)="onPositiveDecimalChange(multiplier, $event)"
-                      (keydown)="preventNegativeKey($event)"
-                      [error]="multiplierError()"
-                      [disabled]="isEdit()"
-                    />
-                    <generic-select
-                      label="Boost Mode"
-                      placeholder="Select mode"
-                      [options]="boostModeOptions"
-                      [value]="boostMode()"
-                      (valueChange)="onBoostModeChange($event)"
-                      [error]="boostModeError()"
-                      [disabled]="isEdit()"
-                    />
-                  </div>
-
-                  @if (boostMode() === 'TTL') {
-                    <generic-input
-                      label="Duration in minutes (TTL)"
-                      type="number"
-                      placeholder="e.g. 120"
-                      [value]="durationMinutes()"
-                      (valueChange)="onPositiveIntChange(durationMinutes, $event)"
-                      (keydown)="preventNegativeKey($event)"
-                      [error]="durationMinutesError()"
-                      [disabled]="isEdit()"
-                    />
-                  }
-
-                  @if (boostMode() === 'PER_EXAM') {
-                    <div class="fields-grid">
-                      <generic-input
-                        label="Attempts (Per Exam)"
-                        type="number"
-                        placeholder="e.g. 3"
-                        [value]="attempts()"
-                        (valueChange)="onPositiveIntChange(attempts, $event)"
-                        (keydown)="preventNegativeKey($event)"
-                        [error]="attemptsError()"
-                        [disabled]="isEdit()"
-                      />
-                      <generic-select
-                        label="Consumption Rule"
-                        placeholder="Select consumption rule"
-                        [options]="consumptionRuleOptions"
-                        [value]="consumptionRule()"
-                        (valueChange)="consumptionRule.set($event)"
-                        [error]="consumptionRuleError()"
-                        [disabled]="isEdit()"
-                      />
-                    </div>
-                  }
+                  <ng-container *ngTemplateOutlet="boostFields" />
                 }
 
                 @case ('LIFE') {
@@ -359,19 +323,80 @@ const CONSUMPTION_RULE_OPTIONS: GenericSelectOption[] = [
                     type="number"
                     placeholder="e.g. 1"
                     [value]="livesGranted()"
-                    (valueChange)="onPositiveIntChange(livesGranted, $event)"
-                    (keydown)="preventNegativeKey($event)"
-                    [error]="livesGrantedError()"
+                    (valueChange)="onIntFieldChange('livesGranted', livesGranted, $event)"
+                    (keydown)="preventIntegerKey($event)"
+                    [error]="visibleError('livesGranted', livesGrantedRawError())"
                     [disabled]="isEdit()"
                   />
                 }
               }
 
+              <ng-template #boostFields>
+                <div class="fields-grid">
+                  <generic-input
+                    label="Multiplier factor"
+                    type="number"
+                    placeholder="e.g. 1.5"
+                    [value]="multiplier()"
+                    (valueChange)="onDecimalFieldChange('multiplier', multiplier, $event)"
+                    (keydown)="preventDecimalKey($event)"
+                    [error]="visibleError('multiplier', multiplierRawError())"
+                    [disabled]="isEdit()"
+                  />
+                  <generic-select
+                    label="Boost Mode"
+                    placeholder="Select mode"
+                    [options]="boostModeOptions()"
+                    [value]="boostMode()"
+                    (valueChange)="onBoostModeChange($event)"
+                    [error]="visibleError('boostMode', boostModeRawError())"
+                    [disabled]="isEdit()"
+                  />
+                </div>
+
+                @if (boostMode() === 'TTL') {
+                  <generic-input
+                    label="Duration in minutes (TTL)"
+                    type="number"
+                    placeholder="e.g. 120"
+                    [value]="durationMinutes()"
+                    (valueChange)="onIntFieldChange('durationMinutes', durationMinutes, $event)"
+                    (keydown)="preventIntegerKey($event)"
+                    [error]="visibleError('durationMinutes', durationMinutesRawError())"
+                    [disabled]="isEdit()"
+                  />
+                }
+
+                @if (boostMode() === 'PER_EXAM') {
+                  <div class="fields-grid">
+                    <generic-input
+                      label="Attempts (Per Exam)"
+                      type="number"
+                      placeholder="e.g. 3"
+                      [value]="attempts()"
+                      (valueChange)="onIntFieldChange('attempts', attempts, $event)"
+                      (keydown)="preventIntegerKey($event)"
+                      [error]="visibleError('attempts', attemptsRawError())"
+                      [disabled]="isEdit()"
+                    />
+                    <generic-select
+                      label="Consumption Rule"
+                      placeholder="Select consumption rule"
+                      [options]="consumptionRuleOptions()"
+                      [value]="consumptionRule()"
+                      (valueChange)="onFieldChange('consumptionRule', consumptionRule, $event)"
+                      [error]="visibleError('consumptionRule', consumptionRuleRawError())"
+                      [disabled]="isEdit()"
+                    />
+                  </div>
+                }
+              </ng-template>
+
               <div class="step-actions">
-                <generic-button type="button" variant="ghost" (click)="activeTab.set('pricing')">
+                <generic-button type="button" variant="ghost" (click)="goToStep('pricing')">
                   ← Back to Pricing
                 </generic-button>
-                <generic-button type="submit" variant="green" [disabled]="!isValid()">
+                <generic-button type="submit" variant="green">
                   {{ isEdit() ? 'Save Changes' : 'Publish Offer' }}
                 </generic-button>
               </div>
@@ -380,11 +405,13 @@ const CONSUMPTION_RULE_OPTIONS: GenericSelectOption[] = [
         </form>
       </generic-card>
 
-      <!-- Right side: Real-Time Arcade Card Preview -->
+      <!-- Right side: Real-Time Preview -->
       <aside class="preview-column">
         <div class="preview-sticky">
           <div class="preview-header">
-            <span class="preview-badge">LIVE PREVIEW</span>
+            <generic-badge tone="magenta" appearance="outline" size="sm">
+              LIVE PREVIEW
+            </generic-badge>
             <h4>Student Storefront View</h4>
             <p>How this item will look in the student marketplace</p>
           </div>
@@ -393,7 +420,7 @@ const CONSUMPTION_RULE_OPTIONS: GenericSelectOption[] = [
             <div class="preview-card-content">
               <div class="card-top-row">
                 <div class="item-avatar-box">
-                  <span class="avatar-emoji">{{ previewIcon() }}</span>
+                  <generic-icon [name]="previewIcon()" [size]="24" />
                 </div>
                 <div class="badges-row">
                   <generic-badge [tone]="previewTone()" appearance="solid" size="sm">
@@ -425,7 +452,7 @@ const CONSUMPTION_RULE_OPTIONS: GenericSelectOption[] = [
 
               @if (previewEffectSummary(); as effect) {
                 <div class="effect-summary-box">
-                  <span class="effect-icon">✨</span>
+                  <generic-icon name="star" [size]="14" />
                   <span class="effect-text">{{ effect }}</span>
                 </div>
               }
@@ -485,14 +512,14 @@ const CONSUMPTION_RULE_OPTIONS: GenericSelectOption[] = [
         align-items: center;
         gap: 0.5rem;
       }
-      .locked-badge {
-        background: var(--bg-surface-alt);
+      .item-type-row {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .item-type-label {
+        font-size: 0.85rem;
         color: var(--text-muted);
-        font-size: 0.75rem;
-        font-weight: 600;
-        padding: 0.25rem 0.5rem;
-        border-radius: 4px;
-        border: 1px solid var(--border-subtle);
       }
       .fields-grid {
         display: grid;
@@ -503,19 +530,6 @@ const CONSUMPTION_RULE_OPTIONS: GenericSelectOption[] = [
         .fields-grid {
           grid-template-columns: 1fr 1fr;
         }
-      }
-      .alert-box {
-        display: flex;
-        align-items: flex-start;
-        gap: 0.75rem;
-        padding: 0.75rem 1rem;
-        border-radius: 4px;
-        font-size: 0.85rem;
-      }
-      .info-alert {
-        background: color-mix(in srgb, var(--accent-secondary) 10%, transparent);
-        color: var(--text-primary);
-        border: 1px solid var(--border-subtle);
       }
       .status-toggle-card {
         background: var(--bg-surface-alt);
@@ -559,14 +573,6 @@ const CONSUMPTION_RULE_OPTIONS: GenericSelectOption[] = [
         font-size: 0.8rem;
         color: var(--text-muted);
       }
-      .preview-badge {
-        font-size: 0.65rem;
-        font-weight: 700;
-        background: color-mix(in srgb, var(--accent-secondary) 15%, transparent);
-        color: var(--accent-secondary);
-        padding: 0.15rem 0.4rem;
-        border-radius: 2px;
-      }
       .preview-card-content {
         display: flex;
         flex-direction: column;
@@ -586,7 +592,6 @@ const CONSUMPTION_RULE_OPTIONS: GenericSelectOption[] = [
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 1.5rem;
       }
       .badges-row {
         display: flex;
@@ -653,21 +658,65 @@ const CONSUMPTION_RULE_OPTIONS: GenericSelectOption[] = [
 export class OfferFormComponent {
   readonly mode = input<'create' | 'edit'>('create');
   readonly initialValue = input<CourseCatalogManageOffer | undefined>(undefined);
+  /** Base templates to curate from; only used in create mode (US-945). */
+  readonly templates = input<BaseTemplate[]>([]);
+  /** Field errors mapped from the backend's last problem+json response. */
+  readonly serverErrors = input<Record<string, string>>({});
   readonly formSubmit = output<CatalogOfferPublishRequest | CatalogOfferUpdateRequest>();
 
   readonly isEdit = computed(() => this.mode() === 'edit');
 
-  readonly formTabs: GenericTabItem[] = [
-    { id: 'general', label: '1. General Info', icon: 'scroll' },
-    { id: 'pricing', label: '2. Pricing & Stock', icon: 'coin' },
-    { id: 'mechanics', label: '3. Item Mechanics', icon: 'fire' },
-  ];
-  readonly activeTab = signal<string>('general');
+  readonly stepIds = computed<readonly string[]>(() =>
+    this.isEdit() ? EDIT_STEP_IDS : CREATE_STEP_IDS,
+  );
+  readonly activeStepId = signal<string>('general');
+  readonly activeStepIndex = computed(() =>
+    Math.max(this.stepIds().indexOf(this.activeStepId()), 0),
+  );
 
-  readonly itemTypeOptions = ITEM_TYPE_OPTIONS;
-  readonly applicableChallengesOptions = APPLICABLE_CHALLENGES_OPTIONS;
-  readonly boostModeOptions = BOOST_MODE_OPTIONS;
-  readonly consumptionRuleOptions = CONSUMPTION_RULE_OPTIONS;
+  readonly formSteps = computed<GenericStep[]>(() => {
+    const labels: Record<string, string> = {
+      template: 'Template',
+      general: 'General Info',
+      pricing: 'Pricing & Stock',
+      mechanics: 'Mechanics',
+    };
+    const errored = this.stepsWithErrors();
+    return this.stepIds().map(id => ({
+      id,
+      label: errored.has(id) && this.submitAttempted() ? `${labels[id]} *` : labels[id],
+    }));
+  });
+
+  readonly applicableChallengesOptions = computed<GenericSelectOption[]>(() => {
+    const allowed = this.paramFor('applicableChallenges')?.allowedValues;
+    return allowed
+      ? APPLICABLE_CHALLENGES_OPTIONS.filter(option => allowed.includes(option.value))
+      : APPLICABLE_CHALLENGES_OPTIONS;
+  });
+  readonly boostModeOptions = computed<GenericSelectOption[]>(() => {
+    const allowed = this.paramFor('boostMode')?.allowedValues;
+    return allowed
+      ? BOOST_MODE_OPTIONS.filter(option => allowed.includes(option.value))
+      : BOOST_MODE_OPTIONS;
+  });
+  readonly consumptionRuleOptions = computed<GenericSelectOption[]>(() => {
+    const allowed = this.paramFor('consumptionRule')?.allowedValues;
+    return allowed
+      ? CONSUMPTION_RULE_OPTIONS.filter(option => allowed.includes(option.value))
+      : CONSUMPTION_RULE_OPTIONS;
+  });
+
+  readonly templateOptions = computed<GenericRadioOption[]>(() =>
+    this.templates().map(template => ({
+      value: template.templateId,
+      label: template.name,
+      description: template.description,
+    })),
+  );
+  readonly selectedTemplate = computed<BaseTemplate | undefined>(() =>
+    this.templates().find(template => template.templateId === this.templateId()),
+  );
 
   readonly templateId = signal('');
   readonly itemType = signal<ItemType>('SHIELD');
@@ -675,6 +724,7 @@ export class OfferFormComponent {
   readonly customDescription = signal('');
   readonly coinPrice = signal('');
   readonly totalStock = signal('');
+  readonly itemValidityDays = signal('');
   readonly active = signal(true);
 
   readonly charges = signal('');
@@ -686,39 +736,15 @@ export class OfferFormComponent {
   readonly consumptionRule = signal('');
   readonly livesGranted = signal('');
 
+  readonly touchedFields = signal<ReadonlySet<string>>(new Set());
+  readonly submitAttempted = signal(false);
+
   readonly isBoost = computed(
     () => this.itemType() === 'BOOST_XP' || this.itemType() === 'BOOST_COINS',
   );
 
-  readonly previewTone = computed<ArcadeTone>(() => {
-    switch (this.itemType()) {
-      case 'SHIELD':
-        return 'cyan';
-      case 'BOOST_XP':
-        return 'magenta';
-      case 'BOOST_COINS':
-        return 'gold';
-      case 'LIFE':
-        return 'green';
-      default:
-        return 'neutral';
-    }
-  });
-
-  readonly previewIcon = computed(() => {
-    switch (this.itemType()) {
-      case 'SHIELD':
-        return '🛡️';
-      case 'BOOST_XP':
-        return '⚡';
-      case 'BOOST_COINS':
-        return '🪙';
-      case 'LIFE':
-        return '❤️';
-      default:
-        return '📦';
-    }
-  });
+  readonly previewTone = computed<ArcadeTone>(() => ITEM_TONE[this.itemType()] ?? 'neutral');
+  readonly previewIcon = computed<GenericIconName>(() => ITEM_ICON[this.itemType()] ?? 'chest');
 
   readonly parsedCoinPrice = computed(() => {
     const val = Number(this.coinPrice());
@@ -731,25 +757,17 @@ export class OfferFormComponent {
         const c = this.charges().trim() || '1';
         return `Absorbs up to ${c} test failure(s)`;
       }
-      case 'BOOST_XP': {
-        const m = this.multiplier().trim() || '1.5';
-        let mode = '';
-        if (this.boostMode() === 'TTL') {
-          mode = ` (${this.durationMinutes().trim() || '60'} min)`;
-        } else if (this.boostMode() === 'PER_EXAM') {
-          mode = ` (${this.attempts().trim() || '3'} attempts)`;
-        }
-        return `XP multiplier x${m}${mode}`;
-      }
+      case 'BOOST_XP':
       case 'BOOST_COINS': {
-        const m = this.multiplier().trim() || '2.0';
+        const m = this.multiplier().trim() || '1';
         let mode = '';
         if (this.boostMode() === 'TTL') {
-          mode = ` (${this.durationMinutes().trim() || '60'} min)`;
+          mode = ` (${this.durationMinutes().trim() || '?'} min)`;
         } else if (this.boostMode() === 'PER_EXAM') {
-          mode = ` (${this.attempts().trim() || '3'} attempts)`;
+          mode = ` (${this.attempts().trim() || '?'} attempts)`;
         }
-        return `Coin multiplier x${m}${mode}`;
+        const label = this.itemType() === 'BOOST_XP' ? 'XP' : 'Coin';
+        return `${label} multiplier x${m}${mode}`;
       }
       case 'LIFE': {
         const l = this.livesGranted().trim() || '1';
@@ -760,104 +778,83 @@ export class OfferFormComponent {
     }
   });
 
-  readonly autoTemplateId = computed(() => {
-    if (this.isEdit()) {
-      return this.templateId() || 'tpl-custom';
-    }
+  // --- Raw (client-side) validation, independent of touched/submitted state ---
 
-    const typePrefix = this.itemType().toLowerCase().replace('_', '-');
-
-    const cleanName =
-      this.customName()
-        .trim()
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^a-z0-9]+/g, '-')
-        .slice(0, 18)
-        .replace(/^-+|-+$/g, '') || 'item';
-
-    let mechanic = 'std';
-    switch (this.itemType()) {
-      case 'SHIELD':
-        mechanic = `c${this.charges().trim() || '1'}`;
-        break;
-      case 'BOOST_XP':
-      case 'BOOST_COINS': {
-        const mult = this.multiplier().trim().replace(',', '.') || '1.5';
-        const modeSuffix =
-          this.boostMode() === 'TTL'
-            ? `${this.durationMinutes().trim() || '60'}m`
-            : `${this.attempts().trim() || '3'}a`;
-        mechanic = `x${mult}-${modeSuffix}`;
-        break;
-      }
-      case 'LIFE':
-        mechanic = `l${this.livesGranted().trim() || '1'}`;
-        break;
-    }
-
-    const raw = `${typePrefix}-${cleanName}-${mechanic}`;
-    return raw.slice(0, 50).replace(/-+$/, '');
-  });
-
-  readonly templateIdError = computed(() => '');
-
-  readonly itemTypeError = computed(() =>
-    this.isEdit() || this.itemType() ? '' : 'Item type is required.',
+  readonly templateIdError = computed(() =>
+    !this.isEdit() && !this.templateId() ? 'Pick a base template to continue.' : '',
   );
 
-  readonly customNameError = computed(() => {
+  readonly customNameRawError = computed(() => {
     const value = this.customName().trim();
     if (!value) return 'Name is required.';
     if (value.length > 150) return 'Name must be at most 150 characters.';
     return '';
   });
 
-  readonly customDescriptionError = computed(() =>
+  readonly customDescriptionRawError = computed(() =>
     this.customDescription().length > 500 ? 'Description must be at most 500 characters.' : '',
   );
 
-  readonly coinPriceError = computed(() => {
+  readonly coinPriceRawError = computed(() => {
     const raw = this.coinPrice().trim();
     if (!raw) return 'Coin price is required.';
     const value = Number(raw);
     return Number.isInteger(value) && value > 0 ? '' : 'Coin price must be a positive integer.';
   });
 
-  readonly totalStockError = computed(() => {
+  readonly totalStockRawError = computed(() => {
     const raw = this.totalStock().trim();
     if (!raw) return '';
     const value = Number(raw);
-    return Number.isInteger(value) && value > 0 ? '' : 'Total stock must be a positive integer.';
+    if (!Number.isInteger(value) || value <= 0) return 'Total stock must be a positive integer.';
+    const unitsSold = this.initialValue()?.unitsSold;
+    if (this.isEdit() && unitsSold !== undefined && value < unitsSold) {
+      return `Total stock cannot be lower than the ${unitsSold} units already sold.`;
+    }
+    return '';
   });
 
-  readonly chargesError = computed(() => {
+  readonly itemValidityDaysRawError = computed(() => {
+    if (this.itemType() === 'LIFE') return '';
+    const raw = this.itemValidityDays().trim();
+    if (!raw) return '';
+    const value = Number(raw);
+    return Number.isInteger(value) && value > 0
+      ? ''
+      : 'Validity in days must be a positive integer.';
+  });
+
+  readonly chargesRawError = computed(() => {
     if (this.isEdit() || this.itemType() !== 'SHIELD') return '';
     const raw = this.charges().trim();
     if (!raw) return 'Charges is required.';
     const value = Number(raw);
-    return Number.isInteger(value) && value > 0 ? '' : 'Charges must be a positive integer.';
+    const min = this.paramFor('charges')?.minValue ?? 1;
+    return Number.isInteger(value) && value >= min
+      ? ''
+      : `Charges must be a whole number of at least ${min}.`;
   });
 
-  readonly applicableChallengesError = computed(() => {
+  readonly applicableChallengesRawError = computed(() => {
     if (this.isEdit() || this.itemType() !== 'SHIELD') return '';
     return this.applicableChallenges() ? '' : 'Applicable challenges is required.';
   });
 
-  readonly multiplierError = computed(() => {
+  readonly multiplierRawError = computed(() => {
     if (this.isEdit() || !this.isBoost()) return '';
     const raw = this.multiplier().trim();
     if (!raw) return 'Multiplier is required.';
-    return Number(raw) > 0 ? '' : 'Multiplier must be a positive number.';
+    const value = Number(raw);
+    const min = this.paramFor('multiplier')?.minValue ?? 0;
+    return Number.isFinite(value) && value > min ? '' : `Multiplier must be greater than ${min}.`;
   });
 
-  readonly boostModeError = computed(() => {
+  readonly boostModeRawError = computed(() => {
     if (this.isEdit() || !this.isBoost()) return '';
     return this.boostMode() ? '' : 'Boost mode is required.';
   });
 
-  readonly durationMinutesError = computed(() => {
+  readonly durationMinutesRawError = computed(() => {
     if (this.isEdit() || !this.isBoost() || this.boostMode() !== 'TTL') return '';
     const raw = this.durationMinutes().trim();
     if (!raw) return 'Duration in minutes is required.';
@@ -865,7 +862,7 @@ export class OfferFormComponent {
     return Number.isInteger(value) && value > 0 ? '' : 'Duration must be a positive integer.';
   });
 
-  readonly attemptsError = computed(() => {
+  readonly attemptsRawError = computed(() => {
     if (this.isEdit() || !this.isBoost() || this.boostMode() !== 'PER_EXAM') return '';
     const raw = this.attempts().trim();
     if (!raw) return 'Attempts is required.';
@@ -873,12 +870,12 @@ export class OfferFormComponent {
     return Number.isInteger(value) && value > 0 ? '' : 'Attempts must be a positive integer.';
   });
 
-  readonly consumptionRuleError = computed(() => {
+  readonly consumptionRuleRawError = computed(() => {
     if (this.isEdit() || !this.isBoost() || this.boostMode() !== 'PER_EXAM') return '';
     return this.consumptionRule() ? '' : 'Consumption rule is required.';
   });
 
-  readonly livesGrantedError = computed(() => {
+  readonly livesGrantedRawError = computed(() => {
     if (this.isEdit() || this.itemType() !== 'LIFE') return '';
     const raw = this.livesGranted().trim();
     if (!raw) return 'Lives granted is required.';
@@ -889,20 +886,62 @@ export class OfferFormComponent {
   readonly isValid = computed(
     () =>
       !this.templateIdError() &&
-      !this.itemTypeError() &&
-      !this.customNameError() &&
-      !this.customDescriptionError() &&
-      !this.coinPriceError() &&
-      !this.totalStockError() &&
-      !this.chargesError() &&
-      !this.applicableChallengesError() &&
-      !this.multiplierError() &&
-      !this.boostModeError() &&
-      !this.durationMinutesError() &&
-      !this.attemptsError() &&
-      !this.consumptionRuleError() &&
-      !this.livesGrantedError(),
+      !this.customNameRawError() &&
+      !this.customDescriptionRawError() &&
+      !this.coinPriceRawError() &&
+      !this.totalStockRawError() &&
+      !this.itemValidityDaysRawError() &&
+      !this.chargesRawError() &&
+      !this.applicableChallengesRawError() &&
+      !this.multiplierRawError() &&
+      !this.boostModeRawError() &&
+      !this.durationMinutesRawError() &&
+      !this.attemptsRawError() &&
+      !this.consumptionRuleRawError() &&
+      !this.livesGrantedRawError(),
   );
+
+  /** Which step each field's raw validation belongs to, used to jump on submit. */
+  private readonly fieldStep: Record<string, string> = {
+    templateId: 'template',
+    customName: 'general',
+    customDescription: 'general',
+    coinPrice: 'pricing',
+    totalStock: 'pricing',
+    itemValidityDays: 'pricing',
+    charges: 'mechanics',
+    applicableChallenges: 'mechanics',
+    multiplier: 'mechanics',
+    boostMode: 'mechanics',
+    durationMinutes: 'mechanics',
+    attempts: 'mechanics',
+    consumptionRule: 'mechanics',
+    livesGranted: 'mechanics',
+  };
+
+  readonly stepsWithErrors = computed<ReadonlySet<string>>(() => {
+    const rawErrors: Record<string, string> = {
+      templateId: this.templateIdError(),
+      customName: this.customNameRawError(),
+      customDescription: this.customDescriptionRawError(),
+      coinPrice: this.coinPriceRawError(),
+      totalStock: this.totalStockRawError(),
+      itemValidityDays: this.itemValidityDaysRawError(),
+      charges: this.chargesRawError(),
+      applicableChallenges: this.applicableChallengesRawError(),
+      multiplier: this.multiplierRawError(),
+      boostMode: this.boostModeRawError(),
+      durationMinutes: this.durationMinutesRawError(),
+      attempts: this.attemptsRawError(),
+      consumptionRule: this.consumptionRuleRawError(),
+      livesGranted: this.livesGrantedRawError(),
+    };
+    const steps = new Set<string>();
+    for (const [field, error] of Object.entries(rawErrors)) {
+      if (error) steps.add(this.fieldStep[field]);
+    }
+    return steps;
+  });
 
   constructor() {
     effect(() => {
@@ -910,25 +949,46 @@ export class OfferFormComponent {
       if (!offer) return;
       untracked(() => this.applyInitialValue(offer));
     });
+
+    // Create mode starts at the template step; edit mode has none (see EDIT_STEP_IDS).
+    effect(() => {
+      const isEdit = this.isEdit();
+      untracked(() => {
+        if (!isEdit && this.activeStepId() === 'general') {
+          this.activeStepId.set('template');
+        }
+      });
+    });
   }
-  preventNegativeKey(event: KeyboardEvent): void {
-    if (
-      event.key === '-' ||
-      event.key === 'Minus' ||
-      event.key === 'e' ||
-      event.key === 'E' ||
-      event.key === '+'
-    ) {
-      event.preventDefault();
+
+  /** Shows a field's error only once it has been touched or a submit was attempted. */
+  visibleError(field: string, rawError: string): string {
+    const serverError = this.serverErrors()[field];
+    if (this.submitAttempted() || this.touchedFields().has(field)) {
+      return rawError || serverError || '';
     }
+    return serverError ?? '';
   }
 
-  onPositiveIntChange(field: WritableSignal<string>, value: string): void {
-    const clean = value.replace(/-/g, '').replace(/[^0-9]/g, '');
-    field.set(clean);
+  private touch(field: string): void {
+    if (this.touchedFields().has(field)) return;
+    this.touchedFields.update(set => new Set(set).add(field));
   }
 
-  onPositiveDecimalChange(field: WritableSignal<string>, value: string): void {
+  onFieldChange(field: string, target: WritableSignal<string>, value: string): void {
+    this.touch(field);
+    target.set(value);
+  }
+
+  /** Keeps digits and a single `.` so a decimal typed into an integer field surfaces
+   *  as a validation error instead of being silently rounded away (e.g. `2.5` -> `25`). */
+  onIntFieldChange(field: string, target: WritableSignal<string>, value: string): void {
+    this.touch(field);
+    target.set(value.replace(/-/g, '').replace(/[^0-9.]/g, ''));
+  }
+
+  onDecimalFieldChange(field: string, target: WritableSignal<string>, value: string): void {
+    this.touch(field);
     let clean = value
       .replace(/-/g, '')
       .replace(/[^0-9.,]/g, '')
@@ -937,14 +997,49 @@ export class OfferFormComponent {
     if (parts.length > 2) {
       clean = parts[0] + '.' + parts.slice(1).join('');
     }
-    field.set(clean);
+    target.set(clean);
   }
 
-  onItemTypeChange(value: string): void {
-    this.itemType.set(value as ItemType);
+  preventIntegerKey(event: KeyboardEvent): void {
+    if (['-', 'Minus', 'e', 'E', '+', '.'].includes(event.key)) {
+      event.preventDefault();
+    }
+  }
+
+  preventDecimalKey(event: KeyboardEvent): void {
+    if (['-', 'Minus', 'e', 'E', '+'].includes(event.key)) {
+      event.preventDefault();
+    }
+  }
+
+  onTemplateChange(templateId: string | undefined): void {
+    this.touch('templateId');
+    this.templateId.set(templateId ?? '');
+    const template = this.templates().find(t => t.templateId === templateId);
+    if (!template) return;
+
+    this.itemType.set(template.itemType);
+    this.coinPrice.set(String(template.defaultCoinPrice));
+
+    const config = template.defaultConfiguration;
+    if (config.itemType === 'SHIELD') {
+      this.charges.set(String(config.charges));
+      this.applicableChallenges.set(config.applicableChallenges);
+    } else if (config.itemType === 'LIFE') {
+      this.livesGranted.set(String(config.livesGranted));
+    } else {
+      this.multiplier.set(String(config.multiplier));
+      this.boostMode.set(config.boostMode);
+      this.durationMinutes.set(
+        config.durationMinutes !== undefined ? String(config.durationMinutes) : '',
+      );
+      this.attempts.set(config.attempts !== undefined ? String(config.attempts) : '');
+      this.consumptionRule.set(config.consumptionRule ?? '');
+    }
   }
 
   onBoostModeChange(mode: string): void {
+    this.touch('boostMode');
     this.boostMode.set(mode);
     if (mode === 'TTL') {
       this.attempts.set('');
@@ -954,11 +1049,31 @@ export class OfferFormComponent {
     }
   }
 
+  goToStep(stepId: string): void {
+    this.activeStepId.set(stepId);
+  }
+
+  onStepClick(event: { step: GenericStep; index: number }): void {
+    this.activeStepId.set(event.step.id);
+  }
+
   onSubmit(event: Event): void {
     event.preventDefault();
-    if (!this.isValid()) return;
+    this.submitAttempted.set(true);
+
+    if (!this.isValid()) {
+      const firstErroredStep = this.stepIds().find(id => this.stepsWithErrors().has(id));
+      if (firstErroredStep) {
+        this.activeStepId.set(firstErroredStep);
+      }
+      return;
+    }
 
     this.formSubmit.emit(this.isEdit() ? this.buildUpdateRequest() : this.buildPublishRequest());
+  }
+
+  private paramFor(name: string): TemplateParameter | undefined {
+    return this.selectedTemplate()?.parameters.find(param => param.name === name);
   }
 
   private applyInitialValue(offer: CourseCatalogManageOffer): void {
@@ -968,6 +1083,9 @@ export class OfferFormComponent {
     this.customDescription.set(offer.customDescription ?? '');
     this.coinPrice.set(String(offer.coinPrice));
     this.totalStock.set(offer.totalStock !== undefined ? String(offer.totalStock) : '');
+    this.itemValidityDays.set(
+      offer.itemValidityDays !== undefined ? String(offer.itemValidityDays) : '',
+    );
     this.active.set(offer.active);
 
     const config = offer.configuration;
@@ -987,7 +1105,7 @@ export class OfferFormComponent {
     }
   }
 
-  private buildConfiguration(): CatalogOfferConfiguration {
+  buildConfiguration(): CatalogOfferConfiguration {
     const itemType = this.itemType();
     switch (itemType) {
       case 'SHIELD':
@@ -1014,31 +1132,34 @@ export class OfferFormComponent {
             mode === 'PER_EXAM' && this.attempts().trim() ? Number(this.attempts()) : undefined,
           consumptionRule:
             mode === 'PER_EXAM'
-              ? ((this.consumptionRule() ||
-                  'FIRST_ATTEMPT') as BoostConfiguration['consumptionRule'])
+              ? (this.consumptionRule() as BoostConfiguration['consumptionRule'])
               : undefined,
         };
       }
     }
   }
 
-  private buildPublishRequest(): CatalogOfferPublishRequest {
+  buildPublishRequest(): CatalogOfferPublishRequest {
     return {
-      templateId: this.autoTemplateId(),
+      templateId: this.templateId(),
       itemType: this.itemType(),
       customName: this.customName().trim(),
       customDescription: this.customDescription().trim() || undefined,
       coinPrice: Number(this.coinPrice()),
       totalStock: this.totalStock().trim() ? Number(this.totalStock()) : undefined,
+      itemValidityDays: this.itemValidityDays().trim()
+        ? Number(this.itemValidityDays())
+        : undefined,
       configuration: this.buildConfiguration(),
     };
   }
 
-  private buildUpdateRequest(): CatalogOfferUpdateRequest {
+  buildUpdateRequest(): CatalogOfferUpdateRequest {
     const raw = this.totalStock().trim();
     return {
       customName: this.customName().trim(),
-      customDescription: this.customDescription().trim() || undefined,
+      // "" clears the description on the backend; `undefined` would leave it unchanged.
+      customDescription: this.customDescription().trim(),
       coinPrice: Number(this.coinPrice()),
       ...(raw ? { totalStock: Number(raw), unlimitedStock: false } : { unlimitedStock: true }),
       active: this.active(),

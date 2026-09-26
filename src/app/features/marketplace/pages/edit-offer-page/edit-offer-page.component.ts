@@ -1,12 +1,16 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { JsonPipe } from '@angular/common';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { OfferFormComponent } from '../../ui/offer-form/offer-form.component';
-import { CatalogManageService, DEFAULT_COURSE_ID } from '../../data-access/catalog-manage.service';
+import {
+  ApiFieldErrors,
+  CatalogManageService,
+  mapApiError,
+  mapOffer,
+} from '../../data-access/catalog-manage.service';
 import {
   CatalogOfferPublishRequest,
   CatalogOfferUpdateRequest,
@@ -15,21 +19,15 @@ import {
 
 /**
  * Container for editing an existing catalog offer.
- * Loads the offer for `:offerId` from tpi-market via `CatalogManageService`
- * and PATCHes it back on submit. Route param binds to the `offerId` input
+ * The backend has no GET-by-id endpoint, so this loads the course's full
+ * catalog via `CatalogManageService` and picks out `:offerId`, then PATCHes
+ * the change back on submit. Both route params bind to component inputs
  * (`withComponentInputBinding`).
  */
 @Component({
   selector: 'app-edit-offer-page',
   standalone: true,
-  imports: [
-    JsonPipe,
-    GenericButton,
-    GenericCallout,
-    GenericEmptyState,
-    GenericSpinner,
-    OfferFormComponent,
-  ],
+  imports: [GenericButton, GenericCallout, GenericEmptyState, GenericSpinner, OfferFormComponent],
   template: `
     <section class="edit-offer-page">
       <header class="page-header">
@@ -44,12 +42,14 @@ import {
         </generic-button>
       </header>
 
-      @if (isLoading()) {
+      @if (catalog.isLoading()) {
         <generic-spinner label="Loading offer..." />
       } @else if (loadError(); as message) {
         <generic-callout tone="red" title="Could not load the offer">
           <p>{{ message }}</p>
-          <generic-button variant="ghost" size="sm" (click)="loadOffer()">Retry</generic-button>
+          <generic-button variant="ghost" size="sm" (click)="catalog.reload()">
+            Retry
+          </generic-button>
         </generic-callout>
       } @else if (!offer()) {
         <generic-empty-state
@@ -63,19 +63,23 @@ import {
 
         @if (updatedOffer(); as updated) {
           <generic-callout tone="green" title="Offer updated on the backend">
-            <p>Offer #{{ updated.id }} was saved successfully.</p>
-            <pre class="submitted-payload">{{ updated | json }}</pre>
+            <p>Offer "{{ updated.customName }}" (#{{ updated.id }}) was saved successfully.</p>
           </generic-callout>
         }
 
-        @if (errorMessage(); as message) {
+        @if (errorDetail(); as message) {
           <generic-callout tone="red" title="Update failed">
             <p>{{ message }}</p>
             <generic-button variant="ghost" size="sm" (click)="retry()">Retry</generic-button>
           </generic-callout>
         }
 
-        <app-offer-form mode="edit" [initialValue]="offer()" (formSubmit)="onSubmit($event)" />
+        <app-offer-form
+          mode="edit"
+          [initialValue]="offer()"
+          [serverErrors]="fieldErrors()"
+          (formSubmit)="onSubmit($event)"
+        />
       }
     </section>
   `,
@@ -98,11 +102,6 @@ import {
         flex-wrap: wrap;
         gap: 1rem;
       }
-
-      .submitted-payload {
-        margin: 0.5rem 0 0;
-        overflow-x: auto;
-      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -111,49 +110,38 @@ export class EditOfferPageComponent {
   private readonly manageService = inject(CatalogManageService);
   private readonly router = inject(Router);
 
-  /** Route param `:offerId` bound via `withComponentInputBinding`. */
+  /** Route params bound via `withComponentInputBinding`. */
+  readonly courseId = input.required<string>();
   readonly offerId = input.required<string>();
 
-  readonly offer = signal<CourseCatalogManageOffer | undefined>(undefined);
-  readonly isLoading = signal(true);
-  readonly loadError = signal<string | undefined>(undefined);
+  readonly catalog = this.manageService.catalogResource(() => this.courseId());
+  readonly offer = computed<CourseCatalogManageOffer | undefined>(() =>
+    this.catalog
+      .value()
+      ?.map(mapOffer)
+      .find(o => o.id === Number(this.offerId())),
+  );
+
+  readonly loadError = computed(() => {
+    const error = this.catalog.error();
+    if (!error) return undefined;
+    if (error instanceof HttpErrorResponse) {
+      return mapApiError(error).detail ?? this.toFallbackMessage(error);
+    }
+    return error instanceof Error ? error.message : 'Failed to load the course catalog.';
+  });
 
   goBack(): void {
-    void this.router.navigate(['/marketplace']);
+    void this.router.navigate(['/marketplace/manage', this.courseId()]);
   }
+
   readonly isSubmitting = signal(false);
   readonly updatedOffer = signal<CourseCatalogManageOffer | undefined>(undefined);
-  readonly errorMessage = signal<string | undefined>(undefined);
+  readonly errorDetail = signal<string | undefined>(undefined);
+  readonly fieldErrors = signal<ApiFieldErrors>({});
 
   /** Last update payload, kept so the error callout can retry it. */
   private lastPayload: CatalogOfferUpdateRequest | undefined;
-
-  constructor() {
-    effect(() => {
-      // Reading the param inside the effect reloads when navigation changes it.
-      void this.offerId();
-      this.loadOffer();
-    });
-  }
-
-  loadOffer(): void {
-    const offerId = Number(this.offerId());
-    this.isLoading.set(true);
-    this.loadError.set(undefined);
-    this.offer.set(undefined);
-
-    this.manageService.getCatalog(DEFAULT_COURSE_ID).subscribe({
-      next: offers => {
-        const found = offers.find(offer => offer.id === offerId);
-        this.offer.set(found);
-        this.isLoading.set(false);
-      },
-      error: (error: HttpErrorResponse) => {
-        this.loadError.set(this.toErrorMessage(error));
-        this.isLoading.set(false);
-      },
-    });
-  }
 
   onSubmit(payload: CatalogOfferPublishRequest | CatalogOfferUpdateRequest): void {
     if (this.isSubmitting()) {
@@ -173,24 +161,24 @@ export class EditOfferPageComponent {
   private sendUpdate(payload: CatalogOfferUpdateRequest): void {
     this.isSubmitting.set(true);
     this.updatedOffer.set(undefined);
-    this.errorMessage.set(undefined);
+    this.errorDetail.set(undefined);
+    this.fieldErrors.set({});
 
-    this.manageService.update(DEFAULT_COURSE_ID, Number(this.offerId()), payload).subscribe({
+    this.manageService.update(this.courseId(), Number(this.offerId()), payload).subscribe({
       next: updated => {
         this.updatedOffer.set(updated);
         this.isSubmitting.set(false);
       },
       error: (error: HttpErrorResponse) => {
-        this.errorMessage.set(this.toErrorMessage(error));
+        const parsed = mapApiError(error);
+        this.errorDetail.set(parsed.detail ?? this.toFallbackMessage(error));
+        this.fieldErrors.set(parsed.fieldErrors);
         this.isSubmitting.set(false);
       },
     });
   }
 
-  private toErrorMessage(error: HttpErrorResponse): string {
-    if (error instanceof HttpErrorResponse) {
-      return `Request failed with status ${error.status}. ${error.statusText}`.trim();
-    }
-    return 'The request failed. Please try again.';
+  private toFallbackMessage(error: HttpErrorResponse): string {
+    return `Request failed with status ${error.status}. ${error.statusText}`.trim();
   }
 }

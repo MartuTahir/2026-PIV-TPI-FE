@@ -1,24 +1,26 @@
-import { HttpInterceptorFn, HttpResponse } from '@angular/common/http';
+import { HttpContextToken, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { map } from 'rxjs';
 import { camelToSnake, snakeToCamel, transformKeys } from '../utils/case-converter.util';
 
 /**
- * Requests whose URL starts with `/api/market` hit tpi-market, which is already
- * camelCase end-to-end (Jackson default). Converting its bodies would break
- * POST/PATCH (400 missing fields: `customName`, `coinPrice`, ... would arrive
- * as `custom_name`, `coin_price`, ...), so those calls bypass this interceptor.
+ * Per-request escape hatch for backends that are already camelCase end-to-end
+ * (e.g. tpi-market, whose Jackson default is camelCase). Set it on a request's
+ * `context` to skip this interceptor instead of hardcoding a URL prefix here:
+ *
+ * ```ts
+ * this.http.get(url, { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) });
+ * ```
  */
-const isMarketPath = (url: string): boolean => {
-  const pathname = new URL(url, 'http://local').pathname;
-  return pathname.startsWith('/api/market');
-};
+export const SKIP_CASE_CONVERSION = new HttpContextToken<boolean>(() => false);
 
 /**
  * Interceptor that converts request bodies to snake_case and response bodies to camelCase.
- * Applies to `/api/v1/*` services only; tpi-market calls under `/api/market` are skipped.
+ * Requests that set `SKIP_CASE_CONVERSION` in their `HttpContext` bypass the conversion,
+ * because converting a camelCase-native backend's payload would break it
+ * (e.g. `customName`/`coinPrice` arriving as `custom_name`/`coin_price`).
  */
 export const caseConverterInterceptor: HttpInterceptorFn = (req, next) => {
-  if (isMarketPath(req.url)) {
+  if (req.context.get(SKIP_CASE_CONVERSION)) {
     return next(req);
   }
 
