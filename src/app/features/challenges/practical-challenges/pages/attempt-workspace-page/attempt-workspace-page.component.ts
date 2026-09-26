@@ -1089,10 +1089,10 @@ export class AttemptWorkspacePageComponent {
 
   /**
    * Persists the entrega of the files the resolution space emitted after the
-   * student confirmed it in the modal, then asks the engine to evaluate the
-   * same snapshot. The submission endpoint only freezes the attempt, so both
-   * steps are reported separately: a failed evaluation never hides a delivery
-   * that was already persisted.
+   * student confirmed it in the modal. The submit endpoint commits, freezes and
+   * dispatches the evaluation of the same snapshot in one call, so no separate
+   * evaluation request is made here: the polling effect picks the result up
+   * once the reloaded attempt reads as submitted.
    * @param files final content of every file in the resolution space
    */
   onSubmit(files: WorkspaceFileDto[]): void {
@@ -1104,7 +1104,7 @@ export class AttemptWorkspacePageComponent {
         this.clearDraft();
         this.attempt.reload();
         this.files.reload();
-        this.triggerEvaluation(files);
+        this.submitting.set(false);
       },
       error: (error: unknown) => {
         this.submitting.set(false);

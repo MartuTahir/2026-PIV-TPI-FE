@@ -106,7 +106,7 @@ export interface WorkspaceSyncRequest {
 }
 
 /**
- * Result of a manual save or a submit, matching `WorkspaceSyncResponse`.
+ * Result of a manual save, matching `WorkspaceSyncResponse`.
  */
 export interface WorkspaceSyncResult {
   readonly commitSha: string;
@@ -231,6 +231,20 @@ export interface TutorMessageResponse {
 export interface TutorSessionResponse {
   readonly attemptId: string;
   readonly sessionId: string;
+}
+
+/**
+ * Result of a submission, matching `SubmitResponse`. Unlike a manual save, the
+ * submit response also carries the evaluation status the backend triggered and
+ * names the frozen instant `submissionDatetime`, leaving `timestamp` only to
+ * the save response.
+ */
+export interface SubmitResult {
+  readonly attemptId: string;
+  readonly status: EvaluationStatus;
+  readonly commitSha: string;
+  readonly branch: string;
+  readonly submissionDatetime: string;
 }
 
 /**

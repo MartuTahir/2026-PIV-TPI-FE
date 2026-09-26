@@ -480,17 +480,22 @@ describe('AttemptWorkspacePageComponent', () => {
   });
 
   describe('onSubmit', () => {
-    it('submits, evaluates the snapshot and reloads the attempt and the files on success', () => {
+    it('submits and reloads the attempt and the files on success', () => {
       serviceStub.submit.mockReturnValue(
-        of({ commitSha: 'sha-2', branch: 'intento-1', timestamp: '2026-01-01T00:00:00Z' }),
+        of({
+          attemptId: 'intento-1',
+          status: 'COMPLETED',
+          commitSha: 'sha-2',
+          branch: 'intento-1',
+          submissionDatetime: '2026-01-01T00:00:00Z',
+        }),
       );
-      serviceStub.evaluate.mockReturnValue(of(undefined));
       const component = fixture.componentInstance;
 
       component.onSubmit([{ path: 'a.java', content: 'x' }]);
 
       expect(serviceStub.submit).toHaveBeenCalledWith([{ path: 'a.java', content: 'x' }]);
-      expect(serviceStub.evaluate).toHaveBeenCalledWith([{ path: 'a.java', content: 'x' }]);
+      expect(serviceStub.evaluate).not.toHaveBeenCalled();
       expect(component.submitting()).toBe(false);
       expect(component.submitError()).toBeUndefined();
       expect(component.evaluationError()).toBeUndefined();
@@ -520,21 +525,6 @@ describe('AttemptWorkspacePageComponent', () => {
 
       expect(component.submitError()).toContain('No se pudo entregar');
       expect(serviceStub.evaluate).not.toHaveBeenCalled();
-    });
-
-    it('reports an evaluation failure without hiding the delivery already recorded', () => {
-      serviceStub.submit.mockReturnValue(
-        of({ commitSha: 'sha-2', branch: 'intento-1', timestamp: '2026-01-01T00:00:00Z' }),
-      );
-      serviceStub.evaluate.mockReturnValue(throwError(() => new Error('engine down')));
-      const component = fixture.componentInstance;
-
-      component.onSubmit([]);
-
-      expect(component.submitting()).toBe(false);
-      expect(component.submitError()).toBeUndefined();
-      expect(component.evaluationError()).toContain('no se pudo iniciar la evaluación');
-      expect(serviceStub.attempt.reload).toHaveBeenCalled();
     });
 
     it('re-triggers the evaluation on retryEvaluation', () => {

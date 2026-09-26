@@ -10,6 +10,7 @@ import {
   AttemptOpenContext,
   EvaluationResult,
   PracticalChallengeDetail,
+  SubmitResult,
   TutorMessageRequest,
   TutorMessageResponse,
   TutorSessionResponse,
@@ -58,12 +59,13 @@ export const workspaceSyncEndpoint = (intentoId: string): string =>
   `${attemptEndpoint(intentoId)}/workspace/sync`;
 
 /**
- * Builds the endpoint that commits and freezes the delivered attempt.
+ * Builds the endpoint that commits, freezes and dispatches the delivered
+ * attempt for evaluation.
  * @param intentoId attempt identifier
- * @returns the workspace submit endpoint
+ * @returns the attempt submit endpoint
  */
 export const workspaceSubmitEndpoint = (intentoId: string): string =>
-  `${attemptEndpoint(intentoId)}/workspace/submit`;
+  `${attemptEndpoint(intentoId)}/submit`;
 
 /**
  * Builds the endpoint that retrieves the correction of a submitted attempt. It
@@ -237,23 +239,24 @@ export class PracticalChallengesService {
    * @returns the resulting commit
    */
   sync(files: readonly WorkspaceFileDto[]): Observable<WorkspaceSyncResult> {
-    return this.write(workspaceSyncEndpoint, files);
+    return this.write<WorkspaceSyncResult>(workspaceSyncEndpoint, files);
   }
 
   /**
-   * Commits and freezes the delivered attempt. A second submit is rejected
-   * by the backend with a 409.
+   * Commits the delivered attempt, freezes it and dispatches it for evaluation
+   * in a single call. A second submit is rejected by the backend with a 409.
    * @param files final content of every file in the resolution space
-   * @returns the resulting commit
+   * @returns the resulting commit and the evaluation it triggered
    */
-  submit(files: readonly WorkspaceFileDto[]): Observable<WorkspaceSyncResult> {
-    return this.write(workspaceSubmitEndpoint, files);
+  submit(files: readonly WorkspaceFileDto[]): Observable<SubmitResult> {
+    return this.write<SubmitResult>(workspaceSubmitEndpoint, files);
   }
 
   /**
-   * Triggers the engine evaluation of the delivered snapshot, after the
-   * submission has frozen the attempt. The correction is later polled through
-   * the result resource.
+   * Triggers the engine evaluation of the delivered snapshot again. The submit
+   * endpoint already dispatches the first evaluation, so this is only for the
+   * manual retry after a failed or exhausted evaluation. The correction is
+   * polled through the result resource.
    * @param files final content of every file in the resolution space
    * @returns an observable that completes once the engine accepted the job
    */
@@ -336,16 +339,16 @@ export class PracticalChallengesService {
     return this.initTutorSession();
   }
 
-  private write(
+  private write<T>(
     endpointFor: (intentoId: string) => string,
     files: readonly WorkspaceFileDto[],
-  ): Observable<WorkspaceSyncResult> {
+  ): Observable<T> {
     const intentoId = this.attemptId();
     if (!intentoId) {
       return throwError(() => new Error('No attempt selected: call select() first'));
     }
     const request: WorkspaceSyncRequest = { files };
-    return this.writeJson<WorkspaceSyncResult>(endpointFor(intentoId), request);
+    return this.writeJson<T>(endpointFor(intentoId), request);
   }
 
   // TEMPORARY WORKAROUND — see 2026-P4-FE/2026-PIV-TPI-FE#18. The shared

@@ -213,7 +213,7 @@ describe('PracticalChallengesService', () => {
         '/practical-challenge/attempts/intento-1/workspace/sync',
       );
       expect(workspaceSubmitEndpoint('intento-1')).toBe(
-        '/practical-challenge/attempts/intento-1/workspace/submit',
+        '/practical-challenge/attempts/intento-1/submit',
       );
       expect(tutorMessagesEndpoint('intento-1')).toBe(
         '/practical-challenge/attempts/intento-1/tutor/messages',
@@ -258,23 +258,28 @@ describe('PracticalChallengesService', () => {
       });
     });
 
-    it('posts to the submit endpoint', async () => {
+    it('posts to the submit endpoint and resolves the evaluation status', async () => {
       const service = TestBed.inject(PracticalChallengesService);
       service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
       fetchSpy.mockResolvedValue({
         ok: true,
         json: (): Promise<unknown> =>
           Promise.resolve({
+            attemptId: 'intento-1',
+            status: 'COMPLETED',
             commitSha: 'sha-2',
             branch: 'intento-1',
-            timestamp: '2026-01-01T00:00:00Z',
+            submissionDatetime: '2026-01-01T00:00:00Z',
           }),
       });
 
-      await firstValueFrom(service.submit([]));
+      const result = await firstValueFrom(service.submit([]));
 
+      expect(result.commitSha).toBe('sha-2');
+      expect(result.status).toBe('COMPLETED');
+      expect(result.submissionDatetime).toBe('2026-01-01T00:00:00Z');
       const [url] = fetchSpy.mock.calls[0] as [string, RequestInit];
-      expect(url).toBe('/api/practical-challenge/attempts/intento-1/workspace/submit');
+      expect(url).toBe('/api/practical-challenge/attempts/intento-1/submit');
     });
 
     it('posts the delivered snapshot to the engine evaluation endpoint', async () => {
