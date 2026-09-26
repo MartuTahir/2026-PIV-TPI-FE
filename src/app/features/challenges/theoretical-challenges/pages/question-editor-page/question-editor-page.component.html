@@ -204,6 +204,10 @@
               </button>
             </div>
 
+            @if (getFieldError('payload')) {
+              <div class="field-error-banner">{{ getFieldError('payload') }}</div>
+            }
+
             @if (getFieldError('criterion.correctValue') || getFieldError('criterion')) {
               <div class="field-error-banner">
                 {{ getFieldError('criterion.correctValue') || getFieldError('criterion') }}
@@ -220,6 +224,10 @@
               Ingrese los conceptos en la columna izquierda y las opciones o definiciones en la
               columna derecha.
             </p>
+
+            @if (getFieldError('payload')) {
+              <div class="field-error-banner">{{ getFieldError('payload') }}</div>
+            }
 
             <div class="matching-columns-grid">
               <!-- Left Column -->
