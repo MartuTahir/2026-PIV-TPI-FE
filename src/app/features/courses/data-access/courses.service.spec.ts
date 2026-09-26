@@ -150,4 +150,16 @@ describe('CoursesService', () => {
 
     expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
   });
+
+  it('queries cohort detail by ID', () => {
+    service.getCohortById('cohort-99').subscribe();
+
+    expect(httpService.getEndpoint).toBe('/course/course-cohorts/cohort-99');
+  });
+
+  it('queries membership by cohort ID', () => {
+    service.getMembership('cohort-99').subscribe();
+
+    expect(httpService.getEndpoint).toBe('/course/course-cohorts/cohort-99/membership');
+  });
 });

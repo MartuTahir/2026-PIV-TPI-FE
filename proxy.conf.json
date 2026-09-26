@@ -24,8 +24,8 @@
     "logLevel": "debug"
   },
   "/api/course": {
-    "_tema": "Tema 02 - Integración local temporal con Course Base",
-    "target": "http://localhost:8080",
+    "_tema": "Tema 02 - Integración local temporal con Course Base (apuntado a mock-server :8001)",
+    "target": "http://localhost:8001",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug",
