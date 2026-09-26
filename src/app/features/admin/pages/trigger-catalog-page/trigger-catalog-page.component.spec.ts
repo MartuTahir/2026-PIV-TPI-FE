@@ -1,0 +1,138 @@
+import { HttpResourceRef } from '@angular/common/http';
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { NotificationTrigger } from '../../data-access/notification-trigger.models';
+import { NotificationTriggerService } from '../../data-access/notification-trigger.service';
+import { TriggerCatalogPageComponent } from './trigger-catalog-page.component';
+
+class NotificationTriggerServiceStub {
+  readonly triggersSignal = signal<NotificationTrigger[] | undefined>([
+    {
+      triggerId: 'CURSO_NUEVO',
+      triggerName: 'Nuevo Curso Creado',
+      templateId: 'TPL_CURSO_V2',
+      status: 'ACTIVO',
+      channel: 'IN_APP',
+      systemRequired: false,
+    },
+    {
+      triggerId: 'RANKING_P10_ALERTA',
+      triggerName: 'Alerta Alumno P10',
+      templateId: 'TPL_P10',
+      status: 'INACTIVO',
+      channel: 'IN_APP',
+      systemRequired: true,
+    },
+  ]);
+
+  readonly isLoadingSignal = signal(false);
+  readonly errorSignal = signal<unknown>(undefined);
+  reloadCalled = false;
+
+  readonly triggersResource = {
+    value: this.triggersSignal,
+    isLoading: this.isLoadingSignal,
+    error: this.errorSignal,
+    status: signal('resolved'),
+    reload: () => {
+      this.reloadCalled = true;
+      return true;
+    },
+    destroy: () => {},
+    set: () => {},
+    update: () => {},
+  } as unknown as HttpResourceRef<NotificationTrigger[] | undefined>;
+
+  reload(): void {
+    this.reloadCalled = true;
+  }
+}
+
+describe('TriggerCatalogPageComponent', () => {
+  let component: TriggerCatalogPageComponent;
+  let fixture: ComponentFixture<TriggerCatalogPageComponent>;
+  let compiled: HTMLElement;
+  let serviceStub: NotificationTriggerServiceStub;
+
+  beforeEach(async () => {
+    serviceStub = new NotificationTriggerServiceStub();
+
+    await TestBed.configureTestingModule({
+      imports: [TriggerCatalogPageComponent],
+      providers: [
+        { provide: NotificationTriggerService, useValue: serviceStub },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(TriggerCatalogPageComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    compiled = fixture.nativeElement as HTMLElement;
+  });
+
+  it('renders trigger items when catalog is loaded', () => {
+    const rows = compiled.querySelectorAll('.table-row');
+    expect(rows.length).toBe(2);
+
+    const firstRowText = rows[0]?.textContent ?? '';
+    expect(firstRowText).toContain('Nuevo Curso Creado');
+    expect(firstRowText).toContain('CURSO_NUEVO');
+    expect(firstRowText).toContain('TPL_CURSO_V2');
+    expect(firstRowText).toContain('ACTIVO');
+    expect(firstRowText).toContain('Configurable');
+
+    const secondRowText = rows[1]?.textContent ?? '';
+    expect(secondRowText).toContain('RANKING_P10_ALERTA');
+    expect(secondRowText).toContain('INACTIVO');
+    expect(secondRowText).toContain('Protegido');
+  });
+
+  it('renders loading spinner when resource is loading', () => {
+    serviceStub.isLoadingSignal.set(true);
+    fixture.detectChanges();
+
+    const spinner = compiled.querySelector('.loading-state');
+    expect(spinner).not.toBeNull();
+  });
+
+  it('renders error callout and calls reload() on retry', () => {
+    serviceStub.errorSignal.set(new Error('Network error'));
+    fixture.detectChanges();
+
+    const errorCallout = compiled.querySelector('.error-state');
+    expect(errorCallout).not.toBeNull();
+
+    component.onRetry();
+    expect(serviceStub.reloadCalled).toBe(true);
+  });
+
+  it('renders empty state when catalog has no items', () => {
+    serviceStub.triggersSignal.set([]);
+    fixture.detectChanges();
+
+    const emptyState = compiled.querySelector('.empty-state');
+    expect(emptyState).not.toBeNull();
+    expect(compiled.textContent).toContain('No hay disparadores configurados');
+  });
+
+  it('sets activeModal to create when onCreateTrigger is called', () => {
+    component.onCreateTrigger();
+    expect(component.activeModal()).toBe('create');
+  });
+
+  it('sets activeModal to edit and records triggerId when onEditTrigger is called', () => {
+    component.onEditTrigger('CURSO_NUEVO');
+    expect(component.activeModal()).toBe('edit');
+    expect(component.selectedTriggerId()).toBe('CURSO_NUEVO');
+  });
+
+  it('closes modal and reloads trigger catalog on onCloseModal', () => {
+    component.onEditTrigger('CURSO_NUEVO');
+    component.onCloseModal();
+
+    expect(component.activeModal()).toBeNull();
+    expect(component.selectedTriggerId()).toBeNull();
+    expect(serviceStub.reloadCalled).toBe(true);
+  });
+});
