@@ -15,7 +15,7 @@ describe('CohortProfessorHeaderComponent', () => {
     startDate: '2026-03-15',
     endDate: '2026-07-20',
     invitationCode: 'ALGO-2026',
-    professorRole: 'WRITE',
+    professorRole: 'PROFESOR',
   };
 
   beforeEach(async () => {

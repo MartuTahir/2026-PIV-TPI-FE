@@ -109,7 +109,7 @@ describe('CoursesService', () => {
       status: 'ACTIVE',
       startDate: '2026-03-01',
       endDate: '2026-07-01',
-      professorRole: 'PROFESSOR',
+      professorRole: 'PROFESOR',
     };
     httpService.getResponses.set('/course/course-cohorts/cohort-99', of(mockDetail));
 
@@ -133,7 +133,7 @@ describe('CoursesService', () => {
           status: 'ACTIVE',
           startDate: '2026-08-01',
           endDate: '2026-11-30',
-          professorRole: 'PROFESSOR',
+          professorRole: 'PROFESOR',
           invitationCode: 'SO-2026',
         },
       ],
@@ -149,13 +149,13 @@ describe('CoursesService', () => {
 
     expect(result?.id).toBe('cohort-fallback');
     expect(result?.courseBaseName).toBe('Sistemas Operativos');
-    expect(result?.professorRole).toBe('PROFESSOR');
+    expect(result?.professorRole).toBe('PROFESOR');
   });
 
   it('queries membership directly by cohort ID when available', () => {
     const mockMembership: CohortMembershipResponse = {
       courseCohortId: 'cohort-99',
-      role: 'PROFESSOR',
+      role: 'PROFESOR',
       canRead: true,
       canWrite: true,
     };
@@ -180,7 +180,7 @@ describe('CoursesService', () => {
       status: 'ACTIVE',
       startDate: '2026-03-01',
       endDate: '2026-07-01',
-      professorRole: 'PROFESSOR_READ_ONLY',
+      professorRole: 'PROFESOR_LECTURA',
     };
     httpService.getResponses.set('/course/course-cohorts/cohort-derivation', of(mockDetail));
 

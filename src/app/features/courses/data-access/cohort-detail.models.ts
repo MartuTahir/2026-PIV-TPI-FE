@@ -22,14 +22,7 @@ export interface CourseCohortDetail {
 /**
  * Valid roles returned by the backend membership endpoint.
  */
-export type CohortMembershipRole =
-  | 'STUDENT'
-  | 'GESTOR'
-  | 'PROFESOR'
-  | 'PROFESOR_LECTURA'
-  | 'PROFESSOR'
-  | 'PROFESSOR_READ_ONLY'
-  | 'MANAGER';
+export type CohortMembershipRole = 'STUDENT' | 'GESTOR' | 'PROFESOR' | 'PROFESOR_LECTURA';
 
 /**
  * Membership resolution response from GET /course-cohorts/{id}/membership.

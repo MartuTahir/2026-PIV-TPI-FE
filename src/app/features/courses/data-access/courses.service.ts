@@ -108,14 +108,11 @@ export class CoursesService {
           return this.getCohortById(id).pipe(
             map(cohort => {
               const role = cohort.professorRole ?? 'PROFESOR';
-              const isReadOnly =
-                role === 'PROFESSOR_READ_ONLY' ||
-                role === 'PROFESOR_LECTURA' ||
-                role === 'READ_ONLY';
-              const isManager = role === 'MANAGER' || role === 'GESTOR';
+              const isReadOnly = role === 'PROFESOR_LECTURA';
+              const isGestor = role === 'GESTOR';
               return {
                 courseCohortId: id,
-                role: isManager ? 'GESTOR' : isReadOnly ? 'PROFESOR_LECTURA' : 'PROFESOR',
+                role: isGestor ? 'GESTOR' : isReadOnly ? 'PROFESOR_LECTURA' : 'PROFESOR',
                 canRead: true,
                 canWrite: !isReadOnly,
               } satisfies CohortMembershipResponse;

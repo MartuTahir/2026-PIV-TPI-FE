@@ -29,7 +29,7 @@ describe('CohortContextFacade', () => {
     startDate: '2026-03-01',
     endDate: '2026-07-15',
     invitationCode: 'INV-100',
-    professorRole: 'WRITE',
+    professorRole: 'PROFESOR',
   };
 
   beforeEach(() => {
@@ -103,7 +103,7 @@ describe('CohortContextFacade', () => {
 
     facade.setMembership({
       courseCohortId: 'cohort-100',
-      role: 'PROFESSOR_READ_ONLY',
+      role: 'PROFESOR_LECTURA',
       canRead: true,
       canWrite: false,
     });
@@ -113,7 +113,7 @@ describe('CohortContextFacade', () => {
 
     facade.setMembership({
       courseCohortId: 'cohort-100',
-      role: 'PROFESSOR',
+      role: 'PROFESOR',
       canRead: true,
       canWrite: true,
     });
