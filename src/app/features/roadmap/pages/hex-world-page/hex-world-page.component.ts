@@ -633,8 +633,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly wrongMsg = signal('');
   readonly toast = signal<string | null>(null);
   readonly atCastle = signal(false);
-  readonly visitedIds = signal<string[]>([]);
-  readonly passedIds = signal<string[]>([]);
+  // What this browser marked (VisitService). Kept so the island still plays offline, but the
+  // backend's completed nodes (RoadmapStore.completedNodeIds) are merged in below: a content read
+  // or a challenge the Motor approved on another device also shows up here.
+  private readonly localVisited = signal<string[]>([]);
+  private readonly localPassed = signal<string[]>([]);
+  // Chest and tower ids of this island's layout, so a completed node is counted only where it is.
+  private readonly layoutIds = signal({ chests: new Set<string>(), towers: new Set<string>() });
+  readonly visitedIds = computed(() =>
+    this.mergeWithCompleted(this.localVisited(), this.layoutIds().chests),
+  );
+  readonly passedIds = computed(() =>
+    this.mergeWithCompleted(this.localPassed(), this.layoutIds().towers),
+  );
   /** Class of the character created in the city (informative badge, no selector). */
   readonly avatarName = signal('');
   /** Camera view: free (orbital), third (behind) or first (eyes). */
@@ -672,6 +683,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     });
     effect(() => {
       this.world3d.setEffectsEnabled(this.theme.effects());
+    });
+    // The backend progress arrives after the world is drawn (and changes after each read): open
+    // the fog segments and towers it unlocks without reloading the island.
+    effect(() => {
+      this.visitedIds();
+      this.passedIds();
+      if (this.loading()) return;
+      this.world3d.refreshVisibility();
+      this.checkNewClearSegment();
     });
 
     // Listen to real-time events (removal or edition of the section)
@@ -712,8 +732,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.title.set(u.title);
     this.layout = genSectionWorld(u, id);
     this.biome.set(this.layout.biome ?? 'meadow');
-    this.visitedIds.set(this.visits.list(id));
-    this.passedIds.set(this.visits.passed(id));
+    this.layoutIds.set({
+      chests: new Set(this.layout.attachments.map(a => a.attachmentId)),
+      towers: new Set(this.layout.modules.map(m => m.moduleId)),
+    });
+    this.localVisited.set(this.visits.list(id));
+    this.localPassed.set(this.visits.passed(id));
 
     // Character created in the city (modular config); without config, legacy Knight.
     let avatarSpec: Avatar | AvatarBuild = 'Knight';
@@ -879,7 +903,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   finishReading(): void {
     const m = this.reading();
     if (m && !this.visitedIds().includes(m.attachmentId)) {
-      this.visitedIds.set(this.visits.mark(this.aid(), m.attachmentId));
+      this.localVisited.set(this.visits.mark(this.aid(), m.attachmentId));
+      // Chests keep the node id (worldSectionOf), so this registers the reading in the backend
+      // (HU-06); the refetched progress then keeps it on any device.
+      this.store.markContentRead(m.attachmentId);
       this.audio.playUnlock();
       if (!this.towerPassed(m.moduleId) && this.canChallenge(m.moduleId)) {
         this.showToast('⚔️ ¡Torre desbloqueada!');
@@ -914,7 +941,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.showToast('✅ ¡Correcto! (práctica)');
         return;
       }
-      this.passedIds.set(this.visits.pass(this.aid(), t.moduleId));
+      // ⚠️ The tower quiz is a local mock: approving a challenge for real is the Motor's result
+      // (HU-03, over Kafka), which reaches this island through the backend progress.
+      this.localPassed.set(this.visits.pass(this.aid(), t.moduleId));
       this.challenge.set(null);
       this.audio.playUnlock();
       this.showToast('✅ ¡Torre superada!');
@@ -972,6 +1001,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.title.set(u.name);
       this.showToast(`📝 Unidad actualizada: ${u.name}`);
     }
+  }
+
+  /** Local marks plus the backend's completed nodes that belong to `ids`, without repeats. */
+  private mergeWithCompleted(local: string[], ids: ReadonlySet<string>): string[] {
+    const fromBackend = [...this.store.completedNodeIds()].filter(id => ids.has(id));
+    return [...new Set([...local, ...fromBackend])];
   }
 
   /**
