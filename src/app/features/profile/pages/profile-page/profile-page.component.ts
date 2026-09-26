@@ -71,9 +71,9 @@ export class ProfilePageComponent {
     this.reload();
   }
 
-  protected readonly roleLabel = (r: string) => ROLE_LABEL[r] ?? r;
-  protected readonly statusLabel = (s: string) => STATUS_LABEL[s] ?? s;
-  protected readonly statusIsActive = (s: string) => s === 'ACTIVE';
+  protected readonly roleLabel = (r: string): string => ROLE_LABEL[r] ?? r;
+  protected readonly statusLabel = (s: string): string => STATUS_LABEL[s] ?? s;
+  protected readonly statusIsActive = (s: string): boolean => s === 'ACTIVE';
 
   private reload(): void {
     this.profileService
