@@ -18,8 +18,8 @@ export const COURSES_ROUTES: Routes = [
   {
     path: ':courseId/roster',
     loadComponent: () =>
-      import('./pages/course-list-page/course-list-page.component').then(
-        m => m.CourseListPageComponent,
+      import('./pages/cohort-roster-page/cohort-roster-page.component').then(
+        m => m.CohortRosterPageComponent,
       ),
   },
 ];

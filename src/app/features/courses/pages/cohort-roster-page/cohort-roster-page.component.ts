@@ -1,0 +1,342 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { Router } from '@angular/router';
+import { finalize } from 'rxjs';
+
+import {
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericInput,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
+
+import { BLOB_SAVER } from '../../data-access/blob-saver';
+import { CoursesService } from '../../data-access/courses.service';
+import { RosterFacade } from '../../data-access/roster.facade';
+import { RosterTableComponent } from '../../ui/roster-table/roster-table.component';
+
+/**
+ * Container page to consult the official roster of a cohort.
+ * Orchestrates the real-time search, pagination and async UI states
+ * (loading / error / empty) through the RosterFacade, delegating the table
+ * rendering to the presentational RosterTableComponent.
+ */
+@Component({
+  selector: 'app-cohort-roster-page',
+  standalone: true,
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericEmptyState,
+    GenericInput,
+    GenericSpinner,
+    RosterTableComponent,
+  ],
+  template: `
+    <section class="roster-page">
+      <header class="page-header">
+        <div class="page-titles">
+          <h1>Padrón de la cohorte</h1>
+          <p class="page-subtitle">
+            Consultá los alumnos registrados en el padrón oficial de la cohorte.
+          </p>
+        </div>
+        <generic-button variant="ghost" size="sm" (click)="goBack()">
+          Volver al detalle
+        </generic-button>
+      </header>
+
+      <div class="search-bar">
+        <generic-input
+          label="Buscar alumno"
+          placeholder="Buscar por legajo o email institucional"
+          [value]="searchTerm()"
+          (valueChange)="onSearchChange($event)"
+        />
+        <p class="search-hint">
+          La búsqueda se aplica en tiempo real sobre el legajo y el email institucional.
+        </p>
+      </div>
+
+      <main class="roster-section" aria-live="polite">
+        @if (isLoading()) {
+          <div class="state-container" aria-label="Cargando padrón" aria-busy="true">
+            <generic-spinner label="Cargando el padrón de la cohorte..." />
+          </div>
+        } @else if (error()) {
+          <generic-callout tone="red" title="Error al cargar el padrón">
+            <p>
+              No se pudieron obtener los alumnos del padrón. Verificá que el backend esté activo.
+            </p>
+            <div class="retry-action">
+              <generic-button variant="ghost" size="sm" (click)="reloadRoster()">
+                Reintentar
+              </generic-button>
+            </div>
+          </generic-callout>
+        } @else if (isEmpty()) {
+          <generic-empty-state
+            [title]="hasActiveSearch() ? 'Sin resultados para la búsqueda' : 'Padrón sin alumnos'"
+            [description]="emptyStateDescription()"
+          />
+        } @else {
+          <div class="roster-toolbar">
+            <p class="table-summary">{{ totalElements() }} alumnos en el padrón</p>
+            <generic-button
+              type="button"
+              variant="cyan"
+              size="sm"
+              aria-label="Exportar el padrón completo a CSV"
+              [disabled]="isExporting()"
+              (click)="exportRoster()"
+            >
+              {{ isExporting() ? 'Exportando...' : 'Exportar CSV' }}
+            </generic-button>
+          </div>
+
+          @if (exportError()) {
+            <generic-callout tone="red" title="No se pudo exportar el padrón">
+              <p>{{ exportError() }}</p>
+            </generic-callout>
+          }
+
+          <app-roster-table [students]="students()" />
+
+          @if (totalPages() > 1) {
+            <nav class="pagination-bar" aria-label="Paginación del padrón">
+              <span class="pagination-info">
+                Página {{ page() + 1 }} de {{ totalPages() }} ({{ totalElements() }}
+                alumnos)
+              </span>
+              <div class="pagination-buttons">
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="page() === 0"
+                  aria-label="Página anterior"
+                  (click)="prevPage()"
+                >
+                  Anterior
+                </generic-button>
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="page() >= totalPages() - 1"
+                  aria-label="Página siguiente"
+                  (click)="nextPage()"
+                >
+                  Siguiente
+                </generic-button>
+              </div>
+            </nav>
+          }
+        }
+      </main>
+    </section>
+  `,
+  styles: `
+    :host {
+      display: block;
+      padding: 1.5rem;
+      background-color: var(--bg-app);
+      min-height: 100vh;
+      color: var(--text-primary);
+    }
+
+    .roster-page {
+      display: grid;
+      gap: 1.5rem;
+      max-width: 64rem;
+      margin: 0 auto;
+    }
+
+    .page-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1.5rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid var(--border-subtle, #c4b396);
+    }
+
+    .page-titles {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    h1,
+    .page-subtitle,
+    generic-callout p,
+    .search-hint {
+      margin: 0;
+    }
+
+    h1 {
+      color: var(--text-primary, #16130f);
+      font-family: var(--font-retro);
+      font-size: clamp(1.5rem, 3.5vw, 2.25rem);
+      letter-spacing: -0.02em;
+    }
+
+    .page-subtitle {
+      color: var(--text-muted, #3a342c);
+      font-family: var(--font-arcade), sans-serif;
+      font-size: 0.95rem;
+    }
+
+    .search-bar {
+      display: grid;
+      gap: 0.35rem;
+      max-width: 26rem;
+    }
+
+    .search-hint {
+      font-size: 0.8125rem;
+      color: var(--text-muted, #3a342c);
+    }
+
+    .roster-section {
+      min-height: 16rem;
+    }
+
+    .state-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 4rem 1rem;
+    }
+
+    .roster-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .table-summary {
+      margin: 0;
+      font-size: 0.875rem;
+      color: var(--text-muted, #3a342c);
+    }
+
+    .retry-action {
+      margin-top: 0.75rem;
+    }
+
+    .pagination-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 1.5rem;
+      margin-top: 1.5rem;
+      border-top: 1px solid var(--border-subtle, #c4b396);
+      font-size: 0.875rem;
+      color: var(--text-muted, #3a342c);
+    }
+
+    .pagination-buttons {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    @media (max-width: 40rem) {
+      .page-header {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .pagination-bar {
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+    }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CohortRosterPageComponent {
+  private readonly facade = inject(RosterFacade);
+  private readonly coursesService = inject(CoursesService);
+  private readonly persistBlob = inject(BLOB_SAVER);
+  private readonly router = inject(Router);
+
+  /** Identifier of the cohort taken from the route parameter. */
+  readonly courseId = input<string>();
+
+  /** True while the CSV export request is in flight. */
+  readonly isExporting = signal(false);
+
+  /** Error message shown when the CSV export fails. */
+  readonly exportError = signal('');
+
+  constructor() {
+    effect(() => this.facade.setCohortId(this.courseId() ?? ''));
+  }
+
+  readonly students = this.facade.students;
+  readonly searchTerm = this.facade.searchTerm;
+  readonly page = this.facade.page;
+  readonly totalPages = this.facade.totalPages;
+  readonly totalElements = this.facade.totalElements;
+  readonly isLoading = this.facade.isLoading;
+  readonly error = this.facade.error;
+  readonly isEmpty = this.facade.isEmpty;
+  readonly hasActiveSearch = this.facade.hasActiveSearch;
+
+  readonly emptyStateDescription = computed(() =>
+    this.facade.hasActiveSearch()
+      ? 'Probá ajustar la búsqueda o verificá que haya alumnos cargados para ese criterio.'
+      : 'Todavía no se registraron alumnos en el padrón de esta cohorte.',
+  );
+
+  onSearchChange(term: string): void {
+    this.facade.setSearch(term);
+  }
+
+  nextPage(): void {
+    this.facade.nextPage();
+  }
+
+  prevPage(): void {
+    this.facade.prevPage();
+  }
+
+  reloadRoster(): void {
+    this.facade.reload();
+  }
+
+  /** Downloads the full official roster as a CSV file. */
+  exportRoster(): void {
+    const cohortId = this.facade.cohortId();
+    if (!cohortId || this.isExporting()) {
+      return;
+    }
+    this.isExporting.set(true);
+    this.exportError.set('');
+
+    this.coursesService
+      .exportCohortRosterCsv(cohortId)
+      .pipe(finalize(() => this.isExporting.set(false)))
+      .subscribe({
+        next: blob => {
+          this.persistBlob(blob, `padron-${cohortId}.csv`);
+        },
+        error: () => {
+          this.exportError.set('No se pudo generar el CSV del padrón. Intentalo nuevamente.');
+        },
+      });
+  }
+
+  goBack(): void {
+    void this.router.navigate(['/courses', this.facade.cohortId()]);
+  }
+}

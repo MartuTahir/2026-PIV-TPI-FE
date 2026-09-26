@@ -87,6 +87,17 @@ export class HttpGenericService {
   }
 
   /**
+   * GET returning the raw response body as a Blob.
+   * Used for binary downloads (CSV template, roster exports, attachments).
+   */
+  getBlob(endpoint: string, options?: RequestOptions): Observable<Blob> {
+    return this.http.get(this.resolveUrl(endpoint), {
+      ...(options ?? {}),
+      responseType: 'blob' as const,
+    });
+  }
+
+  /**
    * Standard POST request for mutations / commands.
    */
   post<T, B = unknown>(endpoint: string, body: B, options?: RequestOptions): Observable<T> {

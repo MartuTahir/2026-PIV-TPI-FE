@@ -1,175 +1,176 @@
-import { firstValueFrom, lastValueFrom } from 'rxjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { Observable, of, throwError } from 'rxjs';
 
-import { CSV_IMPORT_ENDPOINT, CSV_TEMPLATE_ENDPOINT } from './csv-import.models';
+import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
+import { CSV_IMPORT_ENDPOINT, CSV_TEMPLATE_ENDPOINT, CsvImportResult } from './csv-import.models';
 import { CsvImportService } from './csv-import.service';
 
-function jsonResponse(body: unknown, status = 200, statusText = 'OK'): Response {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    statusText,
-    json: () => Promise.resolve(body),
-    blob: () => Promise.resolve(new Blob([])),
-  } as Response;
-}
+class HttpGenericServiceStub {
+  getEndpoint = '';
+  getOptions: RequestOptions | undefined;
+  getResponse: Observable<unknown> = of(new Blob(['nombre,email\n'], { type: 'text/csv' }));
+  postEndpoint = '';
+  postBody: unknown;
+  postOptions: RequestOptions | undefined;
+  postResponse: Observable<unknown> = of({});
 
-function brokenBodyResponse(status: number, statusText: string): Response {
-  return {
-    ok: false,
-    status,
-    statusText,
-    json: () => Promise.reject(new Error('non-json body')),
-    blob: () => Promise.resolve(new Blob([])),
-  } as Response;
-}
+  get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
+    this.getEndpoint = endpoint;
+    this.getOptions = options;
+    return this.getResponse as Observable<T>;
+  }
 
-function noContentResponse(): Response {
-  return {
-    ok: true,
-    status: 204,
-    statusText: 'No Content',
-    json: () => Promise.reject(new Error('must not be called')),
-    blob: () => Promise.resolve(new Blob([])),
-  } as Response;
+  getBlob(endpoint: string, options?: RequestOptions): Observable<Blob> {
+    this.getEndpoint = endpoint;
+    this.getOptions = options;
+    return this.getResponse as Observable<Blob>;
+  }
+
+  post<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
+    this.postEndpoint = endpoint;
+    this.postBody = body;
+    this.postOptions = options;
+    return this.postResponse as Observable<T>;
+  }
 }
 
 describe('CsvImportService', () => {
   let service: CsvImportService;
+  let httpService: HttpGenericServiceStub;
 
   beforeEach(() => {
-    service = new CsvImportService();
-  });
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
+    httpService = new HttpGenericServiceStub();
+    TestBed.configureTestingModule({
+      providers: [{ provide: HttpGenericService, useValue: httpService }],
+    });
+    service = TestBed.inject(CsvImportService);
   });
 
   describe('downloadTemplate', () => {
-    it('downloads the roster template as a Blob through the api base URL', async () => {
-      const blob = new Blob(['nombre,email\n'], { type: 'text/csv' });
-      const fetchMock = vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        statusText: 'OK',
-        blob: () => Promise.resolve(blob),
-      });
-      vi.stubGlobal('fetch', fetchMock);
+    it('downloads the roster template as a Blob through the generic HTTP service', () => {
+      let result: Blob | undefined;
+      service.downloadTemplate().subscribe(blob => (result = blob));
 
-      const result: Blob = await lastValueFrom(service.downloadTemplate());
+      expect(httpService.getEndpoint).toBe(CSV_TEMPLATE_ENDPOINT);
+      expect(httpService.getOptions).toBeUndefined();
+      expect(result).toBeInstanceOf(Blob);
+    });
 
-      expect(result).toBe(blob);
-      expect(fetchMock).toHaveBeenCalledWith('/api' + CSV_TEMPLATE_ENDPOINT, {
-        credentials: 'same-origin',
+    it('surfaces the backend error with its message', () => {
+      httpService.getResponse = throwError(
+        () =>
+          new HttpErrorResponse({
+            error: { message: 'Template not found' },
+            status: 404,
+            statusText: 'Not Found',
+          }),
+      );
+
+      service.downloadTemplate().subscribe({
+        error: (error: Error) => expect(error.message).toBe('Template not found'),
       });
     });
 
-    it('surfaces a backend error with its message', async () => {
-      const fetchMock = vi
-        .fn()
-        .mockResolvedValue(jsonResponse({ message: 'Template not found' }, 404, 'Not Found'));
-      vi.stubGlobal('fetch', fetchMock);
+    it('falls back to the HTTP status when the error body has no message', () => {
+      httpService.getResponse = throwError(
+        () => new HttpErrorResponse({ error: 'boom', status: 502, statusText: 'Bad Gateway' }),
+      );
 
-      await expect(lastValueFrom(service.downloadTemplate())).rejects.toThrow('Template not found');
+      service.downloadTemplate().subscribe({
+        error: (error: Error) => expect(error.message).toBe('502 Bad Gateway'),
+      });
     });
 
-    it('falls back to the HTTP status when the error body is not JSON', async () => {
-      const fetchMock = vi.fn().mockResolvedValue(brokenBodyResponse(502, 'Bad Gateway'));
-      vi.stubGlobal('fetch', fetchMock);
+    it('falls back to the HTTP status when the error body has no message field', () => {
+      httpService.getResponse = throwError(
+        () =>
+          new HttpErrorResponse({
+            error: { code: 'TPL_MISSING' },
+            status: 402,
+            statusText: 'Payment Required',
+          }),
+      );
 
-      await expect(lastValueFrom(service.downloadTemplate())).rejects.toThrow('502 Bad Gateway');
+      service.downloadTemplate().subscribe({
+        error: (error: Error) => expect(error.message).toBe('402 Payment Required'),
+      });
+    });
+
+    it('uses the raw message when a non-HTTP error is thrown', () => {
+      httpService.getResponse = throwError(() => new Error('Network unreachable'));
+
+      service.downloadTemplate().subscribe({
+        error: (error: Error) => expect(error.message).toBe('Network unreachable'),
+      });
     });
   });
 
   describe('importRoster', () => {
-    it('posts the selected file as multipart form data', async () => {
-      const file = new File(['nombre,email\npedro,x\n'], 'padron.csv', { type: 'text/csv' });
-      const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ imported_count: 1 }));
-      vi.stubGlobal('fetch', fetchMock);
+    function buildFile(): File {
+      return new File(['nombre,email\n'], 'padron.csv', { type: 'text/csv' });
+    }
 
-      await lastValueFrom(service.importRoster(file));
+    it('posts the selected file as multipart form data', () => {
+      const file = buildFile();
+      service.importRoster(file).subscribe();
 
-      const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-      expect(url).toBe('/api' + CSV_IMPORT_ENDPOINT);
-      expect(init.method).toBe('POST');
-      expect(init.credentials).toBe('same-origin');
-      const sent = init.body as FormData;
-      expect(sent).toBeInstanceOf(FormData);
-      const appended = sent.get('file') as File;
+      expect(httpService.postEndpoint).toBe(CSV_IMPORT_ENDPOINT);
+      expect(httpService.postBody).toBeInstanceOf(FormData);
+      const appended = (httpService.postBody as FormData).get('file') as File;
       expect(appended).toBeInstanceOf(File);
       expect(appended.name).toBe('padron.csv');
     });
 
-    it('normalizes the snake_case response to the camelCase model', async () => {
-      const fetchMock = vi.fn().mockResolvedValue(
-        jsonResponse({
-          processed_count: 10,
-          added_count: 7,
-          duplicates_count: 2,
-          rejected_count: 1,
-          errors: [{ row: 3, message: 'email duplicado' }],
-        }),
-      );
-      vi.stubGlobal('fetch', fetchMock);
+    it('returns the import result converted by the interceptor pipeline', () => {
+      httpService.postResponse = of({
+        processedCount: 10,
+        addedCount: 7,
+        duplicatesCount: 2,
+        rejectedCount: 1,
+        errors: [{ row: 3, message: 'email duplicado' }],
+      } satisfies CsvImportResult);
 
-      const result = await firstValueFrom(
-        service.importRoster(new File(['a\n'], 'padron.csv', { type: 'text/csv' })),
-      );
+      let result: CsvImportResult | undefined;
+      service.importRoster(buildFile()).subscribe(value => (result = value));
 
-      expect(result.processedCount).toBe(10);
-      expect(result.addedCount).toBe(7);
-      expect(result.duplicatesCount).toBe(2);
-      expect(result.rejectedCount).toBe(1);
-      expect(result.errors).toEqual([{ row: 3, message: 'email duplicado' }]);
+      expect(result).toEqual({
+        processedCount: 10,
+        addedCount: 7,
+        duplicatesCount: 2,
+        rejectedCount: 1,
+        errors: [{ row: 3, message: 'email duplicado' }],
+      });
     });
 
-    it('passes camelCase contract keys through untouched', async () => {
-      const fetchMock = vi.fn().mockResolvedValue(
-        jsonResponse({
-          processedCount: 4,
-          addedCount: 3,
-          duplicatesCount: 1,
-          rejectedCount: 0,
-          errors: [],
-        }),
-      );
-      vi.stubGlobal('fetch', fetchMock);
+    it('treats an empty body as a successful import with zeroed counts', () => {
+      httpService.postResponse = of(undefined);
 
-      const result = await firstValueFrom(
-        service.importRoster(new File(['a\n'], 'padron.csv', { type: 'text/csv' })),
-      );
+      let result: CsvImportResult | undefined;
+      service.importRoster(buildFile()).subscribe(value => (result = value));
 
-      expect(result.processedCount).toBe(4);
-      expect(result.addedCount).toBe(3);
-      expect(result.duplicatesCount).toBe(1);
-      expect(result.rejectedCount).toBe(0);
-      expect(result.errors).toEqual([]);
+      expect(result).toEqual({
+        processedCount: 0,
+        addedCount: 0,
+        duplicatesCount: 0,
+        rejectedCount: 0,
+        errors: [],
+      });
     });
 
-    it('treats an empty 204 response as a successful import', async () => {
-      const fetchMock = vi.fn().mockResolvedValue(noContentResponse());
-      vi.stubGlobal('fetch', fetchMock);
-
-      const result = await firstValueFrom(
-        service.importRoster(new File(['nombre,email\n'], 'padron.csv', { type: 'text/csv' })),
+    it('surfaces a backend error with its message', () => {
+      httpService.postResponse = throwError(
+        () =>
+          new HttpErrorResponse({
+            error: { message: 'CSV inválido' },
+            status: 422,
+            statusText: 'Unprocessable Entity',
+          }),
       );
 
-      expect(result.processedCount).toBe(0);
-      expect(result.addedCount).toBe(0);
-      expect(result.duplicatesCount).toBe(0);
-      expect(result.rejectedCount).toBe(0);
-      expect(result.errors).toEqual([]);
-    });
-
-    it('surfaces a backend error with its message', async () => {
-      const fetchMock = vi
-        .fn()
-        .mockResolvedValue(jsonResponse({ message: 'CSV inválido' }, 422, 'Unprocessable Entity'));
-      vi.stubGlobal('fetch', fetchMock);
-
-      await expect(
-        firstValueFrom(service.importRoster(new File(['x\n'], 'padron.csv'))),
-      ).rejects.toThrow('CSV inválido');
+      service.importRoster(buildFile()).subscribe({
+        error: (error: Error) => expect(error.message).toBe('CSV inválido'),
+      });
     });
   });
 });

@@ -1,12 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { vi, type Mock } from 'vitest';
 
+import { BLOB_SAVER, saveBlob } from '../../data-access/blob-saver';
 import { CsvImportResult } from '../../data-access/csv-import.models';
 import { CsvImportService } from '../../data-access/csv-import.service';
 import { CsvImportPanelComponent } from '../../ui/csv-import-panel/csv-import-panel.component';
-import { BLOB_SAVER, CsvImportPageComponent, saveBlob } from './csv-import-page.component';
+import { CsvImportPageComponent } from './csv-import-page.component';
 
 class CsvImportServiceStub {
   templateResponse: Observable<Blob> = of(new Blob(['nombre,email\n'], { type: 'text/csv' }));
@@ -40,6 +42,7 @@ describe('CsvImportPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CsvImportPageComponent],
       providers: [
+        provideRouter([]),
         { provide: CsvImportService, useValue: service },
         { provide: BLOB_SAVER, useValue: saveSpy },
       ],
@@ -137,6 +140,27 @@ describe('CsvImportPageComponent', () => {
 
     component.closeSummary();
     expect(component.isSummaryOpen()).toBe(false);
+  });
+
+  it('renders a keyboard-operable close button that returns to the course list', () => {
+    const router = TestBed.inject(Router);
+    let navigatedUrl: unknown[] = [];
+    router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
+      navigatedUrl = [...commands];
+      return Promise.resolve(true);
+    };
+
+    const closeButton = fixture.debugElement
+      .queryAll(By.css('generic-button'))
+      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('Cerrar'));
+    expect(closeButton).toBeDefined();
+    expect((closeButton?.nativeElement as HTMLElement).getAttribute('aria-label')).toContain(
+      'Cerrar ventana de importación',
+    );
+
+    closeButton?.triggerEventHandler('click', undefined);
+
+    expect(navigatedUrl).toEqual(['/courses']);
   });
 });
 

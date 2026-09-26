@@ -3,6 +3,10 @@ import { Router } from '@angular/router';
 
 import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
+/**
+ * Course / cohort detail overview page. Currently a placeholder that
+ * provides navigation into the official roster consultation view.
+ */
 @Component({
   selector: 'app-course-detail-page',
   standalone: true,
@@ -23,12 +27,15 @@ import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
       <generic-empty-state
         title="Vista en desarrollo"
-        description="Esta pantalla de detalle y administración de cohorte se encuentra planificada para la siguiente entrega del sprint."
+        description="Esta pantalla de detalle y administración de cohorte se encuentra planificada para la siguiente entrega del sprint. Mientras tanto podés consultar el padrón oficial desde el acceso a continuación."
       />
 
-      <div>
+      <div class="actions">
         <generic-button variant="ghost" size="sm" (click)="goBack()">
           Volver a Mis Cursos
+        </generic-button>
+        <generic-button variant="cyan" size="sm" (click)="goToRoster()">
+          Ver padrón de la cohorte
         </generic-button>
       </div>
     </section>
@@ -49,6 +56,12 @@ import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
         margin: 0;
         color: var(--tpi-text-secondary, #4b5563);
       }
+
+      .actions {
+        display: flex;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -60,5 +73,9 @@ export class CourseDetailPageComponent {
 
   goBack(): void {
     void this.router.navigate(['/courses']);
+  }
+
+  goToRoster(): void {
+    void this.router.navigate(['/courses', this.courseId() ?? '', 'roster']);
   }
 }

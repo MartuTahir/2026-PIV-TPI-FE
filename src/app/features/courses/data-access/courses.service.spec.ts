@@ -9,6 +9,10 @@ import { CoursesService } from './courses.service';
 class HttpGenericServiceStub {
   getEndpoint = '';
   getOptions: RequestOptions | undefined;
+  getResponse: Observable<unknown> = of({
+    id: 'institution-1',
+    name: 'Universidad Tecnológica Nacional',
+  });
   postEndpoint = '';
   postBody: string | undefined;
   postOptions: RequestOptions | undefined;
@@ -23,7 +27,13 @@ class HttpGenericServiceStub {
   get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.getEndpoint = endpoint;
     this.getOptions = options;
-    return of({ id: 'institution-1', name: 'Universidad Tecnológica Nacional' } as T);
+    return this.getResponse as Observable<T>;
+  }
+
+  getBlob(endpoint: string, options?: RequestOptions): Observable<Blob> {
+    this.getEndpoint = endpoint;
+    this.getOptions = options;
+    return this.getResponse as Observable<Blob>;
   }
 
   post<T>(endpoint: string, body: string, options?: RequestOptions): Observable<T> {
@@ -91,5 +101,62 @@ describe('CoursesService', () => {
     );
 
     expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
+  });
+
+  it('builds the roster resource with pagination and search parameters', () => {
+    service.getCohortRosterResource(
+      () => 'cohort-101',
+      () => ' 11999 ',
+      () => 2,
+      () => 25,
+    );
+
+    expect(httpService.resourceEndpoint).toBe(
+      '/course/course-cohorts/cohort-101/roster?page=2&size=25&search=11999',
+    );
+  });
+
+  it('omits the search param when the query is blank and encodes the cohort id', () => {
+    service.getCohortRosterResource(
+      () => 'archivos/cohorte',
+      () => '   ',
+      () => 0,
+      () => 10,
+    );
+
+    expect(httpService.resourceEndpoint).toBe(
+      '/course/course-cohorts/archivos%2Fcohorte/roster?page=0&size=10',
+    );
+  });
+
+  it('returns no request when the cohort id is not available yet', () => {
+    service.getCohortRosterResource(
+      () => null,
+      () => '',
+      () => 0,
+      () => 10,
+    );
+
+    expect(httpService.resourceEndpoint).toBe('');
+  });
+
+  it('downloads the full roster CSV as a Blob from the export endpoint', () => {
+    const blob = new Blob(['legajo,nombre,apellido,email\r\n'], { type: 'text/csv' });
+    httpService.getResponse = of(blob);
+
+    let result: Blob | undefined;
+    service.exportCohortRosterCsv('cohort-101').subscribe(value => (result = value));
+
+    expect(httpService.getEndpoint).toBe('/course/course-cohorts/cohort-101/roster/export');
+    expect(httpService.getOptions).toBeUndefined();
+    expect(result).toBe(blob);
+  });
+
+  it('rejects the export when the cohort id is missing without requesting', () => {
+    service.exportCohortRosterCsv('').subscribe({
+      error: (error: Error) => expect(error.message).toBe('Falta el identificador de la cohorte.'),
+    });
+
+    expect(httpService.getEndpoint).toBe('');
   });
 });
