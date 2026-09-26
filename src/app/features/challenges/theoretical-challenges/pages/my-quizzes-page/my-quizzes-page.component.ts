@@ -17,9 +17,11 @@ import { QuizListTableComponent } from '../../ui/quiz-list-table/quiz-list-table
  * Professor-facing listing of the composed contents (HU60 CA3), with a link
  * to compose a new one.
  */
+import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 @Component({
   selector: 'app-my-quizzes-page',
   imports: [
+    TheoryNavComponent,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -29,6 +31,7 @@ import { QuizListTableComponent } from '../../ui/quiz-list-table/quiz-list-table
     QuizListTableComponent,
   ],
   template: `
+    <app-theory-nav />
     <section class="quizzes-page">
       <header class="quizzes-header">
         <div>

@@ -29,9 +29,11 @@ export const ALL_TYPES = 'ALL';
  * Professor-facing listing of the theory question bank (Tema 04), with a
  * filter by question type.
  */
+import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 @Component({
   selector: 'app-theory-bank-page',
   imports: [
+    TheoryNavComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -43,6 +45,7 @@ export const ALL_TYPES = 'ALL';
     TheoryBankTableComponent,
   ],
   template: `
+    <app-theory-nav />
     <section class="bank-page">
       <header class="bank-header">
         <div>
