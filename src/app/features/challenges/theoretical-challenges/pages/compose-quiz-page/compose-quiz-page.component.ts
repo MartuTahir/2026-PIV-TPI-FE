@@ -1,13 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  linkedSignal,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -84,18 +76,6 @@ const formatCents = (cents: number): string => (cents / 100).toFixed(2).replace(
           Elegi preguntas de tu banco, ordenalas y reparti el puntaje hasta llegar a 100,00.
         </generic-subtitle>
       </header>
-
-      @if (!challengeId()) {
-        <generic-card padding="md">
-          <generic-input
-            label="Desafio del motor"
-            placeholder="Identificador del desafio (UUID)"
-            [value]="challengeInput()"
-            [error]="challengeError()"
-            (valueChange)="challengeInput.set($event)"
-          />
-        </generic-card>
-      }
 
       @if (bank.isLoading()) {
         <generic-spinner label="Buscando tu banco de preguntas..." />
@@ -193,6 +173,9 @@ const formatCents = (cents: number): string => (cents / 100).toFixed(2).replace(
               <generic-badge [tone]="sumTone()" appearance="solid">
                 Suma: {{ sumLabel() }} / 100,00
               </generic-badge>
+              @if (!canSave() && disabledReason(); as reason) {
+                <p class="disabled-reason">{{ reason }}</p>
+              }
               @if (submitError(); as errorMessage) {
                 <generic-callout tone="red" title="No se pudo guardar">
                   <p>{{ errorMessage }}</p>
@@ -284,6 +267,12 @@ const formatCents = (cents: number): string => (cents / 100).toFixed(2).replace(
         gap: 0.75rem;
         justify-items: start;
       }
+
+      .disabled-reason {
+        margin: 0;
+        font-size: 0.875rem;
+        color: var(--tpi-gold-400, #f59e0b);
+      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -295,19 +284,9 @@ export class ComposeQuizPageComponent {
 
   /**
    * The engine challenge, bound from `/authoring/:challengeId` when the
-   * professor arrives through the engine redirect (HU64 CA5).
+   * professor arrives through the engine redirect (HU64, HU70).
    */
   readonly challengeId = input<string>();
-
-  /** The challenge actually sent: the route one, or the one typed by hand. */
-  readonly challengeInput = linkedSignal(() => this.challengeId() ?? '');
-
-  /** Validation message for a hand-typed challenge id. */
-  readonly challengeError = computed(() =>
-    this.challengeInput() === '' || UUID_PATTERN.test(this.challengeInput().trim())
-      ? ''
-      : 'Tiene que ser el UUID del desafio del motor.',
-  );
 
   /** The professor's own bank, every type, loaded once for this page. */
   readonly bank = this.httpService.resource<TheoryItem[]>(() => itemsEndpoint());
@@ -339,18 +318,35 @@ export class ComposeQuizPageComponent {
   readonly sumTone = computed(() => (this.totalCents() === FULL_SCORE_CENTS ? 'green' : 'gold'));
 
   /** Whether every chosen question has a positive score. */
-  private readonly everyPointIsPositive = computed(() =>
-    this.selected().every(selection => toCents(selection.pointsInput) > 0),
+  readonly everyPointIsPositive = computed(
+    () =>
+      this.selected().length > 0 &&
+      this.selected().every(selection => toCents(selection.pointsInput) > 0),
   );
 
-  /** Whether "Guardar" can be pressed (HU60 CA2). */
-  readonly canSave = computed(
-    () =>
-      UUID_PATTERN.test(this.challengeInput().trim()) &&
-      this.selected().length > 0 &&
-      this.everyPointIsPositive() &&
-      this.totalCents() === FULL_SCORE_CENTS,
-  );
+  /** Explains why "Guardar" is disabled (HU70 CA). */
+  readonly disabledReason = computed(() => {
+    const id = this.challengeId()?.trim();
+    if (!id || !UUID_PATTERN.test(id)) {
+      return 'Falta el identificador del desafío (UUID) asignado por el motor.';
+    }
+    if (this.selected().length === 0) {
+      return 'Agregá al menos una pregunta de tu banco para componer el cuestionario.';
+    }
+    if (!this.everyPointIsPositive()) {
+      return 'Todas las preguntas seleccionadas deben tener un puntaje mayor a 0.';
+    }
+    if (this.totalCents() < FULL_SCORE_CENTS) {
+      return `Faltan ${formatCents(FULL_SCORE_CENTS - this.totalCents())} puntos para llegar a 100,00.`;
+    }
+    if (this.totalCents() > FULL_SCORE_CENTS) {
+      return `El puntaje supera el total por ${formatCents(this.totalCents() - FULL_SCORE_CENTS)} puntos (debe ser exactamente 100,00).`;
+    }
+    return null;
+  });
+
+  /** Whether "Guardar" can be pressed (HU60 CA2, HU70). */
+  readonly canSave = computed(() => this.disabledReason() === null);
 
   /**
    * Adds a bank question to the content being composed.
@@ -404,7 +400,8 @@ export class ComposeQuizPageComponent {
 
   /** Composes the content and, on success, returns to "Mis cuestionarios" (CA3). */
   save(): void {
-    if (!this.canSave()) {
+    const id = this.challengeId()?.trim();
+    if (!this.canSave() || !id) {
       return;
     }
     this.submitting.set(true);
@@ -414,7 +411,7 @@ export class ComposeQuizPageComponent {
       orden: index + 1,
       puntaje: toCents(selection.pointsInput) / 100,
     }));
-    this.contentCatalog.compose(this.challengeInput().trim(), items).subscribe({
+    this.contentCatalog.compose(id, items).subscribe({
       next: () => {
         this.submitting.set(false);
         this.contentCatalog.reload();

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericButton,
@@ -12,12 +12,18 @@ import {
 
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import { QuizListTableComponent } from '../../ui/quiz-list-table/quiz-list-table.component';
+import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
+
+/**
+ * Test challenge UUID used in local development to compose a quiz without
+ * requiring the engine (HU70, #3470).
+ */
+export const DEV_CHALLENGE_ID = '00000000-0000-0000-0000-000000000001';
 
 /**
  * Professor-facing listing of the composed contents (HU60 CA3), with a link
  * to compose a new one.
  */
-import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 @Component({
   selector: 'app-my-quizzes-page',
   imports: [
@@ -29,6 +35,7 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
     GenericSubtitle,
     GenericTitle,
     QuizListTableComponent,
+    RouterLink,
   ],
   template: `
     <app-theory-nav />
@@ -38,9 +45,14 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
           <generic-title [level]="2">Mis cuestionarios</generic-title>
           <generic-subtitle>Los contenidos que armaste con preguntas de tu banco.</generic-subtitle>
         </div>
-        <generic-button variant="magenta" (click)="goToCompose()">
-          Armar cuestionario
-        </generic-button>
+        <div class="header-actions">
+          <a
+            class="dev-authoring-link"
+            [routerLink]="['/challenges/theoretical/authoring', devChallengeId]"
+          >
+            Armar cuestionario (dev)
+          </a>
+        </div>
       </header>
 
       @if (page.isLoading()) {
@@ -57,9 +69,9 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
           title="Todavia no armaste ningun cuestionario"
           description="Elegi preguntas de tu banco y arma tu primer cuestionario."
         >
-          <generic-button action variant="magenta" (click)="goToCompose()">
-            Armar cuestionario
-          </generic-button>
+          <a action [routerLink]="['/challenges/theoretical/authoring', devChallengeId]">
+            <generic-button variant="magenta">Armar cuestionario (dev)</generic-button>
+          </a>
         </generic-empty-state>
       } @else {
         <app-quiz-list-table
@@ -88,6 +100,25 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
         align-items: flex-start;
         justify-content: space-between;
       }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+      }
+
+      .dev-authoring-link {
+        font-size: 0.875rem;
+        color: var(--tpi-cyan-400, #22d3ee);
+        text-decoration: underline;
+        padding: 0.5rem 0.75rem;
+        border: 1px dashed var(--tpi-border, #4b5563);
+        border-radius: 0.375rem;
+      }
+
+      .dev-authoring-link:hover {
+        border-color: var(--tpi-cyan-400, #22d3ee);
+      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -96,15 +127,18 @@ export class MyQuizzesPageComponent {
   private readonly service = inject(ContentCatalogService);
   private readonly router = inject(Router);
 
+  /** Development challenge UUID available to template. */
+  readonly devChallengeId = DEV_CHALLENGE_ID;
+
   /** Reactive page of the professor's own contents. */
   readonly page = this.service.page;
 
   /** Number of contents currently listed. */
   readonly totalItems = computed(() => this.page.value()?.items.length ?? 0);
 
-  /** Navigates to "Armar cuestionario". */
+  /** Navigates to dev authoring without engine (HU70 #3470). */
   goToCompose(): void {
-    void this.router.navigate(['/challenges/theoretical/quizzes/new']);
+    void this.router.navigate(['/challenges/theoretical/authoring', DEV_CHALLENGE_ID]);
   }
 
   /**

@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import { ContentPage, ContentSummary } from '../../data-access/content-catalog.models';
-import { MyQuizzesPageComponent } from './my-quizzes-page.component';
+import { MyQuizzesPageComponent, DEV_CHALLENGE_ID } from './my-quizzes-page.component';
 
 describe('MyQuizzesPageComponent', () => {
   const pageValue = signal<ContentPage | undefined>(undefined);
@@ -82,7 +82,7 @@ describe('MyQuizzesPageComponent', () => {
     );
   });
 
-  it('navigates to quizzes/new when clicking action in empty state', () => {
+  it('navigates to dev authoring when clicking action in empty state', () => {
     pageValue.set({
       items: [],
       page: 0,
@@ -96,7 +96,21 @@ describe('MyQuizzesPageComponent', () => {
 
     component.goToCompose();
 
-    expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/quizzes/new']);
+    expect(navigateSpy).toHaveBeenCalledWith([
+      '/challenges/theoretical/authoring',
+      DEV_CHALLENGE_ID,
+    ]);
+  });
+
+  it('renders development authoring link pointing to dev challenge (HU70 #3470)', () => {
+    const { fixture } = render();
+    const root = fixture.nativeElement as HTMLElement;
+    const devLink = root.querySelector<HTMLAnchorElement>('.dev-authoring-link');
+
+    expect(devLink).toBeTruthy();
+    expect(devLink?.getAttribute('href')).toBe(
+      `/challenges/theoretical/authoring/${DEV_CHALLENGE_ID}`,
+    );
   });
 
   it('renders quiz list table when items exist', () => {

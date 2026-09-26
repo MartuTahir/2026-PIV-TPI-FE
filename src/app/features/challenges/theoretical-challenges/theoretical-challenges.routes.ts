@@ -38,10 +38,8 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   },
   {
     path: 'quizzes/new',
-    loadComponent: () =>
-      import('./pages/compose-quiz-page/compose-quiz-page.component').then(
-        m => m.ComposeQuizPageComponent,
-      ),
+    pathMatch: 'full',
+    redirectTo: 'authoring/00000000-0000-0000-0000-000000000001',
   },
   {
     // HU64: el motor redirige al profesor aca con el desafio que esta armando.

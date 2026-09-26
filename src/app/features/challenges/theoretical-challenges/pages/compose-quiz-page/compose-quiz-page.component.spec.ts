@@ -104,19 +104,42 @@ describe('ComposeQuizPageComponent', () => {
     expect(routerNavigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
   });
 
-  it('needs the engine challenge before saving, from the route or typed by hand (HU64 CA5)', () => {
-    const page = render(null);
+  it('requires a valid challengeId from the route and explains why saving is disabled (HU69, HU70)', () => {
+    // 1. Without challengeId from route
+    const pageWithoutId = render(null);
+    expect(pageWithoutId.canSave()).toBe(false);
+    expect(pageWithoutId.disabledReason()).toContain('Falta el identificador del desafío (UUID)');
+
+    // 2. With challengeId but no questions selected
+    const page = render(CHALLENGE);
+    expect(page.canSave()).toBe(false);
+    expect(page.disabledReason()).toBe(
+      'Agregá al menos una pregunta de tu banco para componer el cuestionario.',
+    );
+
+    // 3. Question added with 0 points
     page.addItem(bankValue()![0]);
+    expect(page.canSave()).toBe(false);
+    expect(page.disabledReason()).toBe(
+      'Todas las preguntas seleccionadas deben tener un puntaje mayor a 0.',
+    );
+
+    // 4. Points sum < 100
+    page.setPoints(0, '70');
+    expect(page.canSave()).toBe(false);
+    expect(page.disabledReason()).toBe('Faltan 30,00 puntos para llegar a 100,00.');
+
+    // 5. Points sum > 100
+    page.setPoints(0, '120');
+    expect(page.canSave()).toBe(false);
+    expect(page.disabledReason()).toBe(
+      'El puntaje supera el total por 20,00 puntos (debe ser exactamente 100,00).',
+    );
+
+    // 6. Exactly 100
     page.setPoints(0, '100');
-    expect(page.canSave()).toBe(false);
-
-    page.challengeInput.set('no-es-un-uuid');
-    expect(page.challengeError()).not.toBe('');
-    expect(page.canSave()).toBe(false);
-
-    page.challengeInput.set(CHALLENGE);
-    expect(page.challengeError()).toBe('');
     expect(page.canSave()).toBe(true);
+    expect(page.disabledReason()).toBeNull();
   });
 
   it('shows an error if saving fails', () => {
