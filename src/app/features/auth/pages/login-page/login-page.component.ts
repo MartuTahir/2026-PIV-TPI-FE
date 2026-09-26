@@ -38,7 +38,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 
         <p>
           Don't have an account?
-          <a routerLink="/register">Register here</a>
+          <a routerLink="/registro">Register here</a>
         </p>
       </form>
     </div>
