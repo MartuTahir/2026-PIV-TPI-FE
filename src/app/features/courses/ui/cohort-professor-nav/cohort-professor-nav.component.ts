@@ -1,0 +1,133 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { RouterLink, RouterLinkActive } from '@angular/router';
+
+import { GenericIcon, GenericIconName } from '@2026-p4-fe/ui';
+
+interface NavTab {
+  id: string;
+  label: string;
+  path: string;
+  icon: GenericIconName;
+  exact?: boolean;
+}
+
+/**
+ * Presentational navigation bar for the professor cohort layout.
+ * Keyboard accessible, with semantic navigation links and active route highlighting.
+ */
+@Component({
+  selector: 'app-cohort-professor-nav',
+  standalone: true,
+  imports: [RouterLink, RouterLinkActive, GenericIcon],
+  template: `
+    <nav class="cohort-nav" aria-label="Navegación de la cohorte">
+      <div class="nav-container">
+        <ul class="nav-list" role="menubar">
+          @for (tab of navTabs; track tab.id) {
+            <li role="none" class="nav-item">
+              <a
+                class="nav-link"
+                role="menuitem"
+                [routerLink]="['/courses', cohortId(), tab.path]"
+                routerLinkActive="active"
+                [routerLinkActiveOptions]="{ exact: tab.exact ?? false }"
+                [attr.aria-label]="tab.label"
+              >
+                <generic-icon [name]="tab.icon" [size]="16" [label]="tab.label" />
+                <span class="nav-label">{{ tab.label }}</span>
+              </a>
+            </li>
+          }
+        </ul>
+      </div>
+    </nav>
+  `,
+  styles: `
+    :host {
+      display: block;
+      background: var(--bg-surface, #1e2024);
+      border-bottom: 2px solid var(--border-subtle, #333);
+    }
+
+    .cohort-nav {
+      max-width: 80rem;
+      margin: 0 auto;
+      padding: 0 1.5rem;
+    }
+
+    .nav-container {
+      display: flex;
+      align-items: center;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .nav-container::-webkit-scrollbar {
+      display: none;
+    }
+
+    .nav-list {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .nav-item {
+      display: inline-block;
+    }
+
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.85rem 1rem;
+      color: var(--text-muted, #9ca3af);
+      text-decoration: none;
+      font-size: 0.875rem;
+      font-weight: 500;
+      border-bottom: 3px solid transparent;
+      margin-bottom: -2px;
+      transition:
+        color 0.15s ease,
+        border-color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .nav-link:hover {
+      color: var(--text-primary, #fff);
+      border-bottom-color: var(--border-highlight, #555);
+    }
+
+    .nav-link:focus-visible {
+      outline: 2px solid var(--accent-primary, #00e5ff);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+
+    .nav-link.active {
+      color: var(--color-cyan, var(--accent-secondary-fill, #00e5ff));
+      border-bottom-color: var(--color-cyan, var(--accent-secondary-fill, #00e5ff));
+      font-weight: 600;
+    }
+
+    .nav-label {
+      display: inline-block;
+    }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CohortProfessorNavComponent {
+  readonly cohortId = input.required<string>();
+  readonly canWrite = input<boolean>(true);
+
+  readonly navTabs: NavTab[] = [
+    { id: 'overview', label: 'General / Resumen', path: 'overview', icon: 'folder', exact: true },
+    { id: 'roster', label: 'Padrón de Alumnos', path: 'roster', icon: 'user' },
+    { id: 'staff', label: 'Equipo Docente', path: 'staff', icon: 'user' },
+    { id: 'roadmap', label: 'Hoja de Ruta', path: 'roadmap', icon: 'scroll' },
+    { id: 'ranking', label: 'Ranking', path: 'ranking', icon: 'trophy' },
+  ];
+}

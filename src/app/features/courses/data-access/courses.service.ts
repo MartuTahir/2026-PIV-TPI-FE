@@ -8,6 +8,7 @@ import {
   CreateCourseBaseRequest,
   InstitutionResponse,
 } from './course-base.models';
+import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { CohortStatus, CourseCohortPageResponse } from './course-cohort.models';
 
 /**
@@ -57,5 +58,21 @@ export class CoursesService {
       }
       return `/course/course-cohorts/me?${params.toString()}`;
     });
+  }
+
+  /**
+   * Retrieves detailed information of a course cohort by its ID.
+   */
+  getCohortById(id: string): Observable<CourseCohortDetail> {
+    return this.httpService.get<CourseCohortDetail>(`/course/course-cohorts/${id}`);
+  }
+
+  /**
+   * Resolves the authenticated user's role and membership permissions for a cohort.
+   */
+  getMembership(id: string): Observable<CohortMembershipResponse> {
+    return this.httpService.get<CohortMembershipResponse>(
+      `/course/course-cohorts/${id}/membership`,
+    );
   }
 }

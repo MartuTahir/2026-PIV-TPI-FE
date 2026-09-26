@@ -1,0 +1,46 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+
+import { CohortProfessorNavComponent } from './cohort-professor-nav.component';
+
+describe('CohortProfessorNavComponent', () => {
+  let fixture: ComponentFixture<CohortProfessorNavComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [CohortProfessorNavComponent],
+      providers: [provideRouter([])],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(CohortProfessorNavComponent);
+    fixture.componentRef.setInput('cohortId', 'test-cohort-123');
+    fixture.componentRef.setInput('canWrite', true);
+    fixture.detectChanges();
+  });
+
+  it('renders navigation bar with accessible role and label', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const nav = compiled.querySelector('nav');
+    expect(nav?.getAttribute('aria-label')).toBe('Navegación de la cohorte');
+  });
+
+  it('renders all main cohort navigation links', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const links = compiled.querySelectorAll('.nav-link');
+    expect(links.length).toBe(5);
+
+    const textContent = compiled.textContent;
+    expect(textContent).toContain('General / Resumen');
+    expect(textContent).toContain('Padrón de Alumnos');
+    expect(textContent).toContain('Equipo Docente');
+    expect(textContent).toContain('Hoja de Ruta');
+    expect(textContent).toContain('Ranking');
+  });
+
+  it('constructs correct routerLinks with cohortId', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const links = compiled.querySelectorAll('a.nav-link');
+    const firstHref = links[0].getAttribute('href');
+    expect(firstHref).toContain('test-cohort-123/overview');
+  });
+});
