@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { TheoryItem } from '../../data-access/theory-bank.models';
+import { TheoryItemSummary } from '../../data-access/theory-bank.models';
 
 import {
   TheoryBankTableComponent,
@@ -8,14 +8,12 @@ import {
   toBankRows,
 } from './theory-bank-table.component';
 
-const item = (overrides: Partial<TheoryItem> = {}): TheoryItem => ({
+const item = (overrides: Partial<TheoryItemSummary> = {}): TheoryItemSummary => ({
   itemId: 7,
   itemVersionId: 12,
   versionNumber: 2,
   statement: '¿Capital de Francia?',
   type: 'MULTIPLE_CHOICE',
-  payload: { options: ['París', 'Roma'] },
-  criterion: { correctIndex: 0 },
   authorId: 'dev-professor-1',
   totalVersions: 3,
   createdAt: '2026-09-24T15:30:00Z',
@@ -50,6 +48,19 @@ describe('TheoryBankTableComponent', () => {
 
     expect(fixture.componentInstance.rows().length).toBe(2);
     expect(fixture.componentInstance.rows()[1]['type']).toBe('Numérica');
+  });
+
+  it('lays out the page as it came, without searching, sorting nor paging on its own', () => {
+    const fixture = TestBed.createComponent(TheoryBankTableComponent);
+    const page = Array.from({ length: 12 }, (_, index) => item({ itemId: 100 - index }));
+    fixture.componentRef.setInput('items', page);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('input[type="search"], .search input')).toBeNull();
+    expect(fixture.componentInstance.columns.some(column => column.sortable)).toBe(false);
+    expect(host.querySelectorAll('tbody tr').length).toBe(12);
+    expect(host.querySelector('nav.pager')).toBeNull();
   });
 
   it('forwards rowClick event when onRowClick is triggered', () => {

@@ -2,7 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 import { GenericCard, GenericTable, GenericTableColumn, GenericTableRow } from '@2026-p4-fe/ui';
 
-import { THEORY_ITEM_TYPE_LABELS, TheoryItem } from '../../data-access/theory-bank.models';
+import { THEORY_ITEM_TYPE_LABELS, TheoryItemSummary } from '../../data-access/theory-bank.models';
+
+/**
+ * Rows the table lays out on a single screen: the largest page the backend
+ * serves, so the table never paginates on its own (HU58 CA2).
+ */
+const ROWS_PER_SCREEN = 50;
 
 /**
  * Formats an ISO instant as a local `dd/mm/yyyy hh:mm` date.
@@ -28,7 +34,7 @@ export const formatBankDate = (iso: string): string => {
  * @param items the questions to show
  * @returns one row per question
  */
-export const toBankRows = (items: readonly TheoryItem[]): GenericTableRow[] =>
+export const toBankRows = (items: readonly TheoryItemSummary[]): GenericTableRow[] =>
   items.map(item => ({
     itemId: item.itemId,
     statement: item.statement,
@@ -38,8 +44,10 @@ export const toBankRows = (items: readonly TheoryItem[]): GenericTableRow[] =>
   }));
 
 /**
- * Table of the professor's theory bank. Presentational: it receives the
- * questions already loaded and only lays them out.
+ * Table of the professor's theory bank. Presentational: it receives one page of
+ * questions already loaded and only lays them out. Paging, filtering and
+ * ordering happen on the server, so the table neither searches nor sorts: it
+ * would only reach the rows of the current page.
  */
 @Component({
   selector: 'app-theory-bank-table',
@@ -49,10 +57,9 @@ export const toBankRows = (items: readonly TheoryItem[]): GenericTableRow[] =>
       <generic-table
         [columns]="columns"
         [rows]="rows()"
-        [searchable]="true"
-        searchPlaceholder="Buscar por enunciado..."
-        [pageSize]="10"
-        emptyMessage="Ninguna pregunta coincide con la búsqueda."
+        [searchable]="false"
+        [pageSize]="rowsPerScreen"
+        emptyMessage="No hay preguntas en esta página."
         (rowClick)="onRowClick($event)"
       />
     </generic-card>
@@ -60,19 +67,22 @@ export const toBankRows = (items: readonly TheoryItem[]): GenericTableRow[] =>
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TheoryBankTableComponent {
-  /** Questions to show. */
-  readonly items = input.required<readonly TheoryItem[]>();
+  /** Questions of the current page, in the order the backend sent them. */
+  readonly items = input.required<readonly TheoryItemSummary[]>();
 
   /** Emitted when a question row is clicked. */
   readonly rowClick = output<GenericTableRow>();
 
-  /** Columns of the bank table. */
+  /** Rows the table lays out before it would paginate on its own. */
+  readonly rowsPerScreen = ROWS_PER_SCREEN;
+
+  /** Columns of the bank table, without client-side sorting. */
   readonly columns: GenericTableColumn[] = [
-    { key: 'itemId', header: '#', sortable: true, align: 'right', width: '72px' },
-    { key: 'statement', header: 'Enunciado', sortable: true },
-    { key: 'type', header: 'Tipo', sortable: true, width: '200px' },
-    { key: 'version', header: 'Versión', sortable: true, align: 'center', width: '110px' },
-    { key: 'createdAt', header: 'Última edición', sortable: true, width: '180px' },
+    { key: 'itemId', header: '#', align: 'right', width: '72px' },
+    { key: 'statement', header: 'Enunciado' },
+    { key: 'type', header: 'Tipo', width: '200px' },
+    { key: 'version', header: 'Versión', align: 'center', width: '110px' },
+    { key: 'createdAt', header: 'Última edición', width: '180px' },
   ];
 
   /** Questions flattened into table rows. */
