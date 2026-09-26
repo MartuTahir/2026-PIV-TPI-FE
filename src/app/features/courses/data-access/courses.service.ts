@@ -1,8 +1,9 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { catchError, map, Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+
 import {
   CourseBaseResponse,
   CreateCourseBaseRequest,
@@ -62,17 +63,62 @@ export class CoursesService {
 
   /**
    * Retrieves detailed information of a course cohort by its ID.
+   * Includes fallback to /course-cohorts/me if the direct /course-cohorts/{id} endpoint
+   * is not yet available in the backend environment.
    */
   getCohortById(id: string): Observable<CourseCohortDetail> {
-    return this.httpService.get<CourseCohortDetail>(`/course/course-cohorts/${id}`);
+    return this.httpService.get<CourseCohortDetail>(`/course/course-cohorts/${id}`).pipe(
+      catchError(() => {
+        // Fallback for tpi-course environments where GET /course-cohorts/{id} (US-07)
+        // is not yet merged: look up within professor's cohorts (/me).
+        return this.httpService
+          .get<CourseCohortPageResponse>(`/course/course-cohorts/me?size=100`)
+          .pipe(
+            map(page => {
+              const match = page.content.find(c => c.id === id);
+              if (!match) {
+                throw new Error('Cohorte no encontrada.');
+              }
+              return {
+                id: match.id,
+                courseBaseId: '',
+                courseBaseName: match.courseBaseName,
+                status: match.status,
+                startDate: match.startDate,
+                endDate: match.endDate,
+                professorRole: match.professorRole,
+                invitationCode: match.invitationCode,
+              } satisfies CourseCohortDetail;
+            }),
+          );
+      }),
+    );
   }
 
   /**
    * Resolves the authenticated user's role and membership permissions for a cohort.
+   * Includes fallback deriving permissions from the cohort data when running against
+   * tpi-course which does not expose a dedicated /membership endpoint.
    */
   getMembership(id: string): Observable<CohortMembershipResponse> {
-    return this.httpService.get<CohortMembershipResponse>(
-      `/course/course-cohorts/${id}/membership`,
-    );
+    return this.httpService
+      .get<CohortMembershipResponse>(`/course/course-cohorts/${id}/membership`)
+      .pipe(
+        catchError(() => {
+          return this.getCohortById(id).pipe(
+            map(cohort => {
+              const role = cohort.professorRole ?? 'PROFESSOR';
+              const isReadOnly = role === 'PROFESSOR_READ_ONLY' || role === 'READ_ONLY';
+              const isManager = role === 'MANAGER' || role === 'GESTOR';
+              return {
+                courseCohortId: id,
+                role: isManager ? 'MANAGER' : isReadOnly ? 'PROFESSOR_READ_ONLY' : 'PROFESSOR',
+                canRead: true,
+                canWrite: !isReadOnly,
+              } satisfies CohortMembershipResponse;
+            }),
+          );
+        }),
+      );
   }
 }

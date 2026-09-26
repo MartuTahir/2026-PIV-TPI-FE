@@ -38,7 +38,8 @@ export class CohortContextFacade {
     }
     const cohortItem = this.cohort();
     if (cohortItem?.professorRole) {
-      return cohortItem.professorRole === 'WRITE' || cohortItem.professorRole === 'GESTOR';
+      const role = cohortItem.professorRole;
+      return role === 'WRITE' || role === 'GESTOR' || role === 'PROFESSOR' || role === 'MANAGER';
     }
     return true;
   });
@@ -60,8 +61,9 @@ export class CohortContextFacade {
     }
 
     const legacyRole = this.cohort()?.professorRole;
-    if (legacyRole === 'GESTOR') return 'Gestor';
-    if (legacyRole === 'READ_ONLY') return 'Profesor Solo Lectura';
+    if (legacyRole === 'GESTOR' || legacyRole === 'MANAGER') return 'Gestor';
+    if (legacyRole === 'READ_ONLY' || legacyRole === 'PROFESSOR_READ_ONLY')
+      return 'Profesor Solo Lectura';
     return 'Profesor';
   });
 

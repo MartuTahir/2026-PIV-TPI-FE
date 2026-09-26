@@ -7,8 +7,11 @@ export type CohortStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
 
 /**
  * Roles a professor can hold within a course cohort.
+ * Aligned with tpi-course backend enum ('MANAGER', 'PROFESSOR', 'PROFESSOR_READ_ONLY')
+ * with fallback support for legacy mock values ('WRITE', 'READ_ONLY', 'GESTOR').
  */
-export type CohortProfessorRole = 'WRITE' | 'READ_ONLY' | 'GESTOR';
+export type CohortProfessorRole =
+  'MANAGER' | 'PROFESSOR' | 'PROFESSOR_READ_ONLY' | 'WRITE' | 'READ_ONLY' | 'GESTOR';
 
 /**
  * Cohort summary item returned for the authenticated professor.

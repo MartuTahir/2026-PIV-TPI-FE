@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { Router } from '@angular/router';
 
 import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
@@ -15,7 +15,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
   imports: [GenericEmptyState, GenericButton],
   template: `
     <section class="submodule-container" [attr.aria-label]="title()">
-      <generic-empty-state [title]="title()" [description]="description()" />
+      <generic-empty-state [title]="title()" [description]="resolvedDescription()" />
 
       <div class="actions-row">
         <generic-button
@@ -50,16 +50,17 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortSubmodulePageComponent {
-  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly facade = inject(CohortContextFacade);
 
-  readonly title = computed<string>(() => {
-    return (this.route.snapshot.data['title'] as string | undefined) ?? 'Módulo de la Cohorte';
-  });
+  /** Submodule title bound from route data or parent input. */
+  readonly title = input<string>('Módulo de la Cohorte');
 
-  readonly description = computed<string>(() => {
-    const customDesc = this.route.snapshot.data['description'] as string | undefined;
+  /** Submodule description bound from route data or parent input. */
+  readonly description = input<string>('');
+
+  readonly resolvedDescription = computed<string>(() => {
+    const customDesc = this.description();
     if (customDesc) return customDesc;
     const courseName = this.facade.cohort()?.courseBaseName ?? 'la cohorte';
     return `Vista del módulo para ${courseName}. Mantiene el contexto y la cabecera activa de la cursada.`;

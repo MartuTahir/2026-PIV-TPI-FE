@@ -97,7 +97,7 @@ const MOCK_COHORTS = [
     status: 'ACTIVE',
     startDate: '2026-03-01',
     endDate: '2026-07-15',
-    professorRole: 'WRITE',
+    professorRole: 'PROFESSOR',
     invitationCode: 'PROG4-2026',
   },
   {
@@ -106,7 +106,7 @@ const MOCK_COHORTS = [
     status: 'ACTIVE',
     startDate: '2026-03-15',
     endDate: '2026-07-30',
-    professorRole: 'READ_ONLY',
+    professorRole: 'PROFESSOR_READ_ONLY',
     invitationCode: 'BD1-2026',
   },
   {
@@ -115,7 +115,7 @@ const MOCK_COHORTS = [
     status: 'DRAFT',
     startDate: '2026-08-01',
     endDate: '2026-11-30',
-    professorRole: 'GESTOR',
+    professorRole: 'MANAGER',
     invitationCode: 'SO-2026',
   },
   {
@@ -124,7 +124,7 @@ const MOCK_COHORTS = [
     status: 'ARCHIVED',
     startDate: '2025-08-01',
     endDate: '2025-11-30',
-    professorRole: 'WRITE',
+    professorRole: 'PROFESSOR',
     invitationCode: 'LAB3-2025',
   },
 ];
@@ -159,7 +159,7 @@ app.get('/api/course/course-cohorts/:id', (req, res) => {
     status: 'ACTIVE',
     startDate: '2026-03-01',
     endDate: '2026-07-15',
-    professorRole: 'WRITE',
+    professorRole: 'PROFESSOR',
     invitationCode: 'DEMO-2026',
   };
   res.status(200).json(cohort);
@@ -167,12 +167,13 @@ app.get('/api/course/course-cohorts/:id', (req, res) => {
 
 app.get('/api/course/course-cohorts/:id/membership', (req, res) => {
   const cohort = MOCK_COHORTS.find(c => c.id === req.params.id);
-  const isReadOnly = cohort?.professorRole === 'READ_ONLY';
-  const isGestor = cohort?.professorRole === 'GESTOR';
+  const isReadOnly =
+    cohort?.professorRole === 'READ_ONLY' || cohort?.professorRole === 'PROFESSOR_READ_ONLY';
+  const isGestor = cohort?.professorRole === 'GESTOR' || cohort?.professorRole === 'MANAGER';
 
   res.status(200).json({
     courseCohortId: req.params.id,
-    role: isGestor ? 'GESTOR' : isReadOnly ? 'PROFESSOR_READ_ONLY' : 'PROFESSOR',
+    role: isGestor ? 'MANAGER' : isReadOnly ? 'PROFESSOR_READ_ONLY' : 'PROFESSOR',
     canRead: true,
     canWrite: !isReadOnly,
   });

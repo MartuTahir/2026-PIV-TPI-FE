@@ -13,6 +13,9 @@ export interface CourseCohortDetail {
   startDate: string;
   endDate: string;
   professorRole?: CohortProfessorRole;
+  isActive?: boolean;
+  courseCohortOriginId?: string;
+  createdAt?: string;
   settings?: Record<string, unknown>;
 }
 
