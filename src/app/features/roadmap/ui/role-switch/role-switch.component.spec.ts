@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 
@@ -7,7 +7,7 @@ import { provideSessionRole } from '../../data-access/session/roadmap-role.testi
 import { RoleSwitchComponent } from './role-switch.component';
 
 describe('RoleSwitchComponent', () => {
-  function setup(role: 'student' | 'teacher') {
+  function setup(role: 'student' | 'teacher'): ComponentFixture<RoleSwitchComponent> {
     TestBed.configureTestingModule({
       providers: [provideRouter([{ path: '**', children: [] }]), provideSessionRole(role)],
     });
@@ -18,7 +18,7 @@ describe('RoleSwitchComponent', () => {
 
   it('lets a teacher switch to the student view and back', async () => {
     const fixture = setup('teacher');
-    const buttons = () => [
+    const buttons = (): HTMLElement[] => [
       ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
     ];
     expect(buttons().map(b => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);

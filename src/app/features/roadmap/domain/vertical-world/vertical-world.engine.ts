@@ -120,10 +120,10 @@ function variation(id: number, salt = 0): number {
   return (n ^ (n >>> 16)) >>> 0;
 }
 
-export const challengeSpacing = (id: number) =>
+export const challengeSpacing = (id: number): number =>
   CHALLENGE_STEP + [0, 45, 15, 70, 30, 90][variation(id, 7) % 6];
 
-const clampX = (x: number) => Math.max(16, Math.min(84, x));
+const clampX = (x: number): number => Math.max(16, Math.min(84, x));
 
 /**
  * Vertices of a square-cornered path with a single bend between two points in % of the world: a
@@ -205,7 +205,7 @@ export function generateVerticalWorld(
     ascent.push(ascent[id - 1] + challengeSpacing(id));
   }
   const worldHeight = ascent[mainCount] + 600;
-  const groundY = (id: number) => worldHeight - 150 - ascent[id];
+  const groundY = (id: number): number => worldHeight - 150 - ascent[id];
 
   // Stops: start at index 0 (bottom center) + main nodes.
   // Grouped in stretches of 2-3 nodes per lane: within a stretch they share exactly
@@ -253,7 +253,7 @@ export function generateVerticalWorld(
   const bonus = challenges.find(c => c.optional && !c.recovery);
   const recovery = challenges.find(c => c.recovery);
 
-  const support = (c: VerticalChallenge | undefined, roadId: number) => {
+  const support = (c: VerticalChallenge | undefined, roadId: number): void => {
     if (!c) return;
     const origin = roads[roadId] ? roads[roadId][17] : stops[1];
     c.x = origin[0] > 50 ? 76 : 24;
@@ -292,7 +292,7 @@ export function generateVerticalWorld(
 }
 
 // Retro 16x16 path connector/ring sprite (SMB3 style)
-export const roadJointSvg = (theme: WorldTheme = 'desert') => {
+export const roadJointSvg = (theme: WorldTheme = 'desert'): string => {
   const border =
     theme === 'jungle'
       ? '#201103'
@@ -375,25 +375,25 @@ export const startSignSvg = `<svg viewBox="0 0 16 16" aria-hidden="true" shape-r
 </svg>`;
 
 // Pixel art helpers
-const pixelCheckSvg = (x: number, y: number) =>
+const pixelCheckSvg = (x: number, y: number): string =>
   `<g shape-rendering="crispEdges"><rect x="${x + 6}" y="${y + 10}" width="4" height="4" fill="#FFFFFF"/><rect x="${x + 10}" y="${y + 14}" width="4" height="4" fill="#FFFFFF"/><rect x="${x + 14}" y="${y + 10}" width="4" height="4" fill="#FFFFFF"/><rect x="${x + 18}" y="${y + 6}" width="4" height="4" fill="#FFFFFF"/><rect x="${x + 22}" y="${y + 2}" width="4" height="4" fill="#FFFFFF"/><rect x="${x + 4}" y="${y + 8}" width="2" height="4" fill="#22C55E"/><rect x="${x + 8}" y="${y + 12}" width="2" height="4" fill="#22C55E"/><rect x="${x + 12}" y="${y + 8}" width="2" height="4" fill="#22C55E"/><rect x="${x + 16}" y="${y + 4}" width="2" height="4" fill="#22C55E"/><rect x="${x + 20}" y="${y}" width="2" height="4" fill="#22C55E"/></g>`;
 
-const pixelQuestionSvg = (x: number, y: number) =>
+const pixelQuestionSvg = (x: number, y: number): string =>
   `<g shape-rendering="crispEdges"><rect x="${x + 4}" y="${y}" width="12" height="4" fill="#FFFFFF"/><rect x="${x + 12}" y="${y + 4}" width="4" height="6" fill="#FFFFFF"/><rect x="${x + 8}" y="${y + 10}" width="4" height="4" fill="#FFFFFF"/><rect x="${x + 8}" y="${y + 16}" width="4" height="4" fill="#FFFFFF"/><rect x="${x + 2}" y="${y + 2}" width="2" height="4" fill="#FFFFFF"/><rect x="${x + 4}" y="${y + 2}" width="10" height="2" fill="#D97706"/><rect x="${x + 10}" y="${y + 4}" width="4" height="4" fill="#D97706"/><rect x="${x + 8}" y="${y + 10}" width="2" height="2" fill="#D97706"/><rect x="${x + 8}" y="${y + 16}" width="2" height="2" fill="#D97706"/></g>`;
 
-const pixelLockSvg = (x: number, y: number) =>
+const pixelLockSvg = (x: number, y: number): string =>
   `<g shape-rendering="crispEdges"><rect x="${x + 4}" y="${y + 6}" width="14" height="12" fill="#475569"/><rect x="${x + 6}" y="${y + 8}" width="10" height="8" fill="#94A3B8"/><rect x="${x + 10}" y="${y + 10}" width="2" height="4" fill="#0F172A"/><rect x="${x + 7}" y="${y}" width="8" height="6" fill="#334155"/><rect x="${x + 9}" y="${y + 2}" width="4" height="4" fill="#0F172A"/></g>`;
 
-const pixelHeartSvg = (x: number, y: number) =>
+const pixelHeartSvg = (x: number, y: number): string =>
   `<g shape-rendering="crispEdges"><rect x="${x + 2}" y="${y}" width="6" height="4" fill="#F43F5E"/><rect x="${x + 10}" y="${y}" width="6" height="4" fill="#F43F5E"/><rect x="${x}" y="${y + 2}" width="18" height="8" fill="#F43F5E"/><rect x="${x + 2}" y="${y + 10}" width="14" height="4" fill="#F43F5E"/><rect x="${x + 4}" y="${y + 14}" width="10" height="3" fill="#E11D48"/><rect x="${x + 6}" y="${y + 17}" width="6" height="2" fill="#BE123C"/><rect x="${x + 8}" y="${y + 19}" width="2" height="2" fill="#881337"/><rect x="${x + 4}" y="${y + 2}" width="2" height="3" fill="#FFF1F2"/></g>`;
 
-const pixelStarSvg = (x: number, y: number) =>
+const pixelStarSvg = (x: number, y: number): string =>
   `<g shape-rendering="crispEdges"><rect x="${x + 8}" y="${y}" width="4" height="4" fill="#FDE047"/><rect x="${x + 6}" y="${y + 4}" width="8" height="4" fill="#FACC15"/><rect x="${x}" y="${y + 6}" width="20" height="4" fill="#FACC15"/><rect x="${x + 2}" y="${y + 10}" width="16" height="4" fill="#EAB308"/><rect x="${x + 4}" y="${y + 14}" width="12" height="4" fill="#CA8A04"/><rect x="${x + 2}" y="${y + 18}" width="4" height="4" fill="#A16207"/><rect x="${x + 14}" y="${y + 18}" width="4" height="4" fill="#A16207"/><rect x="${x + 8}" y="${y + 2}" width="2" height="2" fill="#FFFFFF"/></g>`;
 
-const pixelSnowflakeSvg = (x: number, y: number) =>
+const pixelSnowflakeSvg = (x: number, y: number): string =>
   `<g shape-rendering="crispEdges"><rect x="${x + 8}" y="${y}" width="4" height="20" fill="#E0F2FE"/><rect x="${x}" y="${y + 8}" width="20" height="4" fill="#E0F2FE"/><rect x="${x + 4}" y="${y + 4}" width="4" height="4" fill="#BAE6FD"/><rect x="${x + 12}" y="${y + 4}" width="4" height="4" fill="#BAE6FD"/><rect x="${x + 4}" y="${y + 12}" width="4" height="4" fill="#BAE6FD"/><rect x="${x + 12}" y="${y + 12}" width="4" height="4" fill="#BAE6FD"/><rect x="${x + 8}" y="${y + 8}" width="4" height="4" fill="#FFFFFF"/></g>`;
 
-const pixelFlameSvg = (x: number, y: number) =>
+const pixelFlameSvg = (x: number, y: number): string =>
   `<g shape-rendering="crispEdges"><rect x="${x + 8}" y="${y}" width="4" height="6" fill="#FBBF24"/><rect x="${x + 6}" y="${y + 6}" width="8" height="8" fill="#F97316"/><rect x="${x + 4}" y="${y + 14}" width="12" height="6" fill="#EF4444"/><rect x="${x + 8}" y="${y + 6}" width="4" height="6" fill="#FFFBEB"/></g>`;
 
 const shadowSvg =

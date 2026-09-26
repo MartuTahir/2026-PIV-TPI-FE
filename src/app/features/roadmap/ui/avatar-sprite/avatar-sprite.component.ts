@@ -15,7 +15,7 @@ const PINK = '#FF2758';
 const VIOLET_DEEP = '#6B21C9';
 const GRAPHITE = '#4B4A57';
 
-const isPink = (c: IdColor) => c === 'pink' || c === 'pastel-pink';
+const isPink = (c: IdColor): boolean => c === 'pink' || c === 'pastel-pink';
 
 /** Accessories that cover the whole head (see `coversHead`). */
 const COVER_HEAD: readonly AccessoryId[] = ['cap', 'backwards-cap', 'beanie'];

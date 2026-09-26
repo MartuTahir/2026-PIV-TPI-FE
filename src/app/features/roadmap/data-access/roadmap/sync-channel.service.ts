@@ -80,7 +80,7 @@ export class SyncChannelService {
     if (typeof BroadcastChannel !== 'undefined') {
       try {
         this.channel = new BroadcastChannel(CHANNEL_NAME);
-        this.channel.onmessage = (event: MessageEvent<SyncMessage>) => {
+        this.channel.onmessage = (event: MessageEvent<SyncMessage>): void => {
           if (event?.data?.type) {
             this.ngZone.run(() => {
               this.messages$.next(event.data);
