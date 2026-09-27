@@ -1,0 +1,225 @@
+import { StorefrontOffer } from './offer-detail.models';
+import {
+  describeItemType,
+  describeOfferEffect,
+  describePrice,
+  describeStock,
+} from './offer-effect.text';
+
+function offer(overrides: Partial<StorefrontOffer>): StorefrontOffer {
+  return {
+    id: 1,
+    courseId: 'COURSE_PROG4_2026',
+    templateId: 'tpl-shield-base',
+    itemType: 'SHIELD',
+    name: 'Escudo Rúnico de Laboratorio',
+    coinPrice: 350,
+    totalStock: 10,
+    availableStock: 8,
+    limitedStock: true,
+    active: true,
+    configuration: {},
+    ...overrides,
+  };
+}
+
+function values(target: StorefrontOffer): string[] {
+  return describeOfferEffect(target).map(line => line.value);
+}
+
+describe('offer effect texts', () => {
+  describe('describeItemType', () => {
+    it('names every item type in Spanish', () => {
+      expect(describeItemType('SHIELD')).toBe('Escudo');
+      expect(describeItemType('BOOST_XP')).toBe('Potenciador de XP');
+      expect(describeItemType('BOOST_COINS')).toBe('Potenciador de monedas');
+      expect(describeItemType('LIFE')).toBe('Vida extra');
+    });
+  });
+
+  describe('SHIELD', () => {
+    it('explains the protections and where the shield works', () => {
+      const shield = offer({ configuration: { charges: 2, applicableChallenges: 'ALL' } });
+
+      expect(values(shield)).toEqual(['2 protecciones', 'Sirve para todos los desafíos']);
+    });
+
+    it('uses the singular for a single protection', () => {
+      const shield = offer({ configuration: { charges: 1, applicableChallenges: 'ALL' } });
+
+      expect(values(shield)[0]).toBe('1 protección');
+    });
+
+    it('explains every kind of applicable challenges', () => {
+      const textFor = (
+        applicableChallenges: 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY' | 'NO_EXAMS',
+      ): string[] => values(offer({ configuration: { applicableChallenges } }));
+
+      expect(textFor('THEORETICAL_ONLY')).toEqual(['Sirve solo en cuestionarios teóricos']);
+      expect(textFor('PRACTICAL_ONLY')).toEqual([
+        'Sirve solo en ejercicios prácticos de programación',
+      ]);
+      expect(textFor('NO_EXAMS')).toEqual([
+        'Sirve en ejercicios teóricos y prácticos, pero no en exámenes',
+      ]);
+    });
+  });
+
+  describe('BOOST_XP and BOOST_COINS', () => {
+    it('explains a time-bound XP boost', () => {
+      const boost = offer({
+        itemType: 'BOOST_XP',
+        configuration: { multiplier: 2, boostMode: 'TTL', durationMinutes: 60 },
+      });
+
+      expect(values(boost)).toEqual([
+        'Multiplica por 2 la XP que ganás',
+        'Durante 60 minutos desde que lo activás',
+      ]);
+    });
+
+    it('uses the singular for a single minute', () => {
+      const boost = offer({
+        itemType: 'BOOST_XP',
+        configuration: { boostMode: 'TTL', durationMinutes: 1 },
+      });
+
+      expect(values(boost)).toEqual(['Durante 1 minuto desde que lo activás']);
+    });
+
+    it('explains an attempt-bound coins boost with a decimal multiplier', () => {
+      const boost = offer({
+        itemType: 'BOOST_COINS',
+        configuration: { multiplier: 1.5, boostMode: 'PER_EXAM', attempts: 3 },
+      });
+
+      expect(values(boost)).toEqual([
+        'Multiplica por 1,5 las monedas que ganás',
+        'En tus próximos 3 intentos de examen',
+      ]);
+    });
+
+    it('uses the singular for a single attempt', () => {
+      const boost = offer({
+        itemType: 'BOOST_COINS',
+        configuration: { boostMode: 'PER_EXAM', attempts: 1 },
+      });
+
+      expect(values(boost)).toEqual(['En tu próximo intento de examen']);
+    });
+
+    it('explains when the boost is consumed', () => {
+      const consumption = (consumptionRule: 'ALWAYS_CONSUME' | 'CONSUME_ON_PASS_ONLY'): string[] =>
+        values(offer({ itemType: 'BOOST_XP', configuration: { consumptionRule } }));
+
+      expect(consumption('ALWAYS_CONSUME')).toEqual(['Se gasta en cada intento, apruebes o no']);
+      expect(consumption('CONSUME_ON_PASS_ONLY')).toEqual(['Solo se gasta si aprobás']);
+    });
+
+    it('labels every line so it can be shown as a definition list', () => {
+      const boost = offer({
+        itemType: 'BOOST_XP',
+        configuration: {
+          multiplier: 2,
+          boostMode: 'TTL',
+          durationMinutes: 60,
+          consumptionRule: 'ALWAYS_CONSUME',
+        },
+      });
+
+      expect(describeOfferEffect(boost).map(line => line.label)).toEqual([
+        'Efecto',
+        'Cuándo aplica',
+        'Consumo',
+      ]);
+    });
+
+    it('uses the same "when it applies" label for minutes and for exam attempts', () => {
+      const labelOf = (configuration: StorefrontOffer['configuration']): string | undefined =>
+        describeOfferEffect(offer({ itemType: 'BOOST_XP', configuration }))[0]?.label;
+
+      expect(labelOf({ boostMode: 'TTL', durationMinutes: 60 })).toBe('Cuándo aplica');
+      expect(labelOf({ boostMode: 'PER_EXAM', attempts: 3 })).toBe('Cuándo aplica');
+    });
+  });
+
+  describe('LIFE', () => {
+    it('explains the granted lives in singular and plural', () => {
+      expect(values(offer({ itemType: 'LIFE', configuration: { livesGranted: 1 } }))).toEqual([
+        'Te da 1 vida extra',
+      ]);
+      expect(values(offer({ itemType: 'LIFE', configuration: { livesGranted: 3 } }))).toEqual([
+        'Te da 3 vidas extra',
+      ]);
+    });
+  });
+
+  describe('missing parameters', () => {
+    it('does not produce lines when the configuration is empty', () => {
+      expect(describeOfferEffect(offer({ itemType: 'SHIELD' }))).toEqual([]);
+      expect(describeOfferEffect(offer({ itemType: 'BOOST_XP' }))).toEqual([]);
+      expect(describeOfferEffect(offer({ itemType: 'BOOST_COINS' }))).toEqual([]);
+      expect(describeOfferEffect(offer({ itemType: 'LIFE' }))).toEqual([]);
+    });
+
+    it('ignores null parameters instead of writing empty lines', () => {
+      const shield = offer({ configuration: { charges: null, applicableChallenges: null } });
+      const boost = offer({
+        itemType: 'BOOST_XP',
+        configuration: {
+          multiplier: null,
+          boostMode: 'TTL',
+          durationMinutes: null,
+          consumptionRule: null,
+        },
+      });
+      const life = offer({ itemType: 'LIFE', configuration: { livesGranted: null } });
+
+      expect(describeOfferEffect(shield)).toEqual([]);
+      expect(describeOfferEffect(boost)).toEqual([]);
+      expect(describeOfferEffect(life)).toEqual([]);
+    });
+
+    it('does not explain parameters that belong to another item type', () => {
+      const life = offer({
+        itemType: 'LIFE',
+        configuration: { livesGranted: 2, charges: 5, multiplier: 2 },
+      });
+
+      expect(values(life)).toEqual(['Te da 2 vidas extra']);
+    });
+  });
+
+  describe('describeStock', () => {
+    it('shows the remaining units when the stock is limited', () => {
+      expect(describeStock(offer({}))).toBe('Quedan 8 de 10');
+    });
+
+    it('states that there is no limit when the stock is unlimited', () => {
+      const unlimited = offer({ limitedStock: false, totalStock: null, availableStock: null });
+
+      expect(describeStock(unlimited)).toBe('Sin límite de unidades');
+    });
+
+    it('shows only the remaining units when the total is unknown', () => {
+      expect(describeStock(offer({ totalStock: null, availableStock: 8 }))).toBe('Quedan 8');
+    });
+
+    it('uses the singular when a single unit is left', () => {
+      expect(describeStock(offer({ totalStock: 5, availableStock: 1 }))).toBe('Queda 1 de 5');
+      expect(describeStock(offer({ totalStock: null, availableStock: 1 }))).toBe('Queda 1');
+    });
+
+    it('keeps the plural when no unit is left', () => {
+      expect(describeStock(offer({ totalStock: 5, availableStock: 0 }))).toBe('Quedan 0 de 5');
+    });
+  });
+
+  describe('describePrice', () => {
+    it('writes the price in coins with singular and thousands separator', () => {
+      expect(describePrice(350)).toBe('350 monedas');
+      expect(describePrice(1)).toBe('1 moneda');
+      expect(describePrice(1500)).toBe('1.500 monedas');
+    });
+  });
+});
