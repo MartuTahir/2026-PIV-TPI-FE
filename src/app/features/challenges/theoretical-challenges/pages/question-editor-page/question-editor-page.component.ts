@@ -1,0 +1,201 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericModal,
+  GenericSelect,
+  GenericSelectOption,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
+
+import {
+  FieldErrors,
+  parseBackendError,
+  TheoryItem,
+  TheoryItemType,
+} from '../../data-access/theory-bank.models';
+import { TheoryBankService } from '../../data-access/theory-bank.service';
+import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
+
+/**
+ * Question Editor Page component for creating, editing, and logically deleting
+ * theoretical questions across the 4 supported types (HU59, Tasks #3021, #3022, #3023; HU70, Task #3472).
+ */
+@Component({
+  selector: 'app-question-editor-page',
+  standalone: true,
+  imports: [
+    RouterLink,
+    GenericButton,
+    GenericSelect,
+    GenericModal,
+    GenericBadge,
+    GenericCallout,
+    GenericSpinner,
+    TheoryItemFormComponent,
+  ],
+  templateUrl: './question-editor-page.component.html',
+  styleUrl: './question-editor-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class QuestionEditorPageComponent implements OnInit {
+  private readonly router = inject(Router);
+  private readonly bankService = inject(TheoryBankService);
+
+  /**
+   * Optional itemId input from route param (e.g. /questions/:itemId/edit).
+   */
+  readonly itemId = input<string | undefined>();
+
+  // State signals
+  readonly isEditMode = computed(() => !!this.itemId());
+  readonly isLoading = signal(false);
+  readonly isSaving = signal(false);
+  readonly isDeleteModalOpen = signal(false);
+  readonly isDeleting = signal(false);
+
+  // Existing item details in edit mode (HU59 #3023)
+  readonly activeItem = signal<TheoryItem | null>(null);
+
+  // Question type; the fields of each type live in the shared form
+  readonly selectedType = signal<TheoryItemType>('MULTIPLE_CHOICE');
+
+  /** The statement and type-specific fields (HU59 #3021, HU70 #3472). */
+  private readonly form = viewChild.required(TheoryItemFormComponent);
+
+  // Error feedback state (HU59 #3022)
+  readonly fieldErrors = signal<FieldErrors>({});
+  readonly generalError = signal<string | null>(null);
+  readonly successMessage = signal<string | null>(null);
+
+  // Type dropdown options
+  readonly typeOptions: GenericSelectOption[] = [
+    { value: 'MULTIPLE_CHOICE', label: 'Opción Múltiple' },
+    { value: 'TRUE_FALSE', label: 'Verdadero / Falso' },
+    { value: 'MATCHING', label: 'Emparejar' },
+    { value: 'ORDERING', label: 'Ordenar' },
+  ];
+
+  ngOnInit(): void {
+    const id = this.itemId();
+    if (id) {
+      this.loadItem(Number(id));
+    }
+  }
+
+  /**
+   * Loads an existing question for versioned editing (#3023).
+   */
+  loadItem(id: number): void {
+    this.isLoading.set(true);
+    this.bankService.getItem(id).subscribe({
+      next: item => {
+        this.activeItem.set(item);
+        this.selectedType.set(item.type);
+        this.isLoading.set(false);
+      },
+      error: err => {
+        const parsed = parseBackendError(err);
+        this.generalError.set(parsed.generalError ?? 'No se pudo cargar la pregunta');
+        this.isLoading.set(false);
+      },
+    });
+  }
+
+  // --- Save / Submit ---
+  saveQuestion(): void {
+    this.fieldErrors.set({});
+    this.generalError.set(null);
+    this.successMessage.set(null);
+
+    const validationError = this.form().validationError();
+    if (validationError) {
+      this.generalError.set(validationError);
+      return;
+    }
+
+    const dto = this.form().buildRequest();
+    this.isSaving.set(true);
+
+    const activeId = this.itemId();
+    if (activeId) {
+      // Versioned update (HU59 #3023)
+      this.bankService.updateItem(Number(activeId), dto).subscribe({
+        next: response => {
+          this.isSaving.set(false);
+          this.activeItem.set(response);
+          this.successMessage.set(
+            `Pregunta actualizada exitosamente. Nueva versión creada: v${response.versionNumber}.`,
+          );
+        },
+        error: err => {
+          this.isSaving.set(false);
+          const parsed = parseBackendError(err);
+          this.fieldErrors.set(parsed.fieldErrors);
+          if (parsed.generalError) {
+            this.generalError.set(parsed.generalError);
+          }
+        },
+      });
+    } else {
+      // Creation (HU59 #3021)
+      this.bankService.createItem(dto).subscribe({
+        next: response => {
+          this.isSaving.set(false);
+          this.successMessage.set('Pregunta creada exitosamente en el banco.');
+          void this.router.navigate(['/challenges/theoretical/questions', response.itemId, 'edit']);
+        },
+        error: err => {
+          this.isSaving.set(false);
+          const parsed = parseBackendError(err);
+          this.fieldErrors.set(parsed.fieldErrors);
+          if (parsed.generalError) {
+            this.generalError.set(parsed.generalError);
+          }
+        },
+      });
+    }
+  }
+
+  // --- Deletion Modal (HU59 #3023) ---
+  openDeleteModal(): void {
+    this.isDeleteModalOpen.set(true);
+  }
+
+  closeDeleteModal(): void {
+    if (this.isDeleting()) return;
+    this.isDeleteModalOpen.set(false);
+  }
+
+  confirmDelete(): void {
+    const id = this.itemId();
+    if (!id) return;
+
+    this.isDeleting.set(true);
+    this.bankService.deleteItem(Number(id)).subscribe({
+      next: () => {
+        this.isDeleting.set(false);
+        this.isDeleteModalOpen.set(false);
+        void this.router.navigate(['/challenges/theoretical/bank']);
+      },
+
+      error: err => {
+        this.isDeleting.set(false);
+        const parsed = parseBackendError(err);
+        this.generalError.set(parsed.generalError ?? 'No se pudo dar de baja la pregunta');
+        this.isDeleteModalOpen.set(false);
+      },
+    });
+  }
+}
