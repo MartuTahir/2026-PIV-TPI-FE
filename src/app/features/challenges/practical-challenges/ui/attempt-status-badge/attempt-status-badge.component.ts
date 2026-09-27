@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
+import { GenericBadge } from '@2026-p4-fe/ui';
+
 import {
   ATTEMPT_STATUS_LABELS,
   AttemptStatus,
@@ -10,37 +12,12 @@ import {
  */
 @Component({
   selector: 'app-attempt-status-badge',
+  imports: [GenericBadge],
   template: `
-    <span class="status-badge" [class.status-badge--submitted]="isSubmitted()">
+    <generic-badge [tone]="badgeTone()" appearance="outline" size="sm">
       {{ label() }}
-    </span>
+    </generic-badge>
   `,
-  styles: [
-    `
-      :host {
-        display: inline-block;
-      }
-
-      .status-badge {
-        display: inline-flex;
-        align-items: center;
-        padding: 0.125rem 0.625rem;
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.375rem);
-        background: var(--tpi-surface, #ffffff);
-        color: var(--tpi-text-secondary, #4b5563);
-        font-size: 0.75rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.02em;
-      }
-
-      .status-badge--submitted {
-        border-color: var(--tpi-success, #16a34a);
-        color: var(--tpi-success, #16a34a);
-      }
-    `,
-  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptStatusBadgeComponent {
@@ -55,7 +32,9 @@ export class AttemptStatusBadgeComponent {
   readonly label = computed(() => ATTEMPT_STATUS_LABELS[this.status()] ?? this.status());
 
   /**
-   * Whether the attempt has already been submitted.
+   * Institutional badge tone for the attempt status.
    */
-  readonly isSubmitted = computed(() => this.status() === AttemptStatus.Submitted);
+  readonly badgeTone = computed<'green' | 'neutral'>(() =>
+    this.status() === AttemptStatus.Submitted ? 'green' : 'neutral',
+  );
 }
