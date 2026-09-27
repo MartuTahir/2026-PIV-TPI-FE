@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { vi } from 'vitest';
+
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { ResolutionSpaceComponent } from './resolution-space.component';
 
@@ -110,6 +112,20 @@ describe('ResolutionSpaceComponent', () => {
     expect(nativeText()).toContain('Tenés cambios sin guardar.');
     expect(dirtyDots().length).toBe(1);
     expect(fixture.componentInstance.isDirty('src/Solver.java')).toBe(false);
+  });
+
+  it('disables delivery and explains that pending changes must be saved', () => {
+    fixture.componentRef.setInput('files', files);
+    fixture.componentRef.setInput('dirtyPaths', ['src/Main.java']);
+    fixture.detectChanges();
+
+    const deliverButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.resolution-space__actions generic-button:last-child button',
+    )!;
+
+    expect(deliverButton.disabled).toBe(true);
+    expect(nativeText()).toContain('Usá Guardar o Ctrl+S antes de entregar');
+    expect(fixture.componentInstance.canSubmit()).toBe(false);
   });
 
   it('shows a reading-only hint on submitted attempts', () => {
@@ -223,6 +239,63 @@ describe('ResolutionSpaceComponent', () => {
 
       expect(emitted).toEqual(files);
       expect(component.confirmOpen()).toBe(false);
+    });
+
+    it('does not emit or close the confirmation if changes became dirty', () => {
+      fixture.componentRef.setInput('files', files);
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      component.confirmOpen.set(true);
+      fixture.componentRef.setInput('dirtyPaths', ['src/Main.java']);
+
+      let emitted = false;
+      component.submitRequested.subscribe(() => (emitted = true));
+      component.confirmSubmit();
+
+      expect(emitted).toBe(false);
+      expect(component.confirmOpen()).toBe(true);
+    });
+
+    it('routes Ctrl+S and Cmd+S through the explicit save action', () => {
+      fixture.componentRef.setInput('files', files);
+      fixture.detectChanges();
+      const saveSpy = vi.spyOn(fixture.componentInstance.saveRequested, 'emit');
+
+      for (const modifiers of [
+        { ctrlKey: true, metaKey: false },
+        { ctrlKey: false, metaKey: true },
+      ]) {
+        const event = new KeyboardEvent('keydown', {
+          key: 's',
+          ...modifiers,
+          bubbles: true,
+          cancelable: true,
+        });
+
+        document.dispatchEvent(event);
+
+        expect(event.defaultPrevented).toBe(true);
+      }
+      expect(saveSpy).toHaveBeenCalledTimes(2);
+      expect(saveSpy).toHaveBeenCalledWith(files);
+    });
+
+    it('does not save through the keyboard shortcut when the space is read-only', () => {
+      fixture.componentRef.setInput('files', files);
+      fixture.componentRef.setInput('readOnly', true);
+      fixture.detectChanges();
+      const saveSpy = vi.spyOn(fixture.componentInstance.saveRequested, 'emit');
+      const event = new KeyboardEvent('keydown', {
+        key: 's',
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+
+      document.dispatchEvent(event);
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(saveSpy).not.toHaveBeenCalled();
     });
   });
 });

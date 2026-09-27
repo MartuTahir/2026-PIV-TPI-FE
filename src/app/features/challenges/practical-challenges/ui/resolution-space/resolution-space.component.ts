@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  HostListener,
   computed,
   effect,
   input,
@@ -56,7 +57,7 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
             <generic-button
               variant="green"
               size="sm"
-              [disabled]="saving() || files().length === 0"
+              [disabled]="saving() || submitting() || resetting() || files().length === 0"
               (click)="requestSave()"
             >
               {{ saving() ? 'Guardando…' : 'Guardar' }}
@@ -64,7 +65,7 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
             <generic-button
               variant="gold"
               size="sm"
-              [disabled]="submitting() || files().length === 0"
+              [disabled]="!canSubmit()"
               (click)="confirmOpen.set(true)"
             >
               {{ submitting() ? 'Entregando…' : 'Entregar' }}
@@ -347,8 +348,23 @@ export class ResolutionSpaceComponent {
     if (this.readOnly()) {
       return 'Intento entregado: el espacio está en solo lectura.';
     }
-    return this.hasUnsavedChanges() ? 'Tenés cambios sin guardar.' : 'Todo guardado.';
+    return this.hasUnsavedChanges()
+      ? 'Tenés cambios sin guardar. Usá Guardar o Ctrl+S antes de entregar.'
+      : 'Todo guardado.';
   });
+
+  /**
+   * Whether the current saved snapshot can be submitted.
+   */
+  readonly canSubmit = computed(
+    () =>
+      !this.readOnly() &&
+      !this.hasUnsavedChanges() &&
+      !this.saving() &&
+      !this.submitting() &&
+      !this.resetting() &&
+      this.files().length > 0,
+  );
 
   constructor() {
     effect(() => {
@@ -393,7 +409,36 @@ export class ResolutionSpaceComponent {
    * Emits the whole working copy for the container to save.
    */
   requestSave(): void {
+    if (
+      this.readOnly() ||
+      this.saving() ||
+      this.submitting() ||
+      this.resetting() ||
+      this.files().length === 0
+    ) {
+      return;
+    }
     this.saveRequested.emit(this.files());
+  }
+
+  /**
+   * Routes Ctrl+S / Cmd+S through the same explicit save action as the button.
+   * @param event document keyboard event
+   */
+  @HostListener('document:keydown', ['$event'])
+  onDocumentKeydown(event: KeyboardEvent): void {
+    if (
+      (!event.ctrlKey && !event.metaKey) ||
+      event.altKey ||
+      event.shiftKey ||
+      event.key.toLowerCase() !== 's' ||
+      this.readOnly()
+    ) {
+      return;
+    }
+
+    event.preventDefault();
+    this.requestSave();
   }
 
   /**
@@ -401,6 +446,9 @@ export class ResolutionSpaceComponent {
    * copy for the container to submit.
    */
   confirmSubmit(): void {
+    if (!this.canSubmit()) {
+      return;
+    }
     this.confirmOpen.set(false);
     this.submitRequested.emit(this.files());
   }

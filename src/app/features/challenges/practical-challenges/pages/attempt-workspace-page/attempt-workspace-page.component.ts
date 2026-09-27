@@ -1107,6 +1107,11 @@ export class AttemptWorkspacePageComponent {
    * @param files final content of every file in the resolution space
    */
   onSubmit(files: WorkspaceFileDto[]): void {
+    if (this.hasUnsavedChanges() || diffFiles(this.serverFiles(), files).length > 0) {
+      this.submitError.set('Guardá los cambios antes de entregar la resolución.');
+      return;
+    }
+
     this.submitting.set(true);
     this.submitError.set(undefined);
     this.evaluationError.set(undefined);

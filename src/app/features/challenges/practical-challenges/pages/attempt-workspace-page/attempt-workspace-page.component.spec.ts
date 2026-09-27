@@ -481,6 +481,9 @@ describe('AttemptWorkspacePageComponent', () => {
 
   describe('onSubmit', () => {
     it('submits and reloads the attempt and the files on success', () => {
+      const savedFiles = [{ path: 'a.java', content: 'x' }];
+      makeReady(savedFiles);
+      fixture.detectChanges();
       serviceStub.submit.mockReturnValue(
         of({
           attemptId: 'intento-1',
@@ -492,9 +495,9 @@ describe('AttemptWorkspacePageComponent', () => {
       );
       const component = fixture.componentInstance;
 
-      component.onSubmit([{ path: 'a.java', content: 'x' }]);
+      component.onSubmit(savedFiles);
 
-      expect(serviceStub.submit).toHaveBeenCalledWith([{ path: 'a.java', content: 'x' }]);
+      expect(serviceStub.submit).toHaveBeenCalledWith(savedFiles);
       expect(serviceStub.evaluate).not.toHaveBeenCalled();
       expect(component.submitting()).toBe(false);
       expect(component.submitError()).toBeUndefined();
@@ -504,12 +507,15 @@ describe('AttemptWorkspacePageComponent', () => {
     });
 
     it('shows an already-submitted message on a 409 and does not evaluate', () => {
+      const savedFiles = [{ path: 'a.java', content: 'x' }];
+      makeReady(savedFiles);
+      fixture.detectChanges();
       serviceStub.submit.mockReturnValue(
         throwError(() => new WorkspaceWriteError(409, 'conflict')),
       );
       const component = fixture.componentInstance;
 
-      component.onSubmit([]);
+      component.onSubmit(savedFiles);
 
       expect(component.submitting()).toBe(false);
       expect(component.submitError()).toContain('ya fue entregado');
@@ -518,13 +524,31 @@ describe('AttemptWorkspacePageComponent', () => {
     });
 
     it('shows a generic message on any other submit failure', () => {
+      const savedFiles = [{ path: 'a.java', content: 'x' }];
+      makeReady(savedFiles);
+      fixture.detectChanges();
       serviceStub.submit.mockReturnValue(throwError(() => new Error('network down')));
       const component = fixture.componentInstance;
 
-      component.onSubmit([]);
+      component.onSubmit(savedFiles);
 
       expect(component.submitError()).toContain('No se pudo entregar');
       expect(serviceStub.evaluate).not.toHaveBeenCalled();
+    });
+
+    it('refuses to submit a snapshot with unsaved changes', () => {
+      const savedFiles = [{ path: 'a.java', content: 'saved' }];
+      const changedFiles = [{ path: 'a.java', content: 'edited' }];
+      makeReady(savedFiles);
+      fixture.detectChanges();
+
+      fixture.componentInstance.onSubmit(changedFiles);
+
+      expect(serviceStub.submit).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.submitting()).toBe(false);
+      expect(fixture.componentInstance.submitError()).toContain(
+        'Guardá los cambios antes de entregar',
+      );
     });
 
     it('re-triggers the evaluation on retryEvaluation', () => {
