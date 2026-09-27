@@ -44,7 +44,7 @@ const ITEM_LABELS: Readonly<Record<MarketplaceOffer['itemType'], string>> = {
           <div>
             <h3 [id]="'offer-title-' + offer().id">{{ offer().name }}</h3>
             <p class="description">
-              {{ offer().description || 'Una recompensa especial para tu progreso en el curso.' }}
+              {{ offer().description ?? 'Una recompensa especial para tu progreso en el curso.' }}
             </p>
           </div>
 
@@ -92,8 +92,7 @@ const ITEM_LABELS: Readonly<Record<MarketplaceOffer['itemType'], string>> = {
       border-right: 1px solid rgb(255 214 90 / 25%);
       background:
         radial-gradient(circle at 50% 35%, rgb(255 215 90 / 24%), transparent 42%),
-        repeating-linear-gradient(135deg, rgb(255 255 255 / 3%) 0 2px, transparent 2px 9px),
-        #171322;
+        repeating-linear-gradient(135deg, rgb(255 255 255 / 3%) 0 2px, transparent 2px 9px), #171322;
     }
 
     .offer__art span {
@@ -194,10 +193,10 @@ export class OfferCardComponent {
   protected readonly isAvailable = computed(() => isMarketplaceOfferAvailable(this.offer()));
   protected readonly iconGlyph = computed(() => ITEM_GLYPHS[this.offer().itemType]);
   protected readonly categoryLabel = computed(
-    () => this.offer().badgeLabel || ITEM_LABELS[this.offer().itemType],
+    () => this.offer().badgeLabel ?? ITEM_LABELS[this.offer().itemType],
   );
   protected readonly effectSummary = computed(
-    () => this.offer().configuration?.effectSummary || 'Consultá el detalle de esta recompensa.',
+    () => this.offer().configuration?.effectSummary ?? 'Consultá el detalle de esta recompensa.',
   );
   protected readonly stockLabel = computed(() => {
     if (!this.isAvailable()) {

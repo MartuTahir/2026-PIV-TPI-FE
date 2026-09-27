@@ -5,12 +5,23 @@ import { HttpGenericService } from '../../../core/http';
 import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 import { MarketplaceItemType, MarketplaceOffer } from './marketplace.models';
 
+/** Legacy placeholder shape used by the auctions and inventory scaffolds. */
+export interface MarketplaceItem {
+  readonly id: string;
+  readonly name?: string;
+  readonly description?: string;
+  readonly [key: string]: unknown;
+}
+
 /**
  * Typed access to the student storefront exposed by Mercado.
  */
 @Injectable({ providedIn: 'root' })
 export class MarketplaceService {
   private readonly httpService = inject(HttpGenericService);
+
+  /** Placeholder resource kept for the auctions and inventory pages. */
+  readonly items = this.httpService.resource<MarketplaceItem[]>(() => '/v1/marketplace');
 
   /** Loads the active offers of one course and reacts to course or category changes. */
   catalog(
