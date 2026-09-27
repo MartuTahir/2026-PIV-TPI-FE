@@ -1,7 +1,13 @@
-import { HttpContextToken, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import {
+  HttpContextToken,
+  HttpErrorResponse,
+  HttpEvent,
+  HttpInterceptorFn,
+  HttpRequest,
+} from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, switchMap, throwError, timer } from 'rxjs';
+import { Observable, catchError, switchMap, throwError, timer } from 'rxjs';
 import { ApiError, ProblemDetails, problemTypeSlug } from '../models/problem-details.model';
 import { ToastService } from '../services/toast.service';
 import { AuthService } from '../auth/auth.service';
@@ -61,66 +67,80 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
   const toast = inject(ToastService);
 
-  return next(req).pipe(
-    catchError((error: unknown) => {
-      if (!(error instanceof HttpErrorResponse) || !isProblemDetails(error.error)) {
-        return throwError(() => error);
-      }
-      const problem = error.error;
-      const slug = problemTypeSlug(problem);
-      const apiError = new ApiError(problem, slug);
+  const handleHttpError = (
+    error: unknown,
+    currentReq: HttpRequest<unknown>,
+  ): Observable<HttpEvent<unknown>> => {
+    if (!(error instanceof HttpErrorResponse) || !isProblemDetails(error.error)) {
+      return throwError(() => error);
+    }
+    const problem = error.error;
+    const slug = problemTypeSlug(problem);
+    const apiError = new ApiError(problem, slug);
 
-      switch (slug) {
-        case 'session-closed':
-        case 'session-superseded':
-        case 'not-authenticated': {
-          // clearLocalSession and NOT tokenStore.clear(): the silent-refresh
-          // timer lives in AuthService and would keep firing POST /refresh
-          // with dead tokens. Each of its 401s re-emits SESSION_CLEARED over
-          // BroadcastChannel and knocks down the other tabs — even the one
-          // holding the live session — until cookies are wiped by hand.
+    switch (slug) {
+      case 'session-closed':
+      case 'session-superseded':
+      case 'not-authenticated': {
+        // clearLocalSession and NOT tokenStore.clear(): the silent-refresh
+        // timer lives in AuthService and would keep firing POST /refresh
+        // with dead tokens. Each of its 401s re-emits SESSION_CLEARED over
+        // BroadcastChannel and knocks down the other tabs — even the one
+        // holding the live session — until cookies are wiped by hand.
+        // When SILENT_AUTH_CHECK is set (e.g. restoreSession on startup),
+        // skip clearing and broadcast so we don't kick other tabs to /login.
+        if (!currentReq.context.get(SILENT_AUTH_CHECK)) {
           authService.clearLocalSession();
-          if (!req.context.get(SILENT_AUTH_CHECK) && !router.url.startsWith('/login')) {
+          if (!router.url.startsWith('/login')) {
             void router.navigate(['/login'], { queryParams: { reason: slug } });
           }
-          return throwError(() => apiError);
         }
-
-        case 'pending-account':
-          if (router.url !== '/account-pending') {
-            void router.navigateByUrl('/account-pending');
-          }
-          return throwError(() => apiError);
-
-        case 'password-change-required':
-          if (router.url !== '/change-password') {
-            void router.navigateByUrl('/change-password');
-          }
-          return throwError(() => apiError);
-
-        case 'onboarding-pending':
-          if (router.url !== '/onboarding') {
-            void router.navigateByUrl('/onboarding');
-          }
-          return throwError(() => apiError);
-
-        case 'service-unavailable': {
-          if (req.context.get(RETRIED_503)) {
-            toast.error('Servicio no disponible', problem.detail);
-            return throwError(() => apiError);
-          }
-          const retryAfterSeconds = Number(error.headers.get('Retry-After')) || 1;
-          return timer(retryAfterSeconds * 1000).pipe(
-            switchMap(() => next(req.clone({ context: req.context.set(RETRIED_503, true) }))),
-          );
-        }
-
-        default:
-          if (!INLINE_HANDLED.has(slug ?? '')) {
-            toast.error(problem.title, problem.detail);
-          }
-          return throwError(() => apiError);
+        return throwError(() => apiError);
       }
-    }),
-  );
+
+      case 'pending-account':
+        if (router.url !== '/account-pending') {
+          void router.navigateByUrl('/account-pending');
+        }
+        return throwError(() => apiError);
+
+      case 'password-change-required':
+        if (router.url !== '/change-password') {
+          void router.navigateByUrl('/change-password');
+        }
+        return throwError(() => apiError);
+
+      case 'onboarding-pending':
+        if (router.url !== '/onboarding') {
+          void router.navigateByUrl('/onboarding');
+        }
+        return throwError(() => apiError);
+
+      case 'service-unavailable': {
+        if (currentReq.context.get(RETRIED_503)) {
+          toast.error('Servicio no disponible', problem.detail);
+          return throwError(() => apiError);
+        }
+        const rawRetry = error.headers.get('Retry-After');
+        const retryAfterSeconds =
+          rawRetry !== null && !isNaN(Number(rawRetry)) ? Math.max(0, Number(rawRetry)) : 1;
+        const retryReq = currentReq.clone({ context: currentReq.context.set(RETRIED_503, true) });
+        return timer(retryAfterSeconds * 1000).pipe(
+          switchMap(() =>
+            next(retryReq).pipe(
+              catchError((retryErr: unknown) => handleHttpError(retryErr, retryReq)),
+            ),
+          ),
+        );
+      }
+
+      default:
+        if (!INLINE_HANDLED.has(slug ?? '')) {
+          toast.error(problem.title, problem.detail);
+        }
+        return throwError(() => apiError);
+    }
+  };
+
+  return next(req).pipe(catchError((error: unknown) => handleHttpError(error, req)));
 };

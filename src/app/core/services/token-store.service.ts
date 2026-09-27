@@ -102,10 +102,12 @@ export class TokenStoreService {
    * change-password.ts. That's why clear() doesn't navigate: it only notifies
    * the other tabs, and clearRemote() is what does it for them.
    */
-  clear(): void {
+  clear(options: { broadcast?: boolean } = {}): void {
     this._claims.set(null);
     this._authenticated.set(false);
-    this.channel?.postMessage(SESSION_CLEARED);
+    if (options.broadcast ?? true) {
+      this.channel?.postMessage(SESSION_CLEARED);
+    }
   }
 
   /** Reacts to another tab's notification: clears local state and, unlike

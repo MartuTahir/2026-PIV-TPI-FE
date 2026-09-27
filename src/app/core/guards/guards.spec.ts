@@ -180,6 +180,24 @@ describe('permissionGuard', () => {
     );
     expect(tree.toString()).toBe('/dashboard');
   });
+
+  it('keeps a GESTOR out of user creation (createUsers)', () => {
+    setup(true, ['GESTOR']);
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() =>
+        permissionGuard('createUsers')({}, [], {} as PartialMatchRouteSnapshot),
+      ),
+    );
+    expect(tree.toString()).toBe('/dashboard');
+  });
+
+  it('lets an ADMIN into user creation (createUsers)', () => {
+    setup(true, ['ADMIN']);
+    const result = TestBed.runInInjectionContext(() =>
+      permissionGuard('createUsers')({}, [], {} as PartialMatchRouteSnapshot),
+    );
+    expect(result).toBe(true);
+  });
 });
 
 @Component({ standalone: true, template: '' })

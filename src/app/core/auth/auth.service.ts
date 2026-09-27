@@ -136,12 +136,12 @@ export class AuthService {
     );
   }
 
-  clearLocalSession(): void {
+  clearLocalSession(options: { broadcast?: boolean } = {}): void {
     if (this.silentRefreshTimer) {
       clearTimeout(this.silentRefreshTimer);
       this.silentRefreshTimer = null;
     }
-    this.tokenStore.clear();
+    this.tokenStore.clear(options);
     this.currentUser.set(null);
   }
 
@@ -165,7 +165,7 @@ export class AuthService {
         return this.refresh({ silent: true }).pipe(
           map(() => undefined),
           catchError(() => {
-            this.clearLocalSession();
+            this.clearLocalSession({ broadcast: false });
             return of(undefined);
           }),
         );

@@ -32,6 +32,7 @@ export const ADMIN_ROUTES: Routes = [
   },
   {
     path: 'users/new',
+    canMatch: [permissionGuard('createUsers')],
     loadComponent: () =>
       import('./pages/user-create-page/user-create-page.component').then(
         m => m.UserCreatePageComponent,
@@ -58,6 +59,7 @@ export const ADMIN_ROUTES: Routes = [
   },
   {
     path: 'settings',
+    canMatch: [permissionGuard('editGlobalConfig')],
     loadComponent: () =>
       import('./pages/global-config-page/global-config-page.component').then(
         m => m.GlobalConfigPageComponent,
