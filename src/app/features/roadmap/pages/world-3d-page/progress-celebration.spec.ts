@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import type { Signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
@@ -30,7 +31,16 @@ describe('Confirmed progress celebrations', () => {
     vi.useRealTimers();
   });
 
-  async function setup(completed = false, optional = false) {
+  async function setup(
+    completed = false,
+    optional = false,
+  ): Promise<{
+    fixture: ComponentFixture<World3dPageComponent>;
+    host: HostInternals;
+    challenge: VerticalChallenge;
+    save: ReturnType<typeof vi.fn>;
+    confirm: () => void;
+  }> {
     const progress = signal<Progress>({
       studentId: 'stu-01',
       courseCohortId: 'curso',
@@ -66,7 +76,7 @@ describe('Confirmed progress celebrations', () => {
           useValue: {
             progress,
             sections: signal([unit]),
-            sectionById: () => unit,
+            sectionById: (): Section => unit,
             addProgress: save,
           },
         },
@@ -75,7 +85,7 @@ describe('Confirmed progress celebrations', () => {
     const fixture = TestBed.createComponent(World3dPageComponent);
     fixture.detectChanges();
     const host = fixture.componentInstance as unknown as HostInternals;
-    host.focusWorld = () => undefined;
+    host.focusWorld = (): void => undefined;
     const challenge: VerticalChallenge = {
       id: 1,
       activityId: 'a1',
@@ -91,7 +101,7 @@ describe('Confirmed progress celebrations', () => {
     host.openActivity(challenge);
     host.activeUnitId.set('u1');
     host.isQuizResolved.set(true);
-    const confirm = () => {
+    const confirm = (): void => {
       const next: Progress = {
         ...progress(),
         xpTotal: 175,

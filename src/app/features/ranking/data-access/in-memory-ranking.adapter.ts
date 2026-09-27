@@ -66,7 +66,7 @@ export class InMemoryRankingAdapter extends RankingDataPort {
   /** RF-RNK-03: own row identified; everything else anonymized. */
   private studentView(cohort: RankingRow[]): RankingView {
     const total = cohort.length;
-    const isMe = (f: RankingRow) => f.studentId === CURRENT_STUDENT_ID;
+    const isMe = (f: RankingRow): boolean => f.studentId === CURRENT_STUDENT_ID;
     const me = cohort.find(isMe) ?? null;
 
     // The full list is shown anonymized EXCEPT the own row, which is

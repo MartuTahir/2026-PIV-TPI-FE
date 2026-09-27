@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { genIslandsLayout } from './world-gen';
 
-const UN = (n: number) =>
+const UN = (n: number): { id: string; attachments: number }[] =>
   Array.from({ length: n }, (_, i) => ({ id: `u${i + 1}`, attachments: 3 }));
 
 describe('genIslandsLayout', () => {

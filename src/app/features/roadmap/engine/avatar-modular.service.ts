@@ -229,7 +229,7 @@ export class AvatarModularService {
       baseHeight,
       groundPet: pet.ground,
       tick,
-      detach: () => {
+      detach: (): void => {
         pet.ground?.parent?.remove(pet.ground);
         rgb.clear();
       },

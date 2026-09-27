@@ -1,0 +1,81 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
+import { CohortLayoutPageComponent } from './cohort-layout-page.component';
+
+describe('CohortLayoutPageComponent', () => {
+  let fixture: ComponentFixture<CohortLayoutPageComponent>;
+  let facade: CohortContextFacade;
+  let router: Router;
+
+  const mockCohort: CourseCohortDetail = {
+    id: 'cohort-300',
+    courseBaseId: 'base-1',
+    courseBaseName: 'Base de Datos I',
+    status: 'ACTIVE',
+    startDate: '2026-03-01',
+    endDate: '2026-07-15',
+    invitationCode: 'BD-2026',
+    professorRole: 'PROFESOR',
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [CohortLayoutPageComponent],
+      providers: [CohortContextFacade, provideRouter([])],
+    }).compileComponents();
+
+    facade = TestBed.inject(CohortContextFacade);
+    router = TestBed.inject(Router);
+
+    fixture = TestBed.createComponent(CohortLayoutPageComponent);
+  });
+
+  it('renders loading spinner when loading and no cohort is present', () => {
+    facade.isLoading.set(true);
+    facade.cohort.set(null);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('generic-spinner')).toBeTruthy();
+  });
+
+  it('renders error callout when error occurs', () => {
+    facade.isLoading.set(false);
+    facade.cohort.set(null);
+    facade.error.set('No se pudo conectar con el servidor');
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('generic-callout')).toBeTruthy();
+    expect(compiled.textContent).toContain('No se pudo conectar con el servidor');
+  });
+
+  it('renders header, navigation and main outlet when cohort is loaded', () => {
+    facade.isLoading.set(false);
+    facade.error.set(null);
+    facade.setCohort(mockCohort);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('app-cohort-professor-header')).toBeTruthy();
+    expect(compiled.querySelector('app-cohort-professor-nav')).toBeTruthy();
+    expect(compiled.querySelector('router-outlet')).toBeTruthy();
+    expect(compiled.textContent).toContain('Base de Datos I');
+  });
+
+  it('navigates back to /courses when goBack is called', () => {
+    let lastNavigated: unknown[] = [];
+    router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
+      lastNavigated = [...commands];
+      return Promise.resolve(true);
+    };
+
+    const component = fixture.componentInstance;
+    component.goBack();
+
+    expect(lastNavigated).toEqual(['/courses']);
+  });
+});

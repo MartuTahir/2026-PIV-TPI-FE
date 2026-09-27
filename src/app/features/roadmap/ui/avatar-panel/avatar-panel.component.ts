@@ -3,11 +3,13 @@ import {
   computed,
   HostListener,
   inject,
+  input,
   OnDestroy,
   output,
   signal,
 } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
+import { NgTemplateOutlet } from '@angular/common';
 import { AvatarModularConfig, sanitizeConfigModular } from '../../engine/avatar-config';
 import { AvatarModularService } from '../../engine/avatar-modular.service';
 import {
@@ -39,17 +41,27 @@ import { GenericModal } from '@2026-p4-fe/ui';
  * reloads with debounce — that preview reads the config only on load).
  */
 @Component({
-  imports: [GenericModal],
+  imports: [GenericModal, NgTemplateOutlet],
   selector: 'app-avatar-panel',
   standalone: true,
   template: `
-    <generic-modal
-      [open]="true"
-      size="xl"
-      tone="cyan"
-      title="🧍 Mi personaje 3D"
-      (closed)="closed.emit()"
-    >
+    @if (inline()) {
+      <div class="panel-wrap">
+        <ng-container *ngTemplateOutlet="grid" />
+      </div>
+    } @else {
+      <generic-modal
+        [open]="true"
+        size="xl"
+        tone="cyan"
+        title="🧍 Mi personaje 3D"
+        (closed)="closed.emit()"
+      >
+        <ng-container *ngTemplateOutlet="grid" />
+      </generic-modal>
+    }
+
+    <ng-template #grid>
       <div class="panel-grid">
         <div class="panel-controls">
           <div class="panel-fields">
@@ -377,11 +389,19 @@ import { GenericModal } from '@2026-p4-fe/ui';
           </p>
         </aside>
       </div>
-    </generic-modal>
+    </ng-template>
   `,
   styles: `
     :host {
       display: block;
+    }
+    .panel-wrap {
+      display: flex;
+      min-height: 74vh;
+      max-height: calc(100vh - 10rem);
+    }
+    .panel-wrap .preview-frame {
+      min-height: 0;
     }
     .panel-grid {
       display: grid;
@@ -480,6 +500,8 @@ import { GenericModal } from '@2026-p4-fe/ui';
 })
 export class AvatarPanelComponent implements OnDestroy {
   readonly closed = output<void>();
+  /** True → renders the editor embedded in the page instead of inside a modal. */
+  readonly inline = input(false);
 
   private readonly avatarModular = inject(AvatarModularService);
   private readonly sanitizer = inject(DomSanitizer);

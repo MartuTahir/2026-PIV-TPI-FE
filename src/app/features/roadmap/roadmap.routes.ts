@@ -50,7 +50,7 @@ export const ROADMAP_ROUTES: Routes = [
             m => m.CourseBuilderPageComponent,
           ),
       },
-      // Student entry point: My Courses (list of subjects from StoreService, the ones created by the
+      // Student entry point: My Courses (courses with roadmap from RoadmapStore, created by the
       // teacher). Choosing one leads to the /play/:id worlds hub.
       {
         path: 'student',
@@ -59,7 +59,7 @@ export const ROADMAP_ROUTES: Routes = [
             m => m.MyCoursesPageComponent,
           ),
       },
-      // 3D world city+islands of a subject. The :id is the subject id in StoreService; the
+      // 3D world city+islands of a course. The :id is the courseCohortId in RoadmapStore; the
       // component calls store.open(id).
       {
         path: 'student/course/:id',
@@ -91,13 +91,13 @@ export const ROADMAP_ROUTES: Routes = [
             m => m.MaterialsPageComponent,
           ),
       },
-      // Worlds hub of the subject (Educa)
+      // Worlds hub of the course
       {
         path: 'play/:id',
         loadComponent: () =>
           import('./pages/worlds-page/worlds-page.component').then(m => m.WorldsPageComponent),
       },
-      // 3D hexagon map (Educa) per section
+      // 3D hexagon map per section
       {
         path: 'play/:id/:sectionId',
         loadComponent: () =>

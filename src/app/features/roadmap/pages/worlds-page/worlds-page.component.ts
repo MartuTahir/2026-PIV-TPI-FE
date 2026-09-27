@@ -1,20 +1,21 @@
 import {
-  AfterViewInit,
   Component,
   ElementRef,
   HostListener,
   OnDestroy,
   computed,
+  effect,
   inject,
   signal,
   viewChild,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
-import { StoreService } from '../../data-access/educa/store.service';
-import { SyncChannelService } from '../../data-access/educa/sync-channel.service';
-import type { Biome, Section } from '../../data-access/educa/models';
-import { VisitService } from '../../data-access/educa/visit.service';
+import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
+import type { Biome, Section } from '../../domain/world-gen/world-types';
+import { VisitService } from '../../data-access/roadmap/visit.service';
+import { worldSectionOf } from '../../domain/world-gen/from-nodes';
 import { genIslandsLayout } from '../../domain/world-gen/world-gen';
 import { AvatarPanelComponent } from '../../ui/avatar-panel/avatar-panel.component';
 import { IslandDockCardComponent } from '../../ui/island-card/island-dock-card.component';
@@ -39,7 +40,7 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
     GenericEmptyState,
   ],
   template: `
-    @if (store.current(); as a) {
+    @if (course(); as a) {
       <div class="worlds rm-dark">
         <!-- Top HUD Header -->
         <header class="worlds-header">
@@ -635,8 +636,22 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
     }
   `,
 })
-export class WorldsPageComponent implements AfterViewInit, OnDestroy {
-  store = inject(StoreService);
+export class WorldsPageComponent implements OnDestroy {
+  readonly store = inject(RoadmapStore);
+  /**
+   * The open course as the archipelago draws it (phase 4b): each section of nodes translated to
+   * towers and chests by `worldSectionOf`, so the islands, the boat and the 3D keep working as is.
+   */
+  protected readonly course = computed(() => {
+    const roadmap = this.store.roadmap();
+    return roadmap
+      ? {
+          id: roadmap.courseCohortId,
+          name: roadmap.name,
+          sections: roadmap.sections.map(worldSectionOf),
+        }
+      : null;
+  });
   private readonly visits = inject(VisitService);
   private readonly router = inject(Router);
   protected readonly archipelago3d = inject(Archipelago3dService);
@@ -651,10 +666,13 @@ export class WorldsPageComponent implements AfterViewInit, OnDestroy {
   protected readonly toast = signal<string | null>(null);
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private syncSub?: Subscription;
+  // Guards the automatic first init: `changeMode()` still starts the engine on its own (with its
+  // own setTimeout) whenever the teacher toggles back into 3D by hand.
+  private engineStarted = false;
 
   protected readonly chosenId = signal<string | null>(null);
   protected readonly chosen = computed(
-    () => this.store.current()?.sections.find(x => x.id === this.chosenId()) ?? null,
+    () => this.course()?.sections.find(x => x.id === this.chosenId()) ?? null,
   );
 
   protected readonly hoveredId = signal<string | null>(null);
@@ -662,7 +680,7 @@ export class WorldsPageComponent implements AfterViewInit, OnDestroy {
   protected readonly hoveredSection = computed(() => {
     const id = this.hoveredId();
     if (!id) return null;
-    return this.store.current()?.sections.find(u => u.id === id) ?? null;
+    return this.course()?.sections.find(u => u.id === id) ?? null;
   });
   protected readonly hoverPosClamped = computed(() => {
     const { x, y } = this.hoverPos();
@@ -674,7 +692,7 @@ export class WorldsPageComponent implements AfterViewInit, OnDestroy {
   });
 
   protected readonly map = computed(() => {
-    const sections = this.store.current()?.sections ?? [];
+    const sections = this.course()?.sections ?? [];
     return genIslandsLayout(
       sections.map(u => ({ id: u.id, attachments: this.attachmentsOf(u.id) })),
     );
@@ -698,7 +716,7 @@ export class WorldsPageComponent implements AfterViewInit, OnDestroy {
     const id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
     this.courseId = id;
     this.store.open(id);
-    this.chosenId.set(this.store.current()?.sections[0]?.id ?? null);
+    this.chosenId.set(this.course()?.sections[0]?.id ?? null);
 
     // Listen to section updates emitted by the teacher in real time
     this.syncSub = this.syncChannel.events$.subscribe(msg => {
@@ -706,12 +724,19 @@ export class WorldsPageComponent implements AfterViewInit, OnDestroy {
         this.reloadCourseHot();
       }
     });
-  }
 
-  ngAfterViewInit(): void {
-    if (this.mode() === '3d') {
+    // First automatic start of the 3D engine. `store.open(id)` above is an HTTP call: `course()`
+    // (and the canvas behind its `@if`) are not there yet on the tick ngAfterViewInit used to run
+    // on, so the engine never started until the teacher toggled the view mode by hand (which does
+    // work, since `changeMode()` waits for the canvas with its own setTimeout). This effect keeps
+    // re-checking both `course()` and the `cv3d` viewChild until they are both ready, then starts
+    // it once — same fix, without depending on a fixed delay.
+    effect(() => {
+      if (this.engineStarted || this.mode() !== '3d') return;
+      if (!this.course() || !this.cv3d()) return;
+      this.engineStarted = true;
       this.startEngine3d();
-    }
+    });
   }
 
   ngOnDestroy(): void {
@@ -722,7 +747,7 @@ export class WorldsPageComponent implements AfterViewInit, OnDestroy {
 
   private reloadCourseHot(): void {
     this.store.open(this.courseId);
-    const a = this.store.current();
+    const a = this.course();
     const currentSections = a?.sections ?? [];
 
     if (this.mode() === '3d') {
@@ -784,7 +809,7 @@ export class WorldsPageComponent implements AfterViewInit, OnDestroy {
 
   private startEngine3d(): void {
     const canvas = this.cv3d()?.nativeElement;
-    const a = this.store.current();
+    const a = this.course();
     if (!canvas || !a) return;
 
     const sectionsFor3d: ArchipelagoSection[] = a.sections.map(u => ({
@@ -828,7 +853,7 @@ export class WorldsPageComponent implements AfterViewInit, OnDestroy {
 
     // Keys 1-9 to select islands quickly
     const num = parseInt(e.key, 10);
-    const sections = this.store.current()?.sections ?? [];
+    const sections = this.course()?.sections ?? [];
     if (!isNaN(num) && num >= 1 && num <= sections.length) {
       this.choose(sections[num - 1].id, true);
     } else if (e.key === 'Enter') {
@@ -845,7 +870,7 @@ export class WorldsPageComponent implements AfterViewInit, OnDestroy {
   }
 
   protected move(dir: 1 | -1): void {
-    const ids = this.store.current()?.sections.map(u => u.id) ?? [];
+    const ids = this.course()?.sections.map(u => u.id) ?? [];
     if (ids.length === 0) return;
     const i = ids.indexOf(this.chosenId() ?? '');
     const nextId = ids[(i + dir + ids.length) % ids.length];
@@ -853,7 +878,7 @@ export class WorldsPageComponent implements AfterViewInit, OnDestroy {
   }
 
   protected enter(): void {
-    const a = this.store.current();
+    const a = this.course();
     const uid = this.chosenId();
     if (!a || !uid || this.docking()) return;
 
@@ -878,7 +903,7 @@ export class WorldsPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private section(id: string): Section | undefined {
-    return this.store.current()?.sections.find(x => x.id === id);
+    return this.course()?.sections.find(x => x.id === id);
   }
 
   protected nameOf(id: string): string {
@@ -933,7 +958,7 @@ export class WorldsPageComponent implements AfterViewInit, OnDestroy {
   }
 
   protected visitedOf(sectionId: string): number {
-    const a = this.store.current();
+    const a = this.course();
     if (!a) return 0;
     const done = new Set(this.visits.list(a.id));
     return this.attachmentIds(sectionId).filter(id => done.has(id)).length;

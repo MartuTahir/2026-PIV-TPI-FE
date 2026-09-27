@@ -64,6 +64,43 @@ export interface Activity {
   // adapter assigns it a non-overlapping default on creation; the teacher relocates it by dragging.
   positionX: number;
   positionY: number;
+  // How the node combines its prerequisites (HU-13): 'AND' needs all of them, 'OR' any one.
+  // Optional so nodes saved before this field keep working: read it through
+  // `prerequisiteModeOf()`, which treats absent as 'AND' (backend default).
+  prerequisiteMode?: PrerequisiteMode;
+  // Life-recovery challenge (mirror of the backend's `lifeRecovery`). Absent means false.
+  lifeRecovery?: boolean;
+  // Visible but not startable when false (backend T-01.4). Absent means available.
+  available?: boolean;
+}
+
+/** Mirror of the backend's PrerequisiteMode: all prerequisites (AND) or any one of them (OR). */
+export type PrerequisiteMode = 'AND' | 'OR';
+
+/** Mode a node applies to its prerequisites; nodes saved without one use 'AND' (backend default). */
+export function prerequisiteModeOf(node: Pick<Activity, 'prerequisiteMode'>): PrerequisiteMode {
+  return node.prerequisiteMode ?? 'AND';
+}
+
+/** Effective unlock rules of a node after saving — mirror of the backend's RulesResponse. */
+export interface NodeRules {
+  nodeId: string;
+  mode: PrerequisiteMode;
+  prerequisiteNodeIds: string[];
+}
+
+/** A course-cohort that has a roadmap, as listed for the teacher and the student. */
+export interface CourseSummary {
+  courseCohortId: string;
+  name: string;
+}
+
+/** A course with the size of its roadmap, for the teacher home and the student's "my courses". */
+export interface CourseOverview extends CourseSummary {
+  sections: number;
+  nodes: number;
+  /** Biome of the first section, for the course cover; absent when it has no sections. */
+  firstBiome?: Biome;
 }
 
 /** Creation/edition of an activity from the teacher's editor (Phase 2). */
@@ -76,6 +113,9 @@ export interface NewActivity {
   difficulty?: Difficulty;
   resourceUrl?: string;
   resourceType?: ResourceTheoryType;
+  // Required by the backend for challenge types (theoretical/practical); it validates it
+  // against the Motor catalog, degrading gracefully if Motor is unreachable.
+  challengeId?: string;
 }
 
 export interface Section {
@@ -130,6 +170,26 @@ export interface ReadingContent {
   nodeId: string;
   registeredIn: string;
 }
+
+/** Detail of a content node the student can see: its unit is unlocked (HU-05 CA1). */
+export interface UnlockedNodeDetail {
+  id: string;
+  status: 'unlocked';
+  title: string;
+  type: NodeType;
+  isMandatory: boolean;
+  /** Whether the student already marked it as read; absent readings are 'pending' (CA3). */
+  readByMe: boolean;
+}
+
+/** A locked unit only reveals that the node exists — never its title or material (HU-05 CA2). */
+export interface LockedNodeDetail {
+  id: string;
+  status: 'locked';
+}
+
+/** Mirror of `GET /courses/{courseId}/nodes/{nodeId}` (HU-05), discriminated by `status`. */
+export type NodeDetail = UnlockedNodeDetail | LockedNodeDetail;
 
 // In production the BFF consolidates this from Identity — here it comes from the seed (stub).
 export interface Student {
