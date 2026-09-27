@@ -28,7 +28,7 @@ describe('LlmModelsPageComponent', () => {
     fixture.detectChanges();
 
     expect(component.filteredModels().length).toBeGreaterThan(0);
-    expect(component.filteredModels().every(model => model.function === 'TUTOR')).toBeTrue();
+    expect(component.filteredModels().every(model => model.function === 'TUTOR')).toBe(true);
   });
 
   it('registers a model in PENDING_REVIEW', () => {

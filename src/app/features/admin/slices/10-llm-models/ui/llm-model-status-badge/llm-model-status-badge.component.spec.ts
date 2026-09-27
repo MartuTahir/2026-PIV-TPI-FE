@@ -13,7 +13,8 @@ describe('LlmModelStatusBadgeComponent', () => {
 
     fixture = TestBed.createComponent(LlmModelStatusBadgeComponent);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    // `status` is a required input: detectChanges() must wait until a test sets it,
+    // otherwise Angular throws NG0950 on this first, input-less change detection pass.
   });
 
   it('maps ACTIVE to the green tone', () => {
