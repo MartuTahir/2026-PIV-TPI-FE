@@ -1,13 +1,19 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import { GenericCallout, type GenericCalloutTone } from '@2026-p4-fe/ui';
 
-import { AdminErrorNotificationService } from '../data-access/admin-error-notification.service';
 import { AdminNotification } from '../data-access/error-api.model';
 
+const TONE_BY_TYPE: Readonly<Record<AdminNotification['type'], GenericCalloutTone>> = {
+  error: 'red',
+  warning: 'gold',
+  success: 'green',
+  info: 'neutral',
+};
+
 /**
- * Presentational banner rendering active administrative notifications with institutional styling.
- * Maps backoffice error, warning, success, and info states to GenericCallout tones.
+ * Presentational banner rendering administrative notifications with institutional styling.
+ * Receives notifications via input and emits the dismissed notification id; it holds no state.
  */
 @Component({
   selector: 'app-admin-error-banner',
@@ -21,13 +27,13 @@ import { AdminNotification } from '../data-access/error-api.model';
       aria-label="Administrative Notifications"
     >
       @for (item of notifications(); track item.id) {
-        <generic-callout [tone]="resolveTone(item.type)" [title]="item.title">
+        <generic-callout [tone]="toneByType[item.type]" [title]="item.title">
           <div class="banner-body">
             <p class="banner-message">{{ item.message }}</p>
             <button
               type="button"
               class="banner-dismiss"
-              (click)="dismiss(item.id)"
+              (click)="dismissed.emit(item.id)"
               [attr.aria-label]="'Dismiss ' + item.title"
             >
               Dismiss
@@ -90,31 +96,8 @@ import { AdminNotification } from '../data-access/error-api.model';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AdminErrorBannerComponent {
-  private readonly notificationService = inject(AdminErrorNotificationService);
+  readonly notifications = input.required<readonly AdminNotification[]>();
+  readonly dismissed = output<string>();
 
-  readonly notifications = this.notificationService.notifications;
-
-  /**
-   * Maps notification types to GenericCallout tone values.
-   */
-  resolveTone(type: AdminNotification['type']): GenericCalloutTone {
-    switch (type) {
-      case 'error':
-        return 'red';
-      case 'warning':
-        return 'gold';
-      case 'success':
-        return 'green';
-      case 'info':
-      default:
-        return 'neutral';
-    }
-  }
-
-  /**
-   * Dismisses an individual notification by ID.
-   */
-  dismiss(id: string): void {
-    this.notificationService.dismiss(id);
-  }
+  readonly toneByType = TONE_BY_TYPE;
 }

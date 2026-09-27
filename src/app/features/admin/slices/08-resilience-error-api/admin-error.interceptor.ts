@@ -4,6 +4,7 @@ import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
 
 import { AdminErrorNotificationService } from './data-access/admin-error-notification.service';
+import { isAdminApiRequest } from './data-access/admin-api-url';
 import { toErrorApi } from './data-access/error-api.adapter';
 
 /**
@@ -18,14 +19,12 @@ import { toErrorApi } from './data-access/error-api.adapter';
  * allowing registration in `app.config.ts`.
  *
  * Filter Contract:
- * Only requests targeted to `/api/administration/` are intercepted. All other HTTP traffic is
- * forwarded transparently to subsequent handlers.
+ * Only requests whose URL starts with `/api/administration/` or `/api/reports/` (the two prefixes
+ * owned by the Backoffice microservice) are intercepted. All other HTTP traffic — the other 11
+ * teams' endpoints sharing this app — is forwarded transparently to subsequent handlers untouched.
  */
 export const adminErrorInterceptor: HttpInterceptorFn = (req, next) => {
-  const isAdminEndpoint =
-    req.url.includes('/api/administration/') || req.url.startsWith('/api/administration');
-
-  if (!isAdminEndpoint) {
+  if (!isAdminApiRequest(req.url)) {
     return next(req);
   }
 

@@ -1,93 +1,94 @@
-// @vitest-environment jsdom
-import '@angular/compiler';
-import { ComponentFixture, TestBed, getTestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
-import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
-const testBed = getTestBed();
-if (!testBed.platform) {
-  testBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
-}
+import { GenericCallout } from '@2026-p4-fe/ui';
 
-import { AdminErrorNotificationService } from '../data-access/admin-error-notification.service';
-import { ErrorApi } from '../data-access/error-api.model';
+import { AdminNotification } from '../data-access/error-api.model';
 import { AdminErrorBannerComponent } from './admin-error-banner.component';
 
-const testBadRequest: ErrorApi = {
-  timestamp: '2026-09-22T00:00:00Z',
-  status: 400,
-  error: 'Bad Request',
-  message: 'Invalid parameter value',
-};
+function buildNotification(overrides: Partial<AdminNotification> = {}): AdminNotification {
+  return {
+    id: 'notification-1',
+    type: 'error',
+    title: 'Bad Request',
+    message: 'Invalid parameter value',
+    status: 400,
+    timestamp: '2026-09-22T00:00:00Z',
+    ...overrides,
+  };
+}
 
 describe('AdminErrorBannerComponent', () => {
   let fixture: ComponentFixture<AdminErrorBannerComponent>;
   let component: AdminErrorBannerComponent;
-  let notificationService: AdminErrorNotificationService;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AdminErrorBannerComponent],
-      providers: [provideZonelessChangeDetection(), AdminErrorNotificationService],
     }).compileComponents();
 
     fixture = TestBed.createComponent(AdminErrorBannerComponent);
     component = fixture.componentInstance;
-    notificationService = TestBed.inject(AdminErrorNotificationService);
-    notificationService.clear();
+    fixture.componentRef.setInput('notifications', []);
     fixture.detectChanges();
   });
 
-  it('renders no callouts when there are no active notifications', () => {
+  it('renders the live region without callouts when there are no notifications', () => {
     const rootElement = fixture.nativeElement as HTMLElement;
-    const banner = rootElement.querySelector('.admin-error-banner');
-    expect(banner).toBeTruthy();
-    const callouts = rootElement.querySelectorAll('generic-callout');
-    expect(callouts.length).toBe(0);
+
+    expect(rootElement.querySelector('.admin-error-banner')).toBeTruthy();
+    expect(rootElement.querySelectorAll('generic-callout').length).toBe(0);
   });
 
-  it('maps notification types to the correct GenericCallout tones', () => {
-    expect(component.resolveTone('error')).toBe('red');
-    expect(component.resolveTone('warning')).toBe('gold');
-    expect(component.resolveTone('success')).toBe('green');
-    expect(component.resolveTone('info')).toBe('neutral');
+  it('maps every notification type to its GenericCallout tone', () => {
+    expect(component.toneByType).toEqual({
+      error: 'red',
+      warning: 'gold',
+      success: 'green',
+      info: 'neutral',
+    });
   });
 
-  it('renders an active error notification and allows dismissing it', () => {
-    const rootElement = fixture.nativeElement as HTMLElement;
-    notificationService.showError(testBadRequest);
+  it('renders one callout per notification with the mapped tone, title and message', () => {
+    fixture.componentRef.setInput('notifications', [
+      buildNotification({ id: 'n-error', type: 'error', title: 'Conflict' }),
+      buildNotification({ id: 'n-warning', type: 'warning', title: 'Warning' }),
+      buildNotification({ id: 'n-success', type: 'success', title: 'Saved' }),
+      buildNotification({ id: 'n-info', type: 'info', title: 'Information' }),
+    ]);
     fixture.detectChanges();
 
-    const callouts = rootElement.querySelectorAll('generic-callout');
-    expect(callouts.length).toBe(1);
+    const callouts = fixture.debugElement
+      .queryAll(By.directive(GenericCallout))
+      .map(debugElement => debugElement.componentInstance as GenericCallout);
 
-    const message = rootElement.querySelector('.banner-message');
-    expect(message?.textContent).toContain(testBadRequest.message);
+    expect(callouts.map(callout => callout.tone())).toEqual(['red', 'gold', 'green', 'neutral']);
+    expect(callouts.map(callout => callout.title())).toEqual([
+      'Conflict',
+      'Warning',
+      'Saved',
+      'Information',
+    ]);
 
-    const dismissBtn: HTMLButtonElement | null = rootElement.querySelector('.banner-dismiss');
-    expect(dismissBtn).toBeTruthy();
-
-    dismissBtn?.click();
-    fixture.detectChanges();
-
-    expect(notificationService.notifications().length).toBe(0);
-    const updatedCallouts = rootElement.querySelectorAll('generic-callout');
-    expect(updatedCallouts.length).toBe(0);
+    const messages = (fixture.nativeElement as HTMLElement).querySelectorAll('.banner-message');
+    expect(messages[0]?.textContent).toContain('Invalid parameter value');
   });
 
-  it('renders multiple notifications of various types in order', () => {
-    const rootElement = fixture.nativeElement as HTMLElement;
-    notificationService.showError('First error occurred');
-    notificationService.showWarning('Warning message');
-    notificationService.showSuccess('Operation was successful');
+  it('emits the notification id when the dismiss button is clicked', () => {
+    const emittedIds: string[] = [];
+    component.dismissed.subscribe(id => emittedIds.push(id));
+    fixture.componentRef.setInput('notifications', [
+      buildNotification({ id: 'n-first' }),
+      buildNotification({ id: 'n-second', title: 'Conflict' }),
+    ]);
     fixture.detectChanges();
 
-    const callouts = rootElement.querySelectorAll('generic-callout');
-    expect(callouts.length).toBe(3);
+    const dismissButtons = (
+      fixture.nativeElement as HTMLElement
+    ).querySelectorAll<HTMLButtonElement>('.banner-dismiss');
+    dismissButtons[1]?.click();
 
-    const messages = rootElement.querySelectorAll('.banner-message');
-    expect(messages[0]?.textContent).toContain('First error occurred');
-    expect(messages[1]?.textContent).toContain('Warning message');
-    expect(messages[2]?.textContent).toContain('Operation was successful');
+    expect(emittedIds).toEqual(['n-second']);
+    expect(dismissButtons[1]?.getAttribute('aria-label')).toBe('Dismiss Conflict');
   });
 });

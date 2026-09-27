@@ -1,4 +1,3 @@
-import '@angular/compiler';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { isErrorApi, toErrorApi } from './error-api.adapter';

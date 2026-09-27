@@ -1,13 +1,3 @@
-// @vitest-environment jsdom
-import '@angular/compiler';
-import { TestBed, getTestBed } from '@angular/core/testing';
-import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-
-const testBed = getTestBed();
-if (!testBed.platform) {
-  testBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
-}
-
 import { AdminErrorNotificationService } from './admin-error-notification.service';
 import { ErrorApi } from './error-api.model';
 
@@ -29,10 +19,7 @@ describe('AdminErrorNotificationService', () => {
   let service: AdminErrorNotificationService;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [AdminErrorNotificationService],
-    });
-    service = TestBed.inject(AdminErrorNotificationService);
+    service = new AdminErrorNotificationService();
   });
 
   it('initializes with empty notifications and null activeError', () => {
