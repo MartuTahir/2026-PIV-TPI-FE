@@ -27,6 +27,10 @@ class CoursesServiceStub {
   inviteProfessor = vi.fn<
     (courseCohortId: string, payload: InviteProfessorRequest) => Observable<unknown>
   >(() => of({}));
+
+  getProfessors = vi.fn<
+    () => Observable<{ id: string; name: string; email?: string; role?: string }[]>
+  >(() => of([{ id: 'prof-001', name: 'María González', role: 'teacher' }]));
 }
 
 describe('CohortGeneralPageComponent', () => {
@@ -42,7 +46,7 @@ describe('CohortGeneralPageComponent', () => {
     startDate: '2026-03-01',
     endDate: '2026-07-15',
     invitationCode: 'PROG4-2026',
-    professorRole: 'PROFESOR',
+    professorRole: 'PROFESSOR',
   };
 
   beforeEach(async () => {
@@ -111,13 +115,13 @@ describe('CohortGeneralPageComponent', () => {
     const component = fixture.componentInstance;
     component.assignProfessor({
       professorId: 'prof-001',
-      rol: 'PROFESOR',
+      rol: 'PROFESSOR',
     } satisfies InviteProfessorRequest);
     fixture.detectChanges();
 
     expect(service.inviteProfessor).toHaveBeenCalledWith('cohort-200', {
       professorId: 'prof-001',
-      rol: 'PROFESOR',
+      rol: 'PROFESSOR',
     });
     expect(component.isAssignModalOpen()).toBe(false);
     expect(service.rosterResource.reload).toHaveBeenCalled();
@@ -142,7 +146,7 @@ describe('CohortGeneralPageComponent', () => {
 
     component.assignProfessor({
       professorId: 'prof-001',
-      rol: 'PROFESOR',
+      rol: 'PROFESSOR',
     } satisfies InviteProfessorRequest);
     fixture.detectChanges();
 
