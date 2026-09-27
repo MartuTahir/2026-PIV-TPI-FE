@@ -134,6 +134,29 @@ describe('ChallengeContentPageComponent', () => {
     expect(parseCase(added?.content).visibility).toBe('PRIVATE');
   });
 
+  it('fills the starter example content and a default name when none was typed', () => {
+    fixture.detectChanges();
+
+    fixture.componentInstance.insertExample();
+
+    expect(fixture.componentInstance.addForm.controls.name.value).toBe('Main.java');
+    expect(fixture.componentInstance.addForm.controls.content.value).toContain('sumaPares');
+  });
+
+  it('fills the test example as valid JSON and keeps a name already typed', () => {
+    fixture.detectChanges();
+
+    fixture.componentInstance.addForm.controls.kind.setValue('test-public');
+    fixture.componentInstance.addForm.controls.name.setValue('mi-caso.json');
+    fixture.componentInstance.insertExample();
+
+    expect(fixture.componentInstance.addForm.controls.name.value).toBe('mi-caso.json');
+    const parsed = parseCase(fixture.componentInstance.addForm.controls.content.value);
+    expect(parsed.visibility).toBe('PUBLIC');
+    expect(parsed.input).toBe('[2, 3, 4, 5, 6]');
+    expect(parsed.expectedOutput).toBe('12');
+  });
+
   it('does not add a file whose path already exists', () => {
     seedReady([{ path: 'template/starter/Main.java', content: 'x' }]);
     fixture.detectChanges();

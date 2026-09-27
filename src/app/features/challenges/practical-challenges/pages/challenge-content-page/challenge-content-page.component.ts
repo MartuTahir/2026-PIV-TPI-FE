@@ -111,12 +111,52 @@ const buildFileContent = (kind: TemplateFileKind): string => {
 };
 
 /**
+ * Default file name suggested for a demo example of each kind.
+ */
+const EXAMPLE_FILE_NAME: Record<TemplateFileKind, string> = {
+  starter: 'Main.java',
+  'test-public': 'suma-basica.json',
+  'test-private': 'suma-oculta.json',
+};
+
+/**
+ * Builds a ready-to-use demo example for a kind, so the professor can insert a
+ * working starter/test pair without deciding what to write from scratch.
+ * @param kind kind of template file
+ * @returns example file content
+ */
+const buildExampleContent = (kind: TemplateFileKind): string => {
+  if (!isTestKind(kind)) {
+    return [
+      'public class Main {',
+      '    public static int sumaPares(int[] numeros) {',
+      '        // TODO: implementar',
+      '        return 0;',
+      '    }',
+      '}',
+    ].join('\n');
+  }
+  return JSON.stringify(
+    {
+      name: 'Suma de pares',
+      input: '[2, 3, 4, 5, 6]',
+      expectedOutput: '12',
+      visibility: CASE_VISIBILITY[kind],
+      code: null,
+    },
+    null,
+    2,
+  );
+};
+
+/**
  * Container page for the professor authoring flow (G05): edit the template
  * content of a challenge. The content files (starter and test cases) are edited
  * as a working copy: the professor adds or retires files, and saves an edited
  * file with Guardar cambios, which only updates the local draft. The backend
  * receives everything at once through Guardar contenido. Adding a file only asks
- * for its kind and name, so the professor never types the layout path.
+ * for its kind and name, so the professor never types the layout path — and can
+ * use the "Usar ejemplo" button to skip deciding what to write from scratch.
  */
 @Component({
   selector: 'app-challenge-content-page',
@@ -208,6 +248,9 @@ const buildFileContent = (kind: TemplateFileKind): string => {
                 — los tests van en formato JSON.
               }
             </p>
+            <generic-button variant="ghost" size="sm" type="button" (click)="insertExample()">
+              Usar ejemplo
+            </generic-button>
             @defer {
               <app-monaco-editor
                 class="files__editor"
@@ -568,6 +611,20 @@ export class ChallengeContentPageComponent {
    */
   onKindChange(): void {
     this.addForm.controls.content.setValue(buildFileContent(this.addForm.controls.kind.value));
+  }
+
+  /**
+   * Fills the add form with a ready-to-use example for the selected kind, so
+   * the professor doesn't have to decide what starter code or test case to
+   * write from scratch. Only fills the name when the professor hasn't typed
+   * one yet.
+   */
+  insertExample(): void {
+    const kind = this.addForm.controls.kind.value;
+    if (!this.addForm.controls.name.value) {
+      this.addForm.controls.name.setValue(EXAMPLE_FILE_NAME[kind]);
+    }
+    this.addForm.controls.content.setValue(buildExampleContent(kind));
   }
 
   /**
