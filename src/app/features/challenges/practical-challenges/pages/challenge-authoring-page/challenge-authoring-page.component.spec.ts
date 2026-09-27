@@ -151,6 +151,45 @@ describe('ChallengeAuthoringPageComponent', () => {
     vi.unstubAllGlobals();
   });
 
+  it('locks the difficulty field and uses the value carried by the opening redirect', () => {
+    vi.stubGlobal('crypto', { randomUUID: (): string => 'challenge-1' });
+    serviceStub.create.mockReturnValue(of({ id: 'challenge-1' }));
+    fixture.componentRef.setInput('difficulty', Difficulty.Advanced);
+    fixture.detectChanges();
+    // Fills every field except difficulty, which the redirect already locked;
+    // fillValidForm()'s setValue would otherwise overwrite it back to Basic.
+    fixture.componentInstance.form.patchValue({
+      title: 'Suma',
+      statement: 'Sumá dos enteros.',
+      type: ChallengeType.AlgorithmsWithAutomaticTests,
+      language: ProgrammingLanguage.Java,
+      courseId: 'course-1',
+    });
+
+    expect(fixture.componentInstance.form.controls.difficulty.disabled).toBe(true);
+    expect(fixture.componentInstance.difficultyLocked()).toBe(true);
+
+    fixture.componentInstance.submit();
+
+    expect(serviceStub.create).toHaveBeenCalledWith({
+      challengeId: 'challenge-1',
+      title: 'Suma',
+      statement: 'Sumá dos enteros.',
+      difficulty: Difficulty.Advanced,
+      type: ChallengeType.AlgorithmsWithAutomaticTests,
+      language: ProgrammingLanguage.Java,
+      courseId: 'course-1',
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it('leaves the difficulty field editable when the opening redirect carries none', () => {
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.form.controls.difficulty.disabled).toBe(false);
+    expect(fixture.componentInstance.difficultyLocked()).toBe(false);
+  });
+
   it('shows a clear message when the creation is rejected', () => {
     vi.stubGlobal('crypto', { randomUUID: (): string => 'challenge-1' });
     serviceStub.create.mockReturnValue(throwError(() => new Error('network down')));

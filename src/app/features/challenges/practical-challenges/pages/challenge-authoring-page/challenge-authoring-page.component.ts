@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
@@ -18,6 +26,15 @@ import {
   PROGRAMMING_LANGUAGE_LABELS,
   ProgrammingLanguage,
 } from '../../data-access/practical-challenges.models';
+
+/**
+ * Tells whether a value is one of the known difficulty levels, so a garbage or
+ * missing query param never gets patched into the form.
+ * @param value candidate value, typically from a route/query param
+ * @returns whether the value is a valid `Difficulty`
+ */
+const isDifficulty = (value: string | undefined): value is Difficulty =>
+  value !== undefined && (Object.values(Difficulty) as string[]).includes(value);
 
 /**
  * Container page for the professor authoring flow (G05): list the challenges
@@ -109,6 +126,9 @@ import {
                 <option [value]="value">{{ difficultyLabels[value] }}</option>
               }
             </select>
+            @if (difficultyLocked()) {
+              <span class="field__hint">Definida por Motor, no se puede cambiar acá.</span>
+            }
           </div>
 
           <div class="field">
@@ -253,6 +273,11 @@ import {
         font-size: 0.875rem;
       }
 
+      .field__hint {
+        color: var(--tpi-text-secondary, #6b7280);
+        font-size: 0.75rem;
+      }
+
       input,
       select,
       textarea {
@@ -327,6 +352,18 @@ export class ChallengeAuthoringPageComponent {
   readonly challengeId = input<string>();
 
   /**
+   * Difficulty carried by the opening redirect, decided by Motor. When
+   * present, the form locks the field instead of asking the professor to
+   * pick it again.
+   */
+  readonly difficulty = input<Difficulty>();
+
+  /**
+   * Whether the difficulty field is locked because it came from Motor.
+   */
+  readonly difficultyLocked = computed(() => isDifficulty(this.difficulty()));
+
+  /**
    * Challenges of the calling professor.
    */
   readonly challenges = this.service.challenges;
@@ -383,6 +420,18 @@ export class ChallengeAuthoringPageComponent {
     language: [ProgrammingLanguage.Java, [Validators.required]],
     courseId: ['', [Validators.required]],
   });
+
+  constructor() {
+    // Locks the difficulty field to the value Motor already decided, instead
+    // of asking the professor to pick it again.
+    effect(() => {
+      const value = this.difficulty();
+      if (isDifficulty(value)) {
+        this.form.controls.difficulty.setValue(value);
+        this.form.controls.difficulty.disable();
+      }
+    });
+  }
 
   /**
    * Creates a challenge and navigates to its content page on success.
