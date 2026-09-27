@@ -29,7 +29,7 @@ export class OtpInput {
   readonly value = model('');
   protected readonly boxes = Array.from({ length: LENGTH });
   private readonly digits = signal(this.toDigits(this.value()));
-  private readonly inputs = viewChildren<ElementRef<HTMLInputElement>>('box');
+  private readonly inputs = viewChildren<ElementRef<HTMLInputElement>>('digitBox');
 
   constructor() {
     // Keep in sync with external writes to `value` (e.g. the parent resetting it).
