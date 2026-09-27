@@ -59,12 +59,7 @@
     "target": "http://localhost:8086",
     "secure": false,
     "changeOrigin": true,
-    "logLevel": "debug",
-    "headers": {
-      "X-Principal-Type": "user",
-      "X-User-Id": "dev-student-1",
-      "X-User-Roles": "STUDENT"
-    }
+    "logLevel": "debug"
   },
   "/api/v1/submissions": {
     "_tema": "Tema 05 - Desafíos Prácticos (Entregas y Feedback)",
