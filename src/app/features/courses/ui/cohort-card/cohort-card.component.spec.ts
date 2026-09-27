@@ -283,6 +283,10 @@ describe('CohortCardComponent', () => {
       );
       expect(compiled.querySelector('.color-mark')).toBeTruthy();
       expect(component.displayName()).toBe('Comisión 1');
+
+      const card = compiled.querySelector<HTMLElement>('.cohort-card');
+      expect(card?.classList).toContain('has-color');
+      expect(card?.style.getPropertyValue('--cohort-color')).toBe('#3A86FF');
     });
 
     it('falls back to the course base name without a color mark', () => {
@@ -292,6 +296,7 @@ describe('CohortCardComponent', () => {
       expect(component.displayName()).toBe('Programación Web Frontend');
       expect(compiled.querySelector('.color-mark')).toBeNull();
       expect(compiled.querySelector('.course-base-name')).toBeNull();
+      expect(compiled.querySelector('.cohort-card')?.classList).not.toContain('has-color');
     });
   });
 });

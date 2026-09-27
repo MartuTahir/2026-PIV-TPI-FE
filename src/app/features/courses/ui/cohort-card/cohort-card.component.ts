@@ -47,6 +47,8 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       [class.status-active]="cohort().status === 'ACTIVE'"
       [class.status-draft]="cohort().status === 'DRAFT'"
       [class.status-archived]="cohort().status === 'ARCHIVED'"
+      [class.has-color]="!!color()"
+      [style.--cohort-color]="color() || null"
       tabindex="0"
       role="article"
       [attr.aria-labelledby]="'cohort-title-' + cohort().id"
@@ -204,6 +206,35 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
     }
     .status-draft .card-accent-bar {
       background: var(--accent-gold-fill);
+    }
+
+    /* Configured cohort color: tints the whole card, not only the name mark. */
+    .cohort-card.has-color {
+      background: linear-gradient(
+        160deg,
+        color-mix(in srgb, var(--cohort-color) 22%, var(--bg-surface)) 0%,
+        color-mix(in srgb, var(--cohort-color) 8%, var(--bg-surface)) 100%
+      );
+      border-color: color-mix(in srgb, var(--cohort-color) 55%, var(--border-subtle));
+    }
+
+    .cohort-card.has-color:hover {
+      border-color: var(--cohort-color);
+    }
+
+    .cohort-card.has-color .card-accent-bar {
+      background: var(--cohort-color);
+    }
+
+    .cohort-card.has-color .card-header,
+    .cohort-card.has-color .card-footer {
+      border-color: color-mix(in srgb, var(--cohort-color) 35%, var(--border-subtle));
+    }
+
+    .cohort-card.has-color .info-chip,
+    .cohort-card.has-color .invitation-container {
+      background: color-mix(in srgb, var(--cohort-color) 12%, var(--bg-surface-alt));
+      border-color: color-mix(in srgb, var(--cohort-color) 35%, var(--border-subtle));
     }
 
     .card-header,
