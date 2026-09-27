@@ -9,7 +9,14 @@ const BACKOFFICE_SHELL_ROUTE: Route | undefined = ADMIN_ROUTES.find(
 );
 const BACKOFFICE_ROUTES: Route[] = BACKOFFICE_SHELL_ROUTE?.children ?? [];
 
-const REAL_ROUTE_PATHS = ['', 'parameters', 'llm/providers', 'llm/models', 'ingestion'];
+const REAL_ROUTE_PATHS = [
+  '',
+  'parameters',
+  'llm/providers',
+  'llm/models',
+  'ingestion',
+  'contracts',
+];
 
 const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
   ['parameters/:key/history', 'Historial del parámetro'],
@@ -17,7 +24,6 @@ const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
   ['audit', 'Auditoría'],
   ['llm/golden-set/cases', 'Casos del golden set'],
   ['llm/golden-set/runs', 'Corridas del golden set'],
-  ['contracts', 'Contratos de lectura'],
 ];
 
 const REDIRECT_ROUTES: readonly (readonly [string, string])[] = [
