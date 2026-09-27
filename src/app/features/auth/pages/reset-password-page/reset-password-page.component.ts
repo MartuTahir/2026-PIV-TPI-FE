@@ -136,7 +136,10 @@ export class ResetPasswordPageComponent {
     this.loading.set(true);
     this.errorMessage.set(null);
     this.authService
-      .confirmPasswordReset({ token: this.token, newPassword: this.form.controls.newPassword.value })
+      .confirmPasswordReset({
+        token: this.token,
+        newPassword: this.form.controls.newPassword.value,
+      })
       .subscribe({
         next: () => {
           this.loading.set(false);
