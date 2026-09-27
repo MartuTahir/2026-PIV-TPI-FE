@@ -10,9 +10,11 @@ import {
 import {
   MARKETPLACE_ITEM_TYPES,
   MarketplaceItemType,
+  MarketplaceOffer,
 } from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
 import { OfferCardComponent } from '../../ui/offer-card/offer-card.component';
+import { OfferDetailModalComponent } from '../../ui/offer-detail-modal/offer-detail-modal.component';
 
 interface CatalogFilter {
   readonly value: MarketplaceItemType | undefined;
@@ -36,6 +38,7 @@ const CATALOG_FILTERS: readonly CatalogFilter[] = [
     GenericEmptyState,
     GenericSpinner,
     OfferCardComponent,
+    OfferDetailModalComponent,
   ],
   template: `
     <section class="market-shell">
@@ -95,6 +98,7 @@ const CATALOG_FILTERS: readonly CatalogFilter[] = [
             @for (offer of offers(); track offer.id) {
               <app-offer-card
                 [offer]="offer"
+                (details)="openDetails($event)"
               />
             }
           </div>
@@ -102,6 +106,8 @@ const CATALOG_FILTERS: readonly CatalogFilter[] = [
       }
 
     </section>
+
+    <app-offer-detail-modal [offer]="selectedOffer()" [(open)]="isDetailOpen" />
   `,
   styles: `
     :host {
@@ -215,12 +221,19 @@ export class CatalogPageComponent {
   readonly selectedItemType = signal<MarketplaceItemType | undefined>(undefined);
   readonly catalog = this.marketplace.catalog(this.courseId, this.selectedItemType);
   readonly offers = computed(() => this.catalog.value() ?? []);
+  readonly selectedOffer = signal<MarketplaceOffer | null>(null);
+  readonly isDetailOpen = signal(false);
   readonly filters = CATALOG_FILTERS.filter(
     filter => filter.value === undefined || MARKETPLACE_ITEM_TYPES.includes(filter.value),
   );
 
   selectFilter(itemType: MarketplaceItemType | undefined): void {
     this.selectedItemType.set(itemType);
+  }
+
+  openDetails(offer: MarketplaceOffer): void {
+    this.selectedOffer.set(offer);
+    this.isDetailOpen.set(true);
   }
 
 }
