@@ -42,17 +42,10 @@ export const AUTH_ROUTES: Routes = [
       ),
   },
   {
-    path: 'recuperar-password',
+    path: 'forgot-password',
     loadComponent: () =>
       import('./pages/forgot-password-page/forgot-password-page.component').then(
         m => m.ForgotPasswordPageComponent,
-      ),
-  },
-  {
-    path: 'restablecer-password',
-    loadComponent: () =>
-      import('./pages/reset-password-page/reset-password-page.component').then(
-        m => m.ResetPasswordPageComponent,
       ),
   },
   {
