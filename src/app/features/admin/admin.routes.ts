@@ -10,7 +10,6 @@ const loadPlaceholder = (): Promise<typeof AdminRoutePlaceholderComponent> =>
 // Final stub list agreed by the team: each owner only swaps the `loadComponent` of their own line.
 export const ADMIN_ROUTES: Routes = [
   // Backoffice (Tema 12) screens share this layout, which shows the ErrorApi notifications.
-  // Routes owned by other teams go next to this entry, outside the layout.
   {
     path: '',
     loadComponent: () =>

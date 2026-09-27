@@ -166,7 +166,7 @@
   },
 
   "/api/administration": {
-    "_tema": "Tema 12 - Backoffice (rutas reales del microservicio, sin /v1: gobernanza y catálogo de parámetros globales PAR). Headers de identidad son un demo solo para levantar el back sin el Gateway de Tema 01 en local; el código real nunca los envía.",
+    "_tema": "Tema 12 - Backoffice (rutas reales del microservicio, sin /v1: gobernanza y catálogo de parámetros globales PAR). Headers de identidad son un demo solo para levantar el back sin el API Gateway en local; el código real nunca los envía.",
     "target": "http://localhost:8012",
     "secure": false,
     "changeOrigin": true,
@@ -178,7 +178,7 @@
     }
   },
   "/api/reports": {
-    "_tema": "Tema 12 - Backoffice (rutas reales del microservicio, sin /v1: panel docente/analíticas/reportes; el controller todavía no existe en el back, ruta reservada). Headers de identidad son un demo solo para levantar el back sin el Gateway de Tema 01 en local; el código real nunca los envía.",
+    "_tema": "Tema 12 - Backoffice (rutas reales del microservicio, sin /v1: panel docente/analíticas/reportes; el controller todavía no existe en el back, ruta reservada). Headers de identidad son un demo solo para levantar el back sin el API Gateway en local; el código real nunca los envía.",
     "target": "http://localhost:8012",
     "secure": false,
     "changeOrigin": true,
