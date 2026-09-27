@@ -2,14 +2,14 @@ import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, of, switchMap } from 'rxjs';
 
-import { GenericCard, GenericSpinner, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericCard, GenericSpinner, GenericTitle } from '@2026-p4-fe/ui';
 
 import { ProfileService } from '../../data-access/profile.service';
 
 @Component({
   selector: 'app-public-profile-page',
   standalone: true,
-  imports: [GenericSpinner, GenericCard, GenericTitle],
+  imports: [GenericSpinner, GenericCard, GenericTitle, GenericBadge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './public-profile-page.component.html',
   styleUrl: './public-profile-page.component.css',

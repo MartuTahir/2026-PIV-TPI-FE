@@ -58,6 +58,18 @@
   color: var(--tpi-text-secondary, #666);
 }
 
+.admin-fields {
+  margin-top: 1.5rem;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5rem 1rem;
+  font-size: 0.875rem;
+}
+
+.admin-fields dt {
+  color: var(--tpi-text-secondary, #666);
+}
+
 .error-card {
   text-align: center;
 }

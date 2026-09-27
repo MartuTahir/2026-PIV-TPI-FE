@@ -116,10 +116,19 @@ export interface MeResponse {
   termsVersion?: string;
 }
 
+/**
+ * Another user's profile, from GET /api/users/profile/{id}.
+ *
+ * `email`, `legajo` and `accountStatus` are populated only when the caller
+ * is ADMIN — `null` for anyone else, never omitted (Task #3485).
+ */
 export interface PublicProfile {
   id: string;
   firstNames: string;
   lastNames: string;
   githubUsername?: string;
   avatarRef?: string | null;
+  email: string | null;
+  legajo: string | null;
+  accountStatus: AccountStatus | null;
 }
