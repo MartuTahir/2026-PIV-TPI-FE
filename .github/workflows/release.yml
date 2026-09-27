@@ -10,6 +10,10 @@ jobs:
   release:
     if: github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'release/')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+      pull-requests: write
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -44,10 +48,11 @@ jobs:
 
       - name: Build and Push Docker Image
         run: |
-          IMAGE_NAME=ghcr.io/${{ github.repository }}/frontend
-          docker build -t $IMAGE_NAME:latest -t $IMAGE_NAME:v${{ steps.extract_version.outputs.version }} .
+          IMAGE_NAME=ghcr.io/${GITHUB_REPOSITORY,,}
+          VERSION=${{ steps.extract_version.outputs.version }}
+          docker build -t $IMAGE_NAME:latest -t $IMAGE_NAME:$VERSION .
           docker push $IMAGE_NAME:latest
-          docker push $IMAGE_NAME:v${{ steps.extract_version.outputs.version }}
+          docker push $IMAGE_NAME:$VERSION
 
       - name: Create Backport Branch
         run: |
