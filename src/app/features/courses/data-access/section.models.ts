@@ -39,6 +39,14 @@ export interface UpdateSectionRequest {
 }
 
 /**
+ * Payload to reorder the active sections of a cohort. Must contain the complete
+ * set of active section IDs, without duplicates.
+ */
+export interface ReorderSectionsRequest {
+  orderedSectionIds: string[];
+}
+
+/**
  * Raw Spring Boot paginated response contract from the cohort sections endpoint.
  */
 export interface SectionPageResponse {

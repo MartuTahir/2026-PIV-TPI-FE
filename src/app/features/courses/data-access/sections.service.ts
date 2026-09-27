@@ -1,11 +1,13 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { EMPTY, Observable, expand, reduce } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 
 import {
   CreateSectionRequest,
+  ReorderSectionsRequest,
+  SECTIONS_PAGE_SIZE,
   SectionPageResponse,
   SectionResponse,
   UpdateSectionRequest,
@@ -116,5 +118,44 @@ export class SectionsService {
    */
   deleteSection(courseSectionId: string): Observable<void> {
     return this.httpService.delete<void>(`/course/course-sections/${courseSectionId}`);
+  }
+
+  /**
+   * Retrieves every active section of a cohort by walking all pages (the list
+   * endpoint caps size at 50). Used by the reorder mode, which needs the complete
+   * set of active section IDs.
+   *
+   * @param courseCohortId Identifier of the cohort.
+   */
+  getAllActiveSections(courseCohortId: string): Observable<SectionResponse[]> {
+    const fetchPage = (page: number): Observable<SectionPageResponse> =>
+      this.httpService.get<SectionPageResponse>(
+        `/course/course-cohorts/${courseCohortId}/sections?page=${page}&size=${SECTIONS_PAGE_SIZE}`,
+      );
+
+    return fetchPage(0).pipe(
+      expand(res => (res.page + 1 < res.totalPages ? fetchPage(res.page + 1) : EMPTY)),
+      reduce((acc, res) => acc.concat(res.content ?? []), [] as SectionResponse[]),
+    );
+  }
+
+  /**
+   * Persists a new stable order for the active sections of a cohort. The full set
+   * of active section IDs must be sent; duplicated, foreign or missing IDs
+   * invalidate the whole operation with no partial writes.
+   *
+   * @param courseCohortId Identifier of the cohort.
+   * @param orderedSectionIds Complete ordered list of active section IDs.
+   */
+  reorderSections(
+    courseCohortId: string,
+    orderedSectionIds: string[],
+  ): Observable<SectionPageResponse> {
+    const payload: ReorderSectionsRequest = { orderedSectionIds };
+    return this.httpService.put<SectionPageResponse, string>(
+      `/course/course-cohorts/${courseCohortId}/sections/order`,
+      JSON.stringify(payload),
+      { headers: { 'Content-Type': 'application/json' } },
+    );
   }
 }

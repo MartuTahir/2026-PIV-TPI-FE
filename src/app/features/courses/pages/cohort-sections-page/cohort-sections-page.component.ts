@@ -28,6 +28,10 @@ import {
   SectionFormMode,
   SectionFormValue,
 } from '../../ui/section-form-modal/section-form-modal.component';
+import {
+  SectionReorderEvent,
+  SectionReorderListComponent,
+} from '../../ui/section-reorder-list/section-reorder-list.component';
 
 function backendErrorMessage(error: HttpErrorResponse, fallback: string): string {
   const body: unknown = error.error;
@@ -51,6 +55,7 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
     SectionCardComponent,
     SectionFormModalComponent,
     SectionDeleteConfirmModalComponent,
+    SectionReorderListComponent,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -66,7 +71,22 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
           </p>
         </div>
         @if (canWrite()) {
-          <generic-button variant="cyan" (click)="openCreate()">Nueva sección</generic-button>
+          <div class="header-actions">
+            @if (isReorderMode()) {
+              <generic-button variant="ghost" [disabled]="isReordering()" (click)="exitReorder()">
+                Salir de ordenar
+              </generic-button>
+            } @else {
+              <generic-button
+                variant="ghost"
+                [disabled]="totalElements() === 0"
+                (click)="enterReorder()"
+              >
+                Ordenar
+              </generic-button>
+              <generic-button variant="cyan" (click)="openCreate()">Nueva sección</generic-button>
+            }
+          </div>
         }
       </header>
 
@@ -79,7 +99,39 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
       <p class="sr-only" role="status" aria-live="polite">{{ statusMessage() }}</p>
 
       <main class="sections-body" aria-live="polite">
-        @if (isLoading()) {
+        @if (isReorderMode()) {
+          <div class="reorder-panel">
+            <p class="reorder-hint">
+              Reordená con los botones subir/bajar o arrastrando. Cada cambio se guarda
+              automáticamente.
+            </p>
+            @if (reorderError()) {
+              <generic-callout tone="red" title="No se pudo reordenar">
+                <p>{{ reorderError() }}</p>
+              </generic-callout>
+            }
+            @if (isLoadingOrder()) {
+              <div class="state-container" aria-label="Cargando secciones" aria-busy="true">
+                <generic-spinner label="Cargando todas las secciones..." />
+              </div>
+            } @else if (orderLoadError()) {
+              <generic-callout tone="red" title="Error al cargar las secciones">
+                <p>{{ orderLoadError() }}</p>
+                <div class="retry-action">
+                  <generic-button variant="ghost" size="sm" (click)="enterReorder()">
+                    Reintentar
+                  </generic-button>
+                </div>
+              </generic-callout>
+            } @else {
+              <app-section-reorder-list
+                [sections]="orderedSections()"
+                [busy]="isReordering()"
+                (reorder)="onReorder($event)"
+              />
+            }
+          </div>
+        } @else if (isLoading()) {
           <div class="state-container" aria-label="Cargando secciones" aria-busy="true">
             <generic-spinner label="Cargando secciones de la cohorte..." />
           </div>
@@ -214,6 +266,23 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
       font-size: 0.95rem;
     }
 
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .reorder-panel {
+      display: grid;
+      gap: 1rem;
+    }
+
+    .reorder-hint {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
     .sections-body {
       min-height: 14rem;
     }
@@ -293,6 +362,15 @@ export class CohortSectionsPageComponent {
   readonly isDeleting = signal(false);
   readonly deleteError = signal('');
 
+  /** Reorder mode state. Loads every active section (unpaginated) and persists
+   * each move atomically, reverting to the server order on rejection. */
+  readonly isReorderMode = signal(false);
+  readonly isLoadingOrder = signal(false);
+  readonly orderLoadError = signal('');
+  readonly orderedSections = signal<SectionResponse[]>([]);
+  readonly isReordering = signal(false);
+  readonly reorderError = signal('');
+
   private readonly resource = this.service.listCohortSections(
     () => this.cohortId(),
     () => this.page(),
@@ -308,10 +386,12 @@ export class CohortSectionsPageComponent {
   readonly error = this.resource.error;
 
   constructor() {
-    // Reset pagination whenever the active cohort changes to keep context consistent.
+    // Reset pagination and reorder mode whenever the active cohort changes.
     effect(() => {
       this.cohortId();
       this.page.set(0);
+      this.isReorderMode.set(false);
+      this.orderedSections.set([]);
     });
   }
 
@@ -482,5 +562,76 @@ export class CohortSectionsPageComponent {
           );
         },
       });
+  }
+
+  /** Enters reorder mode and loads every active section (unpaginated). */
+  enterReorder(): void {
+    const cohortId = this.cohortId();
+    if (!cohortId) return;
+
+    this.isReorderMode.set(true);
+    this.reorderError.set('');
+    this.orderLoadError.set('');
+    this.isLoadingOrder.set(true);
+
+    this.service
+      .getAllActiveSections(cohortId)
+      .pipe(finalize(() => this.isLoadingOrder.set(false)))
+      .subscribe({
+        next: sections => this.orderedSections.set(sections),
+        error: (error: HttpErrorResponse) => {
+          this.orderLoadError.set(
+            backendErrorMessage(error, 'No se pudieron cargar las secciones para ordenar.'),
+          );
+        },
+      });
+  }
+
+  /** Leaves reorder mode and refreshes the paginated list; blocked while saving. */
+  exitReorder(): void {
+    if (this.isReordering()) return;
+    this.isReorderMode.set(false);
+    this.orderedSections.set([]);
+    this.reorderError.set('');
+    this.orderLoadError.set('');
+    this.resource.reload();
+  }
+
+  /** Persists a single move atomically, reverting to the server order on rejection. */
+  onReorder(event: SectionReorderEvent): void {
+    const cohortId = this.cohortId();
+    if (this.isReordering() || !cohortId) return;
+
+    const previous = this.orderedSections();
+    this.orderedSections.set(this.applyOrder(event.orderedIds, previous));
+    this.isReordering.set(true);
+    this.reorderError.set('');
+
+    this.service
+      .reorderSections(cohortId, event.orderedIds)
+      .pipe(finalize(() => this.isReordering.set(false)))
+      .subscribe({
+        next: page => {
+          this.orderedSections.set(page.content ?? []);
+          this.statusMessage.set(event.message);
+        },
+        error: (error: HttpErrorResponse) => {
+          // Revert to the previous (server-consistent) order; no partial writes.
+          this.orderedSections.set(previous);
+          this.reorderError.set(
+            backendErrorMessage(
+              error,
+              'No se pudo guardar el nuevo orden. Se restauró el anterior.',
+            ),
+          );
+        },
+      });
+  }
+
+  private applyOrder(ids: string[], source: SectionResponse[]): SectionResponse[] {
+    const byId = new Map(source.map(section => [section.id, section]));
+    return ids
+      .map(id => byId.get(id))
+      .filter((section): section is SectionResponse => section !== undefined);
   }
 }
