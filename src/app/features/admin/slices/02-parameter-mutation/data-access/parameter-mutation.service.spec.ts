@@ -1,5 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { Observable, of, throwError } from 'rxjs';
+
+import { HttpGenericService, RequestOptions } from '../../../../../core/http/http-generic.service';
+import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
+import { ParameterToEdit, UpdateParameterPayload } from './parameter-mutation.models';
+import { ParameterMutationService } from './parameter-mutation.service';
 
 /**
  * Minimal shape of the backend's ErrorApi body, just for these assertions.
@@ -8,11 +14,6 @@ import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 interface ErrorApiBody {
   message: string;
 }
-import { Observable, of, throwError } from 'rxjs';
-
-import { HttpGenericService, RequestOptions } from '../../../../../core/http/http-generic.service';
-import { ParameterToEdit, UpdateParameterPayload } from './parameter-mutation.models';
-import { ParameterMutationService } from './parameter-mutation.service';
 
 class HttpGenericServiceStub {
   putEndpoint = '';
@@ -64,12 +65,20 @@ describe('ParameterMutationService', () => {
     expect(httpService.putBody).toEqual(payload);
   });
 
+  it('skips the case converter so the keys inside the JSON value are stored as typed', () => {
+    service
+      .update('PAR-09', { value: { levelCurve: [100, 250] }, reason: 'Ajuste de sprint' })
+      .subscribe();
+
+    expect(httpService.putOptions?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+  });
+
   it('sends a well-formed Idempotency-Key header by default', () => {
     service.update('PAR-13', { value: 5, reason: 'Ajuste de sprint' }).subscribe();
 
     const header = httpService.putOptions?.headers as Record<string, string>;
     expect(header['Idempotency-Key']).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
     );
   });
 

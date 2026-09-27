@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  linkedSignal,
+  output,
+} from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericModal, GenericTextarea } from '@2026-p4-fe/ui';
 
@@ -8,6 +15,7 @@ import {
   UpdateParameterPayload,
 } from '../../data-access/parameter-mutation.models';
 import {
+  formatParameterValueInput,
   parseParameterValueInput,
   validateParameterValue,
 } from '../../data-access/parameter-value.validator';
@@ -120,12 +128,15 @@ export class ParameterEditModalComponent {
   /** Emits when the admin cancels or dismisses the modal. */
   readonly cancelled = output<void>();
 
-  /** Raw JSON text typed for the new value. */
-  readonly rawValue = signal('');
+  // The form state is linked to the parameter: when the container reuses this
+  // instance for another parameter, the value is preloaded again and the
+  // reason and submit attempt start over instead of leaking from the last one.
+  /** Raw JSON text of the new value, preloaded with the current one. */
+  readonly rawValue = linkedSignal(() => formatParameterValueInput(this.parameter().value));
   /** Reason for the change. */
-  readonly reason = signal('');
+  readonly reason = linkedSignal({ source: this.parameter, computation: () => '' });
   /** Becomes true after the first submit attempt, so errors only show then. */
-  readonly hasSubmitted = signal(false);
+  readonly hasSubmitted = linkedSignal({ source: this.parameter, computation: () => false });
 
   private readonly parsedValue = computed(() => parseParameterValueInput(this.rawValue()));
 
@@ -147,6 +158,8 @@ export class ParameterEditModalComponent {
 
   submit(event: SubmitEvent): void {
     event.preventDefault();
+    // Enter can submit again before the disabled button reaches the DOM.
+    if (this.submitting()) return;
     this.hasSubmitted.set(true);
     if (this.valueError() || this.reasonError()) return;
 

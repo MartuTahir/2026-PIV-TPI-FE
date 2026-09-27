@@ -1,7 +1,10 @@
+import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
+import { generateIdempotencyKey } from './idempotency-key';
 import { ParameterToEdit, UpdateParameterPayload } from './parameter-mutation.models';
 
 /**
@@ -18,6 +21,10 @@ export class ParameterMutationService {
   /**
    * Modifies a parameter, going forward and creating a new version.
    *
+   * The request skips the case converter: the Backoffice is camelCase end to
+   * end, and the value is free JSON whose own keys (e.g. `levelCurve` inside
+   * PAR-09) must be stored exactly as the admin typed them.
+   *
    * @param key parameter identifier, e.g. "PAR-01"
    * @param payload new value and reason for the change
    * @param idempotencyKey deduplication key for the request (CA2). Defaults
@@ -29,12 +36,15 @@ export class ParameterMutationService {
   update(
     key: string,
     payload: UpdateParameterPayload,
-    idempotencyKey: string = crypto.randomUUID?.() || Math.random().toString(36).substring(2),
+    idempotencyKey: string = generateIdempotencyKey(),
   ): Observable<ParameterToEdit> {
     return this.httpService.put<ParameterToEdit, UpdateParameterPayload>(
       `/administration/parameters/${encodeURIComponent(key)}`,
       payload,
-      { headers: { 'Idempotency-Key': idempotencyKey } },
+      {
+        headers: { 'Idempotency-Key': idempotencyKey },
+        context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
+      },
     );
   }
 }

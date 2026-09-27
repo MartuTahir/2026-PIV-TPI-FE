@@ -12,7 +12,13 @@
  * shared contract package between the two repos today.
  */
 
-const PERCENTAGE_KEYS: ReadonlySet<string> = new Set(['PAR-04', 'PAR-05', 'PAR-10', 'PAR-11']);
+const PERCENTAGE_KEYS: ReadonlySet<string> = new Set([
+  'PAR-04',
+  'PAR-05',
+  'PAR-10',
+  'PAR-11',
+  'PAR-19',
+]);
 const POSITIVE_INTEGER_KEYS: ReadonlySet<string> = new Set([
   'PAR-08',
   'PAR-13',
@@ -22,6 +28,17 @@ const POSITIVE_INTEGER_KEYS: ReadonlySet<string> = new Set([
 ]);
 const LEVEL_CURVE_KEYS: ReadonlySet<string> = new Set(['PAR-09']);
 const MAP_STRUCTURE_KEYS: ReadonlySet<string> = new Set(['PAR-01', 'PAR-02', 'PAR-14']);
+const NON_BLANK_STRING_KEYS: ReadonlySet<string> = new Set(['PAR-15']);
+
+/** Inclusive integer ranges of the candidate parameters (hours, count and minutes). */
+const INTEGER_RANGES: ReadonlyMap<string, { min: number; max: number }> = new Map([
+  ['PAR-20', { min: 1, max: 168 }],
+  ['PAR-22', { min: 1, max: 20 }],
+  ['PAR-23', { min: 1, max: 120 }],
+]);
+
+/** Upper bound of a Java `int`, the backend type of the positive-integer parameters. */
+const MAX_JAVA_INT = 2_147_483_647;
 
 /**
  * Validates the new value for a parameter key.
@@ -47,7 +64,30 @@ export function validateParameterValue(key: string, value: unknown): string {
   if (MAP_STRUCTURE_KEYS.has(key)) {
     return validateMapStructure(key, value);
   }
+  if (NON_BLANK_STRING_KEYS.has(key)) {
+    return validateNonBlankString(key, value);
+  }
+  const range = INTEGER_RANGES.get(key);
+  if (range) {
+    return validateIntegerRange(key, value, range.min, range.max);
+  }
   return '';
+}
+
+/**
+ * Formats the current value of a parameter as the JSON text the value field
+ * edits, so the modal opens with it preloaded. Every value goes through
+ * `JSON.stringify`, strings included: a bare `mensual` would not parse back,
+ * `"mensual"` does.
+ *
+ * @param value current value of the parameter
+ * @returns the JSON text, or an empty string when there is no value
+ */
+export function formatParameterValueInput(value: unknown): string {
+  if (value === null || value === undefined) {
+    return '';
+  }
+  return JSON.stringify(value, null, 2);
 }
 
 /**
@@ -79,7 +119,9 @@ function validatePercentage(key: string, value: unknown): string {
   if (typeof num !== 'number') {
     return num;
   }
-  return num < 0 || num > 100 ? `El valor para ${key} debe ser un porcentaje entre 0 y 100.` : '';
+  return num < 0 || num > 100 || !Number.isInteger(num)
+    ? `El valor para ${key} debe ser un porcentaje entero entre 0 y 100.`
+    : '';
 }
 
 function validatePositiveInteger(key: string, value: unknown): string {
@@ -87,9 +129,25 @@ function validatePositiveInteger(key: string, value: unknown): string {
   if (typeof num !== 'number') {
     return num;
   }
-  return num <= 0 || !Number.isInteger(num)
+  return num <= 0 || num > MAX_JAVA_INT || !Number.isInteger(num)
     ? `El valor para ${key} debe ser un número entero mayor a 0.`
     : '';
+}
+
+function validateIntegerRange(key: string, value: unknown, min: number, max: number): string {
+  const num = requireNumeric(key, value);
+  if (typeof num !== 'number') {
+    return num;
+  }
+  return num < min || num > max || !Number.isInteger(num)
+    ? `El valor para ${key} debe ser un número entero entre ${min} y ${max}.`
+    : '';
+}
+
+function validateNonBlankString(key: string, value: unknown): string {
+  return typeof value === 'string' && value.trim() !== ''
+    ? ''
+    : `El valor para ${key} debe ser un texto no vacío.`;
 }
 
 function validateLevelCurve(key: string, value: unknown): string {
