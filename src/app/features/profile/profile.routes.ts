@@ -9,4 +9,18 @@ export const PROFILE_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/profile-page/profile-page.component').then(m => m.ProfilePageComponent),
   },
+  {
+    path: 'public/:id',
+    loadComponent: () =>
+      import('./pages/public-profile-page/public-profile-page.component').then(
+        m => m.PublicProfilePageComponent,
+      ),
+  },
+  {
+    path: 'whitelist-request',
+    loadComponent: () =>
+      import('./pages/whitelist-request-page/whitelist-request-page.component').then(
+        m => m.WhitelistRequestPageComponent,
+      ),
+  },
 ];
