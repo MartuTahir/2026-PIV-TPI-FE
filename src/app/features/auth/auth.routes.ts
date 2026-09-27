@@ -41,4 +41,18 @@ export const AUTH_ROUTES: Routes = [
         m => m.ResendActivationPageComponent,
       ),
   },
+  {
+    path: 'forgot-password',
+    loadComponent: () =>
+      import('./pages/forgot-password-page/forgot-password-page.component').then(
+        m => m.ForgotPasswordPageComponent,
+      ),
+  },
+  {
+    path: 'reset',
+    loadComponent: () =>
+      import('./pages/reset-password-page/reset-password-page.component').then(
+        m => m.ResetPasswordPageComponent,
+      ),
+  },
 ];

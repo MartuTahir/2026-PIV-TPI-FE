@@ -76,6 +76,14 @@ export const routes: Routes = [
         m => m.AccountPendingPageComponent,
       ),
   },
+  {
+    path: 'change-password',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/auth/pages/change-password-page/change-password-page.component').then(
+        m => m.ChangePasswordPageComponent,
+      ),
+  },
 
   // ── Protected Routes (require authentication, rendered with the navbar) ─
   {

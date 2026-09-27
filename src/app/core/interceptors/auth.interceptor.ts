@@ -93,8 +93,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           return throwError(() => apiError);
 
         case 'password-change-required':
-          if (router.url !== '/cambiar-password') {
-            void router.navigateByUrl('/cambiar-password');
+          if (router.url !== '/change-password') {
+            void router.navigateByUrl('/change-password');
           }
           return throwError(() => apiError);
 
