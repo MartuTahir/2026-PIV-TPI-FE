@@ -9,8 +9,9 @@ import { TestBed } from '@angular/core/testing';
 
 import { AdminErrorNotificationService } from './data-access/admin-error-notification.service';
 import { ERROR_API_FIXTURES } from './data-access/error-api.fixtures';
-import { ErrorApi } from './data-access/error-api.model';
 import { adminErrorInterceptor } from './admin-error.interceptor';
+
+type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 describe('adminErrorInterceptor', () => {
   let httpClient: HttpClient;
@@ -34,11 +35,10 @@ describe('adminErrorInterceptor', () => {
     httpTestingController.verify();
   });
 
-  function requestAndCaptureError(method: 'GET' | 'PUT', url: string): { error: unknown } {
+  function requestAndCaptureError(method: HttpMethod, url: string): { error: unknown } {
     const captured: { error: unknown } = { error: undefined };
-    const request$ = method === 'GET' ? httpClient.get(url) : httpClient.put(url, { value: '10' });
 
-    request$.subscribe({
+    httpClient.request(method, url, { body: method === 'GET' ? null : { value: '10' } }).subscribe({
       next: () => {
         throw new Error('Expected request to fail');
       },
@@ -50,57 +50,17 @@ describe('adminErrorInterceptor', () => {
     return captured;
   }
 
-  it('adapts and notifies a 400 Backoffice error with ErrorApi payload', () => {
-    const captured = requestAndCaptureError('GET', '/api/administration/parameters');
-
-    httpTestingController
-      .expectOne('/api/administration/parameters')
-      .flush(ERROR_API_FIXTURES.badRequest, { status: 400, statusText: 'Bad Request' });
-
-    const errorResult = captured.error as ErrorApi;
-    expect(errorResult).toEqual(ERROR_API_FIXTURES.badRequest);
-
-    const notifications = notificationService.notifications();
-    expect(notifications.length).toBe(1);
-    expect(notifications[0]?.type).toBe('error');
-    expect(notifications[0]?.title).toBe('Bad Request');
-    expect(notifications[0]?.message).toBe(ERROR_API_FIXTURES.badRequest.message);
-    expect(notifications[0]?.status).toBe(400);
-    expect(notificationService.activeError()).toBe(notifications[0] ?? null);
-  });
-
-  it('adapts and notifies a Backoffice reports error with ErrorApi payload', () => {
-    const captured = requestAndCaptureError('GET', '/api/reports/dashboard');
-
-    httpTestingController
-      .expectOne('/api/reports/dashboard')
-      .flush(ERROR_API_FIXTURES.serviceUnavailable, {
-        status: 503,
-        statusText: 'Service Unavailable',
-      });
-
-    const errorResult = captured.error as ErrorApi;
-    expect(errorResult instanceof HttpErrorResponse).toBe(false);
-    expect(errorResult).toEqual(ERROR_API_FIXTURES.serviceUnavailable);
-
-    const notifications = notificationService.notifications();
-    expect(notifications.length).toBe(1);
-    expect(notifications[0]?.type).toBe('error');
-    expect(notifications[0]?.title).toBe('Service Unavailable');
-    expect(notifications[0]?.message).toBe(ERROR_API_FIXTURES.serviceUnavailable.message);
-    expect(notifications[0]?.status).toBe(503);
-  });
-
-  it('adapts and notifies a 409 Backoffice version conflict with ErrorApi payload', () => {
+  it('notifies a failed Backoffice mutation and rethrows the original HttpErrorResponse', () => {
     const captured = requestAndCaptureError('PUT', '/api/administration/parameters/PAR-01');
 
     httpTestingController
       .expectOne('/api/administration/parameters/PAR-01')
       .flush(ERROR_API_FIXTURES.conflict, { status: 409, statusText: 'Conflict' });
 
-    const errorResult = captured.error as ErrorApi;
-    expect(errorResult instanceof HttpErrorResponse).toBe(false);
-    expect(errorResult).toEqual(ERROR_API_FIXTURES.conflict);
+    expect(captured.error instanceof HttpErrorResponse).toBe(true);
+    const httpError = captured.error as HttpErrorResponse;
+    expect(httpError.status).toBe(409);
+    expect(httpError.error).toEqual(ERROR_API_FIXTURES.conflict);
 
     const notifications = notificationService.notifications();
     expect(notifications.length).toBe(1);
@@ -111,8 +71,63 @@ describe('adminErrorInterceptor', () => {
     expect(notificationService.activeError()).toBe(notifications[0] ?? null);
   });
 
-  it('bypasses external error responses without notification or adaptation', () => {
-    const captured = requestAndCaptureError('GET', '/api/courses/institution');
+  for (const method of ['POST', 'PATCH', 'DELETE'] as const) {
+    it(`notifies a failed Backoffice ${method} mutation`, () => {
+      const captured = requestAndCaptureError(method, '/api/administration/llm/providers');
+
+      httpTestingController
+        .expectOne('/api/administration/llm/providers')
+        .flush(ERROR_API_FIXTURES.badRequest, { status: 400, statusText: 'Bad Request' });
+
+      expect(captured.error instanceof HttpErrorResponse).toBe(true);
+      expect(notificationService.notifications().length).toBe(1);
+      expect(notificationService.notifications()[0]?.status).toBe(400);
+    });
+  }
+
+  it('notifies a failed Backoffice reports mutation', () => {
+    const captured = requestAndCaptureError('POST', '/api/reports/exports');
+
+    httpTestingController
+      .expectOne('/api/reports/exports')
+      .flush(ERROR_API_FIXTURES.serviceUnavailable, {
+        status: 503,
+        statusText: 'Service Unavailable',
+      });
+
+    expect(captured.error instanceof HttpErrorResponse).toBe(true);
+    expect(notificationService.notifications().length).toBe(1);
+    expect(notificationService.notifications()[0]?.title).toBe('Service Unavailable');
+  });
+
+  it('does not notify a failed Backoffice administration read, leaving it to the screen', () => {
+    const captured = requestAndCaptureError('GET', '/api/administration/parameters');
+
+    httpTestingController
+      .expectOne('/api/administration/parameters')
+      .flush(ERROR_API_FIXTURES.badRequest, { status: 400, statusText: 'Bad Request' });
+
+    expect(captured.error instanceof HttpErrorResponse).toBe(true);
+    expect((captured.error as HttpErrorResponse).error).toEqual(ERROR_API_FIXTURES.badRequest);
+    expect(notificationService.notifications().length).toBe(0);
+  });
+
+  it('does not notify a failed Backoffice reports read, leaving it to the screen', () => {
+    const captured = requestAndCaptureError('GET', '/api/reports/health/freshness');
+
+    httpTestingController
+      .expectOne('/api/reports/health/freshness')
+      .flush(ERROR_API_FIXTURES.serviceUnavailable, {
+        status: 503,
+        statusText: 'Service Unavailable',
+      });
+
+    expect(captured.error instanceof HttpErrorResponse).toBe(true);
+    expect(notificationService.notifications().length).toBe(0);
+  });
+
+  it('bypasses failed mutations to other teams endpoints without notification', () => {
+    const captured = requestAndCaptureError('PUT', '/api/courses/institution');
 
     httpTestingController
       .expectOne('/api/courses/institution')
@@ -123,8 +138,8 @@ describe('adminErrorInterceptor', () => {
     expect(notificationService.activeError()).toBeNull();
   });
 
-  it('bypasses lookalike administration URLs without notification or adaptation', () => {
-    const captured = requestAndCaptureError('GET', '/api/administrations/parameters');
+  it('bypasses failed mutations to lookalike administration URLs without notification', () => {
+    const captured = requestAndCaptureError('PUT', '/api/administrations/parameters');
 
     httpTestingController
       .expectOne('/api/administrations/parameters')
@@ -134,8 +149,8 @@ describe('adminErrorInterceptor', () => {
     expect(notificationService.notifications().length).toBe(0);
   });
 
-  it('bypasses lookalike reports URLs without notification or adaptation', () => {
-    const captured = requestAndCaptureError('GET', '/api/reportsfoo/dashboard');
+  it('bypasses failed mutations to lookalike reports URLs without notification', () => {
+    const captured = requestAndCaptureError('POST', '/api/reportsfoo/dashboard');
 
     httpTestingController
       .expectOne('/api/reportsfoo/dashboard')
@@ -145,23 +160,20 @@ describe('adminErrorInterceptor', () => {
     expect(notificationService.notifications().length).toBe(0);
   });
 
-  it('falls back to a safe generic message for a malformed Backoffice error body', () => {
-    const captured = requestAndCaptureError('GET', '/api/administration/parameters');
+  it('notifies a safe generic message for a malformed Backoffice mutation error body', () => {
+    const captured = requestAndCaptureError('PUT', '/api/administration/parameters/PAR-01');
 
     httpTestingController
-      .expectOne('/api/administration/parameters')
+      .expectOne('/api/administration/parameters/PAR-01')
       .flush({ unexpected: 'shape' }, { status: 500, statusText: 'Internal Server Error' });
 
-    const errorResult = captured.error as ErrorApi;
-    expect(errorResult.status).toBe(500);
-    expect(typeof errorResult.message).toBe('string');
-    expect(errorResult.message.length).toBeGreaterThan(0);
+    expect(captured.error instanceof HttpErrorResponse).toBe(true);
 
     const notifications = notificationService.notifications();
     expect(notifications.length).toBe(1);
-    expect(notifications[0]?.type).toBe('error');
     expect(notifications[0]?.status).toBe(500);
     expect(notifications[0]?.message.length).toBeGreaterThan(0);
+    expect(notifications[0]?.message).not.toContain('/api/administration');
   });
 
   it('passes Backoffice successful responses transparently', () => {

@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 
 import { isErrorApi, toErrorApi } from './error-api.adapter';
 import { ErrorApi } from './error-api.model';
@@ -167,6 +167,49 @@ describe('ErrorApi Adapter', () => {
       expect(httpResult.status).toBe(400);
       expect(httpResult.error).toBe('Bad Request');
       expect(httpResult.message).toBe('Field <model_version> has an invalid format');
+    });
+
+    it('preserves plain text messages that mention HTML tag names literally', () => {
+      const httpError = new HttpErrorResponse({
+        error: 'Use <p> or <div> tags only; <span> and <table> are not allowed',
+        status: 400,
+        statusText: 'Bad Request',
+        headers: new HttpHeaders({ 'Content-Type': 'text/plain' }),
+      });
+
+      const httpResult = toErrorApi(httpError);
+      expect(httpResult.message).toBe(
+        'Use <p> or <div> tags only; <span> and <table> are not allowed',
+      );
+
+      const stringResult = toErrorApi('Invalid <span> element in the description');
+      expect(stringResult.message).toBe('Invalid <span> element in the description');
+    });
+
+    it('classifies a body as HTML when the response content-type is text/html', () => {
+      const httpError = new HttpErrorResponse({
+        error: '<h1>502 Bad Gateway</h1>',
+        status: 502,
+        statusText: 'Bad Gateway',
+        headers: new HttpHeaders({ 'Content-Type': 'text/html; charset=utf-8' }),
+      });
+
+      const result = toErrorApi(httpError);
+      expect(result.message).toContain('Unexpected HTML response received');
+    });
+
+    it('never leaks the request URL when a 2xx response fails to parse', () => {
+      const parseError = new HttpErrorResponse({
+        error: { error: new SyntaxError('Unexpected token < in JSON'), text: 'not-json' },
+        status: 200,
+        statusText: 'OK',
+        url: 'http://localhost:8012/api/administration/parameters',
+      });
+      // Angular sets error.message to "Http failure during parsing for http://localhost:8012/..."
+
+      const result = toErrorApi(parseError);
+      expect(result.message).not.toContain('http://localhost');
+      expect(result.message).toBe('An unexpected server error occurred.');
     });
 
     it('sanitizes internal Angular diagnostic URLs from fallback error.message', () => {

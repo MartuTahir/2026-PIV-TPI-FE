@@ -3,28 +3,23 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ErrorApi } from './error-api.model';
 
 /**
- * Checks whether a given string appears to be HTML content rather than plain text or JSON.
+ * Fallback shown when the server gives no usable message. `HttpErrorResponse.message` is never used:
+ * Angular fills it with internal diagnostics that include the request URL
+ * ("Http failure response for ..." / "Http failure during parsing for ...").
  */
-function isHtmlContent(value: string): boolean {
-  const trimmed = value.trim().toLowerCase();
-  return (
-    trimmed.startsWith('<!doctype html') ||
-    trimmed.startsWith('<html') ||
-    trimmed.includes('<head') ||
-    trimmed.includes('<body') ||
-    /<(html|head|body|div|p|span|table|h[1-6])(\s|>)/i.test(trimmed) ||
-    /<\/(html|head|body|div|p|span|table|h[1-6])>/i.test(trimmed)
-  );
-}
+const DEFAULT_SERVER_MESSAGE = 'An unexpected server error occurred.';
 
 /**
- * Strips internal Angular client strings (e.g. "Http failure response for http://...") from error messages.
+ * Checks whether a body is an HTML page (e.g. a proxy or gateway error page) rather than a message.
+ * Relies on the response `Content-Type` when available, otherwise only on a document prefix, so plain
+ * text that merely mentions tags such as `<p>` or `<div>` is kept as a message.
  */
-function sanitizeErrorMessage(message: string | undefined, defaultMessage: string): string {
-  if (!message || message.startsWith('Http failure response for ')) {
-    return defaultMessage;
+function isHtmlContent(value: string, contentType?: string | null): boolean {
+  if (contentType?.toLowerCase().includes('text/html')) {
+    return true;
   }
-  return message;
+  const trimmed = value.trim().toLowerCase();
+  return trimmed.startsWith('<!doctype html') || trimmed.startsWith('<html');
 }
 
 /**
@@ -78,15 +73,14 @@ export function toErrorApi(error: unknown): ErrorApi {
     }
 
     if (typeof error.error === 'string') {
-      const isHtml = isHtmlContent(error.error);
+      const isHtml = isHtmlContent(error.error, error.headers?.get('Content-Type'));
       return {
         timestamp: currentTimestamp,
         status: error.status || 500,
         error: error.statusText || 'Server Error',
         message: isHtml
           ? `Unexpected HTML response received from administration service (HTTP ${error.status || 500}).`
-          : error.error.trim() ||
-            sanitizeErrorMessage(error.message, 'An unexpected server error occurred.'),
+          : error.error.trim() || DEFAULT_SERVER_MESSAGE,
       };
     }
 
@@ -100,9 +94,7 @@ export function toErrorApi(error: unknown): ErrorApi {
             ? record['code']
             : error.statusText || 'Server Error';
       const message =
-        typeof record['message'] === 'string'
-          ? record['message']
-          : sanitizeErrorMessage(error.message, 'An unexpected server error occurred.');
+        typeof record['message'] === 'string' ? record['message'] : DEFAULT_SERVER_MESSAGE;
       const timestamp =
         typeof record['timestamp'] === 'string' ? record['timestamp'] : currentTimestamp;
 
@@ -118,10 +110,7 @@ export function toErrorApi(error: unknown): ErrorApi {
       timestamp: currentTimestamp,
       status: error.status || 500,
       error: error.statusText || 'Server Error',
-      message: sanitizeErrorMessage(
-        error.message,
-        error.statusText || 'An unexpected server error occurred.',
-      ),
+      message: error.statusText || DEFAULT_SERVER_MESSAGE,
     };
   }
 

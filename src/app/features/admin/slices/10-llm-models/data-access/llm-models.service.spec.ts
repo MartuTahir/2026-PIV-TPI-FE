@@ -36,9 +36,9 @@ describe('LlmModelsService', () => {
     service.activate(approved!.id);
 
     expect(service.models().find(model => model.id === approved!.id)?.status).toBe('ACTIVE');
-    const actives = service
-      .models()
-      .filter(model => model.function === approved!.function && model.status === 'ACTIVE');
+    const actives = service.models().filter(
+      model => model.function === approved!.function && model.status === 'ACTIVE',
+    );
     expect(actives.length).toBe(1);
   });
 

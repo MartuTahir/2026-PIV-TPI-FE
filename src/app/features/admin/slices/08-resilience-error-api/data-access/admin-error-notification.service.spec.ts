@@ -1,4 +1,7 @@
-import { AdminErrorNotificationService } from './admin-error-notification.service';
+import {
+  AdminErrorNotificationService,
+  MAX_NOTIFICATIONS,
+} from './admin-error-notification.service';
 import { ErrorApi } from './error-api.model';
 
 const testBadRequest: ErrorApi = {
@@ -59,40 +62,15 @@ describe('AdminErrorNotificationService', () => {
     expect(service.activeError()).toBe(notifications[0] ?? null);
   });
 
-  it('adds a success notification without triggering activeError', () => {
-    service.showSuccess('Operation completed successfully', 'Saved');
-
-    const notifications = service.notifications();
-    expect(notifications.length).toBe(1);
-    expect(notifications[0]?.type).toBe('success');
-    expect(notifications[0]?.title).toBe('Saved');
-    expect(notifications[0]?.message).toBe('Operation completed successfully');
-    expect(service.activeError()).toBeNull();
-  });
-
-  it('adds warning and info notifications', () => {
-    service.showWarning('Parameter is deprecated');
-    service.showInfo('Maintenance scheduled at midnight');
-
-    const notifications = service.notifications();
-    expect(notifications.length).toBe(2);
-    expect(notifications[0]?.type).toBe('warning');
-    expect(notifications[1]?.type).toBe('info');
-    expect(service.activeError()).toBeNull();
-  });
-
   it('dismisses a notification by ID and updates activeError accordingly', () => {
     service.showError(testBadRequest);
-    service.showSuccess('Success message');
+    service.showError(testNotFound);
 
-    expect(service.notifications().length).toBe(2);
-    const errorId = service.notifications()[0]?.id ?? '';
-
-    service.dismiss(errorId);
+    const notFoundId = service.notifications()[1]?.id ?? '';
+    service.dismiss(notFoundId);
 
     expect(service.notifications().length).toBe(1);
-    expect(service.notifications()[0]?.type).toBe('success');
-    expect(service.activeError()).toBeNull();
+    expect(service.activeError()?.title).toBe('Bad Request');
   });
 
   it('projects the most recent error in activeError when multiple errors are present (LIFO)', () => {
@@ -104,22 +82,50 @@ describe('AdminErrorNotificationService', () => {
     expect(service.activeError()?.status).toBe(404);
   });
 
-  it('caps the active notifications to MAX_NOTIFICATIONS buffer limit', () => {
-    for (let i = 1; i <= 8; i++) {
-      service.showInfo(`Notification ${i}`);
+  it('keeps a single entry when the same error is shown repeatedly', () => {
+    service.showError(testBadRequest);
+    service.showError(testBadRequest);
+    service.showError(testBadRequest);
+
+    expect(service.notifications().length).toBe(1);
+  });
+
+  it('moves a repeated error to the most recent position instead of duplicating it', () => {
+    service.showError(testBadRequest);
+    service.showError(testNotFound);
+    service.showError(testBadRequest);
+
+    const notifications = service.notifications();
+    expect(notifications.length).toBe(2);
+    expect(notifications[0]?.title).toBe('Not Found');
+    expect(notifications[1]?.title).toBe('Bad Request');
+    expect(service.activeError()?.title).toBe('Bad Request');
+  });
+
+  it('does not evict a distinct unseen error when another error keeps repeating', () => {
+    service.showError(testNotFound);
+    for (let i = 0; i < MAX_NOTIFICATIONS + 3; i++) {
+      service.showError(testBadRequest);
     }
 
-    expect(service.notifications().length).toBe(5);
-    expect(service.notifications()[0]?.message).toBe('Notification 4');
-    expect(service.notifications()[4]?.message).toBe('Notification 8');
+    const titles = service.notifications().map(notification => notification.title);
+    expect(titles).toEqual(['Not Found', 'Bad Request']);
+  });
+
+  it('caps distinct notifications to the MAX_NOTIFICATIONS buffer limit', () => {
+    for (let i = 1; i <= MAX_NOTIFICATIONS + 3; i++) {
+      service.showError(`Error ${i}`);
+    }
+
+    const notifications = service.notifications();
+    expect(notifications.length).toBe(MAX_NOTIFICATIONS);
+    expect(notifications[0]?.message).toBe('Error 4');
+    expect(notifications[MAX_NOTIFICATIONS - 1]?.message).toBe('Error 8');
   });
 
   it('clears all active notifications', () => {
     service.showError(testBadRequest);
-    service.showSuccess('Completed');
-    service.showWarning('Attention');
-
-    expect(service.notifications().length).toBe(3);
+    service.showError(testNotFound);
 
     service.clear();
 

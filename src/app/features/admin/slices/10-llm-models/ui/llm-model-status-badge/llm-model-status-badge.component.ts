@@ -11,9 +11,7 @@ import { LlmModelStatus } from '../../data-access/llm-model.models';
   selector: 'app-llm-model-status-badge',
   standalone: true,
   imports: [GenericBadge],
-  template: `
-    <generic-badge [tone]="tone()">{{ status() }}</generic-badge>
-  `,
+  template: `<generic-badge [tone]="tone()">{{ status() }}</generic-badge>`,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LlmModelStatusBadgeComponent {

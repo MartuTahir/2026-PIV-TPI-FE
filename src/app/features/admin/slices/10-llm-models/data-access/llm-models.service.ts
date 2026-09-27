@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 
-import { CreateLlmModelRequest, LlmModel } from './llm-model.models';
+import { CreateLlmModelRequest, LlmModel, LlmModelStatus } from './llm-model.models';
 
 /** Mock catalog used until the backend LLM endpoints are available. */
 const MOCK_MODELS: LlmModel[] = [
@@ -100,10 +100,10 @@ export class LlmModelsService {
     this.models.update(current =>
       current.map(model => {
         if (model.id === modelId) {
-          return { ...model, status: 'ACTIVE' };
+          return { ...model, status: 'ACTIVE' as LlmModelStatus };
         }
         if (model.function === target.function && model.status === 'ACTIVE') {
-          return { ...model, status: 'RESERVE' };
+          return { ...model, status: 'RESERVE' as LlmModelStatus };
         }
         return model;
       }),
@@ -125,7 +125,9 @@ export class LlmModelsService {
       throw new Error('An active model cannot be retired.');
     }
     this.models.update(current =>
-      current.map(model => (model.id === modelId ? { ...model, status: 'RETIRED' } : model)),
+      current.map(model =>
+        model.id === modelId ? { ...model, status: 'RETIRED' as LlmModelStatus } : model,
+      ),
     );
   }
 

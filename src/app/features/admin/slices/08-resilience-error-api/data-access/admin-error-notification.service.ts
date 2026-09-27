@@ -17,6 +17,15 @@ function generateNotificationId(): string {
 }
 
 /**
+ * Two notifications are the same when the user would read them as the same message.
+ */
+function isSameNotification(a: AdminNotification, b: AdminNotification): boolean {
+  return (
+    a.type === b.type && a.status === b.status && a.title === b.title && a.message === b.message
+  );
+}
+
+/**
  * Maximum number of active notifications kept in memory to prevent DOM bloating and memory leaks.
  */
 export const MAX_NOTIFICATIONS = 5;
@@ -46,69 +55,27 @@ export class AdminErrorNotificationService {
   /**
    * Pushes an error notification into the active queue.
    * Accepts either an adapted `ErrorApi` or a direct string message.
+   * A notification identical to one already queued replaces it and moves to the most recent position,
+   * so a repeating error never evicts a distinct one the user has not seen yet.
    */
   showError(error: ErrorApi | string, title?: string): void {
     const isErrorObject = isErrorApi(error);
-    const resolvedTitle = title ?? (isErrorObject ? error.error : 'Error');
-    const resolvedMessage = isErrorObject ? error.message : error;
-    const resolvedStatus = isErrorObject ? error.status : undefined;
-    const resolvedTimestamp = isErrorObject ? error.timestamp : new Date().toISOString();
 
     const notification: AdminNotification = {
       id: generateNotificationId(),
       type: 'error',
-      title: resolvedTitle,
-      message: resolvedMessage,
-      status: resolvedStatus,
-      timestamp: resolvedTimestamp,
+      title: title ?? (isErrorObject ? error.error : 'Error'),
+      message: isErrorObject ? error.message : error,
+      status: isErrorObject ? error.status : undefined,
+      timestamp: isErrorObject ? error.timestamp : new Date().toISOString(),
     };
 
-    this.notifications.update(current => [...current, notification].slice(-MAX_NOTIFICATIONS));
-  }
-
-  /**
-   * Pushes a success notification into the active queue.
-   */
-  showSuccess(message: string, title?: string): void {
-    const notification: AdminNotification = {
-      id: generateNotificationId(),
-      type: 'success',
-      title: title ?? 'Success',
-      message,
-      timestamp: new Date().toISOString(),
-    };
-
-    this.notifications.update(current => [...current, notification].slice(-MAX_NOTIFICATIONS));
-  }
-
-  /**
-   * Pushes a warning notification into the active queue.
-   */
-  showWarning(message: string, title?: string): void {
-    const notification: AdminNotification = {
-      id: generateNotificationId(),
-      type: 'warning',
-      title: title ?? 'Warning',
-      message,
-      timestamp: new Date().toISOString(),
-    };
-
-    this.notifications.update(current => [...current, notification].slice(-MAX_NOTIFICATIONS));
-  }
-
-  /**
-   * Pushes an informational notification into the active queue.
-   */
-  showInfo(message: string, title?: string): void {
-    const notification: AdminNotification = {
-      id: generateNotificationId(),
-      type: 'info',
-      title: title ?? 'Information',
-      message,
-      timestamp: new Date().toISOString(),
-    };
-
-    this.notifications.update(current => [...current, notification].slice(-MAX_NOTIFICATIONS));
+    this.notifications.update(current =>
+      [
+        ...current.filter(existing => !isSameNotification(existing, notification)),
+        notification,
+      ].slice(-MAX_NOTIFICATIONS),
+    );
   }
 
   /**

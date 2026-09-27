@@ -33,7 +33,7 @@ describe('AdminNotificationCenterComponent', () => {
 
   it('removes the notification from the service when the banner emits dismissed', () => {
     notificationService.showError(ERROR_API_FIXTURES.conflict);
-    notificationService.showSuccess('Parameter saved');
+    notificationService.showError(ERROR_API_FIXTURES.badRequest);
     fixture.detectChanges();
 
     const rootElement = fixture.nativeElement as HTMLElement;
@@ -41,7 +41,7 @@ describe('AdminNotificationCenterComponent', () => {
     fixture.detectChanges();
 
     expect(notificationService.notifications().length).toBe(1);
-    expect(notificationService.notifications()[0]?.type).toBe('success');
+    expect(notificationService.notifications()[0]?.status).toBe(400);
     expect(rootElement.querySelectorAll('generic-callout').length).toBe(1);
   });
 });
