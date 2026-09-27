@@ -7,7 +7,7 @@ import { BadgeCatalog, GrantedBadge } from '../../../roadmap/data-access/badges/
 import { inRiskRegularity, isCandidatePromotion } from '../../domain/ranking.rules';
 import { PixelIconComponent } from '../../../roadmap/ui/pixel-icon/pixel-icon.component';
 import { AvatarSpriteComponent } from '../../../roadmap/ui/avatar-sprite/avatar-sprite.component';
-import { BADGE_ICONS } from '../../../roadmap/ui/badge-icons/badge-icons';
+import { BADGE_ICONS, type BadgeIcon } from '../../../roadmap/ui/badge-icons/badge-icons';
 import { COURSE_SEED_ID } from '../../../roadmap/data-access/mocks/seed';
 import { LivesComponent } from '../../../roadmap/ui/lives/lives.component';
 import { StreakComponent } from '../../../roadmap/ui/streak/streak.component';
@@ -383,7 +383,7 @@ export class RankingDetailComponent {
     return String(n).padStart(2, '0');
   }
 
-  protected icon(i: BadgeCatalog) {
+  protected icon(i: BadgeCatalog): BadgeIcon {
     return BADGE_ICONS[i.code];
   }
 }

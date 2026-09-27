@@ -1,20 +1,13 @@
+/**
+ * World shapes drawn by the student worlds (archipelago, hexagonal map, 3D).
+ * Moved here from the deleted legacy subject model (phase 5): the
+ * worlds keep drawing these exact shapes, only the import path changed.
+ * `from-nodes.ts` translates node-model sections into these types.
+ */
+
 export type AttachmentType = 'document' | 'video' | 'link' | 'image' | 'exercise';
 
 export type Biome = 'meadow' | 'desert' | 'snow' | 'lava';
-
-export function educaBiomeToWorld3d(biome?: string): string {
-  switch (biome) {
-    case 'desert':
-      return 'Desert';
-    case 'snow':
-      return 'Snow';
-    case 'lava':
-      return 'Nether';
-    case 'meadow':
-    default:
-      return 'Forest';
-  }
-}
 
 export interface Attachment {
   id: string;

@@ -13,7 +13,7 @@ roadmap/
 ├── ui/                      Componentes de presentación y sus datos visuales (íconos, etiquetas)
 ├── data-access/             Estado y acceso a datos, por concepto
 │   ├── roadmap/             Puerto, adaptador en memoria, modelos, store y biomas
-│   ├── badges/  bank/  avatar/  educa/  tutorial/
+│   ├── badges/  bank/  avatar/  tutorial/
 │   ├── session/  theme/  feedback/   Servicios de apoyo (rol de vista sobre el AuthService del core, tema, avisos)
 │   └── mocks/               Semillas de datos de desarrollo (se borran con los adaptadores en memoria)
 ├── domain/                  Reglas puras, sin Angular: geometría iso, generación de mundos, quiz

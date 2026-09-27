@@ -5,14 +5,19 @@ import {
   Activity,
   Student,
   Connection,
+  CourseSummary,
   NewActivity,
   NewSection,
+  NodeRules,
+  PrerequisiteMode,
   Progress,
   Roadmap,
   Section,
 } from './roadmap.models';
-import { studentsSeed, seedProgress, roadmapSeed } from '../mocks/seed';
+import { COURSE_SEED_ID, studentsSeed, seedProgress, roadmapSeed } from '../mocks/seed';
 
+// Storage keys frozen (phase 5): the seed course keeps this exact key, and any
+// other course is stored under `${LS_KEY}:${courseCohortId}`.
 const LS_KEY = 'roadmap-mock-v3';
 const PROGRESS_LS_KEY = 'progress-mock-v3';
 
@@ -32,6 +37,17 @@ function positionDefault(index: number): { positionX: number; positionY: number 
   };
 }
 
+/** Id for a course created in the mock (a UUID, like the courseCohortId of Courses). */
+function newCourseId(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `curso-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+function storageKey(courseCohortId: string): string {
+  return courseCohortId === COURSE_SEED_ID ? LS_KEY : `${LS_KEY}:${courseCohortId}`;
+}
+
 /** Business error simulating the backend's ProblemDetail (400/409, see openapi). */
 class RoadmapApiError extends Error {
   constructor(
@@ -44,24 +60,62 @@ class RoadmapApiError extends Error {
 
 /**
  * Implementation of {@link RoadmapDataPort} for Phases 0-2. Starts from the seed, mutates in
- * memory and persists the graph in localStorage — survives a refresh without a backend.
+ * memory and persists each course's graph in localStorage — survives a refresh without a backend.
  * Returns copies (`structuredClone`) so no component mutates the internal state.
+ *
+ * One roadmap per course-cohort, like the backend: reading a course without a roadmap fails with
+ * 404, and adding the first section creates it. The seed course always exists.
  */
 @Injectable()
 export class InMemoryRoadmapAdapter extends RoadmapDataPort {
-  private roadmap: Roadmap = this.load();
+  private readonly roadmaps = new Map<string, Roadmap>([
+    [COURSE_SEED_ID, this.load(COURSE_SEED_ID)!],
+  ]);
   private readonly students: Student[] = studentsSeed();
 
   getRoadmap(courseCohortId: string): Observable<Roadmap> {
-    this.roadmap = this.load();
-    if (courseCohortId !== this.roadmap.courseCohortId) {
+    // Always re-read: another tab may have rewritten the course in localStorage.
+    const roadmap = this.load(courseCohortId);
+    if (roadmap?.courseCohortId !== courseCohortId) {
       return throwError(() => new Error(`No hay roadmap mock para ${courseCohortId}`));
     }
-    return of(structuredClone(this.roadmap));
+    this.roadmaps.set(courseCohortId, roadmap);
+    return of(structuredClone(roadmap));
+  }
+
+  listCourses(): Observable<CourseSummary[]> {
+    const ids = [COURSE_SEED_ID, ...this.storedCourseIds().filter(id => id !== COURSE_SEED_ID)];
+    const courses = ids
+      .map(id => this.roadmapOf(id))
+      .filter((rm): rm is Roadmap => rm !== undefined)
+      .map(rm => ({ courseCohortId: rm.courseCohortId, name: rm.name }));
+    return of(courses);
+  }
+
+  createCourse(name: string): Observable<CourseSummary> {
+    const roadmap = this.create(newCourseId(), name.trim());
+    this.save(roadmap);
+    return of({ courseCohortId: roadmap.courseCohortId, name: roadmap.name });
+  }
+
+  removeCourse(courseCohortId: string): Observable<void> {
+    // The seed course would come back from the seed on the next read: refuse it instead.
+    if (courseCohortId === COURSE_SEED_ID) {
+      return throwError(() => new RoadmapApiError('El curso de ejemplo no se puede eliminar', 409));
+    }
+    this.roadmaps.delete(courseCohortId);
+    try {
+      localStorage.removeItem(storageKey(courseCohortId));
+    } catch {
+      /* localStorage unavailable — it only lived in memory */
+    }
+    return of(void 0);
   }
 
   addSection(courseCohortId: string, dto: NewSection): Observable<Section> {
-    const order = this.roadmap.sections.length + 1;
+    // Like the backend, the first section creates the course's roadmap.
+    const roadmap = this.roadmapOf(courseCohortId) ?? this.create(courseCohortId);
+    const order = roadmap.sections.length + 1;
     const section: Section = {
       id: `u${order}-${Date.now().toString(36)}`,
       name: dto.name,
@@ -70,48 +124,58 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       activities: [],
       biome: dto.biome,
     };
-    this.roadmap.sections.push(section);
-    this.save();
+    roadmap.sections.push(section);
+    this.save(roadmap);
     return of(structuredClone(section));
   }
 
-  updateSection(_cc: string, sectionId: string, dto: NewSection): Observable<Section> {
-    const section = this.section(sectionId);
-    if (!section)
+  updateSection(courseCohortId: string, sectionId: string, dto: NewSection): Observable<Section> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const section = roadmap && this.section(roadmap, sectionId);
+    if (!roadmap || !section)
       return throwError(() => new RoadmapApiError(`No existe la unidad ${sectionId}`, 404));
     section.name = dto.name.trim();
     section.xpThreshold = Math.max(0, Math.trunc(dto.xpThreshold));
     section.biome = dto.biome;
-    this.save();
+    this.save(roadmap);
     return of(structuredClone(section));
   }
 
-  removeSection(_courseCohortId: string, sectionId: string): Observable<void> {
+  removeSection(courseCohortId: string, sectionId: string): Observable<void> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    if (!roadmap) return of(void 0);
     // Cascading removal: also the connections touching its nodes (RF-NFR-01, 400/404 of the
     // openapi for sections — here it is reflected as graph cleanup in the mock).
-    const nodeIds = new Set(this.section(sectionId)?.activities.map(a => a.id) ?? []);
-    this.roadmap.sections = this.roadmap.sections.filter(u => u.id !== sectionId);
-    this.roadmap.connections = this.roadmap.connections.filter(
+    const nodeIds = new Set(this.section(roadmap, sectionId)?.activities.map(a => a.id) ?? []);
+    roadmap.sections = roadmap.sections.filter(u => u.id !== sectionId);
+    roadmap.connections = roadmap.connections.filter(
       c => !nodeIds.has(c.nodeOriginId) && !nodeIds.has(c.nodeDestinationId),
     );
-    this.save();
+    this.save(roadmap);
     return of(void 0);
   }
 
-  moveSection(_cc: string, sectionId: string, direction: 'up' | 'down'): Observable<void> {
-    const arr = this.roadmap.sections;
+  moveSection(
+    courseCohortId: string,
+    sectionId: string,
+    direction: 'up' | 'down',
+  ): Observable<void> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    if (!roadmap) return of(void 0);
+    const arr = roadmap.sections;
     const i = arr.findIndex(u => u.id === sectionId);
     const j = direction === 'up' ? i - 1 : i + 1;
     if (i < 0 || j < 0 || j >= arr.length) return of(void 0);
     [arr[i], arr[j]] = [arr[j], arr[i]];
     arr.forEach((u, idx) => (u.order = idx + 1));
-    this.save();
+    this.save(roadmap);
     return of(void 0);
   }
 
-  addActivity(_cc: string, sectionId: string, dto: NewActivity): Observable<Activity> {
-    const section = this.section(sectionId);
-    if (!section)
+  addActivity(courseCohortId: string, sectionId: string, dto: NewActivity): Observable<Activity> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const section = roadmap && this.section(roadmap, sectionId);
+    if (!roadmap || !section)
       return throwError(() => new RoadmapApiError(`No existe la unidad ${sectionId}`, 404));
     const activity: Activity = {
       id: `${sectionId}-a${Date.now().toString(36)}`,
@@ -119,73 +183,78 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       ...positionDefault(section.activities.length),
     };
     section.activities.push(activity);
-    this.save();
+    this.save(roadmap);
     return of(structuredClone(activity));
   }
 
   updateActivity(
-    _cc: string,
+    courseCohortId: string,
     sectionId: string,
     activityId: string,
     dto: NewActivity,
   ): Observable<Activity> {
-    const section = this.section(sectionId);
+    const roadmap = this.roadmapOf(courseCohortId);
+    const section = roadmap && this.section(roadmap, sectionId);
     const activity = section?.activities.find(a => a.id === activityId);
-    if (!section || !activity)
+    if (!roadmap || !section || !activity)
       return throwError(() => new RoadmapApiError(`No existe la actividad ${activityId}`, 404));
     Object.assign(activity, { id: activity.id, ...this.normalize(dto, activity) });
-    this.save();
+    this.save(roadmap);
     return of(structuredClone(activity));
   }
 
-  removeActivity(_cc: string, sectionId: string, activityId: string): Observable<void> {
-    const section = this.section(sectionId);
-    if (section) {
+  removeActivity(courseCohortId: string, sectionId: string, activityId: string): Observable<void> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const section = roadmap && this.section(roadmap, sectionId);
+    if (roadmap && section) {
       section.activities = section.activities.filter(a => a.id !== activityId);
       // Logical removal of the node → also the connections touching it (mirrors DELETE /nodos/{id}).
-      this.roadmap.connections = this.roadmap.connections.filter(
+      roadmap.connections = roadmap.connections.filter(
         c => c.nodeOriginId !== activityId && c.nodeDestinationId !== activityId,
       );
-      this.save();
+      this.save(roadmap);
     }
     return of(void 0);
   }
 
   moveActivity(
-    _cc: string,
+    courseCohortId: string,
     sectionId: string,
     activityId: string,
     direction: 'up' | 'down',
   ): Observable<void> {
-    const section = this.section(sectionId);
-    if (!section) return of(void 0);
+    const roadmap = this.roadmapOf(courseCohortId);
+    const section = roadmap && this.section(roadmap, sectionId);
+    if (!roadmap || !section) return of(void 0);
     const i = section.activities.findIndex(a => a.id === activityId);
     const j = direction === 'up' ? i - 1 : i + 1;
     if (i < 0 || j < 0 || j >= section.activities.length) return of(void 0);
     const arr = section.activities;
     [arr[i], arr[j]] = [arr[j], arr[i]];
-    this.save();
+    this.save(roadmap);
     return of(void 0);
   }
 
   moveNode(
-    _cc: string,
+    courseCohortId: string,
     sectionId: string,
     activityId: string,
     x: number,
     y: number,
   ): Observable<void> {
-    const activity = this.section(sectionId)?.activities.find(a => a.id === activityId);
-    if (!activity)
+    const roadmap = this.roadmapOf(courseCohortId);
+    const activity =
+      roadmap && this.section(roadmap, sectionId)?.activities.find(a => a.id === activityId);
+    if (!roadmap || !activity)
       return throwError(() => new RoadmapApiError(`No existe el nodo ${activityId}`, 404));
     activity.positionX = x;
     activity.positionY = y;
-    this.save();
+    this.save(roadmap);
     return of(void 0);
   }
 
   addConnection(
-    _cc: string,
+    courseCohortId: string,
     nodeOriginId: string,
     nodeDestinationId: string,
   ): Observable<Connection> {
@@ -194,16 +263,17 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
         () => new RoadmapApiError('Un nodo no puede ser prerequisito de sí mismo', 400),
       );
     }
-    if (!this.node(nodeOriginId) || !this.node(nodeDestinationId)) {
+    const roadmap = this.roadmapOf(courseCohortId);
+    if (!roadmap || !this.node(roadmap, nodeOriginId) || !this.node(roadmap, nodeDestinationId)) {
       return throwError(() => new RoadmapApiError('El nodo no existe en este roadmap', 404));
     }
-    const alreadyExists = this.roadmap.connections.some(
+    const alreadyExists = roadmap.connections.some(
       c => c.nodeOriginId === nodeOriginId && c.nodeDestinationId === nodeDestinationId,
     );
     if (alreadyExists) {
       return throwError(() => new RoadmapApiError('Ya existe esa conexión', 409));
     }
-    if (this.wouldCreateCycle(nodeOriginId, nodeDestinationId)) {
+    if (this.reaches(roadmap.connections, nodeDestinationId, nodeOriginId)) {
       return throwError(
         () => new RoadmapApiError('Esa conexión cerraría un ciclo de prerequisitos', 400),
       );
@@ -213,15 +283,78 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       nodeOriginId,
       nodeDestinationId,
     };
-    this.roadmap.connections.push(connection);
-    this.save();
+    roadmap.connections.push(connection);
+    this.save(roadmap);
     return of(structuredClone(connection));
   }
 
-  removeConnection(_cc: string, connectionId: string): Observable<void> {
-    this.roadmap.connections = this.roadmap.connections.filter(c => c.id !== connectionId);
-    this.save();
+  removeConnection(courseCohortId: string, connectionId: string): Observable<void> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    if (!roadmap) return of(void 0);
+    roadmap.connections = roadmap.connections.filter(c => c.id !== connectionId);
+    this.save(roadmap);
     return of(void 0);
+  }
+
+  /**
+   * Mirrors the backend's `GraphService.updateRules`: validates every prerequisite first (same
+   * roadmap → 400 `node.prerequisite-invalid`; no cycle → 409 `node.prerequisite-cycle`) and only
+   * then saves the mode and leaves exactly the requested prerequisites. Kept edges keep their id.
+   */
+  updateRules(
+    courseCohortId: string,
+    nodeId: string,
+    mode: PrerequisiteMode,
+    prerequisiteNodeIds: string[],
+  ): Observable<NodeRules> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const node = roadmap && this.node(roadmap, nodeId);
+    if (!roadmap || !node) {
+      return throwError(() => new RoadmapApiError(`No existe el nodo ${nodeId}`, 404));
+    }
+    const wanted = [...new Set(prerequisiteNodeIds)];
+    const invalid = wanted.find(id => !this.node(roadmap, id));
+    if (invalid) {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            `El nodo ${invalid} no existe en el curso del nodo ${nodeId}, por lo que no puede ser su prerrequisito.`,
+            400,
+          ),
+      );
+    }
+    // Edges that stay untouched: every one that does not point to this node.
+    const others = roadmap.connections.filter(c => c.nodeDestinationId !== nodeId);
+    const cyclic = wanted.find(id => id === nodeId || this.reaches(others, nodeId, id));
+    if (cyclic) {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            `El nodo ${cyclic} no puede ser prerrequisito del nodo ${nodeId}: cerraría un ciclo en el grafo.`,
+            409,
+          ),
+      );
+    }
+    const current = new Map(
+      roadmap.connections
+        .filter(c => c.nodeDestinationId === nodeId)
+        .map(c => [c.nodeOriginId, c] as const),
+    );
+    const stamp = Date.now().toString(36);
+    roadmap.connections = [
+      ...others,
+      ...wanted.map(
+        (id, i) =>
+          current.get(id) ?? {
+            id: `cx-${stamp}-${i}`,
+            nodeOriginId: id,
+            nodeDestinationId: nodeId,
+          },
+      ),
+    ];
+    node.prerequisiteMode = mode;
+    this.save(roadmap);
+    return of({ nodeId, mode, prerequisiteNodeIds: wanted });
   }
 
   private readonly subjectProgress = new BehaviorSubject<Progress>(this.loadProgress('stu-01'));
@@ -261,10 +394,11 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   }
 
   markContentRead(studentId: string, courseCohortId: string, nodeId: string): Observable<Progress> {
-    if (courseCohortId !== this.roadmap.courseCohortId) {
+    const roadmap = this.roadmapOf(courseCohortId);
+    if (!roadmap) {
       return throwError(() => new RoadmapApiError('No existe el curso-cohorte', 404));
     }
-    const activity = this.node(nodeId);
+    const activity = this.node(roadmap, nodeId);
     if (activity?.type !== 'theory') {
       return throwError(() => new RoadmapApiError('El nodo no es contenido teórico', 400));
     }
@@ -289,8 +423,29 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(structuredClone(this.students));
   }
 
-  private section(sectionId: string): Section | undefined {
-    return this.roadmap.sections.find(u => u.id === sectionId);
+  /** Roadmap of a course from memory, or from localStorage the first time; undefined if none. */
+  private roadmapOf(courseCohortId: string): Roadmap | undefined {
+    const cached = this.roadmaps.get(courseCohortId);
+    if (cached) return cached;
+    const loaded = this.load(courseCohortId);
+    if (loaded) this.roadmaps.set(courseCohortId, loaded);
+    return loaded;
+  }
+
+  private create(courseCohortId: string, name?: string): Roadmap {
+    // Placeholder name when none is given: in production the name comes from Courses (Topic 02).
+    const roadmap: Roadmap = {
+      courseCohortId,
+      name: name?.trim() ? name.trim() : `Curso ${courseCohortId}`,
+      sections: [],
+      connections: [],
+    };
+    this.roadmaps.set(courseCohortId, roadmap);
+    return roadmap;
+  }
+
+  private section(roadmap: Roadmap, sectionId: string): Section | undefined {
+    return roadmap.sections.find(u => u.id === sectionId);
   }
 
   /**
@@ -322,8 +477,8 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     };
   }
 
-  private node(activityId: string): Activity | undefined {
-    for (const u of this.roadmap.sections) {
+  private node(roadmap: Roadmap, activityId: string): Activity | undefined {
+    for (const u of roadmap.sections) {
       const a = u.activities.find(x => x.id === activityId);
       if (a) return a;
     }
@@ -331,32 +486,51 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   }
 
   /**
-   * Would connecting origin→destination close a cycle? Yes, if destination can already reach origin
-   * through the existing connections (DFS) — preventive feedback in the front before the backend's
-   * 400 (`DetectorCiclos`), see the graphic editor prompt.
+   * Can `toId` be reached from `fromId` following `connections` (DFS)? Connecting origin→destination
+   * closes a cycle exactly when destination already reaches origin — preventive feedback in the
+   * front before the backend's rejection (`DetectorCiclos`), see the graphic editor prompt.
    */
-  private wouldCreateCycle(originId: string, destinationId: string): boolean {
+  private reaches(connections: Connection[], fromId: string, toId: string): boolean {
     const visited = new Set<string>();
-    const stack = [destinationId];
+    const stack = [fromId];
     while (stack.length > 0) {
       const current = stack.pop()!;
-      if (current === originId) return true;
+      if (current === toId) return true;
       if (visited.has(current)) continue;
       visited.add(current);
-      for (const c of this.roadmap.connections) {
+      for (const c of connections) {
         if (c.nodeOriginId === current) stack.push(c.nodeDestinationId);
       }
     }
     return false;
   }
 
-  private load(): Roadmap {
+  /** Ids of the non-seed courses saved in localStorage (`${LS_KEY}:${courseCohortId}`). */
+  private storedCourseIds(): string[] {
+    const ids: string[] = [];
     try {
-      const raw = localStorage.getItem(LS_KEY);
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key?.startsWith(`${LS_KEY}:`)) ids.push(key.slice(LS_KEY.length + 1));
+      }
+    } catch {
+      /* localStorage unavailable — only the courses in memory are known */
+    }
+    return [...new Set([...ids, ...this.roadmaps.keys()])];
+  }
+
+  /**
+   * Reads a course's roadmap from localStorage. The seed course falls back to the seed (and
+   * persists it); any other course without saved data has no roadmap yet (undefined).
+   */
+  private load(courseCohortId: string): Roadmap | undefined {
+    try {
+      const raw = localStorage.getItem(storageKey(courseCohortId));
       if (raw) return this.migrate(JSON.parse(raw) as Roadmap);
     } catch {
       /* localStorage unavailable or corrupt — fall back to the seed */
     }
+    if (courseCohortId !== COURSE_SEED_ID) return this.roadmaps.get(courseCohortId);
     const seed = roadmapSeed();
     this.persist(seed);
     return seed;
@@ -406,13 +580,13 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     }
   }
 
-  private save(): void {
-    this.persist(this.roadmap);
+  private save(roadmap: Roadmap): void {
+    this.persist(roadmap);
   }
 
   private persist(rm: Roadmap): void {
     try {
-      localStorage.setItem(LS_KEY, JSON.stringify(rm));
+      localStorage.setItem(storageKey(rm.courseCohortId), JSON.stringify(rm));
     } catch {
       /* incognito mode / storage full — the mock keeps working in memory */
     }

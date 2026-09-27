@@ -8,6 +8,13 @@ export const ADMIN_ROUTES: Routes = [
   { path: 'parameters', component: ParametersPageComponent },
   { path: 'llm-providers', component: LlmProvidersPageComponent },
   {
+    path: 'llm/models',
+    loadComponent: () =>
+      import('./slices/10-llm-models/pages/llm-models-page/llm-models-page.component').then(
+        m => m.LlmModelsPageComponent,
+      ),
+  },
+  {
     path: 'calibration',
     loadComponent: () =>
       import('./pages/admin-dashboard-page/admin-dashboard-page.component').then(

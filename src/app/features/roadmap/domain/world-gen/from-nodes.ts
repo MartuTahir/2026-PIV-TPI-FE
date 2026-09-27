@@ -1,0 +1,86 @@
+import type {
+  Attachment,
+  AttachmentType,
+  Biome as WorldBiome,
+  Module,
+  Section as WorldSection,
+} from './world-types';
+import type { Biome } from '../../data-access/roadmap/biomes';
+import type { Activity, NodeType, Section } from '../../data-access/roadmap/roadmap.models';
+
+// Phase 4b of the move to nodes: the student worlds (archipelago and hexagonal world) keep their
+// game and their generator, and only this translates a section of nodes into the towers and chests
+// they draw. The world types live in `world-types.ts` next to it.
+
+/** Node types that are a tower (a challenge to beat); the rest are chests (material to read). */
+const TOWER_TYPES: ReadonlySet<NodeType> = new Set([
+  'theoretical-challenge',
+  'practical-challenge',
+  'boss',
+]);
+
+/** Roadmap biome (3D asset folder) to the palette of the worlds; the rest look like meadow. */
+export function worldBiomeOf(biome: Biome | undefined): WorldBiome {
+  if (biome === 'Desert') return 'desert';
+  if (biome === 'Snow') return 'snow';
+  if (biome === 'Nether') return 'lava';
+  return 'meadow';
+}
+
+/**
+ * A section of nodes as the world draws it: every challenge is a tower, and the contents before
+ * it (in the section's order) are its chests. Contents after the last challenge go with the last
+ * tower; a section without challenges gets a single "Contenido de la unidad" tower. Towers and
+ * chests keep the node ids, so the student's progress is saved per node.
+ */
+export function worldSectionOf(section: Section): WorldSection {
+  const modules: Module[] = [];
+  let pending: Attachment[] = [];
+  for (const node of section.activities) {
+    if (TOWER_TYPES.has(node.type)) {
+      modules.push(tower(node.id, node.name, node.description, modules.length, pending));
+      pending = [];
+    } else {
+      pending.push(chest(node));
+    }
+  }
+  if (pending.length > 0) {
+    const last = modules.at(-1);
+    if (last) last.attachments.push(...pending);
+    else modules.push(tower(`${section.id}-contenido`, 'Contenido de la unidad', '', 0, pending));
+  }
+  return {
+    id: section.id,
+    title: section.name,
+    description: '',
+    order: section.order,
+    modules,
+    biome: worldBiomeOf(section.biome),
+  };
+}
+
+function tower(
+  id: string,
+  title: string,
+  description: string | undefined,
+  order: number,
+  attachments: Attachment[],
+): Module {
+  return { id, title, description: description ?? '', order, attachments };
+}
+
+function chest(node: Activity): Attachment {
+  return {
+    id: node.id,
+    title: node.name,
+    type: chestType(node),
+    description: node.description,
+    url: node.resourceUrl,
+  };
+}
+
+function chestType(node: Activity): AttachmentType {
+  if (node.resourceType === 'video') return 'video';
+  if (node.resourceType === 'pdf' || node.resourceType === 'ppt') return 'document';
+  return node.resourceUrl ? 'link' : 'document';
+}

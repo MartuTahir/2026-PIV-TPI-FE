@@ -1,0 +1,108 @@
+/**
+ * Backend DTOs for the roadmap microservice (`tpi-roadmap`, base `/api/roadmap`).
+ * camelCase as the backend speaks it. Front-only fields (description, difficulty,
+ * allowedRetries, resourceUrl/Type, positionX/Y, xpThreshold, biome) have no
+ * counterpart here on purpose — see tech-debt D4.
+ */
+
+import type { PrerequisiteMode } from '../roadmap/roadmap.models';
+
+/** Node types as the backend names them (plan §3). */
+export type BackendNodeType =
+  'UNIT' | 'CONTENT' | 'THEORETICAL_CHALLENGE' | 'PRACTICAL_CHALLENGE' | 'EXAM';
+
+/** Single node as returned by the backend (flat `NodeResponse` with unwrapped `NodeRequest`). */
+export interface BackendNodeResponse {
+  id: string;
+  type: BackendNodeType;
+  name: string;
+  sortOrder: number;
+  mandatory: boolean;
+  challengeId?: string;
+  lifeRecovery?: boolean;
+  prerequisiteMode?: PrerequisiteMode;
+  prerequisiteNodeIds?: string[];
+  /** Visible but not startable when false (T-01.4). Absent means available. */
+  available?: boolean;
+}
+
+/** Single section as returned by the backend (only what the backend owns). */
+export interface BackendSectionResponse {
+  id: string;
+  name: string;
+  sortOrder: number;
+  nodes: BackendNodeResponse[];
+}
+
+/**
+ * Full roadmap as returned by `GET /courses/{courseId}` (`RoadmapResponse`).
+ * Carries no display name: the course name comes from Courses (Tema 02).
+ * `archived` courses are out of the MVP (tech-debt D11).
+ */
+export interface BackendRoadmapResponse {
+  id: string;
+  courseId: string;
+  archived: boolean;
+  sections: BackendSectionResponse[];
+}
+
+/** Body for `POST /courses/{courseId}/sections` and `PUT /sections/{sectionId}`. */
+export interface BackendSectionRequest {
+  name: string;
+  sortOrder: number;
+}
+
+/** Body for `POST /sections/{sectionId}/nodes` and `PUT /nodes/{nodeId}`. */
+export interface BackendNodeRequest {
+  type: BackendNodeType;
+  name: string;
+  sortOrder: number;
+  challengeId?: string;
+  mandatory: boolean;
+  lifeRecovery?: boolean;
+}
+
+/** Body for `PATCH /nodes/{nodeId}/prerequisite-mode`. */
+export interface BackendPrerequisiteModeRequest {
+  mode: PrerequisiteMode;
+}
+
+/** Body for `PATCH /nodes/{nodeId}/rules` (HU-13). */
+export interface BackendRulesRequest {
+  mode: PrerequisiteMode;
+  prerequisiteNodeIds: string[];
+}
+
+/** Response of `PATCH /nodes/{nodeId}/rules`. */
+export interface BackendRulesResponse {
+  mode: PrerequisiteMode;
+  prerequisiteNodeIds: string[];
+}
+
+/** Node status as the backend names it (only these three; no `failed` — see `NodeStatus`, FE model). */
+export type BackendNodeStatus = 'locked' | 'enabled' | 'completed';
+
+/** One node's status within `BackendStudentProgress.nodes`. */
+export interface BackendNodeProgressView {
+  nodeId: string;
+  status: BackendNodeStatus;
+}
+
+/** Response of `GET /courses/{courseId}/students/{studentId}/progress`. */
+export interface BackendStudentProgress {
+  studentId: string;
+  courseId: string;
+  xpTotal: number;
+  currentLives: number;
+  nodes: BackendNodeProgressView[];
+}
+
+/**
+ * Response of `POST /nodes/{nodeId}/read`. `studentId` is the authenticated principal
+ * (Gateway header), not whatever the caller passed — the endpoint ignores request identity.
+ */
+export interface BackendContentRead {
+  studentId: string;
+  nodeId: string;
+  readAt: string;
+}
