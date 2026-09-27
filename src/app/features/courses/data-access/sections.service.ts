@@ -1,9 +1,15 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 
-import { SectionPageResponse, SectionResponse } from './section.models';
+import {
+  CreateSectionRequest,
+  SectionPageResponse,
+  SectionResponse,
+  UpdateSectionRequest,
+} from './section.models';
 
 /**
  * Data-access service for cohort sections (US #2197 — [G01]).
@@ -62,5 +68,42 @@ export class SectionsService {
       }
       return `/course/course-sections/${id}`;
     });
+  }
+
+  /**
+   * Creates a section within a cohort. The section is hidden by default and,
+   * when no orderIndex is provided, appended at the end (resolved by the backend).
+   *
+   * @param courseCohortId Identifier of the cohort that owns the section.
+   * @param payload Section creation payload.
+   */
+  createSection(
+    courseCohortId: string,
+    payload: CreateSectionRequest,
+  ): Observable<SectionResponse> {
+    // Serializing to JSON text bypasses snake_case conversion in caseConverterInterceptor,
+    // matching the already camelCase backend contract.
+    return this.httpService.post<SectionResponse, string>(
+      `/course/course-cohorts/${courseCohortId}/sections`,
+      JSON.stringify(payload),
+      { headers: { 'Content-Type': 'application/json' } },
+    );
+  }
+
+  /**
+   * Updates an existing section (title, description, visibility).
+   *
+   * @param courseSectionId Identifier of the section to update.
+   * @param payload Section update payload.
+   */
+  updateSection(
+    courseSectionId: string,
+    payload: UpdateSectionRequest,
+  ): Observable<SectionResponse> {
+    return this.httpService.put<SectionResponse, string>(
+      `/course/course-sections/${courseSectionId}`,
+      JSON.stringify(payload),
+      { headers: { 'Content-Type': 'application/json' } },
+    );
   }
 }

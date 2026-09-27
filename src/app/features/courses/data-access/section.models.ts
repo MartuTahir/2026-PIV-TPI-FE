@@ -19,6 +19,26 @@ export interface SectionResponse {
 }
 
 /**
+ * Payload to create a section within a cohort.
+ * Visibility defaults to false (hidden); an omitted orderIndex appends at the end.
+ */
+export interface CreateSectionRequest {
+  title: string;
+  description?: string;
+  orderIndex?: number;
+  isVisible?: boolean;
+}
+
+/**
+ * Payload to update an existing section (title, description, visibility).
+ */
+export interface UpdateSectionRequest {
+  title: string;
+  description?: string;
+  isVisible?: boolean;
+}
+
+/**
  * Raw Spring Boot paginated response contract from the cohort sections endpoint.
  */
 export interface SectionPageResponse {

@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,29 +8,52 @@ import {
   signal,
 } from '@angular/core';
 import { Router } from '@angular/router';
+import { finalize, Observable } from 'rxjs';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
+  CreateSectionRequest,
   SECTIONS_PAGE_SIZE,
   SectionResponse,
+  UpdateSectionRequest,
   toSectionPaginatedResponse,
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { SectionCardComponent } from '../../ui/section-card/section-card.component';
+import {
+  SectionFormModalComponent,
+  SectionFormMode,
+  SectionFormValue,
+} from '../../ui/section-form-modal/section-form-modal.component';
+
+function backendErrorMessage(error: HttpErrorResponse, fallback: string): string {
+  const body: unknown = error.error;
+  if (typeof body !== 'object' || body === null || !('message' in body)) return fallback;
+  return typeof body.message === 'string' ? body.message : fallback;
+}
 
 /**
- * Container page listing the sections of the active cohort (US #2197 — T1).
+ * Container page listing the sections of the active cohort (US #2197 — T1/T2).
  *
  * Consumes the real API, renders loading/empty/error/success states, paginates
  * server-side (up to 50 per page) while preserving the cohort context, and hides
- * every write action from PROFESOR_LECTURA users.
+ * every write action from PROFESOR_LECTURA users. Coordinates the create/edit
+ * form modal (T2), keeping entered data on server errors and preventing double
+ * submits.
  */
 @Component({
   selector: 'app-cohort-sections-page',
   standalone: true,
-  imports: [SectionCardComponent, GenericButton, GenericCallout, GenericEmptyState, GenericSpinner],
+  imports: [
+    SectionCardComponent,
+    SectionFormModalComponent,
+    GenericButton,
+    GenericCallout,
+    GenericEmptyState,
+    GenericSpinner,
+  ],
   template: `
     <section class="sections-page">
       <header class="page-header">
@@ -40,15 +64,9 @@ import { SectionCardComponent } from '../../ui/section-card/section-card.compone
           </p>
         </div>
         @if (canWrite()) {
-          <generic-button variant="cyan" (click)="onCreateSection()">Nueva sección</generic-button>
+          <generic-button variant="cyan" (click)="openCreate()">Nueva sección</generic-button>
         }
       </header>
-
-      @if (createNotice()) {
-        <generic-callout tone="gold" title="Disponible próximamente">
-          <p>La creación de secciones se habilita en la siguiente entrega (T2).</p>
-        </generic-callout>
-      }
 
       <main class="sections-body" aria-live="polite">
         @if (isLoading()) {
@@ -72,7 +90,12 @@ import { SectionCardComponent } from '../../ui/section-card/section-card.compone
         } @else {
           <div class="sections-grid" role="region" aria-label="Listado de secciones de la cohorte">
             @for (section of sections(); track section.id) {
-              <app-section-card [section]="section" (viewSection)="onViewSection($event)" />
+              <app-section-card
+                [section]="section"
+                [canWrite]="canWrite()"
+                (viewSection)="onViewSection($event)"
+                (editSection)="openEdit($event)"
+              />
             }
           </div>
 
@@ -106,6 +129,17 @@ import { SectionCardComponent } from '../../ui/section-card/section-card.compone
         }
       </main>
     </section>
+
+    @if (isFormOpen()) {
+      <app-section-form-modal
+        [mode]="formMode()"
+        [section]="editingSection()"
+        [submitting]="isSubmitting()"
+        [requestError]="requestError()"
+        (submitted)="onFormSubmitted($event)"
+        (cancelled)="closeForm()"
+      />
+    }
   `,
   styles: `
     :host {
@@ -209,8 +243,12 @@ export class CohortSectionsPageComponent {
   readonly page = signal(0);
   private readonly pageSize = SECTIONS_PAGE_SIZE;
 
-  /** Informational notice shown when the (T2) create action is triggered. */
-  readonly createNotice = signal(false);
+  /** Create/edit form modal state. */
+  readonly isFormOpen = signal(false);
+  readonly formMode = signal<SectionFormMode>('create');
+  readonly editingSection = signal<SectionResponse | null>(null);
+  readonly isSubmitting = signal(false);
+  readonly requestError = signal('');
 
   private readonly resource = this.service.listCohortSections(
     () => this.cohortId(),
@@ -257,9 +295,79 @@ export class CohortSectionsPageComponent {
     }
   }
 
-  onCreateSection(): void {
-    // Placeholder for T2 (alta/edición). Guarded by canWrite so it never
-    // appears for PROFESOR_LECTURA users.
-    this.createNotice.set(true);
+  /** Opens the modal to create a new section (write-gated by the template). */
+  openCreate(): void {
+    this.formMode.set('create');
+    this.editingSection.set(null);
+    this.requestError.set('');
+    this.isFormOpen.set(true);
+  }
+
+  /** Opens the modal to edit an existing section. */
+  openEdit(section: SectionResponse): void {
+    this.formMode.set('edit');
+    this.editingSection.set(section);
+    this.requestError.set('');
+    this.isFormOpen.set(true);
+  }
+
+  /** Closes the form without side effects; blocked while a request is in flight. */
+  closeForm(): void {
+    if (!this.isSubmitting()) {
+      this.isFormOpen.set(false);
+      this.editingSection.set(null);
+    }
+  }
+
+  /** Persists the form value (create or edit) against the API. */
+  onFormSubmitted(value: SectionFormValue): void {
+    const cohortId = this.cohortId();
+    if (this.isSubmitting() || !cohortId) return;
+
+    this.isSubmitting.set(true);
+    this.requestError.set('');
+
+    const request$ =
+      this.formMode() === 'edit'
+        ? this.editSection(value)
+        : this.service.createSection(cohortId, this.toCreatePayload(value));
+
+    if (!request$) {
+      this.isSubmitting.set(false);
+      return;
+    }
+
+    request$.pipe(finalize(() => this.isSubmitting.set(false))).subscribe({
+      next: () => {
+        this.isFormOpen.set(false);
+        this.editingSection.set(null);
+        this.resource.reload();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.requestError.set(
+          backendErrorMessage(error, 'No se pudo guardar la sección. Intentá nuevamente.'),
+        );
+      },
+    });
+  }
+
+  private editSection(value: SectionFormValue): Observable<SectionResponse> | null {
+    const section = this.editingSection();
+    if (!section) return null;
+    const payload: UpdateSectionRequest = {
+      title: value.title,
+      description: value.description,
+      isVisible: value.isVisible,
+    };
+    return this.service.updateSection(section.id, payload);
+  }
+
+  private toCreatePayload(value: SectionFormValue): CreateSectionRequest {
+    // orderIndex is intentionally omitted so the backend appends at the end.
+    return {
+      title: value.title,
+      isVisible: value.isVisible,
+      ...(value.description ? { description: value.description } : {}),
+    };
   }
 }

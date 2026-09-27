@@ -67,13 +67,23 @@ import {
 
       <footer class="card-footer">
         <generic-button
-          variant="cyan"
+          variant="ghost"
           size="sm"
           [attr.aria-label]="'Ver detalle de la sección ' + section().title"
           (click)="onViewSection()"
         >
           Ver detalle
         </generic-button>
+        @if (canWrite()) {
+          <generic-button
+            variant="cyan"
+            size="sm"
+            [attr.aria-label]="'Editar la sección ' + section().title"
+            (click)="onEditSection()"
+          >
+            Editar
+          </generic-button>
+        }
       </footer>
     </article>
   `,
@@ -188,8 +198,11 @@ import {
 })
 export class SectionCardComponent {
   readonly section = input.required<SectionResponse>();
+  /** Whether write actions (e.g. edit) are available for the current role. */
+  readonly canWrite = input<boolean>(false);
 
   readonly viewSection = output<SectionResponse>();
+  readonly editSection = output<SectionResponse>();
 
   readonly visibility = computed<VisibilityConfig>(() =>
     visibilityConfig(this.section().isVisible),
@@ -201,5 +214,9 @@ export class SectionCardComponent {
 
   onViewSection(): void {
     this.viewSection.emit(this.section());
+  }
+
+  onEditSection(): void {
+    this.editSection.emit(this.section());
   }
 }
