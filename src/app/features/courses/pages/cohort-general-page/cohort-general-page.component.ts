@@ -17,6 +17,7 @@ import {
   MOCK_PROFESSOR_CANDIDATES,
   toCourseCohortProfessorsPaginatedResponse,
 } from '../../data-access/professor-assignment.models';
+import { CohortStaffListComponent } from '../../ui/cohort-staff-list/cohort-staff-list.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
 
 /** Maps the wire error `{ status, code, message }` to a user-facing message. */
@@ -55,6 +56,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     GenericCallout,
     GenericEmptyState,
     GenericIcon,
+    CohortStaffListComponent,
     ProfessorAssignmentModalComponent,
   ],
   template: `
@@ -95,6 +97,15 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
         <generic-callout tone="green" title="Profesor asignado">
           <p>{{ assignedName() }} se asignó correctamente a la cohorte.</p>
         </generic-callout>
+      }
+
+      @if (isGestor()) {
+        <app-cohort-staff-list
+          [members]="roster().data"
+          [candidates]="candidates()"
+          [loading]="rosterResource.isLoading()"
+          [error]="rosterError()"
+        />
       }
 
       <!-- Moodle-style Sections & Activities Host Slot -->
@@ -242,8 +253,17 @@ export class CohortGeneralPageComponent {
   /**
    * Reactive roster of professors already assigned to the cohort, fetched
    * declaratively through httpResource (query) keyed by the active cohort id.
+   * Only requested for gestors, the only role the backend allows to list it.
    */
-  readonly rosterResource = this.service.listCourseCohortProfessors(() => this.cohortId());
+  readonly rosterResource = this.service.listCourseCohortProfessors(() =>
+    this.isGestor() ? this.cohortId() : undefined,
+  );
+
+  readonly rosterError = computed(() =>
+    this.rosterResource.error()
+      ? 'Revisá que el backend esté activo y volvé a intentar en unos minutos.'
+      : '',
+  );
 
   /** Roster adapted to the repository standard PaginatedResponse contract. */
   readonly roster = computed(() =>
