@@ -321,25 +321,31 @@ export class CohortSettingsFormComponent {
       : '';
   });
 
+  /** Settings as currently typed in the form. */
+  private readonly currentSettings = computed<CohortSettings>(() => ({
+    displayName: this.displayName().trim(),
+    description: this.description().trim(),
+    color: this.color(),
+    modality: this.modality() as CohortModality | '',
+    enrollmentStartDate: this.enrollmentStartDate(),
+    enrollmentEndDate: this.enrollmentEndDate(),
+    maxStudents: this.parsedMaxStudents(),
+  }));
+
   /** Fields that differ from the saved configuration, ready to send to the backend. */
   readonly changes = computed<UpdateCohortConfigurationRequest>(() => {
     const saved = this.settings();
+    const current = this.currentSettings();
+    const settings: Record<string, unknown> = {};
+    for (const key of Object.keys(current) as (keyof CohortSettings)[]) {
+      const value = current[key];
+      // An emptied value is sent as null so the backend removes the key.
+      if (value !== saved[key]) settings[key] = value === '' ? null : value;
+    }
     const changes: UpdateCohortConfigurationRequest = {};
-    if (this.displayName().trim() !== saved.displayName)
-      changes.displayName = this.displayName().trim();
-    if (this.description().trim() !== saved.description)
-      changes.description = this.description().trim();
-    if (this.color() !== saved.color) changes.color = this.color();
-    if (this.modality() !== saved.modality)
-      changes.modality = this.modality() as CohortModality | '';
     if (this.startDate() !== this.initialStartDate()) changes.startDate = this.startDate();
     if (this.endDate() !== this.initialEndDate()) changes.endDate = this.endDate();
-    if (this.enrollmentStartDate() !== saved.enrollmentStartDate)
-      changes.enrollmentStartDate = this.enrollmentStartDate();
-    if (this.enrollmentEndDate() !== saved.enrollmentEndDate)
-      changes.enrollmentEndDate = this.enrollmentEndDate();
-    const maxStudents = this.parsedMaxStudents();
-    if (maxStudents !== saved.maxStudents) changes.maxStudents = maxStudents ?? 0;
+    if (Object.keys(settings).length > 0) changes.settings = settings;
     return changes;
   });
 

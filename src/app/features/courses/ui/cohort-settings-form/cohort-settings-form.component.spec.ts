@@ -64,17 +64,17 @@ describe('CohortSettingsFormComponent', () => {
 
     submit();
 
-    expect(emitted).toEqual([{ displayName: 'Comisión 2', endDate: '2026-08-15' }]);
+    expect(emitted).toEqual([{ endDate: '2026-08-15', settings: { displayName: 'Comisión 2' } }]);
   });
 
-  it('emits an empty text to clear a setting', () => {
+  it('sends an emptied setting as null so the backend removes it', () => {
     render();
     component.description.set('   ');
     component.color.set('');
 
     submit();
 
-    expect(emitted).toEqual([{ description: '', color: '' }]);
+    expect(emitted).toEqual([{ settings: { description: null, color: null } }]);
   });
 
   it('does not emit and explains why when nothing changed', () => {
@@ -156,11 +156,11 @@ describe('CohortSettingsFormComponent', () => {
     submit();
 
     expect(emitted).toEqual([
-      { modality: 'HYBRID', enrollmentEndDate: '2026-03-31', maxStudents: 60 },
+      { settings: { modality: 'HYBRID', enrollmentEndDate: '2026-03-31', maxStudents: 60 } },
     ]);
   });
 
-  it('clears the enrollment period with empty dates and the limit with 0', () => {
+  it('clears the enrollment period and the student limit with null', () => {
     render();
     component.enrollmentStartDate.set('');
     component.enrollmentEndDate.set('');
@@ -168,7 +168,9 @@ describe('CohortSettingsFormComponent', () => {
 
     submit();
 
-    expect(emitted).toEqual([{ enrollmentStartDate: '', enrollmentEndDate: '', maxStudents: 0 }]);
+    expect(emitted).toEqual([
+      { settings: { enrollmentStartDate: null, enrollmentEndDate: null, maxStudents: null } },
+    ]);
   });
 
   it('blocks an enrollment period that closes before it opens', () => {

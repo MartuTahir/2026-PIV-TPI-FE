@@ -25,19 +25,21 @@ export interface CohortSettings {
 }
 
 /**
- * Payload of PATCH /course-cohorts/{id}. Omitted fields keep their value, an
- * empty text clears the setting and a `maxStudents` of 0 removes the limit.
+ * Settings keys to change. A key sent as null or empty text is removed; any
+ * other key is stored by the backend as received.
+ */
+export type CohortSettingsChanges = {
+  [K in keyof CohortSettings]?: CohortSettings[K] | null;
+} & Record<string, unknown>;
+
+/**
+ * Payload of PATCH /course-cohorts/{id}: the dates, which are cohort columns,
+ * and the settings keys that changed. Omitted fields keep their value.
  */
 export interface UpdateCohortConfigurationRequest {
-  displayName?: string;
-  description?: string;
-  color?: string;
   startDate?: string;
   endDate?: string;
-  modality?: CohortModality | '';
-  enrollmentStartDate?: string;
-  enrollmentEndDate?: string;
-  maxStudents?: number;
+  settings?: CohortSettingsChanges;
 }
 
 /** Named color the user can pick to identify a cohort. */

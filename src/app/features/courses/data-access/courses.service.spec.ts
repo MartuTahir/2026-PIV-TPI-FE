@@ -198,11 +198,16 @@ describe('CoursesService', () => {
   it('sends only the changed configuration fields as camelCase JSON in a PATCH', () => {
     let result: CourseCohortDetail | undefined;
     service
-      .updateCohortConfiguration('cohort-1', { displayName: 'Comisión 1', color: '' })
+      .updateCohortConfiguration('cohort-1', {
+        endDate: '2026-08-15',
+        settings: { displayName: 'Comisión 1', color: '', maxStudents: null },
+      })
       .subscribe(c => (result = c));
 
     expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-1');
-    expect(httpService.patchBody).toBe('{"displayName":"Comisión 1","color":""}');
+    expect(httpService.patchBody).toBe(
+      '{"endDate":"2026-08-15","settings":{"displayName":"Comisión 1","color":"","maxStudents":null}}',
+    );
     expect(httpService.patchOptions).toEqual({ headers: { 'Content-Type': 'application/json' } });
     expect(result?.settings).toEqual({ displayName: 'Comisión 1' });
   });

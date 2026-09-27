@@ -52,7 +52,7 @@ describe('CohortSettingsPageComponent', () => {
     service.updateCohortConfiguration.mockReturnValueOnce(
       throwError(() => new HttpErrorResponse({ status, error: message ? { message } : null })),
     );
-    component.save({ displayName: 'Otra' });
+    component.save({ settings: { displayName: 'Otra' } });
     fixture.detectChanges();
   }
 
@@ -94,12 +94,12 @@ describe('CohortSettingsPageComponent', () => {
     };
     service.updateCohortConfiguration.mockReturnValueOnce(of(updated));
 
-    component.save({ displayName: 'Comisión 2', endDate: '2026-08-15' });
+    component.save({ endDate: '2026-08-15', settings: { displayName: 'Comisión 2' } });
     fixture.detectChanges();
 
     expect(service.updateCohortConfiguration).toHaveBeenCalledWith('cohort-1', {
-      displayName: 'Comisión 2',
       endDate: '2026-08-15',
+      settings: { displayName: 'Comisión 2' },
     });
     expect(facade.cohort()?.settings).toEqual({ displayName: 'Comisión 2', maxStudents: 40 });
     expect(facade.cohort()?.endDate).toBe('2026-08-15');
@@ -113,7 +113,7 @@ describe('CohortSettingsPageComponent', () => {
     facade.setCohort({ ...cohort, status: 'ARCHIVED' });
     fixture.detectChanges();
 
-    component.save({ displayName: 'Otra' });
+    component.save({ settings: { displayName: 'Otra' } });
 
     expect(text()).toContain('La cohorte está archivada');
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
@@ -123,7 +123,7 @@ describe('CohortSettingsPageComponent', () => {
     withMembership(false);
     fixture.detectChanges();
 
-    component.save({ displayName: 'Otra' });
+    component.save({ settings: { displayName: 'Otra' } });
 
     expect(text()).toContain('Tenés acceso de solo lectura');
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
@@ -165,7 +165,7 @@ describe('CohortSettingsPageComponent', () => {
   it('does nothing when there is no active cohort', () => {
     facade.setCohort(null);
 
-    component.save({ displayName: 'Otra' });
+    component.save({ settings: { displayName: 'Otra' } });
 
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
   });
