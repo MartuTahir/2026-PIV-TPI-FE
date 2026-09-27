@@ -23,10 +23,29 @@
           }
         </div>
       </div>
-      <p class="hint">
-        Este es el perfil público: solo se comparten nombre, apellido, GitHub y avatar entre
-        servicios.
-      </p>
+      @if (profile.email) {
+        <dl class="admin-fields">
+          <dt>Email</dt>
+          <dd>{{ profile.email }}</dd>
+          @if (profile.legajo) {
+            <dt>Legajo</dt>
+            <dd>{{ profile.legajo }}</dd>
+          }
+          @if (profile.accountStatus) {
+            <dt>Estado</dt>
+            <dd>
+              <generic-badge [tone]="profile.accountStatus === 'ACTIVE' ? 'green' : 'gold'">
+                {{ profile.accountStatus }}
+              </generic-badge>
+            </dd>
+          }
+        </dl>
+      } @else {
+        <p class="hint">
+          Este es el perfil público: solo se comparten nombre, apellido, GitHub y avatar entre
+          servicios.
+        </p>
+      }
     </generic-card>
   } @else {
     <generic-card tone="default" padding="md" class="error-card">

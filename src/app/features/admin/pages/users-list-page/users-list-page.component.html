@@ -51,6 +51,7 @@
                   </generic-badge>
                 </td>
                 <td class="actions">
+                  <a [routerLink]="['/profile/public', user.id]" class="action-link">Ver perfil</a>
                   @if (perms.canEditUser(user)) {
                     <a [routerLink]="['/admin/usuarios', user.id, 'rol']" class="action-link">
                       Rol
