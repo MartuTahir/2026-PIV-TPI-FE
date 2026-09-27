@@ -38,11 +38,7 @@ export class CohortContextFacade {
     }
     const cohortItem = this.cohort();
     if (cohortItem?.professorRole) {
-      return (
-        cohortItem.professorRole === 'PROFESSOR' ||
-        (cohortItem.professorRole as string) === 'PROFESOR' ||
-        cohortItem.professorRole === 'GESTOR'
-      );
+      return cohortItem.professorRole === 'PROFESSOR' || cohortItem.professorRole === 'GESTOR';
     }
     return true;
   });
@@ -53,20 +49,19 @@ export class CohortContextFacade {
   /** Descriptive role label for UI badges and screen readers. */
   readonly roleLabel = computed<string>(() => {
     const memRole = this.membership()?.role;
-    if (memRole === 'GESTOR' || (memRole as string) === 'MANAGER') {
+    if (memRole === 'GESTOR') {
       return 'Gestor';
     }
     if (memRole === 'PROFESSOR_READ_ONLY' || (!this.canWrite() && memRole)) {
       return 'Profesor Solo Lectura';
     }
-    if (memRole === 'PROFESSOR' || (memRole as string) === 'PROFESOR') {
+    if (memRole === 'PROFESSOR') {
       return 'Profesor';
     }
 
     const legacyRole = this.cohort()?.professorRole;
     if (legacyRole === 'GESTOR') return 'Gestor';
-    if (legacyRole === 'PROFESSOR_READ_ONLY' || (legacyRole as string) === 'PROFESOR_LECTURA')
-      return 'Profesor Solo Lectura';
+    if (legacyRole === 'PROFESSOR_READ_ONLY') return 'Profesor Solo Lectura';
     return 'Profesor';
   });
 

@@ -19,8 +19,7 @@ export interface CourseCohortDetail {
   settings?: Record<string, unknown>;
 }
 
-export type CohortMembershipRole =
-  'STUDENT' | 'GESTOR' | 'PROFESSOR' | 'PROFESSOR_READ_ONLY' | 'MANAGER';
+export type CohortMembershipRole = 'STUDENT' | 'GESTOR' | 'PROFESSOR' | 'PROFESSOR_READ_ONLY';
 
 /**
  * Membership resolution response from GET /course-cohorts/{id}/membership.
