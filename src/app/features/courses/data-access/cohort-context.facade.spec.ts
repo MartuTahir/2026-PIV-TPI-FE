@@ -121,6 +121,14 @@ describe('CohortContextFacade', () => {
     expect(facade.roleLabel()).toBe('Profesor');
   });
 
+  it('falls back to the cohort role while no membership is resolved', () => {
+    facade.setCohort({ ...mockCohort, professorRole: 'PROFESSOR_READ_ONLY' });
+
+    expect(facade.membership()).toBeNull();
+    expect(facade.canWrite()).toBe(false);
+    expect(facade.isReadOnly()).toBe(true);
+  });
+
   it('clears state correctly', () => {
     facade.setCohort(mockCohort);
     facade.clear();
