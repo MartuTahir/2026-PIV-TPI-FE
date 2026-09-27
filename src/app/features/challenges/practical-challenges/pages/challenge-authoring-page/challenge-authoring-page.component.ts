@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
@@ -216,6 +216,13 @@ export class ChallengeAuthoringPageComponent {
   private readonly router = inject(Router);
 
   /**
+   * Challenge identifier carried by the opening redirect, when the professor
+   * arrives here from Motor (Tema 03) instead of creating a challenge from
+   * scratch. When present, it is used as-is instead of generating a new one.
+   */
+  readonly challengeId = input<string>();
+
+  /**
    * Challenges of the calling professor.
    */
   readonly challenges = this.service.challenges;
@@ -261,7 +268,8 @@ export class ChallengeAuthoringPageComponent {
   readonly createError = signal<string | undefined>(undefined);
 
   /**
-   * Creation form. The challenge id is generated on submit.
+   * Creation form. The challenge id comes from the opening redirect
+   * (`challengeId`) when present, or is generated on submit otherwise.
    */
   readonly form = this.fb.group({
     title: ['', [Validators.required]],
@@ -286,7 +294,7 @@ export class ChallengeAuthoringPageComponent {
 
     const value = this.form.getRawValue();
     const request: PracticalChallengeCreateRequest = {
-      challengeId: crypto.randomUUID(),
+      challengeId: this.challengeId() ?? crypto.randomUUID(),
       title: value.title,
       statement: value.statement,
       difficulty: value.difficulty,
