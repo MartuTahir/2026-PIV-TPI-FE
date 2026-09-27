@@ -1,3 +1,10 @@
+import {
+  CdkDrag,
+  CdkDragDrop,
+  CdkDragHandle,
+  CdkDropList,
+  moveItemInArray,
+} from '@angular/cdk/drag-drop';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -16,6 +23,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericIcon,
   GenericInput,
   GenericSelect,
   GenericSelectOption,
@@ -173,10 +181,14 @@ const isDraftSaveError = (value: unknown): value is DraftSaveError =>
 @Component({
   selector: 'app-compose-quiz-page',
   imports: [
+    CdkDrag,
+    CdkDragHandle,
+    CdkDropList,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericIcon,
     GenericInput,
     GenericSelect,
     GenericSpinner,
@@ -315,9 +327,14 @@ const isDraftSaveError = (value: unknown): value is DraftSaveError =>
           @if (selected().length === 0) {
             <p class="hint">Agregá una pregunta personalizada o de tu banco para empezar.</p>
           } @else {
-            <ol class="selected-list">
+            <ol
+              class="selected-list"
+              cdkDropList
+              cdkDropListLockAxis="y"
+              (cdkDropListDropped)="dropQuestion($event)"
+            >
               @for (selection of selected(); track selection.key; let index = $index) {
-                <li class="selected-row">
+                <li class="selected-row" cdkDrag>
                   <div class="selected-order">{{ index + 1 }}</div>
                   <div class="selected-body">
                     @if (selection.kind === 'draft') {
@@ -352,34 +369,69 @@ const isDraftSaveError = (value: unknown): value is DraftSaveError =>
                     [error]="pointsFieldError(selection.pointsInput)"
                   />
                   <div class="selected-actions">
-                    @if (selection.kind === 'draft') {
+                    <div class="action-buttons">
+                      @if (selection.kind === 'draft') {
+                        @if (isExpanded(selection.key)) {
+                          <generic-button
+                            class="close-editor"
+                            variant="ghost"
+                            size="sm"
+                            title="Cerrar"
+                            (click)="toggleDraftEditor(selection.key)"
+                          >
+                            <generic-icon name="close" [size]="14" />
+                            <span class="visually-hidden">Cerrar</span>
+                          </generic-button>
+                        } @else {
+                          <generic-button
+                            variant="ghost"
+                            size="sm"
+                            (click)="toggleDraftEditor(selection.key)"
+                          >
+                            Editar
+                          </generic-button>
+                        }
+                      }
                       <generic-button
+                        class="remove-question"
                         variant="ghost"
                         size="sm"
-                        (click)="toggleDraftEditor(selection.key)"
+                        title="Quitar"
+                        (click)="removeItem(index)"
                       >
-                        {{ isExpanded(selection.key) ? 'Cerrar' : 'Editar' }}
+                        <svg
+                          class="trash-icon"
+                          viewBox="0 0 24 24"
+                          width="14"
+                          height="14"
+                          aria-hidden="true"
+                        >
+                          <path
+                            d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h2v-8h-2z"
+                          />
+                        </svg>
+                        <span class="visually-hidden">Quitar</span>
                       </generic-button>
-                    }
-                    <generic-button
-                      variant="ghost"
-                      size="sm"
-                      [disabled]="index === 0"
-                      (click)="moveUp(index)"
+                    </div>
+                    <!-- The grip: drag from here, or focus it and use the arrow keys -->
+                    <span
+                      class="drag-handle"
+                      cdkDragHandle
+                      role="button"
+                      tabindex="0"
+                      title="Arrastrá para mover la pregunta"
+                      [attr.aria-label]="
+                        'Mover la pregunta ' +
+                        (index + 1) +
+                        ': arrastrala o usá las flechas arriba y abajo'
+                      "
+                      (keydown.arrowup)="$event.preventDefault(); moveUp(index)"
+                      (keydown.arrowdown)="$event.preventDefault(); moveDown(index)"
                     >
-                      Subir
-                    </generic-button>
-                    <generic-button
-                      variant="ghost"
-                      size="sm"
-                      [disabled]="index === selected().length - 1"
-                      (click)="moveDown(index)"
-                    >
-                      Bajar
-                    </generic-button>
-                    <generic-button variant="ghost" size="sm" (click)="removeItem(index)">
-                      Quitar
-                    </generic-button>
+                      <span></span>
+                      <span></span>
+                      <span></span>
+                    </span>
                   </div>
                   @if (selection.kind === 'draft') {
                     @let problems = draftProblems(selection.key);
@@ -570,8 +622,69 @@ const isDraftSaveError = (value: unknown): value is DraftSaveError =>
 
       .selected-actions {
         display: flex;
-        flex-wrap: wrap;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.35rem;
+      }
+
+      .action-buttons {
+        display: flex;
         gap: 0.25rem;
+      }
+
+      .trash-icon {
+        display: block;
+        fill: currentcolor;
+      }
+
+      .drag-handle {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        padding: 0.25rem 0.5rem;
+        cursor: grab;
+        border-radius: 0.25rem;
+      }
+
+      .drag-handle > span {
+        display: block;
+        width: 1.25rem;
+        height: 2px;
+        border-radius: 1px;
+        background: var(--tpi-text-secondary, #9ca3af);
+      }
+
+      .drag-handle:hover > span,
+      .drag-handle:focus-visible > span {
+        background: var(--tpi-cyan-400, #22d3ee);
+      }
+
+      .drag-handle:focus-visible {
+        outline: 2px solid var(--tpi-cyan-400, #22d3ee);
+      }
+
+      .selected-row.cdk-drag-preview {
+        border: 1px solid var(--tpi-cyan-400, #22d3ee);
+        border-radius: 0.375rem;
+        background: var(--tpi-surface, #1f2937);
+        box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+      }
+
+      .selected-row.cdk-drag-placeholder {
+        opacity: 0.3;
+      }
+
+      .selected-list.cdk-drop-list-dragging .selected-row:not(.cdk-drag-placeholder) {
+        transition: transform 200ms ease;
+      }
+
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
       }
 
       .draft-editor {
@@ -973,6 +1086,19 @@ export class ComposeQuizPageComponent {
    */
   removeItem(index: number): void {
     this.selected.update(list => list.filter((_, current) => current !== index));
+  }
+
+  /**
+   * Puts a question where it was dropped in the list.
+   * @param event the drop, with the position it left and the one it took
+   */
+  dropQuestion(event: CdkDragDrop<SelectedQuestion[]>): void {
+    if (event.previousIndex === event.currentIndex) {
+      return;
+    }
+    const next = [...this.selected()];
+    moveItemInArray(next, event.previousIndex, event.currentIndex);
+    this.selected.set(next);
   }
 
   /**

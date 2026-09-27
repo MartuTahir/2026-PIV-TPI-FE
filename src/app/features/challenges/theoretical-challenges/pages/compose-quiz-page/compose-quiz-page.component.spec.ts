@@ -1,5 +1,6 @@
 import { HttpErrorResponse, HttpResourceRequest } from '@angular/common/http';
 import { signal } from '@angular/core';
+import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
@@ -11,7 +12,7 @@ import { ContentCatalogService } from '../../data-access/content-catalog.service
 import { BankPage, TheoryItem, TheoryItemSummary } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
-import { ComposeQuizPageComponent } from './compose-quiz-page.component';
+import { ComposeQuizPageComponent, SelectedQuestion } from './compose-quiz-page.component';
 
 describe('ComposeQuizPageComponent', () => {
   const bankPage = (
@@ -602,6 +603,64 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.draftProblems('draft-1')).toEqual([
         'Las opciones correctas suman 60 % y tienen que sumar 100 %.',
       ]);
+    });
+  });
+
+  describe('ordering and removing questions in the content', () => {
+    let fixture: ComponentFixture<ComposeQuizPageComponent>;
+
+    const renderWithQuestions = (): ComposeQuizPageComponent => {
+      fixture = TestBed.createComponent(ComposeQuizPageComponent);
+      fixture.componentRef.setInput('challengeId', CHALLENGE);
+      const page = fixture.componentInstance;
+      page.addItem(bankItems()[0]);
+      page.addItem(bankItems()[1]);
+      page.addDrafts('TRUE_FALSE', 1);
+      fixture.detectChanges();
+      return page;
+    };
+
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    const keys = (page: ComposeQuizPageComponent): string[] =>
+      page.selected().map(selection => selection.key);
+
+    it('puts a dropped question in the position it was dropped', () => {
+      const page = renderWithQuestions();
+
+      page.dropQuestion({ previousIndex: 0, currentIndex: 2 } as CdkDragDrop<SelectedQuestion[]>);
+
+      expect(keys(page)).toEqual(['bank-20', 'draft-1', 'bank-10']);
+    });
+
+    it('offers a grip under the buttons that also moves the question with the arrow keys', () => {
+      const page = renderWithQuestions();
+      const handles = host().querySelectorAll<HTMLElement>('.selected-row .drag-handle');
+      expect(handles.length).toBe(3);
+      expect(handles[0]?.getAttribute('aria-label')).toContain('Mover la pregunta 1');
+
+      handles[0]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+      fixture.detectChanges();
+      expect(keys(page)).toEqual(['bank-20', 'bank-10', 'draft-1']);
+
+      host()
+        .querySelectorAll<HTMLElement>('.selected-row .drag-handle')[2]
+        ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+      fixture.detectChanges();
+      expect(keys(page)).toEqual(['bank-20', 'draft-1', 'bank-10']);
+    });
+
+    it('closes an open editor with the cross and removes a question with the trash can', () => {
+      const page = renderWithQuestions();
+      expect(page.isExpanded('draft-1')).toBe(true);
+
+      host().querySelector<HTMLButtonElement>('.close-editor button')?.click();
+      fixture.detectChanges();
+      expect(page.isExpanded('draft-1')).toBe(false);
+
+      host().querySelector<HTMLButtonElement>('.remove-question button')?.click();
+      fixture.detectChanges();
+      expect(keys(page)).toEqual(['bank-20', 'draft-1']);
     });
   });
 });
