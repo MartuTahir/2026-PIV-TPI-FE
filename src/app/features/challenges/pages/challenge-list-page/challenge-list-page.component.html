@@ -1,6 +1,8 @@
 <section class="placeholder-page">
+  <h2>Catalogo de desafios</h2>
+
   <header>
-    <h2>Catalogo de desafios</h2>
+    <app-challenge-filtering (filtersChange)="onFiltersChange($event)" />
   </header>
 
   @if (itemsResource.isLoading()) {
@@ -29,13 +31,21 @@
   }
 
   <section class="my-challenges-container">
-    <h3>Mis Desafíos</h3>
-    <ul class="challenges-grid">
-      @for (item of myChallenges(); track item.id) {
-        <li>
-          <app-challenge-card [challenge]="item" />
-        </li>
-      }
-    </ul>
+    <h3>Mis Desafíos ({{ filteredChallenges().length }})</h3>
+
+    @if (filteredChallenges().length === 0) {
+      <generic-empty-state
+        title="No se encontraron desafíos"
+        description="No hay desafíos que coincidan con los filtros seleccionados. Probá modificando o limpiando los criterios de búsqueda."
+      />
+    } @else {
+      <ul class="challenges-grid">
+        @for (item of filteredChallenges(); track item.id) {
+          <li>
+            <app-challenge-card [challenge]="item" />
+          </li>
+        }
+      </ul>
+    }
   </section>
 </section>
