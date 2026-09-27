@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,16 +7,19 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { parseEnrollmentError } from '../../data-access/enrollment-notice.models';
 import {
   MARKETPLACE_ITEM_TYPES,
   MarketplaceItemType,
   MarketplaceOffer,
 } from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
+import { CourseEnrollmentNoticeComponent } from '../../ui/course-enrollment-notice';
 import { OfferCardComponent } from '../../ui/offer-card/offer-card.component';
 import { OfferDetailModalComponent } from '../../ui/offer-detail-modal/offer-detail-modal.component';
 
@@ -34,37 +36,19 @@ const CATALOG_FILTERS: readonly CatalogFilter[] = [
   { value: 'LIFE', label: 'Vidas' },
 ];
 
-/** Maps gateway problem types to actionable storefront messages. */
+/**
+ * Message for storefront failures that are not about enrollment (those are
+ * rendered by `app-course-enrollment-notice`). Branches on `ApiError.slug`,
+ * never on the HTTP status alone.
+ */
 export function catalogErrorMessage(error: unknown): string {
-  const problem =
-    error instanceof ApiError
-      ? error.problem
-      : error instanceof HttpErrorResponse &&
-          typeof error.error === 'object' &&
-          error.error !== null
-        ? (error.error as { type?: unknown; status?: unknown })
-        : undefined;
-  const type = typeof problem?.type === 'string' ? problem.type : '';
-  const status =
-    typeof problem?.status === 'number'
-      ? problem.status
-      : error instanceof HttpErrorResponse
-        ? error.status
-        : undefined;
+  const slug = error instanceof ApiError ? error.slug : null;
 
-  if (
-    type.endsWith('/student-not-enrolled') ||
-    type.endsWith('/student.not-enrolled') ||
-    status === 403
-  ) {
-    return 'No estás matriculado en este curso.';
+  if (slug === 'access-denied') {
+    return 'Tu rol no tiene acceso a la vitrina de alumnos. Si sos docente, gestioná el catálogo desde el curso.';
   }
-  if (
-    type.endsWith('/course-service-unavailable') ||
-    type.endsWith('/course.service-unavailable') ||
-    status === 503
-  ) {
-    return 'El servicio de cursos no está disponible. Probá más tarde.';
+  if (slug === 'service-unavailable') {
+    return 'Mercado no está disponible en este momento. Probá más tarde.';
   }
   return 'No pudimos abrir la vitrina. Volvé a intentarlo.';
 }
@@ -73,10 +57,12 @@ export function catalogErrorMessage(error: unknown): string {
   selector: 'app-catalog-page',
   standalone: true,
   imports: [
+    RouterLink,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
     GenericSpinner,
+    CourseEnrollmentNoticeComponent,
     OfferCardComponent,
     OfferDetailModalComponent,
   ],
@@ -93,11 +79,25 @@ export function catalogErrorMessage(error: unknown): string {
         <div class="hero-mark" aria-hidden="true">◆</div>
       </header>
 
+      @if (actionEnrollmentNotice(); as notice) {
+        <app-course-enrollment-notice
+          [status]="notice.status"
+          [title]="notice.title"
+          [message]="notice.message"
+          [detail]="notice.detail"
+          (retry)="clearActionError()"
+        />
+      }
+
       @if (!courseId()) {
         <generic-empty-state
           title="Elegí un curso para abrir su vitrina"
-          description="Ingresá desde el detalle de tu curso para ver sus ofertas disponibles."
-        />
+          description="Cada curso tiene su propia vitrina. Entrá a Mis cursos y elegí “Abrir vitrina”."
+        >
+          <generic-button action variant="gold" size="sm" routerLink="/roadmap/student">
+            Ver mis cursos
+          </generic-button>
+        </generic-empty-state>
       } @else {
         <nav class="filters" aria-label="Filtrar ofertas por categoría">
           @for (filter of filters; track filter.label) {
@@ -117,12 +117,22 @@ export function catalogErrorMessage(error: unknown): string {
             <generic-spinner label="Abriendo la vitrina..." />
           </div>
         } @else if (catalog.error()) {
-          <generic-callout tone="red" title="No pudimos abrir la vitrina">
-            <p>{{ errorMessage() }}</p>
-            <generic-button variant="ghost" size="sm" (click)="catalog.reload()">
-              Reintentar
-            </generic-button>
-          </generic-callout>
+          @if (catalogEnrollmentNotice(); as notice) {
+            <app-course-enrollment-notice
+              [status]="notice.status"
+              [title]="notice.title"
+              [message]="notice.message"
+              [detail]="notice.detail"
+              (retry)="catalog.reload()"
+            />
+          } @else {
+            <generic-callout tone="red" title="No pudimos abrir la vitrina">
+              <p>{{ errorMessage() }}</p>
+              <generic-button variant="ghost" size="sm" (click)="catalog.reload()">
+                Reintentar
+              </generic-button>
+            </generic-callout>
+          }
         } @else if (offers().length === 0) {
           <generic-empty-state
             title="No hay recompensas en esta categoría"
@@ -273,6 +283,16 @@ export class CatalogPageComponent {
   readonly catalog = this.marketplace.catalog(this.courseId, this.selectedItemType);
   readonly offers = computed(() => this.catalog.value() ?? []);
   readonly errorMessage = computed(() => catalogErrorMessage(this.catalog.error()));
+
+  /** Parsed enrollment notice when the catalog query fails due to enrollment checks. */
+  readonly catalogEnrollmentNotice = computed(() => parseEnrollmentError(this.catalog.error()));
+
+  /** Captured action error during interactions or purchase flows. */
+  readonly actionError = signal<unknown>(null);
+
+  /** Parsed enrollment notice when an explicit user action fails due to enrollment checks. */
+  readonly actionEnrollmentNotice = computed(() => parseEnrollmentError(this.actionError()));
+
   readonly selectedOffer = signal<MarketplaceOffer | null>(null);
   readonly purchaseIntent = signal<MarketplaceOffer | null>(null);
   readonly isDetailOpen = signal(false);
@@ -285,6 +305,7 @@ export class CatalogPageComponent {
       this.courseId();
       this.selectedOffer.set(null);
       this.purchaseIntent.set(null);
+      this.actionError.set(null);
       this.isDetailOpen.set(false);
     });
   }
@@ -304,5 +325,9 @@ export class CatalogPageComponent {
 
   clearPurchaseIntent(): void {
     this.purchaseIntent.set(null);
+  }
+
+  clearActionError(): void {
+    this.actionError.set(null);
   }
 }
