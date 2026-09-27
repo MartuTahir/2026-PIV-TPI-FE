@@ -24,6 +24,7 @@ describe('PlayComponent', () => {
       init: vi.fn().mockResolvedValue(undefined),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
     };
@@ -68,6 +69,7 @@ describe('PlayComponent', () => {
       init: vi.fn().mockResolvedValue(undefined),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
     };
@@ -112,6 +114,7 @@ describe('PlayComponent', () => {
       init: vi.fn().mockResolvedValue(undefined),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
     };
@@ -164,6 +167,7 @@ describe('PlayComponent', () => {
       init: vi.fn().mockResolvedValue(undefined),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
     };
@@ -208,6 +212,7 @@ describe('PlayComponent', () => {
       init: vi.fn().mockResolvedValue(undefined),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
       toggleView: vi.fn().mockReturnValue('first'),
@@ -296,6 +301,7 @@ describe('PlayComponent', () => {
                   init: vi.fn().mockResolvedValue(undefined),
                   applyTheme: vi.fn(),
                   setEffectsEnabled: vi.fn(),
+                  refreshVisibility: vi.fn(),
                   destroy: vi.fn(),
                   dispose: vi.fn(),
                 },
@@ -395,6 +401,7 @@ describe('PlayComponent', () => {
                   init: vi.fn().mockResolvedValue(undefined),
                   applyTheme: vi.fn(),
                   setEffectsEnabled: vi.fn(),
+                  refreshVisibility: vi.fn(),
                   goToAttachment,
                   destroy: vi.fn(),
                   dispose: vi.fn(),
