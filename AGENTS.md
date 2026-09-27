@@ -161,6 +161,26 @@ Maintain strict import ordering separated by newlines between groups:
 - Descriptive, intention-revealing names: `isUserLoggedIn`, `hasExceededRetries`, `fetchChallengeDetails()`.
 - Consistent kebab-case filenames: `challenge-list-page.component.ts`, `courses.service.ts`.
 
+### 7. Routing
+
+The root router is a shared contract between all teams. Each module plugs into it; nobody reorganizes it from inside a feature.
+
+- **One entry per module**: a module owns `features/{domain}/{domain}.routes.ts` (exporting `{DOMAIN}_ROUTES`) and adds **exactly one** entry to `app.routes.ts`, inside the authenticated shell: `path` + `loadChildren`, plus an optional module-wide `canMatch` when the whole module is role-restricted. Every other guard lives in the feature's routes file.
+  ```typescript
+  {
+    path: 'courses',
+    loadChildren: () => import('./features/courses/courses.routes').then(m => m.COURSES_ROUTES),
+  },
+  ```
+- **Single source of truth**: never register a feature page directly in `app.routes.ts`, and never declare the same route in two files. A routes file that is not mounted fails silently — its pages are simply unreachable.
+- **Paths**: English, kebab-case (`pending-requests`, `llm-providers`); route params in camelCase (`:courseId`).
+- **Guards**:
+  - `authGuard` is applied once by the shell — do not repeat it in feature routes.
+  - Domain-specific guards live inside the feature (e.g. `features/courses/data-access/cohort-professor.guard.ts`).
+  - Do not write per-feature role checks; role-based access uses the shared permission guard in `core/`.
+- **Navigation**: cross-feature links use absolute paths (`/courses/...`). If the feature needs a menu entry, add it to `core/layout/navbar/navbar.component.ts`.
+- **External contracts**: paths referenced from outside the app (backend email links, OAuth callbacks) must not be renamed without coordinating with the backend. To migrate one, add the new path pointing to the **same component** (not a redirect — tokens are single-use) and remove the old one afterwards.
+
 ---
 
 ## 🧪 Testing Guidelines
