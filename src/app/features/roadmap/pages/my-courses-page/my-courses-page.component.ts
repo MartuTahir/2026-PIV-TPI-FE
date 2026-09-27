@@ -73,14 +73,6 @@ import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@20
               🔧 Ir al curso de prueba (temporal, mientras listCourses da 501)
             </a>
           </p>
-          <!-- TEMPORAL (sacar junto con el link de arriba): world-3d-page no tiene ningún link
-               propio en la app (ruta huérfana) y es la única pantalla que hoy lee
-               RoadmapStore.progress() — sirve para probar getProgress contra el back real. -->
-          <p class="temp-demo-link">
-            <a [routerLink]="['/roadmap/student/course', '11111111-1111-1111-1111-111111111111']">
-              🔧 Ir al mundo 3D del curso de prueba (temporal, para probar el progreso real)
-            </a>
-          </p>
           <!-- TEMPORAL (sacar junto con los de arriba): curso nuevo armado por curl contra el
                back real, para el "tour con un curso nuevo" de la Fase 6 (no el de ejemplo). -->
           <p class="temp-demo-link">

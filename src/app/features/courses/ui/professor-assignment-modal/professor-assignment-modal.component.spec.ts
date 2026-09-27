@@ -109,18 +109,18 @@ describe('ProfessorAssignmentModalComponent', () => {
 
     component.submit(new Event('submit') as SubmitEvent);
 
-    expect(payload).toEqual({ professorId: 'prof-001', rol: 'PROFESOR' });
+    expect(payload).toEqual({ professorId: 'prof-001', rol: 'PROFESSOR' });
   });
 
   it('emits a read-only assignment when the rol changes', () => {
     let payload: InviteProfessorRequest | undefined;
     component.submitted.subscribe(value => (payload = value));
     component.onCandidateRowClick(component.candidateRows()[0]);
-    component.onRolChange('PROFESOR_LECTURA');
+    component.onRolChange('PROFESSOR_READ_ONLY');
 
     component.submit(new Event('submit') as SubmitEvent);
 
-    expect(payload).toEqual({ professorId: 'prof-001', rol: 'PROFESOR_LECTURA' });
+    expect(payload).toEqual({ professorId: 'prof-001', rol: 'PROFESSOR_READ_ONLY' });
   });
 
   it('allows assigning a student as professor (teachers and students are candidates)', () => {
@@ -130,6 +130,6 @@ describe('ProfessorAssignmentModalComponent', () => {
 
     component.submit(new Event('submit') as SubmitEvent);
 
-    expect(payload).toEqual({ professorId: 'stu-001', rol: 'PROFESOR' });
+    expect(payload).toEqual({ professorId: 'stu-001', rol: 'PROFESSOR' });
   });
 });

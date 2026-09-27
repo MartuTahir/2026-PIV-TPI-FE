@@ -30,7 +30,7 @@ export class CohortContextFacade {
 
   /**
    * Whether the authenticated professor holds write/mutation permissions.
-   * True for GESTOR or PROFESOR with write rights; false for PROFESOR_LECTURA.
+   * True for GESTOR or PROFESSOR with write rights; false for PROFESSOR_READ_ONLY.
    */
   readonly canWrite = computed<boolean>(() => {
     const mem = this.membership();

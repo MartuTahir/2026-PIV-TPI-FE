@@ -29,12 +29,12 @@ import {
 
 const ROLE_OPTIONS: GenericRadioOption[] = [
   {
-    value: 'PROFESOR',
+    value: 'PROFESSOR',
     label: 'Profesor de escritura',
     description: 'Puede editar el contenido y gestionar la cohorte.',
   },
   {
-    value: 'PROFESOR_LECTURA',
+    value: 'PROFESSOR_READ_ONLY',
     label: 'Profesor de lectura',
     description: 'Solo puede visualizar el contenido de la cohorte.',
   },
@@ -174,7 +174,7 @@ export class ProfessorAssignmentModalComponent {
   readonly roleOptions = ROLE_OPTIONS;
   readonly candidateColumns = CANDIDATE_COLUMNS;
   readonly selectedUserId = signal('');
-  readonly selectedRol = signal<AssignableProfessorRole>('PROFESOR');
+  readonly selectedRol = signal<AssignableProfessorRole>('PROFESSOR');
   readonly hasSubmitted = signal(false);
   readonly assignedNotice = signal('');
 
@@ -226,7 +226,7 @@ export class ProfessorAssignmentModalComponent {
   }
 
   onRolChange(value: string | undefined): void {
-    if (value === 'PROFESOR' || value === 'PROFESOR_LECTURA') {
+    if (value === 'PROFESSOR' || value === 'PROFESSOR_READ_ONLY') {
       this.selectedRol.set(value);
     }
   }

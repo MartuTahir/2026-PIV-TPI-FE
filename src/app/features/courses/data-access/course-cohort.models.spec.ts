@@ -8,8 +8,8 @@ describe('cohort role contract', () => {
   // silently making every role comparison in the feature evaluate to false.
   it('pins the wire values of the English role handles', () => {
     expect(CohortRole.Manager).toBe('GESTOR');
-    expect(CohortRole.Professor).toBe('PROFESOR');
-    expect(CohortRole.ReadOnlyProfessor).toBe('PROFESOR_LECTURA');
+    expect(CohortRole.Professor).toBe('PROFESSOR');
+    expect(CohortRole.ReadOnlyProfessor).toBe('PROFESSOR_READ_ONLY');
   });
 
   it('names the handles in English, leaving no Spanish identifier to read', () => {

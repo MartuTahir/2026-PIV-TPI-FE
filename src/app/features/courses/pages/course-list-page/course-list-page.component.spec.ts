@@ -16,6 +16,8 @@ import {
   CohortStatus,
   CourseCohortItem,
   CourseCohortPageResponse,
+  CourseCohortResponse,
+  CreateCourseCohortRequest,
 } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CourseListPageComponent } from './course-list-page.component';
@@ -44,6 +46,24 @@ class CoursesServiceStub {
     createdAt: '2026-09-21T00:00:00Z',
   });
 
+  courseBasesResponse: Observable<CourseBaseResponse[]> = of([
+    {
+      id: 'course-1',
+      institutionId: 'institution-1',
+      name: 'Programación IV',
+      createdAt: '2026-09-21T00:00:00Z',
+    },
+  ]);
+
+  createCohortResponse: Observable<CourseCohortResponse> = of({
+    id: 'cohort-created-1',
+    courseBaseId: 'course-1',
+    status: 'ACTIVE',
+    startDate: '2026-04-01',
+    endDate: '2026-07-31',
+    invitationCode: 'INV-1234',
+  });
+
   readonly mockCohortsSignal = signal<CourseCohortPageResponse | undefined>({
     content: [
       {
@@ -52,7 +72,7 @@ class CoursesServiceStub {
         status: 'ACTIVE',
         startDate: '2026-03-01',
         endDate: '2026-07-15',
-        professorRole: 'PROFESOR',
+        professorRole: 'PROFESSOR',
         invitationCode: 'PROG-4-2026',
       },
       {
@@ -61,7 +81,7 @@ class CoursesServiceStub {
         status: 'DRAFT',
         startDate: '2026-08-01',
         endDate: '2026-12-15',
-        professorRole: 'PROFESOR_LECTURA',
+        professorRole: 'PROFESSOR_READ_ONLY',
       },
     ],
     page: 0,
@@ -77,8 +97,35 @@ class CoursesServiceStub {
     return this.institutionResponse;
   }
 
+  getCourseBasesByInstitution(_institutionId: string): Observable<CourseBaseResponse[]> {
+    return this.courseBasesResponse;
+  }
+
   createCourseBase(_payload: CreateCourseBaseRequest): Observable<CourseBaseResponse> {
     return this.createResponse;
+  }
+
+  createCourseCohort(_payload: CreateCourseCohortRequest): Observable<CourseCohortResponse> {
+    return this.createCohortResponse;
+  }
+
+  getProfessors(): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
+    return of([
+      {
+        id: '2db91e4f-a408-4b4f-85ec-a68804984cad',
+        name: 'Prof. Casamayor',
+        email: 'casamayor@utn.edu.ar',
+      },
+      {
+        id: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+        name: 'Prof. Almada',
+        email: 'almada@utn.edu.ar',
+      },
+    ]);
+  }
+
+  deactivateCourseCohort(_id: string): Observable<void> {
+    return of(undefined);
   }
 
   getMyCohortsResource(
@@ -179,7 +226,7 @@ describe('CourseListPageComponent', () => {
             status: 'ACTIVE',
             startDate: '2026-03-01',
             endDate: '2026-07-15',
-            professorRole: 'PROFESOR',
+            professorRole: 'PROFESSOR',
           },
         ],
         page: 0,
@@ -302,7 +349,7 @@ describe('CourseListPageComponent', () => {
         status: 'ACTIVE',
         startDate: '2026-03-01',
         endDate: '2026-07-15',
-        professorRole: 'PROFESOR',
+        professorRole: 'PROFESSOR',
       };
 
       component.onViewCohort(mockCohort);
@@ -324,9 +371,9 @@ describe('CourseListPageComponent', () => {
     });
 
     it('renders the "Importar padrón CSV" button for a gestor', () => {
-      const importBtn = Array.from(compiled.querySelectorAll('.page-actions generic-button')).find(
-        btn => btn.textContent?.includes('Importar padrón CSV'),
-      );
+      const importBtn = Array.from(
+        compiled.querySelectorAll('.header-actions generic-button'),
+      ).find(btn => btn.textContent?.includes('Importar padrón CSV'));
       expect(importBtn).toBeTruthy();
     });
 
@@ -346,7 +393,7 @@ describe('CourseListPageComponent', () => {
             status: 'ACTIVE',
             startDate: '2026-03-01',
             endDate: '2026-07-15',
-            professorRole: 'PROFESOR',
+            professorRole: 'PROFESSOR',
           },
         ],
         page: 0,
@@ -356,9 +403,9 @@ describe('CourseListPageComponent', () => {
       });
       fixture.detectChanges();
 
-      const importBtn = Array.from(compiled.querySelectorAll('.page-actions generic-button')).find(
-        btn => btn.textContent?.includes('Importar padrón CSV'),
-      );
+      const importBtn = Array.from(
+        compiled.querySelectorAll('.header-actions generic-button'),
+      ).find(btn => btn.textContent?.includes('Importar padrón CSV'));
       expect(importBtn).toBeTruthy();
 
       let navigatedUrl: unknown[] = [];
@@ -387,7 +434,7 @@ describe('CourseListPageComponent', () => {
             status: 'ACTIVE',
             startDate: '2026-03-01',
             endDate: '2026-07-15',
-            professorRole: 'PROFESOR_LECTURA',
+            professorRole: 'PROFESSOR_READ_ONLY',
           },
         ],
         page: 0,
@@ -397,9 +444,9 @@ describe('CourseListPageComponent', () => {
       });
       fixture.detectChanges();
 
-      const importBtn = Array.from(compiled.querySelectorAll('.page-actions generic-button')).find(
-        btn => btn.textContent?.includes('Importar padrón CSV'),
-      );
+      const importBtn = Array.from(
+        compiled.querySelectorAll('.header-actions generic-button'),
+      ).find(btn => btn.textContent?.includes('Importar padrón CSV'));
       expect(importBtn).toBeFalsy();
 
       let navigated = false;
@@ -442,6 +489,93 @@ describe('CourseListPageComponent', () => {
       // Should not go below 0
       component.prevPage();
       expect(component.page()).toBe(0);
+    });
+  });
+
+  describe('Cohort Creation Modal & Actions', () => {
+    it('fetches institution and active course bases when opening cohort modal', () => {
+      component.openCreateCohortModal();
+
+      expect(component.institutionId()).toBe('institution-1');
+      expect(component.availableCourseBases().length).toBe(1);
+      expect(component.availableCourseBases()[0].name).toBe('Programación IV');
+      expect(component.isCreateCohortModalOpen()).toBe(true);
+      expect(component.isLoadingCohortData()).toBe(false);
+    });
+
+    it('shows error when fetching course bases fails', () => {
+      coursesService.courseBasesResponse = throwError(
+        () =>
+          new HttpErrorResponse({
+            error: { message: 'Error al obtener cursos bases' },
+            status: 500,
+          }),
+      );
+
+      component.openCreateCohortModal();
+
+      expect(component.cohortLookupError()).toBe('Error al obtener cursos bases');
+      expect(component.isCreateCohortModalOpen()).toBe(false);
+    });
+
+    it('creates cohort, updates createdCohort signal, closes modal and reloads list', () => {
+      component.isCreateCohortModalOpen.set(true);
+      let reloadCalled = false;
+      component.facade.reload = (): void => {
+        reloadCalled = true;
+      };
+
+      component.createCourseCohort({
+        courseBaseId: 'course-1',
+        startDate: '2027-04-01',
+        endDate: '2027-07-31',
+      });
+
+      expect(component.createdCohort()?.id).toBe('cohort-created-1');
+      expect(component.createdCohort()?.invitationCode).toBe('INV-1234');
+      expect(component.isCreateCohortModalOpen()).toBe(false);
+      expect(component.isSubmittingCohort()).toBe(false);
+      expect(reloadCalled).toBe(true);
+    });
+
+    it('handles error when creating cohort fails', () => {
+      coursesService.createCohortResponse = throwError(
+        () =>
+          new HttpErrorResponse({
+            error: { message: 'La fecha de fin debe ser posterior' },
+            status: 400,
+          }),
+      );
+
+      component.createCourseCohort({
+        courseBaseId: 'course-1',
+        startDate: '2027-08-01',
+        endDate: '2027-04-01',
+      });
+
+      expect(component.cohortRequestError()).toBe('La fecha de fin debe ser posterior');
+      expect(component.isSubmittingCohort()).toBe(false);
+    });
+
+    it('deactivates a draft cohort and displays success message on onDeleteCohort', () => {
+      const mockDraft: CourseCohortItem = {
+        id: 'cohort-102',
+        courseBaseName: 'Bases de Datos',
+        status: 'DRAFT',
+        startDate: '2026-08-01',
+        endDate: '2026-12-15',
+        professorRole: 'PROFESSOR',
+      };
+
+      let reloadCalled = false;
+      component.facade.reload = (): void => {
+        reloadCalled = true;
+      };
+
+      component.onDeleteCohort(mockDraft);
+
+      expect(component.deletedCohortMessage()).toContain('Bases de Datos');
+      expect(reloadCalled).toBe(true);
     });
   });
 
@@ -507,7 +641,7 @@ describe('CourseListPageComponent', () => {
         status: 'ACTIVE',
         startDate: '2026-03-01',
         endDate: '2026-07-15',
-        professorRole: 'PROFESOR',
+        professorRole: 'PROFESSOR',
       };
 
       card.triggerEventHandler('viewCohort', mockCohort);
@@ -526,7 +660,7 @@ describe('CourseListPageComponent', () => {
             status: 'ACTIVE',
             startDate: '2026-03-01',
             endDate: '2026-07-15',
-            professorRole: 'PROFESOR',
+            professorRole: 'PROFESSOR',
           },
         ],
         page: 0,

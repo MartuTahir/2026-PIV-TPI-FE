@@ -16,7 +16,7 @@ import { CoursesService } from './courses.service';
 class CoursesServiceStub {
   membershipResponse: Observable<CohortMembershipResponse> = of({
     courseCohortId: 'cohort-123',
-    role: 'PROFESOR',
+    role: 'PROFESSOR',
     canRead: true,
     canWrite: true,
   });
@@ -93,10 +93,10 @@ describe('cohortProfessorGuard', () => {
     expect(router.lastParsedUrl).toBe('/courses');
   });
 
-  it('allows access for a PROFESOR with canRead = true', async () => {
+  it('allows access for a PROFESSOR with canRead = true', async () => {
     const membership: CohortMembershipResponse = {
       courseCohortId: 'cohort-123',
-      role: 'PROFESOR',
+      role: 'PROFESSOR',
       canRead: true,
       canWrite: true,
     };
@@ -125,10 +125,10 @@ describe('cohortProfessorGuard', () => {
     expect(facade.canWrite()).toBe(true);
   });
 
-  it('allows access for PROFESOR_LECTURA with canRead = true', async () => {
+  it('allows access for PROFESSOR_READ_ONLY with canRead = true', async () => {
     const membership: CohortMembershipResponse = {
       courseCohortId: 'cohort-123',
-      role: 'PROFESOR_LECTURA',
+      role: 'PROFESSOR_READ_ONLY',
       canRead: true,
       canWrite: false,
     };
@@ -178,7 +178,7 @@ describe('cohortProfessorGuard', () => {
     });
     facade.setMembership({
       courseCohortId: 'cohort-123',
-      role: 'PROFESOR',
+      role: 'PROFESSOR',
       canRead: true,
       canWrite: true,
     });
