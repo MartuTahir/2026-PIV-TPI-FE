@@ -6,6 +6,7 @@ import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { AccessDeniedPageComponent } from './pages/access-denied-page/access-denied-page.component';
 import { CohortSubmodulePageComponent } from './pages/cohort-submodule-page/cohort-submodule-page.component';
+import { CohortSettingsPageComponent } from './pages/cohort-settings-page/cohort-settings-page.component';
 
 function routeAt(path: string): Route {
   const route = COURSES_ROUTES.find(candidate => candidate.path === path);
@@ -39,15 +40,26 @@ describe('COURSES_ROUTES', () => {
     expect(paths.indexOf('access-denied')).toBeLessThan(paths.indexOf(':cohortId'));
   });
 
-  it('lazy loads the submodule page for every lazy cohort section', async () => {
-    const lazySections = (routeAt(':cohortId').children ?? []).filter(child => child.loadComponent);
-
-    expect(lazySections.length).toBeGreaterThan(0);
-    for (const section of lazySections) {
-      const loadComponent = section.loadComponent;
-      if (!loadComponent) continue;
+  it('lazy loads the submodule page for every roster submodule section', async () => {
+    for (const path of ['roster', 'pending-requests', 'attendance', 'grades']) {
+      const loadComponent = (routeAt(':cohortId').children ?? []).find(
+        child => child.path === path,
+      )?.loadComponent;
+      if (!loadComponent) {
+        throw new Error(`${path} is not lazy loaded`);
+      }
       expect((await loadComponent()) as Type<unknown>).toBe(CohortSubmodulePageComponent);
     }
+  });
+
+  it('lazy loads the settings page for the settings section', async () => {
+    const loadComponent = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'settings',
+    )?.loadComponent;
+    if (!loadComponent) {
+      throw new Error('settings is not lazy loaded');
+    }
+    expect((await loadComponent()) as Type<unknown>).toBe(CohortSettingsPageComponent);
   });
 
   it('lazy loads the access denied page', async () => {
