@@ -65,8 +65,8 @@ export class GitLinkCallbackPageComponent {
           // refresh for a JWT with onb:false, then enter.
           this.authService.patchOnboardingClaims();
           this.authService.refresh().subscribe({
-            next: () => void this.router.navigateByUrl('/home'),
-            error: () => void this.router.navigateByUrl('/home'),
+            next: () => void this.router.navigateByUrl('/dashboard'),
+            error: () => void this.router.navigateByUrl('/dashboard'),
           });
         } else {
           void this.router.navigateByUrl('/profile');

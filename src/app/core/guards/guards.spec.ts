@@ -48,7 +48,7 @@ function asUrlTree(result: unknown): UrlTree {
 describe('safeReturnUrl', () => {
   it('keeps a same-origin relative path', () => {
     expect(safeReturnUrl('/perfil')).toBe('/perfil');
-    expect(safeReturnUrl('/admin/usuarios?page=2')).toBe('/admin/usuarios?page=2');
+    expect(safeReturnUrl('/admin/users?page=2')).toBe('/admin/users?page=2');
   });
 
   it('rejects an absolute URL, so it cannot become an open redirect', () => {
@@ -99,12 +99,12 @@ describe('guestGuard', () => {
     expect(TestBed.runInInjectionContext(() => guestGuard({} as never, {} as never))).toBe(true);
   });
 
-  it('bounces an authenticated visitor to /home', () => {
+  it('bounces an authenticated visitor to /dashboard', () => {
     setup(true);
     const tree = asUrlTree(
       TestBed.runInInjectionContext(() => guestGuard({} as never, {} as never)),
     );
-    expect(tree.toString()).toBe('/home');
+    expect(tree.toString()).toBe('/dashboard');
   });
 });
 
@@ -119,12 +119,12 @@ describe('gatesGuard', () => {
     expect(tree.toString()).toBe('/login');
   });
 
-  it('sends a non-ACTIVE account to /cuenta-pendiente', () => {
+  it('sends a non-ACTIVE account to /account-pending', () => {
     setup(true, ['STUDENT'], { accountStatus: 'PENDING' });
     const tree = asUrlTree(
       TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
     );
-    expect(tree.toString()).toBe('/cuenta-pendiente');
+    expect(tree.toString()).toBe('/account-pending');
   });
 
   it('sends a forced password change to /change-password', () => {
@@ -160,14 +160,14 @@ describe('permissionGuard', () => {
     expect(result).toBe(true);
   });
 
-  it('redirects to /home when the visitor lacks it', () => {
+  it('redirects to /dashboard when the visitor lacks it', () => {
     setup(true, ['STUDENT']);
     const tree = asUrlTree(
       TestBed.runInInjectionContext(() =>
         permissionGuard('manageUsers')({}, [], {} as PartialMatchRouteSnapshot),
       ),
     );
-    expect(tree.toString()).toBe('/home');
+    expect(tree.toString()).toBe('/dashboard');
   });
 
   /** The nav used to offer global config to a GESTOR while the route refused it. */
@@ -178,7 +178,7 @@ describe('permissionGuard', () => {
         permissionGuard('editGlobalConfig')({}, [], {} as PartialMatchRouteSnapshot),
       ),
     );
-    expect(tree.toString()).toBe('/home');
+    expect(tree.toString()).toBe('/dashboard');
   });
 });
 
@@ -206,10 +206,10 @@ describe('returnUrl through a real navigation', () => {
             path: '',
             canActivate: [authGuard],
             children: [
-              { path: 'home', component: Blank },
+              { path: 'dashboard', component: Blank },
               { path: 'perfil', component: Blank },
               {
-                path: 'admin/usuarios',
+                path: 'admin/users',
                 canMatch: [permissionGuard('manageUsers')],
                 component: Blank,
               },
@@ -230,7 +230,7 @@ describe('returnUrl through a real navigation', () => {
 
   it('keeps the destination of a ROLE-guarded route for an anonymous visitor', async () => {
     const router = routerWithShell();
-    await router.navigateByUrl('/admin/usuarios');
-    expect(router.url).toBe('/login?returnUrl=%2Fadmin%2Fusuarios');
+    await router.navigateByUrl('/admin/users');
+    expect(router.url).toBe('/login?returnUrl=%2Fadmin%2Fusers');
   });
 });

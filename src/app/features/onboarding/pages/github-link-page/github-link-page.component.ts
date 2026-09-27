@@ -120,8 +120,8 @@ export class GithubLinkPageComponent {
   enter(): void {
     this.authService.patchOnboardingClaims();
     this.authService.refresh().subscribe({
-      next: () => void this.router.navigateByUrl('/home'),
-      error: () => void this.router.navigateByUrl('/home'),
+      next: () => void this.router.navigateByUrl('/dashboard'),
+      error: () => void this.router.navigateByUrl('/dashboard'),
     });
   }
 }

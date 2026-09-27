@@ -33,7 +33,7 @@ import { AuthShell } from '../../ui/auth-shell/auth-shell';
       </generic-button>
       <p class="footer-line">
         ¿No te llegó nada?
-        <a routerLink="/reenviar-activacion">Reenviar enlace</a>
+        <a routerLink="/resend-activation">Reenviar enlace</a>
       </p>
     </app-auth-shell>
   `,

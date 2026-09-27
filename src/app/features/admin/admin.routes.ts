@@ -24,26 +24,26 @@ export const ADMIN_ROUTES: Routes = [
       ),
   },
   {
-    path: 'usuarios',
+    path: 'users',
     loadComponent: () =>
       import('./pages/users-list-page/users-list-page.component').then(
         m => m.UsersListPageComponent,
       ),
   },
   {
-    path: 'usuarios/nuevo',
+    path: 'users/new',
     loadComponent: () =>
       import('./pages/user-create-page/user-create-page.component').then(
         m => m.UserCreatePageComponent,
       ),
   },
   {
-    path: 'usuarios/:id/rol',
+    path: 'users/:id/role',
     loadComponent: () =>
       import('./pages/user-role-page/user-role-page.component').then(m => m.UserRolePageComponent),
   },
   {
-    path: 'usuarios/:id/eliminar',
+    path: 'users/:id/delete',
     loadComponent: () =>
       import('./pages/user-delete-page/user-delete-page.component').then(
         m => m.UserDeletePageComponent,
@@ -57,7 +57,7 @@ export const ADMIN_ROUTES: Routes = [
       ),
   },
   {
-    path: 'configuracion',
+    path: 'settings',
     loadComponent: () =>
       import('./pages/global-config-page/global-config-page.component').then(
         m => m.GlobalConfigPageComponent,

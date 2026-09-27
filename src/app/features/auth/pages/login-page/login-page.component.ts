@@ -116,7 +116,7 @@ export class LoginPageComponent {
           email,
           returnUrl: safeReturnUrl(new URLSearchParams(window.location.search).get('returnUrl')),
         });
-        void this.router.navigateByUrl('/verificar-codigo');
+        void this.router.navigateByUrl('/verify-code');
       },
       error: (error: unknown) => {
         this.loading.set(false);

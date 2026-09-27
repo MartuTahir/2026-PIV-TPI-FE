@@ -42,7 +42,7 @@ export class UserRolePageComponent {
       next: () => {
         this.loading.set(false);
         this.toast.success('Rol actualizado');
-        void this.router.navigateByUrl('/admin/usuarios');
+        void this.router.navigateByUrl('/admin/users');
       },
       error: (error: unknown) => {
         this.loading.set(false);

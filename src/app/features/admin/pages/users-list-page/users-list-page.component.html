@@ -5,9 +5,7 @@
       <p class="lead">Gestión de cuentas de la plataforma.</p>
     </div>
     @if (perms.can('createUsers')) {
-      <generic-button variant="cyan" routerLink="/admin/usuarios/nuevo">
-        + Nuevo usuario
-      </generic-button>
+      <generic-button variant="cyan" routerLink="/admin/users/new">+ Nuevo usuario</generic-button>
     }
   </div>
 
@@ -52,11 +50,9 @@
                 </td>
                 <td class="actions">
                   @if (perms.canEditUser(user)) {
-                    <a [routerLink]="['/admin/usuarios', user.id, 'rol']" class="action-link">
-                      Rol
-                    </a>
+                    <a [routerLink]="['/admin/users', user.id, 'role']" class="action-link">Rol</a>
                     <a
-                      [routerLink]="['/admin/usuarios', user.id, 'eliminar']"
+                      [routerLink]="['/admin/users', user.id, 'delete']"
                       [state]="{ email: user.email, name: user.firstNames + ' ' + user.lastNames }"
                       class="action-link action-link-danger"
                     >

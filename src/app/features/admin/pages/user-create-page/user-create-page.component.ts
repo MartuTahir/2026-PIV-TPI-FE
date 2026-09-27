@@ -52,7 +52,7 @@ export class UserCreatePageComponent {
       next: () => {
         this.loading.set(false);
         this.toast.success('Administrador creado', `${firstNames} ${lastNames} fue dado de alta.`);
-        void this.router.navigateByUrl('/admin/usuarios');
+        void this.router.navigateByUrl('/admin/users');
       },
       error: (error: unknown) => {
         this.loading.set(false);

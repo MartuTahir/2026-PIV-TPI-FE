@@ -13,5 +13,5 @@ export const guestGuard: CanActivateFn = () => {
   const tokenStore = inject(TokenStoreService);
   const router = inject(Router);
   if (!tokenStore.isAuthenticated()) return true;
-  return router.createUrlTree(['/home']);
+  return router.createUrlTree(['/dashboard']);
 };

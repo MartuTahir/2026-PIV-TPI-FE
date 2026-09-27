@@ -77,7 +77,7 @@ export class TokenStoreService {
    * Marks a session as present WITHOUT waiting for /me. Needed because /me
    * can fail with a 403 gate (pending account, onboarding) for a perfectly
    * authenticated account — and authGuard, which only looks at
-   * isAuthenticated(), has to let it through to /cuenta-pendiente or
+   * isAuthenticated(), has to let it through to /account-pending or
    * /onboarding in that case. Without this, the interceptor redirects there
    * and authGuard bounces straight back to /login, because setFromMe() was
    * never called.
