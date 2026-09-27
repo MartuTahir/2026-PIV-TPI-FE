@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import {
@@ -75,6 +76,11 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                 (click)="openAssignModal()"
               >
                 Asignar profesores
+              </generic-button>
+            }
+            @if (cohortId()) {
+              <generic-button variant="gold" size="sm" (click)="openMarketplace()">
+                Abrir vitrina
               </generic-button>
             }
           </div>
@@ -218,6 +224,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortGeneralPageComponent {
+  private readonly router = inject(Router);
   private readonly facade = inject(CohortContextFacade);
   private readonly service = inject(CoursesService);
 
@@ -259,6 +266,13 @@ export class CohortGeneralPageComponent {
   readonly isSubmitting = signal(false);
   readonly assignmentError = signal('');
   readonly assignedName = signal('');
+
+  openMarketplace(): void {
+    const currentCohortId = this.cohortId();
+    if (currentCohortId) {
+      void this.router.navigate(['/marketplace/course', currentCohortId]);
+    }
+  }
 
   openAssignModal(): void {
     if (!this.isGestor() || !this.cohortId()) {

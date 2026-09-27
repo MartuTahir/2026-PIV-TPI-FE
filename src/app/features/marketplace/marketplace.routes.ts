@@ -8,6 +8,7 @@ import { EditOfferPageComponent } from './pages/edit-offer-page/edit-offer-page.
 
 export const MARKETPLACE_ROUTES: Routes = [
   { path: '', component: CatalogPageComponent },
+  { path: 'course/:courseId', component: CatalogPageComponent },
   { path: 'auctions', component: AuctionsPageComponent },
   { path: 'inventory', component: InventoryPageComponent },
   { path: 'manage/:courseId', component: CatalogManagePageComponent },
