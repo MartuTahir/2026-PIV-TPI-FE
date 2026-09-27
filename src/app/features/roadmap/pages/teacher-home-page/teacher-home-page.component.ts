@@ -1,0 +1,187 @@
+import { Component, inject } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { RoleSwitchComponent } from '../../ui/role-switch/role-switch.component';
+
+import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
+
+/**
+ * Teacher home (phase 4a of the move to nodes): the courses with the size of their roadmap, from
+ * the `RoadmapStore`. Links pass the `courseCohortId`. Creating and removing courses only works
+ * with the mock: in production the courses come from Courses (Topic 02).
+ */
+@Component({
+  selector: 'app-teacher-home-page',
+  standalone: true,
+  imports: [RouterLink, RoleSwitchComponent, GenericButton, GenericCard, GenericEmptyState],
+  template: `
+    <div class="rm-page">
+      <!-- Top bar with role and shortcuts -->
+      <div class="rm-bar">
+        <h2 class="rm-bar-title title-font">VISTA DEL PROFESOR</h2>
+        <div class="rm-bar-actions">
+          <generic-button routerLink="/roadmap/badges" variant="gold" size="sm">
+            🏅 Insignias
+          </generic-button>
+          <app-role-switch />
+        </div>
+      </div>
+
+      <!-- Main title -->
+      <h1 class="rm-heading title-font">🎮 Roadmap — constructor de cursos</h1>
+      <p class="rm-lead">Crea una asignatura y constrúyela por unidades y nodos.</p>
+
+      <!-- Quick subject creation form -->
+      <div class="rm-section">
+        <generic-card>
+          <div class="create-form">
+            <input
+              #n
+              placeholder="Nombre (p. ej. Programación 1º)"
+              aria-label="Nombre de la nueva asignatura"
+              class="create-input"
+              (keydown.enter)="create(n.value); n.value = ''"
+            />
+            <generic-button size="sm" (click)="create(n.value); n.value = ''">
+              + Nueva
+            </generic-button>
+          </div>
+        </generic-card>
+      </div>
+
+      <!-- Subject list -->
+      <div class="rm-list">
+        @for (a of store.courses(); track a.courseCohortId) {
+          <generic-card>
+            <div class="subject-row">
+              <div class="subject-info">
+                <a [routerLink]="['/roadmap/teacher/build', a.courseCohortId]" class="subject-name">
+                  {{ a.name }}
+                </a>
+                <p class="subject-desc">
+                  {{ a.sections }} {{ a.sections === 1 ? 'unidad' : 'unidades' }} · {{ a.nodes }}
+                  {{ a.nodes === 1 ? 'nodo' : 'nodos' }}
+                </p>
+              </div>
+
+              <div class="rm-bar-actions">
+                <generic-button
+                  size="sm"
+                  [routerLink]="['/roadmap/teacher/build', a.courseCohortId]"
+                >
+                  🧩 Editar Curso
+                </generic-button>
+                <generic-button
+                  size="sm"
+                  variant="green"
+                  [routerLink]="['/roadmap/teacher/map', a.courseCohortId]"
+                >
+                  🗺️ Mapa
+                </generic-button>
+                <generic-button
+                  size="sm"
+                  variant="magenta"
+                  aria-label="Eliminar {{ a.name }}"
+                  (click)="store.removeCourse(a.courseCohortId)"
+                >
+                  Eliminar
+                </generic-button>
+              </div>
+            </div>
+          </generic-card>
+        } @empty {
+          <generic-empty-state
+            title="Aún no hay asignaturas"
+            description="Crea la primera arriba 👆"
+          />
+          <!-- TEMPORAL (sacar cuando listCourses ya no dé 501, Cursos/Tema 02): acceso directo
+               al curso de prueba para no depender de la lista mientras se prueba contra el
+               backend real. Navegación interna (routerLink), no recarga la página. -->
+          <p class="temp-demo-link">
+            <a [routerLink]="['/roadmap/teacher/build', '11111111-1111-1111-1111-111111111111']">
+              🔧 Ir al curso de prueba (temporal, mientras listCourses da 501)
+            </a>
+          </p>
+          <!-- TEMPORAL (sacar junto con el link de arriba): curso nuevo armado por curl contra el
+               back real, para el "tour con un curso nuevo" de la Fase 6 (no el de ejemplo). -->
+          <p class="temp-demo-link">
+            <a [routerLink]="['/roadmap/teacher/build', '22222222-2222-2222-2222-222222222222']">
+              🔧 Ir al curso NUEVO (Introduccion / Estructuras de control)
+            </a>
+          </p>
+        }
+      </div>
+    </div>
+  `,
+  styles: `
+    .rm-section {
+      margin-top: 1.5rem;
+    }
+    .create-form {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      align-items: stretch;
+    }
+    .create-input {
+      flex: 1;
+      padding: 0.375rem 0.625rem;
+      border-radius: 0.25rem;
+      font-size: 0.875rem;
+    }
+    .subject-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .subject-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .subject-name {
+      display: block;
+      overflow: hidden;
+      font-size: 1.125rem;
+      font-weight: 700;
+      color: var(--accent-primary);
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .subject-name:hover {
+      text-decoration: underline;
+    }
+    .subject-desc {
+      margin-top: 0.125rem;
+      font-size: 0.75rem;
+      opacity: 0.7;
+    }
+    .temp-demo-link {
+      margin-top: 0.75rem;
+      font-size: 0.8rem;
+      text-align: center;
+      opacity: 0.8;
+    }
+    @media (min-width: 640px) {
+      .create-form {
+        flex-direction: row;
+      }
+    }
+  `,
+})
+export class TeacherHomePageComponent {
+  readonly store = inject(RoadmapStore);
+  private readonly router = inject(Router);
+
+  constructor() {
+    this.store.loadCourses();
+  }
+
+  create(name: string): void {
+    if (!name.trim()) return;
+    this.store.createCourse(name, course => {
+      void this.router.navigate(['/roadmap/teacher/build', course.courseCohortId]);
+    });
+  }
+}

@@ -1,0 +1,162 @@
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+
+import { GenericBadge, GenericButton, GenericSpinner } from '@2026-p4-fe/ui';
+
+import type { Section } from '../../domain/world-gen/world-types';
+
+/** Glass card of an island of the archipelago (dark: it floats over the sea scene). */
+@Component({
+  selector: 'app-island-dock-card',
+  imports: [GenericBadge, GenericButton, GenericSpinner],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <aside class="island-card" aria-live="polite">
+      <div class="island-row">
+        <span class="emoji-tile island-emoji">{{ emoji() }}</span>
+
+        <div class="island-info">
+          <div class="island-head">
+            <h2 class="island-title title-font">{{ section().title }}</h2>
+            <generic-badge tone="neutral" size="sm">{{ biomeLabel() }}</generic-badge>
+            @if (complete()) {
+              <generic-badge tone="green" size="sm">✅ Completada</generic-badge>
+            }
+          </div>
+          <p class="island-desc">{{ section().description || 'Sin descripción' }}</p>
+          <div class="island-badges">
+            <generic-badge tone="cyan" size="sm">
+              {{ section().modules.length }}
+              {{ section().modules.length === 1 ? 'torre' : 'torres' }}
+            </generic-badge>
+            <generic-badge tone="cyan" size="sm">
+              ⭐ {{ visited() }}/{{ total() }} estrellas
+            </generic-badge>
+          </div>
+        </div>
+
+        <generic-button
+          class="island-enter"
+          variant="cyan"
+          [disabled]="docking()"
+          title="Entrar a los desafíos de esta isla [Enter]"
+          (click)="enter.emit()"
+        >
+          @if (docking()) {
+            <generic-spinner size="sm" />
+            <span>⛵ ATRACANDO EN EL PUERTO...</span>
+          } @else {
+            <span>{{ label() }}</span>
+          }
+        </generic-button>
+      </div>
+    </aside>
+  `,
+  styles: `
+    .emoji-tile {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      padding: 0.375rem;
+      border-radius: 0.75rem;
+      background: rgb(255 255 255 / 0.1);
+      border: 1px solid rgb(255 255 255 / 0.15);
+      box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.3);
+      font-size: 1.5rem;
+    }
+    .island-card {
+      position: fixed;
+      bottom: 0.75rem;
+      left: 50%;
+      z-index: 30;
+      width: calc(100% - 1.5rem);
+      max-width: 42rem;
+      padding: 0.875rem;
+      border: 2px solid var(--accent-primary-fill);
+      border-radius: 1rem;
+      background: rgb(0 0 0 / 0.8);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
+      color: #fff;
+      transform: translateX(-50%);
+    }
+    .island-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .island-emoji {
+      width: 3rem;
+      height: 3rem;
+      font-size: 1.875rem;
+    }
+    .island-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .island-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .island-title {
+      overflow: hidden;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--accent-gold-fill);
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .island-desc {
+      display: -webkit-box;
+      -webkit-line-clamp: 1;
+      -webkit-box-orient: vertical;
+      margin-top: 0.125rem;
+      overflow: hidden;
+      font-size: 0.75rem;
+      color: #d1d5db;
+    }
+    .island-badges {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.25rem;
+    }
+    .island-enter {
+      flex-shrink: 0;
+      width: 100%;
+    }
+    @media (min-width: 640px) {
+      .island-card {
+        padding: 1rem;
+      }
+      .island-emoji {
+        width: 3.5rem;
+        height: 3.5rem;
+        font-size: 2.25rem;
+      }
+      .island-title {
+        font-size: 1.125rem;
+      }
+      .island-row {
+        flex-wrap: nowrap;
+      }
+      .island-enter {
+        width: auto;
+      }
+    }
+  `,
+})
+export class IslandDockCardComponent {
+  readonly section = input.required<Section>();
+  readonly emoji = input.required<string>();
+  readonly biomeLabel = input.required<string>();
+  readonly complete = input(false);
+  readonly visited = input(0);
+  readonly total = input(0);
+  readonly docking = input(false);
+  readonly label = input('');
+  readonly enter = output<void>();
+}

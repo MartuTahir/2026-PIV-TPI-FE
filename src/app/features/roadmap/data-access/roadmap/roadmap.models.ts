@@ -1,0 +1,202 @@
+// Graph and progress types — mirror of the contract (docs/openapi/ms-roadmap.yaml)
+// but only with what the mock needs in Phases 0-2. The Phase 3 `HttpRoadmapAdapter`
+// will generate its own from the OpenAPI.
+
+import { Biome } from './biomes';
+
+export type NodeStatus = 'locked' | 'enabled' | 'completed' | 'failed';
+// 'theory' is reading material (PDF/video/PPT via external link, see `resourceUrl` in
+// `Activity`), without evaluation or XP — meant to be the first node of the section,
+// before the challenge that evaluates that content. The rest are evaluated challenges, either
+// theoretical or practical (the modality is in the type itself, as in the real contract — see
+// docs/openapi/ms-roadmap.yaml, Nodo.tipo). `boss` and `milestone` remain separate types
+// (not selectable from the editor for now).
+export type NodeType =
+  'theory' | 'theoretical-challenge' | 'practical-challenge' | 'boss' | 'milestone';
+
+// Type of external resource the teacher uploads for a 'theory' node — the project has no
+// file-upload backend, so the "content" is always a link (YouTube,
+// Google Drive, OneDrive, etc.), never a file of its own.
+export type ResourceTheoryType = 'pdf' | 'video' | 'ppt';
+
+// PAR-01: base XP by difficulty (100 / 250 / 500). Mirror of the backend's Difficulty.
+export type Difficulty = 'BASIC' | 'MEDIUM' | 'ADVANCED';
+// Single source of truth for XP by difficulty — used both by the editor (to show the
+// teacher how much the challenge will be worth) and by the student's map (to actually award it).
+export const XP_BY_DIFFICULTY: Record<Difficulty, number> = {
+  BASIC: 100,
+  MEDIUM: 250,
+  ADVANCED: 500,
+};
+
+// Description the student sees on the map when the teacher leaves the field empty — the
+// editor shows it as a placeholder so they know what will come out if they do not write their own.
+export function defaultDescription(type: NodeType): string {
+  switch (type) {
+    case 'theory':
+      return 'Revisá el material antes de encarar el desafío de la unidad.';
+    case 'theoretical-challenge':
+      return 'Respondé las preguntas para demostrar que entendiste los conceptos de la unidad.';
+    case 'practical-challenge':
+      return 'Resolvé el ejercicio aplicando lo aprendido en la unidad.';
+    case 'boss':
+      return 'Superá el desafío final de la unidad.';
+    default:
+      return 'Contenido de la unidad.';
+  }
+}
+
+export interface Activity {
+  id: string;
+  name: string;
+  type: NodeType;
+  isMandatory: boolean;
+  allowedRetries: number; // 0-3 (RF-DES-07)
+  challengeId?: string;
+  description?: string;
+  // Evaluated and awards XP (every type except 'milestone' and 'theory').
+  difficulty?: Difficulty;
+  // Only for type 'theory': external link to the material (PDF/video/PPT) and its type, to
+  // know how to embed it in the student's map (see resource-embed.util.ts).
+  resourceUrl?: string;
+  resourceType?: ResourceTheoryType;
+  // Position of the node in the teacher's graphic editor (05-design-system.md §5/§6). The
+  // adapter assigns it a non-overlapping default on creation; the teacher relocates it by dragging.
+  positionX: number;
+  positionY: number;
+  // How the node combines its prerequisites (HU-13): 'AND' needs all of them, 'OR' any one.
+  // Optional so nodes saved before this field keep working: read it through
+  // `prerequisiteModeOf()`, which treats absent as 'AND' (backend default).
+  prerequisiteMode?: PrerequisiteMode;
+  // Life-recovery challenge (mirror of the backend's `lifeRecovery`). Absent means false.
+  lifeRecovery?: boolean;
+  // Visible but not startable when false (backend T-01.4). Absent means available.
+  available?: boolean;
+}
+
+/** Mirror of the backend's PrerequisiteMode: all prerequisites (AND) or any one of them (OR). */
+export type PrerequisiteMode = 'AND' | 'OR';
+
+/** Mode a node applies to its prerequisites; nodes saved without one use 'AND' (backend default). */
+export function prerequisiteModeOf(node: Pick<Activity, 'prerequisiteMode'>): PrerequisiteMode {
+  return node.prerequisiteMode ?? 'AND';
+}
+
+/** Effective unlock rules of a node after saving — mirror of the backend's RulesResponse. */
+export interface NodeRules {
+  nodeId: string;
+  mode: PrerequisiteMode;
+  prerequisiteNodeIds: string[];
+}
+
+/** A course-cohort that has a roadmap, as listed for the teacher and the student. */
+export interface CourseSummary {
+  courseCohortId: string;
+  name: string;
+}
+
+/** A course with the size of its roadmap, for the teacher home and the student's "my courses". */
+export interface CourseOverview extends CourseSummary {
+  sections: number;
+  nodes: number;
+  /** Biome of the first section, for the course cover; absent when it has no sections. */
+  firstBiome?: Biome;
+}
+
+/** Creation/edition of an activity from the teacher's editor (Phase 2). */
+export interface NewActivity {
+  name: string;
+  type: NodeType;
+  isMandatory: boolean;
+  allowedRetries: number;
+  description?: string;
+  difficulty?: Difficulty;
+  resourceUrl?: string;
+  resourceType?: ResourceTheoryType;
+  // Required by the backend for challenge types (theoretical/practical); it validates it
+  // against the Motor catalog, degrading gracefully if Motor is unreachable.
+  challengeId?: string;
+}
+
+export interface Section {
+  id: string;
+  name: string;
+  xpThreshold: number;
+  order: number;
+  activities: Activity[];
+  // Visual setting (2D map and 3D world). Optional: sections created before this
+  // field fall back to the theme by a name/order heuristic (see section-map.ts).
+  biome?: Biome;
+}
+
+export interface Roadmap {
+  courseCohortId: string;
+  name: string;
+  sections: Section[];
+  // Prerequisites between nodes (connection graph, RF-CUR graphic editor). Kept
+  // as a DAG: the adapter rejects self-loops, cycles and duplicates — mirrors POST /conexiones.
+  connections: Connection[];
+  /** Flag indicating whether the cohort is archived (read-only for roadmap and ranking). */
+  archived?: boolean;
+}
+
+export interface NewSection {
+  name: string;
+  xpThreshold: number;
+  biome?: Biome;
+}
+
+/** Prerequisite: `nodeDestinationId` cannot be entered without completing `nodeOriginId`. */
+export interface Connection {
+  id: string;
+  nodeOriginId: string;
+  nodeDestinationId: string;
+}
+
+export interface NodeProgress {
+  nodeId: string;
+  status: NodeStatus;
+}
+
+export interface Progress {
+  studentId: string;
+  courseCohortId: string;
+  xpTotal: number;
+  currentLives: number; // PAR-12: max 3
+  nodes: NodeProgress[];
+  /** Append-only movements of the mock to mark theory content as read. */
+  readingsContent?: ReadingContent[];
+}
+
+export interface ReadingContent {
+  nodeId: string;
+  registeredIn: string;
+}
+
+/** Detail of a content node the student can see: its unit is unlocked (HU-05 CA1). */
+export interface UnlockedNodeDetail {
+  id: string;
+  status: 'unlocked';
+  title: string;
+  type: NodeType;
+  isMandatory: boolean;
+  /** Whether the student already marked it as read; absent readings are 'pending' (CA3). */
+  readByMe: boolean;
+}
+
+/** A locked unit only reveals that the node exists — never its title or material (HU-05 CA2). */
+export interface LockedNodeDetail {
+  id: string;
+  status: 'locked';
+}
+
+/** Mirror of `GET /courses/{courseId}/nodes/{nodeId}` (HU-05), discriminated by `status`. */
+export type NodeDetail = UnlockedNodeDetail | LockedNodeDetail;
+
+// In production the BFF consolidates this from Identity — here it comes from the seed (stub).
+export interface Student {
+  id: string;
+  name: string;
+  lastName: string;
+  fileNumber: string;
+}

@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import type { Activity, NodeType, Section } from '../../data-access/roadmap/roadmap.models';
+import { worldBiomeOf, worldSectionOf } from './from-nodes';
+import { genSectionWorld } from './world-gen';
+
+function node(id: string, type: NodeType, extra: Partial<Activity> = {}): Activity {
+  return {
+    id,
+    name: `Nodo ${id}`,
+    type,
+    isMandatory: true,
+    allowedRetries: 1,
+    positionX: 0,
+    positionY: 0,
+    ...extra,
+  };
+}
+
+function section(activities: Activity[]): Section {
+  return { id: 'u1', name: 'Funciones', xpThreshold: 0, order: 2, activities, biome: 'Snow' };
+}
+
+describe('worldSectionOf (nodes → towers and chests)', () => {
+  it('makes every challenge a tower with the contents before it as chests', () => {
+    const world = worldSectionOf(
+      section([
+        node('a', 'theory'),
+        node('b', 'theory'),
+        node('d1', 'theoretical-challenge'),
+        node('c', 'theory'),
+        node('ex', 'boss'),
+      ]),
+    );
+
+    expect(world.modules.map(m => m.id)).toEqual(['d1', 'ex']);
+    expect(world.modules[0].attachments.map(x => x.id)).toEqual(['a', 'b']);
+    expect(world.modules[1].attachments.map(x => x.id)).toEqual(['c']);
+  });
+
+  it('keeps the section data the world uses', () => {
+    const world = worldSectionOf(section([node('d1', 'practical-challenge')]));
+
+    expect(world).toMatchObject({ id: 'u1', title: 'Funciones', order: 2, biome: 'snow' });
+    expect(world.modules[0].title).toBe('Nodo d1');
+  });
+
+  it('gives the contents after the last challenge to the last tower', () => {
+    const world = worldSectionOf(section([node('d1', 'practical-challenge'), node('a', 'theory')]));
+
+    expect(world.modules).toHaveLength(1);
+    expect(world.modules[0].attachments.map(x => x.id)).toEqual(['a']);
+  });
+
+  it('puts a section without challenges in one "Contenido de la unidad" tower', () => {
+    const world = worldSectionOf(section([node('a', 'theory'), node('b', 'milestone')]));
+
+    expect(world.modules).toHaveLength(1);
+    expect(world.modules[0]).toMatchObject({ id: 'u1-contenido', title: 'Contenido de la unidad' });
+    expect(world.modules[0].attachments.map(x => x.id)).toEqual(['a', 'b']);
+  });
+
+  it('leaves an empty section without towers', () => {
+    expect(worldSectionOf(section([])).modules).toEqual([]);
+  });
+
+  it('turns the content link into the chest type', () => {
+    const world = worldSectionOf(
+      section([
+        node('v', 'theory', { resourceUrl: 'https://youtu.be/x', resourceType: 'video' }),
+        node('p', 'theory', { resourceUrl: 'https://drive/x', resourceType: 'pdf' }),
+        node('l', 'theory', { resourceUrl: 'https://x' }),
+        node('d', 'theory'),
+        node('t', 'theoretical-challenge'),
+      ]),
+    );
+
+    expect(world.modules[0].attachments.map(x => [x.id, x.type, x.url])).toEqual([
+      ['v', 'video', 'https://youtu.be/x'],
+      ['p', 'document', 'https://drive/x'],
+      ['l', 'link', 'https://x'],
+      ['d', 'document', undefined],
+    ]);
+  });
+
+  it('is accepted by the world generator as is', () => {
+    const world = worldSectionOf(
+      section([node('a', 'theory'), node('d1', 'theoretical-challenge')]),
+    );
+
+    const layout = genSectionWorld(world, 'curso-1');
+
+    expect(layout.modules.map(m => m.moduleId)).toContain('d1');
+    expect(layout.attachments.map(x => x.attachmentId)).toContain('a');
+  });
+});
+
+describe('worldBiomeOf', () => {
+  it('maps the roadmap biomes to the world palette', () => {
+    expect(worldBiomeOf('Desert')).toBe('desert');
+    expect(worldBiomeOf('Snow')).toBe('snow');
+    expect(worldBiomeOf('Nether')).toBe('lava');
+    expect(worldBiomeOf('Space')).toBe('meadow');
+    expect(worldBiomeOf(undefined)).toBe('meadow');
+  });
+});

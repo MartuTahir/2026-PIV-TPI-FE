@@ -1,0 +1,132 @@
+import { TestBed } from '@angular/core/testing';
+import { Observable, of, throwError } from 'rxjs';
+
+import { CohortContextFacade } from './cohort-context.facade';
+import { CourseCohortDetail } from './cohort-detail.models';
+import { CoursesService } from './courses.service';
+
+class CoursesServiceStub {
+  cohortByIdResponse: Observable<CourseCohortDetail> = of({} as CourseCohortDetail);
+  lastRequestedId = '';
+  callCount = 0;
+
+  getCohortById(id: string): Observable<CourseCohortDetail> {
+    this.lastRequestedId = id;
+    this.callCount++;
+    return this.cohortByIdResponse;
+  }
+}
+
+describe('CohortContextFacade', () => {
+  let facade: CohortContextFacade;
+  let coursesService: CoursesServiceStub;
+
+  const mockCohort: CourseCohortDetail = {
+    id: 'cohort-100',
+    courseBaseId: 'base-1',
+    courseBaseName: 'Programación IV',
+    status: 'ACTIVE',
+    startDate: '2026-03-01',
+    endDate: '2026-07-15',
+    invitationCode: 'INV-100',
+    professorRole: 'PROFESSOR',
+  };
+
+  beforeEach(() => {
+    coursesService = new CoursesServiceStub();
+
+    TestBed.configureTestingModule({
+      providers: [CohortContextFacade, { provide: CoursesService, useValue: coursesService }],
+    });
+
+    facade = TestBed.inject(CohortContextFacade);
+  });
+
+  it('initializes with default empty values', () => {
+    expect(facade.cohort()).toBeNull();
+    expect(facade.membership()).toBeNull();
+    expect(facade.isLoading()).toBe(false);
+    expect(facade.error()).toBeNull();
+    expect(facade.isLoaded()).toBe(false);
+  });
+
+  it('loads cohort details successfully', () => {
+    coursesService.cohortByIdResponse = of(mockCohort);
+
+    facade.loadCohort('cohort-100');
+
+    expect(coursesService.lastRequestedId).toBe('cohort-100');
+    expect(facade.cohort()).toEqual(mockCohort);
+    expect(facade.isLoaded()).toBe(true);
+    expect(facade.isLoading()).toBe(false);
+    expect(facade.error()).toBeNull();
+  });
+
+  it('does not re-request cohort if already loaded with same ID', () => {
+    facade.setCohort(mockCohort);
+
+    facade.loadCohort('cohort-100');
+
+    expect(coursesService.callCount).toBe(0);
+  });
+
+  it('forces reload when force is true', () => {
+    facade.setCohort(mockCohort);
+    coursesService.cohortByIdResponse = of(mockCohort);
+
+    facade.loadCohort('cohort-100', true);
+
+    expect(coursesService.callCount).toBe(1);
+    expect(coursesService.lastRequestedId).toBe('cohort-100');
+  });
+
+  it('handles error gracefully when getCohortById fails', () => {
+    coursesService.cohortByIdResponse = throwError(() => ({ message: 'Error de servidor' }));
+
+    facade.loadCohort('cohort-error');
+
+    expect(facade.cohort()).toBeNull();
+    expect(facade.error()).toBe('Error de servidor');
+    expect(facade.isLoading()).toBe(false);
+  });
+
+  it('evaluates canWrite and roleLabel based on membership', () => {
+    facade.setMembership({
+      courseCohortId: 'cohort-100',
+      role: 'GESTOR',
+      canRead: true,
+      canWrite: true,
+    });
+    expect(facade.canWrite()).toBe(true);
+    expect(facade.isReadOnly()).toBe(false);
+    expect(facade.roleLabel()).toBe('Gestor');
+
+    facade.setMembership({
+      courseCohortId: 'cohort-100',
+      role: 'PROFESSOR_READ_ONLY',
+      canRead: true,
+      canWrite: false,
+    });
+    expect(facade.canWrite()).toBe(false);
+    expect(facade.isReadOnly()).toBe(true);
+    expect(facade.roleLabel()).toBe('Profesor Solo Lectura');
+
+    facade.setMembership({
+      courseCohortId: 'cohort-100',
+      role: 'PROFESSOR',
+      canRead: true,
+      canWrite: true,
+    });
+    expect(facade.canWrite()).toBe(true);
+    expect(facade.roleLabel()).toBe('Profesor');
+  });
+
+  it('clears state correctly', () => {
+    facade.setCohort(mockCohort);
+    facade.clear();
+
+    expect(facade.cohort()).toBeNull();
+    expect(facade.membership()).toBeNull();
+    expect(facade.error()).toBeNull();
+  });
+});

@@ -1,0 +1,162 @@
+/**
+ * Closed set of catalog item types a course offer can represent.
+ * No additional values are planned by the backend contract.
+ */
+export type ItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE';
+
+/** Exam scope a Shield offer's charges apply to. */
+export type ApplicableChallenges = 'ALL' | 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY' | 'NO_EXAMS';
+
+/** Whether a Boost offer's multiplier is time-bound or attempt-bound. */
+export type BoostMode = 'TTL' | 'PER_EXAM';
+
+/** Whether a Boost offer's charge is spent regardless of outcome, or only on a passing attempt. */
+export type ConsumptionRule = 'ALWAYS_CONSUME' | 'CONSUME_ON_PASS_ONLY';
+
+/** Configuration shape for a SHIELD offer. */
+export interface ShieldConfiguration {
+  itemType: 'SHIELD';
+  /** Number of protections granted by one unit of this offer. */
+  charges: number;
+  applicableChallenges: ApplicableChallenges;
+}
+
+/** Configuration shape shared by BOOST_XP and BOOST_COINS offers. */
+export interface BoostConfiguration {
+  itemType: 'BOOST_XP' | 'BOOST_COINS';
+  /** Positive decimal factor applied while the boost is active. */
+  multiplier: number;
+  boostMode: BoostMode;
+  /** Only meaningful when boostMode is 'TTL'. */
+  durationMinutes?: number;
+  /** Only meaningful when boostMode is 'PER_EXAM'. */
+  attempts?: number;
+  consumptionRule?: ConsumptionRule;
+}
+
+/** Configuration shape for a LIFE offer. */
+export interface LifeConfiguration {
+  itemType: 'LIFE';
+  /** Number of extra lives granted by one unit of this offer. */
+  livesGranted: number;
+}
+
+/** Discriminated union of the per-itemType configuration shapes, keyed on `itemType`. */
+export type CatalogOfferConfiguration =
+  ShieldConfiguration | BoostConfiguration | LifeConfiguration;
+
+/** Payload to publish a new catalog offer. Mirrors the backend `CatalogOfferPublishDto`. */
+export interface CatalogOfferPublishRequest {
+  /** Id of the reusable item template this offer is based on. Max 50 chars. */
+  templateId: string;
+  itemType: ItemType;
+  /** Display name shown to students. Max 150 chars. */
+  customName: string;
+  /** Optional display description. Max 500 chars. */
+  customDescription?: string;
+  /** Positive integer price in coins. */
+  coinPrice: number;
+  /** Positive integer. Omitted means unlimited stock. */
+  totalStock?: number;
+  /**
+   * Days the credited item stays valid after accreditation. Omit for no
+   * expiry. Rejected by the backend for `itemType: 'LIFE'` (US-785).
+   */
+  itemValidityDays?: number;
+  configuration: CatalogOfferConfiguration;
+}
+
+/**
+ * Payload to update an existing catalog offer. Mirrors the backend `CatalogOfferUpdateDto`.
+ * `templateId`, `itemType`, and `configuration` are structurally absent: the backend treats
+ * them as immutable once an offer is published.
+ */
+export interface CatalogOfferUpdateRequest {
+  customName?: string;
+  customDescription?: string;
+  coinPrice?: number;
+  /** Mutually exclusive with `unlimitedStock`. */
+  totalStock?: number;
+  /** Mutually exclusive with `totalStock`. */
+  unlimitedStock?: boolean;
+  active?: boolean;
+}
+
+/**
+ * Full catalog offer shape, as returned by the backend for a professor's course catalog.
+ * Used to pre-fill the edit form with mock data.
+ */
+export interface CourseCatalogManageOffer {
+  id: number;
+  courseId: string;
+  templateId: string;
+  itemType: ItemType;
+  customName: string;
+  customDescription?: string;
+  coinPrice: number;
+  totalStock?: number;
+  /** Informational, read-only: the floor a stock reduction cannot go below. */
+  unitsSold: number;
+  /** Undefined means unlimited stock. */
+  availableStock?: number;
+  active: boolean;
+  itemValidityDays?: number;
+  configuration: CatalogOfferConfiguration;
+  /** Backend-computed, human-readable summary of the mechanical effect. */
+  effectSummary?: string;
+}
+
+/**
+ * Typical configuration a base template starts from, exactly as the backend
+ * sends it. Unlike {@link CatalogOfferConfiguration} it carries no `itemType`
+ * discriminator and uses `null` for every field that does not apply to the
+ * template item type, mirroring the backend `OfferConfigurationDto`.
+ */
+export interface BaseTemplateDefaultConfiguration {
+  charges?: number | null;
+  applicableChallenges?: ApplicableChallenges | null;
+  multiplier?: number | null;
+  boostMode?: BoostMode | null;
+  durationMinutes?: number | null;
+  attempts?: number | null;
+  consumptionRule?: ConsumptionRule | null;
+  livesGranted?: number | null;
+  /** Backend-computed summary; not filled for templates. */
+  effectSummary?: string | null;
+}
+
+/** Condition under which a template parameter applies (US-945). */
+export interface TemplateParameterCondition {
+  parameter: string;
+  value: string;
+}
+
+/** One configurable parameter of a base template and the values it accepts. */
+export interface TemplateParameter {
+  /** Key used when publishing: `coinPrice` at the request root, the rest inside `configuration`. */
+  name: string;
+  label: string;
+  type: 'INTEGER' | 'DECIMAL' | 'ENUM';
+  required: boolean;
+  /** Lowest accepted value for numeric parameters. */
+  minValue?: number;
+  /** Accepted values for enum parameters. */
+  allowedValues?: string[];
+  /** Condition under which this parameter applies; absent means it always applies. */
+  appliesWhen?: TemplateParameterCondition;
+}
+
+/**
+ * Platform-wide base template a professor curates an offer from (US-945).
+ * Backed by `GET /api/market/templates`.
+ */
+export interface BaseTemplate {
+  templateId: string;
+  itemType: ItemType;
+  name: string;
+  description?: string;
+  icon?: string;
+  defaultCoinPrice: number;
+  parameters: TemplateParameter[];
+  defaultConfiguration: BaseTemplateDefaultConfiguration;
+}
