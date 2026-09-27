@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output, signal } f
 
 import { GenericBadge, GenericButton, GenericIcon } from '@2026-p4-fe/ui';
 
-import { CohortStatus, CourseCohortItem } from '../../data-access/course-cohort.models';
+import { CohortRole, CohortStatus, CourseCohortItem } from '../../data-access/course-cohort.models';
 
 interface StatusConfig {
   label: string;
@@ -315,18 +315,18 @@ export class CohortCardComponent {
 
   readonly isWriteRole = computed<boolean>(() => {
     const role = this.cohort().professorRole;
-    return role === 'GESTOR' || role === 'PROFESOR';
+    return role === CohortRole.Manager || role === CohortRole.Professor;
   });
 
   readonly canMutate = this.isWriteRole;
 
   readonly roleLabel = computed<string>(() => {
     switch (this.cohort().professorRole) {
-      case 'GESTOR':
+      case CohortRole.Manager:
         return 'Gestor';
-      case 'PROFESOR':
+      case CohortRole.Professor:
         return 'Profesor con Escritura';
-      case 'PROFESOR_LECTURA':
+      case CohortRole.ReadOnlyProfessor:
       default:
         return 'Profesor Solo Lectura';
     }

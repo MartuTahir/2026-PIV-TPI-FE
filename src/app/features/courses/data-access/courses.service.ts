@@ -10,7 +10,7 @@ import {
   InstitutionResponse,
 } from './course-base.models';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
-import { CohortStatus, CourseCohortPageResponse } from './course-cohort.models';
+import { CohortStatus, CourseCohortPageResponse, MembershipRole } from './course-cohort.models';
 import {
   COHORT_ROSTER_ENDPOINT,
   COHORT_ROSTER_EXPORT_ENDPOINT,
@@ -154,12 +154,16 @@ export class CoursesService {
         catchError(() => {
           return this.getCohortById(id).pipe(
             map(cohort => {
-              const role = cohort.professorRole ?? 'PROFESOR';
-              const isReadOnly = role === 'PROFESOR_LECTURA';
-              const isGestor = role === 'GESTOR';
+              const role = cohort.professorRole ?? MembershipRole.Professor;
+              const isReadOnly = role === MembershipRole.ReadOnlyProfessor;
+              const isManager = role === MembershipRole.Manager;
               return {
                 courseCohortId: id,
-                role: isGestor ? 'GESTOR' : isReadOnly ? 'PROFESOR_LECTURA' : 'PROFESOR',
+                role: isManager
+                  ? MembershipRole.Manager
+                  : isReadOnly
+                    ? MembershipRole.ReadOnlyProfessor
+                    : MembershipRole.Professor,
                 canRead: true,
                 canWrite: !isReadOnly,
               } satisfies CohortMembershipResponse;

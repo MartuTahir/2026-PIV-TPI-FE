@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { catchError, finalize, of, tap } from 'rxjs';
 
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
+import { CohortRole, MembershipRole } from './course-cohort.models';
 import { CoursesService } from './courses.service';
 
 /**
@@ -39,7 +40,7 @@ export class CohortContextFacade {
     const cohortItem = this.cohort();
     if (cohortItem?.professorRole) {
       const role = cohortItem.professorRole;
-      return role === 'GESTOR' || role === 'PROFESOR';
+      return role === CohortRole.Manager || role === CohortRole.Professor;
     }
     return true;
   });
@@ -50,19 +51,19 @@ export class CohortContextFacade {
   /** Descriptive role label for UI badges and screen readers. */
   readonly roleLabel = computed<string>(() => {
     const memRole = this.membership()?.role;
-    if (memRole === 'GESTOR') {
+    if (memRole === MembershipRole.Manager) {
       return 'Gestor';
     }
-    if (memRole === 'PROFESOR_LECTURA' || (!this.canWrite() && memRole)) {
+    if (memRole === MembershipRole.ReadOnlyProfessor || (!this.canWrite() && memRole)) {
       return 'Profesor Solo Lectura';
     }
-    if (memRole === 'PROFESOR') {
+    if (memRole === MembershipRole.Professor) {
       return 'Profesor';
     }
 
     const legacyRole = this.cohort()?.professorRole;
-    if (legacyRole === 'GESTOR') return 'Gestor';
-    if (legacyRole === 'PROFESOR_LECTURA') return 'Profesor Solo Lectura';
+    if (legacyRole === CohortRole.Manager) return 'Gestor';
+    if (legacyRole === CohortRole.ReadOnlyProfessor) return 'Profesor Solo Lectura';
     return 'Profesor';
   });
 

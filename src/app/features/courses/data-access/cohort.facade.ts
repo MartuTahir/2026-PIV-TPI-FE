@@ -4,6 +4,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { PaginatedResponse } from '../../../core/models';
 import {
   CohortProfessorRole,
+  CohortRole,
   CohortStatus,
   CourseCohortItem,
   toCourseCohortPaginatedResponse,
@@ -89,7 +90,7 @@ export class CohortFacade {
   });
 
   /**
-   * Whether the authenticated professor has 'GESTOR' privileges.
+   * Whether the authenticated professor has manager privileges.
    * Evaluated strictly via authenticated user identity/role claims,
    * avoiding fragile dependencies on current-page paginated cohort lists.
    */
@@ -104,8 +105,8 @@ export class CohortFacade {
 
   /**
    * Whether the authenticated professor is allowed to manage the CSV roster
-   * import. Business rule: the operation is restricted to a 'PROFESOR' with
-   * mutation access on at least one associated cohort, or to a 'GESTOR'.
+   * import. Business rule: the operation is restricted to a professor with
+   * mutation access on at least one associated cohort, or to a manager.
    */
   readonly canManageRoster = computed<boolean>(() => {
     if (this.isGestor()) {
@@ -158,12 +159,13 @@ export class CohortFacade {
 
   /**
    * Evaluates if a role or cohort item permits mutation actions (managing, editing).
-   * 'PROFESOR' and 'GESTOR' are granted mutation permissions; 'PROFESOR_LECTURA' is strictly query-only.
+   * Professors and managers are granted mutation permissions; the read-only
+   * professor role is strictly query-only.
    */
   canMutate(roleOrCohort: CohortProfessorRole | CourseCohortItem): boolean {
     const role: CohortProfessorRole =
       typeof roleOrCohort === 'string' ? roleOrCohort : roleOrCohort.professorRole;
-    return role === 'GESTOR' || role === 'PROFESOR';
+    return role === CohortRole.Manager || role === CohortRole.Professor;
   }
 
   /**

@@ -3,9 +3,14 @@ import { ActivatedRouteSnapshot, CanActivateFn, Router, UrlTree } from '@angular
 import { catchError, map, Observable, of } from 'rxjs';
 
 import { CohortContextFacade } from './cohort-context.facade';
+import { MembershipRole } from './course-cohort.models';
 import { CoursesService } from './courses.service';
 
-const ALLOWED_PROFESSOR_ROLES = new Set(['GESTOR', 'PROFESOR', 'PROFESOR_LECTURA']);
+const ALLOWED_PROFESSOR_ROLES: ReadonlySet<string> = new Set<string>([
+  MembershipRole.Manager,
+  MembershipRole.Professor,
+  MembershipRole.ReadOnlyProfessor,
+]);
 
 /**
  * Route guard that ensures only authenticated users with professor/gestor permissions
