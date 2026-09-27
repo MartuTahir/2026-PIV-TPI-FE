@@ -84,8 +84,8 @@ describe('app routes', () => {
   });
 
   describe('authenticated visitor', () => {
-    for (const url of ['/', '/login', '/register', '/does-not-exist']) {
-      it(`is sent to the dashboard from ${url} instead of looping`, async () => {
+    for (const url of ['/', '/does-not-exist', ...AUTH_SCREENS]) {
+      it(`is sent to the dashboard from ${url}`, async () => {
         expect(await navigateAs(true, url)).toBe('/dashboard');
       });
     }
