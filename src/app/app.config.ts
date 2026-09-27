@@ -19,6 +19,7 @@ import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from './core/interceptors/case-converter.interceptor';
 import { GlobalErrorHandler } from './core/error-handling/global-error-handler';
 import { AuthService } from './core/auth/auth.service';
+import { SkinService } from './core/services/skin.service';
 
 /**
  * Main application configuration.
@@ -40,6 +41,12 @@ export const appConfig: ApplicationConfig = {
     // (login, register, ...) — they'd be stuck without a data-theme attribute.
     provideAppInitializer(() => {
       inject(ThemeService);
+    }),
+    // Same reasoning, for the project's own sobrio/gamer skin toggle (see
+    // SkinService) — it isn't tied to any component, so nothing else would
+    // ever instantiate it on a public route.
+    provideAppInitializer(() => {
+      inject(SkinService);
     }),
   ],
 };
