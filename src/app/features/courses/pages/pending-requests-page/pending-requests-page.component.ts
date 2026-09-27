@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { finalize } from 'rxjs';
+import { catchError, finalize, of } from 'rxjs';
 
 import {
   GenericBadge,
@@ -24,6 +24,12 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
   const body: unknown = error.error;
   if (typeof body !== 'object' || body === null || !('message' in body)) return fallback;
   return typeof body.message === 'string' ? body.message : fallback;
+}
+
+/** Name and email resolved for a student, when the Users directory has them. */
+interface StudentDirectoryEntry {
+  name: string;
+  email?: string;
 }
 
 /**
@@ -86,18 +92,26 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
                   <div class="request-title-row">
                     <span class="student-id">
                       {{
-                        request.studentNumber
-                          ? 'Legajo ' + request.studentNumber
-                          : 'Sin legajo declarado'
+                        studentInfo(request)?.name ??
+                          (request.studentNumber
+                            ? 'Legajo ' + request.studentNumber
+                            : 'Sin legajo declarado')
                       }}
                     </span>
+                    @if (studentInfo(request) && request.studentNumber) {
+                      <span class="student-legajo">Legajo {{ request.studentNumber }}</span>
+                    }
                     <generic-badge tone="gold" appearance="outline" size="sm">
                       Pendiente
                     </generic-badge>
                   </div>
                   <span class="request-meta">
-                    Solicitado el {{ request.createdAt | date: 'short' }} · ID de alumno:
-                    {{ request.studentId }}
+                    Solicitado el {{ request.createdAt | date: 'short' }} ·
+                    @if (studentInfo(request); as info) {
+                      {{ info.email ?? 'sin email registrado' }}
+                    } @else {
+                      ID de alumno: {{ request.studentId }}
+                    }
                   </span>
                 </div>
 
@@ -196,6 +210,11 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
       font-weight: 600;
     }
 
+    .student-legajo {
+      font-size: 0.8rem;
+      color: var(--text-muted, #3a342c);
+    }
+
     .request-meta {
       font-size: 0.8rem;
       color: var(--text-muted, #3a342c);
@@ -230,6 +249,33 @@ export class PendingRequestsPageComponent {
   readonly isSubmittingDecision = signal(false);
   readonly decisionRequestError = signal('');
   readonly decisionSuccessMessage = signal('');
+
+  /**
+   * Lookup of student id -> name/email, resolved from the Users directory
+   * (same `GET /users` endpoint `getProfessors()` already uses through the
+   * real gateway). Best-effort: this microservice never persists names or
+   * emails itself, so a failed or empty lookup just falls back to the legajo
+   * already shown, it never blocks the pending-requests list.
+   */
+  private readonly studentDirectory = signal<Map<string, StudentDirectoryEntry>>(new Map());
+
+  constructor() {
+    this.service
+      .getProfessors()
+      .pipe(catchError(() => of([])))
+      .subscribe(users => {
+        const directory = new Map<string, StudentDirectoryEntry>();
+        for (const user of users) {
+          directory.set(user.id, { name: user.name, email: user.email });
+        }
+        this.studentDirectory.set(directory);
+      });
+  }
+
+  /** Resolves the display name/email for a request's student, when known. */
+  studentInfo(request: EnrollmentResponse): StudentDirectoryEntry | undefined {
+    return this.studentDirectory().get(request.studentId);
+  }
 
   reload(): void {
     this.resource.reload();
