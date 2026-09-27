@@ -12,7 +12,7 @@ class HttpGenericServiceStub {
   getEndpoint = '';
   getOptions: RequestOptions | undefined;
   postEndpoint = '';
-  postBody: string | undefined;
+  postBody: unknown;
   postOptions: RequestOptions | undefined;
   resourceEndpoint = '';
 
@@ -54,7 +54,7 @@ class HttpGenericServiceStub {
     return of({ id: 'institution-1', name: 'Universidad Tecnológica Nacional' } as T);
   }
 
-  post<T>(endpoint: string, body: string, options?: RequestOptions): Observable<T> {
+  post<T, B = unknown>(endpoint: string, body: B, options?: RequestOptions): Observable<T> {
     this.postEndpoint = endpoint;
     this.postBody = body;
     this.postOptions = options;
@@ -313,5 +313,41 @@ describe('CoursesService', () => {
     expect(result?.role).toBe('PROFESSOR_READ_ONLY');
     expect(result?.canRead).toBe(true);
     expect(result?.canWrite).toBe(false);
+  });
+
+  it('builds the enrollments query resource with the PENDING status filter', () => {
+    service.getCohortEnrollmentsResource(
+      () => 'cohort-1',
+      () => 'PENDING',
+      () => 0,
+      () => 20,
+    );
+
+    expect(httpService.resourceEndpoint).toBe(
+      '/course/course-cohorts/cohort-1/enrollments?page=0&size=20&status=PENDING',
+    );
+  });
+
+  it('skips the enrollments request when the cohort id is not available yet', () => {
+    service.getCohortEnrollmentsResource(
+      () => undefined,
+      () => 'PENDING',
+    );
+
+    expect(httpService.resourceEndpoint).toBe('');
+  });
+
+  it('posts the mandatory reason when approving an enrollment by exception', () => {
+    service.approveEnrollmentException('enroll-1', 'Documentación válida').subscribe();
+
+    expect(httpService.postEndpoint).toBe('/course/enrollments/enroll-1/approve-exception');
+    expect(httpService.postBody).toEqual({ reason: 'Documentación válida' });
+  });
+
+  it('posts the mandatory reason when rejecting an enrollment', () => {
+    service.rejectEnrollment('enroll-2', 'Fuera de padrón').subscribe();
+
+    expect(httpService.postEndpoint).toBe('/course/enrollments/enroll-2/reject');
+    expect(httpService.postBody).toEqual({ reason: 'Fuera de padrón' });
   });
 });
