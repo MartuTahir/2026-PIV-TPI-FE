@@ -47,10 +47,13 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and Push Docker Image
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           IMAGE_NAME=ghcr.io/${GITHUB_REPOSITORY,,}
           VERSION=${{ steps.extract_version.outputs.version }}
-          docker build -t $IMAGE_NAME:latest -t $IMAGE_NAME:$VERSION .
+          echo "//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}" > "$RUNNER_TEMP/.npmrc"
+          docker build --secret id=npmrc,src="$RUNNER_TEMP/.npmrc" -t $IMAGE_NAME:latest -t $IMAGE_NAME:$VERSION .
           docker push $IMAGE_NAME:latest
           docker push $IMAGE_NAME:$VERSION
 
