@@ -9,6 +9,12 @@ import {
   ChallengeAuthoringWriteError,
 } from '../../data-access/challenge-authoring.service';
 import { WriteHttpResponseError } from '../../data-access/write-http-error';
+import {
+  AUTHORING_DRAFT_VERSION,
+  readAuthoringDraft,
+  writeAuthoringDraft,
+} from '../../data-access/authoring-draft.store';
+import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
 
 describe('ChallengeContentPageComponent', () => {
@@ -26,7 +32,6 @@ describe('ChallengeContentPageComponent', () => {
     contentStatus: { ...resourceStub },
     select: vi.fn(),
     reload: vi.fn(),
-    updateStatement: vi.fn(),
     syncTemplate: vi.fn(),
   };
 
@@ -42,6 +47,7 @@ describe('ChallengeContentPageComponent', () => {
   };
 
   let fixture: ComponentFixture<ChallengeContentPageComponent>;
+  let storage: MemoryDraftStorage;
 
   const nativeText = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
@@ -64,12 +70,17 @@ describe('ChallengeContentPageComponent', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    storage = new MemoryDraftStorage();
     serviceStub.challenge = { ...resourceStub };
     serviceStub.templateFiles = { ...resourceStub };
     serviceStub.contentStatus = { ...resourceStub };
     TestBed.configureTestingModule({
       imports: [ChallengeContentPageComponent],
-      providers: [{ provide: ChallengeAuthoringService, useValue: serviceStub }, provideRouter([])],
+      providers: [
+        { provide: ChallengeAuthoringService, useValue: serviceStub },
+        { provide: DRAFT_STORAGE, useValue: storage },
+        provideRouter([]),
+      ],
     });
     fixture = TestBed.createComponent(ChallengeContentPageComponent);
   });
@@ -81,11 +92,10 @@ describe('ChallengeContentPageComponent', () => {
     expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
   });
 
-  it('seeds the statement form and the working copy from the loaded content', () => {
+  it('seeds the working copy from the loaded content', () => {
     seedReady([{ path: 'template/starter/Main.java', content: 'class Main {}' }]);
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.statementForm.getRawValue().statement).toBe('Consigna');
     expect(fixture.componentInstance.draft()).toEqual([
       { path: 'template/starter/Main.java', content: 'class Main {}' },
     ]);
@@ -154,18 +164,6 @@ describe('ChallengeContentPageComponent', () => {
     );
   });
 
-  it('saves the statement through the service', () => {
-    seedReady([]);
-    serviceStub.updateStatement.mockReturnValue(of({ id: 'challenge-1' }));
-    fixture.detectChanges();
-
-    fixture.componentInstance.statementForm.setValue({ statement: 'Nueva consigna' });
-    fixture.componentInstance.saveStatement();
-
-    expect(serviceStub.updateStatement).toHaveBeenCalledWith('Nueva consigna');
-    expect(fixture.componentInstance.statementSaved()).toBe(true);
-  });
-
   it('shows the incomplete-content message when a save is rejected with a 400', () => {
     seedReady([{ path: 'template/starter/Main.java', content: 'x' }]);
     serviceStub.syncTemplate.mockReturnValue(
@@ -218,6 +216,85 @@ describe('ChallengeContentPageComponent', () => {
       'el servidor respondió sin el contenido esperado',
     );
     expect(fixture.componentInstance.contentError()).not.toContain('Revisá tu conexión');
+  });
+
+  it('applies an editor save to the local working copy', () => {
+    seedReady([{ path: 'template/starter/Main.java', content: 'class Main {}' }]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.onFileContent('template/starter/Main.java', 'class Main { int x; }');
+
+    expect(fixture.componentInstance.draft()).toEqual([
+      { path: 'template/starter/Main.java', content: 'class Main { int x; }' },
+    ]);
+  });
+
+  it('flags the files whose content differs from the saved template', () => {
+    seedReady([{ path: 'template/starter/Main.java', content: 'class Main {}' }]);
+    fixture.detectChanges();
+    fixture.componentInstance.onFileContent('template/starter/Main.java', 'class Main { int x; }');
+    fixture.componentInstance.addForm.setValue({
+      kind: 'test-public',
+      name: 'suma',
+      content: '{}',
+    });
+    fixture.componentInstance.addFile();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.modifiedPaths()).toEqual([
+      'template/starter/Main.java',
+      'template/tests/public/suma.json',
+    ]);
+  });
+
+  it('keeps a local draft while the working copy differs from the server', () => {
+    seedReady([{ path: 'template/starter/Main.java', content: 'class Main {}' }]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.addForm.setValue({
+      kind: 'test-public',
+      name: 'suma',
+      content: '{}',
+    });
+    fixture.componentInstance.addFile();
+    fixture.detectChanges();
+
+    const stored = readAuthoringDraft(storage, 'challenge-1');
+    expect(stored?.files).toEqual([
+      { path: 'template/starter/Main.java', content: 'class Main {}' },
+      { path: 'template/tests/public/suma.json', content: '{}' },
+    ]);
+  });
+
+  it('seeds the working copy from a stored local draft', () => {
+    writeAuthoringDraft(storage, {
+      version: AUTHORING_DRAFT_VERSION,
+      challengeId: 'challenge-1',
+      savedAt: '2026-01-01T00:00:00Z',
+      files: [{ path: 'template/starter/Main.java', content: 'class Local {}' }],
+      originalPaths: ['template/starter/Main.java'],
+    });
+    seedReady([{ path: 'template/starter/Main.java', content: 'class Server {}' }]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.draft()).toEqual([
+      { path: 'template/starter/Main.java', content: 'class Local {}' },
+    ]);
+  });
+
+  it('restores the working copy from the local draft on a fresh instance', () => {
+    seedReady([{ path: 'template/starter/Main.java', content: 'class Server {}' }]);
+    fixture.detectChanges();
+    fixture.componentInstance.onFileContent('template/starter/Main.java', 'class Local {}');
+    fixture.detectChanges();
+
+    const second = TestBed.createComponent(ChallengeContentPageComponent);
+    second.componentRef.setInput('challengeId', 'challenge-1');
+    second.detectChanges();
+
+    expect(second.componentInstance.draft()).toEqual([
+      { path: 'template/starter/Main.java', content: 'class Local {}' },
+    ]);
   });
 
   it('shows not-found when the challenge resource is in error', () => {

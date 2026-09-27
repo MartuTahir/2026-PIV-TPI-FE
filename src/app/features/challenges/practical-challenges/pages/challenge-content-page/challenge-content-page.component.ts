@@ -15,6 +15,12 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
 
 import { isWellFormedIdentifier } from '../../data-access/attempt-workspace.state';
 import {
+  AUTHORING_DRAFT_VERSION,
+  clearAuthoringDraft,
+  readAuthoringDraft,
+  writeAuthoringDraft,
+} from '../../data-access/authoring-draft.store';
+import {
   ChallengeAuthoringService,
   ChallengeAuthoringWriteError,
 } from '../../data-access/challenge-authoring.service';
@@ -23,6 +29,9 @@ import {
   describeWriteHttpError,
   describeWriteHttpResponseError,
 } from '../../data-access/write-http-error';
+import { DRAFT_STORAGE, diffFiles } from '../../data-access/workspace-draft.store';
+import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
+import { TemplateFileEditorComponent } from '../../ui/template-file-editor/template-file-editor.component';
 
 /**
  * Kind of template file the professor can add. It decides the repository
@@ -102,12 +111,12 @@ const buildFileContent = (kind: TemplateFileKind): string => {
 };
 
 /**
- * Container page for the professor authoring flow (G05): edit the statement and
- * the template content of a challenge. The statement is written once here and
- * the backend re-derives the `consigna.md` file on the template. The content
- * files (starter and test cases) are edited as a working copy: the professor
- * adds, edits or retires files and commits them together. Adding a file only
- * asks for its kind and name, so the professor never types the layout path.
+ * Container page for the professor authoring flow (G05): edit the template
+ * content of a challenge. The content files (starter and test cases) are edited
+ * as a working copy: the professor adds or retires files, and saves an edited
+ * file with Guardar cambios, which only updates the local draft. The backend
+ * receives everything at once through Guardar contenido. Adding a file only asks
+ * for its kind and name, so the professor never types the layout path.
  */
 @Component({
   selector: 'app-challenge-content-page',
@@ -118,6 +127,8 @@ const buildFileContent = (kind: TemplateFileKind): string => {
     GenericCallout,
     GenericEmptyState,
     GenericSpinner,
+    MonacoEditorComponent,
+    TemplateFileEditorComponent,
   ],
   template: `
     <section class="content">
@@ -151,29 +162,6 @@ const buildFileContent = (kind: TemplateFileKind): string => {
         }
 
         <section class="card">
-          <h2>Consigna</h2>
-          @if (statementError(); as message) {
-            <generic-callout tone="red" title="No se pudo guardar la consigna">
-              <p>{{ message }}</p>
-            </generic-callout>
-          }
-          @if (statementSaved()) {
-            <generic-callout tone="green" title="Consigna guardada" />
-          }
-          <form [formGroup]="statementForm" (ngSubmit)="saveStatement()">
-            <textarea rows="6" formControlName="statement"></textarea>
-            <generic-button
-              variant="gold"
-              size="sm"
-              type="submit"
-              [disabled]="statementForm.invalid || savingStatement()"
-            >
-              {{ savingStatement() ? 'Guardando...' : 'Guardar consigna' }}
-            </generic-button>
-          </form>
-        </section>
-
-        <section class="card">
           <h2>Contenido del template</h2>
           @if (contentError(); as message) {
             <generic-callout tone="red" title="No se pudo guardar el contenido">
@@ -190,23 +178,13 @@ const buildFileContent = (kind: TemplateFileKind): string => {
               description="Agregá el starter y al menos un caso de prueba."
             />
           } @else {
-            <ul class="files">
-              @for (file of draft(); track file.path) {
-                <li class="files__item">
-                  <div class="files__head">
-                    <span class="files__path">{{ file.path }}</span>
-                    <generic-button variant="ghost" size="sm" (click)="removeFile(file.path)">
-                      Retirar
-                    </generic-button>
-                  </div>
-                  <textarea
-                    rows="5"
-                    [value]="file.content"
-                    (input)="onFileContent(file.path, $event)"
-                  ></textarea>
-                </li>
-              }
-            </ul>
+            <app-template-file-editor
+              [files]="draft()"
+              [selectedPath]="selectedFilePath()"
+              [modifiedPaths]="modifiedPaths()"
+              (contentChange)="onFileContent($event.path, $event.content)"
+              (removeFile)="removeFile($event)"
+            />
           }
 
           <form [formGroup]="addForm" (ngSubmit)="addFile()" class="add">
@@ -230,27 +208,36 @@ const buildFileContent = (kind: TemplateFileKind): string => {
                 — los tests van en formato JSON.
               }
             </p>
-            <textarea
-              rows="5"
-              [placeholder]="isTestSelected() ? 'JSON del caso' : 'Código del starter'"
-              formControlName="content"
-            ></textarea>
+            @defer {
+              <app-monaco-editor
+                class="files__editor"
+                [value]="addContent()"
+                (valueChange)="onAddContentChange($event)"
+                [language]="addLanguage()"
+              />
+            } @placeholder {
+              <div class="files__editor-loading">Preparando el editor…</div>
+            }
             @if (addError(); as message) {
               <p class="add__error">{{ message }}</p>
             }
-            <generic-button variant="ghost" size="sm" type="submit" [disabled]="addForm.invalid">
-              Agregar
-            </generic-button>
+            <div class="add__actions">
+              <generic-button variant="gold" size="sm" type="submit" [disabled]="addForm.invalid">
+                Agregar
+              </generic-button>
+            </div>
           </form>
 
-          <generic-button
-            variant="gold"
-            size="sm"
-            [disabled]="savingContent()"
-            (click)="saveContent()"
-          >
-            {{ savingContent() ? 'Guardando...' : 'Guardar contenido' }}
-          </generic-button>
+          <div class="content__save">
+            <generic-button
+              variant="gold"
+              size="lg"
+              [disabled]="savingContent()"
+              (click)="saveContent()"
+            >
+              {{ savingContent() ? 'Guardando...' : 'Guardar contenido' }}
+            </generic-button>
+          </div>
         </section>
       } @else {
         <generic-empty-state
@@ -322,28 +309,22 @@ const buildFileContent = (kind: TemplateFileKind): string => {
         font: inherit;
       }
 
-      .files {
+      .files__editor {
+        display: block;
+        height: 12rem;
+        border: 1px solid var(--tpi-border, #e5e7eb);
+        border-radius: 0.375rem;
+        overflow: hidden;
+      }
+
+      .files__editor-loading {
         display: grid;
-        gap: 0.75rem;
-        padding: 0;
-        list-style: none;
-      }
-
-      .files__item {
-        display: grid;
-        gap: 0.5rem;
-      }
-
-      .files__head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-      }
-
-      .files__path {
-        font-family: monospace;
-        font-size: 0.8125rem;
+        place-items: center;
+        height: 12rem;
+        border: 1px dashed var(--tpi-border, #e5e7eb);
+        border-radius: 0.375rem;
+        color: var(--tpi-text-secondary, #6b7280);
+        font-size: 0.875rem;
       }
 
       .add {
@@ -378,6 +359,18 @@ const buildFileContent = (kind: TemplateFileKind): string => {
         color: var(--tpi-danger, #b91c1c);
         font-size: 0.8125rem;
       }
+
+      .add__actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.5rem;
+        width: 100%;
+      }
+
+      .content__save {
+        display: flex;
+        justify-content: center;
+      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -389,6 +382,8 @@ export class ChallengeContentPageComponent {
   readonly service = inject(ChallengeAuthoringService);
 
   private readonly fb = inject(NonNullableFormBuilder);
+
+  private readonly storage = inject(DRAFT_STORAGE);
 
   /**
    * Challenge identifier carried by the route parameter.
@@ -437,13 +432,6 @@ export class ChallengeContentPageComponent {
   readonly originalPaths = signal<ReadonlySet<string>>(new Set());
 
   /**
-   * Statement edit form.
-   */
-  readonly statementForm = this.fb.group({
-    statement: ['', [Validators.required]],
-  });
-
-  /**
    * Form used to add a new file: its kind, its name and its content, so it is
    * created in a single step. The professor never types the layout path.
    */
@@ -469,6 +457,17 @@ export class ChallengeContentPageComponent {
   });
 
   /**
+   * Live content of the add form, exposed to the embedded editor.
+   */
+  readonly addContent = computed(() => this.addValue().content ?? '');
+
+  /**
+   * Monaco language of the content being added: JSON for a test case, Java for
+   * the starter.
+   */
+  readonly addLanguage = computed(() => (this.isTestSelected() ? 'json' : 'java'));
+
+  /**
    * Preview of the repository path the add form would create.
    */
   readonly addPreview = computed(() => {
@@ -483,19 +482,35 @@ export class ChallengeContentPageComponent {
   readonly addError = signal<string | undefined>(undefined);
 
   /**
-   * Whether a statement save is in flight.
+   * Path of the file the explorer must reveal, set to the file that was just
+   * added so it opens in the editor without an extra click.
    */
-  readonly savingStatement = signal(false);
+  readonly selectedFilePath = signal<string | undefined>(undefined);
 
   /**
-   * Message of the last statement save failure, or undefined once it succeeds.
+   * Paths of the working copy whose content differs from the saved template
+   * (including files added in this session), flagged in the explorer.
    */
-  readonly statementError = signal<string | undefined>(undefined);
+  readonly modifiedPaths = computed(() => {
+    if (!this.filesResource.hasValue()) {
+      return [];
+    }
+    return diffFiles(this.filesResource.value() ?? [], this.draft())
+      .filter(diff => diff.kind !== 'removed')
+      .map(diff => diff.path);
+  });
 
   /**
-   * Whether the last statement save succeeded.
+   * Whether the working copy differs from the template the backend returned,
+   * i.e. there are local changes not yet saved. Drives the local-draft
+   * persistence and the discard affordance.
    */
-  readonly statementSaved = signal(false);
+  readonly hasLocalChanges = computed(() => {
+    if (!this.filesResource.hasValue()) {
+      return false;
+    }
+    return diffFiles(this.filesResource.value() ?? [], this.draft()).length > 0;
+  });
 
   /**
    * Whether a content save is in flight.
@@ -513,9 +528,10 @@ export class ChallengeContentPageComponent {
   readonly contentSaved = signal(false);
 
   /**
-   * Challenge id already seeded into the form, so a refresh never clobbers edits.
+   * Challenge id whose working copy was already seeded. Gates the local-draft
+   * persistence so it never clears a stored draft before the copy is loaded.
    */
-  private seededChallengeId: string | undefined;
+  private seededWorkingCopyId: string | undefined;
 
   constructor() {
     // Selects the challenge once the route parameter is available.
@@ -526,26 +542,23 @@ export class ChallengeContentPageComponent {
       }
     });
 
-    // Seeds the statement form once, per challenge.
+    // Seeds the working copy once, per challenge, from the loaded template. A
+    // local draft from a previous visit wins, so unsaved edits survive a reload.
     effect(() => {
       const id = this.challengeId();
-      const detail = this.challengeDetail();
-      if (!isWellFormedIdentifier(id) || !detail || this.seededChallengeId === id) {
+      if (
+        !isWellFormedIdentifier(id) ||
+        !this.challengeDetail() ||
+        !this.filesResource.hasValue() ||
+        this.seededWorkingCopyId === id
+      ) {
         return;
       }
-      this.seededChallengeId = id;
-      this.statementForm.setValue({ statement: detail.statement });
-    });
-
-    // Seeds the working copy once, per challenge, from the loaded files.
-    effect(() => {
-      const id = this.challengeId();
-      if (!this.filesResource.hasValue() || this.seededChallengeId !== id) {
-        return;
-      }
-      const files = this.filesResource.value() ?? [];
-      this.draft.set([...files]);
-      this.originalPaths.set(new Set(files.map(file => file.path)));
+      this.seededWorkingCopyId = id;
+      const serverFiles = this.filesResource.value() ?? [];
+      const local = readAuthoringDraft(this.storage, id);
+      this.draft.set([...(local?.files ?? serverFiles)]);
+      this.originalPaths.set(new Set(local?.originalPaths ?? serverFiles.map(file => file.path)));
     });
   }
 
@@ -572,8 +585,34 @@ export class ChallengeContentPageComponent {
     }
     this.addError.set(undefined);
     this.draft.update(files => [...files, { path, content }]);
+    this.persistDraft();
+    this.selectedFilePath.set(path);
     this.addForm.controls.name.reset('');
     this.addForm.controls.content.setValue(buildFileContent(kind));
+  }
+
+  /**
+   * Writes or drops the local draft so it mirrors the current working copy:
+   * stored while it differs from the loaded template, removed once it matches
+   * again. It is called from every mutation, so persistence never depends on a
+   * background effect.
+   */
+  private persistDraft(): void {
+    const id = this.challengeId();
+    if (!isWellFormedIdentifier(id) || this.seededWorkingCopyId !== id) {
+      return;
+    }
+    if (!this.hasLocalChanges()) {
+      clearAuthoringDraft(this.storage, id);
+      return;
+    }
+    writeAuthoringDraft(this.storage, {
+      version: AUTHORING_DRAFT_VERSION,
+      challengeId: id,
+      savedAt: new Date().toISOString(),
+      files: this.draft(),
+      originalPaths: [...this.originalPaths()],
+    });
   }
 
   /**
@@ -583,43 +622,29 @@ export class ChallengeContentPageComponent {
    */
   removeFile(path: string): void {
     this.draft.update(files => files.filter(file => file.path !== path));
+    this.persistDraft();
   }
 
   /**
-   * Replaces the content of a file in the working copy.
+   * Replaces the content of a file in the working copy and persists the local
+   * draft. This is the handler of the editor's Guardar cambios: it updates the
+   * local copy only, never the repository.
    * @param path repository relative path
-   * @param event input event of the textarea
+   * @param content new content emitted by the embedded editor
    */
-  onFileContent(path: string, event: Event): void {
-    const content = (event.target as HTMLTextAreaElement).value;
+  onFileContent(path: string, content: string): void {
     this.draft.update(files =>
       files.map(file => (file.path === path ? { ...file, content } : file)),
     );
+    this.persistDraft();
   }
 
   /**
-   * Saves the statement. The backend re-derives the `consigna.md` file.
+   * Replaces the content the add form is composing.
+   * @param content new content emitted by the embedded editor
    */
-  saveStatement(): void {
-    if (this.statementForm.invalid) {
-      return;
-    }
-    const { statement } = this.statementForm.getRawValue();
-    this.savingStatement.set(true);
-    this.statementError.set(undefined);
-    this.statementSaved.set(false);
-    this.service.updateStatement(statement).subscribe({
-      next: () => {
-        this.savingStatement.set(false);
-        this.statementSaved.set(true);
-        this.challenge.reload();
-        this.contentStatus.reload();
-      },
-      error: (error: unknown) => {
-        this.savingStatement.set(false);
-        this.statementError.set(this.describeWriteError(error, 'guardar la consigna'));
-      },
-    });
+  onAddContentChange(content: string): void {
+    this.addForm.controls.content.setValue(content);
   }
 
   /**
@@ -639,6 +664,13 @@ export class ChallengeContentPageComponent {
       next: () => {
         this.savingContent.set(false);
         this.contentSaved.set(true);
+        // The saved copy is now the baseline for future removals, and the local
+        // draft is redundant.
+        this.originalPaths.set(new Set(this.draft().map(file => file.path)));
+        const id = this.challengeId();
+        if (isWellFormedIdentifier(id)) {
+          clearAuthoringDraft(this.storage, id);
+        }
         this.filesResource.reload();
         this.contentStatus.reload();
       },
