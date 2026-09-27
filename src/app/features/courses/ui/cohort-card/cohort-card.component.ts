@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output, signal } f
 
 import { GenericBadge, GenericButton, GenericIcon } from '@2026-p4-fe/ui';
 
+import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
 import { CohortStatus, CourseCohortItem } from '../../data-access/course-cohort.models';
 
 interface StatusConfig {
@@ -55,8 +56,14 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       <header class="card-header">
         <div class="header-main">
           <h2 class="course-name" [id]="'cohort-title-' + cohort().id">
-            {{ cohort().courseBaseName }}
+            @if (color()) {
+              <span class="color-mark" [style.background]="color()" aria-hidden="true"></span>
+            }
+            {{ displayName() }}
           </h2>
+          @if (displayName() !== cohort().courseBaseName) {
+            <p class="course-base-name">{{ cohort().courseBaseName }}</p>
+          }
         </div>
 
         <div class="status-badge-container">
@@ -130,7 +137,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
           <generic-button
             variant="cyan"
             size="sm"
-            [attr.aria-label]="'Ver curso ' + cohort().courseBaseName"
+            [attr.aria-label]="'Ver curso ' + displayName()"
             (click)="onViewCohort()"
           >
             Ver curso
@@ -140,7 +147,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
             <generic-button
               variant="ghost"
               size="sm"
-              [attr.aria-label]="'Gestionar cohorte ' + cohort().courseBaseName"
+              [attr.aria-label]="'Gestionar cohorte ' + displayName()"
               (click)="onManageCohort()"
             >
               Gestionar
@@ -232,6 +239,20 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       font-weight: 700;
     }
 
+    .color-mark {
+      display: inline-block;
+      width: 0.75rem;
+      height: 0.75rem;
+      margin-right: 0.4rem;
+      border-radius: 50%;
+    }
+
+    .course-base-name {
+      margin: 0.15rem 0 0;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
     .meta-chips-grid {
       display: grid;
       gap: 0.5rem;
@@ -308,6 +329,9 @@ export class CohortCardComponent {
   readonly manageCohort = output<CourseCohortItem>();
 
   readonly copySuccess = signal(false);
+
+  readonly displayName = computed(() => cohortDisplayName(this.cohort()));
+  readonly color = computed(() => readCohortSettings(this.cohort().settings).color);
 
   readonly statusInfo = computed<StatusConfig>(() => {
     return STATUS_CONFIGS[this.cohort().status] ?? STATUS_CONFIGS.DRAFT;

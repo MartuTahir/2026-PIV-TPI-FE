@@ -11,6 +11,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
 import {
   InviteProfessorRequest,
@@ -236,7 +237,10 @@ export class CohortGeneralPageComponent {
   readonly canWrite = this.facade.canWrite;
   readonly roleLabel = this.facade.roleLabel;
 
-  readonly courseBaseName = computed(() => this.cohort()?.courseBaseName ?? 'Curso');
+  readonly courseBaseName = computed(() => {
+    const cohort = this.cohort();
+    return cohort ? cohortDisplayName(cohort) : 'Curso';
+  });
 
   /** Whether the authenticated professor is a gestor and can assign professors. */
   readonly isGestor = computed(() => {

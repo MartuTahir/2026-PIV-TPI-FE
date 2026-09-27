@@ -129,4 +129,27 @@ describe('CohortContextFacade', () => {
     expect(facade.membership()).toBeNull();
     expect(facade.error()).toBeNull();
   });
+
+  it('applies a saved configuration keeping the professor role', () => {
+    facade.setCohort(mockCohort);
+
+    facade.applyConfiguration({
+      ...mockCohort,
+      professorRole: undefined,
+      endDate: '2026-08-01',
+      settings: { displayName: 'Comisión 1' },
+    });
+
+    expect(facade.cohort()?.settings).toEqual({ displayName: 'Comisión 1' });
+    expect(facade.cohort()?.endDate).toBe('2026-08-01');
+    expect(facade.cohort()?.professorRole).toBe('PROFESSOR');
+  });
+
+  it('ignores a configuration saved for a different cohort', () => {
+    facade.setCohort(mockCohort);
+
+    facade.applyConfiguration({ ...mockCohort, id: 'other', settings: { displayName: 'Otra' } });
+
+    expect(facade.cohort()?.settings).toBeUndefined();
+  });
 });

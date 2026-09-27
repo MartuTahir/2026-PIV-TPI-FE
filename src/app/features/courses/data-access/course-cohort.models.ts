@@ -22,6 +22,7 @@ export interface CourseCohortItem {
   endDate: string;
   professorRole: CohortProfessorRole;
   invitationCode?: string;
+  settings?: Record<string, unknown>;
 }
 
 /**

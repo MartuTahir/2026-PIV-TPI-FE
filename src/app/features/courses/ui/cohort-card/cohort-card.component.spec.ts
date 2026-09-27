@@ -268,4 +268,30 @@ describe('CohortCardComponent', () => {
       expect(component.formattedEndDate()).toBe('2026/12/31');
     });
   });
+
+  describe('Cohort configuration', () => {
+    it('shows the configured display name and color, keeping the course base name visible', () => {
+      fixture.componentRef.setInput('cohort', {
+        ...mockCohortActive,
+        settings: { displayName: 'Comisión 1', color: '#3A86FF' },
+      });
+      fixture.detectChanges();
+
+      expect(compiled.querySelector('.course-name')?.textContent).toContain('Comisión 1');
+      expect(compiled.querySelector('.course-base-name')?.textContent).toContain(
+        'Programación Web Frontend',
+      );
+      expect(compiled.querySelector('.color-mark')).toBeTruthy();
+      expect(component.displayName()).toBe('Comisión 1');
+    });
+
+    it('falls back to the course base name without a color mark', () => {
+      fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.detectChanges();
+
+      expect(component.displayName()).toBe('Programación Web Frontend');
+      expect(compiled.querySelector('.color-mark')).toBeNull();
+      expect(compiled.querySelector('.course-base-name')).toBeNull();
+    });
+  });
 });

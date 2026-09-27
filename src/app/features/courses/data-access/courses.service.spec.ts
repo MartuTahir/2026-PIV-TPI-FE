@@ -41,6 +41,17 @@ class HttpGenericServiceStub {
     this.postOptions = options;
     return of({ id: 'course-1', name: 'Programación IV' } as T);
   }
+
+  patchEndpoint = '';
+  patchBody: string | undefined;
+  patchOptions: RequestOptions | undefined;
+
+  patch<T>(endpoint: string, body: string, options?: RequestOptions): Observable<T> {
+    this.patchEndpoint = endpoint;
+    this.patchBody = body;
+    this.patchOptions = options;
+    return of({ id: 'cohort-1', settings: { displayName: 'Comisión 1' } } as T);
+  }
 }
 
 describe('CoursesService', () => {
@@ -165,6 +176,7 @@ describe('CoursesService', () => {
           endDate: '2026-11-30',
           professorRole: 'PROFESSOR',
           invitationCode: 'SO-2026',
+          settings: { displayName: 'Comisión Noche' },
         },
       ],
       page: 0,
@@ -180,6 +192,19 @@ describe('CoursesService', () => {
     expect(result?.id).toBe('cohort-fallback');
     expect(result?.courseBaseName).toBe('Sistemas Operativos');
     expect(result?.professorRole).toBe('PROFESSOR');
+    expect(result?.settings).toEqual({ displayName: 'Comisión Noche' });
+  });
+
+  it('sends only the changed configuration fields as camelCase JSON in a PATCH', () => {
+    let result: CourseCohortDetail | undefined;
+    service
+      .updateCohortConfiguration('cohort-1', { displayName: 'Comisión 1', color: '' })
+      .subscribe(c => (result = c));
+
+    expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-1');
+    expect(httpService.patchBody).toBe('{"displayName":"Comisión 1","color":""}');
+    expect(httpService.patchOptions).toEqual({ headers: { 'Content-Type': 'application/json' } });
+    expect(result?.settings).toEqual({ displayName: 'Comisión 1' });
   });
 
   it('queries membership directly by cohort ID when available', () => {
