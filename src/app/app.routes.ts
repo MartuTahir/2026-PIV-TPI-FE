@@ -35,7 +35,7 @@ export const routes: Routes = [
       ),
   },
   {
-    path: 'registro',
+    path: 'register',
     canActivate: [guestGuard],
     loadComponent: () =>
       import('./features/auth/pages/register-page/register-page.component').then(
@@ -43,7 +43,7 @@ export const routes: Routes = [
       ),
   },
   {
-    path: 'registro/confirmacion',
+    path: 'register/confirmation',
     loadComponent: () =>
       import('./features/auth/pages/register-confirmation-page/register-confirmation-page.component').then(
         m => m.RegisterConfirmationPageComponent,

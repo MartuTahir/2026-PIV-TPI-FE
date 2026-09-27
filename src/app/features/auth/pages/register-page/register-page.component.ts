@@ -106,7 +106,7 @@ export class RegisterPageComponent {
     request$.subscribe({
       next: () => {
         this.loading.set(false);
-        this.router.navigate(['/registro/confirmacion'], {
+        this.router.navigate(['/register/confirmation'], {
           state: { email: form.controls.email.value },
         });
       },
