@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  LOCALE_ID,
+  computed,
+  inject,
+  input,
+} from '@angular/core';
+import { formatDate } from '@angular/common';
 
 import {
   GenericEmptyState,
@@ -9,9 +17,17 @@ import {
 
 import { IngestedEvent } from '../../data-access/ingestion-event.model';
 
+/**
+ * Local-time format of the table timestamps. Largest unit first, so the
+ * table's text sort is still chronological.
+ */
+export const EVENT_TIMESTAMP_FORMAT = 'yyyy-MM-dd HH:mm:ss';
+
+// The source team is filtered by the page selector (server side), so the
+// table does not offer a second, client-side filter for it.
 const COLUMNS: GenericTableColumn[] = [
   { key: 'receivedAt', header: 'Recibido', sortable: true },
-  { key: 'sourceTeam', header: 'Tema', sortable: true, filterable: true },
+  { key: 'sourceTeam', header: 'Tema', sortable: true },
   { key: 'topic', header: 'Topic', sortable: true, filterable: true },
   { key: 'eventType', header: 'Tipo', sortable: true, filterable: true },
   { key: 'producer', header: 'Productor', sortable: true },
@@ -21,7 +37,7 @@ const COLUMNS: GenericTableColumn[] = [
 
 /**
  * Presentational, sortable/filterable table of the latest ingested events
- * (S7, HU08). Timestamps stay in ISO-8601 so they sort chronologically.
+ * (S7, HU08). Timestamps are shown in local time as `yyyy-MM-dd HH:mm:ss`.
  */
 @Component({
   selector: 'app-ingestion-events-table',
@@ -46,18 +62,20 @@ const COLUMNS: GenericTableColumn[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IngestionEventsTableComponent {
+  private readonly locale = inject(LOCALE_ID);
+
   readonly events = input.required<IngestedEvent[]>();
 
   readonly columns = COLUMNS;
 
   readonly rows = computed<GenericTableRow[]>(() =>
     this.events().map(event => ({
-      receivedAt: event.receivedAt,
+      receivedAt: formatDate(event.receivedAt, EVENT_TIMESTAMP_FORMAT, this.locale),
       sourceTeam: event.sourceTeam,
       topic: event.topic,
       eventType: event.eventType,
       producer: event.producer,
-      occurredAt: event.occurredAt,
+      occurredAt: formatDate(event.occurredAt, EVENT_TIMESTAMP_FORMAT, this.locale),
       eventId: event.eventId,
     })),
   );

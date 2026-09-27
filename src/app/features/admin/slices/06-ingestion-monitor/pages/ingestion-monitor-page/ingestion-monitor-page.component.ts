@@ -84,8 +84,11 @@ const ALL_SOURCES_OPTION: GenericSelectOption = { value: '', label: 'Todos los t
         display: block;
       }
 
+      /* minmax(0, 1fr) keeps wide content (the events table) scrolling inside
+         its own box instead of widening the page on narrow screens. */
       .ingestion-monitor-page {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: 1.5rem;
         padding: 1.5rem;
       }
