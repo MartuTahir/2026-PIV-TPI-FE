@@ -106,6 +106,25 @@ export interface CourseCatalogManageOffer {
   effectSummary?: string;
 }
 
+/**
+ * Typical configuration a base template starts from, exactly as the backend
+ * sends it. Unlike {@link CatalogOfferConfiguration} it carries no `itemType`
+ * discriminator and uses `null` for every field that does not apply to the
+ * template item type, mirroring the backend `OfferConfigurationDto`.
+ */
+export interface BaseTemplateDefaultConfiguration {
+  charges?: number | null;
+  applicableChallenges?: ApplicableChallenges | null;
+  multiplier?: number | null;
+  boostMode?: BoostMode | null;
+  durationMinutes?: number | null;
+  attempts?: number | null;
+  consumptionRule?: ConsumptionRule | null;
+  livesGranted?: number | null;
+  /** Backend-computed summary; not filled for templates. */
+  effectSummary?: string | null;
+}
+
 /** Condition under which a template parameter applies (US-945). */
 export interface TemplateParameterCondition {
   parameter: string;
@@ -139,5 +158,5 @@ export interface BaseTemplate {
   icon?: string;
   defaultCoinPrice: number;
   parameters: TemplateParameter[];
-  defaultConfiguration: CatalogOfferConfiguration;
+  defaultConfiguration: BaseTemplateDefaultConfiguration;
 }
