@@ -11,7 +11,7 @@
   <form class="create-form" [formGroup]="form" (ngSubmit)="submit()">
     <label>
       Credential id
-      <input formControlName="providerId" type="text" placeholder="credential-001" />
+      <input formControlName="credentialId" type="text" placeholder="credential-001" />
     </label>
     <label>
       Model name
@@ -60,10 +60,13 @@
         <div class="model-card">
           <div class="model-head">
             <app-llm-model-status-badge [status]="model.status" />
-            <span class="model-name">{{ model.providerName }} · {{ model.modelName }} {{ model.modelVersion }}</span>
+            <span class="model-name">
+              {{ model.providerName }} · {{ model.modelName }} {{ model.modelVersion }}
+            </span>
           </div>
           <p class="model-meta">
-            {{ model.function }} · temperature {{ model.temperature }} · max {{ model.maxTokens }} tokens
+            {{ model.function }} · temperature {{ model.temperature }} · max
+            {{ model.maxTokens }} tokens
           </p>
           <div class="model-actions">
             <generic-button

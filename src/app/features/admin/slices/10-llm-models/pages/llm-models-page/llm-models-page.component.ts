@@ -88,14 +88,16 @@ export class LlmModelsPageComponent {
   submit(): void {
     this.errorMessage.set(null);
     if (this.form.invalid) {
-      this.errorMessage.set('Provider, model name, version, temperature and max tokens are required.');
+      this.errorMessage.set(
+        'Provider, model name, version, temperature and max tokens are required.',
+      );
       return;
     }
     const request: CreateLlmModelRequest = {
       credentialId: this.form.value.credentialId ?? '',
       modelName: this.form.value.modelName ?? '',
       modelVersion: this.form.value.modelVersion ?? '',
-      function: (this.form.value.function ?? 'EVALUATOR') as LlmFunction,
+      function: this.form.value.function ?? 'EVALUATOR',
       temperature: Number(this.form.value.temperature),
       maxTokens: Number(this.form.value.maxTokens),
     };

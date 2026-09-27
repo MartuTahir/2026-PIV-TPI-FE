@@ -26,7 +26,9 @@ describe('LlmModelsService', () => {
 
     const created = service.models().find(model => model.modelName === 'model-x');
     expect(created?.status).toBe('PENDING_REVIEW');
-    expect(created?.providerId).toBe('provider-x');
+    // LlmModel.providerId is optional post-T07-facade-alignment: the facade resolves it
+    // from the credential server-side, so the mock leaves it unset at creation time.
+    expect(created?.providerId).toBeUndefined();
   });
 
   it('activates an APPROVED model and demotes the previous ACTIVE of the function', () => {
@@ -36,9 +38,9 @@ describe('LlmModelsService', () => {
     service.activate(approved!.id);
 
     expect(service.models().find(model => model.id === approved!.id)?.status).toBe('ACTIVE');
-    const actives = service.models().filter(
-      model => model.function === approved!.function && model.status === 'ACTIVE',
-    );
+    const actives = service
+      .models()
+      .filter(model => model.function === approved!.function && model.status === 'ACTIVE');
     expect(actives.length).toBe(1);
   });
 

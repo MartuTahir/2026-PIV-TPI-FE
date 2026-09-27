@@ -28,7 +28,7 @@ describe('LlmModelsPageComponent', () => {
     fixture.detectChanges();
 
     expect(component.filteredModels().length).toBeGreaterThan(0);
-    expect(component.filteredModels().every(model => model.function === 'TUTOR')).toBeTrue();
+    expect(component.filteredModels().every(model => model.function === 'TUTOR')).toBe(true);
   });
 
   it('registers a model in PENDING_REVIEW', () => {
@@ -55,9 +55,9 @@ describe('LlmModelsPageComponent', () => {
     fixture.detectChanges();
 
     expect(service.models().find(model => model.id === approved!.id)?.status).toBe('ACTIVE');
-    const actives = service.models().filter(
-      model => model.function === approved!.function && model.status === 'ACTIVE',
-    );
+    const actives = service
+      .models()
+      .filter(model => model.function === approved!.function && model.status === 'ACTIVE');
     expect(actives.length).toBe(1);
   });
 
