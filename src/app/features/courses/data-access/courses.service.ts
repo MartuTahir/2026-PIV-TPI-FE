@@ -88,15 +88,38 @@ export class CoursesService {
 
   /**
    * Retrieves available professors for cohort assignment.
-   * Queries the User/Identity microservice via the API gateway.
+   * Queries GET /api/users on the User/Identity microservice via the API gateway.
    */
   getProfessors(): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
-    return this.httpService.get<{ id: string; name: string; email?: string; role?: string }[]>(
-      '/users/professors',
-      {
-        params: { role: 'professor' },
-      },
-    );
+    return this.httpService
+      .get<
+        {
+          id: string;
+          firstNames?: string;
+          lastNames?: string;
+          name?: string;
+          email?: string;
+          role?: string;
+          accountStatus?: string;
+        }[]
+      >('/users')
+      .pipe(
+        map(users =>
+          users
+            .filter(u => u.accountStatus !== 'DEACTIVATED')
+            .map(u => {
+              const fullName = `${u.firstNames ?? ''} ${u.lastNames ?? ''}`.trim();
+              const displayName =
+                u.name ?? (fullName.length > 0 ? fullName : undefined) ?? u.email ?? 'Profesor';
+              return {
+                id: u.id,
+                name: displayName,
+                email: u.email,
+                role: u.role,
+              };
+            }),
+        ),
+      );
   }
 
   /**
