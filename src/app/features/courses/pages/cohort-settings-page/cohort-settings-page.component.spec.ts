@@ -48,9 +48,9 @@ describe('CohortSettingsPageComponent', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
-  function failWith(status: number): void {
+  function failWith(status: number, message?: string): void {
     service.updateCohortConfiguration.mockReturnValueOnce(
-      throwError(() => new HttpErrorResponse({ status })),
+      throwError(() => new HttpErrorResponse({ status, error: message ? { message } : null })),
     );
     component.save({ displayName: 'Otra' });
     fixture.detectChanges();
@@ -148,6 +148,18 @@ describe('CohortSettingsPageComponent', () => {
     expect(text()).toContain('No se pudo guardar');
     expect(component.saveSuccess()).toBe(false);
     expect(cohortList.reload).not.toHaveBeenCalled();
+  });
+
+  it('explains the enrollment rules rejected by the backend', () => {
+    failWith(409, 'maxStudents must not be below the 30 students already enrolled');
+    expect(component.saveError()).toBe(
+      'El cupo no puede ser menor que la cantidad de alumnos que ya están inscriptos o esperando aprobación.',
+    );
+
+    failWith(400, 'enrollmentEndDate must not be after endDate');
+    expect(component.saveError()).toBe(
+      'Revisá el período de inscripción: tiene que cerrar después de abrir y antes del fin de la cursada.',
+    );
   });
 
   it('does nothing when there is no active cohort', () => {

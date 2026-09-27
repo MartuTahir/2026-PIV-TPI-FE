@@ -15,6 +15,10 @@ describe('CohortSettingsFormComponent', () => {
     displayName: 'Comisión 1',
     description: 'Martes y jueves',
     color: '#3A86FF',
+    modality: 'PRESENTIAL',
+    enrollmentStartDate: '2026-03-01',
+    enrollmentEndDate: '2026-03-20',
+    maxStudents: 40,
   };
 
   function render(
@@ -131,6 +135,89 @@ describe('CohortSettingsFormComponent', () => {
 
     expect(component.displayName()).toBe('Comisión 1');
     expect(component.startDate()).toBe('2026-04-01');
+    expect(component.hasChanges()).toBe(false);
+  });
+
+  it('starts with the saved modality and enrollment rules', () => {
+    render();
+
+    expect(component.modality()).toBe('PRESENTIAL');
+    expect(component.enrollmentStartDate()).toBe('2026-03-01');
+    expect(component.enrollmentEndDate()).toBe('2026-03-20');
+    expect(component.maxStudents()).toBe('40');
+  });
+
+  it('emits the modality and the enrollment rules that changed', () => {
+    render();
+    component.modality.set('HYBRID');
+    component.enrollmentEndDate.set('2026-03-31');
+    component.maxStudents.set('60');
+
+    submit();
+
+    expect(emitted).toEqual([
+      { modality: 'HYBRID', enrollmentEndDate: '2026-03-31', maxStudents: 60 },
+    ]);
+  });
+
+  it('clears the enrollment period with empty dates and the limit with 0', () => {
+    render();
+    component.enrollmentStartDate.set('');
+    component.enrollmentEndDate.set('');
+    component.maxStudents.set('  ');
+
+    submit();
+
+    expect(emitted).toEqual([{ enrollmentStartDate: '', enrollmentEndDate: '', maxStudents: 0 }]);
+  });
+
+  it('blocks an enrollment period that closes before it opens', () => {
+    render();
+    component.enrollmentEndDate.set('2026-02-15');
+
+    submit();
+
+    expect(component.enrollmentDatesError()).toBe(
+      'El cierre de la inscripción no puede ser anterior a su apertura.',
+    );
+    expect(emitted).toEqual([]);
+  });
+
+  it('blocks an enrollment period that closes after the cohort ends', () => {
+    render();
+    component.enrollmentEndDate.set('2026-08-01');
+
+    submit();
+
+    expect(component.enrollmentDatesError()).toBe(
+      'La inscripción tiene que cerrar antes de que termine la cursada.',
+    );
+    expect(emitted).toEqual([]);
+  });
+
+  it('blocks a student limit that is not an integer between 1 and 350', () => {
+    render();
+
+    for (const value of ['0', '351', '12.5', 'abc']) {
+      component.maxStudents.set(value);
+      submit();
+
+      expect(component.maxStudentsError()).toBe('Ingresá un número entero entre 1 y 350.');
+    }
+    expect(emitted).toEqual([]);
+  });
+
+  it('discards the pending enrollment changes', () => {
+    render();
+    component.modality.set('VIRTUAL');
+    component.enrollmentStartDate.set('2026-02-01');
+    component.maxStudents.set('10');
+
+    component.discard();
+
+    expect(component.modality()).toBe('PRESENTIAL');
+    expect(component.enrollmentStartDate()).toBe('2026-03-01');
+    expect(component.maxStudents()).toBe('40');
     expect(component.hasChanges()).toBe(false);
   });
 

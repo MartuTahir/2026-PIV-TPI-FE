@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -18,9 +19,12 @@ import {
 
 import {
   COHORT_COLOR_OPTIONS,
+  COHORT_MODALITY_OPTIONS,
+  CohortModality,
   CohortSettings,
   DESCRIPTION_MAX_LENGTH,
   DISPLAY_NAME_MAX_LENGTH,
+  MAX_STUDENTS_LIMIT,
   UpdateCohortConfigurationRequest,
 } from '../../data-access/cohort-settings.models';
 
@@ -34,56 +38,110 @@ import {
   imports: [GenericButton, GenericInput, GenericSelect, GenericTextarea],
   template: `
     <form class="settings-form" (submit)="submit($event)" novalidate>
-      <generic-input
-        label="Nombre visible"
-        [placeholder]="courseBaseName() || 'Nombre de la cohorte'"
-        [error]="displayNameError()"
-        [disabled]="locked()"
-        [(value)]="displayName"
-      />
-      <p class="hint">
-        Si lo dejás vacío se muestra el nombre del curso base{{
-          courseBaseName() ? ' (' + courseBaseName() + ')' : ''
-        }}.
-      </p>
+      <fieldset class="group">
+        <legend>Identificación</legend>
 
-      <generic-textarea
-        label="Descripción"
-        placeholder="Por ejemplo: días y horarios de cursada, modalidad o aula."
-        [maxLength]="descriptionMaxLength"
-        [showCount]="true"
-        [rows]="4"
-        [disabled]="locked()"
-        [(value)]="description"
-      />
+        <generic-input
+          label="Nombre visible"
+          [placeholder]="courseBaseName() || 'Nombre de la cohorte'"
+          [error]="displayNameError()"
+          [disabled]="locked()"
+          [(value)]="displayName"
+        />
+        <p class="hint">
+          Si lo dejás vacío se muestra el nombre del curso base{{
+            courseBaseName() ? ' (' + courseBaseName() + ')' : ''
+          }}.
+        </p>
 
-      <div class="color-row">
+        <generic-textarea
+          label="Descripción"
+          placeholder="Por ejemplo: días y horarios de cursada o aula."
+          [maxLength]="descriptionMaxLength"
+          [showCount]="true"
+          [rows]="4"
+          [disabled]="locked()"
+          [(value)]="description"
+        />
+
+        <div class="color-row">
+          <generic-select
+            label="Color"
+            [options]="colorOptions()"
+            [disabled]="locked()"
+            [value]="selectsReady() ? color() : ''"
+            (valueChange)="color.set($event)"
+          />
+          @if (color()) {
+            <span class="swatch" [style.background]="color()" aria-hidden="true"></span>
+          }
+        </div>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>Cursada</legend>
+
         <generic-select
-          label="Color"
-          [options]="colorOptions()"
+          label="Modalidad"
+          [options]="modalityOptions"
           [disabled]="locked()"
-          [(value)]="color"
+          [value]="selectsReady() ? modality() : ''"
+          (valueChange)="modality.set($event)"
         />
-        @if (color()) {
-          <span class="swatch" [style.background]="color()" aria-hidden="true"></span>
-        }
-      </div>
 
-      <div class="dates-row">
+        <div class="two-columns">
+          <generic-input
+            label="Fecha de inicio"
+            type="date"
+            [disabled]="locked()"
+            [(value)]="startDate"
+          />
+          <generic-input
+            label="Fecha de fin"
+            type="date"
+            [error]="datesError()"
+            [disabled]="locked()"
+            [(value)]="endDate"
+          />
+        </div>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>Inscripción</legend>
+
+        <div class="two-columns">
+          <generic-input
+            label="Inscripción desde"
+            type="date"
+            [disabled]="locked()"
+            [(value)]="enrollmentStartDate"
+          />
+          <generic-input
+            label="Inscripción hasta"
+            type="date"
+            [error]="enrollmentDatesError()"
+            [disabled]="locked()"
+            [(value)]="enrollmentEndDate"
+          />
+        </div>
+        <p class="hint">
+          Fuera de este período no se aceptan inscripciones con el código de invitación. Si no lo
+          definís, los alumnos pueden inscribirse mientras la cohorte esté activa.
+        </p>
+
         <generic-input
-          label="Fecha de inicio"
-          type="date"
+          label="Cupo máximo de alumnos"
+          type="number"
+          placeholder="Sin límite"
+          [error]="maxStudentsError()"
           [disabled]="locked()"
-          [(value)]="startDate"
+          [(value)]="maxStudents"
         />
-        <generic-input
-          label="Fecha de fin"
-          type="date"
-          [error]="datesError()"
-          [disabled]="locked()"
-          [(value)]="endDate"
-        />
-      </div>
+        <p class="hint">
+          Cuenta los alumnos inscriptos y las solicitudes pendientes. Dejalo vacío para no limitar
+          (hasta {{ maxStudentsLimit }}).
+        </p>
+      </fieldset>
 
       <div class="actions">
         <generic-button
@@ -105,8 +163,26 @@ import {
   styles: `
     .settings-form {
       display: grid;
-      gap: 1rem;
+      gap: 1.5rem;
       max-width: 40rem;
+    }
+
+    .group {
+      display: grid;
+      gap: 1rem;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    legend {
+      margin-bottom: 0.25rem;
+      padding: 0 0 0.35rem;
+      width: 100%;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      border-bottom: 1px solid var(--border-subtle);
     }
 
     .hint,
@@ -134,7 +210,7 @@ import {
       border: 1px solid var(--border-subtle);
     }
 
-    .dates-row {
+    .two-columns {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 1rem;
@@ -147,7 +223,7 @@ import {
     }
 
     @media (max-width: 36rem) {
-      .dates-row {
+      .two-columns {
         grid-template-columns: 1fr;
       }
 
@@ -169,14 +245,31 @@ export class CohortSettingsFormComponent {
   readonly saved = output<UpdateCohortConfigurationRequest>();
 
   readonly descriptionMaxLength = DESCRIPTION_MAX_LENGTH;
+  readonly maxStudentsLimit = MAX_STUDENTS_LIMIT;
+  readonly modalityOptions: GenericSelectOption[] = COHORT_MODALITY_OPTIONS;
 
   readonly displayName = linkedSignal(() => this.settings().displayName);
   readonly description = linkedSignal(() => this.settings().description);
   readonly color = linkedSignal(() => this.settings().color);
+  readonly modality = linkedSignal<string>(() => this.settings().modality);
   readonly startDate = linkedSignal(() => this.initialStartDate());
   readonly endDate = linkedSignal(() => this.initialEndDate());
+  readonly enrollmentStartDate = linkedSignal(() => this.settings().enrollmentStartDate);
+  readonly enrollmentEndDate = linkedSignal(() => this.settings().enrollmentEndDate);
+  readonly maxStudents = linkedSignal(() => this.settings().maxStudents?.toString() ?? '');
 
   readonly submitHint = signal('');
+
+  /**
+   * GenericSelect binds the native value before rendering its options, so the
+   * first value would not be selected. The selects receive their value once
+   * the options exist.
+   */
+  readonly selectsReady = signal(false);
+
+  constructor() {
+    afterNextRender(() => this.selectsReady.set(true));
+  }
 
   readonly locked = computed(() => this.readOnly() || this.submitting());
 
@@ -201,6 +294,33 @@ export class CohortSettingsFormComponent {
     return end < start ? 'La fecha de fin no puede ser anterior a la de inicio.' : '';
   });
 
+  readonly enrollmentDatesError = computed(() => {
+    const start = this.enrollmentStartDate();
+    const end = this.enrollmentEndDate();
+    if (start && end && end < start) {
+      return 'El cierre de la inscripción no puede ser anterior a su apertura.';
+    }
+    if (end && this.endDate() && end > this.endDate()) {
+      return 'La inscripción tiene que cerrar antes de que termine la cursada.';
+    }
+    return '';
+  });
+
+  /** Student limit typed by the user: null when empty, NaN when it is not a valid number. */
+  private readonly parsedMaxStudents = computed<number | null>(() => {
+    const value = this.maxStudents().trim();
+    if (!value) return null;
+    return /^\d+$/.test(value) ? Number(value) : Number.NaN;
+  });
+
+  readonly maxStudentsError = computed(() => {
+    const value = this.parsedMaxStudents();
+    if (value === null) return '';
+    return Number.isNaN(value) || value < 1 || value > MAX_STUDENTS_LIMIT
+      ? `Ingresá un número entero entre 1 y ${MAX_STUDENTS_LIMIT}.`
+      : '';
+  });
+
   /** Fields that differ from the saved configuration, ready to send to the backend. */
   readonly changes = computed<UpdateCohortConfigurationRequest>(() => {
     const saved = this.settings();
@@ -210,8 +330,16 @@ export class CohortSettingsFormComponent {
     if (this.description().trim() !== saved.description)
       changes.description = this.description().trim();
     if (this.color() !== saved.color) changes.color = this.color();
+    if (this.modality() !== saved.modality)
+      changes.modality = this.modality() as CohortModality | '';
     if (this.startDate() !== this.initialStartDate()) changes.startDate = this.startDate();
     if (this.endDate() !== this.initialEndDate()) changes.endDate = this.endDate();
+    if (this.enrollmentStartDate() !== saved.enrollmentStartDate)
+      changes.enrollmentStartDate = this.enrollmentStartDate();
+    if (this.enrollmentEndDate() !== saved.enrollmentEndDate)
+      changes.enrollmentEndDate = this.enrollmentEndDate();
+    const maxStudents = this.parsedMaxStudents();
+    if (maxStudents !== saved.maxStudents) changes.maxStudents = maxStudents ?? 0;
     return changes;
   });
 
@@ -220,7 +348,12 @@ export class CohortSettingsFormComponent {
   submit(event: SubmitEvent): void {
     event.preventDefault();
     if (this.locked()) return;
-    if (this.displayNameError() || this.datesError()) {
+    if (
+      this.displayNameError() ||
+      this.datesError() ||
+      this.enrollmentDatesError() ||
+      this.maxStudentsError()
+    ) {
       this.submitHint.set('Revisá los campos marcados antes de guardar.');
       return;
     }
@@ -233,11 +366,16 @@ export class CohortSettingsFormComponent {
   }
 
   discard(): void {
-    this.displayName.set(this.settings().displayName);
-    this.description.set(this.settings().description);
-    this.color.set(this.settings().color);
+    const saved = this.settings();
+    this.displayName.set(saved.displayName);
+    this.description.set(saved.description);
+    this.color.set(saved.color);
+    this.modality.set(saved.modality);
     this.startDate.set(this.initialStartDate());
     this.endDate.set(this.initialEndDate());
+    this.enrollmentStartDate.set(saved.enrollmentStartDate);
+    this.enrollmentEndDate.set(saved.enrollmentEndDate);
+    this.maxStudents.set(saved.maxStudents?.toString() ?? '');
     this.submitHint.set('');
   }
 }

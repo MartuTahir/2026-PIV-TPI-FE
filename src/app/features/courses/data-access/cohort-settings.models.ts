@@ -4,19 +4,29 @@ export const DISPLAY_NAME_MAX_LENGTH = 100;
 /** Maximum length accepted by the backend for the cohort description. */
 export const DESCRIPTION_MAX_LENGTH = 500;
 
+/** Highest student limit accepted by the backend for a cohort. */
+export const MAX_STUDENTS_LIMIT = 350;
+
+/** Modality of a Course Cohort, as defined in the backend COHORT_MODALITY catalog. */
+export type CohortModality = 'PRESENTIAL' | 'VIRTUAL' | 'HYBRID';
+
 /**
  * Configurable data of a Course Cohort stored by the backend in its `settings`.
- * Missing values are represented as empty strings.
+ * Missing texts are represented as empty strings and a missing limit as null.
  */
 export interface CohortSettings {
   displayName: string;
   description: string;
   color: string;
+  modality: CohortModality | '';
+  enrollmentStartDate: string;
+  enrollmentEndDate: string;
+  maxStudents: number | null;
 }
 
 /**
- * Payload of PATCH /course-cohorts/{id}. Omitted fields keep their value and
- * an empty text clears the setting.
+ * Payload of PATCH /course-cohorts/{id}. Omitted fields keep their value, an
+ * empty text clears the setting and a `maxStudents` of 0 removes the limit.
  */
 export interface UpdateCohortConfigurationRequest {
   displayName?: string;
@@ -24,6 +34,10 @@ export interface UpdateCohortConfigurationRequest {
   color?: string;
   startDate?: string;
   endDate?: string;
+  modality?: CohortModality | '';
+  enrollmentStartDate?: string;
+  enrollmentEndDate?: string;
+  maxStudents?: number;
 }
 
 /** Named color the user can pick to identify a cohort. */
@@ -46,7 +60,17 @@ export const COHORT_COLOR_OPTIONS: CohortColorOption[] = [
   { value: '#6C757D', label: 'Gris' },
 ];
 
-/** Reads the configurable data from a cohort `settings` object, ignoring unknown or non-text values. */
+/** Modalities offered in the configuration form; the empty value means not defined. */
+export const COHORT_MODALITY_OPTIONS: { value: CohortModality | ''; label: string }[] = [
+  { value: '', label: 'Sin definir' },
+  { value: 'PRESENTIAL', label: 'Presencial' },
+  { value: 'VIRTUAL', label: 'Virtual' },
+  { value: 'HYBRID', label: 'Híbrida' },
+];
+
+const MODALITIES: readonly string[] = ['PRESENTIAL', 'VIRTUAL', 'HYBRID'];
+
+/** Reads the configurable data from a cohort `settings` object, ignoring unknown or malformed values. */
 export function readCohortSettings(
   settings: Record<string, unknown> | null | undefined,
 ): CohortSettings {
@@ -54,10 +78,19 @@ export function readCohortSettings(
     const value = settings?.[key];
     return typeof value === 'string' ? value : '';
   };
+  const modality = text('modality');
+  const maxStudents = settings?.['maxStudents'];
   return {
     displayName: text('displayName'),
     description: text('description'),
     color: text('color'),
+    modality: MODALITIES.includes(modality) ? (modality as CohortModality) : '',
+    enrollmentStartDate: text('enrollmentStartDate'),
+    enrollmentEndDate: text('enrollmentEndDate'),
+    maxStudents:
+      typeof maxStudents === 'number' && Number.isInteger(maxStudents) && maxStudents > 0
+        ? maxStudents
+        : null,
   };
 }
 

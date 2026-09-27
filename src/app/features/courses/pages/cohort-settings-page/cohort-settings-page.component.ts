@@ -15,13 +15,20 @@ import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohor
 
 /** Maps a failed configuration update to a message the user can act on. */
 function configurationErrorMessage(error: HttpErrorResponse): string {
+  const body: unknown = error.error;
+  const detail =
+    typeof body === 'object' && body !== null && 'message' in body ? String(body.message) : '';
   switch (error.status) {
     case 400:
-      return 'Revisá los datos ingresados: alguno tiene un formato inválido.';
+      return detail.includes('enrollmentEndDate')
+        ? 'Revisá el período de inscripción: tiene que cerrar después de abrir y antes del fin de la cursada.'
+        : 'Revisá los datos ingresados: alguno tiene un formato inválido.';
     case 403:
       return 'No tenés permiso para modificar esta cohorte.';
     case 409:
-      return 'La cohorte está archivada y ya no se puede modificar.';
+      return detail.includes('maxStudents')
+        ? 'El cupo no puede ser menor que la cantidad de alumnos que ya están inscriptos o esperando aprobación.'
+        : 'La cohorte está archivada y ya no se puede modificar.';
     default:
       return 'No se pudo guardar la configuración. Revisá que el backend esté activo.';
   }
@@ -41,8 +48,8 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
       <header>
         <h2 id="settings-title">Configuración de la cohorte</h2>
         <p class="intro">
-          Personalizá cómo se identifica esta cohorte: su nombre, una descripción, un color y las
-          fechas de cursada.
+          Personalizá cómo se identifica esta cohorte y cómo se cursa: nombre, descripción, color,
+          modalidad, fechas de cursada, período de inscripción y cupo de alumnos.
         </p>
       </header>
 
