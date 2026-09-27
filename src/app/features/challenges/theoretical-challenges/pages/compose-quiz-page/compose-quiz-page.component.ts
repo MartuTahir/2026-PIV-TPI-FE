@@ -7,10 +7,13 @@ import {
 } from '@angular/cdk/drag-drop';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
+  Injector,
   input,
   signal,
   viewChildren,
@@ -415,6 +418,7 @@ const isDraftSaveError = (value: unknown): value is DraftSaveError =>
                     </div>
                     <!-- The grip: drag from here, or focus it and use the arrow keys -->
                     <span
+                      #dragHandle
                       class="drag-handle"
                       cdkDragHandle
                       role="button"
@@ -425,8 +429,8 @@ const isDraftSaveError = (value: unknown): value is DraftSaveError =>
                         (index + 1) +
                         ': arrastrala o usá las flechas arriba y abajo'
                       "
-                      (keydown.arrowup)="$event.preventDefault(); moveUp(index)"
-                      (keydown.arrowdown)="$event.preventDefault(); moveDown(index)"
+                      (keydown.arrowup)="moveWithKeyboard($event, index, -1)"
+                      (keydown.arrowdown)="moveWithKeyboard($event, index, 1)"
                     >
                       <span></span>
                       <span></span>
@@ -727,6 +731,7 @@ export class ComposeQuizPageComponent {
   private readonly contentCatalog = inject(ContentCatalogService);
   private readonly bankService = inject(TheoryBankService);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
 
   /**
    * The engine challenge, bound from `/authoring/:challengeId` when the
@@ -836,6 +841,9 @@ export class ComposeQuizPageComponent {
 
   /** The editors of the new questions, one per draft. */
   private readonly draftForms = viewChildren(TheoryItemFormComponent);
+
+  /** The grip of each question, in the order of the content. */
+  private readonly dragHandles = viewChildren('dragHandle', { read: ElementRef });
 
   /** Counter behind the key of each new question. */
   private draftSequence = 0;
@@ -1099,6 +1107,27 @@ export class ComposeQuizPageComponent {
     const next = [...this.selected()];
     moveItemInArray(next, event.previousIndex, event.currentIndex);
     this.selected.set(next);
+  }
+
+  /**
+   * Moves a question one place with the arrow keys and keeps the focus on
+   * its grip: re-rendering the list takes the row out of the page for an
+   * instant, which would otherwise drop the focus and end the keyboard move.
+   * @param event  the key press, whose default scroll is prevented
+   * @param index  the question's current position
+   * @param offset -1 to move it up, 1 to move it down
+   */
+  moveWithKeyboard(event: Event, index: number, offset: -1 | 1): void {
+    event.preventDefault();
+    const target = index + offset;
+    if (target < 0 || target >= this.selected().length) {
+      return;
+    }
+    this.swap(index, target);
+    afterNextRender(
+      () => (this.dragHandles()[target]?.nativeElement as HTMLElement | undefined)?.focus(),
+      { injector: this.injector },
+    );
   }
 
   /**

@@ -650,6 +650,33 @@ describe('ComposeQuizPageComponent', () => {
       expect(keys(page)).toEqual(['bank-20', 'draft-1', 'bank-10']);
     });
 
+    it('keeps the focus on the grip after moving a question with the keyboard', async () => {
+      const page = renderWithQuestions();
+      document.body.appendChild(host());
+      const first = host().querySelectorAll<HTMLElement>('.selected-row .drag-handle')[0];
+      first?.focus();
+
+      first?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(keys(page)).toEqual(['bank-20', 'bank-10', 'draft-1']);
+      const moved = host().querySelectorAll<HTMLElement>('.selected-row .drag-handle')[1];
+      expect(document.activeElement).toBe(moved);
+
+      const last = host().querySelectorAll<HTMLElement>('.selected-row .drag-handle')[2];
+      last?.focus();
+      last?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(keys(page)).toEqual(['bank-20', 'draft-1', 'bank-10']);
+      expect(document.activeElement).toBe(
+        host().querySelectorAll<HTMLElement>('.selected-row .drag-handle')[1],
+      );
+      host().remove();
+    });
+
     it('closes an open editor with the cross and removes a question with the trash can', () => {
       const page = renderWithQuestions();
       expect(page.isExpanded('draft-1')).toBe(true);

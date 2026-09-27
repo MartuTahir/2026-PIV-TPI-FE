@@ -460,7 +460,9 @@ export class TheoryItemFormComponent {
         if (isCorrect && correct.length === 1) {
           return;
         }
-        const next = isCorrect ? correct.filter(i => i !== index) : [...correct, index].sort();
+        const next = isCorrect
+          ? correct.filter(i => i !== index)
+          : [...correct, index].sort((a, b) => a - b);
         if (isCorrect) {
           weights[index] = 0;
         }

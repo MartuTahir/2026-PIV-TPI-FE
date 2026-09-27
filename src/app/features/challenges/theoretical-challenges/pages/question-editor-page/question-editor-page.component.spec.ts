@@ -755,6 +755,21 @@ describe('QuestionEditorPageComponent', () => {
       expect(sentRequest(createItem).payload).toEqual({ options: ['A', 'B'] });
     });
 
+    it('orders the right options as numbers, so option 3 and not 11 takes the leftover point', () => {
+      render();
+      form().toggleMcCorrectOption(2);
+      form().setMcMode('WEIGHTED');
+      for (let i = 2; i < 11; i++) {
+        form().addMcOption();
+      }
+
+      form().toggleMcCorrectOption(3);
+      form().toggleMcCorrectOption(10);
+
+      const weights = form().mcWeights();
+      expect([weights[2], weights[3], weights[10]]).toEqual([34, 33, 33]);
+    });
+
     it('keeps the right options when the mode changes', () => {
       render();
       fillOptions('A', 'B', 'C');
