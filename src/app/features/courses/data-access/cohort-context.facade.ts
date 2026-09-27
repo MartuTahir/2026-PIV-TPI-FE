@@ -24,6 +24,12 @@ export class CohortContextFacade {
   /** Error message if cohort retrieval fails. */
   readonly error = signal<string | null>(null);
 
+  /** Whether a code regeneration request is in flight. */
+  readonly isRegeneratingCode = signal<boolean>(false);
+
+  /** Error message if the last code regeneration request failed. */
+  readonly regenerateCodeError = signal<string>('');
+
   /** Whether a cohort is currently loaded in context. */
   readonly isLoaded = computed<boolean>(() => this.cohort() !== null);
 
@@ -126,5 +132,50 @@ export class CohortContextFacade {
     this.membership.set(null);
     this.error.set(null);
     this.isLoading.set(false);
+  }
+
+  /**
+   * Replaces the invitation code of the active cohort. The previous code
+   * stops working immediately; students already enrolled are unaffected.
+   */
+  regenerateInvitationCode(): void {
+    const cohortId = this.cohort()?.id;
+    if (!cohortId || this.isRegeneratingCode()) {
+      return;
+    }
+
+    this.isRegeneratingCode.set(true);
+    this.regenerateCodeError.set('');
+
+    this.coursesService
+      .regenerateInvitationCode(cohortId)
+      .pipe(
+        tap(updated => {
+          // CourseCohortResponse no trae professorRole/courseBaseName: se
+          // mergean los campos nuevos sobre el detalle ya cargado en vez de
+          // reemplazarlo entero, para no perder esos campos en el header.
+          this.cohort.update(current => (current ? { ...current, ...updated } : current));
+        }),
+        catchError((err: unknown) => {
+          let message = 'No se pudo regenerar el codigo de invitacion.';
+          if (
+            typeof err === 'object' &&
+            err !== null &&
+            'error' in err &&
+            typeof err.error === 'object' &&
+            err.error !== null &&
+            'message' in err.error &&
+            typeof err.error.message === 'string'
+          ) {
+            message = err.error.message;
+          }
+          this.regenerateCodeError.set(message);
+          return of(null);
+        }),
+        finalize(() => {
+          this.isRegeneratingCode.set(false);
+        }),
+      )
+      .subscribe();
   }
 }

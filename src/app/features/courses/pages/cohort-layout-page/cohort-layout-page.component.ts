@@ -47,7 +47,10 @@ import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohor
           [cohort]="currentCohort"
           [canWrite]="canWrite()"
           [roleLabel]="roleLabel()"
+          [regenerating]="isRegeneratingCode()"
+          [regenerateError]="regenerateCodeError()"
           (back)="goBack()"
+          (regenerate)="regenerateInvitationCode()"
         />
 
         <app-cohort-professor-nav [cohortId]="currentCohort.id" [canWrite]="canWrite()" />
@@ -115,6 +118,8 @@ export class CohortLayoutPageComponent {
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
   readonly roleLabel = this.facade.roleLabel;
+  readonly isRegeneratingCode = this.facade.isRegeneratingCode;
+  readonly regenerateCodeError = this.facade.regenerateCodeError;
 
   constructor() {
     effect(() => {
@@ -127,6 +132,10 @@ export class CohortLayoutPageComponent {
 
   reload(): void {
     this.facade.reload();
+  }
+
+  regenerateInvitationCode(): void {
+    this.facade.regenerateInvitationCode();
   }
 
   goBack(): void {

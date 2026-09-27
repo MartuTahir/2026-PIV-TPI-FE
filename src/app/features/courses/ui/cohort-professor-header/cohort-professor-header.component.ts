@@ -118,7 +118,21 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
               >
                 {{ copySuccess() ? '¡Copiado!' : 'Copiar' }}
               </generic-button>
+              @if (canWrite()) {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Regenerar código de invitación"
+                  [disabled]="regenerating()"
+                  (click)="regenerate.emit()"
+                >
+                  {{ regenerating() ? 'Regenerando...' : 'Regenerar' }}
+                </generic-button>
+              }
             </div>
+            @if (regenerateError()) {
+              <p class="invitation-error" role="alert">{{ regenerateError() }}</p>
+            }
           </div>
         }
       </div>
@@ -243,6 +257,12 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       letter-spacing: 0.06em;
     }
 
+    .invitation-error {
+      margin: 0;
+      font-size: 0.8rem;
+      color: var(--color-red, #ff6b6b);
+    }
+
     @media (max-width: 48rem) {
       .header-main-content {
         flex-direction: column;
@@ -260,8 +280,11 @@ export class CohortProfessorHeaderComponent {
   readonly cohort = input.required<CourseCohortDetail>();
   readonly canWrite = input<boolean>(true);
   readonly roleLabel = input<string>('Profesor');
+  readonly regenerating = input<boolean>(false);
+  readonly regenerateError = input<string>('');
 
   readonly back = output<void>();
+  readonly regenerate = output<void>();
 
   readonly copySuccess = signal(false);
 
