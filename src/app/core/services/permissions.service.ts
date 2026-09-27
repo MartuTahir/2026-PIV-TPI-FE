@@ -17,6 +17,7 @@ import { TokenStoreService } from './token-store.service';
  */
 const RULES = {
   requestWhitelist: ['PROFESSOR'],
+  authorChallenges: ['PROFESSOR'],
   manageUsers: ['ADMIN', 'GESTOR'],
   createUsers: ['ADMIN'],
   manageWhitelist: ['ADMIN', 'GESTOR'],

@@ -76,9 +76,9 @@
     "logLevel": "debug"
   },
 
-  "/api/v1/practical-challenges": {
+  "/api/practical-challenge": {
     "_tema": "Tema 05 - Desafíos Prácticos (Consignas de Código/Suites)",
-    "target": "http://localhost:8005",
+    "target": "http://localhost:8086",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug"
