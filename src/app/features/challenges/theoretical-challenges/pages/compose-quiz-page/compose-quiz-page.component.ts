@@ -1,13 +1,21 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChildren,
+} from '@angular/core';
+import { Router } from '@angular/router';
+import { catchError, concatMap, from, switchMap, tap, throwError, toArray } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
   GenericCard,
-  GenericEmptyState,
   GenericInput,
   GenericSelect,
   GenericSelectOption,
@@ -22,23 +30,59 @@ import { ContentCatalogService } from '../../data-access/content-catalog.service
 import {
   BANK_PAGE_SIZE,
   BankPage,
+  FieldErrors,
   THEORY_ITEM_TYPE_LABELS,
   THEORY_ITEM_TYPES,
   TheoryItemSummary,
   TheoryItemType,
   isTheoryItemType,
+  parseBackendError,
 } from '../../data-access/theory-bank.models';
-import { bankPageRequest } from '../../data-access/theory-bank.service';
+import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
 import { BankPagerComponent } from '../../ui/bank-pager/bank-pager.component';
+import {
+  TheoryItemFormComponent,
+  isEditableTheoryItemType,
+  joinPositions,
+} from '../../ui/theory-item-form/theory-item-form.component';
 
-/** A question chosen for the content being composed, with its points as raw text. */
-interface SelectedQuestion {
+/** A bank question chosen for the content, with its points as raw text. */
+interface BankSelection {
+  kind: 'bank';
+  key: string;
   item: TheoryItemSummary;
   pointsInput: string;
 }
 
+/**
+ * A new question added to the content, still to be filled in. It is saved in
+ * the bank when the content is saved, since a content only references bank
+ * versions.
+ */
+interface DraftSelection {
+  kind: 'draft';
+  key: string;
+  type: TheoryItemType;
+  pointsInput: string;
+}
+
+/** A question of the content being composed, in its final order. */
+export type SelectedQuestion = BankSelection | DraftSelection;
+
+/** A draft that the bank rejected while saving the content. */
+interface DraftSaveError {
+  draftKey: string;
+  error: unknown;
+}
+
+/** What the side panel shows: the ways to add questions, or the bank. */
+type SidePanel = 'add' | 'bank';
+
 /** Type filter value that stands for "every type". */
 const ALL_TYPES = 'ALL';
+
+/** Most new questions of one type that can be added at once. */
+export const MAX_DRAFTS_PER_ADD = 20;
 
 /** An engine challenge id: the UUID the engine sends in the authoring redirect (HU64). */
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -65,10 +109,66 @@ const toCents = (raw: string): number => {
 const formatCents = (cents: number): string => (cents / 100).toFixed(2).replace('.', ',');
 
 /**
- * "Armar cuestionario" (HU60 CA2): the professor picks questions from the
- * bank, orders them and assigns points that must add up to exactly 100,00.
- * The bank comes one page at a time and can be filtered by type (HU58); the
- * chosen questions survive changing the page or the filter.
+ * A number with up to 3 whole digits and 2 decimals, with "," or "."
+ * (`NUMERIC(5,2)`). The minus sign is read only to say that it is not allowed.
+ */
+const POINTS_PATTERN = /^-?\d{1,3}([.,]\d{1,2})?$/;
+
+/** What is wrong with the points typed for a question, if anything. */
+type PointsProblem = 'empty' | 'invalid' | 'notPositive' | null;
+
+/**
+ * Checks the points typed for a question. They have to be positive: a
+ * question that takes away points does it through its own penalty, not by
+ * being worth less than zero.
+ * @param raw the text typed in the points field
+ * @returns the problem found, or null when the points can be sent
+ */
+const pointsProblem = (raw: string): PointsProblem => {
+  const trimmed = raw.trim();
+  if (trimmed === '') {
+    return 'empty';
+  }
+  if (!POINTS_PATTERN.test(trimmed)) {
+    return 'invalid';
+  }
+  return toCents(trimmed) <= 0 ? 'notPositive' : null;
+};
+
+/** Short text shown under a points field with a problem. */
+const POINTS_FIELD_ERRORS: Readonly<Record<Exclude<PointsProblem, null>, string>> = {
+  empty: 'Falta',
+  invalid: 'No válido',
+  notPositive: 'Mayor a 0',
+};
+
+/**
+ * Names the questions of the content in a message: "la pregunta 2" or
+ * "las preguntas 2 y 4".
+ * @param positions one-based positions
+ * @returns the questions named for a message
+ */
+const questionsNamed = (positions: number[]): string =>
+  positions.length === 1
+    ? `la pregunta ${positions[0]}`
+    : `las preguntas ${joinPositions(positions)}`;
+
+/**
+ * Tells a draft rejected by the bank apart from any other save error.
+ * @param value what the save pipeline failed with
+ * @returns true when it names the draft that failed
+ */
+const isDraftSaveError = (value: unknown): value is DraftSaveError =>
+  typeof value === 'object' && value !== null && 'draftKey' in value;
+
+/**
+ * "Armar cuestionario" (HU60 CA2): the professor builds the content from new
+ * questions or from the bank, orders them and assigns points that must add up
+ * to exactly 100,00. New questions are added empty, one or several of a type
+ * at a time, and filled in right in the content; saving creates them in the
+ * bank first and then composes the content. The bank comes one page at a
+ * time and can be filtered by type (HU58); the chosen questions survive
+ * changing the page or the filter.
  */
 @Component({
   selector: 'app-compose-quiz-page',
@@ -77,37 +177,33 @@ const formatCents = (cents: number): string => (cents / 100).toFixed(2).replace(
     GenericButton,
     GenericCallout,
     GenericCard,
-    GenericEmptyState,
     GenericInput,
     GenericSelect,
     GenericSpinner,
     GenericSubtitle,
     GenericTitle,
     BankPagerComponent,
-    RouterLink,
+    TheoryItemFormComponent,
   ],
   template: `
     <section class="compose-page">
       <header>
         <generic-title [level]="2">Armar cuestionario</generic-title>
         <generic-subtitle>
-          Elegi preguntas de tu banco, ordenalas y reparti el puntaje hasta llegar a 100,00.
+          Agregá preguntas nuevas o de tu banco, ordenalas y reparti el puntaje hasta llegar a
+          100,00.
         </generic-subtitle>
       </header>
 
-      @if (bankIsEmpty()) {
-        <generic-empty-state
-          title="Todavia no tenes preguntas en tu banco"
-          description="Cargá preguntas en tu banco antes de armar un cuestionario."
-        >
-          <a action routerLink="/challenges/theoretical/bank">
-            <generic-button variant="magenta">Ir al banco de preguntas</generic-button>
-          </a>
-        </generic-empty-state>
-      } @else {
-        <div class="compose-columns">
-          <generic-card padding="md">
-            <h3>Banco disponible</h3>
+      <div class="compose-columns">
+        <generic-card padding="md">
+          @if (sidePanel() === 'bank') {
+            <div class="panel-header">
+              <h3>Banco de preguntas</h3>
+              <generic-button variant="ghost" size="sm" (click)="showAddOptions()">
+                ← Volver
+              </generic-button>
+            </div>
             <div class="bank-filter">
               <generic-select
                 label="Tipo de pregunta"
@@ -128,7 +224,11 @@ const formatCents = (cents: number): string => (cents / 100).toFixed(2).replace(
                 </generic-button>
               </generic-callout>
             } @else {
-              @if (pageItems().length === 0) {
+              @if (bankIsEmpty()) {
+                <p class="hint">
+                  Todavía no tenés preguntas en tu banco. Volvé y agregá una pregunta personalizada.
+                </p>
+              } @else if (pageItems().length === 0) {
                 <p class="hint">No tenés preguntas de este tipo en tu banco.</p>
               } @else if (availableItems().length === 0) {
                 <p class="hint">Ya agregaste todas las preguntas de esta página.</p>
@@ -139,7 +239,7 @@ const formatCents = (cents: number): string => (cents / 100).toFixed(2).replace(
                     <div>
                       <p class="statement">{{ item.statement }}</p>
                       <generic-badge tone="cyan" appearance="outline" size="sm">
-                        {{ typeLabel(item) }}
+                        {{ labelOf(item.type) }}
                       </generic-badge>
                     </div>
                     <generic-button variant="ghost" size="sm" (click)="addItem(item)">
@@ -155,81 +255,190 @@ const formatCents = (cents: number): string => (cents / 100).toFixed(2).replace(
                 (pageChange)="goToBankPage($event)"
               />
             }
-          </generic-card>
+          } @else {
+            <h3>Agregar preguntas</h3>
+            <div class="add-options">
+              <generic-button variant="magenta" (click)="toggleCustomQuestion()">
+                Agregar pregunta personalizada
+              </generic-button>
 
-          <generic-card padding="md">
-            <h3>Tu cuestionario</h3>
-            @if (selected().length === 0) {
-              <p class="hint">Agrega preguntas del banco para empezar.</p>
-            } @else {
-              <ol class="selected-list">
-                @for (
-                  selection of selected();
-                  track selection.item.itemVersionId;
-                  let index = $index
-                ) {
-                  <li class="selected-row">
-                    <div class="selected-order">{{ index + 1 }}</div>
-                    <div class="selected-body">
+              @if (customQuestionOpen()) {
+                <section class="custom-question" aria-labelledby="available-items-title">
+                  <h4 id="available-items-title">Ítems disponibles</h4>
+                  <p class="hint">
+                    Elegí del menú desplegable y definí la cantidad para agregar al cuestionario.
+                  </p>
+                  @for (reset of [draftTypeResets()]; track reset) {
+                    <generic-select
+                      placeholder="Seleccione el ítem teórico"
+                      [options]="draftTypeOptions"
+                      [value]="pendingDraftType()"
+                      (valueChange)="onDraftTypeChange($event)"
+                    />
+                  }
+                  <div class="quantity-row">
+                    <div class="quantity-input">
+                      <generic-input
+                        label="Cantidad"
+                        type="number"
+                        [value]="quantityInput()"
+                        (valueChange)="quantityInput.set($event)"
+                        [error]="quantityError()"
+                      />
+                    </div>
+                    @if (needsConfirmation()) {
+                      <generic-button
+                        variant="cyan"
+                        [disabled]="!canConfirmDrafts()"
+                        (click)="confirmDrafts()"
+                      >
+                        Confirmar
+                      </generic-button>
+                    }
+                  </div>
+                </section>
+              }
+
+              <generic-button variant="cyan" (click)="showBank()">
+                Agregar pregunta del banco
+              </generic-button>
+            </div>
+          }
+        </generic-card>
+
+        <generic-card padding="md">
+          <h3>Tu cuestionario</h3>
+          <p class="hint">
+            Los puntajes tienen que sumar 100,00. Para que una pregunta reste al errarla, activá su
+            penalización al editarla.
+          </p>
+          @if (selected().length === 0) {
+            <p class="hint">Agregá una pregunta personalizada o de tu banco para empezar.</p>
+          } @else {
+            <ol class="selected-list">
+              @for (selection of selected(); track selection.key; let index = $index) {
+                <li class="selected-row">
+                  <div class="selected-order">{{ index + 1 }}</div>
+                  <div class="selected-body">
+                    @if (selection.kind === 'draft') {
+                      <p class="statement">
+                        {{ draftStatement(selection.key) || 'Nueva pregunta sin enunciado' }}
+                      </p>
+                      <div class="badges">
+                        <generic-badge tone="cyan" appearance="outline" size="sm">
+                          {{ labelOf(selection.type) }}
+                        </generic-badge>
+                        @if (isDraftComplete(selection.key)) {
+                          <generic-badge tone="green" appearance="outline" size="sm">
+                            Completa
+                          </generic-badge>
+                        } @else {
+                          <generic-badge tone="gold" appearance="outline" size="sm">
+                            Sin completar
+                          </generic-badge>
+                        }
+                      </div>
+                    } @else {
                       <p class="statement">{{ selection.item.statement }}</p>
                       <generic-badge tone="cyan" appearance="outline" size="sm">
-                        {{ typeLabel(selection.item) }}
+                        {{ labelOf(selection.item.type) }}
                       </generic-badge>
-                    </div>
-                    <generic-input
-                      placeholder="Puntaje"
-                      [value]="selection.pointsInput"
-                      (valueChange)="setPoints(index, $event)"
-                    />
-                    <div class="selected-actions">
+                    }
+                  </div>
+                  <generic-input
+                    placeholder="Puntaje"
+                    [value]="selection.pointsInput"
+                    (valueChange)="setPoints(index, $event)"
+                    [error]="pointsFieldError(selection.pointsInput)"
+                  />
+                  <div class="selected-actions">
+                    @if (selection.kind === 'draft') {
                       <generic-button
                         variant="ghost"
                         size="sm"
-                        [disabled]="index === 0"
-                        (click)="moveUp(index)"
+                        (click)="toggleDraftEditor(selection.key)"
                       >
-                        Subir
+                        {{ isExpanded(selection.key) ? 'Cerrar' : 'Editar' }}
                       </generic-button>
-                      <generic-button
-                        variant="ghost"
-                        size="sm"
-                        [disabled]="index === selected().length - 1"
-                        (click)="moveDown(index)"
+                    }
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="index === 0"
+                      (click)="moveUp(index)"
+                    >
+                      Subir
+                    </generic-button>
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="index === selected().length - 1"
+                      (click)="moveDown(index)"
+                    >
+                      Bajar
+                    </generic-button>
+                    <generic-button variant="ghost" size="sm" (click)="removeItem(index)">
+                      Quitar
+                    </generic-button>
+                  </div>
+                  @if (selection.kind === 'draft') {
+                    @let problems = draftProblems(selection.key);
+                    @if (problems.length > 0) {
+                      <ul
+                        class="draft-problems"
+                        [attr.aria-label]="'Falta en la pregunta ' + (index + 1)"
                       >
-                        Bajar
-                      </generic-button>
-                      <generic-button variant="ghost" size="sm" (click)="removeItem(index)">
-                        Quitar
-                      </generic-button>
+                        @for (problem of problems; track problem) {
+                          <li>{{ problem }}</li>
+                        }
+                      </ul>
+                    }
+                    <!-- Stays rendered while closed so what was typed is kept -->
+                    <div class="draft-editor" [hidden]="!isExpanded(selection.key)">
+                      <app-theory-item-form
+                        [key]="selection.key"
+                        [type]="selection.type"
+                        [fieldErrors]="draftErrors()[selection.key] ?? {}"
+                      />
                     </div>
-                  </li>
-                }
-              </ol>
-            }
+                  }
+                </li>
+              }
+            </ol>
+          }
 
-            <footer class="compose-footer">
+          <footer class="compose-footer">
+            <div class="sum-row">
               <generic-badge [tone]="sumTone()" appearance="solid">
                 Suma: {{ sumLabel() }} / 100,00
               </generic-badge>
-              @if (!canSave() && disabledReason(); as reason) {
-                <p class="disabled-reason">{{ reason }}</p>
-              }
-              @if (submitError(); as errorMessage) {
-                <generic-callout tone="red" title="No se pudo guardar">
-                  <p>{{ errorMessage }}</p>
-                </generic-callout>
-              }
               <generic-button
-                variant="green"
-                [disabled]="!canSave() || submitting()"
-                (click)="save()"
+                variant="ghost"
+                size="sm"
+                [disabled]="selected().length === 0"
+                (click)="splitPointsEvenly()"
               >
-                {{ submitting() ? 'Guardando...' : 'Guardar' }}
+                Repartir equitativamente
               </generic-button>
-            </footer>
-          </generic-card>
-        </div>
-      }
+            </div>
+            @if (!canSave() && disabledReason(); as reason) {
+              <p class="disabled-reason">{{ reason }}</p>
+            }
+            @if (submitError(); as errorMessage) {
+              <generic-callout tone="red" title="No se pudo guardar">
+                <p>{{ errorMessage }}</p>
+              </generic-callout>
+            }
+            <generic-button
+              variant="green"
+              [disabled]="!canSave() || submitting()"
+              (click)="save()"
+            >
+              {{ submitting() ? 'Guardando...' : 'Guardar' }}
+            </generic-button>
+          </footer>
+        </generic-card>
+      </div>
     </section>
   `,
   styles: [
@@ -246,13 +455,62 @@ const formatCents = (cents: number): string => (cents / 100).toFixed(2).replace(
 
       .compose-columns {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
         gap: 1.25rem;
         align-items: start;
       }
 
+      @media (width <= 960px) {
+        .compose-columns {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
       h3 {
         margin: 0 0 0.75rem;
+      }
+
+      h4 {
+        margin: 0;
+      }
+
+      .panel-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.75rem;
+        margin-bottom: 0.5rem;
+      }
+
+      .panel-header h3 {
+        margin: 0;
+      }
+
+      .add-options {
+        display: grid;
+        gap: 0.75rem;
+      }
+
+      .custom-question {
+        display: grid;
+        gap: 0.75rem;
+        padding: 1rem;
+        border: 1px solid var(--tpi-border, #e5e7eb);
+        border-radius: 0.375rem;
+      }
+
+      .custom-question .hint {
+        margin: 0;
+      }
+
+      .quantity-row {
+        display: flex;
+        align-items: flex-end;
+        gap: 0.75rem;
+      }
+
+      .quantity-input {
+        width: 8rem;
       }
 
       .bank-filter {
@@ -289,7 +547,7 @@ const formatCents = (cents: number): string => (cents / 100).toFixed(2).replace(
 
       .selected-row {
         display: grid;
-        grid-template-columns: auto 1fr auto auto;
+        grid-template-columns: auto 1fr 7rem auto;
         align-items: center;
         gap: 0.75rem;
         padding: 0.5rem 0;
@@ -304,9 +562,35 @@ const formatCents = (cents: number): string => (cents / 100).toFixed(2).replace(
         margin: 0 0 0.25rem;
       }
 
+      .badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem;
+      }
+
       .selected-actions {
         display: flex;
+        flex-wrap: wrap;
         gap: 0.25rem;
+      }
+
+      .draft-editor {
+        grid-column: 1 / -1;
+      }
+
+      .draft-problems {
+        grid-column: 2 / -1;
+        margin: 0;
+        padding-left: 1.25rem;
+        font-size: 0.875rem;
+        color: var(--tpi-gold-400, #f59e0b);
+      }
+
+      .sum-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem;
       }
 
       .compose-footer {
@@ -328,6 +612,7 @@ const formatCents = (cents: number): string => (cents / 100).toFixed(2).replace(
 export class ComposeQuizPageComponent {
   private readonly httpService = inject(HttpGenericService);
   private readonly contentCatalog = inject(ContentCatalogService);
+  private readonly bankService = inject(TheoryBankService);
   private readonly router = inject(Router);
 
   /**
@@ -363,31 +648,101 @@ export class ComposeQuizPageComponent {
   readonly totalPages = computed(() => (this.bank.hasValue() ? this.bank.value().totalPages : 0));
 
   /**
-   * Whether the professor has no question at all to compose with: the whole
-   * bank, without a filter, is empty and nothing was chosen.
+   * Whether the professor has no question at all in the bank: the whole
+   * bank, without a filter, is empty and nothing was chosen from it.
    */
   readonly bankIsEmpty = computed(
     () =>
       this.bank.hasValue() &&
       this.bank.value().totalElements === 0 &&
       this.bankType() === undefined &&
-      this.selected().length === 0,
+      this.selected().every(selection => selection.kind === 'draft'),
   );
 
   /** Questions chosen for the content, in their final order. */
   readonly selected = signal<SelectedQuestion[]>([]);
 
-  /** Whether the composition request is in flight. */
+  /** Whether the content is being saved. */
   readonly submitting = signal(false);
 
-  /** The last composition error, or null when there is none to show. */
+  /** The last save error, or null when there is none to show. */
   readonly submitError = signal<string | null>(null);
+
+  /** What the side panel is showing. */
+  readonly sidePanel = signal<SidePanel>('add');
+
+  /** Whether the "Agregar pregunta personalizada" block is open. */
+  readonly customQuestionOpen = signal(false);
+
+  /** Options of the new question menu; types without an editor yet are disabled. */
+  readonly draftTypeOptions: GenericSelectOption[] = THEORY_ITEM_TYPES.map(type =>
+    isEditableTheoryItemType(type)
+      ? { value: type, label: THEORY_ITEM_TYPE_LABELS[type] }
+      : { value: type, label: `${THEORY_ITEM_TYPE_LABELS[type]} (próximamente)`, disabled: true },
+  );
+
+  /** Type picked in the new question menu while it waits for "Confirmar". */
+  readonly pendingDraftType = signal<TheoryItemType | ''>('');
+
+  /** Bumped to redraw the new question menu back on its placeholder. */
+  readonly draftTypeResets = signal(0);
+
+  /** How many new questions to add, as raw text. */
+  readonly quantityInput = signal('1');
+
+  /** {@link quantityInput} as a whole number, or null when it is not valid. */
+  readonly quantity = computed(() => {
+    const raw = this.quantityInput().trim();
+    const parsed = Number(raw);
+    return /^\d+$/.test(raw) && parsed >= 1 && parsed <= MAX_DRAFTS_PER_ADD ? parsed : null;
+  });
+
+  /** Message of an invalid quantity, empty when it is valid. */
+  readonly quantityError = computed(() =>
+    this.quantity() === null ? `Ingresá un número entero entre 1 y ${MAX_DRAFTS_PER_ADD}.` : '',
+  );
+
+  /**
+   * Whether adding waits for "Confirmar": always when adding several
+   * questions; a single one is added as soon as its type is picked.
+   */
+  readonly needsConfirmation = computed(
+    () => this.quantity() !== 1 || this.pendingDraftType() !== '',
+  );
+
+  /** Whether "Confirmar" can add the new questions. */
+  readonly canConfirmDrafts = computed(
+    () => this.pendingDraftType() !== '' && this.quantity() !== null,
+  );
+
+  /** New questions whose editor is open. */
+  readonly expandedDrafts = signal<ReadonlySet<string>>(new Set());
+
+  /** Backend validation messages of each new question, by its key. */
+  readonly draftErrors = signal<Readonly<Record<string, FieldErrors>>>({});
+
+  /** The editors of the new questions, one per draft. */
+  private readonly draftForms = viewChildren(TheoryItemFormComponent);
+
+  /** Counter behind the key of each new question. */
+  private draftSequence = 0;
 
   /** Questions of the current bank page not chosen yet. */
   readonly availableItems = computed(() => {
-    const chosen = new Set(this.selected().map(selection => selection.item.itemVersionId));
+    const chosen = new Set(
+      this.selected().flatMap(selection =>
+        selection.kind === 'bank' ? [selection.item.itemVersionId] : [],
+      ),
+    );
     return this.pageItems().filter(item => !chosen.has(item.itemVersionId));
   });
+
+  /** One-based positions of the new questions not filled in yet. */
+  readonly incompleteDraftPositions = computed(() =>
+    this.selected().flatMap((selection, index) =>
+      selection.kind === 'draft' && !this.isDraftComplete(selection.key) ? [index + 1] : [],
+    ),
+  );
 
   /** The live sum of the chosen points, in cents to avoid floating-point drift. */
   readonly totalCents = computed(() =>
@@ -400,12 +755,21 @@ export class ComposeQuizPageComponent {
   /** Badge tone: green once the sum is exact, gold while it still needs adjusting. */
   readonly sumTone = computed(() => (this.totalCents() === FULL_SCORE_CENTS ? 'green' : 'gold'));
 
-  /** Whether every chosen question has a positive score. */
-  readonly everyPointIsPositive = computed(
-    () =>
-      this.selected().length > 0 &&
-      this.selected().every(selection => toCents(selection.pointsInput) > 0),
-  );
+  /** One-based positions of the questions whose points have each kind of problem. */
+  readonly pointsProblems = computed(() => {
+    const found: Record<Exclude<PointsProblem, null>, number[]> = {
+      empty: [],
+      invalid: [],
+      notPositive: [],
+    };
+    this.selected().forEach((selection, index) => {
+      const problem = pointsProblem(selection.pointsInput);
+      if (problem) {
+        found[problem].push(index + 1);
+      }
+    });
+    return found;
+  });
 
   /** Explains why "Guardar" is disabled (HU70 CA). */
   readonly disabledReason = computed(() => {
@@ -414,10 +778,32 @@ export class ComposeQuizPageComponent {
       return 'Falta el identificador del desafío (UUID) asignado por el motor.';
     }
     if (this.selected().length === 0) {
-      return 'Agregá al menos una pregunta de tu banco para componer el cuestionario.';
+      return 'Agregá al menos una pregunta para componer el cuestionario.';
     }
-    if (!this.everyPointIsPositive()) {
-      return 'Todas las preguntas seleccionadas deben tener un puntaje mayor a 0.';
+    const incomplete = this.incompleteDraftPositions();
+    if (incomplete.length === 1) {
+      const selection = this.selected()[incomplete[0] - 1];
+      const problems = selection ? this.draftProblems(selection.key) : [];
+      return `Completá la pregunta ${incomplete[0]}: ${problems.join(' ')}`;
+    }
+    if (incomplete.length > 1) {
+      return `Completá ${questionsNamed(incomplete)}; debajo de cada una dice qué le falta.`;
+    }
+    const { empty, invalid, notPositive } = this.pointsProblems();
+    if (empty.length > 0) {
+      return `Falta el puntaje de ${questionsNamed(empty)}.`;
+    }
+    if (invalid.length > 0) {
+      return (
+        `El puntaje de ${questionsNamed(invalid)} no es válido: usá hasta 3 enteros y ` +
+        '2 decimales, por ejemplo 33,33.'
+      );
+    }
+    if (notPositive.length > 0) {
+      return (
+        `El puntaje de ${questionsNamed(notPositive)} tiene que ser mayor a 0. Para que una ` +
+        'pregunta reste al errarla, activá su penalización.'
+      );
     }
     if (this.totalCents() < FULL_SCORE_CENTS) {
       return `Faltan ${formatCents(FULL_SCORE_CENTS - this.totalCents())} puntos para llegar a 100,00.`;
@@ -430,6 +816,128 @@ export class ComposeQuizPageComponent {
 
   /** Whether "Guardar" can be pressed (HU60 CA2, HU70). */
   readonly canSave = computed(() => this.disabledReason() === null);
+
+  /** Shows the professor's bank to pick existing questions from. */
+  showBank(): void {
+    this.sidePanel.set('bank');
+  }
+
+  /** Goes back from the bank to the ways of adding questions. */
+  showAddOptions(): void {
+    this.sidePanel.set('add');
+  }
+
+  /** Opens or closes the new question menu. */
+  toggleCustomQuestion(): void {
+    this.customQuestionOpen.update(open => !open);
+  }
+
+  /**
+   * Reacts to a type picked in the new question menu: with a quantity of 1
+   * the question is added right away, otherwise it waits for "Confirmar".
+   * @param value the selected option value
+   */
+  onDraftTypeChange(value: string): void {
+    if (!isTheoryItemType(value) || !isEditableTheoryItemType(value)) {
+      this.pendingDraftType.set('');
+      return;
+    }
+    this.pendingDraftType.set(value);
+    if (this.quantity() === 1) {
+      this.addDrafts(value, 1);
+    }
+  }
+
+  /** Adds the picked type as many times as the quantity says. */
+  confirmDrafts(): void {
+    const type = this.pendingDraftType();
+    const count = this.quantity();
+    if (type === '' || count === null) {
+      return;
+    }
+    this.addDrafts(type, count);
+  }
+
+  /**
+   * Adds empty new questions of one type at the end of the content. A single
+   * one opens its editor; several stay closed so the list stays readable.
+   * @param type  the question type
+   * @param count how many to add
+   */
+  addDrafts(type: TheoryItemType, count: number): void {
+    const drafts: DraftSelection[] = Array.from({ length: count }, () => ({
+      kind: 'draft',
+      key: `draft-${++this.draftSequence}`,
+      type,
+      pointsInput: '',
+    }));
+    this.selected.update(list => [...list, ...drafts]);
+    if (count === 1) {
+      this.expandedDrafts.update(open => new Set([...open, drafts[0].key]));
+    }
+    this.pendingDraftType.set('');
+    this.quantityInput.set('1');
+    this.draftTypeResets.update(resets => resets + 1);
+  }
+
+  /**
+   * Opens or closes the editor of a new question.
+   * @param key the draft key
+   */
+  toggleDraftEditor(key: string): void {
+    this.expandedDrafts.update(open => {
+      const next = new Set(open);
+      if (!next.delete(key)) {
+        next.add(key);
+      }
+      return next;
+    });
+  }
+
+  /** Whether the editor of a new question is open. */
+  isExpanded(key: string): boolean {
+    return this.expandedDrafts().has(key);
+  }
+
+  /** Statement typed so far for a new question. */
+  draftStatement(key: string): string {
+    return this.formOf(key)?.statement().trim() ?? '';
+  }
+
+  /** Whether a new question has every field its type needs. */
+  isDraftComplete(key: string): boolean {
+    return this.formOf(key)?.isComplete() ?? false;
+  }
+
+  /** What a new question still needs, one message per problem. */
+  draftProblems(key: string): string[] {
+    return this.formOf(key)?.problems() ?? [];
+  }
+
+  /** Short text for a points field with a problem, empty when it is fine. */
+  pointsFieldError(raw: string): string {
+    const problem = pointsProblem(raw);
+    return problem ? POINTS_FIELD_ERRORS[problem] : '';
+  }
+
+  /**
+   * Splits the 100,00 evenly among every question of the content, the first
+   * ones taking the leftover cents: three questions get 33,34, 33,33 and 33,33.
+   */
+  splitPointsEvenly(): void {
+    const count = this.selected().length;
+    if (count === 0) {
+      return;
+    }
+    const base = Math.floor(FULL_SCORE_CENTS / count);
+    const remainder = FULL_SCORE_CENTS - base * count;
+    this.selected.update(list =>
+      list.map((selection, index) => ({
+        ...selection,
+        pointsInput: formatCents(base + (index < remainder ? 1 : 0)),
+      })),
+    );
+  }
 
   /**
    * Filters the bank by the type chosen, starting again from its first page.
@@ -453,7 +961,10 @@ export class ComposeQuizPageComponent {
    * @param item the question to add
    */
   addItem(item: TheoryItemSummary): void {
-    this.selected.update(list => [...list, { item, pointsInput: '' }]);
+    this.selected.update(list => [
+      ...list,
+      { kind: 'bank', key: `bank-${item.itemVersionId}`, item, pointsInput: '' },
+    ]);
   }
 
   /**
@@ -493,38 +1004,108 @@ export class ComposeQuizPageComponent {
     );
   }
 
-  /** User-facing label of a bank question's type. */
-  typeLabel(item: TheoryItemSummary): string {
-    return THEORY_ITEM_TYPE_LABELS[item.type] ?? item.type;
+  /** User-facing label of a question type. */
+  labelOf(type: TheoryItemType): string {
+    return THEORY_ITEM_TYPE_LABELS[type] ?? type;
   }
 
-  /** Composes the content and, on success, returns to "Mis cuestionarios" (CA3). */
+  /**
+   * Saves the new questions in the bank, one at a time and in order, then
+   * composes the content and returns to "Mis cuestionarios" (CA3). Each new
+   * question saved becomes a bank question of the content, so a retry after
+   * a failure never creates it twice.
+   */
   save(): void {
     const id = this.challengeId()?.trim();
     if (!this.canSave() || !id) {
       return;
     }
+    const drafts = this.selected().flatMap(selection => {
+      const form = selection.kind === 'draft' ? this.formOf(selection.key) : undefined;
+      return form ? [{ key: selection.key, request: form.buildRequest() }] : [];
+    });
     this.submitting.set(true);
     this.submitError.set(null);
-    const items: ComposeQuestionRequest[] = this.selected().map((selection, index) => ({
-      itemVersionId: selection.item.itemVersionId,
-      orden: index + 1,
-      puntaje: toCents(selection.pointsInput) / 100,
-    }));
-    this.contentCatalog.compose(id, items).subscribe({
-      next: () => {
-        this.submitting.set(false);
-        this.contentCatalog.reload();
-        void this.router.navigate(['/challenges/theoretical/quizzes']);
-      },
-      error: (error: HttpErrorResponse) => {
-        this.submitting.set(false);
-        this.submitError.set(
-          (error.error as { message?: string } | null)?.message ??
-            'No se pudo guardar el cuestionario.',
-        );
-      },
-    });
+    this.draftErrors.set({});
+
+    from(drafts)
+      .pipe(
+        concatMap(draft =>
+          this.bankService.createItem(draft.request).pipe(
+            tap(item => this.replaceDraft(draft.key, item)),
+            catchError((error: unknown) =>
+              throwError((): DraftSaveError => ({ draftKey: draft.key, error })),
+            ),
+          ),
+        ),
+        toArray(),
+        switchMap(() => this.contentCatalog.compose(id, this.composeRequest())),
+      )
+      .subscribe({
+        next: () => {
+          this.submitting.set(false);
+          this.contentCatalog.reload();
+          void this.router.navigate(['/challenges/theoretical/quizzes']);
+        },
+        error: (error: unknown) => {
+          this.submitting.set(false);
+          if (isDraftSaveError(error)) {
+            this.showDraftError(error);
+            return;
+          }
+          this.submitError.set(
+            ((error as HttpErrorResponse).error as { message?: string } | null)?.message ??
+              'No se pudo guardar el cuestionario.',
+          );
+        },
+      });
+  }
+
+  private formOf(key: string): TheoryItemFormComponent | undefined {
+    return this.draftForms().find(form => form.key() === key);
+  }
+
+  /** The content request, once every question is a bank version. */
+  private composeRequest(): ComposeQuestionRequest[] {
+    return this.selected().flatMap((selection, index) =>
+      selection.kind === 'bank'
+        ? [
+            {
+              itemVersionId: selection.item.itemVersionId,
+              orden: index + 1,
+              puntaje: toCents(selection.pointsInput) / 100,
+            },
+          ]
+        : [],
+    );
+  }
+
+  /** Turns a new question the bank just saved into a bank question of the content. */
+  private replaceDraft(key: string, item: TheoryItemSummary): void {
+    this.selected.update(list =>
+      list.map(selection =>
+        selection.key === key
+          ? {
+              kind: 'bank',
+              key: `bank-${item.itemVersionId}`,
+              item,
+              pointsInput: selection.pointsInput,
+            }
+          : selection,
+      ),
+    );
+  }
+
+  /** Opens the new question the bank rejected, with its errors next to each field. */
+  private showDraftError({ draftKey, error }: DraftSaveError): void {
+    const parsed = parseBackendError(error);
+    const position = this.selected().findIndex(selection => selection.key === draftKey) + 1;
+    this.draftErrors.set({ [draftKey]: parsed.fieldErrors });
+    this.expandedDrafts.update(open => new Set([...open, draftKey]));
+    this.submitError.set(
+      `No se pudo guardar la pregunta ${position} en tu banco: ` +
+        (parsed.generalError ?? 'revisá los campos marcados.'),
+    );
   }
 
   private swap(fromIndex: number, toIndex: number): void {

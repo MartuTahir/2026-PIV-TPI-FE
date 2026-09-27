@@ -1,13 +1,16 @@
 import { HttpErrorResponse, HttpResourceRequest } from '@angular/common/http';
 import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
-import { BankPage, TheoryItemSummary } from '../../data-access/theory-bank.models';
+import { BankPage, TheoryItem, TheoryItemSummary } from '../../data-access/theory-bank.models';
+import { TheoryBankService } from '../../data-access/theory-bank.service';
+import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 import { ComposeQuizPageComponent } from './compose-quiz-page.component';
 
 describe('ComposeQuizPageComponent', () => {
@@ -36,6 +39,7 @@ describe('ComposeQuizPageComponent', () => {
   const bankValue = signal<BankPage<TheoryItemSummary> | undefined>(undefined);
   const bankLoading = signal(false);
   const bankError = signal<Error | undefined>(undefined);
+  const bankReload = vi.fn();
 
   const httpStub = {
     resource: vi.fn((_request: () => HttpResourceRequest) => ({
@@ -43,6 +47,7 @@ describe('ComposeQuizPageComponent', () => {
       hasValue: (): boolean => bankValue() !== undefined,
       isLoading: bankLoading,
       error: bankError,
+      reload: bankReload,
     })),
   };
 
@@ -64,6 +69,9 @@ describe('ComposeQuizPageComponent', () => {
     compose: catalogCompose,
     reload: catalogReload,
   };
+
+  const createItem = vi.fn();
+  const bankServiceStub = { createItem };
 
   const routerNavigate = vi.fn();
   const routerStub = { navigate: routerNavigate };
@@ -89,6 +97,8 @@ describe('ComposeQuizPageComponent', () => {
 
     httpStub.resource.mockClear();
     catalogCompose.mockClear();
+    createItem.mockReset();
+    bankReload.mockClear();
     catalogReload.mockClear();
     routerNavigate.mockClear();
 
@@ -96,6 +106,7 @@ describe('ComposeQuizPageComponent', () => {
       providers: [
         { provide: HttpGenericService, useValue: httpStub },
         { provide: ContentCatalogService, useValue: catalogStub },
+        { provide: TheoryBankService, useValue: bankServiceStub },
         { provide: Router, useValue: routerStub },
       ],
     });
@@ -133,7 +144,7 @@ describe('ComposeQuizPageComponent', () => {
       bankValue.set(bankPage([question(30, 'NUMERIC', 'Pregunta 3')], 1, 11, 2));
       page.addItem(bankItems()[0]);
 
-      expect(page.selected().map(selection => selection.item.itemVersionId)).toEqual([10, 30]);
+      expect(page.selected().map(selection => selection.key)).toEqual(['bank-10', 'bank-30']);
     });
 
     it('does not offer again a question already chosen on this page', () => {
@@ -148,6 +159,7 @@ describe('ComposeQuizPageComponent', () => {
       const fixture = TestBed.createComponent(ComposeQuizPageComponent);
       fixture.componentRef.setInput('challengeId', CHALLENGE);
       bankValue.set(bankPage([question(10, 'MULTIPLE_CHOICE', 'Pregunta 1')], 0, 15, 2));
+      fixture.componentInstance.showBank();
       fixture.detectChanges();
 
       const text = (fixture.nativeElement as HTMLElement).textContent?.replace(/\s+/g, ' ');
@@ -222,15 +234,13 @@ describe('ComposeQuizPageComponent', () => {
     const page = render(CHALLENGE);
     expect(page.canSave()).toBe(false);
     expect(page.disabledReason()).toBe(
-      'Agregá al menos una pregunta de tu banco para componer el cuestionario.',
+      'Agregá al menos una pregunta para componer el cuestionario.',
     );
 
-    // 3. Question added with 0 points
+    // 3. Question added without points
     page.addItem(bankItems()[0]);
     expect(page.canSave()).toBe(false);
-    expect(page.disabledReason()).toBe(
-      'Todas las preguntas seleccionadas deben tener un puntaje mayor a 0.',
-    );
+    expect(page.disabledReason()).toBe('Falta el puntaje de la pregunta 1.');
 
     // 4. Points sum < 100
     page.setPoints(0, '70');
@@ -264,5 +274,334 @@ describe('ComposeQuizPageComponent', () => {
     expect(page.submitting()).toBe(false);
     expect(page.submitError()).toBe('Fallo al componer');
     expect(routerNavigate).not.toHaveBeenCalled();
+  });
+
+  describe('adding custom questions', () => {
+    let fixture: ComponentFixture<ComposeQuizPageComponent>;
+
+    const renderFixture = (): ComposeQuizPageComponent => {
+      fixture = TestBed.createComponent(ComposeQuizPageComponent);
+      fixture.componentRef.setInput('challengeId', CHALLENGE);
+      fixture.detectChanges();
+      return fixture.componentInstance;
+    };
+
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    const text = (): string => host().textContent?.replace(/\s+/g, ' ') ?? '';
+
+    const button = (label: string): HTMLButtonElement => {
+      const found = Array.from(host().querySelectorAll<HTMLButtonElement>('button')).find(
+        candidate => candidate.textContent?.trim() === label,
+      );
+      if (!found) {
+        throw new Error(`Button not found: ${label}`);
+      }
+      return found;
+    };
+
+    const click = (label: string): void => {
+      button(label).click();
+      fixture.detectChanges();
+    };
+
+    const draftTypeSelect = (): HTMLSelectElement => {
+      const select = host().querySelector<HTMLSelectElement>('.custom-question select');
+      if (!select) {
+        throw new Error('The new question menu is not open');
+      }
+      return select;
+    };
+
+    const pickDraftType = (type: string): void => {
+      const select = draftTypeSelect();
+      select.value = type;
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    };
+
+    const typeQuantity = (value: string): void => {
+      const quantity = host().querySelector<HTMLInputElement>('.quantity-input input');
+      if (!quantity) {
+        throw new Error('The quantity input is missing');
+      }
+      quantity.value = value;
+      quantity.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+
+    /** The editors of the new questions, in the order of the content. */
+    const draftForms = (): TheoryItemFormComponent[] =>
+      fixture.debugElement
+        .queryAll(By.directive(TheoryItemFormComponent))
+        .map(element => element.componentInstance as TheoryItemFormComponent);
+
+    const created = (itemVersionId: number, statement: string): TheoryItem => ({
+      ...question(itemVersionId, 'TRUE_FALSE', statement),
+      payload: {},
+      criterion: { correctValue: true },
+    });
+
+    it('shows only the two ways to add questions until the custom one is opened', () => {
+      renderFixture();
+
+      expect(button('Agregar pregunta personalizada')).toBeTruthy();
+      expect(button('Agregar pregunta del banco')).toBeTruthy();
+      expect(host().querySelector('.custom-question')).toBeNull();
+
+      click('Agregar pregunta personalizada');
+
+      expect(text()).toContain('Ítems disponibles');
+      expect(draftTypeSelect().options[0]?.textContent?.trim()).toBe('Seleccione el ítem teórico');
+      const disabled = Array.from(draftTypeSelect().options).filter(option => option.disabled);
+      expect(disabled.map(option => option.value)).toEqual([
+        'SHORT_ANSWER',
+        'NUMERIC',
+        'MISSING_WORD',
+        'RANDOM_MATCHING',
+      ]);
+    });
+
+    it('opens the bank from its own button', () => {
+      renderFixture();
+
+      click('Agregar pregunta del banco');
+
+      expect(text()).toContain('Banco de preguntas');
+      expect(text()).toContain('Pregunta 1');
+    });
+
+    it('adds one empty question as soon as its type is picked with a quantity of 1', () => {
+      const page = renderFixture();
+      click('Agregar pregunta personalizada');
+
+      expect(host().textContent).not.toContain('Confirmar');
+      pickDraftType('TRUE_FALSE');
+
+      expect(page.selected()).toEqual([
+        { kind: 'draft', key: 'draft-1', type: 'TRUE_FALSE', pointsInput: '' },
+      ]);
+      expect(page.isExpanded('draft-1')).toBe(true);
+      expect(text()).toContain('Sin completar');
+      expect(draftTypeSelect().value).toBe('');
+    });
+
+    it('waits for "Confirmar" to add several questions of the picked type', () => {
+      const page = renderFixture();
+      click('Agregar pregunta personalizada');
+      typeQuantity('3');
+
+      pickDraftType('ORDERING');
+      expect(page.selected()).toEqual([]);
+
+      click('Confirmar');
+
+      expect(page.selected().map(selection => selection.kind)).toEqual(['draft', 'draft', 'draft']);
+      expect(page.expandedDrafts().size).toBe(0);
+      expect(page.quantityInput()).toBe('1');
+    });
+
+    it('does not let an invalid quantity be confirmed', () => {
+      const page = renderFixture();
+      click('Agregar pregunta personalizada');
+      typeQuantity('0');
+      pickDraftType('ORDERING');
+
+      expect(page.quantityError()).toBe('Ingresá un número entero entre 1 y 20.');
+      expect(button('Confirmar').disabled).toBe(true);
+
+      typeQuantity('21');
+      expect(page.canConfirmDrafts()).toBe(false);
+    });
+
+    it('keeps "Guardar" disabled while a new question is not filled in', () => {
+      const page = renderFixture();
+      page.addItem(bankItems()[0]);
+      page.addDrafts('TRUE_FALSE', 2);
+      page.setPoints(0, '50');
+      page.setPoints(1, '25');
+      page.setPoints(2, '25');
+      fixture.detectChanges();
+
+      expect(page.disabledReason()).toBe(
+        'Completá las preguntas 2 y 3; debajo de cada una dice qué le falta.',
+      );
+
+      draftForms()[0]?.statement.set('TCP es orientado a conexión');
+      fixture.detectChanges();
+      expect(page.disabledReason()).toBe('Completá la pregunta 3: Falta el enunciado.');
+
+      draftForms()[1]?.statement.set('UDP garantiza el orden');
+      fixture.detectChanges();
+      expect(page.canSave()).toBe(true);
+      expect(text()).toContain('UDP garantiza el orden');
+    });
+
+    it('saves the new questions in the bank first and composes with their versions', () => {
+      createItem
+        .mockReturnValueOnce(of(created(101, 'TCP es orientado a conexión')))
+        .mockReturnValueOnce(of(created(102, 'UDP garantiza el orden')));
+      catalogCompose.mockReturnValue(of({}));
+      const page = renderFixture();
+      page.addDrafts('TRUE_FALSE', 1);
+      page.addItem(bankItems()[0]);
+      page.addDrafts('TRUE_FALSE', 1);
+      fixture.detectChanges();
+      draftForms()[0]?.statement.set('TCP es orientado a conexión');
+      draftForms()[1]?.statement.set('UDP garantiza el orden');
+      draftForms()[1]?.tfCorrectValue.set(false);
+      page.setPoints(0, '30');
+      page.setPoints(1, '30');
+      page.setPoints(2, '40');
+      fixture.detectChanges();
+
+      page.save();
+
+      expect(createItem).toHaveBeenCalledTimes(2);
+      expect(createItem.mock.calls[1]?.[0]).toEqual({
+        statement: 'UDP garantiza el orden',
+        itemType: 'TRUE_FALSE',
+        type: 'TRUE_FALSE',
+        payload: {},
+        criterion: { correctValue: false },
+      });
+      expect(catalogCompose).toHaveBeenCalledWith(CHALLENGE, [
+        { itemVersionId: 101, orden: 1, puntaje: 30 },
+        { itemVersionId: 10, orden: 2, puntaje: 30 },
+        { itemVersionId: 102, orden: 3, puntaje: 40 },
+      ]);
+      expect(routerNavigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
+    });
+
+    it('stops at the question the bank rejects and keeps the ones already saved', () => {
+      createItem
+        .mockReturnValueOnce(of(created(101, 'TCP es orientado a conexión')))
+        .mockReturnValueOnce(
+          throwError(
+            () =>
+              new HttpErrorResponse({
+                status: 400,
+                error: { message: 'statement: Statement must not be blank' },
+              }),
+          ),
+        );
+      const page = renderFixture();
+      page.addDrafts('TRUE_FALSE', 2);
+      fixture.detectChanges();
+      draftForms()[0]?.statement.set('TCP es orientado a conexión');
+      draftForms()[1]?.statement.set('UDP garantiza el orden');
+      page.setPoints(0, '50');
+      page.setPoints(1, '50');
+      fixture.detectChanges();
+
+      page.save();
+      fixture.detectChanges();
+
+      expect(catalogCompose).not.toHaveBeenCalled();
+      expect(page.selected().map(selection => selection.kind)).toEqual(['bank', 'draft']);
+      expect(page.submitError()).toBe(
+        'No se pudo guardar la pregunta 2 en tu banco: revisá los campos marcados.',
+      );
+      expect(page.isExpanded('draft-2')).toBe(true);
+      expect(text()).toContain('El enunciado no puede estar vacío');
+    });
+  });
+
+  describe('points of each question (CI-69)', () => {
+    it('rejects a negative value and points to the penalty inside the question', () => {
+      const page = render();
+      page.addItem(bankItems()[0]);
+      page.addItem(bankItems()[1]);
+      page.setPoints(0, '120');
+      page.setPoints(1, '-20');
+
+      expect(page.canSave()).toBe(false);
+      expect(page.disabledReason()).toBe(
+        'El puntaje de la pregunta 2 tiene que ser mayor a 0. Para que una pregunta reste al ' +
+          'errarla, activá su penalización.',
+      );
+      expect(page.pointsFieldError('-20')).toBe('Mayor a 0');
+    });
+
+    it('rejects a question worth 0 the same way', () => {
+      const page = render();
+      page.addItem(bankItems()[0]);
+      page.addItem(bankItems()[1]);
+      page.setPoints(0, '100');
+      page.setPoints(1, '0');
+
+      expect(page.disabledReason()).toContain(
+        'El puntaje de la pregunta 2 tiene que ser mayor a 0.',
+      );
+      expect(page.pointsFieldError('0')).toBe('Mayor a 0');
+    });
+
+    it('rejects points the service cannot store and says how to write them', () => {
+      const page = render();
+      page.addItem(bankItems()[0]);
+      page.setPoints(0, '99,999');
+
+      expect(page.disabledReason()).toBe(
+        'El puntaje de la pregunta 1 no es válido: usá hasta 3 enteros y 2 decimales, por ejemplo 33,33.',
+      );
+      expect(page.pointsFieldError('abc')).toBe('No válido');
+      expect(page.pointsFieldError('33.33')).toBe('');
+    });
+
+    it('splits the 100,00 evenly among every question, the first ones taking the leftover cents', () => {
+      const page = render();
+      page.addItem(bankItems()[0]);
+      page.addItem(bankItems()[1]);
+      page.addDrafts('TRUE_FALSE', 1);
+      page.setPoints(0, '-20');
+
+      page.splitPointsEvenly();
+
+      expect(page.selected().map(selection => selection.pointsInput)).toEqual([
+        '33,34',
+        '33,33',
+        '33,33',
+      ]);
+      expect(page.totalCents()).toBe(10000);
+    });
+  });
+
+  describe('what a new question is missing', () => {
+    it('lists under the question what each field still needs', () => {
+      const fixture = TestBed.createComponent(ComposeQuizPageComponent);
+      fixture.componentRef.setInput('challengeId', CHALLENGE);
+      const page = fixture.componentInstance;
+      page.addDrafts('MULTIPLE_CHOICE', 1);
+      fixture.detectChanges();
+
+      const problems = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.draft-problems li'),
+      ).map(item => item.textContent?.trim());
+      expect(problems).toEqual(['Falta el enunciado.', 'Las opciones 1 y 2 están vacías.']);
+      expect(page.disabledReason()).toBe(
+        'Completá la pregunta 1: Falta el enunciado. Las opciones 1 y 2 están vacías.',
+      );
+    });
+
+    it('names the right options that do not add up to 100 in a weighted multiple choice', () => {
+      const fixture = TestBed.createComponent(ComposeQuizPageComponent);
+      fixture.componentRef.setInput('challengeId', CHALLENGE);
+      const page = fixture.componentInstance;
+      page.addDrafts('MULTIPLE_CHOICE', 1);
+      fixture.detectChanges();
+      const form = fixture.debugElement.query(By.directive(TheoryItemFormComponent))
+        .componentInstance as TheoryItemFormComponent;
+      form.statement.set('¿Cuáles son lenguajes de la JVM?');
+      form.updateMcOption(0, 'Kotlin');
+      form.updateMcOption(1, 'Go');
+      form.setMcMode('WEIGHTED');
+      form.updateMcWeight(0, 60);
+      form.updateMcWeight(1, -20);
+      fixture.detectChanges();
+
+      expect(page.draftProblems('draft-1')).toEqual([
+        'Las opciones correctas suman 60 % y tienen que sumar 100 %.',
+      ]);
+    });
   });
 });
