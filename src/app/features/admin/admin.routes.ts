@@ -17,6 +17,13 @@ export const ADMIN_ROUTES: Routes = [
     component: LlmProvidersPageComponent,
   },
   {
+    path: 'notification-triggers',
+    loadComponent: () =>
+      import('./pages/trigger-catalog-page/trigger-catalog-page.component').then(
+        m => m.TriggerCatalogPageComponent,
+      ),
+  },
+  {
     path: 'calibration',
     loadComponent: () =>
       import('./pages/admin-dashboard-page/admin-dashboard-page.component').then(
