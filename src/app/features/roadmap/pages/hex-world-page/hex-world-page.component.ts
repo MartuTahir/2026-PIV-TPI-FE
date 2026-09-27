@@ -7,7 +7,9 @@ import {
   computed,
   effect,
   inject,
+  input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -54,6 +56,12 @@ interface ShopItem {
 import { DungeonShopModalComponent } from '../../ui/dungeon-shop-modal/dungeon-shop-modal.component';
 import { ShopBannerComponent } from '../../ui/dungeon-shop-modal/shop-banner.component';
 import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
+import { UnitNodeListComponent } from '../../ui/unit-node-list/unit-node-list.component';
+import {
+  isUnitLocked,
+  loadUnitContent,
+  readingSummaryOf,
+} from '../../data-access/roadmap/unit-content';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -69,6 +77,7 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
     GenericCallout,
     GenericEmptyState,
     NodeDetailComponent,
+    UnitNodeListComponent,
   ],
   providers: [World3dService],
   template: `
@@ -103,6 +112,15 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
           <strong class="hex-name">{{ biomeEmoji() }} {{ title() }}</strong>
           <span class="hex-pill hex-pill-green">⭐ {{ visitedIds().length }}/{{ total() }}</span>
           <span class="hex-pill hex-pill-gold">🪙 {{ coins() }}</span>
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [attr.aria-expanded]="contentsOpen()"
+            (click)="contentsOpen.set(!contentsOpen())"
+            title="Mostrar u ocultar los contenidos de la unidad"
+          >
+            📚 Contenidos
+          </generic-button>
           <span class="spacer"></span>
           @if (avatarName()) {
             <span class="hex-pill hex-pill-violet" title="Tu personaje creado en la ciudad">
@@ -131,6 +149,50 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
           </generic-button>
         </div>
         <p class="hex-hint ui-font">{{ hint() }} · arrastrar cámara · rueda zoom</p>
+
+        <!-- HU-05 (T-05.4): content nodes of this unit with their status; each one takes the
+             character to its chest, where the node detail and the reading are. -->
+        @if (contentsOpen()) {
+          <aside class="hud-panel hud-panel-contents" aria-label="Contenidos de la unidad">
+            <h2 class="hud-title title-font">Contenidos de la unidad</h2>
+            @if (unitContent.isLoading()) {
+              <generic-spinner size="sm" label="Cargando contenidos de la unidad" />
+            } @else if (unitContent.error()) {
+              <generic-callout tone="red" title="No se pudieron cargar los contenidos">
+                Intentá de nuevo en unos segundos.
+              </generic-callout>
+              <generic-button
+                variant="cyan"
+                size="sm"
+                class="hud-btn"
+                (click)="unitContent.reload()"
+              >
+                Reintentar
+              </generic-button>
+            } @else if (unitContent.hasValue()) {
+              @if (unitLocked()) {
+                <generic-callout tone="gold" title="Esta unidad está bloqueada">
+                  Sus contenidos existen, pero vas a poder verlos cuando se desbloquee.
+                </generic-callout>
+              } @else if (readingSummary().available > 0) {
+                <p class="hud-text">
+                  Leíste {{ readingSummary().read }} de {{ readingSummary().available }}. Tocá uno
+                  para ir a su cofre.
+                </p>
+              }
+              @if (unitContent.value().nodes.length === 0) {
+                <p class="hud-text">Esta unidad todavía no tiene contenidos.</p>
+              } @else {
+                <app-unit-node-list
+                  [nodes]="unitContent.value().nodes"
+                  [courseCohortId]="aid()"
+                  [sectionId]="activeUnitId()"
+                  [selectedNodeId]="near()?.attachmentId"
+                />
+              }
+            }
+          </aside>
+        }
 
         @if (atCastle()) {
           <aside class="hud-panel hud-panel-center" aria-live="polite">
@@ -395,6 +457,22 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
       text-align: center;
     }
 
+    .hud-panel-contents {
+      right: auto;
+      left: 0.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      width: 20rem;
+      max-height: calc(100% - 6rem);
+      overflow-y: auto;
+    }
+
+    .hud-panel-contents .hud-title {
+      margin: 0;
+      font-size: 1.125rem;
+    }
+
     .hud-panel-reading {
       bottom: 0.5rem;
       display: flex;
@@ -628,6 +706,30 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       : 'Intentá de nuevo en unos segundos.';
   });
 
+  /** `?node=<id>` from the unit's content list (T-05.4): the character goes to that chest. */
+  readonly node = input<string>();
+  /** Whether the panel with the unit's content list is shown. */
+  readonly contentsOpen = signal(true);
+
+  /**
+   * HU-05 (T-05.4): content nodes of this unit with their status, each one through the node detail
+   * endpoint, so the list applies the same unlock rule as the chest detail. Idle until the world
+   * knows its course and unit.
+   */
+  protected readonly unitContent = rxResource({
+    params: () =>
+      this.aid() && this.activeUnitId()
+        ? { courseCohortId: this.aid(), sectionId: this.activeUnitId() }
+        : undefined,
+    stream: ({ params }) => loadUnitContent(this.port, params.courseCohortId, params.sectionId),
+  });
+
+  private readonly unitNodes = computed(() =>
+    this.unitContent.hasValue() ? this.unitContent.value().nodes : [],
+  );
+  protected readonly unitLocked = computed(() => isUnitLocked(this.unitNodes()));
+  protected readonly readingSummary = computed(() => readingSummaryOf(this.unitNodes()));
+
   readonly challenge = signal<ModulePlaced | null>(null);
   readonly question = signal<Question | null>(null);
   readonly wrongMsg = signal('');
@@ -672,6 +774,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     });
     effect(() => {
       this.world3d.setEffectsEnabled(this.theme.effects());
+    });
+    // T-05.4: a link of the content list (`?node=<id>`) takes the character to that chest once
+    // the world is loaded; the proximity check then opens the chest detail.
+    effect(() => {
+      const node = this.node();
+      if (node && !this.loading()) untracked(() => this.world3d.goToAttachment(node));
     });
 
     // Listen to real-time events (removal or edition of the section)
@@ -887,6 +995,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     this.reading.set(null);
     this.world3d.finishReading();
+    this.unitContent.reload();
     this.checkNewClearSegment();
     this.maybeCelebrate();
   }
