@@ -1,0 +1,56 @@
+<generic-card [tone]="typeTone()" padding="md" class="challenge-card-host">
+  <div class="card-content">
+    <header class="card-header">
+      <div class="badges-group">
+        <generic-badge [tone]="typeTone()" appearance="solid">
+          {{ challenge().type === 'PRACTICAL' ? 'Práctico' : 'Teórico' }}
+        </generic-badge>
+
+        <generic-badge [tone]="difficultyTone()" appearance="solid">
+          {{ difficultyLabel() }}
+        </generic-badge>
+
+        <generic-badge [tone]="statusTone()" appearance="outline">
+          {{ statusLabel() }}
+        </generic-badge>
+
+        @if (challenge().mandatory) {
+          <generic-badge tone="red" appearance="solid">Obligatorio</generic-badge>
+        }
+
+        @if (challenge().incomplete) {
+          <generic-badge tone="neutral" appearance="outline">Sin contenido</generic-badge>
+        }
+      </div>
+
+      <span class="version-tag" title="Versión actual">v{{ challenge().currentVersion }}</span>
+    </header>
+
+    <div class="card-body">
+      <h4 class="challenge-title">{{ challenge().title }}</h4>
+      <p class="challenge-description">{{ challenge().description }}</p>
+    </div>
+
+    <div class="card-meta">
+      <div class="meta-item" title="Límite de reintentos">
+        <generic-icon name="clock" [size]="14" />
+        <span>
+          Reintentos:
+          <strong>{{ challenge().retries }}</strong>
+        </span>
+      </div>
+
+      <div class="meta-item" title="Porcentaje mínimo de aprobación">
+        <generic-icon name="trophy" [size]="14" />
+        <span>
+          Aprobación:
+          <strong>{{ challenge().approvalThreshold }}%</strong>
+        </span>
+      </div>
+    </div>
+
+    <footer class="card-footer">
+      <generic-button variant="cyan" size="sm" (click)="onViewDetail()">Ver detalle</generic-button>
+    </footer>
+  </div>
+</generic-card>

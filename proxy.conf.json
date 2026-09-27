@@ -45,7 +45,7 @@
 
   "/api/v1/challenges": {
     "_tema": "Tema 03 - Motor de Desafíos (Publicación/Entregas/Estados)",
-    "target": "http://localhost:8003",
+    "target": "http://localhost:8096",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug"

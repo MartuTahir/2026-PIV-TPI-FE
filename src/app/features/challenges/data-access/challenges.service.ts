@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { Challenge } from '../types/challenge-response';
 
 /**
  * Example data-access service for the Challenges feature.
@@ -18,7 +19,7 @@ export class ChallengesService {
    * Example reactive query using httpResource. Replace '/v1/challenges'
    * with the real endpoint when it exists.
    */
-  readonly items = this.httpService.resource<unknown[]>(() => '/v1/challenges');
+  readonly items = this.httpService.resource<Challenge[]>(() => '/v1/challenges');
 
   /**
    * Example imperative mutation. Replace with the real endpoint/payload

@@ -1,0 +1,41 @@
+<section class="placeholder-page">
+  <header>
+    <h2>Catalogo de desafios</h2>
+  </header>
+
+  @if (itemsResource.isLoading()) {
+    <generic-spinner label="Loading placeholder data..." />
+  } @else if (itemsResource.error()) {
+    <generic-callout tone="red" title="Error">
+      <p>An error occurred while trying to load the challenges.</p>
+      <generic-button variant="ghost" size="sm" (click)="itemsResource.reload()">
+        Retry
+      </generic-button>
+    </generic-callout>
+  } @else if ((itemsResource.value()?.length ?? 0) === 0) {
+    <generic-empty-state
+      title="No placeholder items available"
+      description="This scaffold is only here to demonstrate HttpGenericService usage until the real endpoint exists."
+    />
+  } @else {
+    <!-- Placeholder rendering until the real models for this feature are defined. -->
+    <ul class="items-list">
+      @for (item of itemsResource.value() ?? []; track $index) {
+        <li>
+          <pre class="item-card">{{ item | json }}</pre>
+        </li>
+      }
+    </ul>
+  }
+
+  <section class="my-challenges-container">
+    <h3>Mis Desafíos</h3>
+    <ul class="challenges-grid">
+      @for (item of myChallenges(); track item.id) {
+        <li>
+          <app-challenge-card [challenge]="item" />
+        </li>
+      }
+    </ul>
+  </section>
+</section>
