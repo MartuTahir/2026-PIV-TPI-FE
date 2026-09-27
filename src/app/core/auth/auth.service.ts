@@ -1,87 +1,249 @@
-import { Injectable, signal, computed, inject } from '@angular/core';
-import { Router } from '@angular/router';
-import { Observable, tap, map, catchError, of } from 'rxjs';
-import { HttpGenericService } from '../http';
-import { User, LoginCredentials } from '../../features/auth/data-access/auth.models';
+import { HttpClient, HttpContext } from '@angular/common/http';
+import { computed, inject, Injectable, signal } from '@angular/core';
 
-/**
- * Service to manage authentication state and operations.
- *
- * NOTE: The real Auth microservice (Tema 01 - Identidad y Usuarios) does not
- * exist yet. These calls go through `proxy.conf.json` (`/api/v1/auth`) to a
- * local dummy mock server (see `mock-server/`, seeded from `db.json`) so the
- * full login flow can be exercised end-to-end. Swap the endpoints/payloads
- * below for the real contract once Tema 01 is available.
- */
+import {
+  catchError,
+  defer,
+  finalize,
+  firstValueFrom,
+  from,
+  map,
+  Observable,
+  of,
+  shareReplay,
+  switchMap,
+  tap,
+} from 'rxjs';
+
+import { API } from '../config/api.config';
+import { SILENT_AUTH_CHECK } from '../interceptors/auth.interceptor';
+import {
+  ActivateAccountRequest,
+  GestorRegistrationRequest,
+  LoginChallengeResponse,
+  LoginRequest,
+  MeResponse,
+  OnboardingRequest,
+  PasswordChangeRequest,
+  PasswordResetConfirmRequest,
+  PasswordResetRequest,
+  ProfessorRegistrationRequest,
+  ResendActivationRequest,
+  SessionResponse,
+  StudentRegistrationRequest,
+  TermsOfService,
+  Verify2faRequest,
+} from '../models/auth.model';
+import { ApiError } from '../models/problem-details.model';
+import { TokenStoreService } from '../services/token-store.service';
+
+interface CurrentUser {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: string;
+}
+
+/** Coordinates authentication commands and the cookie-backed user session. */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private readonly httpService = inject(HttpGenericService);
-  private readonly router = inject(Router);
+  private static readonly REFRESH_LOCK = 'fu-auth-refresh';
 
-  /** Signal indicating if the user is currently authenticated */
-  readonly isAuthenticated = signal(false);
+  private readonly http = inject(HttpClient);
+  private readonly tokenStore = inject(TokenStoreService);
 
-  /** Signal holding the current user data, or null if not logged in */
-  readonly currentUser = signal<User | null>(null);
-
-  /** Computed signal for the current user's role */
+  /** Compatibility signals consumed by monolith features pending migration. */
+  readonly isAuthenticated = this.tokenStore.isAuthenticated;
+  readonly currentUser = signal<CurrentUser | null>(null);
   readonly roles = computed(() => this.currentUser()?.role);
 
-  /**
-   * Attempts to log in with the provided credentials.
-   * TODO: Replace `/v1/auth/login` with the real endpoint/payload once Tema 01 exists.
-   * @param credentials The user's login credentials
-   * @returns An observable that resolves when the login completes
-   */
-  login(credentials: LoginCredentials): Observable<void> {
-    return this.httpService.post<User>('/v1/auth/login', credentials).pipe(
-      tap(user => {
-        this.currentUser.set(user);
-        this.isAuthenticated.set(true);
-      }),
-      map(() => undefined),
-    );
+  private refreshInFlight$: Observable<SessionResponse> | null = null;
+  private silentRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+
+  login(body: LoginRequest): Observable<LoginChallengeResponse> {
+    return this.http.post<LoginChallengeResponse>(API.login, body);
   }
 
   /**
-   * Logs out the current user and redirects to login.
-   * TODO: Replace `/v1/auth/logout` with the real endpoint once Tema 01 exists.
+   * Completes the second login step and loads the claims represented by the
+   * HttpOnly session cookies.
    */
-  logout(): void {
-    this.httpService.post('/v1/auth/logout', {}).subscribe({
-      next: () => this.clearSession(),
-      error: () => this.clearSession(),
+  verify2fa(body: Verify2faRequest): Observable<SessionResponse> {
+    return this.http.post<SessionResponse>(API.verify2fa, body).pipe(
+      tap(session => this.scheduleSilentRefresh(session.expiresIn)),
+      switchMap(session => this.populateClaims(session)),
+    );
+  }
+
+  /** Shares one refresh request between concurrent callers in this tab. */
+  refresh(options: { silent?: boolean } = {}): Observable<SessionResponse> {
+    if (this.refreshInFlight$) {
+      return this.refreshInFlight$;
+    }
+
+    const context = new HttpContext().set(SILENT_AUTH_CHECK, options.silent ?? false);
+    this.refreshInFlight$ = this.postRefresh(context).pipe(
+      tap(session => this.scheduleSilentRefresh(session.expiresIn)),
+      switchMap(session => this.populateClaims(session)),
+      finalize(() => {
+        this.refreshInFlight$ = null;
+      }),
+      shareReplay(1),
+    );
+    return this.refreshInFlight$;
+  }
+
+  /**
+   * Serializes refresh-token rotation across browser tabs to avoid presenting
+   * the same rotating cookie twice.
+   */
+  private postRefresh(context: HttpContext): Observable<SessionResponse> {
+    const request = (): Observable<SessionResponse> =>
+      this.http.post<SessionResponse>(API.refresh, {}, { context });
+    if (typeof navigator === 'undefined' || !navigator.locks) {
+      return request();
+    }
+
+    return defer(() =>
+      from(navigator.locks.request(AuthService.REFRESH_LOCK, () => firstValueFrom(request()))),
+    );
+  }
+
+  /** Loads account claims after a session is established. */
+  private populateClaims(session: SessionResponse): Observable<SessionResponse> {
+    this.tokenStore.markSessionEstablished();
+    return this.me().pipe(
+      tap(me => this.storeCurrentUser(me)),
+      map(() => session),
+    );
+  }
+
+  private scheduleSilentRefresh(expiresInSeconds: number): void {
+    if (this.silentRefreshTimer) {
+      clearTimeout(this.silentRefreshTimer);
+    }
+    const fireInMilliseconds = Math.max((expiresInSeconds - 60) * 1000, 5000);
+    this.silentRefreshTimer = setTimeout(() => {
+      this.refresh({ silent: true }).subscribe({ error: () => undefined });
+    }, fireInMilliseconds);
+  }
+
+  logout(): Observable<void> {
+    return this.http.post<void>(API.logout, {}).pipe(
+      catchError(() => of(undefined)),
+      finalize(() => this.clearLocalSession()),
+    );
+  }
+
+  clearLocalSession(options: { broadcast?: boolean } = {}): void {
+    if (this.silentRefreshTimer) {
+      clearTimeout(this.silentRefreshTimer);
+      this.silentRefreshTimer = null;
+    }
+    this.tokenStore.clear(options);
+    this.currentUser.set(null);
+  }
+
+  /** Restores the cookie-backed session without failing application startup. */
+  restoreSession(): Observable<void> {
+    const context = new HttpContext().set(SILENT_AUTH_CHECK, true);
+    return this.http.get<MeResponse>(API.me, { context }).pipe(
+      tap(me => this.storeCurrentUser(me)),
+      switchMap(() => this.silentRefresh()),
+      catchError((error: unknown) => {
+        const isGate =
+          error instanceof ApiError &&
+          ['pending-account', 'password-change-required', 'onboarding-pending'].includes(
+            error.slug ?? '',
+          );
+        if (isGate) {
+          this.tokenStore.markSessionEstablished();
+          return this.silentRefresh();
+        }
+
+        return this.refresh({ silent: true }).pipe(
+          map(() => undefined),
+          catchError(() => {
+            this.clearLocalSession({ broadcast: false });
+            return of(undefined);
+          }),
+        );
+      }),
+    );
+  }
+
+  /** Re-establishes the in-memory refresh timer after a page reload. */
+  private silentRefresh(): Observable<void> {
+    return this.refresh({ silent: true }).pipe(
+      map(() => undefined),
+      catchError(() => of(undefined)),
+    );
+  }
+
+  registerStudent(body: StudentRegistrationRequest): Observable<void> {
+    return this.http.post<void>(API.registerStudent, body);
+  }
+
+  registerProfessor(body: ProfessorRegistrationRequest): Observable<void> {
+    return this.http.post<void>(API.registerProfessor, body);
+  }
+
+  registerGestor(body: GestorRegistrationRequest): Observable<void> {
+    return this.http.post<void>(API.registerGestor, body);
+  }
+
+  activate(body: ActivateAccountRequest): Observable<void> {
+    return this.http.post<void>(API.activate, body);
+  }
+
+  resendActivation(body: ResendActivationRequest): Observable<void> {
+    return this.http.post<void>(API.resendActivation, body);
+  }
+
+  requestPasswordReset(body: PasswordResetRequest): Observable<void> {
+    return this.http.post<void>(API.passwordReset, body);
+  }
+
+  confirmPasswordReset(body: PasswordResetConfirmRequest): Observable<void> {
+    return this.http.post<void>(API.passwordResetConfirm, body);
+  }
+
+  changePassword(body: PasswordChangeRequest): Observable<void> {
+    return this.http.post<void>(API.passwordChange, body);
+  }
+
+  patchOnboarding(body: OnboardingRequest): Observable<void> {
+    return this.http.patch<void>(API.onboarding, body);
+  }
+
+  /** Updates onboarding claims locally after the server closes the gate. */
+  patchOnboardingClaims(): void {
+    this.tokenStore.patchClaims({ onb: false });
+  }
+
+  me(): Observable<MeResponse> {
+    return this.http.get<MeResponse>(API.me);
+  }
+
+  private storeCurrentUser(me: MeResponse): void {
+    this.tokenStore.setFromMe(me);
+    const legacyRole =
+      me.role === 'PROFESSOR'
+        ? 'teacher'
+        : me.role === 'STUDENT'
+          ? 'student'
+          : me.role.toLowerCase();
+    this.currentUser.set({
+      id: me.id,
+      email: me.email,
+      firstName: me.firstNames,
+      lastName: me.lastNames,
+      role: legacyRole,
     });
   }
 
-  /**
-   * Checks the current session status. Usually called on app initialization.
-   * TODO: Replace `/v1/auth/me` with the real endpoint once Tema 01 exists.
-   * @returns An observable that resolves when the session check completes
-   */
-  checkSession(): Observable<void> {
-    return this.httpService.get<User>('/v1/auth/me').pipe(
-      tap(user => {
-        this.currentUser.set(user);
-        this.isAuthenticated.set(true);
-      }),
-      map(() => undefined),
-      catchError(() => {
-        this.clearSession(false);
-        return of(undefined);
-      }),
-    );
-  }
-
-  /**
-   * Clears local session state.
-   * @param redirect Whether to redirect to the login page
-   */
-  private clearSession(redirect = true): void {
-    this.currentUser.set(null);
-    this.isAuthenticated.set(false);
-    if (redirect) {
-      void this.router.navigate(['/login']);
-    }
+  terms(): Observable<TermsOfService> {
+    return this.http.get<TermsOfService>(API.terms);
   }
 }

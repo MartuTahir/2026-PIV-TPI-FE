@@ -1,0 +1,70 @@
+<div class="onboarding-step">
+  <generic-title [level]="1">¡Bienvenido!</generic-title>
+  <p class="subtitle">Un par de pasos antes de arrancar</p>
+
+  @if (phase() === 'tour') {
+    <div
+      class="progress"
+      role="progressbar"
+      [attr.aria-valuenow]="stepIndex() + 1"
+      [attr.aria-valuemax]="steps.length"
+    >
+      @for (s of steps; track $index) {
+        <span class="dot" [class.active]="$index <= stepIndex()"></span>
+      }
+    </div>
+
+    <div class="tour-card">
+      <div class="tour-icon">{{ steps[stepIndex()].icon }}</div>
+      <generic-title [level]="2">{{ steps[stepIndex()].title }}</generic-title>
+      <p>{{ steps[stepIndex()].body }}</p>
+    </div>
+
+    @if (errorMessage()) {
+      <div class="alert alert-danger">{{ errorMessage() }}</div>
+    }
+
+    <generic-button variant="cyan" size="md" class="submit" [disabled]="loading()" (click)="next()">
+      {{ stepIndex() === steps.length - 1 ? 'Continuar' : 'Siguiente' }}
+    </generic-button>
+  } @else {
+    <div class="tour-card">
+      <div class="tour-icon">🐙</div>
+      <generic-title [level]="2">Vinculá tu GitHub</generic-title>
+      @if (githubDisabled()) {
+        <p>GitHub no está disponible ahora. Podés entrar igual.</p>
+      } @else {
+        <p>
+          Usá la cuenta institucional, no una personal. Si te equivocás, después la podés cambiar
+          desde tu perfil.
+        </p>
+      }
+    </div>
+
+    @if (errorMessage()) {
+      <div class="alert alert-danger">{{ errorMessage() }}</div>
+    }
+
+    @if (githubDisabled()) {
+      <generic-button
+        variant="cyan"
+        size="md"
+        class="submit"
+        [disabled]="loading()"
+        (click)="enter()"
+      >
+        Terminar e ingresar
+      </generic-button>
+    } @else {
+      <generic-button
+        variant="cyan"
+        size="md"
+        class="submit"
+        [disabled]="loading()"
+        (click)="linkGithub()"
+      >
+        Continuar con GitHub
+      </generic-button>
+    }
+  }
+</div>

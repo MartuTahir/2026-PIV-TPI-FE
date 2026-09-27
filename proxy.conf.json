@@ -1,15 +1,8 @@
 {
   "_README_INSTRUCCIONES": "Configuración de desarrollo para proxy inverso de Angular. Cada grupo (Tema 01 al 12) debe cambiar el puerto del 'target' por el puerto donde corre su microservicio local (ej. http://localhost:8081). Esto permite levantar el frontend y pegarle directo a su propio servicio sin necesidad de levantar el API Gateway.",
 
-  "/api/v1/auth": {
-    "_tema": "Tema 01 - Identidad y Usuarios (Auth/Registro/2FA)",
-    "target": "http://localhost:8001",
-    "secure": false,
-    "changeOrigin": true,
-    "logLevel": "debug"
-  },
-  "/api/v1/users": {
-    "_tema": "Tema 01 - Identidad y Usuarios (Perfil/Auditoría)",
+  "/api/users": {
+    "_tema": "Tema 01 - Identidad y Usuarios (Auth/Registro/2FA/Perfil/Admin) - sin versionado en la ruta, ver core/config/api.config.ts",
     "target": "http://localhost:8001",
     "secure": false,
     "changeOrigin": true,
