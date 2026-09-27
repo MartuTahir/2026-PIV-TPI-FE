@@ -9,6 +9,8 @@ import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from './core/interceptors/case-converter.interceptor';
 import { GlobalErrorHandler } from './core/error-handling/global-error-handler';
 
+import { adminErrorInterceptor } from './features/admin/slices/08-resilience-error-api';
+
 /**
  * Main application configuration.
  */
@@ -18,7 +20,12 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes, withComponentInputBinding()),
     provideHttpClient(
       withFetch(),
-      withInterceptors([loggingInterceptor, authInterceptor, caseConverterInterceptor]),
+      withInterceptors([
+        adminErrorInterceptor,
+        loggingInterceptor,
+        authInterceptor,
+        caseConverterInterceptor,
+      ]),
     ),
     provideAnimationsAsync(),
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
