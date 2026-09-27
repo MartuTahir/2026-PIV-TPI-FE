@@ -51,6 +51,6 @@ export class PermissionsService {
   assignableRoles(): Role[] {
     return this.tokenStore.isAdmin()
       ? [...ASSIGNABLE_ROLES]
-      : ASSIGNABLE_ROLES.filter((r) => r !== 'ADMIN');
+      : ASSIGNABLE_ROLES.filter(r => r !== 'ADMIN');
   }
 }

@@ -19,7 +19,7 @@ export const gatesGuard: CanActivateFn = () => {
     return router.createUrlTree(['/cuenta-pendiente']);
   }
   if (tokenStore.mustChangePassword()) {
-    return router.createUrlTree(['/cambiar-password']);
+    return router.createUrlTree(['/change-password']);
   }
   if (tokenStore.onboardingPending()) {
     return router.createUrlTree(['/onboarding']);

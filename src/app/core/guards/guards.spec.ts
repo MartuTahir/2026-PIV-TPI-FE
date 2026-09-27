@@ -4,22 +4,37 @@ import { PartialMatchRouteSnapshot, Route, Router, UrlTree, provideRouter } from
 import { Role } from '../models/auth.model';
 import { TokenStoreService } from '../services/token-store.service';
 import { authGuard, guestGuard } from '../auth/auth.guard';
+import { gatesGuard } from './gates.guard';
 import { permissionGuard } from './permission.guard';
 import { safeReturnUrl } from '../utils/safe-return-url';
 
+type AccountStatus = 'PENDING' | 'ACTIVE';
+
+interface GatesState {
+  accountStatus?: AccountStatus | null;
+  mustChangePassword?: boolean;
+  onboardingPending?: boolean;
+}
+
 /** Only the slice of TokenStoreService the guards and PermissionsService read. */
-function stubStore(authenticated: boolean, roles: Role[] = []) {
+function stubStore(authenticated: boolean, roles: Role[] = [], gates: GatesState = {}) {
   return {
     isAuthenticated: () => authenticated,
     roles: () => roles,
     isAdmin: () => roles.includes('ADMIN'),
-    hasAnyRole: (allowed: Role[]) => roles.some((role) => allowed.includes(role)),
+    hasAnyRole: (allowed: Role[]) => roles.some(role => allowed.includes(role)),
+    accountStatus: () => gates.accountStatus ?? 'ACTIVE',
+    mustChangePassword: () => gates.mustChangePassword ?? false,
+    onboardingPending: () => gates.onboardingPending ?? false,
   };
 }
 
-function setup(authenticated: boolean, roles: Role[] = []) {
+function setup(authenticated: boolean, roles: Role[] = [], gates: GatesState = {}) {
   TestBed.configureTestingModule({
-    providers: [provideRouter([]), { provide: TokenStoreService, useValue: stubStore(authenticated, roles) }],
+    providers: [
+      provideRouter([]),
+      { provide: TokenStoreService, useValue: stubStore(authenticated, roles, gates) },
+    ],
   });
   return TestBed.inject(Router);
 }
@@ -60,14 +75,16 @@ describe('authGuard', () => {
 
   it('lets an authenticated visitor through', () => {
     setup(true);
-    const result = TestBed.runInInjectionContext(() => authGuard({} as never, { url: '/perfil' } as never));
+    const result = TestBed.runInInjectionContext(() =>
+      authGuard({} as never, { url: '/perfil' } as never),
+    );
     expect(result).toBe(true);
   });
 
   it('sends an anonymous visitor to /login carrying where they were headed', () => {
     setup(false);
     const tree = asUrlTree(
-      TestBed.runInInjectionContext(() => authGuard({} as never, { url: '/perfil' } as never))
+      TestBed.runInInjectionContext(() => authGuard({} as never, { url: '/perfil' } as never)),
     );
     expect(tree.toString()).toContain('/login');
     expect(tree.queryParams['returnUrl']).toBe('/perfil');
@@ -84,8 +101,51 @@ describe('guestGuard', () => {
 
   it('bounces an authenticated visitor to /home', () => {
     setup(true);
-    const tree = asUrlTree(TestBed.runInInjectionContext(() => guestGuard({} as never, {} as never)));
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() => guestGuard({} as never, {} as never)),
+    );
     expect(tree.toString()).toBe('/home');
+  });
+});
+
+describe('gatesGuard', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('sends an anonymous visitor to /login', () => {
+    setup(false);
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
+    );
+    expect(tree.toString()).toBe('/login');
+  });
+
+  it('sends a non-ACTIVE account to /cuenta-pendiente', () => {
+    setup(true, ['STUDENT'], { accountStatus: 'PENDING' });
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
+    );
+    expect(tree.toString()).toBe('/cuenta-pendiente');
+  });
+
+  it('sends a forced password change to /change-password', () => {
+    setup(true, ['STUDENT'], { mustChangePassword: true });
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
+    );
+    expect(tree.toString()).toBe('/change-password');
+  });
+
+  it('sends pending onboarding to /onboarding', () => {
+    setup(true, ['STUDENT'], { onboardingPending: true });
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
+    );
+    expect(tree.toString()).toBe('/onboarding');
+  });
+
+  it('lets an ACTIVE, gate-clear visitor through', () => {
+    setup(true, ['STUDENT']);
+    expect(TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never))).toBe(true);
   });
 });
 
@@ -116,7 +176,7 @@ describe('permissionGuard', () => {
     const tree = asUrlTree(
       TestBed.runInInjectionContext(() =>
         permissionGuard('editGlobalConfig')({} as Route, [], {} as PartialMatchRouteSnapshot),
-      )
+      ),
     );
     expect(tree.toString()).toBe('/home');
   });
@@ -148,7 +208,11 @@ describe('returnUrl through a real navigation', () => {
             children: [
               { path: 'home', component: Blank },
               { path: 'perfil', component: Blank },
-              { path: 'admin/usuarios', canMatch: [permissionGuard('manageUsers')], component: Blank },
+              {
+                path: 'admin/usuarios',
+                canMatch: [permissionGuard('manageUsers')],
+                component: Blank,
+              },
             ],
           },
         ]),
