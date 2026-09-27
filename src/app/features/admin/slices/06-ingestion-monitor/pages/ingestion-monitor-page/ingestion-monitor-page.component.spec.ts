@@ -1,9 +1,14 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { vi } from 'vitest';
+
 import { IngestedEvent, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
-import { IngestionMonitorPageComponent } from './ingestion-monitor-page.component';
+import {
+  FRESHNESS_REFRESH_MS,
+  IngestionMonitorPageComponent,
+} from './ingestion-monitor-page.component';
 
 interface FakeResourceState<T> {
   value?: T;
@@ -106,6 +111,72 @@ describe('IngestionMonitorPageComponent', () => {
     expect(element().querySelector('app-ingestion-summary-panel')).not.toBeNull();
     expect(element().querySelector('app-ingestion-events-table')).not.toBeNull();
     expect(element().textContent).toContain('Últimos 50 eventos');
+  });
+
+  it('header_freshnessLoaded_showsOverallFreshnessBadge', async () => {
+    // GIVEN / WHEN
+    await createFixture({ value: [stats] }, { value: [] });
+
+    // THEN
+    const badge = element().querySelector('header app-freshness-header-badge');
+    expect(badge?.textContent).toContain('✓ Datos sincronizados');
+  });
+
+  it('header_freshnessLoading_hidesTheBadge', async () => {
+    // GIVEN / WHEN
+    await createFixture({ isLoading: true }, { value: [] });
+
+    // THEN
+    expect(element().querySelector('app-freshness-header-badge')).toBeNull();
+  });
+
+  it('header_freshnessFailed_hidesTheBadge', async () => {
+    // GIVEN / WHEN
+    await createFixture({ error: new Error('boom') }, { value: [] });
+
+    // THEN
+    expect(element().querySelector('app-freshness-header-badge')).toBeNull();
+  });
+
+  it('freshnessReloading_withPreviousValue_keepsBadgeAndCardsInsteadOfSpinner', async () => {
+    // GIVEN / WHEN
+    await createFixture({ value: [stats], isLoading: true }, { value: [] });
+
+    // THEN
+    expect(element().querySelector('app-freshness-header-badge')).not.toBeNull();
+    expect(element().querySelector('app-ingestion-summary-panel')).not.toBeNull();
+    expect(element().querySelector('generic-spinner')).toBeNull();
+  });
+
+  it('refreshClicked_reloadsFreshnessAndEvents', async () => {
+    // GIVEN
+    await createFixture({ value: [stats] }, { value: [event] });
+
+    // WHEN
+    element().querySelector<HTMLElement>('header generic-button')?.click();
+
+    // THEN
+    expect(freshness.reloadCalls).toBe(1);
+    expect(events.reloadCalls).toBe(1);
+  });
+
+  it('pageOpen_everyRefreshInterval_reloadsFreshnessUntilDestroyed', async () => {
+    // GIVEN
+    vi.useFakeTimers();
+    try {
+      await createFixture({ value: [stats] }, { value: [] });
+
+      // WHEN
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS * 2);
+      fixture.destroy();
+      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS);
+
+      // THEN
+      expect(freshness.reloadCalls).toBe(2);
+      expect(events.reloadCalls).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('sourceOptions_statsLoaded_addsOneOptionPerSourceAfterAll', async () => {

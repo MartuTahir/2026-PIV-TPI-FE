@@ -30,7 +30,7 @@ export function describeFreshness(stats: SourceIngestionStats): FreshnessBadge {
   }
   if (stats.stale) {
     return {
-      tone: 'red',
+      tone: 'gold',
       label: `Desactualizado · ${stats.minutesSinceLastEvent} min (umbral ${stats.thresholdMinutes} min)`,
     };
   }

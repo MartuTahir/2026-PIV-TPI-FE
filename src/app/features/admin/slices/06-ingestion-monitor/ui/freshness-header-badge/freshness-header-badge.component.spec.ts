@@ -1,0 +1,244 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { SourceIngestionStats } from '../../data-access/ingestion-event.model';
+import {
+  FreshnessHeaderBadgeComponent,
+  summarizeFreshness,
+} from './freshness-header-badge.component';
+
+function buildStats(overrides: Partial<SourceIngestionStats> = {}): SourceIngestionStats {
+  return {
+    sourceTeam: 'T03',
+    lastEventAt: '2026-09-26T10:00:00Z',
+    eventsProcessed: 12,
+    duplicatesDiscarded: 2,
+    deadLettered: 1,
+    stale: false,
+    minutesSinceLastEvent: 15,
+    thresholdMinutes: 15,
+    ...overrides,
+  };
+}
+
+describe('summarizeFreshness', () => {
+  it('summarizeFreshness_everySourceUpToDate_returnsSyncedGreenStatus', () => {
+    // GIVEN
+    const stats = [buildStats({ sourceTeam: 'T03' }), buildStats({ sourceTeam: 'T02' })];
+
+    // WHEN
+    const status = summarizeFreshness(stats);
+
+    // THEN
+    expect(status).toEqual({
+      tone: 'green',
+      label: '✓ Datos sincronizados',
+      detail: 'Todas las fuentes recibieron eventos en los últimos 15 min.',
+    });
+  });
+
+  it('summarizeFreshness_oneSourceStale_returnsYellowStatusWithItsDelay', () => {
+    // GIVEN
+    const stats = [
+      buildStats({ sourceTeam: 'T03' }),
+      buildStats({ sourceTeam: 'T02', minutesSinceLastEvent: 16, stale: true }),
+    ];
+
+    // WHEN
+    const status = summarizeFreshness(stats);
+
+    // THEN
+    expect(status).toEqual({
+      tone: 'gold',
+      label: '⚠ Datos desactualizados: hace 16 min',
+      detail: 'Sin datos recientes de T02 (hace 16 min). Umbral: 15 min.',
+    });
+  });
+
+  it('summarizeFreshness_severalSourcesStale_showsTheLargestDelayAndListsThemAll', () => {
+    // GIVEN
+    const stats = [
+      buildStats({ sourceTeam: 'T03', minutesSinceLastEvent: 20, stale: true }),
+      buildStats({ sourceTeam: 'T02', minutesSinceLastEvent: 45, stale: true }),
+      buildStats({
+        sourceTeam: 'T05',
+        lastEventAt: null,
+        minutesSinceLastEvent: null,
+        stale: true,
+      }),
+    ];
+
+    // WHEN
+    const status = summarizeFreshness(stats);
+
+    // THEN
+    expect(status.label).toBe('⚠ Datos desactualizados: hace 45 min');
+    expect(status.detail).toBe(
+      'Sin datos recientes de T03 (hace 20 min), T02 (hace 45 min), T05 (sin eventos). Umbral: 15 min.',
+    );
+  });
+
+  it('summarizeFreshness_onlyNeverPublishedSources_saysNoEventsReceived', () => {
+    // GIVEN
+    const stats = [buildStats({ lastEventAt: null, minutesSinceLastEvent: null, stale: true })];
+
+    // WHEN
+    const status = summarizeFreshness(stats);
+
+    // THEN
+    expect(status.tone).toBe('gold');
+    expect(status.label).toBe('⚠ Datos desactualizados: sin eventos recibidos');
+  });
+
+  it('summarizeFreshness_noSources_returnsNeutralStatus', () => {
+    // GIVEN / WHEN
+    const status = summarizeFreshness([]);
+
+    // THEN
+    expect(status).toEqual({
+      tone: 'neutral',
+      label: 'Sin datos de frescura',
+      detail: 'Todavía no hay fuentes de ingesta registradas.',
+    });
+  });
+
+  it('summarizeFreshness_partialPayloadWithoutMinutes_neverShowsNaNOrUndefined', () => {
+    // GIVEN: a payload that omits minutesSinceLastEvent or carries NaN
+    const withoutMinutes = {
+      ...buildStats({ sourceTeam: 'T02', stale: true }),
+    } as Partial<SourceIngestionStats>;
+    delete withoutMinutes.minutesSinceLastEvent;
+    const stats = [
+      withoutMinutes as SourceIngestionStats,
+      buildStats({ sourceTeam: 'T05', minutesSinceLastEvent: Number.NaN, stale: true }),
+      buildStats({ sourceTeam: 'T03', minutesSinceLastEvent: 20, stale: true }),
+    ];
+
+    // WHEN
+    const status = summarizeFreshness(stats);
+
+    // THEN
+    expect(status.label).toBe('⚠ Datos desactualizados: hace 20 min');
+    expect(status.detail).toBe(
+      'Sin datos recientes de T02 (sin eventos), T05 (sin eventos), T03 (hace 20 min). Umbral: 15 min.',
+    );
+  });
+
+  it('summarizeFreshness_moreThanThreeStaleSources_listsThreeAndCountsTheRest', () => {
+    // GIVEN
+    const stats = ['T01', 'T02', 'T03', 'T05', 'T07'].map((sourceTeam, index) =>
+      buildStats({ sourceTeam, minutesSinceLastEvent: 20 + index, stale: true }),
+    );
+
+    // WHEN
+    const status = summarizeFreshness(stats);
+
+    // THEN
+    expect(status.label).toBe('⚠ Datos desactualizados: hace 24 min');
+    expect(status.detail).toBe(
+      'Sin datos recientes de T01 (hace 20 min), T02 (hace 21 min), T03 (hace 22 min) y 2 más. Umbral: 15 min.',
+    );
+  });
+
+  it('summarizeFreshness_missingThreshold_fallsBackToFifteenMinutes', () => {
+    // GIVEN
+    const withoutThreshold = { ...buildStats() } as Partial<SourceIngestionStats>;
+    delete withoutThreshold.thresholdMinutes;
+
+    // WHEN
+    const status = summarizeFreshness([withoutThreshold as SourceIngestionStats]);
+
+    // THEN
+    expect(status.detail).toBe('Todas las fuentes recibieron eventos en los últimos 15 min.');
+  });
+});
+
+describe('FreshnessHeaderBadgeComponent', () => {
+  let fixture: ComponentFixture<FreshnessHeaderBadgeComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [FreshnessHeaderBadgeComponent],
+    }).compileComponents();
+    fixture = TestBed.createComponent(FreshnessHeaderBadgeComponent);
+  });
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('render_staleSource_showsTextBadgeAndAccessibleDetail', () => {
+    // GIVEN
+    fixture.componentRef.setInput('stats', [
+      buildStats({ sourceTeam: 'T02', minutesSinceLastEvent: 30, stale: true }),
+    ]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const trigger = element().querySelector('button.trigger');
+    expect(trigger?.getAttribute('type')).toBe('button');
+    expect(trigger?.getAttribute('aria-label')).toBeNull();
+    expect(trigger?.getAttribute('role')).toBeNull();
+    expect(trigger?.textContent).toContain('⚠ Datos desactualizados: hace 30 min');
+    const detailId = trigger?.getAttribute('aria-describedby') ?? '';
+    expect(element().querySelector(`#${detailId}`)?.textContent).toBe(
+      'Sin datos recientes de T02 (hace 30 min). Umbral: 15 min.',
+    );
+  });
+
+  it('tooltip_escapePressed_hidesItUntilFocusedAgain', () => {
+    // GIVEN
+    fixture.componentRef.setInput('stats', [buildStats()]);
+    fixture.detectChanges();
+    const trigger = element().querySelector('button.trigger');
+    trigger?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    fixture.detectChanges();
+    expect(element().querySelector('[role="tooltip"]')).not.toBeNull();
+
+    // WHEN
+    trigger?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+
+    // THEN
+    expect(element().querySelector('[role="tooltip"]')).toBeNull();
+    trigger?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    fixture.detectChanges();
+    expect(element().querySelector('[role="tooltip"]')).not.toBeNull();
+  });
+
+  it('tooltip_triggerFocused_showsTheDetail', () => {
+    // GIVEN
+    fixture.componentRef.setInput('stats', [buildStats()]);
+    fixture.detectChanges();
+    expect(element().querySelector('[role="tooltip"]')).toBeNull();
+
+    // WHEN
+    element()
+      .querySelector('.trigger')
+      ?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    fixture.detectChanges();
+
+    // THEN
+    expect(element().querySelector('[role="tooltip"]')?.textContent).toContain(
+      'Todas las fuentes recibieron eventos en los últimos 15 min.',
+    );
+  });
+
+  it('render_statsChange_updatesTheBadge', () => {
+    // GIVEN
+    fixture.componentRef.setInput('stats', [
+      buildStats({ minutesSinceLastEvent: 40, stale: true }),
+    ]);
+    fixture.detectChanges();
+
+    // WHEN
+    fixture.componentRef.setInput('stats', [buildStats({ minutesSinceLastEvent: 1 })]);
+    fixture.detectChanges();
+
+    // THEN
+    expect(element().querySelector('generic-badge')?.textContent).toContain(
+      '✓ Datos sincronizados',
+    );
+  });
+});

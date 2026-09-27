@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  signal,
+} from '@angular/core';
 
 import {
   GenericButton,
@@ -10,15 +17,20 @@ import {
 
 import { INGESTION_EVENTS_LIMIT } from '../../data-access/ingestion-event.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
+import { FreshnessHeaderBadgeComponent } from '../../ui/freshness-header-badge/freshness-header-badge.component';
 import { IngestionEventsTableComponent } from '../../ui/ingestion-events-table/ingestion-events-table.component';
 import { IngestionSummaryPanelComponent } from '../../ui/ingestion-summary-panel/ingestion-summary-panel.component';
 
 const ALL_SOURCES_OPTION: GenericSelectOption = { value: '', label: 'Todos los temas' };
 
+/** How often the freshness is reloaded while the page stays open. */
+export const FRESHNESS_REFRESH_MS = 60_000;
+
 /**
- * Ingestion monitor (S7, HU08/HU10): per-source counters with a freshness
- * badge and the latest ingested events, filterable by source team. Each
- * block loads and fails independently.
+ * Ingestion monitor (S7, HU08/HU10): an overall freshness badge in the
+ * header, per-source counters with their own freshness and the latest
+ * ingested events, filterable by source team. Each block loads and fails
+ * independently.
  */
 @Component({
   selector: 'app-ingestion-monitor-page',
@@ -28,13 +40,22 @@ const ALL_SOURCES_OPTION: GenericSelectOption = { value: '', label: 'Todos los t
     GenericCallout,
     GenericButton,
     GenericSelect,
+    FreshnessHeaderBadgeComponent,
     IngestionSummaryPanelComponent,
     IngestionEventsTableComponent,
   ],
   template: `
     <section class="ingestion-monitor-page">
       <header>
-        <h2>Monitor de Ingesta</h2>
+        <div class="title-row">
+          <h2>Monitor de Ingesta</h2>
+          @if (hasFreshness()) {
+            <app-freshness-header-badge [stats]="sourceStats()" />
+          }
+          <generic-button class="refresh" variant="ghost" size="sm" (click)="refresh()">
+            Actualizar
+          </generic-button>
+        </div>
         <p class="context">
           Eventos consumidos por el Backoffice con deduplicación por eventId, derivación a Dead
           Letter Topic y frescura por tema según PAR-23.
@@ -42,7 +63,7 @@ const ALL_SOURCES_OPTION: GenericSelectOption = { value: '', label: 'Todos los t
       </header>
 
       <h3>Resumen por tema</h3>
-      @if (freshnessResource.isLoading()) {
+      @if (freshnessResource.isLoading() && !hasFreshness()) {
         <generic-spinner label="Cargando frescura por tema..." />
       } @else if (freshnessResource.error()) {
         <generic-callout tone="red" title="Error">
@@ -93,6 +114,21 @@ const ALL_SOURCES_OPTION: GenericSelectOption = { value: '', label: 'Todos los t
         padding: 1.5rem;
       }
 
+      .title-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem;
+      }
+
+      .title-row h2 {
+        margin: 0;
+      }
+
+      .refresh {
+        margin-left: auto;
+      }
+
       .context {
         margin: 0;
         color: var(--tpi-text-secondary, #4b5563);
@@ -111,6 +147,7 @@ const ALL_SOURCES_OPTION: GenericSelectOption = { value: '', label: 'Todos los t
 })
 export class IngestionMonitorPageComponent {
   private readonly service = inject(IngestionMonitorService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly eventsLimit = INGESTION_EVENTS_LIMIT;
   /** Source team used to filter the events table; empty means every source. */
@@ -119,10 +156,30 @@ export class IngestionMonitorPageComponent {
   readonly freshnessResource = this.service.freshnessResource();
   readonly eventsResource = this.service.eventsResource(() => this.selectedSourceTeam());
 
+  /**
+   * True once the freshness loaded without error. A background reload keeps
+   * the previous value, so the badge and the cards stay on screen meanwhile.
+   */
+  readonly hasFreshness = computed(
+    () => !this.freshnessResource.error() && this.freshnessResource.value() !== undefined,
+  );
   readonly sourceStats = computed(() => this.freshnessResource.value() ?? []);
   readonly events = computed(() => this.eventsResource.value() ?? []);
   readonly sourceOptions = computed<GenericSelectOption[]>(() => [
     ALL_SOURCES_OPTION,
     ...this.sourceStats().map(stats => ({ value: stats.sourceTeam, label: stats.sourceTeam })),
   ]);
+
+  constructor() {
+    // The backend computes "minutes since the last event" when it answers, so
+    // a page left open would show an old freshness without a periodic reload.
+    const timer = setInterval(() => this.freshnessResource.reload(), FRESHNESS_REFRESH_MS);
+    this.destroyRef.onDestroy(() => clearInterval(timer));
+  }
+
+  /** Reloads the freshness and the latest events on demand. */
+  refresh(): void {
+    this.freshnessResource.reload();
+    this.eventsResource.reload();
+  }
 }

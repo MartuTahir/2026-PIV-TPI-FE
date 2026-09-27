@@ -40,7 +40,7 @@ describe('describeFreshness', () => {
     const badge = describeFreshness(stats);
 
     // THEN
-    expect(badge).toEqual({ tone: 'red', label: 'Desactualizado · 16 min (umbral 15 min)' });
+    expect(badge).toEqual({ tone: 'gold', label: 'Desactualizado · 16 min (umbral 15 min)' });
   });
 
   it('describeFreshness_neverPublished_returnsNoEventsBadge', () => {
