@@ -78,6 +78,54 @@ describe('TheoryBankService', () => {
     expect(listing().params).toEqual({ page: 0, size: 10 });
   });
 
+  it('sends the search trimmed and cut to what the backend accepts, and the order as field,dir', () => {
+    expect(
+      bankPageRequest({
+        page: 0,
+        size: 10,
+        q: '  encapsulamiento  ',
+        sort: { field: 'statement', direction: 'asc' },
+      }).params,
+    ).toEqual({ page: 0, size: 10, q: 'encapsulamiento', sort: 'statement,asc' });
+
+    const longSearch = `${'a'.repeat(100)}bbb`;
+    expect(bankPageRequest({ page: 0, size: 10, q: longSearch }).params).toEqual({
+      page: 0,
+      size: 10,
+      q: 'a'.repeat(100),
+    });
+  });
+
+  it('leaves a blank search out of the request', () => {
+    expect(bankPageRequest({ page: 0, size: 10, q: '   ' }).params).toEqual({ page: 0, size: 10 });
+  });
+
+  it('searches and orders from the first page, keeping the type filter', () => {
+    const service = TestBed.inject(TheoryBankService);
+    const listing = resourceCallbacks[0];
+    service.filterByType('ORDERING');
+    service.goToPage(2);
+
+    service.searchStatements('  pila ');
+    expect(service.search()).toBe('pila');
+    expect(listing().params).toEqual({ page: 0, size: 10, type: 'ORDERING', q: 'pila' });
+
+    service.goToPage(1);
+    service.sortBy({ field: 'updatedAt', direction: 'desc' });
+    expect(service.sort()).toEqual({ field: 'updatedAt', direction: 'desc' });
+    expect(listing().params).toEqual({
+      page: 0,
+      size: 10,
+      type: 'ORDERING',
+      q: 'pila',
+      sort: 'updatedAt,desc',
+    });
+
+    service.sortBy(undefined);
+    service.searchStatements('');
+    expect(listing().params).toEqual({ page: 0, size: 10, type: 'ORDERING' });
+  });
+
   it('ignores a negative page', () => {
     const service = TestBed.inject(TheoryBankService);
     service.goToPage(1);

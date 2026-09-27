@@ -63,6 +63,27 @@ export interface TheoryItem extends TheoryItemSummary {
 /** Questions per page the bank asks for; the service accepts 1 to 50. */
 export const BANK_PAGE_SIZE = 10;
 
+/** Longest search text the service accepts for the bank (`q`). */
+export const BANK_SEARCH_MAX_LENGTH = 100;
+
+/** Fields the service can order the bank by (`sort=field,dir`). */
+export const BANK_SORT_FIELDS = [
+  'itemId',
+  'statement',
+  'type',
+  'versionNumber',
+  'updatedAt',
+] as const;
+
+/** One field the service can order the bank by. */
+export type BankSortField = (typeof BANK_SORT_FIELDS)[number];
+
+/** Order the bank is listed in. `updatedAt` is when the current version was created. */
+export interface BankSort {
+  field: BankSortField;
+  direction: 'asc' | 'desc';
+}
+
 /**
  * One page of a server-side paginated listing (`PageResponseDto`). `page` is
  * zero-based. The shape is the service's own, not the app-wide
