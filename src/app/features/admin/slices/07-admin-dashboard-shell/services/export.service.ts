@@ -1,4 +1,5 @@
-import { Injectable } from '@angular/core';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { Injectable, PLATFORM_ID, inject } from '@angular/core';
 
 export interface CsvColumn<T> {
   key: keyof T;
@@ -6,18 +7,21 @@ export interface CsvColumn<T> {
 }
 
 /**
- * Servicio de utilidad del lado del cliente para exportar datos en formato JSON y CSV (Slice 7).
- * No requiere endpoints de backend dedicados para la exportación.
+ * Client-side export of data to JSON and CSV files (Slice 07). No backend
+ * endpoint is involved: the file is built in the browser and downloaded.
  */
 @Injectable({
   providedIn: 'root',
 })
 export class ExportService {
+  private readonly document = inject(DOCUMENT);
+  private readonly platformId = inject(PLATFORM_ID);
+
   /**
-   * Exporta cualquier estructura de datos a un archivo .json y dispara la descarga en el navegador.
+   * Exports any data structure to a .json file and starts the download.
    *
-   * @param data Datos a exportar
-   * @param filename Nombre del archivo (sin extensión)
+   * @param data data to export
+   * @param filename file name, without extension
    */
   exportToJson(data: unknown, filename: string): void {
     const jsonString = JSON.stringify(data, null, 2);
@@ -26,11 +30,11 @@ export class ExportService {
   }
 
   /**
-   * Convierte un array de objetos a formato CSV y dispara la descarga en el navegador.
+   * Converts a list of objects to CSV and starts the download.
    *
-   * @param data Lista de objetos a exportar
-   * @param filename Nombre del archivo (sin extensión)
-   * @param columns Mapeo opcional de claves a encabezados legibles
+   * @param data objects to export
+   * @param filename file name, without extension
+   * @param columns optional mapping of keys to readable headers
    */
   exportToCsv<T extends Record<string, unknown>>(
     data: T[],
@@ -43,7 +47,8 @@ export class ExportService {
   }
 
   /**
-   * Convierte un array de objetos a una cadena CSV escapando comas, saltos de línea y comillas.
+   * Converts a list of objects to a CSV string, escaping commas, line breaks
+   * and quotes.
    */
   convertToCsv<T extends Record<string, unknown>>(data: T[], columns?: CsvColumn<T>[]): string {
     if (!data || data.length === 0) {
@@ -76,7 +81,7 @@ export class ExportService {
   }
 
   /**
-   * Escapa valores para que sean válidos en formato CSV (RFC 4180).
+   * Escapes a value so it is valid CSV (RFC 4180).
    */
   private escapeCsvValue(value: unknown): string {
     if (value === null || value === undefined) {
@@ -98,26 +103,30 @@ export class ExportService {
       stringVal = JSON.stringify(value) ?? '';
     }
 
-    // Escapar comillas dobles duplicándolas
+    // Double the quotes to escape them.
     const escaped = stringVal.replace(/"/g, '""');
     return `"${escaped}"`;
   }
 
   /**
-   * Crea un elemento <a> transitorio y simula un clic para descargar el Blob.
+   * Downloads the blob through a temporary anchor. Does nothing outside the
+   * browser (SSR or prerendering), where there is no DOM nor object URLs.
    */
   private triggerDownload(blob: Blob, fullFilename: string): void {
+    if (!isPlatformBrowser(this.platformId)) {
+      return;
+    }
     const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
+    const anchor = this.document.createElement('a');
     anchor.href = url;
     anchor.download = fullFilename;
     anchor.style.display = 'none';
 
-    document.body.appendChild(anchor);
+    this.document.body.appendChild(anchor);
     anchor.click();
 
     setTimeout(() => {
-      document.body.removeChild(anchor);
+      this.document.body.removeChild(anchor);
       URL.revokeObjectURL(url);
     }, 100);
   }

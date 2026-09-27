@@ -14,8 +14,6 @@ import { Router, ActivatedRoute } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
-import { StoreService } from '../../data-access/educa/store.service';
-import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import {
   defaultDescription,
   Section,
@@ -61,7 +59,7 @@ function isMessageEnterActivity(data: unknown): data is MessageEnterActivity {
 }
 
 /**
- * Message to navigate to the Educa hexagonal map corresponding to the section.
+ * Message to navigate to the hexagonal map corresponding to the section.
  */
 interface MessageOpenUnitPlay {
   type: 'openUnitPlay';
@@ -532,7 +530,6 @@ export class World3dPageComponent implements OnInit, OnDestroy {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly roles = inject(RoadmapRoleService);
   private readonly store = inject(RoadmapStore);
-  private readonly educaStore = inject(StoreService);
   private readonly frame = viewChild<ElementRef<HTMLIFrameElement>>('frame');
   protected readonly tutorial = new TutorialState(
     ((): Storage | undefined => {
@@ -629,8 +626,7 @@ export class World3dPageComponent implements OnInit, OnDestroy {
     } else if (isMessageOpenMaterials(data)) {
       void this.router.navigate(['/roadmap/student/materials']);
     } else if (isMessageOpenUnitPlay(data)) {
-      const course = this.educaStore.current() ?? this.educaStore.listAll()[0];
-      const courseId = course?.id ?? COURSE_SEED_ID;
+      const courseId = this.store.courseCohortId();
       const unitId = data.unitId;
       void this.router
         .navigate(['/roadmap/play', courseId, unitId])
@@ -646,10 +642,10 @@ export class World3dPageComponent implements OnInit, OnDestroy {
   protected readonly rankingOpen = signal(false);
 
   ngOnInit(): void {
-    // The route carries the subject id (/alumno/curso/:id): it is opened in the
-    // StoreService to sync the roadmap that this world shows.
+    // The route carries the course id (/roadmap/student/course/:id = courseCohortId): this world
+    // shows that course's roadmap (phase 4b of the move to nodes).
     const id = this.route.snapshot.paramMap.get('id');
-    if (id) this.educaStore.open(id);
+    if (id) this.store.open(id);
     window.addEventListener('message', this.onMessage);
   }
 

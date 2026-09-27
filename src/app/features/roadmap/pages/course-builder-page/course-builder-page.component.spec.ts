@@ -1,80 +1,174 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, ActivatedRoute } from '@angular/router';
+import { By } from '@angular/platform-browser';
+import { provideRouter, ActivatedRoute, RouterLink } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CourseBuilderPageComponent } from './course-builder-page.component';
-import { StoreService } from '../../data-access/educa/store.service';
-import { StorageService } from '../../data-access/educa/storage.service';
-import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
-import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
+import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 
-describe('BuilderComponent (Educa)', () => {
-  let fixture: ComponentFixture<CourseBuilderPageComponent>;
-  let component: CourseBuilderPageComponent;
-  let store: StoreService;
+const NEW_COURSE = '22222222-2222-2222-2222-222222222222';
 
-  beforeEach(async () => {
+describe('CourseBuilderPageComponent (list editor in nodes)', () => {
+  beforeEach(() => {
     localStorage.clear();
-    await TestBed.configureTestingModule({
-      imports: [CourseBuilderPageComponent],
-      providers: [
-        provideRouter([]),
-        StoreService,
-        StorageService,
-        RoadmapStore,
-        SaveFeedbackService,
-        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
-        {
-          provide: ActivatedRoute,
-          useValue: {
-            snapshot: { paramMap: { get: (): string => '11111111-1111-1111-1111-111111111111' } },
-          },
-        },
-      ],
-    }).compileComponents();
-
-    store = TestBed.inject(StoreService);
-    fixture = TestBed.createComponent(CourseBuilderPageComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
   });
 
   afterEach(() => {
     localStorage.clear();
   });
 
-  it('initializes and opens the seed subject', () => {
-    expect(component).toBeTruthy();
-    expect(store.current()).toBeTruthy();
-    expect(store.current()?.sections.length).toBeGreaterThan(0);
+  async function create(courseId: string): Promise<ComponentFixture<CourseBuilderPageComponent>> {
+    await TestBed.configureTestingModule({
+      imports: [CourseBuilderPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { paramMap: { get: (): string => courseId } } },
+        },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(CourseBuilderPageComponent);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  function text(fixture: ComponentFixture<CourseBuilderPageComponent>): string {
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  it('opens the course of the route and lists its sections and nodes', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const first = component.store.sections()[0];
+
+    expect(component.store.courseCohortId()).toBe(COURSE_SEED_ID);
+    expect(component.counts().sections).toBeGreaterThan(0);
+    expect(component.counts().nodes).toBeGreaterThan(0);
+    expect(text(fixture)).toContain(first.name);
+    expect(text(fixture)).toContain(first.activities[0].name);
+    expect(text(fixture)).not.toContain('Módulo');
   });
 
-  it('adds a new section and allows editing its biome', () => {
-    component.addSection('Unidad Glacial');
-    const u = store.current()!.sections.find(x => x.title === 'Unidad Glacial');
-    expect(u).toBeTruthy();
+  it('adds a section with the quick input', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const before = component.counts().sections;
 
-    component.editSection(u!.id, u!.title, 'Zona fría', '#06b6d4', 'snow');
-    expect(component.editing()).toBeTruthy();
+    component.addSection('Unidad Glacial');
+    component.addSection('   ');
+    fixture.detectChanges();
+
+    expect(component.counts().sections).toBe(before + 1);
+    expect(text(fixture)).toContain('Unidad Glacial');
+  });
+
+  it('edits the name and biome of a section from the dialog', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const section = component.store.sections()[0];
+
+    component.editSection(section.id);
+    expect(component.editing()?.title).toBe(section.name);
+    component.onSave({ title: 'Unidad Nevada', description: '', biome: 'snow' });
+
+    const saved = component.store.sectionById(section.id);
+    expect(saved?.name).toBe('Unidad Nevada');
+    expect(saved?.biome).toBe('Snow');
+    expect(component.editing()).toBeNull();
+  });
+
+  it('creates a node of the chosen type in a section', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const section = component.store.sections()[0];
+
+    component.newNode(section.id);
+    component.onSave({ title: 'Parcial', description: '', nodeType: 'boss' });
+    fixture.detectChanges();
+
+    const node = component.store.sectionById(section.id)?.activities.at(-1);
+    expect(node?.name).toBe('Parcial');
+    expect(node?.type).toBe('boss');
+    expect(text(fixture)).toContain('Examen final');
+    expect(component.editing()).toBeNull();
+  });
+
+  it('keeps the dialog open when a new node has no name', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const section = component.store.sections()[0];
+    const before = section.activities.length;
+
+    component.newNode(section.id);
+    component.onSave({ title: '  ', description: '' });
+
+    expect(component.editing()).not.toBeNull();
+    expect(component.store.sectionById(section.id)?.activities.length).toBe(before);
+  });
+
+  it('edits a node keeping what the dialog does not show', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const section = component.store.sections()[0];
+    const node = section.activities[0];
+
+    component.editNode(section.id, node);
+    component.onSave({ title: 'Nuevo nombre', description: 'Otra', nodeType: node.type });
+
+    const saved = component.store.sectionById(section.id)?.activities.find(a => a.id === node.id);
+    expect(saved?.name).toBe('Nuevo nombre');
+    expect(saved?.description).toBe('Otra');
+    expect(saved?.isMandatory).toBe(node.isMandatory);
+    expect(saved?.allowedRetries).toBe(node.allowedRetries);
+  });
+
+  it('changes mandatory reading of a content node from the dialog (HU-11, T-11.4)', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const section = component.store
+      .sections()
+      .find(s => s.activities.some(a => a.type === 'theory'));
+    const node = section?.activities.find(a => a.type === 'theory');
+    if (!section || !node) throw new Error('seed has no content node to test against');
+
+    component.editNode(section.id, node);
+    expect(component.editing()?.isMandatory).toBe(node.isMandatory);
 
     component.onSave({
-      title: 'Unidad Glacial Actualizada',
-      description: 'Zona fría con nieve',
-      color: '#06b6d4',
-      biome: 'snow',
+      title: node.name,
+      description: node.description ?? '',
+      nodeType: node.type,
+      isMandatory: !node.isMandatory,
     });
 
-    const savedU = store.current()!.sections.find(x => x.id === u!.id);
-    expect(savedU?.title).toBe('Unidad Glacial Actualizada');
-    expect(savedU?.biome).toBe('snow');
+    const saved = component.store.sectionById(section.id)?.activities.find(a => a.id === node.id);
+    expect(saved?.isMandatory).toBe(!node.isMandatory);
+  });
 
-    // Verifies that the 'snow' biome was projected to the 3D Roadmap
-    const rm = JSON.parse(localStorage.getItem('roadmap-mock-v3')!) as {
-      sections: { name: string; biome: string }[];
-    };
-    const u3d = rm.sections.find(x => x.name === 'Unidad Glacial Actualizada');
-    expect(u3d).toBeTruthy();
-    expect(u3d?.biome).toBe('Snow');
+  it('shows a course without roadmap as empty, and its first section creates it', async () => {
+    const fixture = await create(NEW_COURSE);
+    const component = fixture.componentInstance;
+
+    expect(component.store.roadmap()).toBeNull();
+    expect(text(fixture)).toContain('Curso nuevo');
+    expect(text(fixture)).toContain('Añade tu primera unidad');
+
+    component.addSection('Intro');
+    fixture.detectChanges();
+
+    expect(component.store.roadmap()?.courseCohortId).toBe(NEW_COURSE);
+    expect(component.store.sections().map(s => s.name)).toEqual(['Intro']);
+  });
+
+  it('links to the map of the same course', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const links = fixture.debugElement
+      .queryAll(By.directive(RouterLink))
+      .map(el => el.injector.get(RouterLink).urlTree?.toString());
+
+    expect(links).toContain(`/roadmap/teacher/map/${COURSE_SEED_ID}`);
   });
 });

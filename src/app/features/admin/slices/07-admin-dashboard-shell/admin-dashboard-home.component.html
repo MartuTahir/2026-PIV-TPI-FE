@@ -1,5 +1,5 @@
 <section class="admin-dashboard-shell">
-  <!-- Header de Bienvenida y Estado -->
+  <!-- Welcome header -->
   <header class="dashboard-header">
     <div class="header-main">
       <div class="header-badge-row">
@@ -14,7 +14,7 @@
     </div>
   </header>
 
-  <!-- Feedback de Error (FE-5a) -->
+  <!-- Error feedback (FE-5a) -->
   @if (errorMessage()) {
     <div class="feedback-alert">
       <generic-callout tone="red" title="Error de Operación">
@@ -26,13 +26,13 @@
     </div>
   }
 
-  <!-- Feedback de Carga (FE-5a) -->
+  <!-- Loading feedback (FE-5a) -->
   @if (loading()) {
     <div class="loading-state">
       <generic-spinner size="lg" label="Actualizando métricas del Backoffice..."></generic-spinner>
     </div>
   } @else {
-    <!-- Bento Grid de KPIs -->
+    <!-- KPI grid -->
     <div class="bento-kpi-grid">
       @for (kpi of kpis(); track kpi.id) {
         <generic-card [tone]="kpi.tone" padding="md">
@@ -50,12 +50,16 @@
       }
     </div>
 
-    <!-- Herramientas de Exportación en 1 clic (Slice 7) -->
+    <!-- One-click export tools (Slice 07) -->
     <div class="export-section">
-      <app-export-tools [loading]="loading()"></app-export-tools>
+      <app-export-tools
+        [loading]="loading()"
+        [parametersCount]="exportableParameters().length"
+        (exportRequested)="onExport($event)"
+      />
     </div>
 
-    <!-- Bento Grid de Módulos y Navegación Rápida -->
+    <!-- Module shortcuts -->
     <div class="modules-section">
       <h2 class="section-title">Módulos del Sistema</h2>
       <div class="modules-grid">

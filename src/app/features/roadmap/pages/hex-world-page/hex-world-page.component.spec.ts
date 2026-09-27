@@ -1,11 +1,17 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { HexWorldPageComponent } from './hex-world-page.component';
+import type { AttachmentMarker } from '../../domain/world-gen/world-gen';
 import { World3dService } from '../../engine/world-3d.service';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/** Lets the page finish finding its section, which waits for the data port. */
+async function settle(): Promise<void> {
+  await new Promise(resolve => setTimeout(resolve, 0));
+}
 
 describe('PlayComponent', () => {
   beforeEach(() => {
@@ -33,7 +39,7 @@ describe('PlayComponent', () => {
             snapshot: {
               paramMap: {
                 get: (key: string): string | null =>
-                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
               },
             },
           },
@@ -49,6 +55,7 @@ describe('PlayComponent', () => {
 
     const fixture = TestBed.createComponent(HexWorldPageComponent);
     fixture.detectChanges();
+    await settle();
 
     const comp = fixture.componentInstance;
     expect(comp.missing()).toBe(false);
@@ -56,7 +63,7 @@ describe('PlayComponent', () => {
     expect(mockWorld3d.init).toHaveBeenCalled();
   });
 
-  it('resolves section by numeric index (u1) if the id is not an exact id', async () => {
+  it('resolves section by numeric index if the id is not an exact id', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
       applyTheme: vi.fn(),
@@ -76,7 +83,7 @@ describe('PlayComponent', () => {
             snapshot: {
               paramMap: {
                 get: (key: string): string | null =>
-                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u2' : null,
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'unidad-2' : null,
               },
             },
           },
@@ -92,10 +99,63 @@ describe('PlayComponent', () => {
 
     const fixture = TestBed.createComponent(HexWorldPageComponent);
     fixture.detectChanges();
+    await settle();
 
     const comp = fixture.componentInstance;
     expect(comp.missing()).toBe(false);
-    expect(comp.title()).toContain('Control');
+    expect(comp.title()).toMatch(/control/i);
+    expect(mockWorld3d.init).toHaveBeenCalled();
+  });
+
+  it('plays a section of a course created in the node model (not in the legacy model)', async () => {
+    const mockWorld3d = {
+      init: vi.fn().mockResolvedValue(undefined),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+    };
+    let courseId = '';
+    let sectionId = '';
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? courseId : key === 'sectionId' ? sectionId : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: {
+          providers: [{ provide: World3dService, useValue: mockWorld3d }],
+        },
+      })
+      .compileComponents();
+    const port = TestBed.inject(RoadmapDataPort);
+    port.createCourse('Álgebra').subscribe(c => (courseId = c.courseCohortId));
+    port
+      .addSection(courseId, { name: 'Matrices', xpThreshold: 0 })
+      .subscribe(s => (sectionId = s.id));
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    await settle();
+
+    const comp = fixture.componentInstance;
+    expect(comp.missing()).toBe(false);
+    expect(comp.title()).toBe('Matrices');
+    expect(comp.aid()).toBe(courseId);
     expect(mockWorld3d.init).toHaveBeenCalled();
   });
 
@@ -203,5 +263,101 @@ describe('PlayComponent', () => {
     expect(comp.theme.effects()).toBe(true);
     expect(fxBtn?.textContent).toContain('FX: ON');
     expect(mockWorld3d.setEffectsEnabled).toHaveBeenCalledWith(true);
+  });
+
+  describe('content chest detail (HU-05)', () => {
+    async function openSection(
+      sectionId: string,
+    ): Promise<ComponentFixture<HexWorldPageComponent>> {
+      await TestBed.configureTestingModule({
+        imports: [HexWorldPageComponent],
+        providers: [
+          provideRouter([]),
+          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                paramMap: {
+                  get: (key: string): string | null =>
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? sectionId : null,
+                },
+              },
+            },
+          },
+        ],
+      })
+        .overrideComponent(HexWorldPageComponent, {
+          set: {
+            providers: [
+              {
+                provide: World3dService,
+                useValue: {
+                  init: vi.fn().mockResolvedValue(undefined),
+                  applyTheme: vi.fn(),
+                  setEffectsEnabled: vi.fn(),
+                  destroy: vi.fn(),
+                  dispose: vi.fn(),
+                },
+              },
+            ],
+          },
+        })
+        .compileComponents();
+      const fixture = TestBed.createComponent(HexWorldPageComponent);
+      fixture.detectChanges();
+      await settle();
+      return fixture;
+    }
+
+    /** The chest of a node, as the 3D engine reports it when the avatar walks up to it. */
+    function chestOf(nodeId: string, sectionId: string): AttachmentMarker {
+      return {
+        q: 0,
+        r: 0,
+        model: 'chest',
+        ox: 0,
+        oz: 0,
+        rotY: 0,
+        sectionId,
+        moduleId: `${sectionId}-a2`,
+        attachmentId: nodeId,
+        title: 'Introducción de la unidad',
+        description: '',
+        type: 'document',
+      };
+    }
+
+    async function walkUpTo(
+      fixture: ComponentFixture<HexWorldPageComponent>,
+      chest: AttachmentMarker,
+    ): Promise<HTMLElement> {
+      fixture.componentInstance.near.set(chest);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('shows title, type and a pending status in text for an unlocked chest', async () => {
+      const fixture = await openSection('u1');
+
+      const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+
+      expect(html.textContent).toContain('Introducción de la unidad');
+      expect(html.textContent).toContain('Contenido');
+      expect(html.textContent).toContain('Pendiente');
+      expect(html.textContent).toContain('Leer');
+    });
+
+    it('only says the chest exists when its unit is locked: no title, no reading', async () => {
+      const fixture = await openSection('u2');
+
+      const html = await walkUpTo(fixture, chestOf('u2-a1', 'u2'));
+
+      expect(html.textContent).toContain('Este contenido existe, pero está bloqueado.');
+      expect(html.textContent).not.toContain('Introducción de la unidad');
+      expect(html.textContent).not.toContain('Leer');
+    });
   });
 });

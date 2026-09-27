@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+
 import {
   GenericBadge,
   GenericButton,
@@ -10,7 +10,11 @@ import {
   GenericIconName,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
-import { ExportToolsComponent } from './components/export-tools/export-tools.component';
+
+import { EXTERNAL_PARAMETERS } from '../01-parameters-catalog/data-access/global-parameter.model';
+import { ParametersService } from '../01-parameters-catalog/data-access/parameters.service';
+import { CsvColumn, ExportService } from './services/export.service';
+import { ExportRequest, ExportToolsComponent } from './ui/export-tools/export-tools.component';
 
 export interface AdminKpi {
   id: string;
@@ -30,15 +34,31 @@ export interface NavigationCard {
   badgeText: string;
 }
 
+/** Row of the parameters export. */
+type ExportedParameter = Record<string, unknown> & {
+  key: string;
+  name: string;
+  value: unknown;
+  version: number;
+};
+
+/** Columns of the parameters CSV, with the headers the admin reads. */
+const PARAMETER_CSV_COLUMNS: CsvColumn<ExportedParameter>[] = [
+  { key: 'key', header: 'Clave' },
+  { key: 'name', header: 'Nombre' },
+  { key: 'value', header: 'Valor' },
+  { key: 'version', header: 'Versión' },
+];
+
 /**
- * Portada principal del Backoffice (/admin) — Slice 7 (Shell Consolidado).
- * Presenta un Bento Grid de KPIs, accesos directos, herramientas de exportación y feedback de operación.
+ * Backoffice home (/admin), Slice 07: KPIs computed from the parameters
+ * registry, shortcuts to the modules, one-click export of the real catalog
+ * and operation feedback. Every number on screen comes from the backend.
  */
 @Component({
   selector: 'app-admin-dashboard-home',
   standalone: true,
   imports: [
-    CommonModule,
     RouterLink,
     GenericCard,
     GenericButton,
@@ -53,57 +73,69 @@ export interface NavigationCard {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AdminDashboardHomeComponent {
-  /**
-   * Estado de carga de la consola.
-   */
-  readonly loading = signal<boolean>(false);
+  private readonly parametersService = inject(ParametersService);
+  private readonly exportService = inject(ExportService);
 
-  /**
-   * Mensaje de error amigable recibido (FE-5a / ErrorApi).
-   */
-  readonly errorMessage = signal<string | null>(null);
+  /** Parameters registry: feeds the KPIs and the catalog export. */
+  readonly parametersResource = this.parametersService.parametersResource();
 
-  /**
-   * KPIs generales de gobernanza de la plataforma.
-   */
-  readonly kpis = signal<AdminKpi[]>([
-    {
-      id: 'kpi-params',
-      title: 'Parámetros Vigentes',
-      value: 14,
-      changeLabel: 'Catálogo PAR-01..18',
-      tone: 'cyan',
-      icon: 'scroll',
-    },
-    {
-      id: 'kpi-admins',
-      title: 'Administradores Activos',
-      value: 2,
-      changeLabel: 'Autenticación T01',
-      tone: 'green',
-      icon: 'check',
-    },
-    {
-      id: 'kpi-outbox',
-      title: 'Tasa Sincronización Outbox',
-      value: '100%',
-      changeLabel: 'Kafka administration.events',
-      tone: 'green',
-      icon: 'fire',
-    },
-    {
-      id: 'kpi-integrations',
-      title: 'Integraciones Cross-Team',
-      value: 8,
-      changeLabel: 'Contratos Activos',
-      tone: 'gold',
-      icon: 'chat',
-    },
-  ]);
+  readonly loading = computed(() => this.parametersResource.isLoading());
 
-  /**
-   * Tarjetas de navegación rápida a los módulos del Backoffice.
-   */
+  /** Friendly error shown when the registry cannot be read (FE-5a / ErrorApi). */
+  readonly errorMessage = computed(() =>
+    this.parametersResource.error() ? 'No se pudieron cargar los datos del Backoffice.' : null,
+  );
+
+  /** Parameters of the registry, flattened for the JSON and CSV export. */
+  readonly exportableParameters = computed<ExportedParameter[]>(() =>
+    (this.parametersResource.value() ?? []).map(param => ({
+      key: param.key,
+      name: param.name ?? '',
+      value: param.value,
+      version: param.version,
+    })),
+  );
+
+  /** Governance KPIs, all derived from the parameters registry. */
+  readonly kpis = computed<AdminKpi[]>(() => {
+    const registry = this.parametersResource.value() ?? [];
+    return [
+      {
+        id: 'kpi-params',
+        title: 'Parámetros del Backoffice',
+        value: registry.length,
+        changeLabel: 'Registro PAR-01..24',
+        tone: 'cyan',
+        icon: 'scroll',
+      },
+      {
+        id: 'kpi-confirmed',
+        title: 'Confirmados',
+        value: registry.filter(param => param.status === 'CONFIRMED').length,
+        changeLabel: 'Vigentes y versionados',
+        tone: 'green',
+        icon: 'check',
+      },
+      {
+        id: 'kpi-candidates',
+        title: 'Candidatos',
+        value: registry.filter(param => param.status === 'CANDIDATE').length,
+        changeLabel: 'Pendientes de confirmación',
+        tone: 'gold',
+        icon: 'clock',
+      },
+      {
+        id: 'kpi-external',
+        title: 'Gestionados por otros temas',
+        value: EXTERNAL_PARAMETERS.length,
+        changeLabel: 'Solo referencia',
+        tone: 'cyan',
+        icon: 'link',
+      },
+    ];
+  });
+
+  /** Shortcuts to the Backoffice modules; every route exists in admin.routes.ts. */
   readonly navCards = signal<NavigationCard[]>([
     {
       title: 'Parámetros Globales',
@@ -131,14 +163,6 @@ export class AdminDashboardHomeComponent {
       badgeText: 'Auditoría',
     },
     {
-      title: 'Monitor de Eventos & Outbox',
-      description: 'Monitoreo de propagación de eventos y resiliencia del bus Kafka.',
-      route: '/admin/events',
-      icon: 'fire',
-      tone: 'green',
-      badgeText: 'HU02',
-    },
-    {
       title: 'Monitor de Ingesta',
       description: 'Consumo y deduplicación de eventos de cursos (T02) y desafíos (T03).',
       route: '/admin/ingestion',
@@ -148,22 +172,25 @@ export class AdminDashboardHomeComponent {
     },
   ]);
 
-  /**
-   * Reintenta la carga de datos limpiando errores.
-   */
+  /** Reloads the dashboard data. */
   retry(): void {
-    this.loading.set(true);
-    this.errorMessage.set(null);
-
-    setTimeout(() => {
-      this.loading.set(false);
-    }, 600);
+    this.parametersResource.reload();
   }
 
   /**
-   * Simula o configura un mensaje de error para verificar el feedback visual (FE-5a).
+   * Downloads the requested data set. Only the parameters catalog has a data
+   * source today; the audit log export stays disabled until its view exists.
    */
-  setError(message: string | null): void {
-    this.errorMessage.set(message);
+  onExport(request: ExportRequest): void {
+    const rows = this.exportableParameters();
+    if (request.dataset !== 'parameters' || rows.length === 0) {
+      return;
+    }
+    const filename = `parametros-globales-${new Date().toISOString().slice(0, 10)}`;
+    if (request.format === 'json') {
+      this.exportService.exportToJson(rows, filename);
+    } else {
+      this.exportService.exportToCsv(rows, filename, PARAMETER_CSV_COLUMNS);
+    }
   }
 }

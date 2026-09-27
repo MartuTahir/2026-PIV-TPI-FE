@@ -27,7 +27,7 @@
 
       .subtitle {
         margin: 0.35rem 0 0;
-        color: var(--color-text-muted, #94a3b8);
+        color: var(--tpi-text-muted, #94a3b8);
         font-size: 0.95rem;
       }
     }
@@ -41,7 +41,7 @@
   justify-content: center;
   gap: 1rem;
   padding: 3rem;
-  color: var(--color-text-muted, #94a3b8);
+  color: var(--tpi-text-muted, #94a3b8);
 }
 
 .timeline {
@@ -62,7 +62,7 @@
     padding-top: 0.5rem;
 
     .version-tag {
-      background: var(--color-primary, #3b82f6);
+      background: var(--tpi-primary, #3b82f6);
       color: #fff;
       font-size: 0.85rem;
       font-weight: 700;
@@ -81,9 +81,9 @@
       align-items: center;
       padding-bottom: 0.75rem;
       margin-bottom: 0.75rem;
-      border-bottom: 1px solid var(--color-border, #334155);
+      border-bottom: 1px solid var(--tpi-border, #334155);
       font-size: 0.85rem;
-      color: var(--color-text-muted, #94a3b8);
+      color: var(--tpi-text-muted, #94a3b8);
 
       .author-info,
       .date-info {
@@ -98,12 +98,12 @@
       font-size: 0.9rem;
 
       strong {
-        color: var(--color-text-subtle, #cbd5e1);
+        color: var(--tpi-text-secondary, #cbd5e1);
       }
 
       p {
         margin: 0.25rem 0 0;
-        color: var(--color-text, #f8fafc);
+        color: var(--tpi-text-primary, #f8fafc);
       }
     }
 
@@ -112,10 +112,10 @@
       grid-template-columns: 1fr auto 1fr;
       align-items: center;
       gap: 1rem;
-      background: var(--color-surface-subtle, #0f172a);
+      background: var(--tpi-surface-subtle, #0f172a);
       padding: 1rem;
       border-radius: 8px;
-      border: 1px solid var(--color-border, #1e293b);
+      border: 1px solid var(--tpi-border, #1e293b);
 
       .diff-col {
         display: flex;
@@ -125,7 +125,7 @@
         .diff-label {
           font-size: 0.75rem;
           font-weight: 600;
-          color: var(--color-text-muted, #94a3b8);
+          color: var(--tpi-text-muted, #94a3b8);
           text-transform: uppercase;
         }
 
@@ -141,14 +141,14 @@
           overflow-wrap: break-word;
 
           &.highlight {
-            border-left: 3px solid var(--color-success, #22c55e);
+            border-left: 3px solid var(--tpi-success, #22c55e);
             color: #86efac;
           }
         }
       }
 
       .diff-arrow {
-        color: var(--color-text-muted, #64748b);
+        color: var(--tpi-text-muted, #64748b);
       }
     }
   }

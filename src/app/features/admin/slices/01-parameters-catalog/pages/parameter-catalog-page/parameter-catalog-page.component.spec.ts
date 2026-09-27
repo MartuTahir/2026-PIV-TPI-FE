@@ -1,189 +1,327 @@
-// @vitest-environment jsdom
-import '@angular/compiler';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
-import { Injector, runInInjectionContext } from '@angular/core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { of, throwError } from 'rxjs';
-import { ParameterCatalogPageComponent } from './parameter-catalog-page.component';
-import { ParametersService } from '../../data-access/parameters.service';
+
+import { Observable, of, Subject } from 'rxjs';
+import { vi } from 'vitest';
+
 import { AuthService } from '../../../../../../core/auth/auth.service';
-import { GlobalParameter } from '../../data-access/global-parameter.model';
+
+import {
+  ParameterToEdit,
+  UpdateParameterPayload,
+} from '../../../02-parameter-mutation/data-access/parameter-mutation.models';
+import { ParameterMutationService } from '../../../02-parameter-mutation/data-access/parameter-mutation.service';
+import { ParameterEditModalComponent } from '../../../02-parameter-mutation/ui/parameter-edit-modal/parameter-edit-modal.component';
+import { EXTERNAL_PARAMETERS, GlobalParameter } from '../../data-access/global-parameter.model';
+import { ParametersService } from '../../data-access/parameters.service';
+import { matchesQuery, ParameterCatalogPageComponent } from './parameter-catalog-page.component';
+
+interface FakeResource<T> {
+  value: () => T | undefined;
+  isLoading: () => boolean;
+  error: () => unknown;
+  reload: () => boolean;
+  reloadCalls: number;
+}
+
+function stubResource<T>(state: {
+  value?: T;
+  isLoading?: boolean;
+  error?: unknown;
+}): FakeResource<T> {
+  const fake: FakeResource<T> = {
+    value: (): T | undefined => state.value,
+    isLoading: (): boolean => state.isLoading ?? false,
+    error: (): unknown => state.error,
+    reload: (): boolean => {
+      fake.reloadCalls++;
+      return true;
+    },
+    reloadCalls: 0,
+  };
+  return fake;
+}
+
+const apiParameters: GlobalParameter[] = [
+  {
+    key: 'PAR-01',
+    name: 'Intentos diarios',
+    description: 'Límite de envíos',
+    status: 'CONFIRMED',
+    valueType: 'INTEGER',
+    value: 10,
+    version: 1,
+    consumers: ['T03'],
+  },
+  // A backend row without descriptive metadata.
+  { key: 'PAR-19', value: 5, version: 2, status: 'CANDIDATE' },
+];
+
+describe('matchesQuery', () => {
+  it('should not fail when the parameter has no name nor description', () => {
+    const bare: GlobalParameter = { key: 'PAR-19', value: 5, version: 2, status: 'CANDIDATE' };
+
+    expect(matchesQuery(bare, 'intentos')).toBe(false);
+    expect(matchesQuery(bare, 'par-19')).toBe(true);
+  });
+});
 
 describe('ParameterCatalogPageComponent', () => {
-  let component: ParameterCatalogPageComponent;
-  let mockParametersService: { getParameters: ReturnType<typeof vi.fn> };
-  let mockAuthService: { roles: ReturnType<typeof vi.fn> };
-  let mockRouter: { navigate: ReturnType<typeof vi.fn> };
+  let fixture: ComponentFixture<ParameterCatalogPageComponent>;
+  let resource: FakeResource<GlobalParameter[]>;
+  let role: ReturnType<typeof signal<string | undefined>>;
+  let updateCalls: { key: string; payload: UpdateParameterPayload; idempotencyKey?: string }[];
+  let updateResult: Observable<ParameterToEdit>;
+  let navigate: ReturnType<typeof vi.fn>;
 
-  const sampleApiParams: GlobalParameter[] = [
-    {
-      key: 'PAR-01',
-      name: 'Intentos diarios',
-      description: 'Límite de envíos',
-      status: 'CONFIRMED',
-      valueType: 'INTEGER',
-      value: 10,
-      version: 1,
-      consumers: ['T03'],
+  async function createFixture(
+    state: { value?: GlobalParameter[]; isLoading?: boolean; error?: unknown } = {
+      value: apiParameters,
     },
-    {
-      key: 'PAR-19',
-      name: 'Tiempo de gracia',
-      description: 'Candidato T05',
-      status: 'CANDIDATE',
-      valueType: 'INTEGER',
-      value: 30,
-      version: 1,
-      consumers: ['T05'],
-    },
-  ];
+  ): Promise<void> {
+    resource = stubResource(state);
+    await TestBed.configureTestingModule({
+      imports: [ParameterCatalogPageComponent],
+      providers: [
+        {
+          provide: ParametersService,
+          useValue: {
+            parametersResource: (): HttpResourceRef<GlobalParameter[] | undefined> =>
+              resource as unknown as HttpResourceRef<GlobalParameter[] | undefined>,
+          },
+        },
+        {
+          provide: ParameterMutationService,
+          useValue: {
+            update: (
+              key: string,
+              payload: UpdateParameterPayload,
+              idempotencyKey?: string,
+            ): Observable<ParameterToEdit> => {
+              updateCalls.push({ key, payload, idempotencyKey });
+              return updateResult;
+            },
+          },
+        },
+        { provide: AuthService, useValue: { roles: role } },
+        { provide: Router, useValue: { navigate } },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(ParameterCatalogPageComponent);
+    fixture.detectChanges();
+  }
 
   beforeEach(() => {
-    mockParametersService = {
-      getParameters: vi.fn().mockReturnValue(of(sampleApiParams)),
-    };
-    mockAuthService = {
-      roles: vi.fn().mockReturnValue('ADMIN'),
-    };
-    mockRouter = {
-      navigate: vi.fn(),
-    };
-
-    const injector = Injector.create({
-      providers: [
-        { provide: ParametersService, useValue: mockParametersService },
-        { provide: AuthService, useValue: mockAuthService },
-        { provide: Router, useValue: mockRouter },
-      ],
-    });
-
-    component = runInInjectionContext(injector, () => new ParameterCatalogPageComponent());
+    role = signal<string | undefined>('admin');
+    updateCalls = [];
+    updateResult = of({ key: 'PAR-01', value: 12, version: 2 });
+    navigate = vi.fn();
   });
 
-  it('should create the component', () => {
-    expect(component).toBeTruthy();
-  });
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
 
-  it('should load API parameters and combine with 6 external parameters', () => {
-    component.ngOnInit();
-
-    expect(mockParametersService.getParameters).toHaveBeenCalled();
-    expect(component.apiParameters().length).toBe(2);
-    // 2 API params + 6 external constants = 8 total
-    expect(component.allParameters().length).toBe(8);
-    expect(component.totalCount()).toBe(8);
-    expect(component.confirmedCount()).toBe(1);
-    expect(component.candidateCount()).toBe(1);
-    expect(component.externalCount()).toBe(6);
-  });
-
-  it('should filter parameters by search query', () => {
-    component.ngOnInit();
-
-    component.searchQuery.set('PAR-19');
-    expect(component.filteredParameters().length).toBe(1);
-    expect(component.filteredParameters()[0].key).toBe('PAR-19');
-
-    component.searchQuery.set('gracia');
-    expect(component.filteredParameters().length).toBe(1);
-    expect(component.filteredParameters()[0].key).toBe('PAR-19');
-  });
-
-  it('should filter parameters by selected tab', () => {
-    component.ngOnInit();
-
-    component.selectedTab.set('CONFIRMED');
-    expect(component.filteredParameters().every(p => p.status === 'CONFIRMED')).toBe(true);
-
-    component.selectedTab.set('CANDIDATE');
-    expect(component.filteredParameters().every(p => p.status === 'CANDIDATE')).toBe(true);
-
-    component.selectedTab.set('EXTERNAL');
-    expect(
-      component
-        .filteredParameters()
-        .every(p => p.status === 'EXTERNAL' || p.status === 'SUSPENDED'),
-    ).toBe(true);
-  });
-
-  it('should detect read-only mode for teacher / non-admin role', () => {
-    mockAuthService.roles.mockReturnValue('teacher');
-    expect(component.isReadOnly()).toBe(true);
-  });
-
-  it('should open edit modal for DB parameters when user is ADMIN', () => {
-    component.ngOnInit();
-    const param = sampleApiParams[0];
-
-    component.openEditModal(param);
-
-    expect(component.selectedParamForEdit()).toBe(param);
-    expect(component.isEditModalOpen()).toBe(true);
-  });
-
-  it('should NOT open edit modal when user is teacher (read-only)', () => {
-    mockAuthService.roles.mockReturnValue('teacher');
-    const param = sampleApiParams[0];
-
-    component.openEditModal(param);
-
-    expect(component.selectedParamForEdit()).toBeNull();
-    expect(component.isEditModalOpen()).toBe(false);
-  });
-
-  it('should NOT open edit modal for EXTERNAL or SUSPENDED parameters', () => {
-    const extParam: GlobalParameter = {
-      key: 'PAR-03',
-      name: 'Monedas',
-      description: 'Ext',
-      status: 'EXTERNAL',
-      valueType: 'INTEGER',
-      value: null,
-      version: 0,
-      consumers: ['T09'],
-    };
-
-    component.openEditModal(extParam);
-
-    expect(component.selectedParamForEdit()).toBeNull();
-    expect(component.isEditModalOpen()).toBe(false);
-  });
-
-  it('should update parameter in apiParameters when onModalSaved is called', () => {
-    component.ngOnInit();
-    const updated: GlobalParameter = {
-      ...sampleApiParams[0],
-      value: 15,
-      version: 2,
-    };
-
-    component.onModalSaved(updated);
-
-    expect(component.isEditModalOpen()).toBe(false);
-    const found = component.apiParameters().find(p => p.key === 'PAR-01');
-    expect(found?.value).toBe(15);
-    expect(found?.version).toBe(2);
-  });
-
-  it('should close edit modal on onModalClosed', () => {
-    component.isEditModalOpen.set(true);
-    component.onModalClosed();
-    expect(component.isEditModalOpen()).toBe(false);
-  });
-
-  it('should navigate to history page on viewHistory', () => {
-    component.viewHistory('PAR-01');
-    expect(mockRouter.navigate).toHaveBeenCalledWith(['/admin/parameters/PAR-01/history']);
-  });
-
-  it('should handle API load error gracefully', () => {
-    mockParametersService.getParameters.mockReturnValue(
-      throwError(() => ({ error: { message: 'Backend unreachable' } })),
+  function rowKeys(): string[] {
+    return Array.from(
+      element().querySelectorAll('.param-key-tag'),
+      tag => tag.textContent?.trim() ?? '',
     );
+  }
 
-    component.loadCatalog();
+  function editButtonOf(key: string): HTMLElement | null {
+    const row = Array.from(element().querySelectorAll('.param-row')).find(
+      candidate => candidate.querySelector('.param-key-tag')?.textContent?.trim() === key,
+    );
+    return row?.querySelector<HTMLElement>('generic-button') ?? null;
+  }
 
-    expect(component.loading()).toBe(false);
-    expect(component.errorMessage()).toBe('Backend unreachable');
+  function modal(): ParameterEditModalComponent | null {
+    const debugElement = fixture.debugElement.query(By.directive(ParameterEditModalComponent));
+    return (debugElement?.componentInstance as ParameterEditModalComponent | undefined) ?? null;
+  }
+
+  it('should merge the registry with the 6 external parameters sorted by key', async () => {
+    await createFixture();
+
+    expect(fixture.componentInstance.totalCount()).toBe(apiParameters.length + 6);
+    expect(rowKeys()[0]).toBe('PAR-01');
+    expect(rowKeys()).toContain(EXTERNAL_PARAMETERS[0].key);
+  });
+
+  it('should show the key as title when the backend sends no name', async () => {
+    await createFixture();
+
+    const row = Array.from(element().querySelectorAll('.param-row')).find(
+      candidate => candidate.querySelector('.param-key-tag')?.textContent?.trim() === 'PAR-19',
+    );
+    expect(row?.querySelector('.param-title')?.textContent?.trim()).toBe('PAR-19');
+    expect(row?.querySelector('.param-desc')).toBeNull();
+  });
+
+  it('should filter by search query without crashing on rows without metadata', async () => {
+    await createFixture();
+
+    fixture.componentInstance.searchQuery.set('intentos');
+    fixture.detectChanges();
+
+    expect(rowKeys()).toEqual(['PAR-01']);
+  });
+
+  it('should filter by the selected tab', async () => {
+    await createFixture();
+
+    fixture.componentInstance.selectedTab.set('CANDIDATE');
+    fixture.detectChanges();
+
+    expect(rowKeys()).toEqual(['PAR-19']);
+  });
+
+  it('should show a spinner while the registry loads', async () => {
+    await createFixture({ isLoading: true });
+
+    expect(element().querySelector('generic-spinner')).not.toBeNull();
+  });
+
+  it('should keep the table on screen while a reload runs in the background', async () => {
+    await createFixture({ value: apiParameters, isLoading: true });
+
+    expect(element().querySelector('generic-spinner')).toBeNull();
+    expect(rowKeys()).toContain('PAR-01');
+  });
+
+  it('should not invent a value nor a type for parameters owned by other teams', async () => {
+    await createFixture();
+
+    const row = Array.from(element().querySelectorAll('.param-row')).find(
+      candidate => candidate.querySelector('.param-key-tag')?.textContent?.trim() === 'PAR-03',
+    );
+    expect(row?.querySelector('.value-box')?.textContent?.trim()).toBe('—');
+    expect(row?.querySelector('.type-cell')?.textContent?.trim()).toBe('—');
+  });
+
+  it('should show the error and reload on retry', async () => {
+    await createFixture({ error: new Error('boom') });
+
+    expect(element().textContent).toContain('No se pudieron cargar los parámetros.');
+    element().querySelector<HTMLElement>('.error-state generic-button')?.click();
+
+    expect(resource.reloadCalls).toBe(1);
+  });
+
+  it('should keep the edit button disabled for a non-admin role', async () => {
+    role.set('profesor');
+    await createFixture();
+
+    fixture.componentInstance.openEditModal(apiParameters[0]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.isReadOnly()).toBe(true);
+    expect(modal()).toBeNull();
+  });
+
+  it('should open the modal with the current value of the parameter', async () => {
+    await createFixture();
+
+    editButtonOf('PAR-01')?.click();
+    fixture.detectChanges();
+
+    expect(modal()?.parameter()).toEqual({ key: 'PAR-01', value: 10, version: 1 });
+    expect(element().querySelector('textarea')?.value).toBe('10');
+  });
+
+  it('should never open the modal for an external parameter', async () => {
+    await createFixture();
+
+    fixture.componentInstance.openEditModal(EXTERNAL_PARAMETERS[0]);
+    fixture.detectChanges();
+
+    expect(modal()).toBeNull();
+  });
+
+  it('should close the modal when it emits cancelled', async () => {
+    await createFixture();
+    editButtonOf('PAR-01')?.click();
+    fixture.detectChanges();
+
+    modal()?.cancelled.emit();
+    fixture.detectChanges();
+
+    expect(modal()).toBeNull();
+  });
+
+  it('should save through the mutation service, reload the catalog and close the modal', async () => {
+    await createFixture();
+    editButtonOf('PAR-01')?.click();
+    fixture.detectChanges();
+    const payload: UpdateParameterPayload = { value: 12, reason: 'Ajuste por calibración' };
+
+    modal()?.confirmed.emit(payload);
+    fixture.detectChanges();
+
+    expect(updateCalls.length).toBe(1);
+    expect(updateCalls[0].key).toBe('PAR-01');
+    expect(updateCalls[0].payload).toEqual(payload);
+    expect(updateCalls[0].idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
+    expect(resource.reloadCalls).toBe(1);
+    expect(modal()).toBeNull();
+  });
+
+  it('should reuse the same Idempotency-Key when the admin retries in the same modal', async () => {
+    await createFixture();
+    editButtonOf('PAR-01')?.click();
+    fixture.detectChanges();
+    const failure = new Subject<ParameterToEdit>();
+    updateResult = failure;
+    modal()?.confirmed.emit({ value: 12, reason: 'Ajuste por calibración' });
+    failure.error(new HttpErrorResponse({ status: 500 }));
+    fixture.detectChanges();
+    updateResult = of({ key: 'PAR-01', value: 12, version: 2 });
+
+    modal()?.confirmed.emit({ value: 12, reason: 'Ajuste por calibración' });
+
+    expect(updateCalls[1].idempotencyKey).toBe(updateCalls[0].idempotencyKey);
+  });
+
+  it('should keep the modal open with the backend message when the save fails', async () => {
+    await createFixture();
+    editButtonOf('PAR-01')?.click();
+    fixture.detectChanges();
+    const failure = new Subject<ParameterToEdit>();
+    updateResult = failure;
+
+    modal()?.confirmed.emit({ value: -1, reason: 'Ajuste por calibración' });
+    failure.error(
+      new HttpErrorResponse({ status: 422, error: { message: 'El valor debe ser positivo' } }),
+    );
+    fixture.detectChanges();
+
+    expect(modal()?.requestError()).toBe('El valor debe ser positivo');
+    expect(fixture.componentInstance.saving()).toBe(false);
+  });
+
+  it('should explain a 403 when saving', async () => {
+    await createFixture();
+    editButtonOf('PAR-01')?.click();
+    fixture.detectChanges();
+    const failure = new Subject<ParameterToEdit>();
+    updateResult = failure;
+
+    modal()?.confirmed.emit({ value: 12, reason: 'Ajuste por calibración' });
+    failure.error(new HttpErrorResponse({ status: 403 }));
+    fixture.detectChanges();
+
+    expect(modal()?.requestError()).toBe('No tenés permisos para modificar parámetros.');
+  });
+
+  it('should navigate to the history of a parameter', async () => {
+    await createFixture();
+
+    fixture.componentInstance.viewHistory('PAR-01');
+
+    expect(navigate).toHaveBeenCalledWith(['/admin/parameters', 'PAR-01', 'history']);
   });
 });

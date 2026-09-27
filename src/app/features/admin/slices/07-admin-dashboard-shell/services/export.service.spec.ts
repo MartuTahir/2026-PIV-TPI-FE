@@ -1,12 +1,27 @@
-// @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PLATFORM_ID } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { vi } from 'vitest';
+
 import { ExportService } from './export.service';
 
 describe('ExportService', () => {
   let service: ExportService;
 
   beforeEach(() => {
-    service = new ExportService();
+    service = TestBed.inject(ExportService);
+  });
+
+  it('should not touch the DOM outside the browser', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [{ provide: PLATFORM_ID, useValue: 'server' }] });
+    const serverService = TestBed.inject(ExportService);
+    const createObjectURLMock = vi.fn();
+    globalThis.URL.createObjectURL = createObjectURLMock;
+
+    serverService.exportToJson({ test: 123 }, 'parametros-catalogo');
+
+    expect(createObjectURLMock).not.toHaveBeenCalled();
   });
 
   it('should be created', () => {

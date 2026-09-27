@@ -42,6 +42,8 @@ describe('Secure first steps bridge', () => {
             progress: signal(null),
             sections: signal([]),
             sectionById: (): undefined => undefined,
+            courseCohortId: signal('curso-1'),
+            open: vi.fn(),
           },
         },
       ],
@@ -110,9 +112,8 @@ describe('Secure first steps bridge', () => {
     const { message } = await setup();
     const router = TestBed.inject(Router);
     const spy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-    message({ type: 'openUnitPlay', unitId: 'u1-fundamentals' });
-    expect(spy).toHaveBeenCalledWith(
-      expect.arrayContaining(['/roadmap/play', expect.any(String), 'u1-fundamentals']),
-    );
+    message({ type: 'openUnitPlay', unitId: 'u1' });
+    // The course of the open roadmap (phase 4b), not a legacy subject.
+    expect(spy).toHaveBeenCalledWith(['/roadmap/play', 'curso-1', 'u1']);
   });
 });

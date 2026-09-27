@@ -314,7 +314,8 @@ export class CohortCardComponent {
   });
 
   readonly isWriteRole = computed<boolean>(() => {
-    return this.cohort().professorRole === 'WRITE' || this.cohort().professorRole === 'GESTOR';
+    const role = this.cohort().professorRole;
+    return role === 'GESTOR' || role === 'PROFESOR';
   });
 
   readonly canMutate = this.isWriteRole;
@@ -323,8 +324,9 @@ export class CohortCardComponent {
     switch (this.cohort().professorRole) {
       case 'GESTOR':
         return 'Gestor';
-      case 'WRITE':
+      case 'PROFESOR':
         return 'Profesor con Escritura';
+      case 'PROFESOR_LECTURA':
       default:
         return 'Profesor Solo Lectura';
     }

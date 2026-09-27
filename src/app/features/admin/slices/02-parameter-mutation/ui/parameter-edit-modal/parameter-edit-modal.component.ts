@@ -2,132 +2,171 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  inject,
   input,
+  linkedSignal,
   output,
-  signal,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
-import {
-  GenericBadge,
-  GenericButton,
-  GenericCallout,
-  GenericCard,
-  GenericIcon,
-  GenericSpinner,
-} from '@2026-p4-fe/ui';
-import { GlobalParameter } from '../../../01-parameters-catalog/data-access/global-parameter.model';
-import { AuthService } from '../../../../../../core/auth/auth.service';
 
+import { GenericButton, GenericCallout, GenericModal, GenericTextarea } from '@2026-p4-fe/ui';
+
+import {
+  ParameterToEdit,
+  REASON_MIN_LENGTH,
+  UpdateParameterPayload,
+} from '../../data-access/parameter-mutation.models';
+import {
+  formatParameterValueInput,
+  parseParameterValueInput,
+  validateParameterValue,
+} from '../../data-access/parameter-value.validator';
+
+/**
+ * Edit form for a single global parameter (HU01 CA1/CA2/CA4, Slice 2).
+ *
+ * Pure presentational component: it receives the parameter to edit as an
+ * `input()` and, on a valid submit, emits the payload as an `output()`. It
+ * does not call the backend itself — the PUT request, the Idempotency-Key
+ * header and the 403/422 handling are a separate, not-yet-built piece of
+ * this slice, so this component can be tested fully in isolation.
+ */
 @Component({
   selector: 'app-parameter-edit-modal',
   standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    GenericCard,
-    GenericButton,
-    GenericBadge,
-    GenericCallout,
-    GenericIcon,
-    GenericSpinner,
-  ],
-  templateUrl: './parameter-edit-modal.component.html',
-  styleUrl: './parameter-edit-modal.component.scss',
+  imports: [GenericButton, GenericCallout, GenericModal, GenericTextarea],
+  template: `
+    <generic-modal
+      [open]="true"
+      title="Modificar parámetro"
+      [subtitle]="parameter().key"
+      tone="cyan"
+      size="md"
+      [dismissable]="!submitting()"
+      (closed)="cancelled.emit()"
+    >
+      <form class="form" (submit)="submit($event)" novalidate>
+        @if (requestError()) {
+          <generic-callout tone="red" title="No se pudo modificar el parámetro">
+            <p>{{ requestError() }}</p>
+          </generic-callout>
+        }
+
+        <generic-callout tone="gold" title="Este cambio no es retroactivo">
+          <p>Este cambio entra en vigencia de ahora en adelante y no recalcula históricos.</p>
+        </generic-callout>
+
+        <generic-textarea
+          label="Nuevo valor (JSON)"
+          placeholder='Ej: 5, "mensual" o un objeto JSON'
+          [rows]="4"
+          [error]="valueError()"
+          [disabled]="submitting()"
+          [(value)]="rawValue"
+        />
+
+        <generic-textarea
+          label="Motivo del cambio"
+          placeholder="Explicá por qué se modifica este parámetro"
+          [rows]="3"
+          [showCount]="true"
+          [maxLength]="500"
+          [error]="reasonError()"
+          [disabled]="submitting()"
+          [(value)]="reason"
+        />
+
+        <div class="actions">
+          <generic-button
+            type="button"
+            variant="ghost"
+            [disabled]="submitting()"
+            (click)="cancelled.emit()"
+          >
+            Cancelar
+          </generic-button>
+          <generic-button type="submit" variant="cyan" [disabled]="submitting()">
+            {{ submitting() ? 'Guardando...' : 'Guardar cambio' }}
+          </generic-button>
+        </div>
+      </form>
+    </generic-modal>
+  `,
+  styles: `
+    .form {
+      display: grid;
+      gap: 1rem;
+    }
+
+    .form p {
+      margin: 0;
+    }
+
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.75rem;
+      padding-top: 0.5rem;
+    }
+
+    @media (max-width: 32rem) {
+      .actions {
+        flex-direction: column-reverse;
+      }
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ParameterEditModalComponent {
-  private readonly http = inject(HttpClient);
-  private readonly authService = inject(AuthService);
+  /** Parameter currently shown for editing. */
+  readonly parameter = input.required<ParameterToEdit>();
+  /** True while the (future) PUT request is in flight. */
+  readonly submitting = input(false);
+  /** Error message from the last failed submit attempt, if any. */
+  readonly requestError = input('');
 
-  readonly parameter = input<GlobalParameter | null>(null);
-  readonly isOpen = input<boolean>(false);
+  /** Emits the new value and reason once both pass client-side validation. */
+  readonly confirmed = output<UpdateParameterPayload>();
+  /** Emits when the admin cancels or dismisses the modal. */
+  readonly cancelled = output<void>();
 
-  readonly saved = output<GlobalParameter>();
-  readonly closed = output<void>();
+  // The form state is linked to the parameter: when the container reuses this
+  // instance for another parameter, the value is preloaded again and the
+  // reason and submit attempt start over instead of leaking from the last one.
+  /** Raw JSON text of the new value, preloaded with the current one. */
+  readonly rawValue = linkedSignal(() => formatParameterValueInput(this.parameter().value));
+  /** Reason for the change. */
+  readonly reason = linkedSignal({ source: this.parameter, computation: () => '' });
+  /** Becomes true after the first submit attempt, so errors only show then. */
+  readonly hasSubmitted = linkedSignal({ source: this.parameter, computation: () => false });
 
-  readonly newValue = signal<string>('');
-  readonly reason = signal<string>('');
-  readonly loading = signal<boolean>(false);
-  readonly errorMessage = signal<string | null>(null);
-  readonly idempotencyKey = signal<string>(crypto.randomUUID());
+  private readonly parsedValue = computed(() => parseParameterValueInput(this.rawValue()));
 
-  readonly isReasonValid = computed(() => this.reason().trim().length >= 10);
-  readonly isValueValid = computed(() => this.newValue().trim().length > 0);
-  readonly canSubmit = computed(
-    () => this.isReasonValid() && this.isValueValid() && !this.loading(),
-  );
+  readonly valueError = computed(() => {
+    if (!this.hasSubmitted()) return '';
+    const parsed = this.parsedValue();
+    if (parsed.error) return parsed.error;
+    return validateParameterValue(this.parameter().key, parsed.value);
+  });
 
-  initForm(param: GlobalParameter): void {
-    if (param.value === null || param.value === undefined) {
-      this.newValue.set('');
-    } else if (typeof param.value === 'object') {
-      this.newValue.set(JSON.stringify(param.value, null, 2));
-    } else if (typeof param.value === 'string') {
-      this.newValue.set(param.value);
-    } else {
-      this.newValue.set(JSON.stringify(param.value));
-    }
-    this.reason.set('');
-    this.errorMessage.set(null);
-    this.idempotencyKey.set(crypto.randomUUID());
-  }
+  readonly reasonError = computed(() => {
+    if (!this.hasSubmitted()) return '';
+    const reason = this.reason().trim();
+    if (!reason) return 'El motivo es obligatorio.';
+    return reason.length >= REASON_MIN_LENGTH
+      ? ''
+      : `El motivo debe tener al menos ${REASON_MIN_LENGTH} caracteres.`;
+  });
 
-  closeModal(): void {
-    this.closed.emit();
-  }
+  submit(event: SubmitEvent): void {
+    event.preventDefault();
+    // Enter can submit again before the disabled button reaches the DOM.
+    if (this.submitting()) return;
+    this.hasSubmitted.set(true);
+    if (this.valueError() || this.reasonError()) return;
 
-  submitChange(): void {
-    const param = this.parameter();
-    if (!param || !this.canSubmit()) {
-      return;
-    }
-
-    this.loading.set(true);
-    this.errorMessage.set(null);
-
-    const rawValue = this.newValue().trim();
-    let parsedValue: unknown = rawValue;
-    if (rawValue.startsWith('{') || rawValue.startsWith('[')) {
-      try {
-        parsedValue = JSON.parse(rawValue);
-      } catch {
-        this.errorMessage.set('El formato JSON del valor es inválido');
-        this.loading.set(false);
-        return;
-      }
-    } else if (!isNaN(Number(rawValue)) && rawValue !== '') {
-      parsedValue = Number(rawValue);
-    }
-
-    const payload = {
-      value: parsedValue,
+    const parsed = this.parsedValue();
+    this.confirmed.emit({
+      value: parsed.value,
       reason: this.reason().trim(),
-    };
-
-    const headers = new HttpHeaders({
-      'Content-Type': 'application/json',
-      'Idempotency-Key': this.idempotencyKey(),
-      'X-User-Id': this.authService.currentUser()?.email ?? 'admin-001',
     });
-
-    this.http
-      .put<GlobalParameter>(`/api/administration/parameters/${param.key}`, payload, { headers })
-      .subscribe({
-        next: updated => {
-          this.loading.set(false);
-          this.saved.emit(updated);
-          this.closeModal();
-        },
-        error: (err: unknown) => {
-          this.loading.set(false);
-          const httpErr = err as { error?: { message?: string; error?: string } };
-          const backendMessage =
-            httpErr.error?.message ?? httpErr.error?.error ?? 'Error al actualizar el parámetro';
-          this.errorMessage.set(backendMessage);
-        },
-      });
   }
 }

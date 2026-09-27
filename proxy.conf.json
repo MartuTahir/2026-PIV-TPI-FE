@@ -126,6 +126,18 @@
     "changeOrigin": true,
     "logLevel": "debug"
   },
+  "/api/market": {
+    "_tema": "Tema 09 - Mercado (tpi-market real path, no /v1 alias since PR#22; real default port 8084, not 8009). Headers fijos mientras no haya Gateway local: PROFESSOR es el único rol que pasa @PreAuthorize en CourseCatalogManageController/BaseTemplateController (hasAnyRole('PROFESSOR','ADMIN','GESTOR')); no viajan desde el navegador en código de producción.",
+    "target": "http://localhost:8084",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug",
+    "headers": {
+      "X-Principal-Type": "user",
+      "X-User-Id": "40000000-0000-4000-8000-000000000001",
+      "X-User-Roles": "PROFESSOR"
+    }
+  },
   "/api/v1/auctions": {
     "_tema": "Tema 09 - Mercado y Subastas (Pujas y Subastas Activas)",
     "target": "http://localhost:8009",
@@ -134,15 +146,20 @@
     "logLevel": "debug"
   },
 
-  "/api/v1/roadmap": {
-    "_tema": "Tema 10 - Roadmap y Progreso (Grafo de Aprendizaje/Niveles)",
+  "/api/roadmap": {
+    "_tema": "Tema 10 - Roadmap y Progreso. /api/roadmap (sin v1) NO es un workaround temporal: es el contrato real del API Gateway ya mergeado a main (tpi-api-gateway, AllowlistRouteLocator + GatewayRoutingProperties.serviceIdToPathSegment). El gateway genera una ruta por servicio Eureka como /api/{serviceId sin el sufijo '-service'}/**, sin versión: roadmap-service -> /api/roadmap/**. Ningún micro de esta plataforma va a tener /v1/ una vez que hable con el gateway real, aunque casi todas las demás entradas de este archivo todavía lo asuman. Headers fijos mientras no haya Gateway local. X-User-Roles lleva ADMIN,STUDENT a la vez (GatewayHeadersFilter soporta múltiples roles separados por coma): ADMIN salta el chequeo de dueño de curso en requireOwner() (PROFESSOR solo, sin ADMIN, hoy da 503: dueño pendiente de Courses/Tema 02), y STUDENT habilita /nodes/{id}/read (hasRole('STUDENT') estricto, no hasAnyRole). X-User-Id es el alumno demo insertado a mano en student_course para el curso de prueba 11111111-...-111 (ver DEMO_STUDENT_ID en data-access/mocks/seed.ts) — sin esa fila, getProgress/markContentRead dan 403 student.not-enrolled.",
     "target": "http://localhost:8010",
     "secure": false,
     "changeOrigin": true,
-    "logLevel": "debug"
+    "logLevel": "debug",
+    "headers": {
+      "X-Principal-Type": "user",
+      "X-User-Id": "30000000-0000-4000-8000-000000000099",
+      "X-User-Roles": "ADMIN,STUDENT"
+    }
   },
   "/api/v1/ranking": {
-    "_tema": "Tema 10 - Roadmap y Progreso (Tabla de Posiciones P90/P10)",
+    "_tema": "Tema 10 - Roadmap y Progreso (Tabla de Posiciones P90/P10). Todavía no existe ningún controller de ranking en tpi-roadmap (solo el mock InMemoryRankingAdapter del front) y esta entrada no la usa nadie hoy. Cuando se implemente: mismo servicio Eureka (roadmap-service) = mismo prefijo real de gateway que arriba, así que va a tener que vivir bajo /api/roadmap/... (p. ej. /api/roadmap/ranking/...), no un prefijo propio ni /v1/.",
     "target": "http://localhost:8010",
     "secure": false,
     "changeOrigin": true,
@@ -177,6 +194,31 @@
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug"
+  },
+
+  "/api/administration": {
+    "_tema": "Tema 12 - Backoffice (rutas reales del microservicio, sin /v1: gobernanza y catálogo de parámetros globales PAR). Headers de identidad son un demo solo para levantar el back sin el API Gateway en local; el código real nunca los envía.",
+    "target": "http://localhost:8012",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug",
+    "headers": {
+      "X-Principal-Type": "user",
+      "X-User-Id": "b7a4c1d2-9e3f-4a6b-8c1e-5f2d9a3b7c4e",
+      "X-User-Roles": "ADMIN"
+    }
+  },
+  "/api/reports": {
+    "_tema": "Tema 12 - Backoffice (rutas reales del microservicio, sin /v1: panel docente/analíticas/reportes; hoy sirve el monitor de ingesta: /reports/health/freshness y /reports/ingestion/events). Headers de identidad son un demo solo para levantar el back sin el API Gateway en local; el código real nunca los envía.",
+    "target": "http://localhost:8012",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug",
+    "headers": {
+      "X-Principal-Type": "user",
+      "X-User-Id": "b7a4c1d2-9e3f-4a6b-8c1e-5f2d9a3b7c4e",
+      "X-User-Roles": "ADMIN"
+    }
   },
 
   "/api": {

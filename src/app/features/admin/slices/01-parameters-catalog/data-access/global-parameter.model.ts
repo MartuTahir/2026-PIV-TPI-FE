@@ -1,10 +1,15 @@
 export type ParameterStatus = 'CONFIRMED' | 'CANDIDATE' | 'EXTERNAL' | 'SUSPENDED';
 export type ParameterCategory = 'ECONOMY' | 'EVALUATION' | 'SECURITY' | 'ACADEMIC' | 'OPERATIONS';
 
+/**
+ * A global parameter as returned by `GET /api/administration/parameters`
+ * (backend: ParameterResponseDto). Only `key`, `value` and `version` are
+ * always present; the descriptive metadata may be missing.
+ */
 export interface GlobalParameter {
   key: string;
-  name: string;
-  description: string;
+  name?: string;
+  description?: string;
   value: unknown;
   version: number;
   status: ParameterStatus;
@@ -16,15 +21,17 @@ export interface GlobalParameter {
 }
 
 /**
- * 6 Parámetros externos y suspendidos de solo referencia estática (RF-CFG-04 / Plan MVP Sprint 1).
- * Nunca se persisten ni editan en la base de datos del Backoffice.
+ * The 6 external and suspended parameters, shown as static reference only
+ * (RF-CFG-04, MVP plan Sprint 1). They are never stored nor edited in the
+ * Backoffice database. Their value lives in the owning team's service, so
+ * it is left `null` instead of guessing it here.
  */
 export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
   {
     key: 'PAR-03',
     name: 'Monedas por desafío',
     description: 'Cantidad de monedas otorgadas por completar un desafío',
-    value: 50,
+    value: null,
     version: 1,
     status: 'EXTERNAL',
     category: 'ECONOMY',
@@ -34,7 +41,7 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
     key: 'PAR-06',
     name: 'Precio de una vida',
     description: 'Costo en monedas para recuperar una vida en el marketplace',
-    value: 100,
+    value: null,
     version: 1,
     status: 'EXTERNAL',
     category: 'ECONOMY',
@@ -44,7 +51,7 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
     key: 'PAR-07',
     name: 'Precio de equipamiento',
     description: 'Costo base de ítems de equipamiento y personalización',
-    value: 200,
+    value: null,
     version: 1,
     status: 'EXTERNAL',
     category: 'ECONOMY',
@@ -54,7 +61,7 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
     key: 'PAR-12',
     name: 'Vidas iniciales y máximo',
     description: 'Cantidad de vidas iniciales y tope máximo permitido',
-    value: 5,
+    value: null,
     version: 1,
     status: 'EXTERNAL',
     category: 'ECONOMY',
@@ -64,7 +71,7 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
     key: 'PAR-21',
     name: 'Límite de apelaciones consecutivas',
     description: 'Máximo de apelaciones permitidas por alumno en una ventana',
-    value: 2,
+    value: null,
     version: 1,
     status: 'SUSPENDED',
     category: 'EVALUATION',
@@ -74,7 +81,7 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
     key: 'PAR-24',
     name: 'Timeout de inactividad de sesión',
     description: 'Minutos de inactividad antes de cerrar la sesión automáticamente',
-    value: 30,
+    value: null,
     version: 1,
     status: 'EXTERNAL',
     category: 'SECURITY',

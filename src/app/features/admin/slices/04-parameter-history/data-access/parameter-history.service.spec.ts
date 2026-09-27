@@ -1,56 +1,54 @@
-// @vitest-environment jsdom
-import '@angular/compiler';
-import { HttpClient } from '@angular/common/http';
-import { Injector, runInInjectionContext } from '@angular/core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { of } from 'rxjs';
-import { ParameterHistoryService } from './parameter-history.service';
-import { ParameterHistoryEntry } from './parameter-history.model';
+import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { HttpGenericService } from '../../../../../core/http/http-generic.service';
+
+import { buildHistoryUrl, ParameterHistoryService } from './parameter-history.service';
+
+class HttpGenericServiceStub {
+  readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
+
+  resource<T>(
+    urlOrRequestFn: () => string | HttpResourceRequest | undefined,
+  ): HttpResourceRef<T | undefined> {
+    this.capturedRequestFns.push(urlOrRequestFn);
+    return {} as HttpResourceRef<T | undefined>;
+  }
+}
+
+describe('buildHistoryUrl', () => {
+  it('should build the history endpoint of a key', () => {
+    expect(buildHistoryUrl('PAR-13')).toBe('/administration/parameters/PAR-13/history');
+  });
+
+  it('should encode the key', () => {
+    expect(buildHistoryUrl('PAR 1/x')).toBe('/administration/parameters/PAR%201%2Fx/history');
+  });
+
+  it('should skip the request while there is no key', () => {
+    expect(buildHistoryUrl('')).toBeUndefined();
+  });
+});
 
 describe('ParameterHistoryService', () => {
+  let httpService: HttpGenericServiceStub;
   let service: ParameterHistoryService;
-  let mockHttpClient: { get: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
-    mockHttpClient = {
-      get: vi.fn(),
-    };
-
-    const injector = Injector.create({
-      providers: [
-        { provide: ParameterHistoryService, useClass: ParameterHistoryService },
-        { provide: HttpClient, useValue: mockHttpClient },
-      ],
+    httpService = new HttpGenericServiceStub();
+    TestBed.configureTestingModule({
+      providers: [{ provide: HttpGenericService, useValue: httpService }],
     });
-
-    service = runInInjectionContext(injector, () => injector.get(ParameterHistoryService));
+    service = TestBed.inject(ParameterHistoryService);
   });
 
-  it('should be created', () => {
-    expect(service).toBeTruthy();
-  });
+  it('should follow the current key', () => {
+    const key = signal('PAR-01');
+    service.historyResource(() => key());
 
-  it('should call GET /api/administration/parameters/:key/history', async () => {
-    const mockHistory: ParameterHistoryEntry[] = [
-      {
-        version: 2,
-        value: 4,
-        previousValue: 3,
-        reason: 'Adjusted after feedback',
-        changedBy: 'admin-001',
-        changedAt: '2026-09-26T12:00:00Z',
-      },
-    ];
+    key.set('PAR-13');
 
-    mockHttpClient.get.mockReturnValue(of(mockHistory));
-
-    const result = await new Promise(resolve => {
-      service.getHistory('PAR-13').subscribe(resolve);
-    });
-
-    expect(mockHttpClient.get).toHaveBeenCalledWith(
-      '/api/administration/parameters/PAR-13/history',
-    );
-    expect(result).toEqual(mockHistory);
+    expect(httpService.capturedRequestFns[0]()).toBe('/administration/parameters/PAR-13/history');
   });
 });

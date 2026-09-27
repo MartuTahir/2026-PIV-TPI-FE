@@ -14,7 +14,7 @@
     </div>
   </header>
 
-  <!-- Bento Grid de KPIs -->
+  <!-- KPI grid -->
   <div class="bento-kpi-grid">
     <generic-card tone="cyan" padding="md" class="kpi-card">
       <div class="kpi-content">
@@ -61,7 +61,7 @@
     </generic-card>
   </div>
 
-  <!-- Barra de Filtros y Búsqueda -->
+  <!-- Filters and search -->
   <div class="toolbar-section">
     <div class="search-box">
       <generic-icon name="search" [size]="18"></generic-icon>
@@ -116,8 +116,8 @@
     </div>
   </div>
 
-  <!-- Feedback de Carga / Error -->
-  @if (loading()) {
+  <!-- Loading / error feedback -->
+  @if (parametersResource.isLoading() && !parametersResource.value()) {
     <div class="loading-state">
       <generic-spinner size="lg" label="Cargando catálogo de parámetros..."></generic-spinner>
     </div>
@@ -137,7 +137,7 @@
       </generic-callout>
     </div>
   } @else {
-    <!-- Tabla de Parámetros -->
+    <!-- Parameters table -->
     <div class="table-container">
       <table class="parameters-table">
         <thead>
@@ -157,18 +157,20 @@
               class="param-row"
               [class.external-row]="param.status === 'EXTERNAL' || param.status === 'SUSPENDED'"
             >
-              <!-- Clave -->
+              <!-- Key -->
               <td class="key-cell">
                 <span class="param-key-tag">{{ param.key }}</span>
               </td>
 
-              <!-- Nombre y Descripción -->
+              <!-- Name and description -->
               <td class="info-cell">
-                <div class="param-title">{{ param.name }}</div>
-                <div class="param-desc">{{ param.description }}</div>
+                <div class="param-title">{{ param.name ?? param.key }}</div>
+                @if (param.description) {
+                  <div class="param-desc">{{ param.description }}</div>
+                }
               </td>
 
-              <!-- Estado -->
+              <!-- Status -->
               <td class="status-cell">
                 @switch (param.status) {
                   @case ('CONFIRMED') {
@@ -189,17 +191,17 @@
                 }
               </td>
 
-              <!-- Tipo de dato -->
+              <!-- Value type -->
               <td class="type-cell">
-                <code>{{ param.valueType || 'VARCHAR' }}</code>
+                <code>{{ param.valueType ?? '—' }}</code>
               </td>
 
-              <!-- Valor Vigente -->
+              <!-- Current value -->
               <td class="value-cell">
                 <code class="value-box">{{ formatValue(param.value) }}</code>
               </td>
 
-              <!-- Consumidores -->
+              <!-- Consumers -->
               <td class="consumers-cell">
                 @if (param.consumers && param.consumers.length > 0) {
                   <div class="consumer-tags">
@@ -212,10 +214,10 @@
                 }
               </td>
 
-              <!-- Acciones -->
+              <!-- Actions -->
               <td class="actions-cell">
                 <div class="action-buttons">
-                  <!-- Botón Modificar (sólo ADMIN y parámetros DB) -->
+                  <!-- Edit button (ADMIN only, registry parameters only) -->
                   @if (param.status !== 'EXTERNAL' && param.status !== 'SUSPENDED') {
                     <generic-button
                       variant="cyan"
@@ -255,11 +257,14 @@
     </div>
   }
 
-  <!-- Modal de Modificación de Parámetro -->
-  <app-parameter-edit-modal
-    [parameter]="selectedParamForEdit()"
-    [isOpen]="isEditModalOpen()"
-    (saved)="onModalSaved($event)"
-    (cancelled)="onModalClosed()"
-  ></app-parameter-edit-modal>
+  <!-- Parameter edit modal (Slice 02) -->
+  @if (selectedParamForEdit(); as param) {
+    <app-parameter-edit-modal
+      [parameter]="param"
+      [submitting]="saving()"
+      [requestError]="saveError()"
+      (confirmed)="saveParameter($event)"
+      (cancelled)="closeEditModal()"
+    />
+  }
 </section>

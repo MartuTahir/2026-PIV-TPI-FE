@@ -1,14 +1,8 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  OnInit,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+
 import {
   GenericBadge,
   GenericButton,
@@ -17,16 +11,31 @@ import {
   GenericIcon,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
-import { ParametersService } from '../../data-access/parameters.service';
-import { EXTERNAL_PARAMETERS, GlobalParameter } from '../../data-access/global-parameter.model';
-import { AuthService } from '../../../../../../core/auth/auth.service';
-import { ParameterEditModalComponent } from '../../../02-parameter-mutation/ui/parameter-edit-modal/parameter-edit-modal.component';
 
+import { AuthService } from '../../../../../../core/auth/auth.service';
+
+import { generateIdempotencyKey } from '../../../02-parameter-mutation/data-access/idempotency-key';
+import {
+  ParameterToEdit,
+  UpdateParameterPayload,
+} from '../../../02-parameter-mutation/data-access/parameter-mutation.models';
+import { ParameterMutationService } from '../../../02-parameter-mutation/data-access/parameter-mutation.service';
+import { ParameterEditModalComponent } from '../../../02-parameter-mutation/ui/parameter-edit-modal/parameter-edit-modal.component';
+import { EXTERNAL_PARAMETERS, GlobalParameter } from '../../data-access/global-parameter.model';
+import { ParametersService } from '../../data-access/parameters.service';
+
+/** Tab filter of the catalog. */
+export type CatalogTab = 'ALL' | 'CONFIRMED' | 'CANDIDATE' | 'EXTERNAL';
+
+/**
+ * Global parameters catalog (Slice 01, HU01): the Backoffice registry merged
+ * with the external parameters, searchable and filterable by status. An ADMIN
+ * edits a parameter through the Slice 02 modal; this page owns the PUT call.
+ */
 @Component({
   selector: 'app-parameter-catalog-page',
   standalone: true,
   imports: [
-    CommonModule,
     FormsModule,
     GenericCard,
     GenericButton,
@@ -40,134 +49,110 @@ import { ParameterEditModalComponent } from '../../../02-parameter-mutation/ui/p
   styleUrl: './parameter-catalog-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ParameterCatalogPageComponent implements OnInit {
+export class ParameterCatalogPageComponent {
   private readonly parametersService = inject(ParametersService);
+  private readonly mutationService = inject(ParameterMutationService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
 
-  readonly apiParameters = signal<GlobalParameter[]>([]);
-  readonly loading = signal<boolean>(false);
-  readonly errorMessage = signal<string | null>(null);
+  readonly parametersResource = this.parametersService.parametersResource();
 
-  readonly searchQuery = signal<string>('');
-  readonly selectedTab = signal<string>('ALL');
+  readonly searchQuery = signal('');
+  readonly selectedTab = signal<CatalogTab>('ALL');
 
-  readonly selectedParamForEdit = signal<GlobalParameter | null>(null);
-  readonly isEditModalOpen = signal<boolean>(false);
+  /** Parameter being edited; `null` keeps the modal closed. */
+  readonly selectedParamForEdit = signal<ParameterToEdit | null>(null);
+  readonly saving = signal(false);
+  readonly saveError = signal('');
+  /** One Idempotency-Key per modal session, so a retry of the same change is a replay. */
+  private idempotencyKey = '';
 
-  readonly isReadOnly = computed(() => {
-    const role = this.authService.roles() as string | undefined;
-    return role?.toLowerCase() !== 'admin';
-  });
+  readonly isReadOnly = computed(() => this.authService.roles()?.toLowerCase() !== 'admin');
+
+  readonly errorMessage = computed(() =>
+    this.parametersResource.error()
+      ? describeError(this.parametersResource.error(), 'No se pudieron cargar los parámetros.')
+      : null,
+  );
 
   readonly allParameters = computed<GlobalParameter[]>(() => {
-    const apiList = this.apiParameters();
-    // Combinar los parámetros del backend (14 confirmados + 4 candidatos) con los 6 externos
-    const externalList = EXTERNAL_PARAMETERS;
-    const combined = [...apiList];
-
-    for (const ext of externalList) {
-      if (!combined.some(p => p.key === ext.key)) {
-        combined.push(ext);
+    const combined = [...(this.parametersResource.value() ?? [])];
+    // The backend holds the 14 confirmed and 4 candidate parameters; the 6 external ones are static.
+    for (const external of EXTERNAL_PARAMETERS) {
+      if (!combined.some(param => param.key === external.key)) {
+        combined.push(external);
       }
     }
-
-    // Ordenar naturalmente por clave (PAR-01..PAR-24)
-    return combined.sort((a, b) => {
-      const numA = parseInt(a.key.replace(/\D/g, ''), 10) || 0;
-      const numB = parseInt(b.key.replace(/\D/g, ''), 10) || 0;
-      return numA - numB;
-    });
+    // Natural order by key number (PAR-01..PAR-24).
+    return combined.sort((a, b) => keyNumber(a.key) - keyNumber(b.key));
   });
 
   readonly filteredParameters = computed<GlobalParameter[]>(() => {
     const query = this.searchQuery().toLowerCase().trim();
     const tab = this.selectedTab();
-
-    return this.allParameters().filter(param => {
-      const matchesTab =
-        tab === 'ALL' ||
-        (tab === 'CONFIRMED' && param.status === 'CONFIRMED') ||
-        (tab === 'CANDIDATE' && param.status === 'CANDIDATE') ||
-        (tab === 'EXTERNAL' && (param.status === 'EXTERNAL' || param.status === 'SUSPENDED'));
-
-      const matchesQuery =
-        !query ||
-        param.key.toLowerCase().includes(query) ||
-        param.name.toLowerCase().includes(query) ||
-        param.description.toLowerCase().includes(query);
-
-      return matchesTab && matchesQuery;
-    });
+    return this.allParameters().filter(
+      param => matchesTab(param, tab) && matchesQuery(param, query),
+    );
   });
 
-  // KPIs para el Bento Grid
   readonly totalCount = computed(() => this.allParameters().length);
   readonly confirmedCount = computed(
-    () => this.allParameters().filter(p => p.status === 'CONFIRMED').length,
+    () => this.allParameters().filter(param => param.status === 'CONFIRMED').length,
   );
   readonly candidateCount = computed(
-    () => this.allParameters().filter(p => p.status === 'CANDIDATE').length,
+    () => this.allParameters().filter(param => param.status === 'CANDIDATE').length,
   );
   readonly externalCount = computed(
-    () =>
-      this.allParameters().filter(p => p.status === 'EXTERNAL' || p.status === 'SUSPENDED').length,
+    () => this.allParameters().filter(param => isExternal(param)).length,
   );
 
-  ngOnInit(): void {
-    this.loadCatalog();
-  }
-
   loadCatalog(): void {
-    this.loading.set(true);
-    this.errorMessage.set(null);
-
-    this.parametersService.getParameters().subscribe({
-      next: data => {
-        this.loading.set(false);
-        this.apiParameters.set(data);
-      },
-      error: (err: unknown) => {
-        this.loading.set(false);
-        const httpErr = err as { error?: { message?: string; error?: string } };
-        const backendMessage =
-          httpErr.error?.message ??
-          httpErr.error?.error ??
-          'Error al cargar los parámetros del backend';
-        this.errorMessage.set(backendMessage);
-      },
-    });
+    this.parametersResource.reload();
   }
 
   openEditModal(param: GlobalParameter): void {
-    if (this.isReadOnly() || param.status === 'EXTERNAL' || param.status === 'SUSPENDED') {
+    if (this.isReadOnly() || isExternal(param)) {
       return;
     }
-    this.selectedParamForEdit.set(param);
-    this.isEditModalOpen.set(true);
+    this.idempotencyKey = generateIdempotencyKey();
+    this.saveError.set('');
+    this.selectedParamForEdit.set({ key: param.key, value: param.value, version: param.version });
   }
 
-  onModalSaved(updatedParam: GlobalParameter): void {
-    this.apiParameters.update(list =>
-      list.map(p => (p.key === updatedParam.key ? updatedParam : p)),
-    );
-    this.isEditModalOpen.set(false);
+  closeEditModal(): void {
+    if (this.saving()) {
+      return;
+    }
+    this.selectedParamForEdit.set(null);
   }
 
-  onModalClosed(): void {
-    this.isEditModalOpen.set(false);
+  saveParameter(payload: UpdateParameterPayload): void {
+    const param = this.selectedParamForEdit();
+    if (!param) {
+      return;
+    }
+    this.saving.set(true);
+    this.saveError.set('');
+    this.mutationService.update(param.key, payload, this.idempotencyKey).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.selectedParamForEdit.set(null);
+        this.parametersResource.reload();
+      },
+      error: (error: unknown) => {
+        this.saving.set(false);
+        this.saveError.set(describeError(error, 'No se pudo guardar el cambio.'));
+      },
+    });
   }
 
   viewHistory(key: string): void {
-    void this.router.navigate([`/admin/parameters/${key}/history`]);
+    void this.router.navigate(['/admin/parameters', key, 'history']);
   }
 
   formatValue(value: unknown): string {
     if (value === null || value === undefined) {
       return '—';
-    }
-    if (typeof value === 'object') {
-      return JSON.stringify(value);
     }
     if (typeof value === 'string') {
       return value;
@@ -177,4 +162,44 @@ export class ParameterCatalogPageComponent implements OnInit {
     }
     return JSON.stringify(value);
   }
+}
+
+/** Numeric part of a key such as "PAR-07"; keys without digits sort first. */
+function keyNumber(key: string): number {
+  return parseInt(key.replace(/\D/g, ''), 10) || 0;
+}
+
+function isExternal(param: GlobalParameter): boolean {
+  return param.status === 'EXTERNAL' || param.status === 'SUSPENDED';
+}
+
+function matchesTab(param: GlobalParameter, tab: CatalogTab): boolean {
+  if (tab === 'ALL') {
+    return true;
+  }
+  return tab === 'EXTERNAL' ? isExternal(param) : param.status === tab;
+}
+
+/** Searches key, name and description; the metadata may be missing on backend rows. */
+export function matchesQuery(param: GlobalParameter, query: string): boolean {
+  if (!query) {
+    return true;
+  }
+  return [param.key, param.name, param.description].some(
+    text => text?.toLowerCase().includes(query) ?? false,
+  );
+}
+
+/** Message for the admin: the backend ErrorApi message when present, a fixed text otherwise. */
+function describeError(error: unknown, fallback: string): string {
+  if (error instanceof HttpErrorResponse) {
+    if (error.status === 403) {
+      return 'No tenés permisos para modificar parámetros.';
+    }
+    const body = error.error as { message?: unknown } | null;
+    if (typeof body?.message === 'string' && body.message) {
+      return body.message;
+    }
+  }
+  return fallback;
 }

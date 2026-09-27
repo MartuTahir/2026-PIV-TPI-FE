@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 
 import { GenericBadge, GenericButton, GenericSpinner } from '@2026-p4-fe/ui';
 
-import type { Section } from '../../data-access/educa/models';
+import type { Section } from '../../domain/world-gen/world-types';
 
 /** Glass card of an island of the archipelago (dark: it floats over the sea scene). */
 @Component({

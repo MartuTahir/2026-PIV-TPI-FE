@@ -1,80 +1,110 @@
-// @vitest-environment jsdom
-import '@angular/compiler';
-import { ActivatedRoute, Router } from '@angular/router';
-import { Injector, runInInjectionContext } from '@angular/core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { of } from 'rxjs';
-import { ParameterHistoryPageComponent } from './parameter-history-page.component';
-import { ParameterHistoryService } from '../../data-access/parameter-history.service';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+
+import { vi } from 'vitest';
+
 import { ParameterHistoryEntry } from '../../data-access/parameter-history.model';
+import { ParameterHistoryService } from '../../data-access/parameter-history.service';
+import { ParameterHistoryPageComponent } from './parameter-history-page.component';
+
+interface FakeResource<T> {
+  value: () => T | undefined;
+  isLoading: () => boolean;
+  error: () => unknown;
+  reload: () => boolean;
+  reloadCalls: number;
+}
+
+const entry: ParameterHistoryEntry = {
+  version: 2,
+  value: 12,
+  previousValue: 10,
+  reason: 'Ajuste por calibración',
+  changedBy: 'usr-admin-1',
+  changedAt: '2026-09-26T10:00:00Z',
+};
 
 describe('ParameterHistoryPageComponent', () => {
-  let component: ParameterHistoryPageComponent;
-  let mockHistoryService: { getHistory: ReturnType<typeof vi.fn> };
-  let mockRouter: { navigate: ReturnType<typeof vi.fn> };
-  let mockActivatedRoute: { snapshot: { paramMap: { get: ReturnType<typeof vi.fn> } } };
+  let fixture: ComponentFixture<ParameterHistoryPageComponent>;
+  let resource: FakeResource<ParameterHistoryEntry[]>;
+  let capturedKey: (() => string) | undefined;
+  let navigate: ReturnType<typeof vi.fn>;
 
-  const sampleHistory: ParameterHistoryEntry[] = [
-    {
-      version: 2,
-      value: 4,
-      previousValue: 3,
-      reason: 'Ajuste tras feedback',
-      changedBy: 'admin-001',
-      changedAt: '2026-09-26T12:00:00Z',
-    },
-    {
-      version: 1,
-      value: 3,
-      previousValue: null,
-      reason: 'SYSTEM_SEED',
-      changedBy: 'SYSTEM',
-      changedAt: '2026-09-25T12:00:00Z',
-    },
-  ];
-
-  beforeEach(() => {
-    mockHistoryService = {
-      getHistory: vi.fn().mockReturnValue(of(sampleHistory)),
-    };
-    mockRouter = {
-      navigate: vi.fn(),
-    };
-    mockActivatedRoute = {
-      snapshot: {
-        paramMap: {
-          get: vi.fn().mockReturnValue('PAR-13'),
-        },
+  async function createFixture(state: {
+    value?: ParameterHistoryEntry[];
+    isLoading?: boolean;
+    error?: unknown;
+  }): Promise<void> {
+    resource = {
+      value: (): ParameterHistoryEntry[] | undefined => state.value,
+      isLoading: (): boolean => state.isLoading ?? false,
+      error: (): unknown => state.error,
+      reload: (): boolean => {
+        resource.reloadCalls++;
+        return true;
       },
+      reloadCalls: 0,
     };
-
-    const injector = Injector.create({
+    navigate = vi.fn();
+    await TestBed.configureTestingModule({
+      imports: [ParameterHistoryPageComponent],
       providers: [
-        { provide: ParameterHistoryService, useValue: mockHistoryService },
-        { provide: Router, useValue: mockRouter },
-        { provide: ActivatedRoute, useValue: mockActivatedRoute },
+        {
+          provide: ParameterHistoryService,
+          useValue: {
+            historyResource: (
+              key: () => string,
+            ): HttpResourceRef<ParameterHistoryEntry[] | undefined> => {
+              capturedKey = key;
+              return resource as unknown as HttpResourceRef<ParameterHistoryEntry[] | undefined>;
+            },
+          },
+        },
+        { provide: Router, useValue: { navigate } },
       ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(ParameterHistoryPageComponent);
+    fixture.componentRef.setInput('key', 'PAR-13');
+    fixture.detectChanges();
+  }
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('should query the history of the key from the route and follow its changes', async () => {
+    await createFixture({ value: [entry] });
+    expect(capturedKey?.()).toBe('PAR-13');
+
+    fixture.componentRef.setInput('key', 'PAR-01');
+
+    expect(capturedKey?.()).toBe('PAR-01');
+  });
+
+  it('should render the history entries', async () => {
+    await createFixture({ value: [entry] });
+
+    expect(element().textContent).toContain('Ajuste por calibración');
+    expect(element().textContent).toContain('PAR-13');
+  });
+
+  it('should show the backend message and reload on retry', async () => {
+    await createFixture({
+      error: new HttpErrorResponse({ status: 404, error: { message: 'Parámetro inexistente' } }),
     });
 
-    component = runInInjectionContext(injector, () => new ParameterHistoryPageComponent());
+    expect(element().textContent).toContain('Parámetro inexistente');
+    element().querySelector<HTMLElement>('generic-callout generic-button')?.click();
+
+    expect(resource.reloadCalls).toBe(1);
   });
 
-  it('should create the component', () => {
-    expect(component).toBeTruthy();
-  });
+  it('should navigate back to the catalog', async () => {
+    await createFixture({ value: [] });
 
-  it('should load history on init using route param', () => {
-    component.ngOnInit();
+    fixture.componentInstance.goBack();
 
-    expect(component.paramKey()).toBe('PAR-13');
-    expect(mockHistoryService.getHistory).toHaveBeenCalledWith('PAR-13');
-    expect(component.historyEntries().length).toBe(2);
-    expect(component.historyEntries()[0].version).toBe(2);
-    expect(component.historyEntries()[0].previousValue).toBe(3);
-  });
-
-  it('should navigate back to /admin/parameters on goBack()', () => {
-    component.goBack();
-    expect(mockRouter.navigate).toHaveBeenCalledWith(['/admin/parameters']);
+    expect(navigate).toHaveBeenCalledWith(['/admin/parameters']);
   });
 });

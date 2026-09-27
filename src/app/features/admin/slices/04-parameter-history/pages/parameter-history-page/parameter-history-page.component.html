@@ -4,7 +4,7 @@
       <generic-button variant="ghost" (click)="goBack()">← Volver al Catálogo</generic-button>
       <div class="titles">
         <div class="badge-title">
-          <generic-badge tone="neutral">{{ paramKey() }}</generic-badge>
+          <generic-badge tone="neutral">{{ key() }}</generic-badge>
           <h1>Historial Inmutable de Versiones</h1>
         </div>
         <p class="subtitle">
@@ -14,7 +14,7 @@
     </div>
   </div>
 
-  @if (loading()) {
+  @if (historyResource.isLoading()) {
     <div class="loading-state">
       <generic-spinner size="lg"></generic-spinner>
       <span>Cargando historial de versiones...</span>
@@ -23,14 +23,12 @@
     <generic-callout tone="red" title="Error">
       {{ errorMessage() }}
       <div class="retry-btn">
-        <generic-button variant="ghost" (click)="loadHistory(paramKey())">
-          Reintentar
-        </generic-button>
+        <generic-button variant="ghost" (click)="reload()">Reintentar</generic-button>
       </div>
     </generic-callout>
   } @else if (historyEntries().length === 0) {
     <generic-callout tone="cyan" title="Sin historial">
-      No se registran cambios históricos adicionales para el parámetro {{ paramKey() }}.
+      No se registran cambios históricos adicionales para el parámetro {{ key() }}.
     </generic-callout>
   } @else {
     <div class="timeline">
