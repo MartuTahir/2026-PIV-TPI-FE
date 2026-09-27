@@ -172,12 +172,14 @@ The root router is a shared contract between all teams. Each module plugs into i
     loadChildren: () => import('./features/courses/courses.routes').then(m => m.COURSES_ROUTES),
   },
   ```
+  - **Exception — public screens**: the auth module is mounted **outside** the shell, still as a single entry (`{ path: '', loadChildren }` placed before the shell), and each screen declares its own guard inside `auth.routes.ts`.
 - **Single source of truth**: never register a feature page directly in `app.routes.ts`, and never declare the same route in two files. A routes file that is not mounted fails silently — its pages are simply unreachable.
 - **Paths**: English, kebab-case (`pending-requests`, `llm-providers`); route params in camelCase (`:courseId`).
 - **Guards**:
   - `authGuard` is applied once by the shell — do not repeat it in feature routes.
-  - Domain-specific guards live inside the feature (e.g. `features/courses/data-access/cohort-professor.guard.ts`).
-  - Do not write per-feature role checks; role-based access uses the shared permission guard in `core/`.
+  - Domain-specific guards live inside the feature's routes file.
+  - **Global roles** (`ADMIN`, `GESTOR`, `PROFESSOR`, `STUDENT`): use the shared permission guard in `core/` (lands with the users module); never re-check them per feature.
+  - **Contextual roles** (a role the backend resolves per resource, e.g. "professor of this cohort"): a feature guard is correct, e.g. `features/courses/data-access/cohort-professor.guard.ts`.
 - **Navigation**: cross-feature links use absolute paths (`/courses/...`). If the feature needs a menu entry, add it to `core/layout/navbar/navbar.component.ts`.
 - **External contracts**: paths referenced from outside the app (backend email links, OAuth callbacks) must not be renamed without coordinating with the backend. To migrate one, add the new path pointing to the **same component** (not a redirect — tokens are single-use) and remove the old one afterwards.
 
