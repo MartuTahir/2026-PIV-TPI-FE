@@ -1,5 +1,11 @@
-import { Injectable, resource } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Injectable, inject, resource } from '@angular/core';
 
+import { Observable, catchError, firstValueFrom, forkJoin, map, of } from 'rxjs';
+
+import { LoggerService } from '../../../core/logger/logger.service';
+import { AccountingApiService } from './accounting-http/accounting-api.service';
+import { applyAccountingData } from './accounting-http/accounting-mapper';
 import { canEquipItem, getAvailableQuantity } from './accounting-stock';
 import { USER_ACCOUNTING_MOCK } from './accounting.mock';
 import {
@@ -13,17 +19,23 @@ import {
 /**
  * Data-access service for the Accounting feature.
  *
- * The accounting endpoints are not published yet, so `userAccounting` is served
- * from a local mock through a signal-based `resource`. Once the backend exists,
- * replace it with an `HttpGenericService.resource<ApiResponse<UserAccounting>>(...)`
- * query: consumers only read `value()`, `isLoading()`, `error()` and `reload()`,
- * so no component has to change.
+ * `userAccounting` starts from the local mock (course list, names, XP, level and
+ * backpack are not owned by Accounting) and, for every course, overlays what the
+ * Accounting microservice returns: balance and lives from `/me`, and the inventory
+ * from `/me/items`. A course whose endpoints fail keeps its mock values, so the page
+ * keeps working while the backend flags are still off. Consumers only read `value()`,
+ * `isLoading()`, `error()` and `reload()`.
+ *
+ * TODO: take the course list from Courses (Tema 02) instead of the mock.
  */
 @Injectable({ providedIn: 'root' })
 export class AccountingService {
+  private readonly api = inject(AccountingApiService);
+  private readonly logger = inject(LoggerService);
+
   /** Accounting of the current user across all of their courses. */
   readonly userAccounting = resource<UserAccounting, unknown>({
-    loader: () => Promise.resolve(structuredClone(USER_ACCOUNTING_MOCK)),
+    loader: () => this.loadUserAccounting(),
   });
 
   /**
@@ -59,6 +71,35 @@ export class AccountingService {
    */
   unequipItem(ref: EquippedSlotRef): boolean {
     return this.updateSlot(ref, (_course, slots) => (slots[ref.slotIndex] ? null : undefined));
+  }
+
+  /** Mock base with each course overlaid by its real Accounting data, when available. */
+  private async loadUserAccounting(): Promise<UserAccounting> {
+    const base = structuredClone(USER_ACCOUNTING_MOCK);
+    const courses = await Promise.all(base.courses.map(course => this.loadCourse(course)));
+    return { ...base, courses, coins: courses.reduce((total, c) => total + c.coins, 0) };
+  }
+
+  /** Fetches `/me` and `/me/items` of one course; a failed call falls back to the mock. */
+  private loadCourse(course: CourseAccounting): Promise<CourseAccounting> {
+    const account$ = this.api
+      .getMyAccount(course.courseId)
+      .pipe(catchError((error: unknown) => this.unavailable('account', course.courseId, error)));
+    const items$ = this.api.getMyItems(course.courseId).pipe(
+      map(inventory => inventory.items),
+      catchError((error: unknown) => this.unavailable('items', course.courseId, error)),
+    );
+    return firstValueFrom(
+      forkJoin([account$, items$]).pipe(
+        map(([account, items]) => applyAccountingData(course, account, items)),
+      ),
+    );
+  }
+
+  private unavailable(resourceName: string, courseId: string, error: unknown): Observable<null> {
+    const status = error instanceof HttpErrorResponse ? error.status : undefined;
+    this.logger.warn(`Accounting ${resourceName} unavailable, using mock`, { courseId, status });
+    return of(null);
   }
 
   /**

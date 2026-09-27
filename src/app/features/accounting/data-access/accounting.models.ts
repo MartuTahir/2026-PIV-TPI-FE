@@ -91,6 +91,8 @@ export interface AccountingItem {
   remainingUses?: number;
   /** Uses the item was created with (Accounting `max_charges`). */
   maxCharges?: number;
+  /** Accounting item instances grouped into this item, one per owned unit. */
+  instanceIds?: string[];
 }
 
 /** An owned item enriched with how many units are not equipped anywhere. */

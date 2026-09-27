@@ -1,0 +1,110 @@
+/**
+ * Backend DTOs for the Accounting microservice (`tpi-accounting`, base `/api/accounting`).
+ * camelCase as the backend speaks it. Accounting returns its records as-is, without the
+ * `ApiResponse<T>` envelope, so these types describe the raw response bodies.
+ */
+
+/** Balance and lives of one student account in one course (`AccountStateResponse`). */
+export interface BackendAccountState {
+  availableBalance: number;
+  totalBalance: number;
+  reservedBalance: number;
+  currentLives: number;
+  reservedLives: number;
+  totalLivesLost: number;
+  isActive: boolean;
+}
+
+/** Lifecycle of one item instance (`ItemStatus`). */
+export type BackendItemStatus = 'AVAILABLE' | 'EQUIPPED' | 'RESERVED' | 'CONSUMED';
+
+/**
+ * One owned item instance (`InventoryItemResponse`). Each purchased unit is its own row.
+ * `itemType` is an open catalog value such as `SHIELD`, `BOOST_XP`, `LIFE` or `LOOT_CHEST`.
+ */
+export interface BackendInventoryItem {
+  itemInstanceId: string;
+  itemName: string;
+  itemType: string;
+  status: BackendItemStatus;
+  createdDatetime: string;
+}
+
+/** Inventory of one student in one course (`InventoryResponse`). */
+export interface BackendInventory {
+  items: BackendInventoryItem[];
+}
+
+/** One item instance of the equipment summary (`EquipSummaryItem`). */
+export interface BackendEquipSummaryItem {
+  itemInstanceId: string;
+  itemName: string;
+  itemType: string;
+  status: BackendItemStatus;
+}
+
+/** Lives and items of a student, as Roadmap reads them (`EquipSummaryResponse`). */
+export interface BackendEquipSummary {
+  currentLives: number;
+  reservedLives: number;
+  items: BackendEquipSummaryItem[];
+}
+
+/** Page envelope shared by every Accounting history endpoint (zero-based `page`). */
+export interface BackendHistoryPage<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+/** Kinds of coins movement (`CoinMovementType`). */
+export type BackendCoinMovementType =
+  'CHALLENGE_CREDIT' | 'DIRECT_PURCHASE_DEBIT' | 'AUCTION_WIN_DEBIT' | 'COINS_REVERSAL';
+
+/** One immutable coins ledger entry (`LedgerEntryView`). */
+export interface BackendCoinsMovement {
+  id: string;
+  amount: number;
+  balanceAfter: number;
+  movementType: BackendCoinMovementType;
+  sourceReferenceId: string | null;
+  description: string | null;
+  createdDatetime: string;
+  reversionOfId: string | null;
+  reversedByEntryId: string | null;
+}
+
+/** Kinds of lives movement (`LifeMovementType`). */
+export type BackendLifeMovementType =
+  | 'INITIAL_CREDIT'
+  | 'CHALLENGE_DEDUCT'
+  | 'CHALLENGE_RECOVERY_CREDIT'
+  | 'LIFE_PURCHASE_CREDIT'
+  | 'LIFE_REVERSAL';
+
+/** One immutable lives ledger entry (`LivesLedgerEntryView`). */
+export interface BackendLivesMovement {
+  id: string;
+  quantity: number;
+  livesAfter: number;
+  movementType: BackendLifeMovementType;
+  sourceReferenceId: string | null;
+  description: string | null;
+  createdDatetime: string;
+  reversionOfId: string | null;
+  reversedByEntryId: string | null;
+}
+
+/** Item history row, ADMIN only (`ItemHistoryEntryResponse`). */
+export interface BackendItemHistoryEntry {
+  itemInstanceId: string;
+  itemName: string;
+  itemType: string;
+  status: BackendItemStatus;
+  orderId: string;
+  consumedChallengeId: string | null;
+  consumedDatetime: string | null;
+  createdDatetime: string;
+}

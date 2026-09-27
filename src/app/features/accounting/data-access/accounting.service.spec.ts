@@ -1,5 +1,9 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 
+import { Observable, throwError } from 'rxjs';
+
+import { AccountingApiService } from './accounting-http/accounting-api.service';
 import { AccountingService } from './accounting.service';
 import { getAvailableQuantity } from './accounting-stock';
 import { CourseAccounting, AccountingChallengeType } from './accounting.models';
@@ -20,6 +24,17 @@ describe('AccountingService', () => {
   const available = (itemId: string): number => getAvailableQuantity(course(ANGULAR), itemId);
 
   beforeEach(async () => {
+    // Accounting is unreachable: every course keeps its mock values.
+    const unavailable = (): Observable<never> =>
+      throwError(() => new HttpErrorResponse({ status: 404 }));
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: AccountingApiService,
+          useValue: { getMyAccount: unavailable, getMyItems: unavailable },
+        },
+      ],
+    });
     service = TestBed.inject(AccountingService);
     TestBed.tick();
     await new Promise(resolve => setTimeout(resolve));

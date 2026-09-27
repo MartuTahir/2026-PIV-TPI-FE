@@ -96,9 +96,10 @@ const QA_ITEMS = {
 } satisfies Record<string, AccountingItem>;
 
 /**
- * Temporary mock used by `AccountingService` until the real accounting endpoints exist.
+ * Base data of `AccountingService`: courses, names, XP and backpacks come from here, and
+ * balance, lives and inventory too while Accounting does not answer for a course.
  * `unlockedItems` is everything the student owns (`quantity` = owned units);
- * each equipped slot uses one unit of one of those items. Remove it once `AccountingService.userAccounting` is backed by HTTP.
+ * each equipped slot uses one unit of one of those items.
  */
 export const USER_ACCOUNTING_MOCK: UserAccounting = {
   userId: '7b1d6c1e-4d7a-4f4e-9a55-0c2f1d3b8a10',
