@@ -5,8 +5,11 @@ const EMPTY_SETTINGS: CohortSettings = {
   description: '',
   color: '',
   modality: '',
+  startTime: '',
+  endTime: '',
+  classroom: '',
   enrollmentStartDate: '',
-  enrollmentEndDate: '',
+  enrollmentDeadline: '',
   maxStudents: null,
 };
 
@@ -18,8 +21,11 @@ describe('cohort settings helpers', () => {
         description: 'Martes',
         color: '#3A86FF',
         modality: 'HYBRID',
+        startTime: '18:30',
+        endTime: '22:30',
+        classroom: 'Aula 304',
         enrollmentStartDate: '2026-03-01',
-        enrollmentEndDate: '2026-03-15',
+        enrollmentDeadline: '2026-03-15',
         maxStudents: 40,
       }),
     ).toEqual({
@@ -27,8 +33,11 @@ describe('cohort settings helpers', () => {
       description: 'Martes',
       color: '#3A86FF',
       modality: 'HYBRID',
+      startTime: '18:30',
+      endTime: '22:30',
+      classroom: 'Aula 304',
       enrollmentStartDate: '2026-03-01',
-      enrollmentEndDate: '2026-03-15',
+      enrollmentDeadline: '2026-03-15',
       maxStudents: 40,
     });
   });

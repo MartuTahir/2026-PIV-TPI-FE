@@ -156,7 +156,7 @@ describe('CohortSettingsPageComponent', () => {
       'El cupo no puede ser menor que la cantidad de alumnos que ya están inscriptos o esperando aprobación.',
     );
 
-    failWith(400, 'enrollmentEndDate must not be after endDate');
+    failWith(400, 'enrollmentDeadline must not be after endDate');
     expect(component.saveError()).toBe(
       'Revisá el período de inscripción: tiene que cerrar después de abrir y antes del fin de la cursada.',
     );

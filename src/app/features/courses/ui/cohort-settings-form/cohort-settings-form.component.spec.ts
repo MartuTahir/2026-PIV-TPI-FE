@@ -16,8 +16,11 @@ describe('CohortSettingsFormComponent', () => {
     description: 'Martes y jueves',
     color: '#3A86FF',
     modality: 'PRESENTIAL',
+    startTime: '18:30',
+    endTime: '22:30',
+    classroom: 'Aula 304',
     enrollmentStartDate: '2026-03-01',
-    enrollmentEndDate: '2026-03-20',
+    enrollmentDeadline: '2026-03-20',
     maxStudents: 40,
   };
 
@@ -143,39 +146,39 @@ describe('CohortSettingsFormComponent', () => {
 
     expect(component.modality()).toBe('PRESENTIAL');
     expect(component.enrollmentStartDate()).toBe('2026-03-01');
-    expect(component.enrollmentEndDate()).toBe('2026-03-20');
+    expect(component.enrollmentDeadline()).toBe('2026-03-20');
     expect(component.maxStudents()).toBe('40');
   });
 
   it('emits the modality and the enrollment rules that changed', () => {
     render();
     component.modality.set('HYBRID');
-    component.enrollmentEndDate.set('2026-03-31');
+    component.enrollmentDeadline.set('2026-03-31');
     component.maxStudents.set('60');
 
     submit();
 
     expect(emitted).toEqual([
-      { settings: { modality: 'HYBRID', enrollmentEndDate: '2026-03-31', maxStudents: 60 } },
+      { settings: { modality: 'HYBRID', enrollmentDeadline: '2026-03-31', maxStudents: 60 } },
     ]);
   });
 
   it('clears the enrollment period and the student limit with null', () => {
     render();
     component.enrollmentStartDate.set('');
-    component.enrollmentEndDate.set('');
+    component.enrollmentDeadline.set('');
     component.maxStudents.set('  ');
 
     submit();
 
     expect(emitted).toEqual([
-      { settings: { enrollmentStartDate: null, enrollmentEndDate: null, maxStudents: null } },
+      { settings: { enrollmentStartDate: null, enrollmentDeadline: null, maxStudents: null } },
     ]);
   });
 
   it('blocks an enrollment period that closes before it opens', () => {
     render();
-    component.enrollmentEndDate.set('2026-02-15');
+    component.enrollmentDeadline.set('2026-02-15');
 
     submit();
 
@@ -187,7 +190,7 @@ describe('CohortSettingsFormComponent', () => {
 
   it('blocks an enrollment period that closes after the cohort ends', () => {
     render();
-    component.enrollmentEndDate.set('2026-08-01');
+    component.enrollmentDeadline.set('2026-08-01');
 
     submit();
 
@@ -221,6 +224,38 @@ describe('CohortSettingsFormComponent', () => {
     expect(component.enrollmentStartDate()).toBe('2026-03-01');
     expect(component.maxStudents()).toBe('40');
     expect(component.hasChanges()).toBe(false);
+  });
+
+  it('edits the schedule and the classroom saved at creation', () => {
+    render();
+    expect(component.startTime()).toBe('18:30');
+    expect(component.classroom()).toBe('Aula 304');
+
+    component.endTime.set('23:00');
+    component.classroom.set('  Aula 101  ');
+    submit();
+
+    expect(emitted).toEqual([{ settings: { endTime: '23:00', classroom: 'Aula 101' } }]);
+  });
+
+  it('blocks a schedule that ends before it starts', () => {
+    render();
+    component.endTime.set('17:00');
+
+    submit();
+
+    expect(component.timesError()).toBe('El horario de fin tiene que ser posterior al de inicio.');
+    expect(emitted).toEqual([]);
+  });
+
+  it('blocks a classroom longer than the backend limit', () => {
+    render();
+    component.classroom.set('x'.repeat(201));
+
+    submit();
+
+    expect(component.classroomError()).toBe('Usá como máximo 200 caracteres.');
+    expect(emitted).toEqual([]);
   });
 
   it('offers a stored color that is not in the palette as a custom option', () => {

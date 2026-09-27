@@ -18,15 +18,16 @@ import {
 } from '@2026-p4-fe/ui';
 
 import {
+  CLASSROOM_MAX_LENGTH,
   COHORT_COLOR_OPTIONS,
   COHORT_MODALITY_OPTIONS,
-  CohortModality,
   CohortSettings,
   DESCRIPTION_MAX_LENGTH,
   DISPLAY_NAME_MAX_LENGTH,
   MAX_STUDENTS_LIMIT,
   UpdateCohortConfigurationRequest,
 } from '../../data-access/cohort-settings.models';
+import { CohortModality } from '../../data-access/course-cohort.models';
 
 /**
  * Presentational form to edit the configurable data of a Course Cohort. It only
@@ -104,6 +105,30 @@ import {
             [(value)]="endDate"
           />
         </div>
+
+        <div class="two-columns">
+          <generic-input
+            label="Horario desde"
+            type="time"
+            [disabled]="locked()"
+            [(value)]="startTime"
+          />
+          <generic-input
+            label="Horario hasta"
+            type="time"
+            [error]="timesError()"
+            [disabled]="locked()"
+            [(value)]="endTime"
+          />
+        </div>
+
+        <generic-input
+          label="Aula / Espacio o enlace de reunión"
+          placeholder="Ej. Aula 304 / https://meet.google.com/xyz"
+          [error]="classroomError()"
+          [disabled]="locked()"
+          [(value)]="classroom"
+        />
       </fieldset>
 
       <fieldset class="group">
@@ -117,11 +142,11 @@ import {
             [(value)]="enrollmentStartDate"
           />
           <generic-input
-            label="Inscripción hasta"
+            label="Fecha límite de inscripción"
             type="date"
             [error]="enrollmentDatesError()"
             [disabled]="locked()"
-            [(value)]="enrollmentEndDate"
+            [(value)]="enrollmentDeadline"
           />
         </div>
         <p class="hint">
@@ -254,8 +279,11 @@ export class CohortSettingsFormComponent {
   readonly modality = linkedSignal<string>(() => this.settings().modality);
   readonly startDate = linkedSignal(() => this.initialStartDate());
   readonly endDate = linkedSignal(() => this.initialEndDate());
+  readonly startTime = linkedSignal(() => this.settings().startTime);
+  readonly endTime = linkedSignal(() => this.settings().endTime);
+  readonly classroom = linkedSignal(() => this.settings().classroom);
   readonly enrollmentStartDate = linkedSignal(() => this.settings().enrollmentStartDate);
-  readonly enrollmentEndDate = linkedSignal(() => this.settings().enrollmentEndDate);
+  readonly enrollmentDeadline = linkedSignal(() => this.settings().enrollmentDeadline);
   readonly maxStudents = linkedSignal(() => this.settings().maxStudents?.toString() ?? '');
 
   readonly submitHint = signal('');
@@ -294,9 +322,23 @@ export class CohortSettingsFormComponent {
     return end < start ? 'La fecha de fin no puede ser anterior a la de inicio.' : '';
   });
 
+  readonly timesError = computed(() => {
+    const start = this.startTime();
+    const end = this.endTime();
+    return start && end && end <= start
+      ? 'El horario de fin tiene que ser posterior al de inicio.'
+      : '';
+  });
+
+  readonly classroomError = computed(() =>
+    this.classroom().trim().length > CLASSROOM_MAX_LENGTH
+      ? `Usá como máximo ${CLASSROOM_MAX_LENGTH} caracteres.`
+      : '',
+  );
+
   readonly enrollmentDatesError = computed(() => {
     const start = this.enrollmentStartDate();
-    const end = this.enrollmentEndDate();
+    const end = this.enrollmentDeadline();
     if (start && end && end < start) {
       return 'El cierre de la inscripción no puede ser anterior a su apertura.';
     }
@@ -327,8 +369,11 @@ export class CohortSettingsFormComponent {
     description: this.description().trim(),
     color: this.color(),
     modality: this.modality() as CohortModality | '',
+    startTime: this.startTime(),
+    endTime: this.endTime(),
+    classroom: this.classroom().trim(),
     enrollmentStartDate: this.enrollmentStartDate(),
-    enrollmentEndDate: this.enrollmentEndDate(),
+    enrollmentDeadline: this.enrollmentDeadline(),
     maxStudents: this.parsedMaxStudents(),
   }));
 
@@ -357,6 +402,8 @@ export class CohortSettingsFormComponent {
     if (
       this.displayNameError() ||
       this.datesError() ||
+      this.timesError() ||
+      this.classroomError() ||
       this.enrollmentDatesError() ||
       this.maxStudentsError()
     ) {
@@ -379,8 +426,11 @@ export class CohortSettingsFormComponent {
     this.modality.set(saved.modality);
     this.startDate.set(this.initialStartDate());
     this.endDate.set(this.initialEndDate());
+    this.startTime.set(saved.startTime);
+    this.endTime.set(saved.endTime);
+    this.classroom.set(saved.classroom);
     this.enrollmentStartDate.set(saved.enrollmentStartDate);
-    this.enrollmentEndDate.set(saved.enrollmentEndDate);
+    this.enrollmentDeadline.set(saved.enrollmentDeadline);
     this.maxStudents.set(saved.maxStudents?.toString() ?? '');
     this.submitHint.set('');
   }

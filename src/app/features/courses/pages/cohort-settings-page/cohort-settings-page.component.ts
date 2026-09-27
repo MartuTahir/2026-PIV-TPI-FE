@@ -20,7 +20,7 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
     typeof body === 'object' && body !== null && 'message' in body ? String(body.message) : '';
   switch (error.status) {
     case 400:
-      return detail.includes('enrollmentEndDate')
+      return detail.includes('enrollmentDeadline')
         ? 'Revisá el período de inscripción: tiene que cerrar después de abrir y antes del fin de la cursada.'
         : 'Revisá los datos ingresados: alguno tiene un formato inválido.';
     case 403:

@@ -1,14 +1,16 @@
+import { CohortModality } from './course-cohort.models';
+
 /** Maximum length accepted by the backend for the cohort display name. */
 export const DISPLAY_NAME_MAX_LENGTH = 100;
 
 /** Maximum length accepted by the backend for the cohort description. */
 export const DESCRIPTION_MAX_LENGTH = 500;
 
+/** Maximum length accepted by the backend for the classroom. */
+export const CLASSROOM_MAX_LENGTH = 200;
+
 /** Highest student limit accepted by the backend for a cohort. */
 export const MAX_STUDENTS_LIMIT = 350;
-
-/** Modality of a Course Cohort, as defined in the backend COHORT_MODALITY catalog. */
-export type CohortModality = 'PRESENTIAL' | 'VIRTUAL' | 'HYBRID';
 
 /**
  * Configurable data of a Course Cohort stored by the backend in its `settings`.
@@ -19,8 +21,11 @@ export interface CohortSettings {
   description: string;
   color: string;
   modality: CohortModality | '';
+  startTime: string;
+  endTime: string;
+  classroom: string;
   enrollmentStartDate: string;
-  enrollmentEndDate: string;
+  enrollmentDeadline: string;
   maxStudents: number | null;
 }
 
@@ -87,8 +92,11 @@ export function readCohortSettings(
     description: text('description'),
     color: text('color'),
     modality: MODALITIES.includes(modality) ? (modality as CohortModality) : '',
+    startTime: text('startTime'),
+    endTime: text('endTime'),
+    classroom: text('classroom'),
     enrollmentStartDate: text('enrollmentStartDate'),
-    enrollmentEndDate: text('enrollmentEndDate'),
+    enrollmentDeadline: text('enrollmentDeadline'),
     maxStudents:
       typeof maxStudents === 'number' && Number.isInteger(maxStudents) && maxStudents > 0
         ? maxStudents
