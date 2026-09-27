@@ -60,6 +60,6 @@ export class VisitService {
       p.p.push(nodeId);
       this.write(courseId, p);
     }
-    return p.v;
+    return p.p;
   }
 }
