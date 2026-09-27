@@ -1,84 +1,226 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { JsonPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
+import {
+  MARKETPLACE_ITEM_TYPES,
+  MarketplaceItemType,
+} from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
+import { OfferCardComponent } from '../../ui/offer-card/offer-card.component';
+
+interface CatalogFilter {
+  readonly value: MarketplaceItemType | undefined;
+  readonly label: string;
+}
+
+const CATALOG_FILTERS: readonly CatalogFilter[] = [
+  { value: undefined, label: 'Todo' },
+  { value: 'SHIELD', label: 'Escudos' },
+  { value: 'BOOST_XP', label: 'XP' },
+  { value: 'BOOST_COINS', label: 'Monedas' },
+  { value: 'LIFE', label: 'Vidas' },
+];
 
 @Component({
   selector: 'app-catalog-page',
   standalone: true,
-  imports: [JsonPipe, GenericEmptyState, GenericCallout, GenericButton, GenericSpinner],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericEmptyState,
+    GenericSpinner,
+    OfferCardComponent,
+  ],
   template: `
-    <section class="placeholder-page">
-      <header>
-        <h2>Catalog</h2>
-        <p>Marketplace placeholder data. Replace this example once the real API contract exists.</p>
+    <section class="market-shell">
+      <header class="market-hero">
+        <div>
+          <p class="kicker">VITRINA DEL CURSO</p>
+          <h1>Equipate para tu próxima misión</h1>
+          <p class="intro">
+            Explorá recompensas, compará sus efectos y elegí cómo potenciar tu recorrido.
+          </p>
+        </div>
+        <div class="hero-mark" aria-hidden="true">◆</div>
       </header>
 
-      @if (itemsResource.isLoading()) {
-        <generic-spinner label="Loading placeholder data..." />
-      } @else if (itemsResource.error()) {
-        <generic-callout tone="red" title="Error">
-          <p>Unable to load the placeholder example for this feature.</p>
-          <generic-button variant="ghost" size="sm" (click)="itemsResource.reload()">
-            Retry
-          </generic-button>
-        </generic-callout>
-      } @else if ((itemsResource.value()?.length ?? 0) === 0) {
+      @if (!courseId()) {
         <generic-empty-state
-          title="No placeholder items available"
-          description="This scaffold is only here to demonstrate HttpGenericService usage until the real endpoint exists."
+          title="Elegí un curso para abrir su vitrina"
+          description="Ingresá desde el detalle de tu curso para ver sus ofertas disponibles."
         />
       } @else {
-        <!-- Placeholder rendering until the real models for this feature are defined. -->
-        <ul class="items-list">
-          @for (item of itemsResource.value() ?? []; track $index) {
-            <li>
-              <pre class="item-card">{{ item | json }}</pre>
-            </li>
+        <nav class="filters" aria-label="Filtrar ofertas por categoría">
+          @for (filter of filters; track filter.label) {
+            <generic-button
+              size="sm"
+              [variant]="selectedItemType() === filter.value ? 'gold' : 'ghost'"
+              [attr.aria-pressed]="selectedItemType() === filter.value"
+              (click)="selectFilter(filter.value)"
+            >
+              {{ filter.label }}
+            </generic-button>
           }
-        </ul>
+        </nav>
+
+        @if (catalog.isLoading()) {
+          <div class="state" aria-busy="true">
+            <generic-spinner label="Abriendo la vitrina..." />
+          </div>
+        } @else if (catalog.error()) {
+          <generic-callout tone="red" title="No pudimos abrir la vitrina">
+            <p>Revisá la conexión con Mercado y volvé a intentarlo.</p>
+            <generic-button variant="ghost" size="sm" (click)="catalog.reload()">
+              Reintentar
+            </generic-button>
+          </generic-callout>
+        } @else if (offers().length === 0) {
+          <generic-empty-state
+            title="No hay recompensas en esta categoría"
+            description="Probá con otra categoría o volvé más tarde."
+          />
+        } @else {
+          <div class="catalog-heading">
+            <p>{{ offers().length }} recompensas disponibles</p>
+            <span>Los precios están expresados en monedas del curso.</span>
+          </div>
+
+          <div class="offer-grid" aria-live="polite">
+            @for (offer of offers(); track offer.id) {
+              <app-offer-card
+                [offer]="offer"
+              />
+            }
+          </div>
+        }
       }
+
     </section>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        padding: 1.5rem;
-      }
+  styles: `
+    :host {
+      display: block;
+      min-height: 100%;
+      background: radial-gradient(circle at 85% 5%, rgb(255 198 70 / 9%), transparent 26%);
+    }
 
-      .placeholder-page {
-        display: grid;
-        gap: 1rem;
-      }
+    .market-shell {
+      display: grid;
+      gap: 1.5rem;
+      max-width: 74rem;
+      padding: 2rem;
+      margin: 0 auto;
+    }
 
-      .context {
-        margin: 0;
-        color: var(--tpi-text-secondary, #4b5563);
-      }
+    .market-hero {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1.75rem 2rem;
+      overflow: hidden;
+      border: 1px solid rgb(255 215 94 / 28%);
+      background: linear-gradient(120deg, #171321, #21172a 65%, #382520);
+      box-shadow: 0 16px 45px rgb(0 0 0 / 24%);
+    }
 
-      .items-list {
-        display: grid;
-        gap: 1rem;
-        padding: 0;
-        list-style: none;
-      }
+    .market-hero::after {
+      position: absolute;
+      right: -3rem;
+      bottom: -5rem;
+      width: 13rem;
+      height: 13rem;
+      content: '';
+      border: 1px solid rgb(255 214 90 / 20%);
+      transform: rotate(45deg);
+    }
 
-      .item-card {
-        margin: 0;
-        padding: 1rem;
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.375rem);
-        background: var(--tpi-surface, #ffffff);
-        overflow-x: auto;
-      }
-    `,
-  ],
+    .kicker {
+      margin: 0 0 0.45rem;
+      color: #ffd65d;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.18em;
+    }
+
+    h1 {
+      margin: 0;
+      color: #fff5d4;
+      font-family: var(--font-retro);
+      font-size: 2.5rem;
+      line-height: 1.05;
+    }
+
+    .intro {
+      max-width: 42rem;
+      margin: 0.75rem 0 0;
+      color: #c5bed2;
+    }
+
+    .hero-mark {
+      z-index: 1;
+      color: #ffd65d;
+      font-size: 4rem;
+      filter: drop-shadow(0 0 18px rgb(255 197 61 / 55%));
+    }
+
+    .filters,
+    .catalog-heading {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .filters {
+      padding-bottom: 1rem;
+      border-bottom: 1px solid rgb(255 255 255 / 10%);
+    }
+
+    .catalog-heading {
+      justify-content: space-between;
+      color: #aeb4c5;
+    }
+
+    .catalog-heading p {
+      margin: 0;
+      color: #f7e5ac;
+      font-weight: 700;
+    }
+
+    .offer-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    .state {
+      display: grid;
+      min-height: 14rem;
+      place-items: center;
+    }
+
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CatalogPageComponent {
-  private readonly service = inject(MarketplaceService);
-  readonly itemsResource = this.service.items;
+  private readonly marketplace = inject(MarketplaceService);
+
+  readonly courseId = input<string>();
+  readonly selectedItemType = signal<MarketplaceItemType | undefined>(undefined);
+  readonly catalog = this.marketplace.catalog(this.courseId, this.selectedItemType);
+  readonly offers = computed(() => this.catalog.value() ?? []);
+  readonly filters = CATALOG_FILTERS.filter(
+    filter => filter.value === undefined || MARKETPLACE_ITEM_TYPES.includes(filter.value),
+  );
+
+  selectFilter(itemType: MarketplaceItemType | undefined): void {
+    this.selectedItemType.set(itemType);
+  }
+
 }
