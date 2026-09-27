@@ -116,12 +116,18 @@
 
             <div class="weights-toggle-row">
               <generic-checkbox
-                [label]="'Habilitar pesos por opción y opciones que restan (HU69 / HU70)'"
+                [label]="'Permitir múltiples respuestas correctas (casillas de verificación - HU70)'"
+                [checked]="mcMultipleAnswers()"
+                (checkedChange)="toggleMultipleAnswers($event)"
+              />
+
+              <generic-checkbox
+                [label]="'Habilitar pesos personalizados y opciones que restan (HU69 / HU70)'"
                 [checked]="mcCustomWeights()"
                 (checkedChange)="toggleCustomWeights($event)"
               />
 
-              @if (mcCustomWeights()) {
+              @if (mcMultipleAnswers() || mcCustomWeights()) {
                 <div class="weights-summary">
                   @if (mcWeightsValid()) {
                     <generic-badge tone="green" appearance="solid" size="md">
@@ -151,27 +157,37 @@
                 <div
                   class="option-row"
                   [class.is-correct]="
-                    !mcCustomWeights()
+                    !mcMultipleAnswers() && !mcCustomWeights()
                       ? mcCorrectIndex() === $index
                       : (mcWeights()[$index] ?? 0) > 0
                   "
                   [class.is-penalty]="mcCustomWeights() && (mcWeights()[$index] ?? 0) < 0"
                 >
-                  @if (!mcCustomWeights()) {
-                    <button
-                      type="button"
-                      class="correct-selector-btn"
-                      [class.selected]="mcCorrectIndex() === $index"
-                      (click)="setMcCorrectIndex($index)"
-                      title="Marcar como opción correcta"
-                    >
-                      @if (mcCorrectIndex() === $index) {
-                        ✓ Correcta
-                      } @else {
-                        Marcar correcta
-                      }
-                    </button>
-                  }
+                  <button
+                    type="button"
+                    class="correct-selector-btn"
+                    [class.selected]="
+                      !mcMultipleAnswers() && !mcCustomWeights()
+                        ? mcCorrectIndex() === $index
+                        : (mcWeights()[$index] ?? 0) > 0
+                    "
+                    (click)="toggleMcCorrectOption($index)"
+                    [title]="
+                      mcMultipleAnswers() || mcCustomWeights()
+                        ? 'Alternar como opción correcta'
+                        : 'Marcar como opción correcta'
+                    "
+                  >
+                    @if (
+                      !mcMultipleAnswers() && !mcCustomWeights()
+                        ? mcCorrectIndex() === $index
+                        : (mcWeights()[$index] ?? 0) > 0
+                    ) {
+                      ✓ Correcta
+                    } @else {
+                      Marcar correcta
+                    }
+                  </button>
 
                   <div class="option-input-wrapper">
                     <generic-input

@@ -77,12 +77,13 @@ export class QuestionEditorPageComponent implements OnInit {
   readonly statement = signal('');
   readonly selectedType = signal<TheoryItemType>('MULTIPLE_CHOICE');
 
-  // Type-specific Editor States (HU59 #3021, HU70 #3472)
+  // Type-specific Editor States (HU59 #3021, HU70 #3472, #3473)
   // 1. MULTIPLE_CHOICE
   readonly mcOptions = signal<string[]>(['', '']);
   readonly mcCorrectIndex = signal<number>(0);
   readonly mcWeights = signal<number[]>([100, 0]);
   readonly mcCustomWeights = signal<boolean>(false);
+  readonly mcMultipleAnswers = signal<boolean>(false);
 
   readonly mcPositiveWeightsSum = computed(() =>
     this.mcWeights()
@@ -159,7 +160,7 @@ export class QuestionEditorPageComponent implements OnInit {
   private populateTypeSpecificFields(item: TheoryItem): void {
     switch (item.type) {
       case 'MULTIPLE_CHOICE': {
-        const payload = item.payload as { options?: string[] };
+        const payload = item.payload as { options?: string[]; multipleAnswers?: boolean };
         const criterion = item.criterion as { correctIndex?: number; weights?: number[] };
         if (payload?.options?.length) {
           this.mcOptions.set([...payload.options]);
@@ -172,12 +173,16 @@ export class QuestionEditorPageComponent implements OnInit {
           if (positiveIndex >= 0) {
             this.mcCorrectIndex.set(positiveIndex);
           }
+          const positiveCount = criterion.weights.filter(w => w > 0).length;
+          this.mcMultipleAnswers.set(Boolean(payload?.multipleAnswers) || positiveCount > 1);
         } else if (typeof criterion?.correctIndex === 'number') {
           this.mcCorrectIndex.set(criterion.correctIndex);
           const initialWeights: number[] = Array.from({ length: optCount }, (_, i): number =>
             i === criterion.correctIndex ? 100 : 0,
           );
           this.mcWeights.set(initialWeights);
+          this.mcMultipleAnswers.set(Boolean(payload?.multipleAnswers));
+          this.mcCustomWeights.set(false);
         }
         break;
       }
@@ -245,6 +250,75 @@ export class QuestionEditorPageComponent implements OnInit {
   setMcCorrectIndex(index: number): void {
     this.mcCorrectIndex.set(index);
     this.mcWeights.update(weights => weights.map((_, i) => (i === index ? 100 : 0)));
+  }
+
+  toggleMultipleAnswers(enabled?: boolean): void {
+    const nextVal = typeof enabled === 'boolean' ? enabled : !this.mcMultipleAnswers();
+    this.mcMultipleAnswers.set(nextVal);
+    if (!nextVal) {
+      const idx = Math.min(this.mcCorrectIndex(), this.mcOptions().length - 1);
+      this.setMcCorrectIndex(idx >= 0 ? idx : 0);
+    } else {
+      this.redistributeEqualWeights();
+    }
+  }
+
+  toggleMcCorrectOption(index: number): void {
+    if (!this.mcMultipleAnswers() && !this.mcCustomWeights()) {
+      this.setMcCorrectIndex(index);
+      return;
+    }
+    const currentWeights = [...this.mcWeights()];
+    const isCurrentlyCorrect = (currentWeights[index] ?? 0) > 0;
+
+    let correctIndices = currentWeights.map((w, i) => (w > 0 ? i : -1)).filter(i => i >= 0);
+
+    if (isCurrentlyCorrect) {
+      if (correctIndices.length > 1) {
+        correctIndices = correctIndices.filter(i => i !== index);
+      }
+    } else {
+      correctIndices.push(index);
+    }
+
+    if (!this.mcCustomWeights()) {
+      const equalWeight = Math.floor(100 / correctIndices.length);
+      const remainder = 100 % correctIndices.length;
+      currentWeights.forEach((w, i) => {
+        if (correctIndices.includes(i)) {
+          const bonus = correctIndices.indexOf(i) < remainder ? 1 : 0;
+          currentWeights[i] = equalWeight + bonus;
+        } else if (w > 0) {
+          currentWeights[i] = 0;
+        }
+      });
+    } else {
+      currentWeights[index] = isCurrentlyCorrect ? 0 : 50;
+    }
+
+    this.mcWeights.set(currentWeights);
+    if (correctIndices.length > 0) {
+      this.mcCorrectIndex.set(correctIndices[0]);
+    }
+  }
+
+  private redistributeEqualWeights(): void {
+    const currentWeights = [...this.mcWeights()];
+    let correctIndices = currentWeights.map((w, i) => (w > 0 ? i : -1)).filter(i => i >= 0);
+    if (correctIndices.length === 0) {
+      correctIndices = [Math.min(this.mcCorrectIndex(), this.mcOptions().length - 1)];
+    }
+    const equalWeight = Math.floor(100 / correctIndices.length);
+    const remainder = 100 % correctIndices.length;
+    currentWeights.forEach((w, i) => {
+      if (correctIndices.includes(i)) {
+        const bonus = correctIndices.indexOf(i) < remainder ? 1 : 0;
+        currentWeights[i] = equalWeight + bonus;
+      } else if (w > 0) {
+        currentWeights[i] = 0;
+      }
+    });
+    this.mcWeights.set(currentWeights);
   }
 
   toggleCustomWeights(enabled?: boolean): void {
@@ -373,14 +447,28 @@ export class QuestionEditorPageComponent implements OnInit {
     let criterion: unknown = {};
 
     switch (type) {
-      case 'MULTIPLE_CHOICE':
-        payload = { options: this.mcOptions().map(o => o.trim()) };
-        if (this.mcCustomWeights()) {
-          criterion = { weights: this.mcWeights() };
-        } else {
-          criterion = { correctIndex: this.mcCorrectIndex() };
-        }
+      case 'MULTIPLE_CHOICE': {
+        const positiveIndices = this.mcWeights()
+          .map((w, i) => (w > 0 ? i : -1))
+          .filter(i => i >= 0);
+        const positiveCount = positiveIndices.length;
+        const isMultiple =
+          this.mcMultipleAnswers() || (this.mcCustomWeights() && positiveCount > 1);
+        const resolvedCorrectIndex =
+          positiveIndices.length > 0
+            ? positiveIndices[0]
+            : Math.min(this.mcCorrectIndex(), Math.max(0, this.mcOptions().length - 1));
+
+        payload = {
+          options: this.mcOptions().map(o => o.trim()),
+          ...(isMultiple ? { multipleAnswers: true } : {}),
+        };
+        criterion = {
+          correctIndex: resolvedCorrectIndex,
+          ...(this.mcCustomWeights() || isMultiple ? { weights: this.mcWeights() } : {}),
+        };
         break;
+      }
       case 'TRUE_FALSE':
         payload = {};
         criterion = { correctValue: this.tfCorrectValue() };

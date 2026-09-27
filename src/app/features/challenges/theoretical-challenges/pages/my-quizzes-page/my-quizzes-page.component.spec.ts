@@ -113,6 +113,15 @@ describe('MyQuizzesPageComponent', () => {
     );
   });
 
+  it('renders development attempt link pointing to dev attempt (HU70 #3473)', () => {
+    const { fixture } = render();
+    const root = fixture.nativeElement as HTMLElement;
+    const devAttemptLink = root.querySelector<HTMLAnchorElement>('.dev-attempt-link');
+
+    expect(devAttemptLink).toBeTruthy();
+    expect(devAttemptLink?.getAttribute('href')).toBe('/challenges/theoretical/attempts/dev');
+  });
+
   it('renders quiz list table when items exist', () => {
     const summaryItem: ContentSummary = {
       contenidoId: 'content-1',

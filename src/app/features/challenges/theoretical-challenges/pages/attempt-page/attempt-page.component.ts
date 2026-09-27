@@ -34,6 +34,9 @@ import { TheoryQuestionAnswerComponent } from '../../ui/theory-question-answer/t
 /** How long the page waits after the last change before autosaving (HU61). */
 export const AUTOSAVE_DELAY_MS = 1000;
 
+/** Test attempt ID used to preview and interact with solving without engine (HU70 #3473). */
+export const DEV_ATTEMPT_ID = 'dev';
+
 /** Where the draft stands, for the status badge. */
 type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
 
@@ -291,8 +294,19 @@ export class AttemptPageComponent {
     this.submitting.set(true);
     this.submitError.set(null);
     clearTimeout(this.timer);
+    const submit$ =
+      this.attemptId() === DEV_ATTEMPT_ID
+        ? of<AttemptResult>({
+            attemptId: DEV_ATTEMPT_ID,
+            submitted: true,
+            grade: 100,
+            correction: 'INMEDIATA',
+            submittedAt: new Date().toISOString(),
+          })
+        : this.attempts.submit(this.attemptId());
+
     this.flush()
-      .pipe(switchMap(() => this.attempts.submit(this.attemptId())))
+      .pipe(switchMap(() => submit$))
       .subscribe({
         next: result => {
           this.submitting.set(false);
@@ -312,6 +326,47 @@ export class AttemptPageComponent {
   private load(attemptId: string): void {
     this.loading.set(true);
     this.loadError.set(null);
+    if (attemptId === DEV_ATTEMPT_ID) {
+      const mockContent: StudentContent = {
+        contenidoId: 'dev-content',
+        questions: [
+          {
+            itemVersionId: 101,
+            statement:
+              '¿Cuáles de los siguientes son lenguajes con tipado estático? (Múltiples respuestas)',
+            type: 'MULTIPLE_CHOICE',
+            payload: {
+              options: ['Java', 'TypeScript', 'Python', 'Go'],
+              multipleAnswers: true,
+            },
+            points: 50,
+          },
+          {
+            itemVersionId: 102,
+            statement:
+              '¿Cuál es el protocolo de capa de transporte orientado a conexión? (Opción única)',
+            type: 'MULTIPLE_CHOICE',
+            payload: {
+              options: ['UDP', 'TCP', 'ICMP'],
+              multipleAnswers: false,
+            },
+            points: 50,
+          },
+        ],
+        draft: null,
+      };
+      this.view.set(mockContent);
+      this.result.set({
+        attemptId: DEV_ATTEMPT_ID,
+        submitted: false,
+        grade: null,
+        correction: 'INMEDIATA',
+        submittedAt: null,
+      });
+      this.saveState.set('idle');
+      this.loading.set(false);
+      return;
+    }
     forkJoin({
       view: this.attempts.view(attemptId),
       result: this.attempts.result(attemptId),
@@ -351,6 +406,14 @@ export class AttemptPageComponent {
       .map(([itemVersionId, response]) => ({ itemVersionId: Number(itemVersionId), response }));
     const sent = this.changes;
     this.saveState.set('saving');
+    if (this.attemptId() === DEV_ATTEMPT_ID) {
+      return of({ savedAt: new Date().toISOString() }).pipe(
+        tap(saved => {
+          this.savedAt.set(saved.savedAt);
+          this.saveState.set(sent === this.changes ? 'saved' : 'pending');
+        }),
+      );
+    }
     return this.attempts.saveDraft(this.attemptId(), answers).pipe(
       tap(saved => {
         this.savedAt.set(saved.savedAt);
