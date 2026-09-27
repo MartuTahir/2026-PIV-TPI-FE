@@ -42,6 +42,7 @@ import {
   ShieldConfiguration,
   TemplateParameter,
 } from '../../data-access/catalog-manage.models';
+import { TemplateDetailsComponent } from '../template-details/template-details.component';
 
 const APPLICABLE_CHALLENGES_OPTIONS: GenericSelectOption[] = [
   { value: 'ALL', label: 'All challenges' },
@@ -114,6 +115,7 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
     GenericCallout,
     GenericCoinCounter,
     GenericIcon,
+    TemplateDetailsComponent,
   ],
   template: `
     <div class="offer-builder-container">
@@ -142,6 +144,10 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
                 (valueChange)="onTemplateChange($event)"
                 [error]="visibleError('templateId', templateIdError())"
               />
+
+              @if (selectedTemplate(); as template) {
+                <app-template-details [template]="template" />
+              }
 
               <div class="step-actions">
                 <div class="spacer"></div>
