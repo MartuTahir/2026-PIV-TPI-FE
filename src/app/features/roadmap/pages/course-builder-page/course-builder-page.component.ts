@@ -32,6 +32,7 @@ interface Editing {
   nodeType: NodeType;
   url: string;
   challengeId?: string;
+  isMandatory?: boolean;
 }
 
 const SECTION_COLOR = '#6366f1';
@@ -212,6 +213,7 @@ const NODE_ICON: Record<NodeType, string> = {
           [initialNodeType]="e.nodeType"
           [initialUrl]="e.url"
           [initialChallengeId]="e.challengeId ?? ''"
+          [initialIsMandatory]="e.isMandatory ?? true"
           (cancelled)="editing.set(null)"
           (saveResult)="onSave($event)"
         />
@@ -408,6 +410,7 @@ export class CourseBuilderPageComponent {
       nodeType: node.type,
       url: node.resourceUrl ?? '',
       challengeId: node.challengeId,
+      isMandatory: node.isMandatory,
     });
   }
 

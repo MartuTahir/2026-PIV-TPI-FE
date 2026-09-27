@@ -13,14 +13,14 @@ export interface CourseCohortDetail {
   startDate: string;
   endDate: string;
   professorRole?: CohortProfessorRole;
+  isActive?: boolean;
+  courseCohortOriginId?: string;
+  createdAt?: string;
   settings?: Record<string, unknown>;
 }
 
-/**
- * Valid roles returned by the backend membership endpoint.
- */
 export type CohortMembershipRole =
-  'STUDENT' | 'PROFESSOR' | 'PROFESSOR_READ_ONLY' | 'MANAGER' | 'GESTOR';
+  'STUDENT' | 'GESTOR' | 'PROFESSOR' | 'PROFESSOR_READ_ONLY' | 'MANAGER';
 
 /**
  * Membership resolution response from GET /course-cohorts/{id}/membership.

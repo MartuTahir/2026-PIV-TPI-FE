@@ -162,7 +162,7 @@ describe('CohortCardComponent', () => {
       expect(compiled.querySelector('.read-only-indicator')).toBeFalsy();
     });
 
-    it('shows solo lectura indicator and disables mutation buttons for PROFESOR_LECTURA role', () => {
+    it('shows solo lectura indicator and disables mutation buttons for PROFESSOR_READ_ONLY role', () => {
       fixture.componentRef.setInput('cohort', mockCohortDraft);
       fixture.detectChanges();
 
@@ -216,7 +216,7 @@ describe('CohortCardComponent', () => {
       expect(emittedCohort).toEqual(mockDraftWritable);
     });
 
-    it('does not emit manageCohort when role is PROFESOR_LECTURA', () => {
+    it('does not emit manageCohort when role is PROFESSOR_READ_ONLY', () => {
       fixture.componentRef.setInput('cohort', mockCohortDraft);
       fixture.detectChanges();
 

@@ -10,13 +10,18 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription, firstValueFrom } from 'rxjs';
 import type { Section as WorldSection } from '../../domain/world-gen/world-types';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
-import type { Roadmap } from '../../data-access/roadmap/roadmap.models';
+import type {
+  NodeDetail,
+  Roadmap,
+  UnlockedNodeDetail,
+} from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
 import { worldSectionOf } from '../../domain/world-gen/from-nodes';
@@ -48,6 +53,7 @@ interface ShopItem {
 
 import { DungeonShopModalComponent } from '../../ui/dungeon-shop-modal/dungeon-shop-modal.component';
 import { ShopBannerComponent } from '../../ui/dungeon-shop-modal/shop-banner.component';
+import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -62,6 +68,7 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
     GenericSpinner,
     GenericCallout,
     GenericEmptyState,
+    NodeDetailComponent,
   ],
   providers: [World3dService],
   template: `
@@ -190,16 +197,40 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
         } @else if (near(); as m) {
           <aside class="hud-panel" aria-live="polite">
             <p class="hud-icon">{{ emoji(m.type) }}</p>
-            <h2 class="hud-title title-font">{{ m.title }}</h2>
-            @if (isVisited(m.attachmentId)) {
-              <p class="hud-ok">✅ Ya leído</p>
-              <generic-button variant="gold" size="sm" class="hud-btn" (click)="startReading(m)">
-                Releer 🔁
-              </generic-button>
+            @if (isContentNode(m.attachmentId)) {
+              <!-- HU-05: a content chest shows the node detail from the backend, which applies
+                 the unlock rule. A locked one only says it exists: no title and no reading. -->
+              @if (nodeDetail.isLoading()) {
+                <generic-spinner size="sm" label="Cargando contenido" />
+              } @else if (nodeDetail.error()) {
+                <generic-callout tone="red" title="No se pudo cargar el contenido">
+                  {{ nodeDetailErrorMessage() }}
+                </generic-callout>
+              } @else if (currentNodeDetail(); as detail) {
+                <app-node-detail [detail]="detail" />
+                @if (unlockedNodeDetail(); as d) {
+                  <generic-button
+                    [variant]="d.readByMe ? 'gold' : 'cyan'"
+                    size="sm"
+                    class="hud-btn"
+                    (click)="startReading(m)"
+                  >
+                    {{ d.readByMe ? 'Releer 🔁' : 'Leer 📖' }}
+                  </generic-button>
+                }
+              }
             } @else {
-              <generic-button variant="cyan" size="sm" class="hud-btn" (click)="startReading(m)">
-                Leer 📖
-              </generic-button>
+              <h2 class="hud-title title-font">{{ m.title }}</h2>
+              @if (isVisited(m.attachmentId)) {
+                <p class="hud-ok">✅ Ya leído</p>
+                <generic-button variant="gold" size="sm" class="hud-btn" (click)="startReading(m)">
+                  Releer 🔁
+                </generic-button>
+              } @else {
+                <generic-button variant="cyan" size="sm" class="hud-btn" (click)="startReading(m)">
+                  Leer 📖
+                </generic-button>
+              }
             }
           </aside>
         } @else if (nearTower(); as t) {
@@ -563,6 +594,40 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     },
   ];
   readonly reading = signal<AttachmentMarker | null>(null);
+
+  /**
+   * HU-05: detail of the content chest the student is at, from GET /courses/{c}/nodes/{n}
+   * instead of the roadmap payload, so the backend's unlock rule decides what is shown. Chests
+   * keep the node id; idle for chests that are not content nodes (e.g. milestones).
+   */
+  protected readonly nodeDetail = rxResource({
+    params: () => {
+      const m = this.reading() ?? this.near();
+      return m && this.isContentNode(m.attachmentId)
+        ? { courseCohortId: this.aid(), nodeId: m.attachmentId }
+        : undefined;
+    },
+    stream: ({ params }) => this.port.getNodeDetail(params.courseCohortId, params.nodeId),
+  });
+
+  protected readonly currentNodeDetail = computed((): NodeDetail | undefined =>
+    this.nodeDetail.hasValue() ? this.nodeDetail.value() : undefined,
+  );
+
+  protected readonly unlockedNodeDetail = computed((): UnlockedNodeDetail | undefined => {
+    const detail = this.currentNodeDetail();
+    return detail?.status === 'unlocked' ? detail : undefined;
+  });
+
+  protected readonly nodeDetailErrorMessage = computed((): string => {
+    const error: unknown = this.nodeDetail.error();
+    const status =
+      typeof error === 'object' && error !== null && 'status' in error ? error.status : undefined;
+    return status === 403
+      ? 'Este contenido no pertenece a tu curso.'
+      : 'Intentá de nuevo en unos segundos.';
+  });
+
   readonly challenge = signal<ModulePlaced | null>(null);
   readonly question = signal<Question | null>(null);
   readonly wrongMsg = signal('');
@@ -741,6 +806,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   isVisited(attachmentId: string): boolean {
     return this.visitedIds().includes(attachmentId);
+  }
+
+  /** Whether a chest is a content node of the open course (the only kind with a node detail). */
+  protected isContentNode(nodeId: string): boolean {
+    return (this.store.roadmap()?.sections ?? []).some(section =>
+      section.activities.some(activity => activity.id === nodeId && activity.type === 'theory'),
+    );
   }
 
   private moduleComplete(moduleId: string): boolean {

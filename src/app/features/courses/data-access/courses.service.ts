@@ -1,8 +1,9 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, of } from 'rxjs';
+import { Observable, catchError, map, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+
 import {
   CourseBaseResponse,
   CourseCohortResponse,
@@ -12,6 +13,11 @@ import {
 } from './course-base.models';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { CohortStatus, CourseCohortPageResponse } from './course-cohort.models';
+import {
+  CourseCohortProfessorItem,
+  CourseCohortProfessorPageResponse,
+  InviteProfessorRequest,
+} from './professor-assignment.models';
 
 /**
  * Example data-access service for the Courses feature.
@@ -114,17 +120,96 @@ export class CoursesService {
 
   /**
    * Retrieves detailed information of a course cohort by its ID.
+   * Includes fallback to /course-cohorts/me if the direct /course-cohorts/{id} endpoint
+   * is not yet available in the backend environment.
    */
   getCohortById(id: string): Observable<CourseCohortDetail> {
-    return this.httpService.get<CourseCohortDetail>(`/course/course-cohorts/${id}`);
+    return this.httpService.get<CourseCohortDetail>(`/course/course-cohorts/${id}`).pipe(
+      catchError(() => {
+        // Fallback for tpi-course environments where GET /course-cohorts/{id} (US-07)
+        // is not yet merged: look up within professor's cohorts (/me).
+        return this.httpService
+          .get<CourseCohortPageResponse>(`/course/course-cohorts/me?size=100`)
+          .pipe(
+            map(page => {
+              const match = page.content.find(c => c.id === id);
+              if (!match) {
+                throw new Error('Cohorte no encontrada.');
+              }
+              return {
+                id: match.id,
+                courseBaseId: '',
+                courseBaseName: match.courseBaseName,
+                status: match.status,
+                startDate: match.startDate,
+                endDate: match.endDate,
+                professorRole: match.professorRole,
+                invitationCode: match.invitationCode,
+              } satisfies CourseCohortDetail;
+            }),
+          );
+      }),
+    );
   }
 
   /**
    * Resolves the authenticated user's role and membership permissions for a cohort.
+   * Includes fallback deriving permissions from the cohort data when running against
+   * tpi-course which does not expose a dedicated /membership endpoint.
    */
   getMembership(id: string): Observable<CohortMembershipResponse> {
-    return this.httpService.get<CohortMembershipResponse>(
-      `/course/course-cohorts/${id}/membership`,
+    return this.httpService
+      .get<CohortMembershipResponse>(`/course/course-cohorts/${id}/membership`)
+      .pipe(
+        catchError(() => {
+          return this.getCohortById(id).pipe(
+            map(cohort => {
+              const role = cohort.professorRole ?? 'PROFESSOR';
+              const isReadOnly = role === 'PROFESSOR_READ_ONLY';
+              const isGestor = role === 'GESTOR';
+              return {
+                courseCohortId: id,
+                role: isGestor ? 'GESTOR' : isReadOnly ? 'PROFESSOR_READ_ONLY' : 'PROFESSOR',
+                canRead: true,
+                canWrite: !isReadOnly,
+              } satisfies CohortMembershipResponse;
+            }),
+          );
+        }),
+      );
+  }
+
+  /**
+   * Declarative query resource listing the professors already assigned to a
+   * course cohort. The cohort id signal drives automatic re-fetches on navigation.
+   * @param courseCohortId Signal returning the cohort identifier (or undefined).
+   */
+  listCourseCohortProfessors(
+    courseCohortId: () => string | undefined,
+  ): HttpResourceRef<CourseCohortProfessorPageResponse | undefined> {
+    return this.httpService.resource<CourseCohortProfessorPageResponse>(() => {
+      const id = courseCohortId?.();
+      if (!id) {
+        return undefined;
+      }
+      return `/course/course-cohorts/${id}/professors?page=0&size=20&sort=professorId,asc`;
+    });
+  }
+
+  /**
+   * Assigns a user as professor (write or read-only) to a course cohort.
+   * @param courseCohortId Identifier of the course cohort to assign the professor to.
+   * @param payload Contains the user id and the professor role to grant.
+   */
+  inviteProfessor(
+    courseCohortId: string,
+    payload: InviteProfessorRequest,
+  ): Observable<CourseCohortProfessorItem> {
+    // Note: serializing payload to JSON text bypasses snake_case conversion in caseConverterInterceptor.
+    return this.httpService.post<CourseCohortProfessorItem, string>(
+      `/course/course-cohorts/${courseCohortId}/professors`,
+      JSON.stringify(payload),
+      { headers: { 'Content-Type': 'application/json' } },
     );
   }
 }
