@@ -238,12 +238,14 @@ describe('PracticalChallengesService', () => {
       service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
       fetchSpy.mockResolvedValue({
         ok: true,
-        json: (): Promise<unknown> =>
-          Promise.resolve({
-            commitSha: 'sha-1',
-            branch: 'intento-1',
-            timestamp: '2026-01-01T00:00:00Z',
-          }),
+        text: (): Promise<string> =>
+          Promise.resolve(
+            JSON.stringify({
+              commitSha: 'sha-1',
+              branch: 'intento-1',
+              timestamp: '2026-01-01T00:00:00Z',
+            }),
+          ),
       });
 
       const result = await firstValueFrom(service.sync([{ path: 'a.java', content: 'x' }]));
@@ -263,14 +265,16 @@ describe('PracticalChallengesService', () => {
       service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
       fetchSpy.mockResolvedValue({
         ok: true,
-        json: (): Promise<unknown> =>
-          Promise.resolve({
-            attemptId: 'intento-1',
-            status: 'COMPLETED',
-            commitSha: 'sha-2',
-            branch: 'intento-1',
-            submissionDatetime: '2026-01-01T00:00:00Z',
-          }),
+        text: (): Promise<string> =>
+          Promise.resolve(
+            JSON.stringify({
+              attemptId: 'intento-1',
+              status: 'COMPLETED',
+              commitSha: 'sha-2',
+              branch: 'intento-1',
+              submissionDatetime: '2026-01-01T00:00:00Z',
+            }),
+          ),
       });
 
       const result = await firstValueFrom(service.submit([]));
@@ -288,7 +292,8 @@ describe('PracticalChallengesService', () => {
       resourceStubs[1].value = (): unknown => ({ id: 'desafio-1', language: 'JAVA' });
       fetchSpy.mockResolvedValue({
         ok: true,
-        json: (): Promise<unknown> => Promise.resolve({ status: 'COMPLETED', verdict: 'PASSED' }),
+        text: (): Promise<string> =>
+          Promise.resolve(JSON.stringify({ status: 'COMPLETED', verdict: 'PASSED' })),
       });
 
       await firstValueFrom(service.evaluate([{ path: 'a.java', content: 'x' }]));
@@ -318,14 +323,16 @@ describe('PracticalChallengesService', () => {
       service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
       fetchSpy.mockResolvedValue({
         ok: true,
-        json: (): Promise<unknown> =>
-          Promise.resolve({
-            messageId: 'message-1',
-            sessionId: 'session-1',
-            role: 'TUTOR',
-            content: 'Consider the empty input.',
-            createdAt: '2026-01-01T00:00:00Z',
-          }),
+        text: (): Promise<string> =>
+          Promise.resolve(
+            JSON.stringify({
+              messageId: 'message-1',
+              sessionId: 'session-1',
+              role: 'TUTOR',
+              content: 'Consider the empty input.',
+              createdAt: '2026-01-01T00:00:00Z',
+            }),
+          ),
       });
 
       const result = await firstValueFrom(
@@ -358,11 +365,8 @@ describe('PracticalChallengesService', () => {
       service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
       fetchSpy.mockResolvedValue({
         ok: true,
-        json: (): Promise<unknown> =>
-          Promise.resolve({
-            attemptId: 'intento-1',
-            sessionId: 'session-xyz',
-          }),
+        text: (): Promise<string> =>
+          Promise.resolve(JSON.stringify({ attemptId: 'intento-1', sessionId: 'session-xyz' })),
       });
 
       const result = await firstValueFrom(service.initTutorSession());
@@ -379,10 +383,7 @@ describe('PracticalChallengesService', () => {
       fetchSpy.mockResolvedValue({
         ok: true,
         json: (): Promise<unknown> =>
-          Promise.resolve({
-            attemptId: 'intento-1',
-            sessionId: 'session-xyz',
-          }),
+          Promise.resolve({ attemptId: 'intento-1', sessionId: 'session-xyz' }),
       });
 
       const result = await firstValueFrom(service.getTutorSession());
@@ -398,11 +399,8 @@ describe('PracticalChallengesService', () => {
       service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
       fetchSpy.mockResolvedValue({
         ok: true,
-        json: (): Promise<unknown> =>
-          Promise.resolve({
-            attemptId: 'intento-1',
-            sessionId: 'session-xyz',
-          }),
+        text: (): Promise<string> =>
+          Promise.resolve(JSON.stringify({ attemptId: 'intento-1', sessionId: 'session-xyz' })),
       });
 
       const result = await firstValueFrom(service.ensureTutorSession());
@@ -430,12 +428,80 @@ describe('PracticalChallengesService', () => {
     it('throws a WorkspaceWriteError carrying the status on a non-2xx response', async () => {
       const service = TestBed.inject(PracticalChallengesService);
       service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
-      fetchSpy.mockResolvedValue({ ok: false, status: 409 });
+      fetchSpy.mockResolvedValue({
+        ok: false,
+        status: 429,
+        headers: {
+          get: (name: string): string | null => {
+            if (name.toLowerCase() === 'content-type') {
+              return 'application/problem+json';
+            }
+            return name.toLowerCase() === 'retry-after' ? '60' : null;
+          },
+        },
+        text: (): Promise<string> =>
+          Promise.resolve(
+            JSON.stringify({
+              type: 'https://example.test/problems/provider-rate-limited',
+              title: 'Límite de uso alcanzado',
+              detail: 'Esperá antes de volver a guardar.',
+              status: 429,
+            }),
+          ),
+      });
+
+      const error = await firstValueFrom(service.sync([])).catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(WorkspaceWriteError);
+      expect((error as WorkspaceWriteError).status).toBe(429);
+      expect((error as WorkspaceWriteError).type).toBe(
+        'https://example.test/problems/provider-rate-limited',
+      );
+      expect((error as WorkspaceWriteError).title).toBe('Límite de uso alcanzado');
+      expect((error as WorkspaceWriteError).detail).toBe('Esperá antes de volver a guardar.');
+      expect((error as WorkspaceWriteError).retryAfter).toBe('60');
+    });
+
+    it('preserves conflict details from a problem response', async () => {
+      const service = TestBed.inject(PracticalChallengesService);
+      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
+      fetchSpy.mockResolvedValue({
+        ok: false,
+        status: 409,
+        headers: { get: (): string => 'application/problem+json' },
+        text: (): Promise<string> =>
+          Promise.resolve(
+            JSON.stringify({
+              type: 'https://example.test/problems/write-conflict',
+              title: 'Conflicto de escritura',
+              detail: 'Hay otro guardado en curso.',
+            }),
+          ),
+      });
 
       const error = await firstValueFrom(service.sync([])).catch((caught: unknown) => caught);
 
       expect(error).toBeInstanceOf(WorkspaceWriteError);
       expect((error as WorkspaceWriteError).status).toBe(409);
+      expect((error as WorkspaceWriteError).title).toBe('Conflicto de escritura');
+      expect((error as WorkspaceWriteError).detail).toBe('Hay otro guardado en curso.');
+    });
+
+    it('preserves the status for an empty error response body', async () => {
+      const service = TestBed.inject(PracticalChallengesService);
+      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
+      fetchSpy.mockResolvedValue({
+        ok: false,
+        status: 409,
+        headers: { get: (): null => null },
+        text: (): Promise<string> => Promise.resolve(''),
+      });
+
+      const error = await firstValueFrom(service.sync([])).catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(WorkspaceWriteError);
+      expect((error as WorkspaceWriteError).status).toBe(409);
+      expect((error as Error).message).not.toContain('SyntaxError');
     });
   });
 });

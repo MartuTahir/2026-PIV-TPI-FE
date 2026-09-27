@@ -19,6 +19,10 @@ import {
   ChallengeAuthoringWriteError,
 } from '../../data-access/challenge-authoring.service';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
+import {
+  describeWriteHttpError,
+  describeWriteHttpResponseError,
+} from '../../data-access/write-http-error';
 
 /**
  * Kind of template file the professor can add. It decides the repository
@@ -653,11 +657,18 @@ export class ChallengeContentPageComponent {
    */
   private describeWriteError(error: unknown, action: string): string {
     if (error instanceof ChallengeAuthoringWriteError) {
+      const details = describeWriteHttpError(error, `No se pudo ${action}`);
+      if (details && (error.title || error.detail || error.type || error.retryAfter)) {
+        return details;
+      }
       if (error.status === 400) {
         return `No se pudo ${action}: el contenido quedaría incompleto. Revisá lo que falta.`;
       }
-      return `No se pudo ${action} (HTTP ${error.status}).`;
+      return details ?? `No se pudo ${action} (HTTP ${error.status}).`;
     }
-    return `No se pudo ${action}. Revisá tu conexión e intentá de nuevo.`;
+    return (
+      describeWriteHttpResponseError(error, action) ??
+      `No se pudo ${action}. Revisá tu conexión e intentá de nuevo.`
+    );
   }
 }

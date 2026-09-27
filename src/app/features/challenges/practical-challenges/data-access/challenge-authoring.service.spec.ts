@@ -15,6 +15,7 @@ import {
   templateSyncEndpoint,
 } from './challenge-authoring.service';
 import { ChallengeType, Difficulty, ProgrammingLanguage } from './practical-challenges.models';
+import { WriteHttpResponseError } from './write-http-error';
 
 describe('ChallengeAuthoringService', () => {
   interface HttpResourceStub {
@@ -99,7 +100,7 @@ describe('ChallengeAuthoringService', () => {
       const service = TestBed.inject(ChallengeAuthoringService);
       fetchSpy.mockResolvedValue({
         ok: true,
-        json: (): Promise<unknown> => Promise.resolve({ id: 'challenge-1' }),
+        text: (): Promise<string> => Promise.resolve(JSON.stringify({ id: 'challenge-1' })),
       });
       const request: PracticalChallengeCreateRequest = {
         challengeId: 'challenge-1',
@@ -125,7 +126,8 @@ describe('ChallengeAuthoringService', () => {
       service.select('challenge-1');
       fetchSpy.mockResolvedValue({
         ok: true,
-        json: (): Promise<unknown> => Promise.resolve({ id: 'challenge-1', statement: 'Edited' }),
+        text: (): Promise<string> =>
+          Promise.resolve(JSON.stringify({ id: 'challenge-1', statement: 'Edited' })),
       });
 
       await firstValueFrom(service.updateStatement('Edited'));
@@ -141,8 +143,8 @@ describe('ChallengeAuthoringService', () => {
       service.select('challenge-1');
       fetchSpy.mockResolvedValue({
         ok: true,
-        json: (): Promise<unknown> =>
-          Promise.resolve({ commitSha: 'sha-1', branch: 'main', timestamp: 't' }),
+        text: (): Promise<string> =>
+          Promise.resolve(JSON.stringify({ commitSha: 'sha-1', branch: 'main', timestamp: 't' })),
       });
 
       await firstValueFrom(
@@ -175,10 +177,30 @@ describe('ChallengeAuthoringService', () => {
       expect(fetchSpy).not.toHaveBeenCalled();
     });
 
-    it('throws a ChallengeAuthoringWriteError carrying the status on a non-2xx response', async () => {
+    it('reads problem details and Retry-After from a non-2xx response', async () => {
       const service = TestBed.inject(ChallengeAuthoringService);
       service.select('challenge-1');
-      fetchSpy.mockResolvedValue({ ok: false, status: 400 });
+      fetchSpy.mockResolvedValue({
+        ok: false,
+        status: 400,
+        headers: {
+          get: (name: string): string | null => {
+            if (name.toLowerCase() === 'content-type') {
+              return 'application/problem+json';
+            }
+            return name.toLowerCase() === 'retry-after' ? '30' : null;
+          },
+        },
+        text: (): Promise<string> =>
+          Promise.resolve(
+            JSON.stringify({
+              type: 'https://example.test/problems/invalid-content',
+              title: 'Contenido incompleto',
+              detail: 'Falta el código inicial.',
+              status: 400,
+            }),
+          ),
+      });
 
       const error = await firstValueFrom(service.updateStatement('x')).catch(
         (caught: unknown) => caught,
@@ -186,6 +208,78 @@ describe('ChallengeAuthoringService', () => {
 
       expect(error).toBeInstanceOf(ChallengeAuthoringWriteError);
       expect((error as ChallengeAuthoringWriteError).status).toBe(400);
+      expect((error as ChallengeAuthoringWriteError).type).toBe(
+        'https://example.test/problems/invalid-content',
+      );
+      expect((error as ChallengeAuthoringWriteError).title).toBe('Contenido incompleto');
+      expect((error as ChallengeAuthoringWriteError).detail).toBe('Falta el código inicial.');
+      expect((error as ChallengeAuthoringWriteError).retryAfter).toBe('30');
+    });
+
+    it('preserves the HTTP status for an empty error body', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      fetchSpy.mockResolvedValue({
+        ok: false,
+        status: 409,
+        headers: { get: (): null => null },
+        text: (): Promise<string> => Promise.resolve(''),
+      });
+
+      const error = await firstValueFrom(service.updateStatement('x')).catch(
+        (caught: unknown) => caught,
+      );
+
+      expect(error).toBeInstanceOf(ChallengeAuthoringWriteError);
+      expect((error as ChallengeAuthoringWriteError).status).toBe(409);
+      expect((error as Error).message).not.toContain('SyntaxError');
+    });
+
+    it('reports a successful response with no JSON body explicitly', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      fetchSpy.mockResolvedValue({
+        ok: true,
+        text: (): Promise<string> => Promise.resolve(''),
+      });
+
+      const error = await firstValueFrom(
+        service.create({
+          challengeId: 'challenge-1',
+          title: 'Suma',
+          statement: 'Consigna',
+          difficulty: Difficulty.Basic,
+          type: ChallengeType.AlgorithmsWithAutomaticTests,
+          language: ProgrammingLanguage.Java,
+          courseId: 'course-1',
+        }),
+      ).catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(WriteHttpResponseError);
+      expect((error as Error).message).toContain('empty response body');
+      expect((error as Error).message).not.toContain('SyntaxError');
+    });
+
+    it('reports a successful response with invalid JSON explicitly', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      fetchSpy.mockResolvedValue({
+        ok: true,
+        text: (): Promise<string> => Promise.resolve('{invalid'),
+      });
+
+      const error = await firstValueFrom(
+        service.create({
+          challengeId: 'challenge-1',
+          title: 'Suma',
+          statement: 'Consigna',
+          difficulty: Difficulty.Basic,
+          type: ChallengeType.AlgorithmsWithAutomaticTests,
+          language: ProgrammingLanguage.Java,
+          courseId: 'course-1',
+        }),
+      ).catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(WriteHttpResponseError);
+      expect((error as Error).message).toContain('invalid JSON response');
     });
   });
 });

@@ -5,10 +5,11 @@ import { Router, RouterLink } from '@angular/router';
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { PracticalChallengeCreateRequest } from '../../data-access/challenge-authoring.models';
+import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
 import {
-  ChallengeAuthoringService,
-  ChallengeAuthoringWriteError,
-} from '../../data-access/challenge-authoring.service';
+  describeWriteHttpError,
+  describeWriteHttpResponseError,
+} from '../../data-access/write-http-error';
 import {
   ChallengeType,
   DIFFICULTY_LABELS,
@@ -304,9 +305,9 @@ export class ChallengeAuthoringPageComponent {
       error: (error: unknown) => {
         this.creating.set(false);
         this.createError.set(
-          error instanceof ChallengeAuthoringWriteError
-            ? `No se pudo crear el desafío (HTTP ${error.status}).`
-            : 'No se pudo crear el desafío. Revisá tu conexión e intentá de nuevo.',
+          describeWriteHttpError(error, 'No se pudo crear el desafío') ??
+            describeWriteHttpResponseError(error, 'crear el desafío') ??
+            'No se pudo crear el desafío. Revisá tu conexión e intentá de nuevo.',
         );
       },
     });

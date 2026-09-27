@@ -24,6 +24,10 @@ import {
   WorkspaceWriteError,
 } from '../../data-access/practical-challenges.service';
 import {
+  describeWriteHttpError,
+  describeWriteHttpResponseError,
+} from '../../data-access/write-http-error';
+import {
   httpStatus,
   isWellFormedIdentifier,
   resolveEvaluationState,
@@ -1079,9 +1083,16 @@ export class AttemptWorkspacePageComponent {
       error: (error: unknown) => {
         this.saving.set(false);
         this.saveError.set(
-          error instanceof WorkspaceWriteError && error.status === 409
+          (error instanceof WorkspaceWriteError &&
+          error.status === 409 &&
+          !error.title &&
+          !error.detail &&
+          !error.type &&
+          !error.retryAfter
             ? 'Otro guardado está en curso. Esperá unos segundos y volvé a intentar.'
-            : 'No se pudo guardar. Revisá tu conexión e intentá de nuevo.',
+            : (describeWriteHttpError(error, 'No se pudo guardar') ??
+              describeWriteHttpResponseError(error, 'guardar'))) ??
+            'No se pudo guardar. Revisá tu conexión e intentá de nuevo.',
         );
       },
     });
@@ -1109,9 +1120,16 @@ export class AttemptWorkspacePageComponent {
       error: (error: unknown) => {
         this.submitting.set(false);
         this.submitError.set(
-          error instanceof WorkspaceWriteError && error.status === 409
+          (error instanceof WorkspaceWriteError &&
+          error.status === 409 &&
+          !error.title &&
+          !error.detail &&
+          !error.type &&
+          !error.retryAfter
             ? 'El intento ya fue entregado.'
-            : 'No se pudo entregar. Revisá tu conexión e intentá de nuevo.',
+            : (describeWriteHttpError(error, 'No se pudo entregar') ??
+              describeWriteHttpResponseError(error, 'entregar'))) ??
+            'No se pudo entregar. Revisá tu conexión e intentá de nuevo.',
         );
       },
     });

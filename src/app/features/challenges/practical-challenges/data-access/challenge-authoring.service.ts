@@ -15,6 +15,12 @@ import {
 } from './challenge-authoring.models';
 import { WorkspaceFileDto, WorkspaceSyncResult } from './practical-challenges.models';
 import { PRACTICAL_CHALLENGE_API_PATH, challengeEndpoint } from './practical-challenges.service';
+import {
+  readWriteHttpErrorDetails,
+  readWriteHttpJson,
+  WriteHttpError,
+  WriteHttpErrorDetails,
+} from './write-http-error';
 
 /**
  * Endpoint that lists the practical challenges of the calling professor.
@@ -178,9 +184,14 @@ export class ChallengeAuthoringService {
         body: JSON.stringify(body),
       }).then(async response => {
         if (!response.ok) {
-          throw new ChallengeAuthoringWriteError(response.status, `${method} ${path} failed`);
+          const details = await readWriteHttpErrorDetails(response);
+          throw new ChallengeAuthoringWriteError(
+            response.status,
+            details.detail ?? details.title ?? `${method} ${path} failed (HTTP ${response.status})`,
+            details,
+          );
         }
-        return (await response.json()) as T;
+        return readWriteHttpJson<T>(response, `${method} ${path}`);
       }),
     );
   }
@@ -193,11 +204,9 @@ export class ChallengeAuthoringService {
  * without depending on Angular's HttpErrorResponse, which this path does not
  * produce.
  */
-export class ChallengeAuthoringWriteError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
+export class ChallengeAuthoringWriteError extends WriteHttpError {
+  constructor(status: number, message: string, details?: WriteHttpErrorDetails) {
+    super(status, message, details);
+    this.name = 'ChallengeAuthoringWriteError';
   }
 }

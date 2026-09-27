@@ -4,7 +4,11 @@ import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
+import {
+  ChallengeAuthoringService,
+  ChallengeAuthoringWriteError,
+} from '../../data-access/challenge-authoring.service';
+import { WriteHttpResponseError } from '../../data-access/write-http-error';
 import {
   ChallengeType,
   Difficulty,
@@ -134,6 +138,46 @@ describe('ChallengeAuthoringPageComponent', () => {
 
     expect(fixture.componentInstance.createError()).toContain('No se pudo crear el desafío');
     expect(navigate).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('shows problem details when the backend rejects challenge creation', () => {
+    vi.stubGlobal('crypto', { randomUUID: (): string => 'challenge-1' });
+    serviceStub.create.mockReturnValue(
+      throwError(
+        () =>
+          new ChallengeAuthoringWriteError(400, 'invalid challenge', {
+            type: 'https://example.test/problems/invalid-challenge',
+            title: 'Datos inválidos',
+            detail: 'El título ya está en uso.',
+            retryAfter: undefined,
+          }),
+      ),
+    );
+    fixture.detectChanges();
+    fillValidForm();
+
+    fixture.componentInstance.submit();
+
+    expect(fixture.componentInstance.createError()).toContain('Datos inválidos');
+    expect(fixture.componentInstance.createError()).toContain('El título ya está en uso.');
+    expect(fixture.componentInstance.createError()).toContain('HTTP 400');
+    vi.unstubAllGlobals();
+  });
+
+  it('shows an explicit message when creation succeeds without its expected response body', () => {
+    vi.stubGlobal('crypto', { randomUUID: (): string => 'challenge-1' });
+    serviceStub.create.mockReturnValue(
+      throwError(() => new WriteHttpResponseError('empty-body', 'POST /challenges')),
+    );
+    fixture.detectChanges();
+    fillValidForm();
+
+    fixture.componentInstance.submit();
+
+    expect(fixture.componentInstance.createError()).toContain(
+      'el servidor respondió sin el contenido esperado',
+    );
     vi.unstubAllGlobals();
   });
 });

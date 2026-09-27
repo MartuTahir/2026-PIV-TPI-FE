@@ -18,6 +18,12 @@ import {
   WorkspaceSyncRequest,
   WorkspaceSyncResult,
 } from './practical-challenges.models';
+import {
+  readWriteHttpErrorDetails,
+  readWriteHttpJson,
+  WriteHttpError,
+  WriteHttpErrorDetails,
+} from './write-http-error';
 
 /**
  * API path of the practical-challenge microservice. `HttpGenericService`
@@ -368,9 +374,14 @@ export class PracticalChallengesService {
         body: JSON.stringify(body),
       }).then(async response => {
         if (!response.ok) {
-          throw new WorkspaceWriteError(response.status, `POST ${path} failed`);
+          const details = await readWriteHttpErrorDetails(response);
+          throw new WorkspaceWriteError(
+            response.status,
+            details.detail ?? details.title ?? `POST ${path} failed (HTTP ${response.status})`,
+            details,
+          );
         }
-        return (await response.json()) as T;
+        return readWriteHttpJson<T>(response, `POST ${path}`);
       }),
     );
   }
@@ -383,11 +394,9 @@ export class PracticalChallengesService {
  * depending on Angular's HttpErrorResponse, which this path does not
  * produce.
  */
-export class WorkspaceWriteError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
+export class WorkspaceWriteError extends WriteHttpError {
+  constructor(status: number, message: string, details?: WriteHttpErrorDetails) {
+    super(status, message, details);
+    this.name = 'WorkspaceWriteError';
   }
 }

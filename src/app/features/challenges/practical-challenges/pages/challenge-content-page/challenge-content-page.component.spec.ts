@@ -8,6 +8,7 @@ import {
   ChallengeAuthoringService,
   ChallengeAuthoringWriteError,
 } from '../../data-access/challenge-authoring.service';
+import { WriteHttpResponseError } from '../../data-access/write-http-error';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
 
 describe('ChallengeContentPageComponent', () => {
@@ -175,6 +176,48 @@ describe('ChallengeContentPageComponent', () => {
     fixture.componentInstance.saveContent();
 
     expect(fixture.componentInstance.contentError()).toContain('incompleto');
+  });
+
+  it('shows the problem title, detail, type and retry delay for a rejected save', () => {
+    seedReady([{ path: 'template/starter/Main.java', content: 'x' }]);
+    serviceStub.syncTemplate.mockReturnValue(
+      throwError(
+        () =>
+          new ChallengeAuthoringWriteError(429, 'rate limited', {
+            type: 'https://example.test/problems/rate-limited',
+            title: 'Límite de uso alcanzado',
+            detail: 'Esperá antes de sincronizar nuevamente.',
+            retryAfter: '45',
+          }),
+      ),
+    );
+    fixture.detectChanges();
+
+    fixture.componentInstance.saveContent();
+
+    expect(fixture.componentInstance.contentError()).toContain('Límite de uso alcanzado');
+    expect(fixture.componentInstance.contentError()).toContain(
+      'Esperá antes de sincronizar nuevamente.',
+    );
+    expect(fixture.componentInstance.contentError()).toContain(
+      'https://example.test/problems/rate-limited',
+    );
+    expect(fixture.componentInstance.contentError()).toContain('Retry-After: 45');
+  });
+
+  it('shows a protocol error instead of a network fallback for an empty success body', () => {
+    seedReady([{ path: 'template/starter/Main.java', content: 'x' }]);
+    serviceStub.syncTemplate.mockReturnValue(
+      throwError(() => new WriteHttpResponseError('empty-body', 'POST /template/sync')),
+    );
+    fixture.detectChanges();
+
+    fixture.componentInstance.saveContent();
+
+    expect(fixture.componentInstance.contentError()).toContain(
+      'el servidor respondió sin el contenido esperado',
+    );
+    expect(fixture.componentInstance.contentError()).not.toContain('Revisá tu conexión');
   });
 
   it('shows not-found when the challenge resource is in error', () => {
