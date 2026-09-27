@@ -1,6 +1,8 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -78,6 +80,16 @@ describe('CohortGeneralPageComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Programación IV');
     expect(compiled.textContent).toContain('Contenidos y Actividades');
+  });
+
+  it('opens the marketplace management page for staff', () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    fixture.componentInstance.openMarketplace();
+
+    expect(navigateSpy).toHaveBeenCalledWith(['/marketplace/manage', 'cohort-200']);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Gestionar vitrina');
   });
 
   it('renders Moodle-style sections host container and empty state slot', () => {

@@ -80,5 +80,5 @@ import { MarketplaceService } from '../../data-access/marketplace.service';
 })
 export class InventoryPageComponent {
   private readonly service = inject(MarketplaceService);
-  readonly itemsResource = this.service.items;
+  readonly itemsResource = this.service.items();
 }
