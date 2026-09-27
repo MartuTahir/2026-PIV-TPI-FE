@@ -26,9 +26,7 @@ const ITEM_LABELS: Readonly<Record<MarketplaceItemType, string>> = {
       @if (offer(); as currentOffer) {
         <div class="detail">
           <p>
-            {{
-              currentOffer.description || 'Esta recompensa no tiene una descripción adicional.'
-            }}
+            {{ currentOffer.description || 'Esta recompensa no tiene una descripción adicional.' }}
           </p>
 
           <dl>

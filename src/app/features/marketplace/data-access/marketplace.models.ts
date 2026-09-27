@@ -5,10 +5,7 @@ export type MarketplaceBoostMode = 'TTL' | 'PER_EXAM';
 export type MarketplaceConsumptionRule = 'ALWAYS_CONSUME' | 'CONSUME_ON_PASS_ONLY';
 
 export type MarketplaceChallengeApplicability =
-  | 'ALL'
-  | 'THEORETICAL_ONLY'
-  | 'PRACTICAL_ONLY'
-  | 'NO_EXAMS';
+  'ALL' | 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY' | 'NO_EXAMS';
 
 /** Mechanical effect returned by Mercado for a student-facing offer. */
 export interface MarketplaceOfferConfiguration {

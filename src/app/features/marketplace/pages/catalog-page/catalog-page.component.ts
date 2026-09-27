@@ -1,11 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 
-import {
-  GenericButton,
-  GenericCallout,
-  GenericEmptyState,
-  GenericSpinner,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
 import {
   MARKETPLACE_ITEM_TYPES,
@@ -117,7 +112,6 @@ const CATALOG_FILTERS: readonly CatalogFilter[] = [
           </generic-button>
         </generic-callout>
       }
-
     </section>
 
     <app-offer-detail-modal [offer]="selectedOffer()" [(open)]="isDetailOpen" />
@@ -223,7 +217,6 @@ const CATALOG_FILTERS: readonly CatalogFilter[] = [
       min-height: 14rem;
       place-items: center;
     }
-
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -257,5 +250,4 @@ export class CatalogPageComponent {
   clearPurchaseIntent(): void {
     this.purchaseIntent.set(null);
   }
-
 }
