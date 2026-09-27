@@ -13,8 +13,8 @@ export interface RosterStudent {
 }
 
 /**
- * Raw Spring Boot paginated response contract from the
- * "official roster of the cohort" endpoint (BE-5 dependency).
+ * Raw Spring Boot paginated response contract returned by the
+ * "official roster of the cohort" endpoint.
  */
 export interface CohortRosterPageResponse {
   content: RosterStudent[];
@@ -25,17 +25,19 @@ export interface CohortRosterPageResponse {
 }
 
 /**
- * Endpoint that lists the official cohort roster (BE-5 dependency).
+ * Endpoint that lists one page of the official cohort roster.
  * The `{cohortId}` placeholder is interpolated by the data-access service.
+ * Returns `student_number` and `institutional_email` rows, plus the optional
+ * `first_name` / `last_name` columns when the roster was uploaded with them.
  */
-export const COHORT_ROSTER_ENDPOINT = '/course/course-cohorts/{cohortId}/roster';
+export const COHORT_ROSTER_ENDPOINT = '/course/course-cohorts/{cohortId}/students';
 
 /**
- * Endpoint that streams the full roster as a CSV file (pending backend
- * contract). The `{cohortId}` placeholder is interpolated by the service.
- * The backend is responsible for generating the CSV payload.
+ * Endpoint that streams the full roster as a CSV file. The backend generates
+ * the CSV payload, so no client-side serialization is required.
+ * The `{cohortId}` placeholder is interpolated by the service.
  */
-export const COHORT_ROSTER_EXPORT_ENDPOINT = '/course/course-cohorts/{cohortId}/roster/export';
+export const COHORT_ROSTER_EXPORT_ENDPOINT = '/course/course-cohorts/{cohortId}/student-roster';
 
 /** Fallback page size used by the paged roster query. */
 export const ROSTER_DEFAULT_PAGE_SIZE = 10;

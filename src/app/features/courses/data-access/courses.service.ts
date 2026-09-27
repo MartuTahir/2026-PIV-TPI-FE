@@ -69,7 +69,8 @@ export class CoursesService {
   /**
    * Declarative query resource to fetch the official roster of a cohort.
    * Dynamically tracks signal reads for cohort id, search term, page, and size.
-   * The endpoint is a pending backend contract (BE-5 dependency).
+   * The search term is matched against the student number and the institutional
+   * email, so one field can look a student up by either one.
    */
   getCohortRosterResource(
     cohortId: () => string | null | undefined,

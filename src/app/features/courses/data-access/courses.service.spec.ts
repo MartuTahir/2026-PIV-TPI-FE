@@ -120,7 +120,7 @@ describe('CoursesService', () => {
     );
 
     expect(httpService.resourceEndpoint).toBe(
-      '/course/course-cohorts/cohort-101/roster?page=2&size=25&search=11999',
+      '/course/course-cohorts/cohort-101/students?page=2&size=25&search=11999',
     );
   });
 
@@ -133,7 +133,7 @@ describe('CoursesService', () => {
     );
 
     expect(httpService.resourceEndpoint).toBe(
-      '/course/course-cohorts/archivos%2Fcohorte/roster?page=0&size=10',
+      '/course/course-cohorts/archivos%2Fcohorte/students?page=0&size=10',
     );
   });
 
@@ -155,7 +155,7 @@ describe('CoursesService', () => {
     let result: Blob | undefined;
     service.exportCohortRosterCsv('cohort-101').subscribe(value => (result = value));
 
-    expect(httpService.getEndpoint).toBe('/course/course-cohorts/cohort-101/roster/export');
+    expect(httpService.getEndpoint).toBe('/course/course-cohorts/cohort-101/student-roster');
     expect(httpService.getOptions).toBeUndefined();
     expect(result).toBe(blob);
   });
