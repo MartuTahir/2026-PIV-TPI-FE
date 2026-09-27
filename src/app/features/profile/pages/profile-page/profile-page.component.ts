@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
 
 import {
+  GenericAvatar,
   GenericBadge,
   GenericButton,
   GenericCard,
@@ -13,6 +14,7 @@ import {
 import { AuthService } from '../../../../core/auth/auth.service';
 import { MeResponse } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { GitLinkService } from '../../../onboarding/data-access/git-link.service';
 import { ProfileService } from '../../data-access/profile.service';
 
@@ -40,7 +42,15 @@ const UNLINK_COPY: Record<string, string> = {
 @Component({
   selector: 'app-profile-page',
   standalone: true,
-  imports: [RouterLink, GenericSpinner, GenericBadge, GenericCard, GenericButton, GenericTitle],
+  imports: [
+    RouterLink,
+    GenericSpinner,
+    GenericBadge,
+    GenericCard,
+    GenericButton,
+    GenericTitle,
+    GenericAvatar,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',
   styleUrl: './profile-page.component.css',
@@ -50,6 +60,7 @@ export class ProfilePageComponent {
   private readonly gitLinks = inject(GitLinkService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  readonly permissions = inject(PermissionsService);
 
   protected readonly me = signal<MeResponse | null | undefined>(undefined);
   protected readonly linkedAt = signal<string | null>(null);
