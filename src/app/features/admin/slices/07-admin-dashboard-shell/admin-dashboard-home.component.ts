@@ -7,6 +7,7 @@ import {
   GenericCallout,
   GenericCard,
   GenericIcon,
+  GenericIconName,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 import { ExportToolsComponent } from './components/export-tools/export-tools.component';
@@ -17,14 +18,14 @@ export interface AdminKpi {
   value: string | number;
   changeLabel?: string;
   tone: 'cyan' | 'gold' | 'green' | 'red';
-  icon: string;
+  icon: GenericIconName;
 }
 
 export interface NavigationCard {
   title: string;
   description: string;
   route: string;
-  icon: string;
+  icon: GenericIconName;
   tone: 'cyan' | 'magenta' | 'gold' | 'green';
   badgeText: string;
 }
@@ -122,7 +123,8 @@ export class AdminDashboardHomeComponent {
     },
     {
       title: 'Log de Auditoría',
-      description: 'Registro cronológico e inmutable de mutaciones con trazabilidad distribuida W3C.',
+      description:
+        'Registro cronológico e inmutable de mutaciones con trazabilidad distribuida W3C.',
       route: '/admin/audit',
       icon: 'scroll',
       tone: 'gold',

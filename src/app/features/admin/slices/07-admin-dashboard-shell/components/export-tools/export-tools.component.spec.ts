@@ -7,7 +7,10 @@ import { ExportService } from '../../services/export.service';
 
 describe('ExportToolsComponent', () => {
   let component: ExportToolsComponent;
-  let mockExportService: { exportToJson: ReturnType<typeof vi.fn>; exportToCsv: ReturnType<typeof vi.fn> };
+  let mockExportService: {
+    exportToJson: ReturnType<typeof vi.fn>;
+    exportToCsv: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
     mockExportService = {

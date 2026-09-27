@@ -36,26 +36,20 @@ describe('ExportService', () => {
 
       const result = service.convertToCsv(data);
       const expected =
-        '"key","name","version"\r\n' +
-        '"PAR-01","XP base","1"\r\n' +
-        '"PAR-13","Reintentos","3"';
+        '"key","name","version"\r\n' + '"PAR-01","XP base","1"\r\n' + '"PAR-13","Reintentos","3"';
 
       expect(result).toBe(expected);
     });
 
     it('should properly escape quotes and commas in CSV values', () => {
-      const data = [
-        { key: 'PAR-01', description: 'XP base, con "dificultad" media' },
-      ];
+      const data = [{ key: 'PAR-01', description: 'XP base, con "dificultad" media' }];
 
       const result = service.convertToCsv(data);
       expect(result).toContain('"XP base, con ""dificultad"" media"');
     });
 
     it('should handle complex object/JSON values by stringifying them', () => {
-      const data = [
-        { key: 'PAR-01', value: { easy: 100, hard: 500 } },
-      ];
+      const data = [{ key: 'PAR-01', value: { easy: 100, hard: 500 } }];
 
       const result = service.convertToCsv(data);
       expect(result).toContain('"{""easy"":100,""hard"":500}"');

@@ -8,7 +8,8 @@
       </div>
       <h1 class="dashboard-title">Panel de Control & Gobernanza</h1>
       <p class="dashboard-subtitle">
-        Administración centralizada de parámetros globales, auditoría de plataforma y monitoreo de eventos.
+        Administración centralizada de parámetros globales, auditoría de plataforma y monitoreo de
+        eventos.
       </p>
     </div>
   </header>
@@ -38,7 +39,7 @@
           <div class="kpi-card-content">
             <div class="kpi-header">
               <span class="kpi-title">{{ kpi.title }}</span>
-              <generic-icon [name]="$any(kpi.icon)"></generic-icon>
+              <generic-icon [name]="kpi.icon"></generic-icon>
             </div>
             <div class="kpi-value">{{ kpi.value }}</div>
             @if (kpi.changeLabel) {
@@ -63,14 +64,14 @@
             <div class="module-card-body">
               <div class="module-card-header">
                 <div class="module-icon-badge">
-                  <generic-icon [name]="$any(card.icon)"></generic-icon>
+                  <generic-icon [name]="card.icon"></generic-icon>
                   <generic-badge [tone]="card.tone">{{ card.badgeText }}</generic-badge>
                 </div>
                 <h3 class="module-title">{{ card.title }}</h3>
               </div>
               <p class="module-description">{{ card.description }}</p>
               <div class="module-footer">
-                <generic-button [variant]="$any(card.tone)" size="sm" [routerLink]="card.route">
+                <generic-button [variant]="card.tone" size="sm" [routerLink]="card.route">
                   Acceder al Módulo →
                 </generic-button>
               </div>

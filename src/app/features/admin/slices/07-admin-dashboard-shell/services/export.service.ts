@@ -45,10 +45,7 @@ export class ExportService {
   /**
    * Convierte un array de objetos a una cadena CSV escapando comas, saltos de línea y comillas.
    */
-  convertToCsv<T extends Record<string, unknown>>(
-    data: T[],
-    columns?: CsvColumn<T>[],
-  ): string {
+  convertToCsv<T extends Record<string, unknown>>(data: T[], columns?: CsvColumn<T>[]): string {
     if (!data || data.length === 0) {
       if (columns && columns.length > 0) {
         return columns.map(c => this.escapeCsvValue(c.header)).join(',');
@@ -89,7 +86,11 @@ export class ExportService {
     let stringVal: string;
     if (typeof value === 'string') {
       stringVal = value;
-    } else if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
+    } else if (
+      typeof value === 'number' ||
+      typeof value === 'boolean' ||
+      typeof value === 'bigint'
+    ) {
       stringVal = value.toString();
     } else if (typeof value === 'object') {
       stringVal = JSON.stringify(value);

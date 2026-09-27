@@ -1,0 +1,93 @@
+@if (isOpen() && parameter()) {
+  <div
+    class="modal-backdrop"
+    (click)="closeModal()"
+    (keydown.escape)="closeModal()"
+    tabindex="0"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div
+      class="modal-content"
+      (click)="$event.stopPropagation()"
+      (keydown)="$event.stopPropagation()"
+      tabindex="-1"
+    >
+      <generic-card>
+        <div class="modal-header">
+          <div class="header-info">
+            <generic-badge tone="neutral">{{ parameter()?.key }}</generic-badge>
+            <h2>Modificar Parámetro</h2>
+          </div>
+          <button class="close-btn" (click)="closeModal()" aria-label="Cerrar modal">
+            <generic-icon name="close" size="20"></generic-icon>
+          </button>
+        </div>
+
+        <p class="param-name">
+          <strong>{{ parameter()?.name }}</strong>
+        </p>
+        <p class="param-desc">{{ parameter()?.description }}</p>
+
+        <div class="form-body">
+          <generic-callout tone="gold" title="Regla de No-Retroactividad">
+            Este cambio entra en vigencia de ahora en adelante y no recalcula históricos.
+          </generic-callout>
+
+          @if (errorMessage()) {
+            <generic-callout tone="red" title="Error">
+              {{ errorMessage() }}
+            </generic-callout>
+          }
+
+          <div class="form-group">
+            <label for="param-value">Nuevo Valor</label>
+            <textarea
+              id="param-value"
+              rows="3"
+              [ngModel]="newValue()"
+              (ngModelChange)="newValue.set($event)"
+              placeholder="Ingrese el nuevo valor o JSON..."
+              class="form-control code-input"
+            ></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="param-reason">Motivo de Modificación (mínimo 10 caracteres)</label>
+            <textarea
+              id="param-reason"
+              rows="2"
+              [ngModel]="reason()"
+              (ngModelChange)="reason.set($event)"
+              placeholder="Describa el motivo pedagógico o técnico del ajuste..."
+              class="form-control"
+            ></textarea>
+            <span class="char-count" [class.invalid]="!isReasonValid()">
+              {{ reason().length }}/10 caracteres
+            </span>
+          </div>
+
+          <div class="key-info">
+            <small>
+              Idempotency-Key:
+              <code>{{ idempotencyKey() }}</code>
+            </small>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <generic-button variant="ghost" (click)="closeModal()">Cancelar</generic-button>
+
+          <generic-button variant="cyan" [disabled]="!canSubmit()" (click)="submitChange()">
+            @if (loading()) {
+              <generic-spinner size="sm"></generic-spinner>
+              Guardando...
+            } @else {
+              Guardar y Versionar
+            }
+          </generic-button>
+        </div>
+      </generic-card>
+    </div>
+  </div>
+}

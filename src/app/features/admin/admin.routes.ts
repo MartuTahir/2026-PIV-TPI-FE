@@ -11,8 +11,15 @@ export const ADMIN_ROUTES: Routes = [
   {
     path: 'parameters',
     loadComponent: () =>
-      import('./pages/parameters-page/parameters-page.component').then(
-        m => m.ParametersPageComponent,
+      import('./slices/01-parameters-catalog/pages/parameter-catalog-page/parameter-catalog-page.component').then(
+        m => m.ParameterCatalogPageComponent,
+      ),
+  },
+  {
+    path: 'parameters/:key/history',
+    loadComponent: () =>
+      import('./slices/04-parameter-history/pages/parameter-history-page/parameter-history-page.component').then(
+        m => m.ParameterHistoryPageComponent,
       ),
   },
   {

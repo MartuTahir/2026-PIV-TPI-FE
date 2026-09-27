@@ -1,0 +1,265 @@
+<section class="parameter-catalog-container">
+  <!-- Header -->
+  <header class="catalog-header">
+    <div class="header-titles">
+      <div class="header-badges">
+        <generic-badge tone="cyan">Tema 12</generic-badge>
+        <generic-badge tone="gold">Gobernanza PAR-01..24</generic-badge>
+      </div>
+      <h1 class="catalog-title">Catálogo Unificado de Parámetros Globales</h1>
+      <p class="catalog-subtitle">
+        Administración y visualización de parámetros de la plataforma: 14 confirmados, 4 candidatos
+        y 6 externos/suspendidos.
+      </p>
+    </div>
+  </header>
+
+  <!-- Bento Grid de KPIs -->
+  <div class="bento-kpi-grid">
+    <generic-card tone="cyan" padding="md" class="kpi-card">
+      <div class="kpi-content">
+        <div class="kpi-header">
+          <span class="kpi-title">Total Registrados</span>
+          <generic-icon name="folder"></generic-icon>
+        </div>
+        <div class="kpi-value">{{ totalCount() }}</div>
+        <div class="kpi-sub">Catálogo completo PAR-01..24</div>
+      </div>
+    </generic-card>
+
+    <generic-card tone="cyan" padding="md" class="kpi-card">
+      <div class="kpi-content">
+        <div class="kpi-header">
+          <span class="kpi-title">Confirmados (DB)</span>
+          <generic-icon name="check"></generic-icon>
+        </div>
+        <div class="kpi-value">{{ confirmedCount() }}</div>
+        <div class="kpi-sub">Vigentes y versionados</div>
+      </div>
+    </generic-card>
+
+    <generic-card tone="gold" padding="md" class="kpi-card">
+      <div class="kpi-content">
+        <div class="kpi-header">
+          <span class="kpi-title">Candidatos (DB)</span>
+          <generic-icon name="clock"></generic-icon>
+        </div>
+        <div class="kpi-value">{{ candidateCount() }}</div>
+        <div class="kpi-sub">En evaluación T05/T07/T10</div>
+      </div>
+    </generic-card>
+
+    <generic-card tone="magenta" padding="md" class="kpi-card">
+      <div class="kpi-content">
+        <div class="kpi-header">
+          <span class="kpi-title">Externos / Suspendidos</span>
+          <generic-icon name="link"></generic-icon>
+        </div>
+        <div class="kpi-value">{{ externalCount() }}</div>
+        <div class="kpi-sub">Gestionados por T01/T08/T09</div>
+      </div>
+    </generic-card>
+  </div>
+
+  <!-- Barra de Filtros y Búsqueda -->
+  <div class="toolbar-section">
+    <div class="search-box">
+      <generic-icon name="search" size="18"></generic-icon>
+      <input
+        type="text"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)"
+        placeholder="Buscar por clave, nombre o descripción..."
+        class="search-input"
+        aria-label="Buscar parámetro"
+      />
+      @if (searchQuery()) {
+        <button
+          class="clear-search-btn"
+          (click)="searchQuery.set('')"
+          aria-label="Limpiar búsqueda"
+        >
+          <generic-icon name="close" size="16"></generic-icon>
+        </button>
+      }
+    </div>
+
+    <div class="tabs-filter">
+      <button
+        class="tab-btn"
+        [class.active]="selectedTab() === 'ALL'"
+        (click)="selectedTab.set('ALL')"
+      >
+        Todos ({{ totalCount() }})
+      </button>
+      <button
+        class="tab-btn"
+        [class.active]="selectedTab() === 'CONFIRMED'"
+        (click)="selectedTab.set('CONFIRMED')"
+      >
+        Confirmados ({{ confirmedCount() }})
+      </button>
+      <button
+        class="tab-btn"
+        [class.active]="selectedTab() === 'CANDIDATE'"
+        (click)="selectedTab.set('CANDIDATE')"
+      >
+        Candidatos ({{ candidateCount() }})
+      </button>
+      <button
+        class="tab-btn"
+        [class.active]="selectedTab() === 'EXTERNAL'"
+        (click)="selectedTab.set('EXTERNAL')"
+      >
+        Externos ({{ externalCount() }})
+      </button>
+    </div>
+  </div>
+
+  <!-- Feedback de Carga / Error -->
+  @if (loading()) {
+    <div class="loading-state">
+      <generic-spinner size="lg" label="Cargando catálogo de parámetros..."></generic-spinner>
+    </div>
+  } @else if (errorMessage()) {
+    <div class="error-state">
+      <generic-callout tone="red" title="Error al cargar parámetros">
+        <p>{{ errorMessage() }}</p>
+        <generic-button variant="ghost" size="sm" (click)="loadCatalog()">
+          Reintentar
+        </generic-button>
+      </generic-callout>
+    </div>
+  } @else if (filteredParameters().length === 0) {
+    <div class="empty-state">
+      <generic-callout tone="cyan" title="Sin resultados">
+        No se encontraron parámetros que coincidan con los filtros seleccionados.
+      </generic-callout>
+    </div>
+  } @else {
+    <!-- Tabla de Parámetros -->
+    <div class="table-container">
+      <table class="parameters-table">
+        <thead>
+          <tr>
+            <th>Clave</th>
+            <th>Nombre & Descripción</th>
+            <th>Estado</th>
+            <th>Tipo</th>
+            <th>Valor Vigente</th>
+            <th>Consumidores</th>
+            <th class="actions-header">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (param of filteredParameters(); track param.key) {
+            <tr
+              class="param-row"
+              [class.external-row]="param.status === 'EXTERNAL' || param.status === 'SUSPENDED'"
+            >
+              <!-- Clave -->
+              <td class="key-cell">
+                <span class="param-key-tag">{{ param.key }}</span>
+              </td>
+
+              <!-- Nombre y Descripción -->
+              <td class="info-cell">
+                <div class="param-title">{{ param.name }}</div>
+                <div class="param-desc">{{ param.description }}</div>
+              </td>
+
+              <!-- Estado -->
+              <td class="status-cell">
+                @switch (param.status) {
+                  @case ('CONFIRMED') {
+                    <generic-badge tone="cyan">Confirmado</generic-badge>
+                  }
+                  @case ('CANDIDATE') {
+                    <generic-badge tone="gold">Candidato</generic-badge>
+                  }
+                  @case ('EXTERNAL') {
+                    <generic-badge tone="neutral">Externo</generic-badge>
+                  }
+                  @case ('SUSPENDED') {
+                    <generic-badge tone="red">Suspendido</generic-badge>
+                  }
+                  @default {
+                    <generic-badge tone="neutral">{{ param.status }}</generic-badge>
+                  }
+                }
+              </td>
+
+              <!-- Tipo de dato -->
+              <td class="type-cell">
+                <code>{{ param.valueType || 'VARCHAR' }}</code>
+              </td>
+
+              <!-- Valor Vigente -->
+              <td class="value-cell">
+                <code class="value-box">{{ formatValue(param.value) }}</code>
+              </td>
+
+              <!-- Consumidores -->
+              <td class="consumers-cell">
+                @if (param.consumers && param.consumers.length > 0) {
+                  <div class="consumer-tags">
+                    @for (consumer of param.consumers; track consumer) {
+                      <span class="consumer-tag">{{ consumer }}</span>
+                    }
+                  </div>
+                } @else {
+                  <span class="text-muted">—</span>
+                }
+              </td>
+
+              <!-- Acciones -->
+              <td class="actions-cell">
+                <div class="action-buttons">
+                  <!-- Botón Modificar (sólo ADMIN y parámetros DB) -->
+                  @if (param.status !== 'EXTERNAL' && param.status !== 'SUSPENDED') {
+                    <generic-button
+                      variant="cyan"
+                      size="sm"
+                      [disabled]="isReadOnly()"
+                      (click)="openEditModal(param)"
+                      [title]="
+                        isReadOnly()
+                          ? 'Solo ADMIN puede editar parámetros'
+                          : 'Modificar valor del parámetro'
+                      "
+                    >
+                      <generic-icon name="scroll" size="14"></generic-icon>
+                      Editar
+                    </generic-button>
+
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      (click)="viewHistory(param.key)"
+                      title="Ver historial de auditoría"
+                    >
+                      <generic-icon name="clock" size="14"></generic-icon>
+                      Historial
+                    </generic-button>
+                  } @else {
+                    <generic-badge tone="neutral">
+                      Gestionado por microservicio externo
+                    </generic-badge>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  <!-- Modal de Modificación de Parámetro -->
+  <app-parameter-edit-modal
+    [parameter]="selectedParamForEdit()"
+    [isOpen]="isEditModalOpen()"
+    (saved)="onModalSaved($event)"
+    (cancelled)="onModalClosed()"
+  ></app-parameter-edit-modal>
+</section>
