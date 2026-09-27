@@ -1,9 +1,11 @@
 import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 
-import { firstValueFrom } from 'rxjs';
-import { vi } from 'vitest';
+import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, RequestOptions } from '../../../../core/http';
+import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
+import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 
 import { PracticalChallengeCreateRequest } from './challenge-authoring.models';
 import {
@@ -26,7 +28,17 @@ describe('ChallengeAuthoringService', () => {
     reload: () => void;
   }
 
+  interface CapturedRequest {
+    path: string;
+    body?: unknown;
+    options?: RequestOptions;
+  }
+
   const resourceCallbacks: (() => string | undefined)[] = [];
+  let postResult$: Observable<unknown>;
+  let patchResult$: Observable<unknown>;
+  let lastPost: CapturedRequest | undefined;
+  let lastPatch: CapturedRequest | undefined;
 
   const httpStub = {
     resource: (urlOrRequestFn: () => string | undefined): HttpResourceStub => {
@@ -39,10 +51,32 @@ describe('ChallengeAuthoringService', () => {
         reload: (): void => undefined,
       };
     },
+    post: (path: string, body: unknown, options?: RequestOptions): Observable<unknown> => {
+      lastPost = { path, body, options };
+      return postResult$;
+    },
+    patch: (path: string, body: unknown, options?: RequestOptions): Observable<unknown> => {
+      lastPatch = { path, body, options };
+      return patchResult$;
+    },
+  };
+
+  const createRequest: PracticalChallengeCreateRequest = {
+    challengeId: 'challenge-1',
+    title: 'Add two numbers',
+    statement: 'Read two numbers and print their sum.',
+    difficulty: Difficulty.Basic,
+    type: ChallengeType.AlgorithmsWithAutomaticTests,
+    language: ProgrammingLanguage.Java,
+    courseId: 'course-1',
   };
 
   beforeEach(() => {
     resourceCallbacks.length = 0;
+    postResult$ = of(undefined);
+    patchResult$ = of(undefined);
+    lastPost = undefined;
+    lastPatch = undefined;
     TestBed.configureTestingModule({
       providers: [{ provide: HttpGenericService, useValue: httpStub }],
     });
@@ -85,67 +119,34 @@ describe('ChallengeAuthoringService', () => {
   });
 
   describe('mutations', () => {
-    let fetchSpy: ReturnType<typeof vi.fn>;
-
-    beforeEach(() => {
-      fetchSpy = vi.fn();
-      vi.stubGlobal('fetch', fetchSpy);
-    });
-
-    afterEach(() => {
-      vi.unstubAllGlobals();
-    });
-
     it('posts the create request to the challenge collection endpoint', async () => {
       const service = TestBed.inject(ChallengeAuthoringService);
-      fetchSpy.mockResolvedValue({
-        ok: true,
-        text: (): Promise<string> => Promise.resolve(JSON.stringify({ id: 'challenge-1' })),
-      });
-      const request: PracticalChallengeCreateRequest = {
-        challengeId: 'challenge-1',
-        title: 'Add two numbers',
-        statement: 'Read two numbers and print their sum.',
-        difficulty: Difficulty.Basic,
-        type: ChallengeType.AlgorithmsWithAutomaticTests,
-        language: ProgrammingLanguage.Java,
-        courseId: 'course-1',
-      };
+      postResult$ = of({ id: 'challenge-1' });
 
-      const created = await firstValueFrom(service.create(request));
+      const created = await firstValueFrom(service.create(createRequest));
 
       expect(created.id).toBe('challenge-1');
-      const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-      expect(url).toBe('/api/practical-challenge/challenges');
-      expect(init.method).toBe('POST');
-      expect(JSON.parse(init.body as string)).toEqual(request);
+      expect(lastPost?.path).toBe('/practical-challenge/challenges');
+      expect(lastPost?.body).toEqual(createRequest);
+      expect(lastPost?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
     });
 
     it('patches the statement of the selected challenge', async () => {
       const service = TestBed.inject(ChallengeAuthoringService);
       service.select('challenge-1');
-      fetchSpy.mockResolvedValue({
-        ok: true,
-        text: (): Promise<string> =>
-          Promise.resolve(JSON.stringify({ id: 'challenge-1', statement: 'Edited' })),
-      });
+      patchResult$ = of({ id: 'challenge-1', statement: 'Edited' });
 
       await firstValueFrom(service.updateStatement('Edited'));
 
-      const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-      expect(url).toBe('/api/practical-challenge/challenges/challenge-1');
-      expect(init.method).toBe('PATCH');
-      expect(JSON.parse(init.body as string)).toEqual({ statement: 'Edited' });
+      expect(lastPatch?.path).toBe('/practical-challenge/challenges/challenge-1');
+      expect(lastPatch?.body).toEqual({ statement: 'Edited' });
+      expect(lastPatch?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
     });
 
     it('posts the files and the deleted paths to the template sync endpoint', async () => {
       const service = TestBed.inject(ChallengeAuthoringService);
       service.select('challenge-1');
-      fetchSpy.mockResolvedValue({
-        ok: true,
-        text: (): Promise<string> =>
-          Promise.resolve(JSON.stringify({ commitSha: 'sha-1', branch: 'main', timestamp: 't' })),
-      });
+      postResult$ = of({ commitSha: 'sha-1', branch: 'main', timestamp: 't' });
 
       await firstValueFrom(
         service.syncTemplate(
@@ -154,9 +155,8 @@ describe('ChallengeAuthoringService', () => {
         ),
       );
 
-      const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-      expect(url).toBe('/api/practical-challenge/challenges/challenge-1/template/sync');
-      expect(JSON.parse(init.body as string)).toEqual({
+      expect(lastPost?.path).toBe('/practical-challenge/challenges/challenge-1/template/sync');
+      expect(lastPost?.body).toEqual({
         files: [{ path: 'template/starter/Main.java', content: 'x' }],
         deletedPaths: ['template/tests/private/case-2.json'],
       });
@@ -174,33 +174,23 @@ describe('ChallengeAuthoringService', () => {
 
       expect((updateError as Error).message).toContain('No challenge selected');
       expect((syncError as Error).message).toContain('No challenge selected');
-      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(lastPost).toBeUndefined();
+      expect(lastPatch).toBeUndefined();
     });
 
-    it('reads problem details and Retry-After from a non-2xx response', async () => {
+    it('maps a gateway problem to a ChallengeAuthoringWriteError with details and Retry-After', async () => {
       const service = TestBed.inject(ChallengeAuthoringService);
       service.select('challenge-1');
-      fetchSpy.mockResolvedValue({
-        ok: false,
+      const problem: ProblemDetails = {
+        type: 'https://example.test/problems/invalid-content',
+        title: 'Contenido incompleto',
+        detail: 'Falta el código inicial.',
         status: 400,
-        headers: {
-          get: (name: string): string | null => {
-            if (name.toLowerCase() === 'content-type') {
-              return 'application/problem+json';
-            }
-            return name.toLowerCase() === 'retry-after' ? '30' : null;
-          },
-        },
-        text: (): Promise<string> =>
-          Promise.resolve(
-            JSON.stringify({
-              type: 'https://example.test/problems/invalid-content',
-              title: 'Contenido incompleto',
-              detail: 'Falta el código inicial.',
-              status: 400,
-            }),
-          ),
-      });
+        instance: '/challenges/challenge-1',
+        requestId: 'req-1',
+        retryAfterSeconds: 30,
+      };
+      patchResult$ = throwError(() => new ApiError(problem, 'validation'));
 
       const error = await firstValueFrom(service.updateStatement('x')).catch(
         (caught: unknown) => caught,
@@ -219,12 +209,9 @@ describe('ChallengeAuthoringService', () => {
     it('preserves the HTTP status for an empty error body', async () => {
       const service = TestBed.inject(ChallengeAuthoringService);
       service.select('challenge-1');
-      fetchSpy.mockResolvedValue({
-        ok: false,
-        status: 409,
-        headers: { get: (): null => null },
-        text: (): Promise<string> => Promise.resolve(''),
-      });
+      patchResult$ = throwError(
+        () => new HttpErrorResponse({ status: 409, statusText: 'Conflict', url: '/challenge-1' }),
+      );
 
       const error = await firstValueFrom(service.updateStatement('x')).catch(
         (caught: unknown) => caught,
@@ -237,22 +224,11 @@ describe('ChallengeAuthoringService', () => {
 
     it('reports a successful response with no JSON body explicitly', async () => {
       const service = TestBed.inject(ChallengeAuthoringService);
-      fetchSpy.mockResolvedValue({
-        ok: true,
-        text: (): Promise<string> => Promise.resolve(''),
-      });
+      postResult$ = of(null);
 
-      const error = await firstValueFrom(
-        service.create({
-          challengeId: 'challenge-1',
-          title: 'Suma',
-          statement: 'Consigna',
-          difficulty: Difficulty.Basic,
-          type: ChallengeType.AlgorithmsWithAutomaticTests,
-          language: ProgrammingLanguage.Java,
-          courseId: 'course-1',
-        }),
-      ).catch((caught: unknown) => caught);
+      const error = await firstValueFrom(service.create(createRequest)).catch(
+        (caught: unknown) => caught,
+      );
 
       expect(error).toBeInstanceOf(WriteHttpResponseError);
       expect((error as Error).message).toContain('empty response body');
@@ -261,22 +237,13 @@ describe('ChallengeAuthoringService', () => {
 
     it('reports a successful response with invalid JSON explicitly', async () => {
       const service = TestBed.inject(ChallengeAuthoringService);
-      fetchSpy.mockResolvedValue({
-        ok: true,
-        text: (): Promise<string> => Promise.resolve('{invalid'),
-      });
+      postResult$ = throwError(
+        () => new HttpErrorResponse({ status: 200, statusText: 'OK', url: '/challenges' }),
+      );
 
-      const error = await firstValueFrom(
-        service.create({
-          challengeId: 'challenge-1',
-          title: 'Suma',
-          statement: 'Consigna',
-          difficulty: Difficulty.Basic,
-          type: ChallengeType.AlgorithmsWithAutomaticTests,
-          language: ProgrammingLanguage.Java,
-          courseId: 'course-1',
-        }),
-      ).catch((caught: unknown) => caught);
+      const error = await firstValueFrom(service.create(createRequest)).catch(
+        (caught: unknown) => caught,
+      );
 
       expect(error).toBeInstanceOf(WriteHttpResponseError);
       expect((error as Error).message).toContain('invalid JSON response');

@@ -1,3 +1,7 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
+import { ApiError } from '../../../../core/models/problem-details.model';
+
 /**
  * Problem details returned by the practical-challenge API.
  */
@@ -54,68 +58,84 @@ export class WriteHttpResponseError extends Error {
 }
 
 /**
- * Reads optional RFC 9457 problem details and the Retry-After response header.
- * An empty or malformed error body still leaves the HTTP status available.
- * @param response failed HTTP response
- * @returns normalized problem details
+ * Normalizes a failed `HttpGenericService` call into the status and problem
+ * details the feature's write errors carry. The request has already crossed the
+ * `authInterceptor`, so a gateway ProblemDetails arrives as an {@link ApiError};
+ * anything the interceptor did not claim (network failure, non-problem body)
+ * arrives as an {@link HttpErrorResponse}. Any other rejection yields
+ * `undefined`.
+ * @param error rejection from an `HttpGenericService` call
+ * @returns status and details, or undefined for a non-HTTP rejection
  */
-export async function readWriteHttpErrorDetails(
-  response: Response,
-): Promise<WriteHttpErrorDetails> {
-  const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
-  const body = await response.text();
-  let type: string | undefined;
-  let title: string | undefined;
-  let detail: string | undefined;
-
-  if (body.trim() && contentType.includes('json')) {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(body) as unknown;
-    } catch (error: unknown) {
-      if (!(error instanceof SyntaxError)) {
-        throw error;
-      }
-    }
-
-    if (isRecord(parsed)) {
-      type = stringProperty(parsed, 'type');
-      title = stringProperty(parsed, 'title');
-      detail = stringProperty(parsed, 'detail');
-    }
-  } else if (body.trim() && contentType.startsWith('text/plain')) {
-    detail = body.trim();
+export function writeHttpFailure(
+  error: unknown,
+): { status: number; details: WriteHttpErrorDetails } | undefined {
+  if (error instanceof ApiError) {
+    const problem = error.problem;
+    return {
+      status: problem.status,
+      details: {
+        type: problem.type,
+        title: problem.title,
+        detail: problem.detail,
+        retryAfter:
+          problem.retryAfterSeconds !== undefined ? String(problem.retryAfterSeconds) : undefined,
+      },
+    };
   }
 
-  return {
-    type,
-    title,
-    detail,
-    retryAfter: response.headers.get('Retry-After') ?? undefined,
-  };
+  if (error instanceof HttpErrorResponse) {
+    const record = isRecord(error.error) ? error.error : undefined;
+    const textDetail =
+      typeof error.error === 'string' && error.error.trim() ? error.error.trim() : undefined;
+
+    return {
+      status: error.status,
+      details: {
+        type: stringProperty(record, 'type'),
+        title: stringProperty(record, 'title'),
+        detail: textDetail ?? stringProperty(record, 'detail'),
+        retryAfter: error.headers?.get('Retry-After') ?? undefined,
+      },
+    };
+  }
+
+  return undefined;
 }
 
 /**
- * Reads a successful JSON response and reports missing or invalid bodies
- * explicitly instead of leaking a JSON parsing SyntaxError.
- * @param response successful HTTP response
- * @param operation description of the request for error diagnostics
- * @returns decoded response body
+ * Builds the feature write error from a failed request. A 2xx status with an
+ * undecodable body is a protocol error, not a backend rejection; anything else
+ * carries the HTTP status so callers can branch on 409/429/400.
+ * @param error rejection from an `HttpGenericService` call
+ * @param operation description of the request for diagnostics
+ * @param create constructor of the feature's concrete write error
+ * @returns the write error surfaced to callers
  */
-export async function readWriteHttpJson<T>(response: Response, operation: string): Promise<T> {
-  const body = await response.text();
-  if (!body.trim()) {
-    throw new WriteHttpResponseError('empty-body', operation);
+export function toWriteHttpError<W extends WriteHttpError>(
+  error: unknown,
+  operation: string,
+  create: (status: number, message: string, details?: WriteHttpErrorDetails) => W,
+): W | WriteHttpResponseError {
+  if (error instanceof WriteHttpResponseError) {
+    return error;
+  }
+  if (error instanceof HttpErrorResponse && error.status >= 200 && error.status < 300) {
+    return new WriteHttpResponseError('invalid-json', operation);
   }
 
-  try {
-    return JSON.parse(body) as T;
-  } catch (error: unknown) {
-    if (!(error instanceof SyntaxError)) {
-      throw error;
-    }
-    throw new WriteHttpResponseError('invalid-json', operation);
+  const failure = writeHttpFailure(error);
+  if (!failure) {
+    return create(0, `${operation} failed`);
   }
+
+  return create(
+    failure.status,
+    failure.details.detail ??
+      failure.details.title ??
+      `${operation} failed (HTTP ${failure.status})`,
+    failure.details,
+  );
 }
 
 /**
@@ -158,8 +178,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function stringProperty(record: Record<string, unknown>, key: string): string | undefined {
-  const value = record[key];
+function stringProperty(
+  record: Record<string, unknown> | undefined,
+  key: string,
+): string | undefined {
+  const value = record?.[key];
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 

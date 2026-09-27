@@ -1,9 +1,12 @@
 import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 
-import { firstValueFrom, of } from 'rxjs';
+import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, RequestOptions } from '../../../../core/http';
+import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
+import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 
 import {
   attemptEndpoint,
@@ -30,10 +33,18 @@ describe('PracticalChallengesService', () => {
     reload: () => void;
   }
 
+  interface CapturedRequest {
+    path: string;
+    body?: unknown;
+    options?: RequestOptions;
+  }
+
   const resourceCallbacks: (() => string | undefined)[] = [];
   const resourceStubs: HttpResourceStub[] = [];
-  let getResult: unknown;
-  let lastGetUrl: string | undefined;
+  let getResult$: Observable<unknown>;
+  let postResult$: Observable<unknown>;
+  let lastGet: CapturedRequest | undefined;
+  let lastPost: CapturedRequest | undefined;
 
   const httpStub = {
     resource: (urlOrRequestFn: () => string | undefined): HttpResourceStub => {
@@ -48,19 +59,24 @@ describe('PracticalChallengesService', () => {
       resourceStubs.push(stub);
       return stub;
     },
-    get: (endpoint: string): unknown => {
-      lastGetUrl = endpoint;
-      return of(getResult);
+    get: (path: string, options?: RequestOptions): Observable<unknown> => {
+      lastGet = { path, options };
+      return getResult$;
     },
-    post: (): unknown => undefined,
+    post: (path: string, body: unknown, options?: RequestOptions): Observable<unknown> => {
+      lastPost = { path, body, options };
+      return postResult$;
+    },
     put: (): unknown => undefined,
   };
 
   beforeEach(() => {
     resourceCallbacks.length = 0;
     resourceStubs.length = 0;
-    getResult = undefined;
-    lastGetUrl = undefined;
+    getResult$ = of(undefined);
+    postResult$ = of(undefined);
+    lastGet = undefined;
+    lastPost = undefined;
     TestBed.configureTestingModule({
       providers: [{ provide: HttpGenericService, useValue: httpStub }],
     });
@@ -181,12 +197,12 @@ describe('PracticalChallengesService', () => {
       const service = TestBed.inject(PracticalChallengesService);
       service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
       const files = [{ path: 'src/Main.java', content: 'class Main {}' }];
-      getResult = files;
+      getResult$ = of(files);
 
       let result: unknown;
       service.originalFiles().subscribe(value => (result = value));
 
-      expect(lastGetUrl).toBe(
+      expect(lastGet?.path).toBe(
         `/practical-challenge/attempts/intento-1/workspace/files?ref=${ORIGINAL_FILES_REF}`,
       );
       expect(result).toEqual(files);
@@ -215,12 +231,12 @@ describe('PracticalChallengesService', () => {
           committedAt: '2026-01-02T00:00:00Z',
         },
       ];
-      getResult = versions;
+      getResult$ = of(versions);
 
       let result: unknown;
       service.getVersions(10).subscribe(value => (result = value));
 
-      expect(lastGetUrl).toBe(
+      expect(lastGet?.path).toBe(
         '/practical-challenge/attempts/intento-1/workspace/versions?limit=10',
       );
       expect(result).toEqual(versions);
@@ -229,12 +245,12 @@ describe('PracticalChallengesService', () => {
     it('retrieves the default page and preserves an empty history', () => {
       const service = TestBed.inject(PracticalChallengesService);
       service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
-      getResult = [];
+      getResult$ = of([]);
 
       let result: unknown;
       service.getVersions().subscribe(value => (result = value));
 
-      expect(lastGetUrl).toBe('/practical-challenge/attempts/intento-1/workspace/versions');
+      expect(lastGet?.path).toBe('/practical-challenge/attempts/intento-1/workspace/versions');
       expect(result).toEqual([]);
     });
 
@@ -249,7 +265,7 @@ describe('PracticalChallengesService', () => {
           committedAt: null,
         },
       ];
-      getResult = versions;
+      getResult$ = of(versions);
 
       let result: unknown;
       service.getVersions().subscribe(value => (result = value));
@@ -263,21 +279,14 @@ describe('PracticalChallengesService', () => {
       const error = await firstValueFrom(service.getVersions()).catch((caught: unknown) => caught);
 
       expect((error as Error).message).toContain('No attempt selected');
-      expect(lastGetUrl).toBeUndefined();
+      expect(lastGet).toBeUndefined();
     });
   });
 
   describe('sync and submit', () => {
-    let fetchSpy: ReturnType<typeof vi.fn>;
-
-    beforeEach(() => {
-      fetchSpy = vi.fn();
-      vi.stubGlobal('fetch', fetchSpy);
-    });
-
-    afterEach(() => {
-      vi.unstubAllGlobals();
-    });
+    const select = (service: PracticalChallengesService): void => {
+      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
+    };
 
     it('builds the sync and submit endpoints', () => {
       expect(workspaceSyncEndpoint('intento-1')).toBe(
@@ -301,51 +310,35 @@ describe('PracticalChallengesService', () => {
 
       expect((syncError as Error).message).toContain('No attempt selected');
       expect((submitError as Error).message).toContain('No attempt selected');
-      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(lastPost).toBeUndefined();
     });
 
-    it('posts the files to the sync endpoint and resolves the commit', async () => {
+    it('posts the files to the sync endpoint skipping case conversion', async () => {
       const service = TestBed.inject(PracticalChallengesService);
-      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
-      fetchSpy.mockResolvedValue({
-        ok: true,
-        text: (): Promise<string> =>
-          Promise.resolve(
-            JSON.stringify({
-              commitSha: 'sha-1',
-              branch: 'intento-1',
-              timestamp: '2026-01-01T00:00:00Z',
-            }),
-          ),
+      select(service);
+      postResult$ = of({
+        commitSha: 'sha-1',
+        branch: 'intento-1',
+        timestamp: '2026-01-01T00:00:00Z',
       });
 
       const result = await firstValueFrom(service.sync([{ path: 'a.java', content: 'x' }]));
 
       expect(result.commitSha).toBe('sha-1');
-      const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-      expect(url).toBe('/api/practical-challenge/attempts/intento-1/workspace/sync');
-      expect(init.method).toBe('POST');
-      expect(init.credentials).toBe('include');
-      expect(JSON.parse(init.body as string)).toEqual({
-        files: [{ path: 'a.java', content: 'x' }],
-      });
+      expect(lastPost?.path).toBe('/practical-challenge/attempts/intento-1/workspace/sync');
+      expect(lastPost?.body).toEqual({ files: [{ path: 'a.java', content: 'x' }] });
+      expect(lastPost?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
     });
 
     it('posts to the submit endpoint and resolves the evaluation status', async () => {
       const service = TestBed.inject(PracticalChallengesService);
-      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
-      fetchSpy.mockResolvedValue({
-        ok: true,
-        text: (): Promise<string> =>
-          Promise.resolve(
-            JSON.stringify({
-              attemptId: 'intento-1',
-              status: 'COMPLETED',
-              commitSha: 'sha-2',
-              branch: 'intento-1',
-              submissionDatetime: '2026-01-01T00:00:00Z',
-            }),
-          ),
+      select(service);
+      postResult$ = of({
+        attemptId: 'intento-1',
+        status: 'COMPLETED',
+        commitSha: 'sha-2',
+        branch: 'intento-1',
+        submissionDatetime: '2026-01-01T00:00:00Z',
       });
 
       const result = await firstValueFrom(service.submit([]));
@@ -353,26 +346,19 @@ describe('PracticalChallengesService', () => {
       expect(result.commitSha).toBe('sha-2');
       expect(result.status).toBe('COMPLETED');
       expect(result.submissionDatetime).toBe('2026-01-01T00:00:00Z');
-      const [url] = fetchSpy.mock.calls[0] as [string, RequestInit];
-      expect(url).toBe('/api/practical-challenge/attempts/intento-1/submit');
+      expect(lastPost?.path).toBe('/practical-challenge/attempts/intento-1/submit');
     });
 
     it('posts the delivered snapshot to the engine evaluation endpoint', async () => {
       const service = TestBed.inject(PracticalChallengesService);
-      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
+      select(service);
       resourceStubs[1].value = (): unknown => ({ id: 'desafio-1', language: 'JAVA' });
-      fetchSpy.mockResolvedValue({
-        ok: true,
-        text: (): Promise<string> =>
-          Promise.resolve(JSON.stringify({ status: 'COMPLETED', verdict: 'PASSED' })),
-      });
+      postResult$ = of({ status: 'COMPLETED', verdict: 'PASSED' });
 
       await firstValueFrom(service.evaluate([{ path: 'a.java', content: 'x' }]));
 
-      const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-      expect(url).toBe('/api/practical-challenge/engine/evaluate');
-      expect(init.method).toBe('POST');
-      expect(JSON.parse(init.body as string)).toEqual({
+      expect(lastPost?.path).toBe('/practical-challenge/engine/evaluate');
+      expect(lastPost?.body).toEqual({
         submissionId: 'intento-1',
         challengeId: 'desafio-1',
         language: 'JAVA',
@@ -386,24 +372,18 @@ describe('PracticalChallengesService', () => {
       const error = await firstValueFrom(service.evaluate([])).catch((caught: unknown) => caught);
 
       expect((error as Error).message).toContain('No attempt selected');
-      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(lastPost).toBeUndefined();
     });
 
     it('posts a tutor question and current code to the selected attempt', async () => {
       const service = TestBed.inject(PracticalChallengesService);
-      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
-      fetchSpy.mockResolvedValue({
-        ok: true,
-        text: (): Promise<string> =>
-          Promise.resolve(
-            JSON.stringify({
-              messageId: 'message-1',
-              sessionId: 'session-1',
-              role: 'TUTOR',
-              content: 'Consider the empty input.',
-              createdAt: '2026-01-01T00:00:00Z',
-            }),
-          ),
+      select(service);
+      postResult$ = of({
+        messageId: 'message-1',
+        sessionId: 'session-1',
+        role: 'TUTOR',
+        content: 'Consider the empty input.',
+        createdAt: '2026-01-01T00:00:00Z',
       });
 
       const result = await firstValueFrom(
@@ -411,10 +391,8 @@ describe('PracticalChallengesService', () => {
       );
 
       expect(result.messageId).toBe('message-1');
-      const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-      expect(url).toBe('/api/practical-challenge/attempts/intento-1/tutor/messages');
-      expect(init.method).toBe('POST');
-      expect(JSON.parse(init.body as string)).toEqual({
+      expect(lastPost?.path).toBe('/practical-challenge/attempts/intento-1/tutor/messages');
+      expect(lastPost?.body).toEqual({
         content: '¿Qué caso límite debería revisar?',
         currentCode: 'class Main {}',
       });
@@ -428,58 +406,41 @@ describe('PracticalChallengesService', () => {
       );
 
       expect((error as Error).message).toContain('No attempt selected');
-      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(lastPost).toBeUndefined();
     });
 
     it('initializes the tutor session for the selected attempt', async () => {
       const service = TestBed.inject(PracticalChallengesService);
-      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
-      fetchSpy.mockResolvedValue({
-        ok: true,
-        text: (): Promise<string> =>
-          Promise.resolve(JSON.stringify({ attemptId: 'intento-1', sessionId: 'session-xyz' })),
-      });
+      select(service);
+      postResult$ = of({ attemptId: 'intento-1', sessionId: 'session-xyz' });
 
       const result = await firstValueFrom(service.initTutorSession());
 
       expect(result).toEqual({ attemptId: 'intento-1', sessionId: 'session-xyz' });
-      const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-      expect(url).toBe('/api/practical-challenge/attempts/intento-1/tutor/session');
-      expect(init.method).toBe('POST');
+      expect(lastPost?.path).toBe('/practical-challenge/attempts/intento-1/tutor/session');
     });
 
-    it('retrieves the tutor session for the selected attempt', async () => {
+    it('retrieves the tutor session for the selected attempt skipping case conversion', async () => {
       const service = TestBed.inject(PracticalChallengesService);
-      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
-      fetchSpy.mockResolvedValue({
-        ok: true,
-        json: (): Promise<unknown> =>
-          Promise.resolve({ attemptId: 'intento-1', sessionId: 'session-xyz' }),
-      });
+      select(service);
+      getResult$ = of({ attemptId: 'intento-1', sessionId: 'session-xyz' });
 
       const result = await firstValueFrom(service.getTutorSession());
 
       expect(result).toEqual({ attemptId: 'intento-1', sessionId: 'session-xyz' });
-      const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-      expect(url).toBe('/api/practical-challenge/attempts/intento-1/tutor/session');
-      expect(init.method).toBe('GET');
+      expect(lastGet?.path).toBe('/practical-challenge/attempts/intento-1/tutor/session');
+      expect(lastGet?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
     });
 
     it('ensures the tutor session by calling initTutorSession', async () => {
       const service = TestBed.inject(PracticalChallengesService);
-      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
-      fetchSpy.mockResolvedValue({
-        ok: true,
-        text: (): Promise<string> =>
-          Promise.resolve(JSON.stringify({ attemptId: 'intento-1', sessionId: 'session-xyz' })),
-      });
+      select(service);
+      postResult$ = of({ attemptId: 'intento-1', sessionId: 'session-xyz' });
 
       const result = await firstValueFrom(service.ensureTutorSession());
 
       expect(result).toEqual({ attemptId: 'intento-1', sessionId: 'session-xyz' });
-      const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-      expect(url).toBe('/api/practical-challenge/attempts/intento-1/tutor/session');
-      expect(init.method).toBe('POST');
+      expect(lastPost?.path).toBe('/practical-challenge/attempts/intento-1/tutor/session');
     });
 
     it('rejects tutor session actions when no attempt is selected', async () => {
@@ -496,30 +457,19 @@ describe('PracticalChallengesService', () => {
       expect((getError as Error).message).toContain('No attempt selected');
     });
 
-    it('throws a WorkspaceWriteError carrying the status on a non-2xx response', async () => {
+    it('maps a gateway problem to a WorkspaceWriteError with status, details and Retry-After', async () => {
       const service = TestBed.inject(PracticalChallengesService);
-      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
-      fetchSpy.mockResolvedValue({
-        ok: false,
+      select(service);
+      const problem: ProblemDetails = {
+        type: 'https://example.test/problems/provider-rate-limited',
+        title: 'Límite de uso alcanzado',
+        detail: 'Esperá antes de volver a guardar.',
         status: 429,
-        headers: {
-          get: (name: string): string | null => {
-            if (name.toLowerCase() === 'content-type') {
-              return 'application/problem+json';
-            }
-            return name.toLowerCase() === 'retry-after' ? '60' : null;
-          },
-        },
-        text: (): Promise<string> =>
-          Promise.resolve(
-            JSON.stringify({
-              type: 'https://example.test/problems/provider-rate-limited',
-              title: 'Límite de uso alcanzado',
-              detail: 'Esperá antes de volver a guardar.',
-              status: 429,
-            }),
-          ),
-      });
+        instance: '/attempts/intento-1/workspace/sync',
+        requestId: 'req-1',
+        retryAfterSeconds: 60,
+      };
+      postResult$ = throwError(() => new ApiError(problem, null));
 
       const error = await firstValueFrom(service.sync([])).catch((caught: unknown) => caught);
 
@@ -535,20 +485,16 @@ describe('PracticalChallengesService', () => {
 
     it('preserves conflict details from a problem response', async () => {
       const service = TestBed.inject(PracticalChallengesService);
-      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
-      fetchSpy.mockResolvedValue({
-        ok: false,
+      select(service);
+      const problem: ProblemDetails = {
+        type: 'https://example.test/problems/write-conflict',
+        title: 'Conflicto de escritura',
+        detail: 'Hay otro guardado en curso.',
         status: 409,
-        headers: { get: (): string => 'application/problem+json' },
-        text: (): Promise<string> =>
-          Promise.resolve(
-            JSON.stringify({
-              type: 'https://example.test/problems/write-conflict',
-              title: 'Conflicto de escritura',
-              detail: 'Hay otro guardado en curso.',
-            }),
-          ),
-      });
+        instance: '/attempts/intento-1/workspace/sync',
+        requestId: 'req-2',
+      };
+      postResult$ = throwError(() => new ApiError(problem, null));
 
       const error = await firstValueFrom(service.sync([])).catch((caught: unknown) => caught);
 
@@ -560,13 +506,10 @@ describe('PracticalChallengesService', () => {
 
     it('preserves the status for an empty error response body', async () => {
       const service = TestBed.inject(PracticalChallengesService);
-      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
-      fetchSpy.mockResolvedValue({
-        ok: false,
-        status: 409,
-        headers: { get: (): null => null },
-        text: (): Promise<string> => Promise.resolve(''),
-      });
+      select(service);
+      postResult$ = throwError(
+        () => new HttpErrorResponse({ status: 409, statusText: 'Conflict', url: '/sync' }),
+      );
 
       const error = await firstValueFrom(service.sync([])).catch((caught: unknown) => caught);
 

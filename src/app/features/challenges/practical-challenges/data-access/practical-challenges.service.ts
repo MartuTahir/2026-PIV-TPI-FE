@@ -1,9 +1,10 @@
 import { Injectable, inject, signal } from '@angular/core';
+import { HttpContext } from '@angular/common/http';
 
-import { Observable, from, map, throwError } from 'rxjs';
+import { Observable, catchError, map, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
-import { environment } from '../../../../../environments/environment';
+import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
 
 import {
   AttemptDetail,
@@ -20,10 +21,10 @@ import {
   WorkspaceVersion,
 } from './practical-challenges.models';
 import {
-  readWriteHttpErrorDetails,
-  readWriteHttpJson,
   WriteHttpError,
   WriteHttpErrorDetails,
+  WriteHttpResponseError,
+  toWriteHttpError,
 } from './write-http-error';
 
 /**
@@ -32,6 +33,16 @@ import {
  * routes it to the service.
  */
 export const PRACTICAL_CHALLENGE_API_PATH = '/practical-challenge';
+
+/**
+ * The tpi-practical-challenge backend is camelCase end-to-end, so every call
+ * skips the shared case-converter interceptor (see #18). Requests still go
+ * through `HttpGenericService`, so the auth interceptor and its session
+ * redirects, gate handling and 503 retry apply to writes too.
+ */
+export const SKIP_CASE_CONVERSION_OPTIONS = {
+  context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
+};
 
 /**
  * Branch of the student repository that holds the original files generated from
@@ -334,19 +345,9 @@ export class PracticalChallengesService {
       return throwError(() => new Error('No attempt selected: call select() first'));
     }
     const path = tutorSessionEndpoint(intentoId);
-    const url = path.startsWith('http') ? path : `${environment.apiUrl}${path}`;
-    return from(
-      fetch(url, {
-        method: 'GET',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-      }).then(async response => {
-        if (!response.ok) {
-          throw new WorkspaceWriteError(response.status, `GET ${path} failed`);
-        }
-        return (await response.json()) as TutorSessionResponse;
-      }),
-    );
+    return this.httpService
+      .get<TutorSessionResponse>(path, SKIP_CASE_CONVERSION_OPTIONS)
+      .pipe(catchError(error => throwError(() => this.toWriteError(error, `GET ${path}`))));
   }
 
   /**
@@ -383,32 +384,39 @@ export class PracticalChallengesService {
     return this.writeJson<T>(endpointFor(intentoId), request);
   }
 
-  // TEMPORARY WORKAROUND — see 2026-P4-FE/2026-PIV-TPI-FE#18. The shared
-  // case-converter interceptor mangles camelCase request bodies to
-  // snake_case, which the tpi-practical-challenge backend (plain camelCase)
-  // rejects. Bypassing HttpGenericService here (against AGENTS.md's HTTP
-  // convention) only for writes, only for this feature, until the
-  // interceptor excludes our path. Remove and switch back to
-  // httpService.post() once 2026-P4-FE/2026-PIV-TPI-FE#18 lands.
+  // The tpi-practical-challenge backend is camelCase end-to-end, so writes
+  // skip the case-converter interceptor (see #18) while still going through
+  // HttpGenericService, so the auth interceptor applies. Failures are
+  // normalized back to a WorkspaceWriteError so callers keep branching on
+  // 409/429/400.
   private writeJson<T>(path: string, body: unknown): Observable<T> {
-    const url = path.startsWith('http') ? path : `${environment.apiUrl}${path}`;
-    return from(
-      fetch(url, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      }).then(async response => {
-        if (!response.ok) {
-          const details = await readWriteHttpErrorDetails(response);
-          throw new WorkspaceWriteError(
-            response.status,
-            details.detail ?? details.title ?? `POST ${path} failed (HTTP ${response.status})`,
-            details,
-          );
+    const operation = `POST ${path}`;
+    return this.httpService.post<T>(path, body, SKIP_CASE_CONVERSION_OPTIONS).pipe(
+      catchError(error => throwError(() => this.toWriteError(error, operation))),
+      map(value => {
+        if (value === null || value === undefined) {
+          throw new WriteHttpResponseError('empty-body', operation);
         }
-        return readWriteHttpJson<T>(response, `POST ${path}`);
+        return value;
       }),
+    );
+  }
+
+  /**
+   * Maps a failed request to the feature's write error via the shared
+   * normalizer, keeping the HTTP status callers branch on.
+   * @param error rejection from an `HttpGenericService` call
+   * @param operation description of the request for diagnostics
+   * @returns the write error surfaced to callers
+   */
+  private toWriteError(
+    error: unknown,
+    operation: string,
+  ): WorkspaceWriteError | WriteHttpResponseError {
+    return toWriteHttpError(
+      error,
+      operation,
+      (status, message, details) => new WorkspaceWriteError(status, message, details),
     );
   }
 }

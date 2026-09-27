@@ -1,9 +1,8 @@
 import { Injectable, inject, signal } from '@angular/core';
 
-import { Observable, from, throwError } from 'rxjs';
+import { Observable, catchError, map, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
-import { environment } from '../../../../../environments/environment';
 
 import {
   ChallengeContentStatus,
@@ -14,12 +13,16 @@ import {
   TemplateSyncRequest,
 } from './challenge-authoring.models';
 import { WorkspaceFileDto, WorkspaceSyncResult } from './practical-challenges.models';
-import { PRACTICAL_CHALLENGE_API_PATH, challengeEndpoint } from './practical-challenges.service';
 import {
-  readWriteHttpErrorDetails,
-  readWriteHttpJson,
+  PRACTICAL_CHALLENGE_API_PATH,
+  SKIP_CASE_CONVERSION_OPTIONS,
+  challengeEndpoint,
+} from './practical-challenges.service';
+import {
   WriteHttpError,
   WriteHttpErrorDetails,
+  WriteHttpResponseError,
+  toWriteHttpError,
 } from './write-http-error';
 
 /**
@@ -167,32 +170,43 @@ export class ChallengeAuthoringService {
     return this.writeJson<WorkspaceSyncResult>('POST', templateSyncEndpoint(id, message), body);
   }
 
-  // TEMPORARY WORKAROUND — see 2026-P4-FE/2026-PIV-TPI-FE#18. The shared
-  // case-converter interceptor mangles camelCase request bodies to
-  // snake_case, which the tpi-practical-challenge backend (plain camelCase)
-  // rejects. Bypassing HttpGenericService here (against AGENTS.md's HTTP
-  // convention) only for writes, only for this feature, until the interceptor
-  // excludes our path. Remove and switch back to httpService.post()/patch()
-  // once 2026-P4-FE/2026-PIV-TPI-FE#18 lands.
+  // The tpi-practical-challenge backend is camelCase end-to-end, so writes
+  // skip the case-converter interceptor (see #18) while still going through
+  // HttpGenericService, so the auth interceptor applies. Failures are
+  // normalized back to a ChallengeAuthoringWriteError so callers keep branching
+  // on 400/409.
   private writeJson<T>(method: 'POST' | 'PATCH', path: string, body: unknown): Observable<T> {
-    const url = path.startsWith('http') ? path : `${environment.apiUrl}${path}`;
-    return from(
-      fetch(url, {
-        method,
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      }).then(async response => {
-        if (!response.ok) {
-          const details = await readWriteHttpErrorDetails(response);
-          throw new ChallengeAuthoringWriteError(
-            response.status,
-            details.detail ?? details.title ?? `${method} ${path} failed (HTTP ${response.status})`,
-            details,
-          );
+    const operation = `${method} ${path}`;
+    const request$ =
+      method === 'POST'
+        ? this.httpService.post<T>(path, body, SKIP_CASE_CONVERSION_OPTIONS)
+        : this.httpService.patch<T>(path, body, SKIP_CASE_CONVERSION_OPTIONS);
+    return request$.pipe(
+      catchError(error => throwError(() => this.toWriteError(error, operation))),
+      map(value => {
+        if (value === null || value === undefined) {
+          throw new WriteHttpResponseError('empty-body', operation);
         }
-        return readWriteHttpJson<T>(response, `${method} ${path}`);
+        return value;
       }),
+    );
+  }
+
+  /**
+   * Maps a failed request to the feature's write error via the shared
+   * normalizer, keeping the HTTP status callers branch on.
+   * @param error rejection from an `HttpGenericService` call
+   * @param operation description of the request for diagnostics
+   * @returns the write error surfaced to callers
+   */
+  private toWriteError(
+    error: unknown,
+    operation: string,
+  ): ChallengeAuthoringWriteError | WriteHttpResponseError {
+    return toWriteHttpError(
+      error,
+      operation,
+      (status, message, details) => new ChallengeAuthoringWriteError(status, message, details),
     );
   }
 }
