@@ -75,7 +75,10 @@ import {
       }
 
       <section class="authoring__form">
-        <h2>Nuevo desafío</h2>
+        <header class="authoring__form-head">
+          <span class="authoring__eyebrow">Autoría</span>
+          <h2>Nuevo desafío</h2>
+        </header>
 
         @if (createError(); as message) {
           <generic-callout tone="red" title="No se pudo crear">
@@ -84,14 +87,19 @@ import {
         }
 
         <form [formGroup]="form" (ngSubmit)="submit()">
-          <div class="field">
+          <div class="field field--wide">
             <label for="title">Título</label>
-            <input id="title" formControlName="title" />
+            <input id="title" formControlName="title" placeholder="Suma de dos enteros" />
           </div>
 
-          <div class="field">
+          <div class="field field--wide">
             <label for="statement">Consigna</label>
-            <textarea id="statement" rows="4" formControlName="statement"></textarea>
+            <textarea
+              id="statement"
+              rows="4"
+              formControlName="statement"
+              placeholder="Escribí qué tiene que resolver el estudiante"
+            ></textarea>
           </div>
 
           <div class="field">
@@ -123,17 +131,19 @@ import {
 
           <div class="field">
             <label for="courseId">Curso (courseId)</label>
-            <input id="courseId" formControlName="courseId" />
+            <input id="courseId" formControlName="courseId" placeholder="ID del curso" />
           </div>
 
-          <generic-button
-            variant="gold"
-            size="sm"
-            type="submit"
-            [disabled]="form.invalid || creating()"
-          >
-            {{ creating() ? 'Creando...' : 'Crear desafío' }}
-          </generic-button>
+          <div class="authoring__actions">
+            <generic-button
+              variant="gold"
+              size="sm"
+              type="submit"
+              [disabled]="form.invalid || creating()"
+            >
+              {{ creating() ? 'Creando...' : 'Crear desafío' }}
+            </generic-button>
+          </div>
         </form>
       </section>
     </section>
@@ -147,7 +157,23 @@ import {
 
       .authoring {
         display: grid;
-        gap: 1.5rem;
+        gap: 1.75rem;
+        width: min(100%, 48rem);
+        margin-inline: auto;
+      }
+
+      .authoring__header {
+        display: grid;
+        gap: 0.375rem;
+      }
+
+      .authoring__header h1 {
+        line-height: 1.2;
+      }
+
+      .authoring__header p {
+        max-width: 46ch;
+        color: var(--tpi-text-secondary, #3a342c);
       }
 
       .authoring__list {
@@ -164,12 +190,13 @@ import {
         gap: 1rem;
         padding: 0.75rem 1rem;
         border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.375rem);
+        border-radius: 0.5rem;
         background: var(--tpi-surface, #ffffff);
       }
 
       .authoring__item-info {
         display: grid;
+        min-width: 0;
       }
 
       .authoring__id {
@@ -179,14 +206,46 @@ import {
 
       .authoring__form {
         display: grid;
-        gap: 0.75rem;
-        max-width: 32rem;
+        gap: 1.25rem;
+        padding: 1.5rem;
+        border: 1px solid var(--tpi-border, #e5e7eb);
+        border-radius: 0.625rem;
+        background: var(--tpi-surface, #ffffff);
+        box-shadow: 0 1px 2px rgb(22 19 15 / 6%);
+      }
+
+      .authoring__form-head {
+        display: grid;
+        gap: 0.125rem;
+      }
+
+      .authoring__eyebrow {
+        font-family: var(--font-pixel, inherit);
+        font-size: 0.75rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--tpi-warning, #c4921a);
+      }
+
+      .authoring__form-head h2 {
+        font-size: 1.125rem;
+      }
+
+      form {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
       }
 
       .field {
         display: flex;
         flex-direction: column;
-        gap: 0.25rem;
+        gap: 0.375rem;
+        min-width: 0;
+      }
+
+      .field--wide {
+        grid-column: 1 / -1;
       }
 
       label {
@@ -197,14 +256,59 @@ import {
       input,
       select,
       textarea {
-        padding: 0.5rem;
+        width: 100%;
+        padding: 0.5rem 0.625rem;
         border: 1px solid var(--tpi-border, #ccc);
-        border-radius: 4px;
+        border-radius: 0.375rem;
+        background: var(--tpi-bg, #ffffff);
+        color: inherit;
         font: inherit;
+        transition:
+          border-color 0.15s ease,
+          box-shadow 0.15s ease;
+      }
+
+      textarea {
+        min-height: 6rem;
+        resize: vertical;
+      }
+
+      input:hover,
+      select:hover,
+      textarea:hover {
+        border-color: var(--tpi-text-secondary, #3a342c);
+      }
+
+      input:focus-visible,
+      select:focus-visible,
+      textarea:focus-visible {
+        outline: none;
+        border-color: var(--tpi-warning, #c4921a);
+        box-shadow: 0 0 0 3px rgb(196 146 26 / 25%);
+      }
+
+      .authoring__actions {
+        grid-column: 1 / -1;
+        display: flex;
+        justify-content: flex-end;
       }
 
       a {
         text-decoration: none;
+      }
+
+      @media (max-width: 40rem) {
+        form {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        input,
+        select,
+        textarea {
+          transition: none;
+        }
       }
     `,
   ],
