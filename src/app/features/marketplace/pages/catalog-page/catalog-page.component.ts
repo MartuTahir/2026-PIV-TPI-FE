@@ -99,10 +99,23 @@ const CATALOG_FILTERS: readonly CatalogFilter[] = [
               <app-offer-card
                 [offer]="offer"
                 (details)="openDetails($event)"
+                (purchase)="registerPurchaseIntent($event)"
               />
             }
           </div>
         }
+      }
+
+      @if (purchaseIntent(); as intendedOffer) {
+        <generic-callout tone="neutral" title="Compra todavía no disponible">
+          <p>
+            Seleccionaste “{{ intendedOffer.name }}”. El flujo de compra se integrará en una tarea
+            posterior.
+          </p>
+          <generic-button variant="ghost" size="sm" (click)="clearPurchaseIntent()">
+            Entendido
+          </generic-button>
+        </generic-callout>
       }
 
     </section>
@@ -222,6 +235,7 @@ export class CatalogPageComponent {
   readonly catalog = this.marketplace.catalog(this.courseId, this.selectedItemType);
   readonly offers = computed(() => this.catalog.value() ?? []);
   readonly selectedOffer = signal<MarketplaceOffer | null>(null);
+  readonly purchaseIntent = signal<MarketplaceOffer | null>(null);
   readonly isDetailOpen = signal(false);
   readonly filters = CATALOG_FILTERS.filter(
     filter => filter.value === undefined || MARKETPLACE_ITEM_TYPES.includes(filter.value),
@@ -234,6 +248,14 @@ export class CatalogPageComponent {
   openDetails(offer: MarketplaceOffer): void {
     this.selectedOffer.set(offer);
     this.isDetailOpen.set(true);
+  }
+
+  registerPurchaseIntent(offer: MarketplaceOffer): void {
+    this.purchaseIntent.set(offer);
+  }
+
+  clearPurchaseIntent(): void {
+    this.purchaseIntent.set(null);
   }
 
 }
