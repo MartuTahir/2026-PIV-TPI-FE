@@ -1,0 +1,112 @@
+import { signal, WritableSignal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { GenericToastData, ToastService as UiToastService } from '@2026-p4-fe/ui';
+
+import { ToastService } from './toast.service';
+
+describe('ToastService', () => {
+  let service: ToastService;
+  let mockUiToasts: WritableSignal<GenericToastData[]>;
+  let uiToastSpy: {
+    show: ReturnType<typeof vi.fn>;
+    dismiss: ReturnType<typeof vi.fn>;
+    clear: ReturnType<typeof vi.fn>;
+    toasts: WritableSignal<GenericToastData[]>;
+  };
+
+  beforeEach(() => {
+    mockUiToasts = signal<GenericToastData[]>([]);
+    uiToastSpy = {
+      show: vi.fn().mockReturnValue('toast-1'),
+      dismiss: vi.fn(),
+      clear: vi.fn(),
+      toasts: mockUiToasts,
+    };
+
+    TestBed.configureTestingModule({
+      providers: [ToastService, { provide: UiToastService, useValue: uiToastSpy }],
+    });
+
+    service = TestBed.inject(ToastService);
+  });
+
+  it('delegates info calls with cyan tone and default 6000ms duration', () => {
+    const id = service.info('Notice', 'System updated');
+
+    expect(uiToastSpy.show).toHaveBeenCalledWith('Notice: System updated', {
+      tone: 'cyan',
+      duration: 6000,
+    });
+    expect(id).toBe('toast-1');
+  });
+
+  it('delegates success calls with green tone and default 6000ms duration', () => {
+    service.success('Success', 'Profile saved');
+
+    expect(uiToastSpy.show).toHaveBeenCalledWith('Success: Profile saved', {
+      tone: 'green',
+      duration: 6000,
+    });
+  });
+
+  it('delegates warning calls with gold tone and default 6000ms duration', () => {
+    service.warning('Warning', 'Low disk space');
+
+    expect(uiToastSpy.show).toHaveBeenCalledWith('Warning: Low disk space', {
+      tone: 'gold',
+      duration: 6000,
+    });
+  });
+
+  it('delegates error calls with red tone and 8000ms duration', () => {
+    service.error('Error', 'Server unreachable');
+
+    expect(uiToastSpy.show).toHaveBeenCalledWith('Error: Server unreachable', {
+      tone: 'red',
+      duration: 8000,
+    });
+  });
+
+  it('formats message as title only when detail is omitted', () => {
+    service.success('Done');
+
+    expect(uiToastSpy.show).toHaveBeenCalledWith('Done', {
+      tone: 'green',
+      duration: 6000,
+    });
+  });
+
+  it('formats message as detail only when title is empty', () => {
+    service.error('', 'Unexpected failure');
+
+    expect(uiToastSpy.show).toHaveBeenCalledWith('Unexpected failure', {
+      tone: 'red',
+      duration: 8000,
+    });
+  });
+
+  it('delegates dismiss converting numeric id to string', () => {
+    service.dismiss(42);
+
+    expect(uiToastSpy.dismiss).toHaveBeenCalledWith('42');
+  });
+
+  it('delegates dismiss with string id', () => {
+    service.dismiss('toast-99');
+
+    expect(uiToastSpy.dismiss).toHaveBeenCalledWith('toast-99');
+  });
+
+  it('delegates clear to uiToast.clear()', () => {
+    service.clear();
+
+    expect(uiToastSpy.clear).toHaveBeenCalledTimes(1);
+  });
+
+  it('exposes the underlying toasts signal', () => {
+    expect(service.toasts).toBe(mockUiToasts);
+  });
+});
