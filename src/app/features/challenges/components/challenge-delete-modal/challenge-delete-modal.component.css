@@ -1,0 +1,30 @@
+:host {
+  display: contents;
+}
+
+.modal-message {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--tpi-text, #f3f4f6);
+}
+
+.modal-message strong {
+  color: var(--tpi-primary, #00fff7);
+}
+
+.modal-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.btn-confirm-delete ::ng-deep .btn {
+  background: var(--tpi-danger, #ff4d4f);
+  border-color: var(--tpi-danger, #ff4d4f);
+  color: #fff;
+}
+
+.btn-confirm-delete ::ng-deep .btn:hover:not(:disabled) {
+  filter: brightness(1.15);
+}

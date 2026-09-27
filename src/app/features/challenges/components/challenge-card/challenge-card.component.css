@@ -105,6 +105,16 @@
   display: flex;
   justify-content: flex-end;
   align-items: center;
+  gap: 0.5rem;
   margin-top: auto;
   padding-top: 0.5rem;
+}
+
+.btn-delete ::ng-deep .btn {
+  border-color: var(--tpi-danger, #ff4d4f);
+  color: var(--tpi-danger, #ff4d4f);
+}
+
+.btn-delete ::ng-deep .btn:hover:not(:disabled) {
+  background: rgb(255 77 79 / 15%);
 }

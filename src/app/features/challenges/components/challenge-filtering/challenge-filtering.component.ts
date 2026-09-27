@@ -120,6 +120,8 @@ export class ChallengeFilteringComponent {
       difficulty: this.difficulty() as ChallengeDifficulty | 'ALL',
       status: this.status() as ChallengeStatus | 'ALL',
       mandatoryOnly: this.mandatoryOnly(),
+      page: 0,
+      size: 5,
     });
   }
 }

@@ -8,6 +8,20 @@
   gap: 1.5rem;
 }
 
+.page-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.page-title-row h2 {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--tpi-text, #f3f4f6);
+}
+
 .context {
   margin: 0;
   color: var(--tpi-text-secondary, #4b5563);
@@ -36,11 +50,24 @@
   margin-top: 1rem;
 }
 
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
 .my-challenges-container h3 {
   margin: 0;
   font-size: 1.25rem;
   font-weight: 700;
   color: var(--tpi-text, #f3f4f6);
+}
+
+.pagination-info {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--tpi-text-secondary, #9ca3af);
 }
 
 .challenges-grid {
@@ -65,4 +92,16 @@
   flex: 1 1 auto;
   height: 100%;
   width: 100%;
+}
+
+@media (width <= 640px) {
+  .page-title-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .section-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }

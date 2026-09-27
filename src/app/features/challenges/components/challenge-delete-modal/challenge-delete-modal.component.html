@@ -1,0 +1,22 @@
+<generic-modal
+  [open]="open()"
+  (openChange)="open.set($event)"
+  (closed)="onCancel()"
+  title="Eliminar desafío"
+  subtitle="Confirmación de acción"
+  tone="red"
+  size="sm"
+>
+  <p class="modal-message">
+    ¿Estás seguro de que deseás eliminar el desafío
+    <strong>"{{ challengeTitle() }}"</strong>
+    ? Esta acción no se puede deshacer.
+  </p>
+
+  <div footer class="modal-footer-actions">
+    <generic-button variant="ghost" size="sm" (click)="onCancel()">Cancelar</generic-button>
+    <generic-button variant="ghost" size="sm" class="btn-confirm-delete" (click)="onConfirm()">
+      Confirmar eliminación
+    </generic-button>
+  </div>
+</generic-modal>

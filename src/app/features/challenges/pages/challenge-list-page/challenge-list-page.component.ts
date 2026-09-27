@@ -4,9 +4,9 @@ import { JsonPipe } from '@angular/common';
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { ChallengesService } from '../../data-access/challenges.service';
-import { Challenge } from '../../types/challenge-response';
+import { Challenge, ChallengeResponse } from '../../types/challenge-response';
 import { ChallengeFilters, DEFAULT_CHALLENGE_FILTERS } from '../../types/challenge-filters';
-import { MOCK_CHALLENGES } from '../../data-access/challenges.mock';
+import { MOCK_CHALLENGE_RESPONSE } from '../../data-access/challenges.mock';
 import { ChallengeCardComponent } from '../../components/challenge-card/challenge-card.component';
 import { ChallengeFilteringComponent } from '../../components/challenge-filtering/challenge-filtering.component';
 
@@ -31,18 +31,40 @@ export class ChallengeListPageComponent {
 
   readonly itemsResource = this.service.items;
 
-  /** Mock challenges representing user's own challenges */
-  readonly myChallenges = signal<Challenge[]>(MOCK_CHALLENGES);
+  /** Local mock challenges fallback when backend response is not yet populated */
+  readonly mockData = signal<ChallengeResponse>(MOCK_CHALLENGE_RESPONSE);
 
   /** Active filters for searching and filtering challenges */
   readonly activeFilters = signal<ChallengeFilters>(DEFAULT_CHALLENGE_FILTERS);
+
+  /** Active challenge list: extracts content from itemsResource if resolved, otherwise from mockData */
+  readonly currentChallenges = computed<Challenge[]>(() => {
+    if (!this.itemsResource.error() && this.itemsResource.hasValue()) {
+      return this.itemsResource.value()?.content ?? this.mockData().content;
+    }
+    return this.mockData().content;
+  });
+
+  /** Pagination info extracted from backend response or mockData */
+  readonly paginationInfo = computed(() => {
+    const res =
+      !this.itemsResource.error() && this.itemsResource.hasValue()
+        ? (this.itemsResource.value() ?? this.mockData())
+        : this.mockData();
+    return {
+      page: res.page,
+      size: res.size,
+      totalElements: res.totalElements,
+      totalPages: res.totalPages,
+    };
+  });
 
   /** Dynamically filtered challenges based on active criteria */
   readonly filteredChallenges = computed(() => {
     const filters = this.activeFilters();
     const query = filters.search.trim().toLowerCase();
 
-    return this.myChallenges().filter(challenge => {
+    return this.currentChallenges().filter(challenge => {
       // 1. Text search
       if (
         query &&

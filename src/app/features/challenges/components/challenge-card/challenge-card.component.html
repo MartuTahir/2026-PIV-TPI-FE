@@ -50,7 +50,19 @@
     </div>
 
     <footer class="card-footer">
-      <generic-button variant="cyan" size="sm" (click)="onViewDetail()">Ver detalle</generic-button>
+      <generic-button variant="ghost" size="sm" [routerLink]="['/challenges', challenge().id]">
+        Editar
+      </generic-button>
+
+      <generic-button variant="ghost" size="sm" class="btn-delete" (click)="openDeleteModal()">
+        Eliminar
+      </generic-button>
     </footer>
   </div>
 </generic-card>
+
+<app-challenge-delete-modal
+  [(open)]="isDeleteModalOpen"
+  [challengeTitle]="challenge().title"
+  (confirmed)="confirmDelete()"
+/>

@@ -3,4 +3,33 @@
     <h2>Challenge Detail</h2>
     <p>Challenge placeholder data. Replace this example once the real API contract exists.</p>
   </header>
+
+  @if (challengeId(); as currentContext) {
+    <p class="context">Challenge context: {{ currentContext }}</p>
+  }
+
+  @if (itemsResource.isLoading()) {
+    <generic-spinner label="Loading placeholder data..." />
+  } @else if (itemsResource.error()) {
+    <generic-callout tone="red" title="Error">
+      <p>Unable to load the placeholder example for this feature.</p>
+      <generic-button variant="ghost" size="sm" (click)="itemsResource.reload()">
+        Retry
+      </generic-button>
+    </generic-callout>
+  } @else if ((itemsResource.value()?.content?.length ?? 0) === 0) {
+    <generic-empty-state
+      title="No placeholder items available"
+      description="This scaffold is only here to demonstrate HttpGenericService usage until the real endpoint exists."
+    />
+  } @else {
+    <!-- Placeholder rendering until the real models for this feature are defined. -->
+    <ul class="items-list">
+      @for (item of itemsResource.value()?.content ?? []; track item.id) {
+        <li>
+          <pre class="item-card">{{ item | json }}</pre>
+        </li>
+      }
+    </ul>
+  }
 </section>

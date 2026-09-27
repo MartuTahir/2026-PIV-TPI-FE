@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+
 import { ArcadeTone, GenericBadge, GenericButton, GenericCard, GenericIcon } from '@2026-p4-fe/ui';
 
 import { Challenge } from '../../types/challenge-response';
 import { MOCK_CHALLENGES } from '../../data-access/challenges.mock';
+import { ChallengeDeleteModalComponent } from '../challenge-delete-modal/challenge-delete-modal.component';
 
 /**
  * Presentational card component representing a challenge item.
@@ -12,16 +14,27 @@ import { MOCK_CHALLENGES } from '../../data-access/challenges.mock';
 @Component({
   selector: 'app-challenge-card',
   standalone: true,
-  imports: [GenericCard, GenericBadge, GenericButton, GenericIcon],
+  imports: [
+    RouterLink,
+    GenericCard,
+    GenericBadge,
+    GenericButton,
+    GenericIcon,
+    ChallengeDeleteModalComponent,
+  ],
   templateUrl: './challenge-card.component.html',
   styleUrls: ['./challenge-card.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeCardComponent {
-  private readonly router = inject(Router);
-
   /** Challenge data to display. Defaults to first mock challenge if not provided. */
   readonly challenge = input<Challenge>(MOCK_CHALLENGES[0]);
+
+  /** Output emitted when deletion is confirmed */
+  readonly delete = output<Challenge>();
+
+  /** State controlling confirmation modal visibility */
+  readonly isDeleteModalOpen = signal(false);
 
   /** Tone associated with the challenge difficulty level */
   readonly difficultyTone = computed<ArcadeTone>(() => {
@@ -85,9 +98,24 @@ export class ChallengeCardComponent {
   });
 
   /**
-   * Navigates to the challenge detail page.
+   * Opens the confirmation dialog for deletion.
    */
-  onViewDetail(): void {
-    void this.router.navigate(['/challenges', this.challenge().id]);
+  openDeleteModal(): void {
+    this.isDeleteModalOpen.set(true);
+  }
+
+  /**
+   * Closes the confirmation dialog without deleting.
+   */
+  closeDeleteModal(): void {
+    this.isDeleteModalOpen.set(false);
+  }
+
+  /**
+   * Confirms the deletion of the challenge and emits the event.
+   */
+  confirmDelete(): void {
+    this.isDeleteModalOpen.set(false);
+    this.delete.emit(this.challenge());
   }
 }

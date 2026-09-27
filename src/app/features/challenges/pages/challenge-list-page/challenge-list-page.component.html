@@ -1,5 +1,8 @@
 <section class="placeholder-page">
-  <h2>Catalogo de desafios</h2>
+  <div class="page-title-row">
+    <h2>Catálogo de desafíos</h2>
+    <generic-button variant="cyan" size="md">+ Crear desafío</generic-button>
+  </div>
 
   <header>
     <app-challenge-filtering (filtersChange)="onFiltersChange($event)" />
@@ -14,7 +17,7 @@
         Retry
       </generic-button>
     </generic-callout>
-  } @else if ((itemsResource.value()?.length ?? 0) === 0) {
+  } @else if ((itemsResource.value()?.content?.length ?? 0) === 0) {
     <generic-empty-state
       title="No placeholder items available"
       description="This scaffold is only here to demonstrate HttpGenericService usage until the real endpoint exists."
@@ -22,7 +25,7 @@
   } @else {
     <!-- Placeholder rendering until the real models for this feature are defined. -->
     <ul class="items-list">
-      @for (item of itemsResource.value() ?? []; track $index) {
+      @for (item of itemsResource.value()?.content ?? []; track item.id) {
         <li>
           <pre class="item-card">{{ item | json }}</pre>
         </li>
@@ -31,7 +34,15 @@
   }
 
   <section class="my-challenges-container">
-    <h3>Mis Desafíos ({{ filteredChallenges().length }})</h3>
+    <div class="section-header">
+      <h3>Mis Desafíos ({{ filteredChallenges().length }})</h3>
+      <span class="pagination-info">
+        Página {{ paginationInfo().page + 1 }} de {{ paginationInfo().totalPages }} ({{
+          paginationInfo().totalElements
+        }}
+        total)
+      </span>
+    </div>
 
     @if (filteredChallenges().length === 0) {
       <generic-empty-state

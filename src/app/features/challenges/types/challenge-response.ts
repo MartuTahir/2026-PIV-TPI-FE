@@ -1,8 +1,9 @@
 export type ChallengeStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type ChallengeType = 'THEORETICAL' | 'PRACTICAL';
 export type ChallengeDifficulty = 'BASIC' | 'MEDIUM' | 'ADVANCED';
+
 /**
- * Representación completa de un desafío (ChallengeResponse en el backend)
+ * Individual representation of a Challenge entity.
  */
 export interface Challenge {
   id: string; // UUID
@@ -20,3 +21,16 @@ export interface Challenge {
   contentReference: string | null; // Referencia al material (null si está incomplete)
   createdAt: string; // ISO-8601 (LocalDateTime)
 }
+
+/**
+ * Paginated response structure returned by the challenges backend endpoint.
+ */
+export interface ChallengeResponse {
+  content: Challenge[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export type ChallengePageResponse = ChallengeResponse;
