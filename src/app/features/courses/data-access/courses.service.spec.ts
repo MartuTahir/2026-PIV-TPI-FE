@@ -6,6 +6,7 @@ import { HttpGenericService, RequestOptions } from '../../../core/http/http-gene
 import { CourseBaseResponse, InstitutionResponse } from './course-base.models';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { CourseCohortPageResponse } from './course-cohort.models';
+import { CourseCohortProfessorItem } from './professor-assignment.models';
 import { CoursesService } from './courses.service';
 
 class HttpGenericServiceStub {
@@ -87,6 +88,35 @@ describe('CoursesService', () => {
     expect(httpService.postBody).toBe('{"institutionId":"institution-1","name":"Programación IV"}');
     expect(httpService.postOptions).toEqual({ headers: { 'Content-Type': 'application/json' } });
     expect(response?.id).toBe('course-1');
+  });
+
+  it('serializes the professor invitation payload to preserve camelCase backend fields', () => {
+    let response: CourseCohortProfessorItem | undefined;
+    service
+      .inviteProfessor('cohort-1', {
+        professorId: 'prof-001',
+        rol: 'PROFESOR_LECTURA',
+      })
+      .subscribe(value => (response = value));
+
+    expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-1/professors');
+    expect(httpService.postBody).toBe('{"professorId":"prof-001","rol":"PROFESOR_LECTURA"}');
+    expect(httpService.postOptions).toEqual({ headers: { 'Content-Type': 'application/json' } });
+    expect(response?.id).toBe('course-1');
+  });
+
+  it('builds the reactive roster query resource with pagination and sort params', () => {
+    service.listCourseCohortProfessors(() => 'cohort-1');
+
+    expect(httpService.resourceEndpoint).toBe(
+      '/course/course-cohorts/cohort-1/professors?page=0&size=20&sort=professorId,asc',
+    );
+  });
+
+  it('skips the roster request when the cohort id is not available yet', () => {
+    service.listCourseCohortProfessors(() => undefined);
+
+    expect(httpService.resourceEndpoint).toBe('');
   });
 
   it('builds the reactive query resource with correct parameters via getMyCohortsResource', () => {

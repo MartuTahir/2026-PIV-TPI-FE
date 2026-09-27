@@ -1,0 +1,135 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import {
+  InviteProfessorRequest,
+  ProfessorCandidate,
+} from '../../data-access/professor-assignment.models';
+import { ProfessorAssignmentModalComponent } from './professor-assignment-modal.component';
+
+const CANDIDATES: ProfessorCandidate[] = [
+  {
+    id: 'prof-001',
+    fullName: 'María González',
+    role: 'teacher',
+  },
+  {
+    id: 'stu-001',
+    fullName: 'Sofía López',
+    role: 'student',
+  },
+];
+
+describe('ProfessorAssignmentModalComponent', () => {
+  let component: ProfessorAssignmentModalComponent;
+  let fixture: ComponentFixture<ProfessorAssignmentModalComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [ProfessorAssignmentModalComponent],
+    }).compileComponents();
+    fixture = TestBed.createComponent(ProfessorAssignmentModalComponent);
+    fixture.componentRef.setInput('candidates', CANDIDATES);
+    fixture.detectChanges();
+    component = fixture.componentInstance;
+  });
+
+  it('maps candidates to sortable table rows (name, role label, estado)', () => {
+    expect(component.candidateRows()).toEqual([
+      {
+        id: 'prof-001',
+        nombre: 'María González',
+        rol: 'Docente',
+        estado: 'Disponible',
+      },
+      {
+        id: 'stu-001',
+        nombre: 'Sofía López',
+        rol: 'Estudiante',
+        estado: 'Disponible',
+      },
+    ]);
+  });
+
+  it('lists already assigned candidates first and blocks their selection', () => {
+    let emitted: InviteProfessorRequest | undefined;
+    component.submitted.subscribe(value => (emitted = value));
+    fixture.componentRef.setInput('assignedIds', ['stu-001']);
+    fixture.detectChanges();
+
+    const rows = component.candidateRows();
+    expect(rows[0]['id']).toBe('stu-001');
+    expect(rows[0]['estado']).toBe('Asignado');
+    expect(rows[1]['id']).toBe('prof-001');
+    expect(rows[1]['estado']).toBe('Disponible');
+
+    component.onCandidateRowClick(rows[0]);
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(component.selectedUserId()).toBe('');
+    expect(component.assignedNotice()).toContain('Sofía López');
+    expect(emitted).toBeUndefined();
+  });
+
+  it('renders a name search box inside the generic table', () => {
+    const search = fixture.debugElement.query(By.css('generic-table input.search'));
+    expect(search).toBeTruthy();
+    expect(search.attributes['placeholder']).toBe('Buscar por nombre...');
+  });
+
+  it('selects the clicked user and shows the selection message', () => {
+    const rows = fixture.debugElement.queryAll(By.css('generic-table tbody tr'));
+    expect(rows.length).toBe(2);
+
+    rows[1].triggerEventHandler('click', null);
+    fixture.detectChanges();
+
+    expect(component.selectedUserId()).toBe('stu-001');
+    expect(component.selectedUserName()).toBe('Sofía López');
+    expect(component.assignedNotice()).toBe('');
+
+    const message = fixture.debugElement.query(By.css('p.selected')).nativeElement as HTMLElement;
+    expect(message.textContent).toContain('Usuario seleccionado: Sofía López');
+  });
+
+  it('does not emit an assignment without a selected user', () => {
+    let emitted = false;
+    component.submitted.subscribe(() => (emitted = true));
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(emitted).toBe(false);
+    expect(component.selectionError()).toBe('Debés seleccionar un usuario.');
+  });
+
+  it('emits a write professor assignment for the selected user', () => {
+    let payload: InviteProfessorRequest | undefined;
+    component.submitted.subscribe(value => (payload = value));
+    component.onCandidateRowClick(component.candidateRows()[0]);
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(payload).toEqual({ professorId: 'prof-001', rol: 'PROFESOR' });
+  });
+
+  it('emits a read-only assignment when the rol changes', () => {
+    let payload: InviteProfessorRequest | undefined;
+    component.submitted.subscribe(value => (payload = value));
+    component.onCandidateRowClick(component.candidateRows()[0]);
+    component.onRolChange('PROFESOR_LECTURA');
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(payload).toEqual({ professorId: 'prof-001', rol: 'PROFESOR_LECTURA' });
+  });
+
+  it('allows assigning a student as professor (teachers and students are candidates)', () => {
+    let payload: InviteProfessorRequest | undefined;
+    component.submitted.subscribe(value => (payload = value));
+    component.onCandidateRowClick(component.candidateRows()[1]);
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(payload).toEqual({ professorId: 'stu-001', rol: 'PROFESOR' });
+  });
+});

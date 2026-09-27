@@ -12,6 +12,11 @@ import {
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { CohortStatus, CourseCohortPageResponse, MembershipRole } from './course-cohort.models';
 import {
+  CourseCohortProfessorItem,
+  CourseCohortProfessorPageResponse,
+  InviteProfessorRequest,
+} from './professor-assignment.models';
+import {
   COHORT_ROSTER_ENDPOINT,
   COHORT_ROSTER_EXPORT_ENDPOINT,
   CohortRosterPageResponse,
@@ -171,5 +176,39 @@ export class CoursesService {
           );
         }),
       );
+  }
+
+  /**
+   * Declarative query resource listing the professors already assigned to a
+   * course cohort. The cohort id signal drives automatic re-fetches on navigation.
+   * @param courseCohortId Signal returning the cohort identifier (or undefined).
+   */
+  listCourseCohortProfessors(
+    courseCohortId: () => string | undefined,
+  ): HttpResourceRef<CourseCohortProfessorPageResponse | undefined> {
+    return this.httpService.resource<CourseCohortProfessorPageResponse>(() => {
+      const id = courseCohortId?.();
+      if (!id) {
+        return undefined;
+      }
+      return `/course/course-cohorts/${id}/professors?page=0&size=20&sort=professorId,asc`;
+    });
+  }
+
+  /**
+   * Assigns a user as professor (write or read-only) to a course cohort.
+   * @param courseCohortId Identifier of the course cohort to assign the professor to.
+   * @param payload Contains the user id and the professor role to grant.
+   */
+  inviteProfessor(
+    courseCohortId: string,
+    payload: InviteProfessorRequest,
+  ): Observable<CourseCohortProfessorItem> {
+    // Note: serializing payload to JSON text bypasses snake_case conversion in caseConverterInterceptor.
+    return this.httpService.post<CourseCohortProfessorItem, string>(
+      `/course/course-cohorts/${courseCohortId}/professors`,
+      JSON.stringify(payload),
+      { headers: { 'Content-Type': 'application/json' } },
+    );
   }
 }
