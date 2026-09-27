@@ -4,13 +4,13 @@ import { PaginatedResponse, PaginationMeta } from '../../../core/models';
  * Roles a user holds as assigned professor of a course cohort,
  * as returned by the courses microservice wire contract.
  */
-export type ProfessorAssignmentRole = 'GESTOR' | 'PROFESOR' | 'PROFESOR_LECTURA';
+export type ProfessorAssignmentRole = 'GESTOR' | 'PROFESSOR' | 'PROFESSOR_READ_ONLY';
 
 /**
  * Roles that can be granted when assigning a new professor through the
  * invitation endpoint. GESTOR is excluded because it is the owner role.
  */
-export type AssignableProfessorRole = 'PROFESOR' | 'PROFESOR_LECTURA';
+export type AssignableProfessorRole = 'PROFESSOR' | 'PROFESSOR_READ_ONLY';
 
 /** Payload accepted by the course cohort professor invitation endpoint. */
 export interface InviteProfessorRequest {

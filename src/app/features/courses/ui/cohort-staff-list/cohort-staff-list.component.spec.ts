@@ -53,7 +53,7 @@ describe('CohortStaffListComponent', () => {
   });
 
   it('lists each member with the permission granted by the gestor', () => {
-    render({ members: [member('user-1', 'PROFESOR'), member('user-2', 'PROFESOR_LECTURA')] });
+    render({ members: [member('user-1', 'PROFESSOR'), member('user-2', 'PROFESSOR_READ_ONLY')] });
 
     const [first, second] = component.rows();
     expect(first['nombre']).toBe('María González');
@@ -72,7 +72,7 @@ describe('CohortStaffListComponent', () => {
   });
 
   it('falls back to a short user reference when the user name is unknown', () => {
-    render({ members: [member('9f8e7d6c-1111-2222-3333-444455556666', 'PROFESOR')] });
+    render({ members: [member('9f8e7d6c-1111-2222-3333-444455556666', 'PROFESSOR')] });
 
     expect(component.rows()[0]['nombre']).toBe('Usuario …55556666');
   });
@@ -80,8 +80,8 @@ describe('CohortStaffListComponent', () => {
   it('formats the incorporation date and tolerates an invalid one', () => {
     render({
       members: [
-        member('user-1', 'PROFESOR', '2026-03-10T12:00:00Z'),
-        member('user-2', 'PROFESOR', 'fecha-invalida'),
+        member('user-1', 'PROFESSOR', '2026-03-10T12:00:00Z'),
+        member('user-2', 'PROFESSOR', 'fecha-invalida'),
       ],
     });
 

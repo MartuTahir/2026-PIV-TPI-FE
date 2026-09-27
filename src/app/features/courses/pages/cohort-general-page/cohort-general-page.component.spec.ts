@@ -53,7 +53,7 @@ describe('CohortGeneralPageComponent', () => {
     startDate: '2026-03-01',
     endDate: '2026-07-15',
     invitationCode: 'PROG4-2026',
-    professorRole: 'PROFESOR',
+    professorRole: 'PROFESSOR',
   };
 
   beforeEach(async () => {
@@ -122,13 +122,13 @@ describe('CohortGeneralPageComponent', () => {
     const component = fixture.componentInstance;
     component.assignProfessor({
       professorId: 'prof-001',
-      rol: 'PROFESOR',
+      rol: 'PROFESSOR',
     } satisfies InviteProfessorRequest);
     fixture.detectChanges();
 
     expect(service.inviteProfessor).toHaveBeenCalledWith('cohort-200', {
       professorId: 'prof-001',
-      rol: 'PROFESOR',
+      rol: 'PROFESSOR',
     });
     expect(component.isAssignModalOpen()).toBe(false);
     expect(service.rosterResource.reload).toHaveBeenCalled();
@@ -153,7 +153,7 @@ describe('CohortGeneralPageComponent', () => {
 
     component.assignProfessor({
       professorId: 'prof-001',
-      rol: 'PROFESOR',
+      rol: 'PROFESSOR',
     } satisfies InviteProfessorRequest);
     fixture.detectChanges();
 
@@ -172,7 +172,7 @@ describe('CohortGeneralPageComponent', () => {
       service.inviteProfessor.mockReturnValueOnce(
         throwError(() => new HttpErrorResponse({ status: 400, error })),
       );
-      fixture.componentInstance.assignProfessor({ professorId: 'prof-001', rol: 'PROFESOR' });
+      fixture.componentInstance.assignProfessor({ professorId: 'prof-001', rol: 'PROFESSOR' });
       return fixture.componentInstance.assignmentError();
     }
 
@@ -201,7 +201,7 @@ describe('CohortGeneralPageComponent', () => {
 
   describe('teaching staff list', () => {
     function rosterWith(
-      ...members: [professorId: string, rol: 'PROFESOR' | 'PROFESOR_LECTURA'][]
+      ...members: [professorId: string, rol: 'PROFESSOR' | 'PROFESSOR_READ_ONLY'][]
     ): CourseCohortProfessorPageResponse {
       return {
         content: members.map(([professorId, rol]) => ({
@@ -232,13 +232,13 @@ describe('CohortGeneralPageComponent', () => {
     });
 
     it('shows the cohort staff with their permission to gestors', () => {
-      service.rosterValue.set(rosterWith(['2db91e4f-a408-4b4f-85ec-a68804984cad', 'PROFESOR']));
+      service.rosterValue.set(rosterWith(['2db91e4f-a408-4b4f-85ec-a68804984cad', 'PROFESSOR']));
       facade.setCohort({ ...mockCohort, professorRole: 'GESTOR' });
       fixture.detectChanges();
 
       expect(service.rosterIdSignal()).toBe('cohort-200');
       expect(staffText()).toContain('Equipo docente');
-      expect(fixture.componentInstance.roster().data[0].rol).toBe('PROFESOR');
+      expect(fixture.componentInstance.roster().data[0].rol).toBe('PROFESSOR');
     });
 
     it('reflects the invited user in the staff list once the roster reloads', () => {
@@ -248,9 +248,9 @@ describe('CohortGeneralPageComponent', () => {
 
       fixture.componentInstance.assignProfessor({
         professorId: invitedId,
-        rol: 'PROFESOR_LECTURA',
+        rol: 'PROFESSOR_READ_ONLY',
       });
-      service.rosterValue.set(rosterWith([invitedId, 'PROFESOR_LECTURA']));
+      service.rosterValue.set(rosterWith([invitedId, 'PROFESSOR_READ_ONLY']));
       fixture.detectChanges();
 
       expect(service.rosterResource.reload).toHaveBeenCalled();

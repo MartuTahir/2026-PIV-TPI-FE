@@ -85,12 +85,12 @@ describe('CoursesService', () => {
     service
       .inviteProfessor('cohort-1', {
         professorId: 'prof-001',
-        rol: 'PROFESOR_LECTURA',
+        rol: 'PROFESSOR_READ_ONLY',
       })
       .subscribe(value => (response = value));
 
     expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-1/professors');
-    expect(httpService.postBody).toBe('{"professorId":"prof-001","rol":"PROFESOR_LECTURA"}');
+    expect(httpService.postBody).toBe('{"professorId":"prof-001","rol":"PROFESSOR_READ_ONLY"}');
     expect(httpService.postOptions).toEqual({ headers: { 'Content-Type': 'application/json' } });
     expect(response?.id).toBe('course-1');
   });
@@ -139,7 +139,7 @@ describe('CoursesService', () => {
       status: 'ACTIVE',
       startDate: '2026-03-01',
       endDate: '2026-07-01',
-      professorRole: 'PROFESOR',
+      professorRole: 'PROFESSOR',
     };
     httpService.getResponses.set('/course/course-cohorts/cohort-99', of(mockDetail));
 
@@ -163,7 +163,7 @@ describe('CoursesService', () => {
           status: 'ACTIVE',
           startDate: '2026-08-01',
           endDate: '2026-11-30',
-          professorRole: 'PROFESOR',
+          professorRole: 'PROFESSOR',
           invitationCode: 'SO-2026',
         },
       ],
@@ -179,13 +179,13 @@ describe('CoursesService', () => {
 
     expect(result?.id).toBe('cohort-fallback');
     expect(result?.courseBaseName).toBe('Sistemas Operativos');
-    expect(result?.professorRole).toBe('PROFESOR');
+    expect(result?.professorRole).toBe('PROFESSOR');
   });
 
   it('queries membership directly by cohort ID when available', () => {
     const mockMembership: CohortMembershipResponse = {
       courseCohortId: 'cohort-99',
-      role: 'PROFESOR',
+      role: 'PROFESSOR',
       canRead: true,
       canWrite: true,
     };
@@ -210,7 +210,7 @@ describe('CoursesService', () => {
       status: 'ACTIVE',
       startDate: '2026-03-01',
       endDate: '2026-07-01',
-      professorRole: 'PROFESOR_LECTURA',
+      professorRole: 'PROFESSOR_READ_ONLY',
     };
     httpService.getResponses.set('/course/course-cohorts/cohort-derivation', of(mockDetail));
 
@@ -218,7 +218,7 @@ describe('CoursesService', () => {
     service.getMembership('cohort-derivation').subscribe(m => (result = m));
 
     expect(result?.courseCohortId).toBe('cohort-derivation');
-    expect(result?.role).toBe('PROFESOR_LECTURA');
+    expect(result?.role).toBe('PROFESSOR_READ_ONLY');
     expect(result?.canRead).toBe(true);
     expect(result?.canWrite).toBe(false);
   });

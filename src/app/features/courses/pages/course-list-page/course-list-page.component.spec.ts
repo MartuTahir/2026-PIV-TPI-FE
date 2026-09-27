@@ -51,7 +51,7 @@ class CoursesServiceStub {
         status: 'ACTIVE',
         startDate: '2026-03-01',
         endDate: '2026-07-15',
-        professorRole: 'PROFESOR',
+        professorRole: 'PROFESSOR',
         invitationCode: 'PROG-4-2026',
       },
       {
@@ -60,7 +60,7 @@ class CoursesServiceStub {
         status: 'DRAFT',
         startDate: '2026-08-01',
         endDate: '2026-12-15',
-        professorRole: 'PROFESOR_LECTURA',
+        professorRole: 'PROFESSOR_READ_ONLY',
       },
     ],
     page: 0,
@@ -178,7 +178,7 @@ describe('CourseListPageComponent', () => {
             status: 'ACTIVE',
             startDate: '2026-03-01',
             endDate: '2026-07-15',
-            professorRole: 'PROFESOR',
+            professorRole: 'PROFESSOR',
           },
         ],
         page: 0,
@@ -301,7 +301,7 @@ describe('CourseListPageComponent', () => {
         status: 'ACTIVE',
         startDate: '2026-03-01',
         endDate: '2026-07-15',
-        professorRole: 'PROFESOR',
+        professorRole: 'PROFESSOR',
       };
 
       component.onViewCohort(mockCohort);

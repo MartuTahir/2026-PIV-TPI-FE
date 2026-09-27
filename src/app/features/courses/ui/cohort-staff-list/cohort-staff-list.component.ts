@@ -22,8 +22,8 @@ const STAFF_COLUMNS: GenericTableColumn[] = [
 
 const ROLE_LABELS: Record<ProfessorAssignmentRole, string> = {
   GESTOR: 'Gestor',
-  PROFESOR: 'Profesor con escritura',
-  PROFESOR_LECTURA: 'Profesor solo lectura',
+  PROFESSOR: 'Profesor con escritura',
+  PROFESSOR_READ_ONLY: 'Profesor solo lectura',
 };
 
 function formatDate(isoDate: string): string {

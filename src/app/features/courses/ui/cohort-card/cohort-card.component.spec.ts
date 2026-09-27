@@ -15,7 +15,7 @@ describe('CohortCardComponent', () => {
     status: 'ACTIVE',
     startDate: '2026-03-01',
     endDate: '2026-07-15',
-    professorRole: 'PROFESOR',
+    professorRole: 'PROFESSOR',
     invitationCode: 'FRONT-2026',
   };
 
@@ -25,7 +25,7 @@ describe('CohortCardComponent', () => {
     status: 'DRAFT',
     startDate: '2026-08-01',
     endDate: '2026-12-10',
-    professorRole: 'PROFESOR_LECTURA',
+    professorRole: 'PROFESSOR_READ_ONLY',
   };
 
   const mockCohortArchived: CourseCohortItem = {
@@ -34,7 +34,7 @@ describe('CohortCardComponent', () => {
     status: 'ARCHIVED',
     startDate: '2025-03-01',
     endDate: '2025-07-15',
-    professorRole: 'PROFESOR',
+    professorRole: 'PROFESSOR',
     invitationCode: 'BD-2025',
   };
 
@@ -114,7 +114,7 @@ describe('CohortCardComponent', () => {
   });
 
   describe('Role-based Actions & Permissions (CA3)', () => {
-    it('shows PROFESOR role badge and enables "Gestionar" button for PROFESOR role', () => {
+    it('shows PROFESSOR role badge and enables "Gestionar" button for PROFESSOR role', () => {
       fixture.componentRef.setInput('cohort', mockCohortActive);
       fixture.detectChanges();
 
@@ -148,7 +148,7 @@ describe('CohortCardComponent', () => {
       expect(compiled.querySelector('.read-only-indicator')).toBeFalsy();
     });
 
-    it('shows PROFESOR_LECTURA badge and removes "Gestionar" button for PROFESOR_LECTURA role', () => {
+    it('shows PROFESSOR_READ_ONLY badge and removes "Gestionar" button for PROFESSOR_READ_ONLY role', () => {
       fixture.componentRef.setInput('cohort', mockCohortDraft);
       fixture.detectChanges();
 
@@ -187,7 +187,7 @@ describe('CohortCardComponent', () => {
       expect(emittedCohort).toEqual(mockCohortActive);
     });
 
-    it('does not emit manageCohort when role is PROFESOR_LECTURA', () => {
+    it('does not emit manageCohort when role is PROFESSOR_READ_ONLY', () => {
       fixture.componentRef.setInput('cohort', mockCohortDraft);
       fixture.detectChanges();
 

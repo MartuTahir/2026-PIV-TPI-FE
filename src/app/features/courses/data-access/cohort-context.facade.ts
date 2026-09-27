@@ -39,7 +39,7 @@ export class CohortContextFacade {
     const cohortItem = this.cohort();
     if (cohortItem?.professorRole) {
       const role = cohortItem.professorRole;
-      return role === 'GESTOR' || role === 'PROFESOR';
+      return role === 'GESTOR' || role === 'PROFESSOR';
     }
     return true;
   });
@@ -53,16 +53,16 @@ export class CohortContextFacade {
     if (memRole === 'GESTOR') {
       return 'Gestor';
     }
-    if (memRole === 'PROFESOR_LECTURA' || (!this.canWrite() && memRole)) {
+    if (memRole === 'PROFESSOR_READ_ONLY' || (!this.canWrite() && memRole)) {
       return 'Profesor Solo Lectura';
     }
-    if (memRole === 'PROFESOR') {
+    if (memRole === 'PROFESSOR') {
       return 'Profesor';
     }
 
     const legacyRole = this.cohort()?.professorRole;
     if (legacyRole === 'GESTOR') return 'Gestor';
-    if (legacyRole === 'PROFESOR_LECTURA') return 'Profesor Solo Lectura';
+    if (legacyRole === 'PROFESSOR_READ_ONLY') return 'Profesor Solo Lectura';
     return 'Profesor';
   });
 
