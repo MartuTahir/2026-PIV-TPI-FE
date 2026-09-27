@@ -14,7 +14,7 @@ describe('LlmModelsService', () => {
 
   it('creates a model in PENDING_REVIEW', () => {
     const request: CreateLlmModelRequest = {
-      providerId: 'provider-x',
+      credentialId: 'credential-x',
       modelName: 'model-x',
       modelVersion: 'v1',
       function: 'TUTOR',

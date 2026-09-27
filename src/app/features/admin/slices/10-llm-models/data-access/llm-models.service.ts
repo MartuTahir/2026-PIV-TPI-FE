@@ -63,7 +63,7 @@ export class LlmModelsService {
   /**
    * Model catalog shown in the page.
    * TODO: replace the mock with a real query once the endpoint exists:
-   *   this.models = this.httpService.resource<LlmModel[]>(() => '/v1/admin/llm/models')
+   *   this.models = this.httpService.resource<LlmModel[]>(() => '/api/backoffice/llm/models')
    */
   readonly models = signal<LlmModel[]>(MOCK_MODELS);
 

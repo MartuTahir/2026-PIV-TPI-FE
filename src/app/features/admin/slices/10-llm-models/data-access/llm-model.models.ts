@@ -21,8 +21,8 @@ export interface LlmModel {
   /** Model id. */
   id: string;
 
-  /** Provider id the model belongs to. */
-  providerId: string;
+  /** Provider id the model belongs to, when the facade exposes it. */
+  providerId?: string;
 
   /** Provider display name. */
   providerName?: string;
@@ -53,7 +53,7 @@ export interface LlmModel {
  * Request to register a new LLM model.
  */
 export interface CreateLlmModelRequest {
-  providerId: string;
+  credentialId: string;
   modelName: string;
   modelVersion: string;
   function: LlmFunction;

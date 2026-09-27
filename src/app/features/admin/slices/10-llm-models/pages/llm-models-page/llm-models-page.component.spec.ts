@@ -33,7 +33,7 @@ describe('LlmModelsPageComponent', () => {
 
   it('registers a model in PENDING_REVIEW', () => {
     component.form.setValue({
-      providerId: 'provider-x',
+      credentialId: 'credential-x',
       modelName: 'model-x',
       modelVersion: 'v1',
       function: 'TUTOR',

@@ -53,7 +53,7 @@ export class LlmModelsPageComponent {
    * Registration form.
    */
   readonly form = this.formBuilder.group({
-    providerId: ['', Validators.required],
+    credentialId: ['', Validators.required],
     modelName: ['', Validators.required],
     modelVersion: ['', Validators.required],
     function: ['EVALUATOR' as LlmFunction, Validators.required],
@@ -92,7 +92,7 @@ export class LlmModelsPageComponent {
       return;
     }
     const request: CreateLlmModelRequest = {
-      providerId: this.form.value.providerId ?? '',
+      credentialId: this.form.value.credentialId ?? '',
       modelName: this.form.value.modelName ?? '',
       modelVersion: this.form.value.modelVersion ?? '',
       function: (this.form.value.function ?? 'EVALUATOR') as LlmFunction,
