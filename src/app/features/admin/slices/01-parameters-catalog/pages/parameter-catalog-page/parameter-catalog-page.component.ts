@@ -56,8 +56,8 @@ export class ParameterCatalogPageComponent implements OnInit {
   readonly isEditModalOpen = signal<boolean>(false);
 
   readonly isReadOnly = computed(() => {
-    const role = this.authService.roles();
-    return role !== 'admin';
+    const role = this.authService.roles() as string | undefined;
+    return role?.toLowerCase() !== 'admin';
   });
 
   readonly allParameters = computed<GlobalParameter[]>(() => {

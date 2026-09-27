@@ -106,8 +106,8 @@ describe('ParameterCatalogPageComponent', () => {
     ).toBe(true);
   });
 
-  it('should detect read-only mode for PROFESOR role', () => {
-    mockAuthService.roles.mockReturnValue('PROFESOR');
+  it('should detect read-only mode for teacher / non-admin role', () => {
+    mockAuthService.roles.mockReturnValue('teacher');
     expect(component.isReadOnly()).toBe(true);
   });
 
@@ -121,8 +121,8 @@ describe('ParameterCatalogPageComponent', () => {
     expect(component.isEditModalOpen()).toBe(true);
   });
 
-  it('should NOT open edit modal when user is PROFESOR (read-only)', () => {
-    mockAuthService.roles.mockReturnValue('PROFESOR');
+  it('should NOT open edit modal when user is teacher (read-only)', () => {
+    mockAuthService.roles.mockReturnValue('teacher');
     const param = sampleApiParams[0];
 
     component.openEditModal(param);
