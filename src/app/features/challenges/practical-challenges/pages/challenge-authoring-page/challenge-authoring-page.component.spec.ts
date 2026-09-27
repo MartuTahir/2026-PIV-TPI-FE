@@ -128,6 +128,29 @@ describe('ChallengeAuthoringPageComponent', () => {
     vi.unstubAllGlobals();
   });
 
+  it('uses the challengeId carried by the opening redirect instead of generating one', () => {
+    const randomUUID = vi.fn(() => 'locally-generated-id');
+    vi.stubGlobal('crypto', { randomUUID });
+    serviceStub.create.mockReturnValue(of({ id: 'motor-generated-id' }));
+    fixture.componentRef.setInput('challengeId', 'motor-generated-id');
+    fixture.detectChanges();
+    fillValidForm();
+
+    fixture.componentInstance.submit();
+
+    expect(randomUUID).not.toHaveBeenCalled();
+    expect(serviceStub.create).toHaveBeenCalledWith({
+      challengeId: 'motor-generated-id',
+      title: 'Suma',
+      statement: 'Sumá dos enteros.',
+      difficulty: Difficulty.Basic,
+      type: ChallengeType.AlgorithmsWithAutomaticTests,
+      language: ProgrammingLanguage.Java,
+      courseId: 'course-1',
+    });
+    vi.unstubAllGlobals();
+  });
+
   it('shows a clear message when the creation is rejected', () => {
     vi.stubGlobal('crypto', { randomUUID: (): string => 'challenge-1' });
     serviceStub.create.mockReturnValue(throwError(() => new Error('network down')));

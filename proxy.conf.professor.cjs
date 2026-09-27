@@ -14,8 +14,8 @@ const base = require('./proxy.conf.json');
 
 module.exports = {
   ...base,
-  '/api/v1/practical-challenges': {
-    ...base['/api/v1/practical-challenges'],
+  '/api/practical-challenge': {
+    ...base['/api/practical-challenge'],
     headers: {
       'X-Principal-Type': 'user',
       'X-User-Id': 'dev-professor-1',
