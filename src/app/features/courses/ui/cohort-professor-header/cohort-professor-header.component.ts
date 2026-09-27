@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output, signal } f
 import { GenericBadge, GenericButton, GenericIcon } from '@2026-p4-fe/ui';
 
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
+import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
 import { CohortStatus } from '../../data-access/course-cohort.models';
 
 interface StatusConfig {
@@ -60,7 +61,17 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       <div class="header-main-content">
         <div class="titles-and-badges">
           <div class="titles-row">
-            <h1 class="course-title">{{ cohort().courseBaseName }}</h1>
+            @if (settings().color) {
+              <span
+                class="color-mark"
+                [style.background]="settings().color"
+                aria-hidden="true"
+              ></span>
+            }
+            <h1 class="course-title">{{ displayName() }}</h1>
+            @if (displayName() !== cohort().courseBaseName) {
+              <span class="course-base-name">{{ cohort().courseBaseName }}</span>
+            }
             <div class="badges-row" role="group" aria-label="Estados y permisos de la cohorte">
               <generic-badge
                 [tone]="statusInfo().tone"
@@ -196,6 +207,18 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       letter-spacing: -0.01em;
     }
 
+    .color-mark {
+      width: 0.875rem;
+      height: 0.875rem;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .course-base-name {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
     .badges-row {
       display: inline-flex;
       align-items: center;
@@ -287,6 +310,9 @@ export class CohortProfessorHeaderComponent {
   readonly regenerate = output<void>();
 
   readonly copySuccess = signal(false);
+
+  readonly settings = computed(() => readCohortSettings(this.cohort().settings));
+  readonly displayName = computed(() => cohortDisplayName(this.cohort()));
 
   readonly statusInfo = computed<StatusConfig>(() => {
     return STATUS_CONFIGS[this.cohort().status] ?? STATUS_CONFIGS.ACTIVE;

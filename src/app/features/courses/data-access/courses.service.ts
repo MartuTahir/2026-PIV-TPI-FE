@@ -10,6 +10,7 @@ import {
   InstitutionResponse,
 } from './course-base.models';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
+import { UpdateCohortConfigurationRequest } from './cohort-settings.models';
 import {
   CohortStatus,
   CourseCohortPageResponse,
@@ -173,6 +174,7 @@ export class CoursesService {
                 endDate: match.endDate,
                 professorRole: match.professorRole,
                 invitationCode: match.invitationCode,
+                settings: match.settings,
               } satisfies CourseCohortDetail;
             }),
           );
@@ -283,6 +285,24 @@ export class CoursesService {
     return this.httpService.post<EnrollmentResponse, { reason: string }>(
       `/course/enrollments/${enrollmentId}/reject`,
       { reason },
+    );
+  }
+
+  /**
+   * Updates the configurable data of a course cohort (display name, description,
+   * color and dates). Only the fields present in the payload change.
+   * @param courseCohortId Identifier of the course cohort to update.
+   * @param payload Fields to update; an empty text clears that setting.
+   */
+  updateCohortConfiguration(
+    courseCohortId: string,
+    payload: UpdateCohortConfigurationRequest,
+  ): Observable<CourseCohortDetail> {
+    // Serialized to JSON text so the caseConverterInterceptor keeps the camelCase keys.
+    return this.httpService.patch<CourseCohortDetail, string>(
+      `/course/course-cohorts/${courseCohortId}`,
+      JSON.stringify(payload),
+      { headers: { 'Content-Type': 'application/json' } },
     );
   }
 }

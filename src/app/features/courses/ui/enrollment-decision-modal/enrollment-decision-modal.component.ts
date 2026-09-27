@@ -25,14 +25,14 @@ export type EnrollmentDecisionMode = 'approve' | 'reject';
     >
       <form class="form" (submit)="submit($event)" novalidate>
         @if (requestError()) {
-          <generic-callout tone="red" title="No se pudo registrar la decision">
+          <generic-callout tone="red" title="No se pudo registrar la decisión">
             <p>{{ requestError() }}</p>
           </generic-callout>
         }
 
         <generic-textarea
           label="Motivo"
-          placeholder="Justificacion de la decision (obligatorio)"
+          placeholder="Justificación de la decisión (obligatorio)"
           [rows]="4"
           [showCount]="true"
           [maxLength]="500"
@@ -98,13 +98,13 @@ export class EnrollmentDecisionModalComponent {
   readonly hasSubmitted = signal(false);
 
   readonly title = computed(() =>
-    this.mode() === 'approve' ? 'Aprobar matricula por excepcion' : 'Rechazar matricula',
+    this.mode() === 'approve' ? 'Aprobar matrícula por excepción' : 'Rechazar matrícula',
   );
 
   readonly subtitle = computed(() =>
     this.mode() === 'approve'
-      ? 'El alumno quedara validado y habilitado para la cursada.'
-      : 'El alumno quedara con la matricula rechazada.',
+      ? 'El alumno quedará validado y habilitado para la cursada.'
+      : 'El alumno quedará con la matrícula rechazada.',
   );
 
   readonly confirmLabel = computed(() => (this.mode() === 'approve' ? 'Aprobar' : 'Rechazar'));

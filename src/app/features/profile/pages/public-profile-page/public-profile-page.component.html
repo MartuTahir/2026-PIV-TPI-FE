@@ -1,0 +1,55 @@
+<div class="page">
+  @if (profile() === undefined) {
+    <div class="loading"><generic-spinner size="md" /></div>
+  } @else if (profile(); as profile) {
+    <generic-card tone="cyan" padding="md">
+      <div class="header">
+        <div class="avatar">
+          {{ profile.firstNames.charAt(0) }}{{ profile.lastNames.charAt(0) }}
+        </div>
+        <div class="identity">
+          <generic-title [level]="1">
+            {{ profile.firstNames }} {{ profile.lastNames }}
+          </generic-title>
+          @if (profile.githubUsername) {
+            <a
+              [href]="'https://github.com/' + profile.githubUsername"
+              target="_blank"
+              rel="noopener"
+              class="github-link"
+            >
+              &#64;{{ profile.githubUsername }}
+            </a>
+          }
+        </div>
+      </div>
+      @if (profile.email) {
+        <dl class="admin-fields">
+          <dt>Email</dt>
+          <dd>{{ profile.email }}</dd>
+          @if (profile.legajo) {
+            <dt>Legajo</dt>
+            <dd>{{ profile.legajo }}</dd>
+          }
+          @if (profile.accountStatus) {
+            <dt>Estado</dt>
+            <dd>
+              <generic-badge [tone]="profile.accountStatus === 'ACTIVE' ? 'green' : 'gold'">
+                {{ profile.accountStatus }}
+              </generic-badge>
+            </dd>
+          }
+        </dl>
+      } @else {
+        <p class="hint">
+          Este es el perfil público: solo se comparten nombre, apellido, GitHub y avatar entre
+          servicios.
+        </p>
+      }
+    </generic-card>
+  } @else {
+    <generic-card tone="default" padding="md" class="error-card">
+      <p>No encontramos este perfil.</p>
+    </generic-card>
+  }
+</div>

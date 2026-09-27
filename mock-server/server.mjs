@@ -1,17 +1,32 @@
 /**
- * Minimal dummy Auth mock server for local development ONLY.
+ * Minimal dummy Users mock server for local development ONLY.
  *
- * It exists purely so students can exercise the full login flow
- * (login -> session cookie -> navbar -> logout) before the real Auth
- * microservice (Tema 01 - Identidad y Usuarios) is built. It is wired
- * through `proxy.conf.json` (`/api/v1/auth` -> http://localhost:8001),
- * so Angular never needs to know it exists.
+ * It exists so students can exercise the full auth flow (login -> 2FA ->
+ * session cookie -> navbar -> logout) plus the admin/whitelist/profile
+ * screens before the real Users microservice (Tema 01 - Identidad y
+ * Usuarios) is built or reachable. It is wired through `proxy.conf.json`
+ * (`/api/users` -> http://localhost:8001), so Angular never needs to know
+ * it exists — it always calls the paths in `core/config/api.config.ts`.
  *
- * Response bodies use snake_case keys on purpose: the app's
- * `caseConverterInterceptor` converts them to camelCase automatically,
- * matching the `User` model.
+ * Request/response bodies use snake_case keys on purpose: the app's
+ * `caseConverterInterceptor` converts outgoing bodies to snake_case and
+ * incoming ones back to camelCase automatically. Error bodies are the
+ * exception — they must already be camelCase `ProblemDetails`, since that
+ * interceptor only rewrites successful (2xx) responses.
  *
- * Seeded credentials (see db.json): admin@utn.edu.ar / admin123
+ * State lives in memory only, seeded from db.json on startup: anything
+ * created/deleted through the app (new admins, whitelist entries, role
+ * changes, ...) resets on restart. db.json itself is never written back to.
+ *
+ * Seeded credentials (see db.json):
+ *   admin@utn.edu.ar       / admin123     (ADMIN)
+ *   profesor@utn.edu.ar    / profesor123  (PROFESSOR)
+ *   gestor@utn.edu.ar      / gestor123    (GESTOR)
+ *   alumno@frc.utn.edu.ar  / alumno123    (STUDENT)
+ *
+ * The 2FA code for every login is printed to this server's console. There's
+ * also a fixed bypass code (000000) so you don't have to keep switching
+ * terminals during a demo.
  *
  * Run with: npm run mock:auth
  */
@@ -26,69 +41,267 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'db.json');
 const PORT = 8001;
 const SESSION_COOKIE = 'tpi_session';
+const BYPASS_2FA_CODE = '000000';
+const SESSION_TTL_SECONDS = 60 * 60;
 
-/** In-memory session store: sessionToken -> userId. Reset on server restart. */
+/** sessionToken -> userId. Reset on server restart. */
 const sessions = new Map();
+/** challengeId -> { userId, code }. Reset on server restart. */
+const challenges = new Map();
 
-async function loadUsers() {
+let db;
+
+async function loadDb() {
   const raw = await readFile(DB_PATH, 'utf-8');
-  return JSON.parse(raw).users;
+  db = JSON.parse(raw);
 }
 
-function toSafeUser(user) {
-  const { password: _password, ...safeUser } = user;
-  return safeUser;
+function saveUser(user) {
+  const index = db.users.findIndex(u => u.id === user.id);
+  if (index === -1) db.users.push(user);
+  else db.users[index] = user;
+}
+
+function toMeResponse(user) {
+  const { password: _password, ...rest } = user;
+  return rest;
+}
+
+function toAdminUser(user) {
+  return {
+    id: user.id,
+    first_names: user.first_names,
+    last_names: user.last_names,
+    email: user.email,
+    role: user.role,
+    account_status: user.account_status,
+    legajo: user.legajo,
+    created_at: user.created_at,
+  };
+}
+
+function sendProblem(res, status, slug, detail) {
+  res.status(status).json({
+    type: `https://tpi.utn.edu.ar/errors/${slug}`,
+    title: slug,
+    status,
+    detail,
+    instance: '',
+    requestId: randomUUID(),
+  });
+}
+
+function requireSession(req, res) {
+  const sessionToken = req.cookies[SESSION_COOKIE];
+  const userId = sessionToken ? sessions.get(sessionToken) : undefined;
+  const user = userId ? db.users.find(u => u.id === userId) : undefined;
+  if (!user) {
+    sendProblem(res, 401, 'not-authenticated', 'No hay una sesión activa.');
+    return null;
+  }
+  return user;
+}
+
+function issueSession(res, userId) {
+  const sessionToken = randomUUID();
+  sessions.set(sessionToken, userId);
+  res.cookie(SESSION_COOKIE, sessionToken, {
+    httpOnly: true,
+    sameSite: 'lax',
+    maxAge: SESSION_TTL_SECONDS * 1000,
+  });
 }
 
 const app = express();
 app.use(express.json());
 app.use(cookieParser());
 
-app.post('/api/v1/auth/login', async (req, res) => {
+// --- Auth: login -> 2FA -> session -------------------------------------
+
+app.post('/api/users/public/auth/login', (req, res) => {
   const { email, password } = req.body ?? {};
-  const users = await loadUsers();
-  const user = users.find(u => u.email === email && u.password === password);
+  const user = db.users.find(u => u.email === email && u.password === password);
 
   if (!user) {
-    res.status(401).json({ message: 'Invalid credentials' });
+    sendProblem(res, 401, 'invalid-credentials', 'Email o contraseña incorrectos.');
     return;
   }
 
-  const sessionToken = randomUUID();
-  sessions.set(sessionToken, user.id);
-  res.cookie(SESSION_COOKIE, sessionToken, { httpOnly: true, sameSite: 'strict' });
-  res.status(200).json(toSafeUser(user));
+  const challengeId = randomUUID();
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  challenges.set(challengeId, { userId: user.id, code });
+
+  console.log(`🔐 2FA code for ${user.email}: ${code}  (or use bypass ${BYPASS_2FA_CODE})`);
+  res.status(200).json({ challenge_id: challengeId, message: 'Te enviamos un código por email.' });
 });
 
-app.get('/api/v1/auth/me', async (req, res) => {
-  const sessionToken = req.cookies[SESSION_COOKIE];
-  const userId = sessionToken ? sessions.get(sessionToken) : undefined;
+app.post('/api/users/public/auth/2fa/verify', (req, res) => {
+  const { challenge_id, code } = req.body ?? {};
+  const challenge = challenge_id ? challenges.get(challenge_id) : undefined;
 
-  if (!userId) {
-    res.status(401).json({ message: 'Not authenticated' });
+  if (!challenge || (code !== challenge.code && code !== BYPASS_2FA_CODE)) {
+    sendProblem(res, 401, 'invalid-code', 'El código de verificación es incorrecto o venció.');
     return;
   }
 
-  const users = await loadUsers();
-  const user = users.find(u => u.id === userId);
-  if (!user) {
-    res.status(401).json({ message: 'Not authenticated' });
-    return;
-  }
-
-  res.status(200).json(toSafeUser(user));
+  challenges.delete(challenge_id);
+  issueSession(res, challenge.userId);
+  res.status(200).json({ expires_in: SESSION_TTL_SECONDS });
 });
 
-app.post('/api/v1/auth/logout', (req, res) => {
+app.post('/api/users/public/auth/refresh', (req, res) => {
+  const user = requireSession(req, res);
+  if (!user) return;
+  issueSession(res, user.id);
+  res.status(200).json({ expires_in: SESSION_TTL_SECONDS });
+});
+
+app.post('/api/users/auth/logout', (req, res) => {
   const sessionToken = req.cookies[SESSION_COOKIE];
-  if (sessionToken) {
-    sessions.delete(sessionToken);
-  }
+  if (sessionToken) sessions.delete(sessionToken);
   res.clearCookie(SESSION_COOKIE);
   res.status(204).end();
 });
 
+app.get('/api/users/me', (req, res) => {
+  const user = requireSession(req, res);
+  if (!user) return;
+  res.status(200).json(toMeResponse(user));
+});
+
+app.get('/api/users/public/legal/terms', (_req, res) => {
+  res.status(200).json(db.terms);
+});
+
+app.get('/api/users/profile/:id', (req, res) => {
+  const user = db.users.find(u => u.id === req.params.id);
+  if (!user) {
+    sendProblem(res, 404, 'route-not-found', 'Perfil no encontrado.');
+    return;
+  }
+  res.status(200).json({
+    id: user.id,
+    first_names: user.first_names,
+    last_names: user.last_names,
+    github_username: user.github_username,
+    avatar_ref: user.avatar_ref ?? null,
+  });
+});
+
+// --- Admin: user directory ----------------------------------------------
+
+app.get('/api/users', (req, res) => {
+  if (!requireSession(req, res)) return;
+  res.status(200).json(db.users.map(toAdminUser));
+});
+
+app.post('/api/users', (req, res) => {
+  if (!requireSession(req, res)) return;
+  const { first_names, last_names, email, password } = req.body ?? {};
+  const user = {
+    id: randomUUID(),
+    email,
+    password,
+    first_names,
+    last_names,
+    role: 'ADMIN',
+    account_status: 'ACTIVE',
+    must_change_password: true,
+    first_login: false,
+    guided_tour_completed: true,
+    email_verified: true,
+    created_at: new Date().toISOString(),
+  };
+  saveUser(user);
+  res.status(201).json(toAdminUser(user));
+});
+
+app.delete('/api/users/:id', (req, res) => {
+  if (!requireSession(req, res)) return;
+  const remainingAdmins = db.users.filter(u => u.role === 'ADMIN' && u.id !== req.params.id);
+  const target = db.users.find(u => u.id === req.params.id);
+  if (target?.role === 'ADMIN' && remainingAdmins.length === 0) {
+    sendProblem(res, 409, 'last-admin', 'No se puede eliminar al último administrador.');
+    return;
+  }
+  db.users = db.users.filter(u => u.id !== req.params.id);
+  res.status(204).end();
+});
+
+app.patch('/api/users/:id/role', (req, res) => {
+  if (!requireSession(req, res)) return;
+  const user = db.users.find(u => u.id === req.params.id);
+  if (!user) {
+    sendProblem(res, 404, 'route-not-found', 'Usuario no encontrado.');
+    return;
+  }
+  const [role] = req.body?.roles ?? [];
+  if (role) user.role = role;
+  res.status(200).json(toAdminUser(user));
+});
+
+// --- Whitelist ------------------------------------------------------------
+
+app.get('/api/users/whitelist', (req, res) => {
+  if (!requireSession(req, res)) return;
+  res.status(200).json(db.whitelist);
+});
+
+app.post('/api/users/whitelist', (req, res) => {
+  if (!requireSession(req, res)) return;
+  const entry = {
+    id: randomUUID(),
+    email: req.body?.email,
+    role: req.body?.role,
+    created_at: new Date().toISOString(),
+  };
+  db.whitelist.push(entry);
+  res.status(201).json(entry);
+});
+
+app.delete('/api/users/whitelist/:id', (req, res) => {
+  if (!requireSession(req, res)) return;
+  db.whitelist = db.whitelist.filter(entry => entry.id !== req.params.id);
+  res.status(204).end();
+});
+
+app.get('/api/users/whitelist/requests', (req, res) => {
+  if (!requireSession(req, res)) return;
+  res.status(200).json(db.whitelistRequests);
+});
+
+app.post('/api/users/whitelist/requests', (req, res) => {
+  const user = requireSession(req, res);
+  if (!user) return;
+  const request = {
+    id: randomUUID(),
+    email: req.body?.email,
+    requested_by: user.id,
+    status: 'PENDING',
+    reason: req.body?.reason,
+    created_at: new Date().toISOString(),
+  };
+  db.whitelistRequests.push(request);
+  res.status(201).json(request);
+});
+
+app.patch('/api/users/whitelist/requests/:id', (req, res) => {
+  if (!requireSession(req, res)) return;
+  const request = db.whitelistRequests.find(r => r.id === req.params.id);
+  if (!request) {
+    sendProblem(res, 404, 'route-not-found', 'Solicitud no encontrada.');
+    return;
+  }
+  request.status = req.body?.approve ? 'APPROVED' : 'REJECTED';
+  request.rejection_reason = req.body?.approve ? undefined : req.body?.rejection_reason;
+  request.reviewed_at = new Date().toISOString();
+  res.status(200).json(request);
+});
+
+await loadDb();
 app.listen(PORT, () => {
-  console.log(`🔐 Dummy auth mock server running at http://localhost:${PORT}`);
-  console.log('   Seeded login: admin@utn.edu.ar / admin123');
+  console.log(`🔐 Dummy users mock server running at http://localhost:${PORT}`);
+  console.log('   admin@utn.edu.ar / admin123 · profesor@utn.edu.ar / profesor123');
+  console.log('   gestor@utn.edu.ar / gestor123 · alumno@frc.utn.edu.ar / alumno123');
+  console.log(`   2FA bypass code: ${BYPASS_2FA_CODE}`);
 });

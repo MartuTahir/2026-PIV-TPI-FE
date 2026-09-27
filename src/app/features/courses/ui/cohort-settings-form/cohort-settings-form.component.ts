@@ -1,0 +1,437 @@
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  linkedSignal,
+  output,
+  signal,
+} from '@angular/core';
+
+import {
+  GenericButton,
+  GenericInput,
+  GenericSelect,
+  GenericSelectOption,
+  GenericTextarea,
+} from '@2026-p4-fe/ui';
+
+import {
+  CLASSROOM_MAX_LENGTH,
+  COHORT_COLOR_OPTIONS,
+  COHORT_MODALITY_OPTIONS,
+  CohortSettings,
+  DESCRIPTION_MAX_LENGTH,
+  DISPLAY_NAME_MAX_LENGTH,
+  MAX_STUDENTS_LIMIT,
+  UpdateCohortConfigurationRequest,
+} from '../../data-access/cohort-settings.models';
+import { CohortModality } from '../../data-access/course-cohort.models';
+
+/**
+ * Presentational form to edit the configurable data of a Course Cohort. It only
+ * emits the fields that changed, so untouched settings are never overwritten.
+ */
+@Component({
+  selector: 'app-cohort-settings-form',
+  standalone: true,
+  imports: [GenericButton, GenericInput, GenericSelect, GenericTextarea],
+  template: `
+    <form class="settings-form" (submit)="submit($event)" novalidate>
+      <fieldset class="group">
+        <legend>Identificación</legend>
+
+        <generic-input
+          label="Nombre visible"
+          [placeholder]="courseBaseName() || 'Nombre de la cohorte'"
+          [error]="displayNameError()"
+          [disabled]="locked()"
+          [(value)]="displayName"
+        />
+        <p class="hint">
+          Si lo dejás vacío se muestra el nombre del curso base{{
+            courseBaseName() ? ' (' + courseBaseName() + ')' : ''
+          }}.
+        </p>
+
+        <generic-textarea
+          label="Descripción"
+          placeholder="Por ejemplo: días y horarios de cursada o aula."
+          [maxLength]="descriptionMaxLength"
+          [showCount]="true"
+          [rows]="4"
+          [disabled]="locked()"
+          [(value)]="description"
+        />
+
+        <div class="color-row">
+          <generic-select
+            label="Color"
+            [options]="colorOptions()"
+            [disabled]="locked()"
+            [value]="selectsReady() ? color() : ''"
+            (valueChange)="color.set($event)"
+          />
+          @if (color()) {
+            <span class="swatch" [style.background]="color()" aria-hidden="true"></span>
+          }
+        </div>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>Cursada</legend>
+
+        <generic-select
+          label="Modalidad"
+          [options]="modalityOptions"
+          [disabled]="locked()"
+          [value]="selectsReady() ? modality() : ''"
+          (valueChange)="modality.set($event)"
+        />
+
+        <div class="two-columns">
+          <generic-input
+            label="Fecha de inicio"
+            type="date"
+            [disabled]="locked()"
+            [(value)]="startDate"
+          />
+          <generic-input
+            label="Fecha de fin"
+            type="date"
+            [error]="datesError()"
+            [disabled]="locked()"
+            [(value)]="endDate"
+          />
+        </div>
+
+        <div class="two-columns">
+          <generic-input
+            label="Horario desde"
+            type="time"
+            [disabled]="locked()"
+            [(value)]="startTime"
+          />
+          <generic-input
+            label="Horario hasta"
+            type="time"
+            [error]="timesError()"
+            [disabled]="locked()"
+            [(value)]="endTime"
+          />
+        </div>
+
+        <generic-input
+          label="Aula / Espacio o enlace de reunión"
+          placeholder="Ej. Aula 304 / https://meet.google.com/xyz"
+          [error]="classroomError()"
+          [disabled]="locked()"
+          [(value)]="classroom"
+        />
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>Inscripción</legend>
+
+        <div class="two-columns">
+          <generic-input
+            label="Inscripción desde"
+            type="date"
+            [disabled]="locked()"
+            [(value)]="enrollmentStartDate"
+          />
+          <generic-input
+            label="Fecha límite de inscripción"
+            type="date"
+            [error]="enrollmentDatesError()"
+            [disabled]="locked()"
+            [(value)]="enrollmentDeadline"
+          />
+        </div>
+        <p class="hint">
+          Fuera de este período no se aceptan inscripciones con el código de invitación. Si no lo
+          definís, los alumnos pueden inscribirse mientras la cohorte esté activa.
+        </p>
+
+        <generic-input
+          label="Cupo máximo de alumnos"
+          type="number"
+          placeholder="Sin límite"
+          [error]="maxStudentsError()"
+          [disabled]="locked()"
+          [(value)]="maxStudents"
+        />
+        <p class="hint">
+          Cuenta los alumnos inscriptos y las solicitudes pendientes. Dejalo vacío para no limitar
+          (hasta {{ maxStudentsLimit }}).
+        </p>
+      </fieldset>
+
+      <div class="actions">
+        <generic-button
+          type="button"
+          variant="ghost"
+          [disabled]="locked() || !hasChanges()"
+          (click)="discard()"
+        >
+          Descartar cambios
+        </generic-button>
+        <generic-button type="submit" variant="cyan" [disabled]="locked()">
+          {{ submitting() ? 'Guardando...' : 'Guardar cambios' }}
+        </generic-button>
+      </div>
+
+      <p class="status" aria-live="polite">{{ submitHint() }}</p>
+    </form>
+  `,
+  styles: `
+    .settings-form {
+      display: grid;
+      gap: 1.5rem;
+      max-width: 40rem;
+    }
+
+    .group {
+      display: grid;
+      gap: 1rem;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    legend {
+      margin-bottom: 0.25rem;
+      padding: 0 0 0.35rem;
+      width: 100%;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .hint,
+    .status {
+      margin: -0.5rem 0 0;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .status:empty {
+      display: none;
+    }
+
+    .color-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 0.75rem;
+    }
+
+    .swatch {
+      width: 2rem;
+      height: 2rem;
+      flex-shrink: 0;
+      border-radius: 50%;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .two-columns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.75rem;
+    }
+
+    @media (max-width: 36rem) {
+      .two-columns {
+        grid-template-columns: 1fr;
+      }
+
+      .actions {
+        flex-direction: column-reverse;
+      }
+    }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CohortSettingsFormComponent {
+  readonly settings = input.required<CohortSettings>();
+  readonly initialStartDate = input.required<string>();
+  readonly initialEndDate = input.required<string>();
+  readonly courseBaseName = input('');
+  readonly readOnly = input(false);
+  readonly submitting = input(false);
+
+  readonly saved = output<UpdateCohortConfigurationRequest>();
+
+  readonly descriptionMaxLength = DESCRIPTION_MAX_LENGTH;
+  readonly maxStudentsLimit = MAX_STUDENTS_LIMIT;
+  readonly modalityOptions: GenericSelectOption[] = COHORT_MODALITY_OPTIONS;
+
+  readonly displayName = linkedSignal(() => this.settings().displayName);
+  readonly description = linkedSignal(() => this.settings().description);
+  readonly color = linkedSignal(() => this.settings().color);
+  readonly modality = linkedSignal<string>(() => this.settings().modality);
+  readonly startDate = linkedSignal(() => this.initialStartDate());
+  readonly endDate = linkedSignal(() => this.initialEndDate());
+  readonly startTime = linkedSignal(() => this.settings().startTime);
+  readonly endTime = linkedSignal(() => this.settings().endTime);
+  readonly classroom = linkedSignal(() => this.settings().classroom);
+  readonly enrollmentStartDate = linkedSignal(() => this.settings().enrollmentStartDate);
+  readonly enrollmentDeadline = linkedSignal(() => this.settings().enrollmentDeadline);
+  readonly maxStudents = linkedSignal(() => this.settings().maxStudents?.toString() ?? '');
+
+  readonly submitHint = signal('');
+
+  /**
+   * GenericSelect binds the native value before rendering its options, so the
+   * first value would not be selected. The selects receive their value once
+   * the options exist.
+   */
+  readonly selectsReady = signal(false);
+
+  constructor() {
+    afterNextRender(() => this.selectsReady.set(true));
+  }
+
+  readonly locked = computed(() => this.readOnly() || this.submitting());
+
+  readonly colorOptions = computed<GenericSelectOption[]>(() => {
+    const current = this.settings().color;
+    const known = COHORT_COLOR_OPTIONS.some(option => option.value === current);
+    return known || !current
+      ? COHORT_COLOR_OPTIONS
+      : [...COHORT_COLOR_OPTIONS, { value: current, label: `Personalizado (${current})` }];
+  });
+
+  readonly displayNameError = computed(() =>
+    this.displayName().trim().length > DISPLAY_NAME_MAX_LENGTH
+      ? `Usá como máximo ${DISPLAY_NAME_MAX_LENGTH} caracteres.`
+      : '',
+  );
+
+  readonly datesError = computed(() => {
+    const start = this.startDate();
+    const end = this.endDate();
+    if (!start || !end) return 'Completá la fecha de inicio y la de fin.';
+    return end < start ? 'La fecha de fin no puede ser anterior a la de inicio.' : '';
+  });
+
+  readonly timesError = computed(() => {
+    const start = this.startTime();
+    const end = this.endTime();
+    return start && end && end <= start
+      ? 'El horario de fin tiene que ser posterior al de inicio.'
+      : '';
+  });
+
+  readonly classroomError = computed(() =>
+    this.classroom().trim().length > CLASSROOM_MAX_LENGTH
+      ? `Usá como máximo ${CLASSROOM_MAX_LENGTH} caracteres.`
+      : '',
+  );
+
+  readonly enrollmentDatesError = computed(() => {
+    const start = this.enrollmentStartDate();
+    const end = this.enrollmentDeadline();
+    if (start && end && end < start) {
+      return 'El cierre de la inscripción no puede ser anterior a su apertura.';
+    }
+    if (end && this.endDate() && end > this.endDate()) {
+      return 'La inscripción tiene que cerrar antes de que termine la cursada.';
+    }
+    return '';
+  });
+
+  /** Student limit typed by the user: null when empty, NaN when it is not a valid number. */
+  private readonly parsedMaxStudents = computed<number | null>(() => {
+    const value = this.maxStudents().trim();
+    if (!value) return null;
+    return /^\d+$/.test(value) ? Number(value) : Number.NaN;
+  });
+
+  readonly maxStudentsError = computed(() => {
+    const value = this.parsedMaxStudents();
+    if (value === null) return '';
+    return Number.isNaN(value) || value < 1 || value > MAX_STUDENTS_LIMIT
+      ? `Ingresá un número entero entre 1 y ${MAX_STUDENTS_LIMIT}.`
+      : '';
+  });
+
+  /** Settings as currently typed in the form. */
+  private readonly currentSettings = computed<CohortSettings>(() => ({
+    displayName: this.displayName().trim(),
+    description: this.description().trim(),
+    color: this.color(),
+    modality: this.modality() as CohortModality | '',
+    startTime: this.startTime(),
+    endTime: this.endTime(),
+    classroom: this.classroom().trim(),
+    enrollmentStartDate: this.enrollmentStartDate(),
+    enrollmentDeadline: this.enrollmentDeadline(),
+    maxStudents: this.parsedMaxStudents(),
+  }));
+
+  /** Fields that differ from the saved configuration, ready to send to the backend. */
+  readonly changes = computed<UpdateCohortConfigurationRequest>(() => {
+    const saved = this.settings();
+    const current = this.currentSettings();
+    const settings: Record<string, unknown> = {};
+    for (const key of Object.keys(current) as (keyof CohortSettings)[]) {
+      const value = current[key];
+      // An emptied value is sent as null so the backend removes the key.
+      if (value !== saved[key]) settings[key] = value === '' ? null : value;
+    }
+    const changes: UpdateCohortConfigurationRequest = {};
+    if (this.startDate() !== this.initialStartDate()) changes.startDate = this.startDate();
+    if (this.endDate() !== this.initialEndDate()) changes.endDate = this.endDate();
+    if (Object.keys(settings).length > 0) changes.settings = settings;
+    return changes;
+  });
+
+  readonly hasChanges = computed(() => Object.keys(this.changes()).length > 0);
+
+  submit(event: SubmitEvent): void {
+    event.preventDefault();
+    if (this.locked()) return;
+    if (
+      this.displayNameError() ||
+      this.datesError() ||
+      this.timesError() ||
+      this.classroomError() ||
+      this.enrollmentDatesError() ||
+      this.maxStudentsError()
+    ) {
+      this.submitHint.set('Revisá los campos marcados antes de guardar.');
+      return;
+    }
+    if (!this.hasChanges()) {
+      this.submitHint.set('No hay cambios para guardar.');
+      return;
+    }
+    this.submitHint.set('');
+    this.saved.emit(this.changes());
+  }
+
+  discard(): void {
+    const saved = this.settings();
+    this.displayName.set(saved.displayName);
+    this.description.set(saved.description);
+    this.color.set(saved.color);
+    this.modality.set(saved.modality);
+    this.startDate.set(this.initialStartDate());
+    this.endDate.set(this.initialEndDate());
+    this.startTime.set(saved.startTime);
+    this.endTime.set(saved.endTime);
+    this.classroom.set(saved.classroom);
+    this.enrollmentStartDate.set(saved.enrollmentStartDate);
+    this.enrollmentDeadline.set(saved.enrollmentDeadline);
+    this.maxStudents.set(saved.maxStudents?.toString() ?? '');
+    this.submitHint.set('');
+  }
+}

@@ -1,7 +1,6 @@
 import { DatePipe } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { catchError, finalize, of } from 'rxjs';
+import { finalize } from 'rxjs';
 
 import {
   GenericBadge,
@@ -12,6 +11,8 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { ApiError } from '../../../../core/models/problem-details.model';
+
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CoursesService } from '../../data-access/courses.service';
 import { EnrollmentResponse } from '../../data-access/enrollment.models';
@@ -20,16 +21,11 @@ import {
   EnrollmentDecisionModalComponent,
 } from '../../ui/enrollment-decision-modal/enrollment-decision-modal.component';
 
-function backendErrorMessage(error: HttpErrorResponse, fallback: string): string {
-  const body: unknown = error.error;
-  if (typeof body !== 'object' || body === null || !('message' in body)) return fallback;
-  return typeof body.message === 'string' ? body.message : fallback;
-}
-
-/** Name and email resolved for a student, when the Users directory has them. */
-interface StudentDirectoryEntry {
-  name: string;
-  email?: string;
+function backendErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof ApiError) {
+    return error.problem.detail ?? fallback;
+  }
+  return fallback;
 }
 
 /**
@@ -52,17 +48,17 @@ interface StudentDirectoryEntry {
     GenericSpinner,
   ],
   template: `
-    <section class="requests-container" aria-label="Solicitudes de matricula pendientes">
+    <section class="requests-container" aria-label="Solicitudes de matrícula pendientes">
       <header class="page-header">
         <h2>Solicitudes Pendientes</h2>
         <p class="subtitle">
-          Alumnos que se matricularon con el codigo de invitacion pero no figuran en el padron.
-          Requieren una decision manual.
+          Alumnos que se matricularon con el código de invitación pero no figuran en el padrón.
+          Requieren una decisión manual.
         </p>
       </header>
 
       @if (decisionSuccessMessage()) {
-        <generic-callout tone="green" title="Decision registrada">
+        <generic-callout tone="green" title="Decisión registrada">
           <p>{{ decisionSuccessMessage() }}</p>
         </generic-callout>
       }
@@ -73,7 +69,7 @@ interface StudentDirectoryEntry {
         </div>
       } @else if (loadError()) {
         <generic-callout tone="red" title="No se pudieron cargar las solicitudes">
-          <p>Revisa que el backend este activo e intenta de nuevo.</p>
+          <p>Revisa que el backend esté activo e intenta de nuevo.</p>
           <div class="retry-action">
             <generic-button variant="ghost" size="sm" (click)="reload()">Reintentar</generic-button>
           </div>
@@ -81,7 +77,7 @@ interface StudentDirectoryEntry {
       } @else if (requests().length === 0) {
         <generic-empty-state
           title="No hay solicitudes pendientes"
-          description="Todas las matriculas de esta cohorte fueron resueltas o llegaron validadas por padron."
+          description="Todas las matrículas de esta cohorte fueron resueltas o llegaron validadas por padrón."
         />
       } @else {
         <div class="requests-list">
@@ -92,26 +88,18 @@ interface StudentDirectoryEntry {
                   <div class="request-title-row">
                     <span class="student-id">
                       {{
-                        studentInfo(request)?.name ??
-                          (request.studentNumber
-                            ? 'Legajo ' + request.studentNumber
-                            : 'Sin legajo declarado')
+                        request.studentNumber
+                          ? 'Legajo ' + request.studentNumber
+                          : 'Sin legajo declarado'
                       }}
                     </span>
-                    @if (studentInfo(request) && request.studentNumber) {
-                      <span class="student-legajo">Legajo {{ request.studentNumber }}</span>
-                    }
                     <generic-badge tone="gold" appearance="outline" size="sm">
                       Pendiente
                     </generic-badge>
                   </div>
                   <span class="request-meta">
-                    Solicitado el {{ request.createdAt | date: 'short' }} ·
-                    @if (studentInfo(request); as info) {
-                      {{ info.email ?? 'sin email registrado' }}
-                    } @else {
-                      ID de alumno: {{ request.studentId }}
-                    }
+                    Solicitado el {{ request.createdAt | date: 'short' }} · ID de alumno:
+                    {{ request.studentId }}
                   </span>
                 </div>
 
@@ -250,33 +238,6 @@ export class PendingRequestsPageComponent {
   readonly decisionRequestError = signal('');
   readonly decisionSuccessMessage = signal('');
 
-  /**
-   * Lookup of student id -> name/email, resolved from the Users directory
-   * (same `GET /users` endpoint `getProfessors()` already uses through the
-   * real gateway). Best-effort: this microservice never persists names or
-   * emails itself, so a failed or empty lookup just falls back to the legajo
-   * already shown, it never blocks the pending-requests list.
-   */
-  private readonly studentDirectory = signal<Map<string, StudentDirectoryEntry>>(new Map());
-
-  constructor() {
-    this.service
-      .getProfessors()
-      .pipe(catchError(() => of([])))
-      .subscribe(users => {
-        const directory = new Map<string, StudentDirectoryEntry>();
-        for (const user of users) {
-          directory.set(user.id, { name: user.name, email: user.email });
-        }
-        this.studentDirectory.set(directory);
-      });
-  }
-
-  /** Resolves the display name/email for a request's student, when known. */
-  studentInfo(request: EnrollmentResponse): StudentDirectoryEntry | undefined {
-    return this.studentDirectory().get(request.studentId);
-  }
-
   reload(): void {
     this.resource.reload();
   }
@@ -310,16 +271,16 @@ export class PendingRequestsPageComponent {
       next: () => {
         this.decisionSuccessMessage.set(
           mode === 'approve'
-            ? 'La matricula fue aprobada por excepcion.'
-            : 'La matricula fue rechazada.',
+            ? 'La matrícula fue aprobada por excepción.'
+            : 'La matrícula fue rechazada.',
         );
         this.activeRequest.set(null);
         this.decisionMode.set(null);
         this.reload();
       },
-      error: (error: HttpErrorResponse) => {
+      error: (error: unknown) => {
         this.decisionRequestError.set(
-          backendErrorMessage(error, 'No se pudo registrar la decision. Intenta de nuevo.'),
+          backendErrorMessage(error, 'No se pudo registrar la decisión. Intenta de nuevo.'),
         );
       },
     });

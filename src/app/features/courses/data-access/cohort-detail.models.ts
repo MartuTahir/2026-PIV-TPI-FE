@@ -19,6 +19,9 @@ export interface CourseCohortDetail {
   settings?: Record<string, unknown>;
 }
 
+/**
+ * Valid roles returned by the backend membership endpoint.
+ */
 export type CohortMembershipRole = 'STUDENT' | 'GESTOR' | 'PROFESSOR' | 'PROFESSOR_READ_ONLY';
 
 /**

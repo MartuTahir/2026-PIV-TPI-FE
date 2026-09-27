@@ -1,0 +1,65 @@
+import { Injectable, inject, signal } from '@angular/core';
+import { Observable } from 'rxjs';
+
+import { HttpGenericService } from '../../../../core/http';
+
+import {
+  ComposeContentRequest,
+  ComposeQuestionRequest,
+  ComposedContent,
+  ContentPage,
+} from './content-catalog.models';
+
+/**
+ * API path of the "Mis cuestionarios" resource, shared by the listing and the
+ * composition endpoints.
+ */
+export const CONTENTS_PATH = '/theoretical-challenge/contents';
+
+/** Page size used while there is no pager control in "Mis cuestionarios". */
+const DEFAULT_PAGE_SIZE = 20;
+
+/**
+ * Builds the endpoint that lists the professor's own contents.
+ * @param page the page to fetch, from 0
+ * @param size how many contents per page
+ * @returns the paginated listing endpoint
+ */
+export const contentsEndpoint = (page: number, size: number): string =>
+  `${CONTENTS_PATH}?page=${page}&size=${size}`;
+
+/**
+ * Access to "Mis cuestionarios": the professor's own composed contents.
+ *
+ * The listing is a declarative `httpResource`, reactive to the page signal.
+ * Composing a content is an imperative mutation, so it stays an Observable.
+ */
+@Injectable({ providedIn: 'root' })
+export class ContentCatalogService {
+  private readonly httpService = inject(HttpGenericService);
+  private readonly pageIndex = signal(0);
+
+  /** The current page of the professor's own contents. */
+  readonly page = this.httpService.resource<ContentPage>(() =>
+    contentsEndpoint(this.pageIndex(), DEFAULT_PAGE_SIZE),
+  );
+
+  /** Refetches the current page, e.g. right after composing a new content. */
+  reload(): void {
+    this.page.reload();
+  }
+
+  /**
+   * Composes a new content from the professor's own bank (HU60 CA2/CA3).
+   * @param challengeId the engine challenge this content belongs to (HU64)
+   * @param items the questions, already in their final order and points
+   * @returns the created content
+   */
+  compose(
+    challengeId: string,
+    items: readonly ComposeQuestionRequest[],
+  ): Observable<ComposedContent> {
+    const request: ComposeContentRequest = { challengeId, items: [...items] };
+    return this.httpService.post<ComposedContent, ComposeContentRequest>(CONTENTS_PATH, request);
+  }
+}

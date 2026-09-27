@@ -1,6 +1,8 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { catchError, finalize, of, tap } from 'rxjs';
 
+import { ApiError } from '../../../core/models/problem-details.model';
+
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { CoursesService } from './courses.service';
 
@@ -91,7 +93,9 @@ export class CohortContextFacade {
         }),
         catchError((err: unknown) => {
           let message = 'No se pudo cargar la información de la cohorte.';
-          if (typeof err === 'object' && err !== null && 'message' in err) {
+          if (err instanceof ApiError) {
+            message = err.problem.detail ?? message;
+          } else if (typeof err === 'object' && err !== null && 'message' in err) {
             const candidate = err.message;
             if (typeof candidate === 'string') {
               message = candidate;
@@ -116,6 +120,23 @@ export class CohortContextFacade {
   setCohort(cohort: CourseCohortDetail | null): void {
     this.cohort.set(cohort);
     this.error.set(null);
+  }
+
+  /**
+   * Applies a saved configuration to the active cohort so the layout reflects it
+   * right away. Keeps the professor role, which the update response does not carry.
+   */
+  applyConfiguration(updated: CourseCohortDetail): void {
+    this.cohort.update(current =>
+      current?.id === updated.id
+        ? {
+            ...current,
+            startDate: updated.startDate,
+            endDate: updated.endDate,
+            settings: updated.settings,
+          }
+        : current,
+    );
   }
 
   /** Reloads the current cohort. */
@@ -151,23 +172,15 @@ export class CohortContextFacade {
       .regenerateInvitationCode(cohortId)
       .pipe(
         tap(updated => {
-          // CourseCohortResponse no trae professorRole/courseBaseName: se
-          // mergean los campos nuevos sobre el detalle ya cargado en vez de
-          // reemplazarlo entero, para no perder esos campos en el header.
+          // CourseCohortResponse carries no professorRole/courseBaseName: merge the
+          // new fields over the already loaded detail instead of replacing it
+          // outright, so the header does not lose those fields.
           this.cohort.update(current => (current ? { ...current, ...updated } : current));
         }),
         catchError((err: unknown) => {
-          let message = 'No se pudo regenerar el codigo de invitacion.';
-          if (
-            typeof err === 'object' &&
-            err !== null &&
-            'error' in err &&
-            typeof err.error === 'object' &&
-            err.error !== null &&
-            'message' in err.error &&
-            typeof err.error.message === 'string'
-          ) {
-            message = err.error.message;
+          let message = 'No se pudo regenerar el código de invitación.';
+          if (err instanceof ApiError) {
+            message = err.problem.detail ?? message;
           }
           this.regenerateCodeError.set(message);
           return of(null);

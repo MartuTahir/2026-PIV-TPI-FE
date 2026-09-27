@@ -90,14 +90,6 @@ export class HttpGenericService {
   }
 
   /**
-   * GET request for plain-text/CSV payloads (e.g. file downloads/exports).
-   * Uses `responseType: 'text'` so the body is never run through JSON parsing.
-   */
-  getText(endpoint: string, options?: RequestOptions): Observable<string> {
-    return this.http.get(this.resolveUrl(endpoint), { ...options, responseType: 'text' });
-  }
-
-  /**
    * Standard POST request for mutations / commands.
    */
   post<T, B = unknown>(endpoint: string, body: B, options?: RequestOptions): Observable<T> {
