@@ -3,6 +3,7 @@ import { Injectable, Signal, inject } from '@angular/core';
 
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
+
 import { MarketplaceItemType, MarketplaceOffer } from './marketplace.models';
 
 /** Legacy placeholder shape used by the auctions and inventory scaffolds. */
@@ -39,7 +40,7 @@ export class MarketplaceService {
       const currentItemType = itemType?.();
       const query = currentItemType ? `?itemType=${encodeURIComponent(currentItemType)}` : '';
       return {
-        url: `/api/market/courses/${encodeURIComponent(currentCourseId)}/catalog${query}`,
+        url: `/market/courses/${encodeURIComponent(currentCourseId)}/catalog${query}`,
         context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
       };
     });

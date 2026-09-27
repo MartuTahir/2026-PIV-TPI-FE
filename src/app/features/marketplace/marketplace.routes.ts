@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+
 import { CatalogPageComponent } from './pages/catalog-page/catalog-page.component';
 import { AuctionsPageComponent } from './pages/auctions-page/auctions-page.component';
 import { OfferDetailPageComponent } from './pages/offer-detail-page/offer-detail-page.component';

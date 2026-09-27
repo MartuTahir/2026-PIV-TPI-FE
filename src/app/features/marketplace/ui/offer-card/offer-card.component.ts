@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericBadge, GenericCard } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericCard } from '@2026-p4-fe/ui';
 
 import {
   MarketplaceOffer,
@@ -25,7 +25,7 @@ const ITEM_LABELS: Readonly<Record<MarketplaceOffer['itemType'], string>> = {
 @Component({
   selector: 'app-offer-card',
   standalone: true,
-  imports: [GenericBadge, GenericCard, PurchaseButtonComponent],
+  imports: [GenericBadge, GenericButton, GenericCard, PurchaseButtonComponent],
   template: `
     <generic-card tone="gold" padding="none">
       <article class="offer" [attr.aria-labelledby]="'offer-title-' + offer().id">
@@ -60,9 +60,14 @@ const ITEM_LABELS: Readonly<Record<MarketplaceOffer['itemType'], string>> = {
             </strong>
 
             <div class="actions">
-              <button type="button" class="detail-link" (click)="details.emit(offer())">
+              <generic-button
+                class="detail-action"
+                variant="ghost"
+                size="sm"
+                (click)="details.emit(offer())"
+              >
                 Ver detalle
-              </button>
+              </generic-button>
               <app-purchase-button
                 [disabled]="!isAvailable()"
                 (purchase)="purchase.emit(offer())"
@@ -165,22 +170,6 @@ const ITEM_LABELS: Readonly<Record<MarketplaceOffer['itemType'], string>> = {
     .price {
       color: #ffd75e;
       font-size: 1.2rem;
-    }
-
-    .detail-link {
-      padding: 0.4rem;
-      color: #c9d3ff;
-      background: none;
-      border: 0;
-      cursor: pointer;
-      font: inherit;
-      text-decoration: underline;
-      text-underline-offset: 0.2rem;
-    }
-
-    .detail-link:focus-visible {
-      outline: 2px solid #ffd65d;
-      outline-offset: 2px;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

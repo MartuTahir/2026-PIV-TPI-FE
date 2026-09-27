@@ -1,11 +1,12 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+
+import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
+
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { CourseOverview } from '../../data-access/roadmap/roadmap.models';
 import { BIOME_LABEL } from '../../ui/labels';
 import { RoleSwitchComponent } from '../../ui/role-switch/role-switch.component';
-
-import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
 
 /**
  * Student entry point: My Courses (phase 4a of the move to nodes), the courses of the
@@ -138,6 +139,7 @@ import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@20
       opacity: 0.8;
     }
   `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MyCoursesPageComponent {
   readonly store = inject(RoadmapStore);

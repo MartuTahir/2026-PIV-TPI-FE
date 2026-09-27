@@ -1,7 +1,8 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -9,6 +10,7 @@ import {
   ProblemDetails,
   problemTypeSlug,
 } from '../../../../core/models/problem-details.model';
+
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
 import { CatalogPageComponent, catalogErrorMessage } from './catalog-page.component';
@@ -170,13 +172,18 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     expect(element().textContent).toContain('Tu rol no tiene acceso a la vitrina de alumnos');
   });
 
-  it('should display generic error callout for non-enrollment errors', () => {
+  it('should display the error placeholder with retry for non-enrollment errors', () => {
     mockError.set(new HttpErrorResponse({ status: 500, statusText: 'Internal Server Error' }));
     fixture.detectChanges();
 
     expect(element().querySelector('app-course-enrollment-notice')).toBeNull();
-    expect(element().querySelector('generic-callout[tone="red"]')).not.toBeNull();
-    expect(element().textContent).toContain('No pudimos abrir la vitrina. Volvé a intentarlo.');
+    const placeholder = element().querySelector('generic-empty-state');
+    expect(placeholder?.textContent).toContain('No pudimos abrir la vitrina. Volvé a intentarlo.');
+
+    const retryBtn = (placeholder?.querySelector('generic-button button') ??
+      placeholder?.querySelector('generic-button')) as HTMLElement | null;
+    retryBtn?.click();
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
   });
 
   it('should render action enrollment notice when an explicit action rejects with 403', () => {

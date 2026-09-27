@@ -1,10 +1,12 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  Signal,
+  WritableSignal,
   computed,
-  effect,
   inject,
   input,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -12,6 +14,7 @@ import { RouterLink } from '@angular/router';
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../../core/models/problem-details.model';
+
 import { parseEnrollmentError } from '../../data-access/enrollment-notice.models';
 import {
   MARKETPLACE_ITEM_TYPES,
@@ -51,6 +54,11 @@ export function catalogErrorMessage(error: unknown): string {
     return 'Mercado no está disponible en este momento. Probá más tarde.';
   }
   return 'No pudimos abrir la vitrina. Volvé a intentarlo.';
+}
+
+/** UI state scoped to one course: it goes back to `initial` whenever the course changes. */
+function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): WritableSignal<T> {
+  return linkedSignal({ source: courseId, computation: () => initial });
 }
 
 @Component({
@@ -126,12 +134,11 @@ export function catalogErrorMessage(error: unknown): string {
               (retry)="catalog.reload()"
             />
           } @else {
-            <generic-callout tone="red" title="No pudimos abrir la vitrina">
-              <p>{{ errorMessage() }}</p>
-              <generic-button variant="ghost" size="sm" (click)="catalog.reload()">
+            <generic-empty-state title="No pudimos abrir la vitrina" [description]="errorMessage()">
+              <generic-button action variant="ghost" size="sm" (click)="catalog.reload()">
                 Reintentar
               </generic-button>
-            </generic-callout>
+            </generic-empty-state>
           }
         } @else if (offers().length === 0) {
           <generic-empty-state
@@ -288,27 +295,17 @@ export class CatalogPageComponent {
   readonly catalogEnrollmentNotice = computed(() => parseEnrollmentError(this.catalog.error()));
 
   /** Captured action error during interactions or purchase flows. */
-  readonly actionError = signal<unknown>(null);
+  readonly actionError = perCourseState<unknown>(this.courseId, null);
 
   /** Parsed enrollment notice when an explicit user action fails due to enrollment checks. */
   readonly actionEnrollmentNotice = computed(() => parseEnrollmentError(this.actionError()));
 
-  readonly selectedOffer = signal<MarketplaceOffer | null>(null);
-  readonly purchaseIntent = signal<MarketplaceOffer | null>(null);
-  readonly isDetailOpen = signal(false);
+  readonly selectedOffer = perCourseState<MarketplaceOffer | null>(this.courseId, null);
+  readonly purchaseIntent = perCourseState<MarketplaceOffer | null>(this.courseId, null);
+  readonly isDetailOpen = perCourseState(this.courseId, false);
   readonly filters = CATALOG_FILTERS.filter(
     filter => filter.value === undefined || MARKETPLACE_ITEM_TYPES.includes(filter.value),
   );
-
-  constructor() {
-    effect(() => {
-      this.courseId();
-      this.selectedOffer.set(null);
-      this.purchaseIntent.set(null);
-      this.actionError.set(null);
-      this.isDetailOpen.set(false);
-    });
-  }
 
   selectFilter(itemType: MarketplaceItemType | undefined): void {
     this.selectedItemType.set(itemType);

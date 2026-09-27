@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -6,6 +7,7 @@ import {
   ProblemDetails,
   problemTypeSlug,
 } from '../../../core/models/problem-details.model';
+
 import { ENROLLMENT_NOTICE_MESSAGES, parseEnrollmentError } from './enrollment-notice.models';
 
 describe('parseEnrollmentError', () => {

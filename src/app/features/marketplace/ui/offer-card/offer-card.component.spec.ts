@@ -45,7 +45,7 @@ describe('OfferCardComponent', () => {
     fixture.componentInstance.details.subscribe(value => (selectedOffer = value));
     fixture.detectChanges();
 
-    host.querySelector<HTMLButtonElement>('.detail-link')?.click();
+    host.querySelector<HTMLButtonElement>('.detail-action button')?.click();
 
     expect(selectedOffer).toEqual(offer);
   });

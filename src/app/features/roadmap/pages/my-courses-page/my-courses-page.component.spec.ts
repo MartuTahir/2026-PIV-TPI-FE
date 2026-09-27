@@ -1,12 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, RouterLink } from '@angular/router';
+
 import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MyCoursesPageComponent } from './my-courses-page.component';
+
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
+import { MyCoursesPageComponent } from './my-courses-page.component';
 
 describe('MyCoursesPageComponent (courses in nodes)', () => {
   beforeEach(() => {
