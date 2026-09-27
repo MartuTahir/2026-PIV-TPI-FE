@@ -1,18 +1,62 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { finalize } from 'rxjs';
 
-import { GenericBadge, GenericEmptyState, GenericIcon } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericIcon,
+} from '@2026-p4-fe/ui';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CoursesService } from '../../data-access/courses.service';
+import {
+  InviteProfessorRequest,
+  MOCK_PROFESSOR_CANDIDATES,
+  toCourseCohortProfessorsPaginatedResponse,
+} from '../../data-access/professor-assignment.models';
+import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
+
+/** Maps the wire error `{ status, code, message }` to a user-facing message. */
+function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
+  const body: unknown = error.error;
+  const message =
+    typeof body === 'object' && body !== null && 'code' in body && typeof body.code === 'string'
+      ? body.code
+      : '';
+  switch (message) {
+    case 'CONFLICT':
+      return 'El usuario ya está asignado como profesor de esta cohorte.';
+    case 'NOT_FOUND':
+      return 'La cohorte no existe o no está activa.';
+    case 'FORBIDDEN':
+      return 'No tenés permisos de gestor para realizar esta asignación.';
+    default:
+      return typeof body === 'object' && body !== null && 'message' in body
+        ? String(body.message)
+        : 'Revisá que el backend esté activo.';
+  }
+}
 
 /**
  * Default "General" page displayed when entering the course cohort layout.
  * Acts as the structural host container where Moodle-style course sections
  * and pedagogical activities are created and managed by their respective feature team.
+ * For gestor users it also exposes the professor assignment modal.
  */
 @Component({
   selector: 'app-cohort-general-page',
   standalone: true,
-  imports: [GenericBadge, GenericEmptyState, GenericIcon],
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericEmptyState,
+    GenericIcon,
+    ProfessorAssignmentModalComponent,
+  ],
   template: `
     <section class="general-page-container" aria-label="Sección General del Curso">
       <!-- Course Welcome & Context Banner -->
@@ -23,6 +67,16 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
             <generic-badge [tone]="canWrite() ? 'green' : 'neutral'" appearance="solid" size="sm">
               {{ roleLabel() }}
             </generic-badge>
+            @if (isGestor() && cohortId()) {
+              <generic-button
+                variant="cyan"
+                size="sm"
+                [disabled]="isSubmitting()"
+                (click)="openAssignModal()"
+              >
+                Asignar profesores
+              </generic-button>
+            }
           </div>
           <p class="banner-subtitle">
             Espacio principal de la cursada. Aquí se organiza la estructura de contenidos, unidades
@@ -30,6 +84,18 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
           </p>
         </div>
       </div>
+
+      @if (assignmentError()) {
+        <generic-callout tone="red" title="No se pudo asignar el profesor">
+          <p>{{ assignmentError() }}</p>
+        </generic-callout>
+      }
+
+      @if (assignedName()) {
+        <generic-callout tone="green" title="Profesor asignado">
+          <p>{{ assignedName() }} se asignó correctamente a la cohorte.</p>
+        </generic-callout>
+      }
 
       <!-- Moodle-style Sections & Activities Host Slot -->
       <div
@@ -53,6 +119,17 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
         </div>
       </div>
     </section>
+
+    @if (isAssignModalOpen()) {
+      <app-professor-assignment-modal
+        [candidates]="candidates()"
+        [assignedIds]="assignedIds()"
+        [submitting]="isSubmitting()"
+        [requestError]="assignmentError()"
+        (submitted)="assignProfessor($event)"
+        (cancelled)="closeAssignModal()"
+      />
+    }
   `,
   styles: `
     :host {
@@ -85,6 +162,10 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
       font-size: 1.35rem;
       color: var(--text-primary, #fff);
       font-weight: 700;
+    }
+
+    .banner-title-row h2 + * {
+      margin-left: auto;
     }
 
     .banner-subtitle {
@@ -138,10 +219,82 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 })
 export class CohortGeneralPageComponent {
   private readonly facade = inject(CohortContextFacade);
+  private readonly service = inject(CoursesService);
 
   readonly cohort = this.facade.cohort;
   readonly canWrite = this.facade.canWrite;
   readonly roleLabel = this.facade.roleLabel;
 
   readonly courseBaseName = computed(() => this.cohort()?.courseBaseName ?? 'Curso');
+
+  /** Whether the authenticated professor is a gestor and can assign professors. */
+  readonly isGestor = computed(() => {
+    const membershipRole = this.facade.membership()?.role;
+    if (membershipRole === 'GESTOR') {
+      return true;
+    }
+    return this.cohort()?.professorRole === 'GESTOR';
+  });
+
+  /** Identifier of the active cohort, derived from the shared cohort context. */
+  readonly cohortId = computed(() => this.cohort()?.id);
+
+  /**
+   * Reactive roster of professors already assigned to the cohort, fetched
+   * declaratively through httpResource (query) keyed by the active cohort id.
+   */
+  readonly rosterResource = this.service.listCourseCohortProfessors(() => this.cohortId());
+
+  /** Roster adapted to the repository standard PaginatedResponse contract. */
+  readonly roster = computed(() =>
+    toCourseCohortProfessorsPaginatedResponse(this.rosterResource.value()),
+  );
+
+  /** Users that are already professors of the cohort and must be blocked from re-assignment. */
+  readonly assignedIds = computed(() => this.roster().data.map(professor => professor.professorId));
+
+  /** Candidate users to assign as professors; mocked until the Identity contract exists. */
+  readonly candidates = signal(MOCK_PROFESSOR_CANDIDATES);
+  readonly isAssignModalOpen = signal(false);
+  readonly isSubmitting = signal(false);
+  readonly assignmentError = signal('');
+  readonly assignedName = signal('');
+
+  openAssignModal(): void {
+    if (!this.isGestor() || !this.cohortId()) {
+      return;
+    }
+    this.assignmentError.set('');
+    this.assignedName.set('');
+    this.isAssignModalOpen.set(true);
+  }
+
+  closeAssignModal(): void {
+    if (!this.isSubmitting()) {
+      this.isAssignModalOpen.set(false);
+    }
+  }
+
+  assignProfessor(payload: InviteProfessorRequest): void {
+    const cohortId = this.cohortId();
+    if (!this.isGestor() || !cohortId) {
+      return;
+    }
+    this.isSubmitting.set(true);
+    this.assignmentError.set('');
+    this.service
+      .inviteProfessor(cohortId, payload)
+      .pipe(finalize(() => this.isSubmitting.set(false)))
+      .subscribe({
+        next: () => {
+          const candidate = this.candidates().find(user => user.id === payload.professorId);
+          this.assignedName.set(candidate ? candidate.fullName : 'El usuario');
+          this.isAssignModalOpen.set(false);
+          this.rosterResource.reload();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.assignmentError.set(professorAssignmentErrorMessage(error));
+        },
+      });
+  }
 }
