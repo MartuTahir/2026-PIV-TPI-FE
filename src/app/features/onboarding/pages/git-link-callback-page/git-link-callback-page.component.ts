@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericTitle } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { GitLinkService } from '../../data-access/git-link.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -24,7 +24,7 @@ type Status = 'working' | 'error';
 @Component({
   selector: 'app-git-link-callback-page',
   standalone: true,
-  imports: [GenericButton],
+  imports: [GenericButton, GenericTitle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './git-link-callback-page.component.html',
   styleUrl: './git-link-callback-page.component.css',

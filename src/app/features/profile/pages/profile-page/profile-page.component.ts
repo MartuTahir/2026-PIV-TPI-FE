@@ -2,7 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
 
-import { GenericBadge, GenericButton, GenericCard, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCard,
+  GenericSpinner,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { MeResponse } from '../../../../core/models/auth.model';
@@ -34,7 +40,7 @@ const UNLINK_COPY: Record<string, string> = {
 @Component({
   selector: 'app-profile-page',
   standalone: true,
-  imports: [RouterLink, GenericSpinner, GenericBadge, GenericCard, GenericButton],
+  imports: [RouterLink, GenericSpinner, GenericBadge, GenericCard, GenericButton, GenericTitle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',
   styleUrl: './profile-page.component.css',

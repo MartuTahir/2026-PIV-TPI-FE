@@ -28,14 +28,14 @@
   box-shadow: 0 1px 2px rgb(0 0 0 / 10%);
 }
 
-.form,
-.field {
+.form {
   display: grid;
-  gap: 0.5rem;
+  gap: 1rem;
 }
 
-.form {
-  gap: 1rem;
+.field {
+  display: grid;
+  gap: 0.375rem;
 }
 
 .form-row {
@@ -50,56 +50,22 @@
   }
 }
 
-label {
-  font-weight: 600;
-  font-size: 0.875rem;
-}
-
-input {
-  width: 100%;
-  padding: 0.75rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--tpi-border, #ddd);
-  background: var(--tpi-surface, #fff);
-  color: var(--tpi-text, #1a1a2e);
-}
-
-input:focus-visible {
-  outline: 2px solid var(--tpi-primary, #0056b3);
-  outline-offset: 2px;
-}
-
-input[aria-invalid='true'] {
-  border-color: var(--tpi-danger, #b42318);
-}
-
-.field-error {
-  font-size: 0.875rem;
-  color: var(--tpi-danger, #b42318);
-}
-
 .hint {
   font-size: 0.75rem;
   color: var(--tpi-text-secondary, #666);
 }
 
-.checkbox-field {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
+.terms-link {
+  align-self: flex-start;
+  background: none;
+  border: none;
+  padding: 0;
+  margin-top: -0.5rem;
   font-size: 0.75rem;
-  font-weight: 400;
-  color: var(--tpi-text-secondary, #666);
-}
-
-.checkbox-field input {
-  width: auto;
-  margin-top: 0.15rem;
-}
-
-.checkbox-field a {
+  font-family: inherit;
   color: var(--tpi-primary, #0056b3);
   text-decoration: underline;
+  cursor: pointer;
 }
 
 .terms-box {

@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCheckbox, GenericInput } from '@2026-p4-fe/ui';
 import { AuthShell } from '../../ui/auth-shell/auth-shell';
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -21,7 +21,15 @@ const PASSWORD_VALIDATORS = [
 @Component({
   selector: 'app-register-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, AuthShell, GenericButton, PasswordStrength],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    AuthShell,
+    GenericButton,
+    GenericInput,
+    GenericCheckbox,
+    PasswordStrength,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './register-page.component.html',
   styleUrl: './register-page.component.css',

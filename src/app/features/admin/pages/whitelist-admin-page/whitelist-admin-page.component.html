@@ -1,30 +1,26 @@
 <div class="page">
-  <h1>Whitelist</h1>
+  <generic-title [level]="1">Whitelist</generic-title>
   <p class="lead">Gestioná los emails habilitados y resolvé los pedidos de habilitación.</p>
 
   <generic-card tone="cyan" padding="sm" class="direct-card">
-    <h2>Habilitar email directo</h2>
+    <generic-title [level]="2">Habilitar email directo</generic-title>
     <p class="lead">Agregá un email docente a la whitelist sin esperar su solicitud.</p>
-    <label class="sr-only" for="whitelistEmailDirecto">Email a habilitar</label>
     <div class="direct-form">
-      <input
-        id="whitelistEmailDirecto"
+      <generic-input
+        label="Email a habilitar"
         type="email"
-        class="direct-email"
-        aria-label="Email a habilitar"
         placeholder="email@frc.utn.edu.ar"
+        class="direct-email"
         [value]="directEmail()"
-        (input)="directEmail.set($any($event.target).value)"
+        (valueChange)="directEmail.set($event)"
       />
-      <select
+      <generic-select
+        label="Rol"
+        [options]="roleOptions"
         class="direct-role"
-        aria-label="Rol a habilitar"
         [value]="directRole()"
-        (change)="directRole.set($any($event.target).value)"
-      >
-        <option value="PROFESSOR">Profesor</option>
-        <option value="GESTOR">Gestor</option>
-      </select>
+        (valueChange)="directRole.set($any($event))"
+      />
       <generic-button
         variant="cyan"
         size="sm"
@@ -36,7 +32,7 @@
     </div>
   </generic-card>
 
-  <h2>Emails habilitados</h2>
+  <generic-title [level]="2">Emails habilitados</generic-title>
 
   @if (entries() === undefined) {
     <div class="loading"><generic-spinner size="sm" /></div>
@@ -98,7 +94,7 @@
       No pudimos cargar las solicitudes de whitelist. Revisá que el servicio esté activo.
     </generic-card>
   } @else {
-    <h2>Pendientes</h2>
+    <generic-title [level]="2">Pendientes</generic-title>
     <div class="request-list">
       @for (request of pending(); track request.id) {
         <generic-card tone="gold" padding="sm">
@@ -115,18 +111,13 @@
             <generic-badge tone="gold">Pendiente</generic-badge>
           </div>
 
-          <div class="reject-reason">
-            <label [for]="'rechazoMotivo-' + request.id">
-              Motivo del rechazo (obligatorio al rechazar)
-            </label>
-            <textarea
-              [id]="'rechazoMotivo-' + request.id"
-              rows="2"
-              [ngModel]="rejectionReasons()[request.id]"
-              (ngModelChange)="setRejectionReason(request.id, $event)"
-              placeholder="ej. el email no corresponde a la cátedra"
-            ></textarea>
-          </div>
+          <generic-textarea
+            label="Motivo del rechazo (obligatorio al rechazar)"
+            [rows]="2"
+            [value]="rejectionReasons()[request.id] ?? ''"
+            (valueChange)="setRejectionReason(request.id, $event)"
+            placeholder="ej. el email no corresponde a la cátedra"
+          />
 
           @if (processingId() === request.id) {
             <div class="request-actions"><generic-spinner size="sm" /></div>
@@ -149,7 +140,7 @@
     </div>
 
     @if (resolved().length) {
-      <h2 class="resolved-title">Resueltas</h2>
+      <generic-title [level]="2" class="resolved-title">Resueltas</generic-title>
       <div class="request-list request-list-tight">
         @for (request of resolved(); track request.id) {
           <generic-card [tone]="request.status === 'APPROVED' ? 'green' : 'red'" padding="sm">

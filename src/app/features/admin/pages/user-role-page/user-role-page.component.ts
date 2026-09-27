@@ -5,12 +5,12 @@ import { AdminUsersService } from '../../data-access/admin-users.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
-import { GenericButton, GenericCard } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCard, GenericTitle } from '@2026-p4-fe/ui';
 
 @Component({
   selector: 'app-user-role-page',
   standalone: true,
-  imports: [RouterLink, GenericCard, GenericButton],
+  imports: [RouterLink, GenericCard, GenericButton, GenericTitle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './user-role-page.component.html',
   styleUrl: './user-role-page.component.css',

@@ -2,7 +2,13 @@ import { Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
-import { GenericButton, GenericCard } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCard,
+  GenericInput,
+  GenericTextarea,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ProfileService } from '../../data-access/profile.service';
@@ -10,7 +16,14 @@ import { ProfileService } from '../../data-access/profile.service';
 @Component({
   selector: 'app-whitelist-request-page',
   standalone: true,
-  imports: [ReactiveFormsModule, GenericCard, GenericButton],
+  imports: [
+    ReactiveFormsModule,
+    GenericCard,
+    GenericButton,
+    GenericInput,
+    GenericTextarea,
+    GenericTitle,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './whitelist-request-page.component.html',
   styleUrl: './whitelist-request-page.component.css',

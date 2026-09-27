@@ -1,5 +1,5 @@
 <div class="onboarding-step">
-  <h1>¡Bienvenido!</h1>
+  <generic-title [level]="1">¡Bienvenido!</generic-title>
   <p class="subtitle">Un par de pasos antes de arrancar</p>
 
   @if (phase() === 'tour') {
@@ -16,7 +16,7 @@
 
     <div class="tour-card">
       <div class="tour-icon">{{ steps[stepIndex()].icon }}</div>
-      <h2>{{ steps[stepIndex()].title }}</h2>
+      <generic-title [level]="2">{{ steps[stepIndex()].title }}</generic-title>
       <p>{{ steps[stepIndex()].body }}</p>
     </div>
 
@@ -30,7 +30,7 @@
   } @else {
     <div class="tour-card">
       <div class="tour-icon">🐙</div>
-      <h2>Vinculá tu GitHub</h2>
+      <generic-title [level]="2">Vinculá tu GitHub</generic-title>
       @if (githubDisabled()) {
         <p>GitHub no está disponible ahora. Podés entrar igual.</p>
       } @else {

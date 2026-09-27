@@ -4,14 +4,21 @@ import { Router, RouterLink } from '@angular/router';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
-import { GenericButton, GenericCard } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCard, GenericInput, GenericTitle } from '@2026-p4-fe/ui';
 
 /** RF-ROL-03 - this form only creates ADMIN accounts. PROFESSOR and STUDENT
  *  come in through whitelist + self-registration, never from here. */
 @Component({
   selector: 'app-user-create-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, GenericButton, GenericCard],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    GenericButton,
+    GenericCard,
+    GenericInput,
+    GenericTitle,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './user-create-page.component.html',
   styleUrl: './user-create-page.component.css',

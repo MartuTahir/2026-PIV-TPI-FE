@@ -8,13 +8,13 @@
       }
     </div>
 
-    <h1 class="account-pending__title">
+    <generic-title [level]="1" class="account-pending__title">
       @if (isPendingEmail()) {
         Verificá tu email
       } @else {
         Cuenta en validación
       }
-    </h1>
+    </generic-title>
 
     <p class="account-pending__subtitle">
       @if (isPendingEmail()) {
@@ -54,18 +54,16 @@
     }
 
     @if (checkState() === 'now-active') {
-      <button
-        generic-button
+      <generic-button
         variant="magenta"
         size="lg"
         class="account-pending__action"
         (click)="reLogin()"
       >
         Iniciar sesión de nuevo
-      </button>
+      </generic-button>
     } @else {
-      <button
-        generic-button
+      <generic-button
         variant="cyan"
         size="lg"
         class="account-pending__action"
@@ -77,16 +75,10 @@
         } @else {
           Verificar estado
         }
-      </button>
-      <button
-        generic-button
-        variant="ghost"
-        size="md"
-        class="account-pending__action"
-        (click)="reLogin()"
-      >
+      </generic-button>
+      <generic-button variant="ghost" size="md" class="account-pending__action" (click)="reLogin()">
         Cerrar sesión
-      </button>
+      </generic-button>
     }
   </div>
 </div>

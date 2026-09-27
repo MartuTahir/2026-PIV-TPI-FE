@@ -4,12 +4,27 @@ import { RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
-import { GenericBadge, GenericButton, GenericCard, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCard,
+  GenericInput,
+  GenericSpinner,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 @Component({
   selector: 'app-users-list-page',
   standalone: true,
-  imports: [RouterLink, GenericSpinner, GenericBadge, GenericButton, GenericCard],
+  imports: [
+    RouterLink,
+    GenericSpinner,
+    GenericBadge,
+    GenericButton,
+    GenericCard,
+    GenericInput,
+    GenericTitle,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './users-list-page.component.html',
   styleUrl: './users-list-page.component.css',

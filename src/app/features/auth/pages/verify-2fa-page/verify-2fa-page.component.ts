@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericInput, GenericTitle } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -20,7 +20,7 @@ const CHALLENGE_TTL_SECONDS = 5 * 60;
 @Component({
   selector: 'app-verify-2fa-page',
   standalone: true,
-  imports: [GenericButton],
+  imports: [GenericButton, GenericInput, GenericTitle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './verify-2fa-page.component.html',
   styles: `
@@ -45,17 +45,8 @@ const CHALLENGE_TTL_SECONDS = 5 * 60;
       color: var(--tpi-text-secondary, #666);
     }
     .verification-code {
-      width: 100%;
+      display: block;
       margin: 1.5rem 0 1rem;
-      padding: 0.85rem;
-      text-align: center;
-      font: 700 1.5rem/1 monospace;
-      letter-spacing: 0.75rem;
-      border-radius: 0.5rem;
-    }
-    .verification-code:focus-visible {
-      outline: 2px solid var(--tpi-primary, #0056b3);
-      outline-offset: 2px;
     }
     .alert {
       margin: 1rem 0;
@@ -115,10 +106,8 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
     return `${minutes}:${seconds.toString().padStart(2, '0')}`;
   }
 
-  updateCode(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const sanitizedCode = input.value.replace(/\D/g, '').slice(0, 6);
-    input.value = sanitizedCode;
+  updateCode(value: string): void {
+    const sanitizedCode = value.replace(/\D/g, '').slice(0, 6);
     this.code.set(sanitizedCode);
     if (sanitizedCode.length === 6) {
       this.submit();

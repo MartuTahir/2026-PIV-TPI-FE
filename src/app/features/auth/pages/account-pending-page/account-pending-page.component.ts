@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericTitle } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 
@@ -14,7 +14,7 @@ type CheckState = 'idle' | 'checking' | 'still-pending' | 'now-active';
 @Component({
   selector: 'app-account-pending-page',
   standalone: true,
-  imports: [GenericButton],
+  imports: [GenericButton, GenericTitle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './account-pending-page.component.html',
   styles: [
@@ -39,9 +39,8 @@ type CheckState = 'idle' | 'checking' | 'still-pending' | 'now-active';
         margin-bottom: 1rem;
       }
       .account-pending__title {
+        display: block;
         margin: 0 0 0.5rem;
-        font-size: 1.5rem;
-        color: var(--tpi-text, inherit);
       }
       .account-pending__subtitle {
         margin: 0 0 1rem;

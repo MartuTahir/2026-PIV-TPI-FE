@@ -3,16 +3,11 @@
   margin: 0 auto;
 }
 
-h1 {
-  font-size: 1.125rem;
+.page > generic-title,
+.card generic-title,
+.card-header generic-title {
+  display: block;
   margin-bottom: 0.25rem;
-  color: var(--tpi-text, #1a1a2e);
-}
-
-h2 {
-  font-size: 1rem;
-  margin-bottom: 0.25rem;
-  color: var(--tpi-text, #1a1a2e);
 }
 
 .lead {
@@ -75,33 +70,8 @@ h2 {
   }
 }
 
-.field {
-  display: grid;
-  gap: 0.375rem;
-}
-
 .field-narrow {
   max-width: 10rem;
-}
-
-label {
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-
-input,
-select {
-  padding: 0.625rem 0.75rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--tpi-border, #ddd);
-  background: var(--tpi-surface, #fff);
-  color: var(--tpi-text, #1a1a2e);
-}
-
-input:focus-visible,
-select:focus-visible {
-  outline: 2px solid var(--tpi-primary, #0056b3);
-  outline-offset: 2px;
 }
 
 .table-scroll {

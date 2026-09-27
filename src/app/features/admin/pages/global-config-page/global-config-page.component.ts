@@ -1,6 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { GenericButton } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericInput,
+  GenericSelect,
+  GenericSelectOption,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 import { ToastService } from '../../../../core/services/toast.service';
 
 interface AiFunctionAssignment {
@@ -16,6 +21,10 @@ interface MarketplacePrice {
 }
 
 const AI_MODELS = ['GPT-4o-mini', 'Claude Haiku', 'Claude Sonnet', 'Llama 3 70B'] as const;
+const AI_MODEL_OPTIONS: GenericSelectOption[] = AI_MODELS.map(model => ({
+  value: model,
+  label: model,
+}));
 
 /**
  * Visual mockup of the ADMIN "Global configuration" panel (RF-CFG-01,
@@ -25,7 +34,7 @@ const AI_MODELS = ['GPT-4o-mini', 'Claude Haiku', 'Claude Sonnet', 'Llama 3 70B'
 @Component({
   selector: 'app-global-config-page',
   standalone: true,
-  imports: [FormsModule, GenericButton],
+  imports: [GenericButton, GenericInput, GenericSelect, GenericTitle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './global-config-page.component.html',
   styleUrl: './global-config-page.component.css',
@@ -33,7 +42,7 @@ const AI_MODELS = ['GPT-4o-mini', 'Claude Haiku', 'Claude Sonnet', 'Llama 3 70B'
 export class GlobalConfigPageComponent {
   private readonly toast = inject(ToastService);
 
-  protected readonly aiModels = AI_MODELS;
+  protected readonly aiModelOptions = AI_MODEL_OPTIONS;
 
   // PAR-01 — base XP per challenge cleared, by difficulty
   protected readonly xpBasic = signal(100);

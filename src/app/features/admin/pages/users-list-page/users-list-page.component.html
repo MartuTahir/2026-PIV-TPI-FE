@@ -1,7 +1,7 @@
 <div class="page">
   <div class="header">
     <div>
-      <h1>Usuarios</h1>
+      <generic-title [level]="1">Usuarios</generic-title>
       <p class="lead">Gestión de cuentas de la plataforma.</p>
     </div>
     @if (perms.can('createUsers')) {
@@ -11,11 +11,11 @@
     }
   </div>
 
-  <input
+  <generic-input
     class="search"
     placeholder="Buscar por nombre o email…"
     [value]="search()"
-    (input)="search.set($any($event.target).value)"
+    (valueChange)="search.set($event)"
   />
 
   @if (users() === undefined) {

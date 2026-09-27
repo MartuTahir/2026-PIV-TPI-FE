@@ -8,7 +8,9 @@
           {{ profile.firstNames.charAt(0) }}{{ profile.lastNames.charAt(0) }}
         </div>
         <div class="identity">
-          <h1>{{ profile.firstNames }} {{ profile.lastNames }}</h1>
+          <generic-title [level]="1">
+            {{ profile.firstNames }} {{ profile.lastNames }}
+          </generic-title>
           @if (profile.githubUsername) {
             <a
               [href]="'https://github.com/' + profile.githubUsername"

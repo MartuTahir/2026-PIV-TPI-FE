@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { catchError, of } from 'rxjs';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -10,17 +9,43 @@ import {
   WhitelistEntry,
   WhitelistRequest,
 } from '../../data-access/admin-users.model';
-import { GenericBadge, GenericButton, GenericCard, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCard,
+  GenericInput,
+  GenericSelect,
+  GenericSelectOption,
+  GenericSpinner,
+  GenericTextarea,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
+
+const ROLE_OPTIONS: GenericSelectOption[] = [
+  { value: 'PROFESSOR', label: 'Profesor' },
+  { value: 'GESTOR', label: 'Gestor' },
+];
 
 @Component({
   selector: 'app-whitelist-admin-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, GenericSpinner, GenericBadge, GenericButton, GenericCard],
+  imports: [
+    CommonModule,
+    GenericSpinner,
+    GenericBadge,
+    GenericButton,
+    GenericCard,
+    GenericInput,
+    GenericSelect,
+    GenericTextarea,
+    GenericTitle,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './whitelist-admin-page.component.html',
   styleUrl: './whitelist-admin-page.component.css',
 })
 export class WhitelistAdminPageComponent {
+  protected readonly roleOptions = ROLE_OPTIONS;
   private readonly adminService = inject(AdminUsersService);
   private readonly toast = inject(ToastService);
 

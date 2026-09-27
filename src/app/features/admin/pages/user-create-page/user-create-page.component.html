@@ -2,7 +2,7 @@
   <a routerLink="/admin/usuarios" class="back-link">&larr; Volver a usuarios</a>
 
   <generic-card tone="cyan" padding="md" class="card">
-    <h1>Nuevo administrador</h1>
+    <generic-title [level]="2">Nuevo administrador</generic-title>
     <p class="lead">
       Este alta es solo para cuentas ADMIN. Profesores, gestores y alumnos se dan de alta solos: a
       profesores y gestores agregalos a la
@@ -12,23 +12,53 @@
 
     <form [formGroup]="form" (ngSubmit)="submit()" class="form" novalidate>
       <div class="form-row">
-        <div class="field">
-          <label for="firstNames">Nombres</label>
-          <input id="firstNames" formControlName="firstNames" />
-        </div>
-        <div class="field">
-          <label for="lastNames">Apellidos</label>
-          <input id="lastNames" formControlName="lastNames" />
-        </div>
+        <generic-input
+          label="Nombres"
+          [value]="form.controls.firstNames.value"
+          (valueChange)="form.controls.firstNames.setValue($event)"
+          (focusout)="form.controls.firstNames.markAsTouched()"
+          [error]="
+            form.controls.firstNames.invalid && form.controls.firstNames.touched
+              ? 'Ingresá el nombre.'
+              : ''
+          "
+        />
+        <generic-input
+          label="Apellidos"
+          [value]="form.controls.lastNames.value"
+          (valueChange)="form.controls.lastNames.setValue($event)"
+          (focusout)="form.controls.lastNames.markAsTouched()"
+          [error]="
+            form.controls.lastNames.invalid && form.controls.lastNames.touched
+              ? 'Ingresá el apellido.'
+              : ''
+          "
+        />
       </div>
-      <div class="field">
-        <label for="email">Email</label>
-        <input id="email" type="email" formControlName="email" />
-      </div>
-      <div class="field">
-        <label for="password">Contraseña inicial</label>
-        <input id="password" type="password" formControlName="password" />
-      </div>
+      <generic-input
+        label="Email"
+        type="email"
+        [value]="form.controls.email.value"
+        (valueChange)="form.controls.email.setValue($event)"
+        (focusout)="form.controls.email.markAsTouched()"
+        [error]="
+          form.controls.email.invalid && form.controls.email.touched
+            ? 'Ingresá un email válido.'
+            : ''
+        "
+      />
+      <generic-input
+        label="Contraseña inicial"
+        type="password"
+        [value]="form.controls.password.value"
+        (valueChange)="form.controls.password.setValue($event)"
+        (focusout)="form.controls.password.markAsTouched()"
+        [error]="
+          form.controls.password.invalid && form.controls.password.touched
+            ? 'Ingresá una contraseña.'
+            : ''
+        "
+      />
 
       @if (errorMessage()) {
         <div class="alert alert-danger">{{ errorMessage() }}</div>

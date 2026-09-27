@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericTitle } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { GitLinkService } from '../../data-access/git-link.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -34,7 +34,7 @@ type Phase = 'tour' | 'link';
 @Component({
   selector: 'app-github-link-page',
   standalone: true,
-  imports: [GenericButton],
+  imports: [GenericButton, GenericTitle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './github-link-page.component.html',
   styleUrl: './github-link-page.component.css',

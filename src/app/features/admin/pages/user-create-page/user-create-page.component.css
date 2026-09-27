@@ -17,12 +17,6 @@
   margin-top: 1rem;
 }
 
-h1 {
-  font-size: 1.125rem;
-  margin-bottom: 0.25rem;
-  color: var(--tpi-text, #1a1a2e);
-}
-
 .lead {
   font-size: 0.875rem;
   margin-bottom: 1.5rem;
@@ -37,13 +31,8 @@ h1 {
   text-decoration: underline;
 }
 
-.form,
-.field {
-  display: grid;
-  gap: 0.5rem;
-}
-
 .form {
+  display: grid;
   gap: 1rem;
 }
 
@@ -57,25 +46,6 @@ h1 {
   .form-row {
     grid-template-columns: 1fr 1fr;
   }
-}
-
-label {
-  font-weight: 600;
-  font-size: 0.875rem;
-}
-
-input {
-  width: 100%;
-  padding: 0.75rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--tpi-border, #ddd);
-  background: var(--tpi-surface, #fff);
-  color: var(--tpi-text, #1a1a2e);
-}
-
-input:focus-visible {
-  outline: 2px solid var(--tpi-primary, #0056b3);
-  outline-offset: 2px;
 }
 
 .alert {

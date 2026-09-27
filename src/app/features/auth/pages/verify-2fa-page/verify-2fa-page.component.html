@@ -1,20 +1,15 @@
 <main class="auth-page">
   <section class="auth-card" aria-labelledby="verification-title">
-    <h1 id="verification-title">Revisá tu email</h1>
+    <generic-title id="verification-title" [level]="1">Revisá tu email</generic-title>
     <p class="subtitle">Te enviamos un código de seis dígitos a {{ email }}</p>
 
-    <label for="verification-code">Código de verificación</label>
-    <input
-      id="verification-code"
+    <generic-input
+      label="Código de verificación"
+      type="tel"
       class="verification-code"
-      type="text"
-      inputmode="numeric"
-      autocomplete="one-time-code"
-      maxlength="6"
-      pattern="[0-9]{6}"
       [value]="code()"
       [disabled]="loading() || secondsLeft() === 0"
-      (input)="updateCode($event)"
+      (valueChange)="updateCode($event)"
     />
 
     <p class="countdown">

@@ -1,14 +1,14 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericInput } from '@2026-p4-fe/ui';
 import { AuthShell } from '../../ui/auth-shell/auth-shell';
 import { AuthService } from '../../../../core/auth/auth.service';
 
 @Component({
   selector: 'app-resend-activation-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, AuthShell, GenericButton],
+  imports: [ReactiveFormsModule, RouterLink, AuthShell, GenericButton, GenericInput],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './resend-activation-page.component.html',
   styleUrl: './resend-activation-page.component.css',

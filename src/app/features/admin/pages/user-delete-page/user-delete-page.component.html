@@ -13,7 +13,7 @@
         </div>
       }
       @case ('code') {
-        <h1 class="title title-danger">Confirmá con tu código</h1>
+        <generic-title [level]="1" tone="red">Confirmá con tu código</generic-title>
         <p class="lead">
           Te enviamos un código de verificación por email. Ingresalo para eliminar definitivamente a
           <strong>{{ targetName }}</strong>
@@ -36,35 +36,27 @@
         </generic-button>
       }
       @default {
-        <h1 class="title title-danger">Eliminar usuario</h1>
+        <generic-title [level]="1" tone="red">Eliminar usuario</generic-title>
         <p class="lead">
           Esta acción es irreversible. Vas a tener que confirmar tu contraseña y un código de
           verificación.
         </p>
 
         <form [formGroup]="confirmForm" (ngSubmit)="requestCode()" class="form" novalidate>
-          <div class="field">
-            <label for="password">Tu contraseña</label>
-            <input
-              id="password"
-              type="password"
-              formControlName="password"
-              autocomplete="current-password"
-            />
-          </div>
-          <div class="field">
-            <label for="usernameConfirmation">
-              Escribí el email de la cuenta a eliminar
-              @if (targetEmail) {
-                <span class="target-email">({{ targetEmail }})</span>
-              }
-            </label>
-            <input
-              id="usernameConfirmation"
-              formControlName="usernameConfirmation"
-              autocomplete="off"
-            />
-          </div>
+          <generic-input
+            label="Tu contraseña"
+            type="password"
+            [value]="confirmForm.controls.password.value"
+            (valueChange)="confirmForm.controls.password.setValue($event)"
+          />
+          <generic-input
+            [label]="
+              'Escribí el email de la cuenta a eliminar' +
+              (targetEmail ? ' (' + targetEmail + ')' : '')
+            "
+            [value]="confirmForm.controls.usernameConfirmation.value"
+            (valueChange)="confirmForm.controls.usernameConfirmation.setValue($event)"
+          />
 
           @if (errorMessage()) {
             <div class="alert alert-danger">{{ errorMessage() }}</div>

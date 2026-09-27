@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericInput, GenericTitle } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -22,7 +22,7 @@ const REASON_MESSAGES: Record<string, string> = {
 @Component({
   selector: 'app-login-page',
   standalone: true,
-  imports: [GenericButton, ReactiveFormsModule, RouterLink],
+  imports: [GenericButton, GenericInput, GenericTitle, ReactiveFormsModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './login-page.component.html',
   styles: `
@@ -49,32 +49,12 @@ const REASON_MESSAGES: Record<string, string> = {
     .auth-footer {
       color: var(--tpi-text-secondary, #666);
     }
-    .auth-form,
-    .field {
-      display: grid;
-      gap: 0.5rem;
-    }
     .auth-form {
+      display: grid;
       gap: 1rem;
     }
-    label {
-      font-weight: 600;
-    }
-    input {
-      width: 100%;
-      padding: 0.75rem;
-      border-radius: 0.5rem;
-    }
-    input:focus-visible {
-      outline: 2px solid var(--tpi-primary, #0056b3);
-      outline-offset: 2px;
-    }
-    .field-error,
     .alert--danger {
       color: var(--tpi-danger, #b42318);
-    }
-    .field-error {
-      font-size: 0.875rem;
     }
     .alert {
       padding: 0.75rem 1rem;

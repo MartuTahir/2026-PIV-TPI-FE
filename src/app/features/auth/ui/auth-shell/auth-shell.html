@@ -1,9 +1,9 @@
 <main class="auth-page">
   <section class="auth-card" [style.max-width.px]="maxWidth()" [attr.aria-label]="title()">
     <header class="auth-header">
-      <h1>{{ title() }}</h1>
+      <generic-title [level]="1">{{ title() }}</generic-title>
       @if (subtitle()) {
-      <p>{{ subtitle() }}</p>
+      <generic-subtitle>{{ subtitle() }}</generic-subtitle>
       }
     </header>
     <ng-content />

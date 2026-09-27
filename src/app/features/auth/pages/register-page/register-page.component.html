@@ -29,109 +29,100 @@
   @if (tab() === 'student') {
     <form [formGroup]="studentForm" (ngSubmit)="submit()" class="form" novalidate>
       <div class="form-row">
-        <div class="field">
-          <label for="s-firstNames">Nombres</label>
-          <input
-            id="s-firstNames"
-            formControlName="firstNames"
-            [attr.aria-invalid]="
-              studentForm.controls.firstNames.invalid && studentForm.controls.firstNames.touched
-            "
-          />
-          @if (studentForm.controls.firstNames.invalid && studentForm.controls.firstNames.touched) {
-            <p class="field-error">Ingresá tu nombre.</p>
-          }
-        </div>
-        <div class="field">
-          <label for="s-lastNames">Apellidos</label>
-          <input
-            id="s-lastNames"
-            formControlName="lastNames"
-            [attr.aria-invalid]="
-              studentForm.controls.lastNames.invalid && studentForm.controls.lastNames.touched
-            "
-          />
-          @if (studentForm.controls.lastNames.invalid && studentForm.controls.lastNames.touched) {
-            <p class="field-error">Ingresá tu apellido.</p>
-          }
-        </div>
-      </div>
-      <div class="form-row">
-        <div class="field">
-          <label for="s-legajo">Legajo</label>
-          <input
-            id="s-legajo"
-            formControlName="legajo"
-            [attr.aria-invalid]="
-              studentForm.controls.legajo.invalid && studentForm.controls.legajo.touched
-            "
-          />
-          @if (studentForm.controls.legajo.invalid && studentForm.controls.legajo.touched) {
-            <p class="field-error">Ingresá tu legajo.</p>
-          }
-        </div>
-        <div class="field">
-          <label for="s-invitationCode">Código de invitación</label>
-          <input
-            id="s-invitationCode"
-            formControlName="invitationCode"
-            [attr.aria-invalid]="
-              studentForm.controls.invitationCode.invalid &&
-              studentForm.controls.invitationCode.touched
-            "
-          />
-          @if (
-            studentForm.controls.invitationCode.invalid &&
-            studentForm.controls.invitationCode.touched
-          ) {
-            <p class="field-error">Ingresá el código de invitación que te pasaron.</p>
-          }
-        </div>
-      </div>
-      <div class="field">
-        <label for="s-email">Email</label>
-        <input
-          id="s-email"
-          type="email"
-          formControlName="email"
-          autocomplete="email"
-          [attr.aria-invalid]="
-            studentForm.controls.email.invalid && studentForm.controls.email.touched
+        <generic-input
+          label="Nombres"
+          [value]="studentForm.controls.firstNames.value"
+          (valueChange)="studentForm.controls.firstNames.setValue($event)"
+          (focusout)="studentForm.controls.firstNames.markAsTouched()"
+          [error]="
+            studentForm.controls.firstNames.invalid && studentForm.controls.firstNames.touched
+              ? 'Ingresá tu nombre.'
+              : ''
           "
         />
-        @if (studentForm.controls.email.invalid && studentForm.controls.email.touched) {
-          <p class="field-error">Ingresá un email válido.</p>
-        }
+        <generic-input
+          label="Apellidos"
+          [value]="studentForm.controls.lastNames.value"
+          (valueChange)="studentForm.controls.lastNames.setValue($event)"
+          (focusout)="studentForm.controls.lastNames.markAsTouched()"
+          [error]="
+            studentForm.controls.lastNames.invalid && studentForm.controls.lastNames.touched
+              ? 'Ingresá tu apellido.'
+              : ''
+          "
+        />
       </div>
+      <div class="form-row">
+        <generic-input
+          label="Legajo"
+          [value]="studentForm.controls.legajo.value"
+          (valueChange)="studentForm.controls.legajo.setValue($event)"
+          (focusout)="studentForm.controls.legajo.markAsTouched()"
+          [error]="
+            studentForm.controls.legajo.invalid && studentForm.controls.legajo.touched
+              ? 'Ingresá tu legajo.'
+              : ''
+          "
+        />
+        <generic-input
+          label="Código de invitación"
+          [value]="studentForm.controls.invitationCode.value"
+          (valueChange)="studentForm.controls.invitationCode.setValue($event)"
+          (focusout)="studentForm.controls.invitationCode.markAsTouched()"
+          [error]="
+            studentForm.controls.invitationCode.invalid &&
+            studentForm.controls.invitationCode.touched
+              ? 'Ingresá el código de invitación que te pasaron.'
+              : ''
+          "
+        />
+      </div>
+      <generic-input
+        label="Email"
+        type="email"
+        [value]="studentForm.controls.email.value"
+        (valueChange)="studentForm.controls.email.setValue($event)"
+        (focusout)="studentForm.controls.email.markAsTouched()"
+        [error]="
+          studentForm.controls.email.invalid && studentForm.controls.email.touched
+            ? 'Ingresá un email válido.'
+            : ''
+        "
+      />
       <div class="field">
-        <label for="s-password">Contraseña</label>
-        <input
-          id="s-password"
+        <generic-input
+          label="Contraseña"
           type="password"
-          formControlName="password"
-          autocomplete="new-password"
-          [attr.aria-invalid]="
+          [value]="studentForm.controls.password.value"
+          (valueChange)="studentForm.controls.password.setValue($event)"
+          (focusout)="studentForm.controls.password.markAsTouched()"
+          [error]="
             studentForm.controls.password.invalid && studentForm.controls.password.touched
+              ? 'La contraseña no cumple los requisitos de abajo.'
+              : ''
           "
         />
         <app-password-strength [password]="studentForm.controls.password.value" />
         <p class="hint">Mínimo 12 caracteres, con mayúscula, minúscula y número.</p>
-        @if (studentForm.controls.password.invalid && studentForm.controls.password.touched) {
-          <p class="field-error">La contraseña no cumple los requisitos de arriba.</p>
-        }
       </div>
-      <label class="checkbox-field">
-        <input type="checkbox" formControlName="acceptTerms" />
-        <span>
-          Acepto los
-          <a href="javascript:void(0)" (click)="showTerms.set(!showTerms())">
-            Términos y Condiciones
-          </a>
-          @if (terms(); as t) {
-            (versión {{ t.version }})
-          }
-        </span>
-      </label>
+
+      <generic-checkbox
+        label="Acepto los Términos y Condiciones"
+        [checked]="studentForm.controls.acceptTerms.value"
+        (checkedChange)="studentForm.controls.acceptTerms.setValue($event)"
+        (focusout)="studentForm.controls.acceptTerms.markAsTouched()"
+        [error]="
+          studentForm.controls.acceptTerms.invalid && studentForm.controls.acceptTerms.touched
+            ? 'Tenés que aceptar los términos y condiciones.'
+            : ''
+        "
+      />
+      <button type="button" class="terms-link" (click)="showTerms.set(!showTerms())">
+        Ver términos
+        @if (terms(); as t) {
+          (versión {{ t.version }})
+        }
+      </button>
       @if (showTerms()) {
         <div class="terms-box">
           @if (terms(); as t) {
@@ -140,9 +131,6 @@
             No pudimos cargar los términos. Recargá la página.
           }
         </div>
-      }
-      @if (studentForm.controls.acceptTerms.invalid && studentForm.controls.acceptTerms.touched) {
-        <p class="field-error">Tenés que aceptar los términos y condiciones.</p>
       }
 
       @if (errorMessage()) {
@@ -156,82 +144,78 @@
   } @else if (tab() === 'professor') {
     <form [formGroup]="professorForm" (ngSubmit)="submit()" class="form" novalidate>
       <div class="form-row">
-        <div class="field">
-          <label for="p-firstNames">Nombres</label>
-          <input
-            id="p-firstNames"
-            formControlName="firstNames"
-            [attr.aria-invalid]="
-              professorForm.controls.firstNames.invalid && professorForm.controls.firstNames.touched
-            "
-          />
-          @if (
+        <generic-input
+          label="Nombres"
+          [value]="professorForm.controls.firstNames.value"
+          (valueChange)="professorForm.controls.firstNames.setValue($event)"
+          (focusout)="professorForm.controls.firstNames.markAsTouched()"
+          [error]="
             professorForm.controls.firstNames.invalid && professorForm.controls.firstNames.touched
-          ) {
-            <p class="field-error">Ingresá tu nombre.</p>
-          }
-        </div>
-        <div class="field">
-          <label for="p-lastNames">Apellidos</label>
-          <input
-            id="p-lastNames"
-            formControlName="lastNames"
-            [attr.aria-invalid]="
-              professorForm.controls.lastNames.invalid && professorForm.controls.lastNames.touched
-            "
-          />
-          @if (
+              ? 'Ingresá tu nombre.'
+              : ''
+          "
+        />
+        <generic-input
+          label="Apellidos"
+          [value]="professorForm.controls.lastNames.value"
+          (valueChange)="professorForm.controls.lastNames.setValue($event)"
+          (focusout)="professorForm.controls.lastNames.markAsTouched()"
+          [error]="
             professorForm.controls.lastNames.invalid && professorForm.controls.lastNames.touched
-          ) {
-            <p class="field-error">Ingresá tu apellido.</p>
-          }
-        </div>
+              ? 'Ingresá tu apellido.'
+              : ''
+          "
+        />
       </div>
       <div class="field">
-        <label for="p-email">Email institucional</label>
-        <input
-          id="p-email"
+        <generic-input
+          label="Email institucional"
           type="email"
-          formControlName="email"
-          autocomplete="email"
-          [attr.aria-invalid]="
+          [value]="professorForm.controls.email.value"
+          (valueChange)="professorForm.controls.email.setValue($event)"
+          (focusout)="professorForm.controls.email.markAsTouched()"
+          [error]="
             professorForm.controls.email.invalid && professorForm.controls.email.touched
+              ? 'Ingresá un email válido.'
+              : ''
           "
         />
         <p class="hint">Tiene que estar en la lista blanca de docentes.</p>
-        @if (professorForm.controls.email.invalid && professorForm.controls.email.touched) {
-          <p class="field-error">Ingresá un email válido.</p>
-        }
       </div>
       <div class="field">
-        <label for="p-password">Contraseña</label>
-        <input
-          id="p-password"
+        <generic-input
+          label="Contraseña"
           type="password"
-          formControlName="password"
-          autocomplete="new-password"
-          [attr.aria-invalid]="
+          [value]="professorForm.controls.password.value"
+          (valueChange)="professorForm.controls.password.setValue($event)"
+          (focusout)="professorForm.controls.password.markAsTouched()"
+          [error]="
             professorForm.controls.password.invalid && professorForm.controls.password.touched
+              ? 'La contraseña no cumple los requisitos de abajo.'
+              : ''
           "
         />
         <app-password-strength [password]="professorForm.controls.password.value" />
         <p class="hint">Mínimo 12 caracteres, con mayúscula, minúscula y número.</p>
-        @if (professorForm.controls.password.invalid && professorForm.controls.password.touched) {
-          <p class="field-error">La contraseña no cumple los requisitos de arriba.</p>
-        }
       </div>
-      <label class="checkbox-field">
-        <input type="checkbox" formControlName="acceptTerms" />
-        <span>
-          Acepto los
-          <a href="javascript:void(0)" (click)="showTerms.set(!showTerms())">
-            Términos y Condiciones
-          </a>
-          @if (terms(); as t) {
-            (versión {{ t.version }})
-          }
-        </span>
-      </label>
+
+      <generic-checkbox
+        label="Acepto los Términos y Condiciones"
+        [checked]="professorForm.controls.acceptTerms.value"
+        (checkedChange)="professorForm.controls.acceptTerms.setValue($event)"
+        (focusout)="professorForm.controls.acceptTerms.markAsTouched()"
+        [error]="
+          professorForm.controls.acceptTerms.invalid && professorForm.controls.acceptTerms.touched
+            ? 'Tenés que aceptar los términos y condiciones.'
+            : ''
+        "
+      />
+      <button type="button" class="terms-link" (click)="showTerms.set(!showTerms())">
+        Ver términos
+        @if (terms(); as t) {
+          (versión {{ t.version }})
+        }
+      </button>
       @if (showTerms()) {
         <div class="terms-box">
           @if (terms(); as t) {
@@ -240,11 +224,6 @@
             No pudimos cargar los términos. Recargá la página.
           }
         </div>
-      }
-      @if (
-        professorForm.controls.acceptTerms.invalid && professorForm.controls.acceptTerms.touched
-      ) {
-        <p class="field-error">Tenés que aceptar los términos y condiciones.</p>
       }
 
       @if (errorMessage()) {
@@ -258,78 +237,78 @@
   } @else {
     <form [formGroup]="gestorForm" (ngSubmit)="submit()" class="form" novalidate>
       <div class="form-row">
-        <div class="field">
-          <label for="g-firstNames">Nombres</label>
-          <input
-            id="g-firstNames"
-            formControlName="firstNames"
-            [attr.aria-invalid]="
-              gestorForm.controls.firstNames.invalid && gestorForm.controls.firstNames.touched
-            "
-          />
-          @if (gestorForm.controls.firstNames.invalid && gestorForm.controls.firstNames.touched) {
-            <p class="field-error">Ingresá tu nombre.</p>
-          }
-        </div>
-        <div class="field">
-          <label for="g-lastNames">Apellidos</label>
-          <input
-            id="g-lastNames"
-            formControlName="lastNames"
-            [attr.aria-invalid]="
-              gestorForm.controls.lastNames.invalid && gestorForm.controls.lastNames.touched
-            "
-          />
-          @if (gestorForm.controls.lastNames.invalid && gestorForm.controls.lastNames.touched) {
-            <p class="field-error">Ingresá tu apellido.</p>
-          }
-        </div>
+        <generic-input
+          label="Nombres"
+          [value]="gestorForm.controls.firstNames.value"
+          (valueChange)="gestorForm.controls.firstNames.setValue($event)"
+          (focusout)="gestorForm.controls.firstNames.markAsTouched()"
+          [error]="
+            gestorForm.controls.firstNames.invalid && gestorForm.controls.firstNames.touched
+              ? 'Ingresá tu nombre.'
+              : ''
+          "
+        />
+        <generic-input
+          label="Apellidos"
+          [value]="gestorForm.controls.lastNames.value"
+          (valueChange)="gestorForm.controls.lastNames.setValue($event)"
+          (focusout)="gestorForm.controls.lastNames.markAsTouched()"
+          [error]="
+            gestorForm.controls.lastNames.invalid && gestorForm.controls.lastNames.touched
+              ? 'Ingresá tu apellido.'
+              : ''
+          "
+        />
       </div>
       <div class="field">
-        <label for="g-email">Email institucional</label>
-        <input
-          id="g-email"
+        <generic-input
+          label="Email institucional"
           type="email"
-          formControlName="email"
-          autocomplete="email"
-          [attr.aria-invalid]="
+          [value]="gestorForm.controls.email.value"
+          (valueChange)="gestorForm.controls.email.setValue($event)"
+          (focusout)="gestorForm.controls.email.markAsTouched()"
+          [error]="
             gestorForm.controls.email.invalid && gestorForm.controls.email.touched
+              ? 'Ingresá un email válido.'
+              : ''
           "
         />
         <p class="hint">Tiene que estar en la lista blanca de gestores.</p>
-        @if (gestorForm.controls.email.invalid && gestorForm.controls.email.touched) {
-          <p class="field-error">Ingresá un email válido.</p>
-        }
       </div>
       <div class="field">
-        <label for="g-password">Contraseña</label>
-        <input
-          id="g-password"
+        <generic-input
+          label="Contraseña"
           type="password"
-          formControlName="password"
-          autocomplete="new-password"
-          [attr.aria-invalid]="
+          [value]="gestorForm.controls.password.value"
+          (valueChange)="gestorForm.controls.password.setValue($event)"
+          (focusout)="gestorForm.controls.password.markAsTouched()"
+          [error]="
             gestorForm.controls.password.invalid && gestorForm.controls.password.touched
+              ? 'La contraseña no cumple los requisitos de abajo.'
+              : ''
           "
         />
         <app-password-strength [password]="gestorForm.controls.password.value" />
         <p class="hint">Mínimo 12 caracteres, con mayúscula, minúscula y número.</p>
-        @if (gestorForm.controls.password.invalid && gestorForm.controls.password.touched) {
-          <p class="field-error">La contraseña no cumple los requisitos de arriba.</p>
-        }
       </div>
-      <label class="checkbox-field">
-        <input type="checkbox" formControlName="acceptTerms" />
-        <span>
-          Acepto los
-          <a href="javascript:void(0)" (click)="showTerms.set(!showTerms())">
-            Términos y Condiciones
-          </a>
-          @if (terms(); as t) {
-            (versión {{ t.version }})
-          }
-        </span>
-      </label>
+
+      <generic-checkbox
+        label="Acepto los Términos y Condiciones"
+        [checked]="gestorForm.controls.acceptTerms.value"
+        (checkedChange)="gestorForm.controls.acceptTerms.setValue($event)"
+        (focusout)="gestorForm.controls.acceptTerms.markAsTouched()"
+        [error]="
+          gestorForm.controls.acceptTerms.invalid && gestorForm.controls.acceptTerms.touched
+            ? 'Tenés que aceptar los términos y condiciones.'
+            : ''
+        "
+      />
+      <button type="button" class="terms-link" (click)="showTerms.set(!showTerms())">
+        Ver términos
+        @if (terms(); as t) {
+          (versión {{ t.version }})
+        }
+      </button>
       @if (showTerms()) {
         <div class="terms-box">
           @if (terms(); as t) {
@@ -338,9 +317,6 @@
             No pudimos cargar los términos. Recargá la página.
           }
         </div>
-      }
-      @if (gestorForm.controls.acceptTerms.invalid && gestorForm.controls.acceptTerms.touched) {
-        <p class="field-error">Tenés que aceptar los términos y condiciones.</p>
       }
 
       @if (errorMessage()) {

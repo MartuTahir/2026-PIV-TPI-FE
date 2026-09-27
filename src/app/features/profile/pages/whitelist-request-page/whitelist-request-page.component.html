@@ -1,25 +1,34 @@
 <div class="page">
   <generic-card tone="cyan" padding="md">
-    <h1>Solicitar whitelist</h1>
+    <generic-title [level]="2">Solicitar whitelist</generic-title>
     <p class="lead">Pedí que se habilite un email para que un profesor pueda registrarse.</p>
 
     <form [formGroup]="form" (ngSubmit)="submit()" class="form" novalidate>
-      <div class="field">
-        <label for="email">Email a habilitar</label>
-        <input id="email" type="email" formControlName="email" />
-      </div>
-      <div class="field">
-        <label for="reason">Motivo</label>
-        <textarea
-          id="reason"
-          rows="3"
-          formControlName="reason"
-          placeholder="ej. designación de cátedra"
-        ></textarea>
-        @if (form.controls.reason.invalid && form.controls.reason.touched) {
-          <p class="field-error">Contanos para qué se habilita este email.</p>
-        }
-      </div>
+      <generic-input
+        label="Email a habilitar"
+        type="email"
+        [value]="form.controls.email.value"
+        (valueChange)="form.controls.email.setValue($event)"
+        (focusout)="form.controls.email.markAsTouched()"
+        [error]="
+          form.controls.email.invalid && form.controls.email.touched
+            ? 'Ingresá un email válido.'
+            : ''
+        "
+      />
+      <generic-textarea
+        label="Motivo"
+        [rows]="3"
+        placeholder="ej. designación de cátedra"
+        [value]="form.controls.reason.value"
+        (valueChange)="form.controls.reason.setValue($event)"
+        (focusout)="form.controls.reason.markAsTouched()"
+        [error]="
+          form.controls.reason.invalid && form.controls.reason.touched
+            ? 'Contanos para qué se habilita este email.'
+            : ''
+        "
+      />
 
       @if (errorMessage()) {
         <div class="alert alert-danger">{{ errorMessage() }}</div>

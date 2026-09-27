@@ -6,7 +6,7 @@
       <div class="header">
         <div class="avatar">{{ me.firstNames.charAt(0) }}{{ me.lastNames.charAt(0) }}</div>
         <div class="identity">
-          <h1>{{ me.firstNames }} {{ me.lastNames }}</h1>
+          <generic-title [level]="1">{{ me.firstNames }} {{ me.lastNames }}</generic-title>
           <p class="email">{{ me.email }}</p>
         </div>
       </div>

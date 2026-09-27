@@ -36,12 +36,11 @@
   min-width: 0;
 }
 
-.identity h1 {
-  font-size: 1.125rem;
+.identity generic-title {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--tpi-text, #1a1a2e);
 }
 
 .github-link {
