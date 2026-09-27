@@ -123,6 +123,10 @@
   gap: 0.5rem;
 }
 
+.error-card {
+  text-align: center;
+}
+
 .password-notice {
   margin-top: 1.5rem;
   font-size: 0.875rem;
