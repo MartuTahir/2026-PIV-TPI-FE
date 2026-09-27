@@ -1,0 +1,35 @@
+<div class="page">
+  <a routerLink="/admin/users" class="back-link">&larr; Volver a usuarios</a>
+
+  <generic-card tone="magenta" padding="md" class="card">
+    <generic-title [level]="2">Cambiar rol</generic-title>
+    <p class="lead">Elegí el nuevo conjunto de roles para este usuario.</p>
+
+    <div class="roles">
+      @for (role of allRoles(); track role) {
+        <button
+          type="button"
+          class="role-chip"
+          [class.selected]="selectedRoles().includes(role)"
+          (click)="toggleRole(role)"
+        >
+          {{ role }}
+        </button>
+      }
+    </div>
+
+    @if (errorMessage()) {
+      <div class="alert alert-danger">{{ errorMessage() }}</div>
+    }
+
+    <generic-button
+      variant="magenta"
+      size="lg"
+      [disabled]="selectedRoles().length === 0 || loading()"
+      class="submit"
+      (click)="submit()"
+    >
+      {{ loading() ? 'Guardando…' : 'Guardar roles' }}
+    </generic-button>
+  </generic-card>
+</div>
