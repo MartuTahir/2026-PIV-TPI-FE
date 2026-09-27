@@ -21,7 +21,7 @@ describe('CourseDetailPageComponent', () => {
     status: 'ACTIVE',
     startDate: '2026-03-01',
     endDate: '2026-07-15',
-    professorRole: 'PROFESOR',
+    professorRole: 'PROFESSOR',
     invitationCode: 'FRONT-2026',
   };
 
@@ -54,7 +54,7 @@ describe('CourseDetailPageComponent', () => {
     error: (): null => null,
     reload: (): boolean => true,
     canMutate: (c: CourseCohortItem): boolean =>
-      c.professorRole === 'PROFESOR' || c.professorRole === 'GESTOR',
+      c.professorRole === 'PROFESSOR' || c.professorRole === 'GESTOR',
   };
 
   beforeEach(async () => {

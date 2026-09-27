@@ -121,7 +121,7 @@ describe('CoursesService', () => {
     expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/deactivate');
   });
 
-  it('queries available professors with fallback', () => {
+  it('queries available professors', () => {
     let professors: { id: string; name: string }[] | undefined;
     service.getProfessors().subscribe(list => (professors = list));
 

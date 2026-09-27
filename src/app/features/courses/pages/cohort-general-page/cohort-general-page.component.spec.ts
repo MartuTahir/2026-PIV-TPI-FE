@@ -16,7 +16,7 @@ describe('CohortGeneralPageComponent', () => {
     startDate: '2026-03-01',
     endDate: '2026-07-15',
     invitationCode: 'PROG4-2026',
-    professorRole: 'PROFESOR',
+    professorRole: 'PROFESSOR',
   };
 
   beforeEach(async () => {

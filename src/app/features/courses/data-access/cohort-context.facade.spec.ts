@@ -29,7 +29,7 @@ describe('CohortContextFacade', () => {
     startDate: '2026-03-01',
     endDate: '2026-07-15',
     invitationCode: 'INV-100',
-    professorRole: 'PROFESOR',
+    professorRole: 'PROFESSOR',
   };
 
   beforeEach(() => {

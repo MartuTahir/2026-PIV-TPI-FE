@@ -15,7 +15,7 @@ describe('CohortCardComponent', () => {
     status: 'ACTIVE',
     startDate: '2026-03-01',
     endDate: '2026-07-15',
-    professorRole: 'PROFESOR',
+    professorRole: 'PROFESSOR',
     invitationCode: 'FRONT-2026',
   };
 
@@ -25,7 +25,7 @@ describe('CohortCardComponent', () => {
     status: 'DRAFT',
     startDate: '2026-08-01',
     endDate: '2026-12-10',
-    professorRole: 'PROFESOR_LECTURA',
+    professorRole: 'PROFESSOR_READ_ONLY',
   };
 
   const mockCohortArchived: CourseCohortItem = {
@@ -34,7 +34,7 @@ describe('CohortCardComponent', () => {
     status: 'ARCHIVED',
     startDate: '2025-03-01',
     endDate: '2025-07-15',
-    professorRole: 'PROFESOR',
+    professorRole: 'PROFESSOR',
     invitationCode: 'BD-2025',
   };
 
@@ -130,7 +130,7 @@ describe('CohortCardComponent', () => {
     it('shows "Editar" button for draft cohort when user can mutate', () => {
       const mockDraftWritable: CourseCohortItem = {
         ...mockCohortDraft,
-        professorRole: 'PROFESOR',
+        professorRole: 'PROFESSOR',
       };
       fixture.componentRef.setInput('cohort', mockDraftWritable);
       fixture.detectChanges();
@@ -204,7 +204,7 @@ describe('CohortCardComponent', () => {
     it('emits deleteCohort output when clicking "Dar de baja" button for DRAFT', () => {
       const mockDraftWritable: CourseCohortItem = {
         ...mockCohortDraft,
-        professorRole: 'PROFESOR',
+        professorRole: 'PROFESSOR',
       };
       fixture.componentRef.setInput('cohort', mockDraftWritable);
       fixture.detectChanges();
