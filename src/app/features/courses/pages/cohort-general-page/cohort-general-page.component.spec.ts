@@ -5,11 +5,17 @@ import { vi } from 'vitest';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
+import {
+  CourseSectionPageResponse,
+  EMPTY_SECTION_RESTRICTIONS,
+  SectionRestrictionConfiguration,
+} from '../../data-access/course-section.models';
 import { CoursesService } from '../../data-access/courses.service';
 import {
   CourseCohortProfessorPageResponse,
   InviteProfessorRequest,
 } from '../../data-access/professor-assignment.models';
+import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { CohortGeneralPageComponent } from './cohort-general-page.component';
 
 class CoursesServiceStub {
@@ -29,10 +35,51 @@ class CoursesServiceStub {
   >(() => of({}));
 }
 
+class SectionRestrictionsServiceStub {
+  sectionsResource = {
+    value: () =>
+      ({
+        content: [
+          {
+            id: '11111111-1111-4111-8111-111111111111',
+            courseCohortId: 'cohort-200',
+            title: 'Unidad 1',
+            description: 'Fundamentos',
+            orderIndex: 0,
+            isVisible: true,
+            isActive: true,
+            activeActivityCount: 2,
+          },
+        ],
+        page: 0,
+        size: 50,
+        totalElements: 1,
+        totalPages: 1,
+      }) satisfies CourseSectionPageResponse,
+    isLoading: () => false,
+    error: () => undefined,
+    reload: vi.fn<() => void>(),
+  } as unknown as HttpResourceRef<CourseSectionPageResponse | undefined>;
+
+  restrictionsResource = {
+    value: () => EMPTY_SECTION_RESTRICTIONS,
+    isLoading: () => false,
+    error: () => undefined,
+    reload: vi.fn<() => void>(),
+  } as unknown as HttpResourceRef<SectionRestrictionConfiguration | undefined>;
+
+  listSections = vi.fn(() => this.sectionsResource);
+  restrictions = vi.fn(() => this.restrictionsResource);
+  replaceRestrictions = vi.fn((_sectionId: string, value: SectionRestrictionConfiguration) =>
+    of(value),
+  );
+}
+
 describe('CohortGeneralPageComponent', () => {
   let fixture: ComponentFixture<CohortGeneralPageComponent>;
   let facade: CohortContextFacade;
   let service: CoursesServiceStub;
+  let restrictionService: SectionRestrictionsServiceStub;
 
   const mockCohort: CourseCohortDetail = {
     id: 'cohort-200',
@@ -47,9 +94,14 @@ describe('CohortGeneralPageComponent', () => {
 
   beforeEach(async () => {
     service = new CoursesServiceStub();
+    restrictionService = new SectionRestrictionsServiceStub();
     await TestBed.configureTestingModule({
       imports: [CohortGeneralPageComponent],
-      providers: [CohortContextFacade, { provide: CoursesService, useValue: service }],
+      providers: [
+        CohortContextFacade,
+        { provide: CoursesService, useValue: service },
+        { provide: SectionRestrictionsService, useValue: restrictionService },
+      ],
     }).compileComponents();
 
     facade = TestBed.inject(CohortContextFacade);
@@ -62,15 +114,15 @@ describe('CohortGeneralPageComponent', () => {
   it('renders course name and general header', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Programación IV');
-    expect(compiled.textContent).toContain('Contenidos y Actividades');
+    expect(compiled.textContent).toContain('Contenido del curso');
   });
 
-  it('renders Moodle-style sections host container and empty state slot', () => {
+  it('renders the temporary section workspace with backend section data', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const hostEl = compiled.querySelector('.moodle-sections-host');
+    const hostEl = compiled.querySelector('.sections-workspace');
     expect(hostEl).toBeTruthy();
-    expect(compiled.querySelector('generic-empty-state')).toBeTruthy();
-    expect(compiled.textContent).toContain('Estructura del Curso (Secciones y Actividades)');
+    expect(compiled.querySelector('.section-card')).toBeTruthy();
+    expect(compiled.textContent).toContain('Unidad 1');
   });
 
   it('hides the professor assignment action for non-gestor professors', () => {
@@ -152,5 +204,23 @@ describe('CohortGeneralPageComponent', () => {
     expect(component.isAssignModalOpen()).toBe(true);
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('generic-callout')).toBeTruthy();
+  });
+
+  it('opens and persists restrictions for a real backend section', () => {
+    const component = fixture.componentInstance;
+    const section = component.sections()[0];
+    const configuration: SectionRestrictionConfiguration = {
+      operator: 'ALL',
+      onUnmet: 'LOCKED',
+      conditions: [{ type: 'DATE', from: '2026-10-01T09:00:00-03:00' }],
+    };
+
+    component.openRestrictionEditor(section);
+    fixture.detectChanges();
+    component.saveRestrictions(configuration);
+
+    expect(restrictionService.replaceRestrictions).toHaveBeenCalledWith(section.id, configuration);
+    expect(component.selectedRestrictionSection()).toBeNull();
+    expect(component.sectionSuccess()).toContain('se guardaron en el backend');
   });
 });
