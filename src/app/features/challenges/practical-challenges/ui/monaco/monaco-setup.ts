@@ -1,4 +1,5 @@
-import * as monaco from 'monaco-editor';
+import * as monaco from 'monaco-editor/editor/editor.api';
+import 'monaco-editor/languages/definitions/java/register';
 
 /**
  * Registers the web workers used by Monaco with the module worker pattern
