@@ -11,6 +11,7 @@ import {
   CourseSummary,
   NewActivity,
   NewSection,
+  NodeDetail,
   NodeRules,
   PrerequisiteMode,
   Progress,
@@ -21,6 +22,7 @@ import {
 import { RoadmapDataPort } from '../roadmap/roadmap-data.port';
 import {
   BackendContentRead,
+  BackendNodeDetail,
   BackendNodeResponse,
   BackendRoadmapResponse,
   BackendRulesResponse,
@@ -28,6 +30,7 @@ import {
   BackendStudentProgress,
 } from './backend-roadmap.dto';
 import {
+  backendNodeDetailToNodeDetail,
   backendNodeToActivity,
   backendProgressToProgress,
   backendRoadmapToRoadmap,
@@ -500,6 +503,25 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       () =>
         new RoadmapApiError('registerProgress', 501, 'progress.not-owned-by-roadmap', studentId),
     );
+  }
+
+  /**
+   * HU-05: detail of a content node, visible only if its unit is unlocked for the student.
+   * The backend takes the student from the Gateway principal (`hasRole('STUDENT')` only).
+   * A locked node comes back as `{ id, status: 'LOCKED' }`; a node of another course answers
+   * 403 `node.out-of-course` and a non-content node 409 `node.not-content`.
+   */
+  override getNodeDetail(courseCohortId: string, nodeId: string): Observable<NodeDetail> {
+    return this.http
+      .get<ApiResponse<BackendNodeDetail>>(
+        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/nodes/${nodeId}`,
+      )
+      .pipe(
+        map((response: ApiResponse<BackendNodeDetail>) =>
+          backendNodeDetailToNodeDetail(response.data),
+        ),
+        this.fail('getNodeDetail'),
+      );
   }
 
   /**

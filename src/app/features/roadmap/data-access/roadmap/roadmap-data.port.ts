@@ -6,6 +6,7 @@ import {
   CourseSummary,
   NewActivity,
   NewSection,
+  NodeDetail,
   NodeRules,
   PrerequisiteMode,
   Progress,
@@ -111,6 +112,12 @@ export abstract class RoadmapDataPort {
     nodeId?: string,
     lives?: number,
   ): Observable<Progress>;
+  /**
+   * Detail of a content node for the student (HU-05) — mirrors GET /courses/{courseId}/nodes/{nodeId}.
+   * The student comes from the session, never from a parameter. A locked unit answers
+   * `status: 'locked'` with no title nor material; a node of another course fails with 403.
+   */
+  abstract getNodeDetail(courseCohortId: string, nodeId: string): Observable<NodeDetail>;
   abstract markContentRead(
     studentId: string,
     courseCohortId: string,
