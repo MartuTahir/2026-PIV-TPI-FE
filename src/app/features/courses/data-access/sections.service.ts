@@ -106,4 +106,15 @@ export class SectionsService {
       { headers: { 'Content-Type': 'application/json' } },
     );
   }
+
+  /**
+   * Logically removes (baja) a section. Activities, progress and history are
+   * preserved server-side; the section stops being shown to students and is
+   * excluded from the listing.
+   *
+   * @param courseSectionId Identifier of the section to remove.
+   */
+  deleteSection(courseSectionId: string): Observable<void> {
+    return this.httpService.delete<void>(`/course/course-sections/${courseSectionId}`);
+  }
 }

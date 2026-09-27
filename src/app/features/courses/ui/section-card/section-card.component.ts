@@ -8,6 +8,12 @@ import {
   visibilityConfig,
 } from '../../data-access/section.models';
 
+interface VisibilityAction {
+  label: string;
+  icon: 'lock' | 'check';
+  ariaLabel: string;
+}
+
 /**
  * Presentational card representing a single cohort section in the list.
  * Accessible via Tab navigation and screen readers; the visibility state is
@@ -66,23 +72,55 @@ import {
       </div>
 
       <footer class="card-footer">
-        <generic-button
-          variant="ghost"
-          size="sm"
-          [attr.aria-label]="'Ver detalle de la sección ' + section().title"
-          (click)="onViewSection()"
-        >
-          Ver detalle
-        </generic-button>
-        @if (canWrite()) {
+        <div class="actions">
           <generic-button
-            variant="cyan"
+            variant="ghost"
             size="sm"
-            [attr.aria-label]="'Editar la sección ' + section().title"
-            (click)="onEditSection()"
+            [attr.aria-label]="'Ver detalle de la sección ' + section().title"
+            (click)="onViewSection()"
           >
-            Editar
+            Ver detalle
           </generic-button>
+          @if (canWrite()) {
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="busy()"
+              [attr.aria-label]="visibilityAction().ariaLabel"
+              (click)="onToggleVisibility()"
+            >
+              <span class="btn-content">
+                <generic-icon [name]="visibilityAction().icon" [size]="14" />
+                {{ visibilityAction().label }}
+              </span>
+            </generic-button>
+            <generic-button
+              variant="cyan"
+              size="sm"
+              [disabled]="busy()"
+              [attr.aria-label]="'Editar la sección ' + section().title"
+              (click)="onEditSection()"
+            >
+              Editar
+            </generic-button>
+          }
+        </div>
+
+        @if (canWrite()) {
+          <div class="danger-zone">
+            <generic-button
+              variant="magenta"
+              size="sm"
+              [disabled]="busy()"
+              [attr.aria-label]="'Dar de baja la sección ' + section().title"
+              (click)="onDeleteSection()"
+            >
+              <span class="btn-content">
+                <generic-icon name="close" [size]="14" />
+                Dar de baja
+              </span>
+            </generic-button>
+          </div>
         }
       </footer>
     </article>
@@ -189,24 +227,65 @@ import {
 
     .card-footer {
       display: flex;
-      justify-content: flex-end;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
       padding-top: 0.75rem;
       border-top: 1px solid var(--border-subtle);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .danger-zone {
+      display: flex;
+      padding-left: 0.5rem;
+      border-left: 1px solid var(--border-subtle);
+    }
+
+    .btn-content {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SectionCardComponent {
   readonly section = input.required<SectionResponse>();
-  /** Whether write actions (e.g. edit) are available for the current role. */
+  /** Whether write actions (edit, show/hide, baja) are available for the current role. */
   readonly canWrite = input<boolean>(false);
+  /** Disables the write actions while a mutation for this section is in flight. */
+  readonly busy = input<boolean>(false);
 
   readonly viewSection = output<SectionResponse>();
   readonly editSection = output<SectionResponse>();
+  readonly toggleVisibility = output<SectionResponse>();
+  readonly deleteSection = output<SectionResponse>();
 
   readonly visibility = computed<VisibilityConfig>(() =>
     visibilityConfig(this.section().isVisible),
   );
+
+  /** Descriptor for the show/hide action, based on the current visibility. */
+  readonly visibilityAction = computed<VisibilityAction>(() => {
+    const title = this.section().title;
+    return this.section().isVisible
+      ? {
+          label: 'Ocultar',
+          icon: 'lock',
+          ariaLabel: `Ocultar la sección ${title} a los estudiantes`,
+        }
+      : {
+          label: 'Mostrar',
+          icon: 'check',
+          ariaLabel: `Mostrar la sección ${title} a los estudiantes`,
+        };
+  });
 
   readonly activityCountLabel = computed<string>(
     () => `${this.section().activeActivityCount} actividades activas`,
@@ -218,5 +297,13 @@ export class SectionCardComponent {
 
   onEditSection(): void {
     this.editSection.emit(this.section());
+  }
+
+  onToggleVisibility(): void {
+    this.toggleVisibility.emit(this.section());
+  }
+
+  onDeleteSection(): void {
+    this.deleteSection.emit(this.section());
   }
 }

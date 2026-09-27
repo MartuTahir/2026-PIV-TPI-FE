@@ -22,6 +22,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { SectionCardComponent } from '../../ui/section-card/section-card.component';
+import { SectionDeleteConfirmModalComponent } from '../../ui/section-delete-confirm-modal/section-delete-confirm-modal.component';
 import {
   SectionFormModalComponent,
   SectionFormMode,
@@ -49,6 +50,7 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
   imports: [
     SectionCardComponent,
     SectionFormModalComponent,
+    SectionDeleteConfirmModalComponent,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -67,6 +69,14 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
           <generic-button variant="cyan" (click)="openCreate()">Nueva sección</generic-button>
         }
       </header>
+
+      @if (actionError()) {
+        <generic-callout tone="red" title="No se pudo completar la acción">
+          <p>{{ actionError() }}</p>
+        </generic-callout>
+      }
+
+      <p class="sr-only" role="status" aria-live="polite">{{ statusMessage() }}</p>
 
       <main class="sections-body" aria-live="polite">
         @if (isLoading()) {
@@ -93,8 +103,11 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
               <app-section-card
                 [section]="section"
                 [canWrite]="canWrite()"
+                [busy]="mutatingId() === section.id"
                 (viewSection)="onViewSection($event)"
                 (editSection)="openEdit($event)"
+                (toggleVisibility)="onToggleVisibility($event)"
+                (deleteSection)="requestDelete($event)"
               />
             }
           </div>
@@ -140,10 +153,32 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
         (cancelled)="closeForm()"
       />
     }
+
+    @if (deleteTarget(); as target) {
+      <app-section-delete-confirm-modal
+        [section]="target"
+        [submitting]="isDeleting()"
+        [error]="deleteError()"
+        (confirmed)="confirmDelete()"
+        (cancelled)="cancelDelete()"
+      />
+    }
   `,
   styles: `
     :host {
       display: block;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
 
     .sections-page {
@@ -249,6 +284,14 @@ export class CohortSectionsPageComponent {
   readonly editingSection = signal<SectionResponse | null>(null);
   readonly isSubmitting = signal(false);
   readonly requestError = signal('');
+
+  /** Show/hide (visibility) and baja state. */
+  readonly mutatingId = signal<string | null>(null);
+  readonly actionError = signal('');
+  readonly statusMessage = signal('');
+  readonly deleteTarget = signal<SectionResponse | null>(null);
+  readonly isDeleting = signal(false);
+  readonly deleteError = signal('');
 
   private readonly resource = this.service.listCohortSections(
     () => this.cohortId(),
@@ -369,5 +412,75 @@ export class CohortSectionsPageComponent {
       isVisible: value.isVisible,
       ...(value.description ? { description: value.description } : {}),
     };
+  }
+
+  /** Toggles the visibility of a section (PUT) and refreshes the list in place. */
+  onToggleVisibility(section: SectionResponse): void {
+    if (this.mutatingId()) return;
+
+    const nextVisible = !section.isVisible;
+    this.mutatingId.set(section.id);
+    this.actionError.set('');
+
+    const payload: UpdateSectionRequest = {
+      title: section.title,
+      description: section.description,
+      isVisible: nextVisible,
+    };
+
+    this.service
+      .updateSection(section.id, payload)
+      .pipe(finalize(() => this.mutatingId.set(null)))
+      .subscribe({
+        next: () => {
+          this.statusMessage.set(
+            `Sección "${section.title}" ${nextVisible ? 'visible para estudiantes' : 'oculta'}.`,
+          );
+          this.resource.reload();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.actionError.set(
+            backendErrorMessage(error, 'No se pudo cambiar la visibilidad de la sección.'),
+          );
+        },
+      });
+  }
+
+  /** Opens the destructive baja confirmation for a section. */
+  requestDelete(section: SectionResponse): void {
+    this.deleteError.set('');
+    this.deleteTarget.set(section);
+  }
+
+  /** Closes the baja confirmation without changes; blocked while in flight. */
+  cancelDelete(): void {
+    if (!this.isDeleting()) {
+      this.deleteTarget.set(null);
+    }
+  }
+
+  /** Confirms the logical removal (baja) of the targeted section (DELETE). */
+  confirmDelete(): void {
+    const target = this.deleteTarget();
+    if (this.isDeleting() || !target) return;
+
+    this.isDeleting.set(true);
+    this.deleteError.set('');
+
+    this.service
+      .deleteSection(target.id)
+      .pipe(finalize(() => this.isDeleting.set(false)))
+      .subscribe({
+        next: () => {
+          this.statusMessage.set(`Sección "${target.title}" dada de baja.`);
+          this.deleteTarget.set(null);
+          this.resource.reload();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.deleteError.set(
+            backendErrorMessage(error, 'No se pudo dar de baja la sección. Intentá nuevamente.'),
+          );
+        },
+      });
   }
 }
