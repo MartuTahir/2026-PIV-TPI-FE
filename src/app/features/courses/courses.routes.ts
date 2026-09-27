@@ -18,6 +18,20 @@ export const COURSES_ROUTES: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
       { path: 'general', component: CohortGeneralPageComponent },
       {
+        path: 'sections',
+        loadComponent: () =>
+          import('./pages/cohort-sections-page/cohort-sections-page.component').then(
+            m => m.CohortSectionsPageComponent,
+          ),
+      },
+      {
+        path: 'sections/:sectionId',
+        loadComponent: () =>
+          import('./pages/cohort-section-detail-page/cohort-section-detail-page.component').then(
+            m => m.CohortSectionDetailPageComponent,
+          ),
+      },
+      {
         path: 'roster',
         loadComponent: () =>
           import('./pages/cohort-submodule-page/cohort-submodule-page.component').then(
