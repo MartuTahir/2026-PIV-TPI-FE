@@ -1,0 +1,60 @@
+<div class="table-container">
+  <table class="accounts-table">
+    <thead>
+      <tr>
+        <th>Usuario</th>
+        <th>Nombre Completo</th>
+        <th>Correo Electrónico</th>
+        <th>Rol</th>
+        <th>Estado</th>
+        <th>Asignado</th>
+        <th class="actions-header">Acciones</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (account of accounts(); track account.id) {
+        <tr [class.self-row]="isSelf(account)" [class.inactive-row]="!account.active">
+          <td class="username-cell">
+            <span class="username">{{ account.username }}</span>
+            @if (isSelf(account)) {
+              <generic-badge tone="cyan">Tú</generic-badge>
+            }
+          </td>
+          <td>{{ account.fullName }}</td>
+          <td class="email-cell">{{ account.email }}</td>
+          <td>
+            <generic-badge tone="magenta">{{ account.role }}</generic-badge>
+          </td>
+          <td>
+            @if (account.active) {
+              <generic-badge tone="green">Activo</generic-badge>
+            } @else {
+              <generic-badge tone="neutral">Inactivo</generic-badge>
+            }
+          </td>
+          <td class="date-cell">{{ account.assignedAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+          <td class="actions-cell">
+            @if (account.active) {
+              <div class="action-wrapper" [title]="getRevokeTooltip(account)">
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="!canRevoke(account)"
+                  (click)="onRevokeClick(account)"
+                >
+                  Revocar
+                </generic-button>
+              </div>
+            } @else {
+              <span class="inactive-label">—</span>
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="7" class="empty-cell">No se encontraron cuentas de administradores.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

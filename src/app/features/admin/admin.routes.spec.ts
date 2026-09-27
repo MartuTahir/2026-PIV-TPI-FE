@@ -9,11 +9,10 @@ const BACKOFFICE_SHELL_ROUTE: Route | undefined = ADMIN_ROUTES.find(
 );
 const BACKOFFICE_ROUTES: Route[] = BACKOFFICE_SHELL_ROUTE?.children ?? [];
 
-const REAL_ROUTE_PATHS = ['', 'parameters', 'llm/providers', 'llm/models', 'ingestion'];
+const REAL_ROUTE_PATHS = ['', 'parameters', 'users', 'llm/providers', 'llm/models', 'ingestion'];
 
 const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
   ['parameters/:key/history', 'Historial del parámetro'],
-  ['users', 'Administradores'],
   ['audit', 'Auditoría'],
   ['llm/golden-set/cases', 'Casos del golden set'],
   ['llm/golden-set/runs', 'Corridas del golden set'],

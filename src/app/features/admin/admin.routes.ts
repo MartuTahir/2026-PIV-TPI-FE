@@ -39,8 +39,14 @@ export const ADMIN_ROUTES: Routes = [
             m => m.ParametersPageComponent,
           ),
       },
-      // Placeholder; administrator accounts management will live in 03-admin-accounts
-      { path: 'users', loadComponent: loadPlaceholder, data: { sectionTitle: 'Administradores' } },
+      // 03-admin-accounts
+      {
+        path: 'users',
+        loadComponent: () =>
+          import('./slices/03-admin-accounts/pages/admin-accounts-page/admin-accounts-page.component').then(
+            m => m.AdminAccountsPageComponent,
+          ),
+      },
       // Placeholder; the audit trail view will live in 11-admin-audit
       { path: 'audit', loadComponent: loadPlaceholder, data: { sectionTitle: 'Auditoría' } },
       // 09-llm-providers

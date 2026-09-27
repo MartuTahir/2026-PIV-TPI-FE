@@ -1,0 +1,80 @@
+<generic-modal
+  [open]="open()"
+  title="Asignar rol de Administrador"
+  subtitle="Otorga permisos de gobernanza y configuración en la plataforma"
+  tone="magenta"
+  size="md"
+  [dismissable]="true"
+  (closed)="onClose()"
+>
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate class="modal-form">
+    @if (errorMessage()) {
+      <generic-callout tone="red" title="Error al asignar administrador">
+        <p>{{ errorMessage() }}</p>
+      </generic-callout>
+    }
+
+    <div class="form-group">
+      <label for="userId">ID de Usuario</label>
+      <input
+        id="userId"
+        type="text"
+        class="form-input"
+        formControlName="userId"
+        placeholder="Ej: admin-004 o UUID"
+      />
+      @if (form.get('userId')?.touched && form.get('userId')?.invalid) {
+        <span class="field-error">El ID de usuario es obligatorio (mínimo 3 caracteres).</span>
+      }
+    </div>
+
+    <div class="form-group">
+      <label for="username">Nombre de Usuario (Legajo)</label>
+      <input
+        id="username"
+        type="text"
+        class="form-input"
+        formControlName="username"
+        placeholder="Ej: 412084-Casamayor"
+      />
+      @if (form.get('username')?.touched && form.get('username')?.invalid) {
+        <span class="field-error">El nombre de usuario es obligatorio.</span>
+      }
+    </div>
+
+    <div class="form-group">
+      <label for="fullName">Nombre Completo</label>
+      <input
+        id="fullName"
+        type="text"
+        class="form-input"
+        formControlName="fullName"
+        placeholder="Ej: Lucas Casamayor"
+      />
+      @if (form.get('fullName')?.touched && form.get('fullName')?.invalid) {
+        <span class="field-error">El nombre completo es obligatorio.</span>
+      }
+    </div>
+
+    <div class="form-group">
+      <label for="email">Correo Institucional</label>
+      <input
+        id="email"
+        type="email"
+        class="form-input"
+        formControlName="email"
+        placeholder="Ej: usuario@tecnicatura.frc.utn.edu.ar"
+      />
+      @if (form.get('email')?.touched && form.get('email')?.invalid) {
+        <span class="field-error">Ingrese un correo electrónico válido.</span>
+      }
+    </div>
+
+    <div class="form-actions" footer>
+      <generic-button type="button" variant="ghost" (click)="onClose()">Cancelar</generic-button>
+      <generic-button type="submit" variant="magenta" [disabled]="form.invalid">
+        Asignar Administrador
+      </generic-button>
+    </div>
+  </form>
+</generic-modal>

@@ -1,0 +1,90 @@
+<section class="admin-accounts-page">
+  <header class="page-header">
+    <div class="header-text">
+      <h1 class="page-title">Gestión de Administradores</h1>
+      <p class="page-subtitle">
+        Administración de cuentas con rol de gobernanza y control de salvaguardas (HU03).
+      </p>
+    </div>
+    <div class="header-actions">
+      <generic-button variant="magenta" (click)="openGrantModal()">
+        + Asignar Administrador
+      </generic-button>
+    </div>
+  </header>
+
+  @if (service.activeCount() === 1) {
+    <div class="alert-section">
+      <generic-callout tone="gold" title="Salvaguarda Activa: Último Administrador">
+        <p>
+          Solo queda
+          <strong>1 administrador activo</strong>
+          en la plataforma. Las revocaciones de rol se encuentran deshabilitadas para prevenir que
+          el sistema quede sin administración.
+        </p>
+      </generic-callout>
+    </div>
+  }
+
+  @if (feedback(); as fb) {
+    <div class="alert-section">
+      <generic-callout
+        [tone]="fb.tone"
+        [title]="fb.tone === 'green' ? 'Operación Exitosa' : 'Aviso de Validación'"
+      >
+        <p>{{ fb.message }}</p>
+      </generic-callout>
+    </div>
+  }
+
+  <div class="summary-bar">
+    <span class="summary-item">
+      Administradores activos:
+      <strong>{{ service.activeCount() }}</strong>
+    </span>
+  </div>
+
+  <app-admin-accounts-table
+    [accounts]="service.accounts()"
+    [currentUserId]="service.currentUserId()"
+    [activeCount]="service.activeCount()"
+    (revoke)="onInitiateRevocation($event)"
+  />
+
+  <app-admin-account-modal
+    [open]="isGrantModalOpen()"
+    (closed)="closeGrantModal()"
+    (submitted)="onGrantSubmit($event)"
+  />
+
+  <generic-modal
+    [open]="isConfirmRevokeModalOpen()"
+    title="Confirmar Revocación de Administrador"
+    subtitle="Esta acción quitará los privilegios de administración al usuario"
+    tone="red"
+    size="sm"
+    [dismissable]="true"
+    (closed)="cancelRevocation()"
+  >
+    <div class="confirm-content">
+      <p>
+        ¿Estás seguro de que deseas revocar el rol de administrador a
+        <strong>{{ pendingRevocationAccount()?.fullName }}</strong>
+        ({{ pendingRevocationAccount()?.username }})?
+      </p>
+      <p class="remaining-warning">
+        Administradores activos que permanecerán en el sistema:
+        <strong>{{ service.activeCount() - 1 }}</strong>
+        .
+      </p>
+    </div>
+    <div class="modal-footer" footer>
+      <generic-button type="button" variant="ghost" (click)="cancelRevocation()">
+        Cancelar
+      </generic-button>
+      <generic-button type="button" variant="magenta" (click)="confirmRevocation()">
+        Confirmar Revocación
+      </generic-button>
+    </div>
+  </generic-modal>
+</section>
