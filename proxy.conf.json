@@ -158,18 +158,36 @@
   },
 
   "/api/v1/admin": {
-    "_tema": "Tema 12 - Backoffice (Panel de Administración y Proveedores LLM)",
+    "_tema": "Tema 12 - Backoffice (obsoleto: solo lo usa el scaffolding de ejemplo admin.service.ts; mantener hasta que ese código se reemplace por el contrato real)",
     "target": "http://localhost:8012",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug"
   },
-  "/api/v1/parameters": {
-    "_tema": "Tema 12 - Backoffice (Catálogo de Parámetros Globales PAR)",
+
+  "/api/administration": {
+    "_tema": "Tema 12 - Backoffice (rutas reales del microservicio, sin /v1: gobernanza y catálogo de parámetros globales PAR). Headers de identidad son un demo solo para levantar el back sin el Gateway de Tema 01 en local; el código real nunca los envía.",
     "target": "http://localhost:8012",
     "secure": false,
     "changeOrigin": true,
-    "logLevel": "debug"
+    "logLevel": "debug",
+    "headers": {
+      "X-Principal-Type": "user",
+      "X-User-Id": "b7a4c1d2-9e3f-4a6b-8c1e-5f2d9a3b7c4e",
+      "X-User-Roles": "ADMIN"
+    }
+  },
+  "/api/reports": {
+    "_tema": "Tema 12 - Backoffice (rutas reales del microservicio, sin /v1: panel docente/analíticas/reportes; el controller todavía no existe en el back, ruta reservada). Headers de identidad son un demo solo para levantar el back sin el Gateway de Tema 01 en local; el código real nunca los envía.",
+    "target": "http://localhost:8012",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug",
+    "headers": {
+      "X-Principal-Type": "user",
+      "X-User-Id": "b7a4c1d2-9e3f-4a6b-8c1e-5f2d9a3b7c4e",
+      "X-User-Roles": "ADMIN"
+    }
   },
 
   "/api": {
