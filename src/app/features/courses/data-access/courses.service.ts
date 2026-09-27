@@ -80,6 +80,14 @@ export class CoursesService {
     );
   }
 
+  /** Activates a draft Course Cohort after backend readiness validations succeed. */
+  activateCourseCohort(cohortId: string): Observable<CourseCohortResponse> {
+    return this.httpService.patch<CourseCohortResponse>(
+      `/course/course-cohorts/${cohortId}/activate`,
+      {},
+    );
+  }
+
   /** Logically deactivates a Course Cohort. */
   deactivateCourseCohort(cohortId: string): Observable<void> {
     return this.httpService.patch<void>(`/course/course-cohorts/${cohortId}/deactivate`, {});

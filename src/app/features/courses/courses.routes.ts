@@ -64,13 +64,9 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'settings',
         loadComponent: () =>
-          import('./pages/cohort-submodule-page/cohort-submodule-page.component').then(
-            m => m.CohortSubmodulePageComponent,
+          import('./pages/cohort-settings-page/cohort-settings-page.component').then(
+            m => m.CohortSettingsPageComponent,
           ),
-        data: {
-          title: 'Configuración',
-          description: 'Parámetros y configuración de la cohorte.',
-        },
       },
     ],
   },
