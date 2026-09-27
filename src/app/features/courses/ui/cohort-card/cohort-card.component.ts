@@ -4,8 +4,6 @@ import { GenericBadge, GenericButton, GenericIcon } from '@2026-p4-fe/ui';
 
 import { CohortStatus, CourseCohortItem } from '../../data-access/course-cohort.models';
 
-const MILLISECONDS_PER_DAY = 1000 * 60 * 60 * 24;
-
 interface StatusConfig {
   label: string;
   tone: 'green' | 'gold' | 'neutral';
@@ -51,6 +49,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       tabindex="0"
       role="article"
       [attr.aria-labelledby]="'cohort-title-' + cohort().id"
+      (keydown.enter)="onCardEnter($event)"
     >
       <div class="card-accent-bar" aria-hidden="true"></div>
 
@@ -78,10 +77,10 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 
       <div class="card-body">
         <div class="meta-chips-grid">
-          <div class="info-chip dates-chip" aria-label="Período de cursada">
-            <generic-icon name="clock" [size]="16" label="Fechas de cursada" />
+          <div class="info-chip dates-chip" aria-label="Período de inscripción">
+            <generic-icon name="clock" [size]="16" label="Período de inscripción" />
             <div class="chip-content">
-              <span class="chip-label">Período</span>
+              <span class="chip-label">Período de inscripción</span>
               <span class="chip-value dates-text">
                 {{ formattedStartDate() }} — {{ formattedEndDate() }}
               </span>
@@ -91,16 +90,12 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
             </div>
           </div>
 
-          <div class="info-chip role-chip" aria-label="Rol docente">
-            <generic-icon name="user" [size]="16" label="Rol docente" />
+          <div class="info-chip prof-chip" aria-label="Cuerpo docente">
+            <generic-icon name="user" [size]="16" label="Docentes" />
             <div class="chip-content">
-              <span class="chip-label">Permiso</span>
-              <span
-                class="role-badge"
-                [class.role-write]="isWriteRole()"
-                [class.role-readonly]="!isWriteRole()"
-              >
-                {{ roleLabel() }}
+              <span class="chip-label">Cuerpo Docente</span>
+              <span class="prof-text">
+                {{ professorsDisplay() }}
               </span>
             </div>
           </div>
@@ -142,6 +137,17 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
           </generic-button>
 
           @if (canMutate()) {
+            @if (cohort().status === 'DRAFT') {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                class="btn-delete"
+                [attr.aria-label]="'Dar de baja borrador de ' + cohort().courseBaseName"
+                (click)="onDeleteCohort()"
+              >
+                Dar de baja
+              </generic-button>
+            }
             <generic-button
               variant="ghost"
               size="sm"
@@ -187,19 +193,17 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       border-color: var(--border-highlight);
     }
 
-    .cohort-card:focus-visible {
-      outline: 2px solid var(--accent-primary);
-    }
-
     .card-accent-bar {
       position: absolute;
       inset: 0 0 auto 0;
       height: 4px;
       background: var(--border-subtle);
     }
+
     .status-active .card-accent-bar {
       background: var(--accent-success-fill);
     }
+
     .status-draft .card-accent-bar {
       background: var(--accent-gold-fill);
     }
@@ -216,7 +220,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 
     .card-header {
       align-items: flex-start;
-      padding: 0.25rem 0 0.75rem;
+      padding-bottom: 0.75rem;
       border-bottom: 1px solid var(--border-subtle);
     }
 
@@ -274,18 +278,14 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 
     .duration-hint {
       font-size: 0.75rem;
-      font-weight: 600;
       color: var(--accent-secondary);
-      margin-top: 0.15rem;
+      font-weight: 600;
     }
 
-    .role-badge {
-      font-size: 0.75rem;
+    .prof-text {
+      font-size: 0.8125rem;
       font-weight: 600;
-      color: var(--text-muted);
-    }
-    .role-write {
-      color: var(--accent-success);
+      color: var(--text-primary);
     }
 
     .invitation-container {
@@ -318,6 +318,7 @@ export class CohortCardComponent {
 
   readonly viewCohort = output<CourseCohortItem>();
   readonly manageCohort = output<CourseCohortItem>();
+  readonly deleteCohort = output<CourseCohortItem>();
 
   readonly copySuccess = signal(false);
 
@@ -326,22 +327,33 @@ export class CohortCardComponent {
   });
 
   readonly isWriteRole = computed<boolean>(() => {
-    const role = this.cohort().professorRole;
-    return role === 'GESTOR' || role === 'PROFESOR';
+    return this.cohort().professorRole === 'PROFESSOR' || this.cohort().professorRole === 'GESTOR';
   });
 
   readonly canMutate = this.isWriteRole;
 
-  readonly roleLabel = computed<string>(() => {
-    switch (this.cohort().professorRole) {
-      case 'GESTOR':
-        return 'Gestor';
-      case 'PROFESOR':
-        return 'Profesor con Escritura';
-      case 'PROFESOR_LECTURA':
-      default:
-        return 'Profesor Solo Lectura';
+  readonly durationLabel = computed<string>(() => {
+    const start = this.cohort().startDate;
+    const end = this.cohort().endDate;
+    if (!start || !end) return '';
+    const s = new Date(start);
+    const e = new Date(end);
+    const diffDays = Math.round((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24));
+    if (diffDays <= 0) return '';
+    const weeks = Math.round(diffDays / 7);
+    if (weeks >= 4) {
+      const months = Math.round(diffDays / 30);
+      return `${months} ${months === 1 ? 'mes' : 'meses'} (${weeks} semanas)`;
     }
+    return `${weeks} ${weeks === 1 ? 'semana' : 'semanas'} (${diffDays} días)`;
+  });
+
+  readonly professorsDisplay = computed<string>(() => {
+    const role = this.cohort().professorRole;
+    if (role === 'GESTOR') return 'Gestor Académico / Titular';
+    if (role === 'PROFESSOR') return 'Profesor Titular';
+    if (role === 'PROFESSOR_READ_ONLY') return 'Profesor (Solo Lectura)';
+    return 'Profesor Asignado';
   });
 
   readonly formattedStartDate = computed<string>(() => {
@@ -352,20 +364,11 @@ export class CohortCardComponent {
     return this.formatDate(this.cohort().endDate);
   });
 
-  /** Human-readable length of the cohort, e.g. "5 meses (19 semanas)"; empty for invalid ranges. */
-  readonly durationLabel = computed<string>(() => {
-    const { startDate, endDate } = this.cohort();
-    if (!startDate || !endDate) return '';
-    const days = Math.round(
-      (new Date(endDate).getTime() - new Date(startDate).getTime()) / MILLISECONDS_PER_DAY,
-    );
-    if (!Number.isFinite(days) || days <= 0) return '';
-    if (days < 7) return `${days} ${days === 1 ? 'día' : 'días'}`;
-    const weeks = Math.round(days / 7);
-    if (weeks < 4) return `${weeks} ${weeks === 1 ? 'semana' : 'semanas'} (${days} días)`;
-    const months = Math.round(days / 30);
-    return `${months} ${months === 1 ? 'mes' : 'meses'} (${weeks} semanas)`;
-  });
+  onCardEnter(event: Event): void {
+    if (event.target === event.currentTarget) {
+      this.onViewCohort();
+    }
+  }
 
   onViewCohort(): void {
     this.viewCohort.emit(this.cohort());
@@ -374,6 +377,12 @@ export class CohortCardComponent {
   onManageCohort(): void {
     if (this.canMutate()) {
       this.manageCohort.emit(this.cohort());
+    }
+  }
+
+  onDeleteCohort(): void {
+    if (this.canMutate()) {
+      this.deleteCohort.emit(this.cohort());
     }
   }
 

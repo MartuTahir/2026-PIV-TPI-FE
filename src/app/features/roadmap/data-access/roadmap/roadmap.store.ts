@@ -57,6 +57,19 @@ export class RoadmapStore {
       ),
     ),
   );
+  /**
+   * Nodes the backend reports as `completed` for the student: contents already read (HU-06) and
+   * challenges the Motor approved (HU-03). The archipelago and the island read this instead of
+   * only the browser's `VisitService`, so what they show is the student's real progress.
+   */
+  readonly completedNodeIds = computed(
+    () =>
+      new Set(
+        (this.progress()?.nodes ?? [])
+          .filter(node => node.status === 'completed')
+          .map(node => node.nodeId),
+      ),
+  );
   // Courses with the size of their roadmap (teacher home, student's "my courses").
   private readonly _courses = signal<CourseOverview[]>([]);
   readonly courses = this._courses.asReadonly();

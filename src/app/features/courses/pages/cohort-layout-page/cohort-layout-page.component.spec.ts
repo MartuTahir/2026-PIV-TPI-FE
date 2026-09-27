@@ -18,7 +18,7 @@ describe('CohortLayoutPageComponent', () => {
     startDate: '2026-03-01',
     endDate: '2026-07-15',
     invitationCode: 'BD-2026',
-    professorRole: 'PROFESOR',
+    professorRole: 'PROFESSOR',
   };
 
   beforeEach(async () => {
@@ -70,7 +70,7 @@ describe('CohortLayoutPageComponent', () => {
     facade.setCohort(mockCohort);
     facade.setMembership({
       courseCohortId: mockCohort.id,
-      role: 'PROFESOR_LECTURA',
+      role: 'PROFESSOR_READ_ONLY',
       canRead: true,
       canWrite: false,
     });
@@ -85,7 +85,7 @@ describe('CohortLayoutPageComponent', () => {
     facade.setCohort(mockCohort);
     facade.setMembership({
       courseCohortId: mockCohort.id,
-      role: 'PROFESOR',
+      role: 'PROFESSOR',
       canRead: true,
       canWrite: true,
     });

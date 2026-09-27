@@ -1,8 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { catchError, finalize, of, tap } from 'rxjs';
 
-import { CourseCohortDetail } from './cohort-detail.models';
-import { CohortMembership } from './cohort-membership.model';
+import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { CoursesService } from './courses.service';
 
 /**
@@ -17,7 +16,7 @@ export class CohortContextFacade {
   readonly cohort = signal<CourseCohortDetail | null>(null);
 
   /** Resolved membership permissions for the authenticated professor. */
-  readonly membership = signal<CohortMembership | null>(null);
+  readonly membership = signal<CohortMembershipResponse | null>(null);
 
   /** Loading indicator for cohort data retrieval. */
   readonly isLoading = signal<boolean>(false);
@@ -29,11 +28,20 @@ export class CohortContextFacade {
   readonly isLoaded = computed<boolean>(() => this.cohort() !== null);
 
   /**
-   * Whether the authenticated user holds write permission, taken only from the
-   * backend membership. Without a resolved membership it stays false rather than
-   * guessing from roles on the client; the backend enforces it regardless.
+   * Whether the authenticated professor holds write/mutation permissions.
+   * True for GESTOR or PROFESSOR with write rights; false for PROFESSOR_READ_ONLY.
    */
-  readonly canWrite = computed<boolean>(() => this.membership()?.canWrite === true);
+  readonly canWrite = computed<boolean>(() => {
+    const mem = this.membership();
+    if (mem) {
+      return mem.canWrite;
+    }
+    const cohortItem = this.cohort();
+    if (cohortItem?.professorRole) {
+      return cohortItem.professorRole === 'PROFESSOR' || cohortItem.professorRole === 'GESTOR';
+    }
+    return true;
+  });
 
   /** Whether the authenticated professor is restricted to read-only mode. */
   readonly isReadOnly = computed<boolean>(() => !this.canWrite());
@@ -44,16 +52,16 @@ export class CohortContextFacade {
     if (memRole === 'GESTOR') {
       return 'Gestor';
     }
-    if (memRole === 'PROFESOR_LECTURA' || (!this.canWrite() && memRole)) {
+    if (memRole === 'PROFESSOR_READ_ONLY' || (!this.canWrite() && memRole)) {
       return 'Profesor Solo Lectura';
     }
-    if (memRole === 'PROFESOR') {
+    if (memRole === 'PROFESSOR') {
       return 'Profesor';
     }
 
     const legacyRole = this.cohort()?.professorRole;
     if (legacyRole === 'GESTOR') return 'Gestor';
-    if (legacyRole === 'PROFESOR_LECTURA') return 'Profesor Solo Lectura';
+    if (legacyRole === 'PROFESSOR_READ_ONLY') return 'Profesor Solo Lectura';
     return 'Profesor';
   });
 
@@ -94,7 +102,7 @@ export class CohortContextFacade {
   }
 
   /** Sets the resolved membership response in the context. */
-  setMembership(membership: CohortMembership): void {
+  setMembership(membership: CohortMembershipResponse): void {
     this.membership.set(membership);
   }
 

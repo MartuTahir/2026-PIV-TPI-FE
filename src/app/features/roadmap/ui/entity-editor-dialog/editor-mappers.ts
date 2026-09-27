@@ -32,13 +32,17 @@ function trimmedOrUndefined(value: string | undefined): string | undefined {
   return trimmed;
 }
 
-/** New node from the dialog: mandatory and one retry by default (tech-debt D10). */
+/**
+ * New node from the dialog: one retry by default (tech-debt D10). Mandatory reading (HU-11,
+ * T-11.4) is only configurable for content nodes — the dialog's checkbox; other types stay
+ * mandatory, unrelated to this HU.
+ */
 export function newNodeFromEditor(r: EditorResult): NewActivity {
   const nodeType = r.nodeType ?? 'theory';
   return {
     name: r.title.trim(),
     type: nodeType,
-    isMandatory: true,
+    isMandatory: nodeType === 'theory' ? (r.isMandatory ?? true) : true,
     allowedRetries: 1,
     description: r.description,
     resourceUrl: nodeType === 'theory' ? r.url : undefined,
@@ -46,13 +50,14 @@ export function newNodeFromEditor(r: EditorResult): NewActivity {
   };
 }
 
-/** Edited node: the dialog only changes name, type, description and link; the rest is kept. */
+/** Edited node: the dialog only changes name, type, description, link and mandatory; the rest is kept. */
 export function editedNodeFromEditor(r: EditorResult, current: Activity): NewActivity {
   const nodeType = r.nodeType ?? current.type;
   return {
     name: r.title.trim() || current.name,
     type: nodeType,
-    isMandatory: current.isMandatory,
+    isMandatory:
+      nodeType === 'theory' ? (r.isMandatory ?? current.isMandatory) : current.isMandatory,
     allowedRetries: current.allowedRetries,
     description: r.description,
     difficulty: current.difficulty,

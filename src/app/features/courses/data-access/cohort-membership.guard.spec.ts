@@ -15,7 +15,7 @@ import { ACCESS_DENIED_PATH, cohortMembershipGuard } from './cohort-membership.g
 class CohortMembershipServiceStub {
   nextResponse: Observable<CohortMembership> = of({
     courseCohortId: 'cohort-1',
-    role: 'ALUMNO',
+    role: 'STUDENT',
     canRead: true,
     canWrite: false,
   });

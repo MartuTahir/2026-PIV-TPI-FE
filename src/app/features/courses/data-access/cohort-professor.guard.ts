@@ -6,7 +6,7 @@ import { CohortContextFacade } from './cohort-context.facade';
 import { ACCESS_DENIED_PATH, COHORT_ID_PARAM } from './cohort-membership.guard';
 import { CohortMembershipService } from './cohort-membership.service';
 
-const ALLOWED_PROFESSOR_ROLES = new Set(['GESTOR', 'PROFESOR', 'PROFESOR_LECTURA']);
+const ALLOWED_PROFESSOR_ROLES = new Set(['GESTOR', 'PROFESSOR', 'PROFESSOR_READ_ONLY']);
 
 /**
  * Lets into the professor cohort layout only members whose cohort role is a

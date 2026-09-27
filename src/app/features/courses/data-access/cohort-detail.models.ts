@@ -18,3 +18,15 @@ export interface CourseCohortDetail {
   createdAt?: string;
   settings?: Record<string, unknown>;
 }
+
+export type CohortMembershipRole = 'STUDENT' | 'GESTOR' | 'PROFESSOR' | 'PROFESSOR_READ_ONLY';
+
+/**
+ * Membership resolution response from GET /course-cohorts/{id}/membership.
+ */
+export interface CohortMembershipResponse {
+  courseCohortId: string;
+  role: CohortMembershipRole;
+  canRead: boolean;
+  canWrite: boolean;
+}

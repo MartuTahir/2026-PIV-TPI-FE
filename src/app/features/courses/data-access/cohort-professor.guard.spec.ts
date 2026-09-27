@@ -19,7 +19,7 @@ import { CoursesService } from './courses.service';
 class CohortMembershipServiceStub {
   membershipResponse: Observable<CohortMembership> = of({
     courseCohortId: 'cohort-123',
-    role: 'PROFESOR',
+    role: 'PROFESSOR',
     canRead: true,
     canWrite: true,
   });
@@ -95,8 +95,8 @@ describe('cohortProfessorGuard', () => {
     expect(router.lastParsedUrl).toBe(ACCESS_DENIED_PATH);
   });
 
-  it('allows access for a PROFESOR and hydrates the layout context', async () => {
-    const membership = membershipAs('PROFESOR', true);
+  it('allows access for a PROFESSOR and hydrates the layout context', async () => {
+    const membership = membershipAs('PROFESSOR', true);
     membershipService.membershipResponse = of(membership);
 
     const result = await resolveGuard(createRouteSnapshot('cohort-123'));
@@ -114,8 +114,8 @@ describe('cohortProfessorGuard', () => {
     expect(facade.canWrite()).toBe(true);
   });
 
-  it('allows access for PROFESOR_LECTURA without write access', async () => {
-    membershipService.membershipResponse = of(membershipAs('PROFESOR_LECTURA', false));
+  it('allows access for PROFESSOR_READ_ONLY without write access', async () => {
+    membershipService.membershipResponse = of(membershipAs('PROFESSOR_READ_ONLY', false));
 
     const result = await resolveGuard(createRouteSnapshot('cohort-123'));
 
@@ -123,8 +123,8 @@ describe('cohortProfessorGuard', () => {
     expect(facade.canWrite()).toBe(false);
   });
 
-  it('redirects an ALUMNO member to /courses, since this layout is for teaching staff', async () => {
-    membershipService.membershipResponse = of(membershipAs('ALUMNO', false));
+  it('redirects a STUDENT member to /courses, since this layout is for teaching staff', async () => {
+    membershipService.membershipResponse = of(membershipAs('STUDENT', false));
 
     const result = await resolveGuard(createRouteSnapshot('cohort-123'));
 
@@ -142,8 +142,8 @@ describe('cohortProfessorGuard', () => {
   });
 
   it('never trusts a membership left in the facade by a previous navigation or session', async () => {
-    facade.setMembership(membershipAs('PROFESOR', true));
-    membershipService.membershipResponse = of(membershipAs('ALUMNO', false));
+    facade.setMembership(membershipAs('PROFESSOR', true));
+    membershipService.membershipResponse = of(membershipAs('STUDENT', false));
 
     const result = await resolveGuard(createRouteSnapshot('cohort-123'));
 

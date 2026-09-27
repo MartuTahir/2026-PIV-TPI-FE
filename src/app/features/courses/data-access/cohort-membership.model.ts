@@ -1,17 +1,10 @@
-/**
- * Role the authenticated user holds in a specific Course Cohort, as resolved
- * by the backend's membership endpoint.
- */
-export type CohortMembershipRole = 'ALUMNO' | 'PROFESOR' | 'PROFESOR_LECTURA' | 'GESTOR';
+import { CohortMembershipResponse } from './cohort-detail.models';
+
+export type { CohortMembershipRole } from './cohort-detail.models';
 
 /**
  * Effective membership and permission the authenticated user has over a
  * Course Cohort. Mirrors the backend contract of
  * `GET /course/course-cohorts/{id}/membership`.
  */
-export interface CohortMembership {
-  courseCohortId: string;
-  role: CohortMembershipRole;
-  canRead: boolean;
-  canWrite: boolean;
-}
+export type CohortMembership = CohortMembershipResponse;

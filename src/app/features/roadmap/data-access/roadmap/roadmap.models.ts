@@ -171,6 +171,26 @@ export interface ReadingContent {
   registeredIn: string;
 }
 
+/** Detail of a content node the student can see: its unit is unlocked (HU-05 CA1). */
+export interface UnlockedNodeDetail {
+  id: string;
+  status: 'unlocked';
+  title: string;
+  type: NodeType;
+  isMandatory: boolean;
+  /** Whether the student already marked it as read; absent readings are 'pending' (CA3). */
+  readByMe: boolean;
+}
+
+/** A locked unit only reveals that the node exists — never its title or material (HU-05 CA2). */
+export interface LockedNodeDetail {
+  id: string;
+  status: 'locked';
+}
+
+/** Mirror of `GET /courses/{courseId}/nodes/{nodeId}` (HU-05), discriminated by `status`. */
+export type NodeDetail = UnlockedNodeDetail | LockedNodeDetail;
+
 // In production the BFF consolidates this from Identity — here it comes from the seed (stub).
 export interface Student {
   id: string;

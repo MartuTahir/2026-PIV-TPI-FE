@@ -1,9 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import {
-  CourseBaseResponse,
-  CreateCourseCohortRequest,
-} from '../../data-access/course-base.models';
+import { CourseBaseResponse } from '../../data-access/course-base.models';
+import { CreateCourseCohortRequest } from '../../data-access/course-cohort.models';
 import {
   CourseCohortFormModalComponent,
   ProfessorOption,
@@ -144,12 +142,6 @@ describe('CourseCohortFormModalComponent', () => {
       endDate: '2027-07-31',
       professorId: 'prof-1',
       professorIds: ['prof-1', 'prof-2'],
-      modality: 'HYBRID',
-      startTime: '18:30',
-      endTime: '22:30',
-      classroom: 'Aula 304',
-      maxStudents: 45,
-      enrollmentDeadline: '2027-04-15',
       settings: {
         modality: 'HYBRID',
         startTime: '18:30',

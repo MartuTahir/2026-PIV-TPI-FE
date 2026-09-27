@@ -29,7 +29,7 @@ describe('CohortContextFacade', () => {
     startDate: '2026-03-01',
     endDate: '2026-07-15',
     invitationCode: 'INV-100',
-    professorRole: 'PROFESOR',
+    professorRole: 'PROFESSOR',
   };
 
   beforeEach(() => {
@@ -103,7 +103,7 @@ describe('CohortContextFacade', () => {
 
     facade.setMembership({
       courseCohortId: 'cohort-100',
-      role: 'PROFESOR_LECTURA',
+      role: 'PROFESSOR_READ_ONLY',
       canRead: true,
       canWrite: false,
     });
@@ -113,7 +113,7 @@ describe('CohortContextFacade', () => {
 
     facade.setMembership({
       courseCohortId: 'cohort-100',
-      role: 'PROFESOR',
+      role: 'PROFESSOR',
       canRead: true,
       canWrite: true,
     });
@@ -121,8 +121,8 @@ describe('CohortContextFacade', () => {
     expect(facade.roleLabel()).toBe('Profesor');
   });
 
-  it('does not grant write access from the cohort role when no membership is resolved', () => {
-    facade.setCohort({ ...mockCohort, professorRole: 'PROFESOR' });
+  it('falls back to the cohort role while no membership is resolved', () => {
+    facade.setCohort({ ...mockCohort, professorRole: 'PROFESSOR_READ_ONLY' });
 
     expect(facade.membership()).toBeNull();
     expect(facade.canWrite()).toBe(false);

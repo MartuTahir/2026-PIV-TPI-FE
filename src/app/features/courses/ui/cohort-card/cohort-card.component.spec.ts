@@ -15,7 +15,7 @@ describe('CohortCardComponent', () => {
     status: 'ACTIVE',
     startDate: '2026-03-01',
     endDate: '2026-07-15',
-    professorRole: 'PROFESOR',
+    professorRole: 'PROFESSOR',
     invitationCode: 'FRONT-2026',
   };
 
@@ -25,7 +25,7 @@ describe('CohortCardComponent', () => {
     status: 'DRAFT',
     startDate: '2026-08-01',
     endDate: '2026-12-10',
-    professorRole: 'PROFESOR_LECTURA',
+    professorRole: 'PROFESSOR_READ_ONLY',
   };
 
   const mockCohortArchived: CourseCohortItem = {
@@ -34,7 +34,7 @@ describe('CohortCardComponent', () => {
     status: 'ARCHIVED',
     startDate: '2025-03-01',
     endDate: '2025-07-15',
-    professorRole: 'PROFESOR',
+    professorRole: 'PROFESSOR',
     invitationCode: 'BD-2025',
   };
 
@@ -114,13 +114,11 @@ describe('CohortCardComponent', () => {
   });
 
   describe('Role-based Actions & Permissions (CA3)', () => {
-    it('shows PROFESOR role badge and enables "Gestionar" button for PROFESOR role', () => {
+    it('shows profesor titular and enables "Gestionar" button for active cohort with WRITE role', () => {
       fixture.componentRef.setInput('cohort', mockCohortActive);
       fixture.detectChanges();
 
-      expect(compiled.querySelector('.role-badge')?.textContent).toContain(
-        'Profesor con Escritura',
-      );
+      expect(compiled.querySelector('.prof-text')?.textContent).toContain('Profesor Titular');
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
       const buttonLabels = buttons.map(b => b.textContent?.trim());
@@ -129,7 +127,21 @@ describe('CohortCardComponent', () => {
       expect(compiled.querySelector('.read-only-indicator')).toBeFalsy();
     });
 
-    it('shows GESTOR badge and enables "Gestionar" button for GESTOR role', () => {
+    it('shows "Gestionar" button for draft cohort when user can mutate', () => {
+      const mockDraftWritable: CourseCohortItem = {
+        ...mockCohortDraft,
+        professorRole: 'PROFESSOR',
+      };
+      fixture.componentRef.setInput('cohort', mockDraftWritable);
+      fixture.detectChanges();
+
+      const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
+      const buttonLabels = buttons.map(b => b.textContent?.trim());
+      expect(buttonLabels).toContain('Ver curso');
+      expect(buttonLabels).toContain('Gestionar');
+    });
+
+    it('shows gestor titular and enables "Gestionar" button for GESTOR role', () => {
       const mockCohortGestor: CourseCohortItem = {
         ...mockCohortActive,
         id: 'c-gestor-1',
@@ -138,7 +150,9 @@ describe('CohortCardComponent', () => {
       fixture.componentRef.setInput('cohort', mockCohortGestor);
       fixture.detectChanges();
 
-      expect(compiled.querySelector('.role-badge')?.textContent).toContain('Gestor');
+      expect(compiled.querySelector('.prof-text')?.textContent).toContain(
+        'Gestor Académico / Titular',
+      );
       expect(component.canMutate()).toBe(true);
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
@@ -148,17 +162,17 @@ describe('CohortCardComponent', () => {
       expect(compiled.querySelector('.read-only-indicator')).toBeFalsy();
     });
 
-    it('shows PROFESOR_LECTURA badge and removes "Gestionar" button for PROFESOR_LECTURA role', () => {
+    it('shows solo lectura indicator and disables mutation buttons for PROFESSOR_READ_ONLY role', () => {
       fixture.componentRef.setInput('cohort', mockCohortDraft);
       fixture.detectChanges();
 
-      expect(compiled.querySelector('.role-badge')?.textContent).toContain('Profesor Solo Lectura');
       expect(component.canMutate()).toBe(false);
 
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
       const buttonLabels = buttons.map(b => b.textContent?.trim());
       expect(buttonLabels).toContain('Ver curso');
       expect(buttonLabels).not.toContain('Gestionar');
+      expect(buttonLabels).not.toContain('Editar');
 
       const readOnlyIndicator = compiled.querySelector('.read-only-indicator');
       expect(readOnlyIndicator).toBeTruthy();
@@ -187,7 +201,22 @@ describe('CohortCardComponent', () => {
       expect(emittedCohort).toEqual(mockCohortActive);
     });
 
-    it('does not emit manageCohort when role is PROFESOR_LECTURA', () => {
+    it('emits deleteCohort output when clicking "Dar de baja" button for DRAFT', () => {
+      const mockDraftWritable: CourseCohortItem = {
+        ...mockCohortDraft,
+        professorRole: 'PROFESSOR',
+      };
+      fixture.componentRef.setInput('cohort', mockDraftWritable);
+      fixture.detectChanges();
+
+      let emittedCohort: CourseCohortItem | undefined;
+      component.deleteCohort.subscribe(c => (emittedCohort = c));
+
+      component.onDeleteCohort();
+      expect(emittedCohort).toEqual(mockDraftWritable);
+    });
+
+    it('does not emit manageCohort when role is PROFESSOR_READ_ONLY', () => {
       fixture.componentRef.setInput('cohort', mockCohortDraft);
       fixture.detectChanges();
 
@@ -196,6 +225,21 @@ describe('CohortCardComponent', () => {
 
       component.onManageCohort();
       expect(emittedCohort).toBeUndefined();
+    });
+
+    it('emits viewCohort when pressing Enter on the card article', () => {
+      fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.detectChanges();
+
+      let emitted = false;
+      component.viewCohort.subscribe(() => (emitted = true));
+
+      const card = compiled.querySelector('.cohort-card');
+      if (card) {
+        component.onCardEnter({ target: card, currentTarget: card } as unknown as Event);
+      }
+
+      expect(emitted).toBe(true);
     });
   });
 
@@ -255,6 +299,22 @@ describe('CohortCardComponent', () => {
       expect(component.copySuccess()).toBe(false);
     });
 
+    it('does not emit viewCohort when pressing Enter on a child element', () => {
+      fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.detectChanges();
+
+      let emitted = false;
+      component.viewCohort.subscribe(() => (emitted = true));
+
+      const card = compiled.querySelector('.cohort-card');
+      const child = compiled.querySelector('.course-name');
+      if (card && child) {
+        component.onCardEnter({ target: child, currentTarget: card } as unknown as Event);
+      }
+
+      expect(emitted).toBe(false);
+    });
+
     it('handles empty or malformed date strings', () => {
       const cohortWithMalformedDate: CourseCohortItem = {
         ...mockCohortActive,
@@ -266,43 +326,6 @@ describe('CohortCardComponent', () => {
 
       expect(component.formattedStartDate()).toBe('—');
       expect(component.formattedEndDate()).toBe('2026/12/31');
-    });
-  });
-
-  describe('Cohort duration', () => {
-    function durationFor(startDate: string, endDate: string): string {
-      fixture.componentRef.setInput('cohort', { ...mockCohortActive, startDate, endDate });
-      fixture.detectChanges();
-      return component.durationLabel();
-    }
-
-    it('shows the duration under the dates in months and weeks for long cohorts', () => {
-      expect(durationFor('2026-03-01', '2026-07-15')).toBe('5 meses (19 semanas)');
-      expect(compiled.querySelector('.duration-hint')?.textContent).toContain(
-        'Duración: 5 meses (19 semanas)',
-      );
-    });
-
-    it('uses the singular for a one month cohort', () => {
-      expect(durationFor('2026-03-01', '2026-03-29')).toBe('1 mes (4 semanas)');
-    });
-
-    it('shows weeks and days for cohorts shorter than four weeks', () => {
-      expect(durationFor('2026-03-01', '2026-03-20')).toBe('3 semanas (19 días)');
-      expect(durationFor('2026-03-01', '2026-03-09')).toBe('1 semana (8 días)');
-    });
-
-    it('shows only days for cohorts shorter than a week', () => {
-      expect(durationFor('2026-03-01', '2026-03-04')).toBe('3 días');
-      expect(durationFor('2026-03-01', '2026-03-02')).toBe('1 día');
-    });
-
-    it('hides the duration when the range is empty, reversed or unparseable', () => {
-      expect(durationFor('2026-03-01', '2026-03-01')).toBe('');
-      expect(durationFor('2026-07-15', '2026-03-01')).toBe('');
-      expect(durationFor('', '2026-07-15')).toBe('');
-      expect(durationFor('no-es-fecha', '2026-07-15')).toBe('');
-      expect(compiled.querySelector('.duration-hint')).toBeNull();
     });
   });
 });
