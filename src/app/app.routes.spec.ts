@@ -1,0 +1,111 @@
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+
+import { routes } from './app.routes';
+import { TokenStoreService } from './core/services/token-store.service';
+
+/**
+ * Navigates the REAL route table, so wiring mistakes that unit-tested guards
+ * cannot see show up here: an unmounted routes file, a redirect to a path that
+ * does not exist, or a guard that drops a single-use token from an email link.
+ * No router-outlet is rendered, so pages are resolved but never instantiated.
+ */
+async function navigateAs(
+  authenticated: boolean,
+  url: string,
+  gates: { onboardingPending?: boolean } = {},
+): Promise<string> {
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter(routes),
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      {
+        provide: TokenStoreService,
+        useValue: {
+          isAuthenticated: (): boolean => authenticated,
+          roles: (): string[] => ['STUDENT'],
+          isAdmin: (): boolean => false,
+          hasAnyRole: (): boolean => false,
+          accountStatus: (): string | null => (authenticated ? 'ACTIVE' : null),
+          mustChangePassword: (): boolean => false,
+          onboardingPending: (): boolean => gates.onboardingPending ?? false,
+        },
+      },
+    ],
+  });
+  const router = TestBed.inject(Router);
+  await router.navigateByUrl(url);
+  return router.url;
+}
+
+const AUTH_SCREENS = [
+  '/login',
+  '/register',
+  '/register/confirmation',
+  '/verify-code',
+  '/forgot-password',
+  '/resend-activation',
+];
+const EMAIL_LINKS = ['/activate?token=abc', '/reset?token=abc'];
+const GATE_SCREENS = ['/account-pending', '/change-password'];
+const GITHUB_RETURNS = [
+  '/onboarding/github/callback?code=c&state=s',
+  '/vinculacion/callback?code=c&state=s',
+];
+
+describe('app routes', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  describe('anonymous visitor', () => {
+    for (const url of AUTH_SCREENS) {
+      it(`reaches the auth screen ${url}`, async () => {
+        expect(await navigateAs(false, url)).toBe(url);
+      });
+    }
+
+    for (const url of EMAIL_LINKS) {
+      it(`reaches the email link ${url} with its token intact`, async () => {
+        expect(await navigateAs(false, url)).toBe(url);
+      });
+    }
+
+    for (const url of [...GATE_SCREENS, '/dashboard']) {
+      it(`is sent to login from ${url}`, async () => {
+        expect(await navigateAs(false, url)).toBe(`/login?returnUrl=${encodeURIComponent(url)}`);
+      });
+    }
+
+    it('lands on login for an unknown path', async () => {
+      expect(await navigateAs(false, '/does-not-exist')).toBe('/login');
+    });
+  });
+
+  describe('authenticated visitor', () => {
+    for (const url of ['/', '/does-not-exist', ...AUTH_SCREENS]) {
+      it(`is sent to the dashboard from ${url}`, async () => {
+        expect(await navigateAs(true, url)).toBe('/dashboard');
+      });
+    }
+
+    for (const url of EMAIL_LINKS) {
+      it(`still reaches the email link ${url} with its token intact`, async () => {
+        expect(await navigateAs(true, url)).toBe(url);
+      });
+    }
+
+    for (const url of GATE_SCREENS) {
+      it(`reaches the gate screen ${url}`, async () => {
+        expect(await navigateAs(true, url)).toBe(url);
+      });
+    }
+
+    for (const url of GITHUB_RETURNS) {
+      it(`returns from GitHub to ${url} during onboarding`, async () => {
+        expect(await navigateAs(true, url, { onboardingPending: true })).toBe(url);
+      });
+    }
+  });
+});

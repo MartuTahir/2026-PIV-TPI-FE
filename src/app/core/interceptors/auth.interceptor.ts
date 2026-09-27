@@ -87,8 +87,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         }
 
         case 'pending-account':
-          if (router.url !== '/cuenta-pendiente') {
-            void router.navigateByUrl('/cuenta-pendiente');
+          if (router.url !== '/account-pending') {
+            void router.navigateByUrl('/account-pending');
           }
           return throwError(() => apiError);
 

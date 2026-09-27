@@ -30,6 +30,6 @@ export function permissionGuard(capability: Capability): CanMatchFn {
     if (!tokenStore.isAuthenticated()) return true;
 
     if (permissions.can(capability)) return true;
-    return router.createUrlTree(['/home']);
+    return router.createUrlTree(['/dashboard']);
   };
 }

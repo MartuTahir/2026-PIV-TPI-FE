@@ -130,6 +130,6 @@ export class UserDeletePageComponent {
   }
 
   goToList(): void {
-    void this.router.navigateByUrl('/admin/usuarios');
+    void this.router.navigateByUrl('/admin/users');
   }
 }

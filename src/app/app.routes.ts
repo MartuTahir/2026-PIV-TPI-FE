@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard } from './core/auth/auth.guard';
+import { authGuard } from './core/auth/auth.guard';
 import { gatesGuard } from './core/guards/gates.guard';
 import { permissionGuard } from './core/guards/permission.guard';
 import { MainLayoutComponent } from './core/layout/main-layout/main-layout.component';
@@ -7,86 +7,23 @@ import { MainLayoutComponent } from './core/layout/main-layout/main-layout.compo
 /**
  * Root application routes.
  *
- * Public routes (no auth required): login, registration, activation and
- * account-pending pages.
+ * Auth screens: mounted from `AUTH_ROUTES`, outside the navbar shell. Each
+ * screen declares its own guard there.
  * Protected routes (auth required): rendered under `MainLayoutComponent`
  * (navbar + router-outlet) and lazy-loaded per feature.
  */
 export const routes: Routes = [
-  // ── Public Routes ──────────────────────────────────────────────
+  // ── Auth (public, guest-only and gate screens; guards live in AUTH_ROUTES) ─
   {
     path: '',
     pathMatch: 'full',
     redirectTo: 'login',
   },
   {
-    path: 'login',
-    canActivate: [guestGuard],
-    loadComponent: () =>
-      import('./features/auth/pages/login-page/login-page.component').then(
-        m => m.LoginPageComponent,
-      ),
-  },
-  {
-    path: 'verificar-codigo',
-    loadComponent: () =>
-      import('./features/auth/pages/verify-2fa-page/verify-2fa-page.component').then(
-        m => m.Verify2faPageComponent,
-      ),
-  },
-  {
-    path: 'register',
-    canActivate: [guestGuard],
-    loadComponent: () =>
-      import('./features/auth/pages/register-page/register-page.component').then(
-        m => m.RegisterPageComponent,
-      ),
-  },
-  {
-    path: 'register/confirmation',
-    loadComponent: () =>
-      import('./features/auth/pages/register-confirmation-page/register-confirmation-page.component').then(
-        m => m.RegisterConfirmationPageComponent,
-      ),
-  },
-  {
-    path: 'activar',
-    loadComponent: () =>
-      import('./features/auth/pages/activate-page/activate-page.component').then(
-        m => m.ActivatePageComponent,
-      ),
-  },
-  {
-    // English alias for the link the backend sends: {FRONT_URL}/activate?token=...
-    // Same component as `activar` on purpose, not a redirect: the token is
-    // single-use and must not be dropped during navigation.
-    path: 'activate',
-    loadComponent: () =>
-      import('./features/auth/pages/activate-page/activate-page.component').then(
-        m => m.ActivatePageComponent,
-      ),
-  },
-  {
-    path: 'reenviar-activacion',
-    loadComponent: () =>
-      import('./features/auth/pages/resend-activation-page/resend-activation-page.component').then(
-        m => m.ResendActivationPageComponent,
-      ),
-  },
-  {
-    path: 'cuenta-pendiente',
-    loadComponent: () =>
-      import('./features/auth/pages/account-pending-page/account-pending-page.component').then(
-        m => m.AccountPendingPageComponent,
-      ),
-  },
-  {
-    path: 'change-password',
-    canActivate: [authGuard],
-    loadComponent: () =>
-      import('./features/auth/pages/change-password-page/change-password-page.component').then(
-        m => m.ChangePasswordPageComponent,
-      ),
+    // Empty path on purpose: when no auth screen matches, the router backtracks
+    // to the shell below. Keep it before the shell and without pathMatch: 'full'.
+    path: '',
+    loadChildren: () => import('./features/auth/auth.routes').then(m => m.AUTH_ROUTES),
   },
 
   // ── Protected Routes (require authentication, rendered with the navbar) ─
@@ -101,6 +38,10 @@ export const routes: Routes = [
           import('./features/onboarding/onboarding.routes').then(m => m.ONBOARDING_ROUTES),
       },
       {
+        // Legacy alias of `onboarding/github/callback`, kept because the GitHub
+        // OAuth App and GITHUB_REDIRECT_URI (tpi-compose) still point here.
+        // Same component, not a redirect: `code` and `state` are single-use.
+        // Delete once both are switched, planned with the next OAuth key rotation.
         path: 'vinculacion/callback',
         loadComponent: () =>
           import('./features/onboarding/pages/git-link-callback-page/git-link-callback-page.component').then(
