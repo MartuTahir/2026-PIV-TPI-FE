@@ -215,6 +215,7 @@ interface VisibilityAction {
     .card-footer {
       display: flex;
       align-items: center;
+      justify-content: space-between;
       flex-wrap: wrap;
       gap: 0.5rem;
       padding-top: 0.75rem;
