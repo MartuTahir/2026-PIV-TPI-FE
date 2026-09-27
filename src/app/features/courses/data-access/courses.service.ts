@@ -6,13 +6,16 @@ import { HttpGenericService } from '../../../core/http';
 
 import {
   CourseBaseResponse,
-  CourseCohortResponse,
   CreateCourseBaseRequest,
-  CreateCourseCohortRequest,
   InstitutionResponse,
 } from './course-base.models';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
-import { CohortStatus, CourseCohortPageResponse } from './course-cohort.models';
+import {
+  CohortStatus,
+  CourseCohortPageResponse,
+  CourseCohortResponse,
+  CreateCourseCohortRequest,
+} from './course-cohort.models';
 import {
   CourseCohortProfessorItem,
   CourseCohortProfessorPageResponse,

@@ -12,13 +12,13 @@ import {
   GenericTabs,
 } from '@2026-p4-fe/ui';
 
+import { CourseBaseResponse, CreateCourseBaseRequest } from '../../data-access/course-base.models';
 import {
-  CourseBaseResponse,
+  CohortStatus,
+  CourseCohortItem,
   CourseCohortResponse,
-  CreateCourseBaseRequest,
   CreateCourseCohortRequest,
-} from '../../data-access/course-base.models';
-import { CohortStatus, CourseCohortItem } from '../../data-access/course-cohort.models';
+} from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CohortCardComponent } from '../../ui/cohort-card/cohort-card.component';

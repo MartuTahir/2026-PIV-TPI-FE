@@ -22,12 +22,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { CourseBaseResponse } from '../../data-access/course-base.models';
 import {
   CohortModality,
-  CourseBaseResponse,
+  CourseCohortItem,
   CreateCourseCohortRequest,
-} from '../../data-access/course-base.models';
-import { CourseCohortItem } from '../../data-access/course-cohort.models';
+} from '../../data-access/course-cohort.models';
 
 export interface ProfessorOption {
   id: string;
@@ -762,7 +762,13 @@ export class CourseCohortFormModalComponent {
   readonly enrollmentDeadline = signal('');
 
   readonly hasSubmitted = signal(false);
-  readonly todayIso = new Date().toISOString().split('T')[0];
+  readonly todayIso = ((): string => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  })();
 
   readonly filteredCourseBases = computed(() => {
     const query = this.courseBaseSearch().toLowerCase().trim();

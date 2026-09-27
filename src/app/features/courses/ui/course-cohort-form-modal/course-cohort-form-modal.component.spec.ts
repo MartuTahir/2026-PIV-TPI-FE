@@ -1,9 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import {
-  CourseBaseResponse,
-  CreateCourseCohortRequest,
-} from '../../data-access/course-base.models';
+import { CourseBaseResponse } from '../../data-access/course-base.models';
+import { CreateCourseCohortRequest } from '../../data-access/course-cohort.models';
 import {
   CourseCohortFormModalComponent,
   ProfessorOption,

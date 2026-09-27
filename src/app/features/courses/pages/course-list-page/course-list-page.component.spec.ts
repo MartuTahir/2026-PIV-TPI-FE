@@ -8,15 +8,15 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { User } from '../../../auth/data-access/auth.models';
 import {
   CourseBaseResponse,
-  CourseCohortResponse,
   CreateCourseBaseRequest,
-  CreateCourseCohortRequest,
   InstitutionResponse,
 } from '../../data-access/course-base.models';
 import {
   CohortStatus,
   CourseCohortItem,
   CourseCohortPageResponse,
+  CourseCohortResponse,
+  CreateCourseCohortRequest,
 } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CourseListPageComponent } from './course-list-page.component';

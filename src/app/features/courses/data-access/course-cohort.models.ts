@@ -3,6 +3,8 @@
  */
 export type CohortStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
 
+export type CohortModality = 'PRESENTIAL' | 'VIRTUAL' | 'HYBRID';
+
 /**
  * Roles a professor can hold within a course cohort.
  */
@@ -30,4 +32,30 @@ export interface CourseCohortPageResponse {
   size: number;
   totalElements: number;
   totalPages: number;
+}
+
+/** Payload accepted by the Course Cohort creation endpoint. */
+export interface CreateCourseCohortRequest {
+  courseBaseId: string;
+  startDate: string;
+  endDate: string;
+  professorId?: string;
+  professorIds?: string[];
+  settings?: Record<string, unknown>;
+}
+
+/** Course Cohort returned by the courses microservice. */
+export interface CourseCohortResponse {
+  id: string;
+  courseBaseId: string;
+  courseBaseName?: string;
+  professorId?: string;
+  status: CohortStatus;
+  invitationCode?: string;
+  isActive?: boolean;
+  courseCohortOriginId?: string;
+  startDate: string;
+  endDate: string;
+  createdAt?: string;
+  settings?: Record<string, unknown>;
 }
