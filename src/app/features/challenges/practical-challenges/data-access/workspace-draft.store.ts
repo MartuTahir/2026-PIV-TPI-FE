@@ -105,7 +105,7 @@ export const draftKey = (attemptId: string): string => `practical-challenge:draf
  * @param value value to inspect
  * @returns whether the value is a workspace file
  */
-const isWorkspaceFile = (value: unknown): value is WorkspaceFileDto => {
+export const isWorkspaceFile = (value: unknown): value is WorkspaceFileDto => {
   if (typeof value !== 'object' || value === null) {
     return false;
   }
