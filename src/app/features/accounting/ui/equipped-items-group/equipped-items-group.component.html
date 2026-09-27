@@ -1,0 +1,29 @@
+<div class="kind">
+  <generic-badge [tone]="meta().tone" [appearance]="meta().appearance" size="sm">
+    {{ meta().label }}
+  </generic-badge>
+</div>
+<div class="slots">
+  @for (slot of slots(); track $index; let index = $index) {
+    @if (slot) {
+      <app-accounting-item-slot
+        [item]="slot"
+        size="sm"
+        [removable]="true"
+        (remove)="unequip.emit(index)"
+      />
+    } @else {
+      <div
+        class="drop-slot"
+        cdkDropList
+        cdkDropListSortingDisabled
+        [cdkDropListData]="index"
+        [cdkDropListEnterPredicate]="canEnter"
+        (cdkDropListDropped)="onDropped($event)"
+        [attr.aria-label]="'Slot libre de ' + meta().label"
+      >
+        <app-accounting-item-slot size="sm" />
+      </div>
+    }
+  }
+</div>

@@ -40,7 +40,6 @@ export const routes: Routes = [
   },
 
   // ── G08: Accounting (Gamification Ledger) ──────────────────────
-  // The feature code still lives in `features/bank`; only the URL changed.
   // TEMPORARY: the auth guard is skipped in development because the Auth
   // microservice does not exist yet. Production builds keep it enforced.
   // TODO: move back under the protected block once Auth is available.
@@ -51,7 +50,8 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        loadChildren: () => import('./features/bank/bank.routes').then(m => m.BANK_ROUTES),
+        loadChildren: () =>
+          import('./features/accounting/accounting.routes').then(m => m.ACCOUNTING_ROUTES),
       },
     ],
   },

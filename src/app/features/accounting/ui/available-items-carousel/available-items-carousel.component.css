@@ -1,0 +1,75 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.carousel {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
+}
+
+.track {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: 2.5rem;
+}
+
+.draggable {
+  display: inline-flex;
+  cursor: grab;
+}
+
+/*
+ * Small copy of the item that follows the pointer. CDK positions it with its
+ * own transform; never add a transform here or it fights that calculation.
+ */
+.drag-preview {
+  cursor: grabbing;
+  outline: 2px solid var(--accent-secondary);
+  outline-offset: 2px;
+}
+
+/* Short settle into the slot on drop (CDK animates the preview's transform). */
+.drag-preview.cdk-drag-animating {
+  transition: transform 120ms ease-out;
+}
+
+.empty,
+.description {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.empty {
+  align-self: stretch;
+  min-height: 2.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
