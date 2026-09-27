@@ -657,7 +657,24 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(createItem).not.toHaveBeenCalled();
       expect(page.generalError()).toBe(
-        'El peso de la opción 1 tiene que estar entre -100 y 100 %.',
+        'El peso de la opción 1 tiene que ser un número entero entre -100 y 100 %.',
+      );
+    });
+
+    it('blocks submission when a weight has decimals, as the service only stores whole numbers', () => {
+      const page = render();
+      fillOptions('A', 'B', 'C');
+      form().setMcMode('WEIGHTED');
+      form().updateMcWeight(0, 50);
+      form().updateMcWeight(1, 49.5);
+      form().updateMcWeight(2, 0.5);
+      fixture.detectChanges();
+
+      submitForm();
+
+      expect(createItem).not.toHaveBeenCalled();
+      expect(page.generalError()).toBe(
+        'Los pesos de las opciones 2 y 3 tienen que ser números enteros entre -100 y 100 %.',
       );
     });
 

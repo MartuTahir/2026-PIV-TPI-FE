@@ -66,6 +66,14 @@ const blankMessages = (values: string[], singular: string, plural: string): stri
 };
 
 /**
+ * Whether a weight is one the service accepts: a whole number from -100 to 100.
+ * @param weight the weight typed, in percent
+ * @returns true when it can be sent
+ */
+const isValidWeight = (weight: number): boolean =>
+  Number.isInteger(weight) && weight >= -100 && weight <= 100;
+
+/**
  * Splits 100 evenly among some positions of a list, the first ones taking
  * what is left over: three get 34, 33 and 33.
  * @param weights   the current weights, one per option
@@ -302,9 +310,8 @@ export class TheoryItemFormComponent {
       .reduce((acc, w) => acc + w, 0),
   );
 
-  readonly mcHasInvalidWeightRange = computed(() =>
-    this.mcWeights().some(w => isNaN(w) || w < -100 || w > 100),
-  );
+  /** Whether a weight is not what the service stores: a whole number from -100 to 100. */
+  readonly mcHasInvalidWeightRange = computed(() => this.mcWeights().some(w => !isValidWeight(w)));
 
   readonly mcWeightsValid = computed(
     () => !this.mcHasInvalidWeightRange() && this.mcPositiveWeightsSum() === 100,
@@ -699,15 +706,16 @@ export class TheoryItemFormComponent {
   }
 
   private weightProblems(): string[] {
-    const outOfRange = this.mcWeights().flatMap((w, i) =>
-      isNaN(w) || w < -100 || w > 100 ? [i + 1] : [],
-    );
+    const outOfRange = this.mcWeights().flatMap((w, i) => (isValidWeight(w) ? [] : [i + 1]));
     if (outOfRange.length === 1) {
-      return [`El peso de la opción ${outOfRange[0]} tiene que estar entre -100 y 100 %.`];
+      return [
+        `El peso de la opción ${outOfRange[0]} tiene que ser un número entero entre -100 y 100 %.`,
+      ];
     }
     if (outOfRange.length > 1) {
       return [
-        `Los pesos de las opciones ${joinPositions(outOfRange)} tienen que estar entre -100 y 100 %.`,
+        `Los pesos de las opciones ${joinPositions(outOfRange)} tienen que ser números enteros ` +
+          'entre -100 y 100 %.',
       ];
     }
     if (this.mcPositiveWeightsSum() !== 100) {

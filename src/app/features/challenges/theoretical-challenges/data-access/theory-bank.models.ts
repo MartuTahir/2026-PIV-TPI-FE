@@ -218,9 +218,11 @@ export const ERROR_TRANSLATIONS: Readonly<Record<string, string>> = {
   'item.criterion.multipleChoice.correctIndexOutOfRange':
     'La opción correcta seleccionada no es válida',
   'item.criterion.multipleChoice.scoringModeInvalid': 'El modo de corrección no es válido',
-  'item.criterion.multipleChoice.weightsSizeMismatch': 'Tiene que haber un peso por opción',
-  'item.criterion.multipleChoice.weightsOutOfRange': 'Cada peso tiene que estar entre -100 y 100 %',
-  'item.criterion.multipleChoice.positiveWeightsMustSumHundred':
+  'item.criterion.multipleChoice.weightsMustBeArray': 'Los pesos de las opciones no son válidos',
+  'item.criterion.multipleChoice.weightsCountMismatch': 'Tiene que haber un peso por opción',
+  'item.criterion.multipleChoice.weightsOutOfRange':
+    'Cada peso tiene que ser un número entero entre -100 y 100 %',
+  'item.criterion.multipleChoice.positiveWeightsMustSum100':
     'Las opciones correctas tienen que sumar 100 %',
   'item.criterion.multipleChoice.correctIndexesRequired': 'Marcá al menos una opción correcta',
   'item.criterion.multipleChoice.correctIndexesOutOfRange':
