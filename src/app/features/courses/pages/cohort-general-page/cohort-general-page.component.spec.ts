@@ -38,6 +38,10 @@ class CoursesServiceStub {
   inviteProfessor = vi.fn<
     (courseCohortId: string, payload: InviteProfessorRequest) => Observable<unknown>
   >(() => of({}));
+
+  getProfessors = vi.fn<
+    () => Observable<{ id: string; name: string; email?: string; role?: string }[]>
+  >(() => of([{ id: 'prof-001', name: 'María González', role: 'teacher' }]));
 }
 
 describe('CohortGeneralPageComponent', () => {

@@ -1,9 +1,9 @@
-import { PaginatedResponse, PaginationMeta } from '../../../core/models';
-
 /**
  * Possible lifecycle statuses for a course cohort.
  */
 export type CohortStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+
+export type CohortModality = 'PRESENTIAL' | 'VIRTUAL' | 'HYBRID';
 
 /**
  * Roles a professor can hold within a course cohort.
@@ -26,7 +26,7 @@ export interface CourseCohortItem {
 }
 
 /**
- * Raw Spring Boot paginated response contract from the course-cohorts endpoint.
+ * Paginated response containing cohort items and pagination metadata.
  */
 export interface CourseCohortPageResponse {
   content: CourseCohortItem[];
@@ -36,24 +36,28 @@ export interface CourseCohortPageResponse {
   totalPages: number;
 }
 
-/**
- * Adapts a Spring Page response into the repository standard PaginatedResponse contract.
- */
-export function toCourseCohortPaginatedResponse(
-  raw: CourseCohortPageResponse | undefined,
-): PaginatedResponse<CourseCohortItem> {
-  const content = raw?.content ?? [];
-  const meta: PaginationMeta = {
-    page: raw?.page ?? 0,
-    pageSize: raw?.size ?? 10,
-    totalItems: raw?.totalElements ?? content.length,
-    totalPages: raw?.totalPages ?? (content.length > 0 ? 1 : 0),
-  };
+/** Payload accepted by the Course Cohort creation endpoint. */
+export interface CreateCourseCohortRequest {
+  courseBaseId: string;
+  startDate: string;
+  endDate: string;
+  professorId?: string;
+  professorIds?: string[];
+  settings?: Record<string, unknown>;
+}
 
-  return {
-    data: content,
-    pagination: meta,
-    success: true,
-    timestamp: new Date().toISOString(),
-  };
+/** Course Cohort returned by the courses microservice. */
+export interface CourseCohortResponse {
+  id: string;
+  courseBaseId: string;
+  courseBaseName?: string;
+  professorId?: string;
+  status: CohortStatus;
+  invitationCode?: string;
+  isActive?: boolean;
+  courseCohortOriginId?: string;
+  startDate: string;
+  endDate: string;
+  createdAt?: string;
+  settings?: Record<string, unknown>;
 }

@@ -38,8 +38,7 @@ export class CohortContextFacade {
     }
     const cohortItem = this.cohort();
     if (cohortItem?.professorRole) {
-      const role = cohortItem.professorRole;
-      return role === 'GESTOR' || role === 'PROFESSOR';
+      return cohortItem.professorRole === 'PROFESSOR' || cohortItem.professorRole === 'GESTOR';
     }
     return true;
   });
