@@ -151,10 +151,10 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
             <generic-button
               variant="ghost"
               size="sm"
-              [attr.aria-label]="'Gestionar y editar cohorte ' + cohort().courseBaseName"
+              [attr.aria-label]="'Gestionar cohorte ' + cohort().courseBaseName"
               (click)="onManageCohort()"
             >
-              {{ cohort().status === 'DRAFT' ? 'Editar' : 'Gestionar' }}
+              Gestionar
             </generic-button>
           } @else {
             <span class="read-only-indicator" aria-label="Modo solo lectura">Solo lectura</span>

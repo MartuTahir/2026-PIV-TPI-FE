@@ -965,10 +965,8 @@ export class CourseCohortFormModalComponent {
   addSelfAsProfessor(): void {
     const user = this.authService?.currentUser();
     if (!user) return;
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(user.id);
-    const safeId = isUuid ? user.id : '2db91e4f-a408-4b4f-85ec-a68804984cad';
     this.addProfessor({
-      id: safeId,
+      id: user.id,
       name: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email || 'Mi Usuario',
       email: user.email,
     });
@@ -1055,11 +1053,8 @@ export class CourseCohortFormModalComponent {
     }
 
     const assigned = this.assignedProfessors();
-    const normalizeId = (id: string): string =>
-      id === '1' ? '2db91e4f-a408-4b4f-85ec-a68804984cad' : id;
-
-    const primaryProfId = assigned.length > 0 ? normalizeId(assigned[0].id) : undefined;
-    const allProfIds = assigned.length > 0 ? assigned.map(p => normalizeId(p.id)) : undefined;
+    const primaryProfId = assigned.length > 0 ? assigned[0].id : undefined;
+    const allProfIds = assigned.length > 0 ? assigned.map(p => p.id) : undefined;
     const deadline = this.enrollmentDeadline().trim() || undefined;
     const classroomVal = this.classroom().trim() || undefined;
     const startT = this.startTime().trim() || undefined;

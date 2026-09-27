@@ -266,14 +266,22 @@ export class CohortGeneralPageComponent {
     }
     this.assignmentError.set('');
     this.assignedName.set('');
-    this.service.getProfessors().subscribe(profs => {
-      this.candidates.set(
-        profs.map(p => ({
-          id: p.id,
-          fullName: p.name,
-          role: p.role === 'student' ? 'student' : 'teacher',
-        })),
-      );
+    this.service.getProfessors().subscribe({
+      next: profs => {
+        this.candidates.set(
+          profs.map(p => ({
+            id: p.id,
+            fullName: p.name,
+            role: p.role === 'student' ? 'student' : 'teacher',
+          })),
+        );
+      },
+      error: () => {
+        this.candidates.set([]);
+        this.assignmentError.set(
+          'No se pudo obtener la lista de profesores. Verificá que el servicio de usuarios esté activo.',
+        );
+      },
     });
     this.isAssignModalOpen.set(true);
   }

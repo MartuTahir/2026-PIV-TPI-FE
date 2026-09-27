@@ -1,6 +1,6 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, map, of } from 'rxjs';
+import { Observable, catchError, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 
@@ -88,11 +88,12 @@ export class CoursesService {
    * Queries the User/Identity microservice via the API gateway.
    */
   getProfessors(): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
-    return this.httpService
-      .get<{ id: string; name: string; email?: string; role?: string }[]>('/users/professors', {
+    return this.httpService.get<{ id: string; name: string; email?: string; role?: string }[]>(
+      '/users/professors',
+      {
         params: { role: 'professor' },
-      })
-      .pipe(catchError(() => of([])));
+      },
+    );
   }
 
   /**

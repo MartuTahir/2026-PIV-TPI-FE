@@ -127,7 +127,7 @@ describe('CohortCardComponent', () => {
       expect(compiled.querySelector('.read-only-indicator')).toBeFalsy();
     });
 
-    it('shows "Editar" button for draft cohort when user can mutate', () => {
+    it('shows "Gestionar" button for draft cohort when user can mutate', () => {
       const mockDraftWritable: CourseCohortItem = {
         ...mockCohortDraft,
         professorRole: 'PROFESSOR',
@@ -138,7 +138,7 @@ describe('CohortCardComponent', () => {
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
       const buttonLabels = buttons.map(b => b.textContent?.trim());
       expect(buttonLabels).toContain('Ver curso');
-      expect(buttonLabels).toContain('Editar');
+      expect(buttonLabels).toContain('Gestionar');
     });
 
     it('shows gestor titular and enables "Gestionar" button for GESTOR role', () => {
