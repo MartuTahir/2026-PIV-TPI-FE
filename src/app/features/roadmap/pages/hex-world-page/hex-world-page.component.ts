@@ -666,7 +666,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
           ? '🌋'
           : '🌿',
   );
-  readonly total = computed(() => this.layout?.attachments.length ?? 0);
+  // From `layoutIds` (a signal), not `layout` (a plain field): the HUD reads this before the
+  // island loads, and a computed over the field would stay at 0 for good.
+  readonly total = computed(() => this.layoutIds().chests.size);
   emoji = (t: AttachmentMarker['type']): string => ATTACHMENT_EMOJI[t];
   textReading = (m: AttachmentMarker): string => m.description?.trim() || LOREM;
 
@@ -1003,10 +1005,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  /** Local marks plus the backend's completed nodes that belong to `ids`, without repeats. */
+  /**
+   * Local marks plus the backend's completed nodes, only those that belong to `ids` (this island)
+   * and without repeats. The local marks are per course, so unfiltered they would count the
+   * chests read on the other islands too.
+   */
   private mergeWithCompleted(local: string[], ids: ReadonlySet<string>): string[] {
-    const fromBackend = [...this.store.completedNodeIds()].filter(id => ids.has(id));
-    return [...new Set([...local, ...fromBackend])];
+    return [...new Set([...local, ...this.store.completedNodeIds()])].filter(id => ids.has(id));
   }
 
   /**

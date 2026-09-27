@@ -302,6 +302,8 @@ describe('PlayComponent', () => {
                   applyTheme: vi.fn(),
                   setEffectsEnabled: vi.fn(),
                   refreshVisibility: vi.fn(),
+                  startReading: vi.fn(),
+                  finishReading: vi.fn(),
                   destroy: vi.fn(),
                   dispose: vi.fn(),
                 },
@@ -364,6 +366,23 @@ describe('PlayComponent', () => {
       expect(html.textContent).toContain('Este contenido existe, pero está bloqueado.');
       expect(html.textContent).not.toContain('Introducción de la unidad');
       expect(html.textContent).not.toContain('Leer');
+    });
+
+    it('the chest counter shows the chests read on this island over its total', async () => {
+      // A chest read on another island of the same course must not count here.
+      localStorage.setItem(
+        `educa.visited.${COURSE_SEED_ID}`,
+        JSON.stringify({ v: ['u2-a1'], p: [] }),
+      );
+      const fixture = await openSection('u1');
+      const page = fixture.componentInstance;
+
+      page.startReading(chestOf('u1-a1', 'u1'));
+      page.finishReading();
+      fixture.detectChanges();
+
+      const pill = (fixture.nativeElement as HTMLElement).querySelector('.hex-pill-green');
+      expect(pill?.textContent?.trim()).toBe('⭐ 1/1');
     });
   });
 });
