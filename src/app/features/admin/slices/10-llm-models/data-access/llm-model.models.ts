@@ -7,12 +7,7 @@ export type LlmFunction = 'TUTOR' | 'EVALUATOR' | 'GENERATOR' | 'MODERATOR';
  * Lifecycle status of an LLM model.
  */
 export type LlmModelStatus =
-  | 'PENDING_REVIEW'
-  | 'APPROVED'
-  | 'REJECTED'
-  | 'ACTIVE'
-  | 'RESERVE'
-  | 'RETIRED';
+  'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'ACTIVE' | 'RESERVE' | 'RETIRED';
 
 /**
  * LLM model registered in the backoffice.
