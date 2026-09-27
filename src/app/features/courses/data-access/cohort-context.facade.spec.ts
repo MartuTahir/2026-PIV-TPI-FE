@@ -1,12 +1,27 @@
 import { TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 
+import { ApiError, ProblemDetails } from '../../../core/models/problem-details.model';
+
 import { CohortContextFacade } from './cohort-context.facade';
 import { CourseCohortDetail } from './cohort-detail.models';
+import { CourseCohortResponse } from './course-cohort.models';
 import { CoursesService } from './courses.service';
+
+function problemDetail(detail: string): ProblemDetails {
+  return {
+    type: 'https://api.utn.edu.ar/problems/validation',
+    title: 'Validation failed',
+    status: 400,
+    detail,
+    instance: '/course/course-cohorts/cohort-100/invitation-code',
+    requestId: 'req-1',
+  };
+}
 
 class CoursesServiceStub {
   cohortByIdResponse: Observable<CourseCohortDetail> = of({} as CourseCohortDetail);
+  regenerateResponse: Observable<CourseCohortResponse> = of({} as CourseCohortResponse);
   lastRequestedId = '';
   callCount = 0;
 
@@ -14,6 +29,10 @@ class CoursesServiceStub {
     this.lastRequestedId = id;
     this.callCount++;
     return this.cohortByIdResponse;
+  }
+
+  regenerateInvitationCode(): Observable<CourseCohortResponse> {
+    return this.regenerateResponse;
   }
 }
 
@@ -159,5 +178,33 @@ describe('CohortContextFacade', () => {
     facade.applyConfiguration({ ...mockCohort, id: 'other', settings: { displayName: 'Otra' } });
 
     expect(facade.cohort()?.settings).toBeUndefined();
+  });
+
+  it('merges the regenerated invitation code keeping the loaded detail', () => {
+    facade.setCohort(mockCohort);
+    coursesService.regenerateResponse = of({
+      id: 'cohort-100',
+      invitationCode: 'NEW-CODE',
+    } as CourseCohortResponse);
+
+    facade.regenerateInvitationCode();
+
+    expect(facade.cohort()?.invitationCode).toBe('NEW-CODE');
+    expect(facade.cohort()?.professorRole).toBe('PROFESSOR');
+    expect(facade.isRegeneratingCode()).toBe(false);
+    expect(facade.regenerateCodeError()).toBe('');
+  });
+
+  it('surfaces the backend detail when regenerating the code fails', () => {
+    facade.setCohort(mockCohort);
+    coursesService.regenerateResponse = throwError(
+      () => new ApiError(problemDetail('El código no se puede regenerar.'), 'validation'),
+    );
+
+    facade.regenerateInvitationCode();
+
+    expect(facade.regenerateCodeError()).toBe('El código no se puede regenerar.');
+    expect(facade.isRegeneratingCode()).toBe(false);
+    expect(facade.cohort()?.invitationCode).toBe('INV-100');
   });
 });

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
@@ -47,7 +47,10 @@ import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohor
           [cohort]="currentCohort"
           [canWrite]="canWrite()"
           [roleLabel]="roleLabel()"
+          [regenerating]="isRegeneratingCode()"
+          [regenerateError]="regenerateCodeError()"
           (back)="goBack()"
+          (regenerate)="regenerateInvitationCode()"
         />
 
         <app-cohort-professor-nav [cohortId]="currentCohort.id" [canWrite]="canWrite()" />
@@ -123,7 +126,9 @@ export class CohortLayoutPageComponent {
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
   readonly roleLabel = this.facade.roleLabel;
-  readonly isReadOnly = computed(() => this.facade.membership()?.canWrite === false);
+  readonly isReadOnly = this.facade.isReadOnly;
+  readonly isRegeneratingCode = this.facade.isRegeneratingCode;
+  readonly regenerateCodeError = this.facade.regenerateCodeError;
 
   constructor() {
     effect(() => {
@@ -136,6 +141,10 @@ export class CohortLayoutPageComponent {
 
   reload(): void {
     this.facade.reload();
+  }
+
+  regenerateInvitationCode(): void {
+    this.facade.regenerateInvitationCode();
   }
 
   goBack(): void {

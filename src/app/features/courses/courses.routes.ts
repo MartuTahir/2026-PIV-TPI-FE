@@ -39,8 +39,8 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'pending-requests',
         loadComponent: () =>
-          import('./pages/cohort-submodule-page/cohort-submodule-page.component').then(
-            m => m.CohortSubmodulePageComponent,
+          import('./pages/pending-requests-page/pending-requests-page.component').then(
+            m => m.PendingRequestsPageComponent,
           ),
         data: {
           title: 'Solicitudes Pendientes',
