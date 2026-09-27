@@ -1,34 +1,32 @@
-<fu-auth-shell title="Reenviar activación" subtitle="Te mandamos un nuevo enlace a tu email">
+<app-auth-shell title="Reenviar activación" subtitle="Te mandamos un nuevo enlace a tu email">
   @if (sent()) {
-    <div class="text-center">
-      <div class="text-5xl mb-4">📨</div>
-      <p class="text-sm" style="color: var(--color-text-muted)">
-        Si el email está registrado, vas a recibir un nuevo enlace de activación en breve.
-      </p>
+    <div class="notice">
+      <div class="notice-icon">📨</div>
+      <p>Si el email está registrado, vas a recibir un nuevo enlace de activación en breve.</p>
     </div>
-    <a routerLink="/login" class="fu-btn fu-btn--secondary mt-6 w-full">Volver a iniciar sesión</a>
+    <generic-button variant="ghost" class="submit" routerLink="/login">
+      Volver a iniciar sesión
+    </generic-button>
   } @else {
-    <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4" novalidate>
-      <div>
-        <label class="fu-label" for="email">Email</label>
-        <input id="email" type="email" class="fu-input" formControlName="email" autocomplete="email" />
+    <form [formGroup]="form" (ngSubmit)="submit()" class="form" novalidate>
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" type="email" formControlName="email" autocomplete="email" />
         @if (form.controls.email.invalid && form.controls.email.touched) {
-          <p class="fu-field-error">Ingresá un email válido.</p>
+          <p class="field-error">Ingresá un email válido.</p>
         }
       </div>
 
       @if (errorMessage()) {
-        <div class="fu-alert fu-alert--danger">
-          {{ errorMessage() }}
-        </div>
+        <div class="alert alert-danger">{{ errorMessage() }}</div>
       }
 
-      <button fuButton variant="primary" size="lg" type="submit" [loading]="loading()" class="w-full">
-        Reenviar enlace
-      </button>
+      <generic-button type="submit" variant="cyan" size="lg" [disabled]="loading()" class="submit">
+        {{ loading() ? 'Enviando...' : 'Reenviar enlace' }}
+      </generic-button>
     </form>
-    <p class="text-center text-sm mt-6" style="color: var(--color-text-muted)">
-      <a routerLink="/login" class="font-semibold hover:underline" style="color: var(--color-cyan)">Volver a iniciar sesión</a>
+    <p class="footer-line">
+      <a routerLink="/login">Volver a iniciar sesión</a>
     </p>
   }
-</fu-auth-shell>
+</app-auth-shell>

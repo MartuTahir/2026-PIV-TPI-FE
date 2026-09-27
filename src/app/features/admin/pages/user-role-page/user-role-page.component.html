@@ -1,16 +1,16 @@
-<div class="max-w-lg mx-auto">
-  <a routerLink="/admin/usuarios" class="text-sm font-medium hover:underline" style="color: var(--color-cyan)">&larr; Volver a usuarios</a>
+<div class="page">
+  <a routerLink="/admin/usuarios" class="back-link">&larr; Volver a usuarios</a>
 
-  <generic-card tone="magenta" padding="md" class="mt-4">
-    <h1 class="text-lg mb-2" style="color: var(--color-text)">Cambiar rol</h1>
-    <p class="text-sm mb-6" style="color: var(--color-text-muted)">Elegí el nuevo conjunto de roles para este usuario.</p>
+  <generic-card tone="magenta" padding="md" class="card">
+    <h1>Cambiar rol</h1>
+    <p class="lead">Elegí el nuevo conjunto de roles para este usuario.</p>
 
-    <div class="flex gap-2 flex-wrap mb-6">
+    <div class="roles">
       @for (role of allRoles(); track role) {
         <button
           type="button"
-          class="fu-badge"
-          [class.fu-badge--primary]="selectedRoles().includes(role)"
+          class="role-chip"
+          [class.selected]="selectedRoles().includes(role)"
           (click)="toggleRole(role)"
         >
           {{ role }}
@@ -19,12 +19,16 @@
     </div>
 
     @if (errorMessage()) {
-      <div class="fu-alert fu-alert--danger mb-4">
-        {{ errorMessage() }}
-      </div>
+      <div class="alert alert-danger">{{ errorMessage() }}</div>
     }
 
-    <generic-button variant="magenta" size="lg" [disabled]="selectedRoles().length === 0 || loading()" class="w-full" (click)="submit()">
+    <generic-button
+      variant="magenta"
+      size="lg"
+      [disabled]="selectedRoles().length === 0 || loading()"
+      class="submit"
+      (click)="submit()"
+    >
       {{ loading() ? 'Guardando…' : 'Guardar roles' }}
     </generic-button>
   </generic-card>

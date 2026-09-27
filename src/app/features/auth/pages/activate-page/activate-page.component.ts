@@ -1,18 +1,19 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { AuthShell } from '../../../../shared/ui/auth-shell/auth-shell';
-import { FuButton } from '../../../../shared/ui/button/button';
-import { AuthService } from '../../../../core/services/auth.service';
+import { GenericButton } from '@2026-p4-fe/ui';
+import { AuthShell } from '../../ui/auth-shell/auth-shell';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
 type Status = 'idle' | 'loading' | 'success' | 'error';
 
 @Component({
-  selector: 'fu-activate',
+  selector: 'app-activate-page',
   standalone: true,
-  imports: [AuthShell, FuButton, RouterLink],
+  imports: [AuthShell, GenericButton, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './activate-page.component.html',
+  styleUrl: './activate-page.component.css',
 })
 export class ActivatePageComponent {
   private readonly route = inject(ActivatedRoute);
@@ -22,7 +23,7 @@ export class ActivatePageComponent {
   protected readonly token = this.route.snapshot.queryParamMap.get('token') ?? '';
   protected readonly status = signal<Status>(this.token ? 'idle' : 'error');
   protected readonly errorMessage = signal<string | null>(
-    this.token ? null : 'El enlace no tiene un token válido.'
+    this.token ? null : 'El enlace no tiene un token válido.',
   );
 
   // Deliberately NOT triggered from ngOnInit: mail scanners (Safe Links,
@@ -45,6 +46,6 @@ export class ActivatePageComponent {
   }
 
   goLogin(): void {
-    this.router.navigateByUrl('/login');
+    void this.router.navigateByUrl('/login');
   }
 }

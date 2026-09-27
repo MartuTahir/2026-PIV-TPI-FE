@@ -1,36 +1,31 @@
-<div class="max-w-lg mx-auto">
+<div class="page">
   <generic-card tone="cyan" padding="md">
-    <h1 class="text-lg mb-1" style="color: var(--color-text)">Solicitar whitelist</h1>
-    <p class="text-sm mb-6" style="color: var(--color-text-muted)">
-      Pedí que se habilite un email para que un profesor pueda registrarse.
-    </p>
+    <h1>Solicitar whitelist</h1>
+    <p class="lead">Pedí que se habilite un email para que un profesor pueda registrarse.</p>
 
-    <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4" novalidate>
-      <div>
-        <label class="fu-label" for="email">Email a habilitar</label>
-        <input id="email" type="email" class="fu-input" formControlName="email" />
+    <form [formGroup]="form" (ngSubmit)="submit()" class="form" novalidate>
+      <div class="field">
+        <label for="email">Email a habilitar</label>
+        <input id="email" type="email" formControlName="email" />
       </div>
-      <div>
-        <label class="fu-label" for="reason">Motivo</label>
+      <div class="field">
+        <label for="reason">Motivo</label>
         <textarea
           id="reason"
-          class="fu-input"
           rows="3"
           formControlName="reason"
           placeholder="ej. designación de cátedra"
         ></textarea>
         @if (form.controls.reason.invalid && form.controls.reason.touched) {
-          <p class="fu-field-error">Contanos para qué se habilita este email.</p>
+          <p class="field-error">Contanos para qué se habilita este email.</p>
         }
       </div>
 
       @if (errorMessage()) {
-        <div class="fu-alert fu-alert--danger">
-          {{ errorMessage() }}
-        </div>
+        <div class="alert alert-danger">{{ errorMessage() }}</div>
       }
 
-      <generic-button variant="cyan" type="submit" [disabled]="loading()" class="w-full">
+      <generic-button variant="cyan" type="submit" [disabled]="loading()" class="submit">
         {{ loading() ? 'Enviando…' : 'Enviar solicitud' }}
       </generic-button>
     </form>

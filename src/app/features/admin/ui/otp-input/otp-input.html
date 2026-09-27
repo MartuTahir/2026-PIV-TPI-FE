@@ -1,0 +1,17 @@
+<div class="otp" role="group" aria-label="Código de verificación">
+  @for (box of boxes; track $index) {
+  <input
+    #box
+    class="otp-box"
+    type="text"
+    inputmode="numeric"
+    maxlength="1"
+    autocomplete="one-time-code"
+    [value]="digitAt($index)"
+    (input)="onInput($index, $event)"
+    (keydown)="onKeydown($index, $event)"
+    (paste)="onPaste($event)"
+    [attr.aria-label]="'Dígito ' + ($index + 1)"
+  />
+  }
+</div>

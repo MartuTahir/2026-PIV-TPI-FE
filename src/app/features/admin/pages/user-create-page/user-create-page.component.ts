@@ -1,24 +1,24 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AdminService } from '../../../core/services/admin.service';
-import { ToastService } from '../../../core/services/toast.service';
-import { ApiError } from '../../../core/models/problem-details.model';
-import { GenericCard } from '@2026-p4-fe/ui';
-import { FuButton } from '../../../shared/ui/button/button';
+import { AdminUsersService } from '../../data-access/admin-users.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { GenericButton, GenericCard } from '@2026-p4-fe/ui';
 
 /** RF-ROL-03 - this form only creates ADMIN accounts. PROFESSOR and STUDENT
  *  come in through whitelist + self-registration, never from here. */
 @Component({
-  selector: 'fu-user-create',
+  selector: 'app-user-create-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, FuButton, GenericCard],
+  imports: [ReactiveFormsModule, RouterLink, GenericButton, GenericCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './user-create-page.component.html',
+  styleUrl: './user-create-page.component.css',
 })
 export class UserCreatePageComponent {
   private readonly fb = inject(FormBuilder);
-  private readonly adminService = inject(AdminService);
+  private readonly adminService = inject(AdminUsersService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 
@@ -45,7 +45,7 @@ export class UserCreatePageComponent {
       next: () => {
         this.loading.set(false);
         this.toast.success('Administrador creado', `${firstNames} ${lastNames} fue dado de alta.`);
-        this.router.navigateByUrl('/admin/usuarios');
+        void this.router.navigateByUrl('/admin/usuarios');
       },
       error: (error: unknown) => {
         this.loading.set(false);

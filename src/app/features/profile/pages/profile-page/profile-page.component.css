@@ -1,0 +1,133 @@
+.page {
+  max-width: 40rem;
+  margin: 0 auto;
+}
+
+.loading {
+  display: flex;
+  justify-content: center;
+  padding: 5rem 0;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.avatar {
+  width: 5rem;
+  height: 5rem;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  font-family: monospace;
+  font-weight: 700;
+  color: #fff;
+  background: var(--tpi-secondary, #141c1e);
+  border: 3px solid var(--tpi-border, #ddd);
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 10%);
+}
+
+.identity {
+  min-width: 0;
+}
+
+.identity h1 {
+  font-size: 1.125rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tpi-text, #1a1a2e);
+}
+
+.identity .email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tpi-text-secondary, #666);
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.logout {
+  margin-left: auto;
+}
+
+.details {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1fr;
+  font-size: 0.875rem;
+}
+
+@media (width >= 480px) {
+  .details {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.details dt {
+  color: var(--tpi-text-secondary, #999);
+  font-size: 0.75rem;
+}
+
+.details dd {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  color: var(--tpi-text, #1a1a2e);
+}
+
+.muted {
+  font-weight: 400;
+  color: var(--tpi-text-secondary, #666);
+}
+
+.git-link {
+  margin-top: 1.5rem;
+}
+
+.alert {
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.alert-danger {
+  color: var(--tpi-danger, #b42318);
+  background: color-mix(in srgb, currentcolor 10%, transparent);
+}
+
+.confirm-card {
+  font-size: 0.875rem;
+}
+
+.confirm-card p {
+  margin-bottom: 1rem;
+  color: var(--tpi-text, #1a1a2e);
+}
+
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.password-notice {
+  margin-top: 1.5rem;
+  font-size: 0.875rem;
+}
+
+.change-password {
+  margin-top: 2rem;
+}

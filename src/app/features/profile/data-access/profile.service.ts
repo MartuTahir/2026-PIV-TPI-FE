@@ -38,12 +38,10 @@ export class ProfileService {
   /**
    * Ask for an email to be whitelisted.
    *
-   * NOTE: the call lives here rather than in the Admin feature because
-   * `features/admin/data-access/admin-users.service.ts` — the only other place
-   * that declares it — imports `../models/admin.model`, which does not exist,
-   * and exports a second class also named `AdminService`. Neither the file nor
-   * the branch it landed on compiles. Point this at AdminUsersService once that
-   * file is repaired.
+   * NOTE: the call lives here, duplicated from `AdminUsersService`, because
+   * this is the self-service request (any professor/gestor asking for an
+   * email), not the admin review of it — different roles, different vertical
+   * slice, per the Container/Presentational + feature-slice convention.
    */
   createWhitelistRequest(body: CreateWhitelistRequest): Observable<WhitelistRequest> {
     return this.httpService.post<WhitelistRequest>(API.whitelistRequests, body);

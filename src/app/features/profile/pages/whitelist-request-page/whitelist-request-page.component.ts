@@ -13,6 +13,7 @@ import { ProfileService } from '../../data-access/profile.service';
   imports: [ReactiveFormsModule, GenericCard, GenericButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './whitelist-request-page.component.html',
+  styleUrl: './whitelist-request-page.component.css',
 })
 export class WhitelistRequestPageComponent {
   private readonly fb = inject(FormBuilder);

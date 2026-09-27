@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { API } from '../config/api.config';
+import { API } from '../../../core/config/api.config';
 import {
   AddEmailRequest,
   AdminUser,
@@ -12,10 +12,10 @@ import {
   ReviewWhitelistRequest,
   WhitelistEntry,
   WhitelistRequest,
-} from '../models/admin.model';
+} from './admin-users.model';
 
 @Injectable({ providedIn: 'root' })
-export class AdminService {
+export class AdminUsersService {
   private readonly http = inject(HttpClient);
 
   /** ADMIN directory — GET /api/users (active accounts, newest first). */

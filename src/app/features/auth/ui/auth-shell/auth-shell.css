@@ -1,0 +1,25 @@
+.auth-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 2rem 1rem;
+  background: var(--tpi-bg, #fafafa);
+}
+
+.auth-card {
+  width: 100%;
+  padding: 2rem;
+  border: 1px solid var(--tpi-border, #ddd);
+  border-radius: 1rem;
+  background: var(--tpi-surface, #fff);
+  box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 10%);
+}
+
+.auth-header {
+  margin-bottom: 1.5rem;
+  text-align: center;
+}
+
+.auth-header p {
+  color: var(--tpi-text-secondary, #666);
+}

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { catchError, of } from 'rxjs';
-import { AdminService } from '../../data-access/admin-users.service';
+import { AdminUsersService } from '../../data-access/admin-users.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   ReviewWhitelistRequest,
@@ -18,9 +18,10 @@ import { GenericBadge, GenericButton, GenericCard, GenericSpinner } from '@2026-
   imports: [CommonModule, FormsModule, GenericSpinner, GenericBadge, GenericButton, GenericCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './whitelist-admin-page.component.html',
+  styleUrl: './whitelist-admin-page.component.css',
 })
 export class WhitelistAdminPageComponent {
-  private readonly adminService = inject(AdminService);
+  private readonly adminService = inject(AdminUsersService);
   private readonly toast = inject(ToastService);
 
   protected readonly requests = signal<WhitelistRequest[] | null | undefined>(undefined);
@@ -32,8 +33,12 @@ export class WhitelistAdminPageComponent {
   protected readonly entries = signal<WhitelistEntry[] | null | undefined>(undefined);
   protected readonly removingId = signal<string | null>(null);
 
-  protected readonly pending = computed(() => this.requests()?.filter((r) => r.status === 'PENDING') ?? []);
-  protected readonly resolved = computed(() => this.requests()?.filter((r) => r.status !== 'PENDING') ?? []);
+  protected readonly pending = computed(
+    () => this.requests()?.filter(r => r.status === 'PENDING') ?? [],
+  );
+  protected readonly resolved = computed(
+    () => this.requests()?.filter(r => r.status !== 'PENDING') ?? [],
+  );
 
   constructor() {
     this.load();
@@ -84,14 +89,14 @@ export class WhitelistAdminPageComponent {
     this.adminService
       .listWhitelist()
       .pipe(catchError(() => of(null)))
-      .subscribe((list) => {
+      .subscribe(list => {
         this.entries.set(list);
         if (scrollPosition !== null) this.restoreScrollPosition(scrollPosition);
       });
   }
 
   setRejectionReason(id: string, value: string): void {
-    this.rejectionReasons.update((m) => ({ ...m, [id]: value }));
+    this.rejectionReasons.update(m => ({ ...m, [id]: value }));
   }
 
   protected statusLabel(status: WhitelistRequest['status']): string {
@@ -121,16 +126,16 @@ export class WhitelistAdminPageComponent {
         this.toast.success(body.approve ? 'Solicitud aprobada' : 'Solicitud rechazada');
         this.setRejectionReason(request.id, '');
         this.requests.update(
-          (current) =>
-            current?.map((item) =>
+          current =>
+            current?.map(item =>
               item.id === request.id
                 ? {
                     ...item,
                     status: body.approve ? 'APPROVED' : 'REJECTED',
                     rejectionReason: body.approve ? undefined : body.rejectionReason,
                   }
-                : item
-            ) ?? current
+                : item,
+            ) ?? current,
         );
         this.restoreScrollPosition(scrollPosition);
         if (body.approve) this.loadEntries(false, true);
@@ -151,6 +156,6 @@ export class WhitelistAdminPageComponent {
     this.adminService
       .listWhitelistRequests()
       .pipe(catchError(() => of(null)))
-      .subscribe((list) => this.requests.set(list));
+      .subscribe(list => this.requests.set(list));
   }
 }

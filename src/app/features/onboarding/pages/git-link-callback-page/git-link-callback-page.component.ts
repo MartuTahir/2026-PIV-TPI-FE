@@ -10,7 +10,8 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 const COPY: Record<string, string> = {
   'invalid-link-state': 'La vinculación venció o ya se usó. Volvé a intentar.',
   'link-user-mismatch': 'Esta vinculación la empezó otra sesión. Volvé a iniciar el proceso.',
-  'provider-already-linked': 'Ya tenés una cuenta de GitHub vinculada. Desvinculala primero si querés cambiarla.',
+  'provider-already-linked':
+    'Ya tenés una cuenta de GitHub vinculada. Desvinculala primero si querés cambiarla.',
   'provider-account-taken': 'Esa cuenta de GitHub ya está vinculada a otro usuario.',
   'provider-not-linked': 'No hay una cuenta de GitHub para desvincular.',
   'provider-not-supported': 'GitHub no está disponible ahora.',
@@ -26,6 +27,7 @@ type Status = 'working' | 'error';
   imports: [GenericButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './git-link-callback-page.component.html',
+  styleUrl: './git-link-callback-page.component.css',
 })
 export class GitLinkCallbackPageComponent {
   private readonly route = inject(ActivatedRoute);
@@ -55,18 +57,19 @@ export class GitLinkCallbackPageComponent {
   private complete(code: string, state: string): void {
     this.gitLinks.callback('GITHUB', { code, state }).subscribe({
       next: () => {
-        const backTo = this.gitLinks.takeReturn()
-          ?? (this.tokenStore.onboardingPending() ? 'onboarding' : 'profile');
+        const backTo =
+          this.gitLinks.takeReturn() ??
+          (this.tokenStore.onboardingPending() ? 'onboarding' : 'profile');
         if (backTo === 'onboarding') {
           // Same pattern as the tour onboarding: patch the in-memory claims,
           // refresh for a JWT with onb:false, then enter.
           this.authService.patchOnboardingClaims();
           this.authService.refresh().subscribe({
-            next: () => this.router.navigateByUrl('/home'),
-            error: () => this.router.navigateByUrl('/home'),
+            next: () => void this.router.navigateByUrl('/home'),
+            error: () => void this.router.navigateByUrl('/home'),
           });
         } else {
-          this.router.navigateByUrl('/profile');
+          void this.router.navigateByUrl('/profile');
         }
       },
       error: (error: unknown) => {
@@ -74,9 +77,11 @@ export class GitLinkCallbackPageComponent {
         // already sent the person to /login, and the code is unusable. Any
         // other type gets its inline copy.
         if (error instanceof ApiError) {
-          this.fail(error.slug && COPY[error.slug]
-            ? COPY[error.slug]
-            : 'No pudimos completar la vinculación. Probá de nuevo.');
+          this.fail(
+            error.slug && COPY[error.slug]
+              ? COPY[error.slug]
+              : 'No pudimos completar la vinculación. Probá de nuevo.',
+          );
         } else {
           this.fail('No pudimos completar la vinculación. Probá de nuevo.');
         }
@@ -91,8 +96,9 @@ export class GitLinkCallbackPageComponent {
 
   /** Back to where the flow started; a fresh start mints a fresh state. */
   retry(): void {
-    const backTo = this.gitLinks.takeReturn()
-      ?? (this.tokenStore.onboardingPending() ? 'onboarding' : 'profile');
-    this.router.navigateByUrl(backTo === 'onboarding' ? '/onboarding' : '/profile');
+    const backTo =
+      this.gitLinks.takeReturn() ??
+      (this.tokenStore.onboardingPending() ? 'onboarding' : 'profile');
+    void this.router.navigateByUrl(backTo === 'onboarding' ? '/onboarding' : '/profile');
   }
 }

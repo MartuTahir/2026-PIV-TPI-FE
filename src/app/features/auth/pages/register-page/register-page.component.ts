@@ -3,10 +3,10 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
-import { AuthShell } from '../../../../shared/ui/auth-shell/auth-shell';
-import { FuButton } from '../../../../shared/ui/button/button';
-import { PasswordStrength } from '../../../../shared/ui/password-strength/password-strength';
-import { AuthService } from '../../../../core/services/auth.service';
+import { GenericButton } from '@2026-p4-fe/ui';
+import { AuthShell } from '../../ui/auth-shell/auth-shell';
+import { PasswordStrength } from '../../ui/password-strength/password-strength';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
 type Tab = 'student' | 'professor' | 'gestor';
@@ -19,11 +19,12 @@ const PASSWORD_VALIDATORS = [
 ];
 
 @Component({
-  selector: 'fu-register',
+  selector: 'app-register-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, AuthShell, FuButton, PasswordStrength],
+  imports: [ReactiveFormsModule, RouterLink, AuthShell, GenericButton, PasswordStrength],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './register-page.component.html',
+  styleUrl: './register-page.component.css',
 })
 export class RegisterPageComponent {
   private readonly fb = inject(FormBuilder);
@@ -73,12 +74,18 @@ export class RegisterPageComponent {
   submit(): void {
     const termsVersion = this.terms()?.version;
     if (!termsVersion) {
-      this.errorMessage.set('No pudimos cargar los términos y condiciones vigentes. Recargá la página.');
+      this.errorMessage.set(
+        'No pudimos cargar los términos y condiciones vigentes. Recargá la página.',
+      );
       return;
     }
 
     const form =
-      this.tab() === 'student' ? this.studentForm : this.tab() === 'professor' ? this.professorForm : this.gestorForm;
+      this.tab() === 'student'
+        ? this.studentForm
+        : this.tab() === 'professor'
+          ? this.professorForm
+          : this.gestorForm;
     if (form.invalid || this.loading()) {
       form.markAllAsTouched();
       return;
@@ -94,19 +101,19 @@ export class RegisterPageComponent {
             return this.authService.registerStudent({ ...body, termsVersion });
           })()
         : this.tab() === 'professor'
-        ? (() => {
-            const { acceptTerms: _accept, ...body } = this.professorForm.getRawValue();
-            return this.authService.registerProfessor({ ...body, termsVersion });
-          })()
-        : (() => {
-            const { acceptTerms: _accept, ...body } = this.gestorForm.getRawValue();
-            return this.authService.registerGestor({ ...body, termsVersion });
-          })();
+          ? (() => {
+              const { acceptTerms: _accept, ...body } = this.professorForm.getRawValue();
+              return this.authService.registerProfessor({ ...body, termsVersion });
+            })()
+          : (() => {
+              const { acceptTerms: _accept, ...body } = this.gestorForm.getRawValue();
+              return this.authService.registerGestor({ ...body, termsVersion });
+            })();
 
     request$.subscribe({
       next: () => {
         this.loading.set(false);
-        this.router.navigate(['/register/confirmation'], {
+        void this.router.navigate(['/register/confirmation'], {
           state: { email: form.controls.email.value },
         });
       },
@@ -119,10 +126,12 @@ export class RegisterPageComponent {
             this.errorMessage.set(
               this.tab() === 'student'
                 ? 'Solo podés registrarte con tu email institucional.'
-                : 'Tu email no está en la lista de habilitados. Contactá a un administrador.'
+                : 'Tu email no está en la lista de habilitados. Contactá a un administrador.',
             );
           } else if (error.slug === 'validation') {
-            this.errorMessage.set('Revisá los datos ingresados: alguno no cumple el formato esperado.');
+            this.errorMessage.set(
+              'Revisá los datos ingresados: alguno no cumple el formato esperado.',
+            );
           } else {
             this.errorMessage.set(error.problem.detail);
           }

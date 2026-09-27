@@ -12,6 +12,7 @@ import { ProfileService } from '../../data-access/profile.service';
   imports: [GenericSpinner, GenericCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './public-profile-page.component.html',
+  styleUrl: './public-profile-page.component.css',
 })
 export class PublicProfilePageComponent {
   private readonly profileService = inject(ProfileService);

@@ -1,78 +1,112 @@
-<div class="max-w-3xl mx-auto">
-  <h1 class="text-lg mb-1" style="color: var(--color-text)">Configuraciones globales</h1>
-  <p class="text-sm mb-4" style="color: var(--color-text-muted)">
-    Catálogo de economía de gamificación e IA. Estos parámetros son exclusivos del ADMIN: el PROFESOR no puede
-    sobreescribirlos por curso.
+<div class="page">
+  <h1>Configuraciones globales</h1>
+  <p class="lead">
+    Catálogo de economía de gamificación e IA. Estos parámetros son exclusivos del ADMIN: el
+    PROFESOR no puede sobreescribirlos por curso.
   </p>
 
-  <div class="fu-alert fu-alert--warning mb-8">
-    Prototipo visual — todavía no existe el backend de gamificación/IA. Los valores mostrados son de referencia y
-    "Guardar" no persiste nada.
+  <div class="alert alert-warning">
+    Prototipo visual — todavía no existe el backend de gamificación/IA. Los valores mostrados son de
+    referencia y "Guardar" no persiste nada.
   </div>
 
   <!-- PAR-01 -->
-  <section class="fu-card !p-5 mb-6">
-    <h2 class="text-base mb-1" style="color: var(--color-text)">XP base por desafío superado</h2>
-    <p class="text-sm mb-4" style="color: var(--color-text-muted)">PAR-01 · según la dificultad del desafío.</p>
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      <div>
-        <label class="fu-label" for="xp-basic">Básico</label>
-        <input id="xp-basic" type="number" min="0" class="fu-input" [ngModel]="xpBasic()" (ngModelChange)="xpBasic.set($event)" />
+  <section class="card">
+    <h2>XP base por desafío superado</h2>
+    <p class="hint">PAR-01 · según la dificultad del desafío.</p>
+    <div class="grid grid-3">
+      <div class="field">
+        <label for="xp-basic">Básico</label>
+        <input
+          id="xp-basic"
+          type="number"
+          min="0"
+          [ngModel]="xpBasic()"
+          (ngModelChange)="xpBasic.set($event)"
+        />
       </div>
-      <div>
-        <label class="fu-label" for="xp-medium">Medio</label>
-        <input id="xp-medium" type="number" min="0" class="fu-input" [ngModel]="xpMedium()" (ngModelChange)="xpMedium.set($event)" />
+      <div class="field">
+        <label for="xp-medium">Medio</label>
+        <input
+          id="xp-medium"
+          type="number"
+          min="0"
+          [ngModel]="xpMedium()"
+          (ngModelChange)="xpMedium.set($event)"
+        />
       </div>
-      <div>
-        <label class="fu-label" for="xp-advanced">Avanzado</label>
-        <input id="xp-advanced" type="number" min="0" class="fu-input" [ngModel]="xpAdvanced()" (ngModelChange)="xpAdvanced.set($event)" />
+      <div class="field">
+        <label for="xp-advanced">Avanzado</label>
+        <input
+          id="xp-advanced"
+          type="number"
+          min="0"
+          [ngModel]="xpAdvanced()"
+          (ngModelChange)="xpAdvanced.set($event)"
+        />
       </div>
     </div>
   </section>
 
   <!-- PAR-02 -->
-  <section class="fu-card !p-5 mb-6">
-    <h2 class="text-base mb-1" style="color: var(--color-text)">XP de desafíos generados por LLM</h2>
-    <p class="text-sm mb-4" style="color: var(--color-text-muted)">PAR-02 · desafíos personalizados generados por IA, según dificultad.</p>
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      <div>
-        <label class="fu-label" for="xp-llm-basic">Básico</label>
-        <input id="xp-llm-basic" type="number" min="0" class="fu-input" [ngModel]="xpLlmBasic()" (ngModelChange)="xpLlmBasic.set($event)" />
+  <section class="card">
+    <h2>XP de desafíos generados por LLM</h2>
+    <p class="hint">PAR-02 · desafíos personalizados generados por IA, según dificultad.</p>
+    <div class="grid grid-3">
+      <div class="field">
+        <label for="xp-llm-basic">Básico</label>
+        <input
+          id="xp-llm-basic"
+          type="number"
+          min="0"
+          [ngModel]="xpLlmBasic()"
+          (ngModelChange)="xpLlmBasic.set($event)"
+        />
       </div>
-      <div>
-        <label class="fu-label" for="xp-llm-medium">Medio</label>
-        <input id="xp-llm-medium" type="number" min="0" class="fu-input" [ngModel]="xpLlmMedium()" (ngModelChange)="xpLlmMedium.set($event)" />
+      <div class="field">
+        <label for="xp-llm-medium">Medio</label>
+        <input
+          id="xp-llm-medium"
+          type="number"
+          min="0"
+          [ngModel]="xpLlmMedium()"
+          (ngModelChange)="xpLlmMedium.set($event)"
+        />
       </div>
-      <div>
-        <label class="fu-label" for="xp-llm-advanced">Avanzado</label>
-        <input id="xp-llm-advanced" type="number" min="0" class="fu-input" [ngModel]="xpLlmAdvanced()" (ngModelChange)="xpLlmAdvanced.set($event)" />
+      <div class="field">
+        <label for="xp-llm-advanced">Avanzado</label>
+        <input
+          id="xp-llm-advanced"
+          type="number"
+          min="0"
+          [ngModel]="xpLlmAdvanced()"
+          (ngModelChange)="xpLlmAdvanced.set($event)"
+        />
       </div>
     </div>
   </section>
 
   <!-- PAR-03 -->
-  <section class="fu-card !p-5 mb-6">
-    <h2 class="text-base mb-1" style="color: var(--color-text)">Monedas por desafío superado</h2>
-    <p class="text-sm mb-4" style="color: var(--color-text-muted)">PAR-03 · según si el desafío es obligatorio u opcional.</p>
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      <div>
-        <label class="fu-label" for="coins-required">Obligatorio</label>
+  <section class="card">
+    <h2>Monedas por desafío superado</h2>
+    <p class="hint">PAR-03 · según si el desafío es obligatorio u opcional.</p>
+    <div class="grid grid-2">
+      <div class="field">
+        <label for="coins-required">Obligatorio</label>
         <input
           id="coins-required"
           type="number"
           min="0"
-          class="fu-input"
           [ngModel]="coinsRequired()"
           (ngModelChange)="coinsRequired.set($event)"
         />
       </div>
-      <div>
-        <label class="fu-label" for="coins-optional">Opcional</label>
+      <div class="field">
+        <label for="coins-optional">Opcional</label>
         <input
           id="coins-optional"
           type="number"
           min="0"
-          class="fu-input"
           [ngModel]="coinsOptional()"
           (ngModelChange)="coinsOptional.set($event)"
         />
@@ -81,17 +115,16 @@
   </section>
 
   <!-- PAR-04 -->
-  <section class="fu-card !p-5 mb-6">
-    <h2 class="text-base mb-1" style="color: var(--color-text)">Variación de XP por calidad/tiempo</h2>
-    <p class="text-sm mb-4" style="color: var(--color-text-muted)">PAR-04 · rango de ajuste aplicado sobre el XP base.</p>
-    <div class="max-w-[10rem]">
-      <label class="fu-label" for="xp-variation">Rango (±%)</label>
+  <section class="card">
+    <h2>Variación de XP por calidad/tiempo</h2>
+    <p class="hint">PAR-04 · rango de ajuste aplicado sobre el XP base.</p>
+    <div class="field field-narrow">
+      <label for="xp-variation">Rango (±%)</label>
       <input
         id="xp-variation"
         type="number"
         min="0"
         max="100"
-        class="fu-input"
         [ngModel]="xpVariationPercentage()"
         (ngModelChange)="xpVariationPercentage.set($event)"
       />
@@ -99,30 +132,28 @@
   </section>
 
   <!-- PAR-11 / PAR-14 -->
-  <section class="fu-card !p-5 mb-6">
-    <h2 class="text-base mb-1" style="color: var(--color-text)">Umbrales de IA</h2>
-    <p class="text-sm mb-4" style="color: var(--color-text-muted)">PAR-11 y PAR-14 · tutor y evaluador automáticos.</p>
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      <div>
-        <label class="fu-label" for="anti-leak-threshold">Similitud anti-fuga del tutor (RF-IA-20)</label>
+  <section class="card">
+    <h2>Umbrales de IA</h2>
+    <p class="hint">PAR-11 y PAR-14 · tutor y evaluador automáticos.</p>
+    <div class="grid grid-2">
+      <div class="field">
+        <label for="anti-leak-threshold">Similitud anti-fuga del tutor (RF-IA-20)</label>
         <input
           id="anti-leak-threshold"
           type="number"
           min="0"
           max="100"
-          class="fu-input"
           [ngModel]="antiLeakThreshold()"
           (ngModelChange)="antiLeakThreshold.set($event)"
         />
       </div>
-      <div>
-        <label class="fu-label" for="evaluator-calibration">Calibración del evaluador</label>
+      <div class="field">
+        <label for="evaluator-calibration">Calibración del evaluador</label>
         <input
           id="evaluator-calibration"
           type="number"
           min="0"
           max="100"
-          class="fu-input"
           placeholder="Sin definir"
           [ngModel]="evaluatorCalibrationThreshold()"
           (ngModelChange)="evaluatorCalibrationThreshold.set($event)"
@@ -132,29 +163,28 @@
   </section>
 
   <!-- Exchange catalog prices -->
-  <section class="fu-card !p-0 overflow-hidden mb-6">
-    <div class="p-5 pb-0">
-      <h2 class="text-base mb-1" style="color: var(--color-text)">Catálogo de intercambio</h2>
-      <p class="text-sm mb-4" style="color: var(--color-text-muted)">Precios en monedas de cada beneficio canjeable.</p>
+  <section class="card card-table">
+    <div class="card-header">
+      <h2>Catálogo de intercambio</h2>
+      <p class="hint">Precios en monedas de cada beneficio canjeable.</p>
     </div>
-    <div class="overflow-x-auto">
-      <table class="w-full text-sm">
+    <div class="table-scroll">
+      <table>
         <thead>
-          <tr style="background: var(--color-surface-2)">
-            <th class="text-left px-5 py-3 font-semibold" style="color: var(--color-text-muted)">Ítem</th>
-            <th class="text-right px-5 py-3 font-semibold" style="color: var(--color-text-muted)">Precio</th>
+          <tr>
+            <th>Ítem</th>
+            <th class="col-right">Precio</th>
           </tr>
         </thead>
         <tbody>
           @for (item of exchangePrices(); track item.id) {
-            <tr class="border-t" style="border-color: var(--color-border)">
-              <td class="px-5 py-3" style="color: var(--color-text)">{{ item.label }}</td>
-              <td class="px-5 py-3 text-right">
+            <tr>
+              <td>{{ item.label }}</td>
+              <td class="col-right">
                 <input
                   type="number"
                   min="0"
-                  class="fu-input text-right"
-                  style="max-width: 8rem; display: inline-block"
+                  class="cell-input"
                   [ngModel]="item.cost"
                   (ngModelChange)="setPrice(item.id, $event)"
                 />
@@ -167,27 +197,26 @@
   </section>
 
   <!-- Model↔AI-function assignment -->
-  <section class="fu-card !p-0 overflow-hidden mb-8">
-    <div class="p-5 pb-0">
-      <h2 class="text-base mb-1" style="color: var(--color-text)">Asignación modelo de IA por función</h2>
-      <p class="text-sm mb-4" style="color: var(--color-text-muted)">RF-IA-23/24 · global, no configurable por curso ni por PROFESOR.</p>
+  <section class="card card-table">
+    <div class="card-header">
+      <h2>Asignación modelo de IA por función</h2>
+      <p class="hint">RF-IA-23/24 · global, no configurable por curso ni por PROFESOR.</p>
     </div>
-    <div class="overflow-x-auto">
-      <table class="w-full text-sm">
+    <div class="table-scroll">
+      <table>
         <thead>
-          <tr style="background: var(--color-surface-2)">
-            <th class="text-left px-5 py-3 font-semibold" style="color: var(--color-text-muted)">Función</th>
-            <th class="text-right px-5 py-3 font-semibold" style="color: var(--color-text-muted)">Modelo asignado</th>
+          <tr>
+            <th>Función</th>
+            <th class="col-right">Modelo asignado</th>
           </tr>
         </thead>
         <tbody>
           @for (item of aiAssignments(); track item.id) {
-            <tr class="border-t" style="border-color: var(--color-border)">
-              <td class="px-5 py-3" style="color: var(--color-text)">{{ item.label }}</td>
-              <td class="px-5 py-3 text-right">
+            <tr>
+              <td>{{ item.label }}</td>
+              <td class="col-right">
                 <select
-                  class="fu-input"
-                  style="max-width: 12rem; display: inline-block"
+                  class="cell-select"
                   [ngModel]="item.model"
                   (ngModelChange)="setModel(item.id, $event)"
                 >
@@ -203,5 +232,7 @@
     </div>
   </section>
 
-  <button generic-button variant="primary" size="lg" class="w-full" (click)="save()">Guardar cambios</button>
+  <generic-button variant="cyan" size="lg" class="submit" (click)="save()">
+    Guardar cambios
+  </generic-button>
 </div>

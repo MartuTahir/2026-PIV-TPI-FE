@@ -1,0 +1,11 @@
+<main class="auth-page">
+  <section class="auth-card" [style.max-width.px]="maxWidth()" [attr.aria-label]="title()">
+    <header class="auth-header">
+      <h1>{{ title() }}</h1>
+      @if (subtitle()) {
+      <p>{{ subtitle() }}</p>
+      }
+    </header>
+    <ng-content />
+  </section>
+</main>

@@ -41,14 +41,13 @@ const EXPECTED: Record<Role, Capability[]> = {
   ADMIN: ['manageUsers', 'createUsers', 'manageWhitelist', 'editGlobalConfig'],
 };
 
-
 describe('PermissionsService · capability table', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   for (const [role, granted] of Object.entries(EXPECTED) as [Role, Capability[]][]) {
     it(`grants a ${role} exactly ${granted.length ? granted.join(', ') : 'nothing'}`, () => {
       const permissions = permissionsFor(role);
-      const actual = ALL_CAPABILITIES.filter((capability) => permissions.can(capability));
+      const actual = ALL_CAPABILITIES.filter(capability => permissions.can(capability));
       expect(actual.sort()).toEqual([...granted].sort());
     });
   }

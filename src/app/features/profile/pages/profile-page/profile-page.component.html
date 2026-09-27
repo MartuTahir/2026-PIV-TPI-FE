@@ -1,29 +1,17 @@
-<div class="max-w-2xl mx-auto">
+<div class="page">
   @if (me() === undefined) {
-    <div class="flex justify-center py-20"><generic-spinner size="md" /></div>
+    <div class="loading"><generic-spinner size="md" /></div>
   } @else if (me(); as me) {
     <generic-card tone="cyan" padding="md">
-      <div class="flex items-center gap-5 mb-6">
-        <div
-          class="w-20 h-20 flex items-center justify-center text-2xl font-mono font-bold text-white shrink-0"
-          style="
-            background: var(--color-magenta);
-            border: 3px solid var(--color-border);
-            border-radius: var(--radius-md);
-            box-shadow: var(--shadow-sm);
-          "
-        >
-          {{ me.firstNames.charAt(0) }}{{ me.lastNames.charAt(0) }}
-        </div>
-        <div class="min-w-0">
-          <h1 class="text-lg truncate" style="color: var(--color-text)">
-            {{ me.firstNames }} {{ me.lastNames }}
-          </h1>
-          <p class="text-lg truncate" style="color: var(--color-text-muted)">{{ me.email }}</p>
+      <div class="header">
+        <div class="avatar">{{ me.firstNames.charAt(0) }}{{ me.lastNames.charAt(0) }}</div>
+        <div class="identity">
+          <h1>{{ me.firstNames }} {{ me.lastNames }}</h1>
+          <p class="email">{{ me.email }}</p>
         </div>
       </div>
 
-      <div class="flex flex-wrap gap-2 mb-6">
+      <div class="badges">
         <generic-badge tone="cyan">{{ roleLabel(me.role) }}</generic-badge>
         <generic-badge [tone]="statusIsActive(me.accountStatus) ? 'green' : 'gold'">
           {{ statusLabel(me.accountStatus) }}
@@ -36,27 +24,25 @@
         @if (me.guidedTourCompleted) {
           <generic-badge tone="neutral">Onboarding completado</generic-badge>
         }
-        <generic-button class="ml-auto" variant="magenta" size="sm" (click)="logout()">
+        <generic-button class="logout" variant="magenta" size="sm" (click)="logout()">
           Cerrar sesión
         </generic-button>
       </div>
 
-      <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+      <dl class="details">
         @for (row of details(); track row.label) {
           <div>
-            <dt style="color: var(--color-text-faint)">{{ row.label }}</dt>
-            <dd class="font-medium break-all" style="color: var(--color-text)">{{ row.value }}</dd>
+            <dt>{{ row.label }}</dt>
+            <dd>{{ row.value }}</dd>
           </div>
         }
         <div>
-          <dt style="color: var(--color-text-faint)">GitHub</dt>
-          <dd class="font-medium break-all" style="color: var(--color-text)">
+          <dt>GitHub</dt>
+          <dd>
             @if (me.githubUsername) {
-              @{{ me.githubUsername }}
+              &#64;{{ me.githubUsername }}
               @if (linkedAt()) {
-                <span class="font-normal" style="color: var(--color-text-muted)">
-                  · desde el {{ linkedAt() }}
-                </span>
+                <span class="muted">· desde el {{ linkedAt() }}</span>
               }
             } @else {
               Sin vincular
@@ -65,11 +51,9 @@
         </div>
       </dl>
 
-      <div class="mt-6">
+      <div class="git-link">
         @if (gitError()) {
-          <div class="fu-alert fu-alert--danger mb-4">
-            {{ gitError() }}
-          </div>
+          <div class="alert alert-danger">{{ gitError() }}</div>
         }
         @if (me.githubUsername) {
           @if (!confirmingUnlink()) {
@@ -82,12 +66,12 @@
               Desvincular GitHub
             </generic-button>
           } @else {
-            <generic-card tone="default" padding="sm" class="text-sm">
-              <p class="mb-4" style="color: var(--color-text)">
-                ¿Desvincular @{{ me.githubUsername }}? Vas a poder vincular otra cuenta después. Las
-                entregas que ya dependan de este GitHub pueden dejar de asociarse.
+            <generic-card tone="default" padding="sm" class="confirm-card">
+              <p>
+                ¿Desvincular &#64;{{ me.githubUsername }}? Vas a poder vincular otra cuenta después.
+                Las entregas que ya dependan de este GitHub pueden dejar de asociarse.
               </p>
-              <div class="flex flex-wrap gap-2">
+              <div class="confirm-actions">
                 <generic-button
                   variant="ghost"
                   size="md"
@@ -115,17 +99,22 @@
       </div>
 
       @if (me.mustChangePassword) {
-        <generic-card tone="red" padding="sm" class="mt-6 text-sm">
+        <generic-card tone="red" padding="sm" class="password-notice">
           Te pedimos cambiar tu contraseña en el próximo ingreso.
         </generic-card>
       }
 
-      <a routerLink="/change-password" class="fu-btn fu-btn--secondary mt-8 w-full sm:w-auto">
+      <generic-button
+        variant="ghost"
+        size="md"
+        class="change-password"
+        routerLink="/change-password"
+      >
         Cambiar contraseña
-      </a>
+      </generic-button>
     </generic-card>
   } @else {
-    <generic-card tone="red" padding="md" class="text-center">
+    <generic-card tone="red" padding="md" class="error-card">
       No pudimos cargar tu perfil. Probá recargar la página.
     </generic-card>
   }

@@ -28,6 +28,7 @@ const AI_MODELS = ['GPT-4o-mini', 'Claude Haiku', 'Claude Sonnet', 'Llama 3 70B'
   imports: [FormsModule, GenericButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './global-config-page.component.html',
+  styleUrl: './global-config-page.component.css',
 })
 export class GlobalConfigPageComponent {
   private readonly toast = inject(ToastService);
@@ -67,20 +68,31 @@ export class GlobalConfigPageComponent {
   // Model↔AI-function assignment (RF-IA-23/24)
   protected readonly aiAssignments = signal<AiFunctionAssignment[]>([
     { id: 'tutor', label: 'Tutor conversacional', model: 'GPT-4o-mini' },
-    { id: 'challenge-generator', label: 'Generación de desafíos personalizados', model: 'Claude Haiku' },
+    {
+      id: 'challenge-generator',
+      label: 'Generación de desafíos personalizados',
+      model: 'Claude Haiku',
+    },
     { id: 'evaluator', label: 'Evaluador de código/soluciones', model: 'Claude Sonnet' },
     { id: 'summary', label: 'Resumen y feedback de progreso', model: 'GPT-4o-mini' },
   ]);
 
   protected setPrice(id: string, cost: number): void {
-    this.exchangePrices.update((list) => list.map((item) => (item.id === id ? { ...item, cost } : item)));
+    this.exchangePrices.update(list =>
+      list.map(item => (item.id === id ? { ...item, cost } : item)),
+    );
   }
 
   protected setModel(id: string, model: string): void {
-    this.aiAssignments.update((list) => list.map((item) => (item.id === id ? { ...item, model } : item)));
+    this.aiAssignments.update(list =>
+      list.map(item => (item.id === id ? { ...item, model } : item)),
+    );
   }
 
   protected save(): void {
-    this.toast.info('Prototipo visual', 'Estos valores no se persisten: todavía no existe el backend de gamificación/IA.');
+    this.toast.info(
+      'Prototipo visual',
+      'Estos valores no se persisten: todavía no existe el backend de gamificación/IA.',
+    );
   }
 }

@@ -1,21 +1,22 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { Role } from '../../../core/models/auth.model';
-import { AdminService } from '../../../core/services/admin.service';
-import { PermissionsService } from '../../../core/services/permissions.service';
-import { ToastService } from '../../../core/services/toast.service';
-import { ApiError } from '../../../core/models/problem-details.model';
+import { Role } from '../../../../core/models/auth.model';
+import { AdminUsersService } from '../../data-access/admin-users.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { GenericButton, GenericCard } from '@2026-p4-fe/ui';
 
 @Component({
-  selector: 'fu-user-role',
+  selector: 'app-user-role-page',
   standalone: true,
   imports: [RouterLink, GenericCard, GenericButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './user-role-page.component.html',
+  styleUrl: './user-role-page.component.css',
 })
 export class UserRolePageComponent {
-  private readonly adminService = inject(AdminService);
+  private readonly adminService = inject(AdminUsersService);
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
@@ -27,8 +28,8 @@ export class UserRolePageComponent {
   protected readonly errorMessage = signal<string | null>(null);
 
   toggleRole(role: Role): void {
-    this.selectedRoles.update((roles) =>
-      roles.includes(role) ? roles.filter((r) => r !== role) : [...roles, role]
+    this.selectedRoles.update(roles =>
+      roles.includes(role) ? roles.filter(r => r !== role) : [...roles, role],
     );
   }
 
@@ -41,7 +42,7 @@ export class UserRolePageComponent {
       next: () => {
         this.loading.set(false);
         this.toast.success('Rol actualizado');
-        this.router.navigateByUrl('/admin/usuarios');
+        void this.router.navigateByUrl('/admin/usuarios');
       },
       error: (error: unknown) => {
         this.loading.set(false);

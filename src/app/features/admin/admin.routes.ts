@@ -40,9 +40,7 @@ export const ADMIN_ROUTES: Routes = [
   {
     path: 'usuarios/:id/rol',
     loadComponent: () =>
-      import('./pages/user-role-page/user-role-page.component').then(
-        m => m.UserRolePageComponent,
-      ),
+      import('./pages/user-role-page/user-role-page.component').then(m => m.UserRolePageComponent),
   },
   {
     path: 'usuarios/:id/eliminar',

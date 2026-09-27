@@ -3,36 +3,39 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
-import { AdminService } from '../../../core/services/admin.service';
-import { AuthService } from '../../../core/services/auth.service';
-import { ToastService } from '../../../core/services/toast.service';
-import { ApiError } from '../../../core/models/problem-details.model';
-import { OtpInput } from '../../../shared/ui/otp-input/otp-input';
+import { AdminUsersService } from '../../data-access/admin-users.service';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { OtpInput } from '../../ui/otp-input/otp-input';
 import { GenericCard, GenericButton } from '@2026-p4-fe/ui';
-import { FuButton } from '../../../shared/ui/button/button';
 
 type Step = 'confirm' | 'code' | 'done';
 
 @Component({
-  selector: 'fu-user-delete',
+  selector: 'app-user-delete-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, OtpInput, FuButton, GenericCard, GenericButton],
+  imports: [ReactiveFormsModule, RouterLink, OtpInput, GenericCard, GenericButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './user-delete-page.component.html',
+  styleUrl: './user-delete-page.component.css',
 })
 export class UserDeletePageComponent {
   private readonly fb = inject(FormBuilder);
-  private readonly adminService = inject(AdminService);
+  private readonly adminService = inject(AdminUsersService);
   private readonly authService = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 
   readonly id = input.required<string>();
 
-  protected readonly targetEmail = (history.state?.email as string) ?? '';
-  protected readonly targetName = (history.state?.name as string) ?? 'este usuario';
+  private readonly navigationState = history.state as { email?: string; name?: string } | null;
+  protected readonly targetEmail = this.navigationState?.email ?? '';
+  protected readonly targetName = this.navigationState?.name ?? 'este usuario';
 
-  protected readonly me = toSignal(this.authService.me().pipe(catchError(() => of(null))), { initialValue: null });
+  protected readonly me = toSignal(this.authService.me().pipe(catchError(() => of(null))), {
+    initialValue: null,
+  });
 
   protected readonly step = signal<Step>('confirm');
   protected readonly confirmForm = this.fb.nonNullable.group({
@@ -45,7 +48,10 @@ export class UserDeletePageComponent {
 
   get confirmationMatches(): boolean {
     if (!this.targetEmail) return this.confirmForm.controls.usernameConfirmation.value.length > 0;
-    return this.confirmForm.controls.usernameConfirmation.value.trim().toLowerCase() === this.targetEmail.toLowerCase();
+    return (
+      this.confirmForm.controls.usernameConfirmation.value.trim().toLowerCase() ===
+      this.targetEmail.toLowerCase()
+    );
   }
 
   // Step 1 re-authenticates the admin and, as a side effect of the normal
@@ -64,22 +70,24 @@ export class UserDeletePageComponent {
     }
     this.loading.set(true);
     this.errorMessage.set(null);
-    this.authService.login({ email: adminEmail, password: this.confirmForm.controls.password.value }).subscribe({
-      next: () => {
-        this.loading.set(false);
-        this.step.set('code');
-      },
-      error: (error: unknown) => {
-        this.loading.set(false);
-        if (error instanceof ApiError && error.slug === 'invalid-credentials') {
-          this.errorMessage.set('Tu contraseña actual es incorrecta.');
-        } else if (error instanceof ApiError && error.slug === 'too-many-attempts') {
-          this.errorMessage.set('Demasiados intentos. Probá de nuevo en un rato.');
-        } else {
-          this.errorMessage.set('No pudimos enviar el código de verificación.');
-        }
-      },
-    });
+    this.authService
+      .login({ email: adminEmail, password: this.confirmForm.controls.password.value })
+      .subscribe({
+        next: () => {
+          this.loading.set(false);
+          this.step.set('code');
+        },
+        error: (error: unknown) => {
+          this.loading.set(false);
+          if (error instanceof ApiError && error.slug === 'invalid-credentials') {
+            this.errorMessage.set('Tu contraseña actual es incorrecta.');
+          } else if (error instanceof ApiError && error.slug === 'too-many-attempts') {
+            this.errorMessage.set('Demasiados intentos. Probá de nuevo en un rato.');
+          } else {
+            this.errorMessage.set('No pudimos enviar el código de verificación.');
+          }
+        },
+      });
   }
 
   confirmDelete(): void {
@@ -114,6 +122,6 @@ export class UserDeletePageComponent {
   }
 
   goToList(): void {
-    this.router.navigateByUrl('/admin/usuarios');
+    void this.router.navigateByUrl('/admin/usuarios');
   }
 }

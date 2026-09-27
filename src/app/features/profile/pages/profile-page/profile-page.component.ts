@@ -37,6 +37,7 @@ const UNLINK_COPY: Record<string, string> = {
   imports: [RouterLink, GenericSpinner, GenericBadge, GenericCard, GenericButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',
+  styleUrl: './profile-page.component.css',
 })
 export class ProfilePageComponent {
   private readonly profileService = inject(ProfileService);

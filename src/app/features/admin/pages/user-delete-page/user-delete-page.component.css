@@ -1,0 +1,99 @@
+.page {
+  max-width: 32rem;
+  margin: 0 auto;
+}
+
+.back-link {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--tpi-primary, #0056b3);
+}
+
+.back-link:hover {
+  text-decoration: underline;
+}
+
+.card {
+  margin-top: 1rem;
+}
+
+.notice {
+  text-align: center;
+  padding: 1rem 0;
+}
+
+.notice-icon {
+  font-size: 2.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.notice p {
+  font-size: 0.875rem;
+  color: var(--tpi-text-secondary, #666);
+}
+
+.title {
+  font-size: 1.125rem;
+  margin-bottom: 0.5rem;
+}
+
+.title-danger {
+  color: var(--tpi-danger, #b42318);
+}
+
+.lead {
+  font-size: 0.875rem;
+  margin-bottom: 1.5rem;
+  color: var(--tpi-text-secondary, #666);
+}
+
+.target-email {
+  font-family: monospace;
+  font-weight: 600;
+  color: var(--tpi-text, #1a1a2e);
+}
+
+.form,
+.field {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.form {
+  gap: 1rem;
+}
+
+label {
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+input {
+  width: 100%;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--tpi-border, #ddd);
+  background: var(--tpi-surface, #fff);
+  color: var(--tpi-text, #1a1a2e);
+}
+
+input:focus-visible {
+  outline: 2px solid var(--tpi-primary, #0056b3);
+  outline-offset: 2px;
+}
+
+.alert {
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  margin-top: 1rem;
+  background: color-mix(in srgb, currentcolor 10%, transparent);
+}
+
+.alert-danger {
+  color: var(--tpi-danger, #b42318);
+}
+
+.submit {
+  width: 100%;
+  margin-top: 1.5rem;
+}
