@@ -46,20 +46,29 @@ import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@20
 
       <div class="rm-list">
         @for (c of store.courses(); track c.courseCohortId) {
-          <a class="course-link" [routerLink]="['/roadmap/play', c.courseCohortId]">
-            <generic-card>
-              <div class="course-row">
-                <span class="course-cover" aria-hidden="true">{{ coverEmoji(c) }}</span>
-                <div class="course-info">
-                  <p class="course-name">{{ c.name }}</p>
-                  <p class="course-meta">{{ c.nodes }} {{ c.nodes === 1 ? 'nodo' : 'nodos' }}</p>
+          <generic-card>
+            <div class="course-card">
+              <a class="course-link" [routerLink]="['/roadmap/play', c.courseCohortId]">
+                <div class="course-row">
+                  <span class="course-cover" aria-hidden="true">{{ coverEmoji(c) }}</span>
+                  <div class="course-info">
+                    <p class="course-name">{{ c.name }}</p>
+                    <p class="course-meta">{{ c.nodes }} {{ c.nodes === 1 ? 'nodo' : 'nodos' }}</p>
+                  </div>
+                  <generic-badge tone="cyan">
+                    {{ c.sections }} {{ c.sections === 1 ? 'unidad' : 'unidades' }}
+                  </generic-badge>
                 </div>
-                <generic-badge tone="cyan">
-                  {{ c.sections }} {{ c.sections === 1 ? 'unidad' : 'unidades' }}
-                </generic-badge>
-              </div>
-            </generic-card>
-          </a>
+              </a>
+              <generic-button
+                [routerLink]="['/marketplace/course', c.courseCohortId]"
+                variant="gold"
+                size="sm"
+              >
+                Abrir vitrina
+              </generic-button>
+            </div>
+          </generic-card>
         } @empty {
           <generic-empty-state
             title="Aún no hay clases disponibles"
@@ -87,8 +96,15 @@ import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@20
   styles: `
     .course-link {
       display: block;
+      flex: 1;
+      min-width: 0;
       color: inherit;
       text-decoration: none;
+    }
+    .course-card {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
     }
     .course-row {
       display: flex;

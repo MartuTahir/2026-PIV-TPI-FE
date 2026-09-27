@@ -20,8 +20,10 @@ export interface MarketplaceItem {
 export class MarketplaceService {
   private readonly httpService = inject(HttpGenericService);
 
-  /** Placeholder resource kept for the auctions and inventory pages. */
-  readonly items = this.httpService.resource<MarketplaceItem[]>(() => '/v1/marketplace');
+  /** Creates the legacy placeholder resource only when a scaffold page actually needs it. */
+  items(): HttpResourceRef<MarketplaceItem[] | undefined> {
+    return this.httpService.resource<MarketplaceItem[]>(() => '/v1/marketplace');
+  }
 
   /** Loads the active offers of one course and reacts to course or category changes. */
   catalog(

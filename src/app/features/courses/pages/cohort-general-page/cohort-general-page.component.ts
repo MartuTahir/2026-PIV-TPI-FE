@@ -83,7 +83,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
             }
             @if (cohortId()) {
               <generic-button variant="gold" size="sm" (click)="openMarketplace()">
-                Abrir vitrina
+                Gestionar vitrina
               </generic-button>
             }
           </div>
@@ -294,7 +294,7 @@ export class CohortGeneralPageComponent {
   openMarketplace(): void {
     const currentCohortId = this.cohortId();
     if (currentCohortId) {
-      void this.router.navigate(['/marketplace/course', currentCohortId]);
+      void this.router.navigate(['/marketplace/manage', currentCohortId]);
     }
   }
 

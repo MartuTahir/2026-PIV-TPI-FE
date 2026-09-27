@@ -1,7 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
+import { ApiError } from '../../../../core/models/problem-details.model';
 import {
   MARKETPLACE_ITEM_TYPES,
   MarketplaceItemType,
@@ -23,6 +33,41 @@ const CATALOG_FILTERS: readonly CatalogFilter[] = [
   { value: 'BOOST_COINS', label: 'Monedas' },
   { value: 'LIFE', label: 'Vidas' },
 ];
+
+/** Maps gateway problem types to actionable storefront messages. */
+export function catalogErrorMessage(error: unknown): string {
+  const problem =
+    error instanceof ApiError
+      ? error.problem
+      : error instanceof HttpErrorResponse &&
+          typeof error.error === 'object' &&
+          error.error !== null
+        ? (error.error as { type?: unknown; status?: unknown })
+        : undefined;
+  const type = typeof problem?.type === 'string' ? problem.type : '';
+  const status =
+    typeof problem?.status === 'number'
+      ? problem.status
+      : error instanceof HttpErrorResponse
+        ? error.status
+        : undefined;
+
+  if (
+    type.endsWith('/student-not-enrolled') ||
+    type.endsWith('/student.not-enrolled') ||
+    status === 403
+  ) {
+    return 'No estás matriculado en este curso.';
+  }
+  if (
+    type.endsWith('/course-service-unavailable') ||
+    type.endsWith('/course.service-unavailable') ||
+    status === 503
+  ) {
+    return 'El servicio de cursos no está disponible. Probá más tarde.';
+  }
+  return 'No pudimos abrir la vitrina. Volvé a intentarlo.';
+}
 
 @Component({
   selector: 'app-catalog-page',
@@ -73,7 +118,7 @@ const CATALOG_FILTERS: readonly CatalogFilter[] = [
           </div>
         } @else if (catalog.error()) {
           <generic-callout tone="red" title="No pudimos abrir la vitrina">
-            <p>Revisá la conexión con Mercado y volvé a intentarlo.</p>
+            <p>{{ errorMessage() }}</p>
             <generic-button variant="ghost" size="sm" (click)="catalog.reload()">
               Reintentar
             </generic-button>
@@ -227,12 +272,22 @@ export class CatalogPageComponent {
   readonly selectedItemType = signal<MarketplaceItemType | undefined>(undefined);
   readonly catalog = this.marketplace.catalog(this.courseId, this.selectedItemType);
   readonly offers = computed(() => this.catalog.value() ?? []);
+  readonly errorMessage = computed(() => catalogErrorMessage(this.catalog.error()));
   readonly selectedOffer = signal<MarketplaceOffer | null>(null);
   readonly purchaseIntent = signal<MarketplaceOffer | null>(null);
   readonly isDetailOpen = signal(false);
   readonly filters = CATALOG_FILTERS.filter(
     filter => filter.value === undefined || MARKETPLACE_ITEM_TYPES.includes(filter.value),
   );
+
+  constructor() {
+    effect(() => {
+      this.courseId();
+      this.selectedOffer.set(null);
+      this.purchaseIntent.set(null);
+      this.isDetailOpen.set(false);
+    });
+  }
 
   selectFilter(itemType: MarketplaceItemType | undefined): void {
     this.selectedItemType.set(itemType);
