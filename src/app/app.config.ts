@@ -11,6 +11,8 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 
 import { firstValueFrom } from 'rxjs';
 
+import { ThemeService } from '@2026-p4-fe/ui';
+
 import { routes } from './app.routes';
 import { loggingInterceptor } from './core/interceptors/logging.interceptor';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
@@ -32,5 +34,12 @@ export const appConfig: ApplicationConfig = {
     provideAnimationsAsync(),
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
     provideAppInitializer(() => firstValueFrom(inject(AuthService).restoreSession())),
+    // Forces the ui-kit's ThemeService to instantiate (and apply its default
+    // theme to <html>) on every route. Without this it's only created as a
+    // side effect of <generic-navbar>, which never renders on public routes
+    // (login, register, ...) — they'd be stuck without a data-theme attribute.
+    provideAppInitializer(() => {
+      inject(ThemeService);
+    }),
   ],
 };
