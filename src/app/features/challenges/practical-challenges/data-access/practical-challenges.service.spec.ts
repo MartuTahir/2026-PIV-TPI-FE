@@ -17,6 +17,7 @@ import {
   workspaceFilesEndpoint,
   workspaceSubmitEndpoint,
   workspaceSyncEndpoint,
+  workspaceVersionsEndpoint,
   WorkspaceWriteError,
 } from './practical-challenges.service';
 
@@ -70,6 +71,12 @@ describe('PracticalChallengesService', () => {
     expect(challengeEndpoint('desafio-1')).toBe('/practical-challenge/challenges/desafio-1');
     expect(workspaceFilesEndpoint('intento-1')).toBe(
       '/practical-challenge/attempts/intento-1/workspace/files',
+    );
+    expect(workspaceVersionsEndpoint('intento-1')).toBe(
+      '/practical-challenge/attempts/intento-1/workspace/versions',
+    );
+    expect(workspaceVersionsEndpoint('intento-1', 10)).toBe(
+      '/practical-challenge/attempts/intento-1/workspace/versions?limit=10',
     );
     expect(tutorSessionEndpoint('intento-1')).toBe(
       '/practical-challenge/attempts/intento-1/tutor/session',
@@ -193,6 +200,70 @@ describe('PracticalChallengesService', () => {
       );
 
       expect((error as Error).message).toContain('No attempt selected');
+    });
+  });
+
+  describe('workspace versions', () => {
+    it('retrieves version metadata for the selected attempt with an optional limit', () => {
+      const service = TestBed.inject(PracticalChallengesService);
+      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
+      const versions = [
+        {
+          commitSha: 'sha-2',
+          message: 'Save workspace',
+          author: 'student-1',
+          committedAt: '2026-01-02T00:00:00Z',
+        },
+      ];
+      getResult = versions;
+
+      let result: unknown;
+      service.getVersions(10).subscribe(value => (result = value));
+
+      expect(lastGetUrl).toBe(
+        '/practical-challenge/attempts/intento-1/workspace/versions?limit=10',
+      );
+      expect(result).toEqual(versions);
+    });
+
+    it('retrieves the default page and preserves an empty history', () => {
+      const service = TestBed.inject(PracticalChallengesService);
+      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
+      getResult = [];
+
+      let result: unknown;
+      service.getVersions().subscribe(value => (result = value));
+
+      expect(lastGetUrl).toBe('/practical-challenge/attempts/intento-1/workspace/versions');
+      expect(result).toEqual([]);
+    });
+
+    it('models optional commit metadata as nullable', () => {
+      const service = TestBed.inject(PracticalChallengesService);
+      service.select({ intentoId: 'intento-1', desafioId: 'desafio-1', alumnoId: 'alumno-1' });
+      const versions = [
+        {
+          commitSha: 'sha-1',
+          message: null,
+          author: null,
+          committedAt: null,
+        },
+      ];
+      getResult = versions;
+
+      let result: unknown;
+      service.getVersions().subscribe(value => (result = value));
+
+      expect(result).toEqual(versions);
+    });
+
+    it('rejects getVersions when no attempt has been selected', async () => {
+      const service = TestBed.inject(PracticalChallengesService);
+
+      const error = await firstValueFrom(service.getVersions()).catch((caught: unknown) => caught);
+
+      expect((error as Error).message).toContain('No attempt selected');
+      expect(lastGetUrl).toBeUndefined();
     });
   });
 

@@ -17,6 +17,7 @@ import {
   WorkspaceFileDto,
   WorkspaceSyncRequest,
   WorkspaceSyncResult,
+  WorkspaceVersion,
 } from './practical-challenges.models';
 import {
   readWriteHttpErrorDetails,
@@ -63,6 +64,17 @@ export const workspaceFilesEndpoint = (intentoId: string): string =>
  */
 export const workspaceSyncEndpoint = (intentoId: string): string =>
   `${attemptEndpoint(intentoId)}/workspace/sync`;
+
+/**
+ * Builds the endpoint that retrieves saved workspace versions, newest first.
+ * @param intentoId attempt identifier
+ * @param limit optional maximum number of versions
+ * @returns the workspace versions endpoint
+ */
+export const workspaceVersionsEndpoint = (intentoId: string, limit?: number): string => {
+  const endpoint = `${attemptEndpoint(intentoId)}/workspace/versions`;
+  return limit === undefined ? endpoint : `${endpoint}?limit=${limit}`;
+};
 
 /**
  * Builds the endpoint that commits, freezes and dispatches the delivered
@@ -246,6 +258,20 @@ export class PracticalChallengesService {
    */
   sync(files: readonly WorkspaceFileDto[]): Observable<WorkspaceSyncResult> {
     return this.write<WorkspaceSyncResult>(workspaceSyncEndpoint, files);
+  }
+
+  /**
+   * Retrieves saved versions for the selected attempt, newest first. The
+   * backend returns version metadata only and enforces attempt ownership.
+   * @param limit optional maximum number of versions to retrieve
+   * @returns the saved version summaries
+   */
+  getVersions(limit?: number): Observable<WorkspaceVersion[]> {
+    const intentoId = this.attemptId();
+    if (!intentoId) {
+      return throwError(() => new Error('No attempt selected: call select() first'));
+    }
+    return this.httpService.get<WorkspaceVersion[]>(workspaceVersionsEndpoint(intentoId, limit));
   }
 
   /**

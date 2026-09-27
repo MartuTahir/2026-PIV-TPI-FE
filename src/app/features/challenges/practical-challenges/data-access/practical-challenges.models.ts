@@ -115,6 +115,17 @@ export interface WorkspaceSyncResult {
 }
 
 /**
+ * Metadata for a saved workspace version. The API intentionally omits file
+ * contents so history can be inspected without exposing reserved resources.
+ */
+export interface WorkspaceVersion {
+  readonly commitSha: string;
+  readonly message: string | null;
+  readonly author: string | null;
+  readonly committedAt: string | null;
+}
+
+/**
  * Lifecycle status of the evaluation of a submitted attempt. It mirrors the
  * evaluation status reported by the `tpi-practical-challenge` microservice:
  * `PARTIAL_PENDING` while the runner has not answered yet, and a final status
