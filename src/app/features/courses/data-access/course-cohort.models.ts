@@ -6,7 +6,7 @@ export type CohortStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
 /**
  * Roles a professor can hold within a course cohort.
  */
-export type CohortProfessorRole = 'GESTOR' | 'PROFESOR' | 'PROFESOR_LECTURA';
+export type CohortProfessorRole = 'GESTOR' | 'PROFESSOR' | 'PROFESSOR_READ_ONLY';
 
 /**
  * Cohort summary item returned for the authenticated professor.

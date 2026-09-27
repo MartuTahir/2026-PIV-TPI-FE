@@ -24,12 +24,6 @@ import { CohortStatus, CourseCohortPageResponse } from './course-cohort.models';
 export class CoursesService {
   private readonly httpService = inject(HttpGenericService);
 
-  /**
-   * Example reactive query using httpResource. Replace '/v1/courses'
-   * with the real endpoint when it exists.
-   */
-  readonly items = this.httpService.resource<unknown[]>(() => '/v1/courses');
-
   /** Retrieves the active Institution used to create Course Bases. */
   getInstitutionByName(name: string): Observable<InstitutionResponse> {
     return this.httpService.get<InstitutionResponse>('/course/institution', { params: { name } });
@@ -44,7 +38,6 @@ export class CoursesService {
 
   /** Creates a Course Base in the courses microservice. */
   createCourseBase(payload: CreateCourseBaseRequest): Observable<CourseBaseResponse> {
-    // Note: serializing payload to JSON text bypasses snake_case conversion in caseConverterInterceptor until API contract agrees.
     return this.httpService.post<CourseBaseResponse, string>(
       '/course/course-base',
       JSON.stringify(payload),
@@ -86,29 +79,14 @@ export class CoursesService {
 
   /**
    * Retrieves available professors for cohort assignment.
-   * Queries the User/Identity microservice via the API gateway with mock fallback.
+   * Queries the User/Identity microservice via the API gateway.
    */
   getProfessors(): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
     return this.httpService
       .get<{ id: string; name: string; email?: string; role?: string }[]>('/users/professors', {
         params: { role: 'professor' },
       })
-      .pipe(
-        catchError(() =>
-          of([
-            {
-              id: '2db91e4f-a408-4b4f-85ec-a68804984cad',
-              name: 'Prof. Casamayor',
-              email: 'casamayor@utn.edu.ar',
-            },
-            {
-              id: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
-              name: 'Prof. Almada',
-              email: 'almada@utn.edu.ar',
-            },
-          ]),
-        ),
-      );
+      .pipe(catchError(() => of([])));
   }
 
   /**

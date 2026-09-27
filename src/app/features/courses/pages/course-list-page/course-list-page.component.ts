@@ -25,7 +25,6 @@ import { CohortCardComponent } from '../../ui/cohort-card/cohort-card.component'
 import { CourseBaseFormModalComponent } from '../../ui/course-base-form-modal/course-base-form-modal.component';
 import {
   CourseCohortFormModalComponent,
-  DEFAULT_PROFESSORS,
   ProfessorOption,
 } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
 
@@ -388,7 +387,7 @@ export class CourseListPageComponent {
   readonly isLoadingCohortData = signal(false);
   readonly isSubmittingCohort = signal(false);
   readonly availableCourseBases = signal<CourseBaseResponse[]>([]);
-  readonly availableProfessors = signal<ProfessorOption[]>(DEFAULT_PROFESSORS);
+  readonly availableProfessors = signal<ProfessorOption[]>([]);
   readonly cohortLookupError = signal('');
   readonly cohortRequestError = signal('');
   readonly createdCohort = signal<CourseCohortResponse | null>(null);

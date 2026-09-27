@@ -36,15 +36,6 @@ export interface ProfessorOption {
   role?: string;
 }
 
-export const DEFAULT_PROFESSORS: ProfessorOption[] = [
-  {
-    id: '2db91e4f-a408-4b4f-85ec-a68804984cad',
-    name: 'Prof. Casamayor',
-    email: 'casamayor@utn.edu.ar',
-  },
-  { id: '3fa85f64-5717-4562-b3fc-2c963f66afa6', name: 'Prof. Almada', email: 'almada@utn.edu.ar' },
-];
-
 @Component({
   selector: 'app-course-cohort-form-modal',
   standalone: true,
@@ -737,7 +728,7 @@ export class CourseCohortFormModalComponent {
   readonly title = input<string>('');
   readonly initialCohort = input<CourseCohortItem | null>(null);
   readonly courseBases = input<CourseBaseResponse[]>([]);
-  readonly professors = input<ProfessorOption[]>(DEFAULT_PROFESSORS);
+  readonly professors = input<ProfessorOption[]>([]);
   readonly initialCourseBaseId = input<string>('');
   readonly submitting = input(false);
   readonly requestError = input('');

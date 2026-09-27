@@ -142,7 +142,7 @@ export class CohortFacade {
   canMutate(roleOrCohort: CohortProfessorRole | CourseCohortItem): boolean {
     const role: CohortProfessorRole =
       typeof roleOrCohort === 'string' ? roleOrCohort : roleOrCohort.professorRole;
-    return role === 'PROFESOR' || role === 'GESTOR';
+    return role === 'PROFESSOR' || role === 'GESTOR';
   }
 
   /**

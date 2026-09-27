@@ -21,7 +21,6 @@ import { CohortStatus, CourseCohortItem } from '../../data-access/course-cohort.
 import { CoursesService } from '../../data-access/courses.service';
 import {
   CourseCohortFormModalComponent,
-  DEFAULT_PROFESSORS,
   ProfessorOption,
 } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
 
@@ -450,7 +449,7 @@ export class CourseDetailPageComponent {
   readonly isLoadingModalData = signal(false);
   readonly isSubmittingModal = signal(false);
   readonly availableCourseBases = signal<CourseBaseResponse[]>([]);
-  readonly availableProfessors = signal<ProfessorOption[]>(DEFAULT_PROFESSORS);
+  readonly availableProfessors = signal<ProfessorOption[]>([]);
   readonly modalRequestError = signal('');
   readonly actionSuccess = signal('');
   readonly actionError = signal('');
@@ -513,8 +512,8 @@ export class CourseDetailPageComponent {
   readonly professorsDisplay = computed<string>(() => {
     const role = this.cohort()?.professorRole;
     if (role === 'GESTOR') return 'Gestor Académico / Titular';
-    if (role === 'PROFESOR') return 'Profesor Titular';
-    if (role === 'PROFESOR_LECTURA') return 'Profesor (Solo Lectura)';
+    if (role === 'PROFESSOR') return 'Profesor Titular';
+    if (role === 'PROFESSOR_READ_ONLY') return 'Profesor (Solo Lectura)';
     return 'Profesor Asignado';
   });
 
