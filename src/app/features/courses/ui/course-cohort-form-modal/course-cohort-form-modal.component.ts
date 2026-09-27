@@ -446,31 +446,43 @@ export interface ProfessorOption {
     .stepper-header {
       padding-bottom: 0.75rem;
       margin-bottom: 0.75rem;
-      border-bottom: 1px solid var(--border-subtle, #3a3b3e);
+      border-bottom: 1px solid var(--border-subtle);
     }
 
-    .modal-form {
+    .modal-form,
+    .step-content,
+    .professors-section,
+    .modality-section,
+    .summary-card,
+    .summary-grid {
       display: grid;
       gap: 1rem;
     }
 
     .step-content {
-      display: grid;
-      gap: 1rem;
       min-height: 17rem;
     }
 
-    .grid-2 {
+    .grid-2,
+    .modality-pills {
       display: grid;
-      grid-template-columns: 1fr 1fr;
       gap: 1rem;
+    }
+
+    .grid-2 {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .modality-pills {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
     }
 
     .field-label {
       display: block;
       font-size: 0.85rem;
       font-weight: 600;
-      color: var(--text-primary, #ffffff);
+      color: var(--text-primary);
       margin-bottom: 0.35rem;
       font-family: var(--font-arcade), sans-serif;
     }
@@ -491,19 +503,17 @@ export interface ProfessorOption {
       width: 100%;
       height: 2.5rem;
       padding: 0 2rem 0 0.75rem;
-      background: var(--bg-surface, #1e1f22);
-      border: 1px solid var(--border-subtle, #3a3b3e);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
       border-radius: 4px;
-      color: var(--text-primary, #ffffff);
+      color: var(--text-primary);
       font-size: 0.9rem;
       font-family: inherit;
       outline: none;
-      transition: border-color 0.15s ease;
     }
 
     .arcade-search-input:focus {
-      border-color: var(--color-cyan, #00e5ff);
-      box-shadow: 0 0 0 1px var(--color-cyan, #00e5ff);
+      border-color: var(--color-cyan);
     }
 
     .dropdown-arrow {
@@ -511,11 +521,9 @@ export interface ProfessorOption {
       right: 0.75rem;
       background: none;
       border: none;
-      padding: 0;
       font-size: 0.7rem;
-      color: var(--text-muted, #a0a0a0);
+      color: var(--text-muted);
       cursor: pointer;
-      user-select: none;
     }
 
     .dropdown-menu-list {
@@ -526,10 +534,9 @@ export interface ProfessorOption {
       z-index: 50;
       max-height: 10rem;
       overflow-y: auto;
-      background: var(--bg-surface, #1e1f22);
-      border: 1px solid var(--color-cyan, #00e5ff);
+      background: var(--bg-surface);
+      border: 1px solid var(--color-cyan);
       border-radius: 4px;
-      box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4);
       margin-top: 0.25rem;
     }
 
@@ -539,8 +546,7 @@ export interface ProfessorOption {
       justify-content: space-between;
       padding: 0.6rem 0.75rem;
       cursor: pointer;
-      border-bottom: 1px solid var(--border-subtle, #2b2c30);
-      transition: background 0.1s ease;
+      border-bottom: 1px solid var(--border-subtle);
     }
 
     .dropdown-menu-item:hover,
@@ -550,46 +556,59 @@ export interface ProfessorOption {
 
     .dropdown-menu-item .item-name {
       font-size: 0.875rem;
-      color: var(--text-primary, #ffffff);
+      color: var(--text-primary);
     }
 
-    .dropdown-menu-item .item-sub {
+    .dropdown-menu-item .item-sub,
+    .add-tag,
+    .chip-remove,
+    .error-msg {
       font-size: 0.75rem;
-      color: var(--text-muted, #a0a0a0);
     }
 
-    .add-tag {
-      font-size: 0.75rem;
-      color: var(--color-cyan, #00e5ff);
+    .dropdown-menu-item .item-sub,
+    .no-prof-hint,
+    .summary-key {
+      color: var(--text-muted);
+    }
+
+    .add-tag,
+    .quick-add-btn,
+    .chip-remove,
+    .pill-btn.active {
+      color: var(--color-cyan);
       font-weight: 600;
     }
 
     .dropdown-empty {
       padding: 0.75rem;
       font-size: 0.85rem;
-      color: var(--text-muted, #a0a0a0);
+      color: var(--text-muted);
       text-align: center;
     }
 
     .professors-section {
-      display: grid;
       gap: 0.5rem;
     }
 
-    .section-top {
+    .section-top,
+    .modal-actions,
+    .summary-item {
       display: flex;
-      align-items: center;
       justify-content: space-between;
+      align-items: center;
+    }
+
+    .quick-add-btn,
+    .chip-remove {
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
     }
 
     .quick-add-btn {
-      background: none;
-      border: none;
-      color: var(--color-cyan, #00e5ff);
       font-size: 0.8rem;
-      cursor: pointer;
-      font-weight: 600;
-      padding: 0;
     }
 
     .quick-add-btn:hover {
@@ -606,7 +625,6 @@ export interface ProfessorOption {
 
     .no-prof-hint {
       font-size: 0.8rem;
-      color: var(--text-muted, #a0a0a0);
       font-style: italic;
     }
 
@@ -615,101 +633,76 @@ export interface ProfessorOption {
       align-items: center;
       gap: 0.25rem;
       background: rgba(0, 229, 255, 0.1);
-      border: 1px solid var(--color-cyan, #00e5ff);
+      border: 1px solid var(--color-cyan);
       border-radius: 4px;
       padding: 0.15rem 0.4rem;
     }
 
     .chip-remove {
-      background: none;
-      border: none;
-      color: var(--color-cyan, #00e5ff);
-      font-size: 0.75rem;
-      cursor: pointer;
       padding: 0 0.15rem;
       font-weight: bold;
     }
 
     .modality-section {
-      display: grid;
       gap: 0.35rem;
-    }
-
-    .modality-pills {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 0.5rem;
     }
 
     .pill-btn {
       padding: 0.5rem 0.75rem;
-      border: 1px solid var(--border-subtle, #3a3b3e);
+      border: 1px solid var(--border-subtle);
       border-radius: 4px;
-      background: var(--bg-surface, #1e1f22);
-      color: var(--text-muted, #a0a0a0);
+      background: var(--bg-surface);
+      color: var(--text-muted);
       font-size: 0.85rem;
       cursor: pointer;
-      transition: all 0.15s ease;
       text-align: center;
     }
 
     .pill-btn.active {
-      border-color: var(--color-cyan, #00e5ff);
+      border-color: var(--color-cyan);
       background: rgba(0, 229, 255, 0.15);
-      color: var(--color-cyan, #00e5ff);
-      font-weight: 600;
     }
 
     .summary-card {
-      border: 1px solid var(--border-subtle, #3a3b3e);
+      border: 1px solid var(--border-subtle);
       border-radius: 4px;
       padding: 1rem;
-      background: var(--bg-surface, #1e1f22);
-      display: grid;
+      background: var(--bg-surface);
       gap: 0.75rem;
     }
 
     .summary-title {
       margin: 0;
       font-size: 0.95rem;
-      color: var(--color-gold, #ffd700);
+      color: var(--color-gold);
       font-family: var(--font-arcade), sans-serif;
     }
 
     .summary-grid {
-      display: grid;
       gap: 0.5rem;
     }
 
     .summary-item {
-      display: flex;
-      justify-content: space-between;
       gap: 1rem;
       font-size: 0.85rem;
     }
 
-    .summary-key {
-      color: var(--text-muted, #a0a0a0);
-    }
-
     .summary-val {
-      color: var(--text-primary, #ffffff);
+      color: var(--text-primary);
       font-weight: 600;
       text-align: right;
     }
 
     .error-msg {
-      font-size: 0.75rem;
-      color: var(--color-red, #ff4444);
+      color: var(--color-red);
       margin-top: 0.2rem;
     }
 
     .modal-actions {
-      display: flex;
       justify-content: flex-end;
       gap: 0.75rem;
       padding-top: 0.75rem;
-      border-top: 1px solid var(--border-subtle, #3a3b3e);
+      border-top: 1px solid var(--border-subtle);
     }
 
     @media (max-width: 36rem) {

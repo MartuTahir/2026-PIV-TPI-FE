@@ -266,9 +266,9 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
     :host {
       display: block;
       padding: 1.5rem;
-      background-color: var(--bg-app, #121316);
+      background-color: var(--bg-app);
       min-height: 100vh;
-      color: var(--text-primary, #ffffff);
+      color: var(--text-primary);
     }
 
     .detail-page {
@@ -282,20 +282,25 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
       display: grid;
       gap: 1rem;
       padding-bottom: 1.25rem;
-      border-bottom: 1px solid var(--border-subtle, #3a3b3e);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .header-main,
+    .title-group,
+    .status-badge-wrap,
+    .badge-content,
+    .code-actions {
+      display: flex;
+      align-items: center;
     }
 
     .header-main {
-      display: flex;
-      align-items: center;
       justify-content: space-between;
       gap: 1rem;
       flex-wrap: wrap;
     }
 
     .title-group {
-      display: flex;
-      align-items: center;
       gap: 1rem;
       flex-wrap: wrap;
     }
@@ -305,17 +310,11 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
       font-size: clamp(1.5rem, 3.5vw, 2.25rem);
       font-family: var(--font-retro, 'VT323', monospace);
       letter-spacing: -0.02em;
-      color: var(--text-primary, #ffffff);
+      color: var(--text-primary);
     }
 
-    .status-badge-wrap {
-      display: flex;
-      align-items: center;
-    }
-
-    .badge-content {
-      display: inline-flex;
-      align-items: center;
+    .badge-content,
+    .code-actions {
       gap: 0.35rem;
     }
 
@@ -341,8 +340,8 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
     }
 
     .detail-card {
-      background: var(--bg-surface, #1e1f22);
-      border: 1px solid var(--border-subtle, #3a3b3e);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
       border-radius: 12px;
       padding: 1.5rem;
       display: flex;
@@ -353,17 +352,18 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
     .card-title {
       margin: 0;
       font-size: 1.1rem;
-      font-family: var(--font-arcade, sans-serif);
-      color: var(--color-cyan, #00e5ff);
+      font-family: var(--font-arcade), sans-serif;
+      color: var(--color-cyan);
       display: flex;
       align-items: center;
       gap: 0.5rem;
     }
 
-    .card-desc {
+    .card-desc,
+    .no-code-msg {
       margin: 0;
       font-size: 0.85rem;
-      color: var(--text-muted, #a0a0a0);
+      color: var(--text-muted);
     }
 
     .card-grid {
@@ -371,38 +371,39 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
       gap: 0.75rem;
     }
 
-    .card-item {
+    .card-item,
+    .invitation-display-box {
       display: flex;
       justify-content: space-between;
+      align-items: center;
       gap: 1rem;
+    }
+
+    .card-item {
       font-size: 0.875rem;
       padding-bottom: 0.5rem;
-      border-bottom: 1px solid var(--border-subtle, #2b2c30);
+      border-bottom: 1px solid var(--border-subtle);
     }
 
     .item-label {
-      color: var(--text-muted, #a0a0a0);
+      color: var(--text-muted);
       font-weight: 500;
     }
 
     .item-val {
       font-weight: 600;
-      color: var(--text-primary, #ffffff);
+      color: var(--text-primary);
       text-align: right;
     }
 
     .duration-highlight {
-      color: var(--color-gold, #ffd700);
+      color: var(--color-gold);
     }
 
     .invitation-display-box {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
       padding: 0.85rem 1rem;
-      background: var(--bg-surface-alt, #161719);
-      border: 1px dashed var(--color-gold, #ffd700);
+      background: var(--bg-surface-alt);
+      border: 1px dashed var(--color-gold);
       border-radius: 8px;
       flex-wrap: wrap;
     }
@@ -410,15 +411,9 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
     .code-text {
       font-size: 1.2rem;
       font-weight: 700;
-      color: var(--color-gold, #ffd700);
+      color: var(--color-gold);
       letter-spacing: 0.1em;
       font-family: monospace;
-    }
-
-    .code-actions {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
     }
 
     .no-code-box {
@@ -429,9 +424,6 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
     }
 
     .no-code-msg {
-      margin: 0;
-      font-size: 0.85rem;
-      color: var(--text-muted, #a0a0a0);
       font-style: italic;
     }
   `,

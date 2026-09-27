@@ -193,19 +193,17 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       border-color: var(--border-highlight);
     }
 
-    .cohort-card:focus-visible {
-      outline: 2px solid var(--accent-primary);
-    }
-
     .card-accent-bar {
       position: absolute;
       inset: 0 0 auto 0;
       height: 4px;
       background: var(--border-subtle);
     }
+
     .status-active .card-accent-bar {
       background: var(--accent-success-fill);
     }
+
     .status-draft .card-accent-bar {
       background: var(--accent-gold-fill);
     }
@@ -222,7 +220,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 
     .card-header {
       align-items: flex-start;
-      padding: 0.25rem 0 0.75rem;
+      padding-bottom: 0.75rem;
       border-bottom: 1px solid var(--border-subtle);
     }
 
@@ -282,7 +280,6 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       font-size: 0.75rem;
       color: var(--accent-secondary);
       font-weight: 600;
-      margin-top: 0.15rem;
     }
 
     .prof-text {
