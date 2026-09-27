@@ -2,12 +2,23 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { BankPage, TheoryItemSummary, TheoryItemType } from '../../data-access/theory-bank.models';
+import {
+  BankPage,
+  BankSort,
+  TheoryItemSummary,
+  TheoryItemType,
+} from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 
-import { ALL_TYPES, TheoryBankPageComponent } from './theory-bank-page.component';
+import {
+  ALL_TYPES,
+  DEFAULT_SORT,
+  SEARCH_DELAY_MS,
+  TheoryBankPageComponent,
+  parseSortOption,
+} from './theory-bank-page.component';
 
 describe('TheoryBankPageComponent', () => {
   const bankPage = (
@@ -38,13 +49,27 @@ describe('TheoryBankPageComponent', () => {
     currentPage.set(0);
   });
   const goToPage = vi.fn((page: number) => currentPage.set(page));
+  const search = signal('');
+  const sort = signal<BankSort | undefined>(undefined);
+  const searchStatements = vi.fn((text: string) => {
+    search.set(text.trim());
+    currentPage.set(0);
+  });
+  const sortBy = vi.fn((order: BankSort | undefined) => {
+    sort.set(order);
+    currentPage.set(0);
+  });
   const reload = vi.fn();
 
   const serviceStub = {
     selectedType,
     currentPage,
+    search,
+    sort,
     filterByType,
     goToPage,
+    searchStatements,
+    sortBy,
     items: {
       value,
       hasValue: (): boolean => value() !== undefined,
@@ -71,8 +96,12 @@ describe('TheoryBankPageComponent', () => {
     value.set(bankPage([]));
     loading.set(false);
     error.set(undefined);
+    search.set('');
+    sort.set(undefined);
     filterByType.mockClear();
     goToPage.mockClear();
+    searchStatements.mockClear();
+    sortBy.mockClear();
     TestBed.configureTestingModule({
       providers: [provideRouter([]), { provide: TheoryBankService, useValue: serviceStub }],
     });
@@ -141,6 +170,83 @@ describe('TheoryBankPageComponent', () => {
 
     expect(goToPage).not.toHaveBeenCalled();
     expect(pageText()).toContain('Todavía no cargaste ninguna pregunta');
+  });
+
+  describe('search and order on the server', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const typeSearch = (text: string): void => {
+      const box = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        'input[type="search"]',
+      );
+      if (!box) {
+        throw new Error('Search box not found');
+      }
+      box.value = text;
+      box.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+
+    it('searches once the professor stops typing, not on every keystroke', () => {
+      vi.useFakeTimers();
+      render();
+
+      typeSearch('en');
+      typeSearch('encap');
+      expect(searchStatements).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(SEARCH_DELAY_MS);
+      expect(searchStatements).toHaveBeenCalledTimes(1);
+      expect(searchStatements).toHaveBeenCalledWith('encap');
+    });
+
+    it('says nothing matched the search and offers to clear it', () => {
+      search.set('herencia');
+      value.set(bankPage([]));
+      const page = render();
+
+      expect(page.emptyTitle()).toBe('Ninguna pregunta coincide con «herencia»');
+      expect(pageText()).toContain('Limpiar búsqueda');
+
+      page.clearSearch();
+      expect(page.searchInput()).toBe('');
+      expect(searchStatements).toHaveBeenCalledWith('');
+    });
+
+    it('applies the order chosen and shows it selected', () => {
+      const page = render();
+      expect(page.selectedSortValue()).toBe(DEFAULT_SORT);
+
+      page.onSortChange('statement,asc');
+      expect(sortBy).toHaveBeenCalledWith({ field: 'statement', direction: 'asc' });
+      expect(page.selectedSortValue()).toBe('statement,asc');
+
+      page.onSortChange(DEFAULT_SORT);
+      expect(sortBy).toHaveBeenLastCalledWith(undefined);
+    });
+
+    it('offers only orders the backend understands', () => {
+      const page = render();
+
+      for (const option of page.sortOptions) {
+        if (option.value !== DEFAULT_SORT) {
+          expect(parseSortOption(option.value)).toBeDefined();
+        }
+      }
+      expect(parseSortOption('unknown,asc')).toBeUndefined();
+      expect(parseSortOption('statement,sideways')).toBeUndefined();
+    });
+
+    it('leaves the table without its own search box nor sortable columns', () => {
+      value.set(bankPage([question(2), question(1)]));
+      render();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelectorAll('input[type="search"]').length).toBe(1);
+      expect(host.querySelector('generic-table .search')).toBeNull();
+    });
   });
 
   it('navigates to create question and edit question routes', () => {
