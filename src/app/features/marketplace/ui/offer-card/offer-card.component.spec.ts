@@ -65,9 +65,9 @@ describe('OfferCardComponent', () => {
     fixture.componentRef.setInput('offer', { ...offer, availableStock: 0 });
     fixture.detectChanges();
 
-    expect(
-      host.querySelector<HTMLButtonElement>('app-purchase-button button')?.disabled,
-    ).toBeTrue();
+    expect(host.querySelector<HTMLButtonElement>('app-purchase-button button')?.disabled).toBe(
+      true,
+    );
     expect(host.textContent).toContain('Agotado');
   });
 });

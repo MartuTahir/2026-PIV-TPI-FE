@@ -15,18 +15,18 @@ function createOffer(overrides: Partial<MarketplaceOffer> = {}): MarketplaceOffe
 
 describe('isMarketplaceOfferAvailable', () => {
   it('keeps an active unlimited offer available', () => {
-    expect(isMarketplaceOfferAvailable(createOffer())).toBeTrue();
+    expect(isMarketplaceOfferAvailable(createOffer())).toBe(true);
   });
 
   it('marks a limited offer without stock as unavailable', () => {
     const offer = createOffer({ limitedStock: true, availableStock: 0 });
 
-    expect(isMarketplaceOfferAvailable(offer)).toBeFalse();
+    expect(isMarketplaceOfferAvailable(offer)).toBe(false);
   });
 
   it('marks an inactive offer as unavailable even when it has stock', () => {
     const offer = createOffer({ active: false, limitedStock: true, availableStock: 4 });
 
-    expect(isMarketplaceOfferAvailable(offer)).toBeFalse();
+    expect(isMarketplaceOfferAvailable(offer)).toBe(false);
   });
 });
