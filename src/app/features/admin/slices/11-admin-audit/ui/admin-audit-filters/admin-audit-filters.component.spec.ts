@@ -1,3 +1,4 @@
+import { outputToObservable } from '@angular/core/rxjs-interop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AuditFilters, EMPTY_AUDIT_FILTERS } from '../../data-access/admin-audit.models';
@@ -18,7 +19,7 @@ describe('AdminAuditFiltersComponent', () => {
     fixture = TestBed.createComponent(AdminAuditFiltersComponent);
     component = fixture.componentInstance;
     emitted = [];
-    component.filtersApplied.subscribe(filters => emitted.push(filters));
+    outputToObservable(component.filtersApplied).subscribe(filters => emitted.push(filters));
     fixture.detectChanges();
   });
 

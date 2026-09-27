@@ -30,6 +30,9 @@ export class AdminAuditFiltersComponent {
   readonly from = signal('');
   readonly to = signal('');
 
+  // Plain string comparison is enough: both values are zero-padded
+  // `yyyy-MM-ddTHH:mm` in the same local time zone, so lexicographic order
+  // equals chronological order and no Date parsing is needed.
   readonly rangeError = computed(() =>
     this.from() !== '' && this.to() !== '' && this.from() > this.to() ? INVERTED_RANGE_MESSAGE : '',
   );

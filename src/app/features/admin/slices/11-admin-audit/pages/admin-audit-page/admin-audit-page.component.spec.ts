@@ -1,4 +1,5 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import {
@@ -22,11 +23,14 @@ interface FakeResource<T> {
   error: () => unknown;
   reload: () => boolean;
   reloadCalls: number;
+  /** Simulates the resource resolving a new page, so dependent computeds refresh. */
+  setValue: (value: T) => void;
 }
 
 function stubResource<T>(state: FakeResourceState<T>): FakeResource<T> {
+  const value = signal<T | undefined>(state.value);
   const fake: FakeResource<T> = {
-    value: (): T | undefined => state.value,
+    value: (): T | undefined => value(),
     isLoading: (): boolean => state.isLoading ?? false,
     error: (): unknown => state.error,
     reload: (): boolean => {
@@ -34,6 +38,7 @@ function stubResource<T>(state: FakeResourceState<T>): FakeResource<T> {
       return true;
     },
     reloadCalls: 0,
+    setValue: (next: T): void => value.set(next),
   };
   return fake;
 }
@@ -188,23 +193,59 @@ describe('AdminAuditPageComponent', () => {
     expect(fixture.componentInstance.offset()).toBe(0);
   });
 
-  it('previousPage_secondPage_goesBackOnePage', async () => {
+  it('previousPage_afterNext_returnsToThePreviousOffset', async () => {
     // GIVEN
-    await createFixture({ value: { items: [entry], total: 45, nextOffset: 40 } });
-    fixture.componentInstance.offset.set(20);
+    await createFixture({ value: { items: [entry], total: 45, nextOffset: 20 } });
+    fixture.componentInstance.nextPage();
 
     // WHEN
     fixture.componentInstance.previousPage();
 
     // THEN
     expect(fixture.componentInstance.offset()).toBe(0);
+    expect(fixture.componentInstance.hasPrevious()).toBe(false);
   });
 
-  it('applyFilters_onLaterPage_resetsOffsetAndForwardsFilters', async () => {
+  it('previousPage_backendStepNotPageSize_returnsToTheExactVisitedOffsets', async () => {
+    // GIVEN: the backend advances 15 records per page instead of AUDIT_PAGE_SIZE
+    await createFixture({ value: { items: [entry], total: 45, nextOffset: 15 } });
+    fixture.componentInstance.nextPage();
+    resource.setValue({ items: [entry], total: 45, nextOffset: 30 });
+    fixture.componentInstance.nextPage();
+    expect(fixture.componentInstance.offset()).toBe(30);
+
+    // WHEN
+    fixture.componentInstance.previousPage();
+    const afterFirstBack = fixture.componentInstance.offset();
+    fixture.componentInstance.previousPage();
+
+    // THEN
+    expect(afterFirstBack).toBe(15);
+    expect(fixture.componentInstance.offset()).toBe(0);
+    expect(fixture.componentInstance.hasPrevious()).toBe(false);
+  });
+
+  it('applyFilters_onLaterPage_resetsOffsetHistoryAndForwardsFilters', async () => {
     // GIVEN
-    await createFixture({ value: { items: [entry], total: 45, nextOffset: 40 } });
-    fixture.componentInstance.offset.set(20);
+    await createFixture({ value: { items: [entry], total: 45, nextOffset: 20 } });
+    fixture.componentInstance.nextPage();
+    expect(fixture.componentInstance.hasPrevious()).toBe(true);
     const filters = { ...EMPTY_AUDIT_FILTERS, eventType: 'PARAMETER_CHANGED' };
+
+    // WHEN
+    fixture.componentInstance.applyFilters(filters);
+
+    // THEN
+    expect(capturedQuery?.()).toEqual({ filters, offset: 0 });
+    expect(fixture.componentInstance.hasPrevious()).toBe(false);
+  });
+
+  it('applyFilters_afterAnError_queriesTheNewFiltersFromTheFirstPage', async () => {
+    // GIVEN
+    await createFixture({
+      error: backendError(502, 'The identity service does not expose the audit history'),
+    });
+    const filters = { ...EMPTY_AUDIT_FILTERS, resource: 'PAR-13', from: '2026-09-26T00:00' };
 
     // WHEN
     fixture.componentInstance.applyFilters(filters);
