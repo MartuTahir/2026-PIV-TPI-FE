@@ -2,7 +2,13 @@ import { Route } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 
 import { AdminRoutePlaceholderComponent } from './slices/08-resilience-error-api/ui/admin-route-placeholder.component';
+import { BackofficeShellComponent } from './slices/08-resilience-error-api/backoffice-shell.component';
 import { ADMIN_ROUTES } from './admin.routes';
+
+const BACKOFFICE_SHELL_ROUTE: Route | undefined = ADMIN_ROUTES.find(
+  route => route.path === '' && Boolean(route.children),
+);
+const BACKOFFICE_ROUTES: Route[] = BACKOFFICE_SHELL_ROUTE?.children ?? [];
 
 const REAL_ROUTE_PATHS = ['', 'parameters', 'llm/providers'];
 
@@ -23,20 +29,26 @@ const REDIRECT_ROUTES: readonly (readonly [string, string])[] = [
 ];
 
 function findRoute(path: string): Route {
-  const route = ADMIN_ROUTES.find(candidate => candidate.path === path);
+  const route = BACKOFFICE_ROUTES.find(candidate => candidate.path === path);
   if (!route) {
-    throw new Error(`Expected ADMIN_ROUTES to contain a route for path "${path}"`);
+    throw new Error(`Expected the Backoffice routes to contain a route for path "${path}"`);
   }
   return route;
 }
 
 describe('ADMIN_ROUTES', () => {
+  it('wraps the Backoffice screens in the shell that shows the ErrorApi notifications', async () => {
+    expect(BACKOFFICE_SHELL_ROUTE).toBeDefined();
+    expect(await BACKOFFICE_SHELL_ROUTE?.loadComponent?.()).toBe(BackofficeShellComponent);
+    expect(BACKOFFICE_ROUTES.length).toBeGreaterThan(0);
+  });
+
   it.each([
     ...REAL_ROUTE_PATHS,
     ...PLACEHOLDER_ROUTES.map(([path]) => path),
     ...REDIRECT_ROUTES.map(([path]) => path),
   ])('defines a route for "%s"', path => {
-    expect(ADMIN_ROUTES.some(route => route.path === path)).toBe(true);
+    expect(BACKOFFICE_ROUTES.some(route => route.path === path)).toBe(true);
   });
 
   it.each(REDIRECT_ROUTES)('redirects "%s" to "%s" with a full path match', (path, target) => {
@@ -72,9 +84,11 @@ describe('ADMIN_ROUTES', () => {
     },
   );
 
-  it('orders "parameters/:key/history" before "parameters" so the static route never shadows it', () => {
-    const historyIndex = ADMIN_ROUTES.findIndex(route => route.path === 'parameters/:key/history');
-    const parametersIndex = ADMIN_ROUTES.findIndex(route => route.path === 'parameters');
+  it('keeps "parameters/:key/history" before "parameters"', () => {
+    const historyIndex = BACKOFFICE_ROUTES.findIndex(
+      route => route.path === 'parameters/:key/history',
+    );
+    const parametersIndex = BACKOFFICE_ROUTES.findIndex(route => route.path === 'parameters');
 
     expect(historyIndex).toBeGreaterThanOrEqual(0);
     expect(parametersIndex).toBeGreaterThanOrEqual(0);
