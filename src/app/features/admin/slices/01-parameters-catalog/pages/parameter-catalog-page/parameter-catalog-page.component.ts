@@ -57,7 +57,7 @@ export class ParameterCatalogPageComponent implements OnInit {
 
   readonly isReadOnly = computed(() => {
     const role = this.authService.roles();
-    return role === 'PROFESOR';
+    return role !== 'admin';
   });
 
   readonly allParameters = computed<GlobalParameter[]>(() => {

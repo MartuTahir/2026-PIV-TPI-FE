@@ -8,6 +8,7 @@ export interface GlobalParameter {
   value: unknown;
   version: number;
   status: ParameterStatus;
+  valueType?: string;
   consumers?: string[];
   category?: ParameterCategory;
   updatedAt?: string;

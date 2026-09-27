@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   GenericBadge,
   GenericButton,
@@ -17,7 +17,6 @@ import { ParameterHistoryEntry } from '../../data-access/parameter-history.model
   standalone: true,
   imports: [
     CommonModule,
-    RouterLink,
     GenericCard,
     GenericButton,
     GenericBadge,

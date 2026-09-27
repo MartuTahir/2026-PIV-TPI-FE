@@ -44,14 +44,14 @@
             <generic-card>
               <div class="card-header-flex">
                 <div class="author-info">
-                  <generic-icon name="user" size="16"></generic-icon>
+                  <generic-icon name="user" [size]="16"></generic-icon>
                   <span>
                     Modificado por:
                     <strong>{{ entry.changedBy || 'SYSTEM' }}</strong>
                   </span>
                 </div>
                 <div class="date-info">
-                  <generic-icon name="clock" size="16"></generic-icon>
+                  <generic-icon name="clock" [size]="16"></generic-icon>
                   <span>{{ entry.changedAt | date: 'medium' }}</span>
                 </div>
               </div>

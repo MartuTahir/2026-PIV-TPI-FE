@@ -64,7 +64,7 @@
   <!-- Barra de Filtros y Búsqueda -->
   <div class="toolbar-section">
     <div class="search-box">
-      <generic-icon name="search" size="18"></generic-icon>
+      <generic-icon name="search" [size]="18"></generic-icon>
       <input
         type="text"
         [ngModel]="searchQuery()"
@@ -79,7 +79,7 @@
           (click)="searchQuery.set('')"
           aria-label="Limpiar búsqueda"
         >
-          <generic-icon name="close" size="16"></generic-icon>
+          <generic-icon name="close" [size]="16"></generic-icon>
         </button>
       }
     </div>
@@ -228,7 +228,7 @@
                           : 'Modificar valor del parámetro'
                       "
                     >
-                      <generic-icon name="scroll" size="14"></generic-icon>
+                      <generic-icon name="scroll" [size]="14"></generic-icon>
                       Editar
                     </generic-button>
 
@@ -238,7 +238,7 @@
                       (click)="viewHistory(param.key)"
                       title="Ver historial de auditoría"
                     >
-                      <generic-icon name="clock" size="14"></generic-icon>
+                      <generic-icon name="clock" [size]="14"></generic-icon>
                       Historial
                     </generic-button>
                   } @else {
