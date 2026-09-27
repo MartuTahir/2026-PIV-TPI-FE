@@ -1,5 +1,4 @@
 import { Route } from '@angular/router';
-import { describe, expect, it } from 'vitest';
 
 import { AdminRoutePlaceholderComponent } from './slices/08-resilience-error-api/ui/admin-route-placeholder.component';
 import { BackofficeShellComponent } from './slices/08-resilience-error-api/backoffice-shell.component';
@@ -10,16 +9,14 @@ const BACKOFFICE_SHELL_ROUTE: Route | undefined = ADMIN_ROUTES.find(
 );
 const BACKOFFICE_ROUTES: Route[] = BACKOFFICE_SHELL_ROUTE?.children ?? [];
 
-const REAL_ROUTE_PATHS = ['', 'parameters', 'llm/providers'];
+const REAL_ROUTE_PATHS = ['', 'parameters', 'llm/providers', 'llm/models', 'ingestion'];
 
 const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
   ['parameters/:key/history', 'Historial del parámetro'],
   ['users', 'Administradores'],
   ['audit', 'Auditoría'],
-  ['llm/models', 'Modelos LLM'],
   ['llm/golden-set/cases', 'Casos del golden set'],
   ['llm/golden-set/runs', 'Corridas del golden set'],
-  ['ingestion', 'Monitor de ingesta'],
   ['contracts', 'Contratos de lectura'],
 ];
 
@@ -43,35 +40,44 @@ describe('ADMIN_ROUTES', () => {
     expect(BACKOFFICE_ROUTES.length).toBeGreaterThan(0);
   });
 
-  it.each([
+  const ALL_PATHS: readonly string[] = [
     ...REAL_ROUTE_PATHS,
     ...PLACEHOLDER_ROUTES.map(([path]) => path),
     ...REDIRECT_ROUTES.map(([path]) => path),
-  ])('defines a route for "%s"', path => {
-    expect(BACKOFFICE_ROUTES.some(route => route.path === path)).toBe(true);
-  });
+  ];
 
-  it.each(REDIRECT_ROUTES)('redirects "%s" to "%s" with a full path match', (path, target) => {
-    const route = findRoute(path);
+  for (const path of ALL_PATHS) {
+    it(`defines a route for "${path}"`, () => {
+      expect(BACKOFFICE_ROUTES.some(route => route.path === path)).toBe(true);
+    });
+  }
 
-    expect(route.redirectTo).toBe(target);
-    expect(route.pathMatch).toBe('full');
-  });
-
-  it.each([...REAL_ROUTE_PATHS, ...PLACEHOLDER_ROUTES.map(([path]) => path)])(
-    'lazy-loads "%s" via loadComponent instead of an eager component',
-    path => {
+  for (const [path, target] of REDIRECT_ROUTES) {
+    it(`redirects "${path}" to "${target}" with a full path match`, () => {
       const route = findRoute(path);
 
-      expect(route.loadComponent).toBeTypeOf('function');
+      expect(route.redirectTo).toBe(target);
+      expect(route.pathMatch).toBe('full');
+    });
+  }
+
+  const LAZY_LOADED_PATHS: readonly string[] = [
+    ...REAL_ROUTE_PATHS,
+    ...PLACEHOLDER_ROUTES.map(([path]) => path),
+  ];
+
+  for (const path of LAZY_LOADED_PATHS) {
+    it(`lazy-loads "${path}" via loadComponent instead of an eager component`, () => {
+      const route = findRoute(path);
+
+      expect(typeof route.loadComponent).toBe('function');
       expect(route.component).toBeUndefined();
       expect(route.redirectTo).toBeUndefined();
-    },
-  );
+    });
+  }
 
-  it.each(PLACEHOLDER_ROUTES)(
-    'resolves "%s" to the shared placeholder with a non-empty section title',
-    async (path, expectedTitle) => {
+  for (const [path, expectedTitle] of PLACEHOLDER_ROUTES) {
+    it(`resolves "${path}" to the shared placeholder with a non-empty section title`, async () => {
       const route = findRoute(path);
 
       const resolvedComponent = await route.loadComponent?.();
@@ -81,8 +87,8 @@ describe('ADMIN_ROUTES', () => {
       expect(typeof sectionTitle).toBe('string');
       expect((sectionTitle as string).length).toBeGreaterThan(0);
       expect(sectionTitle).toBe(expectedTitle);
-    },
-  );
+    });
+  }
 
   it('keeps "parameters/:key/history" before "parameters"', () => {
     const historyIndex = BACKOFFICE_ROUTES.findIndex(
@@ -93,5 +99,12 @@ describe('ADMIN_ROUTES', () => {
     expect(historyIndex).toBeGreaterThanOrEqual(0);
     expect(parametersIndex).toBeGreaterThanOrEqual(0);
     expect(historyIndex).toBeLessThan(parametersIndex);
+  });
+
+  it('redirects unknown sub-routes to the root admin path', () => {
+    const wildcardRoute = BACKOFFICE_ROUTES.find(route => route.path === '**');
+    expect(wildcardRoute).toBeDefined();
+    expect(wildcardRoute?.redirectTo).toBe('');
+    expect(wildcardRoute?.pathMatch).toBe('full');
   });
 });

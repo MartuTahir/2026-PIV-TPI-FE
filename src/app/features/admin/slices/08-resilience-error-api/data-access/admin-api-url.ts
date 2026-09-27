@@ -12,17 +12,24 @@ export const ADMIN_API_PREFIX = `${environment.apiUrl}/administration/`;
  */
 export const REPORTS_API_PREFIX = `${environment.apiUrl}/reports/`;
 
-/**
- * Every URL prefix owned by the Backoffice, in the order they should be checked.
- */
-const BACKOFFICE_API_PREFIXES: readonly string[] = [ADMIN_API_PREFIX, REPORTS_API_PREFIX];
+const ADMIN_BASE = `${environment.apiUrl}/administration`;
+const REPORTS_BASE = `${environment.apiUrl}/reports`;
+
+const BACKOFFICE_BASES: readonly string[] = [ADMIN_BASE, REPORTS_BASE];
 
 /**
- * Returns true only when the request URL starts with a Backoffice-owned prefix
- * (`/api/administration/` or `/api/reports/`). Both are built from `environment.apiUrl`,
- * so this matches relative URLs (`/api/...`) as well as URLs prefixed by the configured
- * API base, and rejects other teams' endpoints and near-miss paths.
+ * Returns true when the request URL matches a Backoffice-owned endpoint
+ * (`/api/administration` or `/api/reports`), either as an exact root path,
+ * with sub-routes (`/api/administration/...`), or with query parameters (`/api/reports?...`).
+ * Both are built from `environment.apiUrl`, matching relative or base-prefixed URLs,
+ * while strictly rejecting lookalikes (e.g. `/api/administrations`, `/api/reportsfoo`)
+ * and other teams' endpoints.
  */
 export function isAdminApiRequest(url: string): boolean {
-  return BACKOFFICE_API_PREFIXES.some(prefix => url.startsWith(prefix));
+  return BACKOFFICE_BASES.some(base => {
+    if (url === base) {
+      return true;
+    }
+    return url.startsWith(`${base}/`) || url.startsWith(`${base}?`);
+  });
 }

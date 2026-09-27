@@ -1,7 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isTutorialScene, TUTORIAL_KEY, TutorialScene, TutorialState } from './tutorial-state';
 
-const destination = (unitId = 'u1', activityId = 'a1', completed = false) => ({
+const destination = (
+  unitId = 'u1',
+  activityId = 'a1',
+  completed = false,
+): {
+  unitId: string;
+  activityId: string;
+  completed: boolean;
+  unitName: string;
+  activityName: string;
+} => ({
   unitId,
   activityId,
   completed,
@@ -141,10 +151,10 @@ describe('First steps tutorial', () => {
     localStorage.setItem(TUTORIAL_KEY, '{invalid');
     expect(new TutorialState(localStorage).status()).toBe('pending');
     tutorial = new TutorialState({
-      getItem() {
+      getItem(): string | null {
         throw new Error('denied');
       },
-      setItem() {
+      setItem(): void {
         throw new Error('denied');
       },
     });

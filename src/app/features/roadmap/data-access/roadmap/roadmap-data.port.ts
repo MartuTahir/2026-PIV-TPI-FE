@@ -3,8 +3,12 @@ import {
   Activity,
   Student,
   Connection,
+  CourseSummary,
   NewActivity,
   NewSection,
+  NodeDetail,
+  NodeRules,
+  PrerequisiteMode,
   Progress,
   Roadmap,
   Section,
@@ -76,6 +80,30 @@ export abstract class RoadmapDataPort {
   ): Observable<Connection>;
   abstract removeConnection(courseCohortId: string, connectionId: string): Observable<void>;
 
+  /**
+   * Replaces the unlock rules of a node (HU-13) — mirrors PATCH /nodes/{nodeId}/rules: saves the
+   * mode and leaves exactly `prerequisiteNodeIds` as the node's prerequisites. Fails with 400 if a
+   * prerequisite is not in the same roadmap and with 409 if it would close a cycle.
+   */
+  abstract updateRules(
+    courseCohortId: string,
+    nodeId: string,
+    mode: PrerequisiteMode,
+    prerequisiteNodeIds: string[],
+  ): Observable<NodeRules>;
+
+  /** Course-cohorts that have a roadmap. In production they come from Courses (Topic 02). */
+  abstract listCourses(): Observable<CourseSummary[]>;
+
+  /**
+   * Creates a course-cohort with an empty roadmap. Only the mock does it: in production the courses
+   * come from Courses (Topic 02) and Roadmap never creates them.
+   */
+  abstract createCourse(name: string): Observable<CourseSummary>;
+
+  /** Removes a course-cohort and its roadmap. Only the mock does it, same as `createCourse`. */
+  abstract removeCourse(courseCohortId: string): Observable<void>;
+
   abstract getProgress(studentId: string, courseCohortId: string): Observable<Progress>;
   abstract registerProgress(
     studentId: string,
@@ -84,6 +112,12 @@ export abstract class RoadmapDataPort {
     nodeId?: string,
     lives?: number,
   ): Observable<Progress>;
+  /**
+   * Detail of a content node for the student (HU-05) — mirrors GET /courses/{courseId}/nodes/{nodeId}.
+   * The student comes from the session, never from a parameter. A locked unit answers
+   * `status: 'locked'` with no title nor material; a node of another course fails with 403.
+   */
+  abstract getNodeDetail(courseCohortId: string, nodeId: string): Observable<NodeDetail>;
   abstract markContentRead(
     studentId: string,
     courseCohortId: string,

@@ -20,7 +20,7 @@ import { AdminErrorBannerComponent } from './ui/admin-error-banner.component';
 export class AdminNotificationCenterComponent {
   private readonly notificationService = inject(AdminErrorNotificationService);
 
-  readonly notifications = this.notificationService.notifications;
+  readonly notifications = this.notificationService.notifications.asReadonly();
 
   dismiss(id: string): void {
     this.notificationService.dismiss(id);

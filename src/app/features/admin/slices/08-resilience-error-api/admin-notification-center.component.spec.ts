@@ -37,7 +37,7 @@ describe('AdminNotificationCenterComponent', () => {
     fixture.detectChanges();
 
     const rootElement = fixture.nativeElement as HTMLElement;
-    rootElement.querySelector<HTMLButtonElement>('.banner-dismiss')?.click();
+    rootElement.querySelector<HTMLElement>('.banner-dismiss')?.click();
     fixture.detectChanges();
 
     expect(notificationService.notifications().length).toBe(1);

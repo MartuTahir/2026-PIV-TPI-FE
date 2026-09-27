@@ -83,9 +83,9 @@ describe('AdminErrorBannerComponent', () => {
     ]);
     fixture.detectChanges();
 
-    const dismissButtons = (
-      fixture.nativeElement as HTMLElement
-    ).querySelectorAll<HTMLButtonElement>('.banner-dismiss');
+    const dismissButtons = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+      '.banner-dismiss',
+    );
     dismissButtons[1]?.click();
 
     expect(emittedIds).toEqual(['n-second']);

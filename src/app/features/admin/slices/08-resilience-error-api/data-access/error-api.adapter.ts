@@ -10,9 +10,21 @@ function isHtmlContent(value: string): boolean {
   return (
     trimmed.startsWith('<!doctype html') ||
     trimmed.startsWith('<html') ||
+    trimmed.includes('<head') ||
     trimmed.includes('<body') ||
-    /<[a-z][\s\S]*>/i.test(trimmed)
+    /<(html|head|body|div|p|span|table|h[1-6])(\s|>)/i.test(trimmed) ||
+    /<\/(html|head|body|div|p|span|table|h[1-6])>/i.test(trimmed)
   );
+}
+
+/**
+ * Strips internal Angular client strings (e.g. "Http failure response for http://...") from error messages.
+ */
+function sanitizeErrorMessage(message: string | undefined, defaultMessage: string): string {
+  if (!message || message.startsWith('Http failure response for ')) {
+    return defaultMessage;
+  }
+  return message;
 }
 
 /**
@@ -27,6 +39,7 @@ export function isErrorApi(value: unknown): value is ErrorApi {
   return (
     typeof candidate['timestamp'] === 'string' &&
     typeof candidate['status'] === 'number' &&
+    Number.isFinite(candidate['status']) &&
     typeof candidate['error'] === 'string' &&
     typeof candidate['message'] === 'string'
   );
@@ -72,7 +85,8 @@ export function toErrorApi(error: unknown): ErrorApi {
         error: error.statusText || 'Server Error',
         message: isHtml
           ? `Unexpected HTML response received from administration service (HTTP ${error.status || 500}).`
-          : error.error.trim() || error.message || 'An unexpected server error occurred.',
+          : error.error.trim() ||
+            sanitizeErrorMessage(error.message, 'An unexpected server error occurred.'),
       };
     }
 
@@ -88,7 +102,7 @@ export function toErrorApi(error: unknown): ErrorApi {
       const message =
         typeof record['message'] === 'string'
           ? record['message']
-          : error.message || 'An unexpected server error occurred.';
+          : sanitizeErrorMessage(error.message, 'An unexpected server error occurred.');
       const timestamp =
         typeof record['timestamp'] === 'string' ? record['timestamp'] : currentTimestamp;
 
@@ -104,7 +118,10 @@ export function toErrorApi(error: unknown): ErrorApi {
       timestamp: currentTimestamp,
       status: error.status || 500,
       error: error.statusText || 'Server Error',
-      message: error.message || 'An unexpected server error occurred.',
+      message: sanitizeErrorMessage(
+        error.message,
+        error.statusText || 'An unexpected server error occurred.',
+      ),
     };
   }
 

@@ -10,13 +10,21 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Subscription } from 'rxjs';
-import { StoreService } from '../../data-access/educa/store.service';
-import { SyncChannelService } from '../../data-access/educa/sync-channel.service';
-import { VisitService } from '../../data-access/educa/visit.service';
+import { Subscription, firstValueFrom } from 'rxjs';
+import type { Section as WorldSection } from '../../domain/world-gen/world-types';
+import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
+import { VisitService } from '../../data-access/roadmap/visit.service';
+import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
+import type {
+  NodeDetail,
+  Roadmap,
+  UnlockedNodeDetail,
+} from '../../data-access/roadmap/roadmap.models';
+import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
-import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
+import { worldSectionOf } from '../../domain/world-gen/from-nodes';
 import {
   ATTACHMENT_EMOJI,
   genSectionWorld,
@@ -45,6 +53,7 @@ interface ShopItem {
 
 import { DungeonShopModalComponent } from '../../ui/dungeon-shop-modal/dungeon-shop-modal.component';
 import { ShopBannerComponent } from '../../ui/dungeon-shop-modal/shop-banner.component';
+import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -59,6 +68,7 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
     GenericSpinner,
     GenericCallout,
     GenericEmptyState,
+    NodeDetailComponent,
   ],
   providers: [World3dService],
   template: `
@@ -187,16 +197,40 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
         } @else if (near(); as m) {
           <aside class="hud-panel" aria-live="polite">
             <p class="hud-icon">{{ emoji(m.type) }}</p>
-            <h2 class="hud-title title-font">{{ m.title }}</h2>
-            @if (isVisited(m.attachmentId)) {
-              <p class="hud-ok">✅ Ya leído</p>
-              <generic-button variant="gold" size="sm" class="hud-btn" (click)="startReading(m)">
-                Releer 🔁
-              </generic-button>
+            @if (isContentNode(m.attachmentId)) {
+              <!-- HU-05: a content chest shows the node detail from the backend, which applies
+                 the unlock rule. A locked one only says it exists: no title and no reading. -->
+              @if (nodeDetail.isLoading()) {
+                <generic-spinner size="sm" label="Cargando contenido" />
+              } @else if (nodeDetail.error()) {
+                <generic-callout tone="red" title="No se pudo cargar el contenido">
+                  {{ nodeDetailErrorMessage() }}
+                </generic-callout>
+              } @else if (currentNodeDetail(); as detail) {
+                <app-node-detail [detail]="detail" />
+                @if (unlockedNodeDetail(); as d) {
+                  <generic-button
+                    [variant]="d.readByMe ? 'gold' : 'cyan'"
+                    size="sm"
+                    class="hud-btn"
+                    (click)="startReading(m)"
+                  >
+                    {{ d.readByMe ? 'Releer 🔁' : 'Leer 📖' }}
+                  </generic-button>
+                }
+              }
             } @else {
-              <generic-button variant="cyan" size="sm" class="hud-btn" (click)="startReading(m)">
-                Leer 📖
-              </generic-button>
+              <h2 class="hud-title title-font">{{ m.title }}</h2>
+              @if (isVisited(m.attachmentId)) {
+                <p class="hud-ok">✅ Ya leído</p>
+                <generic-button variant="gold" size="sm" class="hud-btn" (click)="startReading(m)">
+                  Releer 🔁
+                </generic-button>
+              } @else {
+                <generic-button variant="cyan" size="sm" class="hud-btn" (click)="startReading(m)">
+                  Leer 📖
+                </generic-button>
+              }
             }
           </aside>
         } @else if (nearTower(); as t) {
@@ -516,7 +550,8 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
   `,
 })
 export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
-  private store = inject(StoreService);
+  private store = inject(RoadmapStore);
+  private port = inject(RoadmapDataPort);
   private visits = inject(VisitService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -559,6 +594,40 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     },
   ];
   readonly reading = signal<AttachmentMarker | null>(null);
+
+  /**
+   * HU-05: detail of the content chest the student is at, from GET /courses/{c}/nodes/{n}
+   * instead of the roadmap payload, so the backend's unlock rule decides what is shown. Chests
+   * keep the node id; idle for chests that are not content nodes (e.g. milestones).
+   */
+  protected readonly nodeDetail = rxResource({
+    params: () => {
+      const m = this.reading() ?? this.near();
+      return m && this.isContentNode(m.attachmentId)
+        ? { courseCohortId: this.aid(), nodeId: m.attachmentId }
+        : undefined;
+    },
+    stream: ({ params }) => this.port.getNodeDetail(params.courseCohortId, params.nodeId),
+  });
+
+  protected readonly currentNodeDetail = computed((): NodeDetail | undefined =>
+    this.nodeDetail.hasValue() ? this.nodeDetail.value() : undefined,
+  );
+
+  protected readonly unlockedNodeDetail = computed((): UnlockedNodeDetail | undefined => {
+    const detail = this.currentNodeDetail();
+    return detail?.status === 'unlocked' ? detail : undefined;
+  });
+
+  protected readonly nodeDetailErrorMessage = computed((): string => {
+    const error: unknown = this.nodeDetail.error();
+    const status =
+      typeof error === 'object' && error !== null && 'status' in error ? error.status : undefined;
+    return status === 403
+      ? 'Este contenido no pertenece a tu curso.'
+      : 'Intentá de nuevo en unos segundos.';
+  });
+
   readonly challenge = signal<ModulePlaced | null>(null);
   readonly question = signal<Question | null>(null);
   readonly wrongMsg = signal('');
@@ -630,59 +699,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       sectionId = id;
       id = '';
     }
-    if (!id) {
-      const all = this.store.listAll();
-      const found = all.find(c => c.sections.some(u => u.id === sectionId));
-      id = found ? found.id : (this.store.current()?.id ?? COURSE_SEED_ID);
-    }
-    this.aid.set(id);
-    this.store.open(id);
-    let u = this.store.current()?.sections.find(x => x.id === sectionId);
-    if (!u) {
-      for (const course of this.store.listAll()) {
-        const foundU = course.sections.find(x => x.id === sectionId);
-        if (foundU) {
-          id = course.id;
-          this.aid.set(id);
-          this.store.open(id);
-          u = foundU;
-          break;
-        }
-      }
-    }
-    if (!u) {
-      const currentUnits = this.store.current()?.sections ?? [];
-      const num = parseInt(sectionId.replace(/\D/g, ''), 10);
-      if (!isNaN(num) && num >= 1 && num <= currentUnits.length) {
-        u = currentUnits[num - 1];
-      } else {
-        u =
-          currentUnits.find(x => x.id.startsWith(sectionId) || sectionId.startsWith(x.id)) ??
-          currentUnits[0];
-      }
-    }
-    if (!u) {
-      const all = this.store.listAll();
-      const fallbackCourse = all[0];
-      if (fallbackCourse && fallbackCourse.sections.length > 0) {
-        id = fallbackCourse.id;
-        this.aid.set(id);
-        this.store.open(id);
-        const num = parseInt(sectionId.replace(/\D/g, ''), 10);
-        if (!isNaN(num) && num >= 1 && num <= fallbackCourse.sections.length) {
-          u = fallbackCourse.sections[num - 1];
-        } else {
-          u =
-            fallbackCourse.sections.find(
-              x => x.id.startsWith(sectionId) || sectionId.startsWith(x.id),
-            ) ?? fallbackCourse.sections[0];
-        }
-      }
-    }
-    if (!u) {
+    const found = await this.findSection(id, sectionId);
+    if (!found) {
       this.missing.set(true);
       return;
     }
+    id = found.courseCohortId;
+    const u = found.section;
+    this.aid.set(id);
+    this.store.open(id);
     this.activeUnitId.set(u.id);
     this.title.set(u.title);
     this.layout = genSectionWorld(u, id);
@@ -781,6 +806,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   isVisited(attachmentId: string): boolean {
     return this.visitedIds().includes(attachmentId);
+  }
+
+  /** Whether a chest is a content node of the open course (the only kind with a node detail). */
+  protected isContentNode(nodeId: string): boolean {
+    return (this.store.roadmap()?.sections ?? []).some(section =>
+      section.activities.some(activity => activity.id === nodeId && activity.type === 'theory'),
+    );
   }
 
   private moduleComplete(moduleId: string): boolean {
@@ -931,15 +963,52 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   private handleCourseUpdated(): void {
     this.store.open(this.aid());
-    const u = this.store.current()?.sections.find(x => x.id === this.activeUnitId());
+    const u = this.store.sectionById(this.activeUnitId());
     if (!u) {
       this.handleDeletedSection();
       return;
     }
-    if (this.title() !== u.title) {
-      this.title.set(u.title);
-      this.showToast(`📝 Unidad actualizada: ${u.title}`);
+    if (this.title() !== u.name) {
+      this.title.set(u.name);
+      this.showToast(`📝 Unidad actualizada: ${u.name}`);
     }
+  }
+
+  /**
+   * Finds the section to play (phase 4b: in the node model) and translates it to towers and
+   * chests. Same fallbacks as before the move: the section in the given course, then in any
+   * course; else, in the given course (or the first one), by number ("u2") or by id prefix, or
+   * its first section.
+   */
+  private async findSection(
+    courseCohortId: string,
+    sectionId: string,
+  ): Promise<{ courseCohortId: string; section: WorldSection } | null> {
+    const courses = await firstValueFrom(this.port.listCourses()).catch(() => []);
+    const ids = [
+      ...(courseCohortId ? [courseCohortId] : []),
+      ...courses.map(c => c.courseCohortId).filter(c => c !== courseCohortId),
+    ];
+    const roadmaps: Roadmap[] = [];
+    for (const id of ids) {
+      const roadmap = await firstValueFrom(this.port.getRoadmap(id)).catch(() => null);
+      if (roadmap) roadmaps.push(roadmap);
+    }
+    const exact = roadmaps.find(r => r.sections.some(s => s.id === sectionId));
+    if (exact) {
+      const section = exact.sections.find(s => s.id === sectionId)!;
+      return { courseCohortId: exact.courseCohortId, section: worldSectionOf(section) };
+    }
+    const fallback = roadmaps.find(r => r.sections.length > 0);
+    if (!fallback) return null;
+    const num = parseInt(sectionId.replace(/\D/g, ''), 10);
+    const sections = fallback.sections;
+    const section =
+      !isNaN(num) && num >= 1 && num <= sections.length
+        ? sections[num - 1]
+        : (sections.find(x => x.id.startsWith(sectionId) || sectionId.startsWith(x.id)) ??
+          sections[0]);
+    return { courseCohortId: fallback.courseCohortId, section: worldSectionOf(section) };
   }
 
   ngOnDestroy(): void {

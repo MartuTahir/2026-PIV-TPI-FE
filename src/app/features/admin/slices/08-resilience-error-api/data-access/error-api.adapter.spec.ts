@@ -39,6 +39,9 @@ describe('ErrorApi Adapter', () => {
       expect(
         isErrorApi({ timestamp: '2026-09-22', status: '400', error: 'Bad', message: 'Msg' }),
       ).toBe(false);
+      expect(
+        isErrorApi({ timestamp: '2026-09-22', status: NaN, error: 'Bad', message: 'Msg' }),
+      ).toBe(false);
       expect(isErrorApi({ timestamp: 123456, status: 400, error: 'Bad', message: 'Msg' })).toBe(
         false,
       );
@@ -147,6 +150,38 @@ describe('ErrorApi Adapter', () => {
       const htmlResult = toErrorApi('<html><head><title>Error</title></head></html>');
       expect(htmlResult.status).toBe(500);
       expect(htmlResult.message).toBe('Unexpected HTML error response received.');
+    });
+
+    it('preserves plain text error messages with angle brackets without classifying them as HTML', () => {
+      const result = toErrorApi('Parameter <param_key> is required and must not be empty');
+      expect(result.status).toBe(500);
+      expect(result.error).toBe('Error');
+      expect(result.message).toBe('Parameter <param_key> is required and must not be empty');
+
+      const httpError = new HttpErrorResponse({
+        error: 'Field <model_version> has an invalid format',
+        status: 400,
+        statusText: 'Bad Request',
+      });
+      const httpResult = toErrorApi(httpError);
+      expect(httpResult.status).toBe(400);
+      expect(httpResult.error).toBe('Bad Request');
+      expect(httpResult.message).toBe('Field <model_version> has an invalid format');
+    });
+
+    it('sanitizes internal Angular diagnostic URLs from fallback error.message', () => {
+      const httpError = new HttpErrorResponse({
+        error: null,
+        status: 500,
+        statusText: 'Internal Server Error',
+        url: 'http://localhost:8012/api/administration/secret-parameters',
+      });
+      // Angular sets error.message to "Http failure response for http://localhost:8012/api/...: 500 Internal Server Error"
+      const result = toErrorApi(httpError);
+      expect(result.status).toBe(500);
+      expect(result.error).toBe('Internal Server Error');
+      expect(result.message).toBe('Internal Server Error');
+      expect(result.message).not.toContain('http://localhost');
     });
 
     it('handles unexpected unknown types as fallback', () => {

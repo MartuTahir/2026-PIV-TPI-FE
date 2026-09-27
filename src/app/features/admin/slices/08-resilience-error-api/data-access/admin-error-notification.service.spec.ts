@@ -95,6 +95,25 @@ describe('AdminErrorNotificationService', () => {
     expect(service.activeError()).toBeNull();
   });
 
+  it('projects the most recent error in activeError when multiple errors are present (LIFO)', () => {
+    service.showError(testBadRequest);
+    service.showError(testNotFound);
+
+    expect(service.notifications().length).toBe(2);
+    expect(service.activeError()?.title).toBe('Not Found');
+    expect(service.activeError()?.status).toBe(404);
+  });
+
+  it('caps the active notifications to MAX_NOTIFICATIONS buffer limit', () => {
+    for (let i = 1; i <= 8; i++) {
+      service.showInfo(`Notification ${i}`);
+    }
+
+    expect(service.notifications().length).toBe(5);
+    expect(service.notifications()[0]?.message).toBe('Notification 4');
+    expect(service.notifications()[4]?.message).toBe('Notification 8');
+  });
+
   it('clears all active notifications', () => {
     service.showError(testBadRequest);
     service.showSuccess('Completed');

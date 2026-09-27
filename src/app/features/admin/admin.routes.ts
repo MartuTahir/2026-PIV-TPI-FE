@@ -43,16 +43,22 @@ export const ADMIN_ROUTES: Routes = [
       { path: 'users', loadComponent: loadPlaceholder, data: { sectionTitle: 'Administradores' } },
       // Placeholder; the audit trail view will live in 11-admin-audit
       { path: 'audit', loadComponent: loadPlaceholder, data: { sectionTitle: 'Auditoría' } },
-      // 'llm/providers' -> real screen today; will be replaced by 09-llm-providers
+      // 09-llm-providers
       {
         path: 'llm/providers',
         loadComponent: () =>
-          import('./pages/llm-providers-page/llm-providers-page.component').then(
+          import('./slices/09-llm-providers/pages/llm-providers-page/llm-providers-page.component').then(
             m => m.LlmProvidersPageComponent,
           ),
       },
-      // Placeholder; the LLM models catalog will live in 10-llm-models
-      { path: 'llm/models', loadComponent: loadPlaceholder, data: { sectionTitle: 'Modelos LLM' } },
+      // 10-llm-models
+      {
+        path: 'llm/models',
+        loadComponent: () =>
+          import('./slices/10-llm-models/pages/llm-models-page/llm-models-page.component').then(
+            m => m.LlmModelsPageComponent,
+          ),
+      },
       // Placeholder; golden set test cases will live in 12-golden-set-cases
       {
         path: 'llm/golden-set/cases',
@@ -65,11 +71,13 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: loadPlaceholder,
         data: { sectionTitle: 'Corridas del golden set' },
       },
-      // Placeholder; the ingestion monitor will live in 06-ingestion-monitor
+      // 06-ingestion-monitor
       {
         path: 'ingestion',
-        loadComponent: loadPlaceholder,
-        data: { sectionTitle: 'Monitor de ingesta' },
+        loadComponent: () =>
+          import('./slices/06-ingestion-monitor/pages/ingestion-monitor-page/ingestion-monitor-page.component').then(
+            m => m.IngestionMonitorPageComponent,
+          ),
       },
       // Placeholder; the read contracts catalog will live in 14-read-contracts
       {
@@ -80,6 +88,8 @@ export const ADMIN_ROUTES: Routes = [
       // Legacy paths kept as redirects to their new locations
       { path: 'llm-providers', redirectTo: 'llm/providers', pathMatch: 'full' },
       { path: 'calibration', redirectTo: 'llm/golden-set/runs', pathMatch: 'full' },
+      // Wildcard catch-all for unknown backoffice sub-routes
+      { path: '**', redirectTo: '', pathMatch: 'full' },
     ],
   },
 ];

@@ -3,6 +3,8 @@ import { computed, Injectable, signal } from '@angular/core';
 import { isErrorApi } from './error-api.adapter';
 import { AdminNotification, ErrorApi } from './error-api.model';
 
+let fallbackIdCounter = 0;
+
 /**
  * Generates a unique identifier for notifications across runtime environments.
  */
@@ -10,8 +12,14 @@ function generateNotificationId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
   }
-  return `admin-notif-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+  fallbackIdCounter = (fallbackIdCounter + 1) % 1_000_000;
+  return `admin-notif-${Date.now()}-${fallbackIdCounter}-${Math.random().toString(36).substring(2, 9)}`;
 }
+
+/**
+ * Maximum number of active notifications kept in memory to prevent DOM bloating and memory leaks.
+ */
+export const MAX_NOTIFICATIONS = 5;
 
 /**
  * Service managing active notifications and backoffice error states.
@@ -27,10 +35,12 @@ export class AdminErrorNotificationService {
   readonly notifications = signal<readonly AdminNotification[]>([]);
 
   /**
-   * Computed signal projecting the currently active error notification, if any.
+   * Computed signal projecting the most recently received active error notification, if any (LIFO).
    */
   readonly activeError = computed(
-    () => this.notifications().find(notification => notification.type === 'error') ?? null,
+    () =>
+      [...this.notifications()].reverse().find(notification => notification.type === 'error') ??
+      null,
   );
 
   /**
@@ -53,7 +63,7 @@ export class AdminErrorNotificationService {
       timestamp: resolvedTimestamp,
     };
 
-    this.notifications.update(current => [...current, notification]);
+    this.notifications.update(current => [...current, notification].slice(-MAX_NOTIFICATIONS));
   }
 
   /**
@@ -68,7 +78,7 @@ export class AdminErrorNotificationService {
       timestamp: new Date().toISOString(),
     };
 
-    this.notifications.update(current => [...current, notification]);
+    this.notifications.update(current => [...current, notification].slice(-MAX_NOTIFICATIONS));
   }
 
   /**
@@ -83,7 +93,7 @@ export class AdminErrorNotificationService {
       timestamp: new Date().toISOString(),
     };
 
-    this.notifications.update(current => [...current, notification]);
+    this.notifications.update(current => [...current, notification].slice(-MAX_NOTIFICATIONS));
   }
 
   /**
@@ -98,7 +108,7 @@ export class AdminErrorNotificationService {
       timestamp: new Date().toISOString(),
     };
 
-    this.notifications.update(current => [...current, notification]);
+    this.notifications.update(current => [...current, notification].slice(-MAX_NOTIFICATIONS));
   }
 
   /**

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericCallout, type GenericCalloutTone } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, type GenericCalloutTone } from '@2026-p4-fe/ui';
 
 import { AdminNotification } from '../data-access/error-api.model';
 
@@ -18,7 +18,7 @@ const TONE_BY_TYPE: Readonly<Record<AdminNotification['type'], GenericCalloutTon
 @Component({
   selector: 'app-admin-error-banner',
   standalone: true,
-  imports: [GenericCallout],
+  imports: [GenericCallout, GenericButton],
   template: `
     <div
       class="admin-error-banner"
@@ -30,14 +30,16 @@ const TONE_BY_TYPE: Readonly<Record<AdminNotification['type'], GenericCalloutTon
         <generic-callout [tone]="toneByType[item.type]" [title]="item.title">
           <div class="banner-body">
             <p class="banner-message">{{ item.message }}</p>
-            <button
+            <generic-button
+              variant="ghost"
+              size="sm"
               type="button"
               class="banner-dismiss"
               (click)="dismissed.emit(item.id)"
               [attr.aria-label]="'Dismiss ' + item.title"
             >
               Dismiss
-            </button>
+            </generic-button>
           </div>
         </generic-callout>
       }
@@ -72,24 +74,6 @@ const TONE_BY_TYPE: Readonly<Record<AdminNotification['type'], GenericCalloutTon
 
       .banner-dismiss {
         flex-shrink: 0;
-        background: transparent;
-        border: 1px solid currentcolor;
-        border-radius: 4px;
-        padding: 0.25rem 0.6rem;
-        font-size: 0.75rem;
-        font-weight: 600;
-        cursor: pointer;
-        color: inherit;
-        transition: opacity 0.15s ease;
-      }
-
-      .banner-dismiss:hover {
-        opacity: 0.8;
-      }
-
-      .banner-dismiss:focus-visible {
-        outline: 2px solid currentcolor;
-        outline-offset: 2px;
       }
     `,
   ],

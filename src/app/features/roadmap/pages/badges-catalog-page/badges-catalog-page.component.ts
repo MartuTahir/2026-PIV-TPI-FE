@@ -16,7 +16,9 @@ import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
 import { RouterLink } from '@angular/router';
 import { BADGE_ICONS } from '../../ui/badge-icons/badge-icons';
+import type { BadgeIcon } from '../../ui/badge-icons/badge-icons';
 import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
+import type { GenericIcon } from '../../ui/badge-icons/generic-icons';
 import { BADGE_ORIGIN_LABEL } from '../../ui/labels';
 
 import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
@@ -452,7 +454,7 @@ export class BadgesCatalogPageComponent {
     this.nodeId.set(null);
   }
 
-  protected genericIcon(code: string) {
+  protected genericIcon(code: string): GenericIcon {
     return GENERIC_ICONS[code];
   }
 
@@ -460,7 +462,7 @@ export class BadgesCatalogPageComponent {
     return CRITERION_LABEL[c];
   }
 
-  protected icon(i: BadgeCatalog) {
+  protected icon(i: BadgeCatalog): BadgeIcon | GenericIcon {
     return BADGE_ICONS[i.code] ?? GENERIC_ICONS[i.code];
   }
 
