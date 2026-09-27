@@ -1,154 +1,139 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { AuthService } from '../../../../core/auth/auth.service';
 
-/**
- * Smart component for user login.
- */
+import { GenericButton, GenericInput, GenericTitle } from '@2026-p4-fe/ui';
+
+import { AuthService } from '../../../../core/auth/auth.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { LoginFlowState } from '../../../../core/services/login-flow-state.service';
+import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
+
+const REASON_MESSAGES: Record<string, string> = {
+  'session-superseded':
+    'Iniciaste sesión desde otro dispositivo, así que cerramos esta sesión acá.',
+  'session-closed': 'Tu sesión ya no existe. Iniciá sesión de nuevo.',
+  'not-authenticated': 'Necesitás iniciar sesión para continuar.',
+  'password-changed': 'Tu contraseña se actualizó. Iniciá sesión con la nueva.',
+  onboarded: 'Completaste el onboarding. Iniciá sesión de nuevo para continuar.',
+};
+
+/** Password step of the login and two-factor authentication flow. */
 @Component({
   selector: 'app-login-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
-  template: `
-    <div class="login-container">
-      <h2>Sign In</h2>
-      <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
-        <div class="form-group">
-          <label for="email">Email</label>
-          <input id="email" type="email" formControlName="email" placeholder="student@utn.edu.ar" />
-        </div>
-
-        <div class="form-group">
-          <label for="password">Password</label>
-          <input id="password" type="password" formControlName="password" />
-        </div>
-
-        @if (errorMsg()) {
-          <div class="error-banner">{{ errorMsg() }}</div>
-        }
-
-        <button type="submit" [disabled]="loginForm.invalid || isLoading()">
-          @if (isLoading()) {
-            Logging in...
-          } @else {
-            Log In
-          }
-        </button>
-
-        <p>
-          Don't have an account?
-          <a routerLink="/register">Register here</a>
-        </p>
-      </form>
-    </div>
-  `,
-  styles: [
-    `
-      .login-container {
-        max-width: 400px;
-        margin: 4rem auto;
-        padding: 2rem;
-        background: var(--tpi-surface, #fff);
-        color: var(--tpi-text, #16130f);
-        border: 1px solid var(--tpi-border, #ddd);
-        border-radius: 8px;
-        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.15);
-      }
-      .login-container h2 {
-        color: var(--tpi-text, inherit);
-        margin-bottom: 1.5rem;
-      }
-      .form-group {
-        margin-bottom: 1rem;
-        display: flex;
-        flex-direction: column;
-      }
-      label {
-        color: var(--tpi-text, inherit);
-        font-weight: 500;
-        font-size: 0.875rem;
-      }
-      input {
-        padding: 0.6rem;
-        margin-top: 0.25rem;
-        background: var(--tpi-bg, #fff);
-        color: var(--tpi-text, inherit);
-        border: 1px solid var(--tpi-border, #ccc);
-        border-radius: 4px;
-      }
-      input:focus {
-        outline: 2px solid var(--tpi-primary, #00fff7);
-        border-color: transparent;
-      }
-      button {
-        width: 100%;
-        padding: 0.75rem 1rem;
-        background: var(--tpi-primary, #0056b3);
-        color: white;
-        border: none;
-        border-radius: 4px;
-        cursor: pointer;
-        font-weight: 600;
-        margin-top: 1rem;
-      }
-      button:disabled {
-        opacity: 0.6;
-        cursor: not-allowed;
-      }
-      .error-banner {
-        color: var(--tpi-danger, #ff4d4f);
-        margin-bottom: 1rem;
-        font-size: 0.875rem;
-      }
-      p {
-        color: var(--tpi-text-secondary, #666);
-        margin-top: 1rem;
-      }
-      a {
-        color: var(--tpi-primary, #0056b3);
-      }
-    `,
-  ],
+  imports: [GenericButton, GenericInput, GenericTitle, ReactiveFormsModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './login-page.component.html',
+  styles: `
+    .auth-page {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 2rem 1rem;
+      background: var(--tpi-bg, #fafafa);
+    }
+    .auth-card {
+      width: min(100%, 28rem);
+      padding: 2rem;
+      border: 1px solid var(--tpi-border, #ddd);
+      border-radius: 1rem;
+      background: var(--tpi-surface, #fff);
+      box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 10%);
+    }
+    .auth-header {
+      margin-bottom: 1.5rem;
+      text-align: center;
+    }
+    .auth-header p,
+    .auth-footer {
+      color: var(--tpi-text-secondary, #666);
+    }
+    .auth-form {
+      display: grid;
+      gap: 1rem;
+    }
+    .alert--danger {
+      color: var(--tpi-danger, #b42318);
+    }
+    .alert {
+      padding: 0.75rem 1rem;
+      border-radius: 0.5rem;
+      background: color-mix(in srgb, currentColor 10%, transparent);
+    }
+    .alert--warning {
+      color: var(--tpi-warning, #8a4b08);
+    }
+    .actions-link {
+      justify-self: end;
+      font-size: 0.875rem;
+    }
+    generic-button {
+      width: 100%;
+    }
+    .auth-footer {
+      margin-top: 1.5rem;
+      text-align: center;
+      font-size: 0.875rem;
+    }
+  `,
 })
 export class LoginPageComponent {
-  private readonly fb = inject(NonNullableFormBuilder);
+  private readonly formBuilder = inject(FormBuilder);
   private readonly authService = inject(AuthService);
+  private readonly loginFlowState = inject(LoginFlowState);
   private readonly router = inject(Router);
 
-  /** Form group for the login inputs */
-  readonly loginForm = this.fb.group({
+  protected readonly form = this.formBuilder.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required]],
   });
 
-  /** Loading state signal */
-  readonly isLoading = signal(false);
-  /** Error message signal */
-  readonly errorMsg = signal<string | null>(null);
+  protected readonly loading = signal(false);
+  protected readonly errorMessage = signal<string | null>(null);
+  protected readonly retryAfter = signal<number | null>(null);
+  protected readonly banner = computed(() => {
+    const reason = new URLSearchParams(window.location.search).get('reason');
+    return reason ? (REASON_MESSAGES[reason] ?? null) : null;
+  });
 
-  /**
-   * Handle the login form submission.
-   */
-  onSubmit(): void {
-    if (this.loginForm.invalid) {
+  submit(): void {
+    if (this.form.invalid || this.loading()) {
+      this.form.markAllAsTouched();
       return;
     }
 
-    this.isLoading.set(true);
-    this.errorMsg.set(null);
+    this.errorMessage.set(null);
+    this.retryAfter.set(null);
+    this.loading.set(true);
+    const { email, password } = this.form.getRawValue();
 
-    const credentials = this.loginForm.getRawValue();
-
-    this.authService.login(credentials).subscribe({
-      next: () => {
-        this.isLoading.set(false);
-        void this.router.navigate(['/onboarding']);
+    this.authService.login({ email, password }).subscribe({
+      next: challenge => {
+        this.loading.set(false);
+        this.loginFlowState.set({
+          challengeId: challenge.challengeId,
+          email,
+          returnUrl: safeReturnUrl(new URLSearchParams(window.location.search).get('returnUrl')),
+        });
+        void this.router.navigateByUrl('/verify-code');
       },
-      error: () => {
-        this.isLoading.set(false);
-        this.errorMsg.set('Invalid email or password.');
+      error: (error: unknown) => {
+        this.loading.set(false);
+        if (error instanceof ApiError) {
+          if (error.slug === 'invalid-credentials') {
+            this.errorMessage.set('Email o contraseña incorrectos.');
+          } else if (error.slug === 'too-many-attempts') {
+            this.retryAfter.set(error.problem.retryAfterSeconds ?? 60);
+            this.errorMessage.set('Demasiados intentos. Probá de nuevo en un rato.');
+          } else if (error.slug === 'validation') {
+            this.errorMessage.set('Revisá el email y la contraseña ingresados.');
+          } else {
+            this.errorMessage.set(error.problem.detail);
+          }
+        } else {
+          this.errorMessage.set('No pudimos conectar con el servidor. Probá de nuevo.');
+        }
       },
     });
   }

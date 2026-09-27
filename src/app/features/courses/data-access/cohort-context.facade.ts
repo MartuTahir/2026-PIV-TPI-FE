@@ -112,6 +112,23 @@ export class CohortContextFacade {
     this.error.set(null);
   }
 
+  /**
+   * Applies a saved configuration to the active cohort so the layout reflects it
+   * right away. Keeps the professor role, which the update response does not carry.
+   */
+  applyConfiguration(updated: CourseCohortDetail): void {
+    this.cohort.update(current =>
+      current?.id === updated.id
+        ? {
+            ...current,
+            startDate: updated.startDate,
+            endDate: updated.endDate,
+            settings: updated.settings,
+          }
+        : current,
+    );
+  }
+
   /** Reloads the current cohort. */
   reload(): void {
     const currentId = this.cohort()?.id;

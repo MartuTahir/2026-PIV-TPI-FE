@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
@@ -54,6 +54,14 @@ import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohor
 
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
           <div class="cohort-inner-content">
+            @if (isReadOnly()) {
+              <generic-callout tone="neutral" title="Acceso de solo lectura">
+                <p>
+                  Tenés acceso de solo lectura en esta cohorte: podés consultar su información, pero
+                  no modificarla.
+                </p>
+              </generic-callout>
+            }
             <router-outlet />
           </div>
         </main>
@@ -115,6 +123,7 @@ export class CohortLayoutPageComponent {
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
   readonly roleLabel = this.facade.roleLabel;
+  readonly isReadOnly = computed(() => this.facade.membership()?.canWrite === false);
 
   constructor() {
     effect(() => {

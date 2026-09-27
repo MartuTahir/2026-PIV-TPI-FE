@@ -121,6 +121,14 @@ describe('CohortContextFacade', () => {
     expect(facade.roleLabel()).toBe('Profesor');
   });
 
+  it('falls back to the cohort role while no membership is resolved', () => {
+    facade.setCohort({ ...mockCohort, professorRole: 'PROFESSOR_READ_ONLY' });
+
+    expect(facade.membership()).toBeNull();
+    expect(facade.canWrite()).toBe(false);
+    expect(facade.isReadOnly()).toBe(true);
+  });
+
   it('clears state correctly', () => {
     facade.setCohort(mockCohort);
     facade.clear();
@@ -128,5 +136,28 @@ describe('CohortContextFacade', () => {
     expect(facade.cohort()).toBeNull();
     expect(facade.membership()).toBeNull();
     expect(facade.error()).toBeNull();
+  });
+
+  it('applies a saved configuration keeping the professor role', () => {
+    facade.setCohort(mockCohort);
+
+    facade.applyConfiguration({
+      ...mockCohort,
+      professorRole: undefined,
+      endDate: '2026-08-01',
+      settings: { displayName: 'Comisión 1' },
+    });
+
+    expect(facade.cohort()?.settings).toEqual({ displayName: 'Comisión 1' });
+    expect(facade.cohort()?.endDate).toBe('2026-08-01');
+    expect(facade.cohort()?.professorRole).toBe('PROFESSOR');
+  });
+
+  it('ignores a configuration saved for a different cohort', () => {
+    facade.setCohort(mockCohort);
+
+    facade.applyConfiguration({ ...mockCohort, id: 'other', settings: { displayName: 'Otra' } });
+
+    expect(facade.cohort()?.settings).toBeUndefined();
   });
 });

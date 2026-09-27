@@ -1,0 +1,35 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { describe, it, expect, beforeEach } from 'vitest';
+
+import { TheoryNavComponent } from './theory-nav.component';
+
+describe('TheoryNavComponent', () => {
+  const render = (): {
+    fixture: ComponentFixture<TheoryNavComponent>;
+    component: TheoryNavComponent;
+  } => {
+    const fixture = TestBed.createComponent(TheoryNavComponent);
+    fixture.detectChanges();
+    return { fixture, component: fixture.componentInstance };
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([])],
+    });
+  });
+
+  it('renders Mis cuestionarios as the first tab and Banco de preguntas as second', () => {
+    const { fixture } = render();
+    const root = fixture.nativeElement as HTMLElement;
+    const links = root.querySelectorAll('a');
+
+    expect(links.length).toBe(2);
+    expect(links[0]?.textContent?.trim()).toBe('Mis cuestionarios');
+    expect(links[0]?.getAttribute('href')).toBe('/challenges/theoretical/quizzes');
+
+    expect(links[1]?.textContent?.trim()).toBe('Banco de preguntas');
+    expect(links[1]?.getAttribute('href')).toBe('/challenges/theoretical/bank');
+  });
+});

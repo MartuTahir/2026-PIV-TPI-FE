@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { JsonPipe } from '@angular/common';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
@@ -8,12 +9,14 @@ import { ChallengesService } from '../../data-access/challenges.service';
 @Component({
   selector: 'app-challenge-list-page',
   standalone: true,
-  imports: [JsonPipe, GenericEmptyState, GenericCallout, GenericButton, GenericSpinner],
+  imports: [JsonPipe, RouterLink, GenericEmptyState, GenericCallout, GenericButton, GenericSpinner],
   template: `
     <section class="placeholder-page">
       <header>
         <h2>Challenges</h2>
         <p>Challenge placeholder data. Replace this example once the real API contract exists.</p>
+        <!-- Tema 04 (G04): acceso al banco y a los cuestionarios teoricos del profesor. -->
+        <a routerLink="/challenges/theoretical">Desafios teoricos: banco y cuestionarios</a>
       </header>
 
       @if (itemsResource.isLoading()) {

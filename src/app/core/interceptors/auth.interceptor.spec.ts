@@ -1,0 +1,255 @@
+import { TestBed } from '@angular/core/testing';
+import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Router } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SILENT_AUTH_CHECK, authInterceptor } from './auth.interceptor';
+import { AuthService } from '../auth/auth.service';
+import { ToastService } from '../services/toast.service';
+import { ApiError } from '../models/problem-details.model';
+
+describe('authInterceptor', () => {
+  let httpClient: HttpClient;
+  let httpTestingController: HttpTestingController;
+  let authServiceSpy: { clearLocalSession: ReturnType<typeof vi.fn> };
+  let routerSpy: {
+    navigate: ReturnType<typeof vi.fn>;
+    navigateByUrl: ReturnType<typeof vi.fn>;
+    url: string;
+  };
+  let toastSpy: { error: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    authServiceSpy = {
+      clearLocalSession: vi.fn(),
+    };
+    routerSpy = {
+      navigate: vi.fn().mockResolvedValue(true),
+      navigateByUrl: vi.fn().mockResolvedValue(true),
+      url: '/some-page',
+    };
+    toastSpy = {
+      error: vi.fn(),
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: authServiceSpy },
+        { provide: Router, useValue: routerSpy },
+        { provide: ToastService, useValue: toastSpy },
+      ],
+    });
+
+    httpClient = TestBed.inject(HttpClient);
+    httpTestingController = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpTestingController.verify();
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+  });
+
+  describe('401 not-authenticated', () => {
+    it('does NOT clear session or navigate to /login when request has SILENT_AUTH_CHECK', () => {
+      let errorResponse: unknown;
+      const context = new HttpContext().set(SILENT_AUTH_CHECK, true);
+
+      httpClient.get('/api/users/me', { context }).subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      const req = httpTestingController.expectOne('/api/users/me');
+      req.flush(
+        {
+          type: 'https://api.example.com/errors/not-authenticated',
+          status: 401,
+          title: 'Not Authenticated',
+          detail: 'No session cookie provided',
+        },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+
+      expect(authServiceSpy.clearLocalSession).not.toHaveBeenCalled();
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
+      expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).slug).toBe('not-authenticated');
+    });
+
+    it('clears local session and navigates to /login when request does NOT have SILENT_AUTH_CHECK', () => {
+      let errorResponse: unknown;
+
+      httpClient.get('/api/users/profile/123').subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      const req = httpTestingController.expectOne('/api/users/profile/123');
+      req.flush(
+        {
+          type: 'https://api.example.com/errors/not-authenticated',
+          status: 401,
+          title: 'Not Authenticated',
+          detail: 'Session expired',
+        },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+
+      expect(authServiceSpy.clearLocalSession).toHaveBeenCalledTimes(1);
+      expect(routerSpy.navigate).toHaveBeenCalledWith(['/login'], {
+        queryParams: { reason: 'not-authenticated' },
+      });
+      expect(errorResponse).toBeInstanceOf(ApiError);
+    });
+  });
+
+  describe('503 service-unavailable retry', () => {
+    it('retries and succeeds when the retry request succeeds', async () => {
+      let result: unknown;
+
+      httpClient.get('/api/data').subscribe(res => (result = res));
+
+      const req1 = httpTestingController.expectOne('/api/data');
+      req1.flush(
+        {
+          type: 'https://api.example.com/errors/service-unavailable',
+          status: 503,
+          title: 'Service Unavailable',
+          detail: 'Database warming up',
+        },
+        { status: 503, statusText: 'Service Unavailable', headers: { 'Retry-After': '0' } },
+      );
+
+      // Await next tick so timer(0) fires switchMap
+      await new Promise(resolve => setTimeout(resolve, 10));
+
+      const req2 = httpTestingController.expectOne('/api/data');
+      req2.flush({ success: true });
+
+      expect(result).toEqual({ success: true });
+      expect(toastSpy.error).not.toHaveBeenCalled();
+    });
+
+    it('handles failed 503 retry (503 again) by showing toast and throwing ApiError', async () => {
+      let errorResponse: unknown;
+
+      httpClient.get('/api/data').subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      const req1 = httpTestingController.expectOne('/api/data');
+      req1.flush(
+        {
+          type: 'https://api.example.com/errors/service-unavailable',
+          status: 503,
+          title: 'Service Unavailable',
+          detail: 'Down for maintenance',
+        },
+        { status: 503, statusText: 'Service Unavailable', headers: { 'Retry-After': '0' } },
+      );
+
+      await new Promise(resolve => setTimeout(resolve, 10));
+
+      const req2 = httpTestingController.expectOne('/api/data');
+      req2.flush(
+        {
+          type: 'https://api.example.com/errors/service-unavailable',
+          status: 503,
+          title: 'Service Unavailable',
+          detail: 'Still down',
+        },
+        { status: 503, statusText: 'Service Unavailable' },
+      );
+
+      expect(toastSpy.error).toHaveBeenCalledWith('Servicio no disponible', 'Still down');
+      expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).slug).toBe('service-unavailable');
+      httpTestingController.expectNone('/api/data');
+    });
+
+    it('routes failed 503 retry returning 401 through handleHttpError', async () => {
+      let errorResponse: unknown;
+
+      httpClient.get('/api/data').subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      const req1 = httpTestingController.expectOne('/api/data');
+      req1.flush(
+        {
+          type: 'https://api.example.com/errors/service-unavailable',
+          status: 503,
+          title: 'Service Unavailable',
+        },
+        { status: 503, statusText: 'Service Unavailable', headers: { 'Retry-After': '0' } },
+      );
+
+      await new Promise(resolve => setTimeout(resolve, 10));
+
+      const req2 = httpTestingController.expectOne('/api/data');
+      req2.flush(
+        {
+          type: 'https://api.example.com/errors/not-authenticated',
+          status: 401,
+          title: 'Not Authenticated',
+        },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+
+      expect(authServiceSpy.clearLocalSession).toHaveBeenCalledTimes(1);
+      expect(routerSpy.navigate).toHaveBeenCalledWith(['/login'], {
+        queryParams: { reason: 'not-authenticated' },
+      });
+      expect(errorResponse).toBeInstanceOf(ApiError);
+    });
+
+    it('routes failed 503 retry returning pending-account through handleHttpError', async () => {
+      let errorResponse: unknown;
+
+      httpClient.get('/api/data').subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      const req1 = httpTestingController.expectOne('/api/data');
+      req1.flush(
+        {
+          type: 'https://api.example.com/errors/service-unavailable',
+          status: 503,
+          title: 'Service Unavailable',
+        },
+        { status: 503, statusText: 'Service Unavailable', headers: { 'Retry-After': '0' } },
+      );
+
+      await new Promise(resolve => setTimeout(resolve, 10));
+
+      const req2 = httpTestingController.expectOne('/api/data');
+      req2.flush(
+        {
+          type: 'https://api.example.com/errors/pending-account',
+          status: 403,
+          title: 'Pending Account',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledWith('/account-pending');
+      expect(errorResponse).toBeInstanceOf(ApiError);
+    });
+  });
+});
