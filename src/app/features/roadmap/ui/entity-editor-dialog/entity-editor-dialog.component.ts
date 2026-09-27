@@ -1,6 +1,6 @@
 import { Component, input, output, signal } from '@angular/core';
 
-import { GenericButton, GenericModal } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCheckbox, GenericInput, GenericModal } from '@2026-p4-fe/ui';
 
 import type { Biome, AttachmentType } from '../../domain/world-gen/world-types';
 import type { NodeType } from '../../data-access/roadmap/roadmap.models';
@@ -17,12 +17,13 @@ export interface EditorResult {
   url?: string;
   nodeType?: NodeType;
   challengeId?: string;
+  isMandatory?: boolean;
 }
 
 @Component({
   selector: 'app-entity-editor-dialog',
   standalone: true,
-  imports: [GenericButton, GenericModal],
+  imports: [GenericButton, GenericCheckbox, GenericInput, GenericModal],
   template: `
     <generic-modal
       [open]="true"
@@ -125,17 +126,19 @@ export interface EditorResult {
                 class="field-input"
               />
             </label>
+            <generic-checkbox
+              label="Lectura obligatoria"
+              [checked]="isMandatory()"
+              (checkedChange)="isMandatory.set($event)"
+            />
           }
           @if (isChallengeType()) {
-            <label class="field">
-              ID del desafío (Motor)
-              <input
-                [value]="challengeId()"
-                (input)="challengeId.set(inputValue($event))"
-                placeholder="uuid del desafío…"
-                class="field-input"
-              />
-            </label>
+            <generic-input
+              label="ID del desafío (Motor)"
+              placeholder="uuid del desafío…"
+              [value]="challengeId()"
+              (valueChange)="challengeId.set($event)"
+            />
           }
         </div>
       }
@@ -218,6 +221,7 @@ export class EntityEditorDialogComponent {
   readonly initialUrl = input('');
   readonly initialNodeType = input<NodeType>('theory');
   readonly initialChallengeId = input('');
+  readonly initialIsMandatory = input(true);
 
   saveResult = output<EditorResult>();
   cancelled = output<void>();
@@ -230,6 +234,7 @@ export class EntityEditorDialogComponent {
   readonly url = signal('');
   readonly nodeType = signal<NodeType>('theory');
   readonly challengeId = signal('');
+  readonly isMandatory = signal(true);
   typeLabel = ATTACHMENT_TYPE_LABEL;
   types: AttachmentType[] = ['document', 'video', 'link', 'image', 'exercise'];
   nodeTypeLabel = NODE_TYPE_LABEL;
@@ -245,6 +250,7 @@ export class EntityEditorDialogComponent {
       this.url.set(this.initialUrl());
       this.nodeType.set(this.initialNodeType());
       this.challengeId.set(this.initialChallengeId());
+      this.isMandatory.set(this.initialIsMandatory());
     });
   }
 
@@ -303,6 +309,7 @@ export class EntityEditorDialogComponent {
       url: this.url(),
       nodeType: this.nodeType(),
       challengeId: this.challengeId(),
+      isMandatory: this.isMandatory(),
     });
   }
 }

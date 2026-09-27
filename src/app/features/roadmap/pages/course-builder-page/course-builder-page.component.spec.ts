@@ -125,6 +125,29 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
     expect(saved?.allowedRetries).toBe(node.allowedRetries);
   });
 
+  it('changes mandatory reading of a content node from the dialog (HU-11, T-11.4)', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const section = component.store
+      .sections()
+      .find(s => s.activities.some(a => a.type === 'theory'));
+    const node = section?.activities.find(a => a.type === 'theory');
+    if (!section || !node) throw new Error('seed has no content node to test against');
+
+    component.editNode(section.id, node);
+    expect(component.editing()?.isMandatory).toBe(node.isMandatory);
+
+    component.onSave({
+      title: node.name,
+      description: node.description ?? '',
+      nodeType: node.type,
+      isMandatory: !node.isMandatory,
+    });
+
+    const saved = component.store.sectionById(section.id)?.activities.find(a => a.id === node.id);
+    expect(saved?.isMandatory).toBe(!node.isMandatory);
+  });
+
   it('shows a course without roadmap as empty, and its first section creates it', async () => {
     const fixture = await create(NEW_COURSE);
     const component = fixture.componentInstance;

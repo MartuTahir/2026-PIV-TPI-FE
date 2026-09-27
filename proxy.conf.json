@@ -143,6 +143,18 @@
     "changeOrigin": true,
     "logLevel": "debug"
   },
+  "/api/market": {
+    "_tema": "Tema 09 - Mercado (tpi-market real path, no /v1 alias since PR#22; real default port 8084, not 8009). Headers fijos mientras no haya Gateway local: PROFESSOR es el único rol que pasa @PreAuthorize en CourseCatalogManageController/BaseTemplateController (hasAnyRole('PROFESSOR','ADMIN','GESTOR')); no viajan desde el navegador en código de producción.",
+    "target": "http://localhost:8084",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug",
+    "headers": {
+      "X-Principal-Type": "user",
+      "X-User-Id": "40000000-0000-4000-8000-000000000001",
+      "X-User-Roles": "PROFESSOR"
+    }
+  },
   "/api/v1/auctions": {
     "_tema": "Tema 09 - Mercado y Subastas (Pujas y Subastas Activas)",
     "target": "http://localhost:8009",
