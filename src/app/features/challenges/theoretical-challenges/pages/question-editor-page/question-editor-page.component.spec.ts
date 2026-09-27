@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 
 import { of, throwError } from 'rxjs';
@@ -7,6 +8,7 @@ import { beforeEach, describe, expect, it, MockInstance, vi } from 'vitest';
 
 import { TheoryItem, TheoryItemRequest } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
+import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 
 import { QuestionEditorPageComponent } from './question-editor-page.component';
 
@@ -45,6 +47,11 @@ describe('QuestionEditorPageComponent', () => {
     fixture.detectChanges();
     return fixture.componentInstance;
   };
+
+  /** The shared statement and type-specific form rendered by the page. */
+  const form = (): TheoryItemFormComponent =>
+    fixture.debugElement.query(By.directive(TheoryItemFormComponent))
+      .componentInstance as TheoryItemFormComponent;
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
@@ -140,22 +147,22 @@ describe('QuestionEditorPageComponent', () => {
     });
 
     it('keeps the correct index inside the options when the last option is removed', () => {
-      const page = render();
+      render();
       clickButton('+ Agregar Opción');
       clickButton('Marcar correcta', query('.options-list .option-row:nth-child(3)'));
-      expect(page.mcCorrectIndex()).toBe(2);
+      expect(form().mcCorrectIndex()).toBe(2);
 
       clickButton('✕', query('.options-list .option-row:nth-child(3)'));
 
-      expect(page.mcOptions().length).toBe(2);
-      expect(page.mcCorrectIndex()).toBe(1);
+      expect(form().mcOptions().length).toBe(2);
+      expect(form().mcCorrectIndex()).toBe(1);
     });
 
     it('creates a true/false question with the chosen answer as its key', () => {
       render();
       typeInto(query('generic-textarea textarea'), 'TCP is connection-oriented');
       chooseType('TRUE_FALSE');
-      clickButton('Falso', query('.tf-selector-group'));
+      clickButton('F', query('.tf-selector-group'));
 
       submitForm();
 
@@ -199,7 +206,7 @@ describe('QuestionEditorPageComponent', () => {
     });
 
     it('keeps a pair in sync when its left element is renamed', () => {
-      const page = render();
+      render();
       chooseType('MATCHING');
       typeByPlaceholder('Concepto 1', 'HTTP');
       typeByPlaceholder('Definición 1', '80');
@@ -207,7 +214,7 @@ describe('QuestionEditorPageComponent', () => {
 
       typeByPlaceholder('Concepto 1', 'HTTPS');
 
-      expect(page.matchingPairs()).toEqual([{ left: 'HTTPS', right: '80' }]);
+      expect(form().matchingPairs()).toEqual([{ left: 'HTTPS', right: '80' }]);
     });
 
     it('creates an ordering question with four elements in their correct order', () => {
@@ -234,7 +241,7 @@ describe('QuestionEditorPageComponent', () => {
     });
 
     it('reorders the ordering list with the move up and move down buttons', () => {
-      const page = render();
+      render();
       chooseType('ORDERING');
       clickButton('+ Agregar Elemento');
       typeByPlaceholder('Elemento en la posición 1', 'A');
@@ -251,11 +258,11 @@ describe('QuestionEditorPageComponent', () => {
 
       upButtons()[2].click();
       fixture.detectChanges();
-      expect(page.orderingItems()).toEqual(['A', 'C', 'B']);
+      expect(form().orderingItems()).toEqual(['A', 'C', 'B']);
 
       downButtons()[0].click();
       fixture.detectChanges();
-      expect(page.orderingItems()).toEqual(['C', 'A', 'B']);
+      expect(form().orderingItems()).toEqual(['C', 'A', 'B']);
     });
 
     it('goes to the new question once it is created', () => {
@@ -270,11 +277,11 @@ describe('QuestionEditorPageComponent', () => {
 
   describe('editing creates a new version (CA2)', () => {
     it('loads the question into the editor and locks its type', () => {
-      const page = render('7');
+      render('7');
 
       expect(getItem).toHaveBeenCalledWith(7);
-      expect(page.statement()).toBe('What does HTTP stand for?');
-      expect(page.mcOptions()).toEqual(['HyperText Transfer Protocol', 'High Transfer Protocol']);
+      expect(form().statement()).toBe('What does HTTP stand for?');
+      expect(form().mcOptions()).toEqual(['HyperText Transfer Protocol', 'High Transfer Protocol']);
       expect(query<HTMLSelectElement>('generic-select select').disabled).toBe(true);
       expect(pageText()).toContain('Versión activa: v1');
     });
@@ -316,9 +323,9 @@ describe('QuestionEditorPageComponent', () => {
           criterion: { order: ['A', 'B', 'C'] },
         }),
       );
-      const page = render('7');
+      render('7');
 
-      expect(page.orderingItems()).toEqual(['A', 'B', 'C']);
+      expect(form().orderingItems()).toEqual(['A', 'B', 'C']);
     });
 
     it('shows the backend message when the question cannot be loaded', () => {
@@ -587,141 +594,230 @@ describe('QuestionEditorPageComponent', () => {
     });
   });
 
-  describe('multiple choice with option weights (HU70 #3472)', () => {
-    it('creates a multiple-choice question with weighted options summing to 100%', () => {
-      const page = render();
-      typeInto(query('generic-textarea textarea'), 'Select JVM languages');
-      page.toggleCustomWeights(true);
+  describe('how a multiple choice is graded (HU70, scoring)', () => {
+    /** Types the statement and the given options, adding rows as needed. */
+    const fillOptions = (...texts: string[]): void => {
+      typeInto(query('generic-textarea textarea'), 'Which ones are JVM languages?');
+      for (let i = 2; i < texts.length; i++) {
+        clickButton('+ Agregar Opción');
+      }
+      texts.forEach((text, i) => typeByPlaceholder(`Texto de la opción ${i + 1}`, text));
+    };
+
+    it('creates a weighted question: right ones add up to 100 and wrong ones subtract -200 in total', () => {
+      render();
+      fillOptions('Kotlin', 'Scala', 'Go', 'Rust', 'Python');
+      form().setMcMode('WEIGHTED');
+      [50, 50, -70, -70, -60].forEach((weight, i) => form().updateMcWeight(i, weight));
+      form().penalty.set(true);
       fixture.detectChanges();
 
-      typeByPlaceholder('Texto de la opción 1', 'Kotlin');
-      typeByPlaceholder('Texto de la opción 2', 'Java');
-      clickButton('+ Agregar Opción');
-      typeByPlaceholder('Texto de la opción 3', 'Python');
-
-      page.updateMcWeight(0, 50);
-      page.updateMcWeight(1, 50);
-      page.updateMcWeight(2, 0);
-      fixture.detectChanges();
-
-      expect(page.mcPositiveWeightsSum()).toBe(100);
-      expect(page.mcWeightsValid()).toBe(true);
+      expect(form().mcWeightsValid()).toBe(true);
+      expect(pageText()).toContain('Marcar todas las incorrectas resta 200 %');
 
       submitForm();
 
-      expect(createItem).toHaveBeenCalledTimes(1);
       expect(sentRequest(createItem)).toEqual({
-        statement: 'Select JVM languages',
+        statement: 'Which ones are JVM languages?',
         itemType: 'MULTIPLE_CHOICE',
         type: 'MULTIPLE_CHOICE',
-        payload: { options: ['Kotlin', 'Java', 'Python'], multipleAnswers: true },
-        criterion: { correctIndex: 0, weights: [50, 50, 0] },
+        payload: { options: ['Kotlin', 'Scala', 'Go', 'Rust', 'Python'], multipleAnswers: true },
+        criterion: {
+          correctIndex: 0,
+          weights: [50, 50, -70, -70, -60],
+          scoring: { mode: 'WEIGHTED', floor: -100 },
+        },
       });
     });
 
-    it('toggles multiple correct options with automatic equal weights and multipleAnswers: true (HU70 #3473)', () => {
+    it('blocks submission when the right options do not add up to 100', () => {
       const page = render();
-      typeInto(query('generic-textarea textarea'), 'Which are frontend frameworks?');
-      page.toggleMultipleAnswers(true);
+      fillOptions('A', 'B');
+      form().setMcMode('WEIGHTED');
+      form().updateMcWeight(0, 60);
+      form().updateMcWeight(1, 30);
       fixture.detectChanges();
-
-      typeByPlaceholder('Texto de la opción 1', 'Angular');
-      typeByPlaceholder('Texto de la opción 2', 'React');
-      clickButton('+ Agregar Opción');
-      typeByPlaceholder('Texto de la opción 3', 'Spring Boot');
-
-      // Click "Marcar correcta" on option 2 (React) as well
-      page.toggleMcCorrectOption(1);
-      fixture.detectChanges();
-
-      expect(page.mcMultipleAnswers()).toBe(true);
-      expect(page.mcWeights()).toEqual([50, 50, 0]);
-      expect(page.mcPositiveWeightsSum()).toBe(100);
-
-      submitForm();
-
-      expect(createItem).toHaveBeenCalledTimes(1);
-      expect(sentRequest(createItem)).toEqual({
-        statement: 'Which are frontend frameworks?',
-        itemType: 'MULTIPLE_CHOICE',
-        type: 'MULTIPLE_CHOICE',
-        payload: { options: ['Angular', 'React', 'Spring Boot'], multipleAnswers: true },
-        criterion: { correctIndex: 0, weights: [50, 50, 0] },
-      });
-    });
-
-    it('allows negative penalty weights as long as positive weights sum to 100%', () => {
-      const page = render();
-      typeInto(query('generic-textarea textarea'), 'Question with penalties');
-      page.toggleCustomWeights(true);
-      fixture.detectChanges();
-
-      page.updateMcWeight(0, 100);
-      page.updateMcWeight(1, -25);
-      fixture.detectChanges();
-
-      expect(page.mcPositiveWeightsSum()).toBe(100);
-      expect(page.mcWeightsValid()).toBe(true);
-
-      submitForm();
-
-      expect(createItem).toHaveBeenCalledTimes(1);
-      expect(sentRequest(createItem).criterion).toEqual({ correctIndex: 0, weights: [100, -25] });
-    });
-
-    it('blocks submission and shows an error when positive weights do not sum to 100%', () => {
-      const page = render();
-      typeInto(query('generic-textarea textarea'), 'Invalid weights');
-      page.toggleCustomWeights(true);
-      fixture.detectChanges();
-
-      page.updateMcWeight(0, 40);
-      page.updateMcWeight(1, 30);
-      fixture.detectChanges();
-
-      expect(page.mcPositiveWeightsSum()).toBe(70);
-      expect(page.mcWeightsValid()).toBe(false);
 
       submitForm();
 
       expect(createItem).not.toHaveBeenCalled();
-      expect(page.generalError()).toContain(
-        'Los pesos positivos deben sumar exactamente 100 % (suma actual: 70 %)',
+      expect(page.generalError()).toBe(
+        'Las opciones correctas suman 90 % y tienen que sumar 100 %.',
       );
     });
 
-    it('blocks submission when an option weight is out of range (-100 to 100)', () => {
+    it('blocks submission when a weight is out of range (-100 to 100)', () => {
       const page = render();
-      typeInto(query('generic-textarea textarea'), 'Out of range weight');
-      page.toggleCustomWeights(true);
+      fillOptions('A', 'B');
+      form().setMcMode('WEIGHTED');
+      form().updateMcWeight(0, 150);
       fixture.detectChanges();
-
-      page.updateMcWeight(0, 150);
-      page.updateMcWeight(1, 0);
-      fixture.detectChanges();
-
-      expect(page.mcHasInvalidWeightRange()).toBe(true);
-      expect(page.mcWeightsValid()).toBe(false);
 
       submitForm();
 
       expect(createItem).not.toHaveBeenCalled();
-      expect(page.generalError()).toContain('Cada peso de opción debe estar entre -100 y 100 %');
+      expect(page.generalError()).toBe(
+        'El peso de la opción 1 tiene que estar entre -100 y 100 %.',
+      );
     });
 
-    it('loads an existing question with criterion.weights and enables weights mode', () => {
-      const WEIGHTED_ITEM: TheoryItem = {
-        ...EXISTING_ITEM,
-        criterion: { weights: [60, 40] },
-      };
-      getItem.mockReturnValue(of(WEIGHTED_ITEM));
+    it('splits the 100 evenly among the right options, keeping what the wrong ones subtract', () => {
+      render();
+      fillOptions('A', 'B', 'C', 'D');
+      form().setMcMode('WEIGHTED');
+      [10, 30, 0, -20].forEach((weight, i) => form().updateMcWeight(i, weight));
+      fixture.detectChanges();
 
-      const page = render('7');
+      clickButton('Repartir equitativamente');
 
-      expect(page.mcCustomWeights()).toBe(true);
-      expect(page.mcWeights()).toEqual([60, 40]);
-      expect(page.mcPositiveWeightsSum()).toBe(100);
-      expect(page.mcWeightsValid()).toBe(true);
+      expect(form().mcWeights()).toEqual([50, 50, 0, -20]);
+      expect(form().mcWeightsValid()).toBe(true);
+    });
+
+    it('marking another right option with weights splits the 100 again', () => {
+      render();
+      fillOptions('A', 'B', 'C');
+      form().setMcMode('WEIGHTED');
+      fixture.detectChanges();
+
+      clickButton('Marcar correcta', query('.options-list .option-row:nth-child(2)'));
+      clickButton('Marcar correcta', query('.options-list .option-row:nth-child(3)'));
+
+      expect(form().mcWeights()).toEqual([34, 33, 33]);
+    });
+
+    it('creates an all-or-nothing question that takes away its worth on a wrong option', () => {
+      render();
+      fillOptions('Kotlin', 'Go', 'Scala');
+      form().setMcMode('ALL_OR_NOTHING');
+      form().penalty.set(true);
+      fixture.detectChanges();
+      clickButton('Marcar correcta', query('.options-list .option-row:nth-child(3)'));
+
+      submitForm();
+
+      expect(sentRequest(createItem).payload).toEqual({
+        options: ['Kotlin', 'Go', 'Scala'],
+        multipleAnswers: true,
+      });
+      expect(sentRequest(createItem).criterion).toEqual({
+        correctIndex: 0,
+        correctIndexes: [0, 2],
+        scoring: { mode: 'ALL_OR_NOTHING', floor: -100 },
+      });
+    });
+
+    it('creates a partial question where a wrong option cancels it, without penalty', () => {
+      render();
+      fillOptions('A', 'B', 'C');
+      form().setMcMode('PARTIAL_WRONG_CANCELS');
+      form().toggleMcCorrectOption(1);
+      fixture.detectChanges();
+
+      submitForm();
+
+      expect(sentRequest(createItem).criterion).toEqual({
+        correctIndex: 0,
+        correctIndexes: [0, 1],
+        scoring: { mode: 'PARTIAL_WRONG_CANCELS', floor: 0 },
+      });
+    });
+
+    it('sends the scoring of a single-answer question only when it has a penalty', () => {
+      render();
+      fillOptions('A', 'B');
+      form().penalty.set(true);
+      fixture.detectChanges();
+
+      submitForm();
+
+      expect(sentRequest(createItem).criterion).toEqual({
+        correctIndex: 0,
+        scoring: { mode: 'SINGLE', floor: -100 },
+      });
+      expect(sentRequest(createItem).payload).toEqual({ options: ['A', 'B'] });
+    });
+
+    it('keeps the right options when the mode changes', () => {
+      render();
+      fillOptions('A', 'B', 'C');
+      clickButton('Marcar correcta', query('.options-list .option-row:nth-child(2)'));
+
+      form().setMcMode('ALL_OR_NOTHING');
+      expect(form().mcCorrectSet()).toEqual([1]);
+
+      form().setMcMode('WEIGHTED');
+      expect(form().mcWeights()).toEqual([0, 100, 0]);
+    });
+
+    it('says what is missing when no option is marked right', () => {
+      const page = render();
+      fillOptions('A', 'B');
+      form().setMcMode('ALL_OR_NOTHING');
+      form().toggleMcCorrectOption(0);
+      fixture.detectChanges();
+
+      expect(form().problems()).toEqual(['Marcá al menos una opción correcta.']);
+      submitForm();
+      expect(createItem).not.toHaveBeenCalled();
+      expect(page.generalError()).toBe('Marcá al menos una opción correcta.');
+    });
+
+    it('opens an older question with weights and no scoring as "Pesos por opción"', () => {
+      getItem.mockReturnValue(of({ ...EXISTING_ITEM, criterion: { weights: [60, 40] } }));
+
+      render('7');
+
+      expect(form().mcMode()).toBe('WEIGHTED');
+      expect(form().mcWeights()).toEqual([60, 40]);
+      expect(form().mcWeightsValid()).toBe(true);
+      expect(form().penalty()).toBe(false);
+    });
+
+    it('opens a saved scoring with its mode, right options and penalty', () => {
+      getItem.mockReturnValue(
+        of({
+          ...EXISTING_ITEM,
+          criterion: {
+            correctIndex: 0,
+            correctIndexes: [0, 1],
+            scoring: { mode: 'PARTIAL_WRONG_CANCELS', floor: -100 },
+          },
+        }),
+      );
+
+      render('7');
+
+      expect(form().mcMode()).toBe('PARTIAL_WRONG_CANCELS');
+      expect(form().mcCorrectSet()).toEqual([0, 1]);
+      expect(form().penalty()).toBe(true);
+    });
+  });
+
+  describe('true/false penalty', () => {
+    it('creates a true/false question that takes away its worth when answered wrong', () => {
+      render();
+      chooseType('TRUE_FALSE');
+      typeInto(query('.tf-statement input'), 'TCP is connection-oriented');
+      form().penalty.set(true);
+      fixture.detectChanges();
+
+      submitForm();
+
+      expect(sentRequest(createItem).criterion).toEqual({
+        correctValue: true,
+        scoring: { floor: -100 },
+      });
+    });
+
+    it('keeps the key it always had when there is no penalty', () => {
+      render();
+      chooseType('TRUE_FALSE');
+      typeInto(query('.tf-statement input'), 'TCP is connection-oriented');
+
+      submitForm();
+
+      expect(sentRequest(createItem).criterion).toEqual({ correctValue: true });
     });
   });
 });

@@ -7,7 +7,7 @@ import { ERROR_TRANSLATIONS, parseBackendError } from './theory-bank.models';
 /**
  * Validation keys the theoretical-challenge service returns for the four
  * question types the editor maintains (ItemRequestDto and the multiple choice,
- * true/false, matching and ordering payload validators).
+ * true/false, matching and ordering payload validators, scoring included).
  */
 const BACKEND_KEYS_OF_EDITABLE_TYPES = [
   'Statement must not be blank',
@@ -20,6 +20,14 @@ const BACKEND_KEYS_OF_EDITABLE_TYPES = [
   'item.payload.multipleChoice.optionsDuplicated',
   'item.criterion.multipleChoice.correctIndexRequired',
   'item.criterion.multipleChoice.correctIndexOutOfRange',
+  'item.criterion.multipleChoice.scoringModeInvalid',
+  'item.criterion.multipleChoice.weightsSizeMismatch',
+  'item.criterion.multipleChoice.weightsOutOfRange',
+  'item.criterion.multipleChoice.positiveWeightsMustSumHundred',
+  'item.criterion.multipleChoice.correctIndexesRequired',
+  'item.criterion.multipleChoice.correctIndexesOutOfRange',
+  'item.criterion.scoring.mustBeObject',
+  'item.criterion.scoring.floorInvalid',
   'item.payload.trueFalse.mustBeObject',
   'item.criterion.trueFalse.correctValueRequired',
   'item.payload.matching.leftRequired',

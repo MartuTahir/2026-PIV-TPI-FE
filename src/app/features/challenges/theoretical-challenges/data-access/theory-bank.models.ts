@@ -105,19 +105,52 @@ export interface BankPage<T> {
 export const isTheoryItemType = (value: string): value is TheoryItemType =>
   (THEORY_ITEM_TYPES as readonly string[]).includes(value);
 
+/**
+ * How a multiple-choice question is graded (`scoring.mode`, the service's
+ * `ScoringMode`).
+ * - `SINGLE`: one correct option.
+ * - `WEIGHTED`: the weights of the marked options add up; the right ones
+ *   add up to 100 % and the wrong ones may take away as much as wanted.
+ * - `ALL_OR_NOTHING`: 100 % only for exactly the right ones.
+ * - `PARTIAL_WRONG_CANCELS`: each right one adds its share, a wrong one cancels.
+ */
+export type MultipleChoiceScoringMode =
+  'SINGLE' | 'WEIGHTED' | 'ALL_OR_NOTHING' | 'PARTIAL_WRONG_CANCELS';
+
+/** `scoring.floor` that makes a wrong answer take away what the question is worth. */
+export const PENALTY_FLOOR = -100;
+
+/**
+ * How a question is graded, inside its `criterion`. Without it, a question
+ * is graded as before: one correct option (or by its weights) and a wrong
+ * answer is worth 0. A blank answer is always worth 0.
+ */
+export interface QuestionScoring {
+  mode?: MultipleChoiceScoringMode;
+  /** The worst a wrong answer can score, in percent: 0 or {@link PENALTY_FLOOR}. */
+  floor?: number;
+}
+
 export interface MultipleChoicePayload {
   options: string[];
+  /** Whether the student marks several options instead of choosing one. */
+  multipleAnswers?: boolean;
 }
 
 export interface MultipleChoiceCriterion {
   correctIndex?: number;
+  /** The right options of `ALL_OR_NOTHING` and `PARTIAL_WRONG_CANCELS`. */
+  correctIndexes?: number[];
+  /** One weight per option, in percent, for `WEIGHTED`. */
   weights?: number[];
+  scoring?: QuestionScoring;
 }
 
 export type TrueFalsePayload = Record<string, never>;
 
 export interface TrueFalseCriterion {
   correctValue: boolean;
+  scoring?: QuestionScoring;
 }
 
 export interface MatchingPair {
@@ -184,6 +217,16 @@ export const ERROR_TRANSLATIONS: Readonly<Record<string, string>> = {
   'item.criterion.multipleChoice.correctIndexRequired': 'Debe marcar la opción correcta',
   'item.criterion.multipleChoice.correctIndexOutOfRange':
     'La opción correcta seleccionada no es válida',
+  'item.criterion.multipleChoice.scoringModeInvalid': 'El modo de corrección no es válido',
+  'item.criterion.multipleChoice.weightsSizeMismatch': 'Tiene que haber un peso por opción',
+  'item.criterion.multipleChoice.weightsOutOfRange': 'Cada peso tiene que estar entre -100 y 100 %',
+  'item.criterion.multipleChoice.positiveWeightsMustSumHundred':
+    'Las opciones correctas tienen que sumar 100 %',
+  'item.criterion.multipleChoice.correctIndexesRequired': 'Marcá al menos una opción correcta',
+  'item.criterion.multipleChoice.correctIndexesOutOfRange':
+    'Una opción marcada como correcta no existe o está repetida',
+  'item.criterion.scoring.mustBeObject': 'La configuración de corrección no es válida',
+  'item.criterion.scoring.floorInvalid': 'La penalización tiene que ser 0 o -100 %',
   'item.payload.trueFalse.mustBeObject': 'La configuración de verdadero o falso no es válida',
   'item.criterion.trueFalse.correctValueRequired':
     'Debe elegir si la afirmación es verdadera o falsa',
