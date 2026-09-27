@@ -1,5 +1,6 @@
 export type Role = 'STUDENT' | 'PROFESSOR' | 'GESTOR' | 'ADMIN';
-export type AccountStatus = 'PENDING_EMAIL' | 'PENDING_COURSE' | 'ACTIVE' | 'DEACTIVATED' | string;
+export type AccountStatus =
+  'PENDING_EMAIL' | 'PENDING_COURSE' | 'ACTIVE' | 'DEACTIVATED' | (string & {});
 
 /**
  * Estado de sesión derivado de GET /api/users/me, no de un JWT decodificado.

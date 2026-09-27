@@ -64,7 +64,7 @@ export class TokenStoreService {
 
   /** Single place where role arithmetic happens — see PermissionsService. */
   hasAnyRole(allowed: Role[]): boolean {
-    return this.roles().some((role) => allowed.includes(role));
+    return this.roles().some(role => allowed.includes(role));
   }
 
   /** After login, refresh, or the app bootstrap: populates the session from /me. */
@@ -114,7 +114,7 @@ export class TokenStoreService {
     this._claims.set(null);
     this._authenticated.set(false);
     if (!this.router.url.startsWith('/login')) {
-      this.router.navigate(['/login'], { queryParams: { reason: 'session-closed' } });
+      void this.router.navigate(['/login'], { queryParams: { reason: 'session-closed' } });
     }
   }
 }

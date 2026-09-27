@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { catchError, switchMap, throwError, timer } from 'rxjs';
 import { ApiError, ProblemDetails, problemTypeSlug } from '../models/problem-details.model';
 import { ToastService } from '../services/toast.service';
-import { AuthService } from '../services/auth.service';
+import { AuthService } from '../auth/auth.service';
 
 /** Types the component itself is expected to show inline (form errors, countdowns). */
 const INLINE_HANDLED = new Set([
@@ -81,21 +81,27 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           // holding the live session — until cookies are wiped by hand.
           authService.clearLocalSession();
           if (!req.context.get(SILENT_AUTH_CHECK) && !router.url.startsWith('/login')) {
-            router.navigate(['/login'], { queryParams: { reason: slug } });
+            void router.navigate(['/login'], { queryParams: { reason: slug } });
           }
           return throwError(() => apiError);
         }
 
         case 'pending-account':
-          if (router.url !== '/cuenta-pendiente') router.navigateByUrl('/cuenta-pendiente');
+          if (router.url !== '/cuenta-pendiente') {
+            void router.navigateByUrl('/cuenta-pendiente');
+          }
           return throwError(() => apiError);
 
         case 'password-change-required':
-          if (router.url !== '/cambiar-password') router.navigateByUrl('/cambiar-password');
+          if (router.url !== '/change-password') {
+            void router.navigateByUrl('/change-password');
+          }
           return throwError(() => apiError);
 
         case 'onboarding-pending':
-          if (router.url !== '/onboarding') router.navigateByUrl('/onboarding');
+          if (router.url !== '/onboarding') {
+            void router.navigateByUrl('/onboarding');
+          }
           return throwError(() => apiError);
 
         case 'service-unavailable': {
@@ -105,7 +111,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           }
           const retryAfterSeconds = Number(error.headers.get('Retry-After')) || 1;
           return timer(retryAfterSeconds * 1000).pipe(
-            switchMap(() => next(req.clone({ context: req.context.set(RETRIED_503, true) })))
+            switchMap(() => next(req.clone({ context: req.context.set(RETRIED_503, true) }))),
           );
         }
 
@@ -115,6 +121,6 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           }
           return throwError(() => apiError);
       }
-    })
+    }),
   );
 };

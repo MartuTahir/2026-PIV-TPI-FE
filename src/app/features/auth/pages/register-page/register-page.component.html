@@ -1,0 +1,354 @@
+<fu-auth-shell title="Creá tu cuenta" subtitle="Elegí tu perfil para empezar" [maxWidth]="520">
+  <div class="flex gap-2 mb-6 p-1 rounded-[var(--radius-md)]" style="background: var(--color-surface-2)">
+    <button
+      type="button"
+      class="flex-1 py-2 rounded-[var(--radius-sm)] text-sm font-semibold transition-all"
+      [style.background]="tab() === 'student' ? 'var(--color-surface)' : 'transparent'"
+      [style.color]="tab() === 'student' ? 'var(--color-text)' : 'var(--color-text-muted)'"
+      [style.box-shadow]="tab() === 'student' ? 'var(--shadow-sm)' : 'none'"
+      (click)="setTab('student')"
+    >
+      Estudiante
+    </button>
+    <button
+      type="button"
+      class="flex-1 py-2 rounded-[var(--radius-sm)] text-sm font-semibold transition-all"
+      [style.background]="tab() === 'professor' ? 'var(--color-surface)' : 'transparent'"
+      [style.color]="tab() === 'professor' ? 'var(--color-text)' : 'var(--color-text-muted)'"
+      [style.box-shadow]="tab() === 'professor' ? 'var(--shadow-sm)' : 'none'"
+      (click)="setTab('professor')"
+    >
+      Profesor
+    </button>
+    <button
+      type="button"
+      class="flex-1 py-2 rounded-[var(--radius-sm)] text-sm font-semibold transition-all"
+      [style.background]="tab() === 'gestor' ? 'var(--color-surface)' : 'transparent'"
+      [style.color]="tab() === 'gestor' ? 'var(--color-text)' : 'var(--color-text-muted)'"
+      [style.box-shadow]="tab() === 'gestor' ? 'var(--shadow-sm)' : 'none'"
+      (click)="setTab('gestor')"
+    >
+      Gestor
+    </button>
+  </div>
+
+  @if (tab() === 'student') {
+    <form [formGroup]="studentForm" (ngSubmit)="submit()" class="flex flex-col gap-4" novalidate>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="fu-label" for="s-firstNames">Nombres</label>
+          <input
+            id="s-firstNames"
+            class="fu-input"
+            formControlName="firstNames"
+            [attr.data-invalid]="studentForm.controls.firstNames.invalid && studentForm.controls.firstNames.touched ? 'true' : null"
+          />
+          @if (studentForm.controls.firstNames.invalid && studentForm.controls.firstNames.touched) {
+            <p class="fu-field-error">Ingresá tu nombre.</p>
+          }
+        </div>
+        <div>
+          <label class="fu-label" for="s-lastNames">Apellidos</label>
+          <input
+            id="s-lastNames"
+            class="fu-input"
+            formControlName="lastNames"
+            [attr.data-invalid]="studentForm.controls.lastNames.invalid && studentForm.controls.lastNames.touched ? 'true' : null"
+          />
+          @if (studentForm.controls.lastNames.invalid && studentForm.controls.lastNames.touched) {
+            <p class="fu-field-error">Ingresá tu apellido.</p>
+          }
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="fu-label" for="s-legajo">Legajo</label>
+          <input
+            id="s-legajo"
+            class="fu-input"
+            formControlName="legajo"
+            [attr.data-invalid]="studentForm.controls.legajo.invalid && studentForm.controls.legajo.touched ? 'true' : null"
+          />
+          @if (studentForm.controls.legajo.invalid && studentForm.controls.legajo.touched) {
+            <p class="fu-field-error">Ingresá tu legajo.</p>
+          }
+        </div>
+        <div>
+          <label class="fu-label" for="s-invitationCode">Código de invitación</label>
+          <input
+            id="s-invitationCode"
+            class="fu-input"
+            formControlName="invitationCode"
+            [attr.data-invalid]="studentForm.controls.invitationCode.invalid && studentForm.controls.invitationCode.touched ? 'true' : null"
+          />
+          @if (studentForm.controls.invitationCode.invalid && studentForm.controls.invitationCode.touched) {
+            <p class="fu-field-error">Ingresá el código de invitación que te pasaron.</p>
+          }
+        </div>
+      </div>
+      <div>
+        <label class="fu-label" for="s-email">Email</label>
+        <input
+          id="s-email"
+          type="email"
+          class="fu-input"
+          formControlName="email"
+          autocomplete="email"
+          [attr.data-invalid]="studentForm.controls.email.invalid && studentForm.controls.email.touched ? 'true' : null"
+        />
+        @if (studentForm.controls.email.invalid && studentForm.controls.email.touched) {
+          <p class="fu-field-error">Ingresá un email válido.</p>
+        }
+      </div>
+      <div>
+        <label class="fu-label" for="s-password">Contraseña</label>
+        <input
+          id="s-password"
+          type="password"
+          class="fu-input"
+          formControlName="password"
+          autocomplete="new-password"
+          [attr.data-invalid]="studentForm.controls.password.invalid && studentForm.controls.password.touched ? 'true' : null"
+        />
+        <fu-password-strength [password]="studentForm.controls.password.value" />
+        <p class="text-xs mt-1" style="color: var(--color-text-faint)">Mínimo 12 caracteres, con mayúscula, minúscula y número.</p>
+        @if (studentForm.controls.password.invalid && studentForm.controls.password.touched) {
+          <p class="fu-field-error">La contraseña no cumple los requisitos de arriba.</p>
+        }
+      </div>
+      <label class="flex items-start gap-2 text-xs" style="color: var(--color-text-muted)">
+        <input type="checkbox" formControlName="acceptTerms" class="mt-0.5" />
+        <span>
+          Acepto los
+          <a
+            href="javascript:void(0)"
+            class="underline"
+            style="color: var(--color-cyan)"
+            (click)="showTerms.set(!showTerms())"
+            >Términos y Condiciones</a
+          >
+          @if (terms(); as t) { (versión {{ t.version }}) }
+        </span>
+      </label>
+      @if (showTerms()) {
+        <div class="fu-card !p-4 text-xs mt-2 max-h-48 overflow-y-auto" style="color: var(--color-text-muted)">
+          @if (terms(); as t) {
+            <p class="whitespace-pre-line">{{ t.texto }}</p>
+          } @else {
+            No pudimos cargar los términos. Recargá la página.
+          }
+        </div>
+      }
+      @if (studentForm.controls.acceptTerms.invalid && studentForm.controls.acceptTerms.touched) {
+        <p class="fu-field-error">Tenés que aceptar los términos y condiciones.</p>
+      }
+
+      @if (errorMessage()) {
+        <div class="fu-alert fu-alert--danger">
+          {{ errorMessage() }}
+        </div>
+      }
+
+      <button fuButton variant="primary" size="lg" type="submit" [loading]="loading()" class="mt-2 w-full">
+        Crear cuenta de estudiante
+      </button>
+    </form>
+  } @else if (tab() === 'professor') {
+    <form [formGroup]="professorForm" (ngSubmit)="submit()" class="flex flex-col gap-4" novalidate>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="fu-label" for="p-firstNames">Nombres</label>
+          <input
+            id="p-firstNames"
+            class="fu-input"
+            formControlName="firstNames"
+            [attr.data-invalid]="professorForm.controls.firstNames.invalid && professorForm.controls.firstNames.touched ? 'true' : null"
+          />
+          @if (professorForm.controls.firstNames.invalid && professorForm.controls.firstNames.touched) {
+            <p class="fu-field-error">Ingresá tu nombre.</p>
+          }
+        </div>
+        <div>
+          <label class="fu-label" for="p-lastNames">Apellidos</label>
+          <input
+            id="p-lastNames"
+            class="fu-input"
+            formControlName="lastNames"
+            [attr.data-invalid]="professorForm.controls.lastNames.invalid && professorForm.controls.lastNames.touched ? 'true' : null"
+          />
+          @if (professorForm.controls.lastNames.invalid && professorForm.controls.lastNames.touched) {
+            <p class="fu-field-error">Ingresá tu apellido.</p>
+          }
+        </div>
+      </div>
+      <div>
+        <label class="fu-label" for="p-email">Email institucional</label>
+        <input
+          id="p-email"
+          type="email"
+          class="fu-input"
+          formControlName="email"
+          autocomplete="email"
+          [attr.data-invalid]="professorForm.controls.email.invalid && professorForm.controls.email.touched ? 'true' : null"
+        />
+        <p class="text-xs mt-1" style="color: var(--color-text-faint)">Tiene que estar en la lista blanca de docentes.</p>
+        @if (professorForm.controls.email.invalid && professorForm.controls.email.touched) {
+          <p class="fu-field-error">Ingresá un email válido.</p>
+        }
+      </div>
+      <div>
+        <label class="fu-label" for="p-password">Contraseña</label>
+        <input
+          id="p-password"
+          type="password"
+          class="fu-input"
+          formControlName="password"
+          autocomplete="new-password"
+          [attr.data-invalid]="professorForm.controls.password.invalid && professorForm.controls.password.touched ? 'true' : null"
+        />
+        <fu-password-strength [password]="professorForm.controls.password.value" />
+        <p class="text-xs mt-1" style="color: var(--color-text-faint)">Mínimo 12 caracteres, con mayúscula, minúscula y número.</p>
+        @if (professorForm.controls.password.invalid && professorForm.controls.password.touched) {
+          <p class="fu-field-error">La contraseña no cumple los requisitos de arriba.</p>
+        }
+      </div>
+      <label class="flex items-start gap-2 text-xs" style="color: var(--color-text-muted)">
+        <input type="checkbox" formControlName="acceptTerms" class="mt-0.5" />
+        <span>
+          Acepto los
+          <a
+            href="javascript:void(0)"
+            class="underline"
+            style="color: var(--color-cyan)"
+            (click)="showTerms.set(!showTerms())"
+            >Términos y Condiciones</a
+          >
+          @if (terms(); as t) { (versión {{ t.version }}) }
+        </span>
+      </label>
+      @if (showTerms()) {
+        <div class="fu-card !p-4 text-xs mt-2 max-h-48 overflow-y-auto" style="color: var(--color-text-muted)">
+          @if (terms(); as t) {
+            <p class="whitespace-pre-line">{{ t.texto }}</p>
+          } @else {
+            No pudimos cargar los términos. Recargá la página.
+          }
+        </div>
+      }
+      @if (professorForm.controls.acceptTerms.invalid && professorForm.controls.acceptTerms.touched) {
+        <p class="fu-field-error">Tenés que aceptar los términos y condiciones.</p>
+      }
+
+      @if (errorMessage()) {
+        <div class="fu-alert fu-alert--danger">
+          {{ errorMessage() }}
+        </div>
+      }
+
+      <button fuButton variant="primary" size="lg" type="submit" [loading]="loading()" class="mt-2 w-full">
+        Crear cuenta de profesor
+      </button>
+    </form>
+  } @else {
+    <form [formGroup]="gestorForm" (ngSubmit)="submit()" class="flex flex-col gap-4" novalidate>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="fu-label" for="g-firstNames">Nombres</label>
+          <input
+            id="g-firstNames"
+            class="fu-input"
+            formControlName="firstNames"
+            [attr.data-invalid]="gestorForm.controls.firstNames.invalid && gestorForm.controls.firstNames.touched ? 'true' : null"
+          />
+          @if (gestorForm.controls.firstNames.invalid && gestorForm.controls.firstNames.touched) {
+            <p class="fu-field-error">Ingresá tu nombre.</p>
+          }
+        </div>
+        <div>
+          <label class="fu-label" for="g-lastNames">Apellidos</label>
+          <input
+            id="g-lastNames"
+            class="fu-input"
+            formControlName="lastNames"
+            [attr.data-invalid]="gestorForm.controls.lastNames.invalid && gestorForm.controls.lastNames.touched ? 'true' : null"
+          />
+          @if (gestorForm.controls.lastNames.invalid && gestorForm.controls.lastNames.touched) {
+            <p class="fu-field-error">Ingresá tu apellido.</p>
+          }
+        </div>
+      </div>
+      <div>
+        <label class="fu-label" for="g-email">Email institucional</label>
+        <input
+          id="g-email"
+          type="email"
+          class="fu-input"
+          formControlName="email"
+          autocomplete="email"
+          [attr.data-invalid]="gestorForm.controls.email.invalid && gestorForm.controls.email.touched ? 'true' : null"
+        />
+        <p class="text-xs mt-1" style="color: var(--color-text-faint)">Tiene que estar en la lista blanca de gestores.</p>
+        @if (gestorForm.controls.email.invalid && gestorForm.controls.email.touched) {
+          <p class="fu-field-error">Ingresá un email válido.</p>
+        }
+      </div>
+      <div>
+        <label class="fu-label" for="g-password">Contraseña</label>
+        <input
+          id="g-password"
+          type="password"
+          class="fu-input"
+          formControlName="password"
+          autocomplete="new-password"
+          [attr.data-invalid]="gestorForm.controls.password.invalid && gestorForm.controls.password.touched ? 'true' : null"
+        />
+        <fu-password-strength [password]="gestorForm.controls.password.value" />
+        <p class="text-xs mt-1" style="color: var(--color-text-faint)">Mínimo 12 caracteres, con mayúscula, minúscula y número.</p>
+        @if (gestorForm.controls.password.invalid && gestorForm.controls.password.touched) {
+          <p class="fu-field-error">La contraseña no cumple los requisitos de arriba.</p>
+        }
+      </div>
+      <label class="flex items-start gap-2 text-xs" style="color: var(--color-text-muted)">
+        <input type="checkbox" formControlName="acceptTerms" class="mt-0.5" />
+        <span>
+          Acepto los
+          <a
+            href="javascript:void(0)"
+            class="underline"
+            style="color: var(--color-cyan)"
+            (click)="showTerms.set(!showTerms())"
+            >Términos y Condiciones</a
+          >
+          @if (terms(); as t) { (versión {{ t.version }}) }
+        </span>
+      </label>
+      @if (showTerms()) {
+        <div class="fu-card !p-4 text-xs mt-2 max-h-48 overflow-y-auto" style="color: var(--color-text-muted)">
+          @if (terms(); as t) {
+            <p class="whitespace-pre-line">{{ t.texto }}</p>
+          } @else {
+            No pudimos cargar los términos. Recargá la página.
+          }
+        </div>
+      }
+      @if (gestorForm.controls.acceptTerms.invalid && gestorForm.controls.acceptTerms.touched) {
+        <p class="fu-field-error">Tenés que aceptar los términos y condiciones.</p>
+      }
+
+      @if (errorMessage()) {
+        <div class="fu-alert fu-alert--danger">
+          {{ errorMessage() }}
+        </div>
+      }
+
+      <button fuButton variant="primary" size="lg" type="submit" [loading]="loading()" class="mt-2 w-full">
+        Crear cuenta de gestor
+      </button>
+    </form>
+  }
+
+  <p class="text-center text-sm mt-6" style="color: var(--color-text-muted)">
+    ¿Ya tenés cuenta?
+    <a routerLink="/login" class="font-semibold hover:underline" style="color: var(--color-cyan)">Iniciá sesión</a>
+  </p>
+</fu-auth-shell>
