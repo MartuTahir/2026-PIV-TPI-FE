@@ -1,85 +1,305 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+
 import { Observable, Subject, of } from 'rxjs';
-import { vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LoggerService } from '../../../../core/logger/logger.service';
+import {
+  ApiError,
+  ProblemDetails,
+  problemTypeSlug,
+} from '../../../../core/models/problem-details.model';
+
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
 import { CreateOrderRequest, CreateOrderResponse } from '../../data-access/orders.models';
 import { OrdersService } from '../../data-access/orders.service';
-import { CatalogPageComponent } from './catalog-page.component';
+import { CatalogPageComponent, catalogErrorMessage } from './catalog-page.component';
 
-const SHIELD: MarketplaceOffer = {
-  id: 7,
-  courseId: 'course-1',
-  templateId: 'tpl-shield',
+/** Builds the ApiError that authInterceptor throws for a problem+json response. */
+function apiError(slug: string, status: number, detail = 'detail'): ApiError {
+  const problem: ProblemDetails = {
+    type: `https://tpi.utn.frc/errors/${slug}`,
+    title: 'Error',
+    status,
+    detail,
+    instance: '/api/market/courses/COURSE_PROG4_2026/catalog',
+    requestId: 'request-1',
+  };
+  return new ApiError(problem, problemTypeSlug(problem));
+}
+
+const OFFER: MarketplaceOffer = {
+  id: 1,
+  courseId: 'COURSE_PROG4_2026',
+  templateId: 'tpl-shield-base',
   itemType: 'SHIELD',
-  name: 'Escudo Rúnico',
+  name: 'Escudo protector',
   coinPrice: 350,
   limitedStock: true,
-  availableStock: 3,
+  availableStock: 4,
+  active: true,
+  status: 'ACTIVE',
 };
 
-const LIFE: MarketplaceOffer = {
-  id: 8,
-  courseId: 'course-1',
-  templateId: 'tpl-life',
-  itemType: 'LIFE',
-  name: 'Vida Extra',
-  coinPrice: 200,
-  limitedStock: false,
-};
+describe('catalogErrorMessage', () => {
+  it('explains a role that cannot open the student storefront', () => {
+    expect(catalogErrorMessage(apiError('access-denied', 403))).toContain(
+      'Tu rol no tiene acceso a la vitrina de alumnos',
+    );
+  });
 
-const SOLD_OUT: MarketplaceOffer = {
-  id: 9,
-  courseId: 'course-1',
-  templateId: 'tpl-xp',
-  itemType: 'BOOST_XP',
-  name: 'Impulso Agotado',
-  coinPrice: 100,
-  limitedStock: true,
-  availableStock: 0,
-};
+  it('asks to try later when Mercado is unavailable', () => {
+    expect(catalogErrorMessage(apiError('service-unavailable', 503))).toBe(
+      'Mercado no está disponible en este momento. Probá más tarde.',
+    );
+  });
 
-const ACCEPTED_ORDER: CreateOrderResponse = {
-  orderId: 'order-1',
-  status: 'PROCESSING',
-  courseId: 'course-1',
-  offerId: 7,
-  sseStreamUrl: '/api/market/orders/order-1/stream',
-  createdAt: '2026-09-27T10:00:00Z',
-};
+  it('uses a safe fallback for unknown failures', () => {
+    expect(catalogErrorMessage(new Error('network'))).toBe(
+      'No pudimos abrir la vitrina. Volvé a intentarlo.',
+    );
+  });
+});
 
-const KEY_1 = '00000000-0000-4000-8000-000000000001';
-const KEY_2 = '00000000-0000-4000-8000-000000000002';
+describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', () => {
+  let fixture: ComponentFixture<CatalogPageComponent>;
+  let component: CatalogPageComponent;
 
-class MarketplaceServiceStub {
-  readonly offers = signal<MarketplaceOffer[] | undefined>([SHIELD, LIFE, SOLD_OUT]);
+  const mockValue = signal<MarketplaceOffer[] | undefined>(undefined);
+  const mockIsLoading = signal(false);
+  const mockError = signal<unknown>(undefined);
+  const reloadSpy = vi.fn();
 
-  catalog = vi.fn(
-    () =>
-      ({
-        value: this.offers,
-        isLoading: signal(false),
-        error: signal<unknown>(undefined),
-        reload: vi.fn(),
-      }) as unknown as HttpResourceRef<MarketplaceOffer[] | undefined>,
-  );
-}
+  const fakeResource = {
+    value: mockValue.asReadonly(),
+    isLoading: mockIsLoading.asReadonly(),
+    error: mockError.asReadonly(),
+    reload: reloadSpy,
+  };
 
-class OrdersServiceStub {
-  createOrder = vi.fn<(request: CreateOrderRequest) => Observable<CreateOrderResponse>>(() =>
-    of(ACCEPTED_ORDER),
-  );
-}
+  const fakeMarketplaceService = {
+    catalog: (): typeof fakeResource => fakeResource,
+  };
 
-class LoggerServiceStub {
-  error = vi.fn<(message: string, error?: unknown) => void>();
-}
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
 
-describe('CatalogPageComponent', () => {
+  beforeEach(async () => {
+    mockValue.set(undefined);
+    mockIsLoading.set(false);
+    mockError.set(undefined);
+    reloadSpy.mockReset();
+
+    await TestBed.configureTestingModule({
+      imports: [CatalogPageComponent],
+      providers: [
+        provideRouter([]),
+        {
+          provide: MarketplaceService,
+          useValue: fakeMarketplaceService,
+        },
+        { provide: OrdersService, useValue: { createOrder: vi.fn() } },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(CatalogPageComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
+  });
+
+  it('should display offers when query succeeds and student is enrolled (CA1)', () => {
+    mockValue.set([OFFER]);
+    fixture.detectChanges();
+
+    expect(element().querySelectorAll('app-offer-card')).toHaveLength(1);
+    expect(element().textContent).toContain('Escudo protector');
+    expect(element().querySelector('app-course-enrollment-notice')).toBeNull();
+  });
+
+  it('should display the "no estás cursando esta materia" notice when receiving 403 Forbidden (CA2)', () => {
+    const error = new HttpErrorResponse({
+      status: 403,
+      statusText: 'Forbidden',
+      error: {
+        type: 'https://tpi.utn.frc/errors/student-not-enrolled',
+        title: 'Forbidden',
+        status: 403,
+        detail: "El alumno con id 'usr-1' no está matriculado en el curso 'COURSE_PROG4'.",
+      },
+    });
+
+    mockError.set(error);
+    fixture.detectChanges();
+
+    const noticeEl = element().querySelector('app-course-enrollment-notice');
+    expect(noticeEl).not.toBeNull();
+    expect(noticeEl?.textContent).toContain('No estás cursando esta materia');
+    expect(noticeEl?.textContent).toContain(
+      'El mercado está reservado exclusivamente para estudiantes matriculados en este curso',
+    );
+  });
+
+  it('should display the not-enrolled notice for the ApiError thrown by authInterceptor (CA2)', () => {
+    mockError.set(apiError('student-not-enrolled', 403));
+    fixture.detectChanges();
+
+    const noticeEl = element().querySelector('app-course-enrollment-notice');
+    expect(noticeEl?.textContent).toContain('No estás cursando esta materia');
+  });
+
+  it('should display the "no se pudo verificar tu matrícula" notice with retry on 503 timeout (CA3)', () => {
+    mockError.set(apiError('course-service-unavailable', 503));
+    fixture.detectChanges();
+
+    const noticeEl = element().querySelector('app-course-enrollment-notice');
+    expect(noticeEl).not.toBeNull();
+    expect(noticeEl?.textContent).toContain('No se pudo verificar tu matrícula');
+    expect(noticeEl?.textContent).toContain('El servicio de Cursos no respondió a tiempo');
+
+    const retryBtn = (noticeEl?.querySelector('.notice-actions generic-button button') ??
+      noticeEl?.querySelector('.notice-actions generic-button')) as HTMLElement | null;
+    expect(retryBtn).not.toBeNull();
+
+    retryBtn?.click();
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('should not treat a role-based access-denied 403 as a missing enrollment', () => {
+    mockError.set(apiError('access-denied', 403));
+    fixture.detectChanges();
+
+    expect(element().querySelector('app-course-enrollment-notice')).toBeNull();
+    expect(element().textContent).toContain('Tu rol no tiene acceso a la vitrina de alumnos');
+  });
+
+  it('should display the error placeholder with retry for non-enrollment errors', () => {
+    mockError.set(new HttpErrorResponse({ status: 500, statusText: 'Internal Server Error' }));
+    fixture.detectChanges();
+
+    expect(element().querySelector('app-course-enrollment-notice')).toBeNull();
+    const placeholder = element().querySelector('generic-empty-state');
+    expect(placeholder?.textContent).toContain('No pudimos abrir la vitrina. Volvé a intentarlo.');
+
+    const retryBtn = (placeholder?.querySelector('generic-button button') ??
+      placeholder?.querySelector('generic-button')) as HTMLElement | null;
+    retryBtn?.click();
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('should render action enrollment notice when an explicit action rejects with 403', () => {
+    mockValue.set([OFFER]);
+    fixture.detectChanges();
+
+    component.actionError.set(apiError('student-not-enrolled', 403));
+    fixture.detectChanges();
+
+    const noticeEl = element().querySelector('app-course-enrollment-notice');
+    expect(noticeEl).not.toBeNull();
+    expect(noticeEl?.textContent).toContain('No estás cursando esta materia');
+
+    component.clearActionError();
+    fixture.detectChanges();
+    expect(element().querySelector('app-course-enrollment-notice')).toBeNull();
+  });
+
+  it('closes the offer detail when the course changes', () => {
+    mockValue.set([OFFER]);
+    fixture.detectChanges();
+
+    component.openDetails(OFFER);
+    fixture.detectChanges();
+    expect(element().querySelector('[role="dialog"]')?.textContent).toContain('Escudo protector');
+
+    fixture.componentRef.setInput('courseId', 'COURSE_OTHER_9999');
+    fixture.detectChanges();
+    expect(component.selectedOffer()).toBeNull();
+    expect(element().querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('points a student without a selected course to their courses', () => {
+    fixture.componentRef.setInput('courseId', undefined);
+    fixture.detectChanges();
+
+    expect(element().textContent).toContain('Elegí un curso para abrir su vitrina');
+    const cta = element().querySelector('generic-button[routerLink="/roadmap/student"]');
+    expect(cta?.textContent).toContain('Ver mis cursos');
+  });
+});
+
+describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
+  const SHIELD: MarketplaceOffer = {
+    id: 7,
+    courseId: 'course-1',
+    templateId: 'tpl-shield',
+    itemType: 'SHIELD',
+    name: 'Escudo Rúnico',
+    coinPrice: 350,
+    limitedStock: true,
+    availableStock: 3,
+  };
+
+  const LIFE: MarketplaceOffer = {
+    id: 8,
+    courseId: 'course-1',
+    templateId: 'tpl-life',
+    itemType: 'LIFE',
+    name: 'Vida Extra',
+    coinPrice: 200,
+    limitedStock: false,
+  };
+
+  const SOLD_OUT: MarketplaceOffer = {
+    id: 9,
+    courseId: 'course-1',
+    templateId: 'tpl-xp',
+    itemType: 'BOOST_XP',
+    name: 'Impulso Agotado',
+    coinPrice: 100,
+    limitedStock: true,
+    availableStock: 0,
+  };
+
+  const ACCEPTED_ORDER: CreateOrderResponse = {
+    orderId: 'order-1',
+    status: 'PROCESSING',
+    courseId: 'course-1',
+    offerId: 7,
+    sseStreamUrl: '/api/market/orders/order-1/stream',
+    createdAt: '2026-09-27T10:00:00Z',
+  };
+
+  const KEY_1 = '00000000-0000-4000-8000-000000000001';
+  const KEY_2 = '00000000-0000-4000-8000-000000000002';
+
+  class MarketplaceServiceStub {
+    readonly offers = signal<MarketplaceOffer[] | undefined>([SHIELD, LIFE, SOLD_OUT]);
+
+    catalog = vi.fn(
+      () =>
+        ({
+          value: this.offers,
+          isLoading: signal(false),
+          error: signal<unknown>(undefined),
+          reload: vi.fn(),
+        }) as unknown as HttpResourceRef<MarketplaceOffer[] | undefined>,
+    );
+  }
+
+  class OrdersServiceStub {
+    createOrder = vi.fn<(request: CreateOrderRequest) => Observable<CreateOrderResponse>>(() =>
+      of(ACCEPTED_ORDER),
+    );
+  }
+
+  class LoggerServiceStub {
+    error = vi.fn<(message: string, error?: unknown) => void>();
+  }
+
   let fixture: ComponentFixture<CatalogPageComponent>;
   let host: HTMLElement;
   let orders: OrdersServiceStub;
@@ -93,6 +313,7 @@ describe('CatalogPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CatalogPageComponent],
       providers: [
+        provideRouter([]),
         { provide: MarketplaceService, useClass: MarketplaceServiceStub },
         { provide: OrdersService, useValue: orders },
         { provide: LoggerService, useValue: logger },
@@ -125,7 +346,7 @@ describe('CatalogPageComponent', () => {
   }
 
   function clickCardDetails(name: string): void {
-    card(name).querySelector<HTMLButtonElement>('.detail-link')?.click();
+    card(name).querySelector<HTMLButtonElement>('.detail-action button')?.click();
     fixture.detectChanges();
   }
 

@@ -10,12 +10,14 @@ import {
   InstitutionResponse,
 } from './course-base.models';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
+import { UpdateCohortConfigurationRequest } from './cohort-settings.models';
 import {
   CohortStatus,
   CourseCohortPageResponse,
   CourseCohortResponse,
   CreateCourseCohortRequest,
 } from './course-cohort.models';
+import { EnrollmentPageResponse, EnrollmentResponse, EnrollmentStatus } from './enrollment.models';
 import {
   CourseCohortProfessorItem,
   CourseCohortProfessorPageResponse,
@@ -172,6 +174,7 @@ export class CoursesService {
                 endDate: match.endDate,
                 professorRole: match.professorRole,
                 invitationCode: match.invitationCode,
+                settings: match.settings,
               } satisfies CourseCohortDetail;
             }),
           );
@@ -235,6 +238,69 @@ export class CoursesService {
     // Note: serializing payload to JSON text bypasses snake_case conversion in caseConverterInterceptor.
     return this.httpService.post<CourseCohortProfessorItem, string>(
       `/course/course-cohorts/${courseCohortId}/professors`,
+      JSON.stringify(payload),
+      { headers: { 'Content-Type': 'application/json' } },
+    );
+  }
+
+  /**
+   * Declarative query resource to fetch the enrollments of a cohort, optionally
+   * filtered by status. Used by the "Solicitudes Pendientes" page with a fixed
+   * PENDING filter, but reusable for any status.
+   */
+  getCohortEnrollmentsResource(
+    cohortIdSignal: () => string | undefined,
+    statusSignal?: () => EnrollmentStatus | undefined,
+    pageSignal?: () => number,
+    sizeSignal?: () => number,
+  ): HttpResourceRef<EnrollmentPageResponse | undefined> {
+    return this.httpService.resource<EnrollmentPageResponse>(() => {
+      const cohortId = cohortIdSignal();
+      if (!cohortId) {
+        return undefined;
+      }
+      const status = statusSignal?.();
+      const page = pageSignal?.() ?? 0;
+      const size = sizeSignal?.() ?? 20;
+      const params = new URLSearchParams();
+      params.set('page', page.toString());
+      params.set('size', size.toString());
+      if (status) {
+        params.set('status', status);
+      }
+      return `/course/course-cohorts/${cohortId}/enrollments?${params.toString()}`;
+    });
+  }
+
+  /** Approves a pending enrollment by professor exception, with a mandatory reason. */
+  approveEnrollmentException(enrollmentId: string, reason: string): Observable<EnrollmentResponse> {
+    return this.httpService.post<EnrollmentResponse, { reason: string }>(
+      `/course/enrollments/${enrollmentId}/approve-exception`,
+      { reason },
+    );
+  }
+
+  /** Rejects a pending enrollment request, with a mandatory reason. */
+  rejectEnrollment(enrollmentId: string, reason: string): Observable<EnrollmentResponse> {
+    return this.httpService.post<EnrollmentResponse, { reason: string }>(
+      `/course/enrollments/${enrollmentId}/reject`,
+      { reason },
+    );
+  }
+
+  /**
+   * Updates the configurable data of a course cohort (display name, description,
+   * color and dates). Only the fields present in the payload change.
+   * @param courseCohortId Identifier of the course cohort to update.
+   * @param payload Fields to update; an empty text clears that setting.
+   */
+  updateCohortConfiguration(
+    courseCohortId: string,
+    payload: UpdateCohortConfigurationRequest,
+  ): Observable<CourseCohortDetail> {
+    // Serialized to JSON text so the caseConverterInterceptor keeps the camelCase keys.
+    return this.httpService.patch<CourseCohortDetail, string>(
+      `/course/course-cohorts/${courseCohortId}`,
       JSON.stringify(payload),
       { headers: { 'Content-Type': 'application/json' } },
     );

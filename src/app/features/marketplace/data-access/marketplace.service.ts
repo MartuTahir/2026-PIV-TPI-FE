@@ -3,6 +3,7 @@ import { Injectable, Signal, inject } from '@angular/core';
 
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
+
 import { MarketplaceItemType, MarketplaceOffer } from './marketplace.models';
 
 /** Legacy placeholder shape used by the auctions and inventory scaffolds. */
@@ -20,8 +21,10 @@ export interface MarketplaceItem {
 export class MarketplaceService {
   private readonly httpService = inject(HttpGenericService);
 
-  /** Placeholder resource kept for the auctions and inventory pages. */
-  readonly items = this.httpService.resource<MarketplaceItem[]>(() => '/v1/marketplace');
+  /** Creates the legacy placeholder resource only when a scaffold page actually needs it. */
+  items(): HttpResourceRef<MarketplaceItem[] | undefined> {
+    return this.httpService.resource<MarketplaceItem[]>(() => '/v1/marketplace');
+  }
 
   /** Loads the active offers of one course and reacts to course or category changes. */
   catalog(
@@ -37,7 +40,7 @@ export class MarketplaceService {
       const currentItemType = itemType?.();
       const query = currentItemType ? `?itemType=${encodeURIComponent(currentItemType)}` : '';
       return {
-        url: `/api/market/courses/${encodeURIComponent(currentCourseId)}/catalog${query}`,
+        url: `/market/courses/${encodeURIComponent(currentCourseId)}/catalog${query}`,
         context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
       };
     });

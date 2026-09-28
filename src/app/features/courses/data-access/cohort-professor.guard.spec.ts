@@ -9,26 +9,29 @@ import {
 import { firstValueFrom, isObservable, Observable, of, throwError } from 'rxjs';
 
 import { CohortContextFacade } from './cohort-context.facade';
-import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
+import { CourseCohortDetail } from './cohort-detail.models';
+import { ACCESS_DENIED_PATH } from './cohort-membership.guard';
+import { CohortMembership } from './cohort-membership.model';
+import { CohortMembershipService } from './cohort-membership.service';
 import { cohortProfessorGuard } from './cohort-professor.guard';
 import { CoursesService } from './courses.service';
 
-class CoursesServiceStub {
-  membershipResponse: Observable<CohortMembershipResponse> = of({
+class CohortMembershipServiceStub {
+  membershipResponse: Observable<CohortMembership> = of({
     courseCohortId: 'cohort-123',
     role: 'PROFESSOR',
     canRead: true,
     canWrite: true,
   });
-  lastCohortId = '';
   getMembershipCallCount = 0;
 
-  getMembership(id: string): Observable<CohortMembershipResponse> {
-    this.lastCohortId = id;
+  getMembership(_cohortId: string): Observable<CohortMembership> {
     this.getMembershipCallCount++;
     return this.membershipResponse;
   }
+}
 
+class CoursesServiceStub {
   getCohortById(_id: string): Observable<CourseCohortDetail> {
     return of({} as CourseCohortDetail);
   }
@@ -45,18 +48,19 @@ class RouterStub {
 }
 
 describe('cohortProfessorGuard', () => {
-  let coursesService: CoursesServiceStub;
+  let membershipService: CohortMembershipServiceStub;
   let router: RouterStub;
   let facade: CohortContextFacade;
 
   beforeEach(() => {
-    coursesService = new CoursesServiceStub();
+    membershipService = new CohortMembershipServiceStub();
     router = new RouterStub();
 
     TestBed.configureTestingModule({
       providers: [
         CohortContextFacade,
-        { provide: CoursesService, useValue: coursesService },
+        { provide: CohortMembershipService, useValue: membershipService },
+        { provide: CoursesService, useValue: new CoursesServiceStub() },
         { provide: Router, useValue: router },
       ],
     });
@@ -66,12 +70,7 @@ describe('cohortProfessorGuard', () => {
 
   function createRouteSnapshot(cohortId: string | null): ActivatedRouteSnapshot {
     return {
-      paramMap: {
-        get: (param: string) => {
-          if (param === 'cohortId' || param === 'courseId') return cohortId;
-          return null;
-        },
-      },
+      paramMap: { get: (param: string) => (param === 'cohortId' ? cohortId : null) },
     } as unknown as ActivatedRouteSnapshot;
   }
 
@@ -85,108 +84,70 @@ describe('cohortProfessorGuard', () => {
     return result;
   }
 
-  it('redirects to /courses if cohort ID is missing in route params', async () => {
-    const route = createRouteSnapshot(null);
-    const result = await resolveGuard(route);
+  function membershipAs(role: CohortMembership['role'], canWrite: boolean): CohortMembership {
+    return { courseCohortId: 'cohort-123', role, canRead: true, canWrite };
+  }
+
+  it('redirects to Access Denied if cohort ID is missing in route params', async () => {
+    const result = await resolveGuard(createRouteSnapshot(null));
 
     expect(result).toBe(router.mockRedirectTree);
-    expect(router.lastParsedUrl).toBe('/courses');
+    expect(router.lastParsedUrl).toBe(ACCESS_DENIED_PATH);
   });
 
-  it('allows access for a PROFESSOR with canRead = true', async () => {
-    const membership: CohortMembershipResponse = {
-      courseCohortId: 'cohort-123',
-      role: 'PROFESSOR',
-      canRead: true,
-      canWrite: true,
-    };
-    coursesService.membershipResponse = of(membership);
+  it('allows access for a PROFESSOR and hydrates the layout context', async () => {
+    const membership = membershipAs('PROFESSOR', true);
+    membershipService.membershipResponse = of(membership);
 
-    const route = createRouteSnapshot('cohort-123');
-    const result = await resolveGuard(route);
+    const result = await resolveGuard(createRouteSnapshot('cohort-123'));
 
     expect(result).toBe(true);
     expect(facade.membership()).toEqual(membership);
   });
 
-  it('allows access for GESTOR role', async () => {
-    const membership: CohortMembershipResponse = {
-      courseCohortId: 'cohort-123',
-      role: 'GESTOR',
-      canRead: true,
-      canWrite: true,
-    };
-    coursesService.membershipResponse = of(membership);
+  it('allows access for GESTOR role with write access', async () => {
+    membershipService.membershipResponse = of(membershipAs('GESTOR', true));
 
-    const route = createRouteSnapshot('cohort-123');
-    const result = await resolveGuard(route);
+    const result = await resolveGuard(createRouteSnapshot('cohort-123'));
 
     expect(result).toBe(true);
     expect(facade.canWrite()).toBe(true);
   });
 
-  it('allows access for PROFESSOR_READ_ONLY with canRead = true', async () => {
-    const membership: CohortMembershipResponse = {
-      courseCohortId: 'cohort-123',
-      role: 'PROFESSOR_READ_ONLY',
-      canRead: true,
-      canWrite: false,
-    };
-    coursesService.membershipResponse = of(membership);
+  it('allows access for PROFESSOR_READ_ONLY without write access', async () => {
+    membershipService.membershipResponse = of(membershipAs('PROFESSOR_READ_ONLY', false));
 
-    const route = createRouteSnapshot('cohort-123');
-    const result = await resolveGuard(route);
+    const result = await resolveGuard(createRouteSnapshot('cohort-123'));
 
     expect(result).toBe(true);
     expect(facade.canWrite()).toBe(false);
   });
 
-  it('redirects to /courses if role is STUDENT', async () => {
-    const membership: CohortMembershipResponse = {
-      courseCohortId: 'cohort-123',
-      role: 'STUDENT',
-      canRead: true,
-      canWrite: false,
-    };
-    coursesService.membershipResponse = of(membership);
+  it('redirects a STUDENT member to /courses, since this layout is for teaching staff', async () => {
+    membershipService.membershipResponse = of(membershipAs('STUDENT', false));
 
-    const route = createRouteSnapshot('cohort-123');
-    const result = await resolveGuard(route);
+    const result = await resolveGuard(createRouteSnapshot('cohort-123'));
 
     expect(result).toBe(router.mockRedirectTree);
     expect(router.lastParsedUrl).toBe('/courses');
   });
 
-  it('redirects to /courses when backend returns 403 or error', async () => {
-    coursesService.membershipResponse = throwError(() => new Error('403 Forbidden'));
+  it('redirects to Access Denied when the membership cannot be resolved', async () => {
+    membershipService.membershipResponse = throwError(() => new Error('403 Forbidden'));
 
-    const route = createRouteSnapshot('cohort-123');
-    const result = await resolveGuard(route);
+    const result = await resolveGuard(createRouteSnapshot('cohort-123'));
 
     expect(result).toBe(router.mockRedirectTree);
-    expect(router.lastParsedUrl).toBe('/courses');
+    expect(router.lastParsedUrl).toBe(ACCESS_DENIED_PATH);
   });
 
-  it('bypasses HTTP membership check if cohort is already loaded in facade with valid role', async () => {
-    facade.setCohort({
-      id: 'cohort-123',
-      courseBaseId: 'base-1',
-      courseBaseName: 'Programación IV',
-      status: 'ACTIVE',
-      startDate: '2026-03-01',
-      endDate: '2026-07-01',
-    });
-    facade.setMembership({
-      courseCohortId: 'cohort-123',
-      role: 'PROFESSOR',
-      canRead: true,
-      canWrite: true,
-    });
+  it('never trusts a membership left in the facade by a previous navigation or session', async () => {
+    facade.setMembership(membershipAs('PROFESSOR', true));
+    membershipService.membershipResponse = of(membershipAs('STUDENT', false));
 
-    const route = createRouteSnapshot('cohort-123');
-    const result = await resolveGuard(route);
+    const result = await resolveGuard(createRouteSnapshot('cohort-123'));
 
-    expect(result).toBe(true);
-    expect(coursesService.getMembershipCallCount).toBe(0);
+    expect(membershipService.getMembershipCallCount).toBe(1);
+    expect(result).toBe(router.mockRedirectTree);
   });
 });

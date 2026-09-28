@@ -1,0 +1,54 @@
+/**
+ * Represents the activation status of a notification trigger in the platform catalog.
+ */
+export type TriggerStatus = 'ACTIVO' | 'INACTIVO';
+
+/**
+ * Supported notification delivery channels. Currently limited to In-App notifications.
+ */
+export type NotificationChannel = 'IN_APP';
+
+/**
+ * Domain model representing a notification event trigger in the ADMIN catalog.
+ */
+export interface NotificationTrigger {
+  /** Technical event identifier, e.g. 'NUEVO_DESAFIO_PUBLICADO' */
+  triggerId: string;
+  /** Human-readable identification for the ADMIN */
+  triggerName: string;
+  /** Identifier of the assigned template */
+  templateId: string;
+  /** Operational status: ACTIVO or INACTIVO */
+  status: TriggerStatus;
+  /** Delivery channel: currently IN_APP */
+  channel: NotificationChannel;
+  /** Flag indicating whether the trigger is protected/mandatory by institutional policy */
+  systemRequired: boolean;
+  /** Optional last update timestamp */
+  updatedAt?: string;
+  /** Optional ID of the admin who performed the last update */
+  updatedByAdminId?: string;
+}
+
+/**
+ * Request payload for creating a new notification trigger (POST /api/admin/notification-triggers).
+ */
+export interface CreateNotificationTriggerRequest {
+  triggerId: string;
+  triggerName: string;
+  templateId: string;
+  status: TriggerStatus;
+  channel: NotificationChannel;
+  modificationReason: string;
+}
+
+/**
+ * Request payload for updating an existing notification trigger (PATCH /api/admin/notification-triggers/{trigger_id}).
+ */
+export interface UpdateNotificationTriggerRequest {
+  triggerName?: string;
+  templateId?: string;
+  status?: TriggerStatus;
+  channel?: NotificationChannel;
+  modificationReason: string;
+}

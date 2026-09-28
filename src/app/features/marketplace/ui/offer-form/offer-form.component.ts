@@ -42,6 +42,7 @@ import {
   ShieldConfiguration,
   TemplateParameter,
 } from '../../data-access/catalog-manage.models';
+import { TemplateDetailsComponent } from '../template-details/template-details.component';
 
 const APPLICABLE_CHALLENGES_OPTIONS: GenericSelectOption[] = [
   { value: 'ALL', label: 'All challenges' },
@@ -74,6 +75,18 @@ const ITEM_TONE: Record<ItemType, ArcadeTone> = {
   LIFE: 'green',
 };
 
+/**
+ * Renders a value coming from the backend into the string a form field holds.
+ * Templates send `null` for every field that does not apply to their item type,
+ * so those must land as an empty field and never as the literal "null".
+ *
+ * @param value raw value from the template default configuration
+ * @returns the value as text, or an empty string when it is null or undefined
+ */
+function toFieldValue(value: string | number | null | undefined): string {
+  return value === null || value === undefined ? '' : String(value);
+}
+
 const CREATE_STEP_IDS = ['template', 'general', 'pricing', 'mechanics'] as const;
 const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
 
@@ -102,6 +115,7 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
     GenericCallout,
     GenericCoinCounter,
     GenericIcon,
+    TemplateDetailsComponent,
   ],
   template: `
     <div class="offer-builder-container">
@@ -130,6 +144,10 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
                 (valueChange)="onTemplateChange($event)"
                 [error]="visibleError('templateId', templateIdError())"
               />
+
+              @if (selectedTemplate(); as template) {
+                <app-template-details [template]="template" />
+              }
 
               <div class="step-actions">
                 <div class="spacer"></div>
@@ -1020,21 +1038,36 @@ export class OfferFormComponent {
 
     this.itemType.set(template.itemType);
     this.coinPrice.set(String(template.defaultCoinPrice));
+    this.applyDefaultConfiguration(template);
+  }
 
+  /**
+   * Seeds the mechanics fields from the template defaults. The branch is taken
+   * from the template item type, not from the configuration: the backend sends
+   * `defaultConfiguration` without an `itemType` discriminator and fills every
+   * field that does not apply with `null`.
+   *
+   * @param template base template the professor just picked
+   */
+  private applyDefaultConfiguration(template: BaseTemplate): void {
     const config = template.defaultConfiguration;
-    if (config.itemType === 'SHIELD') {
-      this.charges.set(String(config.charges));
-      this.applicableChallenges.set(config.applicableChallenges);
-    } else if (config.itemType === 'LIFE') {
-      this.livesGranted.set(String(config.livesGranted));
-    } else {
-      this.multiplier.set(String(config.multiplier));
-      this.boostMode.set(config.boostMode);
-      this.durationMinutes.set(
-        config.durationMinutes !== undefined ? String(config.durationMinutes) : '',
-      );
-      this.attempts.set(config.attempts !== undefined ? String(config.attempts) : '');
-      this.consumptionRule.set(config.consumptionRule ?? '');
+
+    switch (template.itemType) {
+      case 'SHIELD':
+        this.charges.set(toFieldValue(config.charges));
+        this.applicableChallenges.set(toFieldValue(config.applicableChallenges));
+        break;
+      case 'LIFE':
+        this.livesGranted.set(toFieldValue(config.livesGranted));
+        break;
+      case 'BOOST_XP':
+      case 'BOOST_COINS':
+        this.multiplier.set(toFieldValue(config.multiplier));
+        this.boostMode.set(toFieldValue(config.boostMode));
+        this.durationMinutes.set(toFieldValue(config.durationMinutes));
+        this.attempts.set(toFieldValue(config.attempts));
+        this.consumptionRule.set(toFieldValue(config.consumptionRule));
+        break;
     }
   }
 

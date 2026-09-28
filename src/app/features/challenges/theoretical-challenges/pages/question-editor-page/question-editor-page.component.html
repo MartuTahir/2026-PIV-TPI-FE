@@ -1,0 +1,167 @@
+<section class="question-editor-container">
+  <!-- Top Navigation & Header -->
+  <header class="editor-header">
+    <div class="header-titles">
+      <nav class="breadcrumb-nav">
+        <a routerLink="/challenges/theoretical/bank" class="back-link">
+          ← Volver al banco de preguntas
+        </a>
+      </nav>
+
+      <div class="title-row">
+        <h1 class="page-title">
+          @if (isEditMode()) {
+            Editar Pregunta
+          } @else {
+            Nueva Pregunta de Desafío Teórico
+          }
+        </h1>
+        @if (isEditMode() && activeItem(); as item) {
+          <div class="version-badges">
+            <generic-badge tone="cyan" appearance="solid" size="md">
+              Versión activa: v{{ item.versionNumber }}
+            </generic-badge>
+            <generic-badge tone="neutral" appearance="outline" size="md">
+              Total histórico: {{ item.totalVersions }}
+              {{ item.totalVersions === 1 ? 'versión' : 'versiones' }}
+            </generic-badge>
+          </div>
+        }
+      </div>
+      <p class="subtitle">
+        @if (isEditMode()) {
+          Al guardar los cambios se creará una nueva versión inmutable (HU10 / HU59), preservando
+          los intentos y entregas anteriores de los alumnos.
+        } @else {
+          Cree una nueva pregunta pedagógica para los desafíos teóricos eligiendo uno de los 4
+          formatos autocorregibles.
+        }
+      </p>
+    </div>
+
+    @if (isEditMode()) {
+      <div class="header-actions">
+        <generic-button variant="ghost" size="sm" (click)="openDeleteModal()">
+          🗑️ Dar de baja
+        </generic-button>
+      </div>
+    }
+  </header>
+
+  @if (isLoading()) {
+    <div class="loading-state">
+      <generic-spinner label="Cargando datos de la pregunta..." />
+    </div>
+  } @else {
+    <!-- Feedback Alerts -->
+    @if (generalError()) {
+      <div class="alert-container">
+        <generic-callout tone="red" title="Atención">
+          <p>{{ generalError() }}</p>
+        </generic-callout>
+      </div>
+    }
+
+    @if (successMessage()) {
+      <div class="alert-container">
+        <generic-callout tone="green" title="Éxito">
+          <p>{{ successMessage() }}</p>
+        </generic-callout>
+      </div>
+    }
+
+    <!-- Main Editor Form -->
+    <form class="editor-form" (submit)="$event.preventDefault(); saveQuestion()">
+      <fieldset class="form-section">
+        <legend class="section-legend">Tipo de pregunta</legend>
+        <div class="form-row">
+          <div class="form-control-half">
+            <generic-select
+              label="Tipo de Pregunta"
+              [options]="typeOptions"
+              [value]="selectedType()"
+              (valueChange)="selectedType.set($any($event))"
+              [disabled]="isEditMode()"
+              [error]="fieldErrors()['type'] ?? ''"
+            />
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- Statement and type-specific editor (HU59 #3021) -->
+      <app-theory-item-form
+        [type]="selectedType()"
+        [item]="activeItem()"
+        [fieldErrors]="fieldErrors()"
+      />
+
+      <!-- Form Submission Controls -->
+      <footer class="form-actions-footer">
+        <generic-button variant="ghost" size="md" routerLink="/challenges/theoretical/bank">
+          Cancelar
+        </generic-button>
+
+        <generic-button variant="magenta" size="md" [type]="'submit'" [disabled]="isSaving()">
+          @if (isSaving()) {
+            Guardando...
+          } @else if (isEditMode()) {
+            Guardar Nueva Versión
+          } @else {
+            Crear Pregunta
+          }
+        </generic-button>
+      </footer>
+    </form>
+  }
+
+  <!-- Logical Deletion Modal (HU59 #3023) -->
+  <generic-modal
+    [open]="isDeleteModalOpen()"
+    [title]="'Confirmar Baja de Pregunta'"
+    [subtitle]="'Identificador #' + itemId()"
+    [tone]="'magenta'"
+    [size]="'md'"
+    [dismissable]="!isDeleting()"
+    (closed)="closeDeleteModal()"
+  >
+    <div class="modal-body-content">
+      <p class="modal-warning">
+        ⚠️
+        <strong>Atención:</strong>
+        Esta acción dará de
+        <strong>baja lógica</strong>
+        la pregunta del banco pedagógico.
+      </p>
+      <p class="modal-detail">
+        La pregunta ya no estará disponible para nuevos cuestionarios, pero se preservarán intactas
+        todas las versiones anteriores y entregas de alumnos asociadas.
+      </p>
+      @if (activeItem(); as item) {
+        <blockquote class="question-preview">«{{ item.statement }}»</blockquote>
+      }
+    </div>
+
+    <div footer class="modal-footer-actions">
+      <generic-button
+        variant="ghost"
+        size="sm"
+        [disabled]="isDeleting()"
+        (click)="closeDeleteModal()"
+      >
+        Cancelar
+      </generic-button>
+      <generic-button
+        variant="magenta"
+        size="sm"
+        [disabled]="isDeleting()"
+        (click)="confirmDelete()"
+      >
+        @if (isDeleting()) {
+          Dando de baja...
+        } @else {
+          Confirmar Baja
+        }
+      </generic-button>
+    </div>
+  </generic-modal>
+</section>

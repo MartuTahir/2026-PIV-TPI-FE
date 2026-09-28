@@ -1,0 +1,22 @@
+.notice {
+  text-align: center;
+}
+
+.notice-icon {
+  font-size: 3rem;
+  margin-bottom: 1rem;
+}
+
+.notice p {
+  color: var(--tpi-text-secondary, #666);
+  font-size: 0.875rem;
+}
+
+.notice-error {
+  color: var(--tpi-danger, #b42318);
+}
+
+.submit {
+  width: 100%;
+  margin-top: 1.5rem;
+}

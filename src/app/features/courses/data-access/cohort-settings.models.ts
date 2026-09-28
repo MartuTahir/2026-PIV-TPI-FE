@@ -1,0 +1,113 @@
+import { CohortModality } from './course-cohort.models';
+
+/** Maximum length accepted by the backend for the cohort display name. */
+export const DISPLAY_NAME_MAX_LENGTH = 100;
+
+/** Maximum length accepted by the backend for the cohort description. */
+export const DESCRIPTION_MAX_LENGTH = 500;
+
+/** Maximum length accepted by the backend for the classroom. */
+export const CLASSROOM_MAX_LENGTH = 200;
+
+/** Highest student limit accepted by the backend for a cohort. */
+export const MAX_STUDENTS_LIMIT = 350;
+
+/**
+ * Configurable data of a Course Cohort stored by the backend in its `settings`.
+ * Missing texts are represented as empty strings and a missing limit as null.
+ */
+export interface CohortSettings {
+  displayName: string;
+  description: string;
+  color: string;
+  modality: CohortModality | '';
+  startTime: string;
+  endTime: string;
+  classroom: string;
+  enrollmentStartDate: string;
+  enrollmentDeadline: string;
+  maxStudents: number | null;
+}
+
+/**
+ * Settings keys to change. A key sent as null or empty text is removed; any
+ * other key is stored by the backend as received.
+ */
+export type CohortSettingsChanges = {
+  [K in keyof CohortSettings]?: CohortSettings[K] | null;
+} & Record<string, unknown>;
+
+/**
+ * Payload of PATCH /course-cohorts/{id}: the dates, which are cohort columns,
+ * and the settings keys that changed. Omitted fields keep their value.
+ */
+export interface UpdateCohortConfigurationRequest {
+  startDate?: string;
+  endDate?: string;
+  settings?: CohortSettingsChanges;
+}
+
+/** Named color the user can pick to identify a cohort. */
+export interface CohortColorOption {
+  value: string;
+  label: string;
+}
+
+/** Color palette offered in the configuration form; the empty value means no color. */
+export const COHORT_COLOR_OPTIONS: CohortColorOption[] = [
+  { value: '', label: 'Sin color' },
+  { value: '#3A86FF', label: 'Azul' },
+  { value: '#2A9D8F', label: 'Verde agua' },
+  { value: '#43AA8B', label: 'Verde' },
+  { value: '#E9C46A', label: 'Amarillo' },
+  { value: '#F4A261', label: 'Naranja' },
+  { value: '#E76F51', label: 'Coral' },
+  { value: '#9B5DE5', label: 'Violeta' },
+  { value: '#F15BB5', label: 'Rosa' },
+  { value: '#6C757D', label: 'Gris' },
+];
+
+/** Modalities offered in the configuration form; the empty value means not defined. */
+export const COHORT_MODALITY_OPTIONS: { value: CohortModality | ''; label: string }[] = [
+  { value: '', label: 'Sin definir' },
+  { value: 'PRESENTIAL', label: 'Presencial' },
+  { value: 'VIRTUAL', label: 'Virtual' },
+  { value: 'HYBRID', label: 'Híbrida' },
+];
+
+const MODALITIES: readonly string[] = ['PRESENTIAL', 'VIRTUAL', 'HYBRID'];
+
+/** Reads the configurable data from a cohort `settings` object, ignoring unknown or malformed values. */
+export function readCohortSettings(
+  settings: Record<string, unknown> | null | undefined,
+): CohortSettings {
+  const text = (key: keyof CohortSettings): string => {
+    const value = settings?.[key];
+    return typeof value === 'string' ? value : '';
+  };
+  const modality = text('modality');
+  const maxStudents = settings?.['maxStudents'];
+  return {
+    displayName: text('displayName'),
+    description: text('description'),
+    color: text('color'),
+    modality: MODALITIES.includes(modality) ? (modality as CohortModality) : '',
+    startTime: text('startTime'),
+    endTime: text('endTime'),
+    classroom: text('classroom'),
+    enrollmentStartDate: text('enrollmentStartDate'),
+    enrollmentDeadline: text('enrollmentDeadline'),
+    maxStudents:
+      typeof maxStudents === 'number' && Number.isInteger(maxStudents) && maxStudents > 0
+        ? maxStudents
+        : null,
+  };
+}
+
+/** Name to show for a cohort: its configured display name, or the course base name. */
+export function cohortDisplayName(cohort: {
+  courseBaseName: string;
+  settings?: Record<string, unknown> | null;
+}): string {
+  return readCohortSettings(cohort.settings).displayName || cohort.courseBaseName;
+}

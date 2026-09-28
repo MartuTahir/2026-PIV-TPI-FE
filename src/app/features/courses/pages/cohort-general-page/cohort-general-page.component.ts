@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+
 import { finalize } from 'rxjs';
 
 import {
@@ -12,12 +13,14 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
 import {
   InviteProfessorRequest,
   ProfessorCandidate,
   toCourseCohortProfessorsPaginatedResponse,
 } from '../../data-access/professor-assignment.models';
+import { CohortStaffListComponent } from '../../ui/cohort-staff-list/cohort-staff-list.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
 
 /** Maps the wire error `{ status, code, message }` to a user-facing message. */
@@ -56,6 +59,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     GenericCallout,
     GenericEmptyState,
     GenericIcon,
+    CohortStaffListComponent,
     ProfessorAssignmentModalComponent,
   ],
   template: `
@@ -80,7 +84,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
             }
             @if (cohortId()) {
               <generic-button variant="gold" size="sm" (click)="openMarketplace()">
-                Abrir vitrina
+                Gestionar vitrina
               </generic-button>
             }
           </div>
@@ -101,6 +105,15 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
         <generic-callout tone="green" title="Profesor asignado">
           <p>{{ assignedName() }} se asignó correctamente a la cohorte.</p>
         </generic-callout>
+      }
+
+      @if (isGestor()) {
+        <app-cohort-staff-list
+          [members]="roster().data"
+          [candidates]="candidates()"
+          [loading]="rosterResource.isLoading()"
+          [error]="rosterError()"
+        />
       }
 
       <!-- Moodle-style Sections & Activities Host Slot -->
@@ -232,7 +245,10 @@ export class CohortGeneralPageComponent {
   readonly canWrite = this.facade.canWrite;
   readonly roleLabel = this.facade.roleLabel;
 
-  readonly courseBaseName = computed(() => this.cohort()?.courseBaseName ?? 'Curso');
+  readonly courseBaseName = computed(() => {
+    const cohort = this.cohort();
+    return cohort ? cohortDisplayName(cohort) : 'Curso';
+  });
 
   /** Whether the authenticated professor is a gestor and can assign professors. */
   readonly isGestor = computed(() => {
@@ -249,8 +265,17 @@ export class CohortGeneralPageComponent {
   /**
    * Reactive roster of professors already assigned to the cohort, fetched
    * declaratively through httpResource (query) keyed by the active cohort id.
+   * Only requested for gestors, the only role the backend allows to list it.
    */
-  readonly rosterResource = this.service.listCourseCohortProfessors(() => this.cohortId());
+  readonly rosterResource = this.service.listCourseCohortProfessors(() =>
+    this.isGestor() ? this.cohortId() : undefined,
+  );
+
+  readonly rosterError = computed(() =>
+    this.rosterResource.error()
+      ? 'Revisá que el backend esté activo y volvé a intentar en unos minutos.'
+      : '',
+  );
 
   /** Roster adapted to the repository standard PaginatedResponse contract. */
   readonly roster = computed(() =>
@@ -270,7 +295,7 @@ export class CohortGeneralPageComponent {
   openMarketplace(): void {
     const currentCohortId = this.cohortId();
     if (currentCohortId) {
-      void this.router.navigate(['/marketplace/course', currentCohortId]);
+      void this.router.navigate(['/marketplace/manage', currentCohortId]);
     }
   }
 
