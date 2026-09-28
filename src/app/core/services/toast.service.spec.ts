@@ -106,7 +106,16 @@ describe('ToastService', () => {
     expect(uiToastSpy.clear).toHaveBeenCalledTimes(1);
   });
 
-  it('exposes the underlying toasts signal', () => {
-    expect(service.toasts).toBe(mockUiToasts);
+  it('exposes the underlying toasts signal as readonly', () => {
+    expect(service.toasts()).toEqual([]);
+    mockUiToasts.set([
+      {
+        id: 'toast-1',
+        message: 'Hello',
+        tone: 'cyan',
+        duration: 4000,
+      },
+    ]);
+    expect(service.toasts()).toEqual(mockUiToasts());
   });
 });

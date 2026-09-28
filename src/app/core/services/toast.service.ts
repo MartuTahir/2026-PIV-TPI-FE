@@ -4,14 +4,6 @@ import { GenericToastTone, ToastService as UiToastService } from '@2026-p4-fe/ui
 
 export type ToastKind = 'info' | 'success' | 'warning' | 'error';
 
-export interface Toast {
-  id: string | number;
-  kind: ToastKind;
-  title: string;
-  detail?: string;
-  timeoutMs: number;
-}
-
 const KIND_TO_TONE: Record<ToastKind, GenericToastTone> = {
   info: 'cyan',
   success: 'green',
@@ -28,7 +20,7 @@ const KIND_TO_TONE: Record<ToastKind, GenericToastTone> = {
 export class ToastService {
   private readonly uiToast = inject(UiToastService);
 
-  readonly toasts = this.uiToast.toasts;
+  readonly toasts = this.uiToast.toasts.asReadonly();
 
   show(kind: ToastKind, title: string, detail?: string, timeoutMs = 6000): string {
     const message = detail ? (title ? `${title}: ${detail}` : detail) : title;
