@@ -1,15 +1,36 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
+import { LoggerService } from '../../../../core/logger/logger.service';
 import {
   MARKETPLACE_ITEM_TYPES,
   MarketplaceItemType,
   MarketplaceOffer,
+  isMarketplaceOfferAvailable,
 } from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
+import { purchaseErrorMessage, shouldReuseIdempotencyKey } from '../../data-access/orders.errors';
+import { CreateOrderResponse } from '../../data-access/orders.models';
+import { OrdersService } from '../../data-access/orders.service';
 import { OfferCardComponent } from '../../ui/offer-card/offer-card.component';
 import { OfferDetailModalComponent } from '../../ui/offer-detail-modal/offer-detail-modal.component';
+import { OfferPurchaseComponent } from '../../ui/offer-purchase/offer-purchase.component';
+
+/** Idempotency key bound to the offer of the last purchase attempt that may be retried. */
+interface PurchaseAttempt {
+  readonly offerId: number;
+  readonly key: string;
+}
 
 interface CatalogFilter {
   readonly value: MarketplaceItemType | undefined;
@@ -34,6 +55,7 @@ const CATALOG_FILTERS: readonly CatalogFilter[] = [
     GenericSpinner,
     OfferCardComponent,
     OfferDetailModalComponent,
+    OfferPurchaseComponent,
   ],
   template: `
     <section class="market-shell">
@@ -94,27 +116,27 @@ const CATALOG_FILTERS: readonly CatalogFilter[] = [
               <app-offer-card
                 [offer]="offer"
                 (details)="openDetails($event)"
-                (purchase)="registerPurchaseIntent($event)"
+                (purchase)="openDetails($event)"
               />
             }
           </div>
         }
       }
-
-      @if (purchaseIntent(); as intendedOffer) {
-        <generic-callout tone="neutral" title="Compra todavía no disponible">
-          <p>
-            Seleccionaste “{{ intendedOffer.name }}”. El flujo de compra se integrará en una tarea
-            posterior.
-          </p>
-          <generic-button variant="ghost" size="sm" (click)="clearPurchaseIntent()">
-            Entendido
-          </generic-button>
-        </generic-callout>
-      }
     </section>
 
-    <app-offer-detail-modal [offer]="selectedOffer()" [(open)]="isDetailOpen" />
+    <app-offer-detail-modal [offer]="selectedOffer()" [(open)]="isDetailOpen">
+      @if (selectedOffer(); as offer) {
+        <app-offer-purchase
+          footer
+          [processing]="isPurchasing() && purchasingOfferId() === offer.id"
+          [disabled]="
+            !isOfferAvailable(offer) || (isPurchasing() && purchasingOfferId() !== offer.id)
+          "
+          [errorMessage]="failedOfferId() === offer.id ? purchaseError() : null"
+          (purchase)="purchase(offer)"
+        />
+      }
+    </app-offer-detail-modal>
   `,
   styles: `
     :host {
@@ -222,14 +244,26 @@ const CATALOG_FILTERS: readonly CatalogFilter[] = [
 })
 export class CatalogPageComponent {
   private readonly marketplace = inject(MarketplaceService);
+  private readonly orders = inject(OrdersService);
+  private readonly logger = inject(LoggerService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Key kept for a retry of the same offer; `null` means the next attempt needs a fresh key. */
+  private attempt: PurchaseAttempt | null = null;
 
   readonly courseId = input<string>();
   readonly selectedItemType = signal<MarketplaceItemType | undefined>(undefined);
   readonly catalog = this.marketplace.catalog(this.courseId, this.selectedItemType);
   readonly offers = computed(() => this.catalog.value() ?? []);
   readonly selectedOffer = signal<MarketplaceOffer | null>(null);
-  readonly purchaseIntent = signal<MarketplaceOffer | null>(null);
   readonly isDetailOpen = signal(false);
+  /** One purchase at a time: true from the request until the order reaches a final status. */
+  readonly isPurchasing = signal(false);
+  readonly purchasingOfferId = signal<number | null>(null);
+  readonly purchaseError = signal<string | null>(null);
+  /** Offer whose last attempt failed, so its error is never shown on another offer. */
+  readonly failedOfferId = signal<number | null>(null);
+  readonly order = signal<CreateOrderResponse | null>(null);
   readonly filters = CATALOG_FILTERS.filter(
     filter => filter.value === undefined || MARKETPLACE_ITEM_TYPES.includes(filter.value),
   );
@@ -239,15 +273,54 @@ export class CatalogPageComponent {
   }
 
   openDetails(offer: MarketplaceOffer): void {
+    if (offer.id !== this.failedOfferId()) {
+      this.clearPurchaseError();
+    }
     this.selectedOffer.set(offer);
     this.isDetailOpen.set(true);
   }
 
-  registerPurchaseIntent(offer: MarketplaceOffer): void {
-    this.purchaseIntent.set(offer);
+  /** Requests the order for `offer`, reusing the idempotency key only for a safe retry. */
+  purchase(offer: MarketplaceOffer): void {
+    if (this.isPurchasing()) {
+      return;
+    }
+    const idempotencyKey =
+      this.attempt?.offerId === offer.id ? this.attempt.key : crypto.randomUUID();
+    this.attempt = { offerId: offer.id, key: idempotencyKey };
+    this.isPurchasing.set(true);
+    this.purchasingOfferId.set(offer.id);
+    this.clearPurchaseError();
+
+    this.orders
+      .createOrder({ offerId: offer.id, courseId: offer.courseId, idempotencyKey })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: order => {
+          this.order.set(order);
+          this.attempt = null;
+          // The order stays PROCESSING (isPurchasing remains true) until its status
+          // stream reports a final outcome; following that stream is task #992.
+        },
+        error: (error: unknown) => {
+          this.isPurchasing.set(false);
+          this.purchasingOfferId.set(null);
+          this.failedOfferId.set(offer.id);
+          this.purchaseError.set(purchaseErrorMessage(error));
+          this.logger.error('Marketplace purchase request failed', error);
+          if (!shouldReuseIdempotencyKey(error)) {
+            this.attempt = null;
+          }
+        },
+      });
   }
 
-  clearPurchaseIntent(): void {
-    this.purchaseIntent.set(null);
+  protected isOfferAvailable(offer: MarketplaceOffer): boolean {
+    return isMarketplaceOfferAvailable(offer);
+  }
+
+  private clearPurchaseError(): void {
+    this.purchaseError.set(null);
+    this.failedOfferId.set(null);
   }
 }
