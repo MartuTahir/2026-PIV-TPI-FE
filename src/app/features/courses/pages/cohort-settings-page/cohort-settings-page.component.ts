@@ -94,8 +94,8 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
         <div>
           <h2 id="settings-title">Configuración de la cohorte</h2>
           <p class="intro">
-            Personalizá cómo se identifica esta cohorte y cómo se cursa: nombre, descripción,
-            color, modalidad, fechas de cursada, período de inscripción y cupo de alumnos.
+            Personalizá cómo se identifica esta cohorte y cómo se cursa: nombre, descripción, color,
+            modalidad, fechas de cursada, período de inscripción y cupo de alumnos.
           </p>
         </div>
         <generic-badge [tone]="statusTone()" appearance="solid" size="sm">
@@ -213,7 +213,6 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
           </generic-button>
         </div>
       </generic-modal>
-
     </section>
   `,
   styles: `
@@ -337,7 +336,6 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
         max-width: none;
         text-align: left;
       }
-
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -454,7 +452,6 @@ export class CohortSettingsPageComponent {
         },
         error: (error: HttpErrorResponse) => {
           this.saveError.set(configurationErrorMessage(error));
-
         },
       });
   }

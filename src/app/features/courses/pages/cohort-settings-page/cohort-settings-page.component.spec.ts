@@ -84,7 +84,6 @@ describe('CohortSettingsPageComponent', () => {
         CohortContextFacade,
         { provide: CoursesService, useValue: service },
         { provide: CohortFacade, useValue: cohortList },
-
       ],
     }).compileComponents();
 
@@ -194,7 +193,9 @@ describe('CohortSettingsPageComponent', () => {
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const button = compiled.querySelector<HTMLElement>('generic-button[aria-label="Activar cohorte"]')!;
+    const button = compiled.querySelector<HTMLElement>(
+      'generic-button[aria-label="Activar cohorte"]',
+    )!;
 
     expect(component.activationDisabled()).toBe(false);
     expect(button.textContent).toContain('Activar cohorte');
@@ -287,7 +288,5 @@ describe('CohortSettingsPageComponent', () => {
     component.save({ settings: { displayName: 'Otra' } });
 
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
-  });
-
   });
 });
