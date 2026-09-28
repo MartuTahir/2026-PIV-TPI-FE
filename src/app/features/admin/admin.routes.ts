@@ -17,26 +17,28 @@ export const ADMIN_ROUTES: Routes = [
         m => m.BackofficeShellComponent,
       ),
     children: [
-      // '' -> real shell today; will be replaced by 07-admin-dashboard-shell
+      // 07-admin-dashboard-shell
       {
         path: '',
         loadComponent: () =>
-          import('./pages/admin-dashboard-page/admin-dashboard-page.component').then(
-            m => m.AdminDashboardPageComponent,
+          import('./slices/07-admin-dashboard-shell/admin-dashboard-home.component').then(
+            m => m.AdminDashboardHomeComponent,
           ),
       },
-      // Placeholder; parameter change history will live in 04-parameter-history
+      // 04-parameter-history
       {
         path: 'parameters/:key/history',
-        loadComponent: loadPlaceholder,
-        data: { sectionTitle: 'Historial del parámetro' },
+        loadComponent: () =>
+          import('./slices/04-parameter-history/pages/parameter-history-page/parameter-history-page.component').then(
+            m => m.ParameterHistoryPageComponent,
+          ),
       },
-      // 'parameters' -> real screen today; will be replaced by 01-parameters-catalog
+      // 01-parameters-catalog
       {
         path: 'parameters',
         loadComponent: () =>
-          import('./pages/parameters-page/parameters-page.component').then(
-            m => m.ParametersPageComponent,
+          import('./slices/01-parameters-catalog/pages/parameter-catalog-page/parameter-catalog-page.component').then(
+            m => m.ParameterCatalogPageComponent,
           ),
       },
       // Placeholder; administrator accounts management will live in 03-admin-accounts
