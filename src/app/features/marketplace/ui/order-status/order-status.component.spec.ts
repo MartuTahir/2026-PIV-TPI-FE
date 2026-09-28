@@ -181,6 +181,23 @@ describe('OrderStatusComponent', () => {
       expect(host.contains(hiddenAncestor ?? null)).toBe(true);
     });
 
+    it('announces the callout without repeating the badge label', () => {
+      show(failed('INSUFFICIENT_FUNDS'));
+
+      const region = liveRegion();
+      const announced = Array.from(region?.querySelectorAll('*') ?? [])
+        .filter(element => element.closest('[aria-hidden="true"]') !== null)
+        .reduce(
+          (visibleText, hidden) => visibleText.replace(hidden.textContent ?? '', ''),
+          region?.textContent ?? '',
+        );
+
+      expect(host.querySelector('generic-badge')?.closest('[aria-hidden="true"]')).not.toBeNull();
+      expect(announced).not.toContain('Rechazada');
+      expect(announced).toContain('La compra fue rechazada');
+      expect(announced).toContain('No te alcanzan las monedas. No se te cobró nada.');
+    });
+
     it('exposes exactly one live region to assistive technology', () => {
       show(PROCESSING);
 

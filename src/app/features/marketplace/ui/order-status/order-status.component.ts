@@ -73,8 +73,9 @@ export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView {
  * Shows the status of a Marketplace order in plain language (US-138).
  *
  * The polite live region is always rendered, even without an event, so screen
- * readers announce every status change. The spinner is hidden from assistive
- * technology because its own `role="status"` would duplicate the announcement.
+ * readers announce every status change. The badge and the spinner are hidden from
+ * assistive technology: the callout title already states the status, and the
+ * spinner's own `role="status"` would duplicate the announcement.
  *
  * Presentational component: the container feeds it the latest order status event.
  */
@@ -85,13 +86,15 @@ export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView {
   template: `
     <div class="order-status" aria-live="polite" aria-atomic="true">
       @if (view(); as v) {
-        <div class="order-status__header">
+        <!-- Visual only: the callout title already announces the status, and the spinner's
+             own role="status" would duplicate the announcement. -->
+        <div class="order-status__header" aria-hidden="true">
           <!-- Outline keeps the badge secondary: the tinted callout below carries the emphasis. -->
           <generic-badge [tone]="v.tone" appearance="outline" size="sm">
             {{ v.label }}
           </generic-badge>
           @if (v.busy) {
-            <span aria-hidden="true"><generic-spinner size="sm" /></span>
+            <generic-spinner size="sm" />
           }
         </div>
         <generic-callout [tone]="v.tone" [title]="v.title">
