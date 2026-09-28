@@ -8,6 +8,13 @@
     "changeOrigin": true,
     "logLevel": "debug"
   },
+  "/api/users": {
+    "_tema": "Tema 01 - Identidad y Usuarios (Directorio y Roles)",
+    "target": "http://localhost:8001",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
 
   "/api/v1/courses": {
     "_tema": "Tema 02 - Cursos y Matrícula (Comisiones/Padrón/Ciclo de Vida)",
@@ -231,7 +238,7 @@
     }
   },
   "/api/backoffice": {
-    "_tema": "Tema 12 - Backoffice (rutas reales del microservicio, sin /v1: auditoría administrativa /backoffice/audit y proveedores LLM). Headers de identidad son un demo solo para levantar el back sin el API Gateway en local; el código real nunca los envía.",
+    "_tema": "Tema 12 - Backoffice (prefijo del contrato del API Gateway: app.api.private-path = /api/backoffice; es la ruta que usa el Gateway en producción y las de arriba quedan como alias). Sirve la auditoría administrativa (/backoffice/audit), los proveedores LLM y los contratos de lectura (/backoffice/reports/contracts). Headers de identidad son un demo solo para levantar el back sin el API Gateway en local; el código real nunca los envía.",
     "target": "http://localhost:8012",
     "secure": false,
     "changeOrigin": true,

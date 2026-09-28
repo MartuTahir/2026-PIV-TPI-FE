@@ -8,6 +8,7 @@ import { ADMIN_ROUTES } from './admin.routes';
 import { ParameterCatalogPageComponent } from './slices/01-parameters-catalog/pages/parameter-catalog-page/parameter-catalog-page.component';
 import { ParameterHistoryPageComponent } from './slices/04-parameter-history/pages/parameter-history-page/parameter-history-page.component';
 import { AdminDashboardHomeComponent } from './slices/07-admin-dashboard-shell/admin-dashboard-home.component';
+import { AdminAccountsPageComponent } from './slices/03-admin-accounts/pages/admin-accounts-page/admin-accounts-page.component';
 
 const BACKOFFICE_SHELL_ROUTE: Route | undefined = ADMIN_ROUTES.find(
   route => route.path === '' && Boolean(route.children),
@@ -18,17 +19,18 @@ const REAL_ROUTE_PATHS = [
   '',
   'parameters',
   'parameters/:key/history',
+  'users',
   'llm/providers',
   'llm/models',
   'ingestion',
   'audit',
+  'contracts',
 ];
 
 const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
   ['admins', 'Administradores'],
   ['llm/golden-set/cases', 'Casos del golden set'],
   ['llm/golden-set/runs', 'Corridas del golden set'],
-  ['contracts', 'Contratos de lectura'],
 ];
 
 const REDIRECT_ROUTES: readonly (readonly [string, string])[] = [
@@ -112,6 +114,12 @@ describe('ADMIN_ROUTES', () => {
       expect(await findRoute(path).loadComponent?.()).toBe(screen);
     });
   }
+
+  it('resolves "users" to the administrator accounts page of slice 03', async () => {
+    const route = findRoute('users');
+
+    expect(await route.loadComponent?.()).toBe(AdminAccountsPageComponent);
+  });
 
   it('resolves "audit" to the administrative audit page of slice 11', async () => {
     const route = findRoute('audit');

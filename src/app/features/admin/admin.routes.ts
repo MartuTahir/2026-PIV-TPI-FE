@@ -141,11 +141,13 @@ export const ADMIN_ROUTES: Routes = [
             m => m.IngestionMonitorPageComponent,
           ),
       },
-      // Placeholder; the read contracts catalog will live in 14-read-contracts
+      // 14-read-contracts
       {
         path: 'contracts',
-        loadComponent: loadPlaceholder,
-        data: { sectionTitle: 'Contratos de lectura' },
+        loadComponent: () =>
+          import('./slices/14-read-contracts/pages/read-contracts-page/read-contracts-page.component').then(
+            m => m.ReadContractsPageComponent,
+          ),
       },
       // Legacy paths kept as redirects to their new locations
       { path: 'llm-providers', redirectTo: 'llm/providers', pathMatch: 'full' },
