@@ -120,6 +120,7 @@ describe('roadmap-mapper', () => {
     expect(roadmap.connections).toEqual([
       { id: 'n-1->n-2', nodeOriginId: 'n-1', nodeDestinationId: 'n-2' },
     ]);
+    expect(roadmap.archived).toBe(false);
   });
 
   it('arrives without edges while the backend omits prerequisiteNodeIds', () => {

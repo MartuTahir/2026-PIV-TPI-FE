@@ -1,11 +1,14 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+
+import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
+
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { CourseOverview } from '../../data-access/roadmap/roadmap.models';
 import { BIOME_LABEL } from '../../ui/labels';
 import { RoleSwitchComponent } from '../../ui/role-switch/role-switch.component';
-
-import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
+import { CohortFacade } from '../../../courses/data-access/cohort.facade';
 
 /**
  * Student entry point: My Courses (phase 4a of the move to nodes), the courses of the
@@ -46,40 +49,34 @@ import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@20
 
       <div class="rm-list">
         @for (c of store.courses(); track c.courseCohortId) {
-          <a class="course-link" [routerLink]="['/roadmap/play', c.courseCohortId]">
-            <generic-card>
-              <div class="course-row">
-                <span class="course-cover" aria-hidden="true">{{ coverEmoji(c) }}</span>
-                <div class="course-info">
-                  <p class="course-name">{{ c.name }}</p>
-                  <p class="course-meta">{{ c.nodes }} {{ c.nodes === 1 ? 'nodo' : 'nodos' }}</p>
+          <generic-card>
+            <div class="course-card">
+              <a class="course-link" [routerLink]="['/roadmap/play', c.courseCohortId]">
+                <div class="course-row">
+                  <span class="course-cover" aria-hidden="true">{{ coverEmoji(c) }}</span>
+                  <div class="course-info">
+                    <p class="course-name">{{ c.name }}</p>
+                    <p class="course-meta">{{ c.nodes }} {{ c.nodes === 1 ? 'nodo' : 'nodos' }}</p>
+                  </div>
+                  <generic-badge tone="cyan">
+                    {{ c.sections }} {{ c.sections === 1 ? 'unidad' : 'unidades' }}
+                  </generic-badge>
                 </div>
-                <generic-badge tone="cyan">
-                  {{ c.sections }} {{ c.sections === 1 ? 'unidad' : 'unidades' }}
-                </generic-badge>
-              </div>
-            </generic-card>
-          </a>
+              </a>
+              <generic-button
+                [routerLink]="['/marketplace/course', c.courseCohortId]"
+                variant="gold"
+                size="sm"
+              >
+                Abrir vitrina
+              </generic-button>
+            </div>
+          </generic-card>
         } @empty {
           <generic-empty-state
             title="Aún no hay clases disponibles"
             description="Pedile a tu profesor que cree la primera 👆"
           />
-          <!-- TEMPORAL (sacar cuando listCourses ya no dé 501, Cursos/Tema 02): acceso directo
-               al curso de prueba para no depender de la lista mientras se prueba contra el
-               backend real. Navegación interna (routerLink), no recarga la página. -->
-          <p class="temp-demo-link">
-            <a [routerLink]="['/roadmap/play', '11111111-1111-1111-1111-111111111111']">
-              🔧 Ir al curso de prueba (temporal, mientras listCourses da 501)
-            </a>
-          </p>
-          <!-- TEMPORAL (sacar junto con los de arriba): curso nuevo armado por curl contra el
-               back real, para el "tour con un curso nuevo" de la Fase 6 (no el de ejemplo). -->
-          <p class="temp-demo-link">
-            <a [routerLink]="['/roadmap/play', '22222222-2222-2222-2222-222222222222']">
-              🔧 Ir al curso NUEVO (Introduccion / Estructuras de control)
-            </a>
-          </p>
         }
       </div>
     </div>
@@ -87,8 +84,15 @@ import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@20
   styles: `
     .course-link {
       display: block;
+      flex: 1;
+      min-width: 0;
       color: inherit;
       text-decoration: none;
+    }
+    .course-card {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
     }
     .course-row {
       display: flex;
@@ -122,9 +126,30 @@ import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@20
       opacity: 0.8;
     }
   `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MyCoursesPageComponent {
   readonly store = inject(RoadmapStore);
+  readonly cohortFacade = inject(CohortFacade);
+
+  /**
+   * listCourses() del port de Roadmap siempre da 501 a propósito
+   * (courses.not-owned-by-roadmap: listar cursos no es responsabilidad de Roadmap).
+   * La lista real de cohortes viene de Cursos/Tema 02; se completa con el tamaño
+   * del roadmap (secciones/nodos/bioma) cuando Roadmap ya lo conoce.
+   */
+  readonly courses = computed<CourseOverview[]>(() => {
+    const known = new Map(this.store.courses().map(c => [c.courseCohortId, c]));
+    return this.cohortFacade.cohorts().map(
+      cohort =>
+        known.get(cohort.id) ?? {
+          courseCohortId: cohort.id,
+          name: cohort.courseBaseName,
+          sections: 0,
+          nodes: 0,
+        },
+    );
+  });
 
   constructor() {
     // Loaded on entering: the teacher writes to the same store, so each visit sees the last save.

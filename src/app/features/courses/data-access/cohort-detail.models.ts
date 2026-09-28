@@ -19,7 +19,11 @@ export interface CourseCohortDetail {
   settings?: Record<string, unknown>;
 }
 
-export type CohortMembershipRole = 'STUDENT' | 'GESTOR' | 'PROFESSOR' | 'PROFESSOR_READ_ONLY';
+/**
+ * Valid roles returned by the backend membership endpoint.
+ * Mirrors the wire contract; reference them through `MembershipRole`.
+ */
+export type CohortMembershipRole = CohortProfessorRole | 'STUDENT';
 
 /**
  * Membership resolution response from GET /course-cohorts/{id}/membership.

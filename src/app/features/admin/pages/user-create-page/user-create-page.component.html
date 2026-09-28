@@ -1,0 +1,72 @@
+<div class="page">
+  <a routerLink="/admin/users" class="back-link">&larr; Volver a usuarios</a>
+
+  <generic-card tone="cyan" padding="md" class="card">
+    <generic-title [level]="2">Nuevo administrador</generic-title>
+    <p class="lead">
+      Este alta es solo para cuentas ADMIN. Profesores, gestores y alumnos se dan de alta solos: a
+      profesores y gestores agregalos a la
+      <a routerLink="/admin/whitelist">whitelist</a>
+      y el resto lo completan ellos mismos en su primer inicio de sesión.
+    </p>
+
+    <form [formGroup]="form" (ngSubmit)="submit()" class="form" novalidate>
+      <div class="form-row">
+        <generic-input
+          label="Nombres"
+          [value]="form.controls.firstNames.value"
+          (valueChange)="form.controls.firstNames.setValue($event)"
+          (focusout)="form.controls.firstNames.markAsTouched()"
+          [error]="
+            form.controls.firstNames.invalid && form.controls.firstNames.touched
+              ? 'Ingresá el nombre.'
+              : ''
+          "
+        />
+        <generic-input
+          label="Apellidos"
+          [value]="form.controls.lastNames.value"
+          (valueChange)="form.controls.lastNames.setValue($event)"
+          (focusout)="form.controls.lastNames.markAsTouched()"
+          [error]="
+            form.controls.lastNames.invalid && form.controls.lastNames.touched
+              ? 'Ingresá el apellido.'
+              : ''
+          "
+        />
+      </div>
+      <generic-input
+        label="Email"
+        type="email"
+        [value]="form.controls.email.value"
+        (valueChange)="form.controls.email.setValue($event)"
+        (focusout)="form.controls.email.markAsTouched()"
+        [error]="
+          form.controls.email.invalid && form.controls.email.touched
+            ? 'Ingresá un email válido.'
+            : ''
+        "
+      />
+      <generic-input
+        label="Contraseña inicial"
+        type="password"
+        [value]="form.controls.password.value"
+        (valueChange)="form.controls.password.setValue($event)"
+        (focusout)="form.controls.password.markAsTouched()"
+        [error]="
+          form.controls.password.invalid && form.controls.password.touched
+            ? 'Ingresá una contraseña.'
+            : ''
+        "
+      />
+
+      @if (errorMessage()) {
+        <div class="alert alert-danger">{{ errorMessage() }}</div>
+      }
+
+      <generic-button type="submit" variant="cyan" size="lg" [disabled]="loading()" class="submit">
+        {{ loading() ? 'Creando...' : 'Crear administrador' }}
+      </generic-button>
+    </form>
+  </generic-card>
+</div>

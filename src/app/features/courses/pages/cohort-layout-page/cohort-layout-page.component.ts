@@ -47,13 +47,24 @@ import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohor
           [cohort]="currentCohort"
           [canWrite]="canWrite()"
           [roleLabel]="roleLabel()"
+          [regenerating]="isRegeneratingCode()"
+          [regenerateError]="regenerateCodeError()"
           (back)="goBack()"
+          (regenerate)="regenerateInvitationCode()"
         />
 
         <app-cohort-professor-nav [cohortId]="currentCohort.id" [canWrite]="canWrite()" />
 
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
           <div class="cohort-inner-content">
+            @if (isReadOnly()) {
+              <generic-callout tone="neutral" title="Acceso de solo lectura">
+                <p>
+                  Tenés acceso de solo lectura en esta cohorte: podés consultar su información, pero
+                  no modificarla.
+                </p>
+              </generic-callout>
+            }
             <router-outlet />
           </div>
         </main>
@@ -115,6 +126,9 @@ export class CohortLayoutPageComponent {
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
   readonly roleLabel = this.facade.roleLabel;
+  readonly isReadOnly = this.facade.isReadOnly;
+  readonly isRegeneratingCode = this.facade.isRegeneratingCode;
+  readonly regenerateCodeError = this.facade.regenerateCodeError;
 
   constructor() {
     effect(() => {
@@ -127,6 +141,10 @@ export class CohortLayoutPageComponent {
 
   reload(): void {
     this.facade.reload();
+  }
+
+  regenerateInvitationCode(): void {
+    this.facade.regenerateInvitationCode();
   }
 
   goBack(): void {

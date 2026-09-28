@@ -12,7 +12,7 @@ class HttpGenericServiceStub {
   getEndpoint = '';
   getOptions: RequestOptions | undefined;
   postEndpoint = '';
-  postBody: string | undefined;
+  postBody: unknown;
   postOptions: RequestOptions | undefined;
   resourceEndpoint = '';
 
@@ -54,21 +54,30 @@ class HttpGenericServiceStub {
     return of({ id: 'institution-1', name: 'Universidad Tecnológica Nacional' } as T);
   }
 
-  patchEndpoint = '';
-  patchBody: unknown;
+  getBlobResponse: Observable<Blob> = of(new Blob([]));
 
-  patch<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
-    this.patchEndpoint = endpoint;
-    this.patchBody = body;
-    this.postOptions = options;
-    return of(undefined as T);
+  getBlob(endpoint: string, options?: RequestOptions): Observable<Blob> {
+    this.getEndpoint = endpoint;
+    this.getOptions = options;
+    return this.getBlobResponse;
   }
 
-  post<T>(endpoint: string, body: string, options?: RequestOptions): Observable<T> {
+  post<T, B = unknown>(endpoint: string, body: B, options?: RequestOptions): Observable<T> {
     this.postEndpoint = endpoint;
     this.postBody = body;
     this.postOptions = options;
     return of({ id: 'course-1', name: 'Programación IV' } as T);
+  }
+
+  patchEndpoint = '';
+  patchBody: unknown;
+  patchOptions: RequestOptions | undefined;
+
+  patch<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
+    this.patchEndpoint = endpoint;
+    this.patchBody = body;
+    this.patchOptions = options;
+    return of({ id: 'cohort-1', settings: { displayName: 'Comisión 1' } } as T);
   }
 }
 
@@ -138,6 +147,13 @@ describe('CoursesService', () => {
     expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/invitation-code');
   });
 
+  it('sends patch request to activateCourseCohort endpoint', () => {
+    service.activateCourseCohort('cohort-uuid-123').subscribe();
+
+    expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/activate');
+    expect(httpService.patchBody).toEqual({});
+  });
+
   it('sends patch request to deactivateCourseCohort endpoint', () => {
     service.deactivateCourseCohort('cohort-uuid-123').subscribe();
 
@@ -203,6 +219,63 @@ describe('CoursesService', () => {
     expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
   });
 
+  it('builds the roster resource with pagination and search parameters', () => {
+    service.getCohortRosterResource(
+      () => 'cohort-101',
+      () => ' 11999 ',
+      () => 2,
+      () => 25,
+    );
+
+    expect(httpService.resourceEndpoint).toBe(
+      '/course/course-cohorts/cohort-101/students?page=2&size=25&search=11999',
+    );
+  });
+
+  it('omits the search param when the query is blank and encodes the cohort id', () => {
+    service.getCohortRosterResource(
+      () => 'archivos/cohorte',
+      () => '   ',
+      () => 0,
+      () => 10,
+    );
+
+    expect(httpService.resourceEndpoint).toBe(
+      '/course/course-cohorts/archivos%2Fcohorte/students?page=0&size=10',
+    );
+  });
+
+  it('returns no request when the cohort id is not available yet', () => {
+    service.getCohortRosterResource(
+      () => null,
+      () => '',
+      () => 0,
+      () => 10,
+    );
+
+    expect(httpService.resourceEndpoint).toBe('');
+  });
+
+  it('downloads the full roster CSV as a Blob from the export endpoint', () => {
+    const blob = new Blob(['legajo,nombre,apellido,email\r\n'], { type: 'text/csv' });
+    httpService.getBlobResponse = of(blob);
+
+    let result: Blob | undefined;
+    service.exportCohortRosterCsv('cohort-101').subscribe(value => (result = value));
+
+    expect(httpService.getEndpoint).toBe('/course/course-cohorts/cohort-101/student-roster');
+    expect(httpService.getOptions).toBeUndefined();
+    expect(result).toBe(blob);
+  });
+
+  it('rejects the export when the cohort id is missing without requesting', () => {
+    service.exportCohortRosterCsv('').subscribe({
+      error: (error: Error) => expect(error.message).toBe('Falta el identificador de la cohorte.'),
+    });
+
+    expect(httpService.getEndpoint).toBe('');
+  });
+
   it('queries cohort detail by ID directly when available', () => {
     const mockDetail: CourseCohortDetail = {
       id: 'cohort-99',
@@ -237,6 +310,7 @@ describe('CoursesService', () => {
           endDate: '2026-11-30',
           professorRole: 'PROFESSOR',
           invitationCode: 'SO-2026',
+          settings: { displayName: 'Comisión Noche' },
         },
       ],
       page: 0,
@@ -252,6 +326,24 @@ describe('CoursesService', () => {
     expect(result?.id).toBe('cohort-fallback');
     expect(result?.courseBaseName).toBe('Sistemas Operativos');
     expect(result?.professorRole).toBe('PROFESSOR');
+    expect(result?.settings).toEqual({ displayName: 'Comisión Noche' });
+  });
+
+  it('sends only the changed configuration fields as camelCase JSON in a PATCH', () => {
+    let result: CourseCohortDetail | undefined;
+    service
+      .updateCohortConfiguration('cohort-1', {
+        endDate: '2026-08-15',
+        settings: { displayName: 'Comisión 1', color: '', maxStudents: null },
+      })
+      .subscribe(c => (result = c));
+
+    expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-1');
+    expect(httpService.patchBody).toBe(
+      '{"endDate":"2026-08-15","settings":{"displayName":"Comisión 1","color":"","maxStudents":null}}',
+    );
+    expect(httpService.patchOptions).toEqual({ headers: { 'Content-Type': 'application/json' } });
+    expect(result?.settings).toEqual({ displayName: 'Comisión 1' });
   });
 
   it('queries membership directly by cohort ID when available', () => {
@@ -293,5 +385,41 @@ describe('CoursesService', () => {
     expect(result?.role).toBe('PROFESSOR_READ_ONLY');
     expect(result?.canRead).toBe(true);
     expect(result?.canWrite).toBe(false);
+  });
+
+  it('builds the enrollments query resource with the PENDING status filter', () => {
+    service.getCohortEnrollmentsResource(
+      () => 'cohort-1',
+      () => 'PENDING',
+      () => 0,
+      () => 20,
+    );
+
+    expect(httpService.resourceEndpoint).toBe(
+      '/course/course-cohorts/cohort-1/enrollments?page=0&size=20&status=PENDING',
+    );
+  });
+
+  it('skips the enrollments request when the cohort id is not available yet', () => {
+    service.getCohortEnrollmentsResource(
+      () => undefined,
+      () => 'PENDING',
+    );
+
+    expect(httpService.resourceEndpoint).toBe('');
+  });
+
+  it('posts the mandatory reason when approving an enrollment by exception', () => {
+    service.approveEnrollmentException('enroll-1', 'Documentación válida').subscribe();
+
+    expect(httpService.postEndpoint).toBe('/course/enrollments/enroll-1/approve-exception');
+    expect(httpService.postBody).toEqual({ reason: 'Documentación válida' });
+  });
+
+  it('posts the mandatory reason when rejecting an enrollment', () => {
+    service.rejectEnrollment('enroll-2', 'Fuera de padrón').subscribe();
+
+    expect(httpService.postEndpoint).toBe('/course/enrollments/enroll-2/reject');
+    expect(httpService.postBody).toEqual({ reason: 'Fuera de padrón' });
   });
 });

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -15,6 +16,7 @@ import { ChallengeHistoryModalComponent } from '../../components/challenge-histo
   selector: 'app-challenge-list-page',
   standalone: true,
   imports: [
+    RouterLink,
     GenericEmptyState,
     GenericCallout,
     GenericButton,

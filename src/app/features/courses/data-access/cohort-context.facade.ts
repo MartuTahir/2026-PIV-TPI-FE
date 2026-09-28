@@ -1,7 +1,10 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { catchError, finalize, of, tap } from 'rxjs';
 
+import { ApiError } from '../../../core/models/problem-details.model';
+
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
+import { CohortRole, MembershipRole } from './course-cohort.models';
 import { CoursesService } from './courses.service';
 
 /**
@@ -24,6 +27,12 @@ export class CohortContextFacade {
   /** Error message if cohort retrieval fails. */
   readonly error = signal<string | null>(null);
 
+  /** Whether a code regeneration request is in flight. */
+  readonly isRegeneratingCode = signal<boolean>(false);
+
+  /** Error message if the last code regeneration request failed. */
+  readonly regenerateCodeError = signal<string>('');
+
   /** Whether a cohort is currently loaded in context. */
   readonly isLoaded = computed<boolean>(() => this.cohort() !== null);
 
@@ -38,7 +47,8 @@ export class CohortContextFacade {
     }
     const cohortItem = this.cohort();
     if (cohortItem?.professorRole) {
-      return cohortItem.professorRole === 'PROFESSOR' || cohortItem.professorRole === 'GESTOR';
+      const role = cohortItem.professorRole;
+      return role === CohortRole.Manager || role === CohortRole.Professor;
     }
     return true;
   });
@@ -49,19 +59,19 @@ export class CohortContextFacade {
   /** Descriptive role label for UI badges and screen readers. */
   readonly roleLabel = computed<string>(() => {
     const memRole = this.membership()?.role;
-    if (memRole === 'GESTOR') {
+    if (memRole === MembershipRole.Manager) {
       return 'Gestor';
     }
-    if (memRole === 'PROFESSOR_READ_ONLY' || (!this.canWrite() && memRole)) {
+    if (memRole === MembershipRole.ReadOnlyProfessor || (!this.canWrite() && memRole)) {
       return 'Profesor Solo Lectura';
     }
-    if (memRole === 'PROFESSOR') {
+    if (memRole === MembershipRole.Professor) {
       return 'Profesor';
     }
 
     const legacyRole = this.cohort()?.professorRole;
-    if (legacyRole === 'GESTOR') return 'Gestor';
-    if (legacyRole === 'PROFESSOR_READ_ONLY') return 'Profesor Solo Lectura';
+    if (legacyRole === CohortRole.Manager) return 'Gestor';
+    if (legacyRole === CohortRole.ReadOnlyProfessor) return 'Profesor Solo Lectura';
     return 'Profesor';
   });
 
@@ -85,7 +95,9 @@ export class CohortContextFacade {
         }),
         catchError((err: unknown) => {
           let message = 'No se pudo cargar la información de la cohorte.';
-          if (typeof err === 'object' && err !== null && 'message' in err) {
+          if (err instanceof ApiError) {
+            message = err.problem.detail ?? message;
+          } else if (typeof err === 'object' && err !== null && 'message' in err) {
             const candidate = err.message;
             if (typeof candidate === 'string') {
               message = candidate;
@@ -112,6 +124,23 @@ export class CohortContextFacade {
     this.error.set(null);
   }
 
+  /**
+   * Applies a saved configuration to the active cohort so the layout reflects it
+   * right away. Keeps the professor role, which the update response does not carry.
+   */
+  applyConfiguration(updated: CourseCohortDetail): void {
+    this.cohort.update(current =>
+      current?.id === updated.id
+        ? {
+            ...current,
+            startDate: updated.startDate,
+            endDate: updated.endDate,
+            settings: updated.settings,
+          }
+        : current,
+    );
+  }
+
   /** Reloads the current cohort. */
   reload(): void {
     const currentId = this.cohort()?.id;
@@ -126,5 +155,42 @@ export class CohortContextFacade {
     this.membership.set(null);
     this.error.set(null);
     this.isLoading.set(false);
+  }
+
+  /**
+   * Replaces the invitation code of the active cohort. The previous code
+   * stops working immediately; students already enrolled are unaffected.
+   */
+  regenerateInvitationCode(): void {
+    const cohortId = this.cohort()?.id;
+    if (!cohortId || this.isRegeneratingCode()) {
+      return;
+    }
+
+    this.isRegeneratingCode.set(true);
+    this.regenerateCodeError.set('');
+
+    this.coursesService
+      .regenerateInvitationCode(cohortId)
+      .pipe(
+        tap(updated => {
+          // CourseCohortResponse carries no professorRole/courseBaseName: merge the
+          // new fields over the already loaded detail instead of replacing it
+          // outright, so the header does not lose those fields.
+          this.cohort.update(current => (current ? { ...current, ...updated } : current));
+        }),
+        catchError((err: unknown) => {
+          let message = 'No se pudo regenerar el código de invitación.';
+          if (err instanceof ApiError) {
+            message = err.problem.detail ?? message;
+          }
+          this.regenerateCodeError.set(message);
+          return of(null);
+        }),
+        finalize(() => {
+          this.isRegeneratingCode.set(false);
+        }),
+      )
+      .subscribe();
   }
 }

@@ -1,24 +1,34 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
-import type { Activity, NodeType } from '../../data-access/roadmap/roadmap.models';
+
+import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
+
 import type { Biome } from '../../data-access/roadmap/biomes';
+import type { Activity, NodeType } from '../../data-access/roadmap/roadmap.models';
+import { XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
+import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
-import {
-  EntityEditorDialogComponent,
-  type EditorKind,
-  type EditorResult,
-} from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import {
   editedNodeFromEditor,
   newNodeFromEditor,
   toEditorBiome,
   toRoadmapBiome,
 } from '../../ui/entity-editor-dialog/editor-mappers';
-import { BIOME_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
+import {
+  EntityEditorDialogComponent,
+  type EditorKind,
+  type EditorResult,
+} from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
+import { BIOME_LABEL, DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
+import {
+  NodeCreationWizardComponent,
+  type NodeWizardResult,
+} from '../../ui/node-creation-wizard/node-creation-wizard.component';
 import { RoleSwitchComponent } from '../../ui/role-switch/role-switch.component';
-
-import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
+import {
+  RulesWizardComponent,
+  type RulesWizardResult,
+} from '../../ui/rules-wizard/rules-wizard.component';
 
 interface Editing {
   isNew: boolean;
@@ -57,6 +67,8 @@ const NODE_ICON: Record<NodeType, string> = {
   imports: [
     RouterLink,
     EntityEditorDialogComponent,
+    NodeCreationWizardComponent,
+    RulesWizardComponent,
     RoleSwitchComponent,
     GenericBadge,
     GenericCard,
@@ -151,9 +163,36 @@ const NODE_ICON: Record<NodeType, string> = {
                 <div class="node-row">
                   <span class="node-icon" aria-hidden="true">{{ nodeIcon[no.type] }}</span>
                   <span class="node-name">{{ no.name }}</span>
-                  <generic-badge tone="neutral" size="sm">
+                  <generic-badge tone="cyan" appearance="outline" size="sm">
                     {{ nodeTypeLabel[no.type] }}
                   </generic-badge>
+                  @if (no.available === false) {
+                    <generic-badge tone="red" appearance="outline" size="sm">
+                      No disponible
+                    </generic-badge>
+                  } @else {
+                    <generic-badge tone="green" appearance="outline" size="sm">
+                      Disponible
+                    </generic-badge>
+                  }
+                  @if (no.type === 'theory') {
+                    <generic-badge tone="neutral" appearance="outline" size="sm">
+                      {{ no.isMandatory ? 'Obligatoria' : 'Opcional' }}
+                    </generic-badge>
+                  }
+                  @if (no.difficulty) {
+                    <generic-badge tone="gold" appearance="outline" size="sm">
+                      {{ difficultyLabel[no.difficulty] }} · {{ xpByDifficulty[no.difficulty] }} XP
+                    </generic-badge>
+                  }
+                  @let pCount = prerequisiteCountFor(no.id);
+                  @if (pCount > 0) {
+                    <generic-badge tone="neutral" appearance="outline" size="sm">
+                      🔗 {{ pCount }} {{ pCount === 1 ? 'prerrequisito' : 'prerrequisitos' }} ({{
+                        no.prerequisiteMode ?? 'AND'
+                      }})
+                    </generic-badge>
+                  }
                   @if (no.resourceUrl) {
                     <a [href]="no.resourceUrl" target="_blank" rel="noopener" class="node-link">
                       ↗ enlace
@@ -179,6 +218,9 @@ const NODE_ICON: Record<NodeType, string> = {
                   <generic-button variant="ghost" size="sm" (click)="editNode(un.id, no)">
                     Editar
                   </generic-button>
+                  <generic-button variant="cyan" size="sm" (click)="openRules(no.id)">
+                    🔗 Reglas
+                  </generic-button>
                   <generic-button
                     variant="magenta"
                     size="sm"
@@ -193,13 +235,27 @@ const NODE_ICON: Record<NodeType, string> = {
               <generic-button variant="ghost" size="sm" (click)="newNode(un.id)">
                 + Nodo
               </generic-button>
+              <generic-button variant="cyan" size="sm" (click)="openWizard(un.id)">
+                🧩 Asistente
+              </generic-button>
             </div>
           </generic-card>
         } @empty {
-          <generic-empty-state
-            title="Vacío"
-            description="Añade tu primera unidad para empezar a construir el curso 👾"
-          />
+          @if (store.roadmapMissing()) {
+            <generic-empty-state
+              title="Este curso todavía no tiene roadmap"
+              description="Crealo desde la plantilla estándar (lectura, práctica y desafío integrador por unidad) o añadí tu primera unidad a mano."
+            >
+              <generic-button action variant="gold" (click)="store.initFromTemplate()">
+                Crear desde plantilla
+              </generic-button>
+            </generic-empty-state>
+          } @else {
+            <generic-empty-state
+              title="Vacío"
+              description="Añade tu primera unidad para empezar a construir el curso 👾"
+            />
+          }
         }
       </div>
 
@@ -216,6 +272,25 @@ const NODE_ICON: Record<NodeType, string> = {
           [initialIsMandatory]="e.isMandatory ?? true"
           (cancelled)="editing.set(null)"
           (saveResult)="onSave($event)"
+        />
+      }
+
+      @if (wizardSectionId(); as sectionId) {
+        <app-node-creation-wizard
+          [sections]="store.sections()"
+          [initialSectionId]="sectionId"
+          (cancelled)="closeWizard()"
+          (completed)="onWizardSave($event)"
+        />
+      }
+
+      @if (rulesNodeId(); as nodeId) {
+        <app-rules-wizard
+          [sections]="store.sections()"
+          [connections]="store.connections()"
+          [initialNodeId]="nodeId"
+          (cancelled)="closeRules()"
+          (completed)="onRulesSave($event)"
         />
       }
     </div>
@@ -298,10 +373,11 @@ const NODE_ICON: Record<NodeType, string> = {
     }
     .node-row {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 0.5rem;
       width: 100%;
-      padding: 0.375rem;
+      padding: 0.375rem 0.5rem;
       border-radius: 0.25rem;
       background: var(--bg-surface-alt);
       font-size: 0.75rem;
@@ -339,9 +415,13 @@ const NODE_ICON: Record<NodeType, string> = {
 export class CourseBuilderPageComponent {
   protected readonly nodeIcon = NODE_ICON;
   protected readonly nodeTypeLabel = NODE_TYPE_LABEL;
+  protected readonly difficultyLabel = DIFFICULTY_LABEL;
+  protected readonly xpByDifficulty = XP_BY_DIFFICULTY;
   protected readonly sectionColor = SECTION_COLOR;
   readonly store = inject(RoadmapStore);
   readonly editing = signal<Editing | null>(null);
+  readonly wizardSectionId = signal<string | null>(null);
+  readonly rulesNodeId = signal<string | null>(null);
 
   readonly counts = computed(() => {
     const sections = this.store.sections();
@@ -359,6 +439,10 @@ export class CourseBuilderPageComponent {
 
   biomeInfo(biome?: Biome): { icon: string; label: string } {
     return BIOME_LABEL[biome ?? 'Forest'];
+  }
+
+  prerequisiteCountFor(nodeId: string): number {
+    return this.store.connections().filter(c => c.nodeDestinationId === nodeId).length;
   }
 
   addSection(name: string): void {
@@ -412,6 +496,38 @@ export class CourseBuilderPageComponent {
       challengeId: node.challengeId,
       isMandatory: node.isMandatory,
     });
+  }
+
+  /** Opens the node assistant with the unit preselected. */
+  openWizard(sectionId: string): void {
+    this.wizardSectionId.set(sectionId);
+  }
+
+  /** Closes the assistant without saving. */
+  closeWizard(): void {
+    this.wizardSectionId.set(null);
+  }
+
+  /** Saves the assistant node; only closes once the store confirms. */
+  onWizardSave(result: NodeWizardResult): void {
+    this.store.addActivity(result.sectionId, result.node, () => this.closeWizard());
+  }
+
+  /** Opens the rules assistant with the node preselected. */
+  openRules(nodeId: string): void {
+    this.rulesNodeId.set(nodeId);
+  }
+
+  /** Closes the rules assistant without saving. */
+  closeRules(): void {
+    this.rulesNodeId.set(null);
+  }
+
+  /** Saves the rules; on error the assistant stays open with the choice. */
+  onRulesSave(result: RulesWizardResult): void {
+    this.store.updateRules(result.nodeId, result.mode, result.prerequisiteNodeIds, () =>
+      this.closeRules(),
+    );
   }
 
   /** Saves the dialog; it only closes once the store confirms, so an error keeps what was typed. */

@@ -12,23 +12,23 @@ import { MarketplaceService } from '../../data-access/marketplace.service';
   template: `
     <section class="placeholder-page">
       <header>
-        <h2>My Inventory</h2>
-        <p>Marketplace placeholder data. Replace this example once the real API contract exists.</p>
+        <h2>Mi inventario</h2>
+        <p>Esta sección todavía está en construcción.</p>
       </header>
 
       @if (itemsResource.isLoading()) {
-        <generic-spinner label="Loading placeholder data..." />
+        <generic-spinner label="Cargando..." />
       } @else if (itemsResource.error()) {
         <generic-callout tone="red" title="Error">
-          <p>Unable to load the placeholder example for this feature.</p>
+          <p>No pudimos cargar esta sección.</p>
           <generic-button variant="ghost" size="sm" (click)="itemsResource.reload()">
-            Retry
+            Reintentar
           </generic-button>
         </generic-callout>
       } @else if ((itemsResource.value()?.length ?? 0) === 0) {
         <generic-empty-state
-          title="No placeholder items available"
-          description="This scaffold is only here to demonstrate HttpGenericService usage until the real endpoint exists."
+          title="Todavía no hay nada acá"
+          description="Esta sección va a estar disponible próximamente."
         />
       } @else {
         <!-- Placeholder rendering until the real models for this feature are defined. -->
@@ -80,5 +80,5 @@ import { MarketplaceService } from '../../data-access/marketplace.service';
 })
 export class InventoryPageComponent {
   private readonly service = inject(MarketplaceService);
-  readonly itemsResource = this.service.items;
+  readonly itemsResource = this.service.items();
 }

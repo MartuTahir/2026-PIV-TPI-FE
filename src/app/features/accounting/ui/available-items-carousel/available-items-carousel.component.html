@@ -1,0 +1,68 @@
+<generic-card padding="sm">
+  <section class="group" [attr.aria-label]="section().label">
+    <generic-badge [tone]="section().tone" [appearance]="section().appearance" size="sm">
+      {{ section().label }}
+    </generic-badge>
+
+    @if (items().length > 0) {
+      <div class="carousel">
+        <generic-button
+          class="arrow"
+          variant="ghost"
+          size="sm"
+          [disabled]="!canGoBack()"
+          (click)="previous()"
+        >
+          <span aria-hidden="true">&lsaquo;</span>
+          <span class="sr-only">Anteriores {{ section().label }}</span>
+        </generic-button>
+
+        <div
+          class="track"
+          cdkDropList
+          cdkDropListSortingDisabled
+          cdkDropListHasAnchor
+          [cdkDropListEnterPredicate]="rejectDrop"
+        >
+          @for (item of visibleItems(); track item.id) {
+            <div
+              class="draggable"
+              cdkDrag
+              [cdkDragData]="item"
+              (cdkDragStarted)="itemDragStarted.emit(item)"
+              (cdkDragEnded)="itemDragEnded.emit()"
+            >
+              <app-accounting-item-slot
+                [item]="item"
+                [quantity]="item.availableQuantity"
+                size="sm"
+              />
+              <app-accounting-item-slot
+                *cdkDragPreview
+                class="drag-preview"
+                [item]="item"
+                size="sm"
+              />
+              <app-accounting-item-slot *cdkDragPlaceholder class="drag-placeholder" size="sm" />
+            </div>
+          }
+        </div>
+
+        <generic-button
+          class="arrow"
+          variant="ghost"
+          size="sm"
+          [disabled]="!canGoForward()"
+          (click)="next()"
+        >
+          <span aria-hidden="true">&rsaquo;</span>
+          <span class="sr-only">Siguientes {{ section().label }}</span>
+        </generic-button>
+      </div>
+    } @else {
+      <p class="empty">Sin items disponibles</p>
+    }
+
+    <p class="description">{{ section().description }}</p>
+  </section>
+</generic-card>

@@ -163,6 +163,15 @@ describe('HttpRoadmapAdapter', () => {
     expect(httpService.lastOptions).toEqual({ headers: { 'Content-Type': 'application/json' } });
   });
 
+  it('builds the roadmap from the template through POST /init-mvp', () => {
+    let done = false;
+    adapter.initFromTemplate('c-1').subscribe(() => (done = true));
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/init-mvp');
+    expect(httpService.lastBody).toBe('{}');
+    expect(done).toBe(true);
+  });
+
   it('saves rules through PATCH /rules with mode and ids', () => {
     adapter.updateRules('c-1', 'n-2', 'OR', ['n-1']).subscribe(rules => {
       expect(rules).toEqual({ nodeId: 'n-2', mode: 'OR', prerequisiteNodeIds: ['n-1'] });
