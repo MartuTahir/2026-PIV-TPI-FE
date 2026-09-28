@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpContext, HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
@@ -15,6 +15,7 @@ import {
   CourseCatalogManageOffer,
   ItemType,
 } from './catalog-manage.models';
+import { marketProblemOf } from './market-api-error';
 
 /**
  * Raw shape returned by tpi-market (`/api/market`). The backend is camelCase
@@ -112,21 +113,19 @@ export interface ApiErrorDetails {
 }
 
 /**
- * Maps an `HttpErrorResponse` from tpi-market's problem+json body
+ * Maps a tpi-market error (usually the `ApiError` thrown by `authInterceptor`,
+ * see {@link marketProblemOf}) with a problem+json body
  * (`{ detail, errors: [{ field, message }] }`) into a shape the offer form
  * can apply directly to its fields. Exported for focused unit testing.
  */
-export function mapApiError(error: HttpErrorResponse): ApiErrorDetails {
-  const body = error.error as {
-    detail?: string;
-    errors?: { field: string; message: string }[];
-  } | null;
+export function mapApiError(error: unknown): ApiErrorDetails {
+  const problem = marketProblemOf(error);
   const fieldErrors: ApiFieldErrors = {};
-  for (const fieldError of body?.errors ?? []) {
+  for (const fieldError of problem?.errors ?? []) {
     const field = fieldError.field.replace(/^configuration\./, '');
     fieldErrors[field] = fieldError.message;
   }
-  return { detail: body?.detail, fieldErrors };
+  return { detail: problem?.detail, fieldErrors };
 }
 
 /** Options to pass through the case-converter interceptor unchanged: tpi-market is already camelCase. */

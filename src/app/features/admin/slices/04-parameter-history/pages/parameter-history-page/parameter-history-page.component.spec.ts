@@ -1,0 +1,110 @@
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+
+import { vi } from 'vitest';
+
+import { ParameterHistoryEntry } from '../../data-access/parameter-history.model';
+import { ParameterHistoryService } from '../../data-access/parameter-history.service';
+import { ParameterHistoryPageComponent } from './parameter-history-page.component';
+
+interface FakeResource<T> {
+  value: () => T | undefined;
+  isLoading: () => boolean;
+  error: () => unknown;
+  reload: () => boolean;
+  reloadCalls: number;
+}
+
+const entry: ParameterHistoryEntry = {
+  version: 2,
+  value: 12,
+  previousValue: 10,
+  reason: 'Ajuste por calibración',
+  changedBy: 'usr-admin-1',
+  changedAt: '2026-09-26T10:00:00Z',
+};
+
+describe('ParameterHistoryPageComponent', () => {
+  let fixture: ComponentFixture<ParameterHistoryPageComponent>;
+  let resource: FakeResource<ParameterHistoryEntry[]>;
+  let capturedKey: (() => string) | undefined;
+  let navigate: ReturnType<typeof vi.fn>;
+
+  async function createFixture(state: {
+    value?: ParameterHistoryEntry[];
+    isLoading?: boolean;
+    error?: unknown;
+  }): Promise<void> {
+    resource = {
+      value: (): ParameterHistoryEntry[] | undefined => state.value,
+      isLoading: (): boolean => state.isLoading ?? false,
+      error: (): unknown => state.error,
+      reload: (): boolean => {
+        resource.reloadCalls++;
+        return true;
+      },
+      reloadCalls: 0,
+    };
+    navigate = vi.fn();
+    await TestBed.configureTestingModule({
+      imports: [ParameterHistoryPageComponent],
+      providers: [
+        {
+          provide: ParameterHistoryService,
+          useValue: {
+            historyResource: (
+              key: () => string,
+            ): HttpResourceRef<ParameterHistoryEntry[] | undefined> => {
+              capturedKey = key;
+              return resource as unknown as HttpResourceRef<ParameterHistoryEntry[] | undefined>;
+            },
+          },
+        },
+        { provide: Router, useValue: { navigate } },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(ParameterHistoryPageComponent);
+    fixture.componentRef.setInput('key', 'PAR-13');
+    fixture.detectChanges();
+  }
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('should query the history of the key from the route and follow its changes', async () => {
+    await createFixture({ value: [entry] });
+    expect(capturedKey?.()).toBe('PAR-13');
+
+    fixture.componentRef.setInput('key', 'PAR-01');
+
+    expect(capturedKey?.()).toBe('PAR-01');
+  });
+
+  it('should render the history entries', async () => {
+    await createFixture({ value: [entry] });
+
+    expect(element().textContent).toContain('Ajuste por calibración');
+    expect(element().textContent).toContain('PAR-13');
+  });
+
+  it('should show the backend message and reload on retry', async () => {
+    await createFixture({
+      error: new HttpErrorResponse({ status: 404, error: { message: 'Parámetro inexistente' } }),
+    });
+
+    expect(element().textContent).toContain('Parámetro inexistente');
+    element().querySelector<HTMLElement>('generic-callout generic-button')?.click();
+
+    expect(resource.reloadCalls).toBe(1);
+  });
+
+  it('should navigate back to the catalog', async () => {
+    await createFixture({ value: [] });
+
+    fixture.componentInstance.goBack();
+
+    expect(navigate).toHaveBeenCalledWith(['/admin/parameters']);
+  });
+});

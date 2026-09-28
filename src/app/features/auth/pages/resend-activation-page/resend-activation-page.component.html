@@ -1,0 +1,37 @@
+<app-auth-shell title="Reenviar activación" subtitle="Te mandamos un nuevo enlace a tu email">
+  @if (sent()) {
+    <div class="notice">
+      <div class="notice-icon">📨</div>
+      <p>Si el email está registrado, vas a recibir un nuevo enlace de activación en breve.</p>
+    </div>
+    <generic-button variant="ghost" class="submit" routerLink="/login">
+      Volver a iniciar sesión
+    </generic-button>
+  } @else {
+    <form [formGroup]="form" (ngSubmit)="submit()" class="form" novalidate>
+      <generic-input
+        label="Email"
+        type="email"
+        [value]="form.controls.email.value"
+        (valueChange)="form.controls.email.setValue($event)"
+        (focusout)="form.controls.email.markAsTouched()"
+        [error]="
+          form.controls.email.invalid && form.controls.email.touched
+            ? 'Ingresá un email válido.'
+            : ''
+        "
+      />
+
+      @if (errorMessage()) {
+        <div class="alert alert-danger">{{ errorMessage() }}</div>
+      }
+
+      <generic-button type="submit" variant="cyan" size="lg" [disabled]="loading()" class="submit">
+        {{ loading() ? 'Enviando...' : 'Reenviar enlace' }}
+      </generic-button>
+    </form>
+    <p class="footer-line">
+      <a routerLink="/login">Volver a iniciar sesión</a>
+    </p>
+  }
+</app-auth-shell>

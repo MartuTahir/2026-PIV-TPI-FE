@@ -1,0 +1,93 @@
+<section class="llm-models-page">
+  <header class="page-header">
+    <h2>LLM Models</h2>
+    <p class="page-subtitle">Register models and manage their lifecycle.</p>
+  </header>
+
+  @if (errorMessage(); as message) {
+    <generic-callout [tone]="'red'" [title]="message">Fix the issue and try again.</generic-callout>
+  }
+
+  <form class="create-form" [formGroup]="form" (ngSubmit)="submit()">
+    <label>
+      Credential id
+      <input formControlName="credentialId" type="text" placeholder="credential-001" />
+    </label>
+    <label>
+      Model name
+      <input formControlName="modelName" type="text" placeholder="claude-sonnet" />
+    </label>
+    <label>
+      Model version
+      <input formControlName="modelVersion" type="text" placeholder="2026-06" />
+    </label>
+    <label>
+      Function
+      <select formControlName="function">
+        @for (fn of functions; track fn) {
+          <option [value]="fn">{{ fn }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      Temperature
+      <input formControlName="temperature" type="number" step="0.1" min="0" max="2" />
+    </label>
+    <label>
+      Max tokens
+      <input formControlName="maxTokens" type="number" min="1" />
+    </label>
+    <generic-button type="submit" [disabled]="form.invalid">Register model</generic-button>
+  </form>
+
+  <div class="filter">
+    <label>
+      Filter by function
+      <select [value]="filterFunction()" (change)="onFilterChange($event)">
+        <option value="">All</option>
+        @for (fn of functions; track fn) {
+          <option [value]="fn">{{ fn }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  @if (filteredModels().length === 0) {
+    <generic-empty-state title="No models" description="No LLM models match the current filter." />
+  } @else {
+    <div class="models-list">
+      @for (model of filteredModels(); track model.id) {
+        <div class="model-card">
+          <div class="model-head">
+            <app-llm-model-status-badge [status]="model.status" />
+            <span class="model-name">
+              {{ model.providerName }} · {{ model.modelName }} {{ model.modelVersion }}
+            </span>
+          </div>
+          <p class="model-meta">
+            {{ model.function }} · temperature {{ model.temperature }} · max
+            {{ model.maxTokens }} tokens
+          </p>
+          <div class="model-actions">
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="!canActivate(model)"
+              (click)="activate(model)"
+            >
+              Activate
+            </generic-button>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="model.status === 'ACTIVE'"
+              (click)="retire(model)"
+            >
+              Retire
+            </generic-button>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</section>

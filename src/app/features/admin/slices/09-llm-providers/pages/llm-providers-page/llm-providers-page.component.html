@@ -1,0 +1,150 @@
+<section class="providers-page">
+  <header class="page-header">
+    <div class="header-titles">
+      <h2>Proveedores LLM y Credenciales</h2>
+      <p class="subtitle">
+        Administración centralizada de proveedores LLM, alta de credenciales con claves protegidas y
+        descubrimiento de modelos.
+      </p>
+    </div>
+  </header>
+
+  @if (errorMessage()) {
+    <generic-callout tone="red" title="Atención">
+      <p>{{ errorMessage() }}</p>
+    </generic-callout>
+  }
+
+  @if (successMessage()) {
+    <generic-callout tone="green" title="Operación Exitosa">
+      <p>{{ successMessage() }}</p>
+    </generic-callout>
+  }
+
+  <!-- Section 1: Formulario de Alta de Credencial -->
+  <div class="card form-card">
+    <h3 class="card-title">Registrar Nueva Credencial de Proveedor</h3>
+    <p class="card-description">
+      Ingrese los datos del proveedor y la clave secreta. La clave viaja protegida hacia el servicio
+      de LLM y solo se almacena enmascarada.
+    </p>
+
+    <form [formGroup]="form" class="credential-form" (ngSubmit)="submit()">
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="providerSelect" class="form-label">Proveedor</label>
+          <select id="providerSelect" formControlName="providerKey" class="form-control">
+            @for (p of providers(); track p.key) {
+              <option [value]="p.key">{{ p.name }} ({{ p.key }})</option>
+            }
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="displayNameInput" class="form-label">Nombre Identificatorio</label>
+          <input
+            id="displayNameInput"
+            type="text"
+            formControlName="displayName"
+            placeholder="Ej: OpenAI Institucional Prod"
+            class="form-control"
+          />
+        </div>
+
+        <div class="form-group full-width">
+          <label for="apiKeyInput" class="form-label">
+            API Key / Secret Token
+            <span class="security-tag">🔒 Campo Protegido (Password)</span>
+          </label>
+          <input
+            id="apiKeyInput"
+            type="password"
+            formControlName="apiKey"
+            placeholder="sk-..."
+            autocomplete="new-password"
+            class="form-control"
+          />
+          <small class="helper-text">
+            Por estrictas políticas de seguridad, este secreto nunca se volverá a mostrar en texto
+            plano en la plataforma.
+          </small>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <generic-button variant="cyan" size="md" (click)="submit()">
+          Guardar Credencial
+        </generic-button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Section 2: Credenciales Configuradas -->
+  <div class="card table-card">
+    <h3 class="card-title">Credenciales Configuradas</h3>
+    <p class="card-description">
+      Listado de credenciales registradas. Las claves se encuentran enmascaradas.
+    </p>
+
+    @if (credentials().length === 0) {
+      <generic-empty-state
+        title="No hay credenciales configuradas"
+        description="Utilice el formulario superior para registrar la primera credencial de acceso a un proveedor LLM."
+      />
+    } @else {
+      <app-llm-provider-credentials-table
+        [credentials]="credentials()"
+        [selectedCredentialId]="selectedCredentialId()"
+        (discoverModels)="onDiscoverModels($event)"
+        (disableCredential)="onDisableCredential($event)"
+      />
+    }
+  </div>
+
+  <!-- Section 3: Modelos Descubiertos y Pruebas de Conectividad -->
+  @if (selectedCredentialId() && discoveredModels().length > 0) {
+    <div class="card models-card">
+      <div class="models-header">
+        <div>
+          <h3 class="card-title">Modelos Disponibles en el Proveedor</h3>
+          <p class="card-description">
+            Modelos descubiertos a través de la credencial activa seleccionada. Puede ejecutar una
+            prueba de latencia y conectividad.
+          </p>
+        </div>
+        <generic-badge tone="cyan">Credencial: {{ selectedCredentialId() }}</generic-badge>
+      </div>
+
+      <div class="models-grid">
+        @for (model of discoveredModels(); track model.modelId) {
+          <div class="model-item-card">
+            <div class="model-info">
+              <span class="model-name">{{ model.displayName }}</span>
+              <code class="model-id">{{ model.modelId }}</code>
+              @if (model.contextWindow) {
+                <span class="model-spec">
+                  Ventana de contexto: {{ model.contextWindow }} tokens
+                </span>
+              }
+            </div>
+
+            <div class="model-actions">
+              <generic-button variant="ghost" size="sm" (click)="onTestModel(model)">
+                Probar Conectividad
+              </generic-button>
+            </div>
+          </div>
+        }
+      </div>
+
+      @if (testResult()) {
+        <div class="test-result-box">
+          <span class="test-label">Resultado de última prueba:</span>
+          <generic-badge tone="green">ESTADO: {{ testResult()?.status }}</generic-badge>
+          <span class="test-latency">Latencia: {{ testResult()?.latencyMs }} ms</span>
+          <span class="test-model-id">Modelo: {{ testResult()?.modelId }}</span>
+        </div>
+      }
+    </div>
+  }
+</section>

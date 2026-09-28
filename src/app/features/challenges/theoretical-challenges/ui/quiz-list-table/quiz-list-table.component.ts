@@ -1,0 +1,100 @@
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+
+import { GenericCard, GenericTable, GenericTableColumn, GenericTableRow } from '@2026-p4-fe/ui';
+
+import { ContentSummary } from '../../data-access/content-catalog.models';
+
+/** User-facing label of each correction mode (CI-73). */
+const CORRECTION_LABELS: Record<ContentSummary['correccion'], string> = {
+  INMEDIATA: 'Inmediata',
+  DIFERIDA: 'Diferida',
+};
+
+/** A row of the quiz table; keeps `contentId` for navigation, hidden from the columns. */
+interface QuizRow extends GenericTableRow {
+  contentId: string;
+  correction: string;
+  totalPoints: number;
+  itemCount: number;
+  createdAt: string;
+}
+
+/**
+ * Formats an ISO instant as a local `dd/mm/yyyy hh:mm` date.
+ * @param iso the instant sent by the backend, always UTC
+ * @returns the formatted date, or the raw value when it cannot be parsed
+ */
+export const formatQuizDate = (iso: string): string => {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return iso;
+  }
+  return date.toLocaleString('es-AR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
+/**
+ * Maps composed contents to table rows.
+ * @param items the contents to show
+ * @returns one row per content
+ */
+export const toQuizRows = (items: readonly ContentSummary[]): QuizRow[] =>
+  items.map(item => ({
+    contentId: item.contenidoId,
+    correction: CORRECTION_LABELS[item.correccion] ?? item.correccion,
+    totalPoints: item.puntajeTotal,
+    itemCount: item.itemCount,
+    createdAt: formatQuizDate(item.createdAt),
+  }));
+
+/**
+ * Table of "Mis cuestionarios". Presentational: it receives the contents
+ * already loaded and emits which one was opened.
+ */
+@Component({
+  selector: 'app-quiz-list-table',
+  imports: [GenericCard, GenericTable],
+  template: `
+    <generic-card padding="none">
+      <generic-table
+        [columns]="columns"
+        [rows]="rows()"
+        [searchable]="false"
+        emptyMessage="Todavia no armaste ningun cuestionario."
+        (rowClick)="onRowClick($event)"
+      />
+    </generic-card>
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class QuizListTableComponent {
+  /** Contents to show. */
+  readonly items = input.required<readonly ContentSummary[]>();
+
+  /** Emits the `contenidoId` of the row the professor opened. */
+  readonly openContent = output<string>();
+
+  /** Columns of the quiz table. */
+  readonly columns: GenericTableColumn[] = [
+    { key: 'correction', header: 'Correccion', sortable: true, width: '140px' },
+    { key: 'totalPoints', header: 'Puntaje', sortable: true, align: 'right', width: '100px' },
+    { key: 'itemCount', header: 'Preguntas', sortable: true, align: 'right', width: '110px' },
+    { key: 'createdAt', header: 'Creado', sortable: true, width: '180px' },
+  ];
+
+  /** Contents flattened into table rows. */
+  readonly rows = computed(() => toQuizRows(this.items()));
+
+  /**
+   * Forwards the clicked row's content id.
+   * @param row the row the professor clicked
+   */
+  onRowClick(row: GenericTableRow): void {
+    this.openContent.emit((row as QuizRow).contentId);
+  }
+}

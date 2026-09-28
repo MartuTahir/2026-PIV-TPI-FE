@@ -1,0 +1,182 @@
+.page {
+  max-width: 48rem;
+  margin: 0 auto;
+}
+
+.lead {
+  font-size: 0.875rem;
+  color: var(--tpi-text-secondary, #666);
+}
+
+.direct-card {
+  margin: 1.5rem 0 2rem;
+}
+
+.direct-card generic-title {
+  margin-top: 0;
+}
+
+.direct-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  align-items: flex-start;
+}
+
+@media (width >= 640px) {
+  .direct-form {
+    flex-direction: row;
+    align-items: flex-end;
+  }
+}
+
+.direct-email {
+  flex: 1;
+  width: 100%;
+}
+
+.direct-role {
+  width: 100%;
+}
+
+@media (width >= 640px) {
+  .direct-role {
+    width: 10rem;
+  }
+}
+
+.loading {
+  display: flex;
+  justify-content: center;
+  padding: 2rem 0;
+}
+
+.loading-lg {
+  padding: 4rem 0;
+}
+
+.empty-card {
+  text-align: center;
+}
+
+.table-card {
+  margin-bottom: 2rem;
+  overflow: hidden;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  font-size: 0.875rem;
+  border-collapse: collapse;
+}
+
+th {
+  text-align: left;
+  padding: 0.75rem 1.25rem;
+  font-weight: 600;
+  color: var(--tpi-text-secondary, #666);
+  background: var(--tpi-bg, #efe6d4);
+}
+
+.actions-col {
+  text-align: right;
+}
+
+td {
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--tpi-border, #ddd);
+}
+
+.break {
+  overflow-wrap: anywhere;
+}
+
+td.primary {
+  color: var(--tpi-text, #1a1a2e);
+}
+
+td.muted {
+  color: var(--tpi-text-secondary, #666);
+}
+
+td.actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.action-link {
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+}
+
+.action-link:hover {
+  text-decoration: underline;
+}
+
+.action-link-danger {
+  color: var(--tpi-danger, #b42318);
+}
+
+.request-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.request-list-tight {
+  gap: 0.75rem;
+}
+
+.request-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.request-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.request-email {
+  font-weight: 600;
+  color: var(--tpi-text, #1a1a2e);
+}
+
+.request-date {
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--tpi-text-secondary, #666);
+}
+
+.request-reason {
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  color: var(--tpi-text-secondary, #666);
+}
+
+generic-textarea {
+  display: block;
+  margin-top: 1rem;
+}
+
+.request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.resolved-title {
+  margin-top: 2rem;
+}

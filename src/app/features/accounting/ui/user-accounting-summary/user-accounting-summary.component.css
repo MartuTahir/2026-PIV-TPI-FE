@@ -1,0 +1,33 @@
+:host {
+  display: block;
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  font-family: var(--font-arcade);
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+/*
+ * generic-avatar has no shape input and is always round. Only its radius is
+ * overridden here to get the square pixel tile; colors, ring, initials and
+ * image handling still come from the library component.
+ */
+.square-avatar ::ng-deep .avatar,
+.square-avatar ::ng-deep .img {
+  border-radius: 2px;
+}
+
+.name {
+  font-family: var(--font-retro);
+  font-size: 1.1rem;
+  color: var(--text-primary);
+}

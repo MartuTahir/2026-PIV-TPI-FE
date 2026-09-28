@@ -1,0 +1,105 @@
+<generic-card padding="md">
+  <article class="course" [attr.aria-labelledby]="titleId()">
+    <header class="header">
+      <div class="identity">
+        <generic-title [level]="3" [id]="titleId()">
+          {{ course().courseName | uppercase }}
+        </generic-title>
+        <ul class="kinds" aria-label="Tipos de desafío">
+          @for (type of course().challengeTypes; track type) {
+            <li>
+              <generic-badge
+                [tone]="challengeMeta[type].tone"
+                [appearance]="challengeMeta[type].appearance"
+                size="sm"
+              >
+                {{ challengeMeta[type].label }}
+              </generic-badge>
+            </li>
+          }
+        </ul>
+      </div>
+
+      <dl class="stats">
+        <dt>Vidas</dt>
+        <dd>
+          <generic-progress
+            [hearts]="true"
+            [value]="course().lives"
+            [max]="course().maxLives"
+            size="sm"
+          />
+          <span class="stat-value">{{ course().lives }}/{{ course().maxLives }}</span>
+        </dd>
+        <dt>Monedas</dt>
+        <dd><generic-coin-counter [count]="course().coins" size="sm" /></dd>
+        <dt>Nivel</dt>
+        <dd>
+          <generic-badge tone="cyan" appearance="solid" size="sm">
+            NIV. {{ course().level }}
+          </generic-badge>
+        </dd>
+        <dt>XP total</dt>
+        <dd class="xp-total">
+          <generic-icon name="star" [size]="16" />
+          <span class="stat-value">{{ formattedTotalXp() }}</span>
+        </dd>
+      </dl>
+    </header>
+
+    <generic-xp-bar
+      [currentXp]="course().currentXp"
+      [levelXp]="course().levelXp"
+      [level]="null"
+      caption="XP"
+      tone="cyan"
+    />
+
+    <div class="accounting" cdkDropListGroup>
+      <div class="left">
+        <section class="sector backpack" aria-label="Mochila">
+          <h4 class="sector-title">Mochila</h4>
+          <app-accounting-backpack
+            [backpack]="course().backpack"
+            [label]="'Mochila de ' + course().courseName"
+          />
+        </section>
+
+        <section class="sector equipped" aria-label="Items equipados">
+          <h4 class="sector-title">Items equipados</h4>
+          @for (group of course().equippedItems; track group.challengeType) {
+            <app-equipped-items-group
+              [group]="group"
+              [draggedItem]="draggedItem()"
+              (itemDropped)="onItemDropped(group.challengeType, $event)"
+              (unequip)="onUnequip(group.challengeType, $event)"
+            />
+          } @empty {
+            <p class="empty">No hay tipos de desafío con items equipables.</p>
+          }
+          @if (availableItems().length > 0 && course().equippedItems.length > 0) {
+            <p class="hint">Arrastrá items para equipar</p>
+          }
+        </section>
+      </div>
+
+      <section class="sector unlocked" aria-label="Items Disponibles">
+        <h4 class="sector-title">Disponibles</h4>
+        @if (course().unlockedItems.length > 0) {
+          <div class="available-groups">
+            @for (section of availableSections; track section.type) {
+              <app-available-items-carousel
+                [section]="section"
+                [items]="availableByType()[section.type]"
+                (itemDragStarted)="draggedItem.set($event)"
+                (itemDragEnded)="draggedItem.set(null)"
+              />
+            }
+          </div>
+        } @else {
+          <p class="empty">Todavía no desbloqueaste items en este curso.</p>
+        }
+      </section>
+    </div>
+  </article>
+</generic-card>

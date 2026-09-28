@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, input, output, signal } f
 
 import { GenericBadge, GenericButton, GenericIcon } from '@2026-p4-fe/ui';
 
-import { CohortStatus, CourseCohortItem } from '../../data-access/course-cohort.models';
+import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
+import { CohortRole, CohortStatus, CourseCohortItem } from '../../data-access/course-cohort.models';
 
 interface StatusConfig {
   label: string;
@@ -46,17 +47,26 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       [class.status-active]="cohort().status === 'ACTIVE'"
       [class.status-draft]="cohort().status === 'DRAFT'"
       [class.status-archived]="cohort().status === 'ARCHIVED'"
+      [class.has-color]="!!color()"
+      [style.--cohort-color]="color() || null"
       tabindex="0"
       role="article"
       [attr.aria-labelledby]="'cohort-title-' + cohort().id"
+      (keydown.enter)="onCardEnter($event)"
     >
       <div class="card-accent-bar" aria-hidden="true"></div>
 
       <header class="card-header">
         <div class="header-main">
           <h2 class="course-name" [id]="'cohort-title-' + cohort().id">
-            {{ cohort().courseBaseName }}
+            @if (color()) {
+              <span class="color-mark" [style.background]="color()" aria-hidden="true"></span>
+            }
+            {{ displayName() }}
           </h2>
+          @if (displayName() !== cohort().courseBaseName) {
+            <p class="course-base-name">{{ cohort().courseBaseName }}</p>
+          }
         </div>
 
         <div class="status-badge-container">
@@ -76,26 +86,25 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 
       <div class="card-body">
         <div class="meta-chips-grid">
-          <div class="info-chip dates-chip" aria-label="Período de cursada">
-            <generic-icon name="clock" [size]="16" label="Fechas de cursada" />
+          <div class="info-chip dates-chip" aria-label="Período de inscripción">
+            <generic-icon name="clock" [size]="16" label="Período de inscripción" />
             <div class="chip-content">
-              <span class="chip-label">Período</span>
+              <span class="chip-label">Período de inscripción</span>
               <span class="chip-value dates-text">
                 {{ formattedStartDate() }} — {{ formattedEndDate() }}
               </span>
+              @if (durationLabel()) {
+                <span class="duration-hint">Duración: {{ durationLabel() }}</span>
+              }
             </div>
           </div>
 
-          <div class="info-chip role-chip" aria-label="Rol docente">
-            <generic-icon name="user" [size]="16" label="Rol docente" />
+          <div class="info-chip prof-chip" aria-label="Cuerpo docente">
+            <generic-icon name="user" [size]="16" label="Docentes" />
             <div class="chip-content">
-              <span class="chip-label">Permiso</span>
-              <span
-                class="role-badge"
-                [class.role-write]="isWriteRole()"
-                [class.role-readonly]="!isWriteRole()"
-              >
-                {{ roleLabel() }}
+              <span class="chip-label">Cuerpo Docente</span>
+              <span class="prof-text">
+                {{ professorsDisplay() }}
               </span>
             </div>
           </div>
@@ -130,17 +139,28 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
           <generic-button
             variant="cyan"
             size="sm"
-            [attr.aria-label]="'Ver curso ' + cohort().courseBaseName"
+            [attr.aria-label]="'Ver curso ' + displayName()"
             (click)="onViewCohort()"
           >
             Ver curso
           </generic-button>
 
           @if (canMutate()) {
+            @if (cohort().status === 'DRAFT') {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                class="btn-delete"
+                [attr.aria-label]="'Dar de baja borrador de ' + displayName()"
+                (click)="onDeleteCohort()"
+              >
+                Dar de baja
+              </generic-button>
+            }
             <generic-button
               variant="ghost"
               size="sm"
-              [attr.aria-label]="'Gestionar cohorte ' + cohort().courseBaseName"
+              [attr.aria-label]="'Gestionar cohorte ' + displayName()"
               (click)="onManageCohort()"
             >
               Gestionar
@@ -182,21 +202,48 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       border-color: var(--border-highlight);
     }
 
-    .cohort-card:focus-visible {
-      outline: 2px solid var(--accent-primary);
-    }
-
     .card-accent-bar {
       position: absolute;
       inset: 0 0 auto 0;
       height: 4px;
       background: var(--border-subtle);
     }
+
     .status-active .card-accent-bar {
       background: var(--accent-success-fill);
     }
+
     .status-draft .card-accent-bar {
       background: var(--accent-gold-fill);
+    }
+
+    /* Configured cohort color: tints the whole card, not only the name mark. */
+    .cohort-card.has-color {
+      background: linear-gradient(
+        160deg,
+        color-mix(in srgb, var(--cohort-color) 22%, var(--bg-surface)) 0%,
+        color-mix(in srgb, var(--cohort-color) 8%, var(--bg-surface)) 100%
+      );
+      border-color: color-mix(in srgb, var(--cohort-color) 55%, var(--border-subtle));
+    }
+
+    .cohort-card.has-color:hover {
+      border-color: var(--cohort-color);
+    }
+
+    .cohort-card.has-color .card-accent-bar {
+      background: var(--cohort-color);
+    }
+
+    .cohort-card.has-color .card-header,
+    .cohort-card.has-color .card-footer {
+      border-color: color-mix(in srgb, var(--cohort-color) 35%, var(--border-subtle));
+    }
+
+    .cohort-card.has-color .info-chip,
+    .cohort-card.has-color .invitation-container {
+      background: color-mix(in srgb, var(--cohort-color) 12%, var(--bg-surface-alt));
+      border-color: color-mix(in srgb, var(--cohort-color) 35%, var(--border-subtle));
     }
 
     .card-header,
@@ -211,7 +258,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 
     .card-header {
       align-items: flex-start;
-      padding: 0.25rem 0 0.75rem;
+      padding-bottom: 0.75rem;
       border-bottom: 1px solid var(--border-subtle);
     }
 
@@ -230,6 +277,20 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       margin: 0;
       font-size: 1.125rem;
       font-weight: 700;
+    }
+
+    .color-mark {
+      display: inline-block;
+      width: 0.75rem;
+      height: 0.75rem;
+      margin-right: 0.4rem;
+      border-radius: 50%;
+    }
+
+    .course-base-name {
+      margin: 0.15rem 0 0;
+      font-size: 0.8rem;
+      color: var(--text-muted);
     }
 
     .meta-chips-grid {
@@ -267,13 +328,16 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       font-weight: 600;
     }
 
-    .role-badge {
+    .duration-hint {
       font-size: 0.75rem;
+      color: var(--accent-secondary);
       font-weight: 600;
-      color: var(--text-muted);
     }
-    .role-write {
-      color: var(--accent-success);
+
+    .prof-text {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-primary);
     }
 
     .invitation-container {
@@ -306,8 +370,12 @@ export class CohortCardComponent {
 
   readonly viewCohort = output<CourseCohortItem>();
   readonly manageCohort = output<CourseCohortItem>();
+  readonly deleteCohort = output<CourseCohortItem>();
 
   readonly copySuccess = signal(false);
+
+  readonly displayName = computed(() => cohortDisplayName(this.cohort()));
+  readonly color = computed(() => readCohortSettings(this.cohort().settings).color);
 
   readonly statusInfo = computed<StatusConfig>(() => {
     return STATUS_CONFIGS[this.cohort().status] ?? STATUS_CONFIGS.DRAFT;
@@ -315,21 +383,33 @@ export class CohortCardComponent {
 
   readonly isWriteRole = computed<boolean>(() => {
     const role = this.cohort().professorRole;
-    return role === 'GESTOR' || role === 'PROFESOR';
+    return role === CohortRole.Professor || role === CohortRole.Manager;
   });
 
   readonly canMutate = this.isWriteRole;
 
-  readonly roleLabel = computed<string>(() => {
-    switch (this.cohort().professorRole) {
-      case 'GESTOR':
-        return 'Gestor';
-      case 'PROFESOR':
-        return 'Profesor con Escritura';
-      case 'PROFESOR_LECTURA':
-      default:
-        return 'Profesor Solo Lectura';
+  readonly durationLabel = computed<string>(() => {
+    const start = this.cohort().startDate;
+    const end = this.cohort().endDate;
+    if (!start || !end) return '';
+    const s = new Date(start);
+    const e = new Date(end);
+    const diffDays = Math.round((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24));
+    if (diffDays <= 0) return '';
+    const weeks = Math.round(diffDays / 7);
+    if (weeks >= 4) {
+      const months = Math.round(diffDays / 30);
+      return `${months} ${months === 1 ? 'mes' : 'meses'} (${weeks} semanas)`;
     }
+    return `${weeks} ${weeks === 1 ? 'semana' : 'semanas'} (${diffDays} días)`;
+  });
+
+  readonly professorsDisplay = computed<string>(() => {
+    const role = this.cohort().professorRole;
+    if (role === CohortRole.Manager) return 'Gestor Académico / Titular';
+    if (role === CohortRole.Professor) return 'Profesor Titular';
+    if (role === CohortRole.ReadOnlyProfessor) return 'Profesor (Solo Lectura)';
+    return 'Profesor Asignado';
   });
 
   readonly formattedStartDate = computed<string>(() => {
@@ -340,6 +420,12 @@ export class CohortCardComponent {
     return this.formatDate(this.cohort().endDate);
   });
 
+  onCardEnter(event: Event): void {
+    if (event.target === event.currentTarget) {
+      this.onViewCohort();
+    }
+  }
+
   onViewCohort(): void {
     this.viewCohort.emit(this.cohort());
   }
@@ -347,6 +433,12 @@ export class CohortCardComponent {
   onManageCohort(): void {
     if (this.canMutate()) {
       this.manageCohort.emit(this.cohort());
+    }
+  }
+
+  onDeleteCohort(): void {
+    if (this.canMutate()) {
+      this.deleteCohort.emit(this.cohort());
     }
   }
 

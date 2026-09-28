@@ -1,12 +1,12 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { PaginatedResponse } from '../../../core/models';
 import {
   CohortProfessorRole,
+  CohortRole,
   CohortStatus,
   CourseCohortItem,
-  toCourseCohortPaginatedResponse,
+  CourseCohortPageResponse,
 } from './course-cohort.models';
 import { CoursesService } from './courses.service';
 
@@ -37,26 +37,20 @@ export class CohortFacade {
     () => this.pageSize(),
   );
 
-  /**
-   * Standard PaginatedResponse adapted from the backend Spring Page response.
-   */
-  readonly paginatedCohorts = computed<PaginatedResponse<CourseCohortItem>>(() => {
-    return toCourseCohortPaginatedResponse(this.cohortsResource.value());
-  });
-
   /** List of cohort items for the current page and filter. */
   readonly cohorts = computed<CourseCohortItem[]>(() => {
-    return this.paginatedCohorts().data;
+    const data: CourseCohortPageResponse | undefined = this.cohortsResource.value();
+    return data?.content ?? [];
   });
 
   /** Total number of elements across all pages for the current filter. */
   readonly totalElements = computed<number>(() => {
-    return this.paginatedCohorts().pagination.totalItems;
+    return this.cohortsResource.value()?.totalElements ?? 0;
   });
 
   /** Total number of pages available. */
   readonly totalPages = computed<number>(() => {
-    return this.paginatedCohorts().pagination.totalPages;
+    return this.cohortsResource.value()?.totalPages ?? 0;
   });
 
   /** Whether the cohort query is currently loading. */
@@ -89,9 +83,9 @@ export class CohortFacade {
   });
 
   /**
-   * Whether the authenticated professor has 'GESTOR' privileges.
-   * Evaluated strictly via authenticated user identity/role claims,
-   * avoiding fragile dependencies on current-page paginated cohort lists.
+   * Whether the authenticated professor has manager privileges.
+   * Evaluated via the authenticated user role claim ('gestor') or a cohort-level
+   * manager assignment on any of the currently loaded cohorts.
    */
   readonly isGestor = computed<boolean>(() => {
     const user = this.authService.currentUser();
@@ -99,7 +93,22 @@ export class CohortFacade {
       return false;
     }
     const role = (user.role as string | undefined)?.toLowerCase();
-    return role === 'gestor';
+    if (role === 'gestor') {
+      return true;
+    }
+    return this.cohorts().some(cohort => cohort.professorRole === CohortRole.Manager);
+  });
+
+  /**
+   * Whether the authenticated professor is allowed to manage the CSV roster
+   * import. Business rule: the operation is restricted to a professor with
+   * mutation access on at least one associated cohort, or to a manager.
+   */
+  readonly canManageRoster = computed<boolean>(() => {
+    if (this.isGestor()) {
+      return true;
+    }
+    return this.cohorts().some(cohort => this.canMutate(cohort));
   });
 
   /**
@@ -146,12 +155,13 @@ export class CohortFacade {
 
   /**
    * Evaluates if a role or cohort item permits mutation actions (managing, editing).
-   * 'PROFESOR' and 'GESTOR' are granted mutation permissions; 'PROFESOR_LECTURA' is strictly query-only.
+   * Professors and managers are granted mutation permissions; the read-only
+   * professor role is strictly query-only.
    */
   canMutate(roleOrCohort: CohortProfessorRole | CourseCohortItem): boolean {
     const role: CohortProfessorRole =
       typeof roleOrCohort === 'string' ? roleOrCohort : roleOrCohort.professorRole;
-    return role === 'GESTOR' || role === 'PROFESOR';
+    return role === CohortRole.Manager || role === CohortRole.Professor;
   }
 
   /**

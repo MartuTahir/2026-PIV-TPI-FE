@@ -1,6 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { HttpErrorResponse } from '@angular/common/http';
 
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -10,6 +9,7 @@ import {
   CatalogManageService,
   mapApiError,
 } from '../../data-access/catalog-manage.service';
+import { marketErrorMessage } from '../../data-access/market-api-error';
 import {
   CatalogOfferPublishRequest,
   CatalogOfferUpdateRequest,
@@ -28,37 +28,48 @@ import {
     <section class="publish-offer-page">
       <header class="page-header">
         <div>
-          <h2>Publish offer</h2>
-          <p>Publish a new offer to the course catalog. The request is sent to the backend.</p>
+          <h2>Publicar oferta</h2>
+          <p>Sumá una oferta nueva al catálogo del curso.</p>
         </div>
         <generic-button variant="ghost" size="sm" (click)="goBack()">
-          ← Back to Catalog
+          ← Volver al catálogo
         </generic-button>
       </header>
 
       @if (isSubmitting()) {
-        <generic-spinner label="Publishing offer..." />
+        <generic-spinner label="Publicando oferta..." />
       }
 
       @if (createdOffer(); as offer) {
-        <generic-callout tone="green" title="Offer published to the backend">
-          <p>Offer "{{ offer.customName }}" (#{{ offer.id }}) was created successfully.</p>
+        <generic-callout tone="green" title="Oferta publicada">
+          <p>La oferta "{{ offer.customName }}" (#{{ offer.id }}) se publicó correctamente.</p>
         </generic-callout>
       }
 
       @if (errorDetail(); as message) {
-        <generic-callout tone="red" title="Publish failed">
+        <generic-callout tone="red" title="No pudimos publicar la oferta">
           <p>{{ message }}</p>
-          <generic-button variant="ghost" size="sm" (click)="retry()">Retry</generic-button>
+          <generic-button variant="ghost" size="sm" (click)="retry()">Reintentar</generic-button>
         </generic-callout>
       }
 
-      <app-offer-form
-        mode="create"
-        [templates]="templates.value() ?? []"
-        [serverErrors]="fieldErrors()"
-        (formSubmit)="onSubmit($event)"
-      />
+      @if (templates.isLoading()) {
+        <generic-spinner label="Cargando plantillas..." />
+      } @else if (templatesError(); as message) {
+        <generic-callout tone="red" title="No pudimos cargar las plantillas">
+          <p>{{ message }}</p>
+          <generic-button variant="ghost" size="sm" (click)="templates.reload()">
+            Reintentar
+          </generic-button>
+        </generic-callout>
+      } @else {
+        <app-offer-form
+          mode="create"
+          [templates]="templates.value() ?? []"
+          [serverErrors]="fieldErrors()"
+          (formSubmit)="onSubmit($event)"
+        />
+      }
     </section>
   `,
   styles: [
@@ -92,6 +103,16 @@ export class PublishOfferPageComponent {
   readonly courseId = input.required<string>();
 
   readonly templates = this.manageService.templatesResource();
+
+  /**
+   * Why the base templates could not be loaded. The form is only rendered
+   * without it: a resource in error state throws on `value()`.
+   */
+  readonly templatesError = computed(() => {
+    const error = this.templates.error();
+    if (!error) return undefined;
+    return marketErrorMessage(error, 'No pudimos cargar las plantillas base.');
+  });
 
   readonly isSubmitting = signal(false);
   readonly createdOffer = signal<CourseCatalogManageOffer | undefined>(undefined);
@@ -131,16 +152,11 @@ export class PublishOfferPageComponent {
         this.createdOffer.set(offer);
         this.isSubmitting.set(false);
       },
-      error: (error: HttpErrorResponse) => {
-        const parsed = mapApiError(error);
-        this.errorDetail.set(parsed.detail ?? this.toFallbackMessage(error));
-        this.fieldErrors.set(parsed.fieldErrors);
+      error: (error: unknown) => {
+        this.errorDetail.set(marketErrorMessage(error, 'No pudimos publicar la oferta.'));
+        this.fieldErrors.set(mapApiError(error).fieldErrors);
         this.isSubmitting.set(false);
       },
     });
-  }
-
-  private toFallbackMessage(error: HttpErrorResponse): string {
-    return `Request failed with status ${error.status}. ${error.statusText}`.trim();
   }
 }

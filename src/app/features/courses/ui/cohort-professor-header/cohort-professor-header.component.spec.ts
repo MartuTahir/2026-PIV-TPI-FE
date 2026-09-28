@@ -15,7 +15,7 @@ describe('CohortProfessorHeaderComponent', () => {
     startDate: '2026-03-15',
     endDate: '2026-07-20',
     invitationCode: 'ALGO-2026',
-    professorRole: 'PROFESOR',
+    professorRole: 'PROFESSOR',
   };
 
   beforeEach(async () => {
@@ -65,5 +65,29 @@ describe('CohortProfessorHeaderComponent', () => {
     backBtn.click();
 
     expect(backEmitted).toBe(true);
+  });
+
+  it('shows the configured display name, the course base name and the color mark', () => {
+    fixture.componentRef.setInput('cohort', {
+      ...mockCohort,
+      settings: { displayName: 'Comisión 1 - Mañana', color: '#3A86FF' },
+    });
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.course-title')?.textContent).toContain('Comisión 1 - Mañana');
+    expect(compiled.querySelector('.course-base-name')?.textContent).toContain(
+      mockCohort.courseBaseName,
+    );
+    expect(compiled.querySelector<HTMLElement>('.color-mark')?.style.background).toBeTruthy();
+  });
+
+  it('keeps the course base name as title when no display name is configured', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.course-title')?.textContent).toContain(
+      mockCohort.courseBaseName,
+    );
+    expect(compiled.querySelector('.course-base-name')).toBeNull();
+    expect(compiled.querySelector('.color-mark')).toBeNull();
   });
 });

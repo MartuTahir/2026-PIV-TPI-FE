@@ -1,6 +1,7 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
@@ -15,6 +16,8 @@ import {
   CohortStatus,
   CourseCohortItem,
   CourseCohortPageResponse,
+  CourseCohortResponse,
+  CreateCourseCohortRequest,
 } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CourseListPageComponent } from './course-list-page.component';
@@ -43,6 +46,24 @@ class CoursesServiceStub {
     createdAt: '2026-09-21T00:00:00Z',
   });
 
+  courseBasesResponse: Observable<CourseBaseResponse[]> = of([
+    {
+      id: 'course-1',
+      institutionId: 'institution-1',
+      name: 'Programación IV',
+      createdAt: '2026-09-21T00:00:00Z',
+    },
+  ]);
+
+  createCohortResponse: Observable<CourseCohortResponse> = of({
+    id: 'cohort-created-1',
+    courseBaseId: 'course-1',
+    status: 'ACTIVE',
+    startDate: '2026-04-01',
+    endDate: '2026-07-31',
+    invitationCode: 'INV-1234',
+  });
+
   readonly mockCohortsSignal = signal<CourseCohortPageResponse | undefined>({
     content: [
       {
@@ -51,7 +72,7 @@ class CoursesServiceStub {
         status: 'ACTIVE',
         startDate: '2026-03-01',
         endDate: '2026-07-15',
-        professorRole: 'PROFESOR',
+        professorRole: 'PROFESSOR',
         invitationCode: 'PROG-4-2026',
       },
       {
@@ -60,7 +81,7 @@ class CoursesServiceStub {
         status: 'DRAFT',
         startDate: '2026-08-01',
         endDate: '2026-12-15',
-        professorRole: 'PROFESOR_LECTURA',
+        professorRole: 'PROFESSOR_READ_ONLY',
       },
     ],
     page: 0,
@@ -76,8 +97,35 @@ class CoursesServiceStub {
     return this.institutionResponse;
   }
 
+  getCourseBasesByInstitution(_institutionId: string): Observable<CourseBaseResponse[]> {
+    return this.courseBasesResponse;
+  }
+
   createCourseBase(_payload: CreateCourseBaseRequest): Observable<CourseBaseResponse> {
     return this.createResponse;
+  }
+
+  createCourseCohort(_payload: CreateCourseCohortRequest): Observable<CourseCohortResponse> {
+    return this.createCohortResponse;
+  }
+
+  getProfessors(): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
+    return of([
+      {
+        id: '2db91e4f-a408-4b4f-85ec-a68804984cad',
+        name: 'Prof. Casamayor',
+        email: 'casamayor@utn.edu.ar',
+      },
+      {
+        id: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+        name: 'Prof. Almada',
+        email: 'almada@utn.edu.ar',
+      },
+    ]);
+  }
+
+  deactivateCourseCohort(_id: string): Observable<void> {
+    return of(undefined);
   }
 
   getMyCohortsResource(
@@ -178,7 +226,7 @@ describe('CourseListPageComponent', () => {
             status: 'ACTIVE',
             startDate: '2026-03-01',
             endDate: '2026-07-15',
-            professorRole: 'PROFESOR',
+            professorRole: 'PROFESSOR',
           },
         ],
         page: 0,
@@ -301,7 +349,7 @@ describe('CourseListPageComponent', () => {
         status: 'ACTIVE',
         startDate: '2026-03-01',
         endDate: '2026-07-15',
-        professorRole: 'PROFESOR',
+        professorRole: 'PROFESSOR',
       };
 
       component.onViewCohort(mockCohort);
@@ -341,6 +389,230 @@ describe('CourseListPageComponent', () => {
       // Should not go below 0
       component.prevPage();
       expect(component.page()).toBe(0);
+    });
+  });
+
+  describe('Cohort Creation Modal & Actions', () => {
+    it('fetches institution and active course bases when opening cohort modal', () => {
+      component.openCreateCohortModal();
+
+      expect(component.institutionId()).toBe('institution-1');
+      expect(component.availableCourseBases().length).toBe(1);
+      expect(component.availableCourseBases()[0].name).toBe('Programación IV');
+      expect(component.isCreateCohortModalOpen()).toBe(true);
+      expect(component.isLoadingCohortData()).toBe(false);
+    });
+
+    it('shows error when fetching course bases fails', () => {
+      coursesService.courseBasesResponse = throwError(
+        () =>
+          new HttpErrorResponse({
+            error: { message: 'Error al obtener cursos bases' },
+            status: 500,
+          }),
+      );
+
+      component.openCreateCohortModal();
+
+      expect(component.cohortLookupError()).toBe('Error al obtener cursos bases');
+      expect(component.isCreateCohortModalOpen()).toBe(false);
+    });
+
+    it('creates cohort, updates createdCohort signal, closes modal and reloads list', () => {
+      component.isCreateCohortModalOpen.set(true);
+      let reloadCalled = false;
+      component.facade.reload = (): void => {
+        reloadCalled = true;
+      };
+
+      component.createCourseCohort({
+        courseBaseId: 'course-1',
+        startDate: '2027-04-01',
+        endDate: '2027-07-31',
+      });
+
+      expect(component.createdCohort()?.id).toBe('cohort-created-1');
+      expect(component.createdCohort()?.invitationCode).toBe('INV-1234');
+      expect(component.isCreateCohortModalOpen()).toBe(false);
+      expect(component.isSubmittingCohort()).toBe(false);
+      expect(reloadCalled).toBe(true);
+    });
+
+    it('handles error when creating cohort fails', () => {
+      coursesService.createCohortResponse = throwError(
+        () =>
+          new HttpErrorResponse({
+            error: { message: 'La fecha de fin debe ser posterior' },
+            status: 400,
+          }),
+      );
+
+      component.createCourseCohort({
+        courseBaseId: 'course-1',
+        startDate: '2027-08-01',
+        endDate: '2027-04-01',
+      });
+
+      expect(component.cohortRequestError()).toBe('La fecha de fin debe ser posterior');
+      expect(component.isSubmittingCohort()).toBe(false);
+    });
+
+    it('deactivates a draft cohort and displays success message on onDeleteCohort', () => {
+      const mockDraft: CourseCohortItem = {
+        id: 'cohort-102',
+        courseBaseName: 'Bases de Datos',
+        status: 'DRAFT',
+        startDate: '2026-08-01',
+        endDate: '2026-12-15',
+        professorRole: 'PROFESSOR',
+      };
+
+      let reloadCalled = false;
+      component.facade.reload = (): void => {
+        reloadCalled = true;
+      };
+
+      component.onDeleteCohort(mockDraft);
+
+      expect(component.deletedCohortMessage()).toContain('Bases de Datos');
+      expect(reloadCalled).toBe(true);
+    });
+  });
+
+  describe('Template event wiring & edge paths', () => {
+    let navigatedUrl: unknown[];
+
+    beforeEach(() => {
+      navigatedUrl = [];
+      router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
+        navigatedUrl = [...commands];
+        return Promise.resolve(true);
+      };
+    });
+
+    function clickButtonByText(text: string): void {
+      const button = fixture.debugElement
+        .queryAll(By.css('generic-button'))
+        .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes(text));
+      expect(button ?? null).not.toBeNull();
+      if (!button) return;
+      button.triggerEventHandler('click', undefined);
+      fixture.detectChanges();
+    }
+
+    it('opens the create modal through the template button click', () => {
+      component.institutionId.set('institution-1');
+
+      clickButtonByText('Crear curso base');
+
+      expect(component.isCreateModalOpen()).toBe(true);
+    });
+
+    it('switches the tab through the tabs component event', () => {
+      fixture.debugElement
+        .query(By.css('generic-tabs'))
+        .triggerEventHandler('activeIdChange', 'DRAFT');
+      expect(component.selectedTab()).toBe('DRAFT');
+      expect(component.page()).toBe(0);
+    });
+
+    it('retries loading through the retry button click', () => {
+      coursesService.errorSignal.set(new Error('Network error'));
+      fixture.detectChanges();
+
+      let reloadCalled = false;
+      component.facade.reload = (): void => {
+        reloadCalled = true;
+      };
+      clickButtonByText('Reintentar');
+      expect(reloadCalled).toBe(true);
+    });
+
+    it('navigates when cohort card view and manage events fire', () => {
+      const card = fixture.debugElement.query(By.css('app-cohort-card'));
+      const mockCohort: CourseCohortItem = {
+        id: 'cohort-101',
+        courseBaseName: 'Programación IV',
+        status: 'ACTIVE',
+        startDate: '2026-03-01',
+        endDate: '2026-07-15',
+        professorRole: 'PROFESSOR',
+      };
+
+      card.triggerEventHandler('viewCohort', mockCohort);
+      expect(navigatedUrl).toEqual(['/courses', 'cohort-101']);
+
+      card.triggerEventHandler('manageCohort', mockCohort);
+      expect(navigatedUrl).toEqual(['/courses', 'cohort-101']);
+    });
+
+    it('paginates through the previous and next buttons', () => {
+      coursesService.mockCohortsSignal.set({
+        content: [
+          {
+            id: 'cohort-101',
+            courseBaseName: 'Programación IV',
+            status: 'ACTIVE',
+            startDate: '2026-03-01',
+            endDate: '2026-07-15',
+            professorRole: 'PROFESSOR',
+          },
+        ],
+        page: 0,
+        size: 10,
+        totalElements: 25,
+        totalPages: 3,
+      });
+      fixture.detectChanges();
+
+      clickButtonByText('Siguiente');
+      expect(component.page()).toBe(1);
+
+      clickButtonByText('Anterior');
+      expect(component.page()).toBe(0);
+    });
+
+    it('submits and cancels through the course base form modal events', () => {
+      component.institutionId.set('institution-1');
+      component.isCreateModalOpen.set(true);
+      fixture.detectChanges();
+
+      const modal = fixture.debugElement.query(By.css('app-course-base-form-modal'));
+      modal.triggerEventHandler('submitted', {
+        institutionId: 'institution-1',
+        name: 'Programación V',
+      });
+      expect(component.createdCourseName()).toBe('Programación IV');
+      expect(component.isCreateModalOpen()).toBe(false);
+
+      component.isCreateModalOpen.set(true);
+      fixture.detectChanges();
+      modal.triggerEventHandler('cancelled', undefined);
+      expect(component.isCreateModalOpen()).toBe(false);
+    });
+
+    it('surfaces the backend error when creating a course base fails', () => {
+      coursesService.createResponse = throwError(
+        () => new HttpErrorResponse({ error: { message: 'No se pudo crear' }, status: 500 }),
+      );
+      component.institutionId.set('institution-1');
+      component.isCreateModalOpen.set(true);
+
+      component.createCourseBase({ institutionId: 'institution-1', name: 'Programación' });
+
+      expect(component.requestError()).toBe('No se pudo crear');
+      expect(component.isSubmitting()).toBe(false);
+    });
+
+    it('closes the create modal unless submitting', () => {
+      component.isCreateModalOpen.set(true);
+      component.closeCreateModal();
+      expect(component.isCreateModalOpen()).toBe(false);
+
+      component.isCreateModalOpen.set(true);
+      component.isSubmitting.set(true);
+      component.closeCreateModal();
+      expect(component.isCreateModalOpen()).toBe(true);
     });
   });
 });

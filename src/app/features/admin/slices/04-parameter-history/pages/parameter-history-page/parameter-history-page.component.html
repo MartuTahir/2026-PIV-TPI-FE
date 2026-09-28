@@ -1,0 +1,85 @@
+<div class="history-container">
+  <div class="header-section">
+    <div class="title-group">
+      <generic-button variant="ghost" (click)="goBack()">← Volver al Catálogo</generic-button>
+      <div class="titles">
+        <div class="badge-title">
+          <generic-badge tone="neutral">{{ key() }}</generic-badge>
+          <h1>Historial Inmutable de Versiones</h1>
+        </div>
+        <p class="subtitle">
+          Auditoría completa de cambios, valores previos y motivos registrados.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  @if (historyResource.isLoading()) {
+    <div class="loading-state">
+      <generic-spinner size="lg"></generic-spinner>
+      <span>Cargando historial de versiones...</span>
+    </div>
+  } @else if (errorMessage()) {
+    <generic-callout tone="red" title="Error">
+      {{ errorMessage() }}
+      <div class="retry-btn">
+        <generic-button variant="ghost" (click)="reload()">Reintentar</generic-button>
+      </div>
+    </generic-callout>
+  } @else if (historyEntries().length === 0) {
+    <generic-callout tone="cyan" title="Sin historial">
+      No se registran cambios históricos adicionales para el parámetro {{ key() }}.
+    </generic-callout>
+  } @else {
+    <div class="timeline">
+      @for (entry of historyEntries(); track entry.version) {
+        <div class="timeline-item">
+          <div class="timeline-marker">
+            <span class="version-tag">v{{ entry.version }}</span>
+          </div>
+
+          <div class="timeline-content">
+            <generic-card>
+              <div class="card-header-flex">
+                <div class="author-info">
+                  <generic-icon name="user" [size]="16"></generic-icon>
+                  <span>
+                    Modificado por:
+                    <strong>{{ entry.changedBy || 'SYSTEM' }}</strong>
+                  </span>
+                </div>
+                <div class="date-info">
+                  <generic-icon name="clock" [size]="16"></generic-icon>
+                  <span>{{ entry.changedAt | date: 'medium' }}</span>
+                </div>
+              </div>
+
+              <div class="reason-box">
+                <strong>Motivo:</strong>
+                <p>{{ entry.reason }}</p>
+              </div>
+
+              <div class="diff-grid">
+                <div class="diff-col previous">
+                  <span class="diff-label">
+                    Valor Anterior (v{{ entry.version > 1 ? entry.version - 1 : 1 }})
+                  </span>
+                  <pre class="code-box">{{ formatValue(entry.previousValue) }}</pre>
+                </div>
+
+                <div class="diff-arrow">
+                  <span class="diff-arrow-icon">→</span>
+                </div>
+
+                <div class="diff-col current">
+                  <span class="diff-label">Nuevo Valor Vigente (v{{ entry.version }})</span>
+                  <pre class="code-box highlight">{{ formatValue(entry.value) }}</pre>
+                </div>
+              </div>
+            </generic-card>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</div>

@@ -1,0 +1,72 @@
+:host {
+  display: block;
+}
+
+.backpack {
+  position: relative;
+  width: 100%;
+  max-width: 9rem;
+  aspect-ratio: 1;
+  margin: 0 auto;
+}
+
+.tone-red {
+  --pack: var(--accent-danger-fill);
+}
+
+.tone-green {
+  --pack: var(--accent-success-fill);
+}
+
+.tone-cyan {
+  --pack: var(--accent-secondary-fill);
+}
+
+.tone-gold {
+  --pack: var(--accent-gold-fill);
+}
+
+.tone-magenta {
+  --pack: var(--accent-primary-fill);
+}
+
+.art,
+.asset {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  object-fit: contain;
+}
+
+.body {
+  fill: var(--pack);
+}
+
+.shade {
+  fill: color-mix(in srgb, var(--pack) 65%, black);
+}
+
+.light {
+  fill: color-mix(in srgb, var(--pack) 55%, white);
+}
+
+.gold {
+  fill: var(--accent-gold-fill);
+}
+
+/* Centered on the front pocket (x 11-21, y 18-26 of the 32px grid). */
+.emblem {
+  position: absolute;
+  top: calc(22 / 32 * 100%);
+  left: 50%;
+  display: inline-flex;
+  transform: translate(-50%, -50%);
+}
+
+.emblem-text {
+  font-family: var(--font-retro);
+  font-size: 1.1rem;
+  line-height: 1;
+  color: color-mix(in srgb, var(--pack) 55%, black);
+}
