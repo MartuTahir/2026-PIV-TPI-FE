@@ -9,6 +9,7 @@ import {
   Activity,
   Connection,
   NewActivity,
+  NodeDetail,
   NodeRules,
   NodeType,
   PrerequisiteMode,
@@ -18,6 +19,7 @@ import {
   prerequisiteModeOf,
 } from '../roadmap/roadmap.models';
 import {
+  BackendNodeDetail,
   BackendNodeRequest,
   BackendNodeResponse,
   BackendNodeType,
@@ -111,7 +113,13 @@ export function backendRoadmapToRoadmap(
       }
     }
   }
-  return { courseCohortId, name: dto.courseId, sections, connections };
+  return {
+    courseCohortId,
+    name: dto.courseId,
+    sections,
+    connections,
+    archived: dto.archived,
+  };
 }
 
 /** Front section draft -> backend create/update body. */
@@ -179,5 +187,24 @@ export function backendProgressToProgress(dto: BackendStudentProgress): Progress
     xpTotal: dto.xpTotal,
     currentLives: dto.currentLives,
     nodes: dto.nodes.map(node => ({ nodeId: node.nodeId, status: node.status })),
+  };
+}
+
+/**
+ * Backend node detail -> front node detail (HU-05). A `LOCKED` node keeps only its id, so the
+ * title never reaches the view (CA2). The endpoint only serves `CONTENT` nodes, hence the
+ * fallback type; a missing `readByMe` reads as not read, i.e. 'pending' (CA3).
+ */
+export function backendNodeDetailToNodeDetail(dto: BackendNodeDetail): NodeDetail {
+  if (dto.status === 'LOCKED') {
+    return { id: dto.id, status: 'locked' };
+  }
+  return {
+    id: dto.id,
+    status: 'unlocked',
+    title: dto.title ?? '',
+    type: backendNodeTypeToFront(dto.type ?? 'CONTENT'),
+    isMandatory: dto.mandatory ?? false,
+    readByMe: dto.readByMe ?? false,
   };
 }

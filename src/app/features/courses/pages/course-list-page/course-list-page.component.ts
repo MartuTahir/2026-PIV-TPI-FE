@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { finalize } from 'rxjs';
+import { catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
 
 import {
   GenericButton,
@@ -12,12 +12,21 @@ import {
   GenericTabs,
 } from '@2026-p4-fe/ui';
 
-import { CreateCourseBaseRequest } from '../../data-access/course-base.models';
-import { CohortStatus, CourseCohortItem } from '../../data-access/course-cohort.models';
+import { CourseBaseResponse, CreateCourseBaseRequest } from '../../data-access/course-base.models';
+import {
+  CohortStatus,
+  CourseCohortItem,
+  CourseCohortResponse,
+  CreateCourseCohortRequest,
+} from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CohortCardComponent } from '../../ui/cohort-card/cohort-card.component';
 import { CourseBaseFormModalComponent } from '../../ui/course-base-form-modal/course-base-form-modal.component';
+import {
+  CourseCohortFormModalComponent,
+  ProfessorOption,
+} from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
@@ -38,6 +47,7 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
   imports: [
     CohortCardComponent,
     CourseBaseFormModalComponent,
+    CourseCohortFormModalComponent,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -53,15 +63,24 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
             Visualizá y gestioná las cohortes a las que estás asociado según tus permisos.
           </p>
         </div>
-        @if (isGestor()) {
+        <div class="header-actions">
+          @if (isGestor()) {
+            <generic-button
+              variant="cyan"
+              [disabled]="isLoadingInstitution()"
+              (click)="openCreateModal()"
+            >
+              {{ isLoadingInstitution() ? 'Cargando...' : 'Crear curso base' }}
+            </generic-button>
+          }
           <generic-button
-            variant="cyan"
-            [disabled]="isLoadingInstitution()"
-            (click)="openCreateModal()"
+            variant="gold"
+            [disabled]="isLoadingCohortData()"
+            (click)="openCreateCohortModal()"
           >
-            {{ isLoadingInstitution() ? 'Cargando...' : 'Crear curso base' }}
+            {{ isLoadingCohortData() ? 'Cargando...' : 'Crear cohorte' }}
           </generic-button>
-        }
+        </div>
       </header>
 
       @if (institutionLookupError()) {
@@ -70,9 +89,39 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
         </generic-callout>
       }
 
+      @if (cohortLookupError()) {
+        <generic-callout tone="red" title="No se pudieron cargar los cursos bases">
+          <p>{{ cohortLookupError() }}</p>
+        </generic-callout>
+      }
+
       @if (createdCourseName()) {
         <generic-callout tone="green" title="Curso base creado">
           <p>“{{ createdCourseName() }}” se creó correctamente.</p>
+        </generic-callout>
+      }
+
+      @if (createdCohort(); as cohort) {
+        <generic-callout tone="green" title="Cohorte creada exitosamente">
+          <p>
+            Cohorte registrada desde
+            <strong>{{ cohort.startDate }}</strong>
+            hasta
+            <strong>{{ cohort.endDate }}</strong>
+            en estado
+            <strong>{{ cohort.status }}</strong>
+            .
+            @if (cohort.invitationCode) {
+              Código de invitación:
+              <code>{{ cohort.invitationCode }}</code>
+            }
+          </p>
+        </generic-callout>
+      }
+
+      @if (deletedCohortMessage()) {
+        <generic-callout tone="green" title="Borrador dado de baja">
+          <p>{{ deletedCohortMessage() }}</p>
         </generic-callout>
       }
 
@@ -114,6 +163,7 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
                 [cohort]="cohort"
                 (viewCohort)="onViewCohort($event)"
                 (manageCohort)="onManageCohort($event)"
+                (deleteCohort)="onDeleteCohort($event)"
               />
             }
           </div>
@@ -158,6 +208,17 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
         (cancelled)="closeCreateModal()"
       />
     }
+
+    @if (isCreateCohortModalOpen()) {
+      <app-course-cohort-form-modal
+        [courseBases]="availableCourseBases()"
+        [professors]="availableProfessors()"
+        [submitting]="isSubmittingCohort()"
+        [requestError]="cohortRequestError()"
+        (submitted)="createCourseCohort($event)"
+        (cancelled)="closeCreateCohortModal()"
+      />
+    }
   `,
   styles: `
     :host {
@@ -182,6 +243,13 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
       gap: 1.5rem;
       padding-bottom: 1.25rem;
       border-bottom: 1px solid var(--border-subtle, #c4b396);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
     }
 
     .page-titles {
@@ -314,6 +382,17 @@ export class CourseListPageComponent {
   readonly requestError = signal('');
   readonly createdCourseName = signal('');
 
+  // Course Cohort modal state
+  readonly isCreateCohortModalOpen = signal(false);
+  readonly isLoadingCohortData = signal(false);
+  readonly isSubmittingCohort = signal(false);
+  readonly availableCourseBases = signal<CourseBaseResponse[]>([]);
+  readonly availableProfessors = signal<ProfessorOption[]>([]);
+  readonly cohortLookupError = signal('');
+  readonly cohortRequestError = signal('');
+  readonly createdCohort = signal<CourseCohortResponse | null>(null);
+  readonly deletedCohortMessage = signal('');
+
   onTabChange(tabId: string): void {
     this.facade.setTab(tabId as CohortStatus | 'ALL');
   }
@@ -338,6 +417,28 @@ export class CourseListPageComponent {
   /** Navigates to manage cohort context (currently routes to cohort view pending subroutes). */
   onManageCohort(cohort: CourseCohortItem): void {
     void this.router.navigate(['/courses', cohort.id]);
+  }
+
+  /** Logically deactivates a draft cohort. */
+  onDeleteCohort(cohort: CourseCohortItem): void {
+    if (!this.facade.canMutate(cohort)) {
+      return;
+    }
+    this.deletedCohortMessage.set('');
+    this.cohortLookupError.set('');
+    this.service.deactivateCourseCohort(cohort.id).subscribe({
+      next: () => {
+        this.deletedCohortMessage.set(
+          `Borrador "${cohort.courseBaseName}" desactivado correctamente.`,
+        );
+        this.reloadCohorts();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.cohortLookupError.set(
+          backendErrorMessage(error, 'No se pudo dar de baja el borrador de la cohorte.'),
+        );
+      },
+    });
   }
 
   openCreateModal(): void {
@@ -392,6 +493,72 @@ export class CourseListPageComponent {
             backendErrorMessage(
               error,
               'Revisá que el backend esté activo y que la institución exista.',
+            ),
+          );
+        },
+      });
+  }
+
+  openCreateCohortModal(): void {
+    this.cohortLookupError.set('');
+    this.cohortRequestError.set('');
+    this.createdCohort.set(null);
+
+    this.isLoadingCohortData.set(true);
+
+    const institution$ = this.institutionId()
+      ? of({ id: this.institutionId()!, name: DEFAULT_INSTITUTION_NAME })
+      : this.service
+          .getInstitutionByName(DEFAULT_INSTITUTION_NAME)
+          .pipe(tap(institution => this.institutionId.set(institution.id)));
+
+    const bases$ = institution$.pipe(
+      switchMap(institution => this.service.getCourseBasesByInstitution(institution.id)),
+    );
+    const profs$ = this.service.getProfessors().pipe(catchError(() => of([])));
+
+    forkJoin({ bases: bases$, professors: profs$ })
+      .pipe(finalize(() => this.isLoadingCohortData.set(false)))
+      .subscribe({
+        next: ({ bases, professors }) => {
+          this.availableCourseBases.set(bases);
+          this.availableProfessors.set(professors);
+          this.isCreateCohortModalOpen.set(true);
+        },
+        error: (error: HttpErrorResponse) => {
+          this.cohortLookupError.set(
+            backendErrorMessage(
+              error,
+              'No se pudieron cargar los cursos bases. Revisá que el backend esté activo.',
+            ),
+          );
+        },
+      });
+  }
+
+  closeCreateCohortModal(): void {
+    if (!this.isSubmittingCohort()) {
+      this.isCreateCohortModalOpen.set(false);
+    }
+  }
+
+  createCourseCohort(payload: CreateCourseCohortRequest): void {
+    this.isSubmittingCohort.set(true);
+    this.cohortRequestError.set('');
+    this.service
+      .createCourseCohort(payload)
+      .pipe(finalize(() => this.isSubmittingCohort.set(false)))
+      .subscribe({
+        next: cohort => {
+          this.createdCohort.set(cohort);
+          this.isCreateCohortModalOpen.set(false);
+          this.reloadCohorts();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.cohortRequestError.set(
+            backendErrorMessage(
+              error,
+              'Revisá que el backend esté activo y que los datos de la cohorte sean válidos.',
             ),
           );
         },

@@ -1,0 +1,27 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpResourceRef } from '@angular/common/http';
+
+import { HttpGenericService } from '../../../core/http';
+import { StorefrontOffer } from './offer-detail.models';
+
+/**
+ * Reads the detail of a Marketplace offer for the student (US-98).
+ *
+ * The backend answers 403 when the offer belongs to another course and 404 when it
+ * does not exist or has been deactivated.
+ */
+@Injectable({ providedIn: 'root' })
+export class OfferDetailService {
+  private readonly httpService = inject(HttpGenericService);
+
+  /**
+   * Reactive query of one offer. It re-fetches when `offerId()` changes and does not
+   * request anything while there is no id.
+   */
+  detail(offerId: () => string | undefined): HttpResourceRef<StorefrontOffer | undefined> {
+    return this.httpService.resource<StorefrontOffer>(() => {
+      const id = offerId();
+      return id ? `/v1/market/offers/${encodeURIComponent(id)}` : undefined;
+    });
+  }
+}

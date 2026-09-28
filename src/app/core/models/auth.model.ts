@@ -1,0 +1,134 @@
+export type Role = 'STUDENT' | 'PROFESSOR' | 'GESTOR' | 'ADMIN';
+export type AccountStatus =
+  'PENDING_EMAIL' | 'PENDING_COURSE' | 'ACTIVE' | 'DEACTIVATED' | (string & {});
+
+/**
+ * Estado de sesión derivado de GET /api/users/me, no de un JWT decodificado.
+ * Con el access token en una cookie HttpOnly (fu_at) ya no hay nada que el
+ * JS pueda leer ni decodificar — esto reemplaza a los claims del token como
+ * la fuente de roles/gates en memoria.
+ */
+export interface SessionClaims {
+  sub: string;
+  roles: Role[];
+  est: AccountStatus;
+  pwd: boolean;
+  onb: boolean;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface LoginChallengeResponse {
+  challengeId: string;
+  message: string;
+}
+
+export interface Verify2faRequest {
+  challengeId: string;
+  code: string;
+}
+
+/**
+ * Lo que recibe el cliente tras login/refresh. Nunca los tokens: viajan en
+ * las cookies HttpOnly fu_at/fu_rt, que el navegador adjunta solo.
+ */
+export interface SessionResponse {
+  expiresIn: number;
+}
+
+export interface StudentRegistrationRequest {
+  firstNames: string;
+  lastNames: string;
+  legajo: string;
+  email: string;
+  password: string;
+  invitationCode: string;
+  termsVersion: string;
+}
+
+export interface ProfessorRegistrationRequest {
+  firstNames: string;
+  lastNames: string;
+  email: string;
+  password: string;
+  termsVersion: string;
+}
+
+export interface GestorRegistrationRequest {
+  firstNames: string;
+  lastNames: string;
+  email: string;
+  password: string;
+  termsVersion: string;
+}
+
+export interface ActivateAccountRequest {
+  token: string;
+}
+
+export interface ResendActivationRequest {
+  email: string;
+}
+
+export interface PasswordResetRequest {
+  email: string;
+}
+
+export interface PasswordResetConfirmRequest {
+  token: string;
+  newPassword: string;
+}
+
+export interface PasswordChangeRequest {
+  currentPassword: string;
+  newPassword: string;
+}
+
+/** DEC-GL-11: the tour flag only. Usernames/avatars are never typed by hand. */
+export interface OnboardingRequest {
+  tourOk: boolean;
+}
+
+export interface TermsOfService {
+  version: string;
+  texto?: string;
+}
+
+export interface MeResponse {
+  id: string;
+  firstNames: string;
+  lastNames: string;
+  legajo?: string;
+  email: string;
+  role: Role;
+  accountStatus: AccountStatus;
+  mustChangePassword: boolean;
+  firstLogin: boolean;
+  guidedTourCompleted: boolean;
+  githubUsername?: string;
+  avatarRef?: string | null;
+  emailVerified: boolean;
+  createdAt?: string;
+  termsAcceptedAt?: string;
+  termsVersion?: string;
+}
+
+/**
+ * Another user's profile, from GET /api/users/profile/{id}.
+ *
+ * `email`, `legajo` and `accountStatus` are populated only when the caller
+ * is ADMIN — `null` for anyone else, never omitted (Task #3485).
+ */
+export interface PublicProfile {
+  id: string;
+  firstNames: string;
+  lastNames: string;
+  githubUsername?: string;
+  avatarRef?: string | null;
+  email: string | null;
+  legajo: string | null;
+  accountStatus: AccountStatus | null;
+}

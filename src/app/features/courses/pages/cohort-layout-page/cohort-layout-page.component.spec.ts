@@ -18,7 +18,7 @@ describe('CohortLayoutPageComponent', () => {
     startDate: '2026-03-01',
     endDate: '2026-07-15',
     invitationCode: 'BD-2026',
-    professorRole: 'PROFESOR',
+    professorRole: 'PROFESSOR',
   };
 
   beforeEach(async () => {
@@ -64,6 +64,35 @@ describe('CohortLayoutPageComponent', () => {
     expect(compiled.querySelector('app-cohort-professor-nav')).toBeTruthy();
     expect(compiled.querySelector('router-outlet')).toBeTruthy();
     expect(compiled.textContent).toContain('Base de Datos I');
+  });
+
+  it('explains in text that the access is read-only when the membership cannot write', () => {
+    facade.setCohort(mockCohort);
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'PROFESSOR_READ_ONLY',
+      canRead: true,
+      canWrite: false,
+    });
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Acceso de solo lectura');
+    expect(compiled.textContent).toContain('no modificarla');
+  });
+
+  it('does not show the read-only notice when the membership can write', () => {
+    facade.setCohort(mockCohort);
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'PROFESSOR',
+      canRead: true,
+      canWrite: true,
+    });
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).not.toContain('Acceso de solo lectura');
   });
 
   it('navigates back to /courses when goBack is called', () => {

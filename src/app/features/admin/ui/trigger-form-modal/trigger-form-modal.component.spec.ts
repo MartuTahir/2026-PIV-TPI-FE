@@ -1,0 +1,332 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Observable, of, throwError } from 'rxjs';
+
+import {
+  CreateNotificationTriggerRequest,
+  NotificationTrigger,
+  UpdateNotificationTriggerRequest,
+} from '../../data-access/notification-trigger.models';
+import { NotificationTriggerService } from '../../data-access/notification-trigger.service';
+import { TriggerFormModalComponent } from './trigger-form-modal.component';
+
+class NotificationTriggerServiceStub {
+  createPayload: CreateNotificationTriggerRequest | null = null;
+  updateId = '';
+  updatePayload: UpdateNotificationTriggerRequest | null = null;
+  shouldFail = false;
+  failureMessage = 'El identificador de disparador ya existe.';
+  failureCode?: string;
+
+  createTrigger(payload: CreateNotificationTriggerRequest): Observable<NotificationTrigger> {
+    this.createPayload = payload;
+    if (this.shouldFail) {
+      return throwError(() => ({
+        error: { code: this.failureCode, message: this.failureMessage },
+        status: 409,
+      }));
+    }
+    return of({
+      ...payload,
+      systemRequired: false,
+    });
+  }
+
+  updateTrigger(
+    triggerId: string,
+    payload: UpdateNotificationTriggerRequest,
+  ): Observable<NotificationTrigger> {
+    this.updateId = triggerId;
+    this.updatePayload = payload;
+    if (this.shouldFail) {
+      return throwError(() => ({
+        error: { code: this.failureCode, message: this.failureMessage },
+        status: 400,
+      }));
+    }
+    return of({
+      triggerId,
+      triggerName: payload.triggerName ?? '',
+      templateId: payload.templateId ?? '',
+      status: payload.status ?? 'ACTIVO',
+      channel: payload.channel ?? 'IN_APP',
+      systemRequired: false,
+    });
+  }
+}
+
+describe('TriggerFormModalComponent', () => {
+  let component: TriggerFormModalComponent;
+  let fixture: ComponentFixture<TriggerFormModalComponent>;
+  let compiled: HTMLElement;
+  let serviceStub: NotificationTriggerServiceStub;
+
+  beforeEach(async () => {
+    serviceStub = new NotificationTriggerServiceStub();
+
+    await TestBed.configureTestingModule({
+      imports: [TriggerFormModalComponent],
+      providers: [{ provide: NotificationTriggerService, useValue: serviceStub }],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(TriggerFormModalComponent);
+    component = fixture.componentInstance;
+  });
+
+  describe('CREATE mode', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('mode', 'create');
+      fixture.componentRef.setInput('trigger', null);
+      fixture.detectChanges();
+      compiled = fixture.nativeElement as HTMLElement;
+    });
+
+    it('initializes form with enabled triggerId and default status/channel', () => {
+      expect(component.form.controls.triggerId.enabled).toBe(true);
+      expect(component.form.controls.status.value).toBe('ACTIVO');
+      expect(component.form.controls.channel.value).toBe('IN_APP');
+    });
+
+    it('blocks submission when mandatory fields are missing and marks them as touched', () => {
+      component.onSubmit();
+
+      expect(component.form.invalid).toBe(true);
+      expect(component.form.controls.triggerId.touched).toBe(true);
+      expect(component.form.controls.triggerName.touched).toBe(true);
+      expect(component.form.controls.modificationReason.touched).toBe(true);
+      expect(serviceStub.createPayload).toBeNull();
+    });
+
+    it('rejects triggerId that does not comply with UPPER_SNAKE_CASE', () => {
+      component.form.controls.triggerId.setValue('desafio nuevo');
+      expect(component.form.controls.triggerId.hasError('pattern')).toBe(true);
+
+      component.form.controls.triggerId.setValue('DESAFIO-NUEVO');
+      expect(component.form.controls.triggerId.hasError('pattern')).toBe(true);
+
+      component.form.controls.triggerId.setValue('DESAFIO_RECORDATORIO_24H');
+      expect(component.form.controls.triggerId.hasError('pattern')).toBe(false);
+    });
+
+    it('rejects whitespace-only values in name, template and reason', () => {
+      component.form.controls.triggerName.setValue('   ');
+      component.form.controls.templateId.setValue('   ');
+      component.form.controls.modificationReason.setValue('   ');
+
+      expect(component.form.controls.triggerName.hasError('pattern')).toBe(true);
+      expect(component.form.controls.templateId.hasError('pattern')).toBe(true);
+      expect(component.form.controls.modificationReason.hasError('pattern')).toBe(true);
+    });
+
+    it('submits valid CREATE form, trims strings, and emits saved output', () => {
+      let savedEmitted = false;
+      component.saved.subscribe(() => (savedEmitted = true));
+
+      component.form.setValue({
+        triggerId: 'DESAFIO_EXPIRADO',
+        triggerName: ' Aviso de vencimiento ',
+        templateId: ' TPL_EXPIRA ',
+        status: 'ACTIVO',
+        channel: 'IN_APP',
+        modificationReason: ' Alta inicial institucional ',
+      });
+
+      component.onSubmit();
+
+      expect(serviceStub.createPayload).toEqual({
+        triggerId: 'DESAFIO_EXPIRADO',
+        triggerName: 'Aviso de vencimiento',
+        templateId: 'TPL_EXPIRA',
+        status: 'ACTIVO',
+        channel: 'IN_APP',
+        modificationReason: 'Alta inicial institucional',
+      });
+      expect(savedEmitted).toBe(true);
+    });
+
+    it('handles backend error gracefully without clearing form inputs', () => {
+      serviceStub.shouldFail = true;
+
+      component.form.setValue({
+        triggerId: 'DUPLICATE_TRIGGER',
+        triggerName: 'Trigger Duplicado',
+        templateId: 'TPL_DUP',
+        status: 'ACTIVO',
+        channel: 'IN_APP',
+        modificationReason: 'Motivo prueba',
+      });
+
+      component.onSubmit();
+
+      expect(component.errorMessage()).toBe('El identificador de disparador ya existe.');
+      expect(component.isSubmitting()).toBe(false);
+      // Ensure form values are preserved
+      expect(component.form.controls.triggerName.value).toBe('Trigger Duplicado');
+    });
+  });
+
+  describe('EDIT mode', () => {
+    const existingTrigger: NotificationTrigger = {
+      triggerId: 'CURSO_PUBLICADO',
+      triggerName: 'Nuevo Curso Disponible',
+      templateId: 'TPL_CURSO_V1',
+      status: 'ACTIVO',
+      channel: 'IN_APP',
+      systemRequired: false,
+    };
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('mode', 'edit');
+      fixture.componentRef.setInput('trigger', existingTrigger);
+      fixture.detectChanges();
+      compiled = fixture.nativeElement as HTMLElement;
+    });
+
+    it('initializes form with existing values and disables triggerId', () => {
+      expect(component.form.controls.triggerId.disabled).toBe(true);
+      expect(component.form.controls.triggerId.value).toBe('CURSO_PUBLICADO');
+      expect(component.form.controls.triggerName.value).toBe('Nuevo Curso Disponible');
+      expect(component.form.controls.templateId.value).toBe('TPL_CURSO_V1');
+      expect(component.form.controls.status.value).toBe('ACTIVO');
+    });
+
+    it('submits valid PATCH request without mutating triggerId and emits saved', () => {
+      let savedEmitted = false;
+      component.saved.subscribe(() => (savedEmitted = true));
+
+      component.form.controls.triggerName.setValue('Curso Disponible Editado');
+      component.form.controls.templateId.setValue('TPL_CURSO_V2');
+      component.form.controls.modificationReason.setValue('Cambio de plantilla para versión 2');
+
+      component.onSubmit();
+
+      expect(serviceStub.updateId).toBe('CURSO_PUBLICADO');
+      expect(serviceStub.updatePayload).toEqual({
+        triggerName: 'Curso Disponible Editado',
+        templateId: 'TPL_CURSO_V2',
+        status: 'ACTIVO',
+        channel: 'IN_APP',
+        modificationReason: 'Cambio de plantilla para versión 2',
+      });
+      expect(savedEmitted).toBe(true);
+    });
+
+    it('emits cancelled output on cancel click', () => {
+      let cancelledEmitted = false;
+      component.cancelled.subscribe(() => (cancelledEmitted = true));
+
+      component.onCancel();
+      expect(cancelledEmitted).toBe(true);
+    });
+
+    it('displays template reassignment label and current template indicator', () => {
+      const templateLabel = compiled.querySelector('label[for="templateId"]')?.textContent;
+      expect(templateLabel).toContain('Reasignar Plantilla (Template ID)');
+
+      const currentTemplateBox = compiled.querySelector('.current-template-box');
+      expect(currentTemplateBox).not.toBeNull();
+      expect(currentTemplateBox?.textContent).toContain('Plantilla actual:');
+      expect(currentTemplateBox?.textContent).toContain('TPL_CURSO_V1');
+    });
+
+    it('protects mandatory trigger (systemRequired = true) from deactivation', () => {
+      fixture.componentRef.setInput('trigger', {
+        ...existingTrigger,
+        systemRequired: true,
+      });
+      fixture.detectChanges();
+
+      const warningText = compiled.querySelector('.system-warning');
+      expect(warningText).not.toBeNull();
+      expect(warningText?.textContent).toContain('Disparador obligatorio del sistema');
+
+      // Attempt to force INACTIVO and submit
+      component.form.controls.status.setValue('INACTIVO');
+      component.form.controls.modificationReason.setValue('Intento deshabilitar');
+      component.onSubmit();
+
+      expect(component.errorMessage()).toContain('obligatorio por política del sistema');
+      expect(serviceStub.updatePayload).toBeNull();
+    });
+
+    it('translates backend error code SYSTEM_TRIGGER_CANNOT_BE_DISABLED and resets status to ACTIVO', () => {
+      serviceStub.shouldFail = true;
+      serviceStub.failureCode = 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED';
+      serviceStub.failureMessage = 'Trigger cannot be disabled';
+
+      fixture.componentRef.setInput('trigger', {
+        ...existingTrigger,
+        systemRequired: true,
+      });
+      fixture.detectChanges();
+
+      component.form.controls.modificationReason.setValue('Motivo auditoría');
+      component.onSubmit();
+
+      expect(component.errorMessage()).toContain(
+        'El disparador es obligatorio para el sistema y no puede ser desactivado.',
+      );
+      expect(component.form.controls.status.value).toBe('ACTIVO');
+    });
+  });
+
+  describe('T19 Accessibility & Keyboard Navigation', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('mode', 'create');
+      fixture.componentRef.setInput('trigger', null);
+      fixture.detectChanges();
+      compiled = fixture.nativeElement as HTMLElement;
+    });
+
+    it('exposes dialog semantics and aria-labelledby', () => {
+      const dialog = compiled.querySelector('[role="dialog"]');
+      expect(dialog).not.toBeNull();
+      expect(dialog?.getAttribute('aria-modal')).toBe('true');
+      expect(dialog?.getAttribute('aria-labelledby')).toBe('form-dialog-title');
+    });
+
+    it('sets aria-required="true" on all mandatory form controls', () => {
+      expect(compiled.querySelector('#triggerId')?.getAttribute('aria-required')).toBe('true');
+      expect(compiled.querySelector('#triggerName')?.getAttribute('aria-required')).toBe('true');
+      expect(compiled.querySelector('#templateId')?.getAttribute('aria-required')).toBe('true');
+      expect(compiled.querySelector('#status')?.getAttribute('aria-required')).toBe('true');
+      expect(compiled.querySelector('#channel')?.getAttribute('aria-required')).toBe('true');
+      expect(compiled.querySelector('#modificationReason')?.getAttribute('aria-required')).toBe(
+        'true',
+      );
+    });
+
+    it('associates invalid field with aria-invalid="true" and aria-describedby error message', () => {
+      const input = compiled.querySelector<HTMLInputElement>('#triggerName')!;
+      component.form.controls.triggerName.markAsTouched();
+      component.form.controls.triggerName.setValue('');
+      fixture.detectChanges();
+
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(input.getAttribute('aria-describedby')).toBe('triggerName-error');
+
+      const errorMsg = compiled.querySelector('#triggerName-error');
+      expect(errorMsg?.getAttribute('role')).toBe('alert');
+      expect(errorMsg?.getAttribute('aria-live')).toBe('polite');
+    });
+
+    it('exposes backend error banner with role="alert" and aria-live="assertive"', () => {
+      component.errorMessage.set('Error en el servidor');
+      fixture.detectChanges();
+
+      const banner = compiled.querySelector('#form-server-error');
+      expect(banner).not.toBeNull();
+      expect(banner?.getAttribute('role')).toBe('alert');
+      expect(banner?.getAttribute('aria-live')).toBe('assertive');
+    });
+
+    it('closes modal when Escape key is pressed', () => {
+      let cancelledEmitted = false;
+      component.cancelled.subscribe(() => (cancelledEmitted = true));
+
+      const event = new KeyboardEvent('keydown', { key: 'Escape' });
+      component.onEscape(event);
+
+      expect(cancelledEmitted).toBe(true);
+    });
+  });
+});

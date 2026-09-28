@@ -1,11 +1,12 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+
+import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
+
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { CourseOverview } from '../../data-access/roadmap/roadmap.models';
 import { BIOME_LABEL } from '../../ui/labels';
 import { RoleSwitchComponent } from '../../ui/role-switch/role-switch.component';
-
-import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
 
 /**
  * Student entry point: My Courses (phase 4a of the move to nodes), the courses of the
@@ -46,20 +47,29 @@ import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@20
 
       <div class="rm-list">
         @for (c of store.courses(); track c.courseCohortId) {
-          <a class="course-link" [routerLink]="['/roadmap/play', c.courseCohortId]">
-            <generic-card>
-              <div class="course-row">
-                <span class="course-cover" aria-hidden="true">{{ coverEmoji(c) }}</span>
-                <div class="course-info">
-                  <p class="course-name">{{ c.name }}</p>
-                  <p class="course-meta">{{ c.nodes }} {{ c.nodes === 1 ? 'nodo' : 'nodos' }}</p>
+          <generic-card>
+            <div class="course-card">
+              <a class="course-link" [routerLink]="['/roadmap/play', c.courseCohortId]">
+                <div class="course-row">
+                  <span class="course-cover" aria-hidden="true">{{ coverEmoji(c) }}</span>
+                  <div class="course-info">
+                    <p class="course-name">{{ c.name }}</p>
+                    <p class="course-meta">{{ c.nodes }} {{ c.nodes === 1 ? 'nodo' : 'nodos' }}</p>
+                  </div>
+                  <generic-badge tone="cyan">
+                    {{ c.sections }} {{ c.sections === 1 ? 'unidad' : 'unidades' }}
+                  </generic-badge>
                 </div>
-                <generic-badge tone="cyan">
-                  {{ c.sections }} {{ c.sections === 1 ? 'unidad' : 'unidades' }}
-                </generic-badge>
-              </div>
-            </generic-card>
-          </a>
+              </a>
+              <generic-button
+                [routerLink]="['/marketplace/course', c.courseCohortId]"
+                variant="gold"
+                size="sm"
+              >
+                Abrir vitrina
+              </generic-button>
+            </div>
+          </generic-card>
         } @empty {
           <generic-empty-state
             title="Aún no hay clases disponibles"
@@ -71,14 +81,6 @@ import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@20
           <p class="temp-demo-link">
             <a [routerLink]="['/roadmap/play', '11111111-1111-1111-1111-111111111111']">
               🔧 Ir al curso de prueba (temporal, mientras listCourses da 501)
-            </a>
-          </p>
-          <!-- TEMPORAL (sacar junto con el link de arriba): world-3d-page no tiene ningún link
-               propio en la app (ruta huérfana) y es la única pantalla que hoy lee
-               RoadmapStore.progress() — sirve para probar getProgress contra el back real. -->
-          <p class="temp-demo-link">
-            <a [routerLink]="['/roadmap/student/course', '11111111-1111-1111-1111-111111111111']">
-              🔧 Ir al mundo 3D del curso de prueba (temporal, para probar el progreso real)
             </a>
           </p>
           <!-- TEMPORAL (sacar junto con los de arriba): curso nuevo armado por curl contra el
@@ -95,8 +97,15 @@ import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@20
   styles: `
     .course-link {
       display: block;
+      flex: 1;
+      min-width: 0;
       color: inherit;
       text-decoration: none;
+    }
+    .course-card {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
     }
     .course-row {
       display: flex;
@@ -130,6 +139,7 @@ import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@20
       opacity: 0.8;
     }
   `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MyCoursesPageComponent {
   readonly store = inject(RoadmapStore);

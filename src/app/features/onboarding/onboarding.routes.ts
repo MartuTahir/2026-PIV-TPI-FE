@@ -17,6 +17,15 @@ export const ONBOARDING_ROUTES: Routes = [
       ),
   },
   {
+    // GitHub OAuth return. The root still serves `vinculacion/callback` as a
+    // legacy alias until the OAuth App config points here.
+    path: 'github/callback',
+    loadComponent: () =>
+      import('./pages/git-link-callback-page/git-link-callback-page.component').then(
+        m => m.GitLinkCallbackPageComponent,
+      ),
+  },
+  {
     path: 'avatar',
     loadComponent: () =>
       import('./pages/avatar-selection-page/avatar-selection-page.component').then(

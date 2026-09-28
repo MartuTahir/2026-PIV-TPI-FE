@@ -1127,6 +1127,23 @@ export class World3dService {
     return view;
   }
 
+  /**
+   * Places the character next to a chest (HU-05, T-05.4: the unit's content list links to each
+   * node). The proximity check of the next frame then reports it, so the chest panel opens as if
+   * the student had walked there. Returns false when the chest is not in this world or its stretch
+   * is still under the fog.
+   */
+  goToAttachment(attachmentId: string): boolean {
+    const chest = this.layout?.attachments.find(x => x.attachmentId === attachmentId);
+    const char = this.charController?.char;
+    if (!chest || !char || !this.callbacks?.isOpenGroup(chest.moduleId)) return false;
+    const [px, pz] = this.ax(chest.q, chest.r, chest.ox, chest.oz);
+    this.charController?.clearTarget();
+    // A small offset: the chest collider pushes the character out to its edge.
+    char.position.set(px + 0.05, 0, pz);
+    return true;
+  }
+
   startReading(): void {
     this.camController?.startReading();
   }

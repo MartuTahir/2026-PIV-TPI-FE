@@ -1,6 +1,6 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { catchError, map, Observable } from 'rxjs';
+import { Observable, catchError, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 
@@ -10,7 +10,19 @@ import {
   InstitutionResponse,
 } from './course-base.models';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
-import { CohortStatus, CourseCohortPageResponse } from './course-cohort.models';
+import { UpdateCohortConfigurationRequest } from './cohort-settings.models';
+import {
+  CohortStatus,
+  CourseCohortPageResponse,
+  CourseCohortResponse,
+  CreateCourseCohortRequest,
+} from './course-cohort.models';
+import { EnrollmentPageResponse, EnrollmentResponse, EnrollmentStatus } from './enrollment.models';
+import {
+  CourseCohortProfessorItem,
+  CourseCohortProfessorPageResponse,
+  InviteProfessorRequest,
+} from './professor-assignment.models';
 
 /**
  * Example data-access service for the Courses feature.
@@ -28,14 +40,96 @@ export class CoursesService {
     return this.httpService.get<InstitutionResponse>('/course/institution', { params: { name } });
   }
 
+  /** Retrieves the list of active Course Bases for a given institution. */
+  getCourseBasesByInstitution(institutionId: string): Observable<CourseBaseResponse[]> {
+    return this.httpService.get<CourseBaseResponse[]>(
+      `/course/course-base/institution/${institutionId}`,
+    );
+  }
+
   /** Creates a Course Base in the courses microservice. */
   createCourseBase(payload: CreateCourseBaseRequest): Observable<CourseBaseResponse> {
-    // Note: serializing payload to JSON text bypasses snake_case conversion in caseConverterInterceptor until API contract agrees.
     return this.httpService.post<CourseBaseResponse, string>(
       '/course/course-base',
       JSON.stringify(payload),
       { headers: { 'Content-Type': 'application/json' } },
     );
+  }
+
+  /** Creates a Course Cohort in the courses microservice. */
+  createCourseCohort(payload: CreateCourseCohortRequest): Observable<CourseCohortResponse> {
+    const cleanPayload: CreateCourseCohortRequest = {
+      courseBaseId: payload.courseBaseId,
+      startDate: payload.startDate,
+      endDate: payload.endDate,
+      ...(payload.professorId ? { professorId: payload.professorId } : {}),
+      ...(payload.professorIds && payload.professorIds.length > 0
+        ? { professorIds: payload.professorIds }
+        : {}),
+      ...(payload.settings ? { settings: payload.settings } : {}),
+    };
+    return this.httpService.post<CourseCohortResponse, string>(
+      '/course/course-cohorts',
+      JSON.stringify(cleanPayload),
+      { headers: { 'Content-Type': 'application/json' } },
+    );
+  }
+
+  /** Regenerates the invitation code for an active or draft Course Cohort. */
+  regenerateInvitationCode(cohortId: string): Observable<CourseCohortResponse> {
+    return this.httpService.post<CourseCohortResponse, Record<string, never>>(
+      `/course/course-cohorts/${cohortId}/invitation-code`,
+      {},
+    );
+  }
+
+  /** Activates a draft Course Cohort after backend readiness validations succeed. */
+  activateCourseCohort(cohortId: string): Observable<CourseCohortResponse> {
+    return this.httpService.patch<CourseCohortResponse>(
+      `/course/course-cohorts/${cohortId}/activate`,
+      {},
+    );
+  }
+
+  /** Logically deactivates a Course Cohort. */
+  deactivateCourseCohort(cohortId: string): Observable<void> {
+    return this.httpService.patch<void>(`/course/course-cohorts/${cohortId}/deactivate`, {});
+  }
+
+  /**
+   * Retrieves available professors for cohort assignment.
+   * Queries GET /api/users on the User/Identity microservice via the API gateway.
+   */
+  getProfessors(): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
+    return this.httpService
+      .get<
+        {
+          id: string;
+          firstNames?: string;
+          lastNames?: string;
+          name?: string;
+          email?: string;
+          role?: string;
+          accountStatus?: string;
+        }[]
+      >('/users')
+      .pipe(
+        map(users =>
+          users
+            .filter(u => u.accountStatus !== 'DEACTIVATED')
+            .map(u => {
+              const fullName = `${u.firstNames ?? ''} ${u.lastNames ?? ''}`.trim();
+              const displayName =
+                u.name ?? (fullName.length > 0 ? fullName : undefined) ?? u.email ?? 'Profesor';
+              return {
+                id: u.id,
+                name: displayName,
+                email: u.email,
+                role: u.role,
+              };
+            }),
+        ),
+      );
   }
 
   /**
@@ -88,6 +182,7 @@ export class CoursesService {
                 endDate: match.endDate,
                 professorRole: match.professorRole,
                 invitationCode: match.invitationCode,
+                settings: match.settings,
               } satisfies CourseCohortDetail;
             }),
           );
@@ -107,12 +202,12 @@ export class CoursesService {
         catchError(() => {
           return this.getCohortById(id).pipe(
             map(cohort => {
-              const role = cohort.professorRole ?? 'PROFESOR';
-              const isReadOnly = role === 'PROFESOR_LECTURA';
+              const role = cohort.professorRole ?? 'PROFESSOR';
+              const isReadOnly = role === 'PROFESSOR_READ_ONLY';
               const isGestor = role === 'GESTOR';
               return {
                 courseCohortId: id,
-                role: isGestor ? 'GESTOR' : isReadOnly ? 'PROFESOR_LECTURA' : 'PROFESOR',
+                role: isGestor ? 'GESTOR' : isReadOnly ? 'PROFESSOR_READ_ONLY' : 'PROFESSOR',
                 canRead: true,
                 canWrite: !isReadOnly,
               } satisfies CohortMembershipResponse;
@@ -120,5 +215,102 @@ export class CoursesService {
           );
         }),
       );
+  }
+
+  /**
+   * Declarative query resource listing the professors already assigned to a
+   * course cohort. The cohort id signal drives automatic re-fetches on navigation.
+   * @param courseCohortId Signal returning the cohort identifier (or undefined).
+   */
+  listCourseCohortProfessors(
+    courseCohortId: () => string | undefined,
+  ): HttpResourceRef<CourseCohortProfessorPageResponse | undefined> {
+    return this.httpService.resource<CourseCohortProfessorPageResponse>(() => {
+      const id = courseCohortId?.();
+      if (!id) {
+        return undefined;
+      }
+      return `/course/course-cohorts/${id}/professors?page=0&size=20&sort=professorId,asc`;
+    });
+  }
+
+  /**
+   * Assigns a user as professor (write or read-only) to a course cohort.
+   * @param courseCohortId Identifier of the course cohort to assign the professor to.
+   * @param payload Contains the user id and the professor role to grant.
+   */
+  inviteProfessor(
+    courseCohortId: string,
+    payload: InviteProfessorRequest,
+  ): Observable<CourseCohortProfessorItem> {
+    // Note: serializing payload to JSON text bypasses snake_case conversion in caseConverterInterceptor.
+    return this.httpService.post<CourseCohortProfessorItem, string>(
+      `/course/course-cohorts/${courseCohortId}/professors`,
+      JSON.stringify(payload),
+      { headers: { 'Content-Type': 'application/json' } },
+    );
+  }
+
+  /**
+   * Declarative query resource to fetch the enrollments of a cohort, optionally
+   * filtered by status. Used by the "Solicitudes Pendientes" page with a fixed
+   * PENDING filter, but reusable for any status.
+   */
+  getCohortEnrollmentsResource(
+    cohortIdSignal: () => string | undefined,
+    statusSignal?: () => EnrollmentStatus | undefined,
+    pageSignal?: () => number,
+    sizeSignal?: () => number,
+  ): HttpResourceRef<EnrollmentPageResponse | undefined> {
+    return this.httpService.resource<EnrollmentPageResponse>(() => {
+      const cohortId = cohortIdSignal();
+      if (!cohortId) {
+        return undefined;
+      }
+      const status = statusSignal?.();
+      const page = pageSignal?.() ?? 0;
+      const size = sizeSignal?.() ?? 20;
+      const params = new URLSearchParams();
+      params.set('page', page.toString());
+      params.set('size', size.toString());
+      if (status) {
+        params.set('status', status);
+      }
+      return `/course/course-cohorts/${cohortId}/enrollments?${params.toString()}`;
+    });
+  }
+
+  /** Approves a pending enrollment by professor exception, with a mandatory reason. */
+  approveEnrollmentException(enrollmentId: string, reason: string): Observable<EnrollmentResponse> {
+    return this.httpService.post<EnrollmentResponse, { reason: string }>(
+      `/course/enrollments/${enrollmentId}/approve-exception`,
+      { reason },
+    );
+  }
+
+  /** Rejects a pending enrollment request, with a mandatory reason. */
+  rejectEnrollment(enrollmentId: string, reason: string): Observable<EnrollmentResponse> {
+    return this.httpService.post<EnrollmentResponse, { reason: string }>(
+      `/course/enrollments/${enrollmentId}/reject`,
+      { reason },
+    );
+  }
+
+  /**
+   * Updates the configurable data of a course cohort (display name, description,
+   * color and dates). Only the fields present in the payload change.
+   * @param courseCohortId Identifier of the course cohort to update.
+   * @param payload Fields to update; an empty text clears that setting.
+   */
+  updateCohortConfiguration(
+    courseCohortId: string,
+    payload: UpdateCohortConfigurationRequest,
+  ): Observable<CourseCohortDetail> {
+    // Serialized to JSON text so the caseConverterInterceptor keeps the camelCase keys.
+    return this.httpService.patch<CourseCohortDetail, string>(
+      `/course/course-cohorts/${courseCohortId}`,
+      JSON.stringify(payload),
+      { headers: { 'Content-Type': 'application/json' } },
+    );
   }
 }
