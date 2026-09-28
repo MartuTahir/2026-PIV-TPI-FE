@@ -60,14 +60,12 @@ describe('ChallengeListPageComponent', () => {
     expect(page.currentChallenges()).toEqual([createdChallenge]);
   });
 
-  it('opens practical authoring with Motor challenge id and difficulty', () => {
+  it('opens practical authoring with the Motor challenge id', () => {
     page.onChallengeCreated(createdChallenge);
 
     expect(reload).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/authoring'], {
-      queryParams: { challengeId: 'challenge-1', difficulty: 'ADVANCED' },
-    });
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/authoring', 'challenge-1']);
   });
 
   it('opens theoretical authoring with the Motor challenge id', () => {

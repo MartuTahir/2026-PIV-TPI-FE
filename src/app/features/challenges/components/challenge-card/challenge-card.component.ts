@@ -118,16 +118,12 @@ export class ChallengeCardComponent {
   );
 
   /**
-   * Hands the practical challenge over to the T05 authoring page, reusing the
-   * id Motor generated so both services share it.
+   * Hands the practical challenge over to the T05 content page, reusing the id
+   * Motor generated so both services share it. The page imports the challenge
+   * on entry, so this is the only identifier the hand-off needs.
    */
   openPracticalContent(): void {
-    void this.router.navigate(['/challenges/practical/authoring'], {
-      queryParams: {
-        challengeId: this.challenge().id,
-        difficulty: this.challenge().difficulty,
-      },
-    });
+    void this.router.navigate(['/challenges/practical/authoring', this.challenge().id]);
   }
 
   /**

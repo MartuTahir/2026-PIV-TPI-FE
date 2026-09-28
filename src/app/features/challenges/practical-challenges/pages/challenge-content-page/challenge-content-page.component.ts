@@ -9,7 +9,6 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -162,7 +161,6 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
   selector: 'app-challenge-content-page',
   imports: [
     ReactiveFormsModule,
-    RouterLink,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -172,10 +170,30 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
   ],
   template: `
     <section class="content">
-      <a routerLink="/challenges/practical/authoring" class="content__back">← Mis desafíos</a>
-
-      @if (challenge.isLoading() || filesResource.isLoading()) {
-        <generic-spinner label="Cargando el desafío..." />
+      @if (needsCourse()) {
+        <section class="card">
+          <h2>¿En qué curso dictás este desafío?</h2>
+          <p class="add__hint">
+            El desafío se creó en Motor. Para preparar su contenido acá necesitamos el curso, que
+            resuelve la configuración Git del template.
+          </p>
+          <form [formGroup]="courseForm" (ngSubmit)="chooseCourse()">
+            <label for="course">Curso (courseId)</label>
+            <input id="course" formControlName="course" placeholder="ID del curso" />
+            <generic-button variant="gold" size="sm" type="submit" [disabled]="courseForm.invalid">
+              Preparar desafío
+            </generic-button>
+          </form>
+        </section>
+      } @else if (ensuring() || challenge.isLoading() || filesResource.isLoading()) {
+        <generic-spinner label="Preparando el desafío..." />
+      } @else if (ensureError(); as message) {
+        <generic-callout tone="red" title="No se pudo preparar el desafío">
+          <p>{{ message }}</p>
+          <generic-button variant="ghost" size="sm" (click)="retryEnsure()">
+            Reintentar
+          </generic-button>
+        </generic-callout>
       } @else if (challenge.error() || filesResource.error()) {
         <generic-callout tone="red" title="No se pudo cargar el desafío">
           <p>Ocurrió un problema temporal. Volvé a intentarlo.</p>
@@ -200,6 +218,35 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
             </generic-callout>
           }
         }
+
+        <section class="card">
+          <h2>Consigna</h2>
+          @if (statementError(); as message) {
+            <generic-callout tone="red" title="No se pudo guardar la consigna">
+              <p>{{ message }}</p>
+            </generic-callout>
+          }
+          @if (statementSaved()) {
+            <generic-callout tone="green" title="Consigna guardada" />
+          }
+          <textarea
+            aria-label="Consigna"
+            rows="6"
+            placeholder="Escribí la consigna que va a ver el alumno."
+            [value]="statement()"
+            (input)="onStatementInput($event)"
+          ></textarea>
+          <div class="content__save">
+            <generic-button
+              variant="gold"
+              size="sm"
+              [disabled]="savingStatement() || !statementDirty() || !statement().trim()"
+              (click)="saveStatement()"
+            >
+              {{ savingStatement() ? 'Guardando...' : 'Guardar consigna' }}
+            </generic-button>
+          </div>
+        </section>
 
         <section class="card">
           <h2>Contenido del template</h2>
@@ -300,11 +347,6 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
       .content {
         display: grid;
         gap: 1.5rem;
-      }
-
-      .content__back {
-        color: var(--tpi-primary, #0056b3);
-        text-decoration: none;
       }
 
       .content__header {
@@ -432,6 +474,31 @@ export class ChallengeContentPageComponent {
    * Challenge identifier carried by the route parameter.
    */
   readonly challengeId = input<string>();
+
+  /**
+   * Course carried by the route query parameters, when the hand-off knows it.
+   */
+  readonly courseId = input<string>();
+
+  /**
+   * Course the professor is authoring the challenge for. It travels with the
+   * Motor hand-off and resolves the Git configuration of the template, so the
+   * page asks for it when the route did not carry one.
+   */
+  readonly courseChosen = signal<string | undefined>(undefined);
+
+  /**
+   * Whether the page still needs the course before it can prepare anything.
+   */
+  readonly needsCourse = computed(() => !this.courseChosen());
+
+  /**
+   * Form the professor uses to choose the course when the entry did not carry
+   * one.
+   */
+  readonly courseForm = this.fb.group({
+    course: ['', [Validators.required]],
+  });
 
   /**
    * Challenge detail resource, exposed for the template.
@@ -571,18 +638,91 @@ export class ChallengeContentPageComponent {
   readonly contentSaved = signal(false);
 
   /**
+   * Whether the Motor hand-off is being materialized before selecting the
+   * challenge.
+   */
+  readonly ensuring = signal(false);
+
+  /**
+   * Message of the last Motor hand-off failure, or undefined once it succeeds.
+   */
+  readonly ensureError = signal<string | undefined>(undefined);
+
+  /**
+   * Statement draft the professor edits, seeded from the loaded challenge.
+   */
+  readonly statement = signal('');
+
+  /**
+   * Whether the edited statement differs from the loaded one.
+   */
+  readonly statementDirty = computed(
+    () => this.statement().trim() !== (this.challengeDetail()?.statement ?? '').trim(),
+  );
+
+  /**
+   * Whether a statement save is in flight.
+   */
+  readonly savingStatement = signal(false);
+
+  /**
+   * Message of the last statement save failure, or undefined once it succeeds.
+   */
+  readonly statementError = signal<string | undefined>(undefined);
+
+  /**
+   * Whether the last statement save succeeded.
+   */
+  readonly statementSaved = signal(false);
+
+  /**
+   * Generation of the in-flight Motor hand-off, so a late response for a
+   * previous challenge never selects over the current one.
+   */
+  private ensureGeneration = 0;
+
+  /**
+   * Challenge id whose statement draft was already seeded.
+   */
+  private seededStatementId: string | undefined;
+
+  /**
    * Challenge id whose working copy was already seeded. Gates the local-draft
    * persistence so it never clears a stored draft before the copy is loaded.
    */
   private seededWorkingCopyId: string | undefined;
 
   constructor() {
-    // Selects the challenge once the route parameter is available.
+    // Uses the course carried by the route, when the hand-off knows it.
+    effect(() => {
+      const courseId = this.courseId();
+      if (courseId?.trim() && !this.courseChosen()) {
+        this.courseChosen.set(courseId.trim());
+      }
+    });
+
+    // Materializes the challenge Motor hands over, then selects it: the entry
+    // point of this page is a challenge Motor already owns, so it is imported
+    // here first (an existing challenge is answered as it is). The course the
+    // professor is authoring for travels with the request.
     effect(() => {
       const id = this.challengeId();
-      if (isWellFormedIdentifier(id)) {
-        this.service.select(id);
+      const course = this.courseChosen();
+      if (isWellFormedIdentifier(id) && course) {
+        this.ensureFromMotor(id, course);
       }
+    });
+
+    // Seeds the statement draft once, per challenge, from the loaded detail, so
+    // a background refresh never clobbers what the professor is typing.
+    effect(() => {
+      const id = this.challengeId();
+      const detail = this.challengeDetail();
+      if (!isWellFormedIdentifier(id) || !detail || this.seededStatementId === id) {
+        return;
+      }
+      this.seededStatementId = id;
+      this.statement.set(detail.statement ?? '');
     });
 
     // Seeds the working copy once, per challenge, from the loaded template. A
@@ -736,6 +876,118 @@ export class ChallengeContentPageComponent {
         this.contentError.set(this.describeWriteError(error, 'guardar el contenido'));
       },
     });
+  }
+
+  /**
+   * Materializes the challenge Motor hands over and selects it once the import
+   * answers. A failure keeps the selection untouched, so the page never reads a
+   * challenge that does not exist in this service yet.
+   * @param id challenge identifier carried by the route
+   * @param course course the professor is authoring the challenge for
+   */
+  private ensureFromMotor(id: string, course: string): void {
+    const generation = ++this.ensureGeneration;
+    this.ensuring.set(true);
+    this.ensureError.set(undefined);
+    this.service.ensureFromMotor(id, course).subscribe({
+      next: () => {
+        if (generation !== this.ensureGeneration) {
+          return;
+        }
+        this.ensuring.set(false);
+        this.service.select(id);
+      },
+      error: (error: unknown) => {
+        if (generation !== this.ensureGeneration) {
+          return;
+        }
+        this.ensuring.set(false);
+        this.ensureError.set(this.describeEnsureError(error));
+      },
+    });
+  }
+
+  /**
+   * Takes the course typed by the professor and starts the Motor hand-off with
+   * it.
+   */
+  chooseCourse(): void {
+    const course = this.courseForm.controls.course.value.trim();
+    if (!course) {
+      return;
+    }
+    this.courseChosen.set(course);
+  }
+
+  /**
+   * Retries the Motor hand-off after a failure.
+   */
+  retryEnsure(): void {
+    const id = this.challengeId();
+    const course = this.courseChosen();
+    if (isWellFormedIdentifier(id) && course) {
+      this.ensureFromMotor(id, course);
+    }
+  }
+
+  /**
+   * Replaces the statement draft the professor is editing.
+   * @param event input event of the statement textarea
+   */
+  onStatementInput(event: Event): void {
+    this.statement.set((event.target as HTMLTextAreaElement).value);
+    this.statementSaved.set(false);
+  }
+
+  /**
+   * Saves the edited statement. The backend re-derives the statement file of
+   * the template on every save, so the content readiness is reloaded too.
+   */
+  saveStatement(): void {
+    const statement = this.statement().trim();
+    if (!statement || this.savingStatement() || !this.statementDirty()) {
+      return;
+    }
+    this.savingStatement.set(true);
+    this.statementError.set(undefined);
+    this.statementSaved.set(false);
+    this.service.updateStatement(statement).subscribe({
+      next: () => {
+        this.savingStatement.set(false);
+        this.statementSaved.set(true);
+        this.challenge.reload();
+        this.contentStatus.reload();
+      },
+      error: (error: unknown) => {
+        this.savingStatement.set(false);
+        this.statementError.set(this.describeWriteError(error, 'guardar la consigna'));
+      },
+    });
+  }
+
+  /**
+   * Builds a user-facing message for a failed Motor hand-off.
+   * @param error the caught error
+   * @returns the message shown to the professor
+   */
+  private describeEnsureError(error: unknown): string {
+    if (error instanceof ChallengeAuthoringWriteError) {
+      const details = describeWriteHttpError(error, 'No se pudo preparar el desafío');
+      if (details && (error.title || error.detail || error.type || error.retryAfter)) {
+        return details;
+      }
+      if (error.status === 403) {
+        return 'El desafío no existe, no sos su creador o no es un desafío práctico.';
+      }
+      if (error.status === 503) {
+        return 'El servicio de desafíos no está disponible en este momento. Volvé a intentarlo en unos minutos.';
+      }
+      return details ?? `No se pudo preparar el desafío (HTTP ${error.status}).`;
+    }
+    return (
+      describeWriteHttpResponseError(error, 'preparar el desafío') ??
+      'No se pudo preparar el desafío. Revisá tu conexión e intentá de nuevo.'
+    );
   }
 
   /**

@@ -120,9 +120,7 @@ export class ChallengeListPageComponent {
     this.isCreateModalOpen.set(false);
     this.itemsResource.reload();
     if (newChallenge.type === 'PRACTICAL') {
-      void this.router.navigate(['/challenges/practical/authoring'], {
-        queryParams: { challengeId: newChallenge.id, difficulty: newChallenge.difficulty },
-      });
+      void this.router.navigate(['/challenges/practical/authoring', newChallenge.id]);
     } else if (newChallenge.type === 'THEORETICAL') {
       void this.router.navigate(['/challenges/theoretical/authoring', newChallenge.id]);
     }

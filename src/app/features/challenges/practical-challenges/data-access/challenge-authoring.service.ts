@@ -6,9 +6,7 @@ import { HttpGenericService } from '../../../../core/http';
 
 import {
   ChallengeContentStatus,
-  PracticalChallengeCreateRequest,
   PracticalChallengeResponse,
-  PracticalChallengeSummary,
   PracticalChallengeUpdateRequest,
   TemplateSyncRequest,
 } from './challenge-authoring.models';
@@ -26,7 +24,8 @@ import {
 } from './write-http-error';
 
 /**
- * Endpoint that lists the practical challenges of the calling professor.
+ * Endpoint of the practical challenge collection: lists the challenges of the
+ * calling professor and materializes the one Motor hands over.
  * @returns the challenge collection endpoint
  */
 export const challengeListEndpoint = (): string => `${PRACTICAL_CHALLENGE_API_PATH}/challenges`;
@@ -62,22 +61,15 @@ export const contentStatusEndpoint = (challengeId: string): string =>
 /**
  * Professor authoring of a practical challenge (G05).
  *
- * Reads are declarative `httpResource` queries: the professor's challenges, the
- * selected challenge detail, its authoring template files and its content
- * readiness. Mutations (create, edit the statement, sync the template) are
+ * Reads are declarative `httpResource` queries: the selected challenge detail,
+ * its authoring template files and its content readiness. Mutations (import the
+ * challenge Motor hands over, edit the statement, sync the template) are
  * event-driven Observables.
  */
 @Injectable({ providedIn: 'root' })
 export class ChallengeAuthoringService {
   private readonly httpService = inject(HttpGenericService);
   private readonly challengeId = signal<string | undefined>(undefined);
-
-  /**
-   * Practical challenges of the calling professor.
-   */
-  readonly challenges = this.httpService.resource<PracticalChallengeSummary[]>(() =>
-    challengeListEndpoint(),
-  );
 
   /**
    * Selected challenge detail. Disabled while no challenge id is selected.
@@ -118,19 +110,27 @@ export class ChallengeAuthoringService {
    * Reloads every resource, used after a mutation or by a retry action.
    */
   reload(): void {
-    this.challenges.reload();
     this.challenge.reload();
     this.templateFiles.reload();
     this.contentStatus.reload();
   }
 
   /**
-   * Creates a practical challenge with its reference repository.
-   * @param request challenge creation data
-   * @returns the challenge created
+   * Materializes the challenge Motor hands over, reusing the identifier Motor
+   * generated so both services share it. The service reads the metadata from
+   * Motor's authoring context, and the course the professor is authoring for
+   * travels with the request: it resolves the Git configuration of the
+   * challenge template. The call is idempotent: a challenge that already
+   * exists is answered as it is.
+   * @param challengeId challenge identifier carried by the hand-off
+   * @param courseId course the professor is authoring the challenge for
+   * @returns the challenge as the service knows it
    */
-  create(request: PracticalChallengeCreateRequest): Observable<PracticalChallengeResponse> {
-    return this.writeJson<PracticalChallengeResponse>('POST', challengeListEndpoint(), request);
+  ensureFromMotor(challengeId: string, courseId: string): Observable<PracticalChallengeResponse> {
+    return this.writeJson<PracticalChallengeResponse>('POST', challengeListEndpoint(), {
+      challengeId,
+      courseId,
+    });
   }
 
   /**
