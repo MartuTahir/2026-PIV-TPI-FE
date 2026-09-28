@@ -926,14 +926,22 @@ export class AttemptWorkspacePageComponent {
       next: (response: TutorMessageResponse) => {
         this.tutorSending.set(false);
         this.tutorMessageSequence += 1;
+        if (response.state === 'unavailable') {
+          this.tutorError.set('El tutor no está disponible en este momento. Intentá más tarde.');
+          return;
+        }
+        const answerText = response.message ?? response.content ?? '';
         this.tutorMessages.update(messages => [
           ...messages,
           {
-            id: response.messageId || `tutor-answer-${this.tutorMessageSequence}`,
-            text: response.content,
+            id: response.messageId ?? `tutor-answer-${this.tutorMessageSequence}`,
+            text: answerText,
             from: 'them',
           },
         ]);
+        if (response.state === 'blocked') {
+          this.tutorError.set('La consulta fue bloqueada por las políticas de moderación.');
+        }
       },
       error: (error: unknown) => {
         this.tutorSending.set(false);

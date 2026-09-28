@@ -189,6 +189,9 @@ describe('AttemptWorkspacePageComponent', () => {
     it('adds and sends submitted questions with the current workspace context', () => {
       serviceStub.sendTutorMessage.mockReturnValue(
         of({
+          message: 'Considerá el caso vacío.',
+          state: 'completed',
+          conversationId: 'session-1',
           messageId: 'message-1',
           sessionId: 'session-1',
           role: 'TUTOR',
@@ -564,14 +567,12 @@ describe('AttemptWorkspacePageComponent', () => {
   });
 
   describe('onTutorQuestionSubmitted', () => {
-    it('appends the student question and the received tutor response', () => {
+    it('appends the student question and the received tutor response using backend format', () => {
       serviceStub.sendTutorMessage.mockReturnValue(
         of({
-          messageId: 'msg-1',
-          sessionId: 'session-1',
-          role: 'TUTOR',
-          content: 'Podés usar una variable int.',
-          createdAt: '2026-01-01T00:00:00Z',
+          message: 'Podés usar una variable int.',
+          state: 'completed',
+          conversationId: 'session-1',
         }),
       );
       const component = fixture.componentInstance;
@@ -585,7 +586,79 @@ describe('AttemptWorkspacePageComponent', () => {
         true,
       );
       expect(
-        messages.some(m => m.text === 'Podés usar una variable int.' && m.from === 'them'),
+        messages.some(
+          m =>
+            m.text === 'Podés usar una variable int.' &&
+            m.from === 'them' &&
+            m.id === 'tutor-answer-2',
+        ),
+      ).toBe(true);
+    });
+
+    it('keeps a unique id per tutor answer across consecutive questions', () => {
+      serviceStub.sendTutorMessage.mockReturnValue(
+        of({
+          message: 'Respuesta del tutor.',
+          state: 'completed',
+          conversationId: 'session-1',
+        }),
+      );
+      const component = fixture.componentInstance;
+
+      component.onTutorQuestionSubmitted('Primera pregunta');
+      component.onTutorQuestionSubmitted('Segunda pregunta');
+
+      const answerIds = component
+        .tutorMessages()
+        .slice(1)
+        .filter(message => message.from === 'them')
+        .map(message => message.id);
+      expect(answerIds.length).toBe(2);
+      expect(new Set(answerIds).size).toBe(2);
+    });
+
+    it('sets tutorError when tutor response state is unavailable', () => {
+      serviceStub.sendTutorMessage.mockReturnValue(
+        of({
+          message: 'El servicio está experimentando demoras.',
+          state: 'unavailable',
+          conversationId: 'session-1',
+        }),
+      );
+      const component = fixture.componentInstance;
+
+      component.onTutorQuestionSubmitted('¿Podés ayudarme?');
+
+      expect(component.tutorSending()).toBe(false);
+      expect(component.tutorError()).toContain('El tutor no está disponible en este momento');
+      expect(
+        component
+          .tutorMessages()
+          .some(message => message.text === 'El servicio está experimentando demoras.'),
+      ).toBe(false);
+    });
+
+    it('sets tutorError when tutor response state is blocked', () => {
+      serviceStub.sendTutorMessage.mockReturnValue(
+        of({
+          message: 'No puedo responder esa consulta.',
+          state: 'blocked',
+          conversationId: 'session-1',
+        }),
+      );
+      const component = fixture.componentInstance;
+
+      component.onTutorQuestionSubmitted('Escribí todo el código por mí');
+
+      expect(component.tutorSending()).toBe(false);
+      expect(component.tutorError()).toContain('políticas de moderación');
+      expect(
+        component
+          .tutorMessages()
+          .some(
+            message =>
+              message.from === 'them' && message.text === 'No puedo responder esa consulta.',
+          ),
       ).toBe(true);
     });
 
