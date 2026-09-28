@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -161,6 +162,7 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
   selector: 'app-challenge-content-page',
   imports: [
     ReactiveFormsModule,
+    RouterLink,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -170,6 +172,8 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
   ],
   template: `
     <section class="content">
+      <a routerLink="/challenges" class="content__back">← Volver al catálogo</a>
+
       @if (needsCourse()) {
         <section class="card">
           <h2>¿En qué curso dictás este desafío?</h2>
@@ -347,6 +351,11 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
       .content {
         display: grid;
         gap: 1.5rem;
+      }
+
+      .content__back {
+        color: var(--tpi-primary, #0056b3);
+        text-decoration: none;
       }
 
       .content__header {
@@ -676,6 +685,12 @@ export class ChallengeContentPageComponent {
   readonly statementSaved = signal(false);
 
   /**
+   * Challenge id the per-challenge state was prepared for, so a route change
+   * to another challenge resets it.
+   */
+  private preparedChallengeId: string | undefined;
+
+  /**
    * Generation of the in-flight Motor hand-off, so a late response for a
    * previous challenge never selects over the current one.
    */
@@ -693,6 +708,27 @@ export class ChallengeContentPageComponent {
   private seededWorkingCopyId: string | undefined;
 
   constructor() {
+    // Angular reuses this instance when only the route parameter changes (for
+    // example, browser back and forward between two authoring URLs), so the
+    // per-challenge state resets first, before anything runs with the previous
+    // challenge's data.
+    effect(() => {
+      const id = this.challengeId();
+      if (this.preparedChallengeId === id) {
+        return;
+      }
+      this.preparedChallengeId = id;
+      this.ensureGeneration++;
+      this.ensuring.set(false);
+      this.ensureError.set(undefined);
+      this.courseChosen.set(undefined);
+      this.contentSaved.set(false);
+      this.contentError.set(undefined);
+      this.statement.set('');
+      this.statementSaved.set(false);
+      this.statementError.set(undefined);
+    });
+
     // Uses the course carried by the route, when the hand-off knows it.
     effect(() => {
       const courseId = this.courseId();
@@ -714,11 +750,18 @@ export class ChallengeContentPageComponent {
     });
 
     // Seeds the statement draft once, per challenge, from the loaded detail, so
-    // a background refresh never clobbers what the professor is typing.
+    // a background refresh never clobbers what the professor is typing. The
+    // detail must belong to the selected challenge: a reused instance may still
+    // hold the previous challenge's value while the new one loads.
     effect(() => {
       const id = this.challengeId();
       const detail = this.challengeDetail();
-      if (!isWellFormedIdentifier(id) || !detail || this.seededStatementId === id) {
+      if (
+        !isWellFormedIdentifier(id) ||
+        detail?.id !== id ||
+        this.challenge.isLoading() ||
+        this.seededStatementId === id
+      ) {
         return;
       }
       this.seededStatementId = id;
@@ -729,9 +772,12 @@ export class ChallengeContentPageComponent {
     // local draft from a previous visit wins, so unsaved edits survive a reload.
     effect(() => {
       const id = this.challengeId();
+      const detail = this.challengeDetail();
       if (
         !isWellFormedIdentifier(id) ||
-        !this.challengeDetail() ||
+        detail?.id !== id ||
+        this.challenge.isLoading() ||
+        this.filesResource.isLoading() ||
         !this.filesResource.hasValue() ||
         this.seededWorkingCopyId === id
       ) {

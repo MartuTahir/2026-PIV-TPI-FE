@@ -117,6 +117,29 @@ describe('ChallengeContentPageComponent', () => {
     expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith('challenge-1', 'course-9');
   });
 
+  it('resets the prepared state when the route changes to another challenge', () => {
+    // Angular reuses the instance between authoring URLs: the second challenge
+    // must never be imported with the first one's course.
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.componentRef.setInput('courseId', 'course-1');
+    fixture.detectChanges();
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith('challenge-1', 'course-1');
+
+    fixture.componentRef.setInput('challengeId', 'challenge-2');
+    fixture.componentRef.setInput('courseId', undefined);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.needsCourse()).toBe(true);
+    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalledWith('challenge-2', 'course-1');
+
+    fixture.componentInstance.courseForm.controls.course.setValue('course-2');
+    fixture.componentInstance.chooseCourse();
+    fixture.detectChanges();
+
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith('challenge-2', 'course-2');
+  });
+
   it('shows the Motor hand-off failure and retries it', () => {
     serviceStub.ensureFromMotor.mockReturnValue(
       throwError(() => new ChallengeAuthoringWriteError(503, 'motor unavailable')),
