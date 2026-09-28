@@ -3,6 +3,7 @@ import { Route } from '@angular/router';
 
 import { AdminRoutePlaceholderComponent } from './slices/08-resilience-error-api/ui/admin-route-placeholder.component';
 import { BackofficeShellComponent } from './slices/08-resilience-error-api/backoffice-shell.component';
+import { AdminAuditPageComponent } from './slices/11-admin-audit/pages/admin-audit-page/admin-audit-page.component';
 import { ADMIN_ROUTES } from './admin.routes';
 import { ParameterCatalogPageComponent } from './slices/01-parameters-catalog/pages/parameter-catalog-page/parameter-catalog-page.component';
 import { ParameterHistoryPageComponent } from './slices/04-parameter-history/pages/parameter-history-page/parameter-history-page.component';
@@ -20,11 +21,11 @@ const REAL_ROUTE_PATHS = [
   'llm/providers',
   'llm/models',
   'ingestion',
+  'audit',
 ];
 
 const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
   ['users', 'Administradores'],
-  ['audit', 'Auditoría'],
   ['llm/golden-set/cases', 'Casos del golden set'],
   ['llm/golden-set/runs', 'Corridas del golden set'],
   ['contracts', 'Contratos de lectura'],
@@ -111,6 +112,12 @@ describe('ADMIN_ROUTES', () => {
       expect(await findRoute(path).loadComponent?.()).toBe(screen);
     });
   }
+
+  it('resolves "audit" to the administrative audit page of slice 11', async () => {
+    const route = findRoute('audit');
+
+    expect(await route.loadComponent?.()).toBe(AdminAuditPageComponent);
+  });
 
   it('keeps "parameters/:key/history" before "parameters"', () => {
     const historyIndex = BACKOFFICE_ROUTES.findIndex(
