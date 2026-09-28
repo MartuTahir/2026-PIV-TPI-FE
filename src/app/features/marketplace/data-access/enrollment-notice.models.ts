@@ -1,5 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { ApiError } from '../../../core/models/problem-details.model';
+
 /**
  * Enrollment validation status for the current course and student.
  */
@@ -71,7 +73,12 @@ export function parseEnrollmentError(error: unknown): EnrollmentNoticeInfo | nul
   let type: string | undefined;
   let detail: string | undefined;
 
-  if (error instanceof HttpErrorResponse) {
+  if (error instanceof ApiError) {
+    // authInterceptor already parsed the problem+json: trust the slug, not the status,
+    // so a role-based `access-denied` 403 is not mistaken for a missing enrollment.
+    type = error.slug ?? undefined;
+    detail = error.problem.detail;
+  } else if (error instanceof HttpErrorResponse) {
     status = error.status;
     const body = error.error as ProblemDetailsPayload | undefined;
     if (body && typeof body === 'object') {

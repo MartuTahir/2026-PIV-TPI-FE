@@ -2,6 +2,11 @@ import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import {
+  ApiError,
+  ProblemDetails,
+  problemTypeSlug,
+} from '../../../../core/models/problem-details.model';
 import { StorefrontOffer } from '../../data-access/offer-detail.models';
 import { OfferDetailService } from '../../data-access/offer-detail.service';
 import { OfferDetailPageComponent } from './offer-detail-page.component';
@@ -74,6 +79,19 @@ describe('OfferDetailPageComponent', () => {
     return new HttpErrorResponse({ status });
   }
 
+  /** Builds the ApiError that authInterceptor throws for a tpi-market problem+json response. */
+  function apiError(slug: string, status: number): ApiError {
+    const problem: ProblemDetails = {
+      type: `https://tpi.utn.frc/errors/${slug}`,
+      title: 'Error',
+      status,
+      detail: 'detail',
+      instance: '/api/market/offers/7',
+      requestId: 'request-1',
+    };
+    return new ApiError(problem, problemTypeSlug(problem));
+  }
+
   function findButton(text: string): HTMLButtonElement | undefined {
     return Array.from(host.querySelectorAll('button')).find(button =>
       button.textContent?.trim().startsWith(text),
@@ -137,7 +155,7 @@ describe('OfferDetailPageComponent', () => {
   });
 
   it('tells the student that the offer is not available on a 404', () => {
-    service.error.set(httpError(404));
+    service.error.set(apiError('offer-not-available', 404));
     render();
 
     expect(alertText()).toContain('Esta oferta ya no está disponible.');
@@ -146,7 +164,7 @@ describe('OfferDetailPageComponent', () => {
   });
 
   it('tells the student that there is no access to the offer on a 403', () => {
-    service.error.set(httpError(403));
+    service.error.set(apiError('student-not-enrolled', 403));
     render();
 
     expect(alertText()).toContain('No tenés acceso a esta oferta.');
@@ -155,21 +173,30 @@ describe('OfferDetailPageComponent', () => {
   });
 
   it('uses the informative tone for an unavailable offer and the red one for real problems', () => {
-    service.error.set(httpError(404));
+    service.error.set(apiError('offer-not-available', 404));
     render();
     expect(calloutTone()).toBe('cyan');
 
-    service.error.set(httpError(403));
+    service.error.set(apiError('student-not-enrolled', 403));
     render();
     expect(calloutTone()).toBe('red');
 
-    service.error.set(httpError(500));
+    service.error.set(apiError('unexpected-error', 500));
     render();
     expect(calloutTone()).toBe('red');
   });
 
+  it('also reads the status of a response that is not problem+json', () => {
+    service.error.set(httpError(404));
+    render();
+
+    expect(alertText()).toContain('Esta oferta ya no está disponible.');
+  });
+
   it('reads the status from the cause when the error comes wrapped', () => {
-    service.error.set(Object.assign(new Error('wrapped'), { cause: httpError(404) }));
+    service.error.set(
+      Object.assign(new Error('wrapped'), { cause: apiError('offer-not-available', 404) }),
+    );
     render();
 
     expect(alertText()).toContain('Esta oferta ya no está disponible.');

@@ -119,9 +119,9 @@ describe('TemplateDetailsComponent', () => {
       'Cargas (intentos fallidos que absorbe)',
       'Desafíos donde aplica',
     ]);
-    expect(rows[1]['type']).toBe('Whole number');
-    expect(rows[1]['required']).toBe('Yes');
-    expect(rows[2]['type']).toBe('One of a list');
+    expect(rows[1]['type']).toBe('Número entero');
+    expect(rows[1]['required']).toBe('Sí');
+    expect(rows[2]['type']).toBe('Opción de una lista');
     expect(compiled.textContent).toContain('Cargas (intentos fallidos que absorbe)');
   });
 
@@ -132,7 +132,7 @@ describe('TemplateDetailsComponent', () => {
     const boostMode = component
       .parameterRows()
       .find(row => row['parameter'] === 'Modo de duración');
-    expect(boostMode?.['allowed']).toBe('Time-limited (TTL duration) · Per exam attempt');
+    expect(boostMode?.['allowed']).toBe('Por tiempo (duración) · Por intento de examen');
     expect(boostMode?.['minimum']).toBe('—');
   });
 
@@ -141,17 +141,17 @@ describe('TemplateDetailsComponent', () => {
 
     const rows = component.parameterRows();
     expect(rows.find(row => row['parameter'] === 'Duración en minutos')?.['appliesWhen']).toBe(
-      'Modo de duración = Time-limited (TTL duration)',
+      'Modo de duración = Por tiempo (duración)',
     );
     expect(
       rows.find(row => row['parameter'] === 'Regla de consumo de intentos')?.['appliesWhen'],
-    ).toBe('Modo de duración = Per exam attempt');
+    ).toBe('Modo de duración = Por intento de examen');
   });
 
   it('marks a parameter without a condition as always applicable', () => {
     render(SHIELD_TEMPLATE);
 
-    expect(component.parameterRows().every(row => row['appliesWhen'] === 'Always')).toBe(true);
+    expect(component.parameterRows().every(row => row['appliesWhen'] === 'Siempre')).toBe(true);
   });
 
   it('falls back to a dash instead of an empty cell when a parameter has no allowed values', () => {
@@ -164,9 +164,9 @@ describe('TemplateDetailsComponent', () => {
     render(BOOST_XP_TEMPLATE);
 
     expect(component.configurationEntries()).toEqual([
-      { label: 'Multiplier', value: '1.5' },
-      { label: 'Duration mode', value: 'Time-limited (TTL duration)' },
-      { label: 'Duration (minutes)', value: '120' },
+      { label: 'Multiplicador', value: '1.5' },
+      { label: 'Modo de duración', value: 'Por tiempo (duración)' },
+      { label: 'Duración (minutos)', value: '120' },
     ]);
     expect(compiled.textContent).not.toContain('null');
   });
@@ -178,8 +178,8 @@ describe('TemplateDetailsComponent', () => {
     });
 
     expect(component.configurationEntries().map(entry => entry.label)).toEqual([
-      'Charges',
-      'Applicable challenges',
+      'Cargas',
+      'Desafíos donde aplica',
     ]);
   });
 });

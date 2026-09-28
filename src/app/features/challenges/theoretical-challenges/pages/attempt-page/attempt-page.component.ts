@@ -16,7 +16,6 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericCard,
   GenericSpinner,
   GenericSubtitle,
   GenericTitle,
@@ -29,6 +28,7 @@ import {
   StudentContent,
 } from '../../data-access/student-attempt.models';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
+import { AttemptResultComponent } from '../../ui/attempt-result/attempt-result.component';
 import { TheoryQuestionAnswerComponent } from '../../ui/theory-question-answer/theory-question-answer.component';
 
 /** How long the page waits after the last change before autosaving (HU61). */
@@ -41,13 +41,6 @@ export const DEV_ATTEMPT_ID = 'dev';
 type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
 
 /**
- * Formats a grade the Argentine way, e.g. 85.5 -> "85,50".
- * @param grade the grade, 0 to 100
- * @returns the formatted grade
- */
-const formatGrade = (grade: number): string => grade.toFixed(2).replace('.', ',');
-
-/**
  * Reads the backend error message, if any.
  * @param error the failed request
  * @param fallback what to show otherwise
@@ -57,19 +50,21 @@ const messageOf = (error: HttpErrorResponse, fallback: string): string =>
   (error.error as { message?: string } | null)?.message ?? fallback;
 
 /**
- * The student solves a theoretical challenge (HU61) and sees the grade (HU62).
+ * The student solves a theoretical challenge (HU61) and sees the result (HU62).
  *
  * The engine opens the attempt and redirects here with its `attemptId`; the
  * attempt itself authorizes every call. Answers autosave shortly after each
- * change, and submitting first flushes the pending save.
+ * change, and submitting first flushes the pending save. The student only
+ * answers while the attempt is `OPEN`; once the deadline passed it can still be
+ * submitted, with what was saved before the deadline.
  */
 @Component({
   selector: 'app-attempt-page',
   imports: [
+    AttemptResultComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericCard,
     GenericSpinner,
     GenericSubtitle,
     GenericTitle,
@@ -84,7 +79,7 @@ const messageOf = (error: HttpErrorResponse, fallback: string): string =>
             Respondé las preguntas; se guarda solo mientras avanzás.
           </generic-subtitle>
         </div>
-        @if (!submitted() && view()) {
+        @if (canAnswer() && view()) {
           <generic-badge [tone]="saveTone()" appearance="outline">{{ saveLabel() }}</generic-badge>
         }
       </header>
@@ -97,22 +92,7 @@ const messageOf = (error: HttpErrorResponse, fallback: string): string =>
         </generic-callout>
       } @else {
         @if (result(); as attempt) {
-          @if (attempt.submitted) {
-            <generic-card padding="md">
-              <h3>Intento entregado</h3>
-              @if (attempt.grade !== null) {
-                <p class="grade">
-                  Tu nota:
-                  <strong>{{ gradeLabel() }}</strong>
-                  / 100
-                </p>
-              } @else if (attempt.correction === 'DIFERIDA') {
-                <p>Este desafio lo corrige un profesor. Vas a ver tu nota cuando lo haga.</p>
-              } @else {
-                <p>Tu entrega quedó registrada.</p>
-              }
-            </generic-card>
-          }
+          <app-attempt-result [result]="attempt" [questions]="view()?.questions ?? []" />
         }
 
         @for (
@@ -126,7 +106,7 @@ const messageOf = (error: HttpErrorResponse, fallback: string): string =>
             [type]="question.type"
             [payload]="question.payload"
             [points]="question.points"
-            [disabled]="submitted()"
+            [disabled]="!canAnswer()"
             [response]="answers()[question.itemVersionId]"
             (responseChange)="answer(question.itemVersionId, $event)"
           />
@@ -140,7 +120,7 @@ const messageOf = (error: HttpErrorResponse, fallback: string): string =>
               </generic-callout>
             }
             @if (confirming()) {
-              <p>¿Entregás el intento? Después no vas a poder cambiar las respuestas.</p>
+              <p>{{ confirmMessage() }}</p>
               <div class="footer-actions">
                 <generic-button
                   variant="ghost"
@@ -183,10 +163,6 @@ const messageOf = (error: HttpErrorResponse, fallback: string): string =>
         gap: 1rem;
       }
 
-      .grade {
-        font-size: 1.25rem;
-      }
-
       .attempt-footer {
         display: grid;
         gap: 0.75rem;
@@ -227,11 +203,19 @@ export class AttemptPageComponent {
   /** True once the attempt is frozen. */
   readonly submitted = computed(() => this.result()?.submitted ?? false);
 
-  /** The grade, formatted. */
-  readonly gradeLabel = computed(() => {
-    const grade = this.result()?.grade;
-    return grade === null || grade === undefined ? '' : formatGrade(grade);
-  });
+  /**
+   * Whether the student can still answer: only while the attempt is open. Once
+   * the deadline passed the backend rejects new saves, although it still takes
+   * the submission.
+   */
+  readonly canAnswer = computed(() => (this.result()?.status ?? 'OPEN') === 'OPEN');
+
+  /** What the confirmation says before submitting. */
+  readonly confirmMessage = computed(() =>
+    this.canAnswer()
+      ? '¿Entregás el intento? Después no vas a poder cambiar las respuestas.'
+      : '¿Entregás el intento? Se toman las respuestas que guardaste antes del plazo.',
+  );
 
   /** Status badge text. */
   readonly saveLabel = computed(() => {
@@ -276,7 +260,7 @@ export class AttemptPageComponent {
    * @param response      the answer, or undefined to clear it
    */
   answer(itemVersionId: number, response: unknown): void {
-    if (this.submitted()) {
+    if (!this.canAnswer()) {
       return;
     }
     this.answers.update(current => ({ ...current, [itemVersionId]: response }));
@@ -289,7 +273,10 @@ export class AttemptPageComponent {
     );
   }
 
-  /** Saves what is pending, if anything, and then submits (HU65 CA3). */
+  /**
+   * Saves what is pending, if anything, and then submits (HU65 CA3). Past the
+   * deadline nothing is saved: the backend freezes what was saved before it.
+   */
   submit(): void {
     this.submitting.set(true);
     this.submitError.set(null);
@@ -298,29 +285,33 @@ export class AttemptPageComponent {
       this.attemptId() === DEV_ATTEMPT_ID
         ? of<AttemptResult>({
             attemptId: DEV_ATTEMPT_ID,
+            status: 'GRADED',
             submitted: true,
             grade: 100,
             correction: 'INMEDIATA',
             submittedAt: new Date().toISOString(),
+            items: [
+              { itemVersionId: 101, pointsObtained: 50, pointsPossible: 50 },
+              { itemVersionId: 102, pointsObtained: 50, pointsPossible: 50 },
+            ],
           })
         : this.attempts.submit(this.attemptId());
+    const saved$ = this.canAnswer() ? this.flush() : of(null);
 
-    this.flush()
-      .pipe(switchMap(() => submit$))
-      .subscribe({
-        next: result => {
-          this.submitting.set(false);
-          this.confirming.set(false);
-          this.result.set(result);
-        },
-        error: (error: HttpErrorResponse) => {
-          this.submitting.set(false);
-          if (this.saveState() === 'saving') {
-            this.saveState.set('error');
-          }
-          this.submitError.set(messageOf(error, 'No se pudo entregar el intento.'));
-        },
-      });
+    saved$.pipe(switchMap(() => submit$)).subscribe({
+      next: result => {
+        this.submitting.set(false);
+        this.confirming.set(false);
+        this.result.set(result);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.submitting.set(false);
+        if (this.saveState() === 'saving') {
+          this.saveState.set('error');
+        }
+        this.submitError.set(messageOf(error, 'No se pudo entregar el intento.'));
+      },
+    });
   }
 
   private load(attemptId: string): void {
@@ -358,10 +349,12 @@ export class AttemptPageComponent {
       this.view.set(mockContent);
       this.result.set({
         attemptId: DEV_ATTEMPT_ID,
+        status: 'OPEN',
         submitted: false,
         grade: null,
         correction: 'INMEDIATA',
         submittedAt: null,
+        items: [],
       });
       this.saveState.set('idle');
       this.loading.set(false);

@@ -1,13 +1,18 @@
+import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { API } from '../../../core/config/api.config';
+import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 import { MeResponse, PublicProfile } from '../../../core/models/auth.model';
 import {
   CreateWhitelistRequest,
   WhitelistRequest,
 } from '../../admin/data-access/admin-users.model';
+
+/** users-service is camelCase-native (Java records, no snake_case Jackson strategy). */
+const USERS_REQUEST_OPTIONS = { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) };
 
 /**
  * Data-access for the Profile feature.
@@ -44,6 +49,10 @@ export class ProfileService {
    * slice, per the Container/Presentational + feature-slice convention.
    */
   createWhitelistRequest(body: CreateWhitelistRequest): Observable<WhitelistRequest> {
-    return this.httpService.post<WhitelistRequest>(API.whitelistRequests, body);
+    return this.httpService.post<WhitelistRequest>(
+      API.whitelistRequests,
+      body,
+      USERS_REQUEST_OPTIONS,
+    );
   }
 }

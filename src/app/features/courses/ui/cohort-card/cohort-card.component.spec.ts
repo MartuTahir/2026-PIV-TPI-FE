@@ -215,7 +215,6 @@ describe('CohortCardComponent', () => {
       component.onDeleteCohort();
       expect(emittedCohort).toEqual(mockDraftWritable);
     });
-
     it('does not emit manageCohort when role is PROFESSOR_READ_ONLY', () => {
       fixture.componentRef.setInput('cohort', mockCohortDraft);
       fixture.detectChanges();

@@ -1,5 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
+
 import { describe, expect, it } from 'vitest';
+
+import {
+  ApiError,
+  ProblemDetails,
+  problemTypeSlug,
+} from '../../../core/models/problem-details.model';
 
 import { ENROLLMENT_NOTICE_MESSAGES, parseEnrollmentError } from './enrollment-notice.models';
 
@@ -111,6 +118,39 @@ describe('parseEnrollmentError', () => {
       const result = parseEnrollmentError(error);
       expect(result?.status).toBe('verification-unavailable');
       expect(result?.isRetryable).toBe(true);
+    });
+  });
+
+  describe('ApiError thrown by authInterceptor', () => {
+    function apiError(slug: string, status: number): ApiError {
+      const problem: ProblemDetails = {
+        type: `https://tpi.utn.frc/errors/${slug}`,
+        title: 'Error',
+        status,
+        detail: 'detalle del backend',
+        instance: '/api/market/courses/COURSE_PROG4_2026/catalog',
+        requestId: 'request-1',
+      };
+      return new ApiError(problem, problemTypeSlug(problem));
+    }
+
+    it('maps the student-not-enrolled slug to the not-enrolled notice', () => {
+      const result = parseEnrollmentError(apiError('student-not-enrolled', 403));
+
+      expect(result?.status).toBe('not-enrolled');
+      expect(result?.detail).toBe('detalle del backend');
+      expect(result?.isRetryable).toBe(false);
+    });
+
+    it('maps the course-service-unavailable slug to a retryable notice', () => {
+      const result = parseEnrollmentError(apiError('course-service-unavailable', 503));
+
+      expect(result?.status).toBe('verification-unavailable');
+      expect(result?.isRetryable).toBe(true);
+    });
+
+    it('ignores a role-based access-denied 403', () => {
+      expect(parseEnrollmentError(apiError('access-denied', 403))).toBeNull();
     });
   });
 });

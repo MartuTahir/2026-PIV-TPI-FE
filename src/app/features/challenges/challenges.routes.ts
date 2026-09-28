@@ -9,6 +9,13 @@ import { ChallengeSolvePageComponent } from './pages/challenge-solve-page/challe
 export const CHALLENGES_ROUTES: Routes = [
   { path: '', component: ChallengeListPageComponent },
   {
+    path: 'practical',
+    loadChildren: () =>
+      import('./practical-challenges/practical-challenges.routes').then(
+        m => m.PRACTICAL_CHALLENGES_ROUTES,
+      ),
+  },
+  {
     path: 'theoretical',
     loadChildren: () =>
       import('./theoretical-challenges/theoretical-challenges.routes').then(

@@ -1,0 +1,177 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { describe, expect, it } from 'vitest';
+
+import {
+  AttemptResult,
+  AttemptResultStatus,
+  StudentQuestion,
+} from '../../data-access/student-attempt.models';
+
+import {
+  AttemptResultComponent,
+  formatPoints,
+  outcomeOf,
+  toResultRows,
+} from './attempt-result.component';
+
+describe('AttemptResultComponent', () => {
+  let fixture: ComponentFixture<AttemptResultComponent>;
+
+  const question = (itemVersionId: number, statement: string): StudentQuestion => ({
+    itemVersionId,
+    statement,
+    type: 'MULTIPLE_CHOICE',
+    points: 25,
+    payload: {},
+  });
+
+  const QUESTIONS = [
+    question(10, 'Pregunta uno'),
+    question(20, 'Pregunta dos'),
+    question(30, 'Pregunta tres'),
+    question(40, 'Pregunta cuatro'),
+  ];
+
+  const result = (
+    status: AttemptResultStatus,
+    overrides: Partial<AttemptResult> = {},
+  ): AttemptResult => ({
+    attemptId: 'a-1',
+    status,
+    submitted: status !== 'OPEN' && status !== 'DEADLINE_PASSED',
+    correction: 'INMEDIATA',
+    grade: null,
+    submittedAt: null,
+    items: [],
+    ...overrides,
+  });
+
+  /** Escenario 1: 3 of 4 questions right. */
+  const GRADED = result('GRADED', {
+    grade: 75,
+    items: [
+      { itemVersionId: 40, pointsObtained: 0, pointsPossible: 25 },
+      { itemVersionId: 10, pointsObtained: 25, pointsPossible: 25 },
+      { itemVersionId: 30, pointsObtained: 25, pointsPossible: 25 },
+      { itemVersionId: 20, pointsObtained: 25, pointsPossible: 25 },
+    ],
+  });
+
+  const render = (value: AttemptResult): HTMLElement => {
+    fixture = TestBed.createComponent(AttemptResultComponent);
+    fixture.componentRef.setInput('result', value);
+    fixture.componentRef.setInput('questions', QUESTIONS);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  };
+
+  const text = (host: HTMLElement): string => host.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+  describe('states without a grade (CA3)', () => {
+    it('shows nothing while the attempt is open', () => {
+      expect(text(render(result('OPEN')))).toBe('');
+    });
+
+    it('shows "Pendiente de corrección" once the deadline passed, and that it can still be submitted', () => {
+      const shown = text(render(result('DEADLINE_PASSED')));
+
+      expect(shown).toContain('Pendiente de corrección');
+      expect(shown).toContain('entregá ahora');
+      expect(shown).not.toContain('Tu nota');
+    });
+
+    it('shows "En corrección por el profesor" while a professor grades it', () => {
+      const shown = text(render(result('UNDER_REVIEW', { correction: 'DIFERIDA' })));
+
+      expect(shown).toContain('En corrección por el profesor');
+      expect(shown).not.toContain('Tu nota');
+    });
+
+    it('tells an attempt submitted without answers apart, without a grade', () => {
+      const shown = text(render(result('NO_ANSWERS')));
+
+      expect(shown).toContain('Entregado sin respuestas');
+      expect(shown).not.toContain('Tu nota');
+    });
+  });
+
+  describe('graded attempt (CA2, Escenario 1)', () => {
+    it('shows the grade with two decimals', () => {
+      expect(text(render(GRADED))).toContain('Tu nota: 75,00 / 100');
+    });
+
+    it('lists every question in the order the student saw them, with its points', () => {
+      const host = render(GRADED);
+      const rows = Array.from(host.querySelectorAll('.result-row')).map(row =>
+        ['.outcome-icon', '.statement', '.outcome-label', '.points'].map(
+          part => row.querySelector(part)?.textContent?.trim() ?? '',
+        ),
+      );
+
+      expect(rows).toEqual([
+        ['✓', '1. Pregunta uno', 'Correcta', '25,00 / 25,00 pts'],
+        ['✓', '2. Pregunta dos', 'Correcta', '25,00 / 25,00 pts'],
+        ['✓', '3. Pregunta tres', 'Correcta', '25,00 / 25,00 pts'],
+        ['✗', '4. Pregunta cuatro', 'Incorrecta', '0,00 / 25,00 pts'],
+      ]);
+      expect(text(host)).toContain('3 de 4 preguntas correctas');
+    });
+
+    it('tells each outcome with text, not only with the icon color', () => {
+      const host = render(GRADED);
+
+      for (const row of Array.from(host.querySelectorAll('.result-row'))) {
+        expect(row.querySelector('.outcome-icon')?.getAttribute('aria-hidden')).toBe('true');
+        expect(row.querySelector('.outcome-label')?.textContent?.trim()).not.toBe('');
+      }
+    });
+  });
+
+  describe('helpers', () => {
+    it('formats points with a comma and two decimals, also when negative', () => {
+      expect(formatPoints(85.5)).toBe('85,50');
+      expect(formatPoints(-5)).toBe('-5,00');
+    });
+
+    it('classifies full, partial, zero and penalized points', () => {
+      expect(outcomeOf({ itemVersionId: 1, pointsObtained: 10, pointsPossible: 10 })).toBe(
+        'correct',
+      );
+      expect(outcomeOf({ itemVersionId: 1, pointsObtained: 4, pointsPossible: 10 })).toBe(
+        'partial',
+      );
+      expect(outcomeOf({ itemVersionId: 1, pointsObtained: 0, pointsPossible: 10 })).toBe(
+        'incorrect',
+      );
+      expect(outcomeOf({ itemVersionId: 1, pointsObtained: -2.5, pointsPossible: 10 })).toBe(
+        'penalized',
+      );
+    });
+
+    it('still lists a graded question missing from the view, at the end', () => {
+      const rows = toResultRows(
+        [
+          { itemVersionId: 99, pointsObtained: 5, pointsPossible: 10 },
+          { itemVersionId: 10, pointsObtained: 10, pointsPossible: 10 },
+        ],
+        QUESTIONS,
+      );
+
+      expect(rows.map(row => [row.position, row.statement, row.outcome])).toEqual([
+        [1, 'Pregunta uno', 'correct'],
+        [2, 'Pregunta', 'partial'],
+      ]);
+    });
+
+    it('shows a penalized question with its negative points', () => {
+      const [row] = toResultRows(
+        [{ itemVersionId: 10, pointsObtained: -5, pointsPossible: 25 }],
+        QUESTIONS,
+      );
+
+      expect(row.outcomeLabel).toBe('Incorrecta, con penalización');
+      expect(row.pointsLabel).toBe('-5,00 / 25,00');
+    });
+  });
+});

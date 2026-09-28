@@ -1,0 +1,81 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
+import { ApiError } from '../../../core/models/problem-details.model';
+
+/** One field-level error of a tpi-market problem+json response. */
+export interface MarketFieldError {
+  field: string;
+  message: string;
+}
+
+/** The parts of a tpi-market error the Mercado screens show. */
+export interface MarketProblem {
+  /** HTTP status, when known. */
+  status?: number;
+  /** Human-readable explanation of the problem (RFC 9457 `detail`). */
+  detail?: string;
+  /** Field errors as sent by tpi-market, `configuration.` prefix included. */
+  errors: MarketFieldError[];
+}
+
+/** problem+json body fields read here; `errors` is a tpi-market extension to `ProblemDetails`. */
+interface MarketProblemBody {
+  status?: number;
+  detail?: string;
+  errors?: MarketFieldError[];
+}
+
+function fromBody(body: MarketProblemBody | null | undefined, status?: number): MarketProblem {
+  const errors = body?.errors;
+  return {
+    status: status ?? body?.status,
+    detail: body?.detail,
+    errors: Array.isArray(errors) ? errors : [],
+  };
+}
+
+/**
+ * Reads a tpi-market error, whatever shape it reaches the Mercado screens in:
+ * - `ApiError`: what `authInterceptor` throws for every problem+json response,
+ *   so this is the usual case. The raw body lives in `problem`.
+ * - `HttpErrorResponse`: a response that is not problem+json, e.g. a proxy
+ *   502/504 or a network failure (status 0).
+ * - Anything else is looked up in `.cause`, in case the error comes wrapped.
+ */
+export function marketProblemOf(error: unknown): MarketProblem | undefined {
+  if (typeof error !== 'object' || error === null) {
+    return undefined;
+  }
+  if (error instanceof ApiError) {
+    // `problem` is the raw problem+json body, so tpi-market's `errors` is there too.
+    return fromBody(error.problem);
+  }
+  if (error instanceof HttpErrorResponse) {
+    const body =
+      typeof error.error === 'object' && error.error !== null
+        ? (error.error as MarketProblemBody)
+        : undefined;
+    return fromBody(body, error.status);
+  }
+  return marketProblemOf((error as { cause?: unknown }).cause);
+}
+
+/**
+ * Message to show for a tpi-market error: its `detail` when there is one;
+ * otherwise the HTTP status, or a connection message for status 0 (no
+ * response); otherwise `defaultMessage`. A non-HTTP error's own `message` is
+ * never shown: it is technical and in English, and the screens are in Spanish.
+ */
+export function marketErrorMessage(error: unknown, defaultMessage: string): string {
+  const problem = marketProblemOf(error);
+  if (problem?.detail) {
+    return problem.detail;
+  }
+  if (problem?.status === 0) {
+    return 'No pudimos conectar con el Mercado. Probá de nuevo en unos momentos.';
+  }
+  if (problem?.status !== undefined) {
+    return `La solicitud falló (estado ${problem.status}).`;
+  }
+  return defaultMessage;
+}

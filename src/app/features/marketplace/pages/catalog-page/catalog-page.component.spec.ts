@@ -1,16 +1,76 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
+import { Observable, Subject, TimeoutError, of } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { LoggerService } from '../../../../core/logger/logger.service';
+import {
+  ApiError,
+  ProblemDetails,
+  problemTypeSlug,
+} from '../../../../core/models/problem-details.model';
+
+import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
-import { CatalogPageComponent } from './catalog-page.component';
+import { PURCHASE_ERROR_MESSAGES } from '../../data-access/orders.errors';
+import { CreateOrderRequest, CreateOrderResponse } from '../../data-access/orders.models';
+import { OrdersService } from '../../data-access/orders.service';
+import { CatalogPageComponent, catalogErrorMessage } from './catalog-page.component';
+
+/** Builds the ApiError that authInterceptor throws for a problem+json response. */
+function apiError(slug: string, status: number, detail = 'detail'): ApiError {
+  const problem: ProblemDetails = {
+    type: `https://tpi.utn.frc/errors/${slug}`,
+    title: 'Error',
+    status,
+    detail,
+    instance: '/api/market/courses/COURSE_PROG4_2026/catalog',
+    requestId: 'request-1',
+  };
+  return new ApiError(problem, problemTypeSlug(problem));
+}
+
+const OFFER: MarketplaceOffer = {
+  id: 1,
+  courseId: 'COURSE_PROG4_2026',
+  templateId: 'tpl-shield-base',
+  itemType: 'SHIELD',
+  name: 'Escudo protector',
+  coinPrice: 350,
+  limitedStock: true,
+  availableStock: 4,
+  active: true,
+  status: 'ACTIVE',
+};
+
+describe('catalogErrorMessage', () => {
+  it('explains a role that cannot open the student storefront', () => {
+    expect(catalogErrorMessage(apiError('access-denied', 403))).toContain(
+      'Tu rol no tiene acceso a la vitrina de alumnos',
+    );
+  });
+
+  it('asks to try later when Mercado is unavailable', () => {
+    expect(catalogErrorMessage(apiError('service-unavailable', 503))).toBe(
+      'Mercado no está disponible en este momento. Probá más tarde.',
+    );
+  });
+
+  it('uses a safe fallback for unknown failures', () => {
+    expect(catalogErrorMessage(new Error('network'))).toBe(
+      'No pudimos abrir la vitrina. Volvé a intentarlo.',
+    );
+  });
+});
 
 describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', () => {
   let fixture: ComponentFixture<CatalogPageComponent>;
   let component: CatalogPageComponent;
 
-  const mockValue = signal<unknown[] | undefined>(undefined);
+  const mockValue = signal<MarketplaceOffer[] | undefined>(undefined);
   const mockIsLoading = signal(false);
   const mockError = signal<unknown>(undefined);
   const reloadSpy = vi.fn();
@@ -23,8 +83,12 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
   };
 
   const fakeMarketplaceService = {
-    items: fakeResource,
+    catalog: (): typeof fakeResource => fakeResource,
   };
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
 
   beforeEach(async () => {
     mockValue.set(undefined);
@@ -35,25 +99,27 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     await TestBed.configureTestingModule({
       imports: [CatalogPageComponent],
       providers: [
+        provideRouter([]),
         {
           provide: MarketplaceService,
           useValue: fakeMarketplaceService,
         },
+        { provide: OrdersService, useValue: { createOrder: vi.fn() } },
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CatalogPageComponent);
     component = fixture.componentInstance;
+    fixture.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
   });
 
-  it('should display items when query succeeds and student is enrolled (CA1)', () => {
-    mockValue.set([{ id: 1, name: 'Escudo protector' }]);
+  it('should display offers when query succeeds and student is enrolled (CA1)', () => {
+    mockValue.set([OFFER]);
     fixture.detectChanges();
 
-    const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('.items-list')).not.toBeNull();
-    expect(element.textContent).toContain('Escudo protector');
-    expect(element.querySelector('app-course-enrollment-notice')).toBeNull();
+    expect(element().querySelectorAll('app-offer-card')).toHaveLength(1);
+    expect(element().textContent).toContain('Escudo protector');
+    expect(element().querySelector('app-course-enrollment-notice')).toBeNull();
   });
 
   it('should display the "no estás cursando esta materia" notice when receiving 403 Forbidden (CA2)', () => {
@@ -71,8 +137,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     mockError.set(error);
     fixture.detectChanges();
 
-    const element = fixture.nativeElement as HTMLElement;
-    const noticeEl = element.querySelector('app-course-enrollment-notice');
+    const noticeEl = element().querySelector('app-course-enrollment-notice');
     expect(noticeEl).not.toBeNull();
     expect(noticeEl?.textContent).toContain('No estás cursando esta materia');
     expect(noticeEl?.textContent).toContain(
@@ -80,23 +145,19 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     );
   });
 
-  it('should display the "no se pudo verificar tu matrícula" notice with retry on 503 timeout (CA3)', () => {
-    const error = new HttpErrorResponse({
-      status: 503,
-      statusText: 'Service Unavailable',
-      error: {
-        type: 'https://tpi.utn.frc/errors/course-service-unavailable',
-        title: 'Service Unavailable',
-        status: 503,
-        detail: 'El servicio de Cursos no se encuentra disponible.',
-      },
-    });
-
-    mockError.set(error);
+  it('should display the not-enrolled notice for the ApiError thrown by authInterceptor (CA2)', () => {
+    mockError.set(apiError('student-not-enrolled', 403));
     fixture.detectChanges();
 
-    const element = fixture.nativeElement as HTMLElement;
-    const noticeEl = element.querySelector('app-course-enrollment-notice');
+    const noticeEl = element().querySelector('app-course-enrollment-notice');
+    expect(noticeEl?.textContent).toContain('No estás cursando esta materia');
+  });
+
+  it('should display the "no se pudo verificar tu matrícula" notice with retry on 503 timeout (CA3)', () => {
+    mockError.set(apiError('course-service-unavailable', 503));
+    fixture.detectChanges();
+
+    const noticeEl = element().querySelector('app-course-enrollment-notice');
     expect(noticeEl).not.toBeNull();
     expect(noticeEl?.textContent).toContain('No se pudo verificar tu matrícula');
     expect(noticeEl?.textContent).toContain('El servicio de Cursos no respondió a tiempo');
@@ -109,45 +170,563 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     expect(reloadSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('should display generic error callout for non-enrollment errors', () => {
-    const error = new HttpErrorResponse({
-      status: 500,
-      statusText: 'Internal Server Error',
-    });
-
-    mockError.set(error);
+  it('should not treat a role-based access-denied 403 as a missing enrollment', () => {
+    mockError.set(apiError('access-denied', 403));
     fixture.detectChanges();
 
-    const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('app-course-enrollment-notice')).toBeNull();
-    expect(element.querySelector('generic-callout[tone="red"]')).not.toBeNull();
-    expect(element.textContent).toContain(
-      'Unable to load the placeholder example for this feature.',
-    );
+    expect(element().querySelector('app-course-enrollment-notice')).toBeNull();
+    expect(element().textContent).toContain('Tu rol no tiene acceso a la vitrina de alumnos');
+  });
+
+  it('should display the error placeholder with retry for non-enrollment errors', () => {
+    mockError.set(new HttpErrorResponse({ status: 500, statusText: 'Internal Server Error' }));
+    fixture.detectChanges();
+
+    expect(element().querySelector('app-course-enrollment-notice')).toBeNull();
+    const placeholder = element().querySelector('generic-empty-state');
+    expect(placeholder?.textContent).toContain('No pudimos abrir la vitrina. Volvé a intentarlo.');
+
+    const retryBtn = (placeholder?.querySelector('generic-button button') ??
+      placeholder?.querySelector('generic-button')) as HTMLElement | null;
+    retryBtn?.click();
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
   });
 
   it('should render action enrollment notice when an explicit action rejects with 403', () => {
-    mockValue.set([{ id: 1, name: 'Vida extra' }]);
+    mockValue.set([OFFER]);
     fixture.detectChanges();
 
-    const actionError = new HttpErrorResponse({
-      status: 403,
-      error: {
-        type: 'https://tpi.utn.frc/errors/student-not-enrolled',
-        message: 'Student not enrolled in course',
-      },
-    });
-
-    component.actionError.set(actionError);
+    component.actionError.set(apiError('student-not-enrolled', 403));
     fixture.detectChanges();
 
-    const element = fixture.nativeElement as HTMLElement;
-    const noticeEl = element.querySelector('app-course-enrollment-notice');
+    const noticeEl = element().querySelector('app-course-enrollment-notice');
     expect(noticeEl).not.toBeNull();
     expect(noticeEl?.textContent).toContain('No estás cursando esta materia');
 
     component.clearActionError();
     fixture.detectChanges();
-    expect(element.querySelector('app-course-enrollment-notice')).toBeNull();
+    expect(element().querySelector('app-course-enrollment-notice')).toBeNull();
+  });
+
+  it('closes the offer detail when the course changes', () => {
+    mockValue.set([OFFER]);
+    fixture.detectChanges();
+
+    component.openDetails(OFFER);
+    fixture.detectChanges();
+    expect(element().querySelector('[role="dialog"]')?.textContent).toContain('Escudo protector');
+
+    fixture.componentRef.setInput('courseId', 'COURSE_OTHER_9999');
+    fixture.detectChanges();
+    expect(component.selectedOffer()).toBeNull();
+    expect(element().querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('points a student without a selected course to their courses', () => {
+    fixture.componentRef.setInput('courseId', undefined);
+    fixture.detectChanges();
+
+    expect(element().textContent).toContain('Elegí un curso para abrir su vitrina');
+    const cta = element().querySelector('generic-button[routerLink="/roadmap/student"]');
+    expect(cta?.textContent).toContain('Ver mis cursos');
+  });
+});
+
+describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
+  const SHIELD: MarketplaceOffer = {
+    id: 7,
+    courseId: 'course-1',
+    templateId: 'tpl-shield',
+    itemType: 'SHIELD',
+    name: 'Escudo Rúnico',
+    coinPrice: 350,
+    limitedStock: true,
+    availableStock: 3,
+  };
+
+  const LIFE: MarketplaceOffer = {
+    id: 8,
+    courseId: 'course-1',
+    templateId: 'tpl-life',
+    itemType: 'LIFE',
+    name: 'Vida Extra',
+    coinPrice: 200,
+    limitedStock: false,
+  };
+
+  const SOLD_OUT: MarketplaceOffer = {
+    id: 9,
+    courseId: 'course-1',
+    templateId: 'tpl-xp',
+    itemType: 'BOOST_XP',
+    name: 'Impulso Agotado',
+    coinPrice: 100,
+    limitedStock: true,
+    availableStock: 0,
+  };
+
+  const ACCEPTED_ORDER: CreateOrderResponse = {
+    orderId: 'order-1',
+    status: 'PROCESSING',
+    courseId: 'course-1',
+    offerId: 7,
+    sseStreamUrl: '/api/market/orders/order-1/stream',
+    createdAt: '2026-09-27T10:00:00Z',
+  };
+
+  type Uuid = ReturnType<typeof crypto.randomUUID>;
+
+  /** Deterministic stand-in for the n-th key generated by `crypto.randomUUID()`. */
+  function uuid(n: number): Uuid {
+    return `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  }
+
+  const KEY_1 = uuid(1);
+  const KEY_2 = uuid(2);
+
+  class MarketplaceServiceStub {
+    readonly offers = signal<MarketplaceOffer[] | undefined>([SHIELD, LIFE, SOLD_OUT]);
+
+    catalog = vi.fn(
+      () =>
+        ({
+          value: this.offers,
+          isLoading: signal(false),
+          error: signal<unknown>(undefined),
+          reload: vi.fn(),
+        }) as unknown as HttpResourceRef<MarketplaceOffer[] | undefined>,
+    );
+  }
+
+  class OrdersServiceStub {
+    createOrder = vi.fn<(request: CreateOrderRequest) => Observable<CreateOrderResponse>>(() =>
+      of(ACCEPTED_ORDER),
+    );
+  }
+
+  class LoggerServiceStub {
+    error = vi.fn<(message: string, error?: unknown) => void>();
+  }
+
+  let fixture: ComponentFixture<CatalogPageComponent>;
+  let host: HTMLElement;
+  let orders: OrdersServiceStub;
+  let logger: LoggerServiceStub;
+  let generatedKeys: number;
+
+  beforeEach(async () => {
+    orders = new OrdersServiceStub();
+    logger = new LoggerServiceStub();
+    generatedKeys = 0;
+    vi.spyOn(crypto, 'randomUUID').mockImplementation(() => uuid(++generatedKeys));
+
+    await TestBed.configureTestingModule({
+      imports: [CatalogPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: MarketplaceService, useClass: MarketplaceServiceStub },
+        { provide: OrdersService, useValue: orders },
+        { provide: LoggerService, useValue: logger },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(CatalogPageComponent);
+    fixture.componentRef.setInput('courseId', 'course-1');
+    host = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function card(name: string): HTMLElement {
+    const match = Array.from(host.querySelectorAll<HTMLElement>('app-offer-card')).find(element =>
+      element.textContent?.includes(name),
+    );
+    if (!match) {
+      throw new Error(`Offer card "${name}" not found`);
+    }
+    return match;
+  }
+
+  function clickCardPurchase(name: string): void {
+    card(name).querySelector<HTMLButtonElement>('app-purchase-button button')?.click();
+    fixture.detectChanges();
+  }
+
+  function clickCardDetails(name: string): void {
+    card(name).querySelector<HTMLButtonElement>('.detail-action button')?.click();
+    fixture.detectChanges();
+  }
+
+  function dialog(): HTMLElement | null {
+    return host.querySelector<HTMLElement>('[role="dialog"]');
+  }
+
+  function confirmButton(): HTMLButtonElement | null {
+    return host.querySelector<HTMLButtonElement>('[role="dialog"] app-offer-purchase button');
+  }
+
+  function confirm(): void {
+    confirmButton()?.click();
+    fixture.detectChanges();
+  }
+
+  /** A request that got no response at all (it never became an ApiError). */
+  function networkFailure(): HttpErrorResponse {
+    return new HttpErrorResponse({ status: 0, statusText: 'Unknown Error' });
+  }
+
+  function failWith(error: unknown): void {
+    orders.createOrder.mockImplementationOnce(() => {
+      const failed = new Subject<CreateOrderResponse>();
+      failed.error(error);
+      return failed;
+    });
+  }
+
+  it('opens the detail modal with the purchase confirmation when the card "Comprar" is clicked', () => {
+    clickCardPurchase('Escudo Rúnico');
+
+    expect(dialog()?.textContent).toContain('Escudo Rúnico');
+    expect(confirmButton()?.textContent).toContain('Confirmar compra');
+    expect(confirmButton()?.closest('footer')).not.toBeNull();
+    expect(orders.createOrder).not.toHaveBeenCalled();
+  });
+
+  it('no longer shows the "purchase not available yet" placeholder', () => {
+    clickCardPurchase('Escudo Rúnico');
+
+    expect(host.textContent).not.toContain('Compra todavía no disponible');
+  });
+
+  it('requests the order once with the offer, course and a fresh idempotency key', () => {
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    expect(orders.createOrder).toHaveBeenCalledTimes(1);
+    expect(orders.createOrder).toHaveBeenCalledWith({
+      offerId: 7,
+      courseId: 'course-1',
+      idempotencyKey: KEY_1,
+    });
+  });
+
+  it('sends a single request when the student double-clicks the confirmation', () => {
+    orders.createOrder.mockReturnValue(new Subject<CreateOrderResponse>());
+    clickCardPurchase('Escudo Rúnico');
+
+    // Both clicks land before change detection disables the button.
+    const button = confirmButton();
+    button?.click();
+    button?.click();
+    fixture.detectChanges();
+
+    expect(orders.createOrder).toHaveBeenCalledTimes(1);
+    expect(confirmButton()?.disabled).toBe(true);
+  });
+
+  it('sends a single request when the student confirms again while the first is in flight', () => {
+    orders.createOrder.mockReturnValue(new Subject<CreateOrderResponse>());
+    clickCardPurchase('Escudo Rúnico');
+
+    confirm();
+    confirm();
+
+    expect(orders.createOrder).toHaveBeenCalledTimes(1);
+    expect(confirmButton()?.disabled).toBe(true);
+  });
+
+  it('keeps the purchase processing after the order is accepted (202)', () => {
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    expect(confirmButton()?.disabled).toBe(true);
+    expect(dialog()?.querySelector('generic-spinner')).not.toBeNull();
+  });
+
+  it('re-enables the confirmation, shows the reason and logs it when the request fails', () => {
+    failWith(apiError('catalog-offer-not-found', 404));
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    expect(confirmButton()?.disabled).toBe(false);
+    const callout = dialog()?.querySelector('generic-callout');
+    expect(callout?.textContent).toContain('Esta oferta ya no está disponible.');
+    expect(logger.error).toHaveBeenCalledTimes(1);
+  });
+
+  it('logs a failed purchase with the ids needed to trace it', () => {
+    const failure = apiError('catalog-offer-out-of-stock', 409, 'Sin stock.');
+    failWith(failure);
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    expect(logger.error).toHaveBeenCalledWith('Marketplace purchase request failed', {
+      offerId: 7,
+      courseId: 'course-1',
+      idempotencyKey: KEY_1,
+      status: 409,
+      slug: 'catalog-offer-out-of-stock',
+      requestId: 'request-1',
+      message: 'Sin stock.',
+      error: failure,
+    });
+  });
+
+  it('reuses the same idempotency key when retrying after a connection failure', () => {
+    failWith(networkFailure());
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+    confirm();
+
+    expect(orders.createOrder).toHaveBeenCalledTimes(2);
+    expect(orders.createOrder.mock.calls[0]?.[0].idempotencyKey).toBe(KEY_1);
+    expect(orders.createOrder.mock.calls[1]?.[0].idempotencyKey).toBe(KEY_1);
+  });
+
+  it('treats a timed out request as a connection failure and retries with the same key', () => {
+    failWith(new TimeoutError());
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    expect(confirmButton()?.disabled).toBe(false);
+    expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
+      PURCHASE_ERROR_MESSAGES.CONNECTION,
+    );
+
+    confirm();
+
+    expect(orders.createOrder).toHaveBeenCalledTimes(2);
+    expect(orders.createOrder.mock.calls[1]?.[0].idempotencyKey).toBe(KEY_1);
+  });
+
+  it('uses a new idempotency key when retrying after a conflict (409)', () => {
+    failWith(
+      apiError(
+        'catalog-offer-out-of-stock',
+        409,
+        "La oferta con id '7' no tiene stock disponible.",
+      ),
+    );
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
+      PURCHASE_ERROR_MESSAGES.OUT_OF_STOCK,
+    );
+    expect(dialog()?.textContent).not.toContain("id '7'");
+
+    confirm();
+
+    expect(orders.createOrder.mock.calls[0]?.[0].idempotencyKey).toBe(KEY_1);
+    expect(orders.createOrder.mock.calls[1]?.[0].idempotencyKey).toBe(KEY_2);
+  });
+
+  it('explains an unpublished offer (409) without showing the backend detail', () => {
+    failWith(
+      apiError(
+        'catalog-offer-inactive',
+        409,
+        "La oferta con id '7' no está publicada actualmente.",
+      ),
+    );
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
+      PURCHASE_ERROR_MESSAGES.OFFER_INACTIVE,
+    );
+    expect(dialog()?.textContent).not.toContain("id '7'");
+  });
+
+  it('shows the generic message, logs it and uses a new key after an unexpected error', () => {
+    failWith(new Error('boom'));
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
+      PURCHASE_ERROR_MESSAGES.GENERIC,
+    );
+    expect(logger.error).toHaveBeenCalledTimes(1);
+
+    confirm();
+
+    expect(orders.createOrder.mock.calls[1]?.[0].idempotencyKey).toBe(KEY_2);
+  });
+
+  it('keeps a late failure on its own offer while another offer is open', () => {
+    const pendingShield = new Subject<CreateOrderResponse>();
+    orders.createOrder.mockReturnValueOnce(pendingShield);
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    clickCardDetails('Vida Extra');
+    expect(confirmButton()?.disabled).toBe(true);
+
+    pendingShield.error(
+      apiError(
+        'catalog-offer-out-of-stock',
+        409,
+        "La oferta con id '7' no tiene stock disponible.",
+      ),
+    );
+    fixture.detectChanges();
+
+    expect(dialog()?.textContent).toContain('Vida Extra');
+    expect(dialog()?.querySelector('generic-callout')).toBeNull();
+    expect(confirmButton()?.disabled).toBe(false);
+
+    clickCardDetails('Escudo Rúnico');
+
+    expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
+      PURCHASE_ERROR_MESSAGES.OUT_OF_STOCK,
+    );
+  });
+
+  it('keeps the failure when the student reopens the same offer', () => {
+    failWith(apiError('catalog-offer-not-found', 404));
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    clickCardDetails('Escudo Rúnico');
+
+    expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
+      PURCHASE_ERROR_MESSAGES.OFFER_GONE,
+    );
+  });
+
+  it('forgets a failed purchase when the course changes', () => {
+    failWith(apiError('catalog-offer-not-found', 404));
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    fixture.componentRef.setInput('courseId', 'course-2');
+    fixture.detectChanges();
+    clickCardDetails('Escudo Rúnico');
+
+    expect(dialog()?.querySelector('generic-callout')).toBeNull();
+    expect(confirmButton()?.disabled).toBe(false);
+  });
+
+  it('ignores the late answer of a purchase started in the previous course', () => {
+    const pendingShield = new Subject<CreateOrderResponse>();
+    orders.createOrder.mockReturnValueOnce(pendingShield);
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    fixture.componentRef.setInput('courseId', 'course-2');
+    fixture.detectChanges();
+    clickCardDetails('Escudo Rúnico');
+    expect(confirmButton()?.disabled).toBe(false);
+
+    pendingShield.error(apiError('catalog-offer-not-found', 404));
+    fixture.detectChanges();
+
+    expect(dialog()?.querySelector('generic-callout')).toBeNull();
+    expect(confirmButton()?.disabled).toBe(false);
+  });
+
+  it('keeps the key of the current purchase when a request from the previous course answers', () => {
+    const pendingShield = new Subject<CreateOrderResponse>();
+    orders.createOrder.mockReturnValueOnce(pendingShield);
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    fixture.componentRef.setInput('courseId', 'course-2');
+    fixture.detectChanges();
+    failWith(networkFailure());
+    clickCardPurchase('Vida Extra');
+    confirm();
+
+    pendingShield.next(ACCEPTED_ORDER);
+    pendingShield.complete();
+    confirm();
+
+    expect(orders.createOrder.mock.calls[1]?.[0].idempotencyKey).toBe(KEY_2);
+    expect(orders.createOrder.mock.calls[2]?.[0].idempotencyKey).toBe(KEY_2);
+  });
+
+  it('uses a new idempotency key when buying a different offer after a connection failure', () => {
+    failWith(networkFailure());
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    clickCardPurchase('Vida Extra');
+    confirm();
+
+    expect(orders.createOrder.mock.calls[1]?.[0]).toEqual({
+      offerId: 8,
+      courseId: 'course-1',
+      idempotencyKey: KEY_2,
+    });
+  });
+
+  it('keeps the retry key of an offer while another offer fails', () => {
+    failWith(new TimeoutError());
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    failWith(apiError('catalog-offer-not-found', 404));
+    clickCardPurchase('Vida Extra');
+    confirm();
+
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    expect(orders.createOrder.mock.calls[1]?.[0].idempotencyKey).toBe(KEY_2);
+    expect(orders.createOrder.mock.calls[2]?.[0]).toEqual({
+      offerId: 7,
+      courseId: 'course-1',
+      idempotencyKey: KEY_1,
+    });
+  });
+
+  it('uses a new idempotency key for the same offer in another course', () => {
+    failWith(networkFailure());
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    const marketplace = TestBed.inject(MarketplaceService) as unknown as MarketplaceServiceStub;
+    marketplace.offers.set([{ ...SHIELD, courseId: 'course-2' }]);
+    fixture.componentRef.setInput('courseId', 'course-2');
+    fixture.detectChanges();
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    expect(orders.createOrder.mock.calls[1]?.[0]).toEqual({
+      offerId: 7,
+      courseId: 'course-2',
+      idempotencyKey: KEY_2,
+    });
+  });
+
+  it('clears the previous error when opening a different offer', () => {
+    failWith(apiError('catalog-offer-not-found', 404));
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    clickCardDetails('Vida Extra');
+
+    expect(dialog()?.textContent).toContain('Vida Extra');
+    expect(dialog()?.querySelector('generic-callout')).toBeNull();
+  });
+
+  it('disables the confirmation for an unavailable offer', () => {
+    clickCardDetails('Impulso Agotado');
+
+    expect(confirmButton()?.disabled).toBe(true);
+  });
+
+  it('blocks confirming another offer while a purchase is in flight', () => {
+    orders.createOrder.mockReturnValue(new Subject<CreateOrderResponse>());
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    clickCardDetails('Vida Extra');
+
+    expect(confirmButton()?.disabled).toBe(true);
+    expect(dialog()?.querySelector('generic-spinner')).toBeNull();
   });
 });
