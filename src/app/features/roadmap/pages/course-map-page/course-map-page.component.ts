@@ -61,6 +61,7 @@ interface Dlg {
   nodeType: NodeType;
   url: string;
   challengeId?: string;
+  isMandatory?: boolean;
 }
 
 const DX = 220;
@@ -356,6 +357,7 @@ function linesFor(s: string): string[] {
           [initialNodeType]="d.nodeType"
           [initialUrl]="d.url"
           [initialChallengeId]="d.challengeId ?? ''"
+          [initialIsMandatory]="d.isMandatory ?? true"
           (cancelled)="dlg.set(null)"
           (saveResult)="onSave($event)"
         />
@@ -815,6 +817,7 @@ export class CourseMapPageComponent {
         nodeType: a.type,
         url: a.resourceUrl ?? '',
         challengeId: a.challengeId,
+        isMandatory: a.isMandatory,
       });
     }
   }

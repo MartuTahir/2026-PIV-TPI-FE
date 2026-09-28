@@ -6,12 +6,13 @@ import { Observable, of, throwError } from 'rxjs';
 import { HttpGenericService, RequestOptions } from '../../../../core/http/http-generic.service';
 import { ApiResponse } from '../../../../core/models/api-response.model';
 import {
+  BackendNodeDetail,
   BackendRoadmapResponse,
   BackendSectionResponse,
   BackendStudentProgress,
 } from './backend-roadmap.dto';
 import { HttpRoadmapAdapter, RoadmapApiError } from './http-roadmap.adapter';
-import type { Progress } from '../roadmap/roadmap.models';
+import type { NodeDetail, Progress } from '../roadmap/roadmap.models';
 
 const ROADMAP: BackendRoadmapResponse = {
   id: 'r-1',
@@ -58,16 +59,29 @@ const PROGRESS: BackendStudentProgress = {
   ],
 };
 
+const UNLOCKED_DETAIL: BackendNodeDetail = {
+  id: 'n-1',
+  status: 'UNLOCKED',
+  title: 'Intro',
+  type: 'CONTENT',
+  mandatory: true,
+  readByMe: false,
+};
+
 class HttpGenericServiceStub {
   lastEndpoint = '';
   lastBody: string | undefined;
   lastOptions: RequestOptions | undefined;
   patchHandler: ((endpoint: string, body: string) => Observable<never>) | undefined;
+  nodeDetail: BackendNodeDetail = UNLOCKED_DETAIL;
 
   get<T>(endpoint: string): Observable<T> {
     this.lastEndpoint = endpoint;
     if (endpoint.endsWith('/progress')) {
       return of(wrap(PROGRESS) as T);
+    }
+    if (endpoint.includes('/nodes/')) {
+      return of(wrap(this.nodeDetail) as T);
     }
     return of(envelope() as T);
   }
@@ -269,6 +283,29 @@ describe('HttpRoadmapAdapter', () => {
         { nodeId: 'n-2', status: 'enabled' },
       ],
     });
+  });
+
+  it('reads an unlocked node detail from courses/{id}/nodes/{id} with front names', () => {
+    let detail: NodeDetail | undefined;
+    adapter.getNodeDetail('c-1', 'n-1').subscribe(d => (detail = d));
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/nodes/n-1');
+    expect(detail).toEqual({
+      id: 'n-1',
+      status: 'unlocked',
+      title: 'Intro',
+      type: 'theory',
+      isMandatory: true,
+      readByMe: false,
+    });
+  });
+
+  it('keeps only id and status for a locked node detail', () => {
+    httpService.nodeDetail = { id: 'n-1', status: 'LOCKED' };
+    let detail: NodeDetail | undefined;
+    adapter.getNodeDetail('c-1', 'n-1').subscribe(d => (detail = d));
+
+    expect(detail).toEqual({ id: 'n-1', status: 'locked' });
   });
 
   it('marks a node as read, then refetches progress (the endpoint only confirms the reading)', () => {

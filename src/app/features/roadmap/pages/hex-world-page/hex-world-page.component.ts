@@ -7,16 +7,23 @@ import {
   computed,
   effect,
   inject,
+  input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription, firstValueFrom } from 'rxjs';
 import type { Section as WorldSection } from '../../domain/world-gen/world-types';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
-import type { Roadmap } from '../../data-access/roadmap/roadmap.models';
+import type {
+  NodeDetail,
+  Roadmap,
+  UnlockedNodeDetail,
+} from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
 import { worldSectionOf } from '../../domain/world-gen/from-nodes';
@@ -48,6 +55,13 @@ interface ShopItem {
 
 import { DungeonShopModalComponent } from '../../ui/dungeon-shop-modal/dungeon-shop-modal.component';
 import { ShopBannerComponent } from '../../ui/dungeon-shop-modal/shop-banner.component';
+import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
+import { UnitNodeListComponent } from '../../ui/unit-node-list/unit-node-list.component';
+import {
+  isUnitLocked,
+  loadUnitContent,
+  readingSummaryOf,
+} from '../../data-access/roadmap/unit-content';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -62,6 +76,8 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
     GenericSpinner,
     GenericCallout,
     GenericEmptyState,
+    NodeDetailComponent,
+    UnitNodeListComponent,
   ],
   providers: [World3dService],
   template: `
@@ -96,6 +112,15 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
           <strong class="hex-name">{{ biomeEmoji() }} {{ title() }}</strong>
           <span class="hex-pill hex-pill-green">⭐ {{ visitedIds().length }}/{{ total() }}</span>
           <span class="hex-pill hex-pill-gold">🪙 {{ coins() }}</span>
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [attr.aria-expanded]="contentsOpen()"
+            (click)="contentsOpen.set(!contentsOpen())"
+            title="Mostrar u ocultar los contenidos de la unidad"
+          >
+            📚 Contenidos
+          </generic-button>
           <span class="spacer"></span>
           @if (avatarName()) {
             <span class="hex-pill hex-pill-violet" title="Tu personaje creado en la ciudad">
@@ -124,6 +149,50 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
           </generic-button>
         </div>
         <p class="hex-hint ui-font">{{ hint() }} · arrastrar cámara · rueda zoom</p>
+
+        <!-- HU-05 (T-05.4): content nodes of this unit with their status; each one takes the
+             character to its chest, where the node detail and the reading are. -->
+        @if (contentsOpen()) {
+          <aside class="hud-panel hud-panel-contents" aria-label="Contenidos de la unidad">
+            <h2 class="hud-title title-font">Contenidos de la unidad</h2>
+            @if (unitContent.isLoading()) {
+              <generic-spinner size="sm" label="Cargando contenidos de la unidad" />
+            } @else if (unitContent.error()) {
+              <generic-callout tone="red" title="No se pudieron cargar los contenidos">
+                Intentá de nuevo en unos segundos.
+              </generic-callout>
+              <generic-button
+                variant="cyan"
+                size="sm"
+                class="hud-btn"
+                (click)="unitContent.reload()"
+              >
+                Reintentar
+              </generic-button>
+            } @else if (unitContent.hasValue()) {
+              @if (unitLocked()) {
+                <generic-callout tone="gold" title="Esta unidad está bloqueada">
+                  Sus contenidos existen, pero vas a poder verlos cuando se desbloquee.
+                </generic-callout>
+              } @else if (readingSummary().available > 0) {
+                <p class="hud-text">
+                  Leíste {{ readingSummary().read }} de {{ readingSummary().available }}. Tocá uno
+                  para ir a su cofre.
+                </p>
+              }
+              @if (unitContent.value().nodes.length === 0) {
+                <p class="hud-text">Esta unidad todavía no tiene contenidos.</p>
+              } @else {
+                <app-unit-node-list
+                  [nodes]="unitContent.value().nodes"
+                  [courseCohortId]="aid()"
+                  [sectionId]="activeUnitId()"
+                  [selectedNodeId]="near()?.attachmentId"
+                />
+              }
+            }
+          </aside>
+        }
 
         @if (atCastle()) {
           <aside class="hud-panel hud-panel-center" aria-live="polite">
@@ -190,16 +259,40 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
         } @else if (near(); as m) {
           <aside class="hud-panel" aria-live="polite">
             <p class="hud-icon">{{ emoji(m.type) }}</p>
-            <h2 class="hud-title title-font">{{ m.title }}</h2>
-            @if (isVisited(m.attachmentId)) {
-              <p class="hud-ok">✅ Ya leído</p>
-              <generic-button variant="gold" size="sm" class="hud-btn" (click)="startReading(m)">
-                Releer 🔁
-              </generic-button>
+            @if (isContentNode(m.attachmentId)) {
+              <!-- HU-05: a content chest shows the node detail from the backend, which applies
+                 the unlock rule. A locked one only says it exists: no title and no reading. -->
+              @if (nodeDetail.isLoading()) {
+                <generic-spinner size="sm" label="Cargando contenido" />
+              } @else if (nodeDetail.error()) {
+                <generic-callout tone="red" title="No se pudo cargar el contenido">
+                  {{ nodeDetailErrorMessage() }}
+                </generic-callout>
+              } @else if (currentNodeDetail(); as detail) {
+                <app-node-detail [detail]="detail" />
+                @if (unlockedNodeDetail(); as d) {
+                  <generic-button
+                    [variant]="d.readByMe ? 'gold' : 'cyan'"
+                    size="sm"
+                    class="hud-btn"
+                    (click)="startReading(m)"
+                  >
+                    {{ d.readByMe ? 'Releer 🔁' : 'Leer 📖' }}
+                  </generic-button>
+                }
+              }
             } @else {
-              <generic-button variant="cyan" size="sm" class="hud-btn" (click)="startReading(m)">
-                Leer 📖
-              </generic-button>
+              <h2 class="hud-title title-font">{{ m.title }}</h2>
+              @if (isVisited(m.attachmentId)) {
+                <p class="hud-ok">✅ Ya leído</p>
+                <generic-button variant="gold" size="sm" class="hud-btn" (click)="startReading(m)">
+                  Releer 🔁
+                </generic-button>
+              } @else {
+                <generic-button variant="cyan" size="sm" class="hud-btn" (click)="startReading(m)">
+                  Leer 📖
+                </generic-button>
+              }
             }
           </aside>
         } @else if (nearTower(); as t) {
@@ -362,6 +455,22 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
 
     .hud-panel-center {
       text-align: center;
+    }
+
+    .hud-panel-contents {
+      right: auto;
+      left: 0.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      width: 20rem;
+      max-height: calc(100% - 6rem);
+      overflow-y: auto;
+    }
+
+    .hud-panel-contents .hud-title {
+      margin: 0;
+      font-size: 1.125rem;
     }
 
     .hud-panel-reading {
@@ -563,13 +672,82 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     },
   ];
   readonly reading = signal<AttachmentMarker | null>(null);
+
+  /**
+   * HU-05: detail of the content chest the student is at, from GET /courses/{c}/nodes/{n}
+   * instead of the roadmap payload, so the backend's unlock rule decides what is shown. Chests
+   * keep the node id; idle for chests that are not content nodes (e.g. milestones).
+   */
+  protected readonly nodeDetail = rxResource({
+    params: () => {
+      const m = this.reading() ?? this.near();
+      return m && this.isContentNode(m.attachmentId)
+        ? { courseCohortId: this.aid(), nodeId: m.attachmentId }
+        : undefined;
+    },
+    stream: ({ params }) => this.port.getNodeDetail(params.courseCohortId, params.nodeId),
+  });
+
+  protected readonly currentNodeDetail = computed((): NodeDetail | undefined =>
+    this.nodeDetail.hasValue() ? this.nodeDetail.value() : undefined,
+  );
+
+  protected readonly unlockedNodeDetail = computed((): UnlockedNodeDetail | undefined => {
+    const detail = this.currentNodeDetail();
+    return detail?.status === 'unlocked' ? detail : undefined;
+  });
+
+  protected readonly nodeDetailErrorMessage = computed((): string => {
+    const error: unknown = this.nodeDetail.error();
+    const status =
+      typeof error === 'object' && error !== null && 'status' in error ? error.status : undefined;
+    return status === 403
+      ? 'Este contenido no pertenece a tu curso.'
+      : 'Intentá de nuevo en unos segundos.';
+  });
+
+  /** `?node=<id>` from the unit's content list (T-05.4): the character goes to that chest. */
+  readonly node = input<string>();
+  /** Whether the panel with the unit's content list is shown. */
+  readonly contentsOpen = signal(true);
+
+  /**
+   * HU-05 (T-05.4): content nodes of this unit with their status, each one through the node detail
+   * endpoint, so the list applies the same unlock rule as the chest detail. Idle until the world
+   * knows its course and unit.
+   */
+  protected readonly unitContent = rxResource({
+    params: () =>
+      this.aid() && this.activeUnitId()
+        ? { courseCohortId: this.aid(), sectionId: this.activeUnitId() }
+        : undefined,
+    stream: ({ params }) => loadUnitContent(this.port, params.courseCohortId, params.sectionId),
+  });
+
+  private readonly unitNodes = computed(() =>
+    this.unitContent.hasValue() ? this.unitContent.value().nodes : [],
+  );
+  protected readonly unitLocked = computed(() => isUnitLocked(this.unitNodes()));
+  protected readonly readingSummary = computed(() => readingSummaryOf(this.unitNodes()));
+
   readonly challenge = signal<ModulePlaced | null>(null);
   readonly question = signal<Question | null>(null);
   readonly wrongMsg = signal('');
   readonly toast = signal<string | null>(null);
   readonly atCastle = signal(false);
-  readonly visitedIds = signal<string[]>([]);
-  readonly passedIds = signal<string[]>([]);
+  // What this browser marked (VisitService). Kept so the island still plays offline, but the
+  // backend's completed nodes (RoadmapStore.completedNodeIds) are merged in below: a content read
+  // or a challenge the Motor approved on another device also shows up here.
+  private readonly localVisited = signal<string[]>([]);
+  private readonly localPassed = signal<string[]>([]);
+  // Chest and tower ids of this island's layout, so a completed node is counted only where it is.
+  private readonly layoutIds = signal({ chests: new Set<string>(), towers: new Set<string>() });
+  readonly visitedIds = computed(() =>
+    this.mergeWithCompleted(this.localVisited(), this.layoutIds().chests),
+  );
+  readonly passedIds = computed(() =>
+    this.mergeWithCompleted(this.localPassed(), this.layoutIds().towers),
+  );
   /** Class of the character created in the city (informative badge, no selector). */
   readonly avatarName = signal('');
   /** Camera view: free (orbital), third (behind) or first (eyes). */
@@ -590,7 +768,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
           ? '🌋'
           : '🌿',
   );
-  readonly total = computed(() => this.layout?.attachments.length ?? 0);
+  // From `layoutIds` (a signal), not `layout` (a plain field): the HUD reads this before the
+  // island loads, and a computed over the field would stay at 0 for good.
+  readonly total = computed(() => this.layoutIds().chests.size);
   emoji = (t: AttachmentMarker['type']): string => ATTACHMENT_EMOJI[t];
   textReading = (m: AttachmentMarker): string => m.description?.trim() || LOREM;
 
@@ -607,6 +787,21 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     });
     effect(() => {
       this.world3d.setEffectsEnabled(this.theme.effects());
+    });
+    // T-05.4: a link of the content list (`?node=<id>`) takes the character to that chest once
+    // the world is loaded; the proximity check then opens the chest detail.
+    effect(() => {
+      const node = this.node();
+      if (node && !this.loading()) untracked(() => this.world3d.goToAttachment(node));
+    });
+    // The backend progress arrives after the world is drawn (and changes after each read): open
+    // the fog segments and towers it unlocks without reloading the island.
+    effect(() => {
+      this.visitedIds();
+      this.passedIds();
+      if (this.loading()) return;
+      this.world3d.refreshVisibility();
+      this.checkNewClearSegment();
     });
 
     // Listen to real-time events (removal or edition of the section)
@@ -647,8 +842,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.title.set(u.title);
     this.layout = genSectionWorld(u, id);
     this.biome.set(this.layout.biome ?? 'meadow');
-    this.visitedIds.set(this.visits.list(id));
-    this.passedIds.set(this.visits.passed(id));
+    this.layoutIds.set({
+      chests: new Set(this.layout.attachments.map(a => a.attachmentId)),
+      towers: new Set(this.layout.modules.map(m => m.moduleId)),
+    });
+    this.localVisited.set(this.visits.list(id));
+    this.localPassed.set(this.visits.passed(id));
 
     // Character created in the city (modular config); without config, legacy Knight.
     let avatarSpec: Avatar | AvatarBuild = 'Knight';
@@ -743,6 +942,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return this.visitedIds().includes(attachmentId);
   }
 
+  /** Whether a chest is a content node of the open course (the only kind with a node detail). */
+  protected isContentNode(nodeId: string): boolean {
+    return (this.store.roadmap()?.sections ?? []).some(section =>
+      section.activities.some(activity => activity.id === nodeId && activity.type === 'theory'),
+    );
+  }
+
   private moduleComplete(moduleId: string): boolean {
     const done = new Set(this.visitedIds());
     const mine = (this.layout?.attachments ?? []).filter(x => x.moduleId === moduleId);
@@ -807,7 +1013,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   finishReading(): void {
     const m = this.reading();
     if (m && !this.visitedIds().includes(m.attachmentId)) {
-      this.visitedIds.set(this.visits.mark(this.aid(), m.attachmentId));
+      this.localVisited.set(this.visits.mark(this.aid(), m.attachmentId));
+      // Chests keep the node id (worldSectionOf), so this registers the reading in the backend
+      // (HU-06); the refetched progress then keeps it on any device.
+      this.store.markContentRead(m.attachmentId);
       this.audio.playUnlock();
       if (!this.towerPassed(m.moduleId) && this.canChallenge(m.moduleId)) {
         this.showToast('⚔️ ¡Torre desbloqueada!');
@@ -815,6 +1024,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     this.reading.set(null);
     this.world3d.finishReading();
+    this.unitContent.reload();
     this.checkNewClearSegment();
     this.maybeCelebrate();
   }
@@ -842,7 +1052,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.showToast('✅ ¡Correcto! (práctica)');
         return;
       }
-      this.passedIds.set(this.visits.pass(this.aid(), t.moduleId));
+      // ⚠️ The tower quiz is a local mock: approving a challenge for real is the Motor's result
+      // (HU-03, over Kafka), which reaches this island through the backend progress.
+      this.localPassed.set(this.visits.pass(this.aid(), t.moduleId));
       this.challenge.set(null);
       this.audio.playUnlock();
       this.showToast('✅ ¡Torre superada!');
@@ -900,6 +1112,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.title.set(u.name);
       this.showToast(`📝 Unidad actualizada: ${u.name}`);
     }
+  }
+
+  /**
+   * Local marks plus the backend's completed nodes, only those that belong to `ids` (this island)
+   * and without repeats. The local marks are per course, so unfiltered they would count the
+   * chests read on the other islands too.
+   */
+  private mergeWithCompleted(local: string[], ids: ReadonlySet<string>): string[] {
+    return [...new Set([...local, ...this.store.completedNodeIds()])].filter(id => ids.has(id));
   }
 
   /**

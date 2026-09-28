@@ -137,12 +137,12 @@ export class CohortFacade {
 
   /**
    * Evaluates if a role or cohort item permits mutation actions (managing, editing).
-   * 'PROFESOR' and 'GESTOR' are granted mutation permissions; 'PROFESOR_LECTURA' is strictly query-only.
+   * 'PROFESSOR' and 'GESTOR' are granted mutation permissions; 'PROFESSOR_READ_ONLY' is strictly query-only.
    */
   canMutate(roleOrCohort: CohortProfessorRole | CourseCohortItem): boolean {
     const role: CohortProfessorRole =
       typeof roleOrCohort === 'string' ? roleOrCohort : roleOrCohort.professorRole;
-    return role === 'GESTOR' || role === 'PROFESOR';
+    return role === 'PROFESSOR' || role === 'GESTOR';
   }
 
   /**

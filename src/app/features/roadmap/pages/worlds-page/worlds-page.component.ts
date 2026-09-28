@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -669,6 +670,8 @@ export class WorldsPageComponent implements OnDestroy {
   // Guards the automatic first init: `changeMode()` still starts the engine on its own (with its
   // own setTimeout) whenever the teacher toggles back into 3D by hand.
   private engineStarted = false;
+  // What the 3D engine last drew (see `progressKey`), to skip rebuilding identical islands.
+  private drawnProgressKey = '';
 
   protected readonly chosenId = signal<string | null>(null);
   protected readonly chosen = computed(
@@ -737,6 +740,22 @@ export class WorldsPageComponent implements OnDestroy {
       this.engineStarted = true;
       this.startEngine3d();
     });
+
+    // The student's real progress (RoadmapStore.completedNodeIds) arrives after the islands are
+    // drawn and changes after each reading: repaint which ones are complete without a reload.
+    // `updateSections` rebuilds every island (the screen hitches), so it only runs when what the
+    // islands show actually changed, not on every progress refetch.
+    effect(() => {
+      this.store.completedNodeIds();
+      if (!this.engineStarted || this.mode() !== '3d') return;
+      untracked(() => {
+        const sections = this.sections3d();
+        const key = this.progressKey(sections);
+        if (key === this.drawnProgressKey) return;
+        this.drawnProgressKey = key;
+        this.archipelago3d.updateSections(sections);
+      });
+    });
   }
 
   ngOnDestroy(): void {
@@ -747,19 +766,12 @@ export class WorldsPageComponent implements OnDestroy {
 
   private reloadCourseHot(): void {
     this.store.open(this.courseId);
-    const a = this.course();
-    const currentSections = a?.sections ?? [];
+    const currentSections = this.course()?.sections ?? [];
 
     if (this.mode() === '3d') {
-      const u3d: ArchipelagoSection[] = currentSections.map(u => ({
-        id: u.id,
-        title: u.title,
-        biome: u.biome,
-        attachments: this.attachmentsOf(u.id),
-        visited: this.visitedOf(u.id),
-        complete: this.complete(u.id),
-      }));
-      this.archipelago3d.updateSections(u3d);
+      const sections = this.sections3d();
+      this.drawnProgressKey = this.progressKey(sections);
+      this.archipelago3d.updateSections(sections);
     }
 
     if (!currentSections.some(u => u.id === this.chosenId())) {
@@ -809,21 +821,13 @@ export class WorldsPageComponent implements OnDestroy {
 
   private startEngine3d(): void {
     const canvas = this.cv3d()?.nativeElement;
-    const a = this.course();
-    if (!canvas || !a) return;
+    if (!canvas || !this.course()) return;
 
-    const sectionsFor3d: ArchipelagoSection[] = a.sections.map(u => ({
-      id: u.id,
-      title: u.title,
-      biome: u.biome,
-      attachments: this.attachmentsOf(u.id),
-      visited: this.visitedOf(u.id),
-      complete: this.complete(u.id),
-    }));
-
+    const sections = this.sections3d();
+    this.drawnProgressKey = this.progressKey(sections);
     this.archipelago3d.init(
       canvas,
-      sectionsFor3d,
+      sections,
       {
         onSelect: id => this.choose(id, true),
         onDock: id => this.choose(id, false),
@@ -957,10 +961,31 @@ export class WorldsPageComponent implements OnDestroy {
     return 'Pradera';
   }
 
+  /** Islands as the 3D engine draws them, with the student's current progress. */
+  private sections3d(): ArchipelagoSection[] {
+    return (this.course()?.sections ?? []).map(u => ({
+      id: u.id,
+      title: u.title,
+      biome: u.biome,
+      attachments: this.attachmentsOf(u.id),
+      visited: this.visitedOf(u.id),
+      complete: this.complete(u.id),
+    }));
+  }
+
+  /** Fingerprint of the islands as drawn: equal keys mean `updateSections` would change nothing. */
+  private progressKey(sections: ArchipelagoSection[]): string {
+    return JSON.stringify(sections);
+  }
+
+  /**
+   * Chests read in the section: the backend's completed nodes (HU-06, on any device) plus what
+   * this browser marked before the reading reached the backend.
+   */
   protected visitedOf(sectionId: string): number {
     const a = this.course();
     if (!a) return 0;
-    const done = new Set(this.visits.list(a.id));
+    const done = new Set([...this.visits.list(a.id), ...this.store.completedNodeIds()]);
     return this.attachmentIds(sectionId).filter(id => done.has(id)).length;
   }
 
@@ -971,8 +996,19 @@ export class WorldsPageComponent implements OnDestroy {
       : '⛵ ZARPAR / ENTRAR A LA ISLA →';
   }
 
+  /**
+   * Same rule as inside the island (hex-world-page `allComplete`): every chest read and every
+   * tower passed. Counting only the chests marked an island complete after its readings, with its
+   * challenges still pending.
+   */
   protected complete(sectionId: string): boolean {
-    const total = this.attachmentsOf(sectionId);
-    return total > 0 && this.visitedOf(sectionId) >= total;
+    const a = this.course();
+    const towers = this.section(sectionId)?.modules.map(m => m.id) ?? [];
+    if (!a || towers.length === 0) return false;
+    const passed = new Set([...this.visits.passed(a.id), ...this.store.completedNodeIds()]);
+    return (
+      this.visitedOf(sectionId) >= this.attachmentsOf(sectionId) &&
+      towers.every(id => passed.has(id))
+    );
   }
 }

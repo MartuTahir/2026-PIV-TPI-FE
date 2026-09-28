@@ -1,18 +1,26 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, map, of } from 'rxjs';
+import { Observable, catchError, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 
 import {
   CourseBaseResponse,
-  CourseCohortResponse,
   CreateCourseBaseRequest,
-  CreateCourseCohortRequest,
   InstitutionResponse,
 } from './course-base.models';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
-import { CohortStatus, CourseCohortPageResponse } from './course-cohort.models';
+import {
+  CohortStatus,
+  CourseCohortPageResponse,
+  CourseCohortResponse,
+  CreateCourseCohortRequest,
+} from './course-cohort.models';
+import {
+  CourseCohortProfessorItem,
+  CourseCohortProfessorPageResponse,
+  InviteProfessorRequest,
+} from './professor-assignment.models';
 
 /**
  * Example data-access service for the Courses feature.
@@ -24,12 +32,6 @@ import { CohortStatus, CourseCohortPageResponse } from './course-cohort.models';
 @Injectable({ providedIn: 'root' })
 export class CoursesService {
   private readonly httpService = inject(HttpGenericService);
-
-  /**
-   * Example reactive query using httpResource. Replace '/v1/courses'
-   * with the real endpoint when it exists.
-   */
-  readonly items = this.httpService.resource<unknown[]>(() => '/v1/courses');
 
   /** Retrieves the active Institution used to create Course Bases. */
   getInstitutionByName(name: string): Observable<InstitutionResponse> {
@@ -45,7 +47,6 @@ export class CoursesService {
 
   /** Creates a Course Base in the courses microservice. */
   createCourseBase(payload: CreateCourseBaseRequest): Observable<CourseBaseResponse> {
-    // Note: serializing payload to JSON text bypasses snake_case conversion in caseConverterInterceptor until API contract agrees.
     return this.httpService.post<CourseBaseResponse, string>(
       '/course/course-base',
       JSON.stringify(payload),
@@ -95,27 +96,36 @@ export class CoursesService {
 
   /**
    * Retrieves available professors for cohort assignment.
-   * Queries the User/Identity microservice via the API gateway with mock fallback.
+   * Queries GET /api/users on the User/Identity microservice via the API gateway.
    */
   getProfessors(): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
     return this.httpService
-      .get<{ id: string; name: string; email?: string; role?: string }[]>('/users/professors', {
-        params: { role: 'professor' },
-      })
+      .get<
+        {
+          id: string;
+          firstNames?: string;
+          lastNames?: string;
+          name?: string;
+          email?: string;
+          role?: string;
+          accountStatus?: string;
+        }[]
+      >('/users')
       .pipe(
-        catchError(() =>
-          of([
-            {
-              id: '2db91e4f-a408-4b4f-85ec-a68804984cad',
-              name: 'Prof. Casamayor',
-              email: 'casamayor@utn.edu.ar',
-            },
-            {
-              id: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
-              name: 'Prof. Almada',
-              email: 'almada@utn.edu.ar',
-            },
-          ]),
+        map(users =>
+          users
+            .filter(u => u.accountStatus !== 'DEACTIVATED')
+            .map(u => {
+              const fullName = `${u.firstNames ?? ''} ${u.lastNames ?? ''}`.trim();
+              const displayName =
+                u.name ?? (fullName.length > 0 ? fullName : undefined) ?? u.email ?? 'Profesor';
+              return {
+                id: u.id,
+                name: displayName,
+                email: u.email,
+                role: u.role,
+              };
+            }),
         ),
       );
   }
@@ -189,12 +199,12 @@ export class CoursesService {
         catchError(() => {
           return this.getCohortById(id).pipe(
             map(cohort => {
-              const role = cohort.professorRole ?? 'PROFESOR';
-              const isReadOnly = role === 'PROFESOR_LECTURA';
+              const role = cohort.professorRole ?? 'PROFESSOR';
+              const isReadOnly = role === 'PROFESSOR_READ_ONLY';
               const isGestor = role === 'GESTOR';
               return {
                 courseCohortId: id,
-                role: isGestor ? 'GESTOR' : isReadOnly ? 'PROFESOR_LECTURA' : 'PROFESOR',
+                role: isGestor ? 'GESTOR' : isReadOnly ? 'PROFESSOR_READ_ONLY' : 'PROFESSOR',
                 canRead: true,
                 canWrite: !isReadOnly,
               } satisfies CohortMembershipResponse;
@@ -202,5 +212,39 @@ export class CoursesService {
           );
         }),
       );
+  }
+
+  /**
+   * Declarative query resource listing the professors already assigned to a
+   * course cohort. The cohort id signal drives automatic re-fetches on navigation.
+   * @param courseCohortId Signal returning the cohort identifier (or undefined).
+   */
+  listCourseCohortProfessors(
+    courseCohortId: () => string | undefined,
+  ): HttpResourceRef<CourseCohortProfessorPageResponse | undefined> {
+    return this.httpService.resource<CourseCohortProfessorPageResponse>(() => {
+      const id = courseCohortId?.();
+      if (!id) {
+        return undefined;
+      }
+      return `/course/course-cohorts/${id}/professors?page=0&size=20&sort=professorId,asc`;
+    });
+  }
+
+  /**
+   * Assigns a user as professor (write or read-only) to a course cohort.
+   * @param courseCohortId Identifier of the course cohort to assign the professor to.
+   * @param payload Contains the user id and the professor role to grant.
+   */
+  inviteProfessor(
+    courseCohortId: string,
+    payload: InviteProfessorRequest,
+  ): Observable<CourseCohortProfessorItem> {
+    // Note: serializing payload to JSON text bypasses snake_case conversion in caseConverterInterceptor.
+    return this.httpService.post<CourseCohortProfessorItem, string>(
+      `/course/course-cohorts/${courseCohortId}/professors`,
+      JSON.stringify(payload),
+      { headers: { 'Content-Type': 'application/json' } },
+    );
   }
 }

@@ -151,10 +151,10 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
             <generic-button
               variant="ghost"
               size="sm"
-              [attr.aria-label]="'Gestionar y editar cohorte ' + cohort().courseBaseName"
+              [attr.aria-label]="'Gestionar cohorte ' + cohort().courseBaseName"
               (click)="onManageCohort()"
             >
-              {{ cohort().status === 'DRAFT' ? 'Editar' : 'Gestionar' }}
+              Gestionar
             </generic-button>
           } @else {
             <span class="read-only-indicator" aria-label="Modo solo lectura">Solo lectura</span>
@@ -193,19 +193,17 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       border-color: var(--border-highlight);
     }
 
-    .cohort-card:focus-visible {
-      outline: 2px solid var(--accent-primary);
-    }
-
     .card-accent-bar {
       position: absolute;
       inset: 0 0 auto 0;
       height: 4px;
       background: var(--border-subtle);
     }
+
     .status-active .card-accent-bar {
       background: var(--accent-success-fill);
     }
+
     .status-draft .card-accent-bar {
       background: var(--accent-gold-fill);
     }
@@ -222,7 +220,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 
     .card-header {
       align-items: flex-start;
-      padding: 0.25rem 0 0.75rem;
+      padding-bottom: 0.75rem;
       border-bottom: 1px solid var(--border-subtle);
     }
 
@@ -282,7 +280,6 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       font-size: 0.75rem;
       color: var(--accent-secondary);
       font-weight: 600;
-      margin-top: 0.15rem;
     }
 
     .prof-text {
@@ -330,23 +327,10 @@ export class CohortCardComponent {
   });
 
   readonly isWriteRole = computed<boolean>(() => {
-    const role = this.cohort().professorRole;
-    return role === 'GESTOR' || role === 'PROFESOR';
+    return this.cohort().professorRole === 'PROFESSOR' || this.cohort().professorRole === 'GESTOR';
   });
 
   readonly canMutate = this.isWriteRole;
-
-  readonly roleLabel = computed<string>(() => {
-    switch (this.cohort().professorRole) {
-      case 'GESTOR':
-        return 'Gestor';
-      case 'PROFESOR':
-        return 'Profesor con Escritura';
-      case 'PROFESOR_LECTURA':
-      default:
-        return 'Profesor Solo Lectura';
-    }
-  });
 
   readonly durationLabel = computed<string>(() => {
     const start = this.cohort().startDate;
@@ -367,8 +351,8 @@ export class CohortCardComponent {
   readonly professorsDisplay = computed<string>(() => {
     const role = this.cohort().professorRole;
     if (role === 'GESTOR') return 'Gestor Académico / Titular';
-    if (role === 'PROFESOR') return 'Profesor Titular';
-    if (role === 'PROFESOR_LECTURA') return 'Profesor (Solo Lectura)';
+    if (role === 'PROFESSOR') return 'Profesor Titular';
+    if (role === 'PROFESSOR_READ_ONLY') return 'Profesor (Solo Lectura)';
     return 'Profesor Asignado';
   });
 

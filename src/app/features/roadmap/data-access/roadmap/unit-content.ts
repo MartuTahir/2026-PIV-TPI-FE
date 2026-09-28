@@ -1,0 +1,74 @@
+import { forkJoin, map, of, switchMap, throwError, type Observable } from 'rxjs';
+
+import { RoadmapDataPort } from './roadmap-data.port';
+import type { NodeDetail, Section, UnlockedNodeDetail } from './roadmap.models';
+
+/** Content nodes of a unit as the student sees them (HU-05, T-05.4). */
+export interface UnitContent {
+  unitId: string;
+  unitName: string;
+  /** One detail per content node, in the unit's order, with the same visibility as the detail. */
+  nodes: NodeDetail[];
+}
+
+/** How many of the visible content nodes the student already marked as read. */
+export interface ReadingSummary {
+  read: number;
+  available: number;
+}
+
+/** The unit asked for is not in the course-cohort's roadmap. */
+export class UnitNotFoundError extends Error {
+  readonly status = 404;
+
+  constructor(sectionId: string) {
+    super(`Unit ${sectionId} is not in the roadmap`);
+    this.name = 'UnitNotFoundError';
+  }
+}
+
+/** Ids of the content ('theory') nodes of a unit, in the order the teacher left them. */
+export function contentNodeIdsOf(section: Section): string[] {
+  return section.activities.filter(activity => activity.type === 'theory').map(({ id }) => id);
+}
+
+/**
+ * Lists the content nodes of a unit with their status. Each node goes through the node detail
+ * endpoint (`getNodeDetail`, T-05.1/T-05.2), so the list applies exactly the backend's visibility
+ * rule: a locked node never brings its title (CA2) and an unmarked one reads as pending (CA3).
+ */
+export function loadUnitContent(
+  port: RoadmapDataPort,
+  courseCohortId: string,
+  sectionId: string,
+): Observable<UnitContent> {
+  return port.getRoadmap(courseCohortId).pipe(
+    switchMap(roadmap => {
+      const section = roadmap.sections.find(({ id }) => id === sectionId);
+      if (!section) {
+        return throwError(() => new UnitNotFoundError(sectionId));
+      }
+      const nodeIds = contentNodeIdsOf(section);
+      const details$: Observable<NodeDetail[]> = nodeIds.length
+        ? forkJoin(nodeIds.map(nodeId => port.getNodeDetail(courseCohortId, nodeId)))
+        : of([]);
+      return details$.pipe(
+        map((nodes): UnitContent => ({ unitId: section.id, unitName: section.name, nodes })),
+      );
+    }),
+  );
+}
+
+/** A unit is locked for the student when it has content and every node only reveals it exists. */
+export function isUnitLocked(nodes: readonly NodeDetail[]): boolean {
+  return nodes.length > 0 && nodes.every(node => node.status === 'locked');
+}
+
+/** Read vs visible content nodes, for the summary line above the list. */
+export function readingSummaryOf(nodes: readonly NodeDetail[]): ReadingSummary {
+  const visible = nodes.filter((node): node is UnlockedNodeDetail => node.status === 'unlocked');
+  return {
+    read: visible.filter(node => node.readByMe).length,
+    available: visible.length,
+  };
+}

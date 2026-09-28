@@ -5,6 +5,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { CourseCohortPageResponse } from './course-cohort.models';
+import { CourseCohortProfessorItem } from './professor-assignment.models';
 import { CoursesService } from './courses.service';
 
 class HttpGenericServiceStub {
@@ -30,11 +31,24 @@ class HttpGenericServiceStub {
     if (this.getResponses.has(endpoint)) {
       return this.getResponses.get(endpoint) as Observable<T>;
     }
-
-    if (endpoint.includes('/users/professors')) {
+    if (endpoint.includes('/users')) {
       return of([
-        { id: '2db91e4f-a408-4b4f-85ec-a68804984cad', name: 'Prof. Casamayor' },
-        { id: '3fa85f64-5717-4562-b3fc-2c963f66afa6', name: 'Prof. Almada' },
+        {
+          id: '2db91e4f-a408-4b4f-85ec-a68804984cad',
+          firstNames: 'Carlos',
+          lastNames: 'Casamayor',
+          email: 'carlos@frc.utn.edu.ar',
+          role: 'PROFESSOR',
+          accountStatus: 'ACTIVE',
+        },
+        {
+          id: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+          firstNames: 'Joaquín',
+          lastNames: 'Almada',
+          email: 'joaquin@frc.utn.edu.ar',
+          role: 'PROFESSOR',
+          accountStatus: 'ACTIVE',
+        },
       ] as T);
     }
     return of({ id: 'institution-1', name: 'Universidad Tecnológica Nacional' } as T);
@@ -137,12 +151,41 @@ describe('CoursesService', () => {
     expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/deactivate');
   });
 
-  it('queries available professors with fallback', () => {
+  it('queries available professors', () => {
     let professors: { id: string; name: string }[] | undefined;
     service.getProfessors().subscribe(list => (professors = list));
 
     expect(professors).toBeDefined();
     expect(professors?.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('serializes the professor invitation payload to preserve camelCase backend fields', () => {
+    let response: CourseCohortProfessorItem | undefined;
+    service
+      .inviteProfessor('cohort-1', {
+        professorId: 'prof-001',
+        rol: 'PROFESSOR_READ_ONLY',
+      })
+      .subscribe(value => (response = value));
+
+    expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-1/professors');
+    expect(httpService.postBody).toBe('{"professorId":"prof-001","rol":"PROFESSOR_READ_ONLY"}');
+    expect(httpService.postOptions).toEqual({ headers: { 'Content-Type': 'application/json' } });
+    expect(response?.id).toBe('course-1');
+  });
+
+  it('builds the reactive roster query resource with pagination and sort params', () => {
+    service.listCourseCohortProfessors(() => 'cohort-1');
+
+    expect(httpService.resourceEndpoint).toBe(
+      '/course/course-cohorts/cohort-1/professors?page=0&size=20&sort=professorId,asc',
+    );
+  });
+
+  it('skips the roster request when the cohort id is not available yet', () => {
+    service.listCourseCohortProfessors(() => undefined);
+
+    expect(httpService.resourceEndpoint).toBe('');
   });
 
   it('builds the reactive query resource with correct parameters via getMyCohortsResource', () => {
@@ -175,7 +218,7 @@ describe('CoursesService', () => {
       status: 'ACTIVE',
       startDate: '2026-03-01',
       endDate: '2026-07-01',
-      professorRole: 'PROFESOR',
+      professorRole: 'PROFESSOR',
     };
     httpService.getResponses.set('/course/course-cohorts/cohort-99', of(mockDetail));
 
@@ -199,7 +242,7 @@ describe('CoursesService', () => {
           status: 'ACTIVE',
           startDate: '2026-08-01',
           endDate: '2026-11-30',
-          professorRole: 'PROFESOR',
+          professorRole: 'PROFESSOR',
           invitationCode: 'SO-2026',
         },
       ],
@@ -215,13 +258,13 @@ describe('CoursesService', () => {
 
     expect(result?.id).toBe('cohort-fallback');
     expect(result?.courseBaseName).toBe('Sistemas Operativos');
-    expect(result?.professorRole).toBe('PROFESOR');
+    expect(result?.professorRole).toBe('PROFESSOR');
   });
 
   it('queries membership directly by cohort ID when available', () => {
     const mockMembership: CohortMembershipResponse = {
       courseCohortId: 'cohort-99',
-      role: 'PROFESOR',
+      role: 'PROFESSOR',
       canRead: true,
       canWrite: true,
     };
@@ -246,7 +289,7 @@ describe('CoursesService', () => {
       status: 'ACTIVE',
       startDate: '2026-03-01',
       endDate: '2026-07-01',
-      professorRole: 'PROFESOR_LECTURA',
+      professorRole: 'PROFESSOR_READ_ONLY',
     };
     httpService.getResponses.set('/course/course-cohorts/cohort-derivation', of(mockDetail));
 
@@ -254,7 +297,7 @@ describe('CoursesService', () => {
     service.getMembership('cohort-derivation').subscribe(m => (result = m));
 
     expect(result?.courseCohortId).toBe('cohort-derivation');
-    expect(result?.role).toBe('PROFESOR_LECTURA');
+    expect(result?.role).toBe('PROFESSOR_READ_ONLY');
     expect(result?.canRead).toBe(true);
     expect(result?.canWrite).toBe(false);
   });

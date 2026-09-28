@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { finalize, forkJoin, of, switchMap, tap } from 'rxjs';
+import { catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
 
 import {
   GenericButton,
@@ -12,20 +12,19 @@ import {
   GenericTabs,
 } from '@2026-p4-fe/ui';
 
+import { CourseBaseResponse, CreateCourseBaseRequest } from '../../data-access/course-base.models';
 import {
-  CourseBaseResponse,
+  CohortStatus,
+  CourseCohortItem,
   CourseCohortResponse,
-  CreateCourseBaseRequest,
   CreateCourseCohortRequest,
-} from '../../data-access/course-base.models';
-import { CohortStatus, CourseCohortItem } from '../../data-access/course-cohort.models';
+} from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CohortCardComponent } from '../../ui/cohort-card/cohort-card.component';
 import { CourseBaseFormModalComponent } from '../../ui/course-base-form-modal/course-base-form-modal.component';
 import {
   CourseCohortFormModalComponent,
-  DEFAULT_PROFESSORS,
   ProfessorOption,
 } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
 
@@ -388,7 +387,7 @@ export class CourseListPageComponent {
   readonly isLoadingCohortData = signal(false);
   readonly isSubmittingCohort = signal(false);
   readonly availableCourseBases = signal<CourseBaseResponse[]>([]);
-  readonly availableProfessors = signal<ProfessorOption[]>(DEFAULT_PROFESSORS);
+  readonly availableProfessors = signal<ProfessorOption[]>([]);
   readonly cohortLookupError = signal('');
   readonly cohortRequestError = signal('');
   readonly createdCohort = signal<CourseCohortResponse | null>(null);
@@ -516,7 +515,7 @@ export class CourseListPageComponent {
     const bases$ = institution$.pipe(
       switchMap(institution => this.service.getCourseBasesByInstitution(institution.id)),
     );
-    const profs$ = this.service.getProfessors();
+    const profs$ = this.service.getProfessors().pipe(catchError(() => of([])));
 
     forkJoin({ bases: bases$, professors: profs$ })
       .pipe(finalize(() => this.isLoadingCohortData.set(false)))
