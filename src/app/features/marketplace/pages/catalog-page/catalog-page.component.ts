@@ -26,7 +26,11 @@ import {
   isMarketplaceOfferAvailable,
 } from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
-import { purchaseErrorMessage, shouldReuseIdempotencyKey } from '../../data-access/orders.errors';
+import {
+  purchaseErrorMessage,
+  purchaseFailureDetails,
+  shouldReuseIdempotencyKey,
+} from '../../data-access/orders.errors';
 import { CreateOrderResponse } from '../../data-access/orders.models';
 import { OrdersService } from '../../data-access/orders.service';
 import { CourseEnrollmentNoticeComponent } from '../../ui/course-enrollment-notice';
@@ -398,7 +402,13 @@ export class CatalogPageComponent {
           this.settlePurchase(offer.id, { status: 'accepted', offerId: offer.id, order });
         },
         error: (error: unknown) => {
-          this.logger.error('Marketplace purchase request failed', error);
+          this.logger.error('Marketplace purchase request failed', {
+            offerId: offer.id,
+            courseId: offer.courseId,
+            idempotencyKey,
+            ...purchaseFailureDetails(error),
+            error,
+          });
           if (!shouldReuseIdempotencyKey(error)) {
             this.forgetAttempt(idempotencyKey);
           }

@@ -14,6 +14,7 @@ import { ENROLLMENT_NOTICE_MESSAGES } from './enrollment-notice.models';
 import {
   PURCHASE_ERROR_MESSAGES,
   purchaseErrorMessage,
+  purchaseFailureDetails,
   shouldReuseIdempotencyKey,
 } from './orders.errors';
 
@@ -154,5 +155,33 @@ describe('shouldReuseIdempotencyKey', () => {
   it('requires a fresh key for non-HTTP errors', () => {
     expect(shouldReuseIdempotencyKey(new Error('boom'))).toBe(false);
     expect(shouldReuseIdempotencyKey(undefined)).toBe(false);
+  });
+});
+
+describe('purchaseFailureDetails', () => {
+  it('extracts the status, slug and request id of a problem+json rejection', () => {
+    expect(
+      purchaseFailureDetails(apiError('catalog-offer-inactive', 409, 'No publicada.')),
+    ).toEqual({
+      status: 409,
+      slug: 'catalog-offer-inactive',
+      requestId: 'request-1',
+      message: 'No publicada.',
+    });
+  });
+
+  it('extracts the status of an HTTP failure without problem details', () => {
+    const failure = httpError(0);
+
+    expect(purchaseFailureDetails(failure)).toEqual({ status: 0, message: failure.message });
+  });
+
+  it('keeps the message of a timeout or any other Error, which the logger would drop', () => {
+    expect(purchaseFailureDetails(new TimeoutError())).toEqual({ message: 'Timeout has occurred' });
+    expect(purchaseFailureDetails(new Error('boom'))).toEqual({ message: 'boom' });
+  });
+
+  it('returns no details for a non-Error value', () => {
+    expect(purchaseFailureDetails('boom')).toEqual({});
   });
 });

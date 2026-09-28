@@ -98,3 +98,35 @@ export function purchaseErrorMessage(error: unknown): string {
 export function shouldReuseIdempotencyKey(error: unknown): boolean {
   return isTransientFailure(error);
 }
+
+/** Loggable fields of a failed purchase request. */
+export interface PurchaseFailureDetails {
+  readonly status?: number;
+  readonly slug?: string;
+  /** Gateway/Mercado request id, to find the request in the backend logs. */
+  readonly requestId?: string;
+  readonly message?: string;
+}
+
+/**
+ * Pulls the fields worth logging out of a purchase failure. `LoggerService`
+ * serializes only enumerable properties, so an `Error`'s `message` would be
+ * lost if the error were logged on its own.
+ */
+export function purchaseFailureDetails(error: unknown): PurchaseFailureDetails {
+  if (error instanceof ApiError) {
+    return {
+      status: error.problem.status,
+      slug: error.slug ?? undefined,
+      requestId: error.problem.requestId,
+      message: error.message,
+    };
+  }
+  if (error instanceof HttpErrorResponse) {
+    return { status: error.status, message: error.message };
+  }
+  if (error instanceof Error) {
+    return { message: error.message };
+  }
+  return {};
+}

@@ -457,6 +457,24 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(logger.error).toHaveBeenCalledTimes(1);
   });
 
+  it('logs a failed purchase with the ids needed to trace it', () => {
+    const failure = apiError('catalog-offer-out-of-stock', 409, 'Sin stock.');
+    failWith(failure);
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    expect(logger.error).toHaveBeenCalledWith('Marketplace purchase request failed', {
+      offerId: 7,
+      courseId: 'course-1',
+      idempotencyKey: KEY_1,
+      status: 409,
+      slug: 'catalog-offer-out-of-stock',
+      requestId: 'request-1',
+      message: 'Sin stock.',
+      error: failure,
+    });
+  });
+
   it('reuses the same idempotency key when retrying after a connection failure', () => {
     failWith(networkFailure());
     clickCardPurchase('Escudo Rúnico');
