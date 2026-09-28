@@ -139,6 +139,13 @@ describe('CoursesService', () => {
     expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/invitation-code');
   });
 
+  it('sends patch request to activateCourseCohort endpoint', () => {
+    service.activateCourseCohort('cohort-uuid-123').subscribe();
+
+    expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/activate');
+    expect(httpService.patchBody).toEqual({});
+  });
+
   it('sends patch request to deactivateCourseCohort endpoint', () => {
     service.deactivateCourseCohort('cohort-uuid-123').subscribe();
 

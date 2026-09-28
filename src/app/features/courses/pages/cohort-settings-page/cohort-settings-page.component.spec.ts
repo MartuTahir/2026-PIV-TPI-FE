@@ -6,11 +6,13 @@ import { vi } from 'vitest';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
+import { CourseCohortResponse } from '../../data-access/course-cohort.models';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
 
 class CoursesServiceStub {
+  activateCourseCohort = vi.fn<(id: string) => Observable<CourseCohortResponse>>();
   updateCohortConfiguration =
     vi.fn<
       (id: string, payload: UpdateCohortConfigurationRequest) => Observable<CourseCohortDetail>
@@ -22,6 +24,8 @@ describe('CohortSettingsPageComponent', () => {
   let component: CohortSettingsPageComponent;
   let facade: CohortContextFacade;
   let service: CoursesServiceStub;
+  let activationResponse: Observable<CourseCohortResponse>;
+  let requestedCohortId = '';
   const cohortList = { reload: vi.fn<() => void>() };
 
   const cohort: CourseCohortDetail = {
@@ -59,6 +63,21 @@ describe('CohortSettingsPageComponent', () => {
   beforeEach(async () => {
     service = new CoursesServiceStub();
     cohortList.reload.mockClear();
+
+    activationResponse = of({
+      id: 'cohort-1',
+      courseBaseId: 'base-1',
+      courseBaseName: 'Programación IV',
+      status: 'ACTIVE',
+      invitationCode: 'PIV-2026',
+      startDate: '2026-03-01',
+      endDate: '2026-07-15',
+    });
+    service.activateCourseCohort.mockImplementation((cohortId: string) => {
+      requestedCohortId = cohortId;
+      return activationResponse;
+    });
+
     await TestBed.configureTestingModule({
       imports: [CohortSettingsPageComponent],
       providers: [
@@ -71,6 +90,7 @@ describe('CohortSettingsPageComponent', () => {
     facade = TestBed.inject(CohortContextFacade);
     facade.setCohort(cohort);
     withMembership(true);
+
     fixture = TestBed.createComponent(CohortSettingsPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -83,6 +103,15 @@ describe('CohortSettingsPageComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-cohort-settings-form'),
     ).toBeTruthy();
+  });
+
+  it('places the activation card before the cohort settings form', () => {
+    const renderedElements = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+      '.activation-card, app-cohort-settings-form',
+    );
+
+    expect(renderedElements[0]?.classList.contains('activation-card')).toBe(true);
+    expect(renderedElements[1]?.tagName).toBe('APP-COHORT-SETTINGS-FORM');
   });
 
   it('saves the changes and reflects them in the cohort context', () => {
@@ -160,6 +189,106 @@ describe('CohortSettingsPageComponent', () => {
     expect(component.saveError()).toBe(
       'Revisá el período de inscripción: tiene que cerrar después de abrir y antes del fin de la cursada.',
     );
+  });
+
+  it('enables activation for a manager when the cohort is a draft', () => {
+    facade.setCohort({ ...cohort, status: 'DRAFT', professorRole: 'GESTOR' });
+    facade.setMembership({
+      courseCohortId: cohort.id,
+      role: 'GESTOR',
+      canRead: true,
+      canWrite: true,
+    });
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const button = compiled.querySelector<HTMLElement>(
+      'generic-button[aria-label="Activar cohorte"]',
+    )!;
+
+    expect(component.activationDisabled()).toBe(false);
+    expect(button.textContent).toContain('Activar cohorte');
+  });
+
+  it('activates the current cohort and updates its state', () => {
+    facade.setCohort({ ...cohort, status: 'DRAFT', professorRole: 'GESTOR' });
+    facade.setMembership({
+      courseCohortId: cohort.id,
+      role: 'GESTOR',
+      canRead: true,
+      canWrite: true,
+    });
+
+    component.openConfirmation();
+    component.activateCohort();
+
+    expect(requestedCohortId).toBe('cohort-1');
+    expect(facade.cohort()?.status).toBe('ACTIVE');
+    expect(facade.cohort()?.invitationCode).toBe('PIV-2026');
+    expect(component.successMessage()).toContain('quedó activa');
+    expect(component.isConfirmationOpen()).toBe(false);
+  });
+
+  it('shows a friendly calibration error returned by the backend', () => {
+    facade.setCohort({ ...cohort, status: 'DRAFT', professorRole: 'GESTOR' });
+    facade.setMembership({
+      courseCohortId: cohort.id,
+      role: 'GESTOR',
+      canRead: true,
+      canWrite: true,
+    });
+
+    activationResponse = throwError(
+      () =>
+        new HttpErrorResponse({
+          status: 409,
+          error: { detail: 'Course Cohort calibration must be APPROVED' },
+        }),
+    );
+
+    component.openConfirmation();
+    component.activateCohort();
+
+    expect(component.errorMessage()).toContain('calibración');
+    expect(component.errorMessage()).toContain('aprobada');
+  });
+
+  it('shows a friendly roster error returned by the backend', () => {
+    facade.setCohort({ ...cohort, status: 'DRAFT', professorRole: 'GESTOR' });
+    facade.setMembership({
+      courseCohortId: cohort.id,
+      role: 'GESTOR',
+      canRead: true,
+      canWrite: true,
+    });
+
+    activationResponse = throwError(
+      () =>
+        new HttpErrorResponse({
+          status: 409,
+          error: { message: 'Course Cohort requires at least one active roster entry' },
+        }),
+    );
+
+    component.openConfirmation();
+    component.activateCohort();
+
+    expect(component.errorMessage()).toContain('padrón');
+    expect(component.errorMessage()).toContain('estudiante activo');
+  });
+
+  it('disables activation for users who are not managers', () => {
+    facade.setCohort({ ...cohort, status: 'DRAFT', professorRole: 'PROFESSOR' });
+    facade.setMembership({
+      courseCohortId: cohort.id,
+      role: 'PROFESSOR',
+      canRead: true,
+      canWrite: true,
+    });
+    fixture.detectChanges();
+
+    expect(component.activationDisabled()).toBe(true);
+    expect(text()).toContain('Solo el Gestor');
   });
 
   it('does nothing when there is no active cohort', () => {
