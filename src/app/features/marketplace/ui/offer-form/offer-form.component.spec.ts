@@ -472,4 +472,32 @@ describe('OfferFormComponent', () => {
       expect(component.totalStockRawError()).toContain('4 unidades ya vendidas');
     });
   });
+
+  describe('edit mode: multiplier shown with one decimal (US-3684 T03)', () => {
+    it('shows a whole multiplier of the offer being edited as "2.0"', () => {
+      const boostOffer: CourseCatalogManageOffer = {
+        id: 2,
+        courseId: 'COURSE_PROG4_2026',
+        templateId: 'tpl-boost-coins',
+        itemType: 'BOOST_COINS',
+        customName: 'Imán de Monedas',
+        coinPrice: 300,
+        unitsSold: 0,
+        active: true,
+        configuration: {
+          itemType: 'BOOST_COINS',
+          multiplier: 2,
+          boostMode: 'PER_EXAM',
+          attempts: 3,
+          consumptionRule: 'CONSUME_ON_PASS_ONLY',
+        },
+      };
+
+      fixture.componentRef.setInput('mode', 'edit');
+      fixture.componentRef.setInput('initialValue', boostOffer);
+      fixture.detectChanges();
+
+      expect(component.multiplier()).toBe('2.0');
+    });
+  });
 });
