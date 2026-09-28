@@ -21,6 +21,8 @@ import { GlobalErrorHandler } from './core/error-handling/global-error-handler';
 import { AuthService } from './core/auth/auth.service';
 import { SkinService } from './core/services/skin.service';
 
+import { adminErrorInterceptor } from './features/admin';
+
 /**
  * Main application configuration.
  */
@@ -30,7 +32,12 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes, withComponentInputBinding()),
     provideHttpClient(
       withFetch(),
-      withInterceptors([loggingInterceptor, authInterceptor, caseConverterInterceptor]),
+      withInterceptors([
+        adminErrorInterceptor,
+        loggingInterceptor,
+        authInterceptor,
+        caseConverterInterceptor,
+      ]),
     ),
     provideAnimationsAsync(),
     { provide: ErrorHandler, useClass: GlobalErrorHandler },

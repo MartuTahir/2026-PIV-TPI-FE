@@ -158,6 +158,8 @@ describe('OfferFormComponent', () => {
       component.onTemplateChange('tpl-boost-coins');
 
       expect(component.itemType()).toBe('BOOST_COINS');
+      // The template sends 2; it is shown with one decimal.
+      expect(component.multiplier()).toBe('2.0');
       expect(component.attempts()).toBe('3');
       expect(component.consumptionRule()).toBe('CONSUME_ON_PASS_ONLY');
       expect(component.durationMinutes()).toBe('');
@@ -238,7 +240,7 @@ describe('OfferFormComponent', () => {
       component.applicableChallenges.set('ALL');
 
       expect(component.isValid()).toBe(false);
-      expect(component.templateIdError()).toContain('template');
+      expect(component.templateIdError()).toContain('plantilla');
     });
 
     it('flags a decimal typed into an integer field instead of silently rounding it', () => {
@@ -247,7 +249,133 @@ describe('OfferFormComponent', () => {
       component.onIntFieldChange('livesGranted', component.livesGranted, '2.5');
 
       expect(component.livesGranted()).toBe('2.5');
-      expect(component.livesGrantedRawError()).toContain('positive integer');
+      expect(component.livesGrantedRawError()).toContain('entero positivo');
+    });
+  });
+
+  describe('multiplier minimum from the template (US-3684 T03)', () => {
+    /** BOOST_XP template declaring tpi-market's inclusive minimum multiplier. */
+    const MIN_BOOST_TEMPLATE: BaseTemplate = {
+      ...BOOST_XP_TEMPLATE,
+      templateId: 'tpl-boost-xp-min',
+      parameters: [
+        {
+          name: 'multiplier',
+          label: 'Multiplicador',
+          type: 'DECIMAL',
+          required: true,
+          minValue: 1.1,
+        },
+      ],
+    };
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('templates', [MIN_BOOST_TEMPLATE]);
+      fixture.detectChanges();
+      component.onTemplateChange('tpl-boost-xp-min');
+    });
+
+    it('accepts the minimum itself, since it is inclusive', () => {
+      component.onDecimalFieldChange('multiplier', component.multiplier, '1.10');
+
+      expect(component.multiplierRawError()).toBe('');
+    });
+
+    it('rejects a value below the minimum and says "al menos"', () => {
+      component.onDecimalFieldChange('multiplier', component.multiplier, '1.09');
+
+      expect(component.multiplierRawError()).toBe(
+        'El multiplicador tiene que ser de al menos 1.1.',
+      );
+    });
+
+    it('still rejects 0 when the template declares no minimum', () => {
+      fixture.componentRef.setInput('templates', [BOOST_XP_TEMPLATE]);
+      component.onTemplateChange('tpl-boost-xp');
+      component.multiplier.set('0');
+
+      expect(component.multiplierRawError()).toContain('mayor que 0');
+    });
+  });
+
+  describe('item validity for LIFE offers (US-3684 T03)', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('templates', ALL_TEMPLATES);
+      fixture.detectChanges();
+    });
+
+    it('does not send the validity typed under another template once LIFE is picked', () => {
+      component.onTemplateChange('tpl-shield-base');
+      component.itemValidityDays.set('30');
+      component.onTemplateChange('tpl-life-potion');
+
+      expect(component.buildPublishRequest().itemValidityDays).toBeUndefined();
+    });
+
+    it('still sends the validity for other item types', () => {
+      component.onTemplateChange('tpl-shield-base');
+      component.itemValidityDays.set('30');
+
+      expect(component.buildPublishRequest().itemValidityDays).toBe(30);
+    });
+  });
+
+  describe('multiplier shown with at least one decimal (US-3684 T03)', () => {
+    it('adds ".0" to a whole number when leaving the field, not while typing', () => {
+      component.onDecimalFieldChange('multiplier', component.multiplier, '2');
+      expect(component.multiplier()).toBe('2');
+
+      component.onDecimalFieldBlur(component.multiplier);
+
+      expect(component.multiplier()).toBe('2.0');
+    });
+
+    it('leaves values that already have decimals, or no value, unchanged', () => {
+      component.multiplier.set('1.25');
+      component.onDecimalFieldBlur(component.multiplier);
+      expect(component.multiplier()).toBe('1.25');
+
+      component.multiplier.set('');
+      component.onDecimalFieldBlur(component.multiplier);
+      expect(component.multiplier()).toBe('');
+    });
+
+    it('completes a trailing dot', () => {
+      component.multiplier.set('3.');
+      component.onDecimalFieldBlur(component.multiplier);
+
+      expect(component.multiplier()).toBe('3.0');
+    });
+
+    it('formats the leaving of the real input field', () => {
+      fixture.componentRef.setInput('templates', ALL_TEMPLATES);
+      component.onTemplateChange('tpl-boost-xp');
+      component.activeStepId.set('mechanics');
+      component.multiplier.set('4');
+      fixture.detectChanges();
+
+      const multiplierInput = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('generic-input'),
+      ).find(el => el.textContent?.includes('Multiplicador'));
+      multiplierInput
+        ?.querySelector('input')
+        ?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+
+      expect(component.multiplier()).toBe('4.0');
+    });
+
+    it('shows the preview with one decimal and still sends a plain number', () => {
+      fillCommonFields();
+      component.itemType.set('BOOST_COINS');
+      component.multiplier.set('2');
+      component.boostMode.set('PER_EXAM');
+
+      expect(component.previewEffectSummary()).toContain('x2.0');
+
+      component.onDecimalFieldBlur(component.multiplier);
+
+      const configuration = component.buildConfiguration() as { multiplier?: number };
+      expect(configuration.multiplier).toBe(2);
     });
   });
 
@@ -341,7 +469,35 @@ describe('OfferFormComponent', () => {
 
       component.totalStock.set('3');
 
-      expect(component.totalStockRawError()).toContain('4 units already sold');
+      expect(component.totalStockRawError()).toContain('4 unidades ya vendidas');
+    });
+  });
+
+  describe('edit mode: multiplier shown with one decimal (US-3684 T03)', () => {
+    it('shows a whole multiplier of the offer being edited as "2.0"', () => {
+      const boostOffer: CourseCatalogManageOffer = {
+        id: 2,
+        courseId: 'COURSE_PROG4_2026',
+        templateId: 'tpl-boost-coins',
+        itemType: 'BOOST_COINS',
+        customName: 'Imán de Monedas',
+        coinPrice: 300,
+        unitsSold: 0,
+        active: true,
+        configuration: {
+          itemType: 'BOOST_COINS',
+          multiplier: 2,
+          boostMode: 'PER_EXAM',
+          attempts: 3,
+          consumptionRule: 'CONSUME_ON_PASS_ONLY',
+        },
+      };
+
+      fixture.componentRef.setInput('mode', 'edit');
+      fixture.componentRef.setInput('initialValue', boostOffer);
+      fixture.detectChanges();
+
+      expect(component.multiplier()).toBe('2.0');
     });
   });
 });

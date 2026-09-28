@@ -1,27 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
+import { marketProblemOf } from '../../data-access/market-api-error';
 import { OfferDetailService } from '../../data-access/offer-detail.service';
 import { OfferDetailComponent } from '../../ui/offer-detail/offer-detail.component';
 
 /** Why the offer cannot be shown. */
 type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
-
-/**
- * HTTP status of a resource error. The resource returns `HttpErrorResponse` as is, but
- * the status is also looked up in `.cause` in case the error comes wrapped.
- */
-function httpStatusOf(error: unknown): number | undefined {
-  if (typeof error !== 'object' || error === null) {
-    return undefined;
-  }
-  if (error instanceof HttpErrorResponse) {
-    return error.status;
-  }
-  return httpStatusOf((error as { cause?: unknown }).cause);
-}
 
 /**
  * Offer detail page for the student (US-98 · Task #972).
@@ -90,7 +76,7 @@ export class OfferDetailPageComponent {
     if (error == null) {
       return undefined;
     }
-    switch (httpStatusOf(error)) {
+    switch (marketProblemOf(error)?.status) {
       case 404:
         return 'unavailable';
       case 403:

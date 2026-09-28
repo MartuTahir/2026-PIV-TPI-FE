@@ -1,0 +1,96 @@
+import { HttpResourceRef } from '@angular/common/http';
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { SectionResponse } from '../../data-access/section.models';
+import { SectionsService } from '../../data-access/sections.service';
+import { CohortSectionDetailPageComponent } from './cohort-section-detail-page.component';
+
+const SECTION: SectionResponse = {
+  id: 'sec-1',
+  courseCohortId: 'cohort-1',
+  title: 'Unidad 1',
+  description: 'Contenido inicial',
+  orderIndex: 0,
+  isVisible: true,
+  isActive: true,
+  activeActivityCount: 4,
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-01T00:00:00Z',
+};
+
+class FacadeStub {
+  readonly cohort = signal<{ id: string } | null>({ id: 'cohort-1' });
+}
+
+class SectionsServiceStub {
+  readonly value = signal<SectionResponse | undefined>(SECTION);
+  readonly loading = signal(false);
+  readonly error = signal<unknown>(undefined);
+
+  getSectionById(): HttpResourceRef<SectionResponse | undefined> {
+    return {
+      value: this.value,
+      isLoading: this.loading,
+      error: this.error,
+      reload: () => true,
+    } as unknown as HttpResourceRef<SectionResponse | undefined>;
+  }
+}
+
+describe('CohortSectionDetailPageComponent', () => {
+  let fixture: ComponentFixture<CohortSectionDetailPageComponent>;
+  let component: CohortSectionDetailPageComponent;
+  let compiled: HTMLElement;
+  let service: SectionsServiceStub;
+
+  beforeEach(async () => {
+    service = new SectionsServiceStub();
+    await TestBed.configureTestingModule({
+      imports: [CohortSectionDetailPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: SectionsService, useValue: service },
+        { provide: CohortContextFacade, useValue: new FacadeStub() },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(CohortSectionDetailPageComponent);
+    component = fixture.componentInstance;
+    compiled = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('sectionId', 'sec-1');
+    fixture.detectChanges();
+  });
+
+  it('renders the section detail on success', () => {
+    expect(compiled.querySelector('.detail-title')?.textContent).toContain('Unidad 1');
+    expect(compiled.textContent).toContain('Contenido inicial');
+    expect(compiled.textContent).toContain('4');
+  });
+
+  it('shows the loading spinner', () => {
+    service.loading.set(true);
+    fixture.detectChanges();
+    expect(compiled.querySelector('generic-spinner')).toBeTruthy();
+  });
+
+  it('shows the error callout with retry', () => {
+    service.error.set(new Error('boom'));
+    fixture.detectChanges();
+    expect(compiled.querySelector('generic-callout[tone="red"]')).toBeTruthy();
+  });
+
+  it('navigates back to the sections list', () => {
+    const router = TestBed.inject(Router);
+    let navigated: unknown[] = [];
+    router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
+      navigated = [...commands];
+      return Promise.resolve(true);
+    };
+
+    component.goBack();
+    expect(navigated).toEqual(['/courses', 'cohort-1', 'sections']);
+  });
+});

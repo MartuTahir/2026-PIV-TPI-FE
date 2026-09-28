@@ -15,9 +15,9 @@ const EMPTY_CELL = '—';
 
 /** Kind of value a configurable parameter accepts, as shown to the professor. */
 const PARAMETER_TYPE_LABELS: Record<TemplateParameter['type'], string> = {
-  INTEGER: 'Whole number',
-  DECIMAL: 'Decimal number',
-  ENUM: 'One of a list',
+  INTEGER: 'Número entero',
+  DECIMAL: 'Número decimal',
+  ENUM: 'Opción de una lista',
 };
 
 /**
@@ -26,26 +26,26 @@ const PARAMETER_TYPE_LABELS: Record<TemplateParameter['type'], string> = {
  * not force a refactor of the form it is rendered inside.
  */
 const ENUM_VALUE_LABELS: Record<string, string> = {
-  ALL: 'All challenges',
-  THEORETICAL_ONLY: 'Theoretical only',
-  PRACTICAL_ONLY: 'Practical only',
-  NO_EXAMS: 'No exams',
-  TTL: 'Time-limited (TTL duration)',
-  PER_EXAM: 'Per exam attempt',
-  ALWAYS_CONSUME: 'Always consume on attempt',
-  CONSUME_ON_PASS_ONLY: 'Consume only when passed',
+  ALL: 'Todos los desafíos',
+  THEORETICAL_ONLY: 'Solo teóricos',
+  PRACTICAL_ONLY: 'Solo prácticos',
+  NO_EXAMS: 'Sin exámenes',
+  TTL: 'Por tiempo (duración)',
+  PER_EXAM: 'Por intento de examen',
+  ALWAYS_CONSUME: 'Se gasta en cada intento',
+  CONSUME_ON_PASS_ONLY: 'Solo se gasta si el alumno aprueba',
 };
 
 /** Field names of a template's default configuration, as shown to the professor. */
 const CONFIGURATION_FIELD_LABELS: Record<string, string> = {
-  charges: 'Charges',
-  applicableChallenges: 'Applicable challenges',
-  multiplier: 'Multiplier',
-  boostMode: 'Duration mode',
-  durationMinutes: 'Duration (minutes)',
-  attempts: 'Covered attempts',
-  consumptionRule: 'Consumption rule',
-  livesGranted: 'Lives granted',
+  charges: 'Cargas',
+  applicableChallenges: 'Desafíos donde aplica',
+  multiplier: 'Multiplicador',
+  boostMode: 'Modo de duración',
+  durationMinutes: 'Duración (minutos)',
+  attempts: 'Intentos cubiertos',
+  consumptionRule: 'Regla de consumo',
+  livesGranted: 'Vidas que otorga',
 };
 
 /** Resolves a raw enum value, falling back to it when the backend adds a new one. */
@@ -60,12 +60,12 @@ function configurationFieldLabel(field: string): string {
 
 /** Columns of the configurable parameters table. */
 const PARAMETER_COLUMNS: GenericTableColumn[] = [
-  { key: 'parameter', header: 'Parameter' },
-  { key: 'type', header: 'Type' },
-  { key: 'required', header: 'Required', align: 'center' },
-  { key: 'minimum', header: 'Minimum', align: 'center' },
-  { key: 'allowed', header: 'Allowed values' },
-  { key: 'appliesWhen', header: 'Applies when' },
+  { key: 'parameter', header: 'Parámetro' },
+  { key: 'type', header: 'Tipo' },
+  { key: 'required', header: 'Obligatorio', align: 'center' },
+  { key: 'minimum', header: 'Mínimo', align: 'center' },
+  { key: 'allowed', header: 'Valores permitidos' },
+  { key: 'appliesWhen', header: 'Aplica cuando' },
 ];
 
 /**
@@ -82,10 +82,10 @@ const PARAMETER_COLUMNS: GenericTableColumn[] = [
   template: `
     <div class="template-details">
       <div class="section-intro">
-        <h4>What you can configure</h4>
+        <h4>Qué podés configurar</h4>
         <p>
-          {{ template().name }} lets you set the values below. The offer keeps the item mechanics of
-          its template.
+          {{ template().name }} te deja definir los valores de abajo. La oferta mantiene la mecánica
+          de su plantilla.
         </p>
       </div>
 
@@ -94,13 +94,13 @@ const PARAMETER_COLUMNS: GenericTableColumn[] = [
         [rows]="parameterRows()"
         [searchable]="false"
         [pageSize]="20"
-        emptyMessage="This template exposes no configurable parameters"
+        emptyMessage="Esta plantilla no tiene parámetros configurables"
       />
 
       @if (configurationEntries().length > 0) {
         <div class="section-intro">
-          <h4>Typical configuration</h4>
-          <p>A usual starting point for this template; every value stays editable.</p>
+          <h4>Configuración sugerida</h4>
+          <p>Un buen punto de partida para esta plantilla; podés cambiar cualquier valor.</p>
         </div>
 
         <ul class="chips">
@@ -151,7 +151,7 @@ export class TemplateDetailsComponent {
     return template.parameters.map(parameter => ({
       parameter: parameter.label,
       type: PARAMETER_TYPE_LABELS[parameter.type],
-      required: parameter.required ? 'Yes' : 'No',
+      required: parameter.required ? 'Sí' : 'No',
       minimum: parameter.minValue ?? EMPTY_CELL,
       allowed: this.allowedValuesText(parameter),
       appliesWhen: this.appliesWhenText(template, parameter),
@@ -187,7 +187,7 @@ export class TemplateDetailsComponent {
   private appliesWhenText(template: BaseTemplate, parameter: TemplateParameter): string {
     const condition = parameter.appliesWhen;
     if (!condition) {
-      return 'Always';
+      return 'Siempre';
     }
     const referenced = template.parameters.find(item => item.name === condition.parameter);
     return `${referenced?.label ?? condition.parameter} = ${enumValueLabel(condition.value)}`;

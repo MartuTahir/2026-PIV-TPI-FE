@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { HttpErrorResponse } from '@angular/common/http';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -11,6 +10,7 @@ import {
   mapApiError,
   mapOffer,
 } from '../../data-access/catalog-manage.service';
+import { marketErrorMessage } from '../../data-access/market-api-error';
 import {
   CatalogOfferPublishRequest,
   CatalogOfferUpdateRequest,
@@ -32,45 +32,48 @@ import {
     <section class="edit-offer-page">
       <header class="page-header">
         <div>
-          <h2>Edit offer</h2>
+          <h2>Editar oferta</h2>
           <p>
-            Changes are saved to the backend. Template, item type, and configuration are locked.
+            La plantilla, el tipo de ítem y la mecánica no se pueden cambiar después de publicar.
           </p>
         </div>
         <generic-button variant="ghost" size="sm" (click)="goBack()">
-          ← Back to Catalog
+          ← Volver al catálogo
         </generic-button>
       </header>
 
       @if (catalog.isLoading()) {
-        <generic-spinner label="Loading offer..." />
+        <generic-spinner label="Cargando oferta..." />
       } @else if (loadError(); as message) {
-        <generic-callout tone="red" title="Could not load the offer">
+        <generic-callout tone="red" title="No pudimos cargar la oferta">
           <p>{{ message }}</p>
           <generic-button variant="ghost" size="sm" (click)="catalog.reload()">
-            Retry
+            Reintentar
           </generic-button>
         </generic-callout>
       } @else if (!offer()) {
         <generic-empty-state
-          title="Offer not found"
-          description="No offer with id {{ offerId() }} exists in the course catalog."
+          title="No encontramos la oferta"
+          description="No hay ninguna oferta con id {{ offerId() }} en el catálogo del curso."
         />
       } @else {
         @if (isSubmitting()) {
-          <generic-spinner label="Saving changes..." />
+          <generic-spinner label="Guardando cambios..." />
         }
 
         @if (updatedOffer(); as updated) {
-          <generic-callout tone="green" title="Offer updated on the backend">
-            <p>Offer "{{ updated.customName }}" (#{{ updated.id }}) was saved successfully.</p>
+          <generic-callout tone="green" title="Oferta actualizada">
+            <p>
+              Los cambios de "{{ updated.customName }}" (#{{ updated.id }}) se guardaron
+              correctamente.
+            </p>
           </generic-callout>
         }
 
         @if (errorDetail(); as message) {
-          <generic-callout tone="red" title="Update failed">
+          <generic-callout tone="red" title="No pudimos guardar los cambios">
             <p>{{ message }}</p>
-            <generic-button variant="ghost" size="sm" (click)="retry()">Retry</generic-button>
+            <generic-button variant="ghost" size="sm" (click)="retry()">Reintentar</generic-button>
           </generic-callout>
         }
 
@@ -125,10 +128,7 @@ export class EditOfferPageComponent {
   readonly loadError = computed(() => {
     const error = this.catalog.error();
     if (!error) return undefined;
-    if (error instanceof HttpErrorResponse) {
-      return mapApiError(error).detail ?? this.toFallbackMessage(error);
-    }
-    return error instanceof Error ? error.message : 'Failed to load the course catalog.';
+    return marketErrorMessage(error, 'No pudimos cargar el catálogo del curso.');
   });
 
   goBack(): void {
@@ -169,16 +169,11 @@ export class EditOfferPageComponent {
         this.updatedOffer.set(updated);
         this.isSubmitting.set(false);
       },
-      error: (error: HttpErrorResponse) => {
-        const parsed = mapApiError(error);
-        this.errorDetail.set(parsed.detail ?? this.toFallbackMessage(error));
-        this.fieldErrors.set(parsed.fieldErrors);
+      error: (error: unknown) => {
+        this.errorDetail.set(marketErrorMessage(error, 'No pudimos guardar los cambios.'));
+        this.fieldErrors.set(mapApiError(error).fieldErrors);
         this.isSubmitting.set(false);
       },
     });
-  }
-
-  private toFallbackMessage(error: HttpErrorResponse): string {
-    return `Request failed with status ${error.status}. ${error.statusText}`.trim();
   }
 }

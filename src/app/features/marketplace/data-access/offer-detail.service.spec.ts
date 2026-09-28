@@ -2,6 +2,7 @@ import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 
 import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 import { StorefrontOffer } from './offer-detail.models';
 import { OfferDetailService } from './offer-detail.service';
 
@@ -29,16 +30,28 @@ describe('OfferDetailService', () => {
     service = TestBed.inject(OfferDetailService);
   });
 
-  it('builds the reactive query for the offer detail endpoint', () => {
+  /** The request the service built, which must be the object form (url + context). */
+  function builtRequest(): HttpResourceRequest {
+    expect(typeof httpService.request).toBe('object');
+    return httpService.request as HttpResourceRequest;
+  }
+
+  it('builds the reactive query for the tpi-market offer detail endpoint', () => {
     service.detail(() => '42');
 
-    expect(httpService.request).toBe('/v1/market/offers/42');
+    expect(builtRequest().url).toBe('/market/offers/42');
+  });
+
+  it('skips the case-converter interceptor, as tpi-market is already camelCase', () => {
+    service.detail(() => '42');
+
+    expect(builtRequest().context?.get(SKIP_CASE_CONVERSION)).toBe(true);
   });
 
   it('encodes the offer id before adding it to the URL', () => {
     service.detail(() => 'a/b c');
 
-    expect(httpService.request).toBe('/v1/market/offers/a%2Fb%20c');
+    expect(builtRequest().url).toBe('/market/offers/a%2Fb%20c');
   });
 
   it('does not request anything while there is no offer id', () => {

@@ -1,0 +1,75 @@
+.table-container {
+  overflow-x: auto;
+  background-color: var(--color-surface, #1e1e2d);
+  border: 1px solid var(--color-border, #2a2b3d);
+  border-radius: 8px;
+}
+
+.accounts-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  color: var(--color-text, #f3f3f6);
+}
+
+.accounts-table th {
+  padding: 12px 16px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--color-text-muted, #92929f);
+  background-color: var(--color-surface-hover, #262738);
+  border-bottom: 1px solid var(--color-border, #2a2b3d);
+}
+
+.accounts-table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-border, #2a2b3d);
+  vertical-align: middle;
+}
+
+.accounts-table tr:hover {
+  background-color: var(--color-surface-hover, rgb(255 255 255 / 2%));
+}
+
+.self-row {
+  background-color: rgb(0 240 255 / 4%);
+}
+
+.inactive-row {
+  opacity: 0.6;
+}
+
+.username-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.email-cell {
+  color: var(--color-text-muted, #a1a1aa);
+}
+
+.date-cell {
+  color: var(--color-text-muted, #71717a);
+  font-size: 0.8125rem;
+}
+
+.actions-header,
+.actions-cell {
+  text-align: right;
+}
+
+.action-wrapper {
+  display: inline-block;
+}
+
+.inactive-label {
+  color: var(--color-text-muted, #71717a);
+}
+
+.empty-cell {
+  text-align: center;
+  padding: 32px 16px;
+  color: var(--color-text-muted, #a1a1aa);
+}

@@ -1,0 +1,160 @@
+import { HttpResourceRef } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { Observable, of } from 'rxjs';
+
+import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
+import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
+import { SectionsService } from './sections.service';
+import { SectionPageResponse, SectionResponse } from './section.models';
+
+interface Capture {
+  endpoint: string;
+  body: unknown;
+  options: RequestOptions | undefined;
+}
+
+function section(id: string, orderIndex: number): SectionResponse {
+  return {
+    id,
+    courseCohortId: 'c1',
+    title: `Sección ${id}`,
+    description: '',
+    orderIndex,
+    isVisible: true,
+    isActive: true,
+    activeActivityCount: 0,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+  };
+}
+
+class HttpGenericServiceStub {
+  resourceEndpoint = '';
+  getEndpoint = '';
+  getResponses = new Map<string, Observable<unknown>>();
+  lastPost: Capture | undefined;
+  lastPut: Capture | undefined;
+  deleteEndpoint = '';
+
+  resource<T>(urlFn: () => string | undefined): HttpResourceRef<T | undefined> {
+    const res = urlFn();
+    this.resourceEndpoint = typeof res === 'string' ? res : '';
+    return {} as HttpResourceRef<T | undefined>;
+  }
+
+  get<T>(endpoint: string): Observable<T> {
+    this.getEndpoint = endpoint;
+    return (this.getResponses.get(endpoint) ?? of({} as T)) as Observable<T>;
+  }
+
+  post<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
+    this.lastPost = { endpoint, body, options };
+    return of({ id: 'created' } as T);
+  }
+
+  put<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
+    this.lastPut = { endpoint, body, options };
+    return of({ content: [], page: 0, size: 50, totalElements: 0, totalPages: 0 } as T);
+  }
+
+  delete<T>(endpoint: string): Observable<T> {
+    this.deleteEndpoint = endpoint;
+    return of(undefined as T);
+  }
+}
+
+describe('SectionsService', () => {
+  let service: SectionsService;
+  let http: HttpGenericServiceStub;
+
+  beforeEach(() => {
+    http = new HttpGenericServiceStub();
+    TestBed.configureTestingModule({
+      providers: [{ provide: HttpGenericService, useValue: http }],
+    });
+    service = TestBed.inject(SectionsService);
+  });
+
+  it('builds the sections list resource with page and size', () => {
+    service.listCohortSections(
+      () => 'cohort-1',
+      () => 2,
+      () => 50,
+    );
+    expect(http.resourceEndpoint).toBe('/course/course-cohorts/cohort-1/sections?page=2&size=50');
+  });
+
+  it('pauses the list request when there is no cohort id', () => {
+    service.listCohortSections(
+      () => undefined,
+      () => 0,
+      () => 50,
+    );
+    expect(http.resourceEndpoint).toBe('');
+  });
+
+  it('builds the detail resource by section id', () => {
+    service.getSectionById(() => 'sec-9');
+    expect(http.resourceEndpoint).toBe('/course/course-sections/sec-9');
+  });
+
+  it('pauses the detail request when there is no section id', () => {
+    service.getSectionById(() => undefined);
+    expect(http.resourceEndpoint).toBe('');
+  });
+
+  it('creates a section with an object body and the skip-case-conversion context', () => {
+    service.createSection('cohort-1', { title: 'Nueva', isVisible: false }).subscribe();
+
+    expect(http.lastPost?.endpoint).toBe('/course/course-cohorts/cohort-1/sections');
+    expect(http.lastPost?.body).toEqual({ title: 'Nueva', isVisible: false });
+    expect(http.lastPost?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+  });
+
+  it('updates a section with an object body and the skip-case-conversion context', () => {
+    service
+      .updateSection('sec-1', { title: 'Editada', description: 'd', isVisible: true })
+      .subscribe();
+
+    expect(http.lastPut?.endpoint).toBe('/course/course-sections/sec-1');
+    expect(http.lastPut?.body).toEqual({ title: 'Editada', description: 'd', isVisible: true });
+    expect(http.lastPut?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+  });
+
+  it('reorders sections sending the complete ordered id set with the context token', () => {
+    service.reorderSections('cohort-1', ['a', 'b', 'c']).subscribe();
+
+    expect(http.lastPut?.endpoint).toBe('/course/course-cohorts/cohort-1/sections/order');
+    expect(http.lastPut?.body).toEqual({ orderedSectionIds: ['a', 'b', 'c'] });
+    expect(http.lastPut?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+  });
+
+  it('deletes (baja) a section by id', () => {
+    service.deleteSection('sec-2').subscribe();
+    expect(http.deleteEndpoint).toBe('/course/course-sections/sec-2');
+  });
+
+  it('walks every page to collect all active sections', () => {
+    const page0: SectionPageResponse = {
+      content: [section('a', 0), section('b', 1)],
+      page: 0,
+      size: 2,
+      totalElements: 3,
+      totalPages: 2,
+    };
+    const page1: SectionPageResponse = {
+      content: [section('c', 2)],
+      page: 1,
+      size: 2,
+      totalElements: 3,
+      totalPages: 2,
+    };
+    http.getResponses.set('/course/course-cohorts/cohort-1/sections?page=0&size=50', of(page0));
+    http.getResponses.set('/course/course-cohorts/cohort-1/sections?page=1&size=50', of(page1));
+
+    let result: SectionResponse[] = [];
+    service.getAllActiveSections('cohort-1').subscribe(sections => (result = sections));
+
+    expect(result.map(s => s.id)).toEqual(['a', 'b', 'c']);
+  });
+});

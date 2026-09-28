@@ -1,0 +1,23 @@
+<figure class="backpack tone-{{ backpack().tone }}" [attr.aria-label]="label()" role="img">
+  @if (backpack().imageUrl; as src) {
+    <img class="asset" [src]="src" alt="" />
+  } @else {
+    <svg class="art" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
+      <path class="shade" d="M12 3h8v2h1v3h-2V5h-6v3h-2V5h1z" />
+      <path class="body" d="M8 7h16v1h1v20h-1v1H8v-1H7V8h1z" />
+      <path class="shade" d="M7 8h18v5H7z" />
+      <path class="light" d="M9 14h1v11H9z" />
+      <path class="gold" d="M15 11h2v3h-2z" />
+      <path class="shade" d="M10 17h12v10H10z" />
+      <path class="light" d="M11 18h10v8H11z" />
+      <path class="shade" d="M7 28h3v2H7zm15 0h3v2h-3z" />
+    </svg>
+    <span class="emblem">
+      @if (backpack().emblemIcon; as icon) {
+        <generic-icon [name]="icon" [size]="28" />
+      } @else if (backpack().emblemText) {
+        <span class="emblem-text">{{ backpack().emblemText }}</span>
+      }
+    </span>
+  }
+</figure>

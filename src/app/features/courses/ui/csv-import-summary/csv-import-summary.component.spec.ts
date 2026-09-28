@@ -1,0 +1,157 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { vi } from 'vitest';
+
+import { CsvImportResult } from '../../data-access/csv-import.models';
+import { CsvImportSummaryComponent } from './csv-import-summary.component';
+
+const cleanResult: CsvImportResult = {
+  processedCount: 10,
+  addedCount: 10,
+  duplicatesCount: 0,
+  rejectedCount: 0,
+  errors: [],
+};
+
+const mixedResult: CsvImportResult = {
+  processedCount: 12,
+  addedCount: 8,
+  duplicatesCount: 2,
+  rejectedCount: 2,
+  errors: [
+    { row: 3, message: 'email duplicado' },
+    { row: 7, message: 'DNI inválido' },
+  ],
+};
+
+const duplicatesOnlyResult: CsvImportResult = {
+  processedCount: 6,
+  addedCount: 4,
+  duplicatesCount: 2,
+  rejectedCount: 0,
+  errors: [],
+};
+
+const rejectedOnlyResult: CsvImportResult = {
+  processedCount: 5,
+  addedCount: 4,
+  duplicatesCount: 0,
+  rejectedCount: 1,
+  errors: [{ row: 9, message: 'dirección faltante' }],
+};
+
+describe('CsvImportSummaryComponent', () => {
+  let fixture: ComponentFixture<CsvImportSummaryComponent>;
+  let component: CsvImportSummaryComponent;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [CsvImportSummaryComponent],
+    }).compileComponents();
+    fixture = TestBed.createComponent(CsvImportSummaryComponent);
+    component = fixture.componentInstance;
+  });
+
+  function renderWith(result: CsvImportResult): void {
+    fixture.componentRef.setInput('result', result);
+    component.open.set(true);
+    fixture.detectChanges();
+  }
+
+  function textOf(selector: string): string[] {
+    const nodes = fixture.debugElement.queryAll(By.css(selector));
+    return nodes.map(node => (node.nativeElement as HTMLElement).textContent ?? '');
+  }
+
+  function textContentOf(selector: string): string {
+    const node = fixture.debugElement.query(By.css(selector));
+    return (node.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  it('renders the four processing metrics with their counts', () => {
+    renderWith(mixedResult);
+
+    const stats = textOf('generic-stat');
+    expect(stats.length).toBe(4);
+    expect(stats[0]).toContain('Procesados');
+    expect(stats[0]).toContain('12');
+    expect(stats[1]).toContain('Agregados');
+    expect(stats[1]).toContain('8');
+    expect(stats[2]).toContain('Duplicados');
+    expect(stats[2]).toContain('2');
+    expect(stats[3]).toContain('Rechazados');
+    expect(stats[3]).toContain('2');
+  });
+
+  it('lists every rejected row with its row number and cause', () => {
+    renderWith(mixedResult);
+
+    const items = textOf('ol.rejected-list li');
+    expect(items.length).toBe(2);
+    expect(items[0]).toContain('Fila 3');
+    expect(items[0]).toContain('email duplicado');
+    expect(items[1]).toContain('Fila 7');
+    expect(items[1]).toContain('DNI inválido');
+  });
+
+  it('hides the rejected list when there are no errors', () => {
+    renderWith(cleanResult);
+
+    expect(fixture.debugElement.query(By.css('.rejected-list'))).toBeNull();
+  });
+
+  it('stays quiet for a clean import and warns when rows were affected', () => {
+    renderWith(cleanResult);
+    expect(fixture.debugElement.query(By.css('generic-callout'))).toBeNull();
+
+    renderWith(mixedResult);
+    expect(fixture.debugElement.query(By.css('generic-callout'))).not.toBeNull();
+    const text = textContentOf('generic-callout');
+    expect(text).toContain('Hubo filas rechazadas');
+    expect(text).toContain('2 rechazada(s)');
+    expect(text).toContain('2 duplicada(s)');
+  });
+
+  it('uses a gold warning for duplicates without rejections', () => {
+    renderWith(duplicatesOnlyResult);
+
+    const text = textContentOf('generic-callout');
+    expect(text).toContain('Se detectaron filas duplicadas');
+    expect(text).toContain('2 duplicada(s)');
+    expect(text).not.toContain('rechazada(s)');
+  });
+
+  it('describes a report that only contains rejected rows', () => {
+    renderWith(rejectedOnlyResult);
+
+    const text = textContentOf('generic-callout');
+    expect(text).toContain('1 rechazada(s)');
+    expect(text).not.toContain('duplicada(s)');
+  });
+
+  it('closes the modal through the Cerrar button', () => {
+    component.open.set(true);
+    renderWith(mixedResult);
+    expect(component.open()).toBe(true);
+
+    const button = fixture.debugElement.query(By.css('.summary-actions button'));
+    expect(button).not.toBeNull();
+    (button.nativeElement as HTMLElement).click();
+    fixture.detectChanges();
+    expect(component.open()).toBe(false);
+  });
+
+  it('forwards modal events to the open model and the closed output', () => {
+    const closedSpy = vi.fn();
+    component.closed.subscribe(closedSpy);
+    component.open.set(true);
+    renderWith(cleanResult);
+
+    const modal = fixture.debugElement.query(By.css('generic-modal'));
+    modal.triggerEventHandler('openChange', false);
+    expect(component.open()).toBe(false);
+
+    modal.triggerEventHandler('closed', undefined);
+    expect(closedSpy).toHaveBeenCalledTimes(1);
+  });
+});

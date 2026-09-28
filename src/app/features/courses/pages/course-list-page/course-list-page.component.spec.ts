@@ -1,6 +1,7 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
@@ -475,6 +476,143 @@ describe('CourseListPageComponent', () => {
 
       expect(component.deletedCohortMessage()).toContain('Bases de Datos');
       expect(reloadCalled).toBe(true);
+    });
+  });
+
+  describe('Template event wiring & edge paths', () => {
+    let navigatedUrl: unknown[];
+
+    beforeEach(() => {
+      navigatedUrl = [];
+      router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
+        navigatedUrl = [...commands];
+        return Promise.resolve(true);
+      };
+    });
+
+    function clickButtonByText(text: string): void {
+      const button = fixture.debugElement
+        .queryAll(By.css('generic-button'))
+        .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes(text));
+      expect(button ?? null).not.toBeNull();
+      if (!button) return;
+      button.triggerEventHandler('click', undefined);
+      fixture.detectChanges();
+    }
+
+    it('opens the create modal through the template button click', () => {
+      component.institutionId.set('institution-1');
+
+      clickButtonByText('Crear curso base');
+
+      expect(component.isCreateModalOpen()).toBe(true);
+    });
+
+    it('switches the tab through the tabs component event', () => {
+      fixture.debugElement
+        .query(By.css('generic-tabs'))
+        .triggerEventHandler('activeIdChange', 'DRAFT');
+      expect(component.selectedTab()).toBe('DRAFT');
+      expect(component.page()).toBe(0);
+    });
+
+    it('retries loading through the retry button click', () => {
+      coursesService.errorSignal.set(new Error('Network error'));
+      fixture.detectChanges();
+
+      let reloadCalled = false;
+      component.facade.reload = (): void => {
+        reloadCalled = true;
+      };
+      clickButtonByText('Reintentar');
+      expect(reloadCalled).toBe(true);
+    });
+
+    it('navigates when cohort card view and manage events fire', () => {
+      const card = fixture.debugElement.query(By.css('app-cohort-card'));
+      const mockCohort: CourseCohortItem = {
+        id: 'cohort-101',
+        courseBaseName: 'Programación IV',
+        status: 'ACTIVE',
+        startDate: '2026-03-01',
+        endDate: '2026-07-15',
+        professorRole: 'PROFESSOR',
+      };
+
+      card.triggerEventHandler('viewCohort', mockCohort);
+      expect(navigatedUrl).toEqual(['/courses', 'cohort-101']);
+
+      card.triggerEventHandler('manageCohort', mockCohort);
+      expect(navigatedUrl).toEqual(['/courses', 'cohort-101']);
+    });
+
+    it('paginates through the previous and next buttons', () => {
+      coursesService.mockCohortsSignal.set({
+        content: [
+          {
+            id: 'cohort-101',
+            courseBaseName: 'Programación IV',
+            status: 'ACTIVE',
+            startDate: '2026-03-01',
+            endDate: '2026-07-15',
+            professorRole: 'PROFESSOR',
+          },
+        ],
+        page: 0,
+        size: 10,
+        totalElements: 25,
+        totalPages: 3,
+      });
+      fixture.detectChanges();
+
+      clickButtonByText('Siguiente');
+      expect(component.page()).toBe(1);
+
+      clickButtonByText('Anterior');
+      expect(component.page()).toBe(0);
+    });
+
+    it('submits and cancels through the course base form modal events', () => {
+      component.institutionId.set('institution-1');
+      component.isCreateModalOpen.set(true);
+      fixture.detectChanges();
+
+      const modal = fixture.debugElement.query(By.css('app-course-base-form-modal'));
+      modal.triggerEventHandler('submitted', {
+        institutionId: 'institution-1',
+        name: 'Programación V',
+      });
+      expect(component.createdCourseName()).toBe('Programación IV');
+      expect(component.isCreateModalOpen()).toBe(false);
+
+      component.isCreateModalOpen.set(true);
+      fixture.detectChanges();
+      modal.triggerEventHandler('cancelled', undefined);
+      expect(component.isCreateModalOpen()).toBe(false);
+    });
+
+    it('surfaces the backend error when creating a course base fails', () => {
+      coursesService.createResponse = throwError(
+        () => new HttpErrorResponse({ error: { message: 'No se pudo crear' }, status: 500 }),
+      );
+      component.institutionId.set('institution-1');
+      component.isCreateModalOpen.set(true);
+
+      component.createCourseBase({ institutionId: 'institution-1', name: 'Programación' });
+
+      expect(component.requestError()).toBe('No se pudo crear');
+      expect(component.isSubmitting()).toBe(false);
+    });
+
+    it('closes the create modal unless submitting', () => {
+      component.isCreateModalOpen.set(true);
+      component.closeCreateModal();
+      expect(component.isCreateModalOpen()).toBe(false);
+
+      component.isCreateModalOpen.set(true);
+      component.isSubmitting.set(true);
+      component.closeCreateModal();
+      expect(component.isCreateModalOpen()).toBe(true);
     });
   });
 });

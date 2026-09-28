@@ -56,7 +56,7 @@ export class NavbarComponent {
       { id: '/courses', label: 'Courses', icon: 'scroll' },
       { id: '/challenges', label: 'Challenges', icon: 'fire' },
       { id: '/ai-tutor', label: 'AI Tutor', icon: 'quiz' },
-      { id: '/bank', label: 'Bank', icon: 'coin' },
+      { id: '/accounting', label: 'Accounting', icon: 'coin' },
       { id: '/marketplace', label: 'Marketplace', icon: 'chest' },
       { id: '/roadmap', label: 'Roadmap', icon: 'scroll' },
       { id: '/ranking', label: 'Ranking', icon: 'trophy' },
