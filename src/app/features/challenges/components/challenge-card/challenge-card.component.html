@@ -40,10 +40,10 @@
         </span>
       </div>
 
-      <div class="meta-item" title="Porcentaje mínimo de aprobación">
+      <div class="meta-item" title="Porcentaje mínimo requerido para aprobar">
         <generic-icon name="trophy" [size]="14" />
         <span>
-          Aprobación:
+          Mínimo para aprobar:
           <strong>{{ challenge().approvalThreshold }}%</strong>
         </span>
       </div>
@@ -63,6 +63,7 @@
 
 <app-challenge-delete-modal
   [(open)]="isDeleteModalOpen"
+  [challengeId]="challenge().id"
   [challengeTitle]="challenge().title"
-  (confirmed)="confirmDelete()"
+  (deleted)="onDeleteConfirmed($event)"
 />

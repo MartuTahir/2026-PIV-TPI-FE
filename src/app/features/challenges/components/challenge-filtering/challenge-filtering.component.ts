@@ -52,9 +52,9 @@ export class ChallengeFilteringComponent {
   /** Options for difficulty select */
   readonly difficultyOptions: GenericSelectOption[] = [
     { value: 'ALL', label: 'Todas las dificultades' },
-    { value: 'EASY', label: 'Básico' },
+    { value: 'BASIC', label: 'Básico' },
     { value: 'MEDIUM', label: 'Intermedio' },
-    { value: 'HARD', label: 'Avanzado' },
+    { value: 'ADVANCED', label: 'Avanzado' },
   ];
 
   /** Options for status select */

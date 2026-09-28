@@ -39,12 +39,10 @@ export class ChallengeCardComponent {
   /** Tone associated with the challenge difficulty level */
   readonly difficultyTone = computed<ArcadeTone>(() => {
     switch (this.challenge().difficulty) {
-      case 'EASY':
       case 'BASIC':
         return 'green';
       case 'MEDIUM':
         return 'gold';
-      case 'HARD':
       case 'ADVANCED':
         return 'red';
       default:
@@ -74,12 +72,10 @@ export class ChallengeCardComponent {
   /** User-friendly label for difficulty */
   readonly difficultyLabel = computed<string>(() => {
     switch (this.challenge().difficulty) {
-      case 'EASY':
       case 'BASIC':
         return 'Básico';
       case 'MEDIUM':
         return 'Intermedio';
-      case 'HARD':
       case 'ADVANCED':
         return 'Avanzado';
       default:
@@ -113,6 +109,13 @@ export class ChallengeCardComponent {
    */
   closeDeleteModal(): void {
     this.isDeleteModalOpen.set(false);
+  }
+
+  /**
+   * Handles successful deletion from modal and forwards the deleted challenge.
+   */
+  onDeleteConfirmed(deletedChallenge: Challenge): void {
+    this.delete.emit(deletedChallenge);
   }
 
   /**

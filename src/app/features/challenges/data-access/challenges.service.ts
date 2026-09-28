@@ -8,7 +8,11 @@ import {
   Challenge,
   ChallengeQueryFilters,
   ChallengeResponse,
+  ChallengeStatus,
+  ChallengeVersion,
   CreateChallengeRequest,
+  UpdateChallengeRequest,
+  UpdateChallengeStatusRequest,
 } from '../types/challenge-response';
 
 const CHALLENGE_REQUEST_OPTIONS = {
@@ -74,6 +78,38 @@ export class ChallengesService {
   }
 
   /**
+   * Retrieves the versions history of a challenge.
+   *
+   * @param id The challenge UUID.
+   */
+  getChallengeVersions(id: string): Observable<ChallengeVersion[]> {
+    return this.httpService.get<ChallengeVersion[]>(
+      `${this.endpoint}/${id}/versiones`,
+      CHALLENGE_REQUEST_OPTIONS,
+    );
+  }
+
+  /**
+   * Creates a reactive httpResource ref for the versions history of a challenge.
+   *
+   * @param idFn Signal getter returning the challenge UUID.
+   */
+  getChallengeVersionsResource(
+    idFn: () => string | undefined,
+  ): HttpResourceRef<ChallengeVersion[] | undefined> {
+    return this.httpService.resource<ChallengeVersion[]>(() => {
+      const id = idFn();
+      if (!id) {
+        return undefined;
+      }
+      return {
+        url: `${this.endpoint}/${id}/versiones`,
+        context: CHALLENGE_REQUEST_OPTIONS.context,
+      };
+    });
+  }
+
+  /**
    * Creates a new challenge.
    *
    * @param payload Challenge creation payload.
@@ -83,12 +119,12 @@ export class ChallengesService {
   }
 
   /**
-   * Updates an existing challenge.
+   * Updates an existing challenge definition (PUT /api/engine-challenge/challenges/{id}).
    *
    * @param id The challenge UUID.
    * @param payload Challenge update payload.
    */
-  updateChallenge(id: string, payload: unknown): Observable<Challenge> {
+  updateChallenge(id: string, payload: UpdateChallengeRequest): Observable<Challenge> {
     return this.httpService.put<Challenge>(
       `${this.endpoint}/${id}`,
       payload,
@@ -103,6 +139,22 @@ export class ChallengesService {
    */
   deleteChallenge(id: string): Observable<void> {
     return this.httpService.delete<void>(`${this.endpoint}/${id}`, CHALLENGE_REQUEST_OPTIONS);
+  }
+
+  /**
+   * Updates the status of a challenge (e.g. ARCHIVED, PUBLISHED, DRAFT).
+   * Calls PATCH /engine-challenge/challenges/{id}/estado.
+   *
+   * @param id The challenge UUID.
+   * @param status The new status (e.g. 'ARCHIVED').
+   */
+  updateChallengeStatus(id: string, status: ChallengeStatus): Observable<Challenge> {
+    const payload: UpdateChallengeStatusRequest = { status };
+    return this.httpService.patch<Challenge>(
+      `${this.endpoint}/${id}/estado`,
+      payload,
+      CHALLENGE_REQUEST_OPTIONS,
+    );
   }
 
   /**

@@ -50,7 +50,7 @@ export const MOCK_CHALLENGES: Challenge[] = [
       'Evaluación teórica sobre desacoplamiento de servicios, Service Discovery (Eureka), API Gateways y consistencia eventual en sistemas distribuidos.',
     difficulty: 'BASIC',
     mandatory: false,
-    retries: 5,
+    retries: 2,
     approvalThreshold: 70,
     contentReference: 'content/microservices-theory-v1.json',
     createdAt: '2026-03-20T14:15:00',

@@ -2,6 +2,11 @@
   display: contents;
 }
 
+generic-callout {
+  display: block;
+  margin-bottom: 1rem;
+}
+
 .modal-message {
   margin: 0;
   font-size: 0.9375rem;

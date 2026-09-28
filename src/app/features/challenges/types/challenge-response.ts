@@ -1,6 +1,6 @@
 export type ChallengeStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type ChallengeType = 'THEORETICAL' | 'PRACTICAL';
-export type ChallengeDifficulty = 'EASY' | 'MEDIUM' | 'HARD' | 'BASIC' | 'ADVANCED';
+export type ChallengeDifficulty = 'BASIC' | 'MEDIUM' | 'ADVANCED';
 
 /**
  * Individual representation of a Challenge entity.
@@ -55,8 +55,46 @@ export interface CreateChallengeRequest {
   title: string;
   description: string;
   type: ChallengeType;
-  difficulty: 'BASIC' | 'MEDIUM' | 'ADVANCED';
+  difficulty: ChallengeDifficulty;
   mandatory: boolean;
   retries: number;
   approvalThreshold: number;
+}
+
+/**
+ * Payload required to update the status of a challenge in the engine-challenge microservice.
+ */
+export interface UpdateChallengeStatusRequest {
+  status: ChallengeStatus;
+}
+
+/**
+ * Historical version entry of a challenge returned by GET /challenges/{id}/versiones.
+ */
+export interface ChallengeVersion {
+  id: string; // UUID
+  versionNumber: number;
+  title: string;
+  description: string;
+  difficulty: ChallengeDifficulty;
+  mandatory: boolean;
+  retries: number;
+  approvalThreshold: number;
+  contentReference?: string | null;
+  changedFields: string[];
+  createdBy: string;
+  createdAt: string;
+}
+
+/**
+ * Payload required to update a challenge definition (PUT /api/engine-challenge/challenges/{id}).
+ */
+export interface UpdateChallengeRequest {
+  title: string;
+  description: string;
+  difficulty: ChallengeDifficulty;
+  mandatory: boolean;
+  retries: number;
+  approvalThreshold: number;
+  baseVersion: number;
 }

@@ -1,35 +1,129 @@
-<section class="placeholder-page">
-  <header>
-    <h2>Challenge Detail</h2>
-    <p>Challenge placeholder data. Replace this example once the real API contract exists.</p>
+<section class="challenge-edit-page">
+  <header class="page-header">
+    <div class="header-titles">
+      <h2>Editar desafío</h2>
+      <p class="challenge-subtitle">
+        Desafío:
+        <strong>{{ challengeTitle() }}</strong>
+        @if (baseVersion()) {
+          <span class="version-badge">(v{{ baseVersion() }})</span>
+        }
+      </p>
+    </div>
   </header>
 
-  @if (challengeId(); as currentContext) {
-    <p class="context">Challenge context: {{ currentContext }}</p>
-  }
-
-  @if (itemsResource.isLoading()) {
-    <generic-spinner label="Loading placeholder data..." />
-  } @else if (itemsResource.error()) {
-    <generic-callout tone="red" title="Error">
-      <p>Unable to load the placeholder example for this feature.</p>
-      <generic-button variant="ghost" size="sm" (click)="itemsResource.reload()">
-        Retry
-      </generic-button>
-    </generic-callout>
-  } @else if ((itemsResource.value()?.content?.length ?? 0) === 0) {
-    <generic-empty-state
-      title="No placeholder items available"
-      description="This scaffold is only here to demonstrate HttpGenericService usage until the real endpoint exists."
-    />
+  @if (versionsResource.isLoading() && !isFormInitialized()) {
+    <generic-spinner label="Cargando datos del desafío..." />
   } @else {
-    <!-- Placeholder rendering until the real models for this feature are defined. -->
-    <ul class="items-list">
-      @for (item of itemsResource.value()?.content ?? []; track item.id) {
-        <li>
-          <pre class="item-card">{{ item | json }}</pre>
-        </li>
+    <form class="edit-challenge-form" (submit)="$event.preventDefault(); onSubmit()" novalidate>
+      @if (errorMessage()) {
+        <generic-callout tone="red" title="Error al guardar cambios">
+          <p>{{ errorMessage() }}</p>
+        </generic-callout>
       }
-    </ul>
+
+      @if (successMessage()) {
+        <generic-callout tone="green" title="Cambios guardados">
+          <p>{{ successMessage() }}</p>
+        </generic-callout>
+      }
+
+      <div class="form-group">
+        <generic-input
+          label="Título del desafío *"
+          placeholder="Ej. Introducción a Algoritmos"
+          [(value)]="title"
+          [error]="titleError()"
+          [disabled]="isSubmitting()"
+        />
+        <span class="field-hint">No vacío, máximo 100 caracteres.</span>
+      </div>
+
+      <div class="form-group">
+        <generic-textarea
+          label="Descripción (opcional)"
+          placeholder="Breve descripción o consigna inicial del desafío"
+          [(value)]="description"
+          [error]="descriptionError()"
+          [disabled]="isSubmitting()"
+          [rows]="3"
+          [maxLength]="100"
+          [showCount]="true"
+        />
+      </div>
+
+      <div class="form-row">
+        <div class="form-col">
+          <generic-select
+            label="Dificultad *"
+            [options]="difficultyOptions"
+            [(value)]="difficulty"
+            [disabled]="isSubmitting()"
+          />
+        </div>
+
+        <div class="form-col">
+          <generic-input
+            type="text"
+            label="Reintentos permitidos (0 a 3) *"
+            placeholder="2"
+            [(value)]="retries"
+            (keydown)="onRetriesKeydown($event)"
+            (paste)="onRetriesPaste($event)"
+            (input)="onRetriesInput($event)"
+            [error]="retriesError()"
+            [disabled]="isSubmitting()"
+          />
+        </div>
+
+        <div class="form-col">
+          <generic-input
+            type="text"
+            label="Porcentaje de aprobación (0 a 100) *"
+            placeholder="70"
+            [(value)]="approvalThreshold"
+            (keydown)="onApprovalThresholdKeydown($event)"
+            (paste)="onApprovalThresholdPaste($event)"
+            (input)="onApprovalThresholdInput($event)"
+            [error]="approvalThresholdError()"
+            [disabled]="isSubmitting()"
+          />
+        </div>
+      </div>
+
+      <div class="switch-row">
+        <generic-switch
+          label="Desafío obligatorio"
+          [checked]="mandatory()"
+          (checkedChange)="mandatory.set($event)"
+          [disabled]="isSubmitting()"
+        />
+        <span class="switch-hint">
+          Si está marcado, los alumnos deben completarlo para avanzar.
+        </span>
+      </div>
+
+      <div class="form-actions">
+        <generic-button
+          type="button"
+          variant="ghost"
+          size="md"
+          [disabled]="isSubmitting()"
+          (click)="goBack()"
+        >
+          Volver atrás
+        </generic-button>
+
+        <generic-button
+          type="button"
+          variant="cyan"
+          size="md"
+          [disabled]="isSubmitting()"
+          (click)="onSubmit()"
+        >
+          {{ isSubmitting() ? 'Guardando cambios...' : 'Realizar cambios' }}
+        </generic-button>
+      </div>
+    </form>
   }
 </section>

@@ -122,4 +122,16 @@ export class ChallengeListPageComponent {
     this.isCreateModalOpen.set(false);
     this.itemsResource.reload();
   }
+
+  /**
+   * Handles deletion/archival of a challenge: updates local fallback and reloads resource.
+   */
+  onChallengeDeleted(deletedChallenge: Challenge): void {
+    this.mockData.update(prev => ({
+      ...prev,
+      content: prev.content.filter(c => c.id !== deletedChallenge.id),
+      totalElements: Math.max(0, prev.totalElements - 1),
+    }));
+    this.itemsResource.reload();
+  }
 }

@@ -46,7 +46,7 @@
         <ul class="challenges-grid">
           @for (item of filteredChallenges(); track item.id) {
             <li>
-              <app-challenge-card [challenge]="item" />
+              <app-challenge-card [challenge]="item" (delete)="onChallengeDeleted($event)" />
             </li>
           }
         </ul>
