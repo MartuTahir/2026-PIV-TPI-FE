@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ErrorApi } from './error-api.model';
 
 /**
@@ -111,6 +112,20 @@ export function toErrorApi(error: unknown): ErrorApi {
       status: error.status || 500,
       error: error.statusText || 'Server Error',
       message: error.statusText || DEFAULT_SERVER_MESSAGE,
+    };
+  }
+
+  // Must be checked before the generic `Error` branch below: `ApiError` extends `Error`.
+  // Produced by the core `authInterceptor` when the API Gateway itself answers with
+  // `application/problem+json` (e.g. 401/403/404/503) before this interceptor ever sees an
+  // `HttpErrorResponse` for that call.
+  if (error instanceof ApiError) {
+    const { problem } = error;
+    return {
+      timestamp: currentTimestamp,
+      status: problem.status,
+      error: problem.title || 'Server Error',
+      message: problem.detail?.trim() || problem.title?.trim() || DEFAULT_SERVER_MESSAGE,
     };
   }
 

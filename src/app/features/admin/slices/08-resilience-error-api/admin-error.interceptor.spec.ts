@@ -1,12 +1,16 @@
 import {
   HttpClient,
   HttpErrorResponse,
+  HttpInterceptorFn,
   provideHttpClient,
   withInterceptors,
 } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
+import { catchError, throwError } from 'rxjs';
+
+import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { AdminErrorNotificationService } from './data-access/admin-error-notification.service';
 import { ERROR_API_FIXTURES } from './data-access/error-api.fixtures';
 import { adminErrorInterceptor } from './admin-error.interceptor';
@@ -206,5 +210,91 @@ describe('adminErrorInterceptor', () => {
 
     expect(capturedData).toEqual(sampleUser);
     expect(notificationService.notifications().length).toBe(0);
+  });
+});
+
+describe('adminErrorInterceptor with an upstream ApiError (API Gateway problem+json)', () => {
+  /**
+   * Stands in for the core `authInterceptor`: it runs "inside" `adminErrorInterceptor` in the
+   * interceptor chain (registered after it) and, like the real one, converts a Gateway
+   * `application/problem+json` failure into an `ApiError` before `adminErrorInterceptor` ever
+   * sees it. This reproduces the real ordering in `app.config.ts`
+   * (`adminErrorInterceptor, loggingInterceptor, authInterceptor, caseConverterInterceptor`),
+   * where `adminErrorInterceptor` is outermost and receives errors only after this transformation.
+   */
+  const fakeGatewayProblemInterceptor: HttpInterceptorFn = (req, next) =>
+    next(req).pipe(
+      catchError((error: unknown) => {
+        if (error instanceof HttpErrorResponse && isProblemDetails(error.error)) {
+          return throwError(() => new ApiError(error.error as ProblemDetails, null));
+        }
+        return throwError(() => error);
+      }),
+    );
+
+  function isProblemDetails(value: unknown): value is ProblemDetails {
+    return (
+      typeof value === 'object' &&
+      value !== null &&
+      typeof (value as Record<string, unknown>)['title'] === 'string' &&
+      typeof (value as Record<string, unknown>)['status'] === 'number'
+    );
+  }
+
+  let httpClient: HttpClient;
+  let httpTestingController: HttpTestingController;
+  let notificationService: AdminErrorNotificationService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([adminErrorInterceptor, fakeGatewayProblemInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+
+    httpClient = TestBed.inject(HttpClient);
+    httpTestingController = TestBed.inject(HttpTestingController);
+    notificationService = TestBed.inject(AdminErrorNotificationService);
+  });
+
+  afterEach(() => {
+    httpTestingController.verify();
+  });
+
+  it('notifies a failed Backoffice mutation that surfaced as an ApiError with the Gateway status and title', () => {
+    const problem: ProblemDetails = {
+      type: 'https://api.example.com/errors/service-unavailable',
+      title: 'Service Unavailable',
+      status: 503,
+      detail: 'The administration service is temporarily unavailable.',
+      instance: '/api/administration/parameters/PAR-01',
+      requestId: 'req-503-interceptor',
+    };
+
+    const captured: { error: unknown } = { error: undefined };
+    httpClient.put('/api/administration/parameters/PAR-01', { value: '10' }).subscribe({
+      next: () => {
+        throw new Error('Expected request to fail');
+      },
+      error: (err: unknown) => {
+        captured.error = err;
+      },
+    });
+
+    httpTestingController
+      .expectOne('/api/administration/parameters/PAR-01')
+      .flush(problem, { status: 503, statusText: 'Service Unavailable' });
+
+    expect(captured.error instanceof ApiError).toBe(true);
+
+    const notifications = notificationService.notifications();
+    expect(notifications.length).toBe(1);
+    expect(notifications[0]?.type).toBe('error');
+    expect(notifications[0]?.title).toBe('Service Unavailable');
+    expect(notifications[0]?.message).toBe(
+      'The administration service is temporarily unavailable.',
+    );
+    expect(notifications[0]?.status).toBe(503);
   });
 });

@@ -1,5 +1,6 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 
+import { ApiError, ProblemDetails } from '../../../../../core/models/problem-details.model';
 import { isErrorApi, toErrorApi } from './error-api.adapter';
 import { ErrorApi } from './error-api.model';
 
@@ -232,6 +233,63 @@ describe('ErrorApi Adapter', () => {
       expect(fallbackResult.status).toBe(500);
       expect(fallbackResult.error).toBe('Unknown Error');
       expect(fallbackResult.message).toContain('unexpected error occurred');
+    });
+
+    it('adapts an ApiError raised by the Gateway (service-unavailable, application/problem+json) into an ErrorApi', () => {
+      const problem: ProblemDetails = {
+        type: 'https://api.example.com/errors/service-unavailable',
+        title: 'Service Unavailable',
+        status: 503,
+        detail: 'The administration service is temporarily unavailable. Please retry shortly.',
+        instance: '/api/administration/parameters',
+        requestId: 'req-503-abc',
+        retryAfterSeconds: 30,
+      };
+      const apiError = new ApiError(problem, 'service-unavailable');
+
+      const result = toErrorApi(apiError);
+      expect(result.status).toBe(503);
+      expect(result.error).toBe('Service Unavailable');
+      expect(result.message).toBe(
+        'The administration service is temporarily unavailable. Please retry shortly.',
+      );
+      expect(result.timestamp).toBeDefined();
+    });
+
+    it('adapts an ApiError raised by the Gateway (access-denied) into an ErrorApi', () => {
+      const problem: ProblemDetails = {
+        type: 'https://api.example.com/errors/access-denied',
+        title: 'Forbidden',
+        status: 403,
+        detail: 'You do not have permission to access this administration resource.',
+        instance: '/api/administration/parameters/PAR-01',
+        requestId: 'req-403-xyz',
+      };
+      const apiError = new ApiError(problem, 'access-denied');
+
+      const result = toErrorApi(apiError);
+      expect(result.status).toBe(403);
+      expect(result.error).toBe('Forbidden');
+      expect(result.message).toBe(
+        'You do not have permission to access this administration resource.',
+      );
+    });
+
+    it('falls back to the ApiError problem title when detail is empty', () => {
+      const problem: ProblemDetails = {
+        type: 'https://api.example.com/errors/route-not-found',
+        title: 'Not Found',
+        status: 404,
+        detail: '',
+        instance: '/api/administration/unknown-route',
+        requestId: 'req-404-empty',
+      };
+      const apiError = new ApiError(problem, 'route-not-found');
+
+      const result = toErrorApi(apiError);
+      expect(result.status).toBe(404);
+      expect(result.error).toBe('Not Found');
+      expect(result.message).toBe('Not Found');
     });
   });
 });
