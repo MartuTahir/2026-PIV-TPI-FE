@@ -32,6 +32,8 @@ describe('ChallengeContentPageComponent', () => {
     contentStatus: { ...resourceStub },
     select: vi.fn(),
     reload: vi.fn(),
+    ensureFromMotor: vi.fn(),
+    updateStatement: vi.fn(),
     syncTemplate: vi.fn(),
   };
 
@@ -51,8 +53,9 @@ describe('ChallengeContentPageComponent', () => {
 
   const nativeText = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-  const setChallenge = (id = 'challenge-1'): void => {
+  const setChallenge = (id = 'challenge-1', course = 'course-1'): void => {
     fixture.componentRef.setInput('challengeId', id);
+    fixture.componentRef.setInput('courseId', course);
   };
 
   const parseCase = (
@@ -74,6 +77,11 @@ describe('ChallengeContentPageComponent', () => {
     serviceStub.challenge = { ...resourceStub };
     serviceStub.templateFiles = { ...resourceStub };
     serviceStub.contentStatus = { ...resourceStub };
+    serviceStub.ensureFromMotor.mockImplementation(() => of(readyChallenge));
+    serviceStub.updateStatement.mockImplementation(() => of(readyChallenge));
+    serviceStub.syncTemplate.mockImplementation(() =>
+      of({ commitSha: 'sha-1', branch: 'main', timestamp: '2026-01-01T00:00:00Z' }),
+    );
     TestBed.configureTestingModule({
       imports: [ChallengeContentPageComponent],
       providers: [
@@ -85,11 +93,98 @@ describe('ChallengeContentPageComponent', () => {
     fixture = TestBed.createComponent(ChallengeContentPageComponent);
   });
 
-  it('selects the challenge carried by the route parameter', () => {
+  it('imports the Motor challenge with the route course before selecting it', () => {
     setChallenge();
     fixture.detectChanges();
 
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith('challenge-1', 'course-1');
     expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
+  });
+
+  it('asks for the course before importing when the route did not carry one', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.needsCourse()).toBe(true);
+    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
+    expect(nativeText()).toContain('¿En qué curso');
+
+    fixture.componentInstance.courseForm.controls.course.setValue('course-9');
+    fixture.componentInstance.chooseCourse();
+    fixture.detectChanges();
+
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith('challenge-1', 'course-9');
+  });
+
+  it('resets the prepared state when the route changes to another challenge', () => {
+    // Angular reuses the instance between authoring URLs: the second challenge
+    // must never be imported with the first one's course.
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.componentRef.setInput('courseId', 'course-1');
+    fixture.detectChanges();
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith('challenge-1', 'course-1');
+
+    fixture.componentRef.setInput('challengeId', 'challenge-2');
+    fixture.componentRef.setInput('courseId', undefined);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.needsCourse()).toBe(true);
+    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalledWith('challenge-2', 'course-1');
+
+    fixture.componentInstance.courseForm.controls.course.setValue('course-2');
+    fixture.componentInstance.chooseCourse();
+    fixture.detectChanges();
+
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith('challenge-2', 'course-2');
+  });
+
+  it('shows the Motor hand-off failure and retries it', () => {
+    serviceStub.ensureFromMotor.mockReturnValue(
+      throwError(() => new ChallengeAuthoringWriteError(503, 'motor unavailable')),
+    );
+    setChallenge();
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(serviceStub.select).not.toHaveBeenCalled();
+    expect(nativeText()).toContain('No se pudo preparar el desafío');
+    expect(nativeText()).toContain('no está disponible');
+
+    serviceStub.ensureFromMotor.mockImplementation(() => of(readyChallenge));
+    fixture.componentInstance.retryEnsure();
+
+    expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
+  });
+
+  it('seeds the statement draft from the loaded challenge', () => {
+    seedReady([{ path: 'template/starter/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.statement()).toBe('Consigna');
+  });
+
+  it('saves the edited statement and reloads the derived content', () => {
+    seedReady([{ path: 'template/starter/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.statement.set('Nueva consigna');
+    fixture.componentInstance.saveStatement();
+
+    expect(serviceStub.updateStatement).toHaveBeenCalledWith('Nueva consigna');
+    expect(fixture.componentInstance.statementSaved()).toBe(true);
+    expect(serviceStub.challenge.reload).toHaveBeenCalled();
+    expect(serviceStub.contentStatus.reload).toHaveBeenCalled();
+  });
+
+  it('does not save a statement that did not change', () => {
+    seedReady([{ path: 'template/starter/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.saveStatement();
+
+    expect(serviceStub.updateStatement).not.toHaveBeenCalled();
   });
 
   it('seeds the working copy from the loaded content', () => {

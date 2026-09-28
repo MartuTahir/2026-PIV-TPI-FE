@@ -227,6 +227,38 @@ describe('AccountingService course XP', () => {
 
     expect(requested.map(([, studentId]) => studentId)).toEqual(['stu-42', 'stu-42', 'stu-42']);
   });
+
+  it('shows the signed-in user name instead of the mock one', async () => {
+    currentUser.set({
+      id: 'stu-42',
+      email: 'a@b.c',
+      firstName: 'Ana María',
+      lastName: 'pérez',
+      role: 'student',
+    });
+    const service = await load();
+
+    expect(service.userAccounting.value()?.name).toBe('Ana P.');
+  });
+
+  it('keeps the mock name when the signed-in user has no first name', async () => {
+    currentUser.set({
+      id: 'stu-42',
+      email: 'a@b.c',
+      firstName: '  ',
+      lastName: 'B',
+      role: 'student',
+    });
+    const service = await load();
+
+    expect(service.userAccounting.value()?.name).toBe(USER_ACCOUNTING_MOCK.name);
+  });
+
+  it('keeps the mock name when nobody is signed in', async () => {
+    const service = await load();
+
+    expect(service.userAccounting.value()?.name).toBe(USER_ACCOUNTING_MOCK.name);
+  });
 });
 
 describe('AccountingService course list', () => {

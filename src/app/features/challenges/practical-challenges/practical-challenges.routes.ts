@@ -17,14 +17,6 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
   { path: '', component: AttemptWorkspacePageComponent },
   { path: 'attempts/:intentoId', component: AttemptWorkspacePageComponent },
   {
-    path: 'authoring',
-    canMatch: [permissionGuard('authorChallenges')],
-    loadComponent: () =>
-      import('./pages/challenge-authoring-page/challenge-authoring-page.component').then(
-        m => m.ChallengeAuthoringPageComponent,
-      ),
-  },
-  {
     path: 'authoring/:challengeId',
     canMatch: [permissionGuard('authorChallenges')],
     loadComponent: () =>

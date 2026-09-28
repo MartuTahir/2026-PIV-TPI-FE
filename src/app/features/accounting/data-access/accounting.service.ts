@@ -20,15 +20,34 @@ import {
 } from './accounting.models';
 import { RoadmapProgressApiService } from './roadmap-http/roadmap-progress-api.service';
 
+/** Signed-in student the accounting is loaded for; both `undefined` when nobody is. */
+interface StudentIdentity {
+  studentId: string | undefined;
+  name: string | undefined;
+}
+
+/**
+ * Short display name, e.g. `Melina A.`: first given name plus the last-name initial;
+ * `undefined` when there is no first name.
+ */
+function toDisplayName(firstName: string, lastName: string): string | undefined {
+  const first = firstName.trim().split(/\s+/)[0];
+  if (!first) {
+    return undefined;
+  }
+  const initial = lastName.trim().charAt(0).toUpperCase();
+  return initial ? `${first} ${initial}.` : first;
+}
+
 /**
  * Data-access service for the Accounting feature.
  *
  * `userAccounting` takes the courses from the student's enrollments in Course
  * (`/enrollments/me`, cohort id and name) and, for every course, overlays the real data
  * it can get: balance, lives and max lives from Accounting `/me`, the inventory from
- * Accounting `/me/items` and the course XP from Roadmap `progress`. The user identity,
- * level and, when Course is not reachable, the whole course list come from the local
- * mock; a course whose endpoints fail keeps its starting values, so the page keeps
+ * Accounting `/me/items` and the course XP from Roadmap `progress`. The user id and name
+ * come from the signed-in user. The level, the identity when nobody is signed in and,
+ * when Course is not reachable, the whole course list come from the local mock; a course whose endpoints fail keeps its starting values, so the page keeps
  * working while those services are not reachable.
  * Consumers only read `value()`, `isLoading()`, `error()` and `reload()`; the data is
  * fetched again when the signed-in user changes.
@@ -44,9 +63,15 @@ export class AccountingService {
   private readonly logger = inject(LoggerService);
 
   /** Accounting of the current user across all of their courses. */
-  readonly userAccounting = resource<UserAccounting, { studentId: string | undefined }>({
-    params: () => ({ studentId: this.auth.currentUser()?.id }),
-    loader: ({ params }) => this.loadUserAccounting(params.studentId),
+  readonly userAccounting = resource<UserAccounting, StudentIdentity>({
+    params: () => {
+      const user = this.auth.currentUser();
+      return {
+        studentId: user?.id,
+        name: user ? toDisplayName(user.firstName, user.lastName) : undefined,
+      };
+    },
+    loader: ({ params }) => this.loadUserAccounting(params),
   });
 
   /**
@@ -86,16 +111,17 @@ export class AccountingService {
 
   /**
    * Mock base with each course overlaid by its real data, when available. Without a
-   * signed-in user the mock `userId` is used, which the dev proxy sends as identity.
+   * signed-in user the mock `userId` and name are used; the dev proxy sends that id as
+   * identity.
    */
-  private async loadUserAccounting(studentId: string | undefined): Promise<UserAccounting> {
+  private async loadUserAccounting({ studentId, name }: StudentIdentity): Promise<UserAccounting> {
     const base = structuredClone(USER_ACCOUNTING_MOCK);
     const userId = studentId ?? base.userId;
     const enrolled = await firstValueFrom(this.loadEnrolledCourses());
     const courses = await Promise.all(
       (enrolled ?? base.courses).map(course => this.loadCourse(course, userId)),
     );
-    return { ...base, userId, courses };
+    return { ...base, userId, name: name ?? base.name, courses };
   }
 
   /**

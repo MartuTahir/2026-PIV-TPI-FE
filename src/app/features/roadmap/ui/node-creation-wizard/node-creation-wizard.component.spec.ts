@@ -1,0 +1,154 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { describe, expect, it } from 'vitest';
+import {
+  NodeCreationWizardComponent,
+  type NodeWizardResult,
+} from './node-creation-wizard.component';
+import type { Section } from '../../data-access/roadmap/roadmap.models';
+
+const UNITS: Section[] = [
+  { id: 'u1', name: 'Unidad 1', xpThreshold: 0, order: 1, activities: [] },
+  { id: 'u2', name: 'Unidad 2', xpThreshold: 0, order: 2, activities: [] },
+];
+
+describe('NodeCreationWizardComponent (node assistant in steps)', () => {
+  async function create(
+    sections: Section[] = UNITS,
+  ): Promise<ComponentFixture<NodeCreationWizardComponent>> {
+    await TestBed.configureTestingModule({
+      imports: [NodeCreationWizardComponent],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(NodeCreationWizardComponent);
+    fixture.componentRef.setInput('sections', sections);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  function text(fixture: ComponentFixture<NodeCreationWizardComponent>): string {
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  it('starts on the section step with the four steps visible', async () => {
+    const fixture = await create();
+    const body = text(fixture);
+
+    expect(body).toContain('1. Unidad');
+    expect(body).toContain('2. Tipo');
+    expect(body).toContain('3. Detalle');
+    expect(body).toContain('4. Revisión');
+    expect(body).toContain('¿En qué unidad vive el nodo?');
+  });
+
+  it('warns when there are no sections to choose from', async () => {
+    const fixture = await create([]);
+
+    expect(text(fixture)).toContain('Sin unidades');
+  });
+
+  it('does not advance to detail without a section', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+
+    component.goToStep('detail');
+    expect(component.activeStepId()).toBe('section');
+  });
+
+  it('shows the challenge fields and the XP preview for challenge types', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    component.sectionId.set('u1');
+    component.goToStep('type');
+    component.nodeTypeValue = 'practical-challenge';
+    component.goToStep('detail');
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('Desafío del Motor');
+    expect(text(fixture)).toContain('250 XP');
+  });
+
+  it('keeps the review locked until the name is valid', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    component.sectionId.set('u1');
+    component.goToStep('type');
+    component.goToStep('detail');
+    component.name.set('AB');
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('Entre 3 y 80 caracteres.');
+    component.goToStep('review');
+    expect(component.activeStepId()).toBe('detail');
+  });
+
+  it('emits a theory node with its link and mandatory flag', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    let emitted: { sectionId: string; node: { name: string } } | undefined;
+    component.completed.subscribe(r => {
+      emitted = r;
+    });
+
+    component.sectionId.set('u1');
+    component.goToStep('type');
+    component.goToStep('detail');
+    component.name.set('Lectura inicial');
+    component.description.set('Conceptos base');
+    component.url.set('https://example.com/video');
+    component.isMandatory.set(false);
+    component.goToStep('review');
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('Lectura inicial');
+    component.create();
+
+    expect(emitted?.sectionId).toBe('u1');
+    expect(emitted?.node.name).toBe('Lectura inicial');
+  });
+
+  it('preselects the section that opened the assistant', async () => {
+    await TestBed.configureTestingModule({
+      imports: [NodeCreationWizardComponent],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(NodeCreationWizardComponent);
+    fixture.componentRef.setInput('sections', UNITS);
+    fixture.componentRef.setInput('initialSectionId', 'u2');
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.name.set('Desafío 1');
+    component.nodeTypeValue = 'theoretical-challenge';
+    component.challengeId.set('11111111-1111-1111-1111-111111111111');
+
+    let sectionId = '';
+    component.completed.subscribe(r => {
+      sectionId = r.sectionId;
+    });
+    component.create();
+
+    expect(sectionId).toBe('u2');
+  });
+
+  it('emits a challenge node with difficulty and challenge id, without link', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    let result: NodeWizardResult | undefined;
+    component.completed.subscribe(r => {
+      result = r;
+    });
+
+    component.sectionId.set('u1');
+    component.goToStep('type');
+    component.nodeTypeValue = 'theoretical-challenge';
+    component.goToStep('detail');
+    component.name.set('Quiz de punteros');
+    component.challengeId.set('11111111-1111-1111-1111-111111111111');
+    component.difficultyValue = 'ADVANCED';
+    component.create();
+
+    expect(result?.node.type).toBe('theoretical-challenge');
+    expect(result?.node.challengeId).toBe('11111111-1111-1111-1111-111111111111');
+    expect(result?.node.difficulty).toBe('ADVANCED');
+    expect(result?.node.resourceUrl).toBeUndefined();
+    expect(result?.node.isMandatory).toBe(true);
+  });
+});
