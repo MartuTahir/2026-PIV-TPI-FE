@@ -12,7 +12,6 @@ import { Router, RouterLink } from '@angular/router';
 import { ArcadeTone, GenericBadge, GenericButton, GenericCard, GenericIcon } from '@2026-p4-fe/ui';
 
 import { Challenge } from '../../types/challenge-response';
-import { MOCK_CHALLENGES } from '../../data-access/challenges.mock';
 import { ChallengeDeleteModalComponent } from '../challenge-delete-modal/challenge-delete-modal.component';
 
 /**
@@ -37,8 +36,8 @@ import { ChallengeDeleteModalComponent } from '../challenge-delete-modal/challen
 export class ChallengeCardComponent {
   private readonly router = inject(Router);
 
-  /** Challenge data to display. Defaults to first mock challenge if not provided. */
-  readonly challenge = input<Challenge>(MOCK_CHALLENGES[0]);
+  /** Challenge data to display. */
+  readonly challenge = input.required<Challenge>();
 
   /** Output emitted when deletion is confirmed */
   readonly delete = output<Challenge>();

@@ -230,11 +230,15 @@ describe('ChallengeDetailPageComponent', () => {
     expect(component.challengeTitle()).toBe('Título En Edición Que No Debe Aparecer En Header');
   });
 
-  it('falls back to mock data if versions and items are not resolved', () => {
+  it('does not display or submit a challenge absent from Motor', () => {
     serviceStub.mockVersions.set([]);
     fixture.componentRef.setInput('challengeId', '3fa85f64-5717-4562-b3fc-2c963f66afa6');
     fixture.detectChanges();
 
-    expect(component.challengeTitle()).toBe('Desafío de Recursión');
+    expect(component.resolvedChallenge()).toBeUndefined();
+    expect(component.challengeTitle()).toBe('');
+    expect((fixture.nativeElement as HTMLElement).querySelector('form')).toBeNull();
+    component.onSubmit();
+    expect(serviceStub.updateCalls).toBe(0);
   });
 });

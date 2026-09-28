@@ -1,10 +1,11 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
 import { vi } from 'vitest';
 
 import { ChallengesService } from '../../data-access/challenges.service';
-import { Challenge } from '../../types/challenge-response';
+import { Challenge, ChallengeResponse } from '../../types/challenge-response';
 import { ChallengeListPageComponent } from './challenge-list-page.component';
 
 const createdChallenge: Challenge = {
@@ -26,6 +27,8 @@ const createdChallenge: Challenge = {
 describe('ChallengeListPageComponent', () => {
   let page: ChallengeListPageComponent;
   const reload = vi.fn();
+  const value = signal<ChallengeResponse | undefined>(undefined);
+  const error = signal<unknown>(undefined);
   const navigate = vi.fn<(commands: unknown[], extras?: unknown) => Promise<boolean>>(() =>
     Promise.resolve(true),
   );
@@ -33,13 +36,28 @@ describe('ChallengeListPageComponent', () => {
   beforeEach(() => {
     reload.mockClear();
     navigate.mockClear();
+    value.set(undefined);
+    error.set(undefined);
     TestBed.configureTestingModule({
       providers: [
-        { provide: ChallengesService, useValue: { items: { reload } } },
+        { provide: ChallengesService, useValue: { items: { reload, value, error } } },
         { provide: Router, useValue: { navigate } },
       ],
     });
     page = TestBed.runInInjectionContext(() => new ChallengeListPageComponent());
+  });
+
+  it('does not show fake challenges when Motor has no data or fails', () => {
+    expect(page.currentChallenges()).toEqual([]);
+
+    error.set(new Error('Motor unavailable'));
+    expect(page.currentChallenges()).toEqual([]);
+  });
+
+  it('shows only challenges returned by Motor', () => {
+    value.set({ content: [createdChallenge], page: 0, size: 10, totalElements: 1, totalPages: 1 });
+
+    expect(page.currentChallenges()).toEqual([createdChallenge]);
   });
 
   it('opens practical authoring with Motor challenge id and difficulty', () => {

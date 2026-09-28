@@ -4,9 +4,8 @@ import { Router, RouterLink } from '@angular/router';
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { ChallengesService } from '../../data-access/challenges.service';
-import { Challenge, ChallengeResponse } from '../../types/challenge-response';
+import { Challenge } from '../../types/challenge-response';
 import { ChallengeFilters, DEFAULT_CHALLENGE_FILTERS } from '../../types/challenge-filters';
-import { MOCK_CHALLENGE_RESPONSE } from '../../data-access/challenges.mock';
 import { ChallengeCardComponent } from '../../components/challenge-card/challenge-card.component';
 import { ChallengeCreateModalComponent } from '../../components/challenge-create-modal/challenge-create-modal.component';
 import { ChallengeFilteringComponent } from '../../components/challenge-filtering/challenge-filtering.component';
@@ -45,31 +44,21 @@ export class ChallengeListPageComponent {
   /** Controls version history modal visibility */
   readonly isHistoryModalOpen = signal(false);
 
-  /** Local mock challenges fallback when backend response is not yet populated */
-  readonly mockData = signal<ChallengeResponse>(MOCK_CHALLENGE_RESPONSE);
-
   /** Active filters for searching and filtering challenges */
   readonly activeFilters = signal<ChallengeFilters>(DEFAULT_CHALLENGE_FILTERS);
 
-  /** Active challenge list: extracts content from itemsResource if resolved, otherwise from mockData */
-  readonly currentChallenges = computed<Challenge[]>(() => {
-    if (!this.itemsResource.error() && this.itemsResource.hasValue()) {
-      return this.itemsResource.value()?.content ?? this.mockData().content;
-    }
-    return this.mockData().content;
-  });
+  /** Active challenges returned by Motor. */
+  readonly currentChallenges = computed<Challenge[]>(() =>
+    this.itemsResource.error() ? [] : (this.itemsResource.value()?.content ?? []),
+  );
 
-  /** Pagination info extracted from backend response or mockData */
+  /** Pagination data returned by Motor. */
   readonly paginationInfo = computed(() => {
-    const res =
-      !this.itemsResource.error() && this.itemsResource.hasValue()
-        ? (this.itemsResource.value() ?? this.mockData())
-        : this.mockData();
+    const response = this.itemsResource.error() ? undefined : this.itemsResource.value();
     return {
-      page: res.page,
-      size: res.size,
-      totalElements: res.totalElements,
-      totalPages: res.totalPages,
+      page: response?.page ?? 0,
+      totalElements: response?.totalElements ?? 0,
+      totalPages: response?.totalPages ?? 0,
     };
   });
 
@@ -139,15 +128,8 @@ export class ChallengeListPageComponent {
     }
   }
 
-  /**
-   * Handles deletion/archival of a challenge: updates local fallback and reloads resource.
-   */
-  onChallengeDeleted(deletedChallenge: Challenge): void {
-    this.mockData.update(prev => ({
-      ...prev,
-      content: prev.content.filter(c => c.id !== deletedChallenge.id),
-      totalElements: Math.max(0, prev.totalElements - 1),
-    }));
+  /** Reloads the catalog after deleting or archiving a challenge. */
+  onChallengeDeleted(): void {
     this.itemsResource.reload();
   }
 

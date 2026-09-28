@@ -12,6 +12,7 @@ import { Router } from '@angular/router';
 import {
   GenericButton,
   GenericCallout,
+  GenericEmptyState,
   GenericInput,
   GenericSelect,
   GenericSpinner,
@@ -20,7 +21,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { ChallengesService } from '../../data-access/challenges.service';
-import { MOCK_CHALLENGES } from '../../data-access/challenges.mock';
 import { ChallengeDifficulty, UpdateChallengeRequest } from '../../types/challenge-response';
 
 /**
@@ -33,6 +33,7 @@ import { ChallengeDifficulty, UpdateChallengeRequest } from '../../types/challen
   imports: [
     GenericButton,
     GenericCallout,
+    GenericEmptyState,
     GenericInput,
     GenericSelect,
     GenericSpinner,
@@ -90,7 +91,9 @@ export class ChallengeDetailPageComponent {
       }
     | undefined
   >(() => {
-    const latestVersion = this.versionsResource.value()?.[0];
+    const latestVersion = this.versionsResource.error()
+      ? undefined
+      : this.versionsResource.value()?.[0];
     if (latestVersion) {
       return {
         title: latestVersion.title,
@@ -105,7 +108,9 @@ export class ChallengeDetailPageComponent {
 
     const id = this.challengeId();
     if (id) {
-      const fromList = this.itemsResource.value()?.content?.find(c => c.id === id);
+      const fromList = this.itemsResource.error()
+        ? undefined
+        : this.itemsResource.value()?.content?.find(c => c.id === id);
       if (fromList) {
         return {
           title: fromList.title,
@@ -115,19 +120,6 @@ export class ChallengeDetailPageComponent {
           retries: fromList.retries,
           approvalThreshold: fromList.approvalThreshold,
           currentVersion: fromList.currentVersion,
-        };
-      }
-
-      const fromMock = MOCK_CHALLENGES.find(c => c.id === id);
-      if (fromMock) {
-        return {
-          title: fromMock.title,
-          description: fromMock.description ?? '',
-          difficulty: fromMock.difficulty,
-          mandatory: fromMock.mandatory,
-          retries: fromMock.retries,
-          approvalThreshold: fromMock.approvalThreshold,
-          currentVersion: fromMock.currentVersion,
         };
       }
     }
@@ -140,10 +132,8 @@ export class ChallengeDetailPageComponent {
 
   /** Display title for the header */
   readonly challengeTitle = computed<string>(() => {
-    if (this.savedChallengeTitle()) {
-      return this.savedChallengeTitle();
-    }
-    return this.resolvedChallenge()?.title ?? '';
+    const challenge = this.resolvedChallenge();
+    return challenge ? this.savedChallengeTitle() || challenge.title : '';
   });
 
   /** Validation computed errors */
@@ -234,6 +224,9 @@ export class ChallengeDetailPageComponent {
    * Submits the updated challenge definition.
    */
   onSubmit(): void {
+    if (!this.resolvedChallenge()) {
+      return;
+    }
     this.hasSubmitted.set(true);
 
     if (

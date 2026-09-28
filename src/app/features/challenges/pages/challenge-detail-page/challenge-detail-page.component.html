@@ -2,18 +2,25 @@
   <header class="page-header">
     <div class="header-titles">
       <h2>Editar desafío</h2>
-      <p class="challenge-subtitle">
-        Desafío:
-        <strong>{{ challengeTitle() }}</strong>
-        @if (baseVersion()) {
-          <span class="version-badge">(v{{ baseVersion() }})</span>
-        }
-      </p>
+      @if (resolvedChallenge()) {
+        <p class="challenge-subtitle">
+          Desafío:
+          <strong>{{ challengeTitle() }}</strong>
+          @if (baseVersion()) {
+            <span class="version-badge">(v{{ baseVersion() }})</span>
+          }
+        </p>
+      }
     </div>
   </header>
 
-  @if (versionsResource.isLoading() && !isFormInitialized()) {
+  @if ((versionsResource.isLoading() || itemsResource.isLoading()) && !resolvedChallenge()) {
     <generic-spinner label="Cargando datos del desafío..." />
+  } @else if (!resolvedChallenge()) {
+    <generic-empty-state
+      title="No se pudo cargar el desafío"
+      description="Verificá el identificador o intentá nuevamente."
+    />
   } @else {
     <form class="edit-challenge-form" (submit)="$event.preventDefault(); onSubmit()" novalidate>
       @if (errorMessage()) {
