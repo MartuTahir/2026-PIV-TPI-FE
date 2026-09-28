@@ -1,33 +1,13 @@
 /**
- * Domain models for the professor authoring flow (G05): creating a practical
- * challenge and editing its statement and template content.
+ * Domain models for the professor authoring flow (G05): editing the statement
+ * and the template content of a practical challenge imported from Motor.
  *
  * Like the attempt-workspace models, these mirror the raw camelCase DTOs of the
  * `tpi-practical-challenge` microservice and are intentionally NOT wrapped in
  * the standard `ApiResponse`/`PaginatedResponse` envelopes.
  */
 
-import {
-  ChallengeType,
-  Difficulty,
-  PracticalChallengeDetail,
-  ProgrammingLanguage,
-  WorkspaceFileDto,
-} from './practical-challenges.models';
-
-/**
- * Body of `POST /challenges`: creates a practical challenge. The `challengeId`
- * is generated upstream (Tema 03) and sent as the challenge identifier.
- */
-export interface PracticalChallengeCreateRequest {
-  readonly challengeId: string;
-  readonly title: string;
-  readonly statement: string;
-  readonly difficulty: Difficulty;
-  readonly type: ChallengeType;
-  readonly language: ProgrammingLanguage;
-  readonly courseId: string;
-}
+import { PracticalChallengeDetail, WorkspaceFileDto } from './practical-challenges.models';
 
 /**
  * Body of `PATCH /challenges/{id}`: edits the statement of a challenge. The
@@ -63,16 +43,3 @@ export interface ChallengeContentStatus {
  * the same contract the attempt workspace reads, so it is reused as-is.
  */
 export type PracticalChallengeResponse = PracticalChallengeDetail;
-
-/**
- * Summary of a practical challenge, matching `PracticalChallengeSummaryResponse`
- * as returned by the challenge listing. `testCount` is null until the content
- * repository exists.
- */
-export interface PracticalChallengeSummary {
-  readonly id: string;
-  readonly title: string;
-  readonly difficulty: Difficulty | null;
-  readonly creationDatetime: string;
-  readonly testCount: number | null;
-}
