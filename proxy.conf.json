@@ -8,6 +8,13 @@
     "changeOrigin": true,
     "logLevel": "debug"
   },
+  "/api/users": {
+    "_tema": "Tema 01 - Identidad y Usuarios (Directorio y Roles)",
+    "target": "http://localhost:8001",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
 
   "/api/v1/courses": {
     "_tema": "Tema 02 - Cursos y Matrícula (Comisiones/Padrón/Ciclo de Vida)",
@@ -229,6 +236,43 @@
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug"
+  },
+
+  "/api/administration": {
+    "_tema": "Tema 12 - Backoffice (rutas reales del microservicio, sin /v1: gobernanza y catálogo de parámetros globales PAR). Headers de identidad son un demo solo para levantar el back sin el API Gateway en local; el código real nunca los envía.",
+    "target": "http://localhost:8012",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug",
+    "headers": {
+      "X-Principal-Type": "user",
+      "X-User-Id": "b7a4c1d2-9e3f-4a6b-8c1e-5f2d9a3b7c4e",
+      "X-User-Roles": "ADMIN"
+    }
+  },
+  "/api/reports": {
+    "_tema": "Tema 12 - Backoffice (rutas reales del microservicio, sin /v1: panel docente/analíticas/reportes; hoy sirve el monitor de ingesta: /reports/health/freshness y /reports/ingestion/events). Headers de identidad son un demo solo para levantar el back sin el API Gateway en local; el código real nunca los envía.",
+    "target": "http://localhost:8012",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug",
+    "headers": {
+      "X-Principal-Type": "user",
+      "X-User-Id": "b7a4c1d2-9e3f-4a6b-8c1e-5f2d9a3b7c4e",
+      "X-User-Roles": "ADMIN"
+    }
+  },
+  "/api/backoffice": {
+    "_tema": "Tema 12 - Backoffice (prefijo del contrato del API Gateway: app.api.private-path = /api/backoffice; es la ruta que usa el Gateway en producción y las de arriba quedan como alias). Sirve la auditoría administrativa (/backoffice/audit), los proveedores LLM y los contratos de lectura (/backoffice/reports/contracts). Headers de identidad son un demo solo para levantar el back sin el API Gateway en local; el código real nunca los envía.",
+    "target": "http://localhost:8012",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug",
+    "headers": {
+      "X-Principal-Type": "user",
+      "X-User-Id": "b7a4c1d2-9e3f-4a6b-8c1e-5f2d9a3b7c4e",
+      "X-User-Roles": "ADMIN"
+    }
   },
 
   "/api": {

@@ -1,0 +1,164 @@
+import { Type } from '@angular/core';
+import { Route } from '@angular/router';
+
+import { AdminRoutePlaceholderComponent } from './slices/08-resilience-error-api/ui/admin-route-placeholder.component';
+import { BackofficeShellComponent } from './slices/08-resilience-error-api/backoffice-shell.component';
+import { AdminAuditPageComponent } from './slices/11-admin-audit/pages/admin-audit-page/admin-audit-page.component';
+import { ADMIN_ROUTES } from './admin.routes';
+import { ParameterCatalogPageComponent } from './slices/01-parameters-catalog/pages/parameter-catalog-page/parameter-catalog-page.component';
+import { ParameterHistoryPageComponent } from './slices/04-parameter-history/pages/parameter-history-page/parameter-history-page.component';
+import { AdminDashboardHomeComponent } from './slices/07-admin-dashboard-shell/admin-dashboard-home.component';
+import { AdminAccountsPageComponent } from './slices/03-admin-accounts/pages/admin-accounts-page/admin-accounts-page.component';
+
+const BACKOFFICE_SHELL_ROUTE: Route | undefined = ADMIN_ROUTES.find(
+  route => route.path === '' && Boolean(route.children),
+);
+const BACKOFFICE_ROUTES: Route[] = BACKOFFICE_SHELL_ROUTE?.children ?? [];
+
+const REAL_ROUTE_PATHS = [
+  '',
+  'parameters',
+  'parameters/:key/history',
+  'admins',
+  'llm/providers',
+  'llm/models',
+  'ingestion',
+  'audit',
+  'contracts',
+];
+
+const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
+  ['llm/golden-set/cases', 'Casos del golden set'],
+  ['llm/golden-set/runs', 'Corridas del golden set'],
+];
+
+const REDIRECT_ROUTES: readonly (readonly [string, string])[] = [
+  ['llm-providers', 'llm/providers'],
+  ['calibration', 'llm/golden-set/runs'],
+];
+
+function findRoute(path: string): Route {
+  const route = BACKOFFICE_ROUTES.find(candidate => candidate.path === path);
+  if (!route) {
+    throw new Error(`Expected the Backoffice routes to contain a route for path "${path}"`);
+  }
+  return route;
+}
+
+describe('ADMIN_ROUTES', () => {
+  it('wraps the Backoffice screens in the shell that shows the ErrorApi notifications', async () => {
+    expect(BACKOFFICE_SHELL_ROUTE).toBeDefined();
+    expect(await BACKOFFICE_SHELL_ROUTE?.loadComponent?.()).toBe(BackofficeShellComponent);
+    expect(BACKOFFICE_ROUTES.length).toBeGreaterThan(0);
+  });
+
+  const ALL_PATHS: readonly string[] = [
+    ...REAL_ROUTE_PATHS,
+    ...PLACEHOLDER_ROUTES.map(([path]) => path),
+    ...REDIRECT_ROUTES.map(([path]) => path),
+  ];
+
+  for (const path of ALL_PATHS) {
+    it(`defines a route for "${path}"`, () => {
+      expect(BACKOFFICE_ROUTES.some(route => route.path === path)).toBe(true);
+    });
+  }
+
+  for (const [path, target] of REDIRECT_ROUTES) {
+    it(`redirects "${path}" to "${target}" with a full path match`, () => {
+      const route = findRoute(path);
+
+      expect(route.redirectTo).toBe(target);
+      expect(route.pathMatch).toBe('full');
+    });
+  }
+
+  const LAZY_LOADED_PATHS: readonly string[] = [
+    ...REAL_ROUTE_PATHS,
+    ...PLACEHOLDER_ROUTES.map(([path]) => path),
+  ];
+
+  for (const path of LAZY_LOADED_PATHS) {
+    it(`lazy-loads "${path}" via loadComponent instead of an eager component`, () => {
+      const route = findRoute(path);
+
+      expect(typeof route.loadComponent).toBe('function');
+      expect(route.component).toBeUndefined();
+      expect(route.redirectTo).toBeUndefined();
+    });
+  }
+
+  for (const [path, expectedTitle] of PLACEHOLDER_ROUTES) {
+    it(`resolves "${path}" to the shared placeholder with a non-empty section title`, async () => {
+      const route = findRoute(path);
+
+      const resolvedComponent = await route.loadComponent?.();
+      expect(resolvedComponent).toBe(AdminRoutePlaceholderComponent);
+
+      const sectionTitle: unknown = route.data?.['sectionTitle'];
+      expect(typeof sectionTitle).toBe('string');
+      expect((sectionTitle as string).length).toBeGreaterThan(0);
+      expect(sectionTitle).toBe(expectedTitle);
+    });
+  }
+
+  const SLICE_SCREENS: readonly (readonly [string, Type<unknown>])[] = [
+    ['', AdminDashboardHomeComponent],
+    ['parameters', ParameterCatalogPageComponent],
+    ['parameters/:key/history', ParameterHistoryPageComponent],
+  ];
+
+  for (const [path, screen] of SLICE_SCREENS) {
+    it(`resolves "${path}" to its slice screen`, async () => {
+      expect(await findRoute(path).loadComponent?.()).toBe(screen);
+    });
+  }
+
+  it('resolves "admins" to the administrator accounts page of slice 03', async () => {
+    const route = findRoute('admins');
+
+    expect(await route.loadComponent?.()).toBe(AdminAccountsPageComponent);
+  });
+
+  it('resolves "audit" to the administrative audit page of slice 11', async () => {
+    const route = findRoute('audit');
+
+    expect(await route.loadComponent?.()).toBe(AdminAuditPageComponent);
+  });
+
+  it('keeps "parameters/:key/history" before "parameters"', () => {
+    const historyIndex = BACKOFFICE_ROUTES.findIndex(
+      route => route.path === 'parameters/:key/history',
+    );
+    const parametersIndex = BACKOFFICE_ROUTES.findIndex(route => route.path === 'parameters');
+
+    expect(historyIndex).toBeGreaterThanOrEqual(0);
+    expect(parametersIndex).toBeGreaterThanOrEqual(0);
+    expect(historyIndex).toBeLessThan(parametersIndex);
+  });
+
+  it('redirects unknown sub-routes to the root admin path', () => {
+    const wildcardRoute = BACKOFFICE_ROUTES.find(route => route.path === '**');
+    expect(wildcardRoute).toBeDefined();
+    expect(wildcardRoute?.redirectTo).toBe('');
+    expect(wildcardRoute?.pathMatch).toBe('full');
+  });
+
+  it('declares the routes outside the shell before it, so its wildcard cannot capture them', () => {
+    const shellIndex = ADMIN_ROUTES.findIndex(route => route === BACKOFFICE_SHELL_ROUTE);
+
+    expect(shellIndex).toBe(ADMIN_ROUTES.length - 1);
+  });
+
+  it('keeps every Backoffice path reachable: none is shadowed by a route outside the shell', () => {
+    const outerPaths = new Set(
+      ADMIN_ROUTES.filter(route => route !== BACKOFFICE_SHELL_ROUTE).map(route => route.path),
+    );
+
+    const shadowedPaths = BACKOFFICE_ROUTES.map(route => route.path).filter(path =>
+      outerPaths.has(path),
+    );
+
+    expect(shadowedPaths).toEqual([]);
+  });
+});
