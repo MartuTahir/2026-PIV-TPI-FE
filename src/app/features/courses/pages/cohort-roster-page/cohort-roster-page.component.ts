@@ -14,7 +14,9 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericIcon,
   GenericInput,
+  GenericModal,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
@@ -38,7 +40,9 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericIcon,
     GenericInput,
+    GenericModal,
     GenericSpinner,
     RosterTableComponent,
   ],
@@ -51,9 +55,21 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
             Consultá los alumnos registrados en el padrón oficial de la cohorte.
           </p>
         </div>
-        <generic-button variant="ghost" size="sm" (click)="goBack()">
-          Volver al detalle
-        </generic-button>
+        <div class="header-actions">
+          @if (canWrite()) {
+            <generic-button
+              variant="cyan"
+              size="sm"
+              aria-label="Cargar padrón"
+              (click)="openRosterActionModal()"
+            >
+              Cargar padrón
+            </generic-button>
+          }
+          <generic-button variant="ghost" size="sm" (click)="goBack()">
+            Volver al detalle
+          </generic-button>
+        </div>
       </header>
 
       <div class="search-bar">
@@ -91,8 +107,8 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
           />
           @if (!hasActiveSearch() && canWrite()) {
             <div class="empty-action">
-              <generic-button variant="cyan" size="sm" (click)="goToImport()">
-                Importar padrón CSV
+              <generic-button variant="cyan" size="sm" (click)="openRosterActionModal()">
+                Cargar padrón
               </generic-button>
             </div>
           }
@@ -103,24 +119,14 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
               @if (canWrite()) {
                 <generic-button
                   type="button"
-                  variant="ghost"
+                  variant="cyan"
                   size="sm"
-                  aria-label="Importar padrón desde CSV"
-                  (click)="goToImport()"
+                  aria-label="Cargar padrón (importar o exportar)"
+                  (click)="openRosterActionModal()"
                 >
-                  Importar padrón
+                  Cargar padrón
                 </generic-button>
               }
-              <generic-button
-                type="button"
-                variant="cyan"
-                size="sm"
-                aria-label="Exportar el padrón completo a CSV"
-                [disabled]="isExporting()"
-                (click)="exportRoster()"
-              >
-                {{ isExporting() ? 'Exportando...' : 'Exportar CSV' }}
-              </generic-button>
             </div>
           </div>
 
@@ -162,6 +168,62 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
           }
         }
       </main>
+
+      @if (isRosterModalOpen()) {
+        <generic-modal
+          [open]="true"
+          title="Gestión de Padrón"
+          subtitle="Seleccioná si deseás cargar alumnos mediante un archivo CSV o descargar el padrón actual de la cohorte."
+          tone="cyan"
+          size="md"
+          (closed)="closeRosterActionModal()"
+        >
+          <div class="roster-modal-content">
+            <div class="roster-modal-option">
+              <div class="option-info">
+                <h3>
+                  <generic-icon name="upload" [size]="18" label="Importar" />
+                  Importar padrón CSV
+                </h3>
+                <p>
+                  Descargá la plantilla, completala y subí el archivo con los alumnos a matricular.
+                </p>
+              </div>
+              <generic-button variant="cyan" size="sm" (click)="selectImportOption()">
+                Importar alumnos
+              </generic-button>
+            </div>
+
+            <div class="roster-modal-divider"></div>
+
+            <div class="roster-modal-option">
+              <div class="option-info">
+                <h3>
+                  <generic-icon name="folder" [size]="18" label="Exportar" />
+                  Exportar padrón a CSV
+                </h3>
+                <p>
+                  Descargá la lista completa de alumnos actualmente matriculados en esta cohorte.
+                </p>
+              </div>
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="isExporting()"
+                (click)="selectExportOption()"
+              >
+                {{ isExporting() ? 'Exportando...' : 'Descargar CSV' }}
+              </generic-button>
+            </div>
+          </div>
+
+          <div footer class="roster-modal-footer">
+            <generic-button variant="ghost" size="sm" (click)="closeRosterActionModal()">
+              Cerrar
+            </generic-button>
+          </div>
+        </generic-modal>
+      }
     </section>
   `,
   styles: `
@@ -267,10 +329,74 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
       gap: 0.5rem;
     }
 
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .roster-modal-content {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      padding: 0.5rem 0;
+    }
+
+    .roster-modal-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.25rem;
+      padding: 1rem;
+      border: 1px solid var(--border-subtle, #333);
+      border-radius: 6px;
+      background: var(--bg-surface-alt, #1e2024);
+    }
+
+    .option-info {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .option-info h3 {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin: 0;
+      font-size: 1rem;
+      color: var(--text-primary, #fff);
+      font-weight: 600;
+    }
+
+    .option-info p {
+      margin: 0;
+      font-size: 0.85rem;
+      color: var(--text-muted, #9ca3af);
+    }
+
+    .roster-modal-divider {
+      height: 1px;
+      background: var(--border-subtle, #333);
+      margin: -0.25rem 0;
+    }
+
+    .roster-modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      width: 100%;
+    }
+
     @media (max-width: 40rem) {
       .page-header {
         align-items: stretch;
         flex-direction: column;
+      }
+
+      .roster-modal-option {
+        flex-direction: column;
+        align-items: flex-start;
       }
 
       .pagination-bar {
@@ -305,6 +431,9 @@ export class CohortRosterPageComponent {
 
   /** Error message shown when the CSV export fails. */
   readonly exportError = signal('');
+
+  /** Whether the roster action modal (import or export) is open. */
+  readonly isRosterModalOpen = signal(false);
 
   constructor() {
     effect(() => this.facade.setCohortId(this.cohortId() ?? this.courseId() ?? ''));
@@ -386,6 +515,30 @@ export class CohortRosterPageComponent {
           }
         },
       });
+  }
+
+  /** Opens the roster action modal (import or export). */
+  openRosterActionModal(): void {
+    if (this.canWrite()) {
+      this.isRosterModalOpen.set(true);
+    }
+  }
+
+  /** Closes the roster action modal. */
+  closeRosterActionModal(): void {
+    this.isRosterModalOpen.set(false);
+  }
+
+  /** Selects the import action from the modal, closing it and navigating to the import page. */
+  selectImportOption(): void {
+    this.closeRosterActionModal();
+    this.goToImport();
+  }
+
+  /** Selects the export action from the modal, closing it and initiating the CSV export. */
+  selectExportOption(): void {
+    this.closeRosterActionModal();
+    this.exportRoster();
   }
 
   goBack(): void {

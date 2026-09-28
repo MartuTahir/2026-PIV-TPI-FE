@@ -359,106 +359,6 @@ describe('CourseListPageComponent', () => {
       expect(navigatedUrl).toEqual(['/courses', 'cohort-101']);
     });
 
-    it('navigates to the CSV import page on goToImport', () => {
-      let navigatedUrl: unknown[] = [];
-      router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
-        navigatedUrl = [...commands];
-        return Promise.resolve(true);
-      };
-
-      component.goToImport();
-      expect(navigatedUrl).toEqual(['/courses', 'cohort-101', 'import']);
-    });
-
-    it('renders the "Importar padrón CSV" button for a gestor', () => {
-      const importBtn = Array.from(
-        compiled.querySelectorAll('.header-actions generic-button'),
-      ).find(btn => btn.textContent?.includes('Importar padrón CSV'));
-      expect(importBtn).toBeTruthy();
-    });
-
-    it('shows the import button and allows navigation for a teacher with a WRITE cohort', () => {
-      authService.currentUser.set({
-        id: 'user-write',
-        email: 'prof@utn.edu.ar',
-        firstName: 'Prof',
-        lastName: 'Escritura',
-        role: 'teacher',
-      });
-      coursesService.mockCohortsSignal.set({
-        content: [
-          {
-            id: 'cohort-write',
-            courseBaseName: 'Programación',
-            status: 'ACTIVE',
-            startDate: '2026-03-01',
-            endDate: '2026-07-15',
-            professorRole: 'PROFESSOR',
-          },
-        ],
-        page: 0,
-        size: 10,
-        totalElements: 1,
-        totalPages: 1,
-      });
-      fixture.detectChanges();
-
-      const importBtn = Array.from(
-        compiled.querySelectorAll('.header-actions generic-button'),
-      ).find(btn => btn.textContent?.includes('Importar padrón CSV'));
-      expect(importBtn).toBeTruthy();
-
-      let navigatedUrl: unknown[] = [];
-      router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
-        navigatedUrl = [...commands];
-        return Promise.resolve(true);
-      };
-
-      component.goToImport();
-      expect(navigatedUrl).toEqual(['/courses', 'cohort-write', 'import']);
-    });
-
-    it('hides the import button and blocks goToImport for a read-only professor', () => {
-      authService.currentUser.set({
-        id: 'user-readonly',
-        email: 'prof@utn.edu.ar',
-        firstName: 'Prof',
-        lastName: 'Solo Lectura',
-        role: 'teacher',
-      });
-      coursesService.mockCohortsSignal.set({
-        content: [
-          {
-            id: 'cohort-readonly',
-            courseBaseName: 'Programación',
-            status: 'ACTIVE',
-            startDate: '2026-03-01',
-            endDate: '2026-07-15',
-            professorRole: 'PROFESSOR_READ_ONLY',
-          },
-        ],
-        page: 0,
-        size: 10,
-        totalElements: 1,
-        totalPages: 1,
-      });
-      fixture.detectChanges();
-
-      const importBtn = Array.from(
-        compiled.querySelectorAll('.header-actions generic-button'),
-      ).find(btn => btn.textContent?.includes('Importar padrón CSV'));
-      expect(importBtn).toBeFalsy();
-
-      let navigated = false;
-      router.navigate = (): Promise<boolean> => {
-        navigated = true;
-        return Promise.resolve(true);
-      };
-
-      component.goToImport();
-      expect(navigated).toBe(false);
-    });
-
     it('updates page index on nextPage and prevPage', () => {
       coursesService.mockCohortsSignal.set({
         content: [],
@@ -599,11 +499,6 @@ describe('CourseListPageComponent', () => {
       button.triggerEventHandler('click', undefined);
       fixture.detectChanges();
     }
-
-    it('opens the URL import page through the template button click', () => {
-      clickButtonByText('Importar padrón CSV');
-      expect(navigatedUrl).toEqual(['/courses', 'cohort-101', 'import']);
-    });
 
     it('opens the create modal through the template button click', () => {
       component.institutionId.set('institution-1');

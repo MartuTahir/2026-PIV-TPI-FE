@@ -64,11 +64,6 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
           </p>
         </div>
         <div class="header-actions">
-          @if (canManageRoster()) {
-            <generic-button variant="ghost" [disabled]="isLoading()" (click)="goToImport()">
-              Importar padrón CSV
-            </generic-button>
-          }
           @if (isGestor()) {
             <generic-button
               variant="cyan"
@@ -377,7 +372,6 @@ export class CourseListPageComponent {
   readonly error = this.facade.error;
   readonly emptyStateDescription = this.facade.emptyStateDescription;
   readonly isGestor = this.facade.isGestor;
-  readonly canManageRoster = this.facade.canManageRoster;
 
   // Modal & Course Base state
   readonly isCreateModalOpen = signal(false);
@@ -401,17 +395,6 @@ export class CourseListPageComponent {
 
   onTabChange(tabId: string): void {
     this.facade.setTab(tabId as CohortStatus | 'ALL');
-  }
-
-  /** Navigates to the CSV roster import page for the first writable cohort (PROFESSOR with write access or GESTOR only). */
-  goToImport(): void {
-    if (!this.canManageRoster()) {
-      return;
-    }
-    const writableCohort = this.facade.cohorts().find(c => this.facade.canMutate(c));
-    if (writableCohort) {
-      void this.router.navigate(['/courses', writableCohort.id, 'import']);
-    }
   }
 
   nextPage(): void {

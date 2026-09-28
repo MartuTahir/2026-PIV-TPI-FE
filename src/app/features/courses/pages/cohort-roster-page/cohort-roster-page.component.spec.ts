@@ -90,6 +90,7 @@ class RosterFacadeStub {
 }
 
 describe('CohortRosterPageComponent', () => {
+  let component: CohortRosterPageComponent;
   let fixture: ComponentFixture<CohortRosterPageComponent>;
   let compiled: HTMLElement;
   let facade: RosterFacadeStub;
@@ -117,6 +118,7 @@ describe('CohortRosterPageComponent', () => {
 
     router = TestBed.inject(Router);
     fixture = TestBed.createComponent(CohortRosterPageComponent);
+    component = fixture.componentInstance;
     fixture.componentRef.setInput('courseId', 'cohort-101');
     fixture.detectChanges();
     compiled = fixture.nativeElement as HTMLElement;
@@ -220,27 +222,58 @@ describe('CohortRosterPageComponent', () => {
     expect(compiled.querySelector('.pagination-bar')).toBeNull();
   });
 
-  it('renders an accessible CSV export button above the table', () => {
+  it('renders an accessible "Cargar padrón" button when canWrite is true', () => {
     const toolbar = compiled.querySelector('.roster-toolbar');
-    expect(toolbar?.textContent).toContain('Exportar CSV');
+    expect(toolbar?.textContent).toContain('Cargar padrón');
     expect(toolbar?.textContent).toContain('alumnos en el padrón');
 
-    const exportButton = fixture.debugElement
+    const cargarButton = fixture.debugElement
       .queryAll(By.css('.roster-toolbar generic-button'))
-      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('Exportar CSV'));
-    expect((exportButton?.nativeElement as HTMLElement).getAttribute('aria-label')).toContain(
-      'Exportar el padrón completo a CSV',
-    );
+      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('Cargar padrón'));
+    expect(cargarButton).toBeDefined();
     expect(compiled.querySelector('app-roster-table')).not.toBeNull();
   });
 
-  it('exports the full roster as a CSV file when the export button is clicked', () => {
-    fixture.debugElement
+  it('opens the roster action modal when "Cargar padrón" is clicked', () => {
+    expect(component.isRosterModalOpen()).toBe(false);
+
+    const cargarButton = fixture.debugElement
       .queryAll(By.css('generic-button'))
-      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('Exportar CSV'))
-      ?.triggerEventHandler('click', undefined);
+      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('Cargar padrón'));
+    cargarButton?.triggerEventHandler('click', undefined);
     fixture.detectChanges();
 
+    expect(component.isRosterModalOpen()).toBe(true);
+    const modal = fixture.debugElement.query(By.css('generic-modal'));
+    expect(modal).not.toBeNull();
+    const modalEl = modal.nativeElement as HTMLElement;
+    expect(modalEl.textContent).toContain('Importar padrón CSV');
+    expect(modalEl.textContent).toContain('Exportar padrón a CSV');
+  });
+
+  it('navigates to import page when "Importar alumnos" is selected in the modal', () => {
+    let navigatedUrl: unknown[] = [];
+    router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
+      navigatedUrl = [...commands];
+      return Promise.resolve(true);
+    };
+
+    component.openRosterActionModal();
+    fixture.detectChanges();
+
+    component.selectImportOption();
+    expect(component.isRosterModalOpen()).toBe(false);
+    expect(navigatedUrl).toEqual(['/courses', 'cohort-101', 'import']);
+  });
+
+  it('exports the full roster as a CSV file when "Descargar CSV" is selected in the modal', () => {
+    component.openRosterActionModal();
+    fixture.detectChanges();
+
+    component.selectExportOption();
+    fixture.detectChanges();
+
+    expect(component.isRosterModalOpen()).toBe(false);
     expect(saveSpy.mock.calls.length).toBe(1);
     const [blob, filename] = saveSpy.mock.calls[0] as [Blob, string];
     expect(filename).toBe('padron-cohort-101.csv');
@@ -250,10 +283,7 @@ describe('CohortRosterPageComponent', () => {
   it('surfaces an error callout when the CSV export fails', () => {
     coursesService.blobResponse = throwError(() => new Error('Backend offline'));
 
-    fixture.debugElement
-      .queryAll(By.css('generic-button'))
-      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('Exportar CSV'))
-      ?.triggerEventHandler('click', undefined);
+    component.exportRoster();
     fixture.detectChanges();
 
     expect(saveSpy).not.toHaveBeenCalled();
@@ -276,30 +306,14 @@ describe('CohortRosterPageComponent', () => {
     expect(navigatedUrl).toEqual(['/courses', 'cohort-101']);
   });
 
-  it('renders "Importar padrón" button when canWrite is true and navigates to import page', () => {
-    let navigatedUrl: unknown[] = [];
-    router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
-      navigatedUrl = [...commands];
-      return Promise.resolve(true);
-    };
-
-    const importButton = fixture.debugElement
-      .queryAll(By.css('.roster-toolbar generic-button'))
-      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('Importar padrón'));
-    expect(importButton).toBeDefined();
-
-    importButton?.triggerEventHandler('click', undefined);
-    expect(navigatedUrl).toEqual(['/courses', 'cohort-101', 'import']);
-  });
-
-  it('hides "Importar padrón" button when canWrite is false', () => {
+  it('hides "Cargar padrón" button when canWrite is false', () => {
     cohortFacade.canWrite.set(false);
     fixture.detectChanges();
 
-    const importButton = fixture.debugElement
+    const cargarButton = fixture.debugElement
       .queryAll(By.css('.roster-toolbar generic-button'))
-      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('Importar padrón'));
-    expect(importButton).toBeUndefined();
+      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('Cargar padrón'));
+    expect(cargarButton).toBeUndefined();
   });
 
   it('surfaces ApiError detail when CSV export fails with ProblemDetails', () => {
@@ -311,10 +325,7 @@ describe('CohortRosterPageComponent', () => {
         ),
     );
 
-    fixture.debugElement
-      .queryAll(By.css('generic-button'))
-      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('Exportar CSV'))
-      ?.triggerEventHandler('click', undefined);
+    component.exportRoster();
     fixture.detectChanges();
 
     expect(saveSpy).not.toHaveBeenCalled();
