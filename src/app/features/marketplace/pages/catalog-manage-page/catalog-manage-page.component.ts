@@ -197,13 +197,15 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
                   </p>
                 </div>
 
-                <!-- Effect Summary Pill -->
-                @if (offer.effectSummary) {
-                  <div class="effect-chip" [attr.data-type]="offer.itemType">
-                    <generic-icon name="star" [size]="14" />
-                    <span class="chip-text">{{ offer.effectSummary }}</span>
-                  </div>
-                }
+                <!-- Effect Summary Pill: the slot keeps its height even without a summary -->
+                <div class="effect-slot">
+                  @if (offer.effectSummary) {
+                    <div class="effect-chip" [attr.data-type]="offer.itemType">
+                      <generic-icon name="star" [size]="14" />
+                      <span class="chip-text">{{ offer.effectSummary }}</span>
+                    </div>
+                  }
+                </div>
 
                 <!-- Price & Stock Stats Panel -->
                 <div class="item-economics-panel">
@@ -352,12 +354,19 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
       .item-main-info {
         flex: 1;
       }
+      /* Fixed-height text slots keep every card the same size (GenericCard cannot stretch). */
       .item-title {
         margin: 0 0 0.35rem;
         font-size: 1.05rem;
         font-weight: 700;
         color: var(--text-primary);
         line-height: 1.3;
+        height: 2lh;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
       }
       .item-id {
         color: var(--text-muted);
@@ -368,12 +377,21 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
         font-size: 0.825rem;
         color: var(--text-muted);
         line-height: 1.4;
+        height: 2lh;
         display: -webkit-box;
         -webkit-line-clamp: 2;
+        line-clamp: 2;
         -webkit-box-orient: vertical;
         overflow: hidden;
       }
+      .effect-slot {
+        font-size: 0.775rem;
+        line-height: 1.35;
+        height: calc(2lh + 0.8rem + 2px);
+      }
       .effect-chip {
+        height: 100%;
+        box-sizing: border-box;
         display: flex;
         align-items: center;
         gap: 0.4rem;
@@ -381,9 +399,15 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
         border: 1px solid var(--border-subtle);
         padding: 0.4rem 0.6rem;
         border-radius: 4px;
-        font-size: 0.775rem;
         font-weight: 600;
         color: var(--accent-secondary);
+      }
+      .chip-text {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
       }
       .item-economics-panel {
         display: flex;
@@ -405,6 +429,9 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
         color: var(--text-muted);
       }
       .eco-val {
+        display: flex;
+        align-items: center;
+        height: 1.75rem;
         font-size: 0.825rem;
         color: var(--text-primary);
       }
