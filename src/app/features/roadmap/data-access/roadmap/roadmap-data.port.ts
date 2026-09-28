@@ -24,6 +24,12 @@ import {
  */
 export abstract class RoadmapDataPort {
   abstract getRoadmap(courseCohortId: string): Observable<Roadmap>;
+  /**
+   * Builds the course's roadmap from the standard template (units with reading, practice and
+   * final challenge) — mirrors POST /courses/{courseId}/init-mvp. Idempotent: a course that
+   * already has a roadmap is left untouched.
+   */
+  abstract initFromTemplate(courseCohortId: string): Observable<void>;
   abstract addSection(courseCohortId: string, dto: NewSection): Observable<Section>;
   abstract updateSection(
     courseCohortId: string,

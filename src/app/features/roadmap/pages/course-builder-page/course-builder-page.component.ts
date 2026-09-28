@@ -241,10 +241,21 @@ const NODE_ICON: Record<NodeType, string> = {
             </div>
           </generic-card>
         } @empty {
-          <generic-empty-state
-            title="Vacío"
-            description="Añade tu primera unidad para empezar a construir el curso 👾"
-          />
+          @if (store.roadmapMissing()) {
+            <generic-empty-state
+              title="Este curso todavía no tiene roadmap"
+              description="Crealo desde la plantilla estándar (lectura, práctica y desafío integrador por unidad) o añadí tu primera unidad a mano."
+            >
+              <generic-button action variant="gold" (click)="store.initFromTemplate()">
+                Crear desde plantilla
+              </generic-button>
+            </generic-empty-state>
+          } @else {
+            <generic-empty-state
+              title="Vacío"
+              description="Añade tu primera unidad para empezar a construir el curso 👾"
+            />
+          }
         }
       </div>
 

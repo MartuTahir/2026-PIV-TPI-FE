@@ -52,6 +52,20 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
     expect(text(fixture)).not.toContain('Módulo');
   });
 
+  it('offers the template on a course without roadmap and builds it on click', async () => {
+    const fixture = await create(NEW_COURSE);
+    const button = fixture.debugElement
+      .queryAll(By.css('generic-button'))
+      .find(b => (b.nativeElement as HTMLElement).textContent?.includes('Crear desde plantilla'));
+    expect(button).toBeDefined();
+
+    button?.triggerEventHandler('click');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.store.roadmap()?.courseCohortId).toBe(NEW_COURSE);
+    expect(text(fixture)).not.toContain('Crear desde plantilla');
+  });
+
   it('adds a section with the quick input', async () => {
     const fixture = await create(COURSE_SEED_ID);
     const component = fixture.componentInstance;
@@ -154,7 +168,7 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
 
     expect(component.store.roadmap()).toBeNull();
     expect(text(fixture)).toContain('Curso nuevo');
-    expect(text(fixture)).toContain('Añade tu primera unidad');
+    expect(text(fixture)).toContain('añadí tu primera unidad a mano');
 
     component.addSection('Intro');
     fixture.detectChanges();
