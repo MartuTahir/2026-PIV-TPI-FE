@@ -1,7 +1,9 @@
 <section class="placeholder-page">
   <div class="page-title-row">
     <h2>Catálogo de desafíos</h2>
-    <generic-button variant="cyan" size="md">+ Crear desafío</generic-button>
+    <generic-button variant="cyan" size="md" (click)="openCreateModal()">
+      + Crear desafío
+    </generic-button>
   </div>
 
   <header>
@@ -9,54 +11,48 @@
   </header>
 
   @if (itemsResource.isLoading()) {
-    <generic-spinner label="Loading placeholder data..." />
+    <generic-spinner label="Cargando desafíos..." />
   } @else if (itemsResource.error()) {
-    <generic-callout tone="red" title="Error">
-      <p>An error occurred while trying to load the challenges.</p>
+    <generic-callout tone="red" title="Error al cargar desafíos">
+      <p>Ocurrió un error al intentar consultar los desafíos con el servidor.</p>
       <generic-button variant="ghost" size="sm" (click)="itemsResource.reload()">
-        Retry
+        Reintentar
       </generic-button>
     </generic-callout>
   } @else if ((itemsResource.value()?.content?.length ?? 0) === 0) {
     <generic-empty-state
-      title="No placeholder items available"
-      description="This scaffold is only here to demonstrate HttpGenericService usage until the real endpoint exists."
+      title="No tenés desafíos creados"
+      description="Tu catálogo está vacío. Creá tu primer desafío para comenzar a diseñar consignas teóricas o prácticas para tus cursos."
     />
   } @else {
     <!-- Placeholder rendering until the real models for this feature are defined. -->
-    <ul class="items-list">
-      @for (item of itemsResource.value()?.content ?? []; track item.id) {
-        <li>
-          <pre class="item-card">{{ item | json }}</pre>
-        </li>
+    <section class="my-challenges-container">
+      <div class="section-header">
+        <h3>Mis Desafíos ({{ filteredChallenges().length }})</h3>
+        <span class="pagination-info">
+          Página {{ paginationInfo().page + 1 }} de {{ paginationInfo().totalPages }} ({{
+            paginationInfo().totalElements
+          }}
+          total)
+        </span>
+      </div>
+
+      @if (filteredChallenges().length === 0) {
+        <generic-empty-state
+          title="No se encontraron desafíos"
+          description="No hay desafíos que coincidan con los filtros seleccionados. Probá modificando o limpiando los criterios de búsqueda."
+        />
+      } @else {
+        <ul class="challenges-grid">
+          @for (item of filteredChallenges(); track item.id) {
+            <li>
+              <app-challenge-card [challenge]="item" />
+            </li>
+          }
+        </ul>
       }
-    </ul>
+    </section>
   }
 
-  <section class="my-challenges-container">
-    <div class="section-header">
-      <h3>Mis Desafíos ({{ filteredChallenges().length }})</h3>
-      <span class="pagination-info">
-        Página {{ paginationInfo().page + 1 }} de {{ paginationInfo().totalPages }} ({{
-          paginationInfo().totalElements
-        }}
-        total)
-      </span>
-    </div>
-
-    @if (filteredChallenges().length === 0) {
-      <generic-empty-state
-        title="No se encontraron desafíos"
-        description="No hay desafíos que coincidan con los filtros seleccionados. Probá modificando o limpiando los criterios de búsqueda."
-      />
-    } @else {
-      <ul class="challenges-grid">
-        @for (item of filteredChallenges(); track item.id) {
-          <li>
-            <app-challenge-card [challenge]="item" />
-          </li>
-        }
-      </ul>
-    }
-  </section>
+  <app-challenge-create-modal [(open)]="isCreateModalOpen" (created)="onChallengeCreated($event)" />
 </section>

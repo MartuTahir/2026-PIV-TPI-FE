@@ -50,6 +50,19 @@
     "changeOrigin": true,
     "logLevel": "debug"
   },
+  "/api/engine-challenge": {
+    "_tema": "Tema 03 - Motor de Desafíos (Microservicio local con headers de identidad)",
+    "target": "http://localhost:8086",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug",
+    "headers": {
+      "Origin": "http://localhost:8086",
+      "X-Principal-Type": "user",
+      "X-User-Id": "40000000-0000-4000-8000-000000000001",
+      "X-User-Roles": "PROFESSOR"
+    }
+  },
 
   "/api/v1/theory-items": {
     "_tema": "Tema 04 - Teóricos y Encuestas (Ítems Teóricos)",

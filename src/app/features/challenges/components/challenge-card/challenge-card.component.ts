@@ -39,10 +39,12 @@ export class ChallengeCardComponent {
   /** Tone associated with the challenge difficulty level */
   readonly difficultyTone = computed<ArcadeTone>(() => {
     switch (this.challenge().difficulty) {
+      case 'EASY':
       case 'BASIC':
         return 'green';
       case 'MEDIUM':
         return 'gold';
+      case 'HARD':
       case 'ADVANCED':
         return 'red';
       default:
@@ -72,10 +74,12 @@ export class ChallengeCardComponent {
   /** User-friendly label for difficulty */
   readonly difficultyLabel = computed<string>(() => {
     switch (this.challenge().difficulty) {
+      case 'EASY':
       case 'BASIC':
         return 'Básico';
       case 'MEDIUM':
         return 'Intermedio';
+      case 'HARD':
       case 'ADVANCED':
         return 'Avanzado';
       default:

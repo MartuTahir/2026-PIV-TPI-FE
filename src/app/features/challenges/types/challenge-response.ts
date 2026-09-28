@@ -1,6 +1,6 @@
 export type ChallengeStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type ChallengeType = 'THEORETICAL' | 'PRACTICAL';
-export type ChallengeDifficulty = 'BASIC' | 'MEDIUM' | 'ADVANCED';
+export type ChallengeDifficulty = 'EASY' | 'MEDIUM' | 'HARD' | 'BASIC' | 'ADVANCED';
 
 /**
  * Individual representation of a Challenge entity.
@@ -18,7 +18,7 @@ export interface Challenge {
   mandatory: boolean;
   retries: number;
   approvalThreshold: number; // 0 a 100
-  contentReference: string | null; // Referencia al material (null si está incomplete)
+  contentReference?: string | null; // Referencia al material (null o undefined si está incomplete)
   createdAt: string; // ISO-8601 (LocalDateTime)
 }
 
@@ -33,4 +33,30 @@ export interface ChallengeResponse {
   totalPages: number;
 }
 
-export type ChallengePageResponse = ChallengeResponse;
+/** Alias for ChallengeResponse */
+export type ChallengeListResponse = ChallengeResponse;
+
+/**
+ * Query parameter filters supported by the GET /api/engine-challenge/challenges endpoint.
+ */
+export interface ChallengeQueryFilters {
+  page?: number;
+  size?: number;
+  status?: string;
+  type?: string;
+  difficulty?: string;
+  includeArchived?: boolean;
+}
+
+/**
+ * Payload required to create a new challenge in the engine-challenge microservice.
+ */
+export interface CreateChallengeRequest {
+  title: string;
+  description: string;
+  type: ChallengeType;
+  difficulty: 'BASIC' | 'MEDIUM' | 'ADVANCED';
+  mandatory: boolean;
+  retries: number;
+  approvalThreshold: number;
+}

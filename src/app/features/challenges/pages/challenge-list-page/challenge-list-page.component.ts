@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { JsonPipe } from '@angular/common';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -8,19 +7,20 @@ import { Challenge, ChallengeResponse } from '../../types/challenge-response';
 import { ChallengeFilters, DEFAULT_CHALLENGE_FILTERS } from '../../types/challenge-filters';
 import { MOCK_CHALLENGE_RESPONSE } from '../../data-access/challenges.mock';
 import { ChallengeCardComponent } from '../../components/challenge-card/challenge-card.component';
+import { ChallengeCreateModalComponent } from '../../components/challenge-create-modal/challenge-create-modal.component';
 import { ChallengeFilteringComponent } from '../../components/challenge-filtering/challenge-filtering.component';
 
 @Component({
   selector: 'app-challenge-list-page',
   standalone: true,
   imports: [
-    JsonPipe,
     GenericEmptyState,
     GenericCallout,
     GenericButton,
     GenericSpinner,
     ChallengeCardComponent,
     ChallengeFilteringComponent,
+    ChallengeCreateModalComponent,
   ],
   templateUrl: './challenge-list-page.component.html',
   styleUrls: ['./challenge-list-page.component.css'],
@@ -30,6 +30,9 @@ export class ChallengeListPageComponent {
   private readonly service = inject(ChallengesService);
 
   readonly itemsResource = this.service.items;
+
+  /** Controls challenge creation modal visibility */
+  readonly isCreateModalOpen = signal(false);
 
   /** Local mock challenges fallback when backend response is not yet populated */
   readonly mockData = signal<ChallengeResponse>(MOCK_CHALLENGE_RESPONSE);
@@ -103,5 +106,20 @@ export class ChallengeListPageComponent {
    */
   onFiltersChange(filters: ChallengeFilters): void {
     this.activeFilters.set(filters);
+  }
+
+  /**
+   * Opens the challenge creation modal.
+   */
+  openCreateModal(): void {
+    this.isCreateModalOpen.set(true);
+  }
+
+  /**
+   * Handles successful creation of a challenge: reloads resource and closes modal.
+   */
+  onChallengeCreated(_newChallenge: Challenge): void {
+    this.isCreateModalOpen.set(false);
+    this.itemsResource.reload();
   }
 }
