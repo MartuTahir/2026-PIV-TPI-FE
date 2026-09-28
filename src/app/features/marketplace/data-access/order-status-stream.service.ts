@@ -36,7 +36,7 @@ const EVENT_SOURCE_CLOSED = 2;
  * purchase(): void {
  *   this.isProcessing.set(true);
  *   this.orders
- *     .create(offerId) // POST /api/v1/market/orders (task #977)
+ *     .create(offerId) // POST /api/market/courses/{courseId}/orders (task #977)
  *     .pipe(
  *       switchMap(({ orderId }) => this.orderStatusStream.watch(orderId)),
  *       finalize(() => this.isProcessing.set(false)),
@@ -48,7 +48,8 @@ const EVENT_SOURCE_CLOSED = 2;
 @Injectable({ providedIn: 'root' })
 export class OrderStatusStreamService {
   private readonly createEventSource = inject(EVENT_SOURCE_FACTORY);
-  private readonly streamBaseUrl = `${environment.apiUrl}/v1/market/orders/stream`;
+  /** tpi-market `GET /api/market/orders/stream/{orderId}`; there is no `/v1` alias. */
+  private readonly streamBaseUrl = `${environment.apiUrl}/market/orders/stream`;
 
   watch(orderId: string): Observable<OrderStatusEvent> {
     return new Observable<OrderStatusEvent>(subscriber => {

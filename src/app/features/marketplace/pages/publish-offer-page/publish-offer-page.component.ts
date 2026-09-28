@@ -1,6 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { HttpErrorResponse } from '@angular/common/http';
 
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -10,6 +9,7 @@ import {
   CatalogManageService,
   mapApiError,
 } from '../../data-access/catalog-manage.service';
+import { marketErrorMessage } from '../../data-access/market-api-error';
 import {
   CatalogOfferPublishRequest,
   CatalogOfferUpdateRequest,
@@ -53,12 +53,23 @@ import {
         </generic-callout>
       }
 
-      <app-offer-form
-        mode="create"
-        [templates]="templates.value() ?? []"
-        [serverErrors]="fieldErrors()"
-        (formSubmit)="onSubmit($event)"
-      />
+      @if (templates.isLoading()) {
+        <generic-spinner label="Cargando plantillas..." />
+      } @else if (templatesError(); as message) {
+        <generic-callout tone="red" title="No pudimos cargar las plantillas">
+          <p>{{ message }}</p>
+          <generic-button variant="ghost" size="sm" (click)="templates.reload()">
+            Reintentar
+          </generic-button>
+        </generic-callout>
+      } @else {
+        <app-offer-form
+          mode="create"
+          [templates]="templates.value() ?? []"
+          [serverErrors]="fieldErrors()"
+          (formSubmit)="onSubmit($event)"
+        />
+      }
     </section>
   `,
   styles: [
@@ -92,6 +103,16 @@ export class PublishOfferPageComponent {
   readonly courseId = input.required<string>();
 
   readonly templates = this.manageService.templatesResource();
+
+  /**
+   * Why the base templates could not be loaded. The form is only rendered
+   * without it: a resource in error state throws on `value()`.
+   */
+  readonly templatesError = computed(() => {
+    const error = this.templates.error();
+    if (!error) return undefined;
+    return marketErrorMessage(error, 'No pudimos cargar las plantillas base.');
+  });
 
   readonly isSubmitting = signal(false);
   readonly createdOffer = signal<CourseCatalogManageOffer | undefined>(undefined);
@@ -131,16 +152,11 @@ export class PublishOfferPageComponent {
         this.createdOffer.set(offer);
         this.isSubmitting.set(false);
       },
-      error: (error: HttpErrorResponse) => {
-        const parsed = mapApiError(error);
-        this.errorDetail.set(parsed.detail ?? this.toFallbackMessage(error));
-        this.fieldErrors.set(parsed.fieldErrors);
+      error: (error: unknown) => {
+        this.errorDetail.set(marketErrorMessage(error, 'No pudimos publicar la oferta.'));
+        this.fieldErrors.set(mapApiError(error).fieldErrors);
         this.isSubmitting.set(false);
       },
     });
-  }
-
-  private toFallbackMessage(error: HttpErrorResponse): string {
-    return `La solicitud falló (estado ${error.status}). ${error.statusText}`.trim();
   }
 }

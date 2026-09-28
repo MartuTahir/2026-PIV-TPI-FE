@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { HttpErrorResponse } from '@angular/common/http';
 
 import {
   ArcadeTone,
@@ -19,12 +18,9 @@ import {
   GenericTabs,
 } from '@2026-p4-fe/ui';
 
-import {
-  CatalogManageService,
-  mapApiError,
-  mapOffer,
-} from '../../data-access/catalog-manage.service';
+import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage.service';
 import { ItemType } from '../../data-access/catalog-manage.models';
+import { marketErrorMessage } from '../../data-access/market-api-error';
 import { describeItemType } from '../../data-access/offer-effect.text';
 
 type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
@@ -463,10 +459,7 @@ export class CatalogManagePageComponent {
   readonly errorMessage = computed(() => {
     const error = this.catalog.error();
     if (!error) return undefined;
-    if (error instanceof HttpErrorResponse) {
-      return mapApiError(error).detail ?? `La solicitud falló (estado ${error.status}).`;
-    }
-    return error instanceof Error ? error.message : 'No pudimos cargar el catálogo del curso.';
+    return marketErrorMessage(error, 'No pudimos cargar el catálogo del curso.');
   });
 
   readonly itemTypeLabel = describeItemType;

@@ -6,7 +6,7 @@
 export type OrderStatus = 'PROCESSING' | 'CONFIRMED' | 'FAILED';
 
 /**
- * Message pushed by `GET /api/v1/market/orders/stream/{orderId}`.
+ * Message pushed by `GET /api/market/orders/stream/{orderId}`.
  * Examples from the contract:
  * `{ step: 2, status: 'PROCESSING', message: 'FUNDS_HELD_SUCCESSFULLY' }`
  * `{ step: 2, status: 'FAILED', reason: 'INSUFFICIENT_FUNDS' }`
