@@ -436,7 +436,11 @@ export class CohortRosterPageComponent {
   readonly isRosterModalOpen = signal(false);
 
   constructor() {
-    effect(() => this.facade.setCohortId(this.cohortId() ?? this.courseId() ?? ''));
+    effect(() =>
+      this.facade.setCohortId(
+        this.cohortId() ?? this.courseId() ?? this.cohortFacade.cohort()?.id ?? '',
+      ),
+    );
   }
 
   readonly students = this.facade.students;

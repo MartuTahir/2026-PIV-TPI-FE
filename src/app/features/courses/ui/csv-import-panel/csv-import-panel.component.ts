@@ -57,7 +57,7 @@ export function isWithinSizeLimit(file: File): boolean {
         <div class="control">
           <span class="control-label" id="roster-upload-label">Padrón completado</span>
           <generic-import-button
-            accept="${CSV_MIME_TYPES}"
+            [accept]="CSV_MIME_TYPES"
             [multiple]="false"
             label="Elegir archivo CSV"
             [disabled]="submitting()"
@@ -232,6 +232,9 @@ export class CsvImportPanelComponent {
 
   /** Accesible constant used by the template hint. */
   readonly CSV_FILE_EXTENSION = CSV_FILE_EXTENSION;
+
+  /** Accepted MIME types, bound to the import button's native `accept` attribute. */
+  readonly CSV_MIME_TYPES = CSV_MIME_TYPES;
 
   requestDownload(): void {
     if (this.submitting()) return;
