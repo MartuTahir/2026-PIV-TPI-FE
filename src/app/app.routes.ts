@@ -81,10 +81,11 @@ export const routes: Routes = [
               import('./features/ai-tutor/ai-tutor.routes').then(m => m.AI_TUTOR_ROUTES),
           },
 
-          // ── G08: Bank (Gamification Ledger) ────────────────────────
+          // ── G08: Accounting (Gamification Ledger) ──────────────────
           {
-            path: 'bank',
-            loadChildren: () => import('./features/bank/bank.routes').then(m => m.BANK_ROUTES),
+            path: 'accounting',
+            loadChildren: () =>
+              import('./features/accounting/accounting.routes').then(m => m.ACCOUNTING_ROUTES),
           },
 
           // ── G09: Marketplace & Auctions ─────────────────────────────

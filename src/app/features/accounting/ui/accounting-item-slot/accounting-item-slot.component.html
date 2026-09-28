@@ -1,0 +1,31 @@
+@if (item(); as current) {
+  <generic-tooltip [text]="tooltipText()">
+    <generic-card padding="none">
+      <span class="tile" tabindex="0" [attr.aria-label]="tooltipText()">
+        <generic-icon [name]="current.icon" [size]="iconPx()" />
+      </span>
+    </generic-card>
+  </generic-tooltip>
+  @if (showQuantity()) {
+    <generic-badge class="quantity" tone="gold" appearance="solid" size="sm" aria-hidden="true">
+      x{{ quantity() }}
+    </generic-badge>
+  }
+  @if (removable()) {
+    <generic-tooltip class="remove" text="Desequipar" position="top">
+      <button
+        type="button"
+        class="remove-btn"
+        [attr.aria-label]="'Desequipar ' + current.name"
+        (pointerdown)="$event.stopPropagation()"
+        (mousedown)="$event.stopPropagation()"
+        (touchstart)="$event.stopPropagation()"
+        (click)="onRemove($event)"
+      >
+        <generic-icon name="close" [size]="8" />
+      </button>
+    </generic-tooltip>
+  }
+} @else {
+  <span class="tile empty" [attr.aria-label]="emptyLabel()"></span>
+}
