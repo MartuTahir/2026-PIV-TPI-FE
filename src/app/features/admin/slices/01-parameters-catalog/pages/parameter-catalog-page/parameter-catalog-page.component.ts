@@ -46,7 +46,7 @@ export type CatalogTab = 'ALL' | 'CONFIRMED' | 'CANDIDATE' | 'EXTERNAL';
     ParameterEditModalComponent,
   ],
   templateUrl: './parameter-catalog-page.component.html',
-  styleUrl: './parameter-catalog-page.component.scss',
+  styleUrl: './parameter-catalog-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ParameterCatalogPageComponent {

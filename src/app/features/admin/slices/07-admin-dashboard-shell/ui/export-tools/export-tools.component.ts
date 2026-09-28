@@ -25,7 +25,7 @@ export interface ExportRequest {
   standalone: true,
   imports: [GenericCard, GenericButton, GenericIcon],
   templateUrl: './export-tools.component.html',
-  styleUrl: './export-tools.component.scss',
+  styleUrl: './export-tools.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ExportToolsComponent {

@@ -69,7 +69,7 @@ const PARAMETER_CSV_COLUMNS: CsvColumn<ExportedParameter>[] = [
     ExportToolsComponent,
   ],
   templateUrl: './admin-dashboard-home.component.html',
-  styleUrl: './admin-dashboard-home.component.scss',
+  styleUrl: './admin-dashboard-home.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AdminDashboardHomeComponent {

@@ -33,7 +33,7 @@ import { ParameterHistoryService } from '../../data-access/parameter-history.ser
     GenericSpinner,
   ],
   templateUrl: './parameter-history-page.component.html',
-  styleUrl: './parameter-history-page.component.scss',
+  styleUrl: './parameter-history-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ParameterHistoryPageComponent {
