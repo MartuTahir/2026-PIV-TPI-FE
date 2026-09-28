@@ -1,0 +1,61 @@
+<main class="auth-page">
+  <section class="auth-card" aria-labelledby="login-title">
+    <header class="auth-header">
+      <generic-title id="login-title" [level]="1">Bienvenido de nuevo</generic-title>
+      <p>Ingresá tus credenciales para continuar</p>
+    </header>
+
+    @if (banner()) {
+      <div class="alert alert--warning" role="status">{{ banner() }}</div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="submit()" class="auth-form" novalidate>
+      <generic-input
+        label="Email"
+        type="email"
+        placeholder="nombre@dominio.edu"
+        [value]="form.controls.email.value"
+        (valueChange)="form.controls.email.setValue($event)"
+        (focusout)="form.controls.email.markAsTouched()"
+        [error]="
+          form.controls.email.invalid && form.controls.email.touched
+            ? 'Ingresá un email válido.'
+            : ''
+        "
+      />
+
+      <generic-input
+        label="Contraseña"
+        type="password"
+        [value]="form.controls.password.value"
+        (valueChange)="form.controls.password.setValue($event)"
+        (focusout)="form.controls.password.markAsTouched()"
+        [error]="
+          form.controls.password.invalid && form.controls.password.touched
+            ? 'La contraseña es obligatoria.'
+            : ''
+        "
+      />
+
+      <a routerLink="/forgot-password" class="actions-link">¿Olvidaste tu contraseña?</a>
+
+      @if (errorMessage()) {
+        <div class="alert alert--danger" role="alert">
+          {{ errorMessage() }}
+          @if (retryAfter()) {
+            <strong>Reintentá en {{ retryAfter() }} segundos.</strong>
+          }
+        </div>
+      }
+
+      <generic-button type="submit" variant="cyan" [disabled]="loading()">
+        {{ loading() ? 'Ingresando...' : 'Continuar' }}
+      </generic-button>
+    </form>
+
+    <footer class="auth-footer">
+      ¿No tenés cuenta?
+      <a routerLink="/register">Registrate</a>
+    </footer>
+  </section>
+</main>

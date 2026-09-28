@@ -1,17 +1,146 @@
-import { HttpInterceptorFn } from '@angular/common/http';
-import { environment } from '../../../environments/environment';
+import {
+  HttpContextToken,
+  HttpErrorResponse,
+  HttpEvent,
+  HttpInterceptorFn,
+  HttpRequest,
+} from '@angular/common/http';
+import { inject } from '@angular/core';
+import { Router } from '@angular/router';
+import { Observable, catchError, switchMap, throwError, timer } from 'rxjs';
+import { ApiError, ProblemDetails, problemTypeSlug } from '../models/problem-details.model';
+import { ToastService } from '../services/toast.service';
+import { AuthService } from '../auth/auth.service';
+
+/** Types the component itself is expected to show inline (form errors, countdowns). */
+const INLINE_HANDLED = new Set([
+  'validation',
+  'invalid-code',
+  'invalid-credentials',
+  'invalid-link',
+  'duplicate-email',
+  'last-admin',
+  'invalid-transition',
+  'too-many-attempts',
+  'access-denied',
+  'invalid-audience',
+  'route-not-found',
+  'email-not-whitelisted',
+  // Git provider linking (SPEC-git-provider-linking §9.5): shown inline on
+  // the onboarding/profile screens, never as a generic toast.
+  'provider-not-supported',
+  'invalid-link-state',
+  'link-user-mismatch',
+  'provider-already-linked',
+  'provider-account-taken',
+  'provider-not-linked',
+  'provider-unavailable',
+]);
+
+const RETRIED_503 = new HttpContextToken<boolean>(() => false);
 
 /**
- * Interceptor to automatically include credentials (cookies) in requests to the API.
+ * For the session check on app boot (AuthService.restoreSession): an
+ * anonymous visitor on a public page (login, activation via link) also fires
+ * that GET /me, and a 401 there is expected, not a lost-session event.
+ * Without this flag, the case below would redirect to /login over the public
+ * route the person actually meant to open.
+ */
+export const SILENT_AUTH_CHECK = new HttpContextToken<boolean>(() => false);
+
+function isProblemDetails(value: unknown): value is ProblemDetails {
+  return (
+    !!value &&
+    typeof value === 'object' &&
+    typeof (value as Record<string, unknown>)['type'] === 'string' &&
+    typeof (value as Record<string, unknown>)['status'] === 'number'
+  );
+}
+
+/**
+ * Branches on the ProblemDetails `type`, never on the HTTP status alone —
+ * see HANDOFF-frontend.md §0/§1. A 401 always means "go to /login"; a 403
+ * means one of three independent gates (account/password/onboarding).
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  // Only add withCredentials to API requests
-  if (req.url.startsWith(environment.apiUrl)) {
-    const authReq = req.clone({
-      withCredentials: true,
-    });
-    return next(authReq);
-  }
+  const authService = inject(AuthService);
+  const router = inject(Router);
+  const toast = inject(ToastService);
 
-  return next(req);
+  const handleHttpError = (
+    error: unknown,
+    currentReq: HttpRequest<unknown>,
+  ): Observable<HttpEvent<unknown>> => {
+    if (!(error instanceof HttpErrorResponse) || !isProblemDetails(error.error)) {
+      return throwError(() => error);
+    }
+    const problem = error.error;
+    const slug = problemTypeSlug(problem);
+    const apiError = new ApiError(problem, slug);
+
+    switch (slug) {
+      case 'session-closed':
+      case 'session-superseded':
+      case 'not-authenticated': {
+        // clearLocalSession and NOT tokenStore.clear(): the silent-refresh
+        // timer lives in AuthService and would keep firing POST /refresh
+        // with dead tokens. Each of its 401s re-emits SESSION_CLEARED over
+        // BroadcastChannel and knocks down the other tabs — even the one
+        // holding the live session — until cookies are wiped by hand.
+        // When SILENT_AUTH_CHECK is set (e.g. restoreSession on startup),
+        // skip clearing and broadcast so we don't kick other tabs to /login.
+        if (!currentReq.context.get(SILENT_AUTH_CHECK)) {
+          authService.clearLocalSession();
+          if (!router.url.startsWith('/login')) {
+            void router.navigate(['/login'], { queryParams: { reason: slug } });
+          }
+        }
+        return throwError(() => apiError);
+      }
+
+      case 'pending-account':
+        if (router.url !== '/account-pending') {
+          void router.navigateByUrl('/account-pending');
+        }
+        return throwError(() => apiError);
+
+      case 'password-change-required':
+        if (router.url !== '/change-password') {
+          void router.navigateByUrl('/change-password');
+        }
+        return throwError(() => apiError);
+
+      case 'onboarding-pending':
+        if (router.url !== '/onboarding') {
+          void router.navigateByUrl('/onboarding');
+        }
+        return throwError(() => apiError);
+
+      case 'service-unavailable': {
+        if (currentReq.context.get(RETRIED_503)) {
+          toast.error('Servicio no disponible', problem.detail);
+          return throwError(() => apiError);
+        }
+        const rawRetry = error.headers.get('Retry-After');
+        const retryAfterSeconds =
+          rawRetry !== null && !isNaN(Number(rawRetry)) ? Math.max(0, Number(rawRetry)) : 1;
+        const retryReq = currentReq.clone({ context: currentReq.context.set(RETRIED_503, true) });
+        return timer(retryAfterSeconds * 1000).pipe(
+          switchMap(() =>
+            next(retryReq).pipe(
+              catchError((retryErr: unknown) => handleHttpError(retryErr, retryReq)),
+            ),
+          ),
+        );
+      }
+
+      default:
+        if (!INLINE_HANDLED.has(slug ?? '')) {
+          toast.error(problem.title, problem.detail);
+        }
+        return throwError(() => apiError);
+    }
+  };
+
+  return next(req).pipe(catchError((error: unknown) => handleHttpError(error, req)));
 };

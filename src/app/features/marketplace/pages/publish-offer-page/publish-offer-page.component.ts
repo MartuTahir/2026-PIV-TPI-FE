@@ -28,28 +28,28 @@ import {
     <section class="publish-offer-page">
       <header class="page-header">
         <div>
-          <h2>Publish offer</h2>
-          <p>Publish a new offer to the course catalog. The request is sent to the backend.</p>
+          <h2>Publicar oferta</h2>
+          <p>Sumá una oferta nueva al catálogo del curso.</p>
         </div>
         <generic-button variant="ghost" size="sm" (click)="goBack()">
-          ← Back to Catalog
+          ← Volver al catálogo
         </generic-button>
       </header>
 
       @if (isSubmitting()) {
-        <generic-spinner label="Publishing offer..." />
+        <generic-spinner label="Publicando oferta..." />
       }
 
       @if (createdOffer(); as offer) {
-        <generic-callout tone="green" title="Offer published to the backend">
-          <p>Offer "{{ offer.customName }}" (#{{ offer.id }}) was created successfully.</p>
+        <generic-callout tone="green" title="Oferta publicada">
+          <p>La oferta "{{ offer.customName }}" (#{{ offer.id }}) se publicó correctamente.</p>
         </generic-callout>
       }
 
       @if (errorDetail(); as message) {
-        <generic-callout tone="red" title="Publish failed">
+        <generic-callout tone="red" title="No pudimos publicar la oferta">
           <p>{{ message }}</p>
-          <generic-button variant="ghost" size="sm" (click)="retry()">Retry</generic-button>
+          <generic-button variant="ghost" size="sm" (click)="retry()">Reintentar</generic-button>
         </generic-callout>
       }
 
@@ -141,6 +141,6 @@ export class PublishOfferPageComponent {
   }
 
   private toFallbackMessage(error: HttpErrorResponse): string {
-    return `Request failed with status ${error.status}. ${error.statusText}`.trim();
+    return `La solicitud falló (estado ${error.status}). ${error.statusText}`.trim();
   }
 }

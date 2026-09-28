@@ -79,8 +79,9 @@ Whenever an AI agent works on this project (scaffolding features, generating doc
 10. **FORBIDDEN: `localStorage` for Authentication Tokens or Roles**:
     - Sessions are managed with secure server-side cookies (`HttpOnly`, `SameSite=Strict`) or gateway-injected session headers.
 11. **FORBIDDEN: Duplicating Base UI Components**:
-    - Do NOT create custom buttons, badges, spinners, confirmation modals, error states, or empty states inside features.
-    - **Mandatory**: Always consume institutional components from [`@2026-p4-fe/ui`](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT) importing from its secondary entry points.
+    - Do NOT create custom buttons, badges, spinners, modals, cards, or tables inside features.
+    - **Mandatory**: Always consume institutional components from [`@2026-p4-fe/ui`](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT), importing the `Generic*` classes (`GenericButton`, `GenericBadge`, `GenericSpinner`, `GenericModal`, `GenericCard`, `GenericEmptyState`, ...) from its single package entry point — there are no secondary entry points.
+    - There is no dedicated confirmation-modal or error-state component: build a confirmation flow with `GenericModal`/inline markup plus two `GenericButton`s, and reuse `GenericEmptyState` for error placeholders (see `user-delete-page` and `users-list-page` for the pattern).
 
 ---
 
@@ -110,21 +111,18 @@ Each functional domain in `src/app/features/{domain}/` follows the **Container /
 
 ### 3. Institutional Shared Library (`@2026-p4-fe/ui`)
 
-The library `@2026-p4-fe/ui` is strictly a presentational UI component library (buttons, badges, spinners, modals, empty states, pipes, design tokens).
+The library `@2026-p4-fe/ui` is strictly a presentational UI component library (buttons, badges, spinners, modals, cards, tables, empty states, design tokens), published from a **single package entry point** — there are no per-component secondary entry points.
 
 - **Zero Business Logic**: Contains NO backend contracts, NO API models, and NO HTTP services.
 - **Setup & Authentication**:
   - Developers and students must run `npm run auth` once on their local machine. This script configures GitHub Packages authentication in global `~/.npmrc` and runs `npm install`.
   - In CI (GitHub Actions), authentication is handled transparently via `GITHUB_TOKEN` with `packages: read` permissions.
-- **Mandatory Secondary Entry Points**:
-  - Buttons: `import { TpiButtonComponent } from '@2026-p4-fe/ui/button';`
-  - Badges: `import { TpiBadgeComponent } from '@2026-p4-fe/ui/badge';`
-  - Spinners: `import { TpiSpinnerComponent } from '@2026-p4-fe/ui/spinner';`
-  - Confirmation Modal: `import { TpiConfirmationModalComponent } from '@2026-p4-fe/ui/confirmation';`
-  - Empty State: `import { TpiEmptyStateComponent } from '@2026-p4-fe/ui/empty-state';`
-  - Error State: `import { TpiErrorStateComponent } from '@2026-p4-fe/ui/error-state';`
-  - Utility Pipes: `import { TpiTruncatePipe } from '@2026-p4-fe/ui/pipes';`
-  - Design Tokens: `@import '@2026-p4-fe/ui/theme/tokens.css';` in `src/styles.css`.
+- **Component Import (flat, single entry point)**:
+  - Every component is exported as a `Generic*` class directly from the package root: `import { GenericButton, GenericBadge, GenericSpinner, GenericModal, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';` (see `types/2026-p4-fe-ui.d.ts` in the installed package for the full list — over 50 components, e.g. `GenericTable`, `GenericTabs`, `GenericDrawer`, `GenericNavbar`).
+  - Buttons use `variant` values `'cyan' | 'magenta' | 'gold' | 'green' | 'ghost'` (not `'primary'/'secondary'/'danger'`), and `size` values `'sm' | 'md' | 'lg'`.
+  - No dedicated confirmation-modal or error-state component exists yet: build a confirmation step with `GenericModal`/inline markup plus two `GenericButton`s, and reuse `GenericEmptyState` for both empty and error placeholders (see `user-delete-page` and `users-list-page` for the pattern).
+  - Design Tokens: `@import '@2026-p4-fe/ui/theme.css';` and `@import '@2026-p4-fe/ui/theme/tokens.css';` in `src/styles.css`. Prefer the `--tpi-*` backward-compat aliases (`--tpi-bg`, `--tpi-surface`, `--tpi-text`, `--tpi-text-secondary`, `--tpi-primary`, `--tpi-danger`, `--tpi-success`, `--tpi-warning`, `--tpi-border`) for component-scoped CSS, as already used by `core/layout` and the `auth` feature.
+- **No Tailwind, no global utility classes**: the project has no CSS utility framework. Component layout (flex/grid/spacing) is plain CSS in each component's own `.css` file, scoped by Angular's view encapsulation — never global utility classes, never inline Tailwind-style class names.
 
 ### 4. Backend Communication & HTTP Architecture (Angular 22)
 
@@ -150,7 +148,7 @@ Maintain strict import ordering separated by newlines between groups:
 
 1. Angular core and official packages (`@angular/core`, `@angular/common/http`, `@angular/router`, etc.)
 2. External third-party libraries (`rxjs`, `@ngrx/signals`, etc.)
-3. Institutional library `@2026-p4-fe/ui/*`
+3. Institutional library `@2026-p4-fe/ui`
 4. Application core singletons (`src/app/core/...`)
 5. Feature data-access or relative imports
 
@@ -160,6 +158,28 @@ Maintain strict import ordering separated by newlines between groups:
 - Use optional chaining (`?.`) and nullish coalescing (`??`) for nullable or undefined properties.
 - Descriptive, intention-revealing names: `isUserLoggedIn`, `hasExceededRetries`, `fetchChallengeDetails()`.
 - Consistent kebab-case filenames: `challenge-list-page.component.ts`, `courses.service.ts`.
+
+### 7. Routing
+
+The root router is a shared contract between all teams. Each module plugs into it; nobody reorganizes it from inside a feature.
+
+- **One entry per module**: a module owns `features/{domain}/{domain}.routes.ts` (exporting `{DOMAIN}_ROUTES`) and adds **exactly one** entry to `app.routes.ts`, inside the authenticated shell: `path` + `loadChildren`, plus an optional module-wide `canMatch` when the whole module is role-restricted. Every other guard lives in the feature's routes file.
+  ```typescript
+  {
+    path: 'courses',
+    loadChildren: () => import('./features/courses/courses.routes').then(m => m.COURSES_ROUTES),
+  },
+  ```
+  - **Exception — public screens**: the auth module is mounted **outside** the shell, still as a single entry (`{ path: '', loadChildren }` placed before the shell), and each screen declares its own guard inside `auth.routes.ts`.
+- **Single source of truth**: never register a feature page directly in `app.routes.ts`, and never declare the same route in two files. A routes file that is not mounted fails silently — its pages are simply unreachable.
+- **Paths**: English, kebab-case (`pending-requests`, `llm-providers`); route params in camelCase (`:courseId`).
+- **Guards**:
+  - `authGuard` is applied once by the shell — do not repeat it in feature routes.
+  - Domain-specific guards live inside the feature's routes file.
+  - **Global roles** (`ADMIN`, `GESTOR`, `PROFESSOR`, `STUDENT`): use the shared permission guard in `core/` (lands with the users module); never re-check them per feature.
+  - **Contextual roles** (a role the backend resolves per resource, e.g. "professor of this cohort"): a feature guard is correct, e.g. `features/courses/data-access/cohort-professor.guard.ts`.
+- **Navigation**: cross-feature links use absolute paths (`/courses/...`). If the feature needs a menu entry, add it to `core/layout/navbar/navbar.component.ts`.
+- **External contracts**: paths referenced from outside the app (backend email links, OAuth callbacks) must not be renamed without coordinating with the backend. To migrate one, add the new path pointing to the **same component** (not a redirect — tokens are single-use) and remove the old one afterwards.
 
 ---
 

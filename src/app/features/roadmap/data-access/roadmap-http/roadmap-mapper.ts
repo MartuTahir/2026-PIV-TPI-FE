@@ -113,7 +113,13 @@ export function backendRoadmapToRoadmap(
       }
     }
   }
-  return { courseCohortId, name: dto.courseId, sections, connections };
+  return {
+    courseCohortId,
+    name: dto.courseId,
+    sections,
+    connections,
+    archived: dto.archived,
+  };
 }
 
 /** Front section draft -> backend create/update body. */

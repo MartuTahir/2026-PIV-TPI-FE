@@ -1,0 +1,251 @@
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+
+import {
+  GenericBadge,
+  GenericCard,
+  GenericChoiceOption,
+  GenericInput,
+  GenericMultipleChoice,
+  GenericRadioGroup,
+  GenericRadioOption,
+  GenericSelect,
+  GenericSelectOption,
+} from '@2026-p4-fe/ui';
+
+import { THEORY_ITEM_TYPE_LABELS, TheoryItemType } from '../../data-access/theory-bank.models';
+import {
+  MatchingPayload,
+  MissingWordGap,
+  MissingWordPayload,
+  MissingWordSegment,
+  MultipleChoicePayload,
+  OrderingPayload,
+  splitMissingWordText,
+} from './theory-question-view.models';
+
+/** The two disabled options a `TRUE_FALSE` question always offers. */
+const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
+  { value: 'true', label: 'Verdadero', disabled: true },
+  { value: 'false', label: 'Falso', disabled: true },
+];
+
+/**
+ * Read-only view of one theory question, laid out the same way for every
+ * question type. Reused by the professor's preview (HU60 CA4) and, later, by
+ * the student's solving screen: it never receives a correction key, so it is
+ * structurally unable to reveal one.
+ */
+@Component({
+  selector: 'app-theory-question-view',
+  imports: [
+    GenericBadge,
+    GenericCard,
+    GenericInput,
+    GenericMultipleChoice,
+    GenericRadioGroup,
+    GenericSelect,
+  ],
+  template: `
+    <generic-card padding="md">
+      <header class="question-header">
+        <p class="question-statement">{{ statement() }}</p>
+        <div class="question-meta">
+          <generic-badge tone="cyan" appearance="outline" size="sm">
+            {{ typeLabel() }}
+          </generic-badge>
+          @if (points(); as pointsValue) {
+            <generic-badge tone="gold" appearance="outline" size="sm">
+              {{ pointsValue }} pts
+            </generic-badge>
+          }
+        </div>
+      </header>
+
+      @switch (type()) {
+        @case ('MULTIPLE_CHOICE') {
+          <generic-multiple-choice
+            [question]="statement()"
+            [options]="multipleChoiceOptions()"
+            [disabled]="true"
+          />
+        }
+        @case ('TRUE_FALSE') {
+          <generic-radio-group name="true-false" [options]="trueFalseOptions" />
+        }
+        @case ('SHORT_ANSWER') {
+          <generic-input placeholder="Respuesta corta" [disabled]="true" />
+        }
+        @case ('NUMERIC') {
+          <generic-input type="number" placeholder="Respuesta numerica" [disabled]="true" />
+        }
+        @case ('ORDERING') {
+          <ol class="ordering-list">
+            @for (item of orderingItems(); track item) {
+              <li>{{ item }}</li>
+            }
+          </ol>
+        }
+        @case ('MATCHING') {
+          <div class="matching-columns">
+            <ul class="matching-column">
+              @for (item of matchingLeft(); track item) {
+                <li>{{ item }}</li>
+              }
+            </ul>
+            <ul class="matching-column">
+              @for (item of matchingRight(); track item) {
+                <li>{{ item }}</li>
+              }
+            </ul>
+          </div>
+        }
+        @case ('RANDOM_MATCHING') {
+          <div class="matching-columns">
+            <ul class="matching-column">
+              @for (item of matchingLeft(); track item) {
+                <li>{{ item }}</li>
+              }
+            </ul>
+            <ul class="matching-column">
+              @for (item of matchingRight(); track item) {
+                <li>{{ item }}</li>
+              }
+            </ul>
+          </div>
+        }
+        @case ('MISSING_WORD') {
+          <p class="missing-word-text">
+            @for (segment of missingWordSegments(); track $index) {
+              {{ segment.textBefore }}
+              @if (segment.gap; as gap) {
+                <generic-select [options]="gapOptions(gap)" [disabled]="true" />
+              }
+            }
+          </p>
+        }
+      }
+    </generic-card>
+  `,
+  styles: [
+    `
+      :host {
+        display: block;
+      }
+
+      .question-header {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+      }
+
+      .question-statement {
+        margin: 0;
+        font-weight: 600;
+      }
+
+      .question-meta {
+        display: flex;
+        gap: 0.5rem;
+        flex-shrink: 0;
+      }
+
+      .ordering-list {
+        display: grid;
+        gap: 0.5rem;
+        margin: 0;
+        padding-left: 1.25rem;
+      }
+
+      .matching-columns {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+      }
+
+      .matching-column {
+        display: grid;
+        gap: 0.5rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .matching-column li {
+        padding: 0.5rem 0.75rem;
+        border: 1px solid var(--tpi-border, #e5e7eb);
+        border-radius: var(--tpi-radius-md, 0.375rem);
+      }
+
+      .missing-word-text {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+      }
+    `,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class TheoryQuestionViewComponent {
+  /** The question statement. */
+  readonly statement = input.required<string>();
+
+  /** The question type: picks which read-only layout to render. */
+  readonly type = input.required<TheoryItemType>();
+
+  /**
+   * The question data; its shape depends on {@link type}. Deliberately not
+   * `criterion`: this component never receives a correction key.
+   */
+  readonly payload = input.required<unknown>();
+
+  /** How much the question is worth, when it belongs to a composed content. */
+  readonly points = input<number>();
+
+  /** User-facing label of {@link type}. */
+  protected readonly typeLabel = computed(
+    () => THEORY_ITEM_TYPE_LABELS[this.type()] ?? this.type(),
+  );
+
+  /** Options of a `MULTIPLE_CHOICE` question, mapped to the shared choice shape. */
+  protected readonly multipleChoiceOptions = computed<GenericChoiceOption[]>(() => {
+    const payload = this.payload() as MultipleChoicePayload;
+    return (payload.options ?? []).map((label, index) => ({ id: String(index), label }));
+  });
+
+  /** The two disabled options every `TRUE_FALSE` question offers. */
+  protected readonly trueFalseOptions = TRUE_FALSE_OPTIONS;
+
+  /** Elements of an `ORDERING` question, in the order the payload gives them. */
+  protected readonly orderingItems = computed<string[]>(
+    () => (this.payload() as OrderingPayload).items ?? [],
+  );
+
+  /** Left column of a `MATCHING` or `RANDOM_MATCHING` question. */
+  protected readonly matchingLeft = computed<string[]>(
+    () => (this.payload() as MatchingPayload).left ?? [],
+  );
+
+  /** Right column of a `MATCHING` or `RANDOM_MATCHING` question. */
+  protected readonly matchingRight = computed<string[]>(
+    () => (this.payload() as MatchingPayload).right ?? [],
+  );
+
+  /** The `MISSING_WORD` text, split around its markers and zipped with its gaps. */
+  protected readonly missingWordSegments = computed<MissingWordSegment[]>(() => {
+    const payload = this.payload() as MissingWordPayload;
+    return splitMissingWordText(payload.text ?? '', payload.gaps ?? []);
+  });
+
+  /**
+   * Options of one `MISSING_WORD` gap, mapped to the shared select shape.
+   * @param gap the gap to render
+   * @returns its options, as a select would need them
+   */
+  protected gapOptions(gap: MissingWordGap): GenericSelectOption[] {
+    return gap.options.map(label => ({ value: label, label }));
+  }
+}

@@ -17,6 +17,7 @@ interface WorldsInternals {
   mode: Signal<'3d' | '2.5d'>;
   hoveredId: WritableSignal<string | null>;
   hoverPos: WritableSignal<{ x: number; y: number }>;
+  complete(sectionId: string): boolean;
 }
 
 describe('WorldsComponent (island map)', () => {
@@ -163,5 +164,41 @@ describe('WorldsComponent (island map)', () => {
     expect(mock3d.updateSections).toHaveBeenCalled();
     const toast = (fixture.nativeElement as HTMLElement).querySelector('.toast');
     expect(toast?.textContent).toContain('Archipiélago actualizado');
+  });
+
+  it('an island is complete only with its chests read and its towers passed', async () => {
+    const fixture = await create('2.5d');
+    const comp = fixture.componentInstance as unknown as WorldsInternals;
+    const section = comp.store.sections()[0];
+    const chests = section.activities.filter(a => a.type === 'theory').map(a => a.id);
+    const towers = section.activities.filter(a => a.type !== 'theory').map(a => a.id);
+    const key = `educa.visited.${COURSE_SEED_ID}`;
+
+    localStorage.setItem(key, JSON.stringify({ v: chests, p: [] }));
+    expect(comp.complete(section.id)).toBe(false);
+
+    localStorage.setItem(key, JSON.stringify({ v: chests, p: towers }));
+    expect(comp.complete(section.id)).toBe(true);
+  });
+
+  it('rebuilds the 3D islands only when the progress changes what they show', async () => {
+    const fixture = await create('3d');
+    const comp = fixture.componentInstance as unknown as WorldsInternals;
+    TestBed.tick();
+    // The progress that arrives with the course is already drawn by init(): no rebuild.
+    expect(mock3d.updateSections).not.toHaveBeenCalled();
+
+    const chestId = comp.store
+      .sections()
+      .flatMap(s => s.activities)
+      .find(a => a.type === 'theory')!.id;
+    comp.store.markContentRead(chestId);
+    TestBed.tick();
+    expect(mock3d.updateSections).toHaveBeenCalledTimes(1);
+
+    // Reading the same chest again refetches the progress, but no island changes.
+    comp.store.markContentRead(chestId);
+    TestBed.tick();
+    expect(mock3d.updateSections).toHaveBeenCalledTimes(1);
   });
 });

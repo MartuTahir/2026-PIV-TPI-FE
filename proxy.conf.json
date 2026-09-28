@@ -1,15 +1,8 @@
 {
   "_README_INSTRUCCIONES": "Configuración de desarrollo para proxy inverso de Angular. Cada grupo (Tema 01 al 12) debe cambiar el puerto del 'target' por el puerto donde corre su microservicio local (ej. http://localhost:8081). Esto permite levantar el frontend y pegarle directo a su propio servicio sin necesidad de levantar el API Gateway.",
 
-  "/api/v1/auth": {
-    "_tema": "Tema 01 - Identidad y Usuarios (Auth/Registro/2FA)",
-    "target": "http://localhost:8001",
-    "secure": false,
-    "changeOrigin": true,
-    "logLevel": "debug"
-  },
-  "/api/v1/users": {
-    "_tema": "Tema 01 - Identidad y Usuarios (Perfil/Auditoría)",
+  "/api/users": {
+    "_tema": "Tema 01 - Identidad y Usuarios (Auth/Registro/2FA/Perfil/Admin) - sin versionado en la ruta, ver core/config/api.config.ts",
     "target": "http://localhost:8001",
     "secure": false,
     "changeOrigin": true,
@@ -18,14 +11,14 @@
 
   "/api/v1/courses": {
     "_tema": "Tema 02 - Cursos y Matrícula (Comisiones/Padrón/Ciclo de Vida)",
-    "target": "http://localhost:8002",
+    "target": "http://localhost:8086",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug"
   },
   "/api/course": {
-    "_tema": "Tema 02 - Integración local temporal con Course Base",
-    "target": "http://localhost:8080",
+    "_tema": "Tema 02 - Cursos y Matrícula (Course Base y Cohortes)",
+    "target": "http://localhost:8086",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug",
@@ -37,7 +30,7 @@
   },
   "/api/v1/cohorts": {
     "_tema": "Tema 02 - Cursos y Matrícula (Cohortes)",
-    "target": "http://localhost:8002",
+    "target": "http://localhost:8086",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug"
@@ -51,12 +44,29 @@
     "logLevel": "debug"
   },
 
-  "/api/v1/theory-items": {
-    "_tema": "Tema 04 - Teóricos y Encuestas (Ítems Teóricos)",
-    "target": "http://localhost:8004",
+  "/api/theoretical-challenge/attempts": {
+    "_tema": "Tema 04 - Intento del alumno. Va antes de la entrada general: en local el alumno es otra identidad fija",
+    "target": "http://localhost:8088",
     "secure": false,
     "changeOrigin": true,
-    "logLevel": "debug"
+    "logLevel": "debug",
+    "headers": {
+      "X-Principal-Type": "user",
+      "X-User-Id": "dev-student-1",
+      "X-User-Roles": "STUDENT"
+    }
+  },
+  "/api/theoretical-challenge": {
+    "_tema": "Tema 04 - Desafíos Teóricos (Banco de preguntas/Contenidos/Borradores)",
+    "target": "http://localhost:8088",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug",
+    "headers": {
+      "X-Principal-Type": "user",
+      "X-User-Id": "dev-professor-1",
+      "X-User-Roles": "PROFESSOR"
+    }
   },
   "/api/v1/surveys": {
     "_tema": "Tema 04 - Teóricos y Encuestas (Encuestas CSAT Anónimas)",
@@ -66,9 +76,9 @@
     "logLevel": "debug"
   },
 
-  "/api/v1/practical-challenges": {
+  "/api/practical-challenge": {
     "_tema": "Tema 05 - Desafíos Prácticos (Consignas de Código/Suites)",
-    "target": "http://localhost:8005",
+    "target": "http://localhost:8086",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug"

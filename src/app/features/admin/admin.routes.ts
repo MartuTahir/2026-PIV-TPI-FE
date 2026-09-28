@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { permissionGuard } from '../../core/guards/permission.guard';
 
 import type { AdminRoutePlaceholderComponent } from './slices/08-resilience-error-api/ui/admin-route-placeholder.component';
 
@@ -9,6 +10,57 @@ const loadPlaceholder = (): Promise<typeof AdminRoutePlaceholderComponent> =>
 
 // Final stub list agreed by the team: each owner only swaps the `loadComponent` of their own line.
 export const ADMIN_ROUTES: Routes = [
+  // Screens rendered outside the Backoffice shell. They are listed before it on purpose:
+  // the shell's wildcard child would otherwise capture their paths.
+  {
+    path: 'users',
+    loadComponent: () =>
+      import('./pages/users-list-page/users-list-page.component').then(
+        m => m.UsersListPageComponent,
+      ),
+  },
+  {
+    path: 'users/new',
+    canMatch: [permissionGuard('createUsers')],
+    loadComponent: () =>
+      import('./pages/user-create-page/user-create-page.component').then(
+        m => m.UserCreatePageComponent,
+      ),
+  },
+  {
+    path: 'users/:id/role',
+    loadComponent: () =>
+      import('./pages/user-role-page/user-role-page.component').then(m => m.UserRolePageComponent),
+  },
+  {
+    path: 'users/:id/delete',
+    loadComponent: () =>
+      import('./pages/user-delete-page/user-delete-page.component').then(
+        m => m.UserDeletePageComponent,
+      ),
+  },
+  {
+    path: 'whitelist',
+    loadComponent: () =>
+      import('./pages/whitelist-admin-page/whitelist-admin-page.component').then(
+        m => m.WhitelistAdminPageComponent,
+      ),
+  },
+  {
+    path: 'settings',
+    canMatch: [permissionGuard('editGlobalConfig')],
+    loadComponent: () =>
+      import('./pages/global-config-page/global-config-page.component').then(
+        m => m.GlobalConfigPageComponent,
+      ),
+  },
+  {
+    path: 'notification-triggers',
+    loadComponent: () =>
+      import('./pages/trigger-catalog-page/trigger-catalog-page.component').then(
+        m => m.TriggerCatalogPageComponent,
+      ),
+  },
   // Backoffice (Tema 12) screens share this layout, which shows the ErrorApi notifications.
   {
     path: '',
@@ -33,9 +85,10 @@ export const ADMIN_ROUTES: Routes = [
             m => m.ParameterHistoryPageComponent,
           ),
       },
-      // 01-parameters-catalog
+      // 01-parameters-catalog (editing global configuration is ADMIN-only)
       {
         path: 'parameters',
+        canMatch: [permissionGuard('editGlobalConfig')],
         loadComponent: () =>
           import('./slices/01-parameters-catalog/pages/parameter-catalog-page/parameter-catalog-page.component').then(
             m => m.ParameterCatalogPageComponent,
@@ -51,9 +104,10 @@ export const ADMIN_ROUTES: Routes = [
             m => m.AdminAuditPageComponent,
           ),
       },
-      // 09-llm-providers
+      // 09-llm-providers (editing global configuration is ADMIN-only)
       {
         path: 'llm/providers',
+        canMatch: [permissionGuard('editGlobalConfig')],
         loadComponent: () =>
           import('./slices/09-llm-providers/pages/llm-providers-page/llm-providers-page.component').then(
             m => m.LlmProvidersPageComponent,

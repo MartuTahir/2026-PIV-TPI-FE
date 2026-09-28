@@ -1,4 +1,4 @@
-import { firstValueFrom, Subject } from 'rxjs';
+import { firstValueFrom, of, Subject } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoadmapStore } from './roadmap.store';
@@ -160,5 +160,27 @@ describe('RoadmapStore', () => {
     expect(onOk).not.toHaveBeenCalled();
     expect(onError).toHaveBeenCalledWith(expect.objectContaining({ status: 409 }));
     expect(store.roadmap()).toEqual(before);
+  });
+
+  it('completedNodeIds() keeps only the nodes the backend reports as completed', () => {
+    vi.spyOn(port, 'getProgress').mockReturnValue(
+      of({
+        studentId: 'stu-demo',
+        courseCohortId: OTHER_COURSE,
+        xpTotal: 120,
+        currentLives: 3,
+        nodes: [
+          { nodeId: 'read-content', status: 'completed' },
+          { nodeId: 'approved-challenge', status: 'completed' },
+          { nodeId: 'next-challenge', status: 'enabled' },
+          { nodeId: 'far-challenge', status: 'locked' },
+        ],
+      }),
+    );
+
+    store.open(OTHER_COURSE);
+    TestBed.tick();
+
+    expect([...store.completedNodeIds()]).toEqual(['read-content', 'approved-challenge']);
   });
 });
