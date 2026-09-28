@@ -63,7 +63,8 @@ export function marketProblemOf(error: unknown): MarketProblem | undefined {
 /**
  * Message to show for a tpi-market error: its `detail` when there is one;
  * otherwise the HTTP status, or a connection message for status 0 (no
- * response); otherwise the error's own message or `defaultMessage`.
+ * response); otherwise `defaultMessage`. A non-HTTP error's own `message` is
+ * never shown: it is technical and in English, and the screens are in Spanish.
  */
 export function marketErrorMessage(error: unknown, defaultMessage: string): string {
   const problem = marketProblemOf(error);
@@ -76,5 +77,5 @@ export function marketErrorMessage(error: unknown, defaultMessage: string): stri
   if (problem?.status !== undefined) {
     return `La solicitud falló (estado ${problem.status}).`;
   }
-  return error instanceof Error && error.message ? error.message : defaultMessage;
+  return defaultMessage;
 }

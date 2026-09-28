@@ -90,8 +90,10 @@ describe('marketErrorMessage', () => {
     );
   });
 
-  it('falls back to the error message, then to the default message', () => {
-    expect(marketErrorMessage(new Error('boom'), 'fallback')).toBe('boom');
-    expect(marketErrorMessage(undefined, 'fallback')).toBe('fallback');
+  it('shows the Spanish default message instead of a technical English one', () => {
+    expect(
+      marketErrorMessage(new Error('SSE connection closed for order 1'), 'No pudimos cargar.'),
+    ).toBe('No pudimos cargar.');
+    expect(marketErrorMessage(undefined, 'No pudimos cargar.')).toBe('No pudimos cargar.');
   });
 });
