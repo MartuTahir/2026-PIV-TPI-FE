@@ -7,10 +7,8 @@ export type CohortModality = 'PRESENTIAL' | 'VIRTUAL' | 'HYBRID';
 
 /**
  * Roles a professor can hold within a course cohort.
- *
- * This type mirrors the wire contract exactly, so its literals must not be
- * renamed. Reference the roles through the `CohortRole` constants instead of
- * writing the literals by hand.
+ * Aligned with tpi-course backend enum ('GESTOR', 'PROFESSOR', 'PROFESSOR_READ_ONLY').
+ * Reference the roles through the `CohortRole` constants instead of writing the literals by hand.
  */
 export type CohortProfessorRole = 'GESTOR' | 'PROFESSOR' | 'PROFESSOR_READ_ONLY';
 
@@ -45,6 +43,7 @@ export interface CourseCohortItem {
   endDate: string;
   professorRole: CohortProfessorRole;
   invitationCode?: string;
+  settings?: Record<string, unknown>;
 }
 
 /**

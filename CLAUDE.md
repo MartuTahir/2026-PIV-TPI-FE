@@ -8,7 +8,7 @@
 - Angular 22+ standalone application for the UTN TUP Gamified Learning Platform.
 - Zoneless change detection (`provideZonelessChangeDetection()`). TypeScript strict mode. Vitest for testing.
 - Consumes `@2026-p4-fe/ui` from GitHub Packages for institutional shared UI components.
-- Communicates with backend via `/api/v1/*` routed through `proxy.conf.json` in local dev or API Gateway in production (no BFF).
+- Communicates with backend via `/api/*` (see `core/config/api.config.ts` for the real endpoint map; unfinished feature scaffolds use a placeholder `/v1/<feature>` path until their real contract is defined) routed through `proxy.conf.json` in local dev or API Gateway in production (no BFF).
 - In local dev, each team can edit `proxy.conf.json` to point directly to their microservice port without the gateway.
 
 ## Essential Setup
@@ -51,16 +51,24 @@ _Note for Claude/Agents_: Always use skills from `skillhub` for cátedra-specifi
 
 ## Shared UI Library (`@2026-p4-fe/ui`)
 
-Do NOT create custom duplicate buttons, spinners, badges, or modals. Always import from `@2026-p4-fe/ui` secondary entry points:
+Do NOT create custom duplicate buttons, spinners, badges, cards, or modals. The package ships from a **single entry point** — there are no secondary/subpath imports. Import the `Generic*` classes directly:
 
-- `@2026-p4-fe/ui/button` (`TpiButtonComponent`)
-- `@2026-p4-fe/ui/badge` (`TpiBadgeComponent`)
-- `@2026-p4-fe/ui/spinner` (`TpiSpinnerComponent`)
-- `@2026-p4-fe/ui/confirmation` (`TpiConfirmationModalComponent`)
-- `@2026-p4-fe/ui/empty-state` (`TpiEmptyStateComponent`)
-- `@2026-p4-fe/ui/error-state` (`TpiErrorStateComponent`)
-- `@2026-p4-fe/ui/pipes` (`TpiTruncatePipe`)
-- `@2026-p4-fe/ui/theme` (Tokens & design system CSS)
+```ts
+import {
+  GenericButton,
+  GenericBadge,
+  GenericSpinner,
+  GenericModal,
+  GenericCard,
+  GenericEmptyState,
+} from '@2026-p4-fe/ui';
+```
+
+- Full component list (50+): see `node_modules/@2026-p4-fe/ui/types/2026-p4-fe-ui.d.ts`. Includes `GenericTable`, `GenericTabs`, `GenericDrawer`, `GenericNavbar`, `GenericInput`, `GenericSelect`, `GenericCheckbox`, `GenericTextarea`, and the gamification widgets (`GenericXpBar`, `GenericStreakFlame`, ...).
+- `GenericButton` variants: `'cyan' | 'magenta' | 'gold' | 'green' | 'ghost'` (not `primary`/`secondary`/`danger`). Sizes: `'sm' | 'md' | 'lg'`. No `loading` input — disable it and swap the label text instead (`[disabled]="loading()"`).
+- No dedicated confirmation-modal or error-state component exists. Build a confirmation step with `GenericModal`/inline markup plus two `GenericButton`s, and reuse `GenericEmptyState` for error placeholders too (see `user-delete-page`/`users-list-page`).
+- Theme CSS: `@import '@2026-p4-fe/ui/theme.css';` and `@import '@2026-p4-fe/ui/theme/tokens.css';` in `src/styles.css`. Prefer the `--tpi-*` aliases (`--tpi-bg`, `--tpi-surface`, `--tpi-text`, `--tpi-text-secondary`, `--tpi-primary`, `--tpi-danger`, `--tpi-success`, `--tpi-warning`, `--tpi-border`) in component CSS.
+- **No Tailwind and no global utility classes exist in this project.** Component layout (flex/grid/spacing) is plain CSS in each component's own `.css` file — never inline Tailwind-style class names (`flex`, `gap-4`, `grid-cols-2`, ...).
 
 ## Architecture
 
