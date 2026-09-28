@@ -1,7 +1,7 @@
-import { PLATFORM_ID } from '@angular/core';
+﻿import { PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
 
 import { ExportService } from './export.service';
 
@@ -12,12 +12,23 @@ describe('ExportService', () => {
     service = TestBed.inject(ExportService);
   });
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
   it('should not touch the DOM outside the browser', () => {
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [{ provide: PLATFORM_ID, useValue: 'server' }] });
+    TestBed.configureTestingModule({
+      // Provided in the module (not via providedIn: 'root') so the PLATFORM_ID
+      // override reaches inject(PLATFORM_ID): a root singleton always resolves
+      // it from the environment injector, where it stays 'browser'.
+      providers: [{ provide: PLATFORM_ID, useValue: 'server' }, ExportService],
+    });
     const serverService = TestBed.inject(ExportService);
     const createObjectURLMock = vi.fn();
-    globalThis.URL.createObjectURL = createObjectURLMock;
+    vi.stubGlobal('URL', { createObjectURL: createObjectURLMock });
 
     serverService.exportToJson({ test: 123 }, 'parametros-catalogo');
 
@@ -72,34 +83,45 @@ describe('ExportService', () => {
   });
 
   describe('exportToJson & exportToCsv download triggers', () => {
-    it('should trigger download when exporting JSON', () => {
+    it('should trigger download when exporting JSON', async () => {
+      vi.useFakeTimers();
       const createObjectURLMock = vi.fn().mockReturnValue('blob:http://localhost/mock-uuid');
       const revokeObjectURLMock = vi.fn();
-      globalThis.URL.createObjectURL = createObjectURLMock;
-      globalThis.URL.revokeObjectURL = revokeObjectURLMock;
+      vi.stubGlobal('URL', {
+        createObjectURL: createObjectURLMock,
+        revokeObjectURL: revokeObjectURLMock,
+      });
 
       const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue(undefined);
 
       service.exportToJson({ test: 123 }, 'parametros-catalogo');
+      // Flush the deferred cleanup inside the test, while URL is still stubbed:
+      // jsdom has no revokeObjectURL, so running it after the test would raise
+      // an unhandled error and fail the next specs.
+      await vi.runAllTimersAsync();
 
       expect(createObjectURLMock).toHaveBeenCalled();
+      expect(revokeObjectURLMock).toHaveBeenCalled();
       expect(clickSpy).toHaveBeenCalled();
-      clickSpy.mockRestore();
     });
 
-    it('should trigger download when exporting CSV', () => {
+    it('should trigger download when exporting CSV', async () => {
+      vi.useFakeTimers();
       const createObjectURLMock = vi.fn().mockReturnValue('blob:http://localhost/mock-uuid');
       const revokeObjectURLMock = vi.fn();
-      globalThis.URL.createObjectURL = createObjectURLMock;
-      globalThis.URL.revokeObjectURL = revokeObjectURLMock;
+      vi.stubGlobal('URL', {
+        createObjectURL: createObjectURLMock,
+        revokeObjectURL: revokeObjectURLMock,
+      });
 
       const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue(undefined);
 
       service.exportToCsv([{ key: 'PAR-01', val: 100 }], 'parametros-catalogo');
+      await vi.runAllTimersAsync();
 
       expect(createObjectURLMock).toHaveBeenCalled();
+      expect(revokeObjectURLMock).toHaveBeenCalled();
       expect(clickSpy).toHaveBeenCalled();
-      clickSpy.mockRestore();
     });
   });
 });
