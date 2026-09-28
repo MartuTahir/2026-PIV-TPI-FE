@@ -1,0 +1,163 @@
+<div class="page">
+  <generic-title [level]="1">Whitelist</generic-title>
+  <p class="lead">Gestioná los emails habilitados y resolvé los pedidos de habilitación.</p>
+
+  <generic-card tone="cyan" padding="sm" class="direct-card">
+    <generic-title [level]="2">Habilitar email directo</generic-title>
+    <p class="lead">Agregá un email docente a la whitelist sin esperar su solicitud.</p>
+    <div class="direct-form">
+      <generic-input
+        label="Email a habilitar"
+        type="email"
+        placeholder="email@frc.utn.edu.ar"
+        class="direct-email"
+        [value]="directEmail()"
+        (valueChange)="directEmail.set($event)"
+      />
+      <generic-select
+        label="Rol"
+        [options]="roleOptions"
+        class="direct-role"
+        [value]="directRole()"
+        (valueChange)="directRole.set($any($event))"
+      />
+      <generic-button
+        variant="cyan"
+        size="sm"
+        [disabled]="adding()"
+        (click)="addDirect(directEmail())"
+      >
+        {{ adding() ? 'Agregando…' : 'Habilitar' }}
+      </generic-button>
+    </div>
+  </generic-card>
+
+  <generic-title [level]="2">Emails habilitados</generic-title>
+
+  @if (entries() === undefined) {
+    <div class="loading"><generic-spinner size="sm" /></div>
+  } @else if (entries() === null) {
+    <generic-card tone="red" padding="sm" class="empty-card">
+      No pudimos cargar la whitelist.
+    </generic-card>
+  } @else {
+    @if (entries()!.length === 0) {
+      <generic-card tone="default" padding="sm" class="empty-card">
+        Todavía no hay emails habilitados.
+      </generic-card>
+    } @else {
+      <generic-card tone="default" padding="none" class="table-card">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Email</th>
+                <th>Rol</th>
+                <th>Agregado</th>
+                <th class="actions-col">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (entry of entries()!; track entry.id) {
+                <tr>
+                  <td class="primary break">{{ entry.email }}</td>
+                  <td>
+                    <generic-badge tone="cyan">{{ entry.role }}</generic-badge>
+                  </td>
+                  <td class="muted">
+                    @if (entry.createdAt) {
+                      {{ entry.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+                    }
+                  </td>
+                  <td class="actions">
+                    @if (removingId() === entry.id) {
+                      <generic-spinner size="sm" />
+                    } @else {
+                      <button class="action-link action-link-danger" (click)="removeEntry(entry)">
+                        Quitar
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </generic-card>
+    }
+  }
+
+  @if (requests() === undefined) {
+    <div class="loading loading-lg"><generic-spinner size="md" /></div>
+  } @else if (requests() === null) {
+    <generic-card tone="red" padding="md" class="empty-card">
+      No pudimos cargar las solicitudes de whitelist. Revisá que el servicio esté activo.
+    </generic-card>
+  } @else {
+    <generic-title [level]="2">Pendientes</generic-title>
+    <div class="request-list">
+      @for (request of pending(); track request.id) {
+        <generic-card tone="gold" padding="sm">
+          <div class="request-header">
+            <div class="request-info">
+              <p class="request-email break">{{ request.email }}</p>
+              @if (request.createdAt) {
+                <p class="request-date">{{ request.createdAt | date: 'dd/MM/yyyy HH:mm' }}</p>
+              }
+              @if (request.reason) {
+                <p class="request-reason">{{ request.reason }}</p>
+              }
+            </div>
+            <generic-badge tone="gold">Pendiente</generic-badge>
+          </div>
+
+          <generic-textarea
+            label="Motivo del rechazo (obligatorio al rechazar)"
+            [rows]="2"
+            [value]="rejectionReasons()[request.id] ?? ''"
+            (valueChange)="setRejectionReason(request.id, $event)"
+            placeholder="ej. el email no corresponde a la cátedra"
+          />
+
+          @if (processingId() === request.id) {
+            <div class="request-actions"><generic-spinner size="sm" /></div>
+          } @else {
+            <div class="request-actions">
+              <generic-button variant="ghost" size="sm" (click)="reject(request)">
+                Rechazar
+              </generic-button>
+              <generic-button variant="green" size="sm" (click)="approve(request)">
+                Aprobar
+              </generic-button>
+            </div>
+          }
+        </generic-card>
+      } @empty {
+        <generic-card tone="default" padding="md" class="empty-card">
+          No hay solicitudes pendientes.
+        </generic-card>
+      }
+    </div>
+
+    @if (resolved().length) {
+      <generic-title [level]="2" class="resolved-title">Resueltas</generic-title>
+      <div class="request-list request-list-tight">
+        @for (request of resolved(); track request.id) {
+          <generic-card [tone]="request.status === 'APPROVED' ? 'green' : 'red'" padding="sm">
+            <div class="request-header">
+              <div class="request-info">
+                <p class="request-email break">{{ request.email }}</p>
+                @if (request.rejectionReason) {
+                  <p class="request-reason">Motivo: {{ request.rejectionReason }}</p>
+                }
+              </div>
+              <generic-badge [tone]="request.status === 'APPROVED' ? 'green' : 'red'">
+                {{ statusLabel(request.status) }}
+              </generic-badge>
+            </div>
+          </generic-card>
+        }
+      </div>
+    }
+  }
+</div>

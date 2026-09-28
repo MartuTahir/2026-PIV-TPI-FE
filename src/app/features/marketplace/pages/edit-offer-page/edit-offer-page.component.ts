@@ -32,45 +32,48 @@ import {
     <section class="edit-offer-page">
       <header class="page-header">
         <div>
-          <h2>Edit offer</h2>
+          <h2>Editar oferta</h2>
           <p>
-            Changes are saved to the backend. Template, item type, and configuration are locked.
+            La plantilla, el tipo de ítem y la mecánica no se pueden cambiar después de publicar.
           </p>
         </div>
         <generic-button variant="ghost" size="sm" (click)="goBack()">
-          ← Back to Catalog
+          ← Volver al catálogo
         </generic-button>
       </header>
 
       @if (catalog.isLoading()) {
-        <generic-spinner label="Loading offer..." />
+        <generic-spinner label="Cargando oferta..." />
       } @else if (loadError(); as message) {
-        <generic-callout tone="red" title="Could not load the offer">
+        <generic-callout tone="red" title="No pudimos cargar la oferta">
           <p>{{ message }}</p>
           <generic-button variant="ghost" size="sm" (click)="catalog.reload()">
-            Retry
+            Reintentar
           </generic-button>
         </generic-callout>
       } @else if (!offer()) {
         <generic-empty-state
-          title="Offer not found"
-          description="No offer with id {{ offerId() }} exists in the course catalog."
+          title="No encontramos la oferta"
+          description="No hay ninguna oferta con id {{ offerId() }} en el catálogo del curso."
         />
       } @else {
         @if (isSubmitting()) {
-          <generic-spinner label="Saving changes..." />
+          <generic-spinner label="Guardando cambios..." />
         }
 
         @if (updatedOffer(); as updated) {
-          <generic-callout tone="green" title="Offer updated on the backend">
-            <p>Offer "{{ updated.customName }}" (#{{ updated.id }}) was saved successfully.</p>
+          <generic-callout tone="green" title="Oferta actualizada">
+            <p>
+              Los cambios de "{{ updated.customName }}" (#{{ updated.id }}) se guardaron
+              correctamente.
+            </p>
           </generic-callout>
         }
 
         @if (errorDetail(); as message) {
-          <generic-callout tone="red" title="Update failed">
+          <generic-callout tone="red" title="No pudimos guardar los cambios">
             <p>{{ message }}</p>
-            <generic-button variant="ghost" size="sm" (click)="retry()">Retry</generic-button>
+            <generic-button variant="ghost" size="sm" (click)="retry()">Reintentar</generic-button>
           </generic-callout>
         }
 
@@ -128,7 +131,7 @@ export class EditOfferPageComponent {
     if (error instanceof HttpErrorResponse) {
       return mapApiError(error).detail ?? this.toFallbackMessage(error);
     }
-    return error instanceof Error ? error.message : 'Failed to load the course catalog.';
+    return error instanceof Error ? error.message : 'No pudimos cargar el catálogo del curso.';
   });
 
   goBack(): void {
@@ -179,6 +182,6 @@ export class EditOfferPageComponent {
   }
 
   private toFallbackMessage(error: HttpErrorResponse): string {
-    return `Request failed with status ${error.status}. ${error.statusText}`.trim();
+    return `La solicitud falló (estado ${error.status}). ${error.statusText}`.trim();
   }
 }

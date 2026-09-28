@@ -6,6 +6,11 @@ import { LoggerService } from '../../../core/logger/logger.service';
 import type { Biome } from '../domain/world-gen/world-gen';
 import { TabletopBuilder } from './tabletop-props';
 
+/** Seconds without getting closer to the pier before the autopilot skips a waypoint. */
+const AUTOPILOT_STALL_SECONDS = 1.2;
+/** Longest trip to an island: past it the boat docks right away so the island always opens. */
+const AUTOPILOT_MAX_SECONDS = 12;
+
 export interface ArchipelagoSection {
   id: string;
   title: string;
@@ -194,6 +199,12 @@ export class Archipelago3dService {
   private currentDockedId: string | null = null;
   private onDockCallback: (() => void) | null = null;
   private isSailing = false;
+  // Autopilot watchdog (see updateBoatNavigation): seconds sailing, closest the boat got to the
+  // pier, and seconds without getting closer.
+  private autoPilotElapsed = 0;
+  private autoPilotBestDist = Infinity;
+  private autoPilotStall = 0;
+  private lastFrameTime: number | null = null;
 
   // Nautical destination marker (golden beacon pin with crystal, no circles)
   private mouseTarget: THREE.Vector3 | null = null;
@@ -247,6 +258,7 @@ export class Archipelago3dService {
     this.boatSpeed = 0;
     this.isSailing = false;
     this.onDockCallback = null;
+    this.lastFrameTime = null;
 
     // Scene with a warm tavern tone
     this.scene = new THREE.Scene();
@@ -2037,8 +2049,13 @@ export class Archipelago3dService {
         0.35 + this.getWaveHeight(this.targetMarker.position.x, this.targetMarker.position.z, t);
     }
 
-    // 8. Physical navigation of the little boat over the swell
-    this.updateBoatNavigation(t);
+    // 8. Physical navigation of the little boat over the swell. It moves by the real time since
+    // the last frame (capped, so a background tab does not teleport it): on a slow machine the
+    // trip to an island takes the same seconds instead of stretching with the frame rate.
+    const boatDt =
+      this.lastFrameTime === null ? 0.016 : Math.min(0.05, (time - this.lastFrameTime) / 1000);
+    this.lastFrameTime = time;
+    this.updateBoatNavigation(t, Math.max(0, boatDt));
 
     // 9. V-shaped water wake
     this.updateWake(t);
@@ -2050,9 +2067,7 @@ export class Archipelago3dService {
   // -------------------------------------------------------------
   // Little Boat Movement with Physical Tilt from Waves
   // -------------------------------------------------------------
-  private updateBoatNavigation(t: number): void {
-    const dt = 0.016;
-
+  private updateBoatNavigation(t: number, dt: number): void {
     if (this.mouseTarget) {
       this.isSailing = true;
       const dx = this.mouseTarget.x - this.boatPos.x;
@@ -2064,10 +2079,10 @@ export class Archipelago3dService {
         let diff = targetHeading - this.boatHeading;
         while (diff < -Math.PI) diff += Math.PI * 2;
         while (diff > Math.PI) diff -= Math.PI * 2;
-        this.boatHeading += diff * 0.12;
+        this.boatHeading += diff * this.frameEase(0.12, dt);
 
         const targetSpeed = Math.min(10.5, Math.max(2.0, dist * 0.85));
-        this.boatSpeed += (targetSpeed - this.boatSpeed) * 0.08;
+        this.boatSpeed += (targetSpeed - this.boatSpeed) * this.frameEase(0.08, dt);
 
         this.boatPos.x += Math.sin(this.boatHeading) * this.boatSpeed * dt;
         this.boatPos.z += Math.cos(this.boatHeading) * this.boatSpeed * dt;
@@ -2080,7 +2095,7 @@ export class Archipelago3dService {
           }
         }
       } else {
-        this.boatSpeed *= 0.85;
+        this.boatSpeed *= 1 - this.frameEase(0.15, dt);
         if (this.boatSpeed < 0.1) {
           this.boatSpeed = 0;
           this.mouseTarget = null;
@@ -2101,38 +2116,38 @@ export class Archipelago3dService {
         let diff = targetHeading - this.boatHeading;
         while (diff < -Math.PI) diff += Math.PI * 2;
         while (diff > Math.PI) diff -= Math.PI * 2;
-        this.boatHeading += diff * 0.12;
+        this.boatHeading += diff * this.frameEase(0.12, dt);
 
         const remainingToFinal = Math.hypot(
           this.autoPilotTarget.dockX - this.boatPos.x,
           this.autoPilotTarget.dockZ - this.boatPos.z,
         );
         const desiredSpeed = Math.min(10.0, Math.max(2.0, remainingToFinal * 0.85));
-        this.boatSpeed += (desiredSpeed - this.boatSpeed) * 0.08;
+        this.boatSpeed += (desiredSpeed - this.boatSpeed) * this.frameEase(0.08, dt);
 
         this.boatPos.x += Math.sin(this.boatHeading) * this.boatSpeed * dt;
         this.boatPos.z += Math.cos(this.boatHeading) * this.boatSpeed * dt;
 
-        if (distReal < 2.5) {
-          this.autoPilotIndex++;
-          if (this.autoPilotIndex >= this.autoPilotPath.length) {
-            this.currentDockedId = this.autoPilotTarget.id;
-            this.boatPos.set(this.autoPilotTarget.dockX, 0.44, this.autoPilotTarget.dockZ);
-            this.boatHeading = this.autoPilotTarget.dockHeading;
-            this.boatSpeed = 0;
-            this.isSailing = false;
-            const dockedIslandId = this.autoPilotTarget.id;
-            this.autoPilotTarget = null;
-            this.autoPilotPath = [];
-
-            this.callbacks?.onDock(dockedIslandId);
-            if (this.onDockCallback) {
-              const cb = this.onDockCallback;
-              this.onDockCallback = null;
-              this.ngZone.run(() => cb());
-            }
-          }
+        // The curve is not collision-aware: an island on the way (or the map edge) can hold the
+        // boat away from a waypoint forever, leaving "Atracando en el puerto..." stuck. When the
+        // boat stops getting closer to the pier, skip the waypoint; past a time limit, just dock.
+        this.autoPilotElapsed += dt;
+        if (remainingToFinal < this.autoPilotBestDist - 0.5) {
+          this.autoPilotBestDist = remainingToFinal;
+          this.autoPilotStall = 0;
+        } else {
+          this.autoPilotStall += dt;
         }
+
+        if (remainingToFinal < 2.5 || this.autoPilotElapsed > AUTOPILOT_MAX_SECONDS) {
+          this.finishAutoPilot();
+        } else if (distReal < 2.5 || this.autoPilotStall > AUTOPILOT_STALL_SECONDS) {
+          this.autoPilotStall = 0;
+          this.autoPilotIndex++;
+          if (this.autoPilotIndex >= this.autoPilotPath.length) this.finishAutoPilot();
+        }
+      } else {
+        this.finishAutoPilot();
       }
     } else if (this.keys.forward || this.keys.backward || this.keys.left || this.keys.right) {
       this.isSailing = true;
@@ -2144,7 +2159,7 @@ export class Archipelago3dService {
       } else if (this.keys.backward) {
         this.boatSpeed = Math.max(-4, this.boatSpeed - 10 * dt);
       } else {
-        this.boatSpeed *= 0.94;
+        this.boatSpeed *= 1 - this.frameEase(0.06, dt);
       }
 
       this.boatPos.x += Math.sin(this.boatHeading) * this.boatSpeed * dt;
@@ -2768,6 +2783,10 @@ export class Archipelago3dService {
       return;
     }
 
+    // A trip that opens an island when it docks is already under way: a plain "sail toward" (a
+    // click on another island) would drop its callback and leave the UI docking forever.
+    if (this.onDockCallback && !onDock) return;
+
     if (this.currentDockedId === sectionId && !this.isSailing) {
       onDock?.();
       return;
@@ -2778,6 +2797,9 @@ export class Archipelago3dService {
     this.autoPilotTarget = target;
     this.onDockCallback = onDock ?? null;
     this.isSailing = true;
+    this.autoPilotElapsed = 0;
+    this.autoPilotBestDist = Infinity;
+    this.autoPilotStall = 0;
 
     const start = new THREE.Vector3(this.boatPos.x, 0.44, this.boatPos.z);
     const end = new THREE.Vector3(target.dockX, 0.44, target.dockZ);
@@ -2802,8 +2824,40 @@ export class Archipelago3dService {
 
     const waypoints = [start, startExit, canalWaypoint, endApproach, end];
     const curve = new THREE.CatmullRomCurve3(waypoints, false, 'catmullrom', 0.25);
-    this.autoPilotPath = curve.getPoints(32);
+    // Keep every point inside the sea the boat can reach (updateBoatNavigation clamps it there):
+    // a pier near the edge used to put the exit point out of reach.
+    this.autoPilotPath = curve
+      .getPoints(32)
+      .map(p => p.set(Math.max(-47, Math.min(47, p.x)), p.y, Math.max(-32, Math.min(32, p.z))));
     this.autoPilotIndex = 1;
+  }
+
+  /** Ends the autopilot at the target pier and runs the pending "open the island" callback. */
+  private finishAutoPilot(): void {
+    const target = this.autoPilotTarget;
+    this.autoPilotTarget = null;
+    this.autoPilotPath = [];
+    this.boatSpeed = 0;
+    this.isSailing = false;
+    if (target) {
+      this.currentDockedId = target.id;
+      this.boatPos.set(target.dockX, 0.44, target.dockZ);
+      this.boatHeading = target.dockHeading;
+      this.callbacks?.onDock(target.id);
+    }
+    if (this.onDockCallback) {
+      const cb = this.onDockCallback;
+      this.onDockCallback = null;
+      this.ngZone.run(() => cb());
+    }
+  }
+
+  /**
+   * Per-frame smoothing factor `perFrame` (tuned at 60 fps) scaled to a frame of `dt` seconds,
+   * so turning and speeding up feel the same at any frame rate.
+   */
+  private frameEase(perFrame: number, dt: number): number {
+    return 1 - Math.pow(1 - perFrame, dt / 0.016);
   }
 
   // -------------------------------------------------------------
@@ -2846,6 +2900,9 @@ export class Archipelago3dService {
   private onPointerDown = (e: PointerEvent): void => {
     this.isPointerDown = true;
     this.updateMouseCoords(e);
+    // Docking to open an island: a click on the sea or on another island would cancel the trip
+    // or drop its callback, and the island would never open.
+    if (this.onDockCallback) return;
 
     const islandHits = this.raycaster.intersectObjects(this.islandGroups, true);
     if (islandHits.length > 0) {

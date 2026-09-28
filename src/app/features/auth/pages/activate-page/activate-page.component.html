@@ -1,0 +1,40 @@
+<app-auth-shell title="Activar cuenta">
+  @switch (status()) {
+    @case ('success') {
+      <div class="notice">
+        <div class="notice-icon">🎉</div>
+        <p>Tu cuenta fue activada. Ya podés iniciar sesión.</p>
+      </div>
+      <generic-button variant="cyan" size="lg" class="submit" (click)="goLogin()">
+        Iniciar sesión
+      </generic-button>
+    }
+    @case ('error') {
+      <div class="notice">
+        <div class="notice-icon">⚠️</div>
+        <p class="notice-error">{{ errorMessage() }}</p>
+      </div>
+      <generic-button variant="ghost" size="lg" class="submit" routerLink="/resend-activation">
+        Pedir un nuevo enlace
+      </generic-button>
+    }
+    @default {
+      <div class="notice">
+        <div class="notice-icon">📧</div>
+        <p>
+          Presioná el botón para activar tu cuenta. Por seguridad, no la activamos automáticamente
+          al abrir el enlace.
+        </p>
+      </div>
+      <generic-button
+        variant="cyan"
+        size="lg"
+        class="submit"
+        [disabled]="status() === 'loading'"
+        (click)="activate()"
+      >
+        {{ status() === 'loading' ? 'Activando...' : 'Activar mi cuenta' }}
+      </generic-button>
+    }
+  }
+</app-auth-shell>

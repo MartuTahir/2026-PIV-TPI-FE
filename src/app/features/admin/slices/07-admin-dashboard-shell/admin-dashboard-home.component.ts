@@ -148,7 +148,7 @@ export class AdminDashboardHomeComponent {
     {
       title: 'Gestión de Administradores',
       description: 'Asignación de roles y salvaguardas de cuentas administrativas vía Tema 01.',
-      route: '/admin/users',
+      route: '/admin/admins',
       icon: 'chat',
       tone: 'magenta',
       badgeText: 'HU03',

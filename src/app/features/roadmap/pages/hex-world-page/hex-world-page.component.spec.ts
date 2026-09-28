@@ -24,6 +24,7 @@ describe('PlayComponent', () => {
       init: vi.fn().mockResolvedValue(undefined),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
     };
@@ -68,6 +69,7 @@ describe('PlayComponent', () => {
       init: vi.fn().mockResolvedValue(undefined),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
     };
@@ -112,6 +114,7 @@ describe('PlayComponent', () => {
       init: vi.fn().mockResolvedValue(undefined),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
     };
@@ -164,6 +167,7 @@ describe('PlayComponent', () => {
       init: vi.fn().mockResolvedValue(undefined),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
     };
@@ -208,6 +212,7 @@ describe('PlayComponent', () => {
       init: vi.fn().mockResolvedValue(undefined),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
       toggleView: vi.fn().mockReturnValue('first'),
@@ -296,6 +301,9 @@ describe('PlayComponent', () => {
                   init: vi.fn().mockResolvedValue(undefined),
                   applyTheme: vi.fn(),
                   setEffectsEnabled: vi.fn(),
+                  refreshVisibility: vi.fn(),
+                  startReading: vi.fn(),
+                  finishReading: vi.fn(),
                   destroy: vi.fn(),
                   dispose: vi.fn(),
                 },
@@ -358,6 +366,126 @@ describe('PlayComponent', () => {
       expect(html.textContent).toContain('Este contenido existe, pero está bloqueado.');
       expect(html.textContent).not.toContain('Introducción de la unidad');
       expect(html.textContent).not.toContain('Leer');
+    });
+
+    it('the chest counter shows the chests read on this island over its total', async () => {
+      // A chest read on another island of the same course must not count here.
+      localStorage.setItem(
+        `educa.visited.${COURSE_SEED_ID}`,
+        JSON.stringify({ v: ['u2-a1'], p: [] }),
+      );
+      const fixture = await openSection('u1');
+      const page = fixture.componentInstance;
+
+      page.startReading(chestOf('u1-a1', 'u1'));
+      page.finishReading();
+      fixture.detectChanges();
+
+      const pill = (fixture.nativeElement as HTMLElement).querySelector('.hex-pill-green');
+      expect(pill?.textContent?.trim()).toBe('⭐ 1/1');
+    });
+  });
+
+  describe('unit content list panel (HU-05, T-05.4)', () => {
+    const goToAttachment = vi.fn().mockReturnValue(true);
+
+    async function openSection(
+      sectionId: string,
+    ): Promise<ComponentFixture<HexWorldPageComponent>> {
+      goToAttachment.mockClear();
+      await TestBed.configureTestingModule({
+        imports: [HexWorldPageComponent],
+        providers: [
+          provideRouter([]),
+          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                paramMap: {
+                  get: (key: string): string | null =>
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? sectionId : null,
+                },
+              },
+            },
+          },
+        ],
+      })
+        .overrideComponent(HexWorldPageComponent, {
+          set: {
+            providers: [
+              {
+                provide: World3dService,
+                useValue: {
+                  init: vi.fn().mockResolvedValue(undefined),
+                  applyTheme: vi.fn(),
+                  setEffectsEnabled: vi.fn(),
+                  refreshVisibility: vi.fn(),
+                  goToAttachment,
+                  destroy: vi.fn(),
+                  dispose: vi.fn(),
+                },
+              },
+            ],
+          },
+        })
+        .compileComponents();
+      const fixture = TestBed.createComponent(HexWorldPageComponent);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    function panelOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector(
+        'aside[aria-label="Contenidos de la unidad"]',
+      );
+    }
+
+    it('lists the unit content with its status and a link to each chest (CA1, CA3)', async () => {
+      const fixture = await openSection('u1');
+
+      const panel = panelOf(fixture);
+
+      expect(panel?.textContent).toContain('Introducción de la unidad');
+      expect(panel?.textContent).toContain('Pendiente');
+      expect(panel?.textContent).toContain('Leíste 0 de 1');
+      expect(panel?.querySelector('a')?.getAttribute('href')).toBe(
+        `/roadmap/play/${COURSE_SEED_ID}/u1?node=u1-a1`,
+      );
+    });
+
+    it('warns that a locked unit is locked and never lists the titles (CA2)', async () => {
+      const fixture = await openSection('u2');
+
+      const panel = panelOf(fixture);
+
+      expect(panel?.textContent).toContain('Esta unidad está bloqueada');
+      expect(panel?.textContent).toContain('Contenido 1 · bloqueado');
+      expect(panel?.textContent).not.toContain('Introducción de la unidad');
+      expect(panel?.querySelector('a')).toBeNull();
+    });
+
+    it('takes the character to the chest of the node in the link', async () => {
+      const fixture = await openSection('u1');
+
+      fixture.componentRef.setInput('node', 'u1-a1');
+      fixture.detectChanges();
+      await settle();
+
+      expect(goToAttachment).toHaveBeenCalledWith('u1-a1');
+    });
+
+    it('hides and shows the panel from the HUD button', async () => {
+      const fixture = await openSection('u1');
+
+      fixture.componentInstance.contentsOpen.set(false);
+      fixture.detectChanges();
+
+      expect(panelOf(fixture)).toBeNull();
     });
   });
 });

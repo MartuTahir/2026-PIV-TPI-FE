@@ -1,0 +1,190 @@
+<div class="profile-container">
+  @if (me() === undefined) {
+    <div class="loading">
+      <generic-spinner size="md" />
+    </div>
+  } @else if (me(); as me) {
+    <!-- Hero / Header Card -->
+    <generic-card tone="cyan" padding="md" class="profile-hero-card">
+      <div class="hero-content">
+        <generic-avatar [name]="me.firstNames + ' ' + me.lastNames" size="xl" ring="cyan" />
+        <div class="hero-identity">
+          <generic-title [level]="1">{{ me.firstNames }} {{ me.lastNames }}</generic-title>
+          <p class="hero-email">{{ me.email }}</p>
+          <div class="hero-badges">
+            <generic-badge tone="cyan">{{ roleLabel(me.role) }}</generic-badge>
+            <generic-badge [tone]="statusIsActive(me.accountStatus) ? 'green' : 'gold'">
+              {{ statusLabel(me.accountStatus) }}
+            </generic-badge>
+            @if (me.emailVerified) {
+              <generic-badge tone="green">Email verificado</generic-badge>
+            } @else {
+              <generic-badge tone="gold">Email sin verificar</generic-badge>
+            }
+            @if (me.guidedTourCompleted) {
+              <generic-badge tone="neutral">Onboarding completado</generic-badge>
+            }
+          </div>
+        </div>
+      </div>
+    </generic-card>
+
+    <!-- Main Grid Sections -->
+    <div class="profile-sections-grid">
+      <!-- Section 1: Account Information -->
+      <generic-card tone="default" padding="md" class="profile-card">
+        <header class="card-header">
+          <generic-title [level]="3">Información de la Cuenta</generic-title>
+        </header>
+        <dl class="details-grid">
+          @for (row of details(); track row.label) {
+            <div class="detail-item">
+              <dt>{{ row.label }}</dt>
+              <dd>{{ row.value }}</dd>
+            </div>
+          }
+        </dl>
+      </generic-card>
+
+      <!-- Section 2: Integrations (GitHub) -->
+      <generic-card tone="default" padding="md" class="profile-card">
+        <header class="card-header">
+          <generic-title [level]="3">Integración con GitHub</generic-title>
+          <p class="card-subtitle">
+            Permite vincular tu cuenta para entregas y repositorios de cátedra.
+          </p>
+        </header>
+
+        <div class="git-status-row">
+          <div class="git-info">
+            <span class="git-icon" aria-hidden="true">🐙</span>
+            <div>
+              <p class="git-handle">
+                @if (me.githubUsername) {
+                  <strong>&#64;{{ me.githubUsername }}</strong>
+                  @if (linkedAt()) {
+                    <span class="muted">· vinculado el {{ linkedAt() }}</span>
+                  }
+                } @else {
+                  <span class="muted">Sin cuenta vinculada</span>
+                }
+              </p>
+            </div>
+          </div>
+
+          <div class="git-action">
+            @if (me.githubUsername) {
+              @if (!confirmingUnlink()) {
+                <generic-button
+                  variant="ghost"
+                  size="md"
+                  (click)="confirmingUnlink.set(true)"
+                  [disabled]="busy()"
+                >
+                  Desvincular
+                </generic-button>
+              }
+            } @else {
+              <generic-button variant="cyan" size="md" (click)="linkGithub()" [disabled]="busy()">
+                {{ busy() ? 'Vinculando…' : 'Vincular GitHub' }}
+              </generic-button>
+            }
+          </div>
+        </div>
+
+        @if (confirmingUnlink()) {
+          <div class="confirm-card">
+            <p>
+              ¿Desvincular &#64;{{ me.githubUsername }}? Vas a poder vincular otra cuenta después.
+              Las entregas que dependan de esta cuenta pueden dejar de asociarse.
+            </p>
+            <div class="confirm-actions">
+              <generic-button
+                variant="ghost"
+                size="sm"
+                (click)="confirmingUnlink.set(false)"
+                [disabled]="busy()"
+              >
+                Cancelar
+              </generic-button>
+              <generic-button
+                variant="magenta"
+                size="sm"
+                (click)="unlinkGithub()"
+                [disabled]="busy()"
+              >
+                {{ busy() ? 'Desvinculando…' : 'Confirmar desvinculación' }}
+              </generic-button>
+            </div>
+          </div>
+        }
+
+        @if (gitError()) {
+          <div class="alert alert-danger">{{ gitError() }}</div>
+        }
+      </generic-card>
+
+      <!-- Section 3: Whitelist & Cátedra Actions (Conditional by role/capabilities) -->
+      @if (permissions.can('requestWhitelist')) {
+        <generic-card tone="gold" padding="md" class="profile-card">
+          <header class="card-header">
+            <generic-title [level]="3">Solicitud de Whitelist</generic-title>
+            <p class="card-subtitle">
+              Como docente, podés solicitar la habilitación de cuentas para colegas o ayudantes de
+              cátedra antes de su registro.
+            </p>
+          </header>
+          <div class="action-row">
+            <generic-button variant="gold" size="md" routerLink="/profile/whitelist-request">
+              Solicitar Whitelist
+            </generic-button>
+          </div>
+        </generic-card>
+      }
+
+      @if (permissions.can('manageWhitelist')) {
+        <generic-card tone="cyan" padding="md" class="profile-card">
+          <header class="card-header">
+            <generic-title [level]="3">Administración de Whitelist</generic-title>
+            <p class="card-subtitle">
+              Panel central de administración para aprobar solicitudes pendientes, revisar la lista
+              y habilitar correos directamente.
+            </p>
+          </header>
+          <div class="action-row">
+            <generic-button variant="cyan" size="md" routerLink="/admin/whitelist">
+              Gestionar Whitelist
+            </generic-button>
+          </div>
+        </generic-card>
+      }
+
+      <!-- Section 4: Security & Account Actions -->
+      <generic-card tone="default" padding="md" class="profile-card">
+        <header class="card-header">
+          <generic-title [level]="3">Seguridad y Sesión</generic-title>
+        </header>
+
+        @if (me.mustChangePassword) {
+          <div class="password-notice">
+            ⚠️ Te pedimos actualizar tu contraseña para asegurar tu cuenta en el próximo ingreso.
+          </div>
+        }
+
+        <div class="account-actions-row">
+          <generic-button variant="ghost" size="md" routerLink="/change-password">
+            Cambiar contraseña
+          </generic-button>
+
+          <generic-button variant="magenta" size="md" (click)="logout()">
+            Cerrar sesión
+          </generic-button>
+        </div>
+      </generic-card>
+    </div>
+  } @else {
+    <generic-card tone="red" padding="md" class="error-card">
+      <p>No pudimos cargar tu perfil. Probá recargando la página.</p>
+    </generic-card>
+  }
+</div>

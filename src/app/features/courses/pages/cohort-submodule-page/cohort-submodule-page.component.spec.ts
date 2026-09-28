@@ -19,7 +19,7 @@ describe('CohortSubmodulePageComponent', () => {
     startDate: '2026-03-01',
     endDate: '2026-07-15',
     invitationCode: 'PARAD-2026',
-    professorRole: 'PROFESOR',
+    professorRole: 'PROFESSOR',
   };
 
   beforeEach(async () => {

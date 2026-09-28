@@ -1,0 +1,79 @@
+.page {
+  max-width: 40rem;
+  margin: 0 auto;
+}
+
+.loading {
+  display: flex;
+  justify-content: center;
+  padding: 5rem 0;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.avatar {
+  width: 5rem;
+  height: 5rem;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  font-family: monospace;
+  font-weight: 700;
+  color: #fff;
+  background: var(--tpi-primary, #0056b3);
+  border: 3px solid var(--tpi-border, #ddd);
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 10%);
+}
+
+.identity {
+  min-width: 0;
+}
+
+.identity generic-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.github-link {
+  font-size: 1rem;
+  color: var(--tpi-primary, #0056b3);
+}
+
+.github-link:hover {
+  text-decoration: underline;
+}
+
+.hint {
+  margin-top: 1.5rem;
+  font-size: 1rem;
+  color: var(--tpi-text-secondary, #666);
+}
+
+.admin-fields {
+  margin-top: 1.5rem;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5rem 1rem;
+  font-size: 0.875rem;
+}
+
+.admin-fields dt {
+  color: var(--tpi-text-secondary, #666);
+}
+
+.error-card {
+  text-align: center;
+}
+
+.error-card p {
+  color: var(--tpi-text-secondary, #666);
+}

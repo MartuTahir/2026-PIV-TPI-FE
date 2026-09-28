@@ -25,6 +25,7 @@ import {
   mapOffer,
 } from '../../data-access/catalog-manage.service';
 import { ItemType } from '../../data-access/catalog-manage.models';
+import { describeItemType } from '../../data-access/offer-effect.text';
 
 type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
 
@@ -57,40 +58,38 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
       <header class="dashboard-header">
         <div class="header-titles">
           <generic-badge tone="cyan" appearance="outline" size="sm">
-            MARKETPLACE MANAGEMENT
+            GESTIÓN DEL MERCADO
           </generic-badge>
-          <h2>Item Catalog Management</h2>
+          <h2>Gestión del catálogo</h2>
           <p class="subtitle">
-            Configure power-ups, consumables, and boosters available to enrolled students.
+            Configurá los escudos, potenciadores y vidas que pueden comprar los alumnos del curso.
           </p>
         </div>
         <div class="header-actions">
-          <generic-button variant="green" (click)="goToPublish()">
-            + Publish New Offer
-          </generic-button>
+          <generic-button variant="green" (click)="goToPublish()">+ Publicar oferta</generic-button>
         </div>
       </header>
 
       <!-- Stats Overview -->
       <div class="stats-row">
         <generic-stat
-          label="Total Offers"
+          label="Ofertas"
           [value]="offers().length"
-          hint="Items in catalog"
+          hint="En el catálogo"
           tone="cyan"
           icon="scroll"
         />
         <generic-stat
-          label="Active in Store"
+          label="Activas en la tienda"
           [value]="activeOffersCount()"
-          hint="Visible to students"
+          hint="Visibles para los alumnos"
           tone="green"
           icon="check"
         />
         <generic-stat
-          label="Total Units Sold"
+          label="Unidades vendidas"
           [value]="totalUnitsSold()"
-          hint="Purchases completed"
+          hint="Compras completadas"
           tone="gold"
           icon="coin"
         />
@@ -106,7 +105,7 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
         <div class="search-box">
           <generic-input
             label=""
-            placeholder="Search items by name or description..."
+            placeholder="Buscá por nombre o descripción..."
             [value]="searchQuery()"
             (valueChange)="searchQuery.set($event)"
           />
@@ -118,21 +117,21 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
             size="sm"
             (click)="statusFilter.set('ALL')"
           >
-            All ({{ filteredByCategoryOffers().length }})
+            Todas ({{ filteredByCategoryOffers().length }})
           </generic-button>
           <generic-button
             [variant]="statusFilter() === 'ACTIVE' ? 'cyan' : 'ghost'"
             size="sm"
             (click)="statusFilter.set('ACTIVE')"
           >
-            Active ({{ countByStatus('ACTIVE') }})
+            Activas ({{ countByStatus('ACTIVE') }})
           </generic-button>
           <generic-button
             [variant]="statusFilter() === 'INACTIVE' ? 'cyan' : 'ghost'"
             size="sm"
             (click)="statusFilter.set('INACTIVE')"
           >
-            Inactive ({{ countByStatus('INACTIVE') }})
+            Inactivas ({{ countByStatus('INACTIVE') }})
           </generic-button>
         </div>
       </div>
@@ -140,19 +139,19 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
       <!-- Content Area -->
       @if (catalog.isLoading()) {
         <div class="loading-box">
-          <generic-spinner label="Loading marketplace offers..." />
+          <generic-spinner label="Cargando ofertas..." />
         </div>
       } @else if (errorMessage(); as message) {
-        <generic-callout tone="red" title="Could not load catalog">
+        <generic-callout tone="red" title="No pudimos cargar el catálogo">
           <p>{{ message }}</p>
           <generic-button variant="ghost" size="sm" (click)="catalog.reload()">
-            Retry
+            Reintentar
           </generic-button>
         </generic-callout>
       } @else if (displayedOffers().length === 0) {
         <generic-empty-state
-          title="No items found"
-          description="No catalog items match your category and search filters."
+          title="No hay ofertas"
+          description="Ninguna oferta coincide con la categoría y la búsqueda elegidas."
         />
       } @else {
         <div class="offers-grid">
@@ -175,14 +174,14 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
                       appearance="solid"
                       size="sm"
                     >
-                      {{ offer.itemType }}
+                      {{ itemTypeLabel(offer.itemType) }}
                     </generic-badge>
                     <generic-badge
                       [tone]="offer.active ? 'green' : 'red'"
                       appearance="outline"
                       size="sm"
                     >
-                      {{ offer.active ? 'Active' : 'Inactive' }}
+                      {{ offer.active ? 'Activa' : 'Inactiva' }}
                     </generic-badge>
                   </div>
                 </div>
@@ -194,22 +193,24 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
                     {{ offer.customName }}
                   </h3>
                   <p class="item-desc">
-                    {{ offer.customDescription || 'No description provided.' }}
+                    {{ offer.customDescription || 'Sin descripción.' }}
                   </p>
                 </div>
 
-                <!-- Effect Summary Pill -->
-                @if (offer.effectSummary) {
-                  <div class="effect-chip" [attr.data-type]="offer.itemType">
-                    <generic-icon name="star" [size]="14" />
-                    <span class="chip-text">{{ offer.effectSummary }}</span>
-                  </div>
-                }
+                <!-- Effect Summary Pill: the slot keeps its height even without a summary -->
+                <div class="effect-slot">
+                  @if (offer.effectSummary) {
+                    <div class="effect-chip" [attr.data-type]="offer.itemType">
+                      <generic-icon name="star" [size]="14" />
+                      <span class="chip-text">{{ offer.effectSummary }}</span>
+                    </div>
+                  }
+                </div>
 
                 <!-- Price & Stock Stats Panel -->
                 <div class="item-economics-panel">
                   <div class="eco-col">
-                    <span class="eco-label">Price</span>
+                    <span class="eco-label">Precio</span>
                     <generic-coin-counter [count]="offer.coinPrice" size="sm" />
                   </div>
                   <div class="eco-col">
@@ -220,13 +221,13 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
                         / {{ offer.totalStock }}
                       } @else {
                         <generic-badge tone="cyan" appearance="outline" size="sm">
-                          Unlimited
+                          Ilimitado
                         </generic-badge>
                       }
                     </span>
                   </div>
                   <div class="eco-col">
-                    <span class="eco-label">Sold</span>
+                    <span class="eco-label">Vendidas</span>
                     <span class="eco-val sold-val">{{ offer.unitsSold }}</span>
                   </div>
                 </div>
@@ -234,7 +235,7 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
                 <!-- Card Footer Action -->
                 <div class="item-footer">
                   <generic-button variant="cyan" size="sm" (click)="editOffer(offer.id)">
-                    Edit Offer
+                    Editar oferta
                   </generic-button>
                 </div>
               </div>
@@ -353,12 +354,19 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
       .item-main-info {
         flex: 1;
       }
+      /* Fixed-height text slots keep every card the same size (GenericCard cannot stretch). */
       .item-title {
         margin: 0 0 0.35rem;
         font-size: 1.05rem;
         font-weight: 700;
         color: var(--text-primary);
         line-height: 1.3;
+        height: 2lh;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
       }
       .item-id {
         color: var(--text-muted);
@@ -369,12 +377,21 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
         font-size: 0.825rem;
         color: var(--text-muted);
         line-height: 1.4;
+        height: 2lh;
         display: -webkit-box;
         -webkit-line-clamp: 2;
+        line-clamp: 2;
         -webkit-box-orient: vertical;
         overflow: hidden;
       }
+      .effect-slot {
+        font-size: 0.775rem;
+        line-height: 1.35;
+        height: calc(2lh + 0.8rem + 2px);
+      }
       .effect-chip {
+        height: 100%;
+        box-sizing: border-box;
         display: flex;
         align-items: center;
         gap: 0.4rem;
@@ -382,9 +399,15 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
         border: 1px solid var(--border-subtle);
         padding: 0.4rem 0.6rem;
         border-radius: 4px;
-        font-size: 0.775rem;
         font-weight: 600;
         color: var(--accent-secondary);
+      }
+      .chip-text {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
       }
       .item-economics-panel {
         display: flex;
@@ -406,6 +429,9 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
         color: var(--text-muted);
       }
       .eco-val {
+        display: flex;
+        align-items: center;
+        height: 1.75rem;
         font-size: 0.825rem;
         color: var(--text-primary);
       }
@@ -438,17 +464,19 @@ export class CatalogManagePageComponent {
     const error = this.catalog.error();
     if (!error) return undefined;
     if (error instanceof HttpErrorResponse) {
-      return mapApiError(error).detail ?? `Request failed with status ${error.status}.`;
+      return mapApiError(error).detail ?? `La solicitud falló (estado ${error.status}).`;
     }
-    return error instanceof Error ? error.message : 'Failed to load the course catalog.';
+    return error instanceof Error ? error.message : 'No pudimos cargar el catálogo del curso.';
   });
 
+  readonly itemTypeLabel = describeItemType;
+
   readonly categoryTabs: GenericTabItem[] = [
-    { id: 'all', label: 'All Items', icon: 'chest' },
-    { id: 'SHIELD', label: 'Shields', icon: 'fire' },
-    { id: 'BOOST_XP', label: 'XP Boosts', icon: 'star' },
-    { id: 'BOOST_COINS', label: 'Coin Boosts', icon: 'coin' },
-    { id: 'LIFE', label: 'Extra Lives', icon: 'heart' },
+    { id: 'all', label: 'Todas', icon: 'chest' },
+    { id: 'SHIELD', label: 'Escudos', icon: 'fire' },
+    { id: 'BOOST_XP', label: 'Potenciadores de XP', icon: 'star' },
+    { id: 'BOOST_COINS', label: 'Potenciadores de monedas', icon: 'coin' },
+    { id: 'LIFE', label: 'Vidas extra', icon: 'heart' },
   ];
   readonly selectedCategory = signal<string>('all');
 

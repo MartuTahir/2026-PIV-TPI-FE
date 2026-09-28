@@ -1,12 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, RouterLink } from '@angular/router';
+
 import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MyCoursesPageComponent } from './my-courses-page.component';
+
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
+import { MyCoursesPageComponent } from './my-courses-page.component';
 
 describe('MyCoursesPageComponent (courses in nodes)', () => {
   beforeEach(() => {
@@ -51,6 +53,8 @@ describe('MyCoursesPageComponent (courses in nodes)', () => {
     expect(text(fixture)).toContain('unidades');
     expect(text(fixture)).toContain('nodos');
     expect(links).toContain(`/roadmap/play/${COURSE_SEED_ID}`);
+    expect(links).toContain(`/marketplace/course/${COURSE_SEED_ID}`);
+    expect(text(fixture)).toContain('Abrir vitrina');
   });
 
   it('shows what the teacher built in a new course', async () => {

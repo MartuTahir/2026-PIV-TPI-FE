@@ -1,0 +1,327 @@
+/**
+ * Question types of the theory bank, as the theoretical-challenge service
+ * names them (`ItemType`).
+ */
+export const THEORY_ITEM_TYPES = [
+  'MULTIPLE_CHOICE',
+  'TRUE_FALSE',
+  'MATCHING',
+  'ORDERING',
+  'SHORT_ANSWER',
+  'NUMERIC',
+  'MISSING_WORD',
+  'RANDOM_MATCHING',
+] as const;
+
+/**
+ * One question type of the theory bank.
+ */
+export type TheoryItemType = (typeof THEORY_ITEM_TYPES)[number];
+
+/**
+ * User-facing label of each question type.
+ */
+export const THEORY_ITEM_TYPE_LABELS: Readonly<Record<TheoryItemType, string>> = {
+  MULTIPLE_CHOICE: 'Opción múltiple',
+  TRUE_FALSE: 'Verdadero o falso',
+  MATCHING: 'Emparejamiento',
+  ORDERING: 'Ordenamiento',
+  SHORT_ANSWER: 'Respuesta corta',
+  NUMERIC: 'Numérica',
+  MISSING_WORD: 'Palabra faltante',
+  RANDOM_MATCHING: 'Emparejamiento aleatorio',
+};
+
+/**
+ * A question of the professor's bank with its current version, as listed by
+ * `GET /api/theoretical-challenge/items` (`ItemSummaryResponse`). The listing
+ * never carries the payload nor the correction key (HU58).
+ */
+export interface TheoryItemSummary {
+  itemId: number;
+  itemVersionId: number;
+  versionNumber: number;
+  statement: string;
+  type: TheoryItemType;
+  authorId: string;
+  totalVersions: number;
+  createdAt: string;
+}
+
+/**
+ * A single question with its content, as returned by
+ * `GET /api/theoretical-challenge/items/{itemId}` (`ItemResponseDto`), which
+ * the editor reads.
+ *
+ * `payload` and `criterion` are free JSON whose shape depends on `type`.
+ */
+export interface TheoryItem extends TheoryItemSummary {
+  payload: unknown;
+  criterion: unknown;
+}
+
+/** Questions per page the bank asks for; the service accepts 1 to 50. */
+export const BANK_PAGE_SIZE = 10;
+
+/** Longest search text the service accepts for the bank (`q`). */
+export const BANK_SEARCH_MAX_LENGTH = 100;
+
+/** Fields the service can order the bank by (`sort=field,dir`). */
+export const BANK_SORT_FIELDS = [
+  'itemId',
+  'statement',
+  'type',
+  'versionNumber',
+  'updatedAt',
+] as const;
+
+/** One field the service can order the bank by. */
+export type BankSortField = (typeof BANK_SORT_FIELDS)[number];
+
+/** Order the bank is listed in. `updatedAt` is when the current version was created. */
+export interface BankSort {
+  field: BankSortField;
+  direction: 'asc' | 'desc';
+}
+
+/**
+ * One page of a server-side paginated listing (`PageResponseDto`). `page` is
+ * zero-based. The shape is the service's own, not the app-wide
+ * `PaginatedResponse` envelope.
+ */
+export interface BankPage<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+/**
+ * Tells whether a raw value is one of the known question types.
+ * @param value the value to check
+ * @returns true when it is a {@link TheoryItemType}
+ */
+export const isTheoryItemType = (value: string): value is TheoryItemType =>
+  (THEORY_ITEM_TYPES as readonly string[]).includes(value);
+
+/**
+ * How a multiple-choice question is graded (`scoring.mode`, the service's
+ * `ScoringMode`).
+ * - `SINGLE`: one correct option.
+ * - `WEIGHTED`: the weights of the marked options add up; the right ones
+ *   add up to 100 % and the wrong ones may take away as much as wanted.
+ * - `ALL_OR_NOTHING`: 100 % only for exactly the right ones.
+ * - `PARTIAL_WRONG_CANCELS`: each right one adds its share, a wrong one cancels.
+ */
+export type MultipleChoiceScoringMode =
+  'SINGLE' | 'WEIGHTED' | 'ALL_OR_NOTHING' | 'PARTIAL_WRONG_CANCELS';
+
+/** `scoring.floor` that makes a wrong answer take away what the question is worth. */
+export const PENALTY_FLOOR = -100;
+
+/**
+ * How a question is graded, inside its `criterion`. Without it, a question
+ * is graded as before: one correct option (or by its weights) and a wrong
+ * answer is worth 0. A blank answer is always worth 0.
+ */
+export interface QuestionScoring {
+  mode?: MultipleChoiceScoringMode;
+  /** The worst a wrong answer can score, in percent: 0 or {@link PENALTY_FLOOR}. */
+  floor?: number;
+}
+
+export interface MultipleChoicePayload {
+  options: string[];
+  /** Whether the student marks several options instead of choosing one. */
+  multipleAnswers?: boolean;
+}
+
+export interface MultipleChoiceCriterion {
+  correctIndex?: number;
+  /** The right options of `ALL_OR_NOTHING` and `PARTIAL_WRONG_CANCELS`. */
+  correctIndexes?: number[];
+  /** One weight per option, in percent, for `WEIGHTED`. */
+  weights?: number[];
+  scoring?: QuestionScoring;
+}
+
+export type TrueFalsePayload = Record<string, never>;
+
+export interface TrueFalseCriterion {
+  correctValue: boolean;
+  scoring?: QuestionScoring;
+}
+
+export interface MatchingPair {
+  left: string;
+  right: string;
+}
+
+export interface MatchingPayload {
+  left: string[];
+  right: string[];
+}
+
+export interface MatchingCriterion {
+  pairs: MatchingPair[];
+}
+
+export interface OrderingPayload {
+  items: string[];
+}
+
+export interface OrderingCriterion {
+  order: string[];
+}
+
+/**
+ * Payload sent to create (POST) or update (PUT) an item in the bank.
+ */
+export interface TheoryItemRequest {
+  statement: string;
+  itemType: TheoryItemType;
+  type?: TheoryItemType;
+  payload: unknown;
+  criterion: unknown;
+}
+
+/**
+ * Map of field keys (e.g. 'statement', 'payload.options', 'criterion.pairs') to their validation message.
+ */
+export type FieldErrors = Record<string, string>;
+
+/**
+ * Backend API error response format.
+ */
+export interface BackendErrorApi {
+  timestamp?: string;
+  status?: number;
+  error?: string;
+  message?: string;
+}
+
+/**
+ * Spanish text of each validation key the theoretical-challenge service returns
+ * for the four editable question types (`ItemRequestDto` and its payload validators).
+ */
+export const ERROR_TRANSLATIONS: Readonly<Record<string, string>> = {
+  'Statement must not be blank': 'El enunciado no puede estar vacío',
+  'item.type.required': 'El tipo de pregunta es obligatorio',
+  'item.payload.required': 'La configuración del contenido es obligatoria',
+  'item.criterion.required': 'El criterio de corrección es obligatorio',
+  'item.payload.inconsistent': 'El contenido no corresponde al tipo de pregunta',
+  'item.payload.multipleChoice.optionsMinSize': 'Debe ingresar al menos 2 opciones',
+  'item.payload.multipleChoice.optionsMustBeText': 'Todas las opciones deben ser texto',
+  'item.payload.multipleChoice.optionsDuplicated': 'Hay opciones repetidas',
+  'item.criterion.multipleChoice.correctIndexRequired': 'Debe marcar la opción correcta',
+  'item.criterion.multipleChoice.correctIndexOutOfRange':
+    'La opción correcta seleccionada no es válida',
+  'item.criterion.multipleChoice.scoringModeInvalid': 'El modo de corrección no es válido',
+  'item.criterion.multipleChoice.weightsMustBeArray': 'Los pesos de las opciones no son válidos',
+  'item.criterion.multipleChoice.weightsCountMismatch': 'Tiene que haber un peso por opción',
+  'item.criterion.multipleChoice.weightsOutOfRange':
+    'Cada peso tiene que ser un número entero entre -100 y 100 %',
+  'item.criterion.multipleChoice.positiveWeightsMustSum100':
+    'Las opciones correctas tienen que sumar 100 %',
+  'item.criterion.multipleChoice.correctIndexesRequired': 'Marcá al menos una opción correcta',
+  'item.criterion.multipleChoice.correctIndexesOutOfRange':
+    'Una opción marcada como correcta no existe o está repetida',
+  'item.criterion.scoring.mustBeObject': 'La configuración de corrección no es válida',
+  'item.criterion.scoring.floorInvalid': 'La penalización tiene que ser 0 o -100 %',
+  'item.payload.trueFalse.mustBeObject': 'La configuración de verdadero o falso no es válida',
+  'item.criterion.trueFalse.correctValueRequired':
+    'Debe elegir si la afirmación es verdadera o falsa',
+  'item.payload.matching.elementsMustBeText': 'Todos los elementos deben ser texto',
+  'item.payload.matching.leftRequired': 'Debe ingresar al menos un elemento a la izquierda',
+  'item.payload.matching.rightRequired': 'Debe ingresar al menos un elemento a la derecha',
+  'item.payload.matching.duplicateLeftElements':
+    'Existen elementos duplicados en la columna izquierda',
+  'item.payload.matching.duplicateRightElements':
+    'Existen elementos duplicados en la columna derecha',
+  'item.criterion.matching.pairsRequired': 'Debe definir los pares de correspondencia',
+  'item.criterion.matching.duplicateLeft':
+    'Un elemento izquierdo no puede asociarse a dos derechos',
+  'item.criterion.matching.unknownLeftElement':
+    'El par contiene un elemento izquierdo que no existe',
+  'item.criterion.matching.unknownRightElement':
+    'El par contiene un elemento derecho que no existe',
+  'item.criterion.matching.unpairedLeftElement':
+    'Todos los elementos izquierdos deben estar emparejados',
+  'item.payload.ordering.itemsMinSize': 'Debe ingresar al menos 2 elementos para ordenar',
+  'item.payload.ordering.itemsMustBeText': 'Todos los elementos deben ser texto',
+  'item.payload.ordering.itemsDuplicated': 'Hay elementos repetidos',
+  'item.criterion.ordering.orderRequired': 'Debe definir el orden correcto',
+  'item.criterion.ordering.unknownElement': 'El orden contiene un elemento que no existe',
+  'item.criterion.ordering.duplicateElement': 'El orden repite un elemento',
+  'item.criterion.ordering.missingElement': 'Al orden le falta un elemento',
+};
+
+/**
+ * Shape of the field part of a backend problem (`statement`, `payload.options`,
+ * `criterion.pairs`). Text such as "Item not found with id" is not a field.
+ */
+const FIELD_PATH = /^[A-Za-z_]\w*(\.\w+)*$/;
+
+/**
+ * Parses a backend 400 Bad Request error string into field-specific errors.
+ *
+ * Backend returns: "field1: message1; field2: message2". A problem whose part
+ * before the colon is not a field path is reported as a general error.
+ *
+ * @param error The HttpErrorResponse or unknown error object
+ * @returns Parsed field errors dictionary and optional general error message
+ */
+export function parseBackendError(error: unknown): {
+  fieldErrors: FieldErrors;
+  generalError?: string;
+} {
+  const fieldErrors: FieldErrors = {};
+  if (!error || typeof error !== 'object') {
+    return { fieldErrors, generalError: 'Ocurrió un error inesperado al procesar la solicitud' };
+  }
+
+  const errObj = error as {
+    error?: BackendErrorApi | string;
+    message?: string;
+    status?: number;
+  };
+
+  let rawMessage = '';
+  if (typeof errObj.error === 'object' && errObj.error !== null && 'message' in errObj.error) {
+    rawMessage = errObj.error.message ?? '';
+  } else if (typeof errObj.error === 'string') {
+    rawMessage = errObj.error;
+  } else if (errObj.message) {
+    rawMessage = errObj.message;
+  }
+
+  if (!rawMessage) {
+    return { fieldErrors, generalError: 'Error de validación en el servidor' };
+  }
+
+  const parts = rawMessage
+    .split(';')
+    .map(p => p.trim())
+    .filter(Boolean);
+  const generalParts: string[] = [];
+
+  for (const part of parts) {
+    const colonIndex = part.indexOf(':');
+    const field = colonIndex > 0 ? part.substring(0, colonIndex).trim() : '';
+    if (FIELD_PATH.test(field)) {
+      const message = part.substring(colonIndex + 1).trim();
+      fieldErrors[field] = ERROR_TRANSLATIONS[message] ?? message;
+    } else {
+      generalParts.push(ERROR_TRANSLATIONS[part] ?? part);
+    }
+  }
+
+  if (Object.keys(fieldErrors).length === 0) {
+    return { fieldErrors, generalError: ERROR_TRANSLATIONS[rawMessage] ?? rawMessage };
+  }
+
+  return generalParts.length
+    ? { fieldErrors, generalError: generalParts.join('; ') }
+    : { fieldErrors };
+}
