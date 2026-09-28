@@ -2,8 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   input,
+  linkedSignal,
   output,
   signal,
 } from '@angular/core';
@@ -145,14 +145,14 @@ export class SectionFormModalComponent {
   readonly submitted = output<SectionFormValue>();
   readonly cancelled = output<void>();
 
-  readonly title = signal('');
-  readonly description = signal('');
-  readonly isVisible = signal(false);
+  // linkedSignal seeds from the section input (edit mode) and stays writable;
+  // it only recomputes when section() changes, so user edits are never overwritten.
+  readonly title = linkedSignal(() => this.section()?.title ?? '');
+  readonly description = linkedSignal(() => this.section()?.description ?? '');
+  readonly isVisible = linkedSignal(() => this.section()?.isVisible ?? false);
   readonly hasSubmitted = signal(false);
 
   protected readonly descriptionMaxLength = DESCRIPTION_MAX_LENGTH;
-
-  private seeded = false;
 
   readonly modalTitle = computed(() =>
     this.mode() === 'edit' ? 'Editar sección' : 'Nueva sección',
@@ -188,21 +188,6 @@ export class SectionFormModalComponent {
     if (!this.hasSubmitted() || this.description().length <= DESCRIPTION_MAX_LENGTH) return '';
     return `La descripción puede tener hasta ${DESCRIPTION_MAX_LENGTH} caracteres.`;
   });
-
-  constructor() {
-    // Seed the form once from the section input (edit mode). Guarded so user
-    // edits are never overwritten by re-emissions of the same input.
-    effect(() => {
-      const section = this.section();
-      if (this.seeded) return;
-      this.seeded = true;
-      if (section) {
-        this.title.set(section.title);
-        this.description.set(section.description ?? '');
-        this.isVisible.set(section.isVisible);
-      }
-    });
-  }
 
   submit(event: SubmitEvent): void {
     event.preventDefault();

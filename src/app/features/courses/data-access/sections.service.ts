@@ -1,8 +1,9 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { EMPTY, Observable, expand, reduce } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 
 import {
   CreateSectionRequest,
@@ -12,6 +13,14 @@ import {
   SectionResponse,
   UpdateSectionRequest,
 } from './section.models';
+
+/**
+ * Options that bypass the snake_case interceptor, since the tpi-course contract
+ * is already camelCase end-to-end.
+ */
+function skipCaseConversion(): { context: HttpContext } {
+  return { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) };
+}
 
 /**
  * Data-access service for cohort sections (US #2197 — [G01]).
@@ -83,12 +92,10 @@ export class SectionsService {
     courseCohortId: string,
     payload: CreateSectionRequest,
   ): Observable<SectionResponse> {
-    // Serializing to JSON text bypasses snake_case conversion in caseConverterInterceptor,
-    // matching the already camelCase backend contract.
-    return this.httpService.post<SectionResponse, string>(
+    return this.httpService.post<SectionResponse, CreateSectionRequest>(
       `/course/course-cohorts/${courseCohortId}/sections`,
-      JSON.stringify(payload),
-      { headers: { 'Content-Type': 'application/json' } },
+      payload,
+      skipCaseConversion(),
     );
   }
 
@@ -102,10 +109,10 @@ export class SectionsService {
     courseSectionId: string,
     payload: UpdateSectionRequest,
   ): Observable<SectionResponse> {
-    return this.httpService.put<SectionResponse, string>(
+    return this.httpService.put<SectionResponse, UpdateSectionRequest>(
       `/course/course-sections/${courseSectionId}`,
-      JSON.stringify(payload),
-      { headers: { 'Content-Type': 'application/json' } },
+      payload,
+      skipCaseConversion(),
     );
   }
 
@@ -152,10 +159,10 @@ export class SectionsService {
     orderedSectionIds: string[],
   ): Observable<SectionPageResponse> {
     const payload: ReorderSectionsRequest = { orderedSectionIds };
-    return this.httpService.put<SectionPageResponse, string>(
+    return this.httpService.put<SectionPageResponse, ReorderSectionsRequest>(
       `/course/course-cohorts/${courseCohortId}/sections/order`,
-      JSON.stringify(payload),
-      { headers: { 'Content-Type': 'application/json' } },
+      payload,
+      skipCaseConversion(),
     );
   }
 }
