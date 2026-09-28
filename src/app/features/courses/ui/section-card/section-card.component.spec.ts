@@ -1,0 +1,105 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { SectionResponse } from '../../data-access/section.models';
+import { SectionCardComponent } from './section-card.component';
+
+function makeSection(overrides: Partial<SectionResponse> = {}): SectionResponse {
+  return {
+    id: 's1',
+    courseCohortId: 'c1',
+    title: 'Unidad 1',
+    description: 'Introducción',
+    orderIndex: 0,
+    isVisible: true,
+    isActive: true,
+    activeActivityCount: 2,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+    ...overrides,
+  };
+}
+
+describe('SectionCardComponent', () => {
+  let fixture: ComponentFixture<SectionCardComponent>;
+  let component: SectionCardComponent;
+  let compiled: HTMLElement;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [SectionCardComponent] }).compileComponents();
+    fixture = TestBed.createComponent(SectionCardComponent);
+    component = fixture.componentInstance;
+    compiled = fixture.nativeElement as HTMLElement;
+  });
+
+  function setSection(
+    overrides: Partial<SectionResponse> = {},
+    canWrite = false,
+    busy = false,
+  ): void {
+    fixture.componentRef.setInput('section', makeSection(overrides));
+    fixture.componentRef.setInput('canWrite', canWrite);
+    fixture.componentRef.setInput('busy', busy);
+    fixture.detectChanges();
+  }
+
+  function buttonLabels(): string[] {
+    return Array.from(compiled.querySelectorAll('generic-button')).map(
+      b => b.textContent?.trim() ?? '',
+    );
+  }
+
+  it('shows the visibility badge label for a visible section', () => {
+    setSection({ isVisible: true });
+    expect(component.visibility().label).toBe('Visible');
+    expect(compiled.querySelector('.badge-text')?.textContent).toContain('Visible');
+  });
+
+  it('describes the show/hide action based on current visibility', () => {
+    setSection({ isVisible: true });
+    expect(component.visibilityAction().label).toBe('Ocultar');
+
+    setSection({ isVisible: false });
+    expect(component.visibilityAction().label).toBe('Mostrar');
+  });
+
+  it('hides all write actions for read-only users', () => {
+    setSection({}, false);
+    const labels = buttonLabels();
+    expect(labels.some(l => l.includes('Ver detalle'))).toBe(true);
+    expect(labels.some(l => l.includes('Editar'))).toBe(false);
+    expect(labels.some(l => l.includes('Ocultar') || l.includes('Mostrar'))).toBe(false);
+    expect(labels.some(l => l.includes('Dar de baja'))).toBe(false);
+  });
+
+  it('shows edit, show/hide and baja actions when the user can write', () => {
+    setSection({}, true);
+    const labels = buttonLabels();
+    expect(labels.some(l => l.includes('Editar'))).toBe(true);
+    expect(labels.some(l => l.includes('Ocultar'))).toBe(true);
+    expect(labels.some(l => l.includes('Dar de baja'))).toBe(true);
+  });
+
+  it('emits the section on each action', () => {
+    setSection({}, true);
+    const emitted: Record<string, SectionResponse | undefined> = {};
+    component.viewSection.subscribe(s => (emitted['view'] = s));
+    component.editSection.subscribe(s => (emitted['edit'] = s));
+    component.toggleVisibility.subscribe(s => (emitted['toggle'] = s));
+    component.deleteSection.subscribe(s => (emitted['delete'] = s));
+
+    component.onViewSection();
+    component.onEditSection();
+    component.onToggleVisibility();
+    component.onDeleteSection();
+
+    expect(emitted['view']?.id).toBe('s1');
+    expect(emitted['edit']?.id).toBe('s1');
+    expect(emitted['toggle']?.id).toBe('s1');
+    expect(emitted['delete']?.id).toBe('s1');
+  });
+
+  it('reflects the busy input passed down to the write actions', () => {
+    setSection({}, true, true);
+    expect(component.busy()).toBe(true);
+  });
+});
