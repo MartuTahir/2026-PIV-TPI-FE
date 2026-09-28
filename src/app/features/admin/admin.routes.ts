@@ -1,35 +1,17 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '../../core/guards/permission.guard';
-import { AdminDashboardPageComponent } from './pages/admin-dashboard-page/admin-dashboard-page.component';
-import { ParametersPageComponent } from './pages/parameters-page/parameters-page.component';
-import { LlmProvidersPageComponent } from './pages/llm-providers-page/llm-providers-page.component';
 
+import type { AdminRoutePlaceholderComponent } from './slices/08-resilience-error-api/ui/admin-route-placeholder.component';
+
+const loadPlaceholder = (): Promise<typeof AdminRoutePlaceholderComponent> =>
+  import('./slices/08-resilience-error-api/ui/admin-route-placeholder.component').then(
+    m => m.AdminRoutePlaceholderComponent,
+  );
+
+// Final stub list agreed by the team: each owner only swaps the `loadComponent` of their own line.
 export const ADMIN_ROUTES: Routes = [
-  { path: '', component: AdminDashboardPageComponent },
-  {
-    path: 'parameters',
-    canMatch: [permissionGuard('editGlobalConfig')],
-    component: ParametersPageComponent,
-  },
-  {
-    path: 'llm-providers',
-    canMatch: [permissionGuard('editGlobalConfig')],
-    component: LlmProvidersPageComponent,
-  },
-  {
-    path: 'notification-triggers',
-    loadComponent: () =>
-      import('./pages/trigger-catalog-page/trigger-catalog-page.component').then(
-        m => m.TriggerCatalogPageComponent,
-      ),
-  },
-  {
-    path: 'calibration',
-    loadComponent: () =>
-      import('./pages/admin-dashboard-page/admin-dashboard-page.component').then(
-        m => m.AdminDashboardPageComponent,
-      ),
-  },
+  // Screens rendered outside the Backoffice shell. They are listed before it on purpose:
+  // the shell's wildcard child would otherwise capture their paths.
   {
     path: 'users',
     loadComponent: () =>
@@ -73,10 +55,111 @@ export const ADMIN_ROUTES: Routes = [
       ),
   },
   {
-    path: 'audit',
+    path: 'notification-triggers',
     loadComponent: () =>
-      import('./pages/admin-dashboard-page/admin-dashboard-page.component').then(
-        m => m.AdminDashboardPageComponent,
+      import('./pages/trigger-catalog-page/trigger-catalog-page.component').then(
+        m => m.TriggerCatalogPageComponent,
       ),
+  },
+  // Backoffice (Tema 12) screens share this layout, which shows the ErrorApi notifications.
+  {
+    path: '',
+    loadComponent: () =>
+      import('./slices/08-resilience-error-api/backoffice-shell.component').then(
+        m => m.BackofficeShellComponent,
+      ),
+    children: [
+      // 07-admin-dashboard-shell
+      {
+        path: '',
+        loadComponent: () =>
+          import('./slices/07-admin-dashboard-shell/admin-dashboard-home.component').then(
+            m => m.AdminDashboardHomeComponent,
+          ),
+      },
+      // 04-parameter-history
+      {
+        path: 'parameters/:key/history',
+        loadComponent: () =>
+          import('./slices/04-parameter-history/pages/parameter-history-page/parameter-history-page.component').then(
+            m => m.ParameterHistoryPageComponent,
+          ),
+      },
+      // 01-parameters-catalog (editing global configuration is ADMIN-only)
+      {
+        path: 'parameters',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/01-parameters-catalog/pages/parameter-catalog-page/parameter-catalog-page.component').then(
+            m => m.ParameterCatalogPageComponent,
+          ),
+      },
+      // 03-admin-accounts (/admin/users belongs to the user management screens above)
+      {
+        path: 'admins',
+        loadComponent: () =>
+          import('./slices/03-admin-accounts/pages/admin-accounts-page/admin-accounts-page.component').then(
+            m => m.AdminAccountsPageComponent,
+          ),
+      },
+      // 11-admin-audit
+      {
+        path: 'audit',
+        loadComponent: () =>
+          import('./slices/11-admin-audit/pages/admin-audit-page/admin-audit-page.component').then(
+            m => m.AdminAuditPageComponent,
+          ),
+      },
+      // 09-llm-providers (editing global configuration is ADMIN-only)
+      {
+        path: 'llm/providers',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/09-llm-providers/pages/llm-providers-page/llm-providers-page.component').then(
+            m => m.LlmProvidersPageComponent,
+          ),
+      },
+      // 10-llm-models
+      {
+        path: 'llm/models',
+        loadComponent: () =>
+          import('./slices/10-llm-models/pages/llm-models-page/llm-models-page.component').then(
+            m => m.LlmModelsPageComponent,
+          ),
+      },
+      // Placeholder; golden set test cases will live in 12-golden-set-cases
+      {
+        path: 'llm/golden-set/cases',
+        loadComponent: loadPlaceholder,
+        data: { sectionTitle: 'Casos del golden set' },
+      },
+      // Placeholder; golden set evaluation runs will live in 13-golden-set-runs
+      {
+        path: 'llm/golden-set/runs',
+        loadComponent: loadPlaceholder,
+        data: { sectionTitle: 'Corridas del golden set' },
+      },
+      // 06-ingestion-monitor
+      {
+        path: 'ingestion',
+        loadComponent: () =>
+          import('./slices/06-ingestion-monitor/pages/ingestion-monitor-page/ingestion-monitor-page.component').then(
+            m => m.IngestionMonitorPageComponent,
+          ),
+      },
+      // 14-read-contracts
+      {
+        path: 'contracts',
+        loadComponent: () =>
+          import('./slices/14-read-contracts/pages/read-contracts-page/read-contracts-page.component').then(
+            m => m.ReadContractsPageComponent,
+          ),
+      },
+      // Legacy paths kept as redirects to their new locations
+      { path: 'llm-providers', redirectTo: 'llm/providers', pathMatch: 'full' },
+      { path: 'calibration', redirectTo: 'llm/golden-set/runs', pathMatch: 'full' },
+      // Wildcard catch-all for unknown backoffice sub-routes
+      { path: '**', redirectTo: '', pathMatch: 'full' },
+    ],
   },
 ];

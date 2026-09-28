@@ -5,8 +5,13 @@ import { catchError, map, Observable, of } from 'rxjs';
 import { CohortContextFacade } from './cohort-context.facade';
 import { ACCESS_DENIED_PATH, COHORT_ID_PARAM } from './cohort-membership.guard';
 import { CohortMembershipService } from './cohort-membership.service';
+import { MembershipRole } from './course-cohort.models';
 
-const ALLOWED_PROFESSOR_ROLES = new Set(['GESTOR', 'PROFESSOR', 'PROFESSOR_READ_ONLY']);
+const ALLOWED_PROFESSOR_ROLES: ReadonlySet<string> = new Set<string>([
+  MembershipRole.Manager,
+  MembershipRole.Professor,
+  MembershipRole.ReadOnlyProfessor,
+]);
 
 /**
  * Lets into the professor cohort layout only members whose cohort role is a

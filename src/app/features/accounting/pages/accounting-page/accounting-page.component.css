@@ -1,0 +1,28 @@
+:host {
+  display: block;
+  padding: 1.5rem;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.page-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.courses {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+@media (width < 640px) {
+  :host {
+    padding: 1rem;
+  }
+}

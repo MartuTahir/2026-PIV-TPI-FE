@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { HttpErrorResponse } from '@angular/common/http';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -11,6 +10,7 @@ import {
   mapApiError,
   mapOffer,
 } from '../../data-access/catalog-manage.service';
+import { marketErrorMessage } from '../../data-access/market-api-error';
 import {
   CatalogOfferPublishRequest,
   CatalogOfferUpdateRequest,
@@ -128,10 +128,7 @@ export class EditOfferPageComponent {
   readonly loadError = computed(() => {
     const error = this.catalog.error();
     if (!error) return undefined;
-    if (error instanceof HttpErrorResponse) {
-      return mapApiError(error).detail ?? this.toFallbackMessage(error);
-    }
-    return error instanceof Error ? error.message : 'No pudimos cargar el catálogo del curso.';
+    return marketErrorMessage(error, 'No pudimos cargar el catálogo del curso.');
   });
 
   goBack(): void {
@@ -172,16 +169,11 @@ export class EditOfferPageComponent {
         this.updatedOffer.set(updated);
         this.isSubmitting.set(false);
       },
-      error: (error: HttpErrorResponse) => {
-        const parsed = mapApiError(error);
-        this.errorDetail.set(parsed.detail ?? this.toFallbackMessage(error));
-        this.fieldErrors.set(parsed.fieldErrors);
+      error: (error: unknown) => {
+        this.errorDetail.set(marketErrorMessage(error, 'No pudimos guardar los cambios.'));
+        this.fieldErrors.set(mapApiError(error).fieldErrors);
         this.isSubmitting.set(false);
       },
     });
-  }
-
-  private toFallbackMessage(error: HttpErrorResponse): string {
-    return `La solicitud falló (estado ${error.status}). ${error.statusText}`.trim();
   }
 }

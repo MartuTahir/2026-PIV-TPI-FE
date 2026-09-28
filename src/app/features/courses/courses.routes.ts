@@ -18,6 +18,7 @@ export const COURSES_ROUTES: Routes = [
         m => m.AccessDeniedPageComponent,
       ),
   },
+  { path: 'import', redirectTo: '' },
   {
     path: ':cohortId',
     component: CohortLayoutPageComponent,
@@ -26,14 +27,39 @@ export const COURSES_ROUTES: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
       { path: 'general', component: CohortGeneralPageComponent },
       {
+        path: 'sections',
+        loadComponent: () =>
+          import('./pages/cohort-sections-page/cohort-sections-page.component').then(
+            m => m.CohortSectionsPageComponent,
+          ),
+      },
+      {
+        path: 'sections/:sectionId',
+        loadComponent: () =>
+          import('./pages/cohort-section-detail-page/cohort-section-detail-page.component').then(
+            m => m.CohortSectionDetailPageComponent,
+          ),
+      },
+      {
         path: 'roster',
         loadComponent: () =>
-          import('./pages/cohort-submodule-page/cohort-submodule-page.component').then(
-            m => m.CohortSubmodulePageComponent,
+          import('./pages/cohort-roster-page/cohort-roster-page.component').then(
+            m => m.CohortRosterPageComponent,
           ),
         data: {
           title: 'Padrón de Alumnos',
           description: 'Gestión y padrón de alumnos matriculados en la cohorte.',
+        },
+      },
+      {
+        path: 'import',
+        loadComponent: () =>
+          import('./pages/csv-import-page/csv-import-page.component').then(
+            m => m.CsvImportPageComponent,
+          ),
+        data: {
+          title: 'Importar padrón CSV',
+          description: 'Carga masiva de alumnos matriculados mediante archivo CSV.',
         },
       },
       {
