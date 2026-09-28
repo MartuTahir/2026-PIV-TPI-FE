@@ -1,5 +1,17 @@
 import { Type } from '@angular/core';
-import { Route } from '@angular/router';
+import { TestBed } from '@angular/core/testing';
+import {
+  CanMatchFn,
+  GuardResult,
+  MaybeAsync,
+  PartialMatchRouteSnapshot,
+  Route,
+  UrlTree,
+  provideRouter,
+} from '@angular/router';
+
+import { Role } from '../../core/models/auth.model';
+import { TokenStoreService } from '../../core/services/token-store.service';
 
 import { AdminRoutePlaceholderComponent } from './slices/08-resilience-error-api/ui/admin-route-placeholder.component';
 import { BackofficeShellComponent } from './slices/08-resilience-error-api/backoffice-shell.component';
@@ -148,6 +160,75 @@ describe('ADMIN_ROUTES', () => {
     const shellIndex = ADMIN_ROUTES.findIndex(route => route === BACKOFFICE_SHELL_ROUTE);
 
     expect(shellIndex).toBe(ADMIN_ROUTES.length - 1);
+  });
+
+  describe('route guards', () => {
+    /** Every Backoffice endpoint behind these screens is ADMIN-only in the backend. */
+    const ADMIN_ONLY_PATHS: readonly string[] = [
+      'parameters',
+      'parameters/:key/history',
+      'admins',
+      'audit',
+      'llm/providers',
+      'llm/models',
+      'llm/golden-set/cases',
+      'llm/golden-set/runs',
+      'ingestion',
+      'contracts',
+    ];
+
+    /** Only the slice of TokenStoreService that permissionGuard and PermissionsService read. */
+    function signIn(roles: Role[]): void {
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([]),
+          {
+            provide: TokenStoreService,
+            useValue: {
+              isAuthenticated: () => true,
+              roles: () => roles,
+              isAdmin: () => roles.includes('ADMIN'),
+              hasAnyRole: (allowed: Role[]) => roles.some(role => allowed.includes(role)),
+            },
+          },
+        ],
+      });
+    }
+
+    function runCanMatch(path: string): MaybeAsync<GuardResult>[] {
+      const guards = (findRoute(path).canMatch ?? []) as CanMatchFn[];
+      return guards.map(guard =>
+        TestBed.runInInjectionContext(() =>
+          guard(findRoute(path), [], {} as PartialMatchRouteSnapshot),
+        ),
+      );
+    }
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    for (const path of ADMIN_ONLY_PATHS) {
+      it(`lets an ADMIN into "${path}"`, () => {
+        signIn(['ADMIN']);
+
+        const results = runCanMatch(path);
+
+        expect(results.length).toBe(1);
+        expect(results).toEqual([true]);
+      });
+
+      it(`sends a GESTOR away from "${path}" to /dashboard`, () => {
+        signIn(['GESTOR']);
+
+        const [result] = runCanMatch(path);
+
+        expect(result).toBeInstanceOf(UrlTree);
+        expect((result as UrlTree).toString()).toBe('/dashboard');
+      });
+    }
+
+    it('keeps the Backoffice dashboard open to everyone who reaches /admin', () => {
+      expect(findRoute('').canMatch).toBeUndefined();
+    });
   });
 
   it('keeps every Backoffice path reachable: none is shadowed by a route outside the shell', () => {
