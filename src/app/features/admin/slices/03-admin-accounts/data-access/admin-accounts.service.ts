@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../../../core/http';
+import { ApiError, problemTypeSlug } from '../../../../../core/models/problem-details.model';
 
 import {
   AdminAccount,
@@ -83,8 +84,18 @@ export function revocationBlockReason(
   return null;
 }
 
-/** Last segment of a problem+json `type` URI, e.g. `last-admin`. */
+/**
+ * Last segment of a problem+json `type` URI, e.g. `last-admin`.
+ *
+ * `HttpErrorResponse` is read for callers that hit the raw `HttpClient`
+ * directly; `ApiError` is what actually reaches this service's callers,
+ * since `authInterceptor` (core) converts every problem+json error response
+ * into one before it propagates.
+ */
 export function problemTypeOf(error: unknown): string | null {
+  if (error instanceof ApiError) {
+    return error.slug ?? problemTypeSlug(error.problem);
+  }
   if (!(error instanceof HttpErrorResponse)) {
     return null;
   }
@@ -106,7 +117,11 @@ export function describeRoleChangeError(error: unknown, fallback: string): strin
       return 'El identificador de la cuenta no es válido.';
     default: {
       const detail =
-        error instanceof HttpErrorResponse ? (error.error as ProblemDetail | null)?.detail : null;
+        error instanceof ApiError
+          ? error.problem.detail
+          : error instanceof HttpErrorResponse
+            ? (error.error as ProblemDetail | null)?.detail
+            : null;
       return typeof detail === 'string' && detail ? detail : fallback;
     }
   }

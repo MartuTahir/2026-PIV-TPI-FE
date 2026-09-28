@@ -6,6 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AuthService } from '../../../../../core/auth/auth.service';
+import { ApiError, ProblemDetails } from '../../../../../core/models/problem-details.model';
 import { User } from '../../../../auth/data-access/auth.models';
 
 import { UserListItem } from './admin-account.models';
@@ -21,6 +22,22 @@ const ERRORS = 'https://tpi.utn.frc/errors/';
 
 function problem(status: number, type: string, detail?: string): HttpErrorResponse {
   return new HttpErrorResponse({ status, error: { type: ERRORS + type, status, detail } });
+}
+
+/**
+ * ProblemDetails as `authInterceptor` (core) parses it before wrapping it in
+ * an `ApiError`. Slice 03 never sees an `HttpErrorResponse` in production —
+ * this is the shape its callers actually get.
+ */
+function apiProblem(type: string, detail?: string): ProblemDetails {
+  return {
+    type: ERRORS + type,
+    title: 'Error',
+    status: 400,
+    detail: detail ?? '',
+    instance: '/api/users/a2/role',
+    requestId: 'req-1',
+  };
 }
 
 const DIRECTORY: UserListItem[] = [
@@ -122,6 +139,43 @@ describe('describeRoleChangeError', () => {
       describeRoleChangeError(problem(409, 'invalid-transition', 'Transición inválida'), 'fb'),
     ).toBe('Transición inválida');
     expect(describeRoleChangeError(new HttpErrorResponse({ status: 0 }), 'fb')).toBe('fb');
+  });
+
+  it('reads the slug from an ApiError, falling back to the problem type when the slug is missing', () => {
+    expect(problemTypeOf(new ApiError(apiProblem('last-admin'), 'last-admin'))).toBe('last-admin');
+    expect(problemTypeOf(new ApiError(apiProblem('last-admin'), null))).toBe('last-admin');
+  });
+
+  it('branches on the type for an ApiError just like for an HttpErrorResponse', () => {
+    // authInterceptor (core) wraps every problem+json error in an ApiError
+    // before it reaches this service's callers — this is the real shape.
+    expect(
+      describeRoleChangeError(new ApiError(apiProblem('last-admin'), 'last-admin'), 'fallback'),
+    ).toBe('Debe quedar al menos un administrador activo en la plataforma.');
+    expect(
+      describeRoleChangeError(
+        new ApiError(apiProblem('access-denied'), 'access-denied'),
+        'fallback',
+      ),
+    ).toBe('No tenés permisos sobre esa cuenta, o la cuenta no existe.');
+    expect(
+      describeRoleChangeError(new ApiError(apiProblem('validation'), 'validation'), 'fallback'),
+    ).toBe('El identificador de la cuenta no es válido.');
+  });
+
+  it('uses the ApiError problem detail for other types and the fallback otherwise', () => {
+    expect(
+      describeRoleChangeError(
+        new ApiError(apiProblem('invalid-transition', 'Transición inválida'), 'invalid-transition'),
+        'fb',
+      ),
+    ).toBe('Transición inválida');
+    expect(
+      describeRoleChangeError(
+        new ApiError(apiProblem('service-unavailable', ''), 'service-unavailable'),
+        'fb',
+      ),
+    ).toBe('fb');
   });
 });
 
