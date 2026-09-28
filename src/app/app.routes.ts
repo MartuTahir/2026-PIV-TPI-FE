@@ -1,5 +1,4 @@
 import { Routes } from '@angular/router';
-import { environment } from '../environments/environment';
 import { authGuard } from './core/auth/auth.guard';
 import { gatesGuard } from './core/guards/gates.guard';
 import { permissionGuard } from './core/guards/permission.guard';
@@ -25,23 +24,6 @@ export const routes: Routes = [
     // to the shell below. Keep it before the shell and without pathMatch: 'full'.
     path: '',
     loadChildren: () => import('./features/auth/auth.routes').then(m => m.AUTH_ROUTES),
-  },
-
-  // ── G08: Accounting (Gamification Ledger) ──────────────────────
-  // TEMPORARY: the auth guard is skipped in development because the Auth
-  // microservice does not exist yet. Production builds keep it enforced.
-  // TODO: move back under the protected block once Auth is available.
-  {
-    path: 'accounting',
-    component: MainLayoutComponent,
-    canActivate: environment.production ? [authGuard] : [],
-    children: [
-      {
-        path: '',
-        loadChildren: () =>
-          import('./features/accounting/accounting.routes').then(m => m.ACCOUNTING_ROUTES),
-      },
-    ],
   },
 
   // ── Protected Routes (require authentication, rendered with the navbar) ─
@@ -97,6 +79,13 @@ export const routes: Routes = [
             path: 'ai-tutor',
             loadChildren: () =>
               import('./features/ai-tutor/ai-tutor.routes').then(m => m.AI_TUTOR_ROUTES),
+          },
+
+          // ── G08: Accounting (Gamification Ledger) ──────────────────
+          {
+            path: 'accounting',
+            loadChildren: () =>
+              import('./features/accounting/accounting.routes').then(m => m.ACCOUNTING_ROUTES),
           },
 
           // ── G09: Marketplace & Auctions ─────────────────────────────
