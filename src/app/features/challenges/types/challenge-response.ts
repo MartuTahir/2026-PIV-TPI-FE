@@ -2,6 +2,20 @@ export type ChallengeStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type ChallengeType = 'THEORETICAL' | 'PRACTICAL';
 export type ChallengeDifficulty = 'BASIC' | 'MEDIUM' | 'ADVANCED';
 
+export type AttemptType = 'NORMAL' | 'LIVES' | 'LLM';
+
+export interface StartAttemptRequest {
+  courseId: string;
+  nodeId: string;
+  attemptType: AttemptType;
+}
+
+export interface StartAttemptResponse {
+  attemptId: string;
+  challengeId: string;
+  status: string;
+}
+
 /**
  * Individual representation of a Challenge entity.
  */

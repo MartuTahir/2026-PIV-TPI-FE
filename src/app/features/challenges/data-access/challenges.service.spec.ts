@@ -89,6 +89,16 @@ describe('ChallengesService', () => {
     expect(result?.status).toBe('ARCHIVED');
   });
 
+  it('opens a student attempt through Motor', () => {
+    const payload = { courseId: 'course-1', nodeId: 'node-1', attemptType: 'NORMAL' as const };
+
+    service.startAttempt('challenge-1', payload).subscribe();
+
+    expect(httpStub.postEndpoint).toBe('/engine-challenge/challenges/challenge-1/intentos');
+    expect(httpStub.postBody).toEqual(payload);
+    expect(httpStub.postOptions?.context).toBeDefined();
+  });
+
   it('creates challenge via POST /engine-challenge/challenges', () => {
     const payload: CreateChallengeRequest = {
       title: 'New',

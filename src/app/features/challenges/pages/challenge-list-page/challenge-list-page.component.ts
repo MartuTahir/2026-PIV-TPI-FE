@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -32,6 +32,7 @@ import { ChallengeHistoryModalComponent } from '../../components/challenge-histo
 })
 export class ChallengeListPageComponent {
   private readonly service = inject(ChallengesService);
+  private readonly router = inject(Router);
 
   readonly itemsResource = this.service.items;
 
@@ -125,12 +126,17 @@ export class ChallengeListPageComponent {
     this.isCreateModalOpen.set(true);
   }
 
-  /**
-   * Handles successful creation of a challenge: reloads resource and closes modal.
-   */
-  onChallengeCreated(_newChallenge: Challenge): void {
+  /** Opens the authoring page for the created challenge type. */
+  onChallengeCreated(newChallenge: Challenge): void {
     this.isCreateModalOpen.set(false);
     this.itemsResource.reload();
+    if (newChallenge.type === 'PRACTICAL') {
+      void this.router.navigate(['/challenges/practical/authoring', newChallenge.id], {
+        queryParams: { difficulty: newChallenge.difficulty },
+      });
+    } else if (newChallenge.type === 'THEORETICAL') {
+      void this.router.navigate(['/challenges/theoretical/authoring', newChallenge.id]);
+    }
   }
 
   /**

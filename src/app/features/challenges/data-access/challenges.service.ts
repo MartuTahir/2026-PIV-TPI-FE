@@ -11,6 +11,8 @@ import {
   ChallengeStatus,
   ChallengeVersion,
   CreateChallengeRequest,
+  StartAttemptRequest,
+  StartAttemptResponse,
   UpdateChallengeRequest,
   UpdateChallengeStatusRequest,
 } from '../types/challenge-response';
@@ -116,6 +118,18 @@ export class ChallengesService {
    */
   createChallenge(payload: CreateChallengeRequest): Observable<Challenge> {
     return this.httpService.post<Challenge>(this.endpoint, payload, CHALLENGE_REQUEST_OPTIONS);
+  }
+
+  /** Motor provisions the workspace before returning the opened attempt. */
+  startAttempt(
+    challengeId: string,
+    payload: StartAttemptRequest,
+  ): Observable<StartAttemptResponse> {
+    return this.httpService.post<StartAttemptResponse>(
+      `${this.endpoint}/${challengeId}/intentos`,
+      payload,
+      CHALLENGE_REQUEST_OPTIONS,
+    );
   }
 
   /**
