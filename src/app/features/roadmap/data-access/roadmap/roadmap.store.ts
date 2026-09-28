@@ -15,6 +15,7 @@ import {
 import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
+import { AuthService } from '../../../../core/auth/auth.service';
 
 /**
  * Graph state shared between the editor (PROFESOR) and the map (ALUMNO): when adding
@@ -32,11 +33,20 @@ export class RoadmapStore {
   private readonly port = inject(RoadmapDataPort);
   private readonly feedback = inject(SaveFeedbackService);
   private readonly syncChannel = inject(SyncChannelService, { optional: true });
+  private readonly auth = inject(AuthService);
 
-  // Course whose roadmap is open. Defaults to the seed course so every screen that does not call
-  // `open()` yet keeps working exactly as before the move to one roadmap per course.
+  /** Real id of the logged-in student, with a fallback to the demo student in mock mode. */
+  private get studentId(): string {
+    return this.auth.currentUser()?.id ?? DEMO_STUDENT_ID;
+  }
+
+  // Course whose roadmap is open. Starts at the seed course id, but its roadmap/sections are not
+  // loaded until something calls `open()` — see `_hasOpened` below.
   private readonly _courseCohortId = signal(COURSE_SEED_ID);
   readonly courseCohortId = this._courseCohortId.asReadonly();
+  // Gates `progress` so it does not fetch for the default course id before a screen calls
+  // `open()` with the real courseCohortId of its route.
+  private readonly _hasOpened = signal(false);
   private readonly _roadmap = signal<Roadmap | null>(null);
   readonly roadmap = this._roadmap.asReadonly();
   readonly sections = computed(() => this._roadmap()?.sections ?? []);
@@ -46,14 +56,21 @@ export class RoadmapStore {
   private readonly _progressTick = signal(0);
   readonly progress = toSignal(
     toObservable(
-      computed(() => ({ courseCohortId: this._courseCohortId(), tick: this._progressTick() })),
+      computed(() => ({
+        courseCohortId: this._courseCohortId(),
+        tick: this._progressTick(),
+        opened: this._hasOpened(),
+      })),
     ).pipe(
-      switchMap(({ courseCohortId }) =>
-        this.port.getProgress(DEMO_STUDENT_ID, courseCohortId).pipe(
-          // A course with no progress yet (or, against the real backend, a student.not-enrolled
-          // 403 until Cursos/Tema 02 exists) must not crash every screen that reads `progress()`.
-          catchError(() => of(undefined)),
-        ),
+      switchMap(({ courseCohortId, opened }) =>
+        !opened
+          ? of(undefined)
+          : this.port.getProgress(this.studentId, courseCohortId).pipe(
+              // A course with no progress yet (or, against the real backend, a
+              // student.not-enrolled 403 until Cursos/Tema 02 exists) must not crash every
+              // screen that reads `progress()`.
+              catchError(() => of(undefined)),
+            ),
       ),
     ),
   );
@@ -75,7 +92,8 @@ export class RoadmapStore {
   readonly courses = this._courses.asReadonly();
 
   constructor() {
-    this.reload();
+    // No precarga el curso semilla al construirse: cada pantalla de curso llama
+    // a open(id) con el courseCohortId real de la ruta.
     this.syncChannel?.events$.subscribe(msg => {
       if (msg.type === 'roadmap_updated') {
         this.reload();
@@ -91,7 +109,7 @@ export class RoadmapStore {
     onError: () => void = noop,
   ): void {
     this.port
-      .registerProgress(DEMO_STUDENT_ID, this.courseCohortId(), earnedXp, nodeId, lives)
+      .registerProgress(this.studentId, this.courseCohortId(), earnedXp, nodeId, lives)
       .subscribe({
         next: progress => {
           this._progressTick.update(n => n + 1);
@@ -105,7 +123,7 @@ export class RoadmapStore {
   }
 
   markContentRead(nodeId: string, onOk: () => void = noop): void {
-    this.port.markContentRead(DEMO_STUDENT_ID, this.courseCohortId(), nodeId).subscribe({
+    this.port.markContentRead(this.studentId, this.courseCohortId(), nodeId).subscribe({
       next: () => {
         this._progressTick.update(n => n + 1);
         this.feedback.ok('Lectura registrada ✓');
@@ -121,6 +139,7 @@ export class RoadmapStore {
    * new course while loading, nor if the new course has no roadmap yet.
    */
   open(courseCohortId: string): void {
+    this._hasOpened.set(true);
     this._courseCohortId.set(courseCohortId);
     this._roadmap.set(null);
     this.reload();
@@ -320,8 +339,26 @@ export class RoadmapStore {
       )
       .subscribe({
         next: courses => this._courses.set(courses),
-        error: err => this.feedback.error(this.message(err, 'No se pudieron cargar los cursos')),
+        error: err => {
+          // D6: listCourses() del port siempre da courses.not-owned-by-roadmap a propósito
+          // (listar cursos es de Cursos/Tema 02, no de Roadmap) — no es una falla real, no
+          // corresponde alarmar con un toast; la lista real la trae CohortFacade aparte.
+          if (this.isNotOwnedByRoadmap(err)) {
+            this._courses.set([]);
+            return;
+          }
+          this.feedback.error(this.message(err, 'No se pudieron cargar los cursos'));
+        },
       });
+  }
+
+  private isNotOwnedByRoadmap(err: unknown): boolean {
+    return (
+      typeof err === 'object' &&
+      err !== null &&
+      'code' in err &&
+      (err as { code?: unknown }).code === 'courses.not-owned-by-roadmap'
+    );
   }
 
   /** Creates a course (mock only, see `RoadmapDataPort.createCourse`) and reloads the list. */
