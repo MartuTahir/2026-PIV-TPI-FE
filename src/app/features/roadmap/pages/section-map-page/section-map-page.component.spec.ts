@@ -33,7 +33,9 @@ describe('SectionMapPageComponent challenge attempt opening', () => {
     attemptError: () => string | null;
   };
   const startAttempt = vi.fn();
-  const navigate = vi.fn(() => Promise.resolve(true));
+  const navigate = vi.fn<(commands: unknown[], extras?: unknown) => Promise<boolean>>(() =>
+    Promise.resolve(true),
+  );
 
   beforeEach(() => {
     vi.clearAllMocks();

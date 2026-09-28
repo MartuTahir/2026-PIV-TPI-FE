@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
 import { Observable, of } from 'rxjs';
 
 import { ChallengesService } from '../../data-access/challenges.service';
@@ -34,31 +33,17 @@ class ChallengesServiceStub {
   }
 }
 
-class RouterStub {
-  readonly navigations: { commands: unknown[]; extras?: unknown }[] = [];
-
-  navigate(commands: unknown[], extras?: unknown): Promise<boolean> {
-    this.navigations.push({ commands, extras });
-    return Promise.resolve(true);
-  }
-}
-
 describe('ChallengeCreateModalComponent', () => {
   let component: ChallengeCreateModalComponent;
   let fixture: ComponentFixture<ChallengeCreateModalComponent>;
   let serviceStub: ChallengesServiceStub;
-  let routerStub: RouterStub;
 
   beforeEach(async () => {
     serviceStub = new ChallengesServiceStub();
-    routerStub = new RouterStub();
 
     await TestBed.configureTestingModule({
       imports: [ChallengeCreateModalComponent],
-      providers: [
-        { provide: ChallengesService, useValue: serviceStub },
-        { provide: Router, useValue: routerStub },
-      ],
+      providers: [{ provide: ChallengesService, useValue: serviceStub }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ChallengeCreateModalComponent);
@@ -163,32 +148,6 @@ describe('ChallengeCreateModalComponent', () => {
     expect(cancelled).toBe(true);
     expect(component.open()).toBe(false);
     expect(component.title()).toBe('');
-  });
-
-  it('hands practical challenges over to the T05 authoring page', () => {
-    component.title.set('Algoritmos');
-    component.type.set('PRACTICAL');
-    component.difficulty.set('MEDIUM');
-
-    component.onSubmit();
-
-    expect(serviceStub.callCount).toBe(1);
-    expect(routerStub.navigations.length).toBe(1);
-    expect(routerStub.navigations[0].commands).toEqual(['/challenges/practical/authoring']);
-    expect(routerStub.navigations[0].extras).toEqual({
-      queryParams: { challengeId: 'challenge-123', difficulty: 'MEDIUM' },
-    });
-  });
-
-  it('keeps the theoretical flow untouched: no authoring hand-off', () => {
-    serviceStub.result = { ...mockCreatedChallenge, type: 'THEORETICAL' };
-    component.title.set('Cuestionario de repaso');
-    component.type.set('THEORETICAL');
-
-    component.onSubmit();
-
-    expect(serviceStub.callCount).toBe(1);
-    expect(routerStub.navigations.length).toBe(0);
   });
 
   it('blocks keydown for keys other than 0, 1, 2, 3 in retries input', () => {

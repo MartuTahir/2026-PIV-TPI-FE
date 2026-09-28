@@ -26,7 +26,9 @@ const createdChallenge: Challenge = {
 describe('ChallengeListPageComponent', () => {
   let page: ChallengeListPageComponent;
   const reload = vi.fn();
-  const navigate = vi.fn(() => Promise.resolve(true));
+  const navigate = vi.fn<(commands: unknown[], extras?: unknown) => Promise<boolean>>(() =>
+    Promise.resolve(true),
+  );
 
   beforeEach(() => {
     reload.mockClear();
@@ -44,8 +46,9 @@ describe('ChallengeListPageComponent', () => {
     page.onChallengeCreated(createdChallenge);
 
     expect(reload).toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/authoring', 'challenge-1'], {
-      queryParams: { difficulty: 'ADVANCED' },
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/authoring'], {
+      queryParams: { challengeId: 'challenge-1', difficulty: 'ADVANCED' },
     });
   });
 
@@ -53,6 +56,7 @@ describe('ChallengeListPageComponent', () => {
     page.onChallengeCreated({ ...createdChallenge, type: 'THEORETICAL' });
 
     expect(reload).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/authoring', 'challenge-1']);
   });
 });
