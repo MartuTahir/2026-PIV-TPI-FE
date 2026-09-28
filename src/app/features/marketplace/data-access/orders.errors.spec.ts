@@ -1,5 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { TimeoutError } from 'rxjs';
+
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -36,6 +38,10 @@ function httpError(status: number): HttpErrorResponse {
 describe('purchaseErrorMessage', () => {
   it('reports a connection problem when the request never reached the server (status 0)', () => {
     expect(purchaseErrorMessage(httpError(0))).toBe(PURCHASE_ERROR_MESSAGES.CONNECTION);
+  });
+
+  it('reports a connection problem when tpi-market did not answer in time', () => {
+    expect(purchaseErrorMessage(new TimeoutError())).toBe(PURCHASE_ERROR_MESSAGES.CONNECTION);
   });
 
   it('reports a connection problem for a server error without problem details', () => {
@@ -118,6 +124,10 @@ describe('shouldReuseIdempotencyKey', () => {
   it('reuses the key when the request may not have reached the server', () => {
     expect(shouldReuseIdempotencyKey(httpError(0))).toBe(true);
     expect(shouldReuseIdempotencyKey(httpError(502))).toBe(true);
+  });
+
+  it('reuses the key when the request timed out, since it may still be processed', () => {
+    expect(shouldReuseIdempotencyKey(new TimeoutError())).toBe(true);
   });
 
   it('reuses the key when the server failed before answering the purchase (5xx)', () => {

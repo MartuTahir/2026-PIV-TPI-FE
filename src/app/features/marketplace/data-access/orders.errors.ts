@@ -1,5 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { TimeoutError } from 'rxjs';
+
 import { ApiError } from '../../../core/models/problem-details.model';
 
 import { parseEnrollmentError } from './enrollment-notice.models';
@@ -27,10 +29,14 @@ const MARKET_SLUGS = {
 
 /**
  * True when the request may not have reached tpi-market or was not processed by it:
- * no response at all (status 0) or a server-side failure (5xx, including the Gateway's
- * `service-unavailable` and Mercado's `course-service-unavailable`).
+ * no response at all (status 0), no response in time (`TimeoutError`, see
+ * `PURCHASE_REQUEST_TIMEOUT_MS`) or a server-side failure (5xx, including the
+ * Gateway's `service-unavailable` and Mercado's `course-service-unavailable`).
  */
 function isTransientFailure(error: unknown): boolean {
+  if (error instanceof TimeoutError) {
+    return true;
+  }
   if (error instanceof ApiError) {
     return error.problem.status >= 500;
   }
@@ -83,10 +89,11 @@ export function purchaseErrorMessage(error: unknown): string {
  *
  * tpi-market replays the original `202` when it receives the same key with the
  * same content, so the key is reused only when the request may not have reached
- * (status 0) or been processed by (5xx) the server: retrying with it can never
- * create a second order. Any 4xx is a terminal answer for that attempt (a 409
- * may even mean the key is already bound to a different purchase), so the next
- * attempt needs a fresh key; so does any error whose cause is unknown.
+ * (status 0), been answered in time by (timeout) or been processed by (5xx) the
+ * server: retrying with it can never create a second order. Any 4xx is a terminal
+ * answer for that attempt (a 409 may even mean the key is already bound to a
+ * different purchase), so the next attempt needs a fresh key; so does any error
+ * whose cause is unknown.
  */
 export function shouldReuseIdempotencyKey(error: unknown): boolean {
   return isTransientFailure(error);

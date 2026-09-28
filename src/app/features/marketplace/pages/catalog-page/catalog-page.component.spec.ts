@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { Observable, Subject, of } from 'rxjs';
+import { Observable, Subject, TimeoutError, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LoggerService } from '../../../../core/logger/logger.service';
@@ -15,6 +15,7 @@ import {
 
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
+import { PURCHASE_ERROR_MESSAGES } from '../../data-access/orders.errors';
 import { CreateOrderRequest, CreateOrderResponse } from '../../data-access/orders.models';
 import { OrdersService } from '../../data-access/orders.service';
 import { CatalogPageComponent, catalogErrorMessage } from './catalog-page.component';
@@ -443,6 +444,22 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
 
     expect(orders.createOrder).toHaveBeenCalledTimes(2);
     expect(orders.createOrder.mock.calls[0]?.[0].idempotencyKey).toBe(KEY_1);
+    expect(orders.createOrder.mock.calls[1]?.[0].idempotencyKey).toBe(KEY_1);
+  });
+
+  it('treats a timed out request as a connection failure and retries with the same key', () => {
+    failWith(new TimeoutError());
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    expect(confirmButton()?.disabled).toBe(false);
+    expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
+      PURCHASE_ERROR_MESSAGES.CONNECTION,
+    );
+
+    confirm();
+
+    expect(orders.createOrder).toHaveBeenCalledTimes(2);
     expect(orders.createOrder.mock.calls[1]?.[0].idempotencyKey).toBe(KEY_1);
   });
 
