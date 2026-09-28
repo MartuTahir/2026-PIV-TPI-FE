@@ -1,7 +1,8 @@
-﻿import { PLATFORM_ID } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { Injector, PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { afterEach, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ExportService } from './export.service';
 
@@ -13,26 +14,52 @@ describe('ExportService', () => {
   });
 
   afterEach(() => {
+    document.querySelectorAll('a[download]').forEach(anchor => anchor.remove());
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
+  /**
+   * Replaces the global URL with a subclass that keeps the native constructor,
+   * prototype and statics (`new URL()`, `URL.prototype`, `URL.canParse`) while
+   * overriding only `createObjectURL`/`revokeObjectURL`. The base properties
+   * are read-only in happy-dom, so they must not be mutated in place.
+   */
+  const stubUrl = (
+    createObjectURLMock: ReturnType<typeof vi.fn>,
+    revokeObjectURLMock: ReturnType<typeof vi.fn>,
+  ): void => {
+    class MockUrl extends URL {
+      static override createObjectURL = createObjectURLMock;
+      static override revokeObjectURL = revokeObjectURLMock;
+    }
+    vi.stubGlobal('URL', MockUrl);
+  };
+
   it('should not touch the DOM outside the browser', () => {
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({
-      // Provided in the module (not via providedIn: 'root') so the PLATFORM_ID
-      // override reaches inject(PLATFORM_ID): a root singleton always resolves
-      // it from the environment injector, where it stays 'browser'.
-      providers: [{ provide: PLATFORM_ID, useValue: 'server' }, ExportService],
-    });
-    const serverService = TestBed.inject(ExportService);
     const createObjectURLMock = vi.fn();
-    vi.stubGlobal('URL', { createObjectURL: createObjectURLMock });
+    const revokeObjectURLMock = vi.fn();
+    stubUrl(createObjectURLMock, revokeObjectURLMock);
+    const createElementSpy = vi.spyOn(document, 'createElement');
+
+    // Isolated injector: a providedIn:'root' singleton resolves PLATFORM_ID
+    // from the environment injector (always 'browser'), so the override must
+    // be provided together with the service in a fresh injector.
+    const serverService = Injector.create({
+      providers: [
+        { provide: PLATFORM_ID, useValue: 'server' },
+        { provide: DOCUMENT, useValue: document },
+        ExportService,
+      ],
+    }).get(ExportService);
 
     serverService.exportToJson({ test: 123 }, 'parametros-catalogo');
+    serverService.exportToCsv([{ key: 'PAR-01', val: 100 }], 'parametros-catalogo');
 
     expect(createObjectURLMock).not.toHaveBeenCalled();
+    expect(revokeObjectURLMock).not.toHaveBeenCalled();
+    expect(createElementSpy).not.toHaveBeenCalled();
   });
 
   it('should be created', () => {
@@ -87,41 +114,51 @@ describe('ExportService', () => {
       vi.useFakeTimers();
       const createObjectURLMock = vi.fn().mockReturnValue('blob:http://localhost/mock-uuid');
       const revokeObjectURLMock = vi.fn();
-      vi.stubGlobal('URL', {
-        createObjectURL: createObjectURLMock,
-        revokeObjectURL: revokeObjectURLMock,
-      });
+      stubUrl(createObjectURLMock, revokeObjectURLMock);
 
       const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue(undefined);
+      const createElementSpy = vi.spyOn(document, 'createElement');
 
       service.exportToJson({ test: 123 }, 'parametros-catalogo');
-      // Flush the deferred cleanup inside the test, while URL is still stubbed:
-      // jsdom has no revokeObjectURL, so running it after the test would raise
-      // an unhandled error and fail the next specs.
-      await vi.runAllTimersAsync();
+      // Advance exactly the deferred cleanup delay while URL is still stubbed:
+      // happy-dom has no revokeObjectURL, so running it after the test would
+      // raise an unhandled error and fail the next specs.
+      await vi.advanceTimersByTimeAsync(100);
 
       expect(createObjectURLMock).toHaveBeenCalled();
-      expect(revokeObjectURLMock).toHaveBeenCalled();
+      expect(revokeObjectURLMock).toHaveBeenCalledWith('blob:http://localhost/mock-uuid');
       expect(clickSpy).toHaveBeenCalled();
+
+      const blob = createObjectURLMock.mock.calls[0]?.[0] as Blob;
+      expect(blob.type).toBe('application/json;charset=utf-8;');
+      expect(await blob.text()).toContain('"test": 123');
+
+      const anchor = createElementSpy.mock.results[0]?.value as HTMLAnchorElement;
+      expect(anchor.download).toBe('parametros-catalogo.json');
     });
 
     it('should trigger download when exporting CSV', async () => {
       vi.useFakeTimers();
       const createObjectURLMock = vi.fn().mockReturnValue('blob:http://localhost/mock-uuid');
       const revokeObjectURLMock = vi.fn();
-      vi.stubGlobal('URL', {
-        createObjectURL: createObjectURLMock,
-        revokeObjectURL: revokeObjectURLMock,
-      });
+      stubUrl(createObjectURLMock, revokeObjectURLMock);
 
       const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue(undefined);
+      const createElementSpy = vi.spyOn(document, 'createElement');
 
       service.exportToCsv([{ key: 'PAR-01', val: 100 }], 'parametros-catalogo');
-      await vi.runAllTimersAsync();
+      await vi.advanceTimersByTimeAsync(100);
 
       expect(createObjectURLMock).toHaveBeenCalled();
-      expect(revokeObjectURLMock).toHaveBeenCalled();
+      expect(revokeObjectURLMock).toHaveBeenCalledWith('blob:http://localhost/mock-uuid');
       expect(clickSpy).toHaveBeenCalled();
+
+      const blob = createObjectURLMock.mock.calls[0]?.[0] as Blob;
+      expect(blob.type).toBe('text/csv;charset=utf-8;');
+      expect(await blob.text()).toBe('"key","val"\r\n"PAR-01","100"');
+
+      const anchor = createElementSpy.mock.results[0]?.value as HTMLAnchorElement;
+      expect(anchor.download).toBe('parametros-catalogo.csv');
     });
   });
 });
