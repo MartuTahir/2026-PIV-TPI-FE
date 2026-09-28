@@ -105,6 +105,15 @@ describe('CohortSettingsPageComponent', () => {
     ).toBeTruthy();
   });
 
+  it('places the activation card before the cohort settings form', () => {
+    const renderedElements = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+      '.activation-card, app-cohort-settings-form',
+    );
+
+    expect(renderedElements[0]?.classList.contains('activation-card')).toBe(true);
+    expect(renderedElements[1]?.tagName).toBe('APP-COHORT-SETTINGS-FORM');
+  });
+
   it('saves the changes and reflects them in the cohort context', () => {
     const updated: CourseCohortDetail = {
       ...cohort,

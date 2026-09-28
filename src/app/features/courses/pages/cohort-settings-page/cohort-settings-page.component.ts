@@ -134,18 +134,6 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
         </generic-callout>
       }
 
-      @if (cohort(); as current) {
-        <app-cohort-settings-form
-          [settings]="settings()"
-          [initialStartDate]="current.startDate"
-          [initialEndDate]="current.endDate"
-          [courseBaseName]="current.courseBaseName"
-          [readOnly]="readOnlyReason() !== ''"
-          [submitting]="isSaving()"
-          (saved)="save($event)"
-        />
-      }
-
       <article class="activation-card">
         <div class="card-copy">
           <div class="card-title">
@@ -181,6 +169,18 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
           }
         </div>
       </article>
+
+      @if (cohort(); as current) {
+        <app-cohort-settings-form
+          [settings]="settings()"
+          [initialStartDate]="current.startDate"
+          [initialEndDate]="current.endDate"
+          [courseBaseName]="current.courseBaseName"
+          [readOnly]="readOnlyReason() !== ''"
+          [submitting]="isSaving()"
+          (saved)="save($event)"
+        />
+      }
 
       <generic-modal
         [(open)]="isConfirmationOpen"
