@@ -28,6 +28,10 @@ const challenge: VerticalChallenge = {
 
 describe('SectionMapPageComponent challenge attempt opening', () => {
   let fixture: ComponentFixture<SectionMapPageComponent>;
+  let page: {
+    openActivity: (challenge: VerticalChallenge) => void;
+    attemptError: () => string | null;
+  };
   const startAttempt = vi.fn();
   const navigate = vi.fn(() => Promise.resolve(true));
 
@@ -51,6 +55,7 @@ describe('SectionMapPageComponent challenge attempt opening', () => {
       ],
     });
     fixture = TestBed.createComponent(SectionMapPageComponent);
+    page = fixture.componentInstance as unknown as typeof page;
     fixture.componentRef.setInput('id', 'section-1');
   });
 
@@ -58,7 +63,7 @@ describe('SectionMapPageComponent challenge attempt opening', () => {
     const opened = new Subject<{ attemptId: string; challengeId: string; status: string }>();
     startAttempt.mockReturnValue(opened.asObservable());
 
-    fixture.componentInstance['openActivity'](challenge);
+    page.openActivity(challenge);
 
     expect(startAttempt).toHaveBeenCalledWith('challenge-1', {
       courseId: 'course-1',
@@ -66,7 +71,7 @@ describe('SectionMapPageComponent challenge attempt opening', () => {
       attemptType: 'NORMAL',
     });
     expect(navigate).not.toHaveBeenCalled();
-    fixture.componentInstance['openActivity'](challenge);
+    page.openActivity(challenge);
     expect(startAttempt).toHaveBeenCalledTimes(1);
 
     opened.next({ attemptId: 'attempt-1', challengeId: 'challenge-1', status: 'STARTED' });
@@ -80,7 +85,7 @@ describe('SectionMapPageComponent challenge attempt opening', () => {
     const opened = new Subject<{ attemptId: string; challengeId: string; status: string }>();
     startAttempt.mockReturnValue(opened.asObservable());
 
-    fixture.componentInstance['openActivity']({ ...challenge, type: 'theoretical-challenge' });
+    page.openActivity({ ...challenge, type: 'theoretical-challenge' });
 
     expect(startAttempt).toHaveBeenCalledWith('challenge-1', {
       courseId: 'course-1',
@@ -94,20 +99,20 @@ describe('SectionMapPageComponent challenge attempt opening', () => {
   });
 
   it('does not call Motor without a challenge linked to the node', () => {
-    fixture.componentInstance['openActivity']({ ...challenge, challengeId: undefined });
+    page.openActivity({ ...challenge, challengeId: undefined });
 
     expect(startAttempt).not.toHaveBeenCalled();
-    expect(fixture.componentInstance['attemptError']()).toBeTruthy();
+    expect(page.attemptError()).toBeTruthy();
   });
 
   it('keeps the student on the map when Motor rejects the attempt', () => {
     const opened = new Subject<{ attemptId: string; challengeId: string; status: string }>();
     startAttempt.mockReturnValue(opened.asObservable());
 
-    fixture.componentInstance['openActivity'](challenge);
+    page.openActivity(challenge);
     opened.error(new Error('Roadmap denied opening'));
 
     expect(navigate).not.toHaveBeenCalled();
-    expect(fixture.componentInstance['attemptError']()).toBeTruthy();
+    expect(page.attemptError()).toBeTruthy();
   });
 });
