@@ -88,6 +88,19 @@ function toFieldValue(value: string | number | null | undefined): string {
   return value === null || value === undefined ? '' : String(value);
 }
 
+/**
+ * Shows a decimal field with at least one decimal, so a multiplier reads as a
+ * factor: "2" and "2." become "2.0". Values that already have decimals, are
+ * empty or are not numbers are returned unchanged.
+ *
+ * @param value decimal field text
+ * @returns the text with at least one decimal
+ */
+function withOneDecimal(value: string): string {
+  const match = /^(\d+)\.?$/.exec(value.trim());
+  return match ? `${match[1]}.0` : value;
+}
+
 const CREATE_STEP_IDS = ['template', 'general', 'pricing', 'mechanics'] as const;
 const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
 
@@ -359,6 +372,7 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
                     [value]="multiplier()"
                     (valueChange)="onDecimalFieldChange('multiplier', multiplier, $event)"
                     (keydown)="preventDecimalKey($event)"
+                    (focusout)="onDecimalFieldBlur(multiplier)"
                     [error]="visibleError('multiplier', multiplierRawError())"
                     [disabled]="isEdit()"
                   />
@@ -782,7 +796,7 @@ export class OfferFormComponent {
       }
       case 'BOOST_XP':
       case 'BOOST_COINS': {
-        const m = this.multiplier().trim() || '1';
+        const m = withOneDecimal(this.multiplier().trim() || '1');
         let mode = '';
         if (this.boostMode() === 'TTL') {
           mode = ` (${this.durationMinutes().trim() || '?'} min)`;
@@ -871,10 +885,16 @@ export class OfferFormComponent {
     const raw = this.multiplier().trim();
     if (!raw) return 'El multiplicador es obligatorio.';
     const value = Number(raw);
-    const min = this.paramFor('multiplier')?.minValue ?? 0;
-    return Number.isFinite(value) && value > min
+    // The template minValue is inclusive (tpi-market: "lowest accepted value", x1.10).
+    const min = this.paramFor('multiplier')?.minValue;
+    if (min === undefined) {
+      return Number.isFinite(value) && value > 0
+        ? ''
+        : 'El multiplicador tiene que ser mayor que 0.';
+    }
+    return Number.isFinite(value) && value >= min
       ? ''
-      : `El multiplicador tiene que ser mayor que ${min}.`;
+      : `El multiplicador tiene que ser de al menos ${withOneDecimal(String(min))}.`;
   });
 
   readonly boostModeRawError = computed(() => {
@@ -1034,6 +1054,11 @@ export class OfferFormComponent {
     target.set(clean);
   }
 
+  /** On leaving a decimal field, shows it with at least one decimal ("2" → "2.0"). */
+  onDecimalFieldBlur(target: WritableSignal<string>): void {
+    target.set(withOneDecimal(target()));
+  }
+
   preventIntegerKey(event: KeyboardEvent): void {
     if (['-', 'Minus', 'e', 'E', '+', '.'].includes(event.key)) {
       event.preventDefault();
@@ -1078,7 +1103,7 @@ export class OfferFormComponent {
         break;
       case 'BOOST_XP':
       case 'BOOST_COINS':
-        this.multiplier.set(toFieldValue(config.multiplier));
+        this.multiplier.set(withOneDecimal(toFieldValue(config.multiplier)));
         this.boostMode.set(toFieldValue(config.boostMode));
         this.durationMinutes.set(toFieldValue(config.durationMinutes));
         this.attempts.set(toFieldValue(config.attempts));
@@ -1144,7 +1169,7 @@ export class OfferFormComponent {
     } else if (config.itemType === 'LIFE') {
       this.livesGranted.set(String(config.livesGranted));
     } else {
-      this.multiplier.set(String(config.multiplier));
+      this.multiplier.set(withOneDecimal(String(config.multiplier)));
       this.boostMode.set(config.boostMode);
       this.durationMinutes.set(
         config.durationMinutes !== undefined ? String(config.durationMinutes) : '',
@@ -1196,9 +1221,12 @@ export class OfferFormComponent {
       customDescription: this.customDescription().trim() || undefined,
       coinPrice: Number(this.coinPrice()),
       totalStock: this.totalStock().trim() ? Number(this.totalStock()) : undefined,
-      itemValidityDays: this.itemValidityDays().trim()
-        ? Number(this.itemValidityDays())
-        : undefined,
+      // Hidden for LIFE, but a value typed under another template stays in the
+      // signal; tpi-market rejects any validity for lives, so it is never sent.
+      itemValidityDays:
+        this.itemType() !== 'LIFE' && this.itemValidityDays().trim()
+          ? Number(this.itemValidityDays())
+          : undefined,
       configuration: this.buildConfiguration(),
     };
   }
