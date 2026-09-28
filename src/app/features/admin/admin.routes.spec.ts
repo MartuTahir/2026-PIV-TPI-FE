@@ -25,7 +25,7 @@ const REAL_ROUTE_PATHS = [
 ];
 
 const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
-  ['users', 'Administradores'],
+  ['admins', 'Administradores'],
   ['llm/golden-set/cases', 'Casos del golden set'],
   ['llm/golden-set/runs', 'Corridas del golden set'],
   ['contracts', 'Contratos de lectura'],
@@ -135,5 +135,23 @@ describe('ADMIN_ROUTES', () => {
     expect(wildcardRoute).toBeDefined();
     expect(wildcardRoute?.redirectTo).toBe('');
     expect(wildcardRoute?.pathMatch).toBe('full');
+  });
+
+  it('declares the routes outside the shell before it, so its wildcard cannot capture them', () => {
+    const shellIndex = ADMIN_ROUTES.findIndex(route => route === BACKOFFICE_SHELL_ROUTE);
+
+    expect(shellIndex).toBe(ADMIN_ROUTES.length - 1);
+  });
+
+  it('keeps every Backoffice path reachable: none is shadowed by a route outside the shell', () => {
+    const outerPaths = new Set(
+      ADMIN_ROUTES.filter(route => route !== BACKOFFICE_SHELL_ROUTE).map(route => route.path),
+    );
+
+    const shadowedPaths = BACKOFFICE_ROUTES.map(route => route.path).filter(path =>
+      outerPaths.has(path),
+    );
+
+    expect(shadowedPaths).toEqual([]);
   });
 });

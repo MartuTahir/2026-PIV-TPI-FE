@@ -147,7 +147,7 @@ describe('AdminDashboardHomeComponent', () => {
     const routes = fixture.componentInstance.navCards().map(card => card.route);
     expect(routes).toEqual([
       '/admin/parameters',
-      '/admin/users',
+      '/admin/admins',
       '/admin/audit',
       '/admin/ingestion',
     ]);

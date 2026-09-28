@@ -95,7 +95,7 @@ export const ADMIN_ROUTES: Routes = [
           ),
       },
       // Placeholder; administrator accounts management will live in 03-admin-accounts
-      { path: 'users', loadComponent: loadPlaceholder, data: { sectionTitle: 'Administradores' } },
+      { path: 'admins', loadComponent: loadPlaceholder, data: { sectionTitle: 'Administradores' } },
       // 11-admin-audit
       {
         path: 'audit',
