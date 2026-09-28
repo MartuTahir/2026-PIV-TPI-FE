@@ -9,14 +9,18 @@
 // /api/administration and /api/reports prefixes used by the screens are rewritten
 // here. The request URL seen by the app does not change.
 //
+// It targets the local gateway (http://localhost:8080, same as the /api fallback of
+// proxy.conf.json). Set GATEWAY_URL to use another gateway host.
+//
 // Run it with:
+//   npx ng serve --proxy-config proxy.conf.backoffice-gateway.cjs
+// Another gateway, from Git Bash:
 //   GATEWAY_URL=http://<gateway-host>:8080 npx ng serve --proxy-config proxy.conf.backoffice-gateway.cjs
+// Another gateway, from PowerShell:
+//   $env:GATEWAY_URL="http://<gateway-host>:8080"; npx ng serve --proxy-config proxy.conf.backoffice-gateway.cjs
 const base = require('./proxy.conf.json');
 
-const gatewayUrl = process.env.GATEWAY_URL;
-if (!gatewayUrl) {
-  throw new Error('Set GATEWAY_URL to the API Gateway base URL, e.g. http://<gateway-host>:8080');
-}
+const gatewayUrl = process.env.GATEWAY_URL || 'http://localhost:8080';
 
 const toGateway = pathRewrite => ({
   target: gatewayUrl,
