@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { HttpErrorResponse } from '@angular/common/http';
 
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -10,6 +9,7 @@ import {
   CatalogManageService,
   mapApiError,
 } from '../../data-access/catalog-manage.service';
+import { marketErrorMessage } from '../../data-access/market-api-error';
 import {
   CatalogOfferPublishRequest,
   CatalogOfferUpdateRequest,
@@ -131,16 +131,11 @@ export class PublishOfferPageComponent {
         this.createdOffer.set(offer);
         this.isSubmitting.set(false);
       },
-      error: (error: HttpErrorResponse) => {
-        const parsed = mapApiError(error);
-        this.errorDetail.set(parsed.detail ?? this.toFallbackMessage(error));
-        this.fieldErrors.set(parsed.fieldErrors);
+      error: (error: unknown) => {
+        this.errorDetail.set(marketErrorMessage(error, 'No pudimos publicar la oferta.'));
+        this.fieldErrors.set(mapApiError(error).fieldErrors);
         this.isSubmitting.set(false);
       },
     });
-  }
-
-  private toFallbackMessage(error: HttpErrorResponse): string {
-    return `La solicitud falló (estado ${error.status}). ${error.statusText}`.trim();
   }
 }
