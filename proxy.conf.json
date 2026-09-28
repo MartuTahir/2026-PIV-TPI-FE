@@ -15,6 +15,13 @@
     "changeOrigin": true,
     "logLevel": "debug"
   },
+  "/api/users": {
+    "_tema": "Tema 01 - Identidad y Usuarios (Directorio y Roles)",
+    "target": "http://localhost:8001",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
 
   "/api/v1/courses": {
     "_tema": "Tema 02 - Cursos y Matrícula (Comisiones/Padrón/Ciclo de Vida)",
