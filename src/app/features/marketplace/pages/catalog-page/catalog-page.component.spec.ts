@@ -663,6 +663,45 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     });
   });
 
+  it('keeps the retry key of an offer while another offer fails', () => {
+    failWith(new TimeoutError());
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    failWith(apiError('catalog-offer-not-found', 404));
+    clickCardPurchase('Vida Extra');
+    confirm();
+
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    expect(orders.createOrder.mock.calls[1]?.[0].idempotencyKey).toBe(KEY_2);
+    expect(orders.createOrder.mock.calls[2]?.[0]).toEqual({
+      offerId: 7,
+      courseId: 'course-1',
+      idempotencyKey: KEY_1,
+    });
+  });
+
+  it('uses a new idempotency key for the same offer in another course', () => {
+    failWith(networkFailure());
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    const marketplace = TestBed.inject(MarketplaceService) as unknown as MarketplaceServiceStub;
+    marketplace.offers.set([{ ...SHIELD, courseId: 'course-2' }]);
+    fixture.componentRef.setInput('courseId', 'course-2');
+    fixture.detectChanges();
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    expect(orders.createOrder.mock.calls[1]?.[0]).toEqual({
+      offerId: 7,
+      courseId: 'course-2',
+      idempotencyKey: KEY_2,
+    });
+  });
+
   it('clears the previous error when opening a different offer', () => {
     failWith(apiError('catalog-offer-not-found', 404));
     clickCardPurchase('Escudo Rúnico');

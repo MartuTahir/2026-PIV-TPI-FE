@@ -38,12 +38,6 @@ import { OfferCardComponent } from '../../ui/offer-card/offer-card.component';
 import { OfferDetailModalComponent } from '../../ui/offer-detail-modal/offer-detail-modal.component';
 import { OfferPurchaseComponent } from '../../ui/offer-purchase/offer-purchase.component';
 
-/** Idempotency key bound to the offer of the last purchase attempt that may be retried. */
-interface PurchaseAttempt {
-  readonly offerId: number;
-  readonly key: string;
-}
-
 /**
  * Purchase flow of the storefront. Only one purchase runs at a time: from the
  * request (`processing`) until its order reaches a final status (`accepted` is
@@ -326,8 +320,11 @@ export class CatalogPageComponent {
   private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
 
-  /** Key kept for a retry of the same offer; `null` means the next attempt needs a fresh key. */
-  private attempt: PurchaseAttempt | null = null;
+  /**
+   * Keys kept for a safe retry, one per course and offer: buying another offer, or
+   * the same offer in another course, never overwrites nor reuses them.
+   */
+  private readonly retryKeys = new Map<string, string>();
 
   readonly courseId = input<string>();
   readonly selectedItemType = signal<MarketplaceItemType | undefined>(undefined);
@@ -394,9 +391,9 @@ export class CatalogPageComponent {
     if (this.isPurchaseRunning()) {
       return;
     }
-    const idempotencyKey =
-      this.attempt?.offerId === offer.id ? this.attempt.key : crypto.randomUUID();
-    this.attempt = { offerId: offer.id, key: idempotencyKey };
+    const retryKey = `${offer.courseId}:${offer.id}`;
+    const idempotencyKey = this.retryKeys.get(retryKey) ?? crypto.randomUUID();
+    this.retryKeys.set(retryKey, idempotencyKey);
     this.purchaseState.set({ status: 'processing', offerId: offer.id });
 
     this.orders
@@ -404,7 +401,7 @@ export class CatalogPageComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: order => {
-          this.forgetAttempt(idempotencyKey);
+          this.forgetRetryKey(retryKey, idempotencyKey);
           // `accepted` keeps the purchase running (button processing, others blocked)
           // until the order reaches a final status; following it is task #992.
           this.settlePurchase(offer.id, { status: 'accepted', offerId: offer.id, order });
@@ -418,7 +415,7 @@ export class CatalogPageComponent {
             error,
           });
           if (!shouldReuseIdempotencyKey(error)) {
-            this.forgetAttempt(idempotencyKey);
+            this.forgetRetryKey(retryKey, idempotencyKey);
           }
           this.settlePurchase(offer.id, {
             status: 'failed',
@@ -456,10 +453,10 @@ export class CatalogPageComponent {
     );
   }
 
-  /** Drops the retry key, unless a newer attempt already replaced it. */
-  private forgetAttempt(idempotencyKey: string): void {
-    if (this.attempt?.key === idempotencyKey) {
-      this.attempt = null;
+  /** Drops the retry key of an offer, unless a newer attempt already replaced it. */
+  private forgetRetryKey(retryKey: string, idempotencyKey: string): void {
+    if (this.retryKeys.get(retryKey) === idempotencyKey) {
+      this.retryKeys.delete(retryKey);
     }
   }
 }
