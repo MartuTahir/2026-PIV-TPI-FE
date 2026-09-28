@@ -31,6 +31,11 @@ function apiError(slug: string, status: number, detail = ''): ApiError {
   return new ApiError(problem, problemTypeSlug(problem));
 }
 
+/** Real tpi-market details: they name internal ids and must never reach the student. */
+const INACTIVE_DETAIL = "La oferta con id '7' no está publicada actualmente.";
+const OUT_OF_STOCK_DETAIL = "La oferta con id '7' no tiene stock disponible.";
+const NOT_FOUND_DETAIL = "La oferta con id '7' no existe en el curso 'course-1'.";
+
 /** A failure that never became an ApiError (no response, or a body that is not problem+json). */
 function httpError(status: number): HttpErrorResponse {
   return new HttpErrorResponse({ status, statusText: 'Error' });
@@ -77,27 +82,26 @@ describe('purchaseErrorMessage', () => {
   });
 
   it('explains that the offer is gone without echoing the backend detail and its ids', () => {
-    const error = apiError('catalog-offer-not-found', 404, "La oferta con id '7' no existe.");
+    const error = apiError('catalog-offer-not-found', 404, NOT_FOUND_DETAIL);
 
     expect(purchaseErrorMessage(error)).toBe(PURCHASE_ERROR_MESSAGES.OFFER_GONE);
+    expect(purchaseErrorMessage(error)).not.toContain("'7'");
   });
 
-  it('uses the backend detail for an offer that cannot be bought right now', () => {
-    expect(
-      purchaseErrorMessage(apiError('catalog-offer-out-of-stock', 409, 'No hay stock disponible.')),
-    ).toBe('No hay stock disponible.');
-    expect(
-      purchaseErrorMessage(apiError('catalog-offer-inactive', 409, 'La oferta no está publicada.')),
-    ).toBe('La oferta no está publicada.');
+  it('explains that the offer is no longer published without echoing the backend detail', () => {
+    const message = purchaseErrorMessage(apiError('catalog-offer-inactive', 409, INACTIVE_DETAIL));
+
+    expect(message).toBe(PURCHASE_ERROR_MESSAGES.OFFER_INACTIVE);
+    expect(message).not.toContain("'7'");
   });
 
-  it('falls back to a generic availability message when that 409 has no detail', () => {
-    expect(purchaseErrorMessage(apiError('catalog-offer-out-of-stock', 409))).toBe(
-      PURCHASE_ERROR_MESSAGES.OFFER_UNAVAILABLE,
+  it('explains that the offer ran out of stock without echoing the backend detail', () => {
+    const message = purchaseErrorMessage(
+      apiError('catalog-offer-out-of-stock', 409, OUT_OF_STOCK_DETAIL),
     );
-    expect(purchaseErrorMessage(apiError('catalog-offer-inactive', 409, '   '))).toBe(
-      PURCHASE_ERROR_MESSAGES.OFFER_UNAVAILABLE,
-    );
+
+    expect(message).toBe(PURCHASE_ERROR_MESSAGES.OUT_OF_STOCK);
+    expect(message).not.toContain("'7'");
   });
 
   it('uses the generic message for an idempotency key conflict and validation errors', () => {

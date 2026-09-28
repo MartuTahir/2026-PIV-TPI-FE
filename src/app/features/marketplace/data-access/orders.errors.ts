@@ -6,13 +6,18 @@ import { ApiError } from '../../../core/models/problem-details.model';
 
 import { parseEnrollmentError } from './enrollment-notice.models';
 
-/** Student-facing messages for a purchase request that tpi-market did not accept. */
+/**
+ * Student-facing messages for a purchase request that tpi-market did not accept.
+ * The backend `detail` is never shown: tpi-market writes it for developers and it
+ * names internal offer and course ids.
+ */
 export const PURCHASE_ERROR_MESSAGES = {
   CONNECTION: 'No pudimos conectar con el mercado. Probá de nuevo en unos segundos.',
   GENERIC: 'No pudimos procesar la compra.',
   ROLE_NOT_ALLOWED: 'Tu rol no puede comprar en la vitrina de alumnos.',
   OFFER_GONE: 'Esta oferta ya no está disponible.',
-  OFFER_UNAVAILABLE: 'La oferta no está disponible en este momento.',
+  OFFER_INACTIVE: 'Esta oferta ya no está publicada.',
+  OUT_OF_STOCK: 'Se agotó el stock de esta oferta.',
 } as const;
 
 /**
@@ -56,11 +61,11 @@ function apiErrorMessage(error: ApiError): string {
     case 'access-denied':
       return PURCHASE_ERROR_MESSAGES.ROLE_NOT_ALLOWED;
     case MARKET_SLUGS.OFFER_NOT_FOUND:
-      // The backend detail names internal offer and course ids: never shown as is.
       return PURCHASE_ERROR_MESSAGES.OFFER_GONE;
     case MARKET_SLUGS.OFFER_INACTIVE:
+      return PURCHASE_ERROR_MESSAGES.OFFER_INACTIVE;
     case MARKET_SLUGS.OFFER_OUT_OF_STOCK:
-      return error.problem.detail?.trim() || PURCHASE_ERROR_MESSAGES.OFFER_UNAVAILABLE;
+      return PURCHASE_ERROR_MESSAGES.OUT_OF_STOCK;
     default:
       return isTransientFailure(error)
         ? PURCHASE_ERROR_MESSAGES.CONNECTION

@@ -503,11 +503,20 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
   });
 
   it('uses a new idempotency key when retrying after a conflict (409)', () => {
-    failWith(apiError('catalog-offer-out-of-stock', 409, 'La oferta no tiene stock disponible.'));
+    failWith(
+      apiError(
+        'catalog-offer-out-of-stock',
+        409,
+        "La oferta con id '7' no tiene stock disponible.",
+      ),
+    );
     clickCardPurchase('Escudo Rúnico');
     confirm();
 
-    expect(dialog()?.textContent).toContain('La oferta no tiene stock disponible.');
+    expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
+      PURCHASE_ERROR_MESSAGES.OUT_OF_STOCK,
+    );
+    expect(dialog()?.textContent).not.toContain("id '7'");
 
     confirm();
 
@@ -515,14 +524,21 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(orders.createOrder.mock.calls[1]?.[0].idempotencyKey).toBe(KEY_2);
   });
 
-  it('falls back to a generic availability message for a conflict (409) without detail', () => {
-    failWith(apiError('catalog-offer-inactive', 409, ''));
+  it('explains an unpublished offer (409) without showing the backend detail', () => {
+    failWith(
+      apiError(
+        'catalog-offer-inactive',
+        409,
+        "La oferta con id '7' no está publicada actualmente.",
+      ),
+    );
     clickCardPurchase('Escudo Rúnico');
     confirm();
 
     expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
-      PURCHASE_ERROR_MESSAGES.OFFER_UNAVAILABLE,
+      PURCHASE_ERROR_MESSAGES.OFFER_INACTIVE,
     );
+    expect(dialog()?.textContent).not.toContain("id '7'");
   });
 
   it('shows the generic message, logs it and uses a new key after an unexpected error', () => {
@@ -549,7 +565,13 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     clickCardDetails('Vida Extra');
     expect(confirmButton()?.disabled).toBe(true);
 
-    pendingShield.error(apiError('catalog-offer-out-of-stock', 409, 'Sin stock para el escudo.'));
+    pendingShield.error(
+      apiError(
+        'catalog-offer-out-of-stock',
+        409,
+        "La oferta con id '7' no tiene stock disponible.",
+      ),
+    );
     fixture.detectChanges();
 
     expect(dialog()?.textContent).toContain('Vida Extra');
@@ -559,7 +581,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     clickCardDetails('Escudo Rúnico');
 
     expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
-      'Sin stock para el escudo.',
+      PURCHASE_ERROR_MESSAGES.OUT_OF_STOCK,
     );
   });
 
