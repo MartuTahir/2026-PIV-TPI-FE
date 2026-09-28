@@ -557,6 +557,57 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     );
   });
 
+  it('forgets a failed purchase when the course changes', () => {
+    failWith(apiError('catalog-offer-not-found', 404));
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    fixture.componentRef.setInput('courseId', 'course-2');
+    fixture.detectChanges();
+    clickCardDetails('Escudo Rúnico');
+
+    expect(dialog()?.querySelector('generic-callout')).toBeNull();
+    expect(confirmButton()?.disabled).toBe(false);
+  });
+
+  it('ignores the late answer of a purchase started in the previous course', () => {
+    const pendingShield = new Subject<CreateOrderResponse>();
+    orders.createOrder.mockReturnValueOnce(pendingShield);
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    fixture.componentRef.setInput('courseId', 'course-2');
+    fixture.detectChanges();
+    clickCardDetails('Escudo Rúnico');
+    expect(confirmButton()?.disabled).toBe(false);
+
+    pendingShield.error(apiError('catalog-offer-not-found', 404));
+    fixture.detectChanges();
+
+    expect(dialog()?.querySelector('generic-callout')).toBeNull();
+    expect(confirmButton()?.disabled).toBe(false);
+  });
+
+  it('keeps the key of the current purchase when a request from the previous course answers', () => {
+    const pendingShield = new Subject<CreateOrderResponse>();
+    orders.createOrder.mockReturnValueOnce(pendingShield);
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    fixture.componentRef.setInput('courseId', 'course-2');
+    fixture.detectChanges();
+    failWith(networkFailure());
+    clickCardPurchase('Vida Extra');
+    confirm();
+
+    pendingShield.next(ACCEPTED_ORDER);
+    pendingShield.complete();
+    confirm();
+
+    expect(orders.createOrder.mock.calls[1]?.[0].idempotencyKey).toBe(KEY_2);
+    expect(orders.createOrder.mock.calls[2]?.[0].idempotencyKey).toBe(KEY_2);
+  });
+
   it('uses a new idempotency key when buying a different offer after a connection failure', () => {
     failWith(networkFailure());
     clickCardPurchase('Escudo Rúnico');

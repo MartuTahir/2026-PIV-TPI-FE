@@ -40,6 +40,28 @@ interface PurchaseAttempt {
   readonly key: string;
 }
 
+/**
+ * Purchase flow of the storefront. Only one purchase runs at a time: from the
+ * request (`processing`) until its order reaches a final status (`accepted` is
+ * still running, see `purchase()`).
+ */
+export type PurchaseState =
+  | { readonly status: 'idle' }
+  | { readonly status: 'processing'; readonly offerId: number }
+  | { readonly status: 'failed'; readonly offerId: number; readonly message: string }
+  | {
+      readonly status: 'accepted';
+      readonly offerId: number;
+      readonly order: CreateOrderResponse;
+    };
+
+/** What the purchase confirmation of one offer shows. */
+export interface PurchaseView {
+  readonly processing: boolean;
+  readonly disabled: boolean;
+  readonly errorMessage: string | null;
+}
+
 interface CatalogFilter {
   readonly value: MarketplaceItemType | undefined;
   readonly label: string;
@@ -180,13 +202,12 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
 
     <app-offer-detail-modal [offer]="selectedOffer()" [(open)]="isDetailOpen">
       @if (selectedOffer(); as offer) {
+        @let view = purchaseViewFor(offer);
         <app-offer-purchase
           footer
-          [processing]="isPurchasing() && purchasingOfferId() === offer.id"
-          [disabled]="
-            !isOfferAvailable(offer) || (isPurchasing() && purchasingOfferId() !== offer.id)
-          "
-          [errorMessage]="failedOfferId() === offer.id ? purchaseError() : null"
+          [processing]="view.processing"
+          [disabled]="view.disabled"
+          [errorMessage]="view.errorMessage"
           (purchase)="purchase(offer)"
         />
       }
@@ -322,13 +343,14 @@ export class CatalogPageComponent {
 
   readonly selectedOffer = perCourseState<MarketplaceOffer | null>(this.courseId, null);
   readonly isDetailOpen = perCourseState(this.courseId, false);
-  /** One purchase at a time: true from the request until the order reaches a final status. */
-  readonly isPurchasing = signal(false);
-  readonly purchasingOfferId = signal<number | null>(null);
-  readonly purchaseError = signal<string | null>(null);
-  /** Offer whose last attempt failed, so its error is never shown on another offer. */
-  readonly failedOfferId = signal<number | null>(null);
-  readonly order = signal<CreateOrderResponse | null>(null);
+  /**
+   * Purchase flow, reset when the course changes. Its failures are shown inside the
+   * offer modal, where the student confirmed, and are not routed to `actionError`:
+   * the page-level notice would sit behind the modal and repeat the same alert.
+   */
+  readonly purchaseState = perCourseState<PurchaseState>(this.courseId, { status: 'idle' });
+  /** True while a purchase is running: every other purchase stays blocked. */
+  private readonly isPurchaseRunning = computed(() => isRunning(this.purchaseState()));
   readonly filters = CATALOG_FILTERS.filter(
     filter => filter.value === undefined || MARKETPLACE_ITEM_TYPES.includes(filter.value),
   );
@@ -338,44 +360,53 @@ export class CatalogPageComponent {
   }
 
   openDetails(offer: MarketplaceOffer): void {
-    if (offer.id !== this.failedOfferId()) {
-      this.clearPurchaseError();
-    }
+    this.dismissFailureOfOtherOffer(offer);
     this.selectedOffer.set(offer);
     this.isDetailOpen.set(true);
   }
 
+  /** Derives the purchase confirmation of `offer` from the single purchase state. */
+  purchaseViewFor(offer: MarketplaceOffer): PurchaseView {
+    const state = this.purchaseState();
+    const isThisOffer = state.status !== 'idle' && state.offerId === offer.id;
+    const running = isRunning(state);
+    return {
+      processing: running && isThisOffer,
+      disabled: !isMarketplaceOfferAvailable(offer) || (running && !isThisOffer),
+      errorMessage: state.status === 'failed' && isThisOffer ? state.message : null,
+    };
+  }
+
   /** Requests the order for `offer`, reusing the idempotency key only for a safe retry. */
   purchase(offer: MarketplaceOffer): void {
-    if (this.isPurchasing()) {
+    if (this.isPurchaseRunning()) {
       return;
     }
     const idempotencyKey =
       this.attempt?.offerId === offer.id ? this.attempt.key : crypto.randomUUID();
     this.attempt = { offerId: offer.id, key: idempotencyKey };
-    this.isPurchasing.set(true);
-    this.purchasingOfferId.set(offer.id);
-    this.clearPurchaseError();
+    this.purchaseState.set({ status: 'processing', offerId: offer.id });
 
     this.orders
       .createOrder({ offerId: offer.id, courseId: offer.courseId, idempotencyKey })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: order => {
-          this.order.set(order);
-          this.attempt = null;
-          // The order stays PROCESSING (isPurchasing remains true) until its status
-          // stream reports a final outcome; following that stream is task #992.
+          this.forgetAttempt(idempotencyKey);
+          // `accepted` keeps the purchase running (button processing, others blocked)
+          // until the order reaches a final status; following it is task #992.
+          this.settlePurchase(offer.id, { status: 'accepted', offerId: offer.id, order });
         },
         error: (error: unknown) => {
-          this.isPurchasing.set(false);
-          this.purchasingOfferId.set(null);
-          this.failedOfferId.set(offer.id);
-          this.purchaseError.set(purchaseErrorMessage(error));
           this.logger.error('Marketplace purchase request failed', error);
           if (!shouldReuseIdempotencyKey(error)) {
-            this.attempt = null;
+            this.forgetAttempt(idempotencyKey);
           }
+          this.settlePurchase(offer.id, {
+            status: 'failed',
+            offerId: offer.id,
+            message: purchaseErrorMessage(error),
+          });
         },
       });
   }
@@ -384,12 +415,37 @@ export class CatalogPageComponent {
     this.actionError.set(null);
   }
 
-  protected isOfferAvailable(offer: MarketplaceOffer): boolean {
-    return isMarketplaceOfferAvailable(offer);
+  /**
+   * Side effect of opening an offer: a failed purchase of a DIFFERENT offer is
+   * dismissed, so its message never follows the student around. Reopening the
+   * same offer keeps the failure visible next to its retry.
+   */
+  private dismissFailureOfOtherOffer(offer: MarketplaceOffer): void {
+    const state = this.purchaseState();
+    if (state.status === 'failed' && state.offerId !== offer.id) {
+      this.purchaseState.set({ status: 'idle' });
+    }
   }
 
-  private clearPurchaseError(): void {
-    this.purchaseError.set(null);
-    this.failedOfferId.set(null);
+  /**
+   * Applies the answer of a request only while it is still the running purchase:
+   * after a course change the state went back to `idle`, and a late answer from the
+   * previous course must neither block nor report on the new one.
+   */
+  private settlePurchase(offerId: number, next: PurchaseState): void {
+    this.purchaseState.update(current =>
+      current.status === 'processing' && current.offerId === offerId ? next : current,
+    );
   }
+
+  /** Drops the retry key, unless a newer attempt already replaced it. */
+  private forgetAttempt(idempotencyKey: string): void {
+    if (this.attempt?.key === idempotencyKey) {
+      this.attempt = null;
+    }
+  }
+}
+
+function isRunning(state: PurchaseState): boolean {
+  return state.status === 'processing' || state.status === 'accepted';
 }
