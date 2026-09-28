@@ -22,13 +22,13 @@ const REAL_ROUTE_PATHS = [
   'llm/models',
   'ingestion',
   'audit',
+  'contracts',
 ];
 
 const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
   ['users', 'Administradores'],
   ['llm/golden-set/cases', 'Casos del golden set'],
   ['llm/golden-set/runs', 'Corridas del golden set'],
-  ['contracts', 'Contratos de lectura'],
 ];
 
 const REDIRECT_ROUTES: readonly (readonly [string, string])[] = [

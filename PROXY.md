@@ -27,21 +27,21 @@ Cada grupo tiene asignada una ruta en `proxy.conf.json`. Si tu equipo está desa
 
 ## 📋 Mapeo de Rutas por Grupo / Microservicio
 
-| Tema        | Dominio / Módulo              | Rutas API configuradas en proxy                         | Puerto sugerido         |
-| :---------- | :---------------------------- | :------------------------------------------------------ | :---------------------- |
-| **Tema 01** | **Identidad y Usuarios**      | `/api/v1/auth`<br>`/api/v1/users`                       | `http://localhost:8001` |
-| **Tema 02** | **Cursos y Matrícula**        | `/api/v1/courses`<br>`/api/v1/cohorts`                  | `http://localhost:8002` |
-| **Tema 03** | **Motor de Desafíos**         | `/api/v1/challenges`                                    | `http://localhost:8003` |
-| **Tema 04** | **Teóricos y Encuestas**      | `/api/v1/theory-items`<br>`/api/v1/surveys`             | `http://localhost:8004` |
-| **Tema 05** | **Desafíos Prácticos**        | `/api/v1/practical-challenges`<br>`/api/v1/submissions` | `http://localhost:8005` |
-| **Tema 06** | **Sandbox / Runtime**         | `/api/v1/sandbox`                                       | `http://localhost:8006` |
-| **Tema 07** | **Evaluación LLM (Tutor IA)** | `/api/v1/ai-tutor`<br>`/api/v1/ai-eval`                 | `http://localhost:8007` |
-| **Tema 08** | **Banco (Gamificación)**      | `/api/v1/bank`<br>`/api/v1/ledger`                      | `http://localhost:8008` |
-| **Tema 09** | **Mercado y Subastas**        | `/api/v1/marketplace`<br>`/api/v1/auctions`             | `http://localhost:8009` |
-| **Tema 10** | **Roadmap y Ranking**         | `/api/v1/roadmap`<br>`/api/v1/ranking`                  | `http://localhost:8010` |
-| **Tema 11** | **Social y Notificaciones**   | `/api/v1/chat`<br>`/api/v1/notifications`               | `http://localhost:8011` |
-| **Tema 12** | **Backoffice y Parámetros**   | `/api/v1/admin`<br>`/api/v1/parameters`                 | `http://localhost:8012` |
-| **Global**  | **API Gateway (Fallback)**    | `/api` (cualquier otra ruta)                            | `http://localhost:8080` |
+| Tema        | Dominio / Módulo              | Rutas API configuradas en proxy                                                                                   | Puerto sugerido         |
+| :---------- | :---------------------------- | :---------------------------------------------------------------------------------------------------------------- | :---------------------- |
+| **Tema 01** | **Identidad y Usuarios**      | `/api/v1/auth`<br>`/api/v1/users`                                                                                 | `http://localhost:8001` |
+| **Tema 02** | **Cursos y Matrícula**        | `/api/v1/courses`<br>`/api/v1/cohorts`                                                                            | `http://localhost:8002` |
+| **Tema 03** | **Motor de Desafíos**         | `/api/v1/challenges`                                                                                              | `http://localhost:8003` |
+| **Tema 04** | **Teóricos y Encuestas**      | `/api/v1/theory-items`<br>`/api/v1/surveys`                                                                       | `http://localhost:8004` |
+| **Tema 05** | **Desafíos Prácticos**        | `/api/v1/practical-challenges`<br>`/api/v1/submissions`                                                           | `http://localhost:8005` |
+| **Tema 06** | **Sandbox / Runtime**         | `/api/v1/sandbox`                                                                                                 | `http://localhost:8006` |
+| **Tema 07** | **Evaluación LLM (Tutor IA)** | `/api/v1/ai-tutor`<br>`/api/v1/ai-eval`                                                                           | `http://localhost:8007` |
+| **Tema 08** | **Banco (Gamificación)**      | `/api/v1/bank`<br>`/api/v1/ledger`                                                                                | `http://localhost:8008` |
+| **Tema 09** | **Mercado y Subastas**        | `/api/v1/marketplace`<br>`/api/v1/auctions`                                                                       | `http://localhost:8009` |
+| **Tema 10** | **Roadmap y Ranking**         | `/api/v1/roadmap`<br>`/api/v1/ranking`                                                                            | `http://localhost:8010` |
+| **Tema 11** | **Social y Notificaciones**   | `/api/v1/chat`<br>`/api/v1/notifications`                                                                         | `http://localhost:8011` |
+| **Tema 12** | **Backoffice y Parámetros**   | `/api/backoffice` (Gateway)<br>`/api/administration`<br>`/api/reports`<br>`/api/v1/admin`<br>`/api/v1/parameters` | `http://localhost:8012` |
+| **Global**  | **API Gateway (Fallback)**    | `/api` (cualquier otra ruta)                                                                                      | `http://localhost:8080` |
 
 ---
 
