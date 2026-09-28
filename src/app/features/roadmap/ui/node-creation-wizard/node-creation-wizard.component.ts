@@ -1,0 +1,478 @@
+import { Component, computed, input, OnInit, output, signal } from '@angular/core';
+
+import {
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericCheckbox,
+  GenericInput,
+  GenericModal,
+  GenericRadioGroup,
+  GenericSelect,
+  GenericStepper,
+  GenericTextarea,
+} from '@2026-p4-fe/ui';
+
+import type {
+  Difficulty,
+  NewActivity,
+  NodeType,
+  Section,
+} from '../../data-access/roadmap/roadmap.models';
+import { XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
+
+export type NodeWizardStepId = 'section' | 'type' | 'detail' | 'review';
+
+export interface NodeWizardResult {
+  sectionId: string;
+  node: NewActivity;
+}
+
+interface WizardStep {
+  id: NodeWizardStepId;
+  label: string;
+  locked?: boolean;
+}
+
+const STEPS: WizardStep[] = [
+  { id: 'section', label: '1. Unidad' },
+  { id: 'type', label: '2. Tipo' },
+  { id: 'detail', label: '3. Detalle' },
+  { id: 'review', label: '4. Revisión' },
+];
+
+const SELECTABLE_TYPES: NodeType[] = ['theory', 'theoretical-challenge', 'practical-challenge'];
+
+const TYPE_LABEL: Record<NodeType, string> = {
+  theory: '📄 Lectura',
+  'theoretical-challenge': '✏️ Desafío teórico',
+  'practical-challenge': '🧪 Desafío práctico',
+  boss: '👹 Jefe',
+  milestone: '🏁 Hito',
+};
+
+const TYPE_DESCRIPTION: Record<NodeType, string> = {
+  theory: 'Material de lectura con enlace externo, sin evaluación ni XP.',
+  'theoretical-challenge': 'Preguntas teóricas; requiere un desafío del catálogo del Motor.',
+  'practical-challenge': 'Ejercicio práctico; requiere un desafío del catálogo del Motor.',
+  boss: 'Desafío de cierre (no seleccionable en el asistente).',
+  milestone: 'Marca de avance (no seleccionable en el asistente).',
+};
+
+const DIFFICULTIES: Difficulty[] = ['BASIC', 'MEDIUM', 'ADVANCED'];
+
+const NAME_MIN = 3;
+const NAME_MAX = 80;
+
+/**
+ * Asistente de alta de nodo en 4 pasos (HU-01, T-01.5): unidad, tipo, detalle y
+ * revisión. Solo usa componentes del UI kit y emite el `NewActivity` listo para
+ * `RoadmapStore.addActivity`; el padre guarda y cierra con el `onOk` del store,
+ * igual que el diálogo de edición (05 §6: no perder lo tipeado ante un error).
+ */
+@Component({
+  selector: 'app-node-creation-wizard',
+  standalone: true,
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericCard,
+    GenericCheckbox,
+    GenericInput,
+    GenericModal,
+    GenericRadioGroup,
+    GenericSelect,
+    GenericStepper,
+    GenericTextarea,
+  ],
+  template: `
+    <generic-modal
+      [open]="true"
+      size="lg"
+      tone="cyan"
+      title="🧩 Asistente de nodo"
+      subtitle="Unidad, tipo, detalle y revisión antes de guardar"
+      (closed)="cancelled.emit()"
+    >
+      <generic-stepper
+        [steps]="steps()"
+        [currentIndex]="activeIndex()"
+        (stepClick)="onStepClick($event.index)"
+      />
+
+      <!-- Paso 1: unidad destino -->
+      @if (activeStepId() === 'section') {
+        <div class="pane">
+          <h3>¿En qué unidad vive el nodo?</h3>
+          @if (sections().length === 0) {
+            <generic-callout tone="gold" title="Sin unidades">
+              Creá primero una unidad en el constructor; el asistente la va a listar acá.
+            </generic-callout>
+          } @else {
+            <generic-select
+              label="Unidad"
+              placeholder="Elegí la unidad…"
+              [options]="sectionOptions()"
+              [(value)]="sectionId"
+              [error]="sectionError()"
+            />
+          }
+          <div class="actions">
+            <span class="spacer"></span>
+            <generic-button
+              variant="cyan"
+              (click)="goToStep('type')"
+              [disabled]="!canLeaveSection()"
+            >
+              Siguiente: tipo →
+            </generic-button>
+          </div>
+        </div>
+      }
+
+      <!-- Paso 2: tipo de nodo -->
+      @if (activeStepId() === 'type') {
+        <div class="pane">
+          <h3>¿Qué tipo de nodo es?</h3>
+          <generic-radio-group
+            name="node-type"
+            label="Tipo"
+            [options]="typeOptions()"
+            [(value)]="nodeTypeValue"
+          />
+          <generic-callout tone="neutral" [title]="TYPE_LABEL[nodeType()]">
+            {{ TYPE_DESCRIPTION[nodeType()] }}
+          </generic-callout>
+          <div class="actions">
+            <generic-button variant="ghost" (click)="goToStep('section')">← Unidad</generic-button>
+            <span class="spacer"></span>
+            <generic-button variant="cyan" (click)="goToStep('detail')">
+              Siguiente: detalle →
+            </generic-button>
+          </div>
+        </div>
+      }
+
+      <!-- Paso 3: detalle según el tipo -->
+      @if (activeStepId() === 'detail') {
+        <div class="pane">
+          <h3>Contanos del nodo</h3>
+          <generic-input
+            label="Nombre"
+            placeholder="Nombre visible (3 a 80 caracteres)…"
+            [(value)]="name"
+            [error]="nameError()"
+          />
+          <generic-textarea
+            label="Descripción"
+            placeholder="Descripción u objetivos…"
+            [rows]="2"
+            [(value)]="description"
+          />
+          @if (isTheory()) {
+            <generic-input
+              label="Enlace del material"
+              placeholder="https://… (YouTube, Drive, PDF)…"
+              [(value)]="url"
+            />
+            <generic-checkbox
+              label="Lectura obligatoria"
+              description="Cuenta en el gate antes de avanzar (HU-11)."
+              [(checked)]="isMandatory"
+            />
+          } @else {
+            <generic-input
+              label="Desafío del Motor"
+              placeholder="UUID del desafío en el catálogo…"
+              [(value)]="challengeId"
+              [error]="challengeError()"
+            />
+            <generic-select
+              label="Dificultad"
+              [options]="difficultyOptions()"
+              [(value)]="difficultyValue"
+            />
+            <generic-callout tone="cyan" title="Recompensa">
+              Este desafío otorga {{ xpPreview() }} XP al superarlo.
+            </generic-callout>
+          }
+          <div class="actions">
+            <generic-button variant="ghost" (click)="goToStep('type')">← Tipo</generic-button>
+            <span class="spacer"></span>
+            <generic-button
+              variant="cyan"
+              (click)="goToStep('review')"
+              [disabled]="!canLeaveDetail()"
+            >
+              Siguiente: revisión →
+            </generic-button>
+          </div>
+        </div>
+      }
+
+      <!-- Paso 4: revisión y guardado -->
+      @if (activeStepId() === 'review') {
+        <div class="pane">
+          <h3>Revisá antes de guardar</h3>
+          <generic-card tone="default" padding="md">
+            <dl class="review">
+              <div>
+                <dt>Unidad</dt>
+                <dd>{{ sectionName() }}</dd>
+              </div>
+              <div>
+                <dt>Tipo</dt>
+                <dd>{{ TYPE_LABEL[nodeType()] }}</dd>
+              </div>
+              <div>
+                <dt>Nombre</dt>
+                <dd>{{ name().trim() }}</dd>
+              </div>
+              @if (description().trim()) {
+                <div>
+                  <dt>Descripción</dt>
+                  <dd>{{ description().trim() }}</dd>
+                </div>
+              }
+              @if (isTheory()) {
+                @if (url().trim()) {
+                  <div>
+                    <dt>Enlace</dt>
+                    <dd>{{ url().trim() }}</dd>
+                  </div>
+                }
+                <div>
+                  <dt>Obligatoria</dt>
+                  <dd>{{ isMandatory() ? 'Sí' : 'No' }}</dd>
+                </div>
+              } @else {
+                <div>
+                  <dt>Desafío</dt>
+                  <dd>{{ challengeId().trim() }}</dd>
+                </div>
+                <div>
+                  <dt>Dificultad</dt>
+                  <dd>{{ difficulty() }} ({{ xpPreview() }} XP)</dd>
+                </div>
+              }
+            </dl>
+          </generic-card>
+          @if (!canCreate()) {
+            <generic-callout tone="red" title="Falta algo">
+              Volvé al detalle: el nombre (3 a 80) y el desafío son obligatorios.
+            </generic-callout>
+          }
+          <div class="actions">
+            <generic-button variant="ghost" (click)="goToStep('detail')">← Detalle</generic-button>
+            <span class="spacer"></span>
+            <generic-button variant="green" (click)="create()" [disabled]="!canCreate()">
+              ✓ Crear nodo
+            </generic-button>
+          </div>
+        </div>
+      }
+    </generic-modal>
+  `,
+  styles: `
+    :host {
+      display: block;
+    }
+    .pane {
+      display: grid;
+      gap: 0.75rem;
+      margin-top: 1rem;
+    }
+    .pane h3 {
+      margin: 0;
+      font-size: 1rem;
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.25rem;
+    }
+    .spacer {
+      flex: 1;
+    }
+    .review {
+      display: grid;
+      gap: 0.375rem;
+      margin: 0;
+    }
+    .review div {
+      display: flex;
+      gap: 0.5rem;
+      font-size: 0.875rem;
+    }
+    .review dt {
+      min-width: 7rem;
+      opacity: 0.7;
+    }
+    .review dd {
+      margin: 0;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+  `,
+})
+export class NodeCreationWizardComponent implements OnInit {
+  protected readonly TYPE_LABEL = TYPE_LABEL;
+  protected readonly TYPE_DESCRIPTION = TYPE_DESCRIPTION;
+
+  /** Unidades entre las que se elige destino. */
+  readonly sections = input.required<Section[]>();
+
+  /** Unidad preseleccionada (la que abrió el asistente). */
+  readonly initialSectionId = input<string>('');
+
+  /** Nodo listo para guardar, con su unidad. */
+  readonly completed = output<NodeWizardResult>();
+
+  /** El docente cerró sin guardar. */
+  readonly cancelled = output<void>();
+
+  private readonly activeStep = signal<NodeWizardStepId>('section');
+  readonly activeStepId = this.activeStep.asReadonly();
+  protected readonly activeIndex = computed(() => STEPS.findIndex(s => s.id === this.activeStep()));
+
+  readonly sectionId = signal('');
+  readonly nodeType = signal<NodeType>('theory');
+  readonly name = signal('');
+  readonly description = signal('');
+  readonly url = signal('');
+  readonly challengeId = signal('');
+  readonly difficulty = signal<Difficulty>('MEDIUM');
+  readonly isMandatory = signal(true);
+
+  /** Pasos con bloqueo: no se salta al detalle sin unidad válida. */
+  readonly steps = computed<WizardStep[]>(() =>
+    STEPS.map(step => ({
+      ...step,
+      locked: step.id !== 'section' && step.id !== 'type' && !this.canLeaveSection(),
+    })),
+  );
+
+  readonly sectionOptions = computed(() =>
+    this.sections().map(s => ({ value: s.id, label: s.name })),
+  );
+
+  readonly sectionName = computed(
+    () => this.sections().find(s => s.id === this.sectionId())?.name ?? '—',
+  );
+
+  readonly sectionError = computed(() =>
+    this.sections().length > 0 && !this.sectionId() ? 'Elegí la unidad destino.' : '',
+  );
+
+  readonly typeOptions = computed(() =>
+    SELECTABLE_TYPES.map(t => ({
+      value: t,
+      label: TYPE_LABEL[t],
+      description: TYPE_DESCRIPTION[t],
+    })),
+  );
+
+  /** Puente string del radio con el union de tipos. */
+  get nodeTypeValue(): string {
+    return this.nodeType();
+  }
+  set nodeTypeValue(value: string | undefined) {
+    if (
+      value === 'theory' ||
+      value === 'theoretical-challenge' ||
+      value === 'practical-challenge'
+    ) {
+      this.nodeType.set(value);
+    }
+  }
+
+  readonly isTheory = computed(() => this.nodeType() === 'theory');
+  readonly isChallenge = computed(() => !this.isTheory());
+
+  readonly nameError = computed(() => {
+    const length = this.name().trim().length;
+    if (length === 0) return '';
+    if (length < NAME_MIN || length > NAME_MAX)
+      return `Entre ${NAME_MIN} y ${NAME_MAX} caracteres.`;
+    return '';
+  });
+
+  readonly challengeError = computed(() =>
+    this.isChallenge() && !this.challengeId().trim() ? 'El desafío del Motor es obligatorio.' : '',
+  );
+
+  readonly difficultyOptions = computed(() =>
+    DIFFICULTIES.map(d => ({ value: d, label: `${d} · ${XP_BY_DIFFICULTY[d]} XP` })),
+  );
+
+  get difficultyValue(): string {
+    return this.difficulty();
+  }
+  set difficultyValue(value: string | undefined) {
+    if (value === 'BASIC' || value === 'MEDIUM' || value === 'ADVANCED') this.difficulty.set(value);
+  }
+
+  readonly xpPreview = computed(() => XP_BY_DIFFICULTY[this.difficulty()]);
+
+  readonly canLeaveSection = computed(
+    () => this.sections().length === 0 || this.sectionId() !== '',
+  );
+
+  readonly canLeaveDetail = computed(
+    () =>
+      this.name().trim().length >= NAME_MIN &&
+      this.name().trim().length <= NAME_MAX &&
+      (!this.isChallenge() || this.challengeId().trim() !== ''),
+  );
+
+  readonly canCreate = computed(() => this.canLeaveSection() && this.canLeaveDetail());
+
+  ngOnInit(): void {
+    if (this.initialSectionId()) this.sectionId.set(this.initialSectionId());
+  }
+
+  /** Click en un paso del stepper: solo hacia atrás o a pasos desbloqueados. */
+  onStepClick(index: number): void {
+    const step = STEPS[index];
+    if (!step) return;
+    if (index <= this.activeIndex()) {
+      this.activeStep.set(step.id);
+      return;
+    }
+    if (step.id === 'type' || (step.id === 'detail' && this.canLeaveSection())) {
+      this.activeStep.set(step.id);
+    }
+    if (step.id === 'review' && this.canCreate()) this.activeStep.set(step.id);
+  }
+
+  /** Avance con las reglas de cada paso. */
+  goToStep(step: NodeWizardStepId): void {
+    if (step === 'type' || step === 'section') {
+      this.activeStep.set(step);
+      return;
+    }
+    if (step === 'detail' && this.canLeaveSection()) this.activeStep.set(step);
+    if (step === 'review' && this.canCreate()) this.activeStep.set(step);
+  }
+
+  /** Emite el nodo con el mismo mapeo del editor (D10: un reintento). */
+  create(): void {
+    if (!this.canCreate()) return;
+    const type = this.nodeType();
+    const theory = type === 'theory';
+    const name = this.name().trim();
+    const description = this.description().trim() || undefined;
+    const node: NewActivity = {
+      name,
+      type,
+      isMandatory: theory ? this.isMandatory() : true,
+      allowedRetries: 1,
+      description,
+      difficulty: theory ? undefined : this.difficulty(),
+      resourceUrl: theory ? this.url().trim() || undefined : undefined,
+      challengeId: theory ? undefined : this.challengeId().trim() || undefined,
+    };
+    this.completed.emit({ sectionId: this.sectionId(), node });
+  }
+}
