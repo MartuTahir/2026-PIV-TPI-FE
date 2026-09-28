@@ -40,14 +40,28 @@ const PAYLOAD: CatalogOfferPublishRequest = {
   configuration: { itemType: 'BOOST_XP', multiplier: 0, boostMode: 'PER_EXAM', attempts: 1 },
 };
 
+/** Stub of the templates resource. Like the real one, `value()` throws while in error state. */
 class CatalogManageServiceStub {
   publishResult: Observable<never> = throwError(() => new Error('not set'));
+  readonly templatesValue = signal<BaseTemplate[]>([]);
+  readonly templatesLoading = signal(false);
+  readonly templatesError = signal<unknown>(undefined);
+  reloadCalls = 0;
 
   templatesResource(): HttpResourceRef<BaseTemplate[] | undefined> {
     return {
-      value: signal<BaseTemplate[]>([]),
-      isLoading: signal(false),
-      error: signal(undefined),
+      value: () => {
+        if (this.templatesError() !== undefined) {
+          throw new Error('Cannot read the value of a resource in error state.');
+        }
+        return this.templatesValue();
+      },
+      isLoading: this.templatesLoading,
+      error: this.templatesError,
+      reload: () => {
+        this.reloadCalls++;
+        return true;
+      },
     } as unknown as HttpResourceRef<BaseTemplate[] | undefined>;
   }
 
@@ -111,5 +125,49 @@ describe('PublishOfferPageComponent', () => {
     expect(text()).toContain('La solicitud falló (estado 504).');
     expect(text()).not.toContain('undefined');
     expect(fixture.componentInstance.fieldErrors()).toEqual({});
+  });
+
+  describe('base templates loading and error (US-3684 T04)', () => {
+    function findButton(label: string): HTMLButtonElement | undefined {
+      return Array.from(host.querySelectorAll('button')).find(button =>
+        button.textContent?.trim().startsWith(label),
+      );
+    }
+
+    it('shows a spinner instead of the form while the templates load', () => {
+      service.templatesLoading.set(true);
+      fixture.detectChanges();
+
+      const spinner = host.querySelector('generic-spinner [role="status"]');
+      expect(spinner?.getAttribute('aria-label')).toBe('Cargando plantillas...');
+      expect(host.querySelector('app-offer-form')).toBeNull();
+    });
+
+    it('shows why the templates failed to load, without the form', () => {
+      service.templatesError.set(
+        apiError('access-denied', 403, 'Acceso denegado: permisos insuficientes.'),
+      );
+      fixture.detectChanges();
+
+      expect(text()).toContain('No pudimos cargar las plantillas');
+      expect(text()).toContain('Acceso denegado: permisos insuficientes.');
+      expect(host.querySelector('app-offer-form')).toBeNull();
+    });
+
+    it('asks for the templates again from the retry button', () => {
+      service.templatesError.set(new HttpErrorResponse({ status: 504 }));
+      fixture.detectChanges();
+
+      expect(text()).toContain('La solicitud falló (estado 504).');
+
+      findButton('Reintentar')?.click();
+
+      expect(service.reloadCalls).toBe(1);
+    });
+
+    it('shows the form once the templates are loaded', () => {
+      expect(host.querySelector('app-offer-form')).not.toBeNull();
+      expect(text()).not.toContain('No pudimos cargar las plantillas');
+    });
   });
 });
