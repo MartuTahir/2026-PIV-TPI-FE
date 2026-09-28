@@ -238,7 +238,7 @@ describe('OfferFormComponent', () => {
       component.applicableChallenges.set('ALL');
 
       expect(component.isValid()).toBe(false);
-      expect(component.templateIdError()).toContain('template');
+      expect(component.templateIdError()).toContain('plantilla');
     });
 
     it('flags a decimal typed into an integer field instead of silently rounding it', () => {
@@ -247,7 +247,7 @@ describe('OfferFormComponent', () => {
       component.onIntFieldChange('livesGranted', component.livesGranted, '2.5');
 
       expect(component.livesGranted()).toBe('2.5');
-      expect(component.livesGrantedRawError()).toContain('positive integer');
+      expect(component.livesGrantedRawError()).toContain('entero positivo');
     });
   });
 
@@ -341,7 +341,7 @@ describe('OfferFormComponent', () => {
 
       component.totalStock.set('3');
 
-      expect(component.totalStockRawError()).toContain('4 units already sold');
+      expect(component.totalStockRawError()).toContain('4 unidades ya vendidas');
     });
   });
 });

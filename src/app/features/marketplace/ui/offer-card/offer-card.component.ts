@@ -6,6 +6,7 @@ import {
   MarketplaceOffer,
   isMarketplaceOfferAvailable,
 } from '../../data-access/marketplace.models';
+import { describeItemType } from '../../data-access/offer-effect.text';
 import { PurchaseButtonComponent } from '../purchase-button/purchase-button.component';
 
 const ITEM_GLYPHS: Readonly<Record<MarketplaceOffer['itemType'], string>> = {
@@ -13,13 +14,6 @@ const ITEM_GLYPHS: Readonly<Record<MarketplaceOffer['itemType'], string>> = {
   BOOST_XP: '✦',
   BOOST_COINS: '◆',
   LIFE: '♥',
-};
-
-const ITEM_LABELS: Readonly<Record<MarketplaceOffer['itemType'], string>> = {
-  SHIELD: 'Escudo',
-  BOOST_XP: 'Impulso de XP',
-  BOOST_COINS: 'Impulso de monedas',
-  LIFE: 'Vida',
 };
 
 @Component({
@@ -182,7 +176,7 @@ export class OfferCardComponent {
   protected readonly isAvailable = computed(() => isMarketplaceOfferAvailable(this.offer()));
   protected readonly iconGlyph = computed(() => ITEM_GLYPHS[this.offer().itemType]);
   protected readonly categoryLabel = computed(
-    () => this.offer().badgeLabel ?? ITEM_LABELS[this.offer().itemType],
+    () => this.offer().badgeLabel ?? describeItemType(this.offer().itemType),
   );
   protected readonly effectSummary = computed(
     () => this.offer().configuration?.effectSummary ?? 'Consultá el detalle de esta recompensa.',

@@ -42,23 +42,24 @@ import {
   ShieldConfiguration,
   TemplateParameter,
 } from '../../data-access/catalog-manage.models';
+import { describeItemType } from '../../data-access/offer-effect.text';
 import { TemplateDetailsComponent } from '../template-details/template-details.component';
 
 const APPLICABLE_CHALLENGES_OPTIONS: GenericSelectOption[] = [
-  { value: 'ALL', label: 'All challenges' },
-  { value: 'THEORETICAL_ONLY', label: 'Theoretical only' },
-  { value: 'PRACTICAL_ONLY', label: 'Practical only' },
-  { value: 'NO_EXAMS', label: 'No exams' },
+  { value: 'ALL', label: 'Todos los desafíos' },
+  { value: 'THEORETICAL_ONLY', label: 'Solo teóricos' },
+  { value: 'PRACTICAL_ONLY', label: 'Solo prácticos' },
+  { value: 'NO_EXAMS', label: 'Sin exámenes' },
 ];
 
 const BOOST_MODE_OPTIONS: GenericSelectOption[] = [
-  { value: 'TTL', label: 'Time-limited (TTL duration)' },
-  { value: 'PER_EXAM', label: 'Per exam attempt' },
+  { value: 'TTL', label: 'Por tiempo (duración)' },
+  { value: 'PER_EXAM', label: 'Por intento de examen' },
 ];
 
 const CONSUMPTION_RULE_OPTIONS: GenericSelectOption[] = [
-  { value: 'ALWAYS_CONSUME', label: 'Always consume on attempt' },
-  { value: 'CONSUME_ON_PASS_ONLY', label: 'Consume only when passed' },
+  { value: 'ALWAYS_CONSUME', label: 'Se gasta en cada intento' },
+  { value: 'CONSUME_ON_PASS_ONLY', label: 'Solo se gasta si el alumno aprueba' },
 ];
 
 const ITEM_ICON: Record<ItemType, GenericIconName> = {
@@ -132,13 +133,13 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
           @if (activeStepId() === 'template') {
             <div class="tab-pane">
               <div class="section-intro">
-                <h3>Choose a base template</h3>
-                <p>Every offer is curated from a platform-wide base template.</p>
+                <h3>Elegí una plantilla base</h3>
+                <p>Cada oferta se arma a partir de una plantilla base de la plataforma.</p>
               </div>
 
               <generic-radio-group
                 name="templateId"
-                label="Base template"
+                label="Plantilla base"
                 [options]="templateOptions()"
                 [value]="templateId()"
                 (valueChange)="onTemplateChange($event)"
@@ -157,7 +158,7 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
                   [disabled]="!templateId()"
                   (click)="goToStep('general')"
                 >
-                  Next: General Info →
+                  Siguiente: Información general →
                 </generic-button>
               </div>
             </div>
@@ -167,29 +168,29 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
           @if (activeStepId() === 'general') {
             <div class="tab-pane">
               <div class="section-intro">
-                <h3>Basic Information</h3>
-                <p>Configure identification and student-facing titles.</p>
+                <h3>Información básica</h3>
+                <p>Definí el nombre y la descripción que van a ver los alumnos.</p>
               </div>
 
               <div class="item-type-row">
-                <span class="item-type-label">Item category</span>
+                <span class="item-type-label">Tipo de ítem</span>
                 <generic-badge [tone]="previewTone()" appearance="solid" size="sm">
                   <generic-icon [name]="previewIcon()" [size]="14" />
-                  {{ itemType() }}
+                  {{ itemTypeLabel() }}
                 </generic-badge>
               </div>
 
               <generic-input
-                label="Offer Name"
-                placeholder="e.g. Escudo Rúnico de Laboratorio"
+                label="Nombre de la oferta"
+                placeholder="Ej.: Escudo Rúnico de Laboratorio"
                 [value]="customName()"
                 (valueChange)="onFieldChange('customName', customName, $event)"
                 [error]="visibleError('customName', customNameRawError())"
               />
 
               <generic-textarea
-                label="Student Description"
-                placeholder="Describe what this item does when purchased by students..."
+                label="Descripción para los alumnos"
+                placeholder="Contá qué hace este ítem cuando un alumno lo compra..."
                 [maxLength]="500"
                 [showCount]="true"
                 [value]="customDescription()"
@@ -202,11 +203,11 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
                   <div class="spacer"></div>
                 } @else {
                   <generic-button type="button" variant="ghost" (click)="goToStep('template')">
-                    ← Back to Template
+                    ← Volver a la plantilla
                   </generic-button>
                 }
                 <generic-button type="button" variant="cyan" (click)="goToStep('pricing')">
-                  Next: Pricing & Stock →
+                  Siguiente: Precio y stock →
                 </generic-button>
               </div>
             </div>
@@ -216,15 +217,15 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
           @if (activeStepId() === 'pricing') {
             <div class="tab-pane">
               <div class="section-intro">
-                <h3>Economics & Inventory</h3>
-                <p>Define student coin cost, availability limits, and active status.</p>
+                <h3>Precio y disponibilidad</h3>
+                <p>Definí cuántas monedas cuesta, cuánto stock hay y si está activa.</p>
               </div>
 
               <div class="fields-grid">
                 <generic-input
-                  label="Price (Coins)"
+                  label="Precio (monedas)"
                   type="number"
-                  placeholder="e.g. 350"
+                  placeholder="Ej.: 350"
                   [value]="coinPrice()"
                   (valueChange)="onIntFieldChange('coinPrice', coinPrice, $event)"
                   (keydown)="preventIntegerKey($event)"
@@ -232,9 +233,9 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
                 />
 
                 <generic-input
-                  label="Stock Limit"
+                  label="Límite de stock"
                   type="number"
-                  placeholder="Leave empty for unlimited stock"
+                  placeholder="Dejalo vacío para stock ilimitado"
                   [value]="totalStock()"
                   (valueChange)="onIntFieldChange('totalStock', totalStock, $event)"
                   (keydown)="preventIntegerKey($event)"
@@ -244,9 +245,9 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
 
               @if (!isEdit() && itemType() !== 'LIFE') {
                 <generic-input
-                  label="Validity after purchase (days, optional)"
+                  label="Vigencia después de la compra (días, opcional)"
                   type="number"
-                  placeholder="Leave empty for no expiry"
+                  placeholder="Dejalo vacío para que no venza"
                   [value]="itemValidityDays()"
                   (valueChange)="onIntFieldChange('itemValidityDays', itemValidityDays, $event)"
                   (keydown)="preventIntegerKey($event)"
@@ -255,31 +256,31 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
               }
 
               @if (isEdit() && initialValue(); as offer) {
-                <generic-callout tone="cyan" title="Stock floor">
-                  <strong>{{ offer.unitsSold }} units already purchased.</strong>
-                  Total stock cannot be reduced below the amount already sold.
+                <generic-callout tone="cyan" title="Stock mínimo">
+                  <strong>{{ offer.unitsSold }} unidades ya vendidas.</strong>
+                  El stock total no puede quedar por debajo de lo ya vendido.
                 </generic-callout>
               }
 
               @if (isEdit()) {
                 <div class="status-toggle-card">
                   <generic-switch
-                    label="Offer is active in student catalog"
+                    label="Oferta activa en el catálogo de alumnos"
                     [checked]="active()"
                     (checkedChange)="active.set($event)"
                   />
                   <p class="toggle-desc">
-                    When inactive, this offer is hidden from students but preserved in records.
+                    Si está inactiva, los alumnos no la ven, pero se conserva en el registro.
                   </p>
                 </div>
               }
 
               <div class="step-actions">
                 <generic-button type="button" variant="ghost" (click)="goToStep('general')">
-                  ← Back to Info
+                  ← Volver a la información
                 </generic-button>
                 <generic-button type="button" variant="cyan" (click)="goToStep('mechanics')">
-                  Next: Mechanics →
+                  Siguiente: Mecánica →
                 </generic-button>
               </div>
             </div>
@@ -290,13 +291,13 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
             <div class="tab-pane">
               <div class="section-intro with-badge">
                 <div>
-                  <h3>Item Mechanics ({{ itemType() }})</h3>
-                  <p>Configure specific game effects and trigger conditions.</p>
+                  <h3>Mecánica del ítem ({{ itemTypeLabel() }})</h3>
+                  <p>Configurá el efecto en el juego y cuándo se activa.</p>
                 </div>
                 @if (isEdit()) {
                   <generic-badge tone="neutral" appearance="outline" size="sm">
                     <generic-icon name="lock" [size]="12" />
-                    Locked after publish
+                    Bloqueado después de publicar
                   </generic-badge>
                 }
               </div>
@@ -305,9 +306,9 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
                 @case ('SHIELD') {
                   <div class="fields-grid">
                     <generic-input
-                      label="Charges (Defenses granted)"
+                      label="Cargas (defensas que otorga)"
                       type="number"
-                      placeholder="e.g. 2"
+                      placeholder="Ej.: 2"
                       [value]="charges()"
                       (valueChange)="onIntFieldChange('charges', charges, $event)"
                       (keydown)="preventIntegerKey($event)"
@@ -315,8 +316,8 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
                       [disabled]="isEdit()"
                     />
                     <generic-select
-                      label="Applicable Challenges"
-                      placeholder="Select applicability"
+                      label="Desafíos donde aplica"
+                      placeholder="Elegí dónde aplica"
                       [options]="applicableChallengesOptions()"
                       [value]="applicableChallenges()"
                       (valueChange)="
@@ -337,9 +338,9 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
 
                 @case ('LIFE') {
                   <generic-input
-                    label="Lives granted"
+                    label="Vidas que otorga"
                     type="number"
-                    placeholder="e.g. 1"
+                    placeholder="Ej.: 1"
                     [value]="livesGranted()"
                     (valueChange)="onIntFieldChange('livesGranted', livesGranted, $event)"
                     (keydown)="preventIntegerKey($event)"
@@ -352,9 +353,9 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
               <ng-template #boostFields>
                 <div class="fields-grid">
                   <generic-input
-                    label="Multiplier factor"
+                    label="Multiplicador"
                     type="number"
-                    placeholder="e.g. 1.5"
+                    placeholder="Ej.: 1.5"
                     [value]="multiplier()"
                     (valueChange)="onDecimalFieldChange('multiplier', multiplier, $event)"
                     (keydown)="preventDecimalKey($event)"
@@ -362,8 +363,8 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
                     [disabled]="isEdit()"
                   />
                   <generic-select
-                    label="Boost Mode"
-                    placeholder="Select mode"
+                    label="Modo del potenciador"
+                    placeholder="Elegí el modo"
                     [options]="boostModeOptions()"
                     [value]="boostMode()"
                     (valueChange)="onBoostModeChange($event)"
@@ -374,9 +375,9 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
 
                 @if (boostMode() === 'TTL') {
                   <generic-input
-                    label="Duration in minutes (TTL)"
+                    label="Duración en minutos"
                     type="number"
-                    placeholder="e.g. 120"
+                    placeholder="Ej.: 120"
                     [value]="durationMinutes()"
                     (valueChange)="onIntFieldChange('durationMinutes', durationMinutes, $event)"
                     (keydown)="preventIntegerKey($event)"
@@ -388,9 +389,9 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
                 @if (boostMode() === 'PER_EXAM') {
                   <div class="fields-grid">
                     <generic-input
-                      label="Attempts (Per Exam)"
+                      label="Intentos (por examen)"
                       type="number"
-                      placeholder="e.g. 3"
+                      placeholder="Ej.: 3"
                       [value]="attempts()"
                       (valueChange)="onIntFieldChange('attempts', attempts, $event)"
                       (keydown)="preventIntegerKey($event)"
@@ -398,8 +399,8 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
                       [disabled]="isEdit()"
                     />
                     <generic-select
-                      label="Consumption Rule"
-                      placeholder="Select consumption rule"
+                      label="Regla de consumo"
+                      placeholder="Elegí la regla de consumo"
                       [options]="consumptionRuleOptions()"
                       [value]="consumptionRule()"
                       (valueChange)="onFieldChange('consumptionRule', consumptionRule, $event)"
@@ -412,10 +413,10 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
 
               <div class="step-actions">
                 <generic-button type="button" variant="ghost" (click)="goToStep('pricing')">
-                  ← Back to Pricing
+                  ← Volver a precio y stock
                 </generic-button>
                 <generic-button type="submit" variant="green">
-                  {{ isEdit() ? 'Save Changes' : 'Publish Offer' }}
+                  {{ isEdit() ? 'Guardar cambios' : 'Publicar oferta' }}
                 </generic-button>
               </div>
             </div>
@@ -428,10 +429,10 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
         <div class="preview-sticky">
           <div class="preview-header">
             <generic-badge tone="magenta" appearance="outline" size="sm">
-              LIVE PREVIEW
+              VISTA PREVIA
             </generic-badge>
-            <h4>Student Storefront View</h4>
-            <p>How this item will look in the student marketplace</p>
+            <h4>Así la ve el alumno</h4>
+            <p>Así se va a ver este ítem en la tienda</p>
           </div>
 
           <generic-card [tone]="previewTone()" padding="md" class="preview-card-item">
@@ -442,28 +443,31 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
                 </div>
                 <div class="badges-row">
                   <generic-badge [tone]="previewTone()" appearance="solid" size="sm">
-                    {{ itemType() }}
+                    {{ itemTypeLabel() }}
                   </generic-badge>
                   <generic-badge [tone]="active() ? 'green' : 'red'" appearance="outline" size="sm">
-                    {{ active() ? 'Active' : 'Draft / Inactive' }}
+                    {{ active() ? 'Activa' : 'Inactiva' }}
                   </generic-badge>
                 </div>
               </div>
 
-              <h3 class="preview-item-title">{{ customName() || 'Untitled Offer' }}</h3>
+              <h3 class="preview-item-title">{{ customName() || 'Oferta sin nombre' }}</h3>
               <p class="preview-item-desc">
-                {{ customDescription() || 'Enter an offer description to preview student copy...' }}
+                {{
+                  customDescription() ||
+                    'Escribí una descripción para ver cómo la leen los alumnos...'
+                }}
               </p>
 
               <div class="preview-meta-panel">
                 <div class="meta-item">
-                  <span class="meta-label">Cost</span>
+                  <span class="meta-label">Precio</span>
                   <generic-coin-counter [count]="parsedCoinPrice()" size="sm" />
                 </div>
                 <div class="meta-item">
                   <span class="meta-label">Stock</span>
                   <span class="meta-val">
-                    {{ totalStock() ? totalStock() + ' available' : 'Unlimited' }}
+                    {{ totalStock() ? totalStock() + ' disponibles' : 'Ilimitado' }}
                   </span>
                 </div>
               </div>
@@ -477,7 +481,7 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
 
               <div class="preview-footer-action">
                 <generic-button variant="cyan" size="sm" [disabled]="true">
-                  Buy for {{ parsedCoinPrice() }} coins
+                  Comprar por {{ parsedCoinPrice() }} monedas
                 </generic-button>
               </div>
             </div>
@@ -694,10 +698,10 @@ export class OfferFormComponent {
 
   readonly formSteps = computed<GenericStep[]>(() => {
     const labels: Record<string, string> = {
-      template: 'Template',
-      general: 'General Info',
-      pricing: 'Pricing & Stock',
-      mechanics: 'Mechanics',
+      template: 'Plantilla',
+      general: 'Información general',
+      pricing: 'Precio y stock',
+      mechanics: 'Mecánica',
     };
     const errored = this.stepsWithErrors();
     return this.stepIds().map(id => ({
@@ -763,6 +767,7 @@ export class OfferFormComponent {
 
   readonly previewTone = computed<ArcadeTone>(() => ITEM_TONE[this.itemType()] ?? 'neutral');
   readonly previewIcon = computed<GenericIconName>(() => ITEM_ICON[this.itemType()] ?? 'chest');
+  readonly itemTypeLabel = computed(() => describeItemType(this.itemType()));
 
   readonly parsedCoinPrice = computed(() => {
     const val = Number(this.coinPrice());
@@ -773,7 +778,7 @@ export class OfferFormComponent {
     switch (this.itemType()) {
       case 'SHIELD': {
         const c = this.charges().trim() || '1';
-        return `Absorbs up to ${c} test failure(s)`;
+        return `Absorbe hasta ${c} fallo(s) de pruebas`;
       }
       case 'BOOST_XP':
       case 'BOOST_COINS': {
@@ -782,14 +787,14 @@ export class OfferFormComponent {
         if (this.boostMode() === 'TTL') {
           mode = ` (${this.durationMinutes().trim() || '?'} min)`;
         } else if (this.boostMode() === 'PER_EXAM') {
-          mode = ` (${this.attempts().trim() || '?'} attempts)`;
+          mode = ` (${this.attempts().trim() || '?'} intentos)`;
         }
-        const label = this.itemType() === 'BOOST_XP' ? 'XP' : 'Coin';
-        return `${label} multiplier x${m}${mode}`;
+        const label = this.itemType() === 'BOOST_XP' ? 'XP' : 'monedas';
+        return `Multiplicador de ${label} x${m}${mode}`;
       }
       case 'LIFE': {
         const l = this.livesGranted().trim() || '1';
-        return `Restores +${l} course life/lives`;
+        return `Restaura +${l} vida(s) del curso`;
       }
       default:
         return '';
@@ -799,35 +804,38 @@ export class OfferFormComponent {
   // --- Raw (client-side) validation, independent of touched/submitted state ---
 
   readonly templateIdError = computed(() =>
-    !this.isEdit() && !this.templateId() ? 'Pick a base template to continue.' : '',
+    !this.isEdit() && !this.templateId() ? 'Elegí una plantilla base para continuar.' : '',
   );
 
   readonly customNameRawError = computed(() => {
     const value = this.customName().trim();
-    if (!value) return 'Name is required.';
-    if (value.length > 150) return 'Name must be at most 150 characters.';
+    if (!value) return 'El nombre es obligatorio.';
+    if (value.length > 150) return 'El nombre puede tener hasta 150 caracteres.';
     return '';
   });
 
   readonly customDescriptionRawError = computed(() =>
-    this.customDescription().length > 500 ? 'Description must be at most 500 characters.' : '',
+    this.customDescription().length > 500 ? 'La descripción puede tener hasta 500 caracteres.' : '',
   );
 
   readonly coinPriceRawError = computed(() => {
     const raw = this.coinPrice().trim();
-    if (!raw) return 'Coin price is required.';
+    if (!raw) return 'El precio es obligatorio.';
     const value = Number(raw);
-    return Number.isInteger(value) && value > 0 ? '' : 'Coin price must be a positive integer.';
+    return Number.isInteger(value) && value > 0
+      ? ''
+      : 'El precio tiene que ser un número entero positivo.';
   });
 
   readonly totalStockRawError = computed(() => {
     const raw = this.totalStock().trim();
     if (!raw) return '';
     const value = Number(raw);
-    if (!Number.isInteger(value) || value <= 0) return 'Total stock must be a positive integer.';
+    if (!Number.isInteger(value) || value <= 0)
+      return 'El stock tiene que ser un número entero positivo.';
     const unitsSold = this.initialValue()?.unitsSold;
     if (this.isEdit() && unitsSold !== undefined && value < unitsSold) {
-      return `Total stock cannot be lower than the ${unitsSold} units already sold.`;
+      return `El stock no puede ser menor que las ${unitsSold} unidades ya vendidas.`;
     }
     return '';
   });
@@ -839,66 +847,74 @@ export class OfferFormComponent {
     const value = Number(raw);
     return Number.isInteger(value) && value > 0
       ? ''
-      : 'Validity in days must be a positive integer.';
+      : 'La vigencia tiene que ser una cantidad entera y positiva de días.';
   });
 
   readonly chargesRawError = computed(() => {
     if (this.isEdit() || this.itemType() !== 'SHIELD') return '';
     const raw = this.charges().trim();
-    if (!raw) return 'Charges is required.';
+    if (!raw) return 'Las cargas son obligatorias.';
     const value = Number(raw);
     const min = this.paramFor('charges')?.minValue ?? 1;
     return Number.isInteger(value) && value >= min
       ? ''
-      : `Charges must be a whole number of at least ${min}.`;
+      : `Las cargas tienen que ser un número entero de al menos ${min}.`;
   });
 
   readonly applicableChallengesRawError = computed(() => {
     if (this.isEdit() || this.itemType() !== 'SHIELD') return '';
-    return this.applicableChallenges() ? '' : 'Applicable challenges is required.';
+    return this.applicableChallenges() ? '' : 'Elegí dónde aplica.';
   });
 
   readonly multiplierRawError = computed(() => {
     if (this.isEdit() || !this.isBoost()) return '';
     const raw = this.multiplier().trim();
-    if (!raw) return 'Multiplier is required.';
+    if (!raw) return 'El multiplicador es obligatorio.';
     const value = Number(raw);
     const min = this.paramFor('multiplier')?.minValue ?? 0;
-    return Number.isFinite(value) && value > min ? '' : `Multiplier must be greater than ${min}.`;
+    return Number.isFinite(value) && value > min
+      ? ''
+      : `El multiplicador tiene que ser mayor que ${min}.`;
   });
 
   readonly boostModeRawError = computed(() => {
     if (this.isEdit() || !this.isBoost()) return '';
-    return this.boostMode() ? '' : 'Boost mode is required.';
+    return this.boostMode() ? '' : 'Elegí el modo del potenciador.';
   });
 
   readonly durationMinutesRawError = computed(() => {
     if (this.isEdit() || !this.isBoost() || this.boostMode() !== 'TTL') return '';
     const raw = this.durationMinutes().trim();
-    if (!raw) return 'Duration in minutes is required.';
+    if (!raw) return 'La duración es obligatoria.';
     const value = Number(raw);
-    return Number.isInteger(value) && value > 0 ? '' : 'Duration must be a positive integer.';
+    return Number.isInteger(value) && value > 0
+      ? ''
+      : 'La duración tiene que ser un número entero positivo.';
   });
 
   readonly attemptsRawError = computed(() => {
     if (this.isEdit() || !this.isBoost() || this.boostMode() !== 'PER_EXAM') return '';
     const raw = this.attempts().trim();
-    if (!raw) return 'Attempts is required.';
+    if (!raw) return 'Los intentos son obligatorios.';
     const value = Number(raw);
-    return Number.isInteger(value) && value > 0 ? '' : 'Attempts must be a positive integer.';
+    return Number.isInteger(value) && value > 0
+      ? ''
+      : 'Los intentos tienen que ser un número entero positivo.';
   });
 
   readonly consumptionRuleRawError = computed(() => {
     if (this.isEdit() || !this.isBoost() || this.boostMode() !== 'PER_EXAM') return '';
-    return this.consumptionRule() ? '' : 'Consumption rule is required.';
+    return this.consumptionRule() ? '' : 'Elegí la regla de consumo.';
   });
 
   readonly livesGrantedRawError = computed(() => {
     if (this.isEdit() || this.itemType() !== 'LIFE') return '';
     const raw = this.livesGranted().trim();
-    if (!raw) return 'Lives granted is required.';
+    if (!raw) return 'Las vidas son obligatorias.';
     const value = Number(raw);
-    return Number.isInteger(value) && value > 0 ? '' : 'Lives granted must be a positive integer.';
+    return Number.isInteger(value) && value > 0
+      ? ''
+      : 'Las vidas tienen que ser un número entero positivo.';
   });
 
   readonly isValid = computed(
