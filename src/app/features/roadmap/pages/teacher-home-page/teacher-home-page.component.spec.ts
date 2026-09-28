@@ -1,11 +1,35 @@
+import { computed } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router, RouterLink } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TeacherHomePageComponent } from './teacher-home-page.component';
+import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
+import { CohortFacade } from '../../../courses/data-access/cohort.facade';
+import type { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
+
+/**
+ * The real CohortFacade fetches cohorts over HTTP; these tests have no backend. This
+ * double mirrors store.courses() as if Cursos and Roadmap's mock shared the same
+ * courses, which is enough to exercise the merge in TeacherHomePageComponent.courses().
+ */
+function fakeCohortFacade(store: RoadmapStore): Pick<CohortFacade, 'cohorts'> {
+  return {
+    cohorts: computed<CourseCohortItem[]>(() =>
+      store.courses().map(course => ({
+        id: course.courseCohortId,
+        courseBaseName: course.name,
+        status: 'ACTIVE',
+        startDate: '',
+        endDate: '',
+        professorRole: 'PROFESSOR',
+      })),
+    ),
+  };
+}
 
 describe('TeacherHomePageComponent (courses in nodes)', () => {
   beforeEach(() => {
@@ -22,6 +46,7 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
       providers: [
         provideRouter([{ path: '**', children: [] }]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        { provide: CohortFacade, useFactory: fakeCohortFacade, deps: [RoadmapStore] },
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(TeacherHomePageComponent);
