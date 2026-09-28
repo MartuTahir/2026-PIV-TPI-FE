@@ -1,0 +1,43 @@
+<section class="admin-audit-page">
+  <header>
+    <h2>Auditoría administrativa</h2>
+    <p class="context">
+      Historial de acciones administrativas registrado por el servicio de identidad. Solo lo
+      consultan los administradores.
+    </p>
+  </header>
+
+  <app-admin-audit-filters (filtersApplied)="applyFilters($event)" />
+
+  @if (auditResource.isLoading()) {
+    <generic-spinner label="Cargando auditoría..." />
+  } @else {
+    @if (failure(); as error) {
+      <generic-callout tone="red" title="No se pudo cargar la auditoría">
+        <p>{{ error.message }}</p>
+        @if (error.detail) {
+          <p class="detail">{{ error.detail }}</p>
+        }
+        @if (error.retryable) {
+          <generic-button variant="ghost" size="sm" (click)="retry()">Reintentar</generic-button>
+        }
+      </generic-callout>
+    } @else {
+      <app-admin-audit-table [entries]="entries()" />
+      <nav class="pagination" aria-label="Paginación de la auditoría">
+        <span class="range">{{ rangeLabel() }}</span>
+        <generic-button
+          variant="ghost"
+          size="sm"
+          [disabled]="!hasPrevious()"
+          (click)="previousPage()"
+        >
+          Anterior
+        </generic-button>
+        <generic-button variant="ghost" size="sm" [disabled]="!hasNext()" (click)="nextPage()">
+          Siguiente
+        </generic-button>
+      </nav>
+    }
+  }
+</section>
