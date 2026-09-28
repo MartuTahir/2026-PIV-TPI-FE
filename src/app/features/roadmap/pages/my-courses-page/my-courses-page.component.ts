@@ -1,14 +1,18 @@
 import { ChangeDetectionStrategy } from '@angular/core';
-import { Component, computed, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { catchError, forkJoin, map, of, switchMap, type Observable } from 'rxjs';
 
 import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
 
-import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import type { CourseOverview } from '../../data-access/roadmap/roadmap.models';
 import { BIOME_LABEL } from '../../ui/labels';
 import { RoleSwitchComponent } from '../../ui/role-switch/role-switch.component';
-import { CohortFacade } from '../../../courses/data-access/cohort.facade';
+import {
+  BackendCourseEnrollment,
+  CourseEnrollmentsApiService,
+} from '../../../accounting/data-access/course-http/course-enrollments-api.service';
 
 /**
  * Student entry point: My Courses (phase 4a of the move to nodes), the courses of the
@@ -48,7 +52,7 @@ import { CohortFacade } from '../../../courses/data-access/cohort.facade';
       <p class="rm-lead">Elegí una clase para ver sus mundos y entrar a sus unidades.</p>
 
       <div class="rm-list">
-        @for (c of store.courses(); track c.courseCohortId) {
+        @for (c of courses(); track c.courseCohortId) {
           <generic-card>
             <div class="course-card">
               <a class="course-link" [routerLink]="['/roadmap/play', c.courseCohortId]">
@@ -129,31 +133,44 @@ import { CohortFacade } from '../../../courses/data-access/cohort.facade';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MyCoursesPageComponent {
-  readonly store = inject(RoadmapStore);
-  readonly cohortFacade = inject(CohortFacade);
+  private readonly enrollmentsApi = inject(CourseEnrollmentsApiService);
+  private readonly port = inject(RoadmapDataPort);
 
   /**
    * listCourses() del port de Roadmap siempre da 501 a propósito
    * (courses.not-owned-by-roadmap: listar cursos no es responsabilidad de Roadmap).
-   * La lista real de cohortes viene de Cursos/Tema 02; se completa con el tamaño
-   * del roadmap (secciones/nodos/bioma) cuando Roadmap ya lo conoce.
+   * Cursos/Tema 02 no tiene un endpoint de cohortes "mías" para STUDENT (course-cohorts/me
+   * es solo GESTOR/PROFESSOR) — la lista real del alumno sale de sus inscripciones
+   * (GET /course/enrollments/me), completada con el tamaño real del roadmap de cada una
+   * (una llamada a getRoadmap por curso, no el listCourses() bloqueado).
    */
-  readonly courses = computed<CourseOverview[]>(() => {
-    const known = new Map(this.store.courses().map(c => [c.courseCohortId, c]));
-    return this.cohortFacade.cohorts().map(
-      cohort =>
-        known.get(cohort.id) ?? {
-          courseCohortId: cohort.id,
-          name: cohort.courseBaseName,
-          sections: 0,
-          nodes: 0,
-        },
-    );
-  });
+  readonly courses = signal<CourseOverview[]>([]);
 
   constructor() {
-    // Loaded on entering: the teacher writes to the same store, so each visit sees the last save.
-    this.store.loadCourses();
+    this.enrollmentsApi
+      .getMyEnrollments()
+      .pipe(
+        switchMap(enrollments =>
+          enrollments.length === 0
+            ? of([])
+            : forkJoin(enrollments.map(enrollment => this.overviewOf(enrollment))),
+        ),
+        catchError(() => of([])),
+      )
+      .subscribe(courses => this.courses.set(courses));
+  }
+
+  private overviewOf(enrollment: BackendCourseEnrollment): Observable<CourseOverview> {
+    const base = { courseCohortId: enrollment.cohortId, name: enrollment.courseBaseName };
+    return this.port.getRoadmap(enrollment.cohortId).pipe(
+      map(roadmap => ({
+        ...base,
+        sections: roadmap.sections.length,
+        nodes: roadmap.sections.reduce((n, s) => n + s.activities.length, 0),
+        firstBiome: roadmap.sections[0]?.biome,
+      })),
+      catchError(() => of({ ...base, sections: 0, nodes: 0 })),
+    );
   }
 
   protected coverEmoji(c: CourseOverview): string {
