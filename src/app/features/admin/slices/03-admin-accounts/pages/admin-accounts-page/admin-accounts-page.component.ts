@@ -1,22 +1,47 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
-  OnInit,
   signal,
   viewChild,
 } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericModal } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericModal,
+  GenericSelect,
+  GenericSelectOption,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
-import { AdminAccount, GrantAdminRoleRequest } from '../../data-access/admin-account.models';
-import { AdminAccountsService } from '../../data-access/admin-accounts.service';
+import {
+  AdminAccount,
+  GrantAdminRoleRequest,
+  NonAdminRole,
+} from '../../data-access/admin-account.models';
+import {
+  AdminAccountsService,
+  describeRoleChangeError,
+  revocationBlockReason,
+  toAdminAccounts,
+} from '../../data-access/admin-accounts.service';
 import { AdminAccountModalComponent } from '../../ui/admin-account-modal/admin-account-modal.component';
 import { AdminAccountsTableComponent } from '../../ui/admin-accounts-table/admin-accounts-table.component';
 
+/** Roles an ADMIN can be moved to; users-service keeps no previous role to restore. */
+export const NON_ADMIN_ROLE_OPTIONS: (GenericSelectOption & { value: NonAdminRole })[] = [
+  { value: 'GESTOR', label: 'Gestor' },
+  { value: 'PROFESSOR', label: 'Profesor' },
+  { value: 'STUDENT', label: 'Alumno' },
+];
+
 /**
- * Main management page for administrator accounts (HU03, Slice 3).
- * Sourced from Tema 01 users service (/api/users).
+ * Administrator accounts page (HU03, Slice 03). Lists the ADMIN accounts of
+ * the Tema 01 directory, grants the role to an existing account and revokes it
+ * by moving the account to a role the admin picks. users-service rejects the
+ * last ADMIN demotion; the self revocation is blocked here.
  */
 @Component({
   selector: 'app-admin-accounts-page',
@@ -25,6 +50,8 @@ import { AdminAccountsTableComponent } from '../../ui/admin-accounts-table/admin
     GenericButton,
     GenericCallout,
     GenericModal,
+    GenericSelect,
+    GenericSpinner,
     AdminAccountsTableComponent,
     AdminAccountModalComponent,
   ],
@@ -32,89 +59,122 @@ import { AdminAccountsTableComponent } from '../../ui/admin-accounts-table/admin
   styleUrl: './admin-accounts-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AdminAccountsPageComponent implements OnInit {
-  readonly service = inject(AdminAccountsService);
+export class AdminAccountsPageComponent {
+  private readonly service = inject(AdminAccountsService);
+  private readonly grantModal = viewChild(AdminAccountModalComponent);
 
-  private readonly grantModalComponent = viewChild(AdminAccountModalComponent);
+  readonly roleOptions = NON_ADMIN_ROLE_OPTIONS;
 
-  readonly isGrantModalOpen = signal<boolean>(false);
-  readonly isConfirmRevokeModalOpen = signal<boolean>(false);
+  readonly usersResource = this.service.usersResource();
+  readonly currentUserId = this.service.currentUserId;
+
+  readonly accounts = computed(() => toAdminAccounts(this.usersResource.value() ?? []));
+  readonly activeCount = computed(
+    () => this.accounts().filter(account => account.accountStatus === 'ACTIVE').length,
+  );
+  readonly loadError = computed(() =>
+    this.usersResource.error()
+      ? describeRoleChangeError(
+          this.usersResource.error(),
+          'No se pudo cargar el directorio de cuentas de Tema 01.',
+        )
+      : null,
+  );
+
+  readonly isGrantModalOpen = signal(false);
+  readonly granting = signal(false);
+
+  /** Account whose ADMIN role is being revoked; `null` keeps the confirmation closed. */
   readonly pendingRevocationAccount = signal<AdminAccount | null>(null);
+  readonly newRole = signal<NonAdminRole | ''>('');
+  readonly revoking = signal(false);
 
   readonly feedback = signal<{ message: string; tone: 'green' | 'red' } | null>(null);
 
-  ngOnInit(): void {
-    this.service.loadAdmins().subscribe({
-      error: () => {
-        // Fallback already populated in service
-      },
-    });
+  reload(): void {
+    this.usersResource.reload();
   }
 
   openGrantModal(): void {
     this.feedback.set(null);
-    this.grantModalComponent()?.reset();
+    this.grantModal()?.reset();
     this.isGrantModalOpen.set(true);
   }
 
   closeGrantModal(): void {
-    this.grantModalComponent()?.reset();
+    if (this.granting()) {
+      return;
+    }
+    this.grantModal()?.reset();
     this.isGrantModalOpen.set(false);
   }
 
   onGrantSubmit(request: GrantAdminRoleRequest): void {
-    this.service.grantAdminRole(request).subscribe({
-      next: created => {
-        this.grantModalComponent()?.reset();
+    const userId = request.userId.trim();
+    if (this.accounts().some(account => account.id === userId)) {
+      this.grantModal()?.setError('Esa cuenta ya tiene el rol de administrador.');
+      return;
+    }
+    this.granting.set(true);
+    this.service.changeRole(userId, 'ADMIN').subscribe({
+      next: () => {
+        this.granting.set(false);
+        this.grantModal()?.reset();
         this.isGrantModalOpen.set(false);
         this.feedback.set({
-          message: `Se asignó el rol de administrador a ${created.fullName} exitosamente.`,
+          message: `Se otorgó el rol de administrador a la cuenta ${userId}.`,
           tone: 'green',
         });
+        this.reload();
       },
-      error: (err: unknown) => {
-        const errorMsg =
-          err instanceof Error ? err.message : 'Error inesperado al otorgar rol de administrador.';
-        this.grantModalComponent()?.setError(errorMsg);
+      error: (error: unknown) => {
+        this.granting.set(false);
+        this.grantModal()?.setError(
+          describeRoleChangeError(error, 'No se pudo otorgar el rol de administrador.'),
+        );
       },
     });
   }
 
   onInitiateRevocation(account: AdminAccount): void {
-    const check = this.service.canRevoke(account.id);
-    if (!check.allowed) {
-      this.feedback.set({
-        message: check.reason ?? 'No está permitido revocar este administrador.',
-        tone: 'red',
-      });
+    const reason = revocationBlockReason(account.id, this.currentUserId(), this.activeCount());
+    if (reason) {
+      this.feedback.set({ message: reason, tone: 'red' });
       return;
     }
-
+    this.feedback.set(null);
+    this.newRole.set('');
     this.pendingRevocationAccount.set(account);
-    this.isConfirmRevokeModalOpen.set(true);
+  }
+
+  onNewRoleChange(value: string): void {
+    const option = this.roleOptions.find(candidate => candidate.value === value);
+    this.newRole.set(option?.value ?? '');
   }
 
   confirmRevocation(): void {
     const target = this.pendingRevocationAccount();
-    if (!target) {
+    const role = this.newRole();
+    if (!target || role === '') {
       return;
     }
-
-    this.service.revokeAdminRole(target.id).subscribe({
-      next: result => {
-        this.isConfirmRevokeModalOpen.set(false);
+    this.revoking.set(true);
+    this.service.changeRole(target.id, role).subscribe({
+      next: () => {
+        this.revoking.set(false);
         this.pendingRevocationAccount.set(null);
+        const roleLabel = this.roleOptions.find(option => option.value === role)?.label ?? role;
         this.feedback.set({
-          message: result.message,
+          message: `Se quitó el rol de administrador a ${target.fullName}: ahora tiene el rol ${roleLabel}.`,
           tone: 'green',
         });
+        this.reload();
       },
-      error: (err: unknown) => {
-        this.isConfirmRevokeModalOpen.set(false);
+      error: (error: unknown) => {
+        this.revoking.set(false);
         this.pendingRevocationAccount.set(null);
-        const errorMsg = err instanceof Error ? err.message : 'Error al revocar administrador.';
         this.feedback.set({
-          message: errorMsg,
+          message: describeRoleChangeError(error, 'No se pudo revocar el rol de administrador.'),
           tone: 'red',
         });
       },
@@ -122,7 +182,9 @@ export class AdminAccountsPageComponent implements OnInit {
   }
 
   cancelRevocation(): void {
-    this.isConfirmRevokeModalOpen.set(false);
+    if (this.revoking()) {
+      return;
+    }
     this.pendingRevocationAccount.set(null);
   }
 }

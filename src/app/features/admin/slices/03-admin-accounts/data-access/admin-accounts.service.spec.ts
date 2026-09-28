@@ -1,46 +1,144 @@
-import { TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { User } from '../../../../auth/data-access/auth.models';
-import { AdminAccountsService, USERS_API_URL } from './admin-accounts.service';
+
+import { UserListItem } from './admin-account.models';
+import {
+  AdminAccountsService,
+  describeRoleChangeError,
+  problemTypeOf,
+  revocationBlockReason,
+  toAdminAccounts,
+} from './admin-accounts.service';
+
+const ERRORS = 'https://tpi.utn.frc/errors/';
+
+function problem(status: number, type: string, detail?: string): HttpErrorResponse {
+  return new HttpErrorResponse({ status, error: { type: ERRORS + type, status, detail } });
+}
+
+const DIRECTORY: UserListItem[] = [
+  {
+    id: 'a1',
+    firstNames: 'Ana',
+    lastNames: 'Admin',
+    email: 'ana@example.com',
+    role: 'ADMIN',
+    accountStatus: 'ACTIVE',
+    createdAt: '2026-09-15T09:00:00Z',
+  },
+  {
+    id: 'p1',
+    firstNames: 'Pablo',
+    lastNames: 'Profe',
+    email: 'pablo@example.com',
+    role: 'PROFESSOR',
+    accountStatus: 'ACTIVE',
+    createdAt: '2026-09-16T09:00:00Z',
+  },
+  {
+    id: 'a2',
+    firstNames: null,
+    lastNames: null,
+    email: 'solo-mail@example.com',
+    role: 'ADMIN',
+    accountStatus: 'ACTIVE',
+    createdAt: '2026-09-17T09:00:00Z',
+  },
+];
+
+describe('toAdminAccounts', () => {
+  it('keeps only ADMIN accounts and falls back to the email when there is no name', () => {
+    expect(toAdminAccounts(DIRECTORY)).toEqual([
+      {
+        id: 'a1',
+        fullName: 'Ana Admin',
+        email: 'ana@example.com',
+        accountStatus: 'ACTIVE',
+        createdAt: '2026-09-15T09:00:00Z',
+      },
+      {
+        id: 'a2',
+        fullName: 'solo-mail@example.com',
+        email: 'solo-mail@example.com',
+        accountStatus: 'ACTIVE',
+        createdAt: '2026-09-17T09:00:00Z',
+      },
+    ]);
+  });
+});
+
+describe('revocationBlockReason', () => {
+  it('blocks every revocation while the account in session is unknown', () => {
+    expect(revocationBlockReason('a2', null, 3)).toBe(
+      'No se pudo identificar tu sesión: recargá la página antes de revocar roles.',
+    );
+  });
+
+  it('blocks the self revocation, which users-service does not reject', () => {
+    expect(revocationBlockReason('a1', 'a1', 3)).toBe(
+      'No podés revocar tu propio rol de administrador.',
+    );
+  });
+
+  it('blocks the revocation of the last active admin', () => {
+    expect(revocationBlockReason('a2', 'a1', 1)).toBe(
+      'Debe quedar al menos un administrador activo en la plataforma.',
+    );
+  });
+
+  it('allows revoking another admin while more than one is active', () => {
+    expect(revocationBlockReason('a2', 'a1', 2)).toBeNull();
+  });
+});
+
+describe('describeRoleChangeError', () => {
+  it('reads the last segment of the problem+json type URI', () => {
+    expect(problemTypeOf(problem(409, 'last-admin'))).toBe('last-admin');
+    expect(problemTypeOf(new Error('boom'))).toBeNull();
+  });
+
+  it('branches on the type, not on the status code', () => {
+    // A last-admin problem is reported as such whatever its status.
+    expect(describeRoleChangeError(problem(400, 'last-admin'), 'fallback')).toBe(
+      'Debe quedar al menos un administrador activo en la plataforma.',
+    );
+    expect(describeRoleChangeError(problem(403, 'access-denied'), 'fallback')).toBe(
+      'No tenés permisos sobre esa cuenta, o la cuenta no existe.',
+    );
+    expect(describeRoleChangeError(problem(400, 'validation'), 'fallback')).toBe(
+      'El identificador de la cuenta no es válido.',
+    );
+  });
+
+  it('uses the problem detail for other types and the fallback otherwise', () => {
+    expect(
+      describeRoleChangeError(problem(409, 'invalid-transition', 'Transición inválida'), 'fb'),
+    ).toBe('Transición inválida');
+    expect(describeRoleChangeError(new HttpErrorResponse({ status: 0 }), 'fb')).toBe('fb');
+  });
+});
 
 describe('AdminAccountsService', () => {
   let service: AdminAccountsService;
   let httpMock: HttpTestingController;
-
-  const mockUserSignal = signal<User | null>({
-    id: 'usr-admin-01',
-    email: 'admin-principal@skillhub.internal',
-    firstName: 'Admin',
-    lastName: 'Principal',
-    role: 'admin',
-  });
+  let currentUser: ReturnType<typeof signal<User | null>>;
 
   beforeEach(() => {
-    mockUserSignal.set({
-      id: 'usr-admin-01',
-      email: 'admin-principal@skillhub.internal',
-      firstName: 'Admin',
-      lastName: 'Principal',
-      role: 'admin',
-    });
-
+    currentUser = signal<User | null>(null);
     TestBed.configureTestingModule({
       providers: [
-        AdminAccountsService,
         provideHttpClient(),
         provideHttpClientTesting(),
-        {
-          provide: AuthService,
-          useValue: { currentUser: mockUserSignal },
-        },
+        { provide: AuthService, useValue: { currentUser } },
       ],
     });
-
     service = TestBed.inject(AdminAccountsService);
     httpMock = TestBed.inject(HttpTestingController);
   });
@@ -49,199 +147,45 @@ describe('AdminAccountsService', () => {
     httpMock.verify();
   });
 
-  it('initializes with fallback administrators and resolves session user from AuthService', () => {
-    expect(service.accounts().length).toBeGreaterThan(0);
-    expect(service.currentUserId()).toBe('usr-admin-01');
-    expect(service.activeCount()).toBe(3);
+  it('takes the account in session from AuthService, with no invented fallback', () => {
+    expect(service.currentUserId()).toBeNull();
+
+    currentUser.set({
+      id: 'a1',
+      email: 'ana@example.com',
+      firstName: 'Ana',
+      lastName: 'Admin',
+      role: 'admin',
+    });
+
+    expect(service.currentUserId()).toBe('a1');
   });
 
-  describe('loadAdmins', () => {
-    it('fetches users from Tema 01 and filters only users with ADMIN role', () => {
-      const mockRawUsers = [
-        {
-          id: 'usr-admin-01',
-          firstNames: 'Admin',
-          lastNames: 'Uno',
-          email: 'admin1@skillhub.internal',
-          role: 'ADMIN',
-          accountStatus: 'ACTIVE',
-          createdAt: '2026-09-01T00:00:00Z',
-        },
-        {
-          id: 'usr-admin-02',
-          firstNames: 'Admin',
-          lastNames: 'Dos',
-          email: 'admin2@skillhub.internal',
-          role: 'ADMIN',
-          accountStatus: 'ACTIVE',
-          createdAt: '2026-09-02T00:00:00Z',
-        },
-        {
-          id: 'usr-student-03',
-          firstNames: 'Alumno',
-          lastNames: 'Tres',
-          email: 'student3@skillhub.internal',
-          role: 'STUDENT',
-          accountStatus: 'ACTIVE',
-        },
-      ];
+  it('changes a role with PATCH /api/users/{id}/role and only the new role in the body', () => {
+    let done = false;
+    service.changeRole('a2', 'GESTOR').subscribe(() => (done = true));
 
-      service.loadAdmins().subscribe(admins => {
-        expect(admins.length).toBe(2);
-        expect(admins[0].id).toBe('usr-admin-01');
-        expect(admins[0].fullName).toBe('Admin Uno');
-        expect(admins[1].id).toBe('usr-admin-02');
-      });
+    const request = httpMock.expectOne('/api/users/a2/role');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ role: 'GESTOR' });
+    request.flush(null);
 
-      const req = httpMock.expectOne(USERS_API_URL);
-      expect(req.request.method).toBe('GET');
-      req.flush(mockRawUsers);
-
-      expect(service.activeCount()).toBe(2);
-    });
+    expect(done).toBe(true);
   });
 
-  describe('grantAdminRole', () => {
-    it('sends PATCH /api/users/{id}/role to promote an existing user to ADMIN', () => {
-      service.grantAdminRole({ userId: 'usr-new-04' }).subscribe(created => {
-        expect(created.id).toBe('usr-new-04');
-        expect(created.role).toBe('ADMIN');
-      });
+  it('encodes the account id in the path', () => {
+    service.changeRole('a b', 'ADMIN').subscribe();
 
-      const patchReq = httpMock.expectOne(`${USERS_API_URL}/usr-new-04/role`);
-      expect(patchReq.request.method).toBe('PATCH');
-      expect(patchReq.request.body).toEqual({ role: 'ADMIN', roles: ['ADMIN'] });
-      patchReq.flush({ id: 'usr-new-04', role: 'ADMIN' });
-
-      // Trigger the reload query
-      const reloadReq = httpMock.expectOne(USERS_API_URL);
-      reloadReq.flush([
-        { id: 'usr-admin-01', email: 'a1@test.com', role: 'ADMIN', accountStatus: 'ACTIVE' },
-        { id: 'usr-new-04', email: 'a4@test.com', role: 'ADMIN', accountStatus: 'ACTIVE' },
-      ]);
-    });
-
-    it('rejects submission when userId is missing', () => {
-      service.grantAdminRole({ userId: '' }).subscribe({
-        next: () => expect.fail('Should have failed'),
-        error: err => {
-          expect((err as Error).message).toBe('El ID de usuario es obligatorio.');
-        },
-      });
-    });
-
-    it('rejects granting role if user is already an active administrator', () => {
-      service.grantAdminRole({ userId: 'usr-admin-01' }).subscribe({
-        next: () => expect.fail('Should have failed'),
-        error: err => {
-          expect((err as Error).message).toBe(
-            'El usuario ya posee el rol de administrador activo.',
-          );
-        },
-      });
-    });
+    httpMock.expectOne('/api/users/a%20b/role').flush(null);
   });
 
-  describe('revokeAdminRole safeguards', () => {
-    it('prevents self-revocation on the client (Safeguard 1 / HTTP 400)', () => {
-      service.revokeAdminRole('usr-admin-01').subscribe({
-        next: () => expect.fail('Should not allow self-revocation'),
-        error: err => {
-          expect((err as Error).message).toContain('No es posible revocar tu propio rol');
-        },
-      });
+  it('reads the directory from GET /api/users', async () => {
+    const resource = TestBed.runInInjectionContext(() => service.usersResource());
+    TestBed.tick();
 
-      httpMock.expectNone(`${USERS_API_URL}/usr-admin-01/role`);
-    });
+    httpMock.expectOne('/api/users').flush(DIRECTORY);
+    await TestBed.inject(ApplicationRef).whenStable();
 
-    it('prevents revoking the last remaining administrator (Safeguard 2 / HTTP 409)', () => {
-      // Set accounts to only 1 active admin
-      service.accounts.set([
-        {
-          id: 'usr-solo-admin',
-          fullName: 'Solo Admin',
-          email: 'solo@skillhub.internal',
-          role: 'ADMIN',
-          accountStatus: 'ACTIVE',
-          createdAt: '2026-09-01T00:00:00Z',
-        },
-      ]);
-
-      service.revokeAdminRole('usr-solo-admin').subscribe({
-        next: () => expect.fail('Should not allow revoking last admin'),
-        error: err => {
-          expect((err as Error).message).toContain(
-            'no es posible revocar al único administrador activo',
-          );
-        },
-      });
-
-      httpMock.expectNone(`${USERS_API_URL}/usr-solo-admin/role`);
-    });
-
-    it('sends PATCH to demote administrator when revocation is permitted', () => {
-      service.revokeAdminRole('usr-admin-02').subscribe(result => {
-        expect(result.revokedId).toBe('usr-admin-02');
-      });
-
-      const patchReq = httpMock.expectOne(`${USERS_API_URL}/usr-admin-02/role`);
-      expect(patchReq.request.method).toBe('PATCH');
-      expect(patchReq.request.body).toEqual({ role: 'PROFESSOR', roles: ['PROFESSOR'] });
-      patchReq.flush({ id: 'usr-admin-02', role: 'PROFESSOR' });
-
-      const reloadReq = httpMock.expectOne(USERS_API_URL);
-      reloadReq.flush([
-        { id: 'usr-admin-01', email: 'a1@test.com', role: 'ADMIN', accountStatus: 'ACTIVE' },
-        { id: 'usr-admin-03', email: 'a3@test.com', role: 'ADMIN', accountStatus: 'ACTIVE' },
-      ]);
-    });
-
-    it('translates 409 last-admin error response from Tema 01 into user-friendly message', () => {
-      service.revokeAdminRole('usr-admin-02').subscribe({
-        next: () => expect.fail('Should have failed with 409'),
-        error: err => {
-          expect((err as Error).message).toContain(
-            'debe quedar al menos un administrador activo en la plataforma',
-          );
-        },
-      });
-
-      const patchReq = httpMock.expectOne(`${USERS_API_URL}/usr-admin-02/role`);
-      patchReq.flush(
-        { type: 'last-admin', title: 'Conflict', status: 409 },
-        { status: 409, statusText: 'Conflict' },
-      );
-    });
-  });
-
-  describe('canRevoke helper', () => {
-    it('returns false with explanation for the currently logged-in administrator', () => {
-      const check = service.canRevoke('usr-admin-01');
-      expect(check.allowed).toBe(false);
-      expect(check.reason).toBe('No puedes revocar tu propio rol de administrador');
-    });
-
-    it('returns false when only one administrator is active', () => {
-      service.accounts.set([
-        {
-          id: 'usr-admin-99',
-          fullName: 'Unique Admin',
-          email: 'admin99@test.com',
-          role: 'ADMIN',
-          accountStatus: 'ACTIVE',
-          createdAt: '2026-09-01T00:00:00Z',
-        },
-      ]);
-
-      const check = service.canRevoke('other-admin');
-      expect(check.allowed).toBe(false);
-      expect(check.reason).toBe('Debe quedar al menos un administrador activo en el sistema');
-    });
-
-    it('returns true when revocation is safe and permitted', () => {
-      const check = service.canRevoke('usr-admin-02');
-      expect(check.allowed).toBe(true);
-      expect(check.reason).toBeUndefined();
-    });
+    expect(resource.value()).toEqual(DIRECTORY);
   });
 });

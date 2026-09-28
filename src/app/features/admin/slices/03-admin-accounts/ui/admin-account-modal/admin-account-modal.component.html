@@ -21,19 +21,21 @@
         type="text"
         class="form-input"
         formControlName="userId"
-        placeholder="Ej: usr-10042 o UUID"
+        placeholder="Ej: 3f1c2b7e-8a4d-4f0e-9b61-2d5c7a9e1f00"
       />
       @if (form.get('userId')?.touched && form.get('userId')?.invalid) {
-        <span class="field-error">El ID de usuario es obligatorio (mínimo 3 caracteres).</span>
+        <span class="field-error">
+          Ingresá el ID de la cuenta (UUID) tal como figura en Tema 01.
+        </span>
       }
       <small class="field-hint">
-        Ingrese el identificador único del usuario en el servicio de identidades (Tema 01).
+        La cuenta tiene que existir en Tema 01: se le cambia el rol a ADMIN.
       </small>
     </div>
 
     <div class="form-actions" footer>
       <generic-button type="button" variant="ghost" (click)="onClose()">Cancelar</generic-button>
-      <generic-button type="submit" variant="magenta" [disabled]="form.invalid">
+      <generic-button type="submit" variant="magenta" [disabled]="form.invalid || submitting()">
         Asignar Administrador
       </generic-button>
     </div>

@@ -1,5 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
+
+import { GenericButton } from '@2026-p4-fe/ui';
 
 import { GrantAdminRoleRequest } from '../../data-access/admin-account.models';
 import { AdminAccountModalComponent } from './admin-account-modal.component';
@@ -23,16 +26,27 @@ describe('AdminAccountModalComponent', () => {
     expect(component.form.valid).toBe(false);
   });
 
-  it('validates required userId field with minLength 3', () => {
+  it('only accepts a users-service UUID as userId', () => {
     const userId = component.form.get('userId');
 
     expect(userId?.valid).toBe(false);
 
-    userId?.setValue('ab');
+    userId?.setValue('usr-admin-test');
     expect(userId?.valid).toBe(false);
 
-    userId?.setValue('usr-admin-test');
+    userId?.setValue('3f1c2b7e-8a4d-4f0e-9b61-2d5c7a9e1f00');
     expect(userId?.valid).toBe(true);
+  });
+
+  it('disables the submit button while the role change is in flight', () => {
+    component.form.get('userId')?.setValue('3f1c2b7e-8a4d-4f0e-9b61-2d5c7a9e1f00');
+    fixture.componentRef.setInput('submitting', true);
+    fixture.detectChanges();
+
+    const submit = fixture.debugElement
+      .queryAll(By.directive(GenericButton))
+      .find(button => button.attributes['type'] === 'submit');
+    expect((submit?.componentInstance as GenericButton | undefined)?.disabled()).toBe(true);
   });
 
   it('does not emit submitted when form is invalid', () => {
@@ -53,13 +67,13 @@ describe('AdminAccountModalComponent', () => {
     });
 
     component.form.setValue({
-      userId: '  usr-promoted-01  ',
+      userId: '  3f1c2b7e-8a4d-4f0e-9b61-2d5c7a9e1f00  ',
     });
 
     component.onSubmit();
 
     expect(submittedPayload).toEqual({
-      userId: 'usr-promoted-01',
+      userId: '3f1c2b7e-8a4d-4f0e-9b61-2d5c7a9e1f00',
     });
   });
 

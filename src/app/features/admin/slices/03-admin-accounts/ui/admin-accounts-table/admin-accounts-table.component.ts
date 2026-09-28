@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
 
 import { AdminAccount } from '../../data-access/admin-account.models';
+import { revocationBlockReason } from '../../data-access/admin-accounts.service';
 
 /**
  * Presentational table displaying administrator accounts.
@@ -27,9 +28,9 @@ export class AdminAccountsTableComponent {
   readonly accounts = input.required<AdminAccount[]>();
 
   /**
-   * Current logged-in administrator ID.
+   * Id of the account in session; `null` while unknown, which blocks every revocation.
    */
-  readonly currentUserId = input.required<string>();
+  readonly currentUserId = input.required<string | null>();
 
   /**
    * Count of currently active administrators.
@@ -46,26 +47,18 @@ export class AdminAccountsTableComponent {
   }
 
   canRevoke(account: AdminAccount): boolean {
-    if (account.accountStatus !== 'ACTIVE') {
-      return false;
-    }
-    if (this.isSelf(account)) {
-      return false;
-    }
-    return this.activeCount() > 1;
+    return account.accountStatus === 'ACTIVE' && this.blockReason(account) === null;
   }
 
   getRevokeTooltip(account: AdminAccount): string {
     if (account.accountStatus !== 'ACTIVE') {
-      return 'El usuario ya se encuentra inactivo';
+      return 'La cuenta no está activa';
     }
-    if (this.isSelf(account)) {
-      return 'No puedes revocar tu propio rol de administrador';
-    }
-    if (this.activeCount() <= 1) {
-      return 'Debe quedar al menos un administrador activo en el sistema';
-    }
-    return 'Revocar rol de administrador';
+    return this.blockReason(account) ?? 'Revocar rol de administrador';
+  }
+
+  private blockReason(account: AdminAccount): string | null {
+    return revocationBlockReason(account.id, this.currentUserId(), this.activeCount());
   }
 
   onRevokeClick(account: AdminAccount): void {

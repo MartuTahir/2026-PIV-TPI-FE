@@ -9,7 +9,6 @@ const MOCK_ACCOUNTS: AdminAccount[] = [
     id: 'usr-admin-01',
     fullName: 'Administrador Principal',
     email: 'admin1@skillhub.internal',
-    role: 'ADMIN',
     accountStatus: 'ACTIVE',
     createdAt: '2026-09-15T09:00:00Z',
   },
@@ -17,7 +16,6 @@ const MOCK_ACCOUNTS: AdminAccount[] = [
     id: 'usr-admin-02',
     fullName: 'Administrador Secundario',
     email: 'admin2@skillhub.internal',
-    role: 'ADMIN',
     accountStatus: 'ACTIVE',
     createdAt: '2026-09-16T14:30:00Z',
   },
@@ -25,7 +23,6 @@ const MOCK_ACCOUNTS: AdminAccount[] = [
     id: 'usr-admin-03',
     fullName: 'Administrador Inactivo',
     email: 'admin3@skillhub.internal',
-    role: 'ADMIN',
     accountStatus: 'DEACTIVATED',
     createdAt: '2026-09-17T11:15:00Z',
   },
@@ -65,7 +62,7 @@ describe('AdminAccountsTableComponent', () => {
   it('disables revocation for the current logged-in user (Safeguard 1)', () => {
     expect(component.canRevoke(MOCK_ACCOUNTS[0])).toBe(false);
     expect(component.getRevokeTooltip(MOCK_ACCOUNTS[0])).toBe(
-      'No puedes revocar tu propio rol de administrador',
+      'No podés revocar tu propio rol de administrador.',
     );
   });
 
@@ -75,13 +72,28 @@ describe('AdminAccountsTableComponent', () => {
 
     expect(component.canRevoke(MOCK_ACCOUNTS[1])).toBe(false);
     expect(component.getRevokeTooltip(MOCK_ACCOUNTS[1])).toBe(
-      'Debe quedar al menos un administrador activo en el sistema',
+      'Debe quedar al menos un administrador activo en la plataforma.',
     );
   });
 
   it('enables revocation for non-self active accounts when multiple admins exist', () => {
     expect(component.canRevoke(MOCK_ACCOUNTS[1])).toBe(true);
     expect(component.getRevokeTooltip(MOCK_ACCOUNTS[1])).toBe('Revocar rol de administrador');
+  });
+
+  it('blocks every revocation while the account in session is unknown', () => {
+    fixture.componentRef.setInput('currentUserId', null);
+    fixture.detectChanges();
+
+    expect(component.canRevoke(MOCK_ACCOUNTS[1])).toBe(false);
+    expect(component.getRevokeTooltip(MOCK_ACCOUNTS[1])).toBe(
+      'No se pudo identificar tu sesión: recargá la página antes de revocar roles.',
+    );
+  });
+
+  it('does not offer revocation for an account that is not active', () => {
+    expect(component.canRevoke(MOCK_ACCOUNTS[2])).toBe(false);
+    expect(component.getRevokeTooltip(MOCK_ACCOUNTS[2])).toBe('La cuenta no está activa');
   });
 
   it('emits revoke event when revoke button is clicked on an eligible admin', () => {
