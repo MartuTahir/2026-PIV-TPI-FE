@@ -21,7 +21,7 @@ import { GlobalErrorHandler } from './core/error-handling/global-error-handler';
 import { AuthService } from './core/auth/auth.service';
 import { SkinService } from './core/services/skin.service';
 
-import { adminErrorInterceptor } from './features/admin/slices/08-resilience-error-api';
+import { adminErrorInterceptor } from './features/admin';
 
 /**
  * Main application configuration.
