@@ -69,13 +69,13 @@ describe('OrderStatusStreamService', () => {
   it('opens the SSE stream of the given order through the API base URL', () => {
     watch('ord-88391a');
 
-    expect(source.url).toBe('/api/v1/market/orders/stream/ord-88391a');
+    expect(source.url).toBe('/api/market/orders/stream/ord-88391a');
   });
 
   it('encodes the order id in the stream URL', () => {
     watch('ord/1');
 
-    expect(source.url).toBe('/api/v1/market/orders/stream/ord%2F1');
+    expect(source.url).toBe('/api/market/orders/stream/ord%2F1');
   });
 
   it('emits PROCESSING events without completing', () => {
