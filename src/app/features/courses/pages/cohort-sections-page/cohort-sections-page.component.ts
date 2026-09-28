@@ -554,7 +554,14 @@ export class CohortSectionsPageComponent {
         next: () => {
           this.statusMessage.set(`Sección "${target.title}" dada de baja.`);
           this.deleteTarget.set(null);
-          this.resource.reload();
+          // If it was the last section of a non-first page, step back so the
+          // user is not left on an empty page without pagination controls.
+          // Changing the page signal re-fetches the resource automatically.
+          if (this.sections().length <= 1 && this.page() > 0) {
+            this.page.update(current => current - 1);
+          } else {
+            this.resource.reload();
+          }
         },
         error: (error: HttpErrorResponse) => {
           this.deleteError.set(
@@ -611,8 +618,11 @@ export class CohortSectionsPageComponent {
       .reorderSections(cohortId, event.orderedIds)
       .pipe(finalize(() => this.isReordering.set(false)))
       .subscribe({
-        next: page => {
-          this.orderedSections.set(page.content ?? []);
+        next: () => {
+          // The optimistic order (the full active set) is already applied. The
+          // reorder endpoint returns a SectionPageResponse that may be truncated
+          // by the backend's default page size, so it must NOT replace the list
+          // (that would break the next move, which requires all active IDs).
           this.statusMessage.set(event.message);
         },
         error: (error: HttpErrorResponse) => {

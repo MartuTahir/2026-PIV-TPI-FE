@@ -248,6 +248,17 @@ describe('CohortSectionsPageComponent', () => {
     expect(component.deleteTarget()).toBeNull();
   });
 
+  it('steps back a page when the last section of a non-first page is removed', () => {
+    component.page.set(1);
+    service.value.set(page([makeSection('only')], 2, 51));
+    fixture.detectChanges();
+
+    component.requestDelete(makeSection('only'));
+    component.confirmDelete();
+
+    expect(component.page()).toBe(0);
+  });
+
   it('shows the delete error and keeps the confirmation open on failure', () => {
     service.deleteResponse = throwError(
       () => new HttpErrorResponse({ error: { message: 'No se puede' }, status: 409 }),
@@ -265,11 +276,15 @@ describe('CohortSectionsPageComponent', () => {
     expect(component.orderedSections().map(s => s.id)).toEqual(['a', 'b']);
   });
 
-  it('persists a reorder and adopts the server order on success', () => {
+  it('keeps the full optimistic order and ignores a truncated reorder response', () => {
     component.enterReorder();
+    // The backend may return a paginated (truncated) SectionPageResponse.
+    service.reorderResponse = of(page([makeSection('b')]));
+
     component.onReorder({ orderedIds: ['b', 'a'], movedId: 'b', message: 'movida' });
 
     expect(service.reorderArgs?.ids).toEqual(['b', 'a']);
+    // The full active set is preserved (not replaced by the truncated response).
     expect(component.orderedSections().map(s => s.id)).toEqual(['b', 'a']);
   });
 

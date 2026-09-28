@@ -29,7 +29,7 @@ interface VisibilityAction {
       tabindex="0"
       role="article"
       [attr.aria-labelledby]="'section-title-' + section().id"
-      (keydown.enter)="onViewSection()"
+      (keydown.enter)="$event.target === $event.currentTarget && onViewSection()"
     >
       <header class="card-header">
         <div class="header-main">

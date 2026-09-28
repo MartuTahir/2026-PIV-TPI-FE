@@ -102,4 +102,21 @@ describe('SectionCardComponent', () => {
     setSection({}, true, true);
     expect(component.busy()).toBe(true);
   });
+
+  it('navigates on Enter only when the article itself is focused', () => {
+    setSection({}, true);
+    let views = 0;
+    component.viewSection.subscribe(() => (views += 1));
+
+    const article = compiled.querySelector('.section-card')!;
+    const innerButton = compiled.querySelector('generic-button')!;
+
+    // Enter bubbling from an inner button must NOT navigate to the detail.
+    innerButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(views).toBe(0);
+
+    // Enter on the article itself navigates.
+    article.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(views).toBe(1);
+  });
 });
