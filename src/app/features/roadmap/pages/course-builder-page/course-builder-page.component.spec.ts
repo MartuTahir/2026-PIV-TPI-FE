@@ -185,4 +185,88 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
 
     expect(links).toContain(`/roadmap/teacher/map/${COURSE_SEED_ID}`);
   });
+
+  it('opens the node assistant with the section preselected', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const section = component.store.sections()[0];
+
+    component.openWizard(section.id);
+    fixture.detectChanges();
+
+    expect(component.wizardSectionId()).toBe(section.id);
+    expect(text(fixture)).toContain('Asistente de nodo');
+  });
+
+  it('saves the assistant node and closes it', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const section = component.store.sections()[0];
+    const before = section.activities.length;
+
+    component.openWizard(section.id);
+    component.onWizardSave({
+      sectionId: section.id,
+      node: {
+        name: 'Lectura del asistente',
+        type: 'theory',
+        isMandatory: true,
+        allowedRetries: 1,
+      },
+    });
+    fixture.detectChanges();
+
+    const saved = component.store.sectionById(section.id)?.activities;
+    expect(saved?.length).toBe(before + 1);
+    expect(saved?.at(-1)?.name).toBe('Lectura del asistente');
+    expect(component.wizardSectionId()).toBeNull();
+  });
+
+  it('closes the assistant without saving', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const section = component.store.sections()[0];
+
+    component.openWizard(section.id);
+    component.closeWizard();
+
+    expect(component.wizardSectionId()).toBeNull();
+  });
+
+  it('saves the rules assistant and closes it', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const section = component.store.sections()[0];
+    const node = section.activities[0];
+
+    component.openRules(node.id);
+    fixture.detectChanges();
+    expect(component.rulesNodeId()).toBe(node.id);
+    expect(text(fixture)).toContain('Asistente de reglas');
+
+    component.onRulesSave({ nodeId: node.id, mode: 'OR', prerequisiteNodeIds: [] });
+
+    expect(component.rulesNodeId()).toBeNull();
+  });
+
+  it('renders node state badges including availability and difficulty XP', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const content = text(fixture);
+
+    expect(content).toContain('Disponible');
+    expect(content).toContain('Obligatoria');
+    expect(content).toContain('XP');
+  });
+
+  it('counts incoming prerequisites for each node', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const connections = component.store.connections();
+
+    if (connections.length > 0) {
+      const targetId = connections[0].nodeDestinationId;
+      const count = component.prerequisiteCountFor(targetId);
+      expect(count).toBeGreaterThan(0);
+    }
+  });
 });
