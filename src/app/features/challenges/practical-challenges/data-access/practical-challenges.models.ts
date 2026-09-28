@@ -220,8 +220,7 @@ export interface TutorMessageRequest {
 /**
  * Outcome returned by the tutor interaction contract.
  */
-export type TutorState =
-  'completed' | 'blocked' | 'unavailable' | 'COMPLETED' | 'BLOCKED' | 'UNAVAILABLE';
+export type TutorState = 'completed' | 'blocked' | 'unavailable';
 
 /**
  * Roles exposed by the tutor message contract.
