@@ -8,10 +8,6 @@ import { CourseListPageComponent } from './pages/course-list-page/course-list-pa
 
 /**
  * Routes for the courses feature.
- *
- * `import` must stay declared before `:cohortId`: Angular matches routes in
- * order, so a static segment placed after the parameter would be swallowed by
- * the cohort layout.
  */
 export const COURSES_ROUTES: Routes = [
   { path: '', component: CourseListPageComponent },
@@ -22,13 +18,7 @@ export const COURSES_ROUTES: Routes = [
         m => m.AccessDeniedPageComponent,
       ),
   },
-  {
-    path: 'import',
-    loadComponent: () =>
-      import('./pages/csv-import-page/csv-import-page.component').then(
-        m => m.CsvImportPageComponent,
-      ),
-  },
+  { path: 'import', redirectTo: '' },
   {
     path: ':cohortId',
     component: CohortLayoutPageComponent,
@@ -45,6 +35,17 @@ export const COURSES_ROUTES: Routes = [
         data: {
           title: 'Padrón de Alumnos',
           description: 'Gestión y padrón de alumnos matriculados en la cohorte.',
+        },
+      },
+      {
+        path: 'import',
+        loadComponent: () =>
+          import('./pages/csv-import-page/csv-import-page.component').then(
+            m => m.CsvImportPageComponent,
+          ),
+        data: {
+          title: 'Importar padrón CSV',
+          description: 'Carga masiva de alumnos matriculados mediante archivo CSV.',
         },
       },
       {

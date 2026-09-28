@@ -3,7 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
-import { CSV_IMPORT_ENDPOINT, CSV_TEMPLATE_ENDPOINT, CsvImportResult } from './csv-import.models';
+import { ApiError } from '../../../core/models/problem-details.model';
+import { CsvImportResult } from './csv-import.models';
 import { CsvImportService } from './csv-import.service';
 
 class HttpGenericServiceStub {
@@ -38,6 +39,7 @@ class HttpGenericServiceStub {
 describe('CsvImportService', () => {
   let service: CsvImportService;
   let httpService: HttpGenericServiceStub;
+  const cohortId = 'cohort-123';
 
   beforeEach(() => {
     httpService = new HttpGenericServiceStub();
@@ -50,11 +52,20 @@ describe('CsvImportService', () => {
   describe('downloadTemplate', () => {
     it('downloads the roster template as a Blob through the generic HTTP service', () => {
       let result: Blob | undefined;
-      service.downloadTemplate().subscribe(blob => (result = blob));
+      service.downloadTemplate(cohortId).subscribe(blob => (result = blob));
 
-      expect(httpService.getEndpoint).toBe(CSV_TEMPLATE_ENDPOINT);
+      expect(httpService.getEndpoint).toBe('/course/course-cohorts/cohort-123/student-template');
       expect(httpService.getOptions).toBeUndefined();
       expect(result).toBeInstanceOf(Blob);
+    });
+
+    it('rejects with error when cohortId is missing', () => {
+      let errorMessage = '';
+      service.downloadTemplate('').subscribe({
+        error: (err: Error) => (errorMessage = err.message),
+      });
+
+      expect(errorMessage).toBe('Falta el identificador de la cohorte.');
     });
 
     it('surfaces the backend error with its message', () => {
@@ -67,8 +78,30 @@ describe('CsvImportService', () => {
           }),
       );
 
-      service.downloadTemplate().subscribe({
+      service.downloadTemplate(cohortId).subscribe({
         error: (error: Error) => expect(error.message).toBe('Template not found'),
+      });
+    });
+
+    it('surfaces an ApiError with problem detail', () => {
+      httpService.getResponse = throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'https://api.example.com/errors/validation',
+              title: 'Validación fallida',
+              status: 400,
+              detail: 'La cohorte no admite importación de padrón.',
+              instance: '/course/course-cohorts/cohort-123/student-template',
+              requestId: 'req-1',
+            },
+            'validation',
+          ),
+      );
+
+      service.downloadTemplate(cohortId).subscribe({
+        error: (error: Error) =>
+          expect(error.message).toBe('La cohorte no admite importación de padrón.'),
       });
     });
 
@@ -77,7 +110,7 @@ describe('CsvImportService', () => {
         () => new HttpErrorResponse({ error: 'boom', status: 502, statusText: 'Bad Gateway' }),
       );
 
-      service.downloadTemplate().subscribe({
+      service.downloadTemplate(cohortId).subscribe({
         error: (error: Error) => expect(error.message).toBe('502 Bad Gateway'),
       });
     });
@@ -92,7 +125,7 @@ describe('CsvImportService', () => {
           }),
       );
 
-      service.downloadTemplate().subscribe({
+      service.downloadTemplate(cohortId).subscribe({
         error: (error: Error) => expect(error.message).toBe('402 Payment Required'),
       });
     });
@@ -100,7 +133,7 @@ describe('CsvImportService', () => {
     it('uses the raw message when a non-HTTP error is thrown', () => {
       httpService.getResponse = throwError(() => new Error('Network unreachable'));
 
-      service.downloadTemplate().subscribe({
+      service.downloadTemplate(cohortId).subscribe({
         error: (error: Error) => expect(error.message).toBe('Network unreachable'),
       });
     });
@@ -111,35 +144,44 @@ describe('CsvImportService', () => {
       return new File(['nombre,email\n'], 'padron.csv', { type: 'text/csv' });
     }
 
-    it('posts the selected file as multipart form data', () => {
+    it('posts the selected file as multipart form data to the cohort template endpoint', () => {
       const file = buildFile();
-      service.importRoster(file).subscribe();
+      service.importRoster(cohortId, file).subscribe();
 
-      expect(httpService.postEndpoint).toBe(CSV_IMPORT_ENDPOINT);
+      expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-123/student-template');
       expect(httpService.postBody).toBeInstanceOf(FormData);
       const appended = (httpService.postBody as FormData).get('file') as File;
       expect(appended).toBeInstanceOf(File);
       expect(appended.name).toBe('padron.csv');
     });
 
-    it('returns the import result converted by the interceptor pipeline', () => {
+    it('rejects with error when cohortId is missing', () => {
+      let errorMessage = '';
+      service.importRoster('', buildFile()).subscribe({
+        error: (err: Error) => (errorMessage = err.message),
+      });
+
+      expect(errorMessage).toBe('Falta el identificador de la cohorte.');
+    });
+
+    it('returns the import result converted from backend DTO', () => {
       httpService.postResponse = of({
         processedCount: 10,
         addedCount: 7,
-        duplicatesCount: 2,
+        duplicateCount: 2,
         rejectedCount: 1,
-        errors: [{ row: 3, message: 'email duplicado' }],
-      } satisfies CsvImportResult);
+        errors: [{ rowNumber: 3, field: 'email', message: 'email duplicado' }],
+      });
 
       let result: CsvImportResult | undefined;
-      service.importRoster(buildFile()).subscribe(value => (result = value));
+      service.importRoster(cohortId, buildFile()).subscribe(value => (result = value));
 
       expect(result).toEqual({
         processedCount: 10,
         addedCount: 7,
         duplicatesCount: 2,
         rejectedCount: 1,
-        errors: [{ row: 3, message: 'email duplicado' }],
+        errors: [{ row: 3, rowNumber: 3, field: 'email', message: 'email duplicado' }],
       });
     });
 
@@ -147,7 +189,7 @@ describe('CsvImportService', () => {
       httpService.postResponse = of(undefined);
 
       let result: CsvImportResult | undefined;
-      service.importRoster(buildFile()).subscribe(value => (result = value));
+      service.importRoster(cohortId, buildFile()).subscribe(value => (result = value));
 
       expect(result).toEqual({
         processedCount: 0,
@@ -168,8 +210,30 @@ describe('CsvImportService', () => {
           }),
       );
 
-      service.importRoster(buildFile()).subscribe({
+      service.importRoster(cohortId, buildFile()).subscribe({
         error: (error: Error) => expect(error.message).toBe('CSV inválido'),
+      });
+    });
+
+    it('surfaces an ApiError problem detail on import error', () => {
+      httpService.postResponse = throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'https://api.example.com/errors/validation',
+              title: 'CSV inválido',
+              status: 400,
+              detail: 'El archivo supera el tamaño máximo permitido.',
+              instance: '/course/course-cohorts/cohort-123/student-template',
+              requestId: 'req-2',
+            },
+            'validation',
+          ),
+      );
+
+      service.importRoster(cohortId, buildFile()).subscribe({
+        error: (error: Error) =>
+          expect(error.message).toBe('El archivo supera el tamaño máximo permitido.'),
       });
     });
   });

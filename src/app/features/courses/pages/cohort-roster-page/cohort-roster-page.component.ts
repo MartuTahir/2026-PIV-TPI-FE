@@ -18,7 +18,9 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CoursesService } from '../../data-access/courses.service';
 import { RosterFacade } from '../../data-access/roster.facade';
 import { RosterTableComponent } from '../../ui/roster-table/roster-table.component';
@@ -74,7 +76,7 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
         } @else if (error()) {
           <generic-callout tone="red" title="Error al cargar el padrón">
             <p>
-              No se pudieron obtener los alumnos del padrón. Verificá que el backend esté activo.
+              {{ errorMessage() }}
             </p>
             <div class="retry-action">
               <generic-button variant="ghost" size="sm" (click)="reloadRoster()">
@@ -87,19 +89,39 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
             [title]="hasActiveSearch() ? 'Sin resultados para la búsqueda' : 'Padrón sin alumnos'"
             [description]="emptyStateDescription()"
           />
+          @if (!hasActiveSearch() && canWrite()) {
+            <div class="empty-action">
+              <generic-button variant="cyan" size="sm" (click)="goToImport()">
+                Importar padrón CSV
+              </generic-button>
+            </div>
+          }
         } @else {
           <div class="roster-toolbar">
             <p class="table-summary">{{ totalElements() }} alumnos en el padrón</p>
-            <generic-button
-              type="button"
-              variant="cyan"
-              size="sm"
-              aria-label="Exportar el padrón completo a CSV"
-              [disabled]="isExporting()"
-              (click)="exportRoster()"
-            >
-              {{ isExporting() ? 'Exportando...' : 'Exportar CSV' }}
-            </generic-button>
+            <div class="toolbar-actions">
+              @if (canWrite()) {
+                <generic-button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Importar padrón desde CSV"
+                  (click)="goToImport()"
+                >
+                  Importar padrón
+                </generic-button>
+              }
+              <generic-button
+                type="button"
+                variant="cyan"
+                size="sm"
+                aria-label="Exportar el padrón completo a CSV"
+                [disabled]="isExporting()"
+                (click)="exportRoster()"
+              >
+                {{ isExporting() ? 'Exportando...' : 'Exportar CSV' }}
+              </generic-button>
+            </div>
           </div>
 
           @if (exportError()) {
@@ -148,55 +170,39 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
       padding: 1.5rem;
       background-color: var(--bg-app);
       min-height: 100vh;
-      color: var(--text-primary);
     }
 
     .roster-page {
       display: grid;
       gap: 1.5rem;
-      max-width: 64rem;
+      max-width: 68rem;
       margin: 0 auto;
     }
 
     .page-header {
       display: flex;
-      align-items: flex-end;
+      align-items: flex-start;
       justify-content: space-between;
       gap: 1.5rem;
       padding-bottom: 1.25rem;
       border-bottom: 1px solid var(--border-subtle, #c4b396);
     }
 
-    .page-titles {
-      display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
-    }
-
-    h1,
-    .page-subtitle,
-    generic-callout p,
-    .search-hint {
-      margin: 0;
-    }
-
-    h1 {
-      color: var(--text-primary, #16130f);
-      font-family: var(--font-retro);
-      font-size: clamp(1.5rem, 3.5vw, 2.25rem);
-      letter-spacing: -0.02em;
+    .page-titles h1 {
+      margin: 0 0 0.35rem;
+      font-size: 1.5rem;
+      color: var(--text-primary, #1e1913);
     }
 
     .page-subtitle {
+      margin: 0;
+      font-size: 0.9375rem;
       color: var(--text-muted, #3a342c);
-      font-family: var(--font-arcade), sans-serif;
-      font-size: 0.95rem;
     }
 
     .search-bar {
       display: grid;
-      gap: 0.35rem;
-      max-width: 26rem;
+      gap: 0.375rem;
     }
 
     .search-hint {
@@ -221,6 +227,18 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
       justify-content: space-between;
       gap: 1rem;
       margin-bottom: 0.75rem;
+    }
+
+    .toolbar-actions {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .empty-action {
+      display: flex;
+      justify-content: center;
+      margin-top: 1rem;
     }
 
     .table-summary {
@@ -268,6 +286,7 @@ export class CohortRosterPageComponent {
   private readonly coursesService = inject(CoursesService);
   private readonly persistBlob = inject(BLOB_SAVER);
   private readonly router = inject(Router);
+  private readonly cohortFacade = inject(CohortContextFacade);
 
   /**
    * Cohort identifier taken from the route parameter. The cohort layout nests
@@ -277,6 +296,9 @@ export class CohortRosterPageComponent {
    */
   readonly cohortId = input<string>();
   readonly courseId = input<string>();
+
+  /** Whether the user has write permissions in the active cohort. */
+  readonly canWrite = this.cohortFacade.canWrite;
 
   /** True while the CSV export request is in flight. */
   readonly isExporting = signal(false);
@@ -297,6 +319,14 @@ export class CohortRosterPageComponent {
   readonly error = this.facade.error;
   readonly isEmpty = this.facade.isEmpty;
   readonly hasActiveSearch = this.facade.hasActiveSearch;
+
+  readonly errorMessage = computed<string>(() => {
+    const err = this.error();
+    if (err instanceof ApiError) {
+      return err.problem.detail || err.problem.title || 'Error al cargar el padrón.';
+    }
+    return 'No se pudieron obtener los alumnos del padrón. Verificá que el backend esté activo.';
+  });
 
   readonly emptyStateDescription = computed(() =>
     this.facade.hasActiveSearch()
@@ -320,6 +350,14 @@ export class CohortRosterPageComponent {
     this.facade.reload();
   }
 
+  /** Navigates to the CSV import page for this cohort. */
+  goToImport(): void {
+    const cohortId = this.facade.cohortId();
+    if (cohortId) {
+      void this.router.navigate(['/courses', cohortId, 'import']);
+    }
+  }
+
   /** Downloads the full official roster as a CSV file. */
   exportRoster(): void {
     const cohortId = this.facade.cohortId();
@@ -336,8 +374,16 @@ export class CohortRosterPageComponent {
         next: blob => {
           this.persistBlob(blob, `padron-${cohortId}.csv`);
         },
-        error: () => {
-          this.exportError.set('No se pudo generar el CSV del padrón. Intentalo nuevamente.');
+        error: (err: unknown) => {
+          if (err instanceof ApiError) {
+            this.exportError.set(
+              err.problem.detail ||
+                err.problem.title ||
+                'No se pudo generar el CSV del padrón. Intentalo nuevamente.',
+            );
+          } else {
+            this.exportError.set('No se pudo generar el CSV del padrón. Intentalo nuevamente.');
+          }
         },
       });
   }

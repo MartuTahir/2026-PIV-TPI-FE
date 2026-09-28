@@ -1,14 +1,44 @@
+import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { vi, type Mock } from 'vitest';
 
+import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { BLOB_SAVER, saveBlob } from '../../data-access/blob-saver';
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
+import { CohortRole } from '../../data-access/course-cohort.models';
 import { CsvImportResult } from '../../data-access/csv-import.models';
 import { CsvImportService } from '../../data-access/csv-import.service';
 import { CsvImportPanelComponent } from '../../ui/csv-import-panel/csv-import-panel.component';
 import { CsvImportPageComponent } from './csv-import-page.component';
+
+function problemDetail(detail: string, status = 400): ProblemDetails {
+  return {
+    type: 'https://api.utn.edu.ar/problems/validation',
+    title: 'Error',
+    status,
+    detail,
+    instance: '/course/course-cohorts/cohort-123/student-template',
+    requestId: 'req-1',
+  };
+}
+
+class CohortContextFacadeStub {
+  readonly cohort: WritableSignal<CourseCohortDetail | null> = signal<CourseCohortDetail | null>({
+    id: 'cohort-123',
+    courseBaseId: 'cb-1',
+    courseBaseName: 'Programación',
+    status: 'ACTIVE',
+    startDate: '2026-03-01',
+    endDate: '2026-07-15',
+    professorRole: CohortRole.Professor,
+  });
+  readonly isReadOnly = signal<boolean>(false);
+  readonly canWrite = signal<boolean>(true);
+}
 
 class CsvImportServiceStub {
   templateResponse: Observable<Blob> = of(new Blob(['nombre,email\n'], { type: 'text/csv' }));
@@ -20,11 +50,11 @@ class CsvImportServiceStub {
     errors: [],
   });
 
-  downloadTemplate(): Observable<Blob> {
+  downloadTemplate(_cohortId: string): Observable<Blob> {
     return this.templateResponse;
   }
 
-  importRoster(_file: File): Observable<CsvImportResult> {
+  importRoster(_cohortId: string, _file: File): Observable<CsvImportResult> {
     return this.importResponse;
   }
 }
@@ -33,10 +63,12 @@ describe('CsvImportPageComponent', () => {
   let fixture: ComponentFixture<CsvImportPageComponent>;
   let component: CsvImportPageComponent;
   let service: CsvImportServiceStub;
+  let facadeStub: CohortContextFacadeStub;
   let saveSpy: Mock;
 
   beforeEach(async () => {
     service = new CsvImportServiceStub();
+    facadeStub = new CohortContextFacadeStub();
     saveSpy = vi.fn().mockImplementation((blob: Blob, name: string) => ({ blob, name }));
 
     await TestBed.configureTestingModule({
@@ -44,11 +76,13 @@ describe('CsvImportPageComponent', () => {
       providers: [
         provideRouter([]),
         { provide: CsvImportService, useValue: service },
+        { provide: CohortContextFacade, useValue: facadeStub },
         { provide: BLOB_SAVER, useValue: saveSpy },
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CsvImportPageComponent);
+    fixture.componentRef.setInput('cohortId', 'cohort-123');
     fixture.detectChanges();
     component = fixture.componentInstance;
   });
@@ -57,7 +91,7 @@ describe('CsvImportPageComponent', () => {
     component.downloadTemplate();
 
     expect(saveSpy.mock.calls[0][0]).toBeInstanceOf(Blob);
-    expect(saveSpy.mock.calls[0][1]).toBe('plantilla-padron.csv');
+    expect(saveSpy.mock.calls[0][1]).toBe('plantilla-padron-cohort-123.csv');
     expect(component.isBusy()).toBe(false);
     expect(component.errorMessage()).toBe('');
   });
@@ -68,6 +102,21 @@ describe('CsvImportPageComponent', () => {
     component.downloadTemplate();
 
     expect(component.errorMessage()).toBe('Plantilla no disponible');
+    expect(component.isBusy()).toBe(false);
+  });
+
+  it('surfaces ApiError detail when the template download fails', () => {
+    service.templateResponse = throwError(
+      () =>
+        new ApiError(
+          problemDetail('No existe la plantilla para la cohorte solicitada.', 404),
+          'validation',
+        ),
+    );
+
+    component.downloadTemplate();
+
+    expect(component.errorMessage()).toBe('No existe la plantilla para la cohorte solicitada.');
     expect(component.isBusy()).toBe(false);
   });
 
@@ -119,12 +168,39 @@ describe('CsvImportPageComponent', () => {
     expect(component.isBusy()).toBe(false);
   });
 
+  it('surfaces ApiError detail when upload fails', () => {
+    service.importResponse = throwError(
+      () =>
+        new ApiError(
+          problemDetail('El archivo CSV tiene un encabezado inválido.', 400),
+          'validation',
+        ),
+    );
+    const file = new File(['nombre,email\n'], 'padron.csv', { type: 'text/csv' });
+
+    component.submitRoster(file);
+
+    expect(component.errorMessage()).toBe('El archivo CSV tiene un encabezado inválido.');
+    expect(component.isBusy()).toBe(false);
+  });
+
+  it('blocks upload when professor has read-only access', () => {
+    facadeStub.isReadOnly.set(true);
+    fixture.detectChanges();
+
+    const file = new File(['nombre,email\n'], 'padron.csv', { type: 'text/csv' });
+    component.submitRoster(file);
+
+    expect(component.errorMessage()).toContain('permisos');
+    expect(component.isBusy()).toBe(false);
+  });
+
   it('reacts to the panel download and upload events', () => {
     const panel = fixture.debugElement.query(By.directive(CsvImportPanelComponent));
     expect(panel).not.toBeNull();
 
     panel.triggerEventHandler('downloadTemplate', undefined);
-    expect(saveSpy.mock.calls[0][1]).toBe('plantilla-padron.csv');
+    expect(saveSpy.mock.calls[0][1]).toBe('plantilla-padron-cohort-123.csv');
 
     const file = new File(['nombre,email\n'], 'padron.csv', { type: 'text/csv' });
     panel.triggerEventHandler('uploadFile', file);
@@ -142,7 +218,7 @@ describe('CsvImportPageComponent', () => {
     expect(component.isSummaryOpen()).toBe(false);
   });
 
-  it('renders a keyboard-operable close button that returns to the course list', () => {
+  it('renders a keyboard-operable close button that returns to the cohort roster', () => {
     const router = TestBed.inject(Router);
     let navigatedUrl: unknown[] = [];
     router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
@@ -160,7 +236,7 @@ describe('CsvImportPageComponent', () => {
 
     closeButton?.triggerEventHandler('click', undefined);
 
-    expect(navigatedUrl).toEqual(['/courses']);
+    expect(navigatedUrl).toEqual(['/courses', 'cohort-123', 'roster']);
   });
 });
 

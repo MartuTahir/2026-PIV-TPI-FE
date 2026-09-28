@@ -367,7 +367,7 @@ describe('CourseListPageComponent', () => {
       };
 
       component.goToImport();
-      expect(navigatedUrl).toEqual(['/courses/import']);
+      expect(navigatedUrl).toEqual(['/courses', 'cohort-101', 'import']);
     });
 
     it('renders the "Importar padrón CSV" button for a gestor', () => {
@@ -415,7 +415,7 @@ describe('CourseListPageComponent', () => {
       };
 
       component.goToImport();
-      expect(navigatedUrl).toEqual(['/courses/import']);
+      expect(navigatedUrl).toEqual(['/courses', 'cohort-write', 'import']);
     });
 
     it('hides the import button and blocks goToImport for a read-only professor', () => {
@@ -602,7 +602,7 @@ describe('CourseListPageComponent', () => {
 
     it('opens the URL import page through the template button click', () => {
       clickButtonByText('Importar padrón CSV');
-      expect(navigatedUrl).toEqual(['/courses/import']);
+      expect(navigatedUrl).toEqual(['/courses', 'cohort-101', 'import']);
     });
 
     it('opens the create modal through the template button click', () => {

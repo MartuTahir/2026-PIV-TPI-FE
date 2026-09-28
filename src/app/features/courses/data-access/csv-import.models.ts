@@ -1,6 +1,6 @@
 /**
- * Result returned by the CSV roster import endpoint (BE-3 dependency).
- * The data-access service normalizes backend snake_case keys to camelCase.
+ * Result returned by the CSV roster import endpoint.
+ * The data-access service normalizes backend keys to camelCase.
  */
 export interface CsvImportResult {
   /** Total number of rows scanned while processing the template. */
@@ -18,14 +18,31 @@ export interface CsvImportResult {
 /** Row-level error reported by the backend while processing the CSV file. */
 export interface CsvImportRowError {
   row: number;
+  rowNumber?: number;
+  field?: string;
   message: string;
 }
 
-/** Endpoint that streams the CSV roster template (BE-1 dependency). */
-export const CSV_TEMPLATE_ENDPOINT = '/v1/cohorts/template';
+/** Wire DTO returned by POST /course/course-cohorts/{cohortId}/student-template */
+export interface RawStudentRosterUploadSummaryDto {
+  processedCount?: number;
+  addedCount?: number;
+  duplicateCount?: number;
+  duplicatesCount?: number;
+  rejectedCount?: number;
+  errors?: {
+    rowNumber?: number;
+    row?: number;
+    field?: string;
+    message: string;
+  }[];
+}
+
+/** Endpoint that streams the CSV roster template. */
+export const CSV_TEMPLATE_ENDPOINT = '/course/course-cohorts/{cohortId}/student-template';
 
 /** Endpoint that ingests the completed CSV roster file. */
-export const CSV_IMPORT_ENDPOINT = '/v1/cohorts/import';
+export const CSV_IMPORT_ENDPOINT = '/course/course-cohorts/{cohortId}/student-template';
 
 /** Accepted file extension for the roster template. */
 export const CSV_FILE_EXTENSION = '.csv';

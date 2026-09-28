@@ -403,12 +403,15 @@ export class CourseListPageComponent {
     this.facade.setTab(tabId as CohortStatus | 'ALL');
   }
 
-  /** Navigates to the CSV roster import page (PROFESSOR with write access or GESTOR only). */
+  /** Navigates to the CSV roster import page for the first writable cohort (PROFESSOR with write access or GESTOR only). */
   goToImport(): void {
     if (!this.canManageRoster()) {
       return;
     }
-    void this.router.navigate(['/courses/import']);
+    const writableCohort = this.facade.cohorts().find(c => this.facade.canMutate(c));
+    if (writableCohort) {
+      void this.router.navigate(['/courses', writableCohort.id, 'import']);
+    }
   }
 
   nextPage(): void {

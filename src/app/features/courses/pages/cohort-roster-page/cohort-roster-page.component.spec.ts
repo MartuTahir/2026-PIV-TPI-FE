@@ -5,11 +5,24 @@ import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CoursesService } from '../../data-access/courses.service';
 import { RosterFacade } from '../../data-access/roster.facade';
 import { RosterStudent } from '../../data-access/roster.models';
 import { CohortRosterPageComponent } from './cohort-roster-page.component';
+
+function problemDetail(detail: string, status = 400): ProblemDetails {
+  return {
+    type: 'https://api.utn.edu.ar/problems/access-denied',
+    title: 'Error',
+    status,
+    detail,
+    instance: '/course/course-cohorts/cohort-101/student-roster',
+    requestId: 'req-1',
+  };
+}
 
 class CoursesServiceStub {
   blobResponse: Observable<Blob> = of(
@@ -21,6 +34,10 @@ class CoursesServiceStub {
   exportCohortRosterCsv(_cohortId: string): Observable<Blob> {
     return this.blobResponse;
   }
+}
+
+class CohortContextFacadeStub {
+  readonly canWrite = signal(true);
 }
 
 class RosterFacadeStub {
@@ -76,12 +93,14 @@ describe('CohortRosterPageComponent', () => {
   let fixture: ComponentFixture<CohortRosterPageComponent>;
   let compiled: HTMLElement;
   let facade: RosterFacadeStub;
+  let cohortFacade: CohortContextFacadeStub;
   let coursesService: CoursesServiceStub;
   let saveSpy: ReturnType<typeof vi.fn>;
   let router: Router;
 
   beforeEach(async () => {
     facade = new RosterFacadeStub();
+    cohortFacade = new CohortContextFacadeStub();
     coursesService = new CoursesServiceStub();
     saveSpy = vi.fn();
 
@@ -90,6 +109,7 @@ describe('CohortRosterPageComponent', () => {
       providers: [
         provideRouter([]),
         { provide: RosterFacade, useValue: facade },
+        { provide: CohortContextFacade, useValue: cohortFacade },
         { provide: CoursesService, useValue: coursesService },
         { provide: BLOB_SAVER, useValue: saveSpy },
       ],
@@ -254,5 +274,51 @@ describe('CohortRosterPageComponent', () => {
       ?.triggerEventHandler('click', undefined);
 
     expect(navigatedUrl).toEqual(['/courses', 'cohort-101']);
+  });
+
+  it('renders "Importar padrón" button when canWrite is true and navigates to import page', () => {
+    let navigatedUrl: unknown[] = [];
+    router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
+      navigatedUrl = [...commands];
+      return Promise.resolve(true);
+    };
+
+    const importButton = fixture.debugElement
+      .queryAll(By.css('.roster-toolbar generic-button'))
+      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('Importar padrón'));
+    expect(importButton).toBeDefined();
+
+    importButton?.triggerEventHandler('click', undefined);
+    expect(navigatedUrl).toEqual(['/courses', 'cohort-101', 'import']);
+  });
+
+  it('hides "Importar padrón" button when canWrite is false', () => {
+    cohortFacade.canWrite.set(false);
+    fixture.detectChanges();
+
+    const importButton = fixture.debugElement
+      .queryAll(By.css('.roster-toolbar generic-button'))
+      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('Importar padrón'));
+    expect(importButton).toBeUndefined();
+  });
+
+  it('surfaces ApiError detail when CSV export fails with ProblemDetails', () => {
+    coursesService.blobResponse = throwError(
+      () =>
+        new ApiError(
+          problemDetail('No tenés permisos para exportar el padrón.', 403),
+          'access-denied',
+        ),
+    );
+
+    fixture.debugElement
+      .queryAll(By.css('generic-button'))
+      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('Exportar CSV'))
+      ?.triggerEventHandler('click', undefined);
+    fixture.detectChanges();
+
+    expect(saveSpy).not.toHaveBeenCalled();
+    const callout = compiled.querySelector('generic-callout[tone="red"]');
+    expect(callout?.textContent).toContain('No tenés permisos para exportar el padrón.');
   });
 });
