@@ -10,6 +10,8 @@ export interface BackendAccountState {
   totalBalance: number;
   reservedBalance: number;
   currentLives: number;
+  /** Maximum lives in this course (PAR-12), defined by Backoffice. */
+  maxLives: number;
   reservedLives: number;
   totalLivesLost: number;
   isActive: boolean;

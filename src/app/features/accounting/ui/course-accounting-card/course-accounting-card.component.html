@@ -39,6 +39,11 @@
             NIV. {{ course().level }}
           </generic-badge>
         </dd>
+        <dt>XP total</dt>
+        <dd class="xp-total">
+          <generic-icon name="star" [size]="16" />
+          <span class="stat-value">{{ formattedTotalXp() }}</span>
+        </dd>
       </dl>
     </header>
 

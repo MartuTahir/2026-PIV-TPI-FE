@@ -6,6 +6,7 @@ import {
   GenericBadge,
   GenericCard,
   GenericCoinCounter,
+  GenericIcon,
   GenericProgress,
   GenericTitle,
   GenericXpBar,
@@ -28,6 +29,8 @@ import {
 import { AccountingBackpackComponent } from '../accounting-backpack/accounting-backpack.component';
 import { AvailableItemsCarouselComponent } from '../available-items-carousel/available-items-carousel.component';
 
+const numberFormat = new Intl.NumberFormat('es-AR');
+
 /**
  * Full-width card with the student's accounting in one course: header with
  * challenge types and course stats, XP bar, and the backpack / equipped /
@@ -41,6 +44,7 @@ import { AvailableItemsCarouselComponent } from '../available-items-carousel/ava
     GenericBadge,
     GenericCard,
     GenericCoinCounter,
+    GenericIcon,
     GenericProgress,
     GenericTitle,
     GenericXpBar,
@@ -68,6 +72,9 @@ export class CourseAccountingCardComponent {
   readonly draggedItem = signal<AvailableAccountingItem | null>(null);
 
   readonly titleId = computed(() => `course-accounting-${this.course().courseId}`);
+
+  /** XP accumulated in this course, with thousands separators. */
+  readonly formattedTotalXp = computed(() => numberFormat.format(this.course().totalXp));
 
   /** Owned items with free units (`owned - equipped`); items at 0 are not listed. */
   readonly availableItems = computed(() => getAvailableItems(this.course()));

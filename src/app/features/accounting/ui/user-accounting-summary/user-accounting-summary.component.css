@@ -10,21 +10,10 @@
   font-family: var(--font-arcade);
 }
 
-.identity,
-.stats,
-.stat {
+.identity {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-}
-
-.identity {
-  margin-right: auto;
-}
-
-.stats {
-  flex-wrap: wrap;
-  gap: 1rem 2rem;
 }
 
 /*
@@ -37,32 +26,8 @@
   border-radius: 2px;
 }
 
-.stat {
-  padding-left: 2rem;
-  border-left: 1px dashed var(--border-subtle);
-}
-
 .name {
   font-family: var(--font-retro);
   font-size: 1.1rem;
   color: var(--text-primary);
-}
-
-.value {
-  font-size: 1.3rem;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.caption {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--text-muted);
-}
-
-@media (width < 640px) {
-  .stat {
-    padding-left: 0;
-    border-left: none;
-  }
 }

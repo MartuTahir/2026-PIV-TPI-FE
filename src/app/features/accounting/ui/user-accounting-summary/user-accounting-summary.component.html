@@ -13,18 +13,5 @@
         NIV. {{ user().level }}
       </generic-badge>
     </div>
-
-    <div class="stats">
-      <div class="stat">
-        <generic-coin-counter [count]="user().coins" size="lg" />
-        <span class="caption">Monedas</span>
-      </div>
-
-      <div class="stat">
-        <generic-icon name="star" [size]="28" />
-        <span class="value">{{ formattedXp() }}</span>
-        <span class="caption">XP total</span>
-      </div>
-    </div>
   </div>
 </generic-card>

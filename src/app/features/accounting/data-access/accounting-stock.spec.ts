@@ -40,6 +40,7 @@ describe('accounting stock', () => {
     coins: 0,
     lives: 5,
     maxLives: 5,
+    totalXp: 0,
     currentXp: 0,
     levelXp: 100,
     challengeTypes: ['practical', 'theoretical', 'llm'],

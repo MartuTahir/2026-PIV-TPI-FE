@@ -16,6 +16,18 @@
     "changeOrigin": true,
     "logLevel": "debug"
   },
+  "/api/course/enrollments": {
+    "_tema": "Tema 02 - Matrículas del alumno (GET /api/course/enrollments/me, solo STUDENT). Va antes de /api/course porque esa entrada manda rol GESTOR. X-User-Id es el mismo alumno que /api/accounting, así los cohortId coinciden con sus cuentas.",
+    "target": "http://localhost:8080",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug",
+    "headers": {
+      "X-Principal-Type": "user",
+      "X-User-Id": "7b1d6c1e-4d7a-4f4e-9a55-0c2f1d3b8a10",
+      "X-User-Roles": "STUDENT"
+    }
+  },
   "/api/course": {
     "_tema": "Tema 02 - Cursos y Matrícula (Course Base y Cohortes)",
     "target": "http://localhost:8086",

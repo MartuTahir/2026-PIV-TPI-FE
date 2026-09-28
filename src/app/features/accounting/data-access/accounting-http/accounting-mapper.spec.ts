@@ -20,6 +20,7 @@ const ACCOUNT: BackendAccountState = {
   totalBalance: 150,
   reservedBalance: 30,
   currentLives: 2,
+  maxLives: 4,
   reservedLives: 1,
   totalLivesLost: 3,
   isActive: true,
@@ -32,6 +33,7 @@ const COURSE: CourseAccounting = {
   coins: 999,
   lives: 5,
   maxLives: 5,
+  totalXp: 0,
   currentXp: 0,
   levelXp: 100,
   challengeTypes: ['practical'],
@@ -88,11 +90,12 @@ describe('applyAccountingData', () => {
     expect(applyAccountingData(COURSE, null, null)).toBe(COURSE);
   });
 
-  it('overlays balance and lives from the account state', () => {
+  it('overlays balance, lives and max lives from the account state', () => {
     const course = applyAccountingData(COURSE, ACCOUNT, null);
 
     expect(course.coins).toBe(120);
     expect(course.lives).toBe(2);
+    expect(course.maxLives).toBe(4);
     expect(course.unlockedItems).toBe(COURSE.unlockedItems);
   });
 

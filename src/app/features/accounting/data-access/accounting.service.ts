@@ -3,11 +3,14 @@ import { Injectable, inject, resource } from '@angular/core';
 
 import { Observable, catchError, firstValueFrom, forkJoin, map, of } from 'rxjs';
 
+import { AuthService } from '../../../core/auth/auth.service';
 import { LoggerService } from '../../../core/logger/logger.service';
 import { AccountingApiService } from './accounting-http/accounting-api.service';
 import { applyAccountingData } from './accounting-http/accounting-mapper';
 import { canEquipItem, getAvailableQuantity } from './accounting-stock';
 import { USER_ACCOUNTING_MOCK } from './accounting.mock';
+import { enrollmentToCourseAccounting } from './course-http/course-enrollment-mapper';
+import { CourseEnrollmentsApiService } from './course-http/course-enrollments-api.service';
 import {
   CourseAccounting,
   EquipItemRequest,
@@ -15,27 +18,35 @@ import {
   AccountingItem,
   UserAccounting,
 } from './accounting.models';
+import { RoadmapProgressApiService } from './roadmap-http/roadmap-progress-api.service';
 
 /**
  * Data-access service for the Accounting feature.
  *
- * `userAccounting` starts from the local mock (course list, names, XP, level and
- * backpack are not owned by Accounting) and, for every course, overlays what the
- * Accounting microservice returns: balance and lives from `/me`, and the inventory
- * from `/me/items`. A course whose endpoints fail keeps its mock values, so the page
- * keeps working while the backend flags are still off. Consumers only read `value()`,
- * `isLoading()`, `error()` and `reload()`.
+ * `userAccounting` takes the courses from the student's enrollments in Course
+ * (`/enrollments/me`, cohort id and name) and, for every course, overlays the real data
+ * it can get: balance, lives and max lives from Accounting `/me`, the inventory from
+ * Accounting `/me/items` and the course XP from Roadmap `progress`. The user identity,
+ * level and, when Course is not reachable, the whole course list come from the local
+ * mock; a course whose endpoints fail keeps its starting values, so the page keeps
+ * working while those services are not reachable.
+ * Consumers only read `value()`, `isLoading()`, `error()` and `reload()`; the data is
+ * fetched again when the signed-in user changes.
  *
- * TODO: take the course list from Courses (Tema 02) instead of the mock.
+ * TODO: take the level from Roadmap once it exposes it.
  */
 @Injectable({ providedIn: 'root' })
 export class AccountingService {
   private readonly api = inject(AccountingApiService);
+  private readonly roadmap = inject(RoadmapProgressApiService);
+  private readonly enrollments = inject(CourseEnrollmentsApiService);
+  private readonly auth = inject(AuthService);
   private readonly logger = inject(LoggerService);
 
   /** Accounting of the current user across all of their courses. */
-  readonly userAccounting = resource<UserAccounting, unknown>({
-    loader: () => this.loadUserAccounting(),
+  readonly userAccounting = resource<UserAccounting, { studentId: string | undefined }>({
+    params: () => ({ studentId: this.auth.currentUser()?.id }),
+    loader: ({ params }) => this.loadUserAccounting(params.studentId),
   });
 
   /**
@@ -73,32 +84,62 @@ export class AccountingService {
     return this.updateSlot(ref, (_course, slots) => (slots[ref.slotIndex] ? null : undefined));
   }
 
-  /** Mock base with each course overlaid by its real Accounting data, when available. */
-  private async loadUserAccounting(): Promise<UserAccounting> {
+  /**
+   * Mock base with each course overlaid by its real data, when available. Without a
+   * signed-in user the mock `userId` is used, which the dev proxy sends as identity.
+   */
+  private async loadUserAccounting(studentId: string | undefined): Promise<UserAccounting> {
     const base = structuredClone(USER_ACCOUNTING_MOCK);
-    const courses = await Promise.all(base.courses.map(course => this.loadCourse(course)));
-    return { ...base, courses, coins: courses.reduce((total, c) => total + c.coins, 0) };
+    const userId = studentId ?? base.userId;
+    const enrolled = await firstValueFrom(this.loadEnrolledCourses());
+    const courses = await Promise.all(
+      (enrolled ?? base.courses).map(course => this.loadCourse(course, userId)),
+    );
+    return { ...base, userId, courses };
   }
 
-  /** Fetches `/me` and `/me/items` of one course; a failed call falls back to the mock. */
-  private loadCourse(course: CourseAccounting): Promise<CourseAccounting> {
-    const account$ = this.api
-      .getMyAccount(course.courseId)
-      .pipe(catchError((error: unknown) => this.unavailable('account', course.courseId, error)));
-    const items$ = this.api.getMyItems(course.courseId).pipe(
-      map(inventory => inventory.items),
-      catchError((error: unknown) => this.unavailable('items', course.courseId, error)),
+  /**
+   * One empty course per active enrollment in Course; an empty list is a real answer.
+   * `null` when Course is not reachable, so the mock courses are used instead.
+   */
+  private loadEnrolledCourses(): Observable<CourseAccounting[] | null> {
+    return this.enrollments.getMyEnrollments().pipe(
+      map(enrollments => enrollments.map(enrollmentToCourseAccounting)),
+      catchError((error: unknown) => this.unavailable('Course enrollments', error)),
     );
+  }
+
+  /**
+   * Fetches Accounting `/me` and `/me/items` and Roadmap `progress` of one course;
+   * each failed call falls back to the mock values it would have replaced.
+   */
+  private loadCourse(course: CourseAccounting, studentId: string): Promise<CourseAccounting> {
+    const { courseId } = course;
+    const account$ = this.api
+      .getMyAccount(courseId)
+      .pipe(
+        catchError((error: unknown) => this.unavailable('Accounting account', error, courseId)),
+      );
+    const items$ = this.api.getMyItems(courseId).pipe(
+      map(inventory => inventory.items),
+      catchError((error: unknown) => this.unavailable('Accounting items', error, courseId)),
+    );
+    const xp$ = this.roadmap
+      .getCourseXp(courseId, studentId)
+      .pipe(catchError((error: unknown) => this.unavailable('Roadmap XP', error, courseId)));
     return firstValueFrom(
-      forkJoin([account$, items$]).pipe(
-        map(([account, items]) => applyAccountingData(course, account, items)),
+      forkJoin([account$, items$, xp$]).pipe(
+        map(([account, items, totalXp]) => {
+          const withAccounting = applyAccountingData(course, account, items);
+          return totalXp === null ? withAccounting : { ...withAccounting, totalXp };
+        }),
       ),
     );
   }
 
-  private unavailable(resourceName: string, courseId: string, error: unknown): Observable<null> {
+  private unavailable(source: string, error: unknown, courseId?: string): Observable<null> {
     const status = error instanceof HttpErrorResponse ? error.status : undefined;
-    this.logger.warn(`Accounting ${resourceName} unavailable, using mock`, { courseId, status });
+    this.logger.warn(`${source} unavailable, using fallback`, { courseId, status });
     return of(null);
   }
 

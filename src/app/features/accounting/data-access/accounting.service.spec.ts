@@ -1,12 +1,25 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { Observable, throwError } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 
+import { AuthService } from '../../../core/auth/auth.service';
+import { User } from '../../auth/data-access/auth.models';
 import { AccountingApiService } from './accounting-http/accounting-api.service';
+import { BackendAccountState } from './accounting-http/backend-accounting.dto';
 import { AccountingService } from './accounting.service';
 import { getAvailableQuantity } from './accounting-stock';
+import { USER_ACCOUNTING_MOCK } from './accounting.mock';
 import { CourseAccounting, AccountingChallengeType } from './accounting.models';
+import {
+  BackendCourseEnrollment,
+  CourseEnrollmentsApiService,
+} from './course-http/course-enrollments-api.service';
+import { RoadmapProgressApiService } from './roadmap-http/roadmap-progress-api.service';
+
+const unavailable = (): Observable<never> =>
+  throwError(() => new HttpErrorResponse({ status: 404 }));
 
 describe('AccountingService', () => {
   let service: AccountingService;
@@ -24,15 +37,16 @@ describe('AccountingService', () => {
   const available = (itemId: string): number => getAvailableQuantity(course(ANGULAR), itemId);
 
   beforeEach(async () => {
-    // Accounting is unreachable: every course keeps its mock values.
-    const unavailable = (): Observable<never> =>
-      throwError(() => new HttpErrorResponse({ status: 404 }));
+    // Accounting and Roadmap are unreachable: every course keeps its mock values.
     TestBed.configureTestingModule({
       providers: [
         {
           provide: AccountingApiService,
           useValue: { getMyAccount: unavailable, getMyItems: unavailable },
         },
+        { provide: RoadmapProgressApiService, useValue: { getCourseXp: unavailable } },
+        { provide: AuthService, useValue: { currentUser: signal<User | null>(null) } },
+        { provide: CourseEnrollmentsApiService, useValue: { getMyEnrollments: unavailable } },
       ],
     });
     service = TestBed.inject(AccountingService);
@@ -143,5 +157,148 @@ describe('AccountingService', () => {
     expect(
       service.unequipItem({ courseId: 'course-node-api', challengeType: 'llm', slotIndex: 0 }),
     ).toBe(false);
+  });
+});
+
+describe('AccountingService course XP', () => {
+  const ANGULAR = 'course-angular-advanced';
+  const requested: [string, string][] = [];
+  const currentUser = signal<User | null>(null);
+
+  const load = async (): Promise<AccountingService> => {
+    const service = TestBed.inject(AccountingService);
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve));
+    return service;
+  };
+  const xpOf = (service: AccountingService, courseId: string): number | undefined =>
+    service.userAccounting.value()?.courses.find(c => c.courseId === courseId)?.totalXp;
+
+  beforeEach(() => {
+    requested.length = 0;
+    currentUser.set(null);
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: AccountingApiService,
+          useValue: { getMyAccount: unavailable, getMyItems: unavailable },
+        },
+        {
+          provide: RoadmapProgressApiService,
+          useValue: {
+            getCourseXp: (courseId: string, studentId: string): Observable<number> => {
+              requested.push([courseId, studentId]);
+              return courseId === ANGULAR ? of(1250) : unavailable();
+            },
+          },
+        },
+        { provide: AuthService, useValue: { currentUser } },
+        { provide: CourseEnrollmentsApiService, useValue: { getMyEnrollments: unavailable } },
+      ],
+    });
+  });
+
+  it('shows the Roadmap XP of each course and keeps the mock where Roadmap fails', async () => {
+    const service = await load();
+
+    expect(xpOf(service, ANGULAR)).toBe(1250);
+    expect(xpOf(service, 'course-node-api')).toBe(
+      USER_ACCOUNTING_MOCK.courses.find(c => c.courseId === 'course-node-api')?.totalXp,
+    );
+  });
+
+  it('asks Roadmap with the mock user when nobody is signed in', async () => {
+    await load();
+
+    expect(requested.every(([, studentId]) => studentId === USER_ACCOUNTING_MOCK.userId)).toBe(
+      true,
+    );
+  });
+
+  it('asks Roadmap with the signed-in user', async () => {
+    currentUser.set({
+      id: 'stu-42',
+      email: 'a@b.c',
+      firstName: 'A',
+      lastName: 'B',
+      role: 'student',
+    });
+    await load();
+
+    expect(requested.map(([, studentId]) => studentId)).toEqual(['stu-42', 'stu-42', 'stu-42']);
+  });
+});
+
+describe('AccountingService course list', () => {
+  const enrollment = (cohortId: string, courseBaseName: string): BackendCourseEnrollment => ({
+    enrollmentId: `e-${cohortId}`,
+    cohortId,
+    courseBaseName,
+    courseBaseDescription: null,
+    cohortStatus: 'ACTIVE',
+    startDate: '2026-03-01',
+    endDate: '2026-07-31',
+    enrollmentStatus: 'VALIDATED',
+    enrolledDatetime: '2026-09-27T21:49:41.804Z',
+  });
+  const account = (courseId: string): Observable<BackendAccountState> =>
+    courseId === 'c-1'
+      ? of({
+          availableBalance: 70,
+          totalBalance: 70,
+          reservedBalance: 0,
+          currentLives: 2,
+          maxLives: 3,
+          reservedLives: 0,
+          totalLivesLost: 1,
+          isActive: true,
+        })
+      : unavailable();
+
+  const load = async (
+    getMyEnrollments: () => Observable<BackendCourseEnrollment[]>,
+  ): Promise<AccountingService> => {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: AccountingApiService,
+          useValue: { getMyAccount: account, getMyItems: unavailable },
+        },
+        { provide: RoadmapProgressApiService, useValue: { getCourseXp: unavailable } },
+        { provide: AuthService, useValue: { currentUser: signal<User | null>(null) } },
+        { provide: CourseEnrollmentsApiService, useValue: { getMyEnrollments } },
+      ],
+    });
+    const service = TestBed.inject(AccountingService);
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve));
+    return service;
+  };
+
+  it('lists the enrolled courses and overlays their Accounting data', async () => {
+    const service = await load(() => of([enrollment('c-1', 'MSI'), enrollment('c-2', 'Java')]));
+    const courses = service.userAccounting.value()?.courses ?? [];
+
+    expect(courses.map(c => [c.courseId, c.courseName])).toEqual([
+      ['c-1', 'MSI'],
+      ['c-2', 'Java'],
+    ]);
+    expect(courses[0].coins).toBe(70);
+    expect(courses[0].lives).toBe(2);
+    expect(courses[1].coins).toBe(0);
+  });
+
+  it('shows no courses when the student has no enrollments', async () => {
+    const service = await load(() => of([]));
+
+    expect(service.userAccounting.value()?.courses).toEqual([]);
+  });
+
+  it('falls back to the mock courses when Course is not reachable', async () => {
+    const service = await load(unavailable);
+
+    expect(service.userAccounting.value()?.courses.map(c => c.courseId)).toEqual(
+      USER_ACCOUNTING_MOCK.courses.map(c => c.courseId),
+    );
   });
 });

@@ -118,7 +118,11 @@ export interface CourseAccounting {
   coins: number;
   lives: number;
   maxLives: number;
+  /** XP the student has accumulated in this course (Roadmap `xpTotal`). */
+  totalXp: number;
+  /** XP inside the current level, drawn by the XP bar. */
   currentXp: number;
+  /** XP the current level requires. */
   levelXp: number;
   challengeTypes: AccountingChallengeType[];
   backpack: CourseBackpack;
@@ -132,10 +136,8 @@ export interface UserAccounting {
   name: string;
   avatarUrl?: string;
   level: number;
-  coins: number;
   lives: number;
   maxLives: number;
-  totalXp: number;
   courses: CourseAccounting[];
 }
 

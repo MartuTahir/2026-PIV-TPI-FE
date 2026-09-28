@@ -63,6 +63,14 @@
   color: var(--text-muted);
 }
 
+.xp-total {
+  gap: 0.35rem;
+}
+
+.xp-total .stat-value {
+  color: var(--text-primary);
+}
+
 /*
  * [ Mochila + Items equipados ] | [ Disponibles ]: roughly 45% / 55%, so the
  * four available carousels get most of the width. The left block never

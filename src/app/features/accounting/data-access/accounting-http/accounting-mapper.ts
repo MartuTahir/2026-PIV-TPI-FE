@@ -60,7 +60,12 @@ export function applyAccountingData(
   items: BackendInventoryItem[] | null,
 ): CourseAccounting {
   const withAccount: CourseAccounting = account
-    ? { ...course, coins: account.availableBalance, lives: account.currentLives }
+    ? {
+        ...course,
+        coins: account.availableBalance,
+        lives: account.currentLives,
+        maxLives: account.maxLives,
+      }
     : course;
   if (!items) {
     return withAccount;
