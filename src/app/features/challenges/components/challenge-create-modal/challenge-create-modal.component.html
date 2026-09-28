@@ -1,0 +1,125 @@
+<generic-modal
+  [open]="open()"
+  (openChange)="open.set($event)"
+  (closed)="onCancel()"
+  title="Crear nuevo desafío"
+  subtitle="Definí los parámetros académicos y de configuración para la consigna."
+  tone="cyan"
+  size="lg"
+  [dismissable]="!submitting()"
+>
+  <form class="create-challenge-form" (submit)="$event.preventDefault(); onSubmit()" novalidate>
+    @if (errorMessage()) {
+      <generic-callout tone="red" title="Error al crear el desafío">
+        <p>{{ errorMessage() }}</p>
+      </generic-callout>
+    }
+
+    <div class="form-group">
+      <generic-input
+        label="Título del desafío *"
+        placeholder="Ej. Introducción a Algoritmos"
+        [(value)]="title"
+        [error]="titleError()"
+        [disabled]="submitting()"
+      />
+      <span class="field-hint">No vacío, máximo 100 caracteres.</span>
+    </div>
+
+    <div class="form-group">
+      <generic-textarea
+        label="Descripción (opcional)"
+        placeholder="Breve descripción o consigna inicial del desafío"
+        [(value)]="description"
+        [error]="descriptionError()"
+        [disabled]="submitting()"
+        [rows]="3"
+        [maxLength]="100"
+        [showCount]="true"
+      />
+    </div>
+
+    <div class="form-row">
+      <div class="form-col">
+        <generic-select
+          label="Tipo *"
+          [options]="typeOptions"
+          [(value)]="type"
+          [error]="typeError()"
+          [disabled]="submitting()"
+        />
+      </div>
+
+      <div class="form-col">
+        <generic-select
+          label="Dificultad *"
+          [options]="difficultyOptions"
+          [(value)]="difficulty"
+          [error]="difficultyError()"
+          [disabled]="submitting()"
+        />
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-col">
+        <generic-input
+          type="text"
+          label="Reintentos permitidos (0 a 3) *"
+          placeholder="2"
+          [(value)]="retries"
+          (keydown)="onRetriesKeydown($event)"
+          (paste)="onRetriesPaste($event)"
+          (input)="onRetriesInput($event)"
+          [error]="retriesError()"
+          [disabled]="submitting()"
+        />
+      </div>
+
+      <div class="form-col">
+        <generic-input
+          type="text"
+          label="Porcentaje de aprobación (0 a 100) *"
+          placeholder="70"
+          [(value)]="approvalThreshold"
+          (keydown)="onApprovalThresholdKeydown($event)"
+          (paste)="onApprovalThresholdPaste($event)"
+          (input)="onApprovalThresholdInput($event)"
+          [error]="approvalThresholdError()"
+          [disabled]="submitting()"
+        />
+      </div>
+    </div>
+
+    <div class="switch-row">
+      <generic-switch
+        label="Desafío obligatorio"
+        [checked]="mandatory()"
+        (checkedChange)="mandatory.set($event)"
+        [disabled]="submitting()"
+      />
+      <span class="switch-hint">Si está marcado, los alumnos deben completarlo para avanzar.</span>
+    </div>
+  </form>
+
+  <div footer class="modal-actions">
+    <generic-button
+      type="button"
+      variant="ghost"
+      size="sm"
+      [disabled]="submitting()"
+      (click)="onCancel()"
+    >
+      Cancelar
+    </generic-button>
+    <generic-button
+      type="button"
+      variant="cyan"
+      size="sm"
+      [disabled]="submitting()"
+      (click)="onSubmit()"
+    >
+      {{ submitting() ? 'Creando...' : 'Crear desafío' }}
+    </generic-button>
+  </div>
+</generic-modal>

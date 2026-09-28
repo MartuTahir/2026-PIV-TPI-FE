@@ -29,6 +29,7 @@ export interface QuestionData {
 export interface VerticalChallenge {
   id: number;
   activityId?: string;
+  challengeId?: string;
   title: string;
   type: string;
   difficulty: string;
