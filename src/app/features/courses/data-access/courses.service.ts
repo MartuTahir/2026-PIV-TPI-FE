@@ -1,6 +1,6 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, map } from 'rxjs';
+import { catchError, map, Observable, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 
@@ -16,6 +16,7 @@ import {
   CourseCohortPageResponse,
   CourseCohortResponse,
   CreateCourseCohortRequest,
+  MembershipRole,
 } from './course-cohort.models';
 import { EnrollmentPageResponse, EnrollmentResponse, EnrollmentStatus } from './enrollment.models';
 import {
@@ -23,6 +24,11 @@ import {
   CourseCohortProfessorPageResponse,
   InviteProfessorRequest,
 } from './professor-assignment.models';
+import {
+  COHORT_ROSTER_ENDPOINT,
+  COHORT_ROSTER_EXPORT_ENDPOINT,
+  CohortRosterPageResponse,
+} from './roster.models';
 
 /**
  * Example data-access service for the Courses feature.
@@ -49,6 +55,7 @@ export class CoursesService {
 
   /** Creates a Course Base in the courses microservice. */
   createCourseBase(payload: CreateCourseBaseRequest): Observable<CourseBaseResponse> {
+    // Note: serializing payload to JSON text bypasses snake_case conversion in caseConverterInterceptor until API contract agrees.
     return this.httpService.post<CourseBaseResponse, string>(
       '/course/course-base',
       JSON.stringify(payload),
@@ -156,6 +163,48 @@ export class CoursesService {
   }
 
   /**
+   * Declarative query resource to fetch the official roster of a cohort.
+   * Dynamically tracks signal reads for cohort id, search term, page, and size.
+   * The search term is matched against the student number and the institutional
+   * email, so one field can look a student up by either one.
+   */
+  getCohortRosterResource(
+    cohortId: () => string | null | undefined,
+    search: () => string,
+    page: () => number,
+    size: () => number,
+  ): HttpResourceRef<CohortRosterPageResponse | undefined> {
+    return this.httpService.resource<CohortRosterPageResponse>(() => {
+      const id = cohortId();
+      if (!id) {
+        return '';
+      }
+      const params = new URLSearchParams();
+      params.set('page', page().toString());
+      params.set('size', size().toString());
+      const query = search().trim();
+      if (query) {
+        params.set('search', query);
+      }
+      return `${COHORT_ROSTER_ENDPOINT.replace('{cohortId}', encodeURIComponent(id))}?${params.toString()}`;
+    });
+  }
+
+  /**
+   * Downloads the full official roster as a CSV file.
+   * The backend generates the CSV payload from a dedicated export endpoint,
+   * so no client-side pagination or serialization is required.
+   */
+  exportCohortRosterCsv(cohortId: string): Observable<Blob> {
+    if (!cohortId) {
+      return throwError(() => new Error('Falta el identificador de la cohorte.'));
+    }
+    return this.httpService.getBlob(
+      COHORT_ROSTER_EXPORT_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId)),
+    );
+  }
+
+  /**
    * Retrieves detailed information of a course cohort by its ID.
    * Includes fallback to /course-cohorts/me if the direct /course-cohorts/{id} endpoint
    * is not yet available in the backend environment.
@@ -202,12 +251,16 @@ export class CoursesService {
         catchError(() => {
           return this.getCohortById(id).pipe(
             map(cohort => {
-              const role = cohort.professorRole ?? 'PROFESSOR';
-              const isReadOnly = role === 'PROFESSOR_READ_ONLY';
-              const isGestor = role === 'GESTOR';
+              const role = cohort.professorRole ?? MembershipRole.Professor;
+              const isReadOnly = role === MembershipRole.ReadOnlyProfessor;
+              const isManager = role === MembershipRole.Manager;
               return {
                 courseCohortId: id,
-                role: isGestor ? 'GESTOR' : isReadOnly ? 'PROFESSOR_READ_ONLY' : 'PROFESSOR',
+                role: isManager
+                  ? MembershipRole.Manager
+                  : isReadOnly
+                    ? MembershipRole.ReadOnlyProfessor
+                    : MembershipRole.Professor,
                 canRead: true,
                 canWrite: !isReadOnly,
               } satisfies CohortMembershipResponse;
