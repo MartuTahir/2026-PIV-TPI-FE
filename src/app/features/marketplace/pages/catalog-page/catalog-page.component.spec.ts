@@ -363,10 +363,15 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     fixture.detectChanges();
   }
 
-  function failWith(status: number, body: unknown = null): void {
+  /** A request that got no response at all (it never became an ApiError). */
+  function networkFailure(): HttpErrorResponse {
+    return new HttpErrorResponse({ status: 0, statusText: 'Unknown Error' });
+  }
+
+  function failWith(error: unknown): void {
     orders.createOrder.mockImplementationOnce(() => {
       const failed = new Subject<CreateOrderResponse>();
-      failed.error(new HttpErrorResponse({ status, error: body, statusText: 'Error' }));
+      failed.error(error);
       return failed;
     });
   }
@@ -420,7 +425,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
   });
 
   it('re-enables the confirmation, shows the reason and logs it when the request fails', () => {
-    failWith(404);
+    failWith(apiError('catalog-offer-not-found', 404));
     clickCardPurchase('Escudo Rúnico');
     confirm();
 
@@ -431,7 +436,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
   });
 
   it('reuses the same idempotency key when retrying after a connection failure', () => {
-    failWith(0);
+    failWith(networkFailure());
     clickCardPurchase('Escudo Rúnico');
     confirm();
     confirm();
@@ -442,7 +447,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
   });
 
   it('uses a new idempotency key when retrying after a conflict (409)', () => {
-    failWith(409, { detail: 'La oferta no tiene stock disponible.' });
+    failWith(apiError('catalog-offer-out-of-stock', 409, 'La oferta no tiene stock disponible.'));
     clickCardPurchase('Escudo Rúnico');
     confirm();
 
@@ -455,7 +460,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
   });
 
   it('uses a new idempotency key when buying a different offer after a connection failure', () => {
-    failWith(0);
+    failWith(networkFailure());
     clickCardPurchase('Escudo Rúnico');
     confirm();
 
@@ -470,7 +475,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
   });
 
   it('clears the previous error when opening a different offer', () => {
-    failWith(404);
+    failWith(apiError('catalog-offer-not-found', 404));
     clickCardPurchase('Escudo Rúnico');
     confirm();
 
