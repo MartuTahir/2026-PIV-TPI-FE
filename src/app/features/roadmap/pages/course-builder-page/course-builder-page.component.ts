@@ -244,10 +244,10 @@ const NODE_ICON: Record<NodeType, string> = {
           @if (store.roadmapMissing()) {
             <generic-empty-state
               title="Este curso todavía no tiene roadmap"
-              description="Crealo desde la plantilla estándar (lectura, práctica y desafío integrador por unidad) o añadí tu primera unidad a mano 👾"
+              description="Crealo desde la plantilla estándar (lectura, práctica y desafío integrador por unidad) o añadí tu primera unidad a mano."
             >
               <generic-button action variant="gold" (click)="store.initFromTemplate()">
-                ✨ Crear desde plantilla
+                Crear desde plantilla
               </generic-button>
             </generic-empty-state>
           } @else {
