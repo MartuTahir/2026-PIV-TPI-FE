@@ -46,7 +46,7 @@ export class AdminAccountsTableComponent {
   }
 
   canRevoke(account: AdminAccount): boolean {
-    if (!account.active) {
+    if (account.accountStatus !== 'ACTIVE') {
       return false;
     }
     if (this.isSelf(account)) {
@@ -56,7 +56,7 @@ export class AdminAccountsTableComponent {
   }
 
   getRevokeTooltip(account: AdminAccount): string {
-    if (!account.active) {
+    if (account.accountStatus !== 'ACTIVE') {
       return 'El usuario ya se encuentra inactivo';
     }
     if (this.isSelf(account)) {

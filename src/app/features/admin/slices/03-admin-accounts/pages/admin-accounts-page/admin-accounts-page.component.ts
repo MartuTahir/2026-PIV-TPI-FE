@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericModal } from '@2026-p4-fe/ui';
 
@@ -9,12 +16,7 @@ import { AdminAccountsTableComponent } from '../../ui/admin-accounts-table/admin
 
 /**
  * Main management page for administrator accounts (HU03, Slice 3).
- *
- * Implements:
- * - Listing active administrators (CA2).
- * - Granting administrator role with validation (CA1).
- * - Safeguard 1: Disabling self-revocation (CA4 / HTTP 400).
- * - Safeguard 2: Safeguarding last administrator and warning about remaining admins (CA4 / HTTP 409).
+ * Sourced from Tema 01 users service (/api/users).
  */
 @Component({
   selector: 'app-admin-accounts-page',
@@ -30,7 +32,7 @@ import { AdminAccountsTableComponent } from '../../ui/admin-accounts-table/admin
   styleUrl: './admin-accounts-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AdminAccountsPageComponent {
+export class AdminAccountsPageComponent implements OnInit {
   readonly service = inject(AdminAccountsService);
 
   private readonly grantModalComponent = viewChild(AdminAccountModalComponent);
@@ -41,27 +43,41 @@ export class AdminAccountsPageComponent {
 
   readonly feedback = signal<{ message: string; tone: 'green' | 'red' } | null>(null);
 
+  ngOnInit(): void {
+    this.service.loadAdmins().subscribe({
+      error: () => {
+        // Fallback already populated in service
+      },
+    });
+  }
+
   openGrantModal(): void {
     this.feedback.set(null);
+    this.grantModalComponent()?.reset();
     this.isGrantModalOpen.set(true);
   }
 
   closeGrantModal(): void {
+    this.grantModalComponent()?.reset();
     this.isGrantModalOpen.set(false);
   }
 
   onGrantSubmit(request: GrantAdminRoleRequest): void {
-    try {
-      const created = this.service.grantAdminRole(request);
-      this.isGrantModalOpen.set(false);
-      this.feedback.set({
-        message: `Se asignó el rol de administrador a ${created.fullName} (${created.username}) exitosamente.`,
-        tone: 'green',
-      });
-    } catch (err: unknown) {
-      const errorMsg = err instanceof Error ? err.message : 'Error inesperado al otorgar rol.';
-      this.grantModalComponent()?.setError(errorMsg);
-    }
+    this.service.grantAdminRole(request).subscribe({
+      next: created => {
+        this.grantModalComponent()?.reset();
+        this.isGrantModalOpen.set(false);
+        this.feedback.set({
+          message: `Se asignó el rol de administrador a ${created.fullName} exitosamente.`,
+          tone: 'green',
+        });
+      },
+      error: (err: unknown) => {
+        const errorMsg =
+          err instanceof Error ? err.message : 'Error inesperado al otorgar rol de administrador.';
+        this.grantModalComponent()?.setError(errorMsg);
+      },
+    });
   }
 
   onInitiateRevocation(account: AdminAccount): void {
@@ -84,23 +100,25 @@ export class AdminAccountsPageComponent {
       return;
     }
 
-    try {
-      const result = this.service.revokeAdminRole(target.id);
-      this.isConfirmRevokeModalOpen.set(false);
-      this.pendingRevocationAccount.set(null);
-      this.feedback.set({
-        message: `${result.message}`,
-        tone: 'green',
-      });
-    } catch (err: unknown) {
-      const errorMsg = err instanceof Error ? err.message : 'Error al revocar administrador.';
-      this.isConfirmRevokeModalOpen.set(false);
-      this.pendingRevocationAccount.set(null);
-      this.feedback.set({
-        message: errorMsg,
-        tone: 'red',
-      });
-    }
+    this.service.revokeAdminRole(target.id).subscribe({
+      next: result => {
+        this.isConfirmRevokeModalOpen.set(false);
+        this.pendingRevocationAccount.set(null);
+        this.feedback.set({
+          message: result.message,
+          tone: 'green',
+        });
+      },
+      error: (err: unknown) => {
+        this.isConfirmRevokeModalOpen.set(false);
+        this.pendingRevocationAccount.set(null);
+        const errorMsg = err instanceof Error ? err.message : 'Error al revocar administrador.';
+        this.feedback.set({
+          message: errorMsg,
+          tone: 'red',
+        });
+      },
+    });
   }
 
   cancelRevocation(): void {

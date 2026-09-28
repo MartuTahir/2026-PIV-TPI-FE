@@ -1,36 +1,33 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { describe, expect, it, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import { AdminAccountsTableComponent } from './admin-accounts-table.component';
 import { AdminAccount } from '../../data-access/admin-account.models';
+import { AdminAccountsTableComponent } from './admin-accounts-table.component';
 
 const MOCK_ACCOUNTS: AdminAccount[] = [
   {
-    id: 'admin-001',
-    username: '405361-Cerasulo',
-    fullName: 'Regina Loreta Cerasulo',
-    email: '405361@tecnicatura.frc.utn.edu.ar',
+    id: 'usr-admin-01',
+    fullName: 'Administrador Principal',
+    email: 'admin1@skillhub.internal',
     role: 'ADMIN',
-    active: true,
-    assignedAt: '2026-09-15T09:00:00Z',
+    accountStatus: 'ACTIVE',
+    createdAt: '2026-09-15T09:00:00Z',
   },
   {
-    id: 'admin-002',
-    username: '111067-Paz',
-    fullName: 'Luciano Brandon Paz',
-    email: '111067@tecnicatura.frc.utn.edu.ar',
+    id: 'usr-admin-02',
+    fullName: 'Administrador Secundario',
+    email: 'admin2@skillhub.internal',
     role: 'ADMIN',
-    active: true,
-    assignedAt: '2026-09-16T14:30:00Z',
+    accountStatus: 'ACTIVE',
+    createdAt: '2026-09-16T14:30:00Z',
   },
   {
-    id: 'admin-003',
-    username: '412953-Cerquatti',
-    fullName: 'Máximo Cerquatti',
-    email: '412953@tecnicatura.frc.utn.edu.ar',
+    id: 'usr-admin-03',
+    fullName: 'Administrador Inactivo',
+    email: 'admin3@skillhub.internal',
     role: 'ADMIN',
-    active: false,
-    assignedAt: '2026-09-17T11:15:00Z',
+    accountStatus: 'DEACTIVATED',
+    createdAt: '2026-09-17T11:15:00Z',
   },
 ];
 
@@ -46,22 +43,23 @@ describe('AdminAccountsTableComponent', () => {
     fixture = TestBed.createComponent(AdminAccountsTableComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('accounts', MOCK_ACCOUNTS);
-    fixture.componentRef.setInput('currentUserId', 'admin-001');
+    fixture.componentRef.setInput('currentUserId', 'usr-admin-01');
     fixture.componentRef.setInput('activeCount', 2);
     fixture.detectChanges();
   });
 
-  it('renders all administrator accounts', () => {
+  it('renders all administrator accounts without PII', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const rows = compiled.querySelectorAll('tbody tr');
     expect(rows.length).toBe(3);
-    expect(compiled.textContent).toContain('405361-Cerasulo');
-    expect(compiled.textContent).toContain('111067-Paz');
+    expect(compiled.textContent).toContain('usr-admin-01');
+    expect(compiled.textContent).toContain('Administrador Principal');
+    expect(compiled.textContent).toContain('usr-admin-02');
   });
 
-  it('renders the "Tú" badge for the current user', () => {
+  it('renders the "Sesión actual" badge for the current user', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Tú');
+    expect(compiled.textContent).toContain('Sesión actual');
   });
 
   it('disables revocation for the current logged-in user (Safeguard 1)', () => {

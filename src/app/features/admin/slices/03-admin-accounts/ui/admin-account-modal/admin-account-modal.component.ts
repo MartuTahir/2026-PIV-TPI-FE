@@ -7,6 +7,7 @@ import { GrantAdminRoleRequest } from '../../data-access/admin-account.models';
 
 /**
  * Modal form for assigning the ADMIN role to a platform user (HU03 CA1).
+ * Identifies the target user in Tema 01 by their ID.
  */
 @Component({
   selector: 'app-admin-account-modal',
@@ -41,9 +42,6 @@ export class AdminAccountModalComponent {
 
   readonly form = this.fb.group({
     userId: ['', [Validators.required, Validators.minLength(3)]],
-    username: ['', [Validators.required, Validators.minLength(3)]],
-    fullName: ['', [Validators.required, Validators.minLength(2)]],
-    email: ['', [Validators.required, Validators.email]],
   });
 
   onSubmit(): void {
@@ -55,9 +53,6 @@ export class AdminAccountModalComponent {
     const raw = this.form.getRawValue();
     const request: GrantAdminRoleRequest = {
       userId: raw.userId.trim(),
-      username: raw.username.trim(),
-      fullName: raw.fullName.trim(),
-      email: raw.email.trim(),
     };
 
     this.errorMessage.set(null);
@@ -65,9 +60,13 @@ export class AdminAccountModalComponent {
   }
 
   onClose(): void {
+    this.reset();
+    this.closed.emit();
+  }
+
+  reset(): void {
     this.form.reset();
     this.errorMessage.set(null);
-    this.closed.emit();
   }
 
   setError(message: string): void {
