@@ -50,6 +50,12 @@
     </div>
 
     <footer class="card-footer">
+      @if (showsContentHandOff()) {
+        <generic-button variant="ghost" size="sm" (click)="openPracticalContent()">
+          Cargar contenido
+        </generic-button>
+      }
+
       <generic-button variant="ghost" size="sm" (click)="openHistory()">Historial</generic-button>
 
       <generic-button variant="ghost" size="sm" [routerLink]="['/challenges', challenge().id]">

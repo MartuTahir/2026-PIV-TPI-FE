@@ -1,5 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 
 import { ArcadeTone, GenericBadge, GenericButton, GenericCard, GenericIcon } from '@2026-p4-fe/ui';
 
@@ -27,6 +35,8 @@ import { ChallengeDeleteModalComponent } from '../challenge-delete-modal/challen
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeCardComponent {
+  private readonly router = inject(Router);
+
   /** Challenge data to display. Defaults to first mock challenge if not provided. */
   readonly challenge = input<Challenge>(MOCK_CHALLENGES[0]);
 
@@ -99,6 +109,27 @@ export class ChallengeCardComponent {
         return this.challenge().status;
     }
   });
+
+  /**
+   * Whether the card offers the T05 authoring hand-off: practical challenges
+   * still missing their content.
+   */
+  readonly showsContentHandOff = computed(
+    () => this.challenge().type === 'PRACTICAL' && this.challenge().incomplete,
+  );
+
+  /**
+   * Hands the practical challenge over to the T05 authoring page, reusing the
+   * id Motor generated so both services share it.
+   */
+  openPracticalContent(): void {
+    void this.router.navigate(['/challenges/practical/authoring'], {
+      queryParams: {
+        challengeId: this.challenge().id,
+        difficulty: this.challenge().difficulty,
+      },
+    });
+  }
 
   /**
    * Emits the history request for the current challenge.

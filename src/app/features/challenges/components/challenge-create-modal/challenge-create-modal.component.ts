@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { Router } from '@angular/router';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -45,6 +46,7 @@ import { Challenge, ChallengeType, CreateChallengeRequest } from '../../types/ch
 })
 export class ChallengeCreateModalComponent {
   private readonly challengesService = inject(ChallengesService);
+  private readonly router = inject(Router);
 
   /** Two-way signal model controlling modal visibility */
   readonly open = model(false);
@@ -442,6 +444,7 @@ export class ChallengeCreateModalComponent {
         this.open.set(false);
         this.created.emit(createdChallenge);
         this.resetForm();
+        this.handOffPracticalAuthoring(createdChallenge);
       },
       error: (err: unknown) => {
         this.submitting.set(false);
@@ -455,6 +458,26 @@ export class ChallengeCreateModalComponent {
           }
         }
         this.errorMessage.set(detail);
+      },
+    });
+  }
+
+  /**
+   * Hands a newly created practical challenge over to the T05 authoring page,
+   * reusing the id Motor generated so both services share it. Theoretical
+   * challenges keep their own flow: only PRACTICAL is redirected, and the
+   * `difficulty` Motor decided travels as a query parameter so the authoring
+   * form locks the field.
+   * @param createdChallenge the challenge returned by the engine service
+   */
+  private handOffPracticalAuthoring(createdChallenge: Challenge): void {
+    if (createdChallenge.type !== 'PRACTICAL') {
+      return;
+    }
+    void this.router.navigate(['/challenges/practical/authoring'], {
+      queryParams: {
+        challengeId: createdChallenge.id,
+        difficulty: createdChallenge.difficulty,
       },
     });
   }
