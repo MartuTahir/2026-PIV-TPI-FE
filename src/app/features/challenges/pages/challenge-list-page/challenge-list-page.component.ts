@@ -9,6 +9,7 @@ import { MOCK_CHALLENGE_RESPONSE } from '../../data-access/challenges.mock';
 import { ChallengeCardComponent } from '../../components/challenge-card/challenge-card.component';
 import { ChallengeCreateModalComponent } from '../../components/challenge-create-modal/challenge-create-modal.component';
 import { ChallengeFilteringComponent } from '../../components/challenge-filtering/challenge-filtering.component';
+import { ChallengeHistoryModalComponent } from '../../components/challenge-history-modal/challenge-history-modal.component';
 
 @Component({
   selector: 'app-challenge-list-page',
@@ -21,6 +22,7 @@ import { ChallengeFilteringComponent } from '../../components/challenge-filterin
     ChallengeCardComponent,
     ChallengeFilteringComponent,
     ChallengeCreateModalComponent,
+    ChallengeHistoryModalComponent,
   ],
   templateUrl: './challenge-list-page.component.html',
   styleUrls: ['./challenge-list-page.component.css'],
@@ -33,6 +35,12 @@ export class ChallengeListPageComponent {
 
   /** Controls challenge creation modal visibility */
   readonly isCreateModalOpen = signal(false);
+
+  /** Challenge selected to display its version history. Null when the modal is closed. */
+  readonly selectedHistoryChallenge = signal<Challenge | null>(null);
+
+  /** Controls version history modal visibility */
+  readonly isHistoryModalOpen = signal(false);
 
   /** Local mock challenges fallback when backend response is not yet populated */
   readonly mockData = signal<ChallengeResponse>(MOCK_CHALLENGE_RESPONSE);
@@ -133,5 +141,21 @@ export class ChallengeListPageComponent {
       totalElements: Math.max(0, prev.totalElements - 1),
     }));
     this.itemsResource.reload();
+  }
+
+  /**
+   * Opens the version history modal for the selected challenge.
+   */
+  onHistoryRequested(selectedChallenge: Challenge): void {
+    this.selectedHistoryChallenge.set(selectedChallenge);
+    this.isHistoryModalOpen.set(true);
+  }
+
+  /**
+   * Closes the version history modal and clears the selection.
+   */
+  onHistoryClosed(): void {
+    this.isHistoryModalOpen.set(false);
+    this.selectedHistoryChallenge.set(null);
   }
 }

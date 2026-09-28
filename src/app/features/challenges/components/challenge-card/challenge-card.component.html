@@ -50,6 +50,8 @@
     </div>
 
     <footer class="card-footer">
+      <generic-button variant="ghost" size="sm" (click)="openHistory()">Historial</generic-button>
+
       <generic-button variant="ghost" size="sm" [routerLink]="['/challenges', challenge().id]">
         Editar
       </generic-button>

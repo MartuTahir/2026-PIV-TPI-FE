@@ -33,6 +33,9 @@ export class ChallengeCardComponent {
   /** Output emitted when deletion is confirmed */
   readonly delete = output<Challenge>();
 
+  /** Output emitted when the version history is requested */
+  readonly history = output<Challenge>();
+
   /** State controlling confirmation modal visibility */
   readonly isDeleteModalOpen = signal(false);
 
@@ -96,6 +99,13 @@ export class ChallengeCardComponent {
         return this.challenge().status;
     }
   });
+
+  /**
+   * Emits the history request for the current challenge.
+   */
+  openHistory(): void {
+    this.history.emit(this.challenge());
+  }
 
   /**
    * Opens the confirmation dialog for deletion.

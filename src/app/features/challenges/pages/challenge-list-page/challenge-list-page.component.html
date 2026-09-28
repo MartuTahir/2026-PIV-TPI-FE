@@ -46,7 +46,11 @@
         <ul class="challenges-grid">
           @for (item of filteredChallenges(); track item.id) {
             <li>
-              <app-challenge-card [challenge]="item" (delete)="onChallengeDeleted($event)" />
+              <app-challenge-card
+                [challenge]="item"
+                (delete)="onChallengeDeleted($event)"
+                (history)="onHistoryRequested($event)"
+              />
             </li>
           }
         </ul>
@@ -55,4 +59,10 @@
   }
 
   <app-challenge-create-modal [(open)]="isCreateModalOpen" (created)="onChallengeCreated($event)" />
+
+  <app-challenge-history-modal
+    [challenge]="selectedHistoryChallenge()"
+    [(open)]="isHistoryModalOpen"
+    (closed)="onHistoryClosed()"
+  />
 </section>
