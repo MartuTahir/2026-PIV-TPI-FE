@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   Signal,
   WritableSignal,
   computed,
@@ -9,10 +10,12 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
+import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { parseEnrollmentError } from '../../data-access/enrollment-notice.models';
@@ -20,11 +23,42 @@ import {
   MARKETPLACE_ITEM_TYPES,
   MarketplaceItemType,
   MarketplaceOffer,
+  isMarketplaceOfferAvailable,
 } from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
+import {
+  purchaseErrorMessage,
+  purchaseFailureDetails,
+  shouldReuseIdempotencyKey,
+} from '../../data-access/orders.errors';
+import { CreateOrderResponse } from '../../data-access/orders.models';
+import { OrdersService } from '../../data-access/orders.service';
 import { CourseEnrollmentNoticeComponent } from '../../ui/course-enrollment-notice';
 import { OfferCardComponent } from '../../ui/offer-card/offer-card.component';
 import { OfferDetailModalComponent } from '../../ui/offer-detail-modal/offer-detail-modal.component';
+import { OfferPurchaseComponent } from '../../ui/offer-purchase/offer-purchase.component';
+
+/**
+ * Purchase flow of the storefront. Only one purchase runs at a time: from the
+ * request (`processing`) until its order reaches a final status (`accepted` is
+ * still running, see `purchase()`).
+ */
+export type PurchaseState =
+  | { readonly status: 'idle' }
+  | { readonly status: 'processing'; readonly offerId: number }
+  | { readonly status: 'failed'; readonly offerId: number; readonly message: string }
+  | {
+      readonly status: 'accepted';
+      readonly offerId: number;
+      readonly order: CreateOrderResponse;
+    };
+
+/** What the purchase confirmation of one offer shows. */
+export interface PurchaseView {
+  readonly processing: boolean;
+  readonly disabled: boolean;
+  readonly errorMessage: string | null;
+}
 
 interface CatalogFilter {
   readonly value: MarketplaceItemType | undefined;
@@ -67,12 +101,12 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
   imports: [
     RouterLink,
     GenericButton,
-    GenericCallout,
     GenericEmptyState,
     GenericSpinner,
     CourseEnrollmentNoticeComponent,
     OfferCardComponent,
     OfferDetailModalComponent,
+    OfferPurchaseComponent,
   ],
   template: `
     <section class="market-shell">
@@ -156,27 +190,25 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
               <app-offer-card
                 [offer]="offer"
                 (details)="openDetails($event)"
-                (purchase)="registerPurchaseIntent($event)"
+                (purchase)="openDetails($event)"
               />
             }
           </div>
         }
       }
-
-      @if (purchaseIntent(); as intendedOffer) {
-        <generic-callout tone="neutral" title="Compra todavía no disponible">
-          <p>
-            Seleccionaste “{{ intendedOffer.name }}”. El flujo de compra se integrará en una tarea
-            posterior.
-          </p>
-          <generic-button variant="ghost" size="sm" (click)="clearPurchaseIntent()">
-            Entendido
-          </generic-button>
-        </generic-callout>
-      }
     </section>
 
-    <app-offer-detail-modal [offer]="selectedOffer()" [(open)]="isDetailOpen" />
+    <app-offer-detail-modal [offer]="selectedOffer()" [(open)]="isDetailOpen">
+      @if (selectedPurchase(); as selected) {
+        <app-offer-purchase
+          footer
+          [processing]="selected.view.processing"
+          [disabled]="selected.view.disabled"
+          [errorMessage]="selected.view.errorMessage"
+          (purchase)="purchase(selected.offer)"
+        />
+      }
+    </app-offer-detail-modal>
   `,
   styles: `
     :host {
@@ -284,6 +316,15 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
 })
 export class CatalogPageComponent {
   private readonly marketplace = inject(MarketplaceService);
+  private readonly orders = inject(OrdersService);
+  private readonly logger = inject(LoggerService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /**
+   * Keys kept for a safe retry, one per course and offer: buying another offer, or
+   * the same offer in another course, never overwrites nor reuses them.
+   */
+  private readonly retryKeys = new Map<string, string>();
 
   readonly courseId = input<string>();
   readonly selectedItemType = signal<MarketplaceItemType | undefined>(undefined);
@@ -301,8 +342,24 @@ export class CatalogPageComponent {
   readonly actionEnrollmentNotice = computed(() => parseEnrollmentError(this.actionError()));
 
   readonly selectedOffer = perCourseState<MarketplaceOffer | null>(this.courseId, null);
-  readonly purchaseIntent = perCourseState<MarketplaceOffer | null>(this.courseId, null);
   readonly isDetailOpen = perCourseState(this.courseId, false);
+  /**
+   * Purchase flow, reset when the course changes. Its failures are shown inside the
+   * offer modal, where the student confirmed, and are not routed to `actionError`:
+   * the page-level notice would sit behind the modal and repeat the same alert.
+   */
+  readonly purchaseState = perCourseState<PurchaseState>(this.courseId, { status: 'idle' });
+  /** True while a purchase is running: every other purchase stays blocked. */
+  private readonly isPurchaseRunning = computed(() => isRunning(this.purchaseState()));
+  /**
+   * Offer open in the modal with its purchase view, or `null`. Derived here so the
+   * modal's `@if` keeps `<app-offer-purchase footer>` as its only root node, which
+   * content projection into the `[footer]` slot requires (NG8011).
+   */
+  readonly selectedPurchase = computed(() => {
+    const offer = this.selectedOffer();
+    return offer ? { offer, view: this.purchaseViewFor(offer) } : null;
+  });
   readonly filters = CATALOG_FILTERS.filter(
     filter => filter.value === undefined || MARKETPLACE_ITEM_TYPES.includes(filter.value),
   );
@@ -312,19 +369,98 @@ export class CatalogPageComponent {
   }
 
   openDetails(offer: MarketplaceOffer): void {
+    this.dismissFailureOfOtherOffer(offer);
     this.selectedOffer.set(offer);
     this.isDetailOpen.set(true);
   }
 
-  registerPurchaseIntent(offer: MarketplaceOffer): void {
-    this.purchaseIntent.set(offer);
+  /** Derives the purchase confirmation of `offer` from the single purchase state. */
+  purchaseViewFor(offer: MarketplaceOffer): PurchaseView {
+    const state = this.purchaseState();
+    const isThisOffer = state.status !== 'idle' && state.offerId === offer.id;
+    const running = isRunning(state);
+    return {
+      processing: running && isThisOffer,
+      disabled: !isMarketplaceOfferAvailable(offer) || (running && !isThisOffer),
+      errorMessage: state.status === 'failed' && isThisOffer ? state.message : null,
+    };
   }
 
-  clearPurchaseIntent(): void {
-    this.purchaseIntent.set(null);
+  /** Requests the order for `offer`, reusing the idempotency key only for a safe retry. */
+  purchase(offer: MarketplaceOffer): void {
+    if (this.isPurchaseRunning()) {
+      return;
+    }
+    const retryKey = `${offer.courseId}:${offer.id}`;
+    const idempotencyKey = this.retryKeys.get(retryKey) ?? crypto.randomUUID();
+    this.retryKeys.set(retryKey, idempotencyKey);
+    this.purchaseState.set({ status: 'processing', offerId: offer.id });
+
+    this.orders
+      .createOrder({ offerId: offer.id, courseId: offer.courseId, idempotencyKey })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: order => {
+          this.forgetRetryKey(retryKey, idempotencyKey);
+          // `accepted` keeps the purchase running (button processing, others blocked)
+          // until the order reaches a final status; following it is task #992.
+          this.settlePurchase(offer.id, { status: 'accepted', offerId: offer.id, order });
+        },
+        error: (error: unknown) => {
+          this.logger.error('Marketplace purchase request failed', {
+            offerId: offer.id,
+            courseId: offer.courseId,
+            idempotencyKey,
+            ...purchaseFailureDetails(error),
+            error,
+          });
+          if (!shouldReuseIdempotencyKey(error)) {
+            this.forgetRetryKey(retryKey, idempotencyKey);
+          }
+          this.settlePurchase(offer.id, {
+            status: 'failed',
+            offerId: offer.id,
+            message: purchaseErrorMessage(error),
+          });
+        },
+      });
   }
 
   clearActionError(): void {
     this.actionError.set(null);
   }
+
+  /**
+   * Side effect of opening an offer: a failed purchase of a DIFFERENT offer is
+   * dismissed, so its message never follows the student around. Reopening the
+   * same offer keeps the failure visible next to its retry.
+   */
+  private dismissFailureOfOtherOffer(offer: MarketplaceOffer): void {
+    const state = this.purchaseState();
+    if (state.status === 'failed' && state.offerId !== offer.id) {
+      this.purchaseState.set({ status: 'idle' });
+    }
+  }
+
+  /**
+   * Applies the answer of a request only while it is still the running purchase:
+   * after a course change the state went back to `idle`, and a late answer from the
+   * previous course must neither block nor report on the new one.
+   */
+  private settlePurchase(offerId: number, next: PurchaseState): void {
+    this.purchaseState.update(current =>
+      current.status === 'processing' && current.offerId === offerId ? next : current,
+    );
+  }
+
+  /** Drops the retry key of an offer, unless a newer attempt already replaced it. */
+  private forgetRetryKey(retryKey: string, idempotencyKey: string): void {
+    if (this.retryKeys.get(retryKey) === idempotencyKey) {
+      this.retryKeys.delete(retryKey);
+    }
+  }
+}
+
+function isRunning(state: PurchaseState): boolean {
+  return state.status === 'processing' || state.status === 'accepted';
 }
