@@ -51,3 +51,17 @@ Si tenés levantado el ecosistema completo con Docker Compose y el **API Gateway
 
 - La regla general `"/api"` al final de `proxy.conf.json` captura cualquier endpoint que no hayas configurado explícitamente y lo envía al Gateway en `http://localhost:8080`.
 - De esta manera, podés usar el Gateway para todo el sistema excepto para tu microservicio, el cual podés apuntar a tu entorno local para debuggear con breakpoints en tu IDE.
+
+---
+
+## 🔒 Backoffice (Tema 12) contra la malla Tailscale
+
+Para probar las pantallas del Backoffice contra la instancia deployada en la malla del equipo (en vez del jar local en `:8012`):
+
+```bash
+npm run dev:backoffice-mesh
+```
+
+- Usa `proxy.conf.backoffice-mesh.cjs`, que manda las rutas del Backoffice al **API Gateway del tailnet** (`tpi-plataforma.tail767776.ts.net:8080`). El Gateway valida la sesión e inyecta la identidad real: no se envían headers de identidad fijos a una instancia compartida.
+- Requiere tener la máquina unida al tailnet del equipo (`tail767776.ts.net`) y una cuenta real del Tema 01 para iniciar sesión.
+- `npm run dev` sigue siendo el default y no cambia: el Backoffice apunta a `localhost:8012`.
