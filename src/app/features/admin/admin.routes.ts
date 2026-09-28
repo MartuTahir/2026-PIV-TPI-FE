@@ -94,8 +94,14 @@ export const ADMIN_ROUTES: Routes = [
             m => m.ParameterCatalogPageComponent,
           ),
       },
-      // Placeholder; administrator accounts management will live in 03-admin-accounts
-      { path: 'admins', loadComponent: loadPlaceholder, data: { sectionTitle: 'Administradores' } },
+      // 03-admin-accounts (/admin/users belongs to the user management screens above)
+      {
+        path: 'admins',
+        loadComponent: () =>
+          import('./slices/03-admin-accounts/pages/admin-accounts-page/admin-accounts-page.component').then(
+            m => m.AdminAccountsPageComponent,
+          ),
+      },
       // 11-admin-audit
       {
         path: 'audit',

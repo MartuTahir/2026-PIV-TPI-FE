@@ -19,7 +19,7 @@ const REAL_ROUTE_PATHS = [
   '',
   'parameters',
   'parameters/:key/history',
-  'users',
+  'admins',
   'llm/providers',
   'llm/models',
   'ingestion',
@@ -28,7 +28,6 @@ const REAL_ROUTE_PATHS = [
 ];
 
 const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
-  ['admins', 'Administradores'],
   ['llm/golden-set/cases', 'Casos del golden set'],
   ['llm/golden-set/runs', 'Corridas del golden set'],
 ];
@@ -115,8 +114,8 @@ describe('ADMIN_ROUTES', () => {
     });
   }
 
-  it('resolves "users" to the administrator accounts page of slice 03', async () => {
-    const route = findRoute('users');
+  it('resolves "admins" to the administrator accounts page of slice 03', async () => {
+    const route = findRoute('admins');
 
     expect(await route.loadComponent?.()).toBe(AdminAccountsPageComponent);
   });
