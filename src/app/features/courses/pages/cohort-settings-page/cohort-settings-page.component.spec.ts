@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { CourseCohortResponse } from '../../data-access/course-base.models';
+import { CourseCohortResponse } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
 
@@ -119,11 +119,11 @@ describe('CohortSettingsPageComponent', () => {
   it('disables activation for users who are not managers', () => {
     facade.setMembership({
       courseCohortId: 'cohort-1',
-      role: 'PROFESOR',
+      role: 'PROFESSOR',
       canRead: true,
       canWrite: true,
     });
-    facade.setCohort({ ...facade.cohort()!, professorRole: 'PROFESOR' });
+    facade.setCohort({ ...facade.cohort()!, professorRole: 'PROFESSOR' });
     fixture.detectChanges();
 
     expect(component.activationDisabled()).toBe(true);
