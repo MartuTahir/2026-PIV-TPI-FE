@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
-import { of, Subject } from 'rxjs';
+import { Observable, of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -42,18 +42,24 @@ describe('SectionMapPageComponent challenge attempt opening', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: ChallengesService, useValue: { startAttempt } },
-        { provide: AuthService, useValue: { currentUser: () => ({ id: 'student-1' }) } },
+        {
+          provide: AuthService,
+          useValue: { currentUser: (): { id: string } => ({ id: 'student-1' }) },
+        },
         { provide: Router, useValue: { navigate } },
         { provide: AvatarService, useValue: {} },
         {
           provide: RoadmapStore,
           useValue: {
-            courseCohortId: () => 'course-1',
-            sectionById: () => undefined,
-            progress: () => undefined,
+            courseCohortId: (): string => 'course-1',
+            sectionById: (): undefined => undefined,
+            progress: (): undefined => undefined,
           },
         },
-        { provide: RoadmapDataPort, useValue: { getProgress: () => of(undefined) } },
+        {
+          provide: RoadmapDataPort,
+          useValue: { getProgress: (): Observable<undefined> => of(undefined) },
+        },
       ],
     });
     fixture = TestBed.createComponent(SectionMapPageComponent);
