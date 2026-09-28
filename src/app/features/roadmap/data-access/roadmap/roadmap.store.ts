@@ -27,6 +27,14 @@ import { SyncChannelService } from './sync-channel.service';
  */
 const noop = (): void => undefined;
 
+/**
+ * Whether a port error is a 404. The backend's problem+json carries no `type` (always
+ * `about:blank`), so the status is the only signal that the course has no roadmap yet.
+ */
+function isNotFound(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && 'status' in err && err.status === 404;
+}
+
 @Injectable({ providedIn: 'root' })
 export class RoadmapStore {
   private readonly port = inject(RoadmapDataPort);
@@ -39,6 +47,10 @@ export class RoadmapStore {
   readonly courseCohortId = this._courseCohortId.asReadonly();
   private readonly _roadmap = signal<Roadmap | null>(null);
   readonly roadmap = this._roadmap.asReadonly();
+  // True when the backend answered 404 for the open course: it has no roadmap yet, so the teacher
+  // can build it from the template. Any other failure keeps it false.
+  private readonly _roadmapMissing = signal(false);
+  readonly roadmapMissing = this._roadmapMissing.asReadonly();
   readonly sections = computed(() => this._roadmap()?.sections ?? []);
   readonly connections = computed(() => this._roadmap()?.connections ?? []);
   // Bumped after addProgress()/markContentRead() so `progress` refetches without waiting for
@@ -123,6 +135,7 @@ export class RoadmapStore {
   open(courseCohortId: string): void {
     this._courseCohortId.set(courseCohortId);
     this._roadmap.set(null);
+    this._roadmapMissing.set(false);
     this.reload();
   }
 
@@ -134,11 +147,27 @@ export class RoadmapStore {
     const courseCohortId = this.courseCohortId();
     this.port.getRoadmap(courseCohortId).subscribe({
       next: r => {
-        if (this.courseCohortId() === courseCohortId) this._roadmap.set(r);
+        if (this.courseCohortId() !== courseCohortId) return;
+        this._roadmap.set(r);
+        this._roadmapMissing.set(false);
       },
-      error: () => {
-        if (this.courseCohortId() === courseCohortId) this._roadmap.set(null);
+      error: (err: unknown) => {
+        if (this.courseCohortId() !== courseCohortId) return;
+        this._roadmap.set(null);
+        this._roadmapMissing.set(isNotFound(err));
       },
+    });
+  }
+
+  /** Builds the open course's roadmap from the standard template (init-mvp) and reloads it. */
+  initFromTemplate(): void {
+    this.port.initFromTemplate(this.courseCohortId()).subscribe({
+      next: () => {
+        this.reload();
+        this.feedback.ok('Roadmap creado desde la plantilla ✓');
+      },
+      error: err =>
+        this.feedback.error(this.message(err, 'No se pudo crear el roadmap desde la plantilla')),
     });
   }
 

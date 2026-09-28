@@ -1,4 +1,4 @@
-import { firstValueFrom, of, Subject } from 'rxjs';
+import { firstValueFrom, of, Subject, throwError } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoadmapStore } from './roadmap.store';
@@ -111,6 +111,27 @@ describe('RoadmapStore', () => {
 
     expect(store.roadmap()?.courseCohortId).toBe(COURSE_SEED_ID);
     expect(store.sections().length).toBeGreaterThan(0);
+  });
+
+  it('flags a course without roadmap (404) and builds it from the template', () => {
+    store.open(OTHER_COURSE);
+    expect(store.roadmap()).toBeNull();
+    expect(store.roadmapMissing()).toBe(true);
+
+    store.initFromTemplate();
+
+    expect(store.roadmap()?.courseCohortId).toBe(OTHER_COURSE);
+    expect(store.roadmapMissing()).toBe(false);
+  });
+
+  it('does not offer the template when the roadmap fails for another reason', () => {
+    vi.spyOn(port, 'getRoadmap').mockReturnValue(
+      throwError(() => Object.assign(new Error('down'), { status: 503 })),
+    );
+
+    store.open(OTHER_COURSE);
+
+    expect(store.roadmapMissing()).toBe(false);
   });
 
   it('ignores a late answer for a course that is no longer open', () => {
