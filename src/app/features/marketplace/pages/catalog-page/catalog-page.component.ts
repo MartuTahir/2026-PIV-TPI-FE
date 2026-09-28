@@ -205,14 +205,13 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
     </section>
 
     <app-offer-detail-modal [offer]="selectedOffer()" [(open)]="isDetailOpen">
-      @if (selectedOffer(); as offer) {
-        @let view = purchaseViewFor(offer);
+      @if (selectedPurchase(); as selected) {
         <app-offer-purchase
           footer
-          [processing]="view.processing"
-          [disabled]="view.disabled"
-          [errorMessage]="view.errorMessage"
-          (purchase)="purchase(offer)"
+          [processing]="selected.view.processing"
+          [disabled]="selected.view.disabled"
+          [errorMessage]="selected.view.errorMessage"
+          (purchase)="purchase(selected.offer)"
         />
       }
     </app-offer-detail-modal>
@@ -355,6 +354,15 @@ export class CatalogPageComponent {
   readonly purchaseState = perCourseState<PurchaseState>(this.courseId, { status: 'idle' });
   /** True while a purchase is running: every other purchase stays blocked. */
   private readonly isPurchaseRunning = computed(() => isRunning(this.purchaseState()));
+  /**
+   * Offer open in the modal with its purchase view, or `null`. Derived here so the
+   * modal's `@if` keeps `<app-offer-purchase footer>` as its only root node, which
+   * content projection into the `[footer]` slot requires (NG8011).
+   */
+  readonly selectedPurchase = computed(() => {
+    const offer = this.selectedOffer();
+    return offer ? { offer, view: this.purchaseViewFor(offer) } : null;
+  });
   readonly filters = CATALOG_FILTERS.filter(
     filter => filter.value === undefined || MARKETPLACE_ITEM_TYPES.includes(filter.value),
   );
