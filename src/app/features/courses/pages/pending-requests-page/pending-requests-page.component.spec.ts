@@ -171,4 +171,38 @@ describe('PendingRequestsPageComponent', () => {
     expect(component.activeRequest()).toBeNull();
     expect(component.decisionMode()).toBeNull();
   });
+
+  it('starts on the pending filter, which is what the page is entered for', () => {
+    expect(component.statusFilter()).toBe('PENDING');
+  });
+
+  it('switches the filter so the validated enrollments can be listed', () => {
+    component.changeStatus('VALIDATED');
+
+    expect(component.statusFilter()).toBe('VALIDATED');
+  });
+
+  it('hides the decision actions on an enrollment that is already resolved', () => {
+    service.enrollmentsValue.set({
+      content: [pendingRequest({ status: 'VALIDATED' })],
+      page: 0,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1,
+    });
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).not.toContain('Aprobar');
+    expect(compiled.textContent).not.toContain('Rechazar');
+    expect(compiled.textContent).toContain('Validada');
+  });
+
+  it('clears a previous decision message when the filter changes', () => {
+    component.decisionSuccessMessage.set('Decisión registrada');
+
+    component.changeStatus('REJECTED');
+
+    expect(component.decisionSuccessMessage()).toBe('');
+  });
 });
