@@ -379,6 +379,9 @@ describe('PracticalChallengesService', () => {
       const service = TestBed.inject(PracticalChallengesService);
       select(service);
       postResult$ = of({
+        message: 'Consider the empty input.',
+        state: 'completed',
+        conversationId: 'session-1',
         messageId: 'message-1',
         sessionId: 'session-1',
         role: 'TUTOR',
@@ -390,7 +393,9 @@ describe('PracticalChallengesService', () => {
         service.sendTutorMessage('¿Qué caso límite debería revisar?', 'class Main {}'),
       );
 
-      expect(result.messageId).toBe('message-1');
+      expect(result.message).toBe('Consider the empty input.');
+      expect(result.conversationId).toBe('session-1');
+      expect(result.state).toBe('completed');
       expect(lastPost?.path).toBe('/practical-challenge/attempts/intento-1/tutor/messages');
       expect(lastPost?.body).toEqual({
         content: '¿Qué caso límite debería revisar?',
