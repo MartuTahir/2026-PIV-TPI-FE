@@ -185,10 +185,10 @@ describe('ADMIN_ROUTES', () => {
           {
             provide: TokenStoreService,
             useValue: {
-              isAuthenticated: () => true,
-              roles: () => roles,
-              isAdmin: () => roles.includes('ADMIN'),
-              hasAnyRole: (allowed: Role[]) => roles.some(role => allowed.includes(role)),
+              isAuthenticated: (): boolean => true,
+              roles: (): Role[] => roles,
+              isAdmin: (): boolean => roles.includes('ADMIN'),
+              hasAnyRole: (allowed: Role[]): boolean => roles.some(role => allowed.includes(role)),
             },
           },
         ],
