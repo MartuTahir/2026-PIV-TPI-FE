@@ -1,47 +1,56 @@
-import { Injectable, signal } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
+
+import { GenericToastTone, ToastService as UiToastService } from '@2026-p4-fe/ui';
 
 export type ToastKind = 'info' | 'success' | 'warning' | 'error';
 
-export interface Toast {
-  id: number;
-  kind: ToastKind;
-  title: string;
-  detail?: string;
-  timeoutMs: number;
-}
+const KIND_TO_TONE: Record<ToastKind, GenericToastTone> = {
+  info: 'cyan',
+  success: 'green',
+  warning: 'gold',
+  error: 'red',
+};
 
-let nextId = 1;
-
+/**
+ * Centralized application toast service.
+ * Delegates directly to the institutional UI Kit `ToastService` (@2026-p4-fe/ui)
+ * while preserving the application-level API (kind, title, detail).
+ */
 @Injectable({ providedIn: 'root' })
 export class ToastService {
-  private readonly _toasts = signal<Toast[]>([]);
-  readonly toasts = this._toasts.asReadonly();
+  private readonly uiToast = inject(UiToastService);
 
-  show(kind: ToastKind, title: string, detail?: string, timeoutMs = 6000): void {
-    const toast: Toast = { id: nextId++, kind, title, detail, timeoutMs };
-    this._toasts.update(list => [...list, toast]);
-    if (timeoutMs > 0) {
-      setTimeout(() => this.dismiss(toast.id), timeoutMs);
-    }
+  readonly toasts = this.uiToast.toasts.asReadonly();
+
+  show(kind: ToastKind, title: string, detail?: string, timeoutMs = 6000): string {
+    const message = detail ? (title ? `${title}: ${detail}` : detail) : title;
+    return this.uiToast.show(message, {
+      tone: KIND_TO_TONE[kind],
+      duration: timeoutMs,
+    });
   }
 
-  info(title: string, detail?: string): void {
-    this.show('info', title, detail);
+  info(title: string, detail?: string): string {
+    return this.show('info', title, detail);
   }
 
-  success(title: string, detail?: string): void {
-    this.show('success', title, detail);
+  success(title: string, detail?: string): string {
+    return this.show('success', title, detail);
   }
 
-  warning(title: string, detail?: string): void {
-    this.show('warning', title, detail);
+  warning(title: string, detail?: string): string {
+    return this.show('warning', title, detail);
   }
 
-  error(title: string, detail?: string): void {
-    this.show('error', title, detail, 8000);
+  error(title: string, detail?: string): string {
+    return this.show('error', title, detail, 8000);
   }
 
-  dismiss(id: number): void {
-    this._toasts.update(list => list.filter(t => t.id !== id));
+  dismiss(id: string | number): void {
+    this.uiToast.dismiss(String(id));
+  }
+
+  clear(): void {
+    this.uiToast.clear();
   }
 }
