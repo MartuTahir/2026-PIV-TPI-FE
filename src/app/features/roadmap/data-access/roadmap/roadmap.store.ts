@@ -35,20 +35,17 @@ export class RoadmapStore {
   private readonly syncChannel = inject(SyncChannelService, { optional: true });
   private readonly auth = inject(AuthService);
 
-  /**
-   * TEMP LOCAL SOLAMENTE, NO COMITEAR: id real del alumno logueado (sesión real vía
-   * el mesh), con fallback al alumno demo cuando no hay sesión real (modo mock).
-   */
+  /** Real id of the logged-in student, with a fallback to the demo student in mock mode. */
   private get studentId(): string {
     return this.auth.currentUser()?.id ?? DEMO_STUDENT_ID;
   }
 
-  // Course whose roadmap is open. Defaults to the seed course so every screen that does not call
-  // `open()` yet keeps working exactly as before the move to one roadmap per course.
+  // Course whose roadmap is open. Starts at the seed course id, but its roadmap/sections are not
+  // loaded until something calls `open()` — see `_hasOpened` below.
   private readonly _courseCohortId = signal(COURSE_SEED_ID);
   readonly courseCohortId = this._courseCohortId.asReadonly();
-  // TEMP LOCAL SOLAMENTE, NO COMITEAR: evita pedir progreso del curso semilla antes de
-  // que alguna pantalla llame a open() con un curso real.
+  // Gates `progress` so it does not fetch for the default course id before a screen calls
+  // `open()` with the real courseCohortId of its route.
   private readonly _hasOpened = signal(false);
   private readonly _roadmap = signal<Roadmap | null>(null);
   readonly roadmap = this._roadmap.asReadonly();
