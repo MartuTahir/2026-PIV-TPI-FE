@@ -136,6 +136,8 @@ export interface Roadmap {
   // Prerequisites between nodes (connection graph, RF-CUR graphic editor). Kept
   // as a DAG: the adapter rejects self-loops, cycles and duplicates — mirrors POST /conexiones.
   connections: Connection[];
+  /** Flag indicating whether the cohort is archived (read-only for roadmap and ranking). */
+  archived?: boolean;
 }
 
 export interface NewSection {

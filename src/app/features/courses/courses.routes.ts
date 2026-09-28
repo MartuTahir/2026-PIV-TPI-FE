@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 
+import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { CohortGeneralPageComponent } from './pages/cohort-general-page/cohort-general-page.component';
 import { CohortLayoutPageComponent } from './pages/cohort-layout-page/cohort-layout-page.component';
@@ -11,9 +12,16 @@ import { CourseListPageComponent } from './pages/course-list-page/course-list-pa
 export const COURSES_ROUTES: Routes = [
   { path: '', component: CourseListPageComponent },
   {
+    path: 'access-denied',
+    loadComponent: () =>
+      import('./pages/access-denied-page/access-denied-page.component').then(
+        m => m.AccessDeniedPageComponent,
+      ),
+  },
+  {
     path: ':cohortId',
     component: CohortLayoutPageComponent,
-    canActivate: [cohortProfessorGuard],
+    canActivate: [cohortMembershipGuard, cohortProfessorGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
       { path: 'general', component: CohortGeneralPageComponent },
@@ -31,8 +39,8 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'pending-requests',
         loadComponent: () =>
-          import('./pages/cohort-submodule-page/cohort-submodule-page.component').then(
-            m => m.CohortSubmodulePageComponent,
+          import('./pages/pending-requests-page/pending-requests-page.component').then(
+            m => m.PendingRequestsPageComponent,
           ),
         data: {
           title: 'Solicitudes Pendientes',

@@ -1,0 +1,64 @@
+.page {
+  max-width: 32rem;
+  margin: 0 auto;
+}
+
+.back-link {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--tpi-primary, #0056b3);
+}
+
+.back-link:hover {
+  text-decoration: underline;
+}
+
+.card {
+  margin-top: 1rem;
+}
+
+.lead {
+  font-size: 0.875rem;
+  margin-bottom: 1.5rem;
+  color: var(--tpi-text-secondary, #666);
+}
+
+.lead a {
+  color: var(--tpi-primary, #0056b3);
+}
+
+.lead a:hover {
+  text-decoration: underline;
+}
+
+.form {
+  display: grid;
+  gap: 1rem;
+}
+
+.form-row {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1fr;
+}
+
+@media (width >= 480px) {
+  .form-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.alert {
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, currentcolor 10%, transparent);
+}
+
+.alert-danger {
+  color: var(--tpi-danger, #b42318);
+}
+
+.submit {
+  width: 100%;
+  margin-top: 0.5rem;
+}

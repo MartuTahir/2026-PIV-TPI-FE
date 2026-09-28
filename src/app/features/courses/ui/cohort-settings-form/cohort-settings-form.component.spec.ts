@@ -1,0 +1,275 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import {
+  CohortSettings,
+  UpdateCohortConfigurationRequest,
+} from '../../data-access/cohort-settings.models';
+import { CohortSettingsFormComponent } from './cohort-settings-form.component';
+
+describe('CohortSettingsFormComponent', () => {
+  let fixture: ComponentFixture<CohortSettingsFormComponent>;
+  let component: CohortSettingsFormComponent;
+  let emitted: UpdateCohortConfigurationRequest[];
+
+  const savedSettings: CohortSettings = {
+    displayName: 'Comisión 1',
+    description: 'Martes y jueves',
+    color: '#3A86FF',
+    modality: 'PRESENTIAL',
+    startTime: '18:30',
+    endTime: '22:30',
+    classroom: 'Aula 304',
+    enrollmentStartDate: '2026-03-01',
+    enrollmentDeadline: '2026-03-20',
+    maxStudents: 40,
+  };
+
+  function render(
+    inputs: { settings?: CohortSettings; readOnly?: boolean; submitting?: boolean } = {},
+  ): void {
+    fixture.componentRef.setInput('settings', inputs.settings ?? savedSettings);
+    fixture.componentRef.setInput('initialStartDate', '2026-04-01');
+    fixture.componentRef.setInput('initialEndDate', '2026-07-31');
+    fixture.componentRef.setInput('courseBaseName', 'Programación IV');
+    fixture.componentRef.setInput('readOnly', inputs.readOnly ?? false);
+    fixture.componentRef.setInput('submitting', inputs.submitting ?? false);
+    fixture.detectChanges();
+  }
+
+  function submit(): void {
+    component.submit(new Event('submit') as SubmitEvent);
+  }
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [CohortSettingsFormComponent],
+    }).compileComponents();
+    fixture = TestBed.createComponent(CohortSettingsFormComponent);
+    component = fixture.componentInstance;
+    emitted = [];
+    component.saved.subscribe(changes => emitted.push(changes));
+  });
+
+  it('starts with the saved configuration and no pending changes', () => {
+    render();
+
+    expect(component.displayName()).toBe('Comisión 1');
+    expect(component.description()).toBe('Martes y jueves');
+    expect(component.color()).toBe('#3A86FF');
+    expect(component.startDate()).toBe('2026-04-01');
+    expect(component.hasChanges()).toBe(false);
+  });
+
+  it('emits only the fields that changed, trimmed', () => {
+    render();
+    component.displayName.set('  Comisión 2  ');
+    component.endDate.set('2026-08-15');
+
+    submit();
+
+    expect(emitted).toEqual([{ endDate: '2026-08-15', settings: { displayName: 'Comisión 2' } }]);
+  });
+
+  it('sends an emptied setting as null so the backend removes it', () => {
+    render();
+    component.description.set('   ');
+    component.color.set('');
+
+    submit();
+
+    expect(emitted).toEqual([{ settings: { description: null, color: null } }]);
+  });
+
+  it('does not emit and explains why when nothing changed', () => {
+    render();
+
+    submit();
+
+    expect(emitted).toEqual([]);
+    expect(component.submitHint()).toBe('No hay cambios para guardar.');
+  });
+
+  it('blocks saving an end date before the start date', () => {
+    render();
+    component.endDate.set('2026-03-01');
+
+    submit();
+
+    expect(component.datesError()).toBe('La fecha de fin no puede ser anterior a la de inicio.');
+    expect(emitted).toEqual([]);
+    expect(component.submitHint()).toBe('Revisá los campos marcados antes de guardar.');
+  });
+
+  it('asks for both dates when one is cleared', () => {
+    render();
+    component.startDate.set('');
+
+    expect(component.datesError()).toBe('Completá la fecha de inicio y la de fin.');
+  });
+
+  it('blocks a display name longer than the backend limit', () => {
+    render();
+    component.displayName.set('x'.repeat(101));
+
+    submit();
+
+    expect(component.displayNameError()).toBe('Usá como máximo 100 caracteres.');
+    expect(emitted).toEqual([]);
+  });
+
+  it('never emits while read-only or saving', () => {
+    render({ readOnly: true });
+    component.displayName.set('Otra');
+    submit();
+
+    render({ submitting: true });
+    submit();
+
+    expect(component.locked()).toBe(true);
+    expect(emitted).toEqual([]);
+  });
+
+  it('discards the pending changes', () => {
+    render();
+    component.displayName.set('Otra');
+    component.startDate.set('2026-05-01');
+
+    component.discard();
+
+    expect(component.displayName()).toBe('Comisión 1');
+    expect(component.startDate()).toBe('2026-04-01');
+    expect(component.hasChanges()).toBe(false);
+  });
+
+  it('starts with the saved modality and enrollment rules', () => {
+    render();
+
+    expect(component.modality()).toBe('PRESENTIAL');
+    expect(component.enrollmentStartDate()).toBe('2026-03-01');
+    expect(component.enrollmentDeadline()).toBe('2026-03-20');
+    expect(component.maxStudents()).toBe('40');
+  });
+
+  it('emits the modality and the enrollment rules that changed', () => {
+    render();
+    component.modality.set('HYBRID');
+    component.enrollmentDeadline.set('2026-03-31');
+    component.maxStudents.set('60');
+
+    submit();
+
+    expect(emitted).toEqual([
+      { settings: { modality: 'HYBRID', enrollmentDeadline: '2026-03-31', maxStudents: 60 } },
+    ]);
+  });
+
+  it('clears the enrollment period and the student limit with null', () => {
+    render();
+    component.enrollmentStartDate.set('');
+    component.enrollmentDeadline.set('');
+    component.maxStudents.set('  ');
+
+    submit();
+
+    expect(emitted).toEqual([
+      { settings: { enrollmentStartDate: null, enrollmentDeadline: null, maxStudents: null } },
+    ]);
+  });
+
+  it('blocks an enrollment period that closes before it opens', () => {
+    render();
+    component.enrollmentDeadline.set('2026-02-15');
+
+    submit();
+
+    expect(component.enrollmentDatesError()).toBe(
+      'El cierre de la inscripción no puede ser anterior a su apertura.',
+    );
+    expect(emitted).toEqual([]);
+  });
+
+  it('blocks an enrollment period that closes after the cohort ends', () => {
+    render();
+    component.enrollmentDeadline.set('2026-08-01');
+
+    submit();
+
+    expect(component.enrollmentDatesError()).toBe(
+      'La inscripción tiene que cerrar antes de que termine la cursada.',
+    );
+    expect(emitted).toEqual([]);
+  });
+
+  it('blocks a student limit that is not an integer between 1 and 350', () => {
+    render();
+
+    for (const value of ['0', '351', '12.5', 'abc']) {
+      component.maxStudents.set(value);
+      submit();
+
+      expect(component.maxStudentsError()).toBe('Ingresá un número entero entre 1 y 350.');
+    }
+    expect(emitted).toEqual([]);
+  });
+
+  it('discards the pending enrollment changes', () => {
+    render();
+    component.modality.set('VIRTUAL');
+    component.enrollmentStartDate.set('2026-02-01');
+    component.maxStudents.set('10');
+
+    component.discard();
+
+    expect(component.modality()).toBe('PRESENTIAL');
+    expect(component.enrollmentStartDate()).toBe('2026-03-01');
+    expect(component.maxStudents()).toBe('40');
+    expect(component.hasChanges()).toBe(false);
+  });
+
+  it('edits the schedule and the classroom saved at creation', () => {
+    render();
+    expect(component.startTime()).toBe('18:30');
+    expect(component.classroom()).toBe('Aula 304');
+
+    component.endTime.set('23:00');
+    component.classroom.set('  Aula 101  ');
+    submit();
+
+    expect(emitted).toEqual([{ settings: { endTime: '23:00', classroom: 'Aula 101' } }]);
+  });
+
+  it('blocks a schedule that ends before it starts', () => {
+    render();
+    component.endTime.set('17:00');
+
+    submit();
+
+    expect(component.timesError()).toBe('El horario de fin tiene que ser posterior al de inicio.');
+    expect(emitted).toEqual([]);
+  });
+
+  it('blocks a classroom longer than the backend limit', () => {
+    render();
+    component.classroom.set('x'.repeat(201));
+
+    submit();
+
+    expect(component.classroomError()).toBe('Usá como máximo 200 caracteres.');
+    expect(emitted).toEqual([]);
+  });
+
+  it('offers a stored color that is not in the palette as a custom option', () => {
+    render({ settings: { ...savedSettings, color: '#123456' } });
+
+    const custom = component.colorOptions().find(option => option.value === '#123456');
+    expect(custom?.label).toBe('Personalizado (#123456)');
+  });
+
+  it('uses the palette as is when the stored color belongs to it', () => {
+    render();
+
+    expect(component.colorOptions().some(option => option.label.startsWith('Personalizado'))).toBe(
+      false,
+    );
+  });
+});

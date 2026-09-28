@@ -1,0 +1,75 @@
+<div class="page">
+  <div class="header">
+    <div>
+      <generic-title [level]="1">Usuarios</generic-title>
+      <p class="lead">Gestión de cuentas de la plataforma.</p>
+    </div>
+    @if (perms.can('createUsers')) {
+      <generic-button variant="cyan" routerLink="/admin/users/new">+ Nuevo usuario</generic-button>
+    }
+  </div>
+
+  <generic-input
+    class="search"
+    placeholder="Buscar por nombre o email…"
+    [value]="search()"
+    (valueChange)="search.set($event)"
+  />
+
+  @if (users() === undefined) {
+    <div class="loading"><generic-spinner size="md" /></div>
+  } @else if (users() === null) {
+    <generic-card tone="red" padding="md" class="error-card">
+      No pudimos cargar la lista de usuarios.
+    </generic-card>
+  } @else {
+    <generic-card tone="default" padding="none" class="table-card">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Nombre</th>
+              <th>Email</th>
+              <th>Rol</th>
+              <th>Estado</th>
+              <th class="actions-col">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (user of filtered(); track user.id) {
+              <tr>
+                <td class="primary">{{ user.firstNames }} {{ user.lastNames }}</td>
+                <td class="muted">{{ user.email }}</td>
+                <td>
+                  <generic-badge tone="cyan">{{ user.role }}</generic-badge>
+                </td>
+                <td>
+                  <generic-badge [tone]="user.accountStatus === 'ACTIVE' ? 'green' : 'gold'">
+                    {{ user.accountStatus }}
+                  </generic-badge>
+                </td>
+                <td class="actions">
+                  <a [routerLink]="['/profile/public', user.id]" class="action-link">Ver perfil</a>
+                  @if (perms.canEditUser(user)) {
+                    <a [routerLink]="['/admin/users', user.id, 'role']" class="action-link">Rol</a>
+                    <a
+                      [routerLink]="['/admin/users', user.id, 'delete']"
+                      [state]="{ email: user.email, name: user.firstNames + ' ' + user.lastNames }"
+                      class="action-link action-link-danger"
+                    >
+                      Eliminar
+                    </a>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty">Sin resultados.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </generic-card>
+  }
+</div>

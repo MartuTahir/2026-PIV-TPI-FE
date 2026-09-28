@@ -12,7 +12,13 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CohortFacade } from '../../data-access/cohort.facade';
+import {
+  UpdateCohortConfigurationRequest,
+  readCohortSettings,
+} from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
+import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 
 const ACTIVATION_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   'Only a DRAFT Course Cohort can be activated':
@@ -48,22 +54,72 @@ function activationErrorMessage(error: HttpErrorResponse): string {
   return 'No se pudo activar la cohorte. Intentá nuevamente en unos minutos.';
 }
 
+/** Maps a failed configuration update to a message the user can act on. */
+function configurationErrorMessage(error: HttpErrorResponse): string {
+  const body: unknown = error.error;
+  const detail =
+    typeof body === 'object' && body !== null && 'message' in body ? String(body.message) : '';
+  switch (error.status) {
+    case 400:
+      return detail.includes('enrollmentDeadline')
+        ? 'Revisá el período de inscripción: tiene que cerrar después de abrir y antes del fin de la cursada.'
+        : 'Revisá los datos ingresados: alguno tiene un formato inválido.';
+    case 403:
+      return 'No tenés permiso para modificar esta cohorte.';
+    case 409:
+      return detail.includes('maxStudents')
+        ? 'El cupo no puede ser menor que la cantidad de alumnos que ya están inscriptos o esperando aprobación.'
+        : 'La cohorte está archivada y ya no se puede modificar.';
+    default:
+      return 'No se pudo guardar la configuración. Revisá que el backend esté activo.';
+  }
+}
+
 /** Settings container for lifecycle operations on the current Course Cohort. */
 @Component({
   selector: 'app-cohort-settings-page',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericCallout, GenericIcon, GenericModal, GenericSpinner],
+  imports: [
+    CohortSettingsFormComponent,
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericIcon,
+    GenericModal,
+    GenericSpinner,
+  ],
   template: `
     <section class="settings-page" aria-labelledby="settings-title">
       <header class="page-header">
         <div>
           <h2 id="settings-title">Configuración de la cohorte</h2>
-          <p>Administrá el estado y la disponibilidad de la cohorte.</p>
+          <p class="intro">
+            Personalizá cómo se identifica esta cohorte y cómo se cursa: nombre, descripción,
+            color, modalidad, fechas de cursada, período de inscripción y cupo de alumnos.
+          </p>
         </div>
         <generic-badge [tone]="statusTone()" appearance="solid" size="sm">
           {{ statusLabel() }}
         </generic-badge>
       </header>
+
+      @if (readOnlyReason()) {
+        <generic-callout tone="neutral" title="Solo lectura">
+          <p>{{ readOnlyReason() }}</p>
+        </generic-callout>
+      }
+
+      @if (saveSuccess()) {
+        <generic-callout tone="green" title="Configuración guardada">
+          <p>Los cambios se guardaron correctamente.</p>
+        </generic-callout>
+      }
+
+      @if (saveError()) {
+        <generic-callout tone="red" title="No se pudo guardar">
+          <p>{{ saveError() }}</p>
+        </generic-callout>
+      }
 
       @if (successMessage()) {
         <generic-callout tone="green" title="Cohorte activada">
@@ -76,6 +132,18 @@ function activationErrorMessage(error: HttpErrorResponse): string {
           <p>{{ errorMessage() }}</p>
           <p class="error-help">Revisá el padrón y la calibración antes de volver a intentar.</p>
         </generic-callout>
+      }
+
+      @if (cohort(); as current) {
+        <app-cohort-settings-form
+          [settings]="settings()"
+          [initialStartDate]="current.startDate"
+          [initialEndDate]="current.endDate"
+          [courseBaseName]="current.courseBaseName"
+          [readOnly]="readOnlyReason() !== ''"
+          [submitting]="isSaving()"
+          (saved)="save($event)"
+        />
       }
 
       <article class="activation-card">
@@ -145,6 +213,7 @@ function activationErrorMessage(error: HttpErrorResponse): string {
           </generic-button>
         </div>
       </generic-modal>
+
     </section>
   `,
   styles: `
@@ -153,9 +222,24 @@ function activationErrorMessage(error: HttpErrorResponse): string {
     }
 
     .settings-page {
-      display: flex;
-      flex-direction: column;
+      display: grid;
       gap: 1.25rem;
+    }
+
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+
+    h2 {
+      margin-bottom: 0.25rem;
+      font-size: 1.25rem;
+      color: var(--text-primary);
+    }
+
+    .intro {
+      color: var(--text-muted);
     }
 
     .page-header,
@@ -171,28 +255,6 @@ function activationErrorMessage(error: HttpErrorResponse): string {
     .page-header {
       justify-content: space-between;
       gap: 1rem;
-    }
-
-    h2,
-    h3,
-    p {
-      margin: 0;
-    }
-
-    .page-header h2 {
-      color: var(--text-primary, #fff);
-      font-size: 1.5rem;
-    }
-
-    .page-header p,
-    .card-copy > p,
-    .action-hint,
-    .error-help {
-      color: var(--text-muted, #9ca3af);
-    }
-
-    .page-header p {
-      margin-top: 0.35rem;
     }
 
     .activation-card {
@@ -230,6 +292,11 @@ function activationErrorMessage(error: HttpErrorResponse): string {
       align-items: flex-end;
       gap: 0.5rem;
       flex-shrink: 0;
+    }
+
+    .action-hint,
+    .error-help {
+      color: var(--text-muted, #9ca3af);
     }
 
     .action-hint {
@@ -270,15 +337,23 @@ function activationErrorMessage(error: HttpErrorResponse): string {
         max-width: none;
         text-align: left;
       }
+
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortSettingsPageComponent {
   private readonly facade = inject(CohortContextFacade);
-  private readonly coursesService = inject(CoursesService);
+  private readonly service = inject(CoursesService);
+  private readonly cohortList = inject(CohortFacade);
 
   readonly cohort = this.facade.cohort;
+  readonly settings = computed(() => readCohortSettings(this.cohort()?.settings));
+
+  readonly isSaving = signal(false);
+  readonly saveSuccess = signal(false);
+  readonly saveError = signal('');
+
   readonly isConfirmationOpen = signal(false);
   readonly isActivating = signal(false);
   readonly errorMessage = signal('');
@@ -304,6 +379,17 @@ export class CohortSettingsPageComponent {
     () => !this.isDraft() || !this.isManager() || this.isActivating(),
   );
 
+  /** Why the form cannot be edited, or an empty string when it can. */
+  readonly readOnlyReason = computed(() => {
+    if (this.cohort()?.status === 'ARCHIVED') {
+      return 'La cohorte está archivada: su configuración ya no se puede modificar.';
+    }
+    if (!this.facade.canWrite()) {
+      return 'Tenés acceso de solo lectura en esta cohorte: podés ver su configuración, pero no modificarla.';
+    }
+    return '';
+  });
+
   openConfirmation(): void {
     if (this.activationDisabled()) return;
     this.errorMessage.set('');
@@ -325,7 +411,7 @@ export class CohortSettingsPageComponent {
     this.errorMessage.set('');
     this.successMessage.set('');
 
-    this.coursesService
+    this.service
       .activateCourseCohort(currentCohort.id)
       .pipe(finalize(() => this.isActivating.set(false)))
       .subscribe({
@@ -340,10 +426,35 @@ export class CohortSettingsPageComponent {
             courseBaseName: activatedCohort.courseBaseName ?? currentCohort.courseBaseName,
             professorRole: currentCohort.professorRole,
           });
+          this.cohortList.reload();
         },
         error: (error: HttpErrorResponse) => {
           this.isConfirmationOpen.set(false);
           this.errorMessage.set(activationErrorMessage(error));
+        },
+      });
+  }
+
+  save(changes: UpdateCohortConfigurationRequest): void {
+    const cohortId = this.cohort()?.id;
+    if (!cohortId || this.readOnlyReason()) return;
+
+    this.isSaving.set(true);
+    this.saveSuccess.set(false);
+    this.saveError.set('');
+    this.service
+      .updateCohortConfiguration(cohortId, changes)
+      .pipe(finalize(() => this.isSaving.set(false)))
+      .subscribe({
+        next: updated => {
+          this.facade.applyConfiguration(updated);
+          // The "Mis Cursos" list is cached app-wide; refresh it so the card shows the new data.
+          this.cohortList.reload();
+          this.saveSuccess.set(true);
+        },
+        error: (error: HttpErrorResponse) => {
+          this.saveError.set(configurationErrorMessage(error));
+
         },
       });
   }

@@ -1,140 +1,127 @@
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericTitle } from '@2026-p4-fe/ui';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { GitLinkService } from '../../data-access/git-link.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
+
+interface TourStep {
+  icon: string;
+  title: string;
+  body: string;
+}
+
+const TOUR_STEPS: TourStep[] = [
+  {
+    icon: '🛡️',
+    title: 'Tu identidad, un solo lugar',
+    body: 'Iniciás sesión una vez y esa cuenta te sigue por toda la plataforma.',
+  },
+  {
+    icon: '🔐',
+    title: 'Doble verificación',
+    body: 'Cada login pide un código que te llega por email, además de tu contraseña.',
+  },
+];
+
+type Phase = 'tour' | 'link';
 
 /**
- * Page component to link the user's GitHub account during onboarding.
+ * Onboarding = tour + real OAuth link (DEC-GL-11). No text input: the GitHub
+ * handle is never typed by hand. The tour PATCH alone does NOT open the gate
+ * (DEC-GL-14) — the successful callback does.
  */
 @Component({
   selector: 'app-github-link-page',
   standalone: true,
-  imports: [FormsModule, GenericButton],
-  template: `
-    <div class="onboarding-step">
-      <h2>Link your GitHub Account</h2>
-      <p>We need your GitHub username to track your assignments.</p>
-
-      <div class="input-group">
-        <label for="githubUsername">GitHub Username</label>
-        <input
-          id="githubUsername"
-          [(ngModel)]="username"
-          placeholder="e.g. octocat"
-          (input)="validateUsername()"
-        />
-      </div>
-
-      @if (errorMsg()) {
-        <div class="error">{{ errorMsg() }}</div>
-      }
-
-      <div class="actions">
-        <generic-button
-          variant="cyan"
-          size="md"
-          [disabled]="!isValid() || isLoading()"
-          (click)="submit()"
-        >
-          Continue
-        </generic-button>
-      </div>
-    </div>
-  `,
-  styles: [
-    `
-      .onboarding-step {
-        max-width: 500px;
-        margin: 3rem auto;
-        padding: 2rem;
-        background: var(--tpi-surface, #fff);
-        color: var(--tpi-text, #16130f);
-        border: 1px solid var(--tpi-border, #ddd);
-        border-radius: 8px;
-        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.15);
-      }
-      h2 {
-        color: var(--tpi-text, inherit);
-        margin-bottom: 0.5rem;
-      }
-      p {
-        color: var(--tpi-text-secondary, #666);
-      }
-      .input-group {
-        margin: 1.5rem 0;
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-      }
-      label {
-        color: var(--tpi-text, inherit);
-        font-weight: 500;
-      }
-      input {
-        padding: 0.75rem;
-        background: var(--tpi-bg, #fff);
-        color: var(--tpi-text, inherit);
-        border: 1px solid var(--tpi-border, #ccc);
-        border-radius: 4px;
-        font-size: 1rem;
-      }
-      input:focus {
-        outline: 2px solid var(--tpi-primary, #00fff7);
-        border-color: transparent;
-      }
-      .error {
-        color: var(--tpi-danger, #ff4d4f);
-        font-size: 0.875rem;
-      }
-      .actions {
-        display: flex;
-        justify-content: flex-end;
-        margin-top: 2rem;
-      }
-    `,
-  ],
+  imports: [GenericButton, GenericTitle],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './github-link-page.component.html',
+  styleUrl: './github-link-page.component.css',
 })
 export class GithubLinkPageComponent {
+  private readonly authService = inject(AuthService);
+  private readonly gitLinks = inject(GitLinkService);
   private readonly router = inject(Router);
 
-  /** Optional pre-filled username input */
-  readonly prefilledUsername = input<string>('');
+  protected readonly steps = TOUR_STEPS;
+  protected readonly stepIndex = signal(0);
+  protected readonly phase = signal<Phase>('tour');
+  /** GitHub disabled backend-side (DEC-GL-05 escape): the tour alone lets in. */
+  protected readonly githubDisabled = signal(false);
 
-  /** Output event when github is linked */
-  readonly linked = output<string>();
+  protected readonly loading = signal(false);
+  protected readonly errorMessage = signal<string | null>(null);
 
-  /** Current inputted username */
-  readonly username = signal<string>('');
+  constructor() {
+    // The callback closed the link but the refresh failed before navigating:
+    // GET /me already carries the mirror — do not show the button again.
+    this.authService.me().subscribe({
+      next: me => {
+        if (me.githubUsername) this.enter();
+      },
+      error: () => void 0,
+    });
+  }
 
-  /** Validation error message */
-  readonly errorMsg = signal<string | null>(null);
-
-  /** Validation valid state */
-  readonly isValid = signal(false);
-
-  /** Loading state */
-  readonly isLoading = signal(false);
-
-  /** Validates the current username */
-  validateUsername(): void {
-    const value = this.username();
-    if (value.length < 3) {
-      this.errorMsg.set('Username is too short');
-      this.isValid.set(false);
+  next(): void {
+    if (this.stepIndex() < this.steps.length - 1) {
+      this.stepIndex.update(i => i + 1);
     } else {
-      this.errorMsg.set(null);
-      this.isValid.set(true);
+      this.submitTour();
     }
   }
 
-  /** Submit the GitHub link step */
-  submit(): void {
-    this.isLoading.set(true);
-    setTimeout(() => {
-      this.linked.emit(this.username());
-      this.isLoading.set(false);
-      void this.router.navigate(['/onboarding/avatar']);
-    }, 500);
+  /** Records the tour. Alone it never clears first_login while GitHub is on. */
+  private submitTour(): void {
+    if (this.loading()) return;
+    this.loading.set(true);
+    this.errorMessage.set(null);
+    this.authService.patchOnboarding({ tourOk: true }).subscribe({
+      next: () => {
+        this.loading.set(false);
+        this.phase.set('link');
+      },
+      error: (error: unknown) => {
+        this.loading.set(false);
+        this.errorMessage.set(
+          error instanceof ApiError && error.slug === 'validation'
+            ? 'No pudimos registrar el tour. Probá de nuevo.'
+            : 'No pudimos completar el onboarding. Probá de nuevo.',
+        );
+      },
+    });
+  }
+
+  /** Full redirect, not a popup: the HttpOnly session cookies survive it. */
+  linkGithub(): void {
+    if (this.loading()) return;
+    this.loading.set(true);
+    this.errorMessage.set(null);
+    this.gitLinks.start('GITHUB').subscribe({
+      next: res => {
+        this.gitLinks.rememberReturn('onboarding');
+        window.location.assign(res.authorizationUrl);
+      },
+      error: (error: unknown) => {
+        this.loading.set(false);
+        if (error instanceof ApiError && error.slug === 'provider-not-supported') {
+          this.githubDisabled.set(true);
+        } else if (error instanceof ApiError && error.slug === 'provider-already-linked') {
+          this.enter();
+        } else {
+          this.errorMessage.set('No pudimos iniciar la vinculación. Probá de nuevo.');
+        }
+      },
+    });
+  }
+
+  /** Escape hatch: with GitHub disabled the tour is enough to enter. */
+  enter(): void {
+    this.authService.patchOnboardingClaims();
+    this.authService.refresh().subscribe({
+      next: () => void this.router.navigateByUrl('/dashboard'),
+      error: () => void this.router.navigateByUrl('/dashboard'),
+    });
   }
 }
