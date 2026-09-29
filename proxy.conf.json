@@ -214,6 +214,13 @@
     "changeOrigin": true,
     "logLevel": "debug"
   },
+  "/api/notifications": {
+    "_tema": "Tema 11 - Social y Notificaciones (Campana de Notificaciones, contrato sin /v1)",
+    "target": "http://localhost:8011",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
   "/api/v1/notifications": {
     "_tema": "Tema 11 - Social y Notificaciones (Campana de Notificaciones)",
     "target": "http://localhost:8011",
