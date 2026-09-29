@@ -7,11 +7,13 @@ import { Observable, Subject, TimeoutError, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LoggerService } from '../../../../core/logger/logger.service';
+import { MeResponse, Role } from '../../../../core/models/auth.model';
 import {
   ApiError,
   ProblemDetails,
   problemTypeSlug,
 } from '../../../../core/models/problem-details.model';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
@@ -229,6 +231,91 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     expect(element().textContent).toContain('Elegí un curso para abrir su vitrina');
     const cta = element().querySelector('generic-button[routerLink="/roadmap/student"]');
     expect(cta?.textContent).toContain('Ver mis cursos');
+  });
+});
+
+function meWithRole(role: Role): MeResponse {
+  return {
+    id: 'u-1',
+    firstNames: 'Test',
+    lastNames: 'User',
+    email: 'test@frc.utn.edu.ar',
+    role,
+    accountStatus: 'ACTIVE',
+    mustChangePassword: false,
+    firstLogin: false,
+    guidedTourCompleted: true,
+    emailVerified: true,
+  };
+}
+
+describe('CatalogPageComponent · role-aware empty state (professor-catalog-entry)', () => {
+  let fixture: ComponentFixture<CatalogPageComponent>;
+
+  const mockValue = signal<MarketplaceOffer[] | undefined>(undefined);
+  const mockIsLoading = signal(false);
+  const mockError = signal<unknown>(undefined);
+  const catalogSpy = vi.fn();
+
+  const fakeResource = {
+    value: mockValue.asReadonly(),
+    isLoading: mockIsLoading.asReadonly(),
+    error: mockError.asReadonly(),
+    reload: vi.fn(),
+  };
+
+  const fakeMarketplaceService = {
+    catalog: (): typeof fakeResource => {
+      catalogSpy();
+      return fakeResource;
+    },
+  };
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  async function renderAs(role: Role): Promise<void> {
+    mockValue.set(undefined);
+    mockIsLoading.set(false);
+    mockError.set(undefined);
+    catalogSpy.mockReset();
+
+    await TestBed.configureTestingModule({
+      imports: [CatalogPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: MarketplaceService, useValue: fakeMarketplaceService },
+        { provide: OrdersService, useValue: { createOrder: vi.fn() } },
+      ],
+    }).compileComponents();
+
+    TestBed.inject(TokenStoreService).setFromMe(meWithRole(role));
+
+    fixture = TestBed.createComponent(CatalogPageComponent);
+    fixture.componentRef.setInput('courseId', undefined);
+    fixture.detectChanges();
+  }
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('shows a professor-oriented CTA to /marketplace/manage, without the student link', async () => {
+    await renderAs('PROFESSOR');
+
+    const manageCta = element().querySelector('generic-button[routerLink="/marketplace/manage"]');
+    expect(manageCta?.textContent).toContain('Gestionar vitrinas');
+    expect(element().querySelector('generic-button[routerLink="/roadmap/student"]')).toBeNull();
+    // Only the storefront's own resource is created — no cohort/course endpoint is touched.
+    expect(catalogSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the unchanged "Ver mis cursos" CTA for a student, with no extra requests', async () => {
+    await renderAs('STUDENT');
+
+    const studentCta = element().querySelector('generic-button[routerLink="/roadmap/student"]');
+    expect(studentCta?.textContent).toContain('Ver mis cursos');
+    expect(element().querySelector('generic-button[routerLink="/marketplace/manage"]')).toBeNull();
+    expect(catalogSpy).toHaveBeenCalledTimes(1);
   });
 });
 

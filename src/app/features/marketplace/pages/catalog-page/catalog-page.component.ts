@@ -17,6 +17,7 @@ import { GenericButton, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui
 
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 
 import { parseEnrollmentError } from '../../data-access/enrollment-notice.models';
 import {
@@ -132,14 +133,25 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
       }
 
       @if (!courseId()) {
-        <generic-empty-state
-          title="Elegí un curso para abrir su vitrina"
-          description="Cada curso tiene su propia vitrina. Entrá a Mis cursos y elegí “Abrir vitrina”."
-        >
-          <generic-button action variant="gold" size="sm" routerLink="/roadmap/student">
-            Ver mis cursos
-          </generic-button>
-        </generic-empty-state>
+        @if (canManageCatalog()) {
+          <generic-empty-state
+            title="Elegí una cohorte para abrir su vitrina"
+            description="Cada cohorte tiene su propia vitrina. Entrá a Gestionar vitrinas y elegí una cohorte."
+          >
+            <generic-button action variant="gold" size="sm" routerLink="/marketplace/manage">
+              Gestionar vitrinas
+            </generic-button>
+          </generic-empty-state>
+        } @else {
+          <generic-empty-state
+            title="Elegí un curso para abrir su vitrina"
+            description="Cada curso tiene su propia vitrina. Entrá a Mis cursos y elegí “Abrir vitrina”."
+          >
+            <generic-button action variant="gold" size="sm" routerLink="/roadmap/student">
+              Ver mis cursos
+            </generic-button>
+          </generic-empty-state>
+        }
       } @else {
         <nav class="filters" aria-label="Filtrar ofertas por categoría">
           @for (filter of filters; track filter.label) {
@@ -319,12 +331,16 @@ export class CatalogPageComponent {
   private readonly orders = inject(OrdersService);
   private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly permissions = inject(PermissionsService);
 
   /**
    * Keys kept for a safe retry, one per course and offer: buying another offer, or
    * the same offer in another course, never overwrites nor reuses them.
    */
   private readonly retryKeys = new Map<string, string>();
+
+  /** Whether the current user reaches catalog management from the empty state (professors). */
+  readonly canManageCatalog = computed(() => this.permissions.can('manageCourseCatalog'));
 
   readonly courseId = input<string>();
   readonly selectedItemType = signal<MarketplaceItemType | undefined>(undefined);
