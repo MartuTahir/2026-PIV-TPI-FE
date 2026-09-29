@@ -1,12 +1,18 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { catchError, forkJoin, map, of, switchMap, type Observable } from 'rxjs';
 
 import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
 
-import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import type { CourseOverview } from '../../data-access/roadmap/roadmap.models';
 import { BIOME_LABEL } from '../../ui/labels';
 import { RoleSwitchComponent } from '../../ui/role-switch/role-switch.component';
+import {
+  BackendCourseEnrollment,
+  CourseEnrollmentsApiService,
+} from '../../../accounting/data-access/course-http/course-enrollments-api.service';
 
 /**
  * Student entry point: My Courses (phase 4a of the move to nodes), the courses of the
@@ -46,7 +52,7 @@ import { RoleSwitchComponent } from '../../ui/role-switch/role-switch.component'
       <p class="rm-lead">Elegí una clase para ver sus mundos y entrar a sus unidades.</p>
 
       <div class="rm-list">
-        @for (c of store.courses(); track c.courseCohortId) {
+        @for (c of courses(); track c.courseCohortId) {
           <generic-card>
             <div class="course-card">
               <a class="course-link" [routerLink]="['/roadmap/play', c.courseCohortId]">
@@ -75,21 +81,6 @@ import { RoleSwitchComponent } from '../../ui/role-switch/role-switch.component'
             title="Aún no hay clases disponibles"
             description="Pedile a tu profesor que cree la primera 👆"
           />
-          <!-- TEMPORAL (sacar cuando listCourses ya no dé 501, Cursos/Tema 02): acceso directo
-               al curso de prueba para no depender de la lista mientras se prueba contra el
-               backend real. Navegación interna (routerLink), no recarga la página. -->
-          <p class="temp-demo-link">
-            <a [routerLink]="['/roadmap/play', '11111111-1111-1111-1111-111111111111']">
-              🔧 Ir al curso de prueba (temporal, mientras listCourses da 501)
-            </a>
-          </p>
-          <!-- TEMPORAL (sacar junto con los de arriba): curso nuevo armado por curl contra el
-               back real, para el "tour con un curso nuevo" de la Fase 6 (no el de ejemplo). -->
-          <p class="temp-demo-link">
-            <a [routerLink]="['/roadmap/play', '22222222-2222-2222-2222-222222222222']">
-              🔧 Ir al curso NUEVO (Introduccion / Estructuras de control)
-            </a>
-          </p>
         }
       </div>
     </div>
@@ -142,11 +133,44 @@ import { RoleSwitchComponent } from '../../ui/role-switch/role-switch.component'
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MyCoursesPageComponent {
-  readonly store = inject(RoadmapStore);
+  private readonly enrollmentsApi = inject(CourseEnrollmentsApiService);
+  private readonly port = inject(RoadmapDataPort);
+
+  /**
+   * listCourses() del port de Roadmap siempre da 501 a propósito
+   * (courses.not-owned-by-roadmap: listar cursos no es responsabilidad de Roadmap).
+   * Cursos/Tema 02 no tiene un endpoint de cohortes "mías" para STUDENT (course-cohorts/me
+   * es solo GESTOR/PROFESSOR) — la lista real del alumno sale de sus inscripciones
+   * (GET /course/enrollments/me), completada con el tamaño real del roadmap de cada una
+   * (una llamada a getRoadmap por curso, no el listCourses() bloqueado).
+   */
+  readonly courses = signal<CourseOverview[]>([]);
 
   constructor() {
-    // Loaded on entering: the teacher writes to the same store, so each visit sees the last save.
-    this.store.loadCourses();
+    this.enrollmentsApi
+      .getMyEnrollments()
+      .pipe(
+        switchMap(enrollments =>
+          enrollments.length === 0
+            ? of([])
+            : forkJoin(enrollments.map(enrollment => this.overviewOf(enrollment))),
+        ),
+        catchError(() => of([])),
+      )
+      .subscribe(courses => this.courses.set(courses));
+  }
+
+  private overviewOf(enrollment: BackendCourseEnrollment): Observable<CourseOverview> {
+    const base = { courseCohortId: enrollment.cohortId, name: enrollment.courseBaseName };
+    return this.port.getRoadmap(enrollment.cohortId).pipe(
+      map(roadmap => ({
+        ...base,
+        sections: roadmap.sections.length,
+        nodes: roadmap.sections.reduce((n, s) => n + s.activities.length, 0),
+        firstBiome: roadmap.sections[0]?.biome,
+      })),
+      catchError(() => of({ ...base, sections: 0, nodes: 0 })),
+    );
   }
 
   protected coverEmoji(c: CourseOverview): string {

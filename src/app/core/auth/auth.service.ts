@@ -1,6 +1,8 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 
+import { SKIP_CASE_CONVERSION } from '../interceptors/case-converter.interceptor';
+
 import {
   catchError,
   defer,
@@ -45,6 +47,9 @@ interface CurrentUser {
   role: string;
 }
 
+/** users-service is camelCase-native (Java records, no snake_case Jackson strategy). */
+const USERS_REQUEST_OPTIONS = { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) };
+
 /** Coordinates authentication commands and the cookie-backed user session. */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -62,7 +67,7 @@ export class AuthService {
   private silentRefreshTimer: ReturnType<typeof setTimeout> | null = null;
 
   login(body: LoginRequest): Observable<LoginChallengeResponse> {
-    return this.http.post<LoginChallengeResponse>(API.login, body);
+    return this.http.post<LoginChallengeResponse>(API.login, body, USERS_REQUEST_OPTIONS);
   }
 
   /**
@@ -70,7 +75,7 @@ export class AuthService {
    * HttpOnly session cookies.
    */
   verify2fa(body: Verify2faRequest): Observable<SessionResponse> {
-    return this.http.post<SessionResponse>(API.verify2fa, body).pipe(
+    return this.http.post<SessionResponse>(API.verify2fa, body, USERS_REQUEST_OPTIONS).pipe(
       tap(session => this.scheduleSilentRefresh(session.expiresIn)),
       switchMap(session => this.populateClaims(session)),
     );
@@ -82,7 +87,9 @@ export class AuthService {
       return this.refreshInFlight$;
     }
 
-    const context = new HttpContext().set(SILENT_AUTH_CHECK, options.silent ?? false);
+    const context = new HttpContext()
+      .set(SILENT_AUTH_CHECK, options.silent ?? false)
+      .set(SKIP_CASE_CONVERSION, true);
     this.refreshInFlight$ = this.postRefresh(context).pipe(
       tap(session => this.scheduleSilentRefresh(session.expiresIn)),
       switchMap(session => this.populateClaims(session)),
@@ -130,7 +137,7 @@ export class AuthService {
   }
 
   logout(): Observable<void> {
-    return this.http.post<void>(API.logout, {}).pipe(
+    return this.http.post<void>(API.logout, {}, USERS_REQUEST_OPTIONS).pipe(
       catchError(() => of(undefined)),
       finalize(() => this.clearLocalSession()),
     );
@@ -182,39 +189,39 @@ export class AuthService {
   }
 
   registerStudent(body: StudentRegistrationRequest): Observable<void> {
-    return this.http.post<void>(API.registerStudent, body);
+    return this.http.post<void>(API.registerStudent, body, USERS_REQUEST_OPTIONS);
   }
 
   registerProfessor(body: ProfessorRegistrationRequest): Observable<void> {
-    return this.http.post<void>(API.registerProfessor, body);
+    return this.http.post<void>(API.registerProfessor, body, USERS_REQUEST_OPTIONS);
   }
 
   registerGestor(body: GestorRegistrationRequest): Observable<void> {
-    return this.http.post<void>(API.registerGestor, body);
+    return this.http.post<void>(API.registerGestor, body, USERS_REQUEST_OPTIONS);
   }
 
   activate(body: ActivateAccountRequest): Observable<void> {
-    return this.http.post<void>(API.activate, body);
+    return this.http.post<void>(API.activate, body, USERS_REQUEST_OPTIONS);
   }
 
   resendActivation(body: ResendActivationRequest): Observable<void> {
-    return this.http.post<void>(API.resendActivation, body);
+    return this.http.post<void>(API.resendActivation, body, USERS_REQUEST_OPTIONS);
   }
 
   requestPasswordReset(body: PasswordResetRequest): Observable<void> {
-    return this.http.post<void>(API.passwordReset, body);
+    return this.http.post<void>(API.passwordReset, body, USERS_REQUEST_OPTIONS);
   }
 
   confirmPasswordReset(body: PasswordResetConfirmRequest): Observable<void> {
-    return this.http.post<void>(API.passwordResetConfirm, body);
+    return this.http.post<void>(API.passwordResetConfirm, body, USERS_REQUEST_OPTIONS);
   }
 
   changePassword(body: PasswordChangeRequest): Observable<void> {
-    return this.http.post<void>(API.passwordChange, body);
+    return this.http.post<void>(API.passwordChange, body, USERS_REQUEST_OPTIONS);
   }
 
   patchOnboarding(body: OnboardingRequest): Observable<void> {
-    return this.http.patch<void>(API.onboarding, body);
+    return this.http.patch<void>(API.onboarding, body, USERS_REQUEST_OPTIONS);
   }
 
   /** Updates onboarding claims locally after the server closes the gate. */

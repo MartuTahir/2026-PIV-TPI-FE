@@ -84,10 +84,20 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     // Always re-read: another tab may have rewritten the course in localStorage.
     const roadmap = this.load(courseCohortId);
     if (roadmap?.courseCohortId !== courseCohortId) {
-      return throwError(() => new Error(`No hay roadmap mock para ${courseCohortId}`));
+      return throwError(
+        () => new RoadmapApiError(`No hay roadmap mock para ${courseCohortId}`, 404),
+      );
     }
     this.roadmaps.set(courseCohortId, roadmap);
     return of(structuredClone(roadmap));
+  }
+
+  initFromTemplate(courseCohortId: string): Observable<void> {
+    // The mock has no template: it only creates the empty roadmap, idempotent like the backend.
+    if (!this.load(courseCohortId)) {
+      this.save(this.create(courseCohortId));
+    }
+    return of(void 0);
   }
 
   listCourses(): Observable<CourseSummary[]> {

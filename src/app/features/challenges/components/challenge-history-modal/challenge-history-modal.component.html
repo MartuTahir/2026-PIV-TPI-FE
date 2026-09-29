@@ -1,0 +1,45 @@
+<generic-modal
+  [open]="open()"
+  (openChange)="open.set($event)"
+  (closed)="onClose()"
+  title="Historial de versiones"
+  [subtitle]="challenge()?.title ?? ''"
+  tone="cyan"
+  size="md"
+  [dismissable]="true"
+>
+  <div class="history-modal-body">
+    @if (!challenge()) {
+      <generic-empty-state
+        title="Sin desafío seleccionado"
+        description="Seleccioná un desafío del catálogo para ver su historial de versiones."
+      />
+    } @else if (isLoading() && versions().length === 0) {
+      <generic-spinner label="Cargando historial de versiones..." />
+    } @else if (hasError() && versions().length === 0) {
+      <generic-callout tone="red" title="Error al cargar historial">
+        <p>Ocurrió un error al intentar consultar las versiones del desafío.</p>
+        <generic-button variant="ghost" size="sm" (click)="onRetry()">Reintentar</generic-button>
+      </generic-callout>
+    } @else if (versions().length === 0) {
+      <generic-empty-state
+        title="Sin versiones registradas"
+        description="Todavía no hay historial de versiones para este desafío."
+      />
+    } @else {
+      @if (latestVersion(); as current) {
+        <app-challenge-current-detail [version]="current" />
+      }
+      <app-challenge-version-history
+        [versions]="versions()"
+        [isLoading]="isLoading()"
+        [hasError]="hasError()"
+        (retry)="onRetry()"
+      />
+    }
+  </div>
+
+  <div footer class="modal-footer-actions">
+    <generic-button variant="ghost" size="sm" (click)="onClose()">Cerrar</generic-button>
+  </div>
+</generic-modal>

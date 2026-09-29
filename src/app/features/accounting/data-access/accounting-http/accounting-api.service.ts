@@ -1,0 +1,193 @@
+import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+
+import { Observable } from 'rxjs';
+
+import { HttpGenericService } from '../../../../core/http/http-generic.service';
+import { ACCOUNTING_ENDPOINTS } from './accounting-endpoints';
+import {
+  BackendAccountState,
+  BackendCoinsMovement,
+  BackendEquipSummary,
+  BackendHistoryPage,
+  BackendInventory,
+  BackendItemHistoryEntry,
+  BackendLivesMovement,
+} from './backend-accounting.dto';
+
+/** Zero-based page and page size; unset values are left to the backend defaults. */
+export interface AccountingPageQuery {
+  /** Zero-based page number. */
+  page?: number;
+  /** Page size; the backend caps it. */
+  size?: number;
+}
+
+/** Page and optional time window of a movements history query. */
+export interface AccountingHistoryQuery extends AccountingPageQuery {
+  courseId: string;
+  /** Inclusive lower bound, ISO-8601 with zone. */
+  from?: string;
+  /** Exclusive upper bound, ISO-8601 with zone. */
+  to?: string;
+}
+
+/** One student account: accounts are per student and course. */
+export interface AccountingStudentRef {
+  courseId: string;
+  studentId: string;
+}
+
+/** Movements history of an explicit student (ADMIN). */
+export interface AccountingStudentHistoryQuery extends AccountingHistoryQuery {
+  studentId: string;
+}
+
+/** Item history of an explicit student (ADMIN); it takes no time window. */
+export interface AccountingStudentItemsHistoryQuery
+  extends AccountingStudentRef, AccountingPageQuery {}
+
+/**
+ * HTTP access to the Accounting microservice.
+ *
+ * Every read is scoped to one course. `my*` methods act on the authenticated student
+ * (taken by the backend from the gateway identity); `student*` methods take an explicit
+ * student and are meant for staff views, with the role each endpoint documents.
+ *
+ * The `*Resource` factories wrap `httpResource` and must be called in an injection
+ * context (field initializer or constructor); returning `undefined` from the request
+ * function skips the call.
+ */
+@Injectable({ providedIn: 'root' })
+export class AccountingApiService {
+  private readonly http = inject(HttpGenericService);
+
+  // --- Authenticated student (STUDENT) ---
+
+  /** Own balance and lives in a course. */
+  getMyAccount(courseId: string): Observable<BackendAccountState> {
+    return this.http.get<BackendAccountState>(ACCOUNTING_ENDPOINTS.myAccount(courseId));
+  }
+
+  /** Own item instances in a course, in any state. */
+  getMyItems(courseId: string): Observable<BackendInventory> {
+    return this.http.get<BackendInventory>(ACCOUNTING_ENDPOINTS.myItems(courseId));
+  }
+
+  /** Signal-based query of the own balance and lives in a course. */
+  myAccountResource(
+    courseId: () => string | undefined,
+  ): HttpResourceRef<BackendAccountState | undefined> {
+    return this.query(courseId, id => ACCOUNTING_ENDPOINTS.myAccount(id));
+  }
+
+  /** Signal-based query of the own inventory in a course. */
+  myItemsResource(
+    courseId: () => string | undefined,
+  ): HttpResourceRef<BackendInventory | undefined> {
+    return this.query(courseId, id => ACCOUNTING_ENDPOINTS.myItems(id));
+  }
+
+  /** Signal-based query of the own coins movements, newest first. */
+  myCoinsMovementsResource(
+    query: () => AccountingHistoryQuery | undefined,
+  ): HttpResourceRef<BackendHistoryPage<BackendCoinsMovement> | undefined> {
+    return this.query(query, q => ({
+      url: ACCOUNTING_ENDPOINTS.myCoinsMovements(q.courseId),
+      params: historyParams(q),
+    }));
+  }
+
+  /** Signal-based query of the own lives movements, newest first. */
+  myLivesMovementsResource(
+    query: () => AccountingHistoryQuery | undefined,
+  ): HttpResourceRef<BackendHistoryPage<BackendLivesMovement> | undefined> {
+    return this.query(query, q => ({
+      url: ACCOUNTING_ENDPOINTS.myLivesMovements(q.courseId),
+      params: historyParams(q),
+    }));
+  }
+
+  // --- Explicit student (staff) ---
+
+  /** ADMIN, PROFESSOR: balance and lives of a student in a course. */
+  studentAccountResource(
+    ref: () => AccountingStudentRef | undefined,
+  ): HttpResourceRef<BackendAccountState | undefined> {
+    return this.query(ref, r => ACCOUNTING_ENDPOINTS.studentAccount(r.courseId, r.studentId));
+  }
+
+  /** ADMIN: item instances of a student in a course, in any state. */
+  studentItemsResource(
+    ref: () => AccountingStudentRef | undefined,
+  ): HttpResourceRef<BackendInventory | undefined> {
+    return this.query(ref, r => ACCOUNTING_ENDPOINTS.studentItems(r.courseId, r.studentId));
+  }
+
+  /**
+   * ADMIN, or STUDENT for their own id: lives and items of a student, the summary
+   * Roadmap reads.
+   */
+  studentEquipSummaryResource(
+    ref: () => AccountingStudentRef | undefined,
+  ): HttpResourceRef<BackendEquipSummary | undefined> {
+    return this.query(ref, r => ACCOUNTING_ENDPOINTS.studentEquipSummary(r.courseId, r.studentId));
+  }
+
+  /** ADMIN: every item instance of a student, with its order and consuming challenge. */
+  studentItemsHistoryResource(
+    query: () => AccountingStudentItemsHistoryQuery | undefined,
+  ): HttpResourceRef<BackendHistoryPage<BackendItemHistoryEntry> | undefined> {
+    return this.query(query, q => ({
+      url: ACCOUNTING_ENDPOINTS.studentItemsHistory(q.courseId, q.studentId),
+      params: pageParams(q),
+    }));
+  }
+
+  /** ADMIN: coins movements of a student, newest first. */
+  studentCoinsMovementsResource(
+    query: () => AccountingStudentHistoryQuery | undefined,
+  ): HttpResourceRef<BackendHistoryPage<BackendCoinsMovement> | undefined> {
+    return this.query(query, q => ({
+      url: ACCOUNTING_ENDPOINTS.studentCoinsMovements(q.courseId, q.studentId),
+      params: historyParams(q),
+    }));
+  }
+
+  /** ADMIN: lives movements of a student, newest first. */
+  studentLivesMovementsResource(
+    query: () => AccountingStudentHistoryQuery | undefined,
+  ): HttpResourceRef<BackendHistoryPage<BackendLivesMovement> | undefined> {
+    return this.query(query, q => ({
+      url: ACCOUNTING_ENDPOINTS.studentLivesMovements(q.courseId, q.studentId),
+      params: historyParams(q),
+    }));
+  }
+
+  /** `httpResource` that skips the call while `input` returns `undefined`. */
+  private query<T, I>(
+    input: () => I | undefined,
+    toRequest: (value: I) => string | HttpResourceRequest,
+  ): HttpResourceRef<T | undefined> {
+    return this.http.resource<T>(() => {
+      const value = input();
+      return value === undefined ? undefined : toRequest(value);
+    });
+  }
+}
+
+/** Query string of a paged request; unset values are left to the backend defaults. */
+export function pageParams(query: AccountingPageQuery): Record<string, number> {
+  const params: Record<string, number> = {};
+  if (query.page !== undefined) params['page'] = query.page;
+  if (query.size !== undefined) params['size'] = query.size;
+  return params;
+}
+
+/** Query string of a movements history request, including its optional time window. */
+export function historyParams(query: AccountingHistoryQuery): Record<string, string | number> {
+  const params: Record<string, string | number> = { ...pageParams(query) };
+  if (query.from) params['from'] = query.from;
+  if (query.to) params['to'] = query.to;
+  return params;
+}

@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output, signal } f
 import { GenericBadge, GenericButton, GenericIcon } from '@2026-p4-fe/ui';
 
 import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
-import { CohortStatus, CourseCohortItem } from '../../data-access/course-cohort.models';
+import { CohortRole, CohortStatus, CourseCohortItem } from '../../data-access/course-cohort.models';
 
 interface StatusConfig {
   label: string;
@@ -382,7 +382,8 @@ export class CohortCardComponent {
   });
 
   readonly isWriteRole = computed<boolean>(() => {
-    return this.cohort().professorRole === 'PROFESSOR' || this.cohort().professorRole === 'GESTOR';
+    const role = this.cohort().professorRole;
+    return role === CohortRole.Professor || role === CohortRole.Manager;
   });
 
   readonly canMutate = this.isWriteRole;
@@ -405,9 +406,9 @@ export class CohortCardComponent {
 
   readonly professorsDisplay = computed<string>(() => {
     const role = this.cohort().professorRole;
-    if (role === 'GESTOR') return 'Gestor Académico / Titular';
-    if (role === 'PROFESSOR') return 'Profesor Titular';
-    if (role === 'PROFESSOR_READ_ONLY') return 'Profesor (Solo Lectura)';
+    if (role === CohortRole.Manager) return 'Gestor Académico / Titular';
+    if (role === CohortRole.Professor) return 'Profesor Titular';
+    if (role === CohortRole.ReadOnlyProfessor) return 'Profesor (Solo Lectura)';
     return 'Profesor Asignado';
   });
 

@@ -40,7 +40,7 @@ Cada grupo tiene asignada una ruta en `proxy.conf.json`. Si tu equipo está desa
 | **Tema 09** | **Mercado y Subastas**        | `/api/v1/marketplace`<br>`/api/v1/auctions`                  | `http://localhost:8009`                            |
 | **Tema 10** | **Roadmap y Ranking**         | `/api/v1/roadmap`<br>`/api/v1/ranking`                       | `http://localhost:8010`                            |
 | **Tema 11** | **Social y Notificaciones**   | `/api/v1/chat`<br>`/api/v1/notifications`                    | `http://localhost:8011`                            |
-| **Tema 12** | **Backoffice y Parámetros**   | `/api/v1/admin`<br>`/api/v1/parameters`                      | `http://localhost:8012`                            |
+| **Tema 12** | **Backoffice y Parámetros**   | `/api/administration`<br>`/api/reports`<br>`/api/backoffice` | `http://localhost:8098`                            |
 | **Global**  | **API Gateway (Fallback)**    | `/api` (cualquier otra ruta)                                 | `http://localhost:8080`                            |
 
 ---
@@ -51,3 +51,23 @@ Si tenés levantado el ecosistema completo con Docker Compose y el **API Gateway
 
 - La regla general `"/api"` al final de `proxy.conf.json` captura cualquier endpoint que no hayas configurado explícitamente y lo envía al Gateway en `http://localhost:8080`.
 - De esta manera, podés usar el Gateway para todo el sistema excepto para tu microservicio, el cual podés apuntar a tu entorno local para debuggear con breakpoints en tu IDE.
+
+---
+
+## 🔒 Backoffice (Tema 12): jar local vs. instancia compartida
+
+**Jar local (`npm run dev`)**: las reglas del Tema 12 en `proxy.conf.json` apuntan a `localhost:8098`, el puerto de `backoffice-service` en el registry de la plataforma. El micro arranca en `8080` por defecto, así que levantalo con `SERVER_PORT=8098`. Esas reglas mandan headers de identidad fijos (`X-User-Roles: ADMIN`) porque el micro confía en que los puso el Gateway: sirven **solo** para tu jar personal.
+
+**Instancia compartida** (la de la malla del equipo o cualquier despliegue real): usá `proxy.conf.backoffice-gateway.cjs`, que rutea al API Gateway en vez de al micro directo. Iniciás sesión con una cuenta real del Tema 01 y el Gateway inyecta tu identidad; nunca se envían headers de identidad fijos.
+
+Contra el Gateway del tailnet del equipo (requiere tener la máquina unida a `tail767776.ts.net`), desde Git Bash:
+
+```bash
+GATEWAY_URL=http://tpi-plataforma.tail767776.ts.net:8080 npx ng serve --port 4200 --proxy-config proxy.conf.backoffice-gateway.cjs
+```
+
+Desde PowerShell:
+
+```powershell
+$env:GATEWAY_URL="http://tpi-plataforma.tail767776.ts.net:8080"; npx ng serve --port 4200 --proxy-config proxy.conf.backoffice-gateway.cjs
+```

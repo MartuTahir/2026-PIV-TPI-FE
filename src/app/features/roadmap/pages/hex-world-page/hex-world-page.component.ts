@@ -20,6 +20,7 @@ import { SyncChannelService } from '../../data-access/roadmap/sync-channel.servi
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import type {
+  Activity,
   NodeDetail,
   Roadmap,
   UnlockedNodeDetail,
@@ -41,6 +42,9 @@ import { World3dService } from '../../engine/world-3d.service';
 import { AudioService } from '../../engine/audio.service';
 import type { View } from '../../engine/camera-controller';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { ToastService } from '../../../../core/services/toast.service';
 
 const LOREM =
   'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.';
@@ -335,12 +339,6 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
           <app-dungeon-shop-modal [(coins)]="coins" [(owned)]="owned" (closed)="closeShop()" />
         }
 
-        @if (toast()) {
-          <p class="hex-toast ui-font">
-            {{ toast() }}
-          </p>
-        }
-
         @if (loading()) {
           <div class="hex-overlay">
             <generic-spinner size="lg" label="Cargando mundo hexagonal" />
@@ -571,20 +569,6 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
       color: #9ca3af;
     }
 
-    .hex-toast {
-      position: absolute;
-      bottom: 3rem;
-      left: 50%;
-      padding: 0.5rem 1rem;
-      border: 1px solid rgb(255 255 255 / 0.2);
-      border-radius: 9999px;
-      background: rgb(0 0 0 / 0.8);
-      box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.3);
-      font-size: 0.75rem;
-      color: #fff;
-      transform: translateX(-50%);
-    }
-
     .hex-overlay {
       position: absolute;
       inset: 0;
@@ -638,6 +622,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private audio = inject(AudioService);
   private avatarModular = inject(AvatarModularService);
   public theme = inject(ThemeService);
+  private challengesService = inject(ChallengesService);
+  private auth = inject(AuthService);
+  private toastService = inject(ToastService);
+  protected readonly openingAttempt = signal(false);
   private readonly cv = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
 
   readonly aid = signal('');
@@ -733,7 +721,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly challenge = signal<ModulePlaced | null>(null);
   readonly question = signal<Question | null>(null);
   readonly wrongMsg = signal('');
-  readonly toast = signal<string | null>(null);
   readonly atCastle = signal(false);
   // What this browser marked (VisitService). Kept so the island still plays offline, but the
   // backend's completed nodes (RoadmapStore.completedNodeIds) are merged in below: a content read
@@ -776,7 +763,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   private layout: WorldLayout | null = null;
   private prevUnlocked = -1;
-  private toastTimer = 0;
   private celebrated = false;
   private syncSub?: Subscription;
 
@@ -949,6 +935,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     );
   }
 
+  /** Real Activity (type, challengeId) behind a tower's moduleId — towers keep the node id (see worldSectionOf). */
+  private activityOf(nodeId: string): Activity | undefined {
+    for (const section of this.store.roadmap()?.sections ?? []) {
+      const found = section.activities.find(activity => activity.id === nodeId);
+      if (found) return found;
+    }
+    return undefined;
+  }
+
   private moduleComplete(moduleId: string): boolean {
     const done = new Set(this.visitedIds());
     const mine = (this.layout?.attachments ?? []).filter(x => x.moduleId === moduleId);
@@ -989,9 +984,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private showToast(msg: string): void {
-    window.clearTimeout(this.toastTimer);
-    this.toast.set(msg);
-    this.toastTimer = window.setTimeout(() => this.toast.set(null), 3000);
+    this.toastService.info(msg);
   }
 
   private checkNewClearSegment(): void {
@@ -1036,9 +1029,59 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.showToast(`🔒 Lee los cofres ${r.done}/${r.total} primero`);
       return;
     }
+    const activity = this.activityOf(t.moduleId);
+    if (
+      activity &&
+      (activity.type === 'practical-challenge' || activity.type === 'theoretical-challenge') &&
+      activity.challengeId
+    ) {
+      this.startChallengeAttempt(t, activity.type, activity.challengeId);
+      return;
+    }
     this.challenge.set(t);
     this.wrongMsg.set('');
     this.question.set(genQuestion(`${this.aid()}:${t.moduleId}`));
+  }
+
+  /**
+   * Real challenge (practical/theoretical): opens the Motor de Desafíos attempt in a new
+   * route instead of the local quiz. Towers without a real challengeId keep the local mock
+   * above (⚠️ real approval otherwise reaches this island later via the backend's progress).
+   */
+  private startChallengeAttempt(
+    t: ModulePlaced,
+    type: 'practical-challenge' | 'theoretical-challenge',
+    challengeId: string,
+  ): void {
+    if (this.openingAttempt()) return;
+    const studentId = this.auth.currentUser()?.id;
+    if (!studentId) {
+      this.showToast('⚠️ No se pudo identificar la sesión del alumno.');
+      return;
+    }
+    this.openingAttempt.set(true);
+    this.challengesService
+      .startAttempt(challengeId, {
+        courseId: this.aid(),
+        nodeId: t.moduleId,
+        attemptType: 'NORMAL',
+      })
+      .subscribe({
+        next: attempt => {
+          this.openingAttempt.set(false);
+          if (type === 'theoretical-challenge') {
+            void this.router.navigate(['/challenges/theoretical/attempts', attempt.attemptId]);
+          } else {
+            void this.router.navigate(['/challenges/practical/attempts', attempt.attemptId], {
+              queryParams: { desafioId: attempt.challengeId, alumnoId: studentId },
+            });
+          }
+        },
+        error: () => {
+          this.openingAttempt.set(false);
+          this.showToast('⚠️ No se pudo abrir el intento. Intentá nuevamente.');
+        },
+      });
   }
 
   answer(n: number): void {
@@ -1162,7 +1205,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.syncSub?.unsubscribe();
-    if (this.toastTimer) clearTimeout(this.toastTimer);
     this.world3d.destroy();
   }
 }

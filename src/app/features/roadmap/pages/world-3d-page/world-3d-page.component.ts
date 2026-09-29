@@ -20,6 +20,8 @@ import {
   XP_BY_DIFFICULTY,
 } from '../../data-access/roadmap/roadmap.models';
 import { RankingPanelComponent } from '../../../ranking/ui/ranking-panel/ranking-panel.component';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { toEmbedUrl } from '../../domain/resource-embed.util';
 import { TutorialCardComponent } from '../../ui/tutorial-card/tutorial-card.component';
 import { isTutorialScene, TutorialState } from '../../data-access/tutorial/tutorial-state';
@@ -183,6 +185,17 @@ function isMessageOpenMaterials(data: unknown): data is { type: 'openMaterials' 
         </button>
       }
 
+      <!-- Real challenge attempts (practical/theoretical) navigate away instead of opening
+           the modal below, so their loading/error feedback has to live outside it. -->
+      @if (openingAttempt()) {
+        <div class="quest-attempt-status" role="status">Abriendo desafío…</div>
+      }
+      @if (attemptError()) {
+        <generic-callout tone="red" class="quest-attempt-status">
+          {{ attemptError() }}
+        </generic-callout>
+      }
+
       <!-- ACTIVITY AND QUESTIONS MODAL (Interactive quiz) — same visual component
            as the 2D map (section-map.ts), reused as an overlay on top of the persistent
            3D iframe: tapping a challenge node on the 3D island opens this instead of
@@ -337,6 +350,22 @@ function isMessageOpenMaterials(data: unknown): data is { type: 'openMaterials' 
     </div>
   `,
   styles: `
+    .quest-attempt-status {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 27;
+      width: max-content;
+      max-width: calc(100% - 40px);
+      padding: 10px 18px;
+      border-radius: 10px;
+      background: #121620f2;
+      color: #fff8dd;
+      box-shadow: 0 8px 32px #0005;
+      font-family: var(--font-pixel);
+      font-size: 11px;
+    }
     .reward-announcement {
       position: absolute;
       bottom: 145px;
@@ -530,6 +559,10 @@ export class World3dPageComponent implements OnInit, OnDestroy {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly roles = inject(RoadmapRoleService);
   private readonly store = inject(RoadmapStore);
+  private readonly challengesService = inject(ChallengesService);
+  private readonly auth = inject(AuthService);
+  protected readonly openingAttempt = signal(false);
+  protected readonly attemptError = signal<string | null>(null);
   private readonly frame = viewChild<ElementRef<HTMLIFrameElement>>('frame');
   protected readonly tutorial = new TutorialState(
     ((): Storage | undefined => {
@@ -803,6 +836,7 @@ export class World3dPageComponent implements OnInit, OnDestroy {
     const baseChallenges: VerticalChallenge[] = u.activities.map((act, i) => ({
       id: i + 1,
       activityId: act.id,
+      challengeId: act.challengeId,
       title: act.name,
       type: act.type,
       difficulty: act.difficulty ?? 'BASIC',
@@ -827,10 +861,54 @@ export class World3dPageComponent implements OnInit, OnDestroy {
 
   protected openActivity(c: VerticalChallenge): void {
     this.saveError.set(null);
+    if ((c.type === 'practical-challenge' || c.type === 'theoretical-challenge') && c.challengeId) {
+      this.startChallengeAttempt(c);
+      return;
+    }
     this.selectedAnswer.set(null);
     this.isQuizResolved.set(false);
     this.quizFeedback.set(null);
     this.activeChallenge.set(c);
+  }
+
+  /**
+   * Real challenges (practical/theoretical) open the Motor de Desafíos attempt in a new
+   * route instead of the local quiz — same integration as section-map.ts (2D map).
+   */
+  private startChallengeAttempt(challenge: VerticalChallenge): void {
+    if (this.openingAttempt()) return;
+    const studentId = this.auth.currentUser()?.id;
+    const nodeId = challenge.activityId;
+    const challengeId = challenge.challengeId;
+    if (!studentId || !nodeId || !challengeId) {
+      this.attemptError.set('No se pudo identificar el desafío o la sesión del alumno.');
+      return;
+    }
+
+    this.openingAttempt.set(true);
+    this.attemptError.set(null);
+    this.challengesService
+      .startAttempt(challengeId, {
+        courseId: this.store.courseCohortId(),
+        nodeId,
+        attemptType: 'NORMAL',
+      })
+      .subscribe({
+        next: attempt => {
+          this.openingAttempt.set(false);
+          if (challenge.type === 'theoretical-challenge') {
+            void this.router.navigate(['/challenges/theoretical/attempts', attempt.attemptId]);
+          } else {
+            void this.router.navigate(['/challenges/practical/attempts', attempt.attemptId], {
+              queryParams: { desafioId: attempt.challengeId, alumnoId: studentId },
+            });
+          }
+        },
+        error: () => {
+          this.openingAttempt.set(false);
+          this.attemptError.set('No se pudo abrir el intento. Intentá nuevamente.');
+        },
+      });
   }
 
   protected closeActivity(): void {

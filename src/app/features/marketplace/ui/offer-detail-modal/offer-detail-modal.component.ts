@@ -50,6 +50,9 @@ const ITEM_LABELS: Readonly<Record<MarketplaceItemType, string>> = {
           </section>
         </div>
       }
+
+      <!-- Re-project the host's [footer] content into GenericModal's own footer slot. -->
+      <ng-content select="[footer]" ngProjectAs="[footer]" />
     </generic-modal>
   `,
   styles: `

@@ -1,7 +1,9 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import type { CourseOverview } from '../../data-access/roadmap/roadmap.models';
 import { RoleSwitchComponent } from '../../ui/role-switch/role-switch.component';
+import { CohortFacade } from '../../../courses/data-access/cohort.facade';
 
 import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
 
@@ -51,7 +53,7 @@ import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
 
       <!-- Subject list -->
       <div class="rm-list">
-        @for (a of store.courses(); track a.courseCohortId) {
+        @for (a of courses(); track a.courseCohortId) {
           <generic-card>
             <div class="subject-row">
               <div class="subject-info">
@@ -94,21 +96,6 @@ import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
             title="Aún no hay asignaturas"
             description="Crea la primera arriba 👆"
           />
-          <!-- TEMPORAL (sacar cuando listCourses ya no dé 501, Cursos/Tema 02): acceso directo
-               al curso de prueba para no depender de la lista mientras se prueba contra el
-               backend real. Navegación interna (routerLink), no recarga la página. -->
-          <p class="temp-demo-link">
-            <a [routerLink]="['/roadmap/teacher/build', '11111111-1111-1111-1111-111111111111']">
-              🔧 Ir al curso de prueba (temporal, mientras listCourses da 501)
-            </a>
-          </p>
-          <!-- TEMPORAL (sacar junto con el link de arriba): curso nuevo armado por curl contra el
-               back real, para el "tour con un curso nuevo" de la Fase 6 (no el de ejemplo). -->
-          <p class="temp-demo-link">
-            <a [routerLink]="['/roadmap/teacher/build', '22222222-2222-2222-2222-222222222222']">
-              🔧 Ir al curso NUEVO (Introduccion / Estructuras de control)
-            </a>
-          </p>
         }
       </div>
     </div>
@@ -172,7 +159,27 @@ import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
 })
 export class TeacherHomePageComponent {
   readonly store = inject(RoadmapStore);
+  readonly cohortFacade = inject(CohortFacade);
   private readonly router = inject(Router);
+
+  /**
+   * listCourses() del port de Roadmap siempre da 501 a propósito
+   * (courses.not-owned-by-roadmap: listar cursos no es responsabilidad de Roadmap).
+   * La lista real de cohortes viene de Cursos/Tema 02; se completa con el tamaño
+   * del roadmap (secciones/nodos) cuando Roadmap ya lo conoce.
+   */
+  readonly courses = computed<CourseOverview[]>(() => {
+    const known = new Map(this.store.courses().map(c => [c.courseCohortId, c]));
+    return this.cohortFacade.cohorts().map(
+      cohort =>
+        known.get(cohort.id) ?? {
+          courseCohortId: cohort.id,
+          name: cohort.courseBaseName,
+          sections: 0,
+          nodes: 0,
+        },
+    );
+  });
 
   constructor() {
     this.store.loadCourses();

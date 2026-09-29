@@ -15,7 +15,7 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CoursesService } from '../../data-access/courses.service';
-import { EnrollmentResponse } from '../../data-access/enrollment.models';
+import { EnrollmentResponse, EnrollmentStatus } from '../../data-access/enrollment.models';
 import {
   EnrollmentDecisionMode,
   EnrollmentDecisionModalComponent,
@@ -48,14 +48,27 @@ function backendErrorMessage(error: unknown, fallback: string): string {
     GenericSpinner,
   ],
   template: `
-    <section class="requests-container" aria-label="Solicitudes de matrícula pendientes">
+    <section class="requests-container" aria-label="Matrículas de la cohorte">
       <header class="page-header">
-        <h2>Solicitudes Pendientes</h2>
+        <h2>Matrículas de la cohorte</h2>
         <p class="subtitle">
-          Alumnos que se matricularon con el código de invitación pero no figuran en el padrón.
-          Requieren una decisión manual.
+          Las pendientes son alumnos que se matricularon con el código de invitación pero no figuran
+          en el padrón: requieren una decisión manual. Cambiá el filtro para ver las validadas y las
+          rechazadas.
         </p>
       </header>
+
+      <div class="status-filter" role="group" aria-label="Filtrar por estado">
+        @for (option of statusOptions; track option.value) {
+          <generic-button
+            [variant]="statusFilter() === option.value ? 'magenta' : 'ghost'"
+            size="sm"
+            (click)="changeStatus(option.value)"
+          >
+            {{ option.label }}
+          </generic-button>
+        }
+      </div>
 
       @if (decisionSuccessMessage()) {
         <generic-callout tone="green" title="Decisión registrada">
@@ -65,7 +78,7 @@ function backendErrorMessage(error: unknown, fallback: string): string {
 
       @if (isLoading()) {
         <div class="state-container" aria-busy="true" aria-label="Cargando solicitudes">
-          <generic-spinner label="Cargando solicitudes pendientes..." />
+          <generic-spinner label="Cargando matrículas..." />
         </div>
       } @else if (loadError()) {
         <generic-callout tone="red" title="No se pudieron cargar las solicitudes">
@@ -75,10 +88,7 @@ function backendErrorMessage(error: unknown, fallback: string): string {
           </div>
         </generic-callout>
       } @else if (requests().length === 0) {
-        <generic-empty-state
-          title="No hay solicitudes pendientes"
-          description="Todas las matrículas de esta cohorte fueron resueltas o llegaron validadas por padrón."
-        />
+        <generic-empty-state [title]="emptyTitle()" [description]="emptyDescription()" />
       } @else {
         <div class="requests-list">
           @for (request of requests(); track request.id) {
@@ -93,8 +103,12 @@ function backendErrorMessage(error: unknown, fallback: string): string {
                           : 'Sin legajo declarado'
                       }}
                     </span>
-                    <generic-badge tone="gold" appearance="outline" size="sm">
-                      Pendiente
+                    <generic-badge
+                      [tone]="badgeTone(request.status)"
+                      appearance="outline"
+                      size="sm"
+                    >
+                      {{ statusLabel(request.status) }}
                     </generic-badge>
                   </div>
                   <span class="request-meta">
@@ -103,7 +117,7 @@ function backendErrorMessage(error: unknown, fallback: string): string {
                   </span>
                 </div>
 
-                @if (canWrite()) {
+                @if (canWrite() && request.status === 'PENDING') {
                   <div class="request-actions">
                     <generic-button
                       variant="magenta"
@@ -147,6 +161,12 @@ function backendErrorMessage(error: unknown, fallback: string): string {
     .requests-container {
       display: grid;
       gap: 1.25rem;
+    }
+
+    .status-filter {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
     }
 
     .page-header h2 {
@@ -223,10 +243,59 @@ export class PendingRequestsPageComponent {
   private readonly cohortId = computed(() => this.facade.cohort()?.id);
   readonly canWrite = this.facade.canWrite;
 
+  readonly statusOptions: readonly { value: EnrollmentStatus; label: string }[] = [
+    { value: 'PENDING', label: 'Pendientes' },
+    { value: 'VALIDATED', label: 'Validadas' },
+    { value: 'REJECTED', label: 'Rechazadas' },
+  ];
+
+  readonly statusFilter = signal<EnrollmentStatus>('PENDING');
+
   private readonly resource = this.service.getCohortEnrollmentsResource(
     () => this.cohortId(),
-    () => 'PENDING',
+    this.statusFilter,
   );
+
+  readonly emptyTitle = computed(() => `No hay matrículas ${this.currentLabel().toLowerCase()}`);
+
+  readonly emptyDescription = computed(() =>
+    this.statusFilter() === 'PENDING'
+      ? 'Todas las matrículas de esta cohorte fueron resueltas o llegaron validadas por padrón.'
+      : 'Probá con otro estado para ver el resto de las matrículas de la cohorte.',
+  );
+
+  private readonly currentLabel = computed(() => this.statusLabel(this.statusFilter()));
+
+  /** Switches the listed status; the resource reloads on its own. */
+  changeStatus(status: EnrollmentStatus): void {
+    this.statusFilter.set(status);
+    this.closeDecision();
+    this.decisionSuccessMessage.set('');
+  }
+
+  /** Human label for an enrollment status. */
+  statusLabel(status: EnrollmentStatus): string {
+    switch (status) {
+      case 'VALIDATED':
+        return 'Validada';
+      case 'REJECTED':
+        return 'Rechazada';
+      default:
+        return 'Pendiente';
+    }
+  }
+
+  /** Badge colour that matches the meaning of each status. */
+  badgeTone(status: EnrollmentStatus): 'gold' | 'green' | 'magenta' {
+    switch (status) {
+      case 'VALIDATED':
+        return 'green';
+      case 'REJECTED':
+        return 'magenta';
+      default:
+        return 'gold';
+    }
+  }
 
   readonly requests = computed<EnrollmentResponse[]>(() => this.resource.value()?.content ?? []);
   readonly isLoading = this.resource.isLoading;

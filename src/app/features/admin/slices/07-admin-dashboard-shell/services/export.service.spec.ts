@@ -31,8 +31,10 @@ describe('ExportService', () => {
     revokeObjectURLMock: ReturnType<typeof vi.fn>,
   ): void => {
     class MockUrl extends URL {
-      static override createObjectURL = createObjectURLMock;
-      static override revokeObjectURL = revokeObjectURLMock;
+      static override createObjectURL =
+        createObjectURLMock as unknown as typeof URL.createObjectURL;
+      static override revokeObjectURL =
+        revokeObjectURLMock as unknown as typeof URL.revokeObjectURL;
     }
     vi.stubGlobal('URL', MockUrl);
   };

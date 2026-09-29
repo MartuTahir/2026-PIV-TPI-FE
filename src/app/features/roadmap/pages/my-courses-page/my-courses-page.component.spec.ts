@@ -2,13 +2,45 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, RouterLink } from '@angular/router';
 
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { MyCoursesPageComponent } from './my-courses-page.component';
+import {
+  BackendCourseEnrollment,
+  CourseEnrollmentsApiService,
+} from '../../../accounting/data-access/course-http/course-enrollments-api.service';
+
+/**
+ * The real service reads GET /course/enrollments/me over HTTP; these tests have no backend.
+ * This double mirrors port.listCourses() as if the student were enrolled in every course
+ * Roadmap's mock already knows, which is enough to exercise MyCoursesPageComponent.courses().
+ */
+function fakeEnrollmentsApi(
+  port: RoadmapDataPort,
+): Pick<CourseEnrollmentsApiService, 'getMyEnrollments'> {
+  return {
+    getMyEnrollments: () =>
+      port.listCourses().pipe(
+        map(courses =>
+          courses.map((course): BackendCourseEnrollment => ({
+            enrollmentId: `enrollment-${course.courseCohortId}`,
+            cohortId: course.courseCohortId,
+            courseBaseName: course.name,
+            courseBaseDescription: null,
+            cohortStatus: 'ACTIVE',
+            startDate: '2026-01-01',
+            endDate: '2026-12-31',
+            enrollmentStatus: 'VALIDATED',
+            enrolledDatetime: '2026-01-01T00:00:00Z',
+          })),
+        ),
+      ),
+  };
+}
 
 describe('MyCoursesPageComponent (courses in nodes)', () => {
   beforeEach(() => {
@@ -25,6 +57,11 @@ describe('MyCoursesPageComponent (courses in nodes)', () => {
       providers: [
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: CourseEnrollmentsApiService,
+          useFactory: fakeEnrollmentsApi,
+          deps: [RoadmapDataPort],
+        },
       ],
     }).compileComponents();
   }
@@ -65,7 +102,7 @@ describe('MyCoursesPageComponent (courses in nodes)', () => {
 
     const fixture = render();
 
-    const listed = fixture.componentInstance.store
+    const listed = fixture.componentInstance
       .courses()
       .find(c => c.courseCohortId === course.courseCohortId);
     expect(listed).toMatchObject({ name: 'Álgebra', sections: 1, nodes: 0 });
