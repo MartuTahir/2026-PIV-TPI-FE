@@ -60,6 +60,11 @@ export function marketProblemOf(error: unknown): MarketProblem | undefined {
   return marketProblemOf((error as { cause?: unknown }).cause);
 }
 
+/** True when a tpi-market error is a 403 (access denied), whatever shape it reaches us in. */
+export function isMarketForbidden(error: unknown): boolean {
+  return marketProblemOf(error)?.status === 403;
+}
+
 /**
  * Message to show for a tpi-market error: its `detail` when there is one;
  * otherwise the HTTP status, or a connection message for status 0 (no
