@@ -71,4 +71,11 @@ describe('OfferCardComponent', () => {
     );
     expect(host.textContent).toContain('Agotado');
   });
+
+  it('uses the red family treatment for life offers', () => {
+    fixture.componentRef.setInput('offer', { ...offer, itemType: 'LIFE' });
+    fixture.detectChanges();
+
+    expect(host.getAttribute('data-tone')).toBe('red');
+  });
 });

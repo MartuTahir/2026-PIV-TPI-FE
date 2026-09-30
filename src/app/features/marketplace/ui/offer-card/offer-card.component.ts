@@ -28,12 +28,15 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
   SHIELD: 'cyan',
   BOOST_XP: 'magenta',
   BOOST_COINS: 'gold',
-  LIFE: 'green',
+  LIFE: 'red',
 };
 
 @Component({
   selector: 'app-offer-card',
   standalone: true,
+  host: {
+    '[attr.data-tone]': 'cardTone()',
+  },
   imports: [
     GenericBadge,
     GenericButton,
@@ -97,28 +100,55 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
   `,
   styles: `
     :host {
-      display: block;
-      min-width: 0;
-    }
-
-    .offer {
       --offer-accent: var(--accent-secondary);
 
-      display: grid;
-      grid-template-columns: minmax(4.5rem, 23%) minmax(0, 1fr);
-      min-height: 19.5rem;
+      display: block;
+      min-width: 0;
+      transition:
+        transform 200ms ease,
+        filter 200ms ease;
     }
 
-    .offer[data-tone='magenta'] {
+    :host([data-tone='magenta']) {
       --offer-accent: var(--accent-primary);
     }
 
-    .offer[data-tone='gold'] {
+    :host([data-tone='gold']) {
       --offer-accent: var(--accent-gold);
     }
 
-    .offer[data-tone='green'] {
-      --offer-accent: var(--accent-success);
+    :host([data-tone='red']) {
+      --offer-accent: var(--accent-danger);
+    }
+
+    :host(:hover) {
+      z-index: 1;
+      filter: drop-shadow(
+        0 0.65rem 0.9rem color-mix(in srgb, var(--offer-accent) 18%, transparent)
+      );
+      transform: translateY(-3px);
+    }
+
+    :host ::ng-deep generic-card > .card {
+      height: 100%;
+      transition:
+        border-color 200ms ease,
+        box-shadow 200ms ease;
+    }
+
+    :host(:hover) ::ng-deep generic-card > .card {
+      border-color: color-mix(in srgb, var(--offer-accent) 78%, white 8%);
+      box-shadow: inset 0 0 1.2rem color-mix(in srgb, var(--offer-accent) 7%, transparent);
+    }
+
+    :host(:focus-within) {
+      filter: drop-shadow(0 0 0.7rem color-mix(in srgb, var(--offer-accent) 18%, transparent));
+    }
+
+    .offer {
+      display: grid;
+      grid-template-columns: minmax(4.5rem, 23%) minmax(0, 1fr);
+      min-height: 18.5rem;
     }
 
     .offer__art {
@@ -126,8 +156,21 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
       place-items: center;
       border-right: 1px solid color-mix(in srgb, var(--offer-accent) 32%, transparent);
       background:
-        repeating-linear-gradient(135deg, rgb(255 255 255 / 3%) 0 2px, transparent 2px 9px),
-        color-mix(in srgb, var(--offer-accent) 7%, var(--bg-surface-alt));
+        radial-gradient(
+          circle at center,
+          color-mix(in srgb, var(--offer-accent) 24%, transparent),
+          transparent 55%
+        ),
+        repeating-linear-gradient(
+          135deg,
+          color-mix(in srgb, var(--offer-accent) 11%, transparent) 0 2px,
+          transparent 2px 9px
+        ),
+        linear-gradient(
+          145deg,
+          color-mix(in srgb, var(--offer-accent) 12%, var(--bg-surface-alt)),
+          var(--bg-surface-alt)
+        );
     }
 
     .icon-frame {
@@ -135,16 +178,17 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
       width: 3.75rem;
       height: 3.75rem;
       place-items: center;
-      border: 1px solid var(--border-subtle);
+      border: 1px solid color-mix(in srgb, var(--offer-accent) 55%, var(--border-subtle));
       border-radius: 4px;
       background: color-mix(in srgb, var(--bg-surface) 90%, transparent);
-      box-shadow: 0 0 1.2rem color-mix(in srgb, var(--offer-accent) 16%, transparent);
+      box-shadow:
+        0 0 0.35rem color-mix(in srgb, var(--offer-accent) 35%, transparent),
+        0 0 1.15rem color-mix(in srgb, var(--offer-accent) 22%, transparent);
     }
 
     .offer__body {
-      display: flex;
-      flex: 1;
-      flex-direction: column;
+      display: grid;
+      grid-template-rows: auto auto minmax(4rem, auto) auto;
       gap: 0.75rem;
       min-width: 0;
       padding: 0.9rem;
@@ -172,16 +216,15 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
     }
 
     .effect {
-      flex: 1;
       margin: 0;
-      padding: 0.65rem 0.7rem;
+      padding: 0.55rem 0.65rem;
       color: var(--offer-accent);
       border: 1px solid var(--border-subtle);
       border-left: 2px solid var(--offer-accent);
       background: color-mix(in srgb, var(--offer-accent) 10%, transparent);
       font-family: var(--font-arcade);
       font-size: 0.8rem;
-      line-height: 1.45;
+      line-height: 1.35;
     }
 
     .effect__label {
@@ -208,7 +251,6 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
     .offer__footer {
       display: grid;
       gap: 0.65rem;
-      margin-top: auto;
     }
 
     .actions {
