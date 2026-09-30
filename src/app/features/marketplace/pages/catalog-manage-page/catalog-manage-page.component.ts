@@ -19,11 +19,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage.service';
 import { ItemType } from '../../data-access/catalog-manage.models';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
 import { describeItemType } from '../../data-access/offer-effect.text';
-import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 
 type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
 

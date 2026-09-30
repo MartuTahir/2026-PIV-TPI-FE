@@ -3,24 +3,11 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { MeResponse, Role } from '../../../../core/models/auth.model';
+import { Role } from '../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { meWithRole } from '../../../../testing/me-with-role.testing';
+import { textOf } from '../../../../testing/dom.testing';
 import { CatalogManagePageComponent } from './catalog-manage-page.component';
-
-function meWithRole(role: Role): MeResponse {
-  return {
-    id: 'u-1',
-    firstNames: 'Test',
-    lastNames: 'User',
-    email: 'test@frc.utn.edu.ar',
-    role,
-    accountStatus: 'ACTIVE',
-    mustChangePassword: false,
-    firstLogin: false,
-    guidedTourCompleted: true,
-    emailVerified: true,
-  };
-}
 
 const CATALOG_URL = '/api/market/courses/C1/catalog/manage';
 
@@ -33,7 +20,7 @@ describe('CatalogManagePageComponent · forbidden state (professor-catalog-entry
   }
 
   function text(): string {
-    return element().textContent?.replace(/\s+/g, ' ') ?? '';
+    return textOf(fixture);
   }
 
   async function renderAs(role: Role): Promise<void> {
