@@ -72,11 +72,25 @@ describe('marketProblemOf', () => {
 });
 
 describe('isMarketForbidden', () => {
-  it('is true for an ApiError with status 403', () => {
+  it('is true for an ApiError with the access-denied slug', () => {
     expect(isMarketForbidden(apiError('access-denied', 403, 'No autorizado'))).toBe(true);
   });
 
-  it('is true for an HttpErrorResponse with status 403', () => {
+  it('is false for a 403 ApiError with slug pending-account (not an access-denied response)', () => {
+    expect(isMarketForbidden(apiError('pending-account', 403, 'No autorizado'))).toBe(false);
+  });
+
+  it('is false for a 403 ApiError with slug password-change-required', () => {
+    expect(isMarketForbidden(apiError('password-change-required', 403, 'No autorizado'))).toBe(
+      false,
+    );
+  });
+
+  it('is false for a 403 ApiError with slug onboarding-pending', () => {
+    expect(isMarketForbidden(apiError('onboarding-pending', 403, 'No autorizado'))).toBe(false);
+  });
+
+  it('is true for an HttpErrorResponse with status 403 (no slug to narrow on)', () => {
     expect(isMarketForbidden(new HttpErrorResponse({ status: 403 }))).toBe(true);
   });
 
