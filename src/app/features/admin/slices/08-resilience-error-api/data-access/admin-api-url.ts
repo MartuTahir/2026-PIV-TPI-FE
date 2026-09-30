@@ -1,35 +1,25 @@
 import { environment } from '../../../../../../environments/environment';
 
 /**
- * URL prefix of the Backoffice service's administration context (parameters and governance).
- * The trailing slash keeps lookalike paths such as `/api/administrations` out of scope.
+ * URL prefix of every Backoffice service endpoint (parameters, reports, audit, LLM).
+ * The API Gateway only publishes the service under `/api/backoffice/**`.
+ * The trailing slash keeps lookalike paths such as `/api/backoffices` out of scope.
  */
-export const ADMIN_API_PREFIX = `${environment.apiUrl}/administration/`;
+export const BACKOFFICE_API_PREFIX = `${environment.apiUrl}/backoffice/`;
 
-/**
- * URL prefix of the Backoffice service's reporting context (metrics, analytics, panels).
- * The trailing slash keeps lookalike paths such as `/api/reportsfoo` out of scope.
- */
-export const REPORTS_API_PREFIX = `${environment.apiUrl}/reports/`;
-
-const ADMIN_BASE = `${environment.apiUrl}/administration`;
-const REPORTS_BASE = `${environment.apiUrl}/reports`;
-
-const BACKOFFICE_BASES: readonly string[] = [ADMIN_BASE, REPORTS_BASE];
+const BACKOFFICE_BASE = `${environment.apiUrl}/backoffice`;
 
 /**
  * Returns true when the request URL matches a Backoffice-owned endpoint
- * (`/api/administration` or `/api/reports`), either as an exact root path,
- * with sub-routes (`/api/administration/...`), or with query parameters (`/api/reports?...`).
- * Both are built from `environment.apiUrl`, matching relative or base-prefixed URLs,
- * while strictly rejecting lookalikes (e.g. `/api/administrations`, `/api/reportsfoo`)
- * and other teams' endpoints.
+ * (`/api/backoffice`), either as an exact root path, with sub-routes
+ * (`/api/backoffice/...`), or with query parameters (`/api/backoffice?...`).
+ * It is built from `environment.apiUrl`, matching relative or base-prefixed URLs,
+ * while strictly rejecting lookalikes (e.g. `/api/backoffices`) and other teams' endpoints.
  */
 export function isAdminApiRequest(url: string): boolean {
-  return BACKOFFICE_BASES.some(base => {
-    if (url === base) {
-      return true;
-    }
-    return url.startsWith(`${base}/`) || url.startsWith(`${base}?`);
-  });
+  return (
+    url === BACKOFFICE_BASE ||
+    url.startsWith(`${BACKOFFICE_BASE}/`) ||
+    url.startsWith(`${BACKOFFICE_BASE}?`)
+  );
 }

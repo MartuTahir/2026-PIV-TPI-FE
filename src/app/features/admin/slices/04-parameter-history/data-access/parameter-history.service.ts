@@ -7,7 +7,7 @@ import { ParameterHistoryEntry } from './parameter-history.model';
 
 /** Builds the history endpoint of a parameter, or `undefined` when there is no key yet. */
 export function buildHistoryUrl(key: string): string | undefined {
-  return key ? `/administration/parameters/${encodeURIComponent(key)}/history` : undefined;
+  return key ? `/backoffice/parameters/${encodeURIComponent(key)}/history` : undefined;
 }
 
 /**

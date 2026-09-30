@@ -22,7 +22,9 @@ export class IngestionMonitorService {
 
   /** Reactive query for the per-source counters and freshness. */
   freshnessResource(): HttpResourceRef<SourceIngestionStats[] | undefined> {
-    return this.httpService.resource<SourceIngestionStats[]>(() => '/reports/health/freshness');
+    return this.httpService.resource<SourceIngestionStats[]>(
+      () => '/backoffice/reports/health/freshness',
+    );
   }
 
   /**
@@ -36,11 +38,11 @@ export class IngestionMonitorService {
   }
 }
 
-/** Builds the request for `GET /reports/ingestion/events`, omitting an empty `sourceTeam`. */
+/** Builds the request for `GET /backoffice/reports/ingestion/events`, omitting an empty `sourceTeam`. */
 export function buildEventsRequest(sourceTeam: string): HttpResourceRequest {
   const params: Record<string, string | number> = { limit: INGESTION_EVENTS_LIMIT };
   if (sourceTeam !== '') {
     params['sourceTeam'] = sourceTeam;
   }
-  return { url: '/reports/ingestion/events', params };
+  return { url: '/backoffice/reports/ingestion/events', params };
 }

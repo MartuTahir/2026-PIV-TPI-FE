@@ -19,11 +19,11 @@ class HttpGenericServiceStub {
 
 describe('buildHistoryUrl', () => {
   it('should build the history endpoint of a key', () => {
-    expect(buildHistoryUrl('PAR-13')).toBe('/administration/parameters/PAR-13/history');
+    expect(buildHistoryUrl('PAR-13')).toBe('/backoffice/parameters/PAR-13/history');
   });
 
   it('should encode the key', () => {
-    expect(buildHistoryUrl('PAR 1/x')).toBe('/administration/parameters/PAR%201%2Fx/history');
+    expect(buildHistoryUrl('PAR 1/x')).toBe('/backoffice/parameters/PAR%201%2Fx/history');
   });
 
   it('should skip the request while there is no key', () => {
@@ -49,6 +49,6 @@ describe('ParameterHistoryService', () => {
 
     key.set('PAR-13');
 
-    expect(httpService.capturedRequestFns[0]()).toBe('/administration/parameters/PAR-13/history');
+    expect(httpService.capturedRequestFns[0]()).toBe('/backoffice/parameters/PAR-13/history');
   });
 });

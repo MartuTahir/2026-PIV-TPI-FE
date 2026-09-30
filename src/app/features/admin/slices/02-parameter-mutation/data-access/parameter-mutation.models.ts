@@ -1,6 +1,6 @@
 /**
  * Current state of a global parameter, as returned by
- * `GET /api/administration/parameters` (backend: ParameterResponseDto).
+ * `GET /api/backoffice/parameters` (backend: ParameterResponseDto).
  * It never carries who modified it nor its history (RF-CFG-05).
  */
 export interface ParameterToEdit {
@@ -13,7 +13,7 @@ export interface ParameterToEdit {
 }
 
 /**
- * Body sent to `PUT /api/administration/parameters/{key}` (backend: UpdateParameterRequestDto).
+ * Body sent to `PUT /api/backoffice/parameters/{key}` (backend: UpdateParameterRequestDto).
  */
 export interface UpdateParameterPayload {
   /** New value. Free JSON; it cannot be null. */
