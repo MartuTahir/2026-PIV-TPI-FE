@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
@@ -141,6 +149,14 @@ export class PublishOfferPageComponent {
   readonly createdOffer = signal<CourseCatalogManageOffer | undefined>(undefined);
   readonly errorDetail = signal<string | undefined>(undefined);
   readonly fieldErrors = signal<ApiFieldErrors>({});
+
+  constructor() {
+    // Reset a sticky forbidden state whenever the route navigates to a different course.
+    effect(() => {
+      this.courseId();
+      this.submitForbidden.set(false);
+    });
+  }
 
   goBack(): void {
     void this.router.navigate(['/marketplace/manage', this.courseId()]);

@@ -5,31 +5,18 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, throwError } from 'rxjs';
 
-import { MeResponse, Role } from '../../../../core/models/auth.model';
+import { Role } from '../../../../core/models/auth.model';
 import {
   ApiError,
   ProblemDetails,
   problemTypeSlug,
 } from '../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { meWithRole } from '../../../../testing/me-with-role.testing';
+import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { BaseTemplate, CatalogOfferPublishRequest } from '../../data-access/catalog-manage.models';
 import { CatalogManageService } from '../../data-access/catalog-manage.service';
 import { PublishOfferPageComponent } from './publish-offer-page.component';
-
-function meWithRole(role: Role): MeResponse {
-  return {
-    id: 'u-1',
-    firstNames: 'Test',
-    lastNames: 'User',
-    email: 'test@frc.utn.edu.ar',
-    role,
-    accountStatus: 'ACTIVE',
-    mustChangePassword: false,
-    firstLogin: false,
-    guidedTourCompleted: true,
-    emailVerified: true,
-  };
-}
 
 /** Builds the ApiError that authInterceptor throws for a tpi-market problem+json response. */
 function apiError(
@@ -114,7 +101,7 @@ describe('PublishOfferPageComponent', () => {
   }
 
   function text(): string {
-    return host.textContent?.replace(/\s+/g, ' ') ?? '';
+    return textOf(fixture);
   }
 
   it('shows the problem detail and marks the invalid fields on a 400 from tpi-market', () => {
@@ -200,12 +187,8 @@ describe('PublishOfferPageComponent · forbidden state (professor-catalog-entry 
   let fixture: ComponentFixture<PublishOfferPageComponent>;
   let http: HttpTestingController;
 
-  function element(): HTMLElement {
-    return fixture.nativeElement as HTMLElement;
-  }
-
   function text(): string {
-    return element().textContent?.replace(/\s+/g, ' ') ?? '';
+    return textOf(fixture);
   }
 
   async function renderAs(role: Role): Promise<void> {
@@ -279,5 +262,33 @@ describe('PublishOfferPageComponent · forbidden state (professor-catalog-entry 
 
     expect(text()).toContain('No tenés permisos para gestionar esta vitrina');
     expect(text()).not.toContain('No pudimos publicar la oferta');
+  });
+
+  it('resets the forbidden state when the route navigates to a different course', async () => {
+    await renderAs('PROFESSOR');
+
+    http.expectOne(TEMPLATES_URL).flush([]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.onSubmit(PAYLOAD);
+    http
+      .expectOne('/api/market/courses/C1/catalog/manage')
+      .flush(
+        { status: 403, detail: 'No estás asignado a esta cohorte.' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    fixture.detectChanges();
+
+    expect(text()).toContain('No tenés permisos para gestionar esta vitrina');
+
+    // The templates resource is keyed only by `canEdit()`, not by `courseId()`, so no
+    // new request is made here — this navigation alone must reset the forbidden state.
+    fixture.componentRef.setInput('courseId', 'c-2');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(text()).not.toContain('No tenés permisos para gestionar esta vitrina');
+    expect(elementOf(fixture).querySelector('app-offer-form')).not.toBeNull();
   });
 });

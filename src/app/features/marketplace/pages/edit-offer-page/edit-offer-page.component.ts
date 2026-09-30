@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
@@ -160,6 +168,15 @@ export class EditOfferPageComponent {
     if (!error || isMarketForbidden(error)) return undefined;
     return marketErrorMessage(error, 'No pudimos cargar el catálogo del curso.');
   });
+
+  constructor() {
+    // Reset a sticky forbidden state whenever the route navigates to a different course/offer.
+    effect(() => {
+      this.courseId();
+      this.offerId();
+      this.submitForbidden.set(false);
+    });
+  }
 
   goBack(): void {
     void this.router.navigate(['/marketplace/manage', this.courseId()]);
