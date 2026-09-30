@@ -299,8 +299,47 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
       grid-template-rows: auto auto minmax(3.5rem, auto) auto auto;
       gap: 0.65rem;
       padding: 0.85rem;
-      overflow-y: auto;
       transform: rotateY(180deg);
+    }
+
+    :host-context(html[data-appearance='sober']) .offer-face--back {
+      grid-template-rows: auto auto minmax(2.5rem, auto) auto auto;
+      gap: 0.4rem;
+      padding: 0.65rem 0.75rem;
+    }
+
+    :host-context(html[data-appearance='sober']) .back-header {
+      grid-template-columns: 3.75rem minmax(0, 1fr);
+      gap: 0.55rem;
+    }
+
+    :host-context(html[data-appearance='sober']) .back-icon {
+      width: 3.5rem;
+      height: 3.5rem;
+    }
+
+    :host-context(html[data-appearance='sober']) .back-identity {
+      gap: 0.35rem;
+    }
+
+    :host-context(html[data-appearance='sober']) .back-description {
+      font-size: 0.72rem;
+      line-height: 1.3;
+    }
+
+    :host-context(html[data-appearance='sober']) .effect--back {
+      padding: 0.4rem 0.5rem;
+      font-size: 0.72rem;
+      line-height: 1.25;
+    }
+
+    :host-context(html[data-appearance='sober']) .effect--back .effect__label {
+      margin-bottom: 0.1rem;
+      font-size: 0.6rem;
+    }
+
+    :host-context(html[data-appearance='sober']) .back-meta {
+      gap: 0.4rem;
     }
 
     .offer__art {
