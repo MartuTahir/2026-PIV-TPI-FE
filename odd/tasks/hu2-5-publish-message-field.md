@@ -115,15 +115,25 @@ bootstrap swap, reverted before every commit) and asked for two changes:
   regression either way (`DOMParser` output is always inert, so the script never executed in
   the original version) — this only affects what leaks into the composed/preview text.
 
+## Follow-up 2 (after PR #140 opened)
+
+User asked to drop the demo page/route from the PR — only the functional field belongs in this
+slice, not a demo harness. Removed `challenge-publish-preview-page.component.ts/.spec.ts` and
+the `'demo/publish-message'` route entry from `challenges.routes.ts` in a follow-up commit
+(history kept linear, no rebase/force-push — the branch already had an open PR). T3 and T4 above
+are superseded by this removal; T1, T2, T6, T7 (the field itself) stand as shipped.
+
 ## Commits
 
 - `9fde4f3` — feat(challenges): add publish-message compose and sanitize logic
 - `adc6de1` — feat(challenges): add docente personalized-message field and vista simulada demo
+- `<pending>` — chore(challenges): drop the publish-message demo page and route from the PR
 
 ## Status
 
-Done. All 7 tasks (T1-T7) implemented and verified this session, including live manual
-verification in the browser (temporary bootstrap, reverted, not committed). Final gate:
-`npm run verify` — lint 0 errors (12 pre-existing warnings, untouched files), Prettier clean,
-226 test files / 2195 tests passing. Branch `feature/tema-11-mensaje-personalizado-docente`,
-not yet pushed/PR'd as of this note.
+Done. Field itself (T1, T2, T6, T7) implemented and verified; demo page/route (T3, T4) built,
+then removed per user request after PR #140 was opened — only the functional field ships.
+Final gate after removal: `npm run verify` — lint 0 errors (12 pre-existing warnings, untouched
+files), Prettier clean, 225 test files / 2191 tests passing. Branch
+`feature/tema-11-mensaje-personalizado-docente`, PR
+https://github.com/2026-P4-FE/2026-PIV-TPI-FE/pull/140 against `develop`.
