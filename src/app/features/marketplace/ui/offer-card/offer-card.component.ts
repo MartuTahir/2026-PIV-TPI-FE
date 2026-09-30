@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 
 import {
   ArcadeTone,
@@ -47,55 +56,124 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
   ],
   template: `
     <generic-card [tone]="cardTone()" padding="none" class="catalog-item-card">
-      <article
-        class="offer"
-        [attr.data-tone]="cardTone()"
-        [attr.aria-labelledby]="'offer-title-' + offer().id"
-      >
-        <div class="offer__art" aria-hidden="true">
-          <span class="icon-frame">
-            <generic-icon [name]="itemIcon()" [size]="42" />
-          </span>
-        </div>
+      <div class="flip-shell" [class.is-flipped]="isFlipped()">
+        <div class="flip-stage">
+          <article
+            #frontFace
+            class="offer-face offer-face--front"
+            [attr.data-tone]="cardTone()"
+            [attr.aria-labelledby]="'offer-title-' + offer().id"
+            [attr.aria-hidden]="isFlipped()"
+            [attr.inert]="isFlipped() ? '' : null"
+          >
+            <div class="offer__art" aria-hidden="true">
+              <span class="icon-frame">
+                <generic-icon [name]="itemIcon()" [size]="42" />
+                @if (offer().itemType === 'BOOST_COINS') {
+                  <span class="coin-fallback" aria-hidden="true">C</span>
+                }
+              </span>
+            </div>
 
-        <div class="offer__body">
-          <div class="offer__eyebrow">
-            <generic-badge [tone]="cardTone()" appearance="solid" size="sm">
-              {{ categoryLabel() }}
-            </generic-badge>
-            <span class="stock" [class.stock--empty]="!isAvailable()">
-              {{ stockLabel() }}
-            </span>
-          </div>
+            <div class="offer__body">
+              <div class="offer__eyebrow">
+                <generic-badge [tone]="cardTone()" appearance="solid" size="sm">
+                  {{ categoryLabel() }}
+                </generic-badge>
+                <span class="stock" [class.stock--empty]="!isAvailable()">
+                  {{ stockLabel() }}
+                </span>
+              </div>
 
-          <h3 [id]="'offer-title-' + offer().id">{{ offer().name }}</h3>
+              <h3 [id]="'offer-title-' + offer().id">{{ offer().name }}</h3>
 
-          <p class="effect">
-            <span class="effect__label">Efecto</span>
-            {{ effectSummary() }}
-          </p>
+              <p class="effect">
+                <span class="effect__label">Efecto</span>
+                {{ effectSummary() }}
+              </p>
 
-          <footer class="offer__footer">
-            <generic-coin-counter [count]="offer().coinPrice" size="md" />
+              <footer class="offer__footer">
+                <generic-coin-counter [count]="offer().coinPrice" size="md" />
 
-            <div class="actions">
+                <div class="actions">
+                  <generic-button
+                    class="catalog-action detail-action"
+                    variant="ghost"
+                    size="sm"
+                    (click)="showDetails()"
+                  >
+                    Ver detalle
+                  </generic-button>
+                  <app-purchase-button
+                    class="catalog-action"
+                    [disabled]="!isAvailable()"
+                    (purchase)="purchase.emit(offer())"
+                  />
+                </div>
+              </footer>
+            </div>
+          </article>
+
+          <article
+            #backFace
+            class="offer-face offer-face--back"
+            [attr.aria-labelledby]="'offer-back-title-' + offer().id"
+            [attr.aria-hidden]="!isFlipped()"
+            [attr.inert]="isFlipped() ? null : ''"
+          >
+            <header class="back-header">
+              <span class="back-icon" aria-hidden="true">
+                <generic-icon [name]="itemIcon()" [size]="52" />
+                @if (offer().itemType === 'BOOST_COINS') {
+                  <span class="coin-fallback coin-fallback--large">C</span>
+                }
+              </span>
+              <span class="back-identity">
+                <generic-badge [tone]="cardTone()" appearance="solid" size="sm">
+                  {{ categoryLabel() }}
+                </generic-badge>
+                <h3 [id]="'offer-back-title-' + offer().id">{{ offer().name }}</h3>
+              </span>
+            </header>
+
+            <p class="back-description">
+              {{ offer().description || 'Esta recompensa no tiene una descripción adicional.' }}
+            </p>
+
+            <p class="effect effect--back">
+              <span class="effect__label">Efecto</span>
+              {{ effectSummary() }}
+            </p>
+
+            <div class="back-meta">
+              <span>
+                <small>Precio</small>
+                <generic-coin-counter [count]="offer().coinPrice" size="sm" />
+              </span>
+              <span>
+                <small>Disponibilidad</small>
+                <strong [class.stock--empty]="!isAvailable()">{{ stockLabel() }}</strong>
+              </span>
+            </div>
+
+            <footer class="actions back-actions">
               <generic-button
-                class="catalog-action detail-action"
+                class="catalog-action back-action"
                 variant="ghost"
                 size="sm"
-                (click)="details.emit(offer())"
+                (click)="hideDetails()"
               >
-                Ver detalle
+                Volver
               </generic-button>
               <app-purchase-button
                 class="catalog-action"
                 [disabled]="!isAvailable()"
                 (purchase)="purchase.emit(offer())"
               />
-            </div>
-          </footer>
+            </footer>
+          </article>
         </div>
-      </article>
+      </div>
     </generic-card>
   `,
   styles: `
@@ -178,10 +256,51 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
       );
     }
 
-    .offer {
+    .flip-shell {
+      height: 100%;
+      perspective: 75rem;
+    }
+
+    .flip-stage {
+      display: grid;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 500ms cubic-bezier(0.22, 0.75, 0.25, 1);
+    }
+
+    .flip-shell.is-flipped .flip-stage {
+      transform: rotateY(180deg);
+    }
+
+    .offer-face {
+      grid-row: 1;
+      grid-column: 1;
+      box-sizing: border-box;
+      height: 18.5rem;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      background: var(--offer-card-bg);
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    .offer-face[aria-hidden='true'] {
+      pointer-events: none;
+    }
+
+    .offer-face--front {
       display: grid;
       grid-template-columns: minmax(4.5rem, 23%) minmax(0, 1fr);
-      min-height: 18.5rem;
+    }
+
+    .offer-face--back {
+      display: grid;
+      grid-template-rows: auto auto minmax(3.5rem, auto) auto auto;
+      gap: 0.65rem;
+      padding: 0.85rem;
+      overflow-y: auto;
+      transform: rotateY(180deg);
     }
 
     .offer__art {
@@ -217,6 +336,60 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
       box-shadow:
         0 0 0.35rem color-mix(in srgb, var(--offer-accent) 35%, transparent),
         0 0 1.15rem color-mix(in srgb, var(--offer-accent) var(--offer-halo-strength), transparent);
+    }
+
+    .icon-frame,
+    .back-icon {
+      color: var(--offer-accent);
+    }
+
+    .coin-fallback {
+      display: none;
+      width: 2.55rem;
+      height: 2.55rem;
+      place-items: center;
+      clip-path: polygon(
+        25% 0,
+        75% 0,
+        75% 8%,
+        91% 8%,
+        91% 25%,
+        100% 25%,
+        100% 75%,
+        91% 75%,
+        91% 91%,
+        75% 91%,
+        75% 100%,
+        25% 100%,
+        25% 91%,
+        9% 91%,
+        9% 75%,
+        0 75%,
+        0 25%,
+        9% 25%,
+        9% 8%,
+        25% 8%
+      );
+      color: #6f4c08;
+      background: #f4c95d;
+      box-shadow:
+        inset 0 0 0 0.22rem #b47c18,
+        inset 0 0 0 0.34rem #ffe79a;
+      font-family: var(--font-arcade);
+      font-size: 1rem;
+      font-weight: 900;
+      line-height: 1;
+      text-shadow: 1px 1px 0 #ffe79a;
+    }
+
+    .coin-fallback--large {
+      width: 3.2rem;
+      height: 3.2rem;
+      font-size: 1.15rem;
+    }
+
+    :host-context(html[data-appearance='sober'])[data-tone='gold'] .coin-fallback {
+      display: grid;
     }
 
     .offer__body {
@@ -291,6 +464,75 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
+    .back-header {
+      display: grid;
+      grid-template-columns: 4.75rem minmax(0, 1fr);
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .back-icon {
+      display: grid;
+      width: 4.5rem;
+      height: 4.5rem;
+      place-items: center;
+      border: 1px solid color-mix(in srgb, var(--offer-accent) 58%, var(--border-subtle));
+      border-radius: 4px;
+      background:
+        radial-gradient(
+          circle,
+          color-mix(in srgb, var(--offer-accent) 22%, transparent),
+          transparent 68%
+        ),
+        var(--offer-card-alt);
+      box-shadow: 0 0 1rem
+        color-mix(in srgb, var(--offer-accent) var(--offer-halo-strength), transparent);
+    }
+
+    .back-identity {
+      display: grid;
+      justify-items: start;
+      gap: 0.55rem;
+      min-width: 0;
+    }
+
+    .back-description {
+      margin: 0;
+      color: var(--text-primary);
+      font-size: 0.78rem;
+      line-height: 1.45;
+    }
+
+    .effect--back {
+      min-height: 0;
+    }
+
+    .back-meta {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.55rem;
+    }
+
+    .back-meta > span {
+      display: grid;
+      align-content: start;
+      gap: 0.2rem;
+      min-width: 0;
+      color: var(--text-primary);
+      font-size: 0.72rem;
+    }
+
+    .back-meta small {
+      color: var(--text-muted);
+      font-size: 0.62rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .back-actions {
+      align-self: end;
+    }
+
     .catalog-action {
       display: flex;
       min-width: 0;
@@ -308,8 +550,18 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
     }
 
     @media (max-width: 420px) {
-      .offer {
+      .offer-face--front {
         grid-template-columns: 4.25rem minmax(0, 1fr);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .flip-stage {
+        transition: none;
+      }
+
+      :host {
+        transition: none;
       }
     }
   `,
@@ -317,8 +569,11 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
 })
 export class OfferCardComponent {
   readonly offer = input.required<MarketplaceOffer>();
-  readonly details = output<MarketplaceOffer>();
   readonly purchase = output<MarketplaceOffer>();
+
+  protected readonly isFlipped = signal(false);
+  private readonly frontFace = viewChild<ElementRef<HTMLElement>>('frontFace');
+  private readonly backFace = viewChild<ElementRef<HTMLElement>>('backFace');
 
   protected readonly isAvailable = computed(() => isMarketplaceOfferAvailable(this.offer()));
   protected readonly itemIcon = computed(() => ITEM_ICONS[this.offer().itemType]);
@@ -338,4 +593,18 @@ export class OfferCardComponent {
     }
     return `${this.offer().availableStock ?? 0} disponibles`;
   });
+
+  protected showDetails(): void {
+    this.isFlipped.set(true);
+    this.focusAction(this.backFace);
+  }
+
+  protected hideDetails(): void {
+    this.isFlipped.set(false);
+    this.focusAction(this.frontFace);
+  }
+
+  private focusAction(face: typeof this.backFace): void {
+    setTimeout(() => face()?.nativeElement.querySelector('button')?.focus());
+  }
 }

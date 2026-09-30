@@ -31,24 +31,41 @@ describe('OfferCardComponent', () => {
     fixture.componentRef.setInput('offer', offer);
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('Escudo rúnico');
-    expect(host.textContent).toContain('350');
-    expect(host.textContent).toContain('4 disponibles');
-    expect(host.textContent).toContain('Absorbe un fallo práctico.');
-    expect(host.textContent).not.toContain('Protege un intento fallido.');
-    expect(host.textContent).not.toContain('Vigencia');
-    expect(host.textContent).not.toContain('Vence');
+    const front = host.querySelector<HTMLElement>('.offer-face--front');
+
+    expect(front?.textContent).toContain('Escudo rúnico');
+    expect(front?.textContent).toContain('350');
+    expect(front?.textContent).toContain('4 disponibles');
+    expect(front?.textContent).toContain('Absorbe un fallo práctico.');
+    expect(front?.textContent).not.toContain('Protege un intento fallido.');
+    expect(front?.textContent).not.toContain('Vigencia');
+    expect(front?.textContent).not.toContain('Vence');
   });
 
-  it('emits the selected offer from the detail action', () => {
-    let selectedOffer: MarketplaceOffer | undefined;
+  it('flips in place to show the complete detail and returns to the storefront face', () => {
     fixture.componentRef.setInput('offer', offer);
-    fixture.componentInstance.details.subscribe(value => (selectedOffer = value));
     fixture.detectChanges();
 
     host.querySelector<HTMLButtonElement>('.detail-action button')?.click();
+    fixture.detectChanges();
 
-    expect(selectedOffer).toEqual(offer);
+    const shell = host.querySelector<HTMLElement>('.flip-shell');
+    const front = host.querySelector<HTMLElement>('.offer-face--front');
+    const back = host.querySelector<HTMLElement>('.offer-face--back');
+
+    expect(shell?.classList.contains('is-flipped')).toBe(true);
+    expect(front?.getAttribute('aria-hidden')).toBe('true');
+    expect(front?.hasAttribute('inert')).toBe(true);
+    expect(back?.getAttribute('aria-hidden')).toBe('false');
+    expect(back?.hasAttribute('inert')).toBe(false);
+    expect(back?.textContent).toContain('Protege un intento fallido.');
+
+    host.querySelector<HTMLButtonElement>('.back-action button')?.click();
+    fixture.detectChanges();
+
+    expect(shell?.classList.contains('is-flipped')).toBe(false);
+    expect(front?.hasAttribute('inert')).toBe(false);
+    expect(back?.hasAttribute('inert')).toBe(true);
   });
 
   it('emits a visual purchase intent for an available offer', () => {
@@ -77,5 +94,15 @@ describe('OfferCardComponent', () => {
     fixture.detectChanges();
 
     expect(host.getAttribute('data-tone')).toBe('red');
+  });
+
+  it('keeps a visible coin fallback available for the sober UI Kit appearance', () => {
+    fixture.componentRef.setInput('offer', { ...offer, itemType: 'BOOST_COINS' });
+    fixture.detectChanges();
+
+    expect(host.getAttribute('data-tone')).toBe('gold');
+    expect(host.querySelectorAll('.coin-fallback').length).toBe(2);
+    expect(host.querySelector('.icon-frame generic-icon')).not.toBeNull();
+    expect(host.querySelector('.back-icon generic-icon')).not.toBeNull();
   });
 });

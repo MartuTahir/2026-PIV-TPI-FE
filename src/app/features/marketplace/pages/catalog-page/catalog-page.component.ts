@@ -243,11 +243,7 @@ export function normalizeCatalogSearch(value: string): string {
 
           <div class="offer-grid" aria-live="polite">
             @for (offer of filteredOffers(); track offer.id) {
-              <app-offer-card
-                [offer]="offer"
-                (details)="openDetails($event)"
-                (purchase)="openDetails($event)"
-              />
+              <app-offer-card [offer]="offer" (purchase)="openDetails($event)" />
             }
           </div>
         }

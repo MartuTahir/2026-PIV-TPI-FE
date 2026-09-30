@@ -439,11 +439,6 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     fixture.detectChanges();
   }
 
-  function clickCardDetails(name: string): void {
-    card(name).querySelector<HTMLButtonElement>('.detail-action button')?.click();
-    fixture.detectChanges();
-  }
-
   function dialog(): HTMLElement | null {
     return host.querySelector<HTMLElement>('[role="dialog"]');
   }
@@ -646,7 +641,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     clickCardPurchase('Escudo Rúnico');
     confirm();
 
-    clickCardDetails('Vida Extra');
+    clickCardPurchase('Vida Extra');
     expect(confirmButton()?.disabled).toBe(true);
 
     pendingShield.error(
@@ -662,7 +657,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(dialog()?.querySelector('generic-callout')).toBeNull();
     expect(confirmButton()?.disabled).toBe(false);
 
-    clickCardDetails('Escudo Rúnico');
+    clickCardPurchase('Escudo Rúnico');
 
     expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
       PURCHASE_ERROR_MESSAGES.OUT_OF_STOCK,
@@ -674,7 +669,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     clickCardPurchase('Escudo Rúnico');
     confirm();
 
-    clickCardDetails('Escudo Rúnico');
+    clickCardPurchase('Escudo Rúnico');
 
     expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
       PURCHASE_ERROR_MESSAGES.OFFER_GONE,
@@ -688,7 +683,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
 
     fixture.componentRef.setInput('courseId', 'course-2');
     fixture.detectChanges();
-    clickCardDetails('Escudo Rúnico');
+    clickCardPurchase('Escudo Rúnico');
 
     expect(dialog()?.querySelector('generic-callout')).toBeNull();
     expect(confirmButton()?.disabled).toBe(false);
@@ -702,7 +697,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
 
     fixture.componentRef.setInput('courseId', 'course-2');
     fixture.detectChanges();
-    clickCardDetails('Escudo Rúnico');
+    clickCardPurchase('Escudo Rúnico');
     expect(confirmButton()?.disabled).toBe(false);
 
     pendingShield.error(apiError('catalog-offer-not-found', 404));
@@ -791,14 +786,15 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     clickCardPurchase('Escudo Rúnico');
     confirm();
 
-    clickCardDetails('Vida Extra');
+    clickCardPurchase('Vida Extra');
 
     expect(dialog()?.textContent).toContain('Vida Extra');
     expect(dialog()?.querySelector('generic-callout')).toBeNull();
   });
 
   it('disables the confirmation for an unavailable offer', () => {
-    clickCardDetails('Impulso Agotado');
+    fixture.componentInstance.openDetails(SOLD_OUT);
+    fixture.detectChanges();
 
     expect(confirmButton()?.disabled).toBe(true);
   });
@@ -808,7 +804,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     clickCardPurchase('Escudo Rúnico');
     confirm();
 
-    clickCardDetails('Vida Extra');
+    clickCardPurchase('Vida Extra');
 
     expect(confirmButton()?.disabled).toBe(true);
     expect(dialog()?.querySelector('generic-spinner')).toBeNull();
