@@ -132,5 +132,64 @@
         </generic-button>
       </div>
     </form>
+
+    @if (showPublishSection()) {
+      <section class="publish-section">
+        <h3>Publicar desafío</h3>
+
+        @if (publishError()) {
+          <generic-callout tone="red" title="Error al publicar">
+            <p>{{ publishError() }}</p>
+          </generic-callout>
+        }
+
+        @if (publishSuccessMessage()) {
+          <generic-callout tone="green" title="Desafío publicado">
+            <p>{{ publishSuccessMessage() }}</p>
+          </generic-callout>
+        }
+
+        <div class="form-row">
+          <div class="form-col">
+            <generic-select
+              label="Comisión *"
+              placeholder="Elegí una comisión"
+              [options]="cohortOptions()"
+              [(value)]="selectedCohortId"
+              [disabled]="publishing()"
+            />
+          </div>
+
+          <div class="form-col">
+            <generic-input
+              type="datetime-local"
+              label="Fecha límite *"
+              [(value)]="dueDate"
+              [disabled]="publishing()"
+            />
+          </div>
+        </div>
+
+        @if (dueDate()) {
+          <app-challenge-publish-message
+            [title]="resolvedChallenge()!.title"
+            [dueDate]="dueDate()"
+            (confirmed)="stagedMessage.set($event)"
+          />
+        }
+
+        <div class="form-actions">
+          <generic-button
+            type="button"
+            variant="cyan"
+            size="md"
+            [disabled]="!canPublish()"
+            (click)="onPublishChallenge()"
+          >
+            {{ publishing() ? 'Publicando...' : 'Publicar desafío' }}
+          </generic-button>
+        </div>
+      </section>
+    }
   }
 </section>
