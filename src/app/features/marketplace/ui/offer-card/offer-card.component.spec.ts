@@ -35,6 +35,7 @@ describe('OfferCardComponent', () => {
     expect(host.textContent).toContain('350');
     expect(host.textContent).toContain('4 disponibles');
     expect(host.textContent).toContain('Absorbe un fallo práctico.');
+    expect(host.textContent).not.toContain('Protege un intento fallido.');
     expect(host.textContent).not.toContain('Vigencia');
     expect(host.textContent).not.toContain('Vence');
   });

@@ -13,7 +13,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
-import { GenericBadge, GenericButton, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -101,7 +101,6 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
   standalone: true,
   imports: [
     RouterLink,
-    GenericBadge,
     GenericButton,
     GenericEmptyState,
     GenericSpinner,
@@ -114,14 +113,13 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
     <section class="market-shell">
       <header class="market-hero">
         <div>
-          <generic-badge tone="cyan" appearance="outline" size="sm">
-            CATÁLOGO DEL CURSO
-          </generic-badge>
-          <h1>Catálogo de recompensas</h1>
+          <p class="kicker">VITRINA DEL CURSO</p>
+          <h1>EQUIPATE PARA TU PRÓXIMA MISIÓN</h1>
           <p class="intro">
-            Elegí los escudos, potenciadores y vidas que querés usar en tu recorrido.
+            Explorá recompensas, compará sus efectos y elegí cómo potenciar tu recorrido.
           </p>
         </div>
+        <div class="hero-mark" aria-hidden="true">◆</div>
       </header>
 
       @if (actionEnrollmentNotice(); as notice) {
@@ -228,38 +226,71 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
     :host {
       display: block;
       min-height: 100%;
+      background: radial-gradient(circle at 50% 0%, rgb(27 50 59 / 28%), transparent 42%);
       font-family: var(--font-arcade), sans-serif;
     }
 
     .market-shell {
       display: grid;
-      gap: 1.5rem;
-      max-width: 74rem;
-      padding: 2rem;
+      gap: 1.25rem;
+      max-width: 96rem;
+      padding: 1.5rem;
       margin: 0 auto;
     }
 
     .market-hero {
+      position: relative;
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
-      flex-wrap: wrap;
       gap: 1.25rem;
-      padding-bottom: 1rem;
-      border-bottom: 1px solid var(--border-subtle);
+      min-height: 8.5rem;
+      padding: 1.25rem 3.5rem;
+      overflow: hidden;
+      border: 1px solid color-mix(in srgb, var(--accent-primary) 45%, var(--border-subtle));
+      background:
+        linear-gradient(135deg, rgb(255 255 255 / 2%) 25%, transparent 25%) 0 0 / 18px 18px,
+        linear-gradient(110deg, #171321, #111a2a 62%, #2b1b2c);
+      box-shadow: 0 12px 34px rgb(0 0 0 / 22%);
+    }
+
+    .market-hero::after {
+      position: absolute;
+      inset: 0;
+      content: '';
+      border-top: 1px solid rgb(255 215 94 / 24%);
+      pointer-events: none;
+    }
+
+    .kicker {
+      margin: 0 0 0.7rem;
+      color: var(--accent-gold);
+      font-family: var(--font-retro);
+      font-size: 0.68rem;
+      letter-spacing: 0.24em;
     }
 
     h1 {
-      margin: 0.35rem 0 0;
-      color: var(--text-primary);
-      font-size: 1.6rem;
-      font-weight: 700;
+      margin: 0;
+      color: #fff7dc;
+      font-family: var(--font-retro);
+      font-size: clamp(1.45rem, 2.15vw, 2.35rem);
+      line-height: 1.15;
+      text-shadow: 0 3px 0 rgb(0 0 0 / 50%);
     }
 
     .intro {
-      margin: 0.25rem 0 0;
-      color: var(--text-muted);
-      font-size: 0.9rem;
+      margin: 0.7rem 0 0;
+      color: #d8d4e4;
+      font-size: 0.92rem;
+    }
+
+    .hero-mark {
+      z-index: 1;
+      flex: 0 0 auto;
+      color: #ffd75e;
+      font-size: 3.7rem;
+      filter: drop-shadow(0 0 1rem rgb(255 201 67 / 58%));
     }
 
     .filters,
@@ -270,10 +301,9 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
     }
 
     .filters {
-      padding: 0.5rem 0.75rem;
-      border: 1px solid var(--border-subtle);
-      border-radius: 4px;
-      background: var(--bg-surface);
+      flex-wrap: wrap;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border-subtle);
     }
 
     .catalog-heading {
@@ -289,14 +319,44 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
 
     .offer-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-      gap: 1.25rem;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1rem;
     }
 
     .state {
       display: grid;
       min-height: 14rem;
       place-items: center;
+    }
+
+    @media (max-width: 900px) {
+      .offer-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 680px) {
+      .market-shell {
+        padding: 1rem;
+      }
+
+      .market-hero {
+        min-height: auto;
+        padding: 1.25rem;
+      }
+
+      .hero-mark {
+        display: none;
+      }
+
+      .catalog-heading {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .offer-grid {
+        grid-template-columns: 1fr;
+      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

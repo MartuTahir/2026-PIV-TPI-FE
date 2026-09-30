@@ -43,10 +43,16 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
     PurchaseButtonComponent,
   ],
   template: `
-    <generic-card [tone]="cardTone()" padding="md" class="catalog-item-card">
-      <article class="offer" [attr.aria-labelledby]="'offer-title-' + offer().id">
+    <generic-card [tone]="cardTone()" padding="none" class="catalog-item-card">
+      <article
+        class="offer"
+        [attr.data-tone]="cardTone()"
+        [attr.aria-labelledby]="'offer-title-' + offer().id"
+      >
         <div class="offer__art" aria-hidden="true">
-          <generic-icon [name]="itemIcon()" [size]="24" />
+          <span class="icon-frame">
+            <generic-icon [name]="itemIcon()" [size]="42" />
+          </span>
         </div>
 
         <div class="offer__body">
@@ -59,12 +65,7 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
             </span>
           </div>
 
-          <div>
-            <h3 [id]="'offer-title-' + offer().id">{{ offer().name }}</h3>
-            <p class="description">
-              {{ offer().description ?? 'Una recompensa especial para tu progreso en el curso.' }}
-            </p>
-          </div>
+          <h3 [id]="'offer-title-' + offer().id">{{ offer().name }}</h3>
 
           <p class="effect">
             <span class="effect__label">Efecto</span>
@@ -72,11 +73,11 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
           </p>
 
           <footer class="offer__footer">
-            <generic-coin-counter [count]="offer().coinPrice" size="sm" />
+            <generic-coin-counter [count]="offer().coinPrice" size="md" />
 
             <div class="actions">
               <generic-button
-                class="detail-action"
+                class="catalog-action detail-action"
                 variant="ghost"
                 size="sm"
                 (click)="details.emit(offer())"
@@ -84,6 +85,7 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
                 Ver detalle
               </generic-button>
               <app-purchase-button
+                class="catalog-action"
                 [disabled]="!isAvailable()"
                 (purchase)="purchase.emit(offer())"
               />
@@ -100,69 +102,92 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
     }
 
     .offer {
-      display: flex;
-      min-height: 20rem;
-      flex-direction: column;
-      gap: 0.85rem;
+      --offer-accent: var(--accent-secondary);
+
+      display: grid;
+      grid-template-columns: minmax(4.5rem, 23%) minmax(0, 1fr);
+      min-height: 19.5rem;
+    }
+
+    .offer[data-tone='magenta'] {
+      --offer-accent: var(--accent-primary);
+    }
+
+    .offer[data-tone='gold'] {
+      --offer-accent: var(--accent-gold);
+    }
+
+    .offer[data-tone='green'] {
+      --offer-accent: var(--accent-success);
     }
 
     .offer__art {
-      display: flex;
-      width: 2.75rem;
-      height: 2.75rem;
-      align-items: center;
-      justify-content: center;
+      display: grid;
+      place-items: center;
+      border-right: 1px solid color-mix(in srgb, var(--offer-accent) 32%, transparent);
+      background:
+        repeating-linear-gradient(135deg, rgb(255 255 255 / 3%) 0 2px, transparent 2px 9px),
+        color-mix(in srgb, var(--offer-accent) 7%, var(--bg-surface-alt));
+    }
+
+    .icon-frame {
+      display: grid;
+      width: 3.75rem;
+      height: 3.75rem;
+      place-items: center;
       border: 1px solid var(--border-subtle);
       border-radius: 4px;
-      background: var(--bg-surface-alt);
+      background: color-mix(in srgb, var(--bg-surface) 90%, transparent);
+      box-shadow: 0 0 1.2rem color-mix(in srgb, var(--offer-accent) 16%, transparent);
     }
 
     .offer__body {
       display: flex;
       flex: 1;
       flex-direction: column;
-      gap: 1rem;
+      gap: 0.75rem;
+      min-width: 0;
+      padding: 0.9rem;
     }
 
     .offer__eyebrow,
-    .offer__footer,
     .actions {
       display: flex;
       align-items: center;
-      gap: 0.75rem;
+      gap: 0.5rem;
     }
 
-    .offer__eyebrow,
-    .offer__footer {
+    .offer__eyebrow {
       justify-content: space-between;
+      gap: 0.5rem;
+      min-height: 1.75rem;
     }
 
     h3 {
       margin: 0;
       color: var(--text-primary);
-      font-size: 1.05rem;
-    }
-
-    .description {
-      min-height: 2.8rem;
-      margin: 0.45rem 0 0;
-      color: var(--text-muted, #a7afc0);
-      line-height: 1.45;
+      font-family: var(--font-retro);
+      font-size: 0.9rem;
+      line-height: 1.35;
     }
 
     .effect {
+      flex: 1;
       margin: 0;
-      padding: 0.75rem;
-      color: var(--accent-secondary);
+      padding: 0.65rem 0.7rem;
+      color: var(--offer-accent);
       border: 1px solid var(--border-subtle);
-      background: color-mix(in srgb, var(--accent-secondary) 10%, transparent);
-      line-height: 1.4;
+      border-left: 2px solid var(--offer-accent);
+      background: color-mix(in srgb, var(--offer-accent) 10%, transparent);
+      font-family: var(--font-arcade);
+      font-size: 0.8rem;
+      line-height: 1.45;
     }
 
     .effect__label {
       display: block;
       margin-bottom: 0.2rem;
-      color: var(--accent-secondary);
+      color: var(--offer-accent);
       font-size: 0.68rem;
       font-weight: 800;
       letter-spacing: 0.14em;
@@ -170,12 +195,47 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
     }
 
     .stock {
+      min-width: 0;
       color: var(--text-muted, #a7afc0);
       font-size: 0.75rem;
+      text-align: right;
     }
 
     .stock--empty {
       color: #ff9a94;
+    }
+
+    .offer__footer {
+      display: grid;
+      gap: 0.65rem;
+      margin-top: auto;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .catalog-action {
+      display: flex;
+      min-width: 0;
+    }
+
+    :host ::ng-deep .catalog-action > .btn,
+    :host ::ng-deep .catalog-action generic-button > .btn {
+      width: 100%;
+      min-height: 2rem;
+      box-sizing: border-box;
+      padding: 0.4rem 0.5rem;
+      font-size: 0.7rem;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 420px) {
+      .offer {
+        grid-template-columns: 4.25rem minmax(0, 1fr);
+      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
