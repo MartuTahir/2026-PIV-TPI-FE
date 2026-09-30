@@ -46,7 +46,6 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
           <generic-button
             variant="gold"
             size="sm"
-            [attr.aria-label]="'Gestionar vitrina de ' + cohort().courseBaseName"
             [routerLink]="['/marketplace/manage', cohort().id]"
           >
             Gestionar vitrina

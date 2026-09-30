@@ -73,9 +73,10 @@ describe('CohortManageCardComponent', () => {
   it('makes the eligible action keyboard-reachable with an accessible name', async () => {
     await render(cohort());
 
-    const genericButton = element().querySelector('generic-button');
-    const button = genericButton?.querySelector<HTMLButtonElement>('button');
-    expect(genericButton?.getAttribute('aria-label')).toContain('Programación IV');
+    // GenericButton has no attribute passthrough to its inner <button>, so the
+    // accessible name is the visible label rendered inside it.
+    const button = element().querySelector<HTMLButtonElement>('generic-button button');
+    expect(button?.textContent?.trim()).toBe('Gestionar vitrina');
     expect(button?.tabIndex).not.toBe(-1);
   });
 
