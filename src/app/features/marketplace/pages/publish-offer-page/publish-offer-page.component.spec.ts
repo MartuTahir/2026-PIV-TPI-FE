@@ -1,17 +1,35 @@
-import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, throwError } from 'rxjs';
 
+import { MeResponse, Role } from '../../../../core/models/auth.model';
 import {
   ApiError,
   ProblemDetails,
   problemTypeSlug,
 } from '../../../../core/models/problem-details.model';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { BaseTemplate, CatalogOfferPublishRequest } from '../../data-access/catalog-manage.models';
 import { CatalogManageService } from '../../data-access/catalog-manage.service';
 import { PublishOfferPageComponent } from './publish-offer-page.component';
+
+function meWithRole(role: Role): MeResponse {
+  return {
+    id: 'u-1',
+    firstNames: 'Test',
+    lastNames: 'User',
+    email: 'test@frc.utn.edu.ar',
+    role,
+    accountStatus: 'ACTIVE',
+    mustChangePassword: false,
+    firstLogin: false,
+    guidedTourCompleted: true,
+    emailVerified: true,
+  };
+}
 
 /** Builds the ApiError that authInterceptor throws for a tpi-market problem+json response. */
 function apiError(
@@ -48,7 +66,7 @@ class CatalogManageServiceStub {
   readonly templatesError = signal<unknown>(undefined);
   reloadCalls = 0;
 
-  templatesResource(): HttpResourceRef<BaseTemplate[] | undefined> {
+  templatesResource(_enabled?: () => boolean): HttpResourceRef<BaseTemplate[] | undefined> {
     return {
       value: () => {
         if (this.templatesError() !== undefined) {
@@ -81,6 +99,8 @@ describe('PublishOfferPageComponent', () => {
       imports: [PublishOfferPageComponent],
       providers: [provideRouter([]), { provide: CatalogManageService, useValue: service }],
     }).compileComponents();
+
+    TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
 
     fixture = TestBed.createComponent(PublishOfferPageComponent);
     fixture.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
@@ -144,13 +164,15 @@ describe('PublishOfferPageComponent', () => {
     });
 
     it('shows why the templates failed to load, without the form', () => {
+      // A 403 gets its own forbidden state instead (professor-catalog-entry ext. 1),
+      // so this exercises the generic callout with a different status.
       service.templatesError.set(
-        apiError('access-denied', 403, 'Acceso denegado: permisos insuficientes.'),
+        apiError('service-unavailable', 503, 'Mercado no está disponible en este momento.'),
       );
       fixture.detectChanges();
 
       expect(text()).toContain('No pudimos cargar las plantillas');
-      expect(text()).toContain('Acceso denegado: permisos insuficientes.');
+      expect(text()).toContain('Mercado no está disponible en este momento.');
       expect(host.querySelector('app-offer-form')).toBeNull();
     });
 
@@ -169,5 +191,93 @@ describe('PublishOfferPageComponent', () => {
       expect(host.querySelector('app-offer-form')).not.toBeNull();
       expect(text()).not.toContain('No pudimos cargar las plantillas');
     });
+  });
+});
+
+const TEMPLATES_URL = '/api/market/templates';
+
+describe('PublishOfferPageComponent · forbidden state (professor-catalog-entry ext. 1)', () => {
+  let fixture: ComponentFixture<PublishOfferPageComponent>;
+  let http: HttpTestingController;
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function text(): string {
+    return element().textContent?.replace(/\s+/g, ' ') ?? '';
+  }
+
+  async function renderAs(role: Role): Promise<void> {
+    await TestBed.configureTestingModule({
+      imports: [PublishOfferPageComponent],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+
+    TestBed.inject(TokenStoreService).setFromMe(meWithRole(role));
+    http = TestBed.inject(HttpTestingController);
+
+    fixture = TestBed.createComponent(PublishOfferPageComponent);
+    fixture.componentRef.setInput('courseId', 'C1');
+    fixture.detectChanges();
+  }
+
+  afterEach(() => {
+    try {
+      http.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('shows the forbidden state and makes no request for a STUDENT', async () => {
+    await renderAs('STUDENT');
+
+    expect(text()).toContain('No tenés permisos para gestionar esta vitrina');
+    http.expectNone(() => true);
+  });
+
+  it('shows the forbidden state instead of the generic callout when templates answer 403', async () => {
+    await renderAs('PROFESSOR');
+
+    http
+      .expectOne(TEMPLATES_URL)
+      .flush(
+        { status: 403, detail: 'No estás asignado a esta cohorte.' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(text()).toContain('No tenés permisos para gestionar esta vitrina');
+    expect(text()).not.toContain('No pudimos cargar las plantillas');
+  });
+
+  it('loads the templates for a GESTOR', async () => {
+    await renderAs('GESTOR');
+
+    http.expectOne(TEMPLATES_URL).flush([]);
+    fixture.detectChanges();
+
+    expect(text()).not.toContain('No tenés permisos para gestionar esta vitrina');
+  });
+
+  it('shows the forbidden state when the publish submission answers 403', async () => {
+    await renderAs('PROFESSOR');
+
+    http.expectOne(TEMPLATES_URL).flush([]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.onSubmit(PAYLOAD);
+    http
+      .expectOne('/api/market/courses/C1/catalog/manage')
+      .flush(
+        { status: 403, detail: 'No estás asignado a esta cohorte.' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    fixture.detectChanges();
+
+    expect(text()).toContain('No tenés permisos para gestionar esta vitrina');
+    expect(text()).not.toContain('No pudimos publicar la oferta');
   });
 });
