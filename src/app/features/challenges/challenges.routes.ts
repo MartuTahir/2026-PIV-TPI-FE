@@ -22,6 +22,15 @@ export const CHALLENGES_ROUTES: Routes = [
         m => m.THEORETICAL_CHALLENGES_ROUTES,
       ),
   },
+  {
+    // Dev/demo-only vista simulada for HU2/5 #1129-#1131 — not a production
+    // docente-facing route; the real "Publicar" trigger doesn't exist yet.
+    path: 'demo/publish-message',
+    loadComponent: () =>
+      import('./pages/challenge-publish-preview-page/challenge-publish-preview-page.component').then(
+        m => m.ChallengePublishPreviewPageComponent,
+      ),
+  },
   { path: ':challengeId', component: ChallengeDetailPageComponent },
   { path: ':challengeId/submit', component: ChallengeSolvePageComponent },
 ];
