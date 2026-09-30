@@ -268,10 +268,20 @@ export function normalizeCatalogSearch(value: string): string {
   `,
   styles: `
     :host {
+      --catalog-meta: #aeb4c5;
+      --catalog-count: #f7e5ac;
+
       display: block;
       min-height: 100%;
       background: radial-gradient(circle at 50% 0%, rgb(27 50 59 / 28%), transparent 42%);
       font-family: var(--font-arcade), sans-serif;
+    }
+
+    :host-context(html[data-theme='light']) {
+      --catalog-meta: #45464d;
+      --catalog-count: #292a30;
+
+      background: #f1f0ed;
     }
 
     .market-shell {
@@ -308,7 +318,7 @@ export function normalizeCatalogSearch(value: string): string {
 
     .kicker {
       margin: 0 0 0.7rem;
-      color: var(--accent-gold);
+      color: #f7dd72;
       font-family: var(--font-retro);
       font-size: 0.68rem;
       letter-spacing: 0.24em;
@@ -374,6 +384,11 @@ export function normalizeCatalogSearch(value: string): string {
       background: rgb(5 9 17 / 72%);
     }
 
+    :host ::ng-deep .catalog-search generic-input .control::placeholder {
+      color: #c7c1d2;
+      opacity: 1;
+    }
+
     :host ::ng-deep .catalog-search generic-input .control:focus {
       border-color: #b78cff;
       box-shadow:
@@ -412,13 +427,17 @@ export function normalizeCatalogSearch(value: string): string {
 
     .catalog-heading {
       justify-content: space-between;
-      color: #aeb4c5;
+      color: var(--catalog-meta);
     }
 
     .catalog-heading p {
       margin: 0;
-      color: #f7e5ac;
+      color: var(--catalog-count);
       font-weight: 700;
+    }
+
+    :host-context(html[data-theme='light']) .market-hero {
+      box-shadow: 0 5px 16px rgb(35 31 44 / 13%);
     }
 
     .offer-grid {

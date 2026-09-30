@@ -100,7 +100,12 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
   `,
   styles: `
     :host {
-      --offer-accent: var(--accent-secondary);
+      --offer-accent: #68b9df;
+      --offer-card-bg: var(--bg-surface);
+      --offer-card-alt: var(--bg-surface-alt);
+      --offer-effect-text: var(--offer-accent);
+      --offer-halo-strength: 22%;
+      --offer-hover-strength: 18%;
 
       display: block;
       min-width: 0;
@@ -110,27 +115,53 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
     }
 
     :host([data-tone='magenta']) {
-      --offer-accent: var(--accent-primary);
+      --offer-accent: #b087e8;
     }
 
     :host([data-tone='gold']) {
-      --offer-accent: var(--accent-gold);
+      --offer-accent: #d6a938;
     }
 
     :host([data-tone='red']) {
-      --offer-accent: var(--accent-danger);
+      --offer-accent: #e26978;
+    }
+
+    :host-context(html[data-theme='light']) {
+      --offer-card-bg: #fffefa;
+      --offer-card-alt: #f7f6f3;
+      --offer-effect-text: #303137;
+      --offer-halo-strength: 13%;
+      --offer-hover-strength: 11%;
+    }
+
+    :host-context(html[data-theme='light'])[data-tone='cyan'] {
+      --offer-accent: #4c9fc8;
+    }
+
+    :host-context(html[data-theme='light'])[data-tone='magenta'] {
+      --offer-accent: #8d68c2;
+    }
+
+    :host-context(html[data-theme='light'])[data-tone='gold'] {
+      --offer-accent: #ae7d18;
+    }
+
+    :host-context(html[data-theme='light'])[data-tone='red'] {
+      --offer-accent: #c7566a;
     }
 
     :host(:hover) {
       z-index: 1;
       filter: drop-shadow(
-        0 0.65rem 0.9rem color-mix(in srgb, var(--offer-accent) 18%, transparent)
+        0 0.65rem 0.9rem
+          color-mix(in srgb, var(--offer-accent) var(--offer-hover-strength), transparent)
       );
       transform: translateY(-3px);
     }
 
     :host ::ng-deep generic-card > .card {
       height: 100%;
+      background: var(--offer-card-bg);
       transition:
         border-color 200ms ease,
         box-shadow 200ms ease;
@@ -142,7 +173,9 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
     }
 
     :host(:focus-within) {
-      filter: drop-shadow(0 0 0.7rem color-mix(in srgb, var(--offer-accent) 18%, transparent));
+      filter: drop-shadow(
+        0 0 0.7rem color-mix(in srgb, var(--offer-accent) var(--offer-hover-strength), transparent)
+      );
     }
 
     .offer {
@@ -168,8 +201,8 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
         ),
         linear-gradient(
           145deg,
-          color-mix(in srgb, var(--offer-accent) 12%, var(--bg-surface-alt)),
-          var(--bg-surface-alt)
+          color-mix(in srgb, var(--offer-accent) 12%, var(--offer-card-alt)),
+          var(--offer-card-alt)
         );
     }
 
@@ -180,10 +213,10 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
       place-items: center;
       border: 1px solid color-mix(in srgb, var(--offer-accent) 55%, var(--border-subtle));
       border-radius: 4px;
-      background: color-mix(in srgb, var(--bg-surface) 90%, transparent);
+      background: color-mix(in srgb, var(--offer-card-bg) 90%, transparent);
       box-shadow:
         0 0 0.35rem color-mix(in srgb, var(--offer-accent) 35%, transparent),
-        0 0 1.15rem color-mix(in srgb, var(--offer-accent) 22%, transparent);
+        0 0 1.15rem color-mix(in srgb, var(--offer-accent) var(--offer-halo-strength), transparent);
     }
 
     .offer__body {
@@ -218,7 +251,7 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
     .effect {
       margin: 0;
       padding: 0.55rem 0.65rem;
-      color: var(--offer-accent);
+      color: var(--offer-effect-text);
       border: 1px solid var(--border-subtle);
       border-left: 2px solid var(--offer-accent);
       background: color-mix(in srgb, var(--offer-accent) 10%, transparent);
