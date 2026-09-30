@@ -22,7 +22,11 @@ import { MarketplaceService } from '../../data-access/marketplace.service';
 import { PURCHASE_ERROR_MESSAGES } from '../../data-access/orders.errors';
 import { CreateOrderRequest, CreateOrderResponse } from '../../data-access/orders.models';
 import { OrdersService } from '../../data-access/orders.service';
-import { CatalogPageComponent, catalogErrorMessage } from './catalog-page.component';
+import {
+  CatalogPageComponent,
+  catalogErrorMessage,
+  normalizeCatalogSearch,
+} from './catalog-page.component';
 
 /** Builds the ApiError that authInterceptor throws for a problem+json response. */
 function apiError(slug: string, status: number, detail = 'detail'): ApiError {
@@ -67,6 +71,12 @@ describe('catalogErrorMessage', () => {
     expect(catalogErrorMessage(new Error('network'))).toBe(
       'No pudimos abrir la vitrina. Volvé a intentarlo.',
     );
+  });
+});
+
+describe('normalizeCatalogSearch', () => {
+  it('ignores case, surrounding whitespace and Spanish accents', () => {
+    expect(normalizeCatalogSearch('  ÍTEM ÉPICO  ')).toBe('item epico');
   });
 });
 

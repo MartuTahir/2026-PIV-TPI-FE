@@ -13,7 +13,13 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericEmptyState,
+  GenericIcon,
+  GenericInput,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -96,6 +102,15 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
   return linkedSignal({ source: courseId, computation: () => initial });
 }
 
+/** Normalizes catalog text for case- and accent-insensitive matching. */
+export function normalizeCatalogSearch(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLocaleLowerCase('es-AR');
+}
+
 @Component({
   selector: 'app-catalog-page',
   standalone: true,
@@ -103,6 +118,8 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
     RouterLink,
     GenericButton,
     GenericEmptyState,
+    GenericIcon,
+    GenericInput,
     GenericSpinner,
     CourseEnrollmentNoticeComponent,
     OfferCardComponent,
@@ -118,6 +135,25 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
           <p class="intro">
             Explorá recompensas, compará sus efectos y elegí cómo potenciar tu recorrido.
           </p>
+          <div class="catalog-search" role="search">
+            <generic-icon class="search-icon" name="search" [size]="18" />
+            <generic-input
+              label=""
+              placeholder="Buscar ítems…"
+              [value]="searchQuery()"
+              (valueChange)="searchQuery.set($event)"
+            />
+            @if (hasSearchQuery()) {
+              <generic-button
+                class="search-clear"
+                variant="ghost"
+                size="sm"
+                (click)="clearSearch()"
+              >
+                <generic-icon name="close" [size]="16" label="Limpiar búsqueda" />
+              </generic-button>
+            }
+          </div>
         </div>
         <div class="hero-mark" aria-hidden="true">◆</div>
       </header>
@@ -186,19 +222,27 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
               </generic-button>
             </generic-empty-state>
           }
-        } @else if (offers().length === 0) {
+        } @else if (filteredOffers().length === 0) {
           <generic-empty-state
-            title="No hay recompensas en esta categoría"
-            description="Probá con otra categoría o volvé más tarde."
+            [title]="
+              hasSearchQuery()
+                ? 'No encontramos ítems con esa búsqueda'
+                : 'No hay recompensas en esta categoría'
+            "
+            [description]="
+              hasSearchQuery()
+                ? 'Probá con otro nombre o limpiá la búsqueda.'
+                : 'Probá con otra categoría o volvé más tarde.'
+            "
           />
         } @else {
           <div class="catalog-heading">
-            <p>{{ offers().length }} recompensas disponibles</p>
+            <p>{{ filteredOffers().length }} recompensas disponibles</p>
             <span>Los precios están expresados en monedas del curso.</span>
           </div>
 
           <div class="offer-grid" aria-live="polite">
-            @for (offer of offers(); track offer.id) {
+            @for (offer of filteredOffers(); track offer.id) {
               <app-offer-card
                 [offer]="offer"
                 (details)="openDetails($event)"
@@ -285,6 +329,66 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
       font-size: 0.92rem;
     }
 
+    .catalog-search {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1.75rem minmax(0, 28rem) 2.25rem;
+      align-items: center;
+      max-width: 32rem;
+      margin-top: 1rem;
+    }
+
+    .search-icon {
+      z-index: 1;
+      grid-row: 1;
+      grid-column: 1;
+      justify-self: end;
+      color: #b78cff;
+      pointer-events: none;
+    }
+
+    .market-hero > div:first-child {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .catalog-search generic-input {
+      grid-row: 1;
+      grid-column: 1 / 4;
+      min-width: 0;
+    }
+
+    .search-clear {
+      z-index: 1;
+      display: flex;
+      grid-row: 1;
+      grid-column: 3;
+      justify-self: end;
+    }
+
+    :host ::ng-deep .catalog-search generic-input .control {
+      padding-right: 2.75rem;
+      padding-left: 2.75rem;
+      color: var(--text-primary);
+      border-color: rgb(183 140 255 / 36%);
+      background: rgb(5 9 17 / 72%);
+    }
+
+    :host ::ng-deep .catalog-search generic-input .control:focus {
+      border-color: #b78cff;
+      box-shadow:
+        0 0 0 1px rgb(183 140 255 / 35%),
+        0 0 1.1rem rgb(132 82 210 / 22%);
+    }
+
+    :host ::ng-deep .search-clear > .btn {
+      width: 2rem;
+      min-height: 2rem;
+      padding: 0;
+      border-color: transparent;
+      box-shadow: none;
+    }
+
     .hero-mark {
       z-index: 1;
       flex: 0 0 auto;
@@ -345,6 +449,11 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
         padding: 1.25rem;
       }
 
+      .catalog-search {
+        width: 100%;
+        max-width: none;
+      }
+
       .hero-mark {
         display: none;
       }
@@ -379,8 +488,18 @@ export class CatalogPageComponent {
 
   readonly courseId = input<string>();
   readonly selectedItemType = signal<MarketplaceItemType | undefined>(undefined);
+  readonly searchQuery = signal('');
   readonly catalog = this.marketplace.catalog(this.courseId, this.selectedItemType);
   readonly offers = computed(() => this.catalog.value() ?? []);
+  readonly normalizedSearchQuery = computed(() => normalizeCatalogSearch(this.searchQuery()));
+  readonly hasSearchQuery = computed(() => this.normalizedSearchQuery().length > 0);
+  readonly filteredOffers = computed(() => {
+    const query = this.normalizedSearchQuery();
+    if (!query) {
+      return this.offers();
+    }
+    return this.offers().filter(offer => normalizeCatalogSearch(offer.name).includes(query));
+  });
   readonly errorMessage = computed(() => catalogErrorMessage(this.catalog.error()));
 
   /** Parsed enrollment notice when the catalog query fails due to enrollment checks. */
@@ -417,6 +536,10 @@ export class CatalogPageComponent {
 
   selectFilter(itemType: MarketplaceItemType | undefined): void {
     this.selectedItemType.set(itemType);
+  }
+
+  clearSearch(): void {
+    this.searchQuery.set('');
   }
 
   openDetails(offer: MarketplaceOffer): void {
