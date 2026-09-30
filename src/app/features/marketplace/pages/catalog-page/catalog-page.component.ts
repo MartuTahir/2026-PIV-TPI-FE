@@ -13,7 +13,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -101,6 +101,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
   standalone: true,
   imports: [
     RouterLink,
+    GenericBadge,
     GenericButton,
     GenericEmptyState,
     GenericSpinner,
@@ -113,13 +114,14 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
     <section class="market-shell">
       <header class="market-hero">
         <div>
-          <p class="kicker">VITRINA DEL CURSO</p>
-          <h1>Equipate para tu próxima misión</h1>
+          <generic-badge tone="cyan" appearance="outline" size="sm">
+            CATÁLOGO DEL CURSO
+          </generic-badge>
+          <h1>Catálogo de recompensas</h1>
           <p class="intro">
-            Explorá recompensas, compará sus efectos y elegí cómo potenciar tu recorrido.
+            Elegí los escudos, potenciadores y vidas que querés usar en tu recorrido.
           </p>
         </div>
-        <div class="hero-mark" aria-hidden="true">◆</div>
       </header>
 
       @if (actionEnrollmentNotice(); as notice) {
@@ -157,7 +159,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
           @for (filter of filters; track filter.label) {
             <generic-button
               size="sm"
-              [variant]="selectedItemType() === filter.value ? 'gold' : 'ghost'"
+              [variant]="selectedItemType() === filter.value ? 'cyan' : 'ghost'"
               [attr.aria-pressed]="selectedItemType() === filter.value"
               (click)="selectFilter(filter.value)"
             >
@@ -226,7 +228,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
     :host {
       display: block;
       min-height: 100%;
-      background: radial-gradient(circle at 85% 5%, rgb(255 198 70 / 9%), transparent 26%);
+      font-family: var(--font-arcade), sans-serif;
     }
 
     .market-shell {
@@ -238,55 +240,26 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
     }
 
     .market-hero {
-      position: relative;
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
-      padding: 1.75rem 2rem;
-      overflow: hidden;
-      border: 1px solid rgb(255 215 94 / 28%);
-      background: linear-gradient(120deg, #171321, #21172a 65%, #382520);
-      box-shadow: 0 16px 45px rgb(0 0 0 / 24%);
-    }
-
-    .market-hero::after {
-      position: absolute;
-      right: -3rem;
-      bottom: -5rem;
-      width: 13rem;
-      height: 13rem;
-      content: '';
-      border: 1px solid rgb(255 214 90 / 20%);
-      transform: rotate(45deg);
-    }
-
-    .kicker {
-      margin: 0 0 0.45rem;
-      color: #ffd65d;
-      font-size: 0.72rem;
-      font-weight: 800;
-      letter-spacing: 0.18em;
+      flex-wrap: wrap;
+      gap: 1.25rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border-subtle);
     }
 
     h1 {
-      margin: 0;
-      color: #fff5d4;
-      font-family: var(--font-retro);
-      font-size: 2.5rem;
-      line-height: 1.05;
+      margin: 0.35rem 0 0;
+      color: var(--text-primary);
+      font-size: 1.6rem;
+      font-weight: 700;
     }
 
     .intro {
-      max-width: 42rem;
-      margin: 0.75rem 0 0;
-      color: #c5bed2;
-    }
-
-    .hero-mark {
-      z-index: 1;
-      color: #ffd65d;
-      font-size: 4rem;
-      filter: drop-shadow(0 0 18px rgb(255 197 61 / 55%));
+      margin: 0.25rem 0 0;
+      color: var(--text-muted);
+      font-size: 0.9rem;
     }
 
     .filters,
@@ -297,8 +270,10 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
     }
 
     .filters {
-      padding-bottom: 1rem;
-      border-bottom: 1px solid rgb(255 255 255 / 10%);
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      background: var(--bg-surface);
     }
 
     .catalog-heading {
@@ -314,8 +289,8 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
 
     .offer-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 1rem;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 1.25rem;
     }
 
     .state {

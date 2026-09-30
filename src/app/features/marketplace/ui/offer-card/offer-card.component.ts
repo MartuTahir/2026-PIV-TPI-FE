@@ -1,6 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericBadge, GenericButton, GenericCard } from '@2026-p4-fe/ui';
+import {
+  ArcadeTone,
+  GenericBadge,
+  GenericButton,
+  GenericCard,
+  GenericCoinCounter,
+  GenericIcon,
+  GenericIconName,
+} from '@2026-p4-fe/ui';
 
 import {
   MarketplaceOffer,
@@ -9,27 +17,43 @@ import {
 import { describeItemType } from '../../data-access/offer-effect.text';
 import { PurchaseButtonComponent } from '../purchase-button/purchase-button.component';
 
-const ITEM_GLYPHS: Readonly<Record<MarketplaceOffer['itemType'], string>> = {
-  SHIELD: '◈',
-  BOOST_XP: '✦',
-  BOOST_COINS: '◆',
-  LIFE: '♥',
+const ITEM_ICONS: Readonly<Record<MarketplaceOffer['itemType'], GenericIconName>> = {
+  SHIELD: 'lock',
+  BOOST_XP: 'star',
+  BOOST_COINS: 'coin',
+  LIFE: 'heart',
+};
+
+const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
+  SHIELD: 'cyan',
+  BOOST_XP: 'magenta',
+  BOOST_COINS: 'gold',
+  LIFE: 'green',
 };
 
 @Component({
   selector: 'app-offer-card',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericCard, PurchaseButtonComponent],
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCard,
+    GenericCoinCounter,
+    GenericIcon,
+    PurchaseButtonComponent,
+  ],
   template: `
-    <generic-card tone="gold" padding="none">
+    <generic-card [tone]="cardTone()" padding="md" class="catalog-item-card">
       <article class="offer" [attr.aria-labelledby]="'offer-title-' + offer().id">
         <div class="offer__art" aria-hidden="true">
-          <span>{{ iconGlyph() }}</span>
+          <generic-icon [name]="itemIcon()" [size]="24" />
         </div>
 
         <div class="offer__body">
           <div class="offer__eyebrow">
-            <generic-badge tone="gold" size="sm">{{ categoryLabel() }}</generic-badge>
+            <generic-badge [tone]="cardTone()" appearance="solid" size="sm">
+              {{ categoryLabel() }}
+            </generic-badge>
             <span class="stock" [class.stock--empty]="!isAvailable()">
               {{ stockLabel() }}
             </span>
@@ -48,10 +72,7 @@ const ITEM_GLYPHS: Readonly<Record<MarketplaceOffer['itemType'], string>> = {
           </p>
 
           <footer class="offer__footer">
-            <strong class="price" [attr.aria-label]="offer().coinPrice + ' monedas'">
-              <span aria-hidden="true">◆</span>
-              {{ offer().coinPrice }}
-            </strong>
+            <generic-coin-counter [count]="offer().coinPrice" size="sm" />
 
             <div class="actions">
               <generic-button
@@ -79,31 +100,28 @@ const ITEM_GLYPHS: Readonly<Record<MarketplaceOffer['itemType'], string>> = {
     }
 
     .offer {
-      display: grid;
-      grid-template-columns: 7.5rem minmax(0, 1fr);
-      min-height: 17rem;
+      display: flex;
+      min-height: 20rem;
+      flex-direction: column;
+      gap: 0.85rem;
     }
 
     .offer__art {
-      display: grid;
-      place-items: center;
-      color: #ffe58a;
-      border-right: 1px solid rgb(255 214 90 / 25%);
-      background:
-        radial-gradient(circle at 50% 35%, rgb(255 215 90 / 24%), transparent 42%),
-        repeating-linear-gradient(135deg, rgb(255 255 255 / 3%) 0 2px, transparent 2px 9px), #171322;
-    }
-
-    .offer__art span {
-      font-size: 3.5rem;
-      filter: drop-shadow(0 0 1rem rgb(255 201 67 / 40%));
+      display: flex;
+      width: 2.75rem;
+      height: 2.75rem;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      background: var(--bg-surface-alt);
     }
 
     .offer__body {
-      display: grid;
-      align-content: start;
+      display: flex;
+      flex: 1;
+      flex-direction: column;
       gap: 1rem;
-      padding: 1.25rem;
     }
 
     .offer__eyebrow,
@@ -121,9 +139,8 @@ const ITEM_GLYPHS: Readonly<Record<MarketplaceOffer['itemType'], string>> = {
 
     h3 {
       margin: 0;
-      color: var(--text-primary, #f8fafc);
-      font-family: var(--font-retro);
-      font-size: 1.25rem;
+      color: var(--text-primary);
+      font-size: 1.05rem;
     }
 
     .description {
@@ -136,16 +153,16 @@ const ITEM_GLYPHS: Readonly<Record<MarketplaceOffer['itemType'], string>> = {
     .effect {
       margin: 0;
       padding: 0.75rem;
-      color: #d9d5e5;
-      border-left: 3px solid #ffd65d;
-      background: rgb(255 214 93 / 7%);
+      color: var(--accent-secondary);
+      border: 1px solid var(--border-subtle);
+      background: color-mix(in srgb, var(--accent-secondary) 10%, transparent);
       line-height: 1.4;
     }
 
     .effect__label {
       display: block;
       margin-bottom: 0.2rem;
-      color: #ffd65d;
+      color: var(--accent-secondary);
       font-size: 0.68rem;
       font-weight: 800;
       letter-spacing: 0.14em;
@@ -160,11 +177,6 @@ const ITEM_GLYPHS: Readonly<Record<MarketplaceOffer['itemType'], string>> = {
     .stock--empty {
       color: #ff9a94;
     }
-
-    .price {
-      color: #ffd75e;
-      font-size: 1.2rem;
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -174,7 +186,8 @@ export class OfferCardComponent {
   readonly purchase = output<MarketplaceOffer>();
 
   protected readonly isAvailable = computed(() => isMarketplaceOfferAvailable(this.offer()));
-  protected readonly iconGlyph = computed(() => ITEM_GLYPHS[this.offer().itemType]);
+  protected readonly itemIcon = computed(() => ITEM_ICONS[this.offer().itemType]);
+  protected readonly cardTone = computed(() => ITEM_TONES[this.offer().itemType]);
   protected readonly categoryLabel = computed(
     () => this.offer().badgeLabel ?? describeItemType(this.offer().itemType),
   );
