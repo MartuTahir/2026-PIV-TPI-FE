@@ -6,7 +6,7 @@ import { provideRouter } from '@angular/router';
 import { Role } from '../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
-import { textOf } from '../../../../testing/dom.testing';
+import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { CatalogManagePageComponent } from './catalog-manage-page.component';
 
 const CATALOG_URL = '/api/market/courses/C1/catalog/manage';
@@ -16,7 +16,7 @@ describe('CatalogManagePageComponent · forbidden state (professor-catalog-entry
   let http: HttpTestingController;
 
   function element(): HTMLElement {
-    return fixture.nativeElement as HTMLElement;
+    return elementOf(fixture);
   }
 
   function text(): string {
