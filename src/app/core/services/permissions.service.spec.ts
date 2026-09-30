@@ -36,7 +36,7 @@ function permissionsFor(role: Role): PermissionsService {
  */
 const EXPECTED: Record<Role, Capability[]> = {
   STUDENT: [],
-  PROFESSOR: ['requestWhitelist', 'authorChallenges'],
+  PROFESSOR: ['requestWhitelist', 'authorChallenges', 'manageCourseCatalog'],
   GESTOR: ['manageUsers', 'manageWhitelist'],
   ADMIN: ['manageUsers', 'createUsers', 'manageWhitelist', 'editGlobalConfig'],
 };

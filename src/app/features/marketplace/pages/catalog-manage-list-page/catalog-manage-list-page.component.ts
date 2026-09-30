@@ -1,0 +1,205 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+import { GenericButton, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+
+import { CoursesService } from '../../../courses/data-access/courses.service';
+import { CohortManageCardComponent } from '../../ui/cohort-manage-card';
+
+const PAGE_SIZE = 10;
+
+/**
+ * Cohort picker for a professor entering catalog management: lists ALL of
+ * their cohorts, across every status, so they can reach a cohort's catalog
+ * vitrina regardless of the Courses screen's own filter state.
+ */
+@Component({
+  selector: 'app-catalog-manage-list-page',
+  standalone: true,
+  imports: [
+    RouterLink,
+    CohortManageCardComponent,
+    GenericButton,
+    GenericEmptyState,
+    GenericSpinner,
+  ],
+  template: `
+    <section class="catalog-manage-page">
+      <header class="page-header">
+        <h1>Gestionar vitrinas</h1>
+        <p class="page-subtitle">Elegí una cohorte para administrar su vitrina de recompensas.</p>
+      </header>
+
+      <main class="cohorts-section" aria-live="polite">
+        @if (isLoading()) {
+          <div class="state-container" aria-label="Cargando cohortes" aria-busy="true">
+            <generic-spinner label="Cargando tus cohortes..." />
+          </div>
+        } @else if (error()) {
+          <generic-empty-state
+            title="No pudimos cargar tus cohortes"
+            description="Revisá tu conexión e intentá de nuevo."
+          >
+            <generic-button action variant="ghost" size="sm" (click)="reload()">
+              Reintentar
+            </generic-button>
+          </generic-empty-state>
+        } @else if (cohorts().length === 0) {
+          <generic-empty-state
+            title="No tenés cohortes asociadas"
+            description="Todavía no tenés ninguna cohorte para gestionar."
+          >
+            <generic-button action variant="gold" size="sm" routerLink="/courses">
+              Ir a mis cursos
+            </generic-button>
+          </generic-empty-state>
+        } @else {
+          <div class="cohorts-grid" role="region" aria-label="Cohortes disponibles para gestionar">
+            @for (cohort of cohorts(); track cohort.id) {
+              <app-cohort-manage-card [cohort]="cohort" />
+            }
+          </div>
+
+          @if (totalPages() > 1) {
+            <nav class="pagination-bar" aria-label="Paginación de cohortes">
+              <span class="pagination-info">
+                Página {{ page() + 1 }} de {{ totalPages() }} ({{ totalElements() }} cohortes)
+              </span>
+              <div class="pagination-buttons">
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="page() === 0"
+                  aria-label="Página anterior"
+                  (click)="prevPage()"
+                >
+                  Anterior
+                </generic-button>
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="page() >= totalPages() - 1"
+                  aria-label="Página siguiente"
+                  (click)="nextPage()"
+                >
+                  Siguiente
+                </generic-button>
+              </div>
+            </nav>
+          }
+        }
+      </main>
+    </section>
+  `,
+  styles: `
+    :host {
+      display: block;
+      padding: 1.5rem;
+      background-color: var(--bg-app);
+      min-height: 100vh;
+      color: var(--text-primary);
+    }
+
+    .catalog-manage-page {
+      display: grid;
+      gap: 1.75rem;
+      max-width: 78rem;
+      margin: 0 auto;
+    }
+
+    .page-header {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    h1 {
+      margin: 0;
+      color: var(--text-primary);
+      font-family: var(--font-retro);
+      font-size: clamp(1.5rem, 3.5vw, 2.25rem);
+    }
+
+    .page-subtitle {
+      margin: 0;
+      color: var(--text-muted);
+    }
+
+    .cohorts-section {
+      min-height: 16rem;
+    }
+
+    .state-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 4rem 1rem;
+    }
+
+    .cohorts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+      gap: 1.5rem;
+      align-items: stretch;
+    }
+
+    .pagination-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 1.5rem;
+      margin-top: 1.5rem;
+      border-top: 1px solid var(--border-subtle);
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    .pagination-buttons {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    @media (max-width: 40rem) {
+      .pagination-bar {
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+    }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CatalogManageListPageComponent {
+  private readonly coursesService = inject(CoursesService);
+
+  readonly page = signal(0);
+
+  private readonly cohortsResource = this.coursesService.getMyCohortsResource(
+    () => 'ALL',
+    () => this.page(),
+    () => PAGE_SIZE,
+  );
+
+  readonly cohorts = computed(() => this.cohortsResource.value()?.content ?? []);
+  readonly totalElements = computed(() => this.cohortsResource.value()?.totalElements ?? 0);
+  readonly totalPages = computed(() => this.cohortsResource.value()?.totalPages ?? 0);
+  readonly isLoading = computed(() => this.cohortsResource.isLoading());
+  readonly error = computed(() => this.cohortsResource.error());
+
+  nextPage(): void {
+    if (this.page() < this.totalPages() - 1) {
+      this.page.update(p => p + 1);
+    }
+  }
+
+  prevPage(): void {
+    if (this.page() > 0) {
+      this.page.update(p => p - 1);
+    }
+  }
+
+  reload(): void {
+    this.cohortsResource.reload();
+  }
+}
