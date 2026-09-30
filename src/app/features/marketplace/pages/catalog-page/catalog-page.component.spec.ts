@@ -7,13 +7,15 @@ import { Observable, Subject, TimeoutError, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LoggerService } from '../../../../core/logger/logger.service';
-import { MeResponse, Role } from '../../../../core/models/auth.model';
+import { Role } from '../../../../core/models/auth.model';
 import {
   ApiError,
   ProblemDetails,
   problemTypeSlug,
 } from '../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { meWithRole } from '../../../../testing/me-with-role.testing';
+import { elementOf } from '../../../../testing/dom.testing';
 
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
@@ -89,7 +91,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
   };
 
   function element(): HTMLElement {
-    return fixture.nativeElement as HTMLElement;
+    return elementOf(fixture);
   }
 
   beforeEach(async () => {
@@ -234,21 +236,6 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
   });
 });
 
-function meWithRole(role: Role): MeResponse {
-  return {
-    id: 'u-1',
-    firstNames: 'Test',
-    lastNames: 'User',
-    email: 'test@frc.utn.edu.ar',
-    role,
-    accountStatus: 'ACTIVE',
-    mustChangePassword: false,
-    firstLogin: false,
-    guidedTourCompleted: true,
-    emailVerified: true,
-  };
-}
-
 describe('CatalogPageComponent · role-aware empty state (professor-catalog-entry)', () => {
   let fixture: ComponentFixture<CatalogPageComponent>;
 
@@ -272,7 +259,7 @@ describe('CatalogPageComponent · role-aware empty state (professor-catalog-entr
   };
 
   function element(): HTMLElement {
-    return fixture.nativeElement as HTMLElement;
+    return elementOf(fixture);
   }
 
   async function renderAs(role: Role): Promise<void> {
