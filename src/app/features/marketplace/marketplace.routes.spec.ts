@@ -91,4 +91,30 @@ describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
 
     expect(router.url).toBe('/marketplace/manage/c-1/publish');
   });
+
+  it.each<Role>(['STUDENT', 'GESTOR'])(
+    'keeps %s on the publish sub-route, with no route guard (professor-catalog-entry ext. 1)',
+    async role => {
+      const router = setup([role]);
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/marketplace/manage/c-1/publish');
+
+      expect(router.url).toBe('/marketplace/manage/c-1/publish');
+      const matched = router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path;
+      expect(matched).toBe('manage/:courseId/publish');
+    },
+  );
+
+  it.each<Role>(['STUDENT', 'GESTOR'])(
+    'keeps %s on the edit sub-route, with no route guard (professor-catalog-entry ext. 1)',
+    async role => {
+      const router = setup([role]);
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/marketplace/manage/c-1/edit/o-1');
+
+      expect(router.url).toBe('/marketplace/manage/c-1/edit/o-1');
+      const matched = router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path;
+      expect(matched).toBe('manage/:courseId/edit/:offerId');
+    },
+  );
 });

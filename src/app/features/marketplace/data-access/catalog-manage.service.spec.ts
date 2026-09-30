@@ -1,11 +1,13 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
 
 import {
   ApiError,
   ProblemDetails,
   problemTypeSlug,
 } from '../../../core/models/problem-details.model';
-import { mapApiError, mapOffer } from './catalog-manage.service';
+import { CatalogManageService, mapApiError, mapOffer } from './catalog-manage.service';
 
 describe('mapOffer', () => {
   const rawBase = {
@@ -132,5 +134,36 @@ describe('mapApiError', () => {
 
     expect(fieldErrors).toEqual({});
     expect(detail).toBeUndefined();
+  });
+});
+
+describe('CatalogManageService · templatesResource', () => {
+  let service: CatalogManageService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(CatalogManageService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('stays idle and issues no request when disabled', () => {
+    TestBed.runInInjectionContext(() => service.templatesResource(() => false));
+
+    TestBed.tick();
+
+    http.expectNone(() => true);
+  });
+
+  it('fetches the templates when enabled (default)', () => {
+    TestBed.runInInjectionContext(() => service.templatesResource());
+
+    TestBed.tick();
+
+    http.expectOne('/api/market/templates').flush([]);
   });
 });
