@@ -19,6 +19,12 @@ import {
   catalogManageEligibility,
   formatCohortPeriod,
 } from '../../data-access/catalog-manage-eligibility';
+import {
+  CohortCatalogSummaryState,
+  activeOffersLabel,
+  inactiveOffersLabel,
+  lastUpdatedLabel,
+} from '../../data-access/catalog-summary.models';
 import { CohortTimelinePhase, cohortTimeline } from '../../data-access/cohort-timeline';
 
 interface StatusConfig {
@@ -113,6 +119,28 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
               Modalidad
             </dt>
             <dd class="chip-value">{{ modality }}</dd>
+          </div>
+        }
+
+        @if (summary() !== undefined) {
+          <div class="info-chip summary-chip">
+            <dt class="chip-label">
+              <generic-icon name="chest" [size]="14" />
+              Vitrina
+            </dt>
+            @if (summary(); as figures) {
+              <dd class="chip-value">
+                {{ activeLabel() }}
+                @if (inactiveLabel(); as inactive) {
+                  <span class="chip-hint">· {{ inactive }}</span>
+                }
+              </dd>
+              @if (updatedLabel(); as updated) {
+                <dd class="chip-hint">{{ updated }}</dd>
+              }
+            } @else {
+              <dd class="chip-value" aria-label="Resumen no disponible">—</dd>
+            }
           </div>
         }
 
@@ -295,6 +323,13 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
       color: var(--text-primary);
     }
 
+    .chip-hint {
+      margin: 0;
+      font-size: 0.75rem;
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+
     .timeline dd {
       margin: 0;
     }
@@ -337,6 +372,18 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
 })
 export class CohortManageCardComponent {
   readonly cohort = input.required<CourseCohortItem>();
+
+  /**
+   * Catalog figures of the cohort's vitrina: hidden while `undefined`
+   * (loading or not requested), a dash when `null` (unavailable).
+   */
+  readonly summary = input<CohortCatalogSummaryState>(undefined);
+
+  readonly activeLabel = computed(() => activeOffersLabel(this.summary()?.activeOffers ?? 0));
+
+  readonly inactiveLabel = computed(() => inactiveOffersLabel(this.summary()?.inactiveOffers ?? 0));
+
+  readonly updatedLabel = computed(() => lastUpdatedLabel(this.summary()?.lastUpdatedAt ?? null));
 
   readonly titleId = computed(() => `cohort-manage-title-${this.cohort().id}`);
 

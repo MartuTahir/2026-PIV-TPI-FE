@@ -4,6 +4,11 @@ import { RouterLink } from '@angular/router';
 import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import {
+  CohortCatalogSummary,
+  CohortCatalogSummaryState,
+} from '../../data-access/catalog-summary.models';
+import { CatalogSummaryService } from '../../data-access/catalog-summary.service';
 import { sortCohortsForPicker } from '../../data-access/cohort-picker-order';
 import { CohortManageCardComponent } from '../../ui/cohort-manage-card';
 import { CohortManageCardSkeletonComponent } from '../../ui/cohort-manage-card-skeleton';
@@ -70,7 +75,7 @@ export const DEFAULT_SUBTITLE = 'Elegí una cohorte para administrar su vitrina 
         } @else {
           <div class="cohorts-grid" role="region" aria-label="Cohortes disponibles para gestionar">
             @for (cohort of cohorts(); track cohort.id) {
-              <app-cohort-manage-card [cohort]="cohort" />
+              <app-cohort-manage-card [cohort]="cohort" [summary]="summaryFor(cohort.id)" />
             }
           </div>
 
@@ -179,6 +184,7 @@ export const DEFAULT_SUBTITLE = 'Elegí una cohorte para administrar su vitrina 
 })
 export class CatalogManageListPageComponent {
   private readonly coursesService = inject(CoursesService);
+  private readonly catalogSummaryService = inject(CatalogSummaryService);
 
   /**
    * Page heading, set per entry point through the route data. The router's
@@ -214,6 +220,34 @@ export class CatalogManageListPageComponent {
   readonly totalPages = computed(() => this.cohortsResource.value()?.totalPages ?? 0);
   readonly isLoading = computed(() => this.cohortsResource.isLoading());
   readonly error = computed(() => this.cohortsResource.error());
+
+  /** Vitrina figures of the cohorts on the current page, in a single request. */
+  private readonly summaryResource = this.catalogSummaryService.summaryResource(() =>
+    this.cohorts().map(cohort => cohort.id),
+  );
+
+  private readonly summariesByCourse = computed(() => {
+    const byCourse = new Map<string, CohortCatalogSummary>();
+    for (const summary of this.summaryResource.value() ?? []) {
+      byCourse.set(summary.courseId, summary);
+    }
+    return byCourse;
+  });
+
+  /**
+   * Summary for one card: `undefined` while loading, the figures when they
+   * arrived, `null` when the request failed or left the cohort out. A failed
+   * summary never blocks the list.
+   */
+  summaryFor(cohortId: string): CohortCatalogSummaryState {
+    if (this.summaryResource.error()) {
+      return null;
+    }
+    if (this.summaryResource.isLoading() || !this.summaryResource.hasValue()) {
+      return undefined;
+    }
+    return this.summariesByCourse().get(cohortId) ?? null;
+  }
 
   nextPage(): void {
     if (this.page() < this.totalPages() - 1) {

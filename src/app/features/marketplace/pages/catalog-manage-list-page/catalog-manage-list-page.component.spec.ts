@@ -5,6 +5,8 @@ import { vi } from 'vitest';
 
 import { CohortRole, CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import { CohortCatalogSummary } from '../../data-access/catalog-summary.models';
+import { CatalogSummaryService } from '../../data-access/catalog-summary.service';
 import { CatalogManageListPageComponent } from './catalog-manage-list-page.component';
 
 function cohort(overrides: Partial<CourseCohortItem> = {}): CourseCohortItem {
@@ -37,6 +39,17 @@ describe('CatalogManageListPageComponent', () => {
     reload: reloadSpy,
   };
 
+  let summaryResource: ReturnType<typeof vi.fn>;
+  const summaryValue = signal<CohortCatalogSummary[] | undefined>(undefined);
+  const summaryLoading = signal(false);
+  const summaryError = signal<unknown>(undefined);
+  const fakeSummaryResource = {
+    value: summaryValue.asReadonly(),
+    isLoading: summaryLoading.asReadonly(),
+    error: summaryError.asReadonly(),
+    hasValue: (): boolean => summaryValue() !== undefined,
+  };
+
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
   }
@@ -47,12 +60,17 @@ describe('CatalogManageListPageComponent', () => {
     mockError.set(undefined);
     reloadSpy.mockReset();
     getMyCohortsResource = vi.fn(() => fakeResource);
+    summaryValue.set(undefined);
+    summaryLoading.set(false);
+    summaryError.set(undefined);
+    summaryResource = vi.fn(() => fakeSummaryResource);
 
     await TestBed.configureTestingModule({
       imports: [CatalogManageListPageComponent],
       providers: [
         provideRouter([]),
         { provide: CoursesService, useValue: { getMyCohortsResource } },
+        { provide: CatalogSummaryService, useValue: { summaryResource } },
       ],
     }).compileComponents();
 
@@ -137,6 +155,55 @@ describe('CatalogManageListPageComponent', () => {
     expect(element().querySelector('.page-subtitle')?.textContent).toContain(
       'Elegí una cohorte para abrir su vitrina.',
     );
+  });
+
+  describe('vitrina summary', () => {
+    beforeEach(() => {
+      mockValue.set({
+        content: [cohort({ id: 'c-1' }), cohort({ id: 'c-2', courseBaseName: 'Programación III' })],
+        totalElements: 2,
+        totalPages: 1,
+      });
+      fixture.detectChanges();
+    });
+
+    function summaryText(index: number): string {
+      const cards = element().querySelectorAll('app-cohort-manage-card');
+      return cards[index]?.querySelector('.summary-chip')?.textContent ?? '';
+    }
+
+    it('asks for the summary of every cohort of the page in one resource', () => {
+      expect(summaryResource).toHaveBeenCalledTimes(1);
+      const idsArg = summaryResource.mock.calls[0]?.[0] as () => string[];
+      expect(idsArg()).toEqual(['c-1', 'c-2']);
+    });
+
+    it('hides the summary while it loads', () => {
+      summaryLoading.set(true);
+      fixture.detectChanges();
+
+      expect(element().querySelector('.summary-chip')).toBeNull();
+    });
+
+    it('shows each card its own figures, and a dash for a cohort left out', () => {
+      summaryValue.set([
+        { courseId: 'c-1', activeOffers: 3, inactiveOffers: 1, lastUpdatedAt: null },
+      ]);
+      fixture.detectChanges();
+
+      expect(summaryText(0)).toContain('3 ofertas activas');
+      expect(summaryText(0)).toContain('1 pausada o vencida');
+      expect(summaryText(1)).toContain('—');
+    });
+
+    it('keeps the list and its actions when the summary fails', () => {
+      summaryError.set(new Error('market down'));
+      fixture.detectChanges();
+
+      expect(element().querySelectorAll('app-cohort-manage-card').length).toBe(2);
+      expect(summaryText(0)).toContain('—');
+      expect(element().querySelectorAll('generic-button button').length).toBe(2);
+    });
   });
 
   it('hides pagination when there is a single page', () => {

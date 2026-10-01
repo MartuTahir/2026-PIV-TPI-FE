@@ -174,6 +174,60 @@ describe('CohortManageCardComponent', () => {
     });
   });
 
+  describe('vitrina summary', () => {
+    async function renderWithSummary(summary: unknown): Promise<void> {
+      await render(cohort());
+      fixture.componentRef.setInput('summary', summary);
+      fixture.detectChanges();
+    }
+
+    it('is hidden when no summary was given (loading)', async () => {
+      await render(cohort());
+
+      expect(element().querySelector('.summary-chip')).toBeNull();
+    });
+
+    it('shows active offers, paused or expired ones and the last update', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2026, 9, 1, 12, 0));
+      try {
+        await renderWithSummary({
+          courseId: 'c-1',
+          activeOffers: 4,
+          inactiveOffers: 2,
+          lastUpdatedAt: '2026-09-30T10:00:00',
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+
+      const chip = element().querySelector('.summary-chip')?.textContent ?? '';
+      expect(chip).toContain('Vitrina');
+      expect(chip).toContain('4 ofertas activas');
+      expect(chip).toContain('2 pausadas o vencidas');
+      expect(chip).toContain('Actualizada ayer');
+    });
+
+    it('says the vitrina is empty when nothing is published', async () => {
+      await renderWithSummary({
+        courseId: 'c-1',
+        activeOffers: 0,
+        inactiveOffers: 0,
+        lastUpdatedAt: null,
+      });
+
+      const chip = element().querySelector('.summary-chip')?.textContent ?? '';
+      expect(chip).toContain('Sin ofertas publicadas');
+      expect(chip).not.toContain('pausadas');
+    });
+
+    it('shows a dash when the summary is unavailable', async () => {
+      await renderWithSummary(null);
+
+      expect(element().querySelector('.summary-chip')?.textContent).toContain('—');
+    });
+  });
+
   it('makes the blocked label reachable as accessible text, not a hidden node', async () => {
     await render(cohort({ status: 'ARCHIVED' }));
 
