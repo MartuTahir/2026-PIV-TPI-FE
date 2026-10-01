@@ -30,6 +30,10 @@ const REAL_ROUTE_PATHS = [
 const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
   ['llm/golden-set/cases', 'Casos del golden set'],
   ['llm/golden-set/runs', 'Corridas del golden set'],
+  ['reports/teacher/:courseId', 'Panel docente'],
+  ['reports/kpis', 'KPIs de satisfacción'],
+  ['reports/builder', 'Reportes dinámicos'],
+  ['alerts', 'Alertas'],
 ];
 
 const REDIRECT_ROUTES: readonly (readonly [string, string])[] = [

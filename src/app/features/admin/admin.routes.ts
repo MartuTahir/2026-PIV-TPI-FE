@@ -155,6 +155,30 @@ export const ADMIN_ROUTES: Routes = [
             m => m.ReadContractsPageComponent,
           ),
       },
+      // Placeholder; the teacher panel (HU12) will replace this line
+      {
+        path: 'reports/teacher/:courseId',
+        loadComponent: loadPlaceholder,
+        data: { sectionTitle: 'Panel docente' },
+      },
+      // Placeholder; the CSAT KPIs dashboard (HU13) will replace this line
+      {
+        path: 'reports/kpis',
+        loadComponent: loadPlaceholder,
+        data: { sectionTitle: 'KPIs de satisfacción' },
+      },
+      // Placeholder; the dynamic report builder (US-15) will replace this line
+      {
+        path: 'reports/builder',
+        loadComponent: loadPlaceholder,
+        data: { sectionTitle: 'Reportes dinámicos' },
+      },
+      // Placeholder; the alert thresholds and active alerts (HU14) will replace this line
+      {
+        path: 'alerts',
+        loadComponent: loadPlaceholder,
+        data: { sectionTitle: 'Alertas' },
+      },
       // Legacy paths kept as redirects to their new locations
       { path: 'llm-providers', redirectTo: 'llm/providers', pathMatch: 'full' },
       { path: 'calibration', redirectTo: 'llm/golden-set/runs', pathMatch: 'full' },
