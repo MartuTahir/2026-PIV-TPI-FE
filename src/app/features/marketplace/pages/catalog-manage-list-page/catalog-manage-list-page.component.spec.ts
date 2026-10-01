@@ -65,13 +65,14 @@ describe('CatalogManageListPageComponent', () => {
     expect(statusArg()).toBe('ALL');
   });
 
-  it('shows a spinner marked aria-busy while loading', () => {
+  it('shows skeleton cards in a grid marked aria-busy while loading', () => {
     mockIsLoading.set(true);
     fixture.detectChanges();
 
-    const spinnerContainer = element().querySelector('[aria-busy="true"]');
-    expect(spinnerContainer).not.toBeNull();
-    expect(spinnerContainer?.querySelector('generic-spinner')).not.toBeNull();
+    const loadingGrid = element().querySelector('[aria-busy="true"]');
+    expect(loadingGrid).not.toBeNull();
+    expect(loadingGrid?.querySelectorAll('app-cohort-manage-card-skeleton').length).toBe(3);
+    expect(element().querySelector('app-cohort-manage-card')).toBeNull();
   });
 
   it('shows an error state with a Reintentar action that reloads the list', () => {
