@@ -10,7 +10,7 @@ import { ParameterToEdit, UpdateParameterPayload } from './parameter-mutation.mo
 /**
  * Sends a parameter change to the backend (HU01 CA1/CA2/CA4).
  *
- * `PUT /api/administration/parameters/{key}` — path verified against the
+ * `PUT /api/backoffice/parameters/{key}` — path verified against the
  * real `ParameterController` (backend, feature/us-01-parametros); do not
  * confuse it with `/api/v1/parameters` from an earlier draft of the plan.
  */
@@ -39,7 +39,7 @@ export class ParameterMutationService {
     idempotencyKey: string = generateIdempotencyKey(),
   ): Observable<ParameterToEdit> {
     return this.httpService.put<ParameterToEdit, UpdateParameterPayload>(
-      `/administration/parameters/${encodeURIComponent(key)}`,
+      `/backoffice/parameters/${encodeURIComponent(key)}`,
       payload,
       {
         headers: { 'Idempotency-Key': idempotencyKey },

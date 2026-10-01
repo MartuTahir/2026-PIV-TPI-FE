@@ -32,6 +32,6 @@ describe('ParametersService', () => {
     service.parametersResource();
 
     expect(httpService.capturedRequestFns[0]()).toBe(PARAMETERS_ENDPOINT);
-    expect(PARAMETERS_ENDPOINT).toBe('/administration/parameters');
+    expect(PARAMETERS_ENDPOINT).toBe('/backoffice/parameters');
   });
 });
