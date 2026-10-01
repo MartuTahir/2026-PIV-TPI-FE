@@ -51,8 +51,7 @@ import { LlmModel } from '../../data-access/llm-model.models';
       </div>
 
       <p class="impact-note">
-        El modelo activo actual pasará a reserva y las próximas evaluaciones usarán el nuevo
-        modelo.
+        El modelo activo actual pasará a reserva y las próximas evaluaciones usarán el nuevo modelo.
       </p>
 
       <div class="actions">

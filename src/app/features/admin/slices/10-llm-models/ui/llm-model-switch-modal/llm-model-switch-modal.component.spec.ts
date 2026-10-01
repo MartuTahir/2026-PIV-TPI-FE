@@ -42,7 +42,7 @@ describe('LlmModelSwitchModalComponent', () => {
   });
 
   it('renders the current and the new model names', () => {
-    const text = fixture.nativeElement.textContent as string;
+    const text = host().textContent ?? '';
     expect(text).toContain('gpt-4o-mini');
     expect(text).toContain('claude-sonnet');
   });
@@ -51,14 +51,14 @@ describe('LlmModelSwitchModalComponent', () => {
     fixture.componentRef.setInput('currentModel', null);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Sin modelo activo');
+    expect(host().textContent).toContain('Sin modelo activo');
   });
 
   it('renders the request error when provided', () => {
     fixture.componentRef.setInput('requestError', 'No se pudo conmutar el modelo.');
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('No se pudo conmutar el modelo.');
+    expect(host().textContent).toContain('No se pudo conmutar el modelo.');
   });
 
   it('emits confirmed when the explicit confirm action is clicked', () => {
@@ -85,7 +85,11 @@ describe('LlmModelSwitchModalComponent', () => {
     expect(cancelled).toBe(true);
   });
 
+  function host(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
   function buttons(): HTMLButtonElement[] {
-    return Array.from(fixture.nativeElement.querySelectorAll('button'));
+    return Array.from(host().querySelectorAll('button'));
   }
 });
