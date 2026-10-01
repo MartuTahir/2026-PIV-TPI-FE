@@ -1,11 +1,12 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { describe, expect, it } from 'vitest';
 
 import { Role } from '../../core/models/auth.model';
 import { TokenStoreService } from '../../core/services/token-store.service';
+import { CoursesService } from '../courses/data-access/courses.service';
 import { MARKETPLACE_ROUTES } from './marketplace.routes';
 
 @Component({ standalone: true, template: '' })
@@ -43,6 +44,33 @@ function setup(roles: Role[]): Router {
   });
   return TestBed.inject(Router);
 }
+
+describe('MARKETPLACE_ROUTES · /marketplace entry point', () => {
+  it('shows a PROFESSOR the cohort picker, titled as the marketplace', async () => {
+    const router = setup(['PROFESSOR']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/marketplace');
+
+    expect(router.url).toBe('/marketplace');
+    const matched = router.routerState.snapshot.root.firstChild?.firstChild;
+    expect(matched?.routeConfig?.canMatch?.length).toBe(1);
+    expect(matched?.data['heading']).toBe('Mercado');
+  });
+
+  it.each<Role>(['STUDENT', 'GESTOR', 'ADMIN'])(
+    'falls through to the storefront entry for %s, without redirecting',
+    async role => {
+      const router = setup([role]);
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/marketplace');
+
+      expect(router.url).toBe('/marketplace');
+      const matched = router.routerState.snapshot.root.firstChild?.firstChild;
+      expect(matched?.routeConfig?.path).toBe('');
+      expect(matched?.routeConfig?.canMatch).toBeUndefined();
+    },
+  );
+});
 
 describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
   it('matches /marketplace/manage for a PROFESSOR', async () => {
@@ -117,4 +145,45 @@ describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
       expect(matched).toBe('manage/:courseId/edit/:offerId');
     },
   );
+});
+
+describe('MARKETPLACE_ROUTES · picker heading through the real router input binding', () => {
+  const emptyPage = signal({ content: [], totalElements: 0, totalPages: 0 });
+  const idleResource = {
+    value: emptyPage.asReadonly(),
+    isLoading: signal(false).asReadonly(),
+    error: signal(undefined).asReadonly(),
+    hasValue: (): boolean => true,
+    reload: (): void => undefined,
+  };
+
+  async function headingAt(url: string, roles: Role[]): Promise<string> {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(
+          [
+            { path: 'dashboard', component: Blank },
+            { path: 'marketplace', children: MARKETPLACE_ROUTES },
+          ],
+          withComponentInputBinding(),
+        ),
+        { provide: TokenStoreService, useValue: stubStore(roles) },
+        {
+          provide: CoursesService,
+          useValue: { getMyCohortsResource: (): typeof idleResource => idleResource },
+        },
+      ],
+    });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url);
+    return (harness.routeNativeElement?.querySelector('h1')?.textContent ?? '').trim();
+  }
+
+  it('keeps the "Gestionar vitrinas" heading at /marketplace/manage', async () => {
+    expect(await headingAt('/marketplace/manage', ['PROFESSOR'])).toBe('Gestionar vitrinas');
+  });
+
+  it('shows the "Mercado" heading at /marketplace for a PROFESSOR', async () => {
+    expect(await headingAt('/marketplace', ['PROFESSOR'])).toBe('Mercado');
+  });
 });

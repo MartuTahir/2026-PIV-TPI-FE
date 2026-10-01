@@ -1,18 +1,24 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import { sortCohortsForPicker } from '../../data-access/cohort-picker-order';
 import { CohortManageCardComponent } from '../../ui/cohort-manage-card';
 import { CohortManageCardSkeletonComponent } from '../../ui/cohort-manage-card-skeleton';
 
 const PAGE_SIZE = 10;
 
+export const DEFAULT_HEADING = 'Gestionar vitrinas';
+export const DEFAULT_SUBTITLE = 'Elegí una cohorte para administrar su vitrina de recompensas.';
+
 /**
  * Cohort picker for a professor entering catalog management: lists ALL of
  * their cohorts, across every status, so they can reach a cohort's catalog
- * vitrina regardless of the Courses screen's own filter state.
+ * vitrina regardless of the Courses screen's own filter state. Mounted at
+ * both `/marketplace/manage` and, for professors, `/marketplace`; the route
+ * data sets the heading of each entry point.
  */
 @Component({
   selector: 'app-catalog-manage-list-page',
@@ -27,8 +33,8 @@ const PAGE_SIZE = 10;
   template: `
     <section class="catalog-manage-page">
       <header class="page-header">
-        <h1>Gestionar vitrinas</h1>
-        <p class="page-subtitle">Elegí una cohorte para administrar su vitrina de recompensas.</p>
+        <h1>{{ headingText() }}</h1>
+        <p class="page-subtitle">{{ subtitleText() }}</p>
       </header>
 
       <main class="cohorts-section" aria-live="polite">
@@ -174,6 +180,21 @@ const PAGE_SIZE = 10;
 export class CatalogManageListPageComponent {
   private readonly coursesService = inject(CoursesService);
 
+  /**
+   * Page heading, set per entry point through the route data. The router's
+   * input binding runs in `alwaysUndefined` mode and sets `undefined` when a
+   * route has no such data key, which would override an `input()` default, so
+   * the fallback lives in {@link headingText} instead.
+   */
+  readonly heading = input<string>();
+
+  /** Line under the heading, set per entry point through the route data. */
+  readonly subtitle = input<string>();
+
+  readonly headingText = computed(() => this.heading() ?? DEFAULT_HEADING);
+
+  readonly subtitleText = computed(() => this.subtitle() ?? DEFAULT_SUBTITLE);
+
   readonly page = signal(0);
 
   /** Placeholder cards shown while the cohorts load. */
@@ -185,7 +206,10 @@ export class CatalogManageListPageComponent {
     () => PAGE_SIZE,
   );
 
-  readonly cohorts = computed(() => this.cohortsResource.value()?.content ?? []);
+  /** Cohorts of the current page, active first, then drafts, then archived. */
+  readonly cohorts = computed(() =>
+    sortCohortsForPicker(this.cohortsResource.value()?.content ?? []),
+  );
   readonly totalElements = computed(() => this.cohortsResource.value()?.totalElements ?? 0);
   readonly totalPages = computed(() => this.cohortsResource.value()?.totalPages ?? 0);
   readonly isLoading = computed(() => this.cohortsResource.isLoading());
