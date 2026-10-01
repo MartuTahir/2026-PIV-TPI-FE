@@ -22,6 +22,7 @@ import {
 import {
   CohortCatalogSummaryState,
   activeOffersLabel,
+  inactiveOffersLabel,
   lastUpdatedLabel,
 } from '../../data-access/catalog-summary.models';
 import { CohortTimelinePhase, cohortTimeline } from '../../data-access/cohort-timeline';
@@ -130,8 +131,8 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
             @if (summary(); as figures) {
               <dd class="chip-value">
                 {{ activeLabel() }}
-                @if (figures.inactiveOffers > 0) {
-                  <span class="chip-hint">· {{ figures.inactiveOffers }} pausadas o vencidas</span>
+                @if (inactiveLabel(); as inactive) {
+                  <span class="chip-hint">· {{ inactive }}</span>
                 }
               </dd>
               @if (updatedLabel(); as updated) {
@@ -379,6 +380,8 @@ export class CohortManageCardComponent {
   readonly summary = input<CohortCatalogSummaryState>(undefined);
 
   readonly activeLabel = computed(() => activeOffersLabel(this.summary()?.activeOffers ?? 0));
+
+  readonly inactiveLabel = computed(() => inactiveOffersLabel(this.summary()?.inactiveOffers ?? 0));
 
   readonly updatedLabel = computed(() => lastUpdatedLabel(this.summary()?.lastUpdatedAt ?? null));
 

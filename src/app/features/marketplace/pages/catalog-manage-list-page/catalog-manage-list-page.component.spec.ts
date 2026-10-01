@@ -192,7 +192,7 @@ describe('CatalogManageListPageComponent', () => {
       fixture.detectChanges();
 
       expect(summaryText(0)).toContain('3 ofertas activas');
-      expect(summaryText(0)).toContain('1 pausadas o vencidas');
+      expect(summaryText(0)).toContain('1 pausada o vencida');
       expect(summaryText(1)).toContain('—');
     });
 

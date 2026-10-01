@@ -1,4 +1,4 @@
-import { activeOffersLabel, lastUpdatedLabel } from './catalog-summary.models';
+import { activeOffersLabel, inactiveOffersLabel, lastUpdatedLabel } from './catalog-summary.models';
 
 describe('catalog summary labels', () => {
   describe('activeOffersLabel', () => {
@@ -6,6 +6,14 @@ describe('catalog summary labels', () => {
       expect(activeOffersLabel(0)).toBe('Sin ofertas publicadas');
       expect(activeOffersLabel(1)).toBe('1 oferta activa');
       expect(activeOffersLabel(4)).toBe('4 ofertas activas');
+    });
+  });
+
+  describe('inactiveOffersLabel', () => {
+    it('is empty without inactive offers and agrees in number otherwise', () => {
+      expect(inactiveOffersLabel(0)).toBe('');
+      expect(inactiveOffersLabel(1)).toBe('1 pausada o vencida');
+      expect(inactiveOffersLabel(3)).toBe('3 pausadas o vencidas');
     });
   });
 
