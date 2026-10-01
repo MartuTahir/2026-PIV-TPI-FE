@@ -221,6 +221,13 @@
     "changeOrigin": true,
     "logLevel": "debug"
   },
+  "/api/docente": {
+    "_tema": "Tema 11 - Social y Notificaciones (Publicación de Desafíos: POST /docente/desafios/{id}/publish)",
+    "target": "http://localhost:8011",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
 
   "/api/v1/admin": {
     "_tema": "Tema 12 - Backoffice (Panel de Administración y Proveedores LLM)",
