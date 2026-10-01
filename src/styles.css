@@ -1,6 +1,7 @@
 @import '@2026-p4-fe/ui/theme/tokens.css';
 @import '@2026-p4-fe/ui/theme.css';
 @import '../node_modules/monaco-editor/min/vs/editor/editor.main.css';
+@import './styles/marketplace-offer-card.css';
 
 *,
 *::before,
