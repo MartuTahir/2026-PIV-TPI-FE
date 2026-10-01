@@ -10,6 +10,9 @@ import { CohortManageCardSkeletonComponent } from '../../ui/cohort-manage-card-s
 
 const PAGE_SIZE = 10;
 
+export const DEFAULT_HEADING = 'Gestionar vitrinas';
+export const DEFAULT_SUBTITLE = 'Elegí una cohorte para administrar su vitrina de recompensas.';
+
 /**
  * Cohort picker for a professor entering catalog management: lists ALL of
  * their cohorts, across every status, so they can reach a cohort's catalog
@@ -30,8 +33,8 @@ const PAGE_SIZE = 10;
   template: `
     <section class="catalog-manage-page">
       <header class="page-header">
-        <h1>{{ heading() }}</h1>
-        <p class="page-subtitle">{{ subtitle() }}</p>
+        <h1>{{ headingText() }}</h1>
+        <p class="page-subtitle">{{ subtitleText() }}</p>
       </header>
 
       <main class="cohorts-section" aria-live="polite">
@@ -177,11 +180,20 @@ const PAGE_SIZE = 10;
 export class CatalogManageListPageComponent {
   private readonly coursesService = inject(CoursesService);
 
-  /** Page heading, set per entry point through the route data. */
-  readonly heading = input('Gestionar vitrinas');
+  /**
+   * Page heading, set per entry point through the route data. The router's
+   * input binding runs in `alwaysUndefined` mode and sets `undefined` when a
+   * route has no such data key, which would override an `input()` default, so
+   * the fallback lives in {@link headingText} instead.
+   */
+  readonly heading = input<string>();
 
   /** Line under the heading, set per entry point through the route data. */
-  readonly subtitle = input('Elegí una cohorte para administrar su vitrina de recompensas.');
+  readonly subtitle = input<string>();
+
+  readonly headingText = computed(() => this.heading() ?? DEFAULT_HEADING);
+
+  readonly subtitleText = computed(() => this.subtitle() ?? DEFAULT_SUBTITLE);
 
   readonly page = signal(0);
 
