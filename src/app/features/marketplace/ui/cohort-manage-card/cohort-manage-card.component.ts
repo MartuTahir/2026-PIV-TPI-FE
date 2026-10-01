@@ -19,6 +19,11 @@ import {
   catalogManageEligibility,
   formatCohortPeriod,
 } from '../../data-access/catalog-manage-eligibility';
+import {
+  CohortCatalogSummaryState,
+  activeOffersLabel,
+  lastUpdatedLabel,
+} from '../../data-access/catalog-summary.models';
 import { CohortTimelinePhase, cohortTimeline } from '../../data-access/cohort-timeline';
 
 interface StatusConfig {
@@ -112,6 +117,30 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
             <div class="chip-content">
               <dt class="chip-label">Modalidad</dt>
               <dd class="chip-value">{{ modality }}</dd>
+            </div>
+          </div>
+        }
+
+        @if (summary() !== undefined) {
+          <div class="info-chip summary-chip">
+            <generic-icon name="chest" [size]="16" />
+            <div class="chip-content">
+              <dt class="chip-label">Vitrina</dt>
+              @if (summary(); as figures) {
+                <dd class="chip-value">
+                  {{ activeLabel() }}
+                  @if (figures.inactiveOffers > 0) {
+                    <span class="chip-hint">
+                      · {{ figures.inactiveOffers }} pausadas o vencidas
+                    </span>
+                  }
+                </dd>
+                @if (updatedLabel(); as updated) {
+                  <dd class="chip-hint">{{ updated }}</dd>
+                }
+              } @else {
+                <dd class="chip-value" aria-label="Resumen no disponible">—</dd>
+              }
             </div>
           </div>
         }
@@ -297,6 +326,13 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
       color: var(--text-primary);
     }
 
+    .chip-hint {
+      margin: 0;
+      font-size: 0.75rem;
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+
     .timeline dd {
       margin: 0;
     }
@@ -339,6 +375,16 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
 })
 export class CohortManageCardComponent {
   readonly cohort = input.required<CourseCohortItem>();
+
+  /**
+   * Catalog figures of the cohort's vitrina: hidden while `undefined`
+   * (loading or not requested), a dash when `null` (unavailable).
+   */
+  readonly summary = input<CohortCatalogSummaryState>(undefined);
+
+  readonly activeLabel = computed(() => activeOffersLabel(this.summary()?.activeOffers ?? 0));
+
+  readonly updatedLabel = computed(() => lastUpdatedLabel(this.summary()?.lastUpdatedAt ?? null));
 
   readonly titleId = computed(() => `cohort-manage-title-${this.cohort().id}`);
 
