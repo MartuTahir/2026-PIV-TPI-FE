@@ -119,6 +119,49 @@ describe('CohortManageCardComponent', () => {
     }
   });
 
+  describe('title link', () => {
+    it('takes a professor to the manage page of an eligible cohort', async () => {
+      await render(cohort());
+
+      const link = element().querySelector<HTMLAnchorElement>('.course-name a.title-link');
+      expect(link?.getAttribute('href')).toBe('/marketplace/manage/c-1');
+    });
+
+    it('is not a link for a cohort the professor cannot manage', async () => {
+      await render(cohort({ status: 'ARCHIVED' }));
+
+      expect(element().querySelector('.course-name a')).toBeNull();
+      expect(element().querySelector('.course-name')?.textContent).toContain('Programación IV');
+    });
+  });
+
+  describe('enter mode', () => {
+    async function renderEnter(item: CourseCohortItem): Promise<void> {
+      await render(item);
+      fixture.componentRef.setInput('mode', 'enter');
+      fixture.componentRef.setInput('summary', null);
+      fixture.detectChanges();
+    }
+
+    it('offers "Entrar al mercado" to the course market, from the button and the title', async () => {
+      await renderEnter(cohort({ professorRole: CohortRole.ReadOnlyProfessor }));
+
+      const button = element().querySelector<HTMLButtonElement>('generic-button button');
+      expect(button?.textContent?.trim()).toBe('Entrar al mercado');
+      const link = element().querySelector<HTMLAnchorElement>('.course-name a.title-link');
+      expect(link?.getAttribute('href')).toBe('/marketplace/course/c-1');
+      expect(element().textContent).not.toContain('Gestionar vitrina');
+      expect(element().textContent).not.toContain('Solo lectura');
+    });
+
+    it('hides the role badge and the vitrina summary meant for professors', async () => {
+      await renderEnter(cohort({ professorRole: CohortRole.Manager }));
+
+      expect(element().querySelectorAll('generic-badge').length).toBe(1);
+      expect(element().querySelector('.summary-chip')).toBeNull();
+    });
+  });
+
   it('labels the card region with its title', async () => {
     await render(cohort());
 
