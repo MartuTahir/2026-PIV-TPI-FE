@@ -1,9 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
-import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 import {
   ApplicableChallenges,
   BaseTemplate,
@@ -18,9 +17,10 @@ import {
 import { marketProblemOf } from './market-api-error';
 
 /**
- * Raw shape returned by tpi-market (`/api/market`). The backend is camelCase
- * end-to-end and names the display fields `name`/`description`, so this raw
- * shape is mapped to the FE `CourseCatalogManageOffer` model below.
+ * Raw shape returned by tpi-market (`/api/market`), after the case-converter
+ * interceptor has turned its snake_case keys into camelCase. The backend names
+ * the display fields `name`/`description`, so this raw shape is mapped to the
+ * FE `CourseCatalogManageOffer` model below.
  */
 interface RawManageOfferConfiguration {
   charges?: number;
@@ -128,9 +128,6 @@ export function mapApiError(error: unknown): ApiErrorDetails {
   return { detail: problem?.detail, fieldErrors };
 }
 
-/** Options to pass through the case-converter interceptor unchanged: tpi-market is already camelCase. */
-const MARKET_REQUEST_OPTIONS = { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) };
-
 /**
  * Data access for the course catalog manage endpoints of tpi-market.
  * Requires the calling user to have the PROFESSOR, ADMIN or GESTOR role;
@@ -151,9 +148,7 @@ export class CatalogManageService {
   ): HttpResourceRef<RawManageOffer[] | undefined> {
     return this.httpService.resource<RawManageOffer[]>(() => {
       const id = courseId();
-      return id
-        ? { url: this.catalogPath(id), context: MARKET_REQUEST_OPTIONS.context }
-        : undefined;
+      return id ? this.catalogPath(id) : undefined;
     });
   }
 
@@ -166,9 +161,7 @@ export class CatalogManageService {
     enabled: () => boolean = () => true,
   ): HttpResourceRef<BaseTemplate[] | undefined> {
     return this.httpService.resource<BaseTemplate[]>(() =>
-      enabled()
-        ? { url: '/api/market/templates', context: MARKET_REQUEST_OPTIONS.context }
-        : undefined,
+      enabled() ? '/api/market/templates' : undefined,
     );
   }
 
@@ -178,11 +171,7 @@ export class CatalogManageService {
     payload: CatalogOfferPublishRequest,
   ): Observable<CourseCatalogManageOffer> {
     return this.httpService
-      .post<RawManageOffer, CatalogOfferPublishRequest>(
-        this.catalogPath(courseId),
-        payload,
-        MARKET_REQUEST_OPTIONS,
-      )
+      .post<RawManageOffer, CatalogOfferPublishRequest>(this.catalogPath(courseId), payload)
       .pipe(map(offer => mapOffer(offer)));
   }
 
@@ -196,7 +185,6 @@ export class CatalogManageService {
       .patch<RawManageOffer, CatalogOfferUpdateRequest>(
         `${this.catalogPath(courseId)}/${offerId}`,
         payload,
-        MARKET_REQUEST_OPTIONS,
       )
       .pipe(map(offer => mapOffer(offer)));
   }

@@ -1,4 +1,3 @@
-import { HttpContext } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { NEVER, Observable, TimeoutError, of } from 'rxjs';
 import { vi } from 'vitest';
@@ -57,12 +56,11 @@ describe('OrdersService', () => {
     expect(http.post.mock.calls[0]?.[1]).toEqual({ offerId: 7, idempotencyKey: 'key-1' });
   });
 
-  it('skips the case conversion because tpi-market is already camelCase', () => {
+  it('leaves the case conversion to the global interceptor (does not skip it)', () => {
     service.createOrder({ offerId: 7, courseId: 'c-1', idempotencyKey: 'key-1' }).subscribe();
 
-    const context = http.post.mock.calls[0]?.[2]?.context;
-    expect(context).toBeInstanceOf(HttpContext);
-    expect(context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    const options = http.post.mock.calls[0]?.[2];
+    expect(options?.context?.get(SKIP_CASE_CONVERSION) ?? false).toBe(false);
   });
 
   it('waits 30 seconds for tpi-market to accept the purchase', () => {
