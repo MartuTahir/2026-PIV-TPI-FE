@@ -123,25 +123,23 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
 
         @if (summary() !== undefined) {
           <div class="info-chip summary-chip">
-            <generic-icon name="chest" [size]="16" />
-            <div class="chip-content">
-              <dt class="chip-label">Vitrina</dt>
-              @if (summary(); as figures) {
-                <dd class="chip-value">
-                  {{ activeLabel() }}
-                  @if (figures.inactiveOffers > 0) {
-                    <span class="chip-hint">
-                      · {{ figures.inactiveOffers }} pausadas o vencidas
-                    </span>
-                  }
-                </dd>
-                @if (updatedLabel(); as updated) {
-                  <dd class="chip-hint">{{ updated }}</dd>
+            <dt class="chip-label">
+              <generic-icon name="chest" [size]="14" />
+              Vitrina
+            </dt>
+            @if (summary(); as figures) {
+              <dd class="chip-value">
+                {{ activeLabel() }}
+                @if (figures.inactiveOffers > 0) {
+                  <span class="chip-hint">· {{ figures.inactiveOffers }} pausadas o vencidas</span>
                 }
-              } @else {
-                <dd class="chip-value" aria-label="Resumen no disponible">—</dd>
+              </dd>
+              @if (updatedLabel(); as updated) {
+                <dd class="chip-hint">{{ updated }}</dd>
               }
-            </div>
+            } @else {
+              <dd class="chip-value" aria-label="Resumen no disponible">—</dd>
+            }
           </div>
         }
 
