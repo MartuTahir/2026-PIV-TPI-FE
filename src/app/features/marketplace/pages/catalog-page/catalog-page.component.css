@@ -1,0 +1,149 @@
+:host {
+  display: block;
+  min-height: 100%;
+  background: var(--bg-app);
+  font-family: var(--font-arcade), sans-serif;
+}
+
+.market-shell {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 96rem;
+  padding: 1.5rem;
+  margin: 0 auto;
+}
+
+.market-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  min-height: 8.5rem;
+  padding: 1.25rem 2rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: linear-gradient(
+    110deg,
+    var(--bg-surface),
+    color-mix(in srgb, var(--accent-primary) 8%, var(--bg-surface-alt))
+  );
+}
+
+.market-hero > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.kicker {
+  margin: 0 0 0.7rem;
+  color: var(--accent-gold);
+  font-family: var(--font-retro);
+  font-size: 0.68rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  color: var(--text-primary);
+  font-family: var(--font-retro);
+  font-size: clamp(1.25rem, 2vw, 2rem);
+  line-height: 1.3;
+}
+
+.intro {
+  margin: 0.7rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+.catalog-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  max-width: 36rem;
+  margin-top: 1rem;
+}
+
+.search-field {
+  flex: 1 1 16rem;
+  min-width: 0;
+  display: grid;
+  gap: 0.4rem;
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.search-clear {
+  flex: 0 0 auto;
+}
+
+.hero-mark {
+  flex: 0 0 auto;
+  color: var(--accent-gold);
+  font-size: 3.7rem;
+}
+
+.filters,
+.catalog-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.filters {
+  flex-wrap: wrap;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.catalog-heading {
+  justify-content: space-between;
+  color: var(--text-muted);
+}
+
+.catalog-heading p {
+  margin: 0;
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.offer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+}
+
+.state {
+  display: grid;
+  min-height: 14rem;
+  place-items: center;
+}
+
+@media (width <= 680px) {
+  .market-shell {
+    padding: 1rem;
+  }
+
+  .market-hero {
+    min-height: auto;
+    padding: 1.25rem;
+  }
+
+  .catalog-search {
+    width: 100%;
+    max-width: none;
+  }
+
+  .hero-mark {
+    display: none;
+  }
+
+  .catalog-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

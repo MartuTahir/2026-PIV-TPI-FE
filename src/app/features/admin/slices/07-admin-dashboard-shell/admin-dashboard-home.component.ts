@@ -11,6 +11,8 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
+
 import { EXTERNAL_PARAMETERS } from '../01-parameters-catalog/data-access/global-parameter.model';
 import { ParametersService } from '../01-parameters-catalog/data-access/parameters.service';
 import { CsvColumn, ExportService } from './services/export.service';
@@ -32,6 +34,8 @@ export interface NavigationCard {
   icon: GenericIconName;
   tone: 'cyan' | 'magenta' | 'gold' | 'green';
   badgeText: string;
+  /** Capability the card's route requires; the card is hidden without it. */
+  capability: Capability;
 }
 
 /** Row of the parameters export. */
@@ -75,20 +79,30 @@ const PARAMETER_CSV_COLUMNS: CsvColumn<ExportedParameter>[] = [
 export class AdminDashboardHomeComponent {
   private readonly parametersService = inject(ParametersService);
   private readonly exportService = inject(ExportService);
+  private readonly permissions = inject(PermissionsService);
 
-  /** Parameters registry: feeds the KPIs and the catalog export. */
-  readonly parametersResource = this.parametersService.parametersResource();
+  /**
+   * Whether the governance block (KPIs, catalog export) applies. The registry
+   * is ADMIN-only behind /admin: GET /parameters answers 403 to a GESTOR, so
+   * for them it is neither requested nor shown.
+   */
+  readonly canManageConfig = this.permissions.can('editGlobalConfig');
 
-  readonly loading = computed(() => this.parametersResource.isLoading());
+  /** Parameters registry: feeds the KPIs and the catalog export; not created for a GESTOR. */
+  readonly parametersResource = this.canManageConfig
+    ? this.parametersService.parametersResource()
+    : undefined;
+
+  readonly loading = computed(() => this.parametersResource?.isLoading() ?? false);
 
   /** Friendly error shown when the registry cannot be read (FE-5a / ErrorApi). */
   readonly errorMessage = computed(() =>
-    this.parametersResource.error() ? 'No se pudieron cargar los datos del Backoffice.' : null,
+    this.parametersResource?.error() ? 'No se pudieron cargar los datos del Backoffice.' : null,
   );
 
   /** Parameters of the registry, flattened for the JSON and CSV export. */
   readonly exportableParameters = computed<ExportedParameter[]>(() =>
-    (this.parametersResource.value() ?? []).map(param => ({
+    (this.parametersResource?.value() ?? []).map(param => ({
       key: param.key,
       name: param.name ?? '',
       value: param.value,
@@ -98,7 +112,7 @@ export class AdminDashboardHomeComponent {
 
   /** Governance KPIs, all derived from the parameters registry. */
   readonly kpis = computed<AdminKpi[]>(() => {
-    const registry = this.parametersResource.value() ?? [];
+    const registry = this.parametersResource?.value() ?? [];
     return [
       {
         id: 'kpi-params',
@@ -135,7 +149,10 @@ export class AdminDashboardHomeComponent {
     ];
   });
 
-  /** Shortcuts to the Backoffice modules; every route exists in admin.routes.ts. */
+  /**
+   * Shortcuts to the Backoffice modules; every route exists in admin.routes.ts
+   * and each card asks for the same capability its route guard checks.
+   */
   readonly navCards = signal<NavigationCard[]>([
     {
       title: 'Parámetros Globales',
@@ -144,6 +161,7 @@ export class AdminDashboardHomeComponent {
       icon: 'scroll',
       tone: 'cyan',
       badgeText: 'HU01',
+      capability: 'editGlobalConfig',
     },
     {
       title: 'Gestión de Administradores',
@@ -152,6 +170,7 @@ export class AdminDashboardHomeComponent {
       icon: 'chat',
       tone: 'magenta',
       badgeText: 'HU03',
+      capability: 'editGlobalConfig',
     },
     {
       title: 'Log de Auditoría',
@@ -161,6 +180,7 @@ export class AdminDashboardHomeComponent {
       icon: 'scroll',
       tone: 'gold',
       badgeText: 'Auditoría',
+      capability: 'editGlobalConfig',
     },
     {
       title: 'Monitor de Ingesta',
@@ -169,12 +189,36 @@ export class AdminDashboardHomeComponent {
       icon: 'check',
       tone: 'cyan',
       badgeText: 'HU08',
+      capability: 'editGlobalConfig',
+    },
+    {
+      title: 'Usuarios',
+      description: 'Altas, cambios de rol y bajas de cuentas de la plataforma.',
+      route: '/admin/users',
+      icon: 'user',
+      tone: 'green',
+      badgeText: 'Cuentas',
+      capability: 'manageUsers',
+    },
+    {
+      title: 'Whitelist',
+      description: 'Correos habilitados para registrarse y solicitudes pendientes.',
+      route: '/admin/whitelist',
+      icon: 'lock',
+      tone: 'magenta',
+      badgeText: 'Accesos',
+      capability: 'manageWhitelist',
     },
   ]);
 
+  /** Shortcuts the current role may open; the rest are not offered (05-N2). */
+  readonly visibleNavCards = computed(() =>
+    this.navCards().filter(card => this.permissions.can(card.capability)),
+  );
+
   /** Reloads the dashboard data. */
   retry(): void {
-    this.parametersResource.reload();
+    this.parametersResource?.reload();
   }
 
   /**

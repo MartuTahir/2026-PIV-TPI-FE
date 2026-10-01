@@ -5,6 +5,9 @@ import { provideRouter } from '@angular/router';
 
 import { expect, vi } from 'vitest';
 
+import { Role } from '../../../../core/models/auth.model';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+
 import {
   EXTERNAL_PARAMETERS,
   GlobalParameter,
@@ -31,16 +34,21 @@ const parameters: GlobalParameter[] = [
 describe('AdminDashboardHomeComponent', () => {
   let fixture: ComponentFixture<AdminDashboardHomeComponent>;
   let resource: FakeResource<GlobalParameter[]>;
+  let resourceRequests: number;
   let exportService: {
     exportToJson: ReturnType<typeof vi.fn>;
     exportToCsv: ReturnType<typeof vi.fn>;
   };
 
-  async function createFixture(state: {
-    value?: GlobalParameter[];
-    isLoading?: boolean;
-    error?: unknown;
-  }): Promise<void> {
+  async function createFixture(
+    state: {
+      value?: GlobalParameter[];
+      isLoading?: boolean;
+      error?: unknown;
+    },
+    roles: Role[] = ['ADMIN'],
+  ): Promise<void> {
+    resourceRequests = 0;
     resource = {
       value: (): GlobalParameter[] | undefined => state.value,
       isLoading: (): boolean => state.isLoading ?? false,
@@ -59,11 +67,21 @@ describe('AdminDashboardHomeComponent', () => {
         {
           provide: ParametersService,
           useValue: {
-            parametersResource: (): HttpResourceRef<GlobalParameter[] | undefined> =>
-              resource as unknown as HttpResourceRef<GlobalParameter[] | undefined>,
+            parametersResource: (): HttpResourceRef<GlobalParameter[] | undefined> => {
+              resourceRequests++;
+              return resource as unknown as HttpResourceRef<GlobalParameter[] | undefined>;
+            },
           },
         },
         { provide: ExportService, useValue: exportService },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            roles: (): Role[] => roles,
+            isAdmin: (): boolean => roles.includes('ADMIN'),
+            hasAnyRole: (allowed: Role[]): boolean => roles.some(role => allowed.includes(role)),
+          },
+        },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(AdminDashboardHomeComponent);
@@ -150,7 +168,56 @@ describe('AdminDashboardHomeComponent', () => {
       '/admin/admins',
       '/admin/audit',
       '/admin/ingestion',
+      '/admin/users',
+      '/admin/whitelist',
     ]);
+  });
+
+  function renderedModuleTitles(): string[] {
+    return Array.from(element().querySelectorAll('.module-title')).map(
+      title => title.textContent?.trim() ?? '',
+    );
+  }
+
+  it('should offer every module and the governance block to an ADMIN (05-N2)', async () => {
+    await createFixture({ value: parameters });
+
+    expect(renderedModuleTitles()).toEqual([
+      'Parámetros Globales',
+      'Gestión de Administradores',
+      'Log de Auditoría',
+      'Monitor de Ingesta',
+      'Usuarios',
+      'Whitelist',
+    ]);
+    expect(element().querySelector('.bento-kpi-grid')).not.toBeNull();
+    expect(element().querySelector('.role-notice')).toBeNull();
+  });
+
+  it('should hide the ADMIN-only modules and governance block from a GESTOR (05-N2)', async () => {
+    await createFixture({ value: parameters }, ['GESTOR']);
+
+    expect(renderedModuleTitles()).toEqual(['Usuarios', 'Whitelist']);
+    expect(element().querySelector('.bento-kpi-grid')).toBeNull();
+    expect(element().querySelector('app-export-tools')).toBeNull();
+    expect(element().querySelector('.role-notice')?.textContent).toContain('exclusivos de ADMIN');
+  });
+
+  it('should not request the ADMIN-only registry for a GESTOR, so no 403 is shown (05-N2)', async () => {
+    await createFixture({ error: new Error('403') }, ['GESTOR']);
+
+    expect(resourceRequests).toBe(0);
+    expect(fixture.componentInstance.loading()).toBe(false);
+    expect(element().textContent).not.toContain('No se pudieron cargar los datos del Backoffice.');
+  });
+
+  it('should say so when the role has no Backoffice module (05-N2)', async () => {
+    await createFixture({ value: parameters }, ['PROFESSOR']);
+
+    expect(renderedModuleTitles()).toEqual([]);
+    expect(element().querySelector('.modules-empty')?.textContent).toContain(
+      'Tu rol no tiene módulos del Backoffice disponibles.',
+    );
   });
 
   it('should show a spinner while the data loads', async () => {
