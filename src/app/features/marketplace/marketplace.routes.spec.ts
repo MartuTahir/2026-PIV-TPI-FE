@@ -240,3 +240,28 @@ describe('MARKETPLACE_ROUTES · legacy auctions path', () => {
     expect(router.url).toBe('/marketplace');
   });
 });
+
+describe('MARKETPLACE_ROUTES · course-scoped offers and inventory', () => {
+  it.each(['/marketplace/offers/7', '/marketplace/inventory'])(
+    'sends the course-less %s to the course picker',
+    async url => {
+      const router = setup(['STUDENT']);
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl(url);
+
+      expect(router.url).toBe('/marketplace');
+    },
+  );
+
+  it.each([
+    ['/marketplace/course/c-1/offers/7', 'course/:courseId/offers/:offerId'],
+    ['/marketplace/course/c-1/inventory', 'course/:courseId/inventory'],
+  ])('resolves %s under the course', async (url, path) => {
+    const router = setup(['STUDENT']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url);
+
+    expect(router.url).toBe(url);
+    expect(router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path).toBe(path);
+  });
+});

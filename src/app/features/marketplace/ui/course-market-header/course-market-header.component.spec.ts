@@ -44,11 +44,27 @@ describe('CourseMarketHeaderComponent', () => {
       'Vitrina',
       'Subastas',
       'Metas colaborativas',
+      'Mi inventario',
     ]);
     expect(links.map(a => a.getAttribute('href'))).toEqual([
       '/marketplace/course/c-1',
       '/marketplace/course/c-1/auctions',
       '/marketplace/course/c-1/goals',
+      '/marketplace/course/c-1/inventory',
+    ]);
+  });
+
+  it('hides the inventory section when showInventory is false', async () => {
+    await render('Programación IV');
+    fixture.componentRef.setInput('showInventory', false);
+    fixture.detectChanges();
+
+    const nav = element().querySelector('nav[aria-label="Secciones del mercado del curso"]');
+    const links = Array.from(nav?.querySelectorAll<HTMLAnchorElement>('a') ?? []);
+    expect(links.map(a => a.textContent?.trim())).toEqual([
+      'Vitrina',
+      'Subastas',
+      'Metas colaborativas',
     ]);
   });
 });

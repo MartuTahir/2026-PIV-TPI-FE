@@ -17,7 +17,6 @@ import { GenericButton, GenericEmptyState, GenericInput, GenericSpinner } from '
 
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
-import { PermissionsService } from '../../../../core/services/permissions.service';
 
 import { parseEnrollmentError } from '../../data-access/enrollment-notice.models';
 import {
@@ -126,7 +125,11 @@ export function normalizeCatalogSearch(value: string): string {
   template: `
     <section class="market-shell">
       @if (courseId(); as id) {
-        <app-course-market-header [courseId]="id" [courseName]="courseName()" />
+        <app-course-market-header
+          [courseId]="id"
+          [courseName]="courseName()"
+          [showInventory]="showInventory()"
+        />
       }
       <header class="market-hero">
         <div>
@@ -172,25 +175,15 @@ export function normalizeCatalogSearch(value: string): string {
       }
 
       @if (!courseId()) {
-        @if (canManageCatalog()) {
-          <generic-empty-state
-            title="Elegí una cohorte para abrir su vitrina"
-            description="Cada cohorte tiene su propia vitrina. Entrá a Gestionar vitrinas y elegí una cohorte."
-          >
-            <generic-button action variant="gold" size="sm" routerLink="/marketplace/manage">
-              Gestionar vitrinas
-            </generic-button>
-          </generic-empty-state>
-        } @else {
-          <generic-empty-state
-            title="Elegí un curso para abrir su vitrina"
-            description="Cada curso tiene su propia vitrina. Entrá a Mis cursos y elegí “Abrir vitrina”."
-          >
-            <generic-button action variant="gold" size="sm" routerLink="/roadmap/student">
-              Ver mis cursos
-            </generic-button>
-          </generic-empty-state>
-        }
+        <!-- Unreachable through routing (the vitrina is always course/:courseId); kept as a safe fallback. -->
+        <generic-empty-state
+          title="Elegí un curso para abrir su vitrina"
+          description="Cada curso tiene su propio mercado. Elegí uno para ver su vitrina."
+        >
+          <generic-button action variant="gold" size="sm" routerLink="/marketplace">
+            Elegir curso
+          </generic-button>
+        </generic-empty-state>
       } @else {
         <nav class="filters" aria-label="Filtrar ofertas por categoría">
           @for (filter of filters; track filter.label) {
@@ -273,7 +266,6 @@ export class CatalogPageComponent {
   private readonly orders = inject(OrdersService);
   private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly permissions = inject(PermissionsService);
 
   /**
    * Keys kept for a safe retry, one per course and offer: buying another offer, or
@@ -281,13 +273,15 @@ export class CatalogPageComponent {
    */
   private readonly retryKeys = new Map<string, string>();
 
-  /** Whether the current user reaches catalog management from the empty state (professors). */
-  readonly canManageCatalog = computed(() => this.permissions.can('manageCourseCatalog'));
-
   readonly courseId = input<string>();
 
   /** Display name of the course in the hub header, or `null` while unknown. */
-  readonly courseName = inject(CourseMarketContextService).courseName(() => this.courseId());
+  private readonly context = inject(CourseMarketContextService);
+
+  /** Display name of the course in the hub header, or `null` while unknown. */
+  readonly courseName = this.context.courseName(() => this.courseId());
+
+  readonly showInventory = this.context.canSeeOwnInventory;
   readonly selectedItemType = signal<MarketplaceItemType | undefined>(undefined);
   readonly searchQuery = perCourseState(this.courseId, '');
   readonly catalog = this.marketplace.catalog(this.courseId, this.selectedItemType);

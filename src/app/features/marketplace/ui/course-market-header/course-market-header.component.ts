@@ -5,7 +5,7 @@ import { GenericButton } from '@2026-p4-fe/ui';
 
 /** A section of the course market, under `/marketplace/course/:courseId`. */
 export interface CourseMarketSection {
-  readonly path: '' | 'auctions' | 'goals';
+  readonly path: '' | 'auctions' | 'goals' | 'inventory';
   readonly label: string;
 }
 
@@ -13,6 +13,7 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
   { path: '', label: 'Vitrina' },
   { path: 'auctions', label: 'Subastas' },
   { path: 'goals', label: 'Metas colaborativas' },
+  { path: 'inventory', label: 'Mi inventario' },
 ];
 
 /**
@@ -35,7 +36,7 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
       </generic-button>
 
       <nav class="sections" aria-label="Secciones del mercado del curso">
-        @for (section of sections; track section.path) {
+        @for (section of visibleSections(); track section.path) {
           <a
             class="section-link"
             [routerLink]="links()[section.path]"
@@ -120,7 +121,14 @@ export class CourseMarketHeaderComponent {
   /** Display name of the course; `null` while unknown (loading or failed). */
   readonly courseName = input<string | null>(null);
 
+  /** Whether to offer "Mi inventario"; only students have an own inventory. */
+  readonly showInventory = input(true);
+
   readonly sections = COURSE_MARKET_SECTIONS;
+
+  readonly visibleSections = computed(() =>
+    this.sections.filter(section => section.path !== 'inventory' || this.showInventory()),
+  );
 
   readonly displayName = computed(() => {
     const name = this.courseName();

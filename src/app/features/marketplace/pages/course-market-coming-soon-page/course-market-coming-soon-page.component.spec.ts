@@ -5,8 +5,9 @@ import { provideRouter } from '@angular/router';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { CourseMarketComingSoonPageComponent } from './course-market-coming-soon-page.component';
 
-const contextStub: Pick<CourseMarketContextService, 'courseName'> = {
+const contextStub: Pick<CourseMarketContextService, 'courseName' | 'canSeeOwnInventory'> = {
   courseName: () => signal<string | null>('Programación IV'),
+  canSeeOwnInventory: signal(true),
 };
 
 describe('CourseMarketComingSoonPageComponent', () => {
