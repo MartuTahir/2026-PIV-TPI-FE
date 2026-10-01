@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { Role } from '../../core/models/auth.model';
 import { TokenStoreService } from '../../core/services/token-store.service';
 import { CoursesService } from '../courses/data-access/courses.service';
+import { CatalogSummaryService } from './data-access/catalog-summary.service';
 import { MARKETPLACE_ROUTES } from './marketplace.routes';
 
 @Component({ standalone: true, template: '' })
@@ -171,6 +172,10 @@ describe('MARKETPLACE_ROUTES · picker heading through the real router input bin
         {
           provide: CoursesService,
           useValue: { getMyCohortsResource: (): typeof idleResource => idleResource },
+        },
+        {
+          provide: CatalogSummaryService,
+          useValue: { summaryResource: (): typeof idleResource => idleResource },
         },
       ],
     });
