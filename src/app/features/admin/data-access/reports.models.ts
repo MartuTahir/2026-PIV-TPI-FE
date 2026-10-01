@@ -1,0 +1,108 @@
+/**
+ * Sprint 2 report contracts (S2-00). They mirror the backend DTOs of
+ * `reporting/dtos/{dynamic,panel,kpi}`; every owner completes their part.
+ */
+
+export type RiskLevel = 'GREEN' | 'YELLOW' | 'RED';
+
+/** Closed list of dimensions a report can be grouped by. There is no teacher dimension. */
+export type ReportDimension = 'WEEK' | 'CHALLENGE' | 'RISK_LEVEL' | 'COURSE';
+
+/** Closed list of metrics a report can compute. */
+export type ReportMetric =
+  | 'ACTIVE_STUDENTS'
+  | 'WEEKLY_ACTIVITY'
+  | 'APPROVAL_RATE'
+  | 'FAILURE_RATE'
+  | 'AVG_RESOLUTION_TIME'
+  | 'AI_TUTOR_USAGE'
+  | 'XP_EARNED'
+  | 'RISK_DISTRIBUTION'
+  | 'CSAT_SATISFIED_PCT'
+  | 'CSAT_DETRACTOR_PCT'
+  | 'SURVEY_RESPONSES'
+  | 'SURVEY_ABSTENTIONS'
+  | 'PROMOTION_RATE'
+  | 'DROPOUT_RATE'
+  | 'LATE_SUBMISSIONS';
+
+/** Definition of a dynamic report; the metrics are also the result columns. */
+export interface ReportConfig {
+  /** Null for the whole platform (ADMIN only). */
+  courseId: string | null;
+  metrics: ReportMetric[];
+  groupBy: ReportDimension[];
+  riskLevels: RiskLevel[];
+  /** ISO date, inclusive. */
+  from: string;
+  /** ISO date, inclusive. */
+  to: string;
+}
+
+/** Saved report template, visible only to its owner. */
+export interface ReportTemplate {
+  id: number | null;
+  name: string;
+  courseId: string | null;
+  config: ReportConfig;
+  favorite: boolean;
+}
+
+/** Runs a saved template or an inline config, never both. */
+export interface ReportRunRequest {
+  templateId: number | null;
+  config: ReportConfig | null;
+  page: number;
+  size: number;
+}
+
+export interface ReportRow {
+  dimensions: Partial<Record<ReportDimension, string>>;
+  values: Partial<Record<ReportMetric, number>>;
+}
+
+export interface ReportRunResponse {
+  metrics: ReportMetric[];
+  groupBy: ReportDimension[];
+  rows: ReportRow[];
+  /** Requested metrics whose source contract is not available yet. */
+  unavailableMetrics: ReportMetric[];
+  page: number;
+  size: number;
+  totalElements: number;
+}
+
+export interface StudentActivitySummary {
+  courseId: string;
+  studentId: string;
+  lastActivityAt: string | null;
+  attempts: number;
+  passed: number;
+  failed: number;
+  livesExhausted: number;
+  riskLevel: RiskLevel | null;
+  riskFactors: string | null;
+  riskComputedAt: string | null;
+  previousRiskLevel: RiskLevel | null;
+}
+
+/** Teacher panel of one course; it never contains data from other courses. */
+export interface TeacherPanelResponse {
+  courseId: string;
+  students: StudentActivitySummary[];
+  riskDistribution: Partial<Record<RiskLevel, number>>;
+  courseApprovalRate: number | null;
+}
+
+/** CSAT KPIs of a course, built from aggregated counts only. */
+export interface CsatKpi {
+  courseId: string;
+  /** Answers per star, keyed by "1" to "5". */
+  distribution: Record<string, number>;
+  responses: number;
+  abstentions: number;
+  satisfiedPct: number | null;
+  detractorPct: number | null;
+  insufficientSample: boolean;
+  availableAfterCourseClose: boolean;
+}
