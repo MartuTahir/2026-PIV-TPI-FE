@@ -6,7 +6,6 @@ import { PermissionsService } from '../../core/services/permissions.service';
 
 import { CatalogPageComponent } from './pages/catalog-page/catalog-page.component';
 import { CourseMarketComingSoonPageComponent } from './pages/course-market-coming-soon-page/course-market-coming-soon-page.component';
-import { AuctionsPageComponent } from './pages/auctions-page/auctions-page.component';
 import { OfferDetailPageComponent } from './pages/offer-detail-page/offer-detail-page.component';
 import { InventoryPageComponent } from './pages/inventory-page/inventory-page.component';
 import {
@@ -67,7 +66,9 @@ export const MARKETPLACE_ROUTES: Routes = [
         'Acá vas a ver las metas que el curso alcanza en conjunto y sus recompensas. Todavía no hay metas disponibles.',
     },
   },
-  { path: 'auctions', component: AuctionsPageComponent },
+  // Auctions belong to a course (course/:courseId/auctions); the old global
+  // path leads to the course picker instead of showing auctions without a course.
+  { path: 'auctions', redirectTo: '', pathMatch: 'full' },
   { path: 'offers/:offerId', component: OfferDetailPageComponent },
   { path: 'inventory', component: InventoryPageComponent },
   {

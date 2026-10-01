@@ -5,7 +5,7 @@ import { HttpGenericService } from '../../../core/http';
 
 import { MarketplaceItemType, MarketplaceOffer } from './marketplace.models';
 
-/** Legacy placeholder shape used by the auctions and inventory scaffolds. */
+/** Legacy placeholder shape used by the inventory scaffold. */
 export interface MarketplaceItem {
   readonly id: string;
   readonly name?: string;
