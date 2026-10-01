@@ -249,6 +249,10 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
     }
 
     .cohort-manage-card.has-color .card-accent-bar,
+    .color-mark {
+      background: var(--cohort-color);
+    }
+
     .title-link {
       color: inherit;
       text-decoration: none;
@@ -262,10 +266,6 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
     .title-link:focus-visible {
       outline: 2px solid var(--border-highlight);
       outline-offset: 2px;
-    }
-
-    .color-mark {
-      background: var(--cohort-color);
     }
 
     .card-header {
