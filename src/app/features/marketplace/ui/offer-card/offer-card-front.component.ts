@@ -4,7 +4,7 @@ import { GenericBadge, GenericButton, GenericCoinCounter, GenericIcon } from '@2
 
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { PurchaseButtonComponent } from '../purchase-button/purchase-button.component';
-import { OfferCardView } from './offer-card-view';
+import { OfferCardAdministration, OfferCardRole, OfferCardView } from './offer-card-view';
 
 @Component({
   selector: 'app-offer-card-front',
@@ -21,6 +21,16 @@ import { OfferCardView } from './offer-card-view';
         <generic-badge [tone]="view().tone" appearance="solid" size="sm">
           {{ view().category }}
         </generic-badge>
+        @if (administration(); as admin) {
+          <generic-badge
+            class="administrative-status"
+            [tone]="admin.active ? 'green' : 'red'"
+            appearance="outline"
+            size="sm"
+          >
+            {{ admin.active ? 'Activa' : 'Inactiva' }}
+          </generic-badge>
+        }
         <span class="stock" [class.stock-empty]="!view().available">
           {{ view().stock }}
         </span>
@@ -45,11 +55,22 @@ import { OfferCardView } from './offer-card-view';
           >
             Ver detalle
           </generic-button>
-          <app-purchase-button
-            class="catalog-action"
-            [disabled]="!view().available"
-            (purchase)="purchase.emit(view().offer)"
-          />
+          @if (role() === 'professor') {
+            <generic-button
+              class="catalog-action edit-action"
+              variant="cyan"
+              size="sm"
+              (click)="edit.emit()"
+            >
+              Editar oferta
+            </generic-button>
+          } @else {
+            <app-purchase-button
+              class="catalog-action"
+              [disabled]="!view().available"
+              (purchase)="purchase.emit(view().offer)"
+            />
+          }
         </div>
       </footer>
     </div>
@@ -60,5 +81,8 @@ import { OfferCardView } from './offer-card-view';
 export class OfferCardFrontComponent {
   readonly view = input.required<OfferCardView>();
   readonly purchase = output<MarketplaceOffer>();
+  readonly role = input<OfferCardRole>('student');
+  readonly administration = input<OfferCardAdministration>();
+  readonly edit = output<void>();
   readonly details = output<void>();
 }
