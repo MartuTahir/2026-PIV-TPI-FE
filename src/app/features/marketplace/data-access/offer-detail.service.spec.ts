@@ -35,12 +35,6 @@ describe('OfferDetailService', () => {
     expect(httpService.request).toBe('/market/offers/42');
   });
 
-  it('requests the plain URL, leaving the case conversion to the global interceptor', () => {
-    service.detail(() => '42');
-
-    expect(typeof httpService.request).toBe('string');
-  });
-
   it('encodes the offer id before adding it to the URL', () => {
     service.detail(() => 'a/b c');
 
