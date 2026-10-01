@@ -1,0 +1,82 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Subject, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
+
+import { CourseCohortDetail } from '../../courses/data-access/cohort-detail.models';
+import { CoursesService } from '../../courses/data-access/courses.service';
+import { CourseMarketContextService } from './course-market-context.service';
+
+function cohort(overrides: Partial<CourseCohortDetail> = {}): CourseCohortDetail {
+  return {
+    id: 'c-1',
+    courseBaseId: 'base-1',
+    courseBaseName: 'Programación IV',
+    status: 'ACTIVE',
+    startDate: '2026-03-01',
+    endDate: '2026-07-31',
+    ...overrides,
+  };
+}
+
+describe('CourseMarketContextService · courseName', () => {
+  let getCohortById: ReturnType<typeof vi.fn>;
+  let service: CourseMarketContextService;
+
+  beforeEach(() => {
+    getCohortById = vi.fn();
+    TestBed.configureTestingModule({
+      providers: [{ provide: CoursesService, useValue: { getCohortById } }],
+    });
+    service = TestBed.inject(CourseMarketContextService);
+  });
+
+  it('is null without a course and asks for nothing', () => {
+    const name = service.courseName(() => undefined);
+
+    expect(name()).toBeNull();
+    expect(getCohortById).not.toHaveBeenCalled();
+  });
+
+  it('is null while loading and then the configured display name', () => {
+    const response = new Subject<CourseCohortDetail>();
+    getCohortById.mockReturnValue(response);
+    const name = service.courseName(() => 'c-1');
+
+    expect(name()).toBeNull();
+    response.next(cohort({ settings: { displayName: 'Comisión 3K1' } }));
+
+    expect(name()).toBe('Comisión 3K1');
+  });
+
+  it('fetches each course once and serves the next headers from the cache', () => {
+    getCohortById.mockReturnValue(of(cohort()));
+
+    expect(service.courseName(() => 'c-1')()).toBe('Programación IV');
+    expect(service.courseName(() => 'c-1')()).toBe('Programación IV');
+
+    expect(getCohortById).toHaveBeenCalledTimes(1);
+  });
+
+  it('follows the course id when it changes', () => {
+    getCohortById.mockImplementation((id: string) =>
+      of(cohort({ id, courseBaseName: id === 'c-1' ? 'Programación IV' : 'Programación III' })),
+    );
+    const courseId = signal('c-1');
+    const name = service.courseName(courseId);
+
+    expect(name()).toBe('Programación IV');
+    courseId.set('c-2');
+
+    expect(name()).toBe('Programación III');
+  });
+
+  it('retries a course whose lookup failed the next time it is shown', () => {
+    getCohortById.mockReturnValueOnce(throwError(() => new Error('down')));
+    getCohortById.mockReturnValueOnce(of(cohort()));
+
+    expect(service.courseName(() => 'c-1')()).toBeNull();
+    expect(service.courseName(() => 'c-1')()).toBe('Programación IV');
+    expect(getCohortById).toHaveBeenCalledTimes(2);
+  });
+});

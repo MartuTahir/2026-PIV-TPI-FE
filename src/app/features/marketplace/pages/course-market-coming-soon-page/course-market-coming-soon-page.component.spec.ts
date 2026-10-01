@@ -1,23 +1,12 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { CourseMarketComingSoonPageComponent } from './course-market-coming-soon-page.component';
 
-const contextStub: Pick<CourseMarketContextService, 'cohortResource'> = {
-  cohortResource: () =>
-    ({
-      hasValue: (): boolean => true,
-      value: (): CourseCohortDetail => ({
-        id: 'c-1',
-        courseBaseId: 'base-1',
-        courseBaseName: 'Programación IV',
-        status: 'ACTIVE',
-        startDate: '2026-03-01',
-        endDate: '2026-07-31',
-      }),
-    }) as unknown as ReturnType<CourseMarketContextService['cohortResource']>,
+const contextStub: Pick<CourseMarketContextService, 'courseName'> = {
+  courseName: () => signal<string | null>('Programación IV'),
 };
 
 describe('CourseMarketComingSoonPageComponent', () => {

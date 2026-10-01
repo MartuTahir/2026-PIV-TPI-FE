@@ -38,7 +38,7 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
         @for (section of sections; track section.path) {
           <a
             class="section-link"
-            [routerLink]="linkOf(section)"
+            [routerLink]="links()[section.path]"
             routerLinkActive="active"
             [routerLinkActiveOptions]="{ exact: true }"
             ariaCurrentWhenActive="page"
@@ -127,8 +127,11 @@ export class CourseMarketHeaderComponent {
     return name !== null && name !== '' ? name : 'Curso';
   });
 
-  linkOf(section: CourseMarketSection): string[] {
+  /** Link of every section, rebuilt only when the course changes. */
+  readonly links = computed(() => {
     const base = ['/marketplace/course', this.courseId()];
-    return section.path ? [...base, section.path] : base;
-  }
+    return Object.fromEntries(
+      this.sections.map(section => [section.path, section.path ? [...base, section.path] : base]),
+    ) as Record<CourseMarketSection['path'], string[]>;
+  });
 }

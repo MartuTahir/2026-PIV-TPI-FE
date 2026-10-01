@@ -17,7 +17,6 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { elementOf } from '../../../../testing/dom.testing';
 
-import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
@@ -57,21 +56,8 @@ const OFFER: MarketplaceOffer = {
 };
 
 /** Cohort context double: the hub header shows this course name. */
-const courseMarketContextStub: Pick<CourseMarketContextService, 'cohortResource'> = {
-  cohortResource: () =>
-    ({
-      hasValue: (): boolean => true,
-      value: (): CourseCohortDetail => ({
-        id: 'COURSE_PROG4_2026',
-        courseBaseId: 'base-1',
-        courseBaseName: 'Programación IV',
-        status: 'ACTIVE',
-        startDate: '2026-03-01',
-        endDate: '2026-07-31',
-        professorRole: 'PROFESSOR',
-        settings: { displayName: 'Comisión 3K1' },
-      }),
-    }) as unknown as ReturnType<CourseMarketContextService['cohortResource']>,
+const courseMarketContextStub: Pick<CourseMarketContextService, 'courseName'> = {
+  courseName: () => signal<string | null>('Comisión 3K1'),
 };
 
 describe('catalogErrorMessage', () => {

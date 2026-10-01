@@ -40,7 +40,6 @@ import { OfferDetailModalComponent } from '../../ui/offer-detail-modal/offer-det
 import { OfferPurchaseComponent } from '../../ui/offer-purchase/offer-purchase.component';
 import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
-import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 
 /**
  * Purchase flow of the storefront. Only one purchase runs at a time: from the
@@ -287,16 +286,8 @@ export class CatalogPageComponent {
 
   readonly courseId = input<string>();
 
-  /** Cohort being browsed, for the hub header; idle without a course. */
-  private readonly cohort = inject(CourseMarketContextService).cohortResource(() =>
-    this.courseId(),
-  );
-
   /** Display name of the course in the hub header, or `null` while unknown. */
-  readonly courseName = computed(() => {
-    const cohort = this.cohort.hasValue() ? this.cohort.value() : undefined;
-    return cohort ? cohortDisplayName(cohort) : null;
-  });
+  readonly courseName = inject(CourseMarketContextService).courseName(() => this.courseId());
   readonly selectedItemType = signal<MarketplaceItemType | undefined>(undefined);
   readonly searchQuery = perCourseState(this.courseId, '');
   readonly catalog = this.marketplace.catalog(this.courseId, this.selectedItemType);

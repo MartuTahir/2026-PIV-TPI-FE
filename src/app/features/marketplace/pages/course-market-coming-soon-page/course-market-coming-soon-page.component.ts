@@ -3,7 +3,6 @@ import { RouterLink } from '@angular/router';
 
 import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
-import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
 
@@ -66,10 +65,5 @@ export class CourseMarketComingSoonPageComponent {
     () => this.description() ?? 'Esta sección del mercado todavía no está disponible.',
   );
 
-  private readonly cohort = this.context.cohortResource(() => this.courseId());
-
-  readonly courseName = computed(() => {
-    const cohort = this.cohort.hasValue() ? this.cohort.value() : undefined;
-    return cohort ? cohortDisplayName(cohort) : null;
-  });
+  readonly courseName = this.context.courseName(() => this.courseId());
 }
