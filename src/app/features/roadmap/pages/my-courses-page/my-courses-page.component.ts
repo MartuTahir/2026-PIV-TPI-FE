@@ -21,7 +21,7 @@ import type { CourseOverview } from '../../data-access/roadmap/roadmap.models';
 import { BIOME_LABEL } from '../../ui/labels';
 import { RoleSwitchComponent } from '../../ui/role-switch/role-switch.component';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
-import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
+import { MyCohortSummary } from '../../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 
 /**
@@ -205,7 +205,7 @@ export class MyCoursesPageComponent {
         },
         error: (error: unknown) => {
           this.logger.error('My courses: failed to load the student cohorts', {
-            status: error instanceof HttpErrorResponse ? error.status : undefined,
+            status: httpStatusOf(error),
             slug: error instanceof ApiError ? error.slug : undefined,
             error,
           });
@@ -215,7 +215,7 @@ export class MyCoursesPageComponent {
       });
   }
 
-  private overviewOf(cohort: CourseCohortItem): Observable<CourseOverview> {
+  private overviewOf(cohort: MyCohortSummary): Observable<CourseOverview> {
     const base = { courseCohortId: cohort.id, name: cohortDisplayName(cohort) };
     return this.port.getRoadmap(cohort.id).pipe(
       map(roadmap => ({
@@ -231,4 +231,15 @@ export class MyCoursesPageComponent {
   protected coverEmoji(c: CourseOverview): string {
     return BIOME_LABEL[c.firstBiome ?? 'Forest'].icon;
   }
+}
+
+/**
+ * HTTP status of a failed request. The auth interceptor turns ProblemDetails
+ * errors into `ApiError`, which carries the status in `problem.status`.
+ */
+function httpStatusOf(error: unknown): number | undefined {
+  if (error instanceof ApiError) {
+    return error.problem.status;
+  }
+  return error instanceof HttpErrorResponse ? error.status : undefined;
 }

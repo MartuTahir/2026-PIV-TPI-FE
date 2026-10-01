@@ -10,7 +10,9 @@ import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { MyCoursesPageComponent } from './my-courses-page.component';
-import { CohortRole, CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
+import { MyCohortSummary } from '../../../courses/data-access/course-cohort.models';
+import { LoggerService } from '../../../../core/logger/logger.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 
 /**
@@ -23,13 +25,12 @@ function fakeCoursesService(port: RoadmapDataPort): Pick<CoursesService, 'getMyC
     getMyCohorts: () =>
       port.listCourses().pipe(
         map(courses =>
-          courses.map((course): CourseCohortItem => ({
+          courses.map((course): MyCohortSummary => ({
             id: course.courseCohortId,
             courseBaseName: course.name,
             status: 'ACTIVE',
             startDate: '2026-01-01',
             endDate: '2026-12-31',
-            professorRole: CohortRole.Professor,
           })),
         ),
       ),
@@ -103,6 +104,7 @@ describe('MyCoursesPageComponent (courses in nodes)', () => {
 
 describe('MyCoursesPageComponent (loading states)', () => {
   let getMyCohorts: ReturnType<typeof vi.fn>;
+  const logger = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() };
 
   async function create(): Promise<ComponentFixture<MyCoursesPageComponent>> {
     await TestBed.configureTestingModule({
@@ -111,6 +113,7 @@ describe('MyCoursesPageComponent (loading states)', () => {
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         { provide: CoursesService, useValue: { getMyCohorts } },
+        { provide: LoggerService, useValue: logger },
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(MyCoursesPageComponent);
@@ -160,17 +163,15 @@ describe('MyCoursesPageComponent (loading states)', () => {
     expect(text(fixture)).toContain('Aún no hay clases disponibles');
   });
 
-  it('lists a course with its configured display name and its vitrina link, even without a roadmap', async () => {
+  it('lists a student cohort, which comes without settings, by its course name and links its vitrina', async () => {
     getMyCohorts = vi.fn(() =>
-      of<CourseCohortItem[]>([
+      of<MyCohortSummary[]>([
         {
           id: 'cohort-without-roadmap',
           courseBaseName: 'Programación IV',
           status: 'ACTIVE',
           startDate: '2026-03-01',
           endDate: '2026-07-31',
-          professorRole: CohortRole.Professor,
-          settings: { displayName: 'Comisión 3K1' },
         },
       ]),
     );
@@ -180,7 +181,35 @@ describe('MyCoursesPageComponent (loading states)', () => {
       .queryAll(By.directive(RouterLink))
       .map(el => el.injector.get(RouterLink).urlTree?.toString());
 
-    expect(text(fixture)).toContain('Comisión 3K1');
+    expect(text(fixture)).toContain('Programación IV');
     expect(links).toContain('/marketplace/course/cohort-without-roadmap');
+  });
+
+  it('logs the HTTP status of a ProblemDetails error', async () => {
+    logger.error.mockReset();
+    getMyCohorts = vi.fn(() =>
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'about:blank',
+              title: 'Forbidden',
+              status: 403,
+              detail: '',
+              instance: '',
+              requestId: 'r-1',
+            },
+            null,
+          ),
+      ),
+    );
+
+    const fixture = await create();
+
+    expect(fixture.componentInstance.loadState()).toBe('error');
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ status: 403 }),
+    );
   });
 });

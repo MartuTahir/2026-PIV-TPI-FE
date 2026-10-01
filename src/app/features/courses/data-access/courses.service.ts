@@ -13,11 +13,11 @@ import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.mo
 import { UpdateCohortConfigurationRequest } from './cohort-settings.models';
 import {
   CohortStatus,
-  CourseCohortItem,
   CourseCohortPageResponse,
   CourseCohortResponse,
   CreateCourseCohortRequest,
   MembershipRole,
+  MyCohortSummary,
 } from './course-cohort.models';
 import { EnrollmentPageResponse, EnrollmentResponse, EnrollmentStatus } from './enrollment.models';
 import {
@@ -143,9 +143,10 @@ export class CoursesService {
   /**
    * Cohorts of the authenticated user, whatever their role: GET /course/course-cohorts/me
    * answers students too (their enrolled cohorts), not only professors and managers.
+   * A student's cohorts come without `professorRole`, `settings` or `invitationCode`.
    * Returns the first page, up to `size` cohorts, optionally filtered by `status`.
    */
-  getMyCohorts(status?: CohortStatus, size = 100): Observable<CourseCohortItem[]> {
+  getMyCohorts(status?: CohortStatus, size = 100): Observable<MyCohortSummary[]> {
     const params = new URLSearchParams({ page: '0', size: size.toString() });
     if (status) {
       params.set('status', status);
