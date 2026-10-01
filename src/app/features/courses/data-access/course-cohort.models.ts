@@ -47,6 +47,17 @@ export interface CourseCohortItem {
 }
 
 /**
+ * Cohort as GET /course/course-cohorts/me returns it to ANY role. Students get only
+ * the shared fields: the backend leaves out `professorRole`, `settings` and
+ * `invitationCode` for them on purpose, so those are optional here.
+ */
+export type MyCohortSummary = Pick<
+  CourseCohortItem,
+  'id' | 'courseBaseName' | 'status' | 'startDate' | 'endDate'
+> &
+  Partial<Pick<CourseCohortItem, 'professorRole' | 'settings' | 'invitationCode'>>;
+
+/**
  * Paginated response containing cohort items and pagination metadata.
  */
 export interface CourseCohortPageResponse {
