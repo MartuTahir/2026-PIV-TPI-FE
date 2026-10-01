@@ -5,6 +5,8 @@ import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 import { marketProblemOf } from '../../data-access/market-api-error';
 import { OfferDetailService } from '../../data-access/offer-detail.service';
 import { OfferDetailComponent } from '../../ui/offer-detail/offer-detail.component';
+import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
+import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 
 /** Why the offer cannot be shown. */
 type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
@@ -19,8 +21,21 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
 @Component({
   selector: 'app-offer-detail-page',
   standalone: true,
-  imports: [OfferDetailComponent, GenericSpinner, GenericCallout, GenericButton],
+  imports: [
+    OfferDetailComponent,
+    GenericSpinner,
+    GenericCallout,
+    GenericButton,
+    CourseMarketHeaderComponent,
+  ],
   template: `
+    @if (courseId(); as id) {
+      <app-course-market-header
+        [courseId]="id"
+        [courseName]="courseName()"
+        [showInventory]="showInventory()"
+      />
+    }
     @switch (failure()) {
       @case ('unavailable') {
         <div role="alert">
@@ -56,7 +71,8 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
   styles: [
     `
       :host {
-        display: block;
+        display: grid;
+        gap: 1.25rem;
         padding: 1.5rem;
       }
     `,
@@ -69,12 +85,28 @@ export class OfferDetailPageComponent {
   /** Offer id, bound from the `:offerId` route parameter. */
   readonly offerId = input<string>();
 
+  /** Course of the offer, bound from `course/:courseId/offers/:offerId`; shows the hub header. */
+  readonly courseId = input<string>();
+
+  private readonly context = inject(CourseMarketContextService);
+
+  protected readonly courseName = this.context.courseName(() => this.courseId());
+
+  protected readonly showInventory = this.context.canSeeOwnInventory;
+
   protected readonly offerResource = this.service.detail(() => this.offerId());
 
+  /**
+   * Why the offer cannot be shown. The backend reads the offer by id only, so an
+   * offer of another course than the one in the URL is reported as unavailable
+   * instead of being shown under the wrong course header.
+   */
   protected readonly failure = computed<OfferFailure | undefined>(() => {
     const error = this.offerResource.error();
     if (error == null) {
-      return undefined;
+      const offer = this.offerResource.value();
+      const courseId = this.courseId();
+      return offer && courseId && offer.courseId !== courseId ? 'unavailable' : undefined;
     }
     switch (marketProblemOf(error)?.status) {
       case 404:

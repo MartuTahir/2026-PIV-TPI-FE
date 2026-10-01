@@ -17,7 +17,11 @@ import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
   imports: [RouterLink, GenericButton, GenericEmptyState, CourseMarketHeaderComponent],
   template: `
     <section class="course-market-page">
-      <app-course-market-header [courseId]="courseId()" [courseName]="courseName()" />
+      <app-course-market-header
+        [courseId]="courseId()"
+        [courseName]="courseName()"
+        [showInventory]="showInventory()"
+      />
 
       <generic-empty-state [title]="titleText()" [description]="descriptionText()">
         <generic-button
@@ -66,4 +70,6 @@ export class CourseMarketComingSoonPageComponent {
   );
 
   readonly courseName = this.context.courseName(() => this.courseId());
+
+  readonly showInventory = this.context.canSeeOwnInventory;
 }

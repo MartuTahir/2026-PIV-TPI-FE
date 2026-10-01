@@ -24,6 +24,8 @@ const RULES = {
   createUsers: ['ADMIN'],
   manageWhitelist: ['ADMIN', 'GESTOR'],
   editGlobalConfig: ['ADMIN'],
+  /** The own item inventory of a course (Accounting `/me/items` answers STUDENT only). */
+  viewOwnInventory: ['STUDENT'],
 } satisfies Record<string, Role[]>;
 
 export type Capability = keyof typeof RULES;

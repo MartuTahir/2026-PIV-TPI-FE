@@ -8,6 +8,8 @@ import {
   untracked,
 } from '@angular/core';
 
+import { PermissionsService } from '../../../core/services/permissions.service';
+
 import { cohortDisplayName } from '../../courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../courses/data-access/courses.service';
 
@@ -23,6 +25,10 @@ import { CoursesService } from '../../courses/data-access/courses.service';
 @Injectable({ providedIn: 'root' })
 export class CourseMarketContextService {
   private readonly courses = inject(CoursesService);
+  private readonly permissions = inject(PermissionsService);
+
+  /** Whether the hub offers the own-inventory section (students only). */
+  readonly canSeeOwnInventory = computed(() => this.permissions.can('viewOwnInventory'));
 
   private readonly names = new Map<string, WritableSignal<string | null>>();
 

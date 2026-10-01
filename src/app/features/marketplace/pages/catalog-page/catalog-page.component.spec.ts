@@ -56,8 +56,12 @@ const OFFER: MarketplaceOffer = {
 };
 
 /** Cohort context double: the hub header shows this course name. */
-const courseMarketContextStub: Pick<CourseMarketContextService, 'courseName'> = {
+const courseMarketContextStub: Pick<
+  CourseMarketContextService,
+  'courseName' | 'canSeeOwnInventory'
+> = {
   courseName: () => signal<string | null>('Comisión 3K1'),
+  canSeeOwnInventory: signal(true),
 };
 
 describe('catalogErrorMessage', () => {
@@ -153,6 +157,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       '/marketplace/course/COURSE_PROG4_2026',
       '/marketplace/course/COURSE_PROG4_2026/auctions',
       '/marketplace/course/COURSE_PROG4_2026/goals',
+      '/marketplace/course/COURSE_PROG4_2026/inventory',
     ]);
   });
 
@@ -303,17 +308,17 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     expect(element().querySelector('[role="dialog"]')).toBeNull();
   });
 
-  it('points a student without a selected course to their courses', () => {
+  it('points a user without a selected course back to the course picker', () => {
     fixture.componentRef.setInput('courseId', undefined);
     fixture.detectChanges();
 
     expect(element().textContent).toContain('Elegí un curso para abrir su vitrina');
-    const cta = element().querySelector('generic-button[routerLink="/roadmap/student"]');
-    expect(cta?.textContent).toContain('Ver mis cursos');
+    const cta = element().querySelector('generic-button[routerLink="/marketplace"]');
+    expect(cta?.textContent).toContain('Elegir curso');
   });
 });
 
-describe('CatalogPageComponent · role-aware empty state (professor-catalog-entry)', () => {
+describe('CatalogPageComponent · without a course (unreachable through routing)', () => {
   let fixture: ComponentFixture<CatalogPageComponent>;
 
   const mockValue = signal<MarketplaceOffer[] | undefined>(undefined);
@@ -364,22 +369,13 @@ describe('CatalogPageComponent · role-aware empty state (professor-catalog-entr
 
   afterEach(() => TestBed.resetTestingModule());
 
-  it('shows a professor-oriented CTA to /marketplace/manage, without the student link', async () => {
-    await renderAs('PROFESSOR');
-
-    const manageCta = element().querySelector('generic-button[routerLink="/marketplace/manage"]');
-    expect(manageCta?.textContent).toContain('Gestionar vitrinas');
-    expect(element().querySelector('generic-button[routerLink="/roadmap/student"]')).toBeNull();
-    // Only the storefront's own resource is created — no cohort/course endpoint is touched.
-    expect(catalogSpy).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps the unchanged "Ver mis cursos" CTA for a student, with no extra requests', async () => {
+  it('without a course, only points back to the course picker and loads no catalog', async () => {
     await renderAs('STUDENT');
 
-    const studentCta = element().querySelector('generic-button[routerLink="/roadmap/student"]');
-    expect(studentCta?.textContent).toContain('Ver mis cursos');
-    expect(element().querySelector('generic-button[routerLink="/marketplace/manage"]')).toBeNull();
+    const cta = element().querySelector('generic-button[routerLink="/marketplace"]');
+    expect(cta?.textContent).toContain('Elegir curso');
+    expect(element().querySelector('app-course-market-header')).toBeNull();
+    // The storefront resource stays idle without a course id.
     expect(catalogSpy).toHaveBeenCalledTimes(1);
   });
 });
