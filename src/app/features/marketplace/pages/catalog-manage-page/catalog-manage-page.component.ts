@@ -165,78 +165,7 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
       </section>
     }
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        padding: 1.5rem;
-        max-width: 1400px;
-        margin: 0 auto;
-        font-family: var(--font-arcade), sans-serif;
-      }
-      .marketplace-dashboard {
-        display: grid;
-        gap: 1.5rem;
-      }
-      .dashboard-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        flex-wrap: wrap;
-        gap: 1.25rem;
-        padding-bottom: 1rem;
-        border-bottom: 1px solid var(--border-subtle);
-      }
-      .header-titles h2 {
-        margin: 0.35rem 0 0;
-        font-size: 1.6rem;
-        font-weight: 700;
-        color: var(--text-primary);
-      }
-      .subtitle {
-        margin: 0.25rem 0 0;
-        font-size: 0.9rem;
-        color: var(--text-muted);
-      }
-      .stats-row {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-        gap: 1rem;
-      }
-      .tabs-wrapper {
-        background: var(--bg-surface);
-        border: 1px solid var(--border-subtle);
-        border-radius: 4px;
-        padding: 0.5rem 0.75rem;
-      }
-      .filter-toolbar {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 1rem;
-      }
-      .search-box {
-        flex: 1;
-        min-width: 260px;
-        max-width: 420px;
-      }
-      .status-pills {
-        display: flex;
-        gap: 0.35rem;
-      }
-      .loading-box {
-        padding: 3rem;
-        display: flex;
-        justify-content: center;
-      }
-      .offers-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-        gap: 1.25rem;
-      }
-    `,
-  ],
+  styleUrl: './catalog-manage-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CatalogManagePageComponent {

@@ -113,7 +113,7 @@ h1 {
 
 .offer-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1rem;
 }
 
@@ -145,5 +145,16 @@ h1 {
   .catalog-heading {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+
+@media (width <= 1100px) {
+  .offer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (width <= 680px) {
+  .offer-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

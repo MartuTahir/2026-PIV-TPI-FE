@@ -51,8 +51,8 @@ import { OfferCardAdministration, OfferCardRole, OfferCardView } from './offer-c
         </span>
         @if (admin.itemValidityDays !== undefined) {
           <span>
-            <small>Vigencia del ?tem</small>
-            <strong>{{ admin.itemValidityDays }} d?as</strong>
+            <small>Vigencia del ítem</small>
+            <strong>{{ admin.itemValidityDays }} días</strong>
           </span>
         }
       }
