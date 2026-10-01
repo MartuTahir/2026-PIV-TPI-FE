@@ -193,7 +193,6 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
                   <!-- Card Title & Description -->
                   <div class="item-main-info">
                     <h3 class="item-title">
-                      <span class="item-id">#{{ offer.id }}</span>
                       {{ offer.customName }}
                     </h3>
                     <p class="item-desc">
@@ -372,10 +371,6 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
         line-clamp: 2;
         -webkit-box-orient: vertical;
         overflow: hidden;
-      }
-      .item-id {
-        color: var(--text-muted);
-        font-weight: 500;
       }
       .item-desc {
         margin: 0;
