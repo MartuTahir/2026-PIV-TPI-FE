@@ -8,7 +8,7 @@ import {
   GenericEmptyState,
   GenericInput,
   GenericSpinner,
-  GenericStat,
+  GenericIcon,
   GenericTabItem,
   GenericTabs,
 } from '@2026-p4-fe/ui';
@@ -39,7 +39,7 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
     GenericSpinner,
     GenericTabs,
     GenericBadge,
-    GenericStat,
+    GenericIcon,
     GenericInput,
     ManageForbiddenStateComponent,
     OfferCardComponent,
@@ -49,7 +49,7 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
       <app-manage-forbidden-state />
     } @else {
       <section class="marketplace-dashboard">
-        <!-- Header with action -->
+        <!-- Catalog identity -->
         <header class="dashboard-header">
           <div class="header-titles">
             <generic-badge tone="cyan" appearance="outline" size="sm">
@@ -60,36 +60,35 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
               Configurá los escudos, potenciadores y vidas que pueden comprar los alumnos del curso.
             </p>
           </div>
-          <div class="header-actions">
-            <generic-button variant="green" (click)="goToPublish()">
-              + Publicar oferta
-            </generic-button>
-          </div>
         </header>
 
-        <!-- Stats Overview -->
-        <div class="stats-row">
-          <generic-stat
-            label="Ofertas"
-            [value]="offers().length"
-            hint="En el catálogo"
-            tone="cyan"
-            icon="scroll"
-          />
-          <generic-stat
-            label="Activas en la tienda"
-            [value]="activeOffersCount()"
-            hint="Visibles para los alumnos"
-            tone="green"
-            icon="check"
-          />
-          <generic-stat
-            label="Unidades vendidas"
-            [value]="totalUnitsSold()"
-            hint="Compras completadas"
-            tone="gold"
-            icon="coin"
-          />
+        <div class="catalog-summary-row">
+          <dl class="catalog-summary" aria-label="Estadísticas del catálogo">
+            <div class="summary-item summary-offers">
+              <dt class="summary-label">Ofertas</dt>
+              <dd class="summary-value">
+                <generic-icon name="scroll" [size]="18" aria-hidden="true" />
+                <strong class="summary-count">{{ offers().length }}</strong>
+              </dd>
+            </div>
+            <div class="summary-item summary-active">
+              <dt class="summary-label">Activas</dt>
+              <dd class="summary-value">
+                <generic-icon name="check" [size]="18" aria-hidden="true" />
+                <strong class="summary-count">{{ activeOffersCount() }}</strong>
+              </dd>
+            </div>
+            <div class="summary-item summary-sold">
+              <dt class="summary-label">Unidades vendidas</dt>
+              <dd class="summary-value">
+                <generic-icon name="coin" [size]="18" aria-hidden="true" />
+                <strong class="summary-count">{{ totalUnitsSold() }}</strong>
+              </dd>
+            </div>
+          </dl>
+          <generic-button class="publish-offer-action" variant="green" (click)="goToPublish()">
+            + Publicar oferta
+          </generic-button>
         </div>
 
         <!-- Category Tabs -->

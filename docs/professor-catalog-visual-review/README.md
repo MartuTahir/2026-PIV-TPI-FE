@@ -1,5 +1,24 @@
 # Professor catalog visual review
 
+## Compact summary follow-up
+
+The professor statistics now form one content-sized description list below the
+catalog title and description. Each indicator displays the existing UI Kit icon,
+dynamic count and label; thin vertical lines separate the indicators. The publish
+button appears once, beside this block with a 16 px gap and matching 50 px height.
+On narrow screens the indicators stay in one row and the button wraps below.
+
+`compact-summary-desktop.png` and `compact-summary-mobile.png` show this later
+layout; the other screenshots below document the earlier card-parity review.
+This follow-up was checked against the local mock services with an authenticated
+professor session, without browser response interception. All 20 combinations of
+320/390/768/1366/1920 px, light/dark themes and arcade/sober appearances fit without
+horizontal overflow. The existing nine catalog-management tests, ESLint,
+Stylelint and Prettier passed. Publishing navigation still opens the templates.
+
+Only the professor page template and its layout stylesheet changed; catalog
+resources, counters, permissions, filters and offer-card behavior are retained.
+
 ## Implementation
 
 The management dashboard now consumes the existing student `OfferCardComponent`.
@@ -60,21 +79,10 @@ Screenshots show the final implementation; baseline screenshots were not taken.
   exactly: 317.5 px at 1366, 360 px at 1920, 352 px at 768, and 358 px at 390.
 - The separate long-description/reduced-motion browser check passed.
 
-## Repeat the browser review
+## Local review data
 
-`scripts/review-professor-catalog.cjs` runs the matrix against a local development
-server. It requires Playwright and an installed Chromium browser. It intercepts
-API responses inside its own browser context; do not use it to validate backend
-behavior or real offer publication.
-
-Set `CATALOG_REVIEW_URL` to the frontend origin and run:
-
-```powershell
-node scripts/review-professor-catalog.cjs
-```
-
-If Playwright is installed outside this repository, set `PLAYWRIGHT_MODULE` to
-its package directory. If its default Chromium installation is unavailable, set
-`CHROMIUM_EXECUTABLE` to an existing Chromium executable. The script closes its
-browser even when an assertion fails and replaces the final screenshots and
-measurements in this directory.
+Demo users, courses, catalog fixtures and browser interception scripts are kept
+outside the frontend repository. They are not included in this branch. The
+screenshots and measurements are review evidence; application data continues to
+come from the existing backend services. Unit-test fixtures remain confined to
+spec files.
