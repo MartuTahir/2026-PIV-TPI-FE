@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { CohortManageCardComponent } from '../../ui/cohort-manage-card';
+import { CohortManageCardSkeletonComponent } from '../../ui/cohort-manage-card-skeleton';
 
 const PAGE_SIZE = 10;
 
@@ -19,9 +20,9 @@ const PAGE_SIZE = 10;
   imports: [
     RouterLink,
     CohortManageCardComponent,
+    CohortManageCardSkeletonComponent,
     GenericButton,
     GenericEmptyState,
-    GenericSpinner,
   ],
   template: `
     <section class="catalog-manage-page">
@@ -32,8 +33,15 @@ const PAGE_SIZE = 10;
 
       <main class="cohorts-section" aria-live="polite">
         @if (isLoading()) {
-          <div class="state-container" aria-label="Cargando cohortes" aria-busy="true">
-            <generic-spinner label="Cargando tus cohortes..." />
+          <div
+            class="cohorts-grid"
+            role="status"
+            aria-label="Cargando tus cohortes"
+            aria-busy="true"
+          >
+            @for (placeholder of skeletons; track placeholder) {
+              <app-cohort-manage-card-skeleton />
+            }
           </div>
         } @else if (error()) {
           <generic-empty-state
@@ -131,16 +139,9 @@ const PAGE_SIZE = 10;
       min-height: 16rem;
     }
 
-    .state-container {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 4rem 1rem;
-    }
-
     .cohorts-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
       gap: 1.5rem;
       align-items: stretch;
     }
@@ -174,6 +175,9 @@ export class CatalogManageListPageComponent {
   private readonly coursesService = inject(CoursesService);
 
   readonly page = signal(0);
+
+  /** Placeholder cards shown while the cohorts load. */
+  readonly skeletons = [0, 1, 2];
 
   private readonly cohortsResource = this.coursesService.getMyCohortsResource(
     () => 'ALL',

@@ -80,6 +80,80 @@ describe('CohortManageCardComponent', () => {
     expect(button?.tabIndex).not.toBe(-1);
   });
 
+  it('shows the user role in the cohort as a secondary badge', async () => {
+    await render(cohort({ professorRole: CohortRole.Manager }));
+
+    const badges = element().querySelectorAll('generic-badge');
+    expect(badges.length).toBe(2);
+    expect(badges[1]?.textContent).toContain('Gestor');
+  });
+
+  it('uses the configured display name and keeps the course base name as subtitle', async () => {
+    await render(cohort({ settings: { displayName: 'Comisión 3K1', color: '#3A86FF' } }));
+
+    expect(element().querySelector('.course-name')?.textContent).toContain('Comisión 3K1');
+    expect(element().querySelector('.course-base-name')?.textContent).toContain('Programación IV');
+    const card = element().querySelector<HTMLElement>('.cohort-manage-card');
+    expect(card?.classList).toContain('has-color');
+    expect(card?.style.getPropertyValue('--cohort-color')).toBe('#3A86FF');
+  });
+
+  it('shows the modality only when it is configured', async () => {
+    await render(cohort({ settings: { modality: 'HYBRID' } }));
+    expect(element().textContent).toContain('Modalidad');
+    expect(element().textContent).toContain('Híbrida');
+
+    TestBed.resetTestingModule();
+    await render(cohort());
+    expect(element().textContent).not.toContain('Modalidad');
+  });
+
+  it('labels the card region with its title', async () => {
+    await render(cohort());
+
+    const card = element().querySelector('article');
+    const titleId = card?.getAttribute('aria-labelledby');
+    expect(titleId).toBe('cohort-manage-title-c-1');
+    expect(element().querySelector(`#${titleId}`)?.textContent).toContain('Programación IV');
+  });
+
+  describe('course progress', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2026, 9, 1, 12, 0));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('shows an ongoing cohort with its percent and the days left', async () => {
+      await render(cohort({ startDate: '2026-09-01', endDate: '2026-10-31' }));
+
+      const bar = element().querySelector('generic-progress [role="progressbar"]');
+      expect(bar?.getAttribute('aria-valuenow')).toBe('50');
+      expect(element().textContent).toContain('En curso · faltan 30 días');
+    });
+
+    it('shows when an upcoming cohort starts', async () => {
+      await render(cohort({ startDate: '2026-10-11', endDate: '2026-12-01' }));
+
+      expect(element().textContent).toContain('Empieza en 10 días');
+    });
+
+    it('shows a finished cohort as "Finalizada"', async () => {
+      await render(cohort({ startDate: '2026-03-01', endDate: '2026-07-31' }));
+
+      expect(element().textContent).toContain('Finalizada');
+    });
+
+    it('omits the progress when the period is malformed', async () => {
+      await render(cohort({ startDate: '', endDate: '' }));
+
+      expect(element().querySelector('generic-progress')).toBeNull();
+    });
+  });
+
   it('makes the blocked label reachable as accessible text, not a hidden node', async () => {
     await render(cohort({ status: 'ARCHIVED' }));
 
