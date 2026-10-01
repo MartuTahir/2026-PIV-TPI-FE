@@ -27,6 +27,9 @@ import {
 } from '../../data-access/catalog-summary.models';
 import { CohortTimelinePhase, cohortTimeline } from '../../data-access/cohort-timeline';
 
+/** How the card is used: managing a cohort's vitrina, or entering its market. */
+export type CohortCardMode = 'manage' | 'enter';
+
 interface StatusConfig {
   label: string;
   tone: 'green' | 'gold' | 'neutral';
@@ -81,7 +84,11 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
             @if (color()) {
               <span class="color-mark" aria-hidden="true"></span>
             }
-            {{ displayName() }}
+            @if (primaryLink(); as link) {
+              <a class="title-link" [routerLink]="link">{{ displayName() }}</a>
+            } @else {
+              {{ displayName() }}
+            }
           </h2>
           @if (displayName() !== cohort().courseBaseName) {
             <p class="course-base-name">{{ cohort().courseBaseName }}</p>
@@ -95,7 +102,7 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
               {{ statusInfo().label }}
             </span>
           </generic-badge>
-          @if (roleLabel(); as role) {
+          @if (mode() === 'manage' && roleLabel(); as role) {
             <generic-badge class="role-badge" tone="cyan" appearance="outline" size="sm">
               {{ role }}
             </generic-badge>
@@ -122,7 +129,7 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
           </div>
         }
 
-        @if (summary() !== undefined) {
+        @if (mode() === 'manage' && summary() !== undefined) {
           <div class="info-chip summary-chip">
             <dt class="chip-label">
               <generic-icon name="chest" [size]="14" />
@@ -162,7 +169,15 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
       </dl>
 
       <footer class="card-footer">
-        @if (eligibility().canManage) {
+        @if (mode() === 'enter') {
+          <generic-button
+            variant="gold"
+            size="sm"
+            [routerLink]="['/marketplace/course', cohort().id]"
+          >
+            Entrar al mercado
+          </generic-button>
+        } @else if (eligibility().canManage) {
           <generic-button
             variant="gold"
             size="sm"
@@ -234,6 +249,21 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
     }
 
     .cohort-manage-card.has-color .card-accent-bar,
+    .title-link {
+      color: inherit;
+      text-decoration: none;
+      border-radius: 4px;
+    }
+
+    .title-link:hover {
+      text-decoration: underline;
+    }
+
+    .title-link:focus-visible {
+      outline: 2px solid var(--border-highlight);
+      outline-offset: 2px;
+    }
+
     .color-mark {
       background: var(--cohort-color);
     }
@@ -372,6 +402,24 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
 })
 export class CohortManageCardComponent {
   readonly cohort = input.required<CourseCohortItem>();
+
+  /**
+   * `manage` (professors): role badge, vitrina summary and "Gestionar vitrina".
+   * `enter` (students and other roles): "Entrar al mercado" to the course market.
+   */
+  readonly mode = input<CohortCardMode>('manage');
+
+  /**
+   * Where the card title leads: the manage page of a cohort the professor can
+   * manage, or the course market in enter mode; no link for a blocked cohort.
+   */
+  readonly primaryLink = computed<string[] | null>(() => {
+    const id = this.cohort().id;
+    if (this.mode() === 'enter') {
+      return ['/marketplace/course', id];
+    }
+    return this.eligibility().canManage ? ['/marketplace/manage', id] : null;
+  });
 
   /**
    * Catalog figures of the cohort's vitrina: hidden while `undefined`
