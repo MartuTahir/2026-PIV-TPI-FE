@@ -108,6 +108,17 @@ describe('CohortManageCardComponent', () => {
     expect(element().textContent).not.toContain('Modalidad');
   });
 
+  it('keeps every dt and dd as direct children of their group inside the <dl>', async () => {
+    await render(cohort({ settings: { modality: 'VIRTUAL' } }));
+
+    const groups = Array.from(element().querySelectorAll('dl.card-body > div'));
+    expect(groups.length).toBeGreaterThan(0);
+    for (const group of groups) {
+      const tags = Array.from(group.children).map(child => child.tagName);
+      expect(tags.every(tag => tag === 'DT' || tag === 'DD')).toBe(true);
+    }
+  });
+
   it('labels the card region with its title', async () => {
     await render(cohort());
 
@@ -146,6 +157,15 @@ describe('CohortManageCardComponent', () => {
 
       expect(element().textContent).toContain('Finalizada');
     });
+
+    for (const status of ['ARCHIVED', 'DRAFT'] as const) {
+      it(`hides the progress of a ${status} cohort even if its period is still running`, async () => {
+        await render(cohort({ status, startDate: '2026-09-01', endDate: '2026-10-31' }));
+
+        expect(element().querySelector('generic-progress')).toBeNull();
+        expect(element().textContent).not.toContain('En curso');
+      });
+    }
 
     it('omits the progress when the period is malformed', async () => {
       await render(cohort({ startDate: '', endDate: '' }));
