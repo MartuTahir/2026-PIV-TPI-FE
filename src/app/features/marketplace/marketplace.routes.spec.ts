@@ -230,3 +230,13 @@ describe('MARKETPLACE_ROUTES · course market sections', () => {
     expect(matched?.data['title']).toContain('próximamente');
   });
 });
+
+describe('MARKETPLACE_ROUTES · legacy auctions path', () => {
+  it('sends /marketplace/auctions to the course picker instead of course-less auctions', async () => {
+    const router = setup(['STUDENT']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/marketplace/auctions');
+
+    expect(router.url).toBe('/marketplace');
+  });
+});
