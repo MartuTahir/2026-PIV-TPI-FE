@@ -59,7 +59,7 @@ describe('MARKETPLACE_ROUTES · /marketplace entry point', () => {
   });
 
   it.each<Role>(['STUDENT', 'GESTOR', 'ADMIN'])(
-    'falls through to the storefront entry for %s, without redirecting',
+    'gives %s the course picker in enter mode, without redirecting',
     async role => {
       const router = setup([role]);
       const harness = await RouterTestingHarness.create();
@@ -69,6 +69,7 @@ describe('MARKETPLACE_ROUTES · /marketplace entry point', () => {
       const matched = router.routerState.snapshot.root.firstChild?.firstChild;
       expect(matched?.routeConfig?.path).toBe('');
       expect(matched?.routeConfig?.canMatch).toBeUndefined();
+      expect(matched?.data['mode']).toBe('enter');
     },
   );
 });
@@ -158,7 +159,10 @@ describe('MARKETPLACE_ROUTES · picker heading through the real router input bin
     reload: (): void => undefined,
   };
 
+  let statusArgs: (() => string)[] = [];
+
   async function headingAt(url: string, roles: Role[]): Promise<string> {
+    statusArgs = [];
     TestBed.configureTestingModule({
       providers: [
         provideRouter(
@@ -171,7 +175,12 @@ describe('MARKETPLACE_ROUTES · picker heading through the real router input bin
         { provide: TokenStoreService, useValue: stubStore(roles) },
         {
           provide: CoursesService,
-          useValue: { getMyCohortsResource: (): typeof idleResource => idleResource },
+          useValue: {
+            getMyCohortsResource: (status: () => string): typeof idleResource => {
+              statusArgs.push(status);
+              return idleResource;
+            },
+          },
         },
         {
           provide: CatalogSummaryService,
@@ -190,5 +199,21 @@ describe('MARKETPLACE_ROUTES · picker heading through the real router input bin
 
   it('shows the "Mercado" heading at /marketplace for a PROFESSOR', async () => {
     expect(await headingAt('/marketplace', ['PROFESSOR'])).toBe('Mercado');
+  });
+
+  it('shows the "Mercado" heading at /marketplace for a STUDENT', async () => {
+    expect(await headingAt('/marketplace', ['STUDENT'])).toBe('Mercado');
+  });
+
+  it('asks Cursos only for the ACTIVE cohorts of a STUDENT at /marketplace', async () => {
+    await headingAt('/marketplace', ['STUDENT']);
+
+    expect(statusArgs.map(status => status())).toEqual(['ACTIVE']);
+  });
+
+  it('asks Cursos for every status for a PROFESSOR at /marketplace/manage', async () => {
+    await headingAt('/marketplace/manage', ['PROFESSOR']);
+
+    expect(statusArgs.map(status => status())).toEqual(['ALL']);
   });
 });

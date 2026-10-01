@@ -83,6 +83,64 @@ describe('CatalogManageListPageComponent', () => {
     expect(statusArg()).toBe('ALL');
   });
 
+  it('falls back to manage mode when the route binds an undefined mode', () => {
+    fixture.componentRef.setInput('mode', undefined);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.pickerMode()).toBe('manage');
+  });
+
+  describe('enter mode', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('mode', 'enter');
+      fixture.detectChanges();
+    });
+
+    it('asks only for the active cohorts and never for a vitrina summary', () => {
+      mockValue.set({ content: [cohort({ id: 'c-1' })], totalElements: 1, totalPages: 1 });
+      fixture.detectChanges();
+
+      const statusArg = getMyCohortsResource.mock.calls[0]?.[0] as () => string;
+      expect(statusArg()).toBe('ACTIVE');
+      const idsArg = summaryResource.mock.calls[0]?.[0] as () => string[];
+      expect(idsArg()).toEqual([]);
+    });
+
+    it('renders the cards in enter mode, leading to the course market', () => {
+      mockValue.set({ content: [cohort({ id: 'c-1' })], totalElements: 1, totalPages: 1 });
+      fixture.detectChanges();
+
+      const button = element().querySelector<HTMLButtonElement>('app-cohort-manage-card button');
+      expect(button?.textContent?.trim()).toBe('Entrar al mercado');
+      expect(element().querySelector('.cohorts-grid')?.textContent).not.toContain(
+        'Gestionar vitrina',
+      );
+    });
+
+    it('names the items "cursos", not "cohortes", in its loading and pagination texts', () => {
+      mockIsLoading.set(true);
+      fixture.detectChanges();
+      expect(element().querySelector('[aria-busy="true"]')?.getAttribute('aria-label')).toBe(
+        'Cargando tus cursos',
+      );
+
+      mockIsLoading.set(false);
+      mockValue.set({ content: [cohort()], totalElements: 12, totalPages: 2 });
+      fixture.detectChanges();
+      expect(element().querySelector('nav.pagination-bar')?.textContent).toContain('(12 cursos)');
+    });
+
+    it('explains how to get a course when the user has none', () => {
+      mockValue.set({ content: [], totalElements: 0, totalPages: 0 });
+      fixture.detectChanges();
+
+      expect(element().textContent).toContain('No tenés cursos activos');
+      expect(
+        element().querySelector('generic-button[routerLink="/roadmap/student"]'),
+      ).not.toBeNull();
+    });
+  });
+
   it('shows skeleton cards in a grid marked aria-busy while loading', () => {
     mockIsLoading.set(true);
     fixture.detectChanges();
