@@ -1,90 +1,181 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
-import { JsonPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericChat,
+  GenericChatMessage,
+  GenericEmptyState,
+  GenericInput,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { ChatService } from '../../data-access/chat.service';
 
+/** Conversation for one room. Send is live; history is local until the backend lists messages. */
 @Component({
   selector: 'app-channel-page',
   standalone: true,
-  imports: [JsonPipe, GenericEmptyState, GenericCallout, GenericButton, GenericSpinner],
+  imports: [
+    RouterLink,
+    GenericEmptyState,
+    GenericCallout,
+    GenericButton,
+    GenericSpinner,
+    GenericChat,
+    GenericInput,
+  ],
   template: `
-    <section class="placeholder-page">
-      <header>
-        <h2>Channel Chat</h2>
-        <p>Chat placeholder data. Replace this example once the real API contract exists.</p>
+    <section class="thread">
+      <header class="thread__header">
+        <generic-button variant="ghost" size="sm" type="button" routerLink="/chat">
+          Volver a salas
+        </generic-button>
+        <h2 class="thread__title">{{ roomName() }}</h2>
+        <p class="thread__lead">
+          Los mensajes enviados se ven en esta sesión. El backend todavía no devuelve el historial.
+        </p>
       </header>
 
-      @if (channelId(); as currentContext) {
-        <p class="context">Channel context: {{ currentContext }}</p>
-      }
-
-      @if (itemsResource.isLoading()) {
-        <generic-spinner label="Loading placeholder data..." />
-      } @else if (itemsResource.error()) {
+      @if (roomsResource.isLoading() && !roomName()) {
+        <generic-spinner label="Cargando sala" />
+      } @else if (roomsResource.error()) {
         <generic-callout tone="red" title="Error">
-          <p>Unable to load the placeholder example for this feature.</p>
-          <generic-button variant="ghost" size="sm" (click)="itemsResource.reload()">
-            Retry
+          <p>No se pudo cargar la sala.</p>
+          <generic-button variant="ghost" size="sm" type="button" (click)="roomsResource.reload()">
+            Reintentar
           </generic-button>
         </generic-callout>
-      } @else if ((itemsResource.value()?.length ?? 0) === 0) {
-        <generic-empty-state
-          title="No placeholder items available"
-          description="This scaffold is only here to demonstrate HttpGenericService usage until the real endpoint exists."
-        />
+      } @else if (!channelId()) {
+        <generic-empty-state title="Sala no indicada" description="Volvé al listado y elegí una sala." />
       } @else {
-        <!-- Placeholder rendering until the real models for this feature are defined. -->
-        <ul class="items-list">
-          @for (item of itemsResource.value() ?? []; track $index) {
-            <li>
-              <pre class="item-card">{{ item | json }}</pre>
-            </li>
-          }
-        </ul>
+        <generic-chat class="thread__chat" [name]="roomName()" tone="cyan" [messages]="messages()" />
+
+        @if (blockedNotice()) {
+          <generic-callout tone="gold" title="Mensaje bloqueado">
+            <p>La moderación rechazó el texto. Probá con otro mensaje.</p>
+          </generic-callout>
+        }
+
+        @if (sendError(); as message) {
+          <generic-callout tone="red" title="No se pudo enviar">
+            <p>{{ message }}</p>
+          </generic-callout>
+        }
+
+        @if (!authorId()) {
+          <generic-callout tone="red" title="Sin sesión">
+            <p>Iniciá sesión para enviar mensajes.</p>
+          </generic-callout>
+        }
+
+        <form class="thread__composer" (submit)="$event.preventDefault(); send()">
+          <generic-input
+            placeholder="Escribí un mensaje"
+            [value]="draft()"
+            (valueChange)="draft.set($event)"
+          />
+          <generic-button
+            type="submit"
+            variant="cyan"
+            [disabled]="!canSend()"
+          >
+            Enviar
+          </generic-button>
+        </form>
       }
     </section>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        padding: 1.5rem;
-      }
+  styles: `
+    :host {
+      display: block;
+      padding: 1.5rem;
+    }
 
-      .placeholder-page {
-        display: grid;
-        gap: 1rem;
-      }
+    .thread {
+      display: grid;
+      gap: 1rem;
+      max-width: 48rem;
+    }
 
-      .context {
-        margin: 0;
-        color: var(--tpi-text-secondary, #4b5563);
-      }
+    .thread__header {
+      display: grid;
+      gap: 0.5rem;
+    }
 
-      .items-list {
-        display: grid;
-        gap: 1rem;
-        padding: 0;
-        list-style: none;
-      }
+    .thread__title,
+    .thread__lead {
+      margin: 0;
+    }
 
-      .item-card {
-        margin: 0;
-        padding: 1rem;
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.375rem);
-        background: var(--tpi-surface, #ffffff);
-        overflow-x: auto;
-      }
-    `,
-  ],
+    .thread__lead {
+      color: var(--tpi-text-secondary, #4b5563);
+    }
+
+    .thread__composer {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.75rem;
+      align-items: end;
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChannelPageComponent {
-  private readonly service = inject(ChatService);
+  private readonly chat = inject(ChatService);
+  private readonly auth = inject(AuthService);
 
   readonly channelId = input<string>();
-  readonly itemsResource = this.service.items;
+  readonly roomsResource = this.chat.rooms;
+  readonly draft = signal('');
+  readonly messages = signal<GenericChatMessage[]>([]);
+  readonly sending = signal(false);
+  readonly sendError = signal<string | null>(null);
+  readonly blockedNotice = signal(false);
+
+  readonly authorId = computed(() => this.auth.currentUser()?.id ?? null);
+
+  readonly roomName = computed(() => {
+    const id = this.channelId();
+    const rooms = this.roomsResource.value() ?? [];
+    return rooms.find(room => room.id === id)?.name ?? 'Sala';
+  });
+
+  readonly canSend = computed(
+    () => Boolean(this.draft().trim()) && Boolean(this.authorId()) && !this.sending(),
+  );
+
+  send(): void {
+    const body = this.draft().trim();
+    const authorId = this.authorId();
+    const roomId = this.channelId();
+    if (!body || !authorId || !roomId || this.sending()) {
+      return;
+    }
+
+    this.sending.set(true);
+    this.sendError.set(null);
+    this.blockedNotice.set(false);
+
+    this.chat.sendMessage({ roomId, authorId, body }).subscribe({
+      next: dto => {
+        this.sending.set(false);
+        if (dto.blocked) {
+          this.blockedNotice.set(true);
+          return;
+        }
+        this.messages.update(list => [
+          ...list,
+          { id: crypto.randomUUID(), text: dto.body, from: 'me' },
+        ]);
+        this.draft.set('');
+      },
+      error: () => {
+        this.sending.set(false);
+        this.sendError.set('No se pudo enviar el mensaje.');
+      },
+    });
+  }
 }
