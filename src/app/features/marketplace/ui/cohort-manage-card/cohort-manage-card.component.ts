@@ -99,20 +99,20 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
 
       <dl class="card-body">
         <div class="info-chip">
-          <generic-icon name="clock" [size]="16" />
-          <div class="chip-content">
-            <dt class="chip-label">Período</dt>
-            <dd class="chip-value period">{{ period() }}</dd>
-          </div>
+          <dt class="chip-label">
+            <generic-icon name="clock" [size]="14" />
+            Período
+          </dt>
+          <dd class="chip-value period">{{ period() }}</dd>
         </div>
 
         @if (modalityLabel(); as modality) {
           <div class="info-chip">
-            <generic-icon name="user" [size]="16" />
-            <div class="chip-content">
-              <dt class="chip-label">Modalidad</dt>
-              <dd class="chip-value">{{ modality }}</dd>
-            </div>
+            <dt class="chip-label">
+              <generic-icon name="user" [size]="14" />
+              Modalidad
+            </dt>
+            <dd class="chip-value">{{ modality }}</dd>
           </div>
         }
 
@@ -249,7 +249,7 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
     }
 
     .badge-content,
-    .info-chip {
+    .chip-label {
       display: inline-flex;
       align-items: center;
       gap: 0.35rem;
@@ -263,8 +263,11 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
       flex-grow: 1;
     }
 
+    /* dt and dd are direct children of each group, as a <dl> requires. */
     .info-chip {
-      gap: 0.65rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
       padding: 0.5rem 0.75rem;
       background: var(--bg-surface-alt);
       border: 1px solid var(--border-subtle);
@@ -275,11 +278,6 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
     .cohort-manage-card.has-color .info-chip {
       background: color-mix(in srgb, var(--cohort-color) 10%, var(--bg-surface-alt));
       border-color: color-mix(in srgb, var(--cohort-color) 30%, var(--border-subtle));
-    }
-
-    .chip-content {
-      display: flex;
-      flex-direction: column;
     }
 
     .chip-label {
@@ -363,8 +361,15 @@ export class CohortManageCardComponent {
     formatCohortPeriod(this.cohort().startDate, this.cohort().endDate),
   );
 
+  /**
+   * Course progress, only for an ACTIVE cohort: a draft has not started running
+   * and an archived one is closed even if its end date is still ahead, so a
+   * progress bar there would contradict the status badge.
+   */
   readonly timeline = computed(() =>
-    cohortTimeline(this.cohort().startDate, this.cohort().endDate),
+    this.cohort().status === 'ACTIVE'
+      ? cohortTimeline(this.cohort().startDate, this.cohort().endDate)
+      : null,
   );
 
   readonly timelineTone = computed(() => TIMELINE_TONES[this.timeline()?.phase ?? 'ongoing']);
