@@ -38,7 +38,7 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
 
 @Component({
   selector: 'app-offer-card',
-  host: { '[attr.data-tone]': 'view().tone', '[attr.data-role]': 'role()' },
+  host: { '[attr.data-tone]': 'view().tone', '[attr.data-role]': 'variant()' },
   imports: [GenericCard, OfferCardFrontComponent, OfferCardBackComponent],
   template: `
     <generic-card [tone]="view().tone" padding="none">
@@ -53,7 +53,7 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
           >
             <app-offer-card-front
               [view]="view()"
-              [role]="role()"
+              [role]="variant()"
               [administration]="administration()"
               (edit)="edit.emit(offer().id)"
               (details)="showDetails()"
@@ -69,7 +69,7 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
           >
             <app-offer-card-back
               [view]="view()"
-              [role]="role()"
+              [role]="variant()"
               [administration]="administration()"
               (edit)="edit.emit(offer().id)"
               (back)="hideDetails()"
@@ -87,7 +87,7 @@ export class OfferCardComponent {
   readonly offer = input.required<MarketplaceOffer>();
   readonly purchase = output<MarketplaceOffer>();
   /** Selects controls without changing the shared artwork or animation. */
-  readonly role = input<OfferCardRole>('student');
+  readonly variant = input<OfferCardRole>('student');
   readonly administration = input<OfferCardAdministration>();
   readonly edit = output<number>();
   protected readonly isFlipped = signal(false);
@@ -109,7 +109,7 @@ export class OfferCardComponent {
       category: offer.badgeLabel ?? describeItemType(offer.itemType),
       effect: offer.configuration?.effectSummary ?? 'Consultá el detalle de esta recompensa.',
       stock:
-        this.role() === 'professor'
+        this.variant() === 'professor'
           ? !offer.limitedStock
             ? 'Stock ilimitado'
             : `${offer.availableStock ?? 0} / ${offer.totalStock ?? 0} disponibles`

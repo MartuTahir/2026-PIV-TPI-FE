@@ -154,7 +154,7 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
           <div class="offers-grid">
             @for (offer of displayedOffers(); track offer.id) {
               <app-offer-card
-                role="professor"
+                variant="professor"
                 [offer]="cardOffer(offer)"
                 [administration]="offer"
                 (edit)="editOffer($event)"
