@@ -3,6 +3,7 @@ import { NEVER, Observable, TimeoutError, of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
+import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 import { CreateOrderResponse } from './orders.models';
 import { OrdersService, PURCHASE_REQUEST_TIMEOUT_MS } from './orders.service';
 
@@ -55,10 +56,11 @@ describe('OrdersService', () => {
     expect(http.post.mock.calls[0]?.[1]).toEqual({ offerId: 7, idempotencyKey: 'key-1' });
   });
 
-  it('leaves the case conversion to the global interceptor (no per-request options)', () => {
+  it('leaves the case conversion to the global interceptor (does not skip it)', () => {
     service.createOrder({ offerId: 7, courseId: 'c-1', idempotencyKey: 'key-1' }).subscribe();
 
-    expect(http.post.mock.calls[0]?.[2]).toBeUndefined();
+    const options = http.post.mock.calls[0]?.[2];
+    expect(options?.context?.get(SKIP_CASE_CONVERSION) ?? false).toBe(false);
   });
 
   it('waits 30 seconds for tpi-market to accept the purchase', () => {
