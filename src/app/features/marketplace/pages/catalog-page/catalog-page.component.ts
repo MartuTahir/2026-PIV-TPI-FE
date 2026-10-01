@@ -38,6 +38,9 @@ import { CourseEnrollmentNoticeComponent } from '../../ui/course-enrollment-noti
 import { OfferCardComponent } from '../../ui/offer-card/offer-card.component';
 import { OfferDetailModalComponent } from '../../ui/offer-detail-modal/offer-detail-modal.component';
 import { OfferPurchaseComponent } from '../../ui/offer-purchase/offer-purchase.component';
+import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
+import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 
 /**
  * Purchase flow of the storefront. Only one purchase runs at a time: from the
@@ -119,9 +122,13 @@ export function normalizeCatalogSearch(value: string): string {
     OfferCardComponent,
     OfferDetailModalComponent,
     OfferPurchaseComponent,
+    CourseMarketHeaderComponent,
   ],
   template: `
     <section class="market-shell">
+      @if (courseId(); as id) {
+        <app-course-market-header [courseId]="id" [courseName]="courseName()" />
+      }
       <header class="market-hero">
         <div>
           <p class="kicker">Vitrina del curso</p>
@@ -279,6 +286,17 @@ export class CatalogPageComponent {
   readonly canManageCatalog = computed(() => this.permissions.can('manageCourseCatalog'));
 
   readonly courseId = input<string>();
+
+  /** Cohort being browsed, for the hub header; idle without a course. */
+  private readonly cohort = inject(CourseMarketContextService).cohortResource(() =>
+    this.courseId(),
+  );
+
+  /** Display name of the course in the hub header, or `null` while unknown. */
+  readonly courseName = computed(() => {
+    const cohort = this.cohort.hasValue() ? this.cohort.value() : undefined;
+    return cohort ? cohortDisplayName(cohort) : null;
+  });
   readonly selectedItemType = signal<MarketplaceItemType | undefined>(undefined);
   readonly searchQuery = perCourseState(this.courseId, '');
   readonly catalog = this.marketplace.catalog(this.courseId, this.selectedItemType);

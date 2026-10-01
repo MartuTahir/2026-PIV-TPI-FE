@@ -5,6 +5,7 @@ import { permissionGuard } from '../../core/guards/permission.guard';
 import { PermissionsService } from '../../core/services/permissions.service';
 
 import { CatalogPageComponent } from './pages/catalog-page/catalog-page.component';
+import { CourseMarketComingSoonPageComponent } from './pages/course-market-coming-soon-page/course-market-coming-soon-page.component';
 import { AuctionsPageComponent } from './pages/auctions-page/auctions-page.component';
 import { OfferDetailPageComponent } from './pages/offer-detail-page/offer-detail-page.component';
 import { InventoryPageComponent } from './pages/inventory-page/inventory-page.component';
@@ -48,6 +49,24 @@ export const MARKETPLACE_ROUTES: Routes = [
     },
   },
   { path: 'course/:courseId', component: CatalogPageComponent },
+  {
+    path: 'course/:courseId/auctions',
+    component: CourseMarketComingSoonPageComponent,
+    data: {
+      title: 'Subastas: próximamente en este curso',
+      description:
+        'Acá vas a poder pujar por recompensas únicas del curso. Todavía no hay subastas disponibles.',
+    },
+  },
+  {
+    path: 'course/:courseId/goals',
+    component: CourseMarketComingSoonPageComponent,
+    data: {
+      title: 'Metas colaborativas: próximamente en este curso',
+      description:
+        'Acá vas a ver las metas que el curso alcanza en conjunto y sus recompensas. Todavía no hay metas disponibles.',
+    },
+  },
   { path: 'auctions', component: AuctionsPageComponent },
   { path: 'offers/:offerId', component: OfferDetailPageComponent },
   { path: 'inventory', component: InventoryPageComponent },

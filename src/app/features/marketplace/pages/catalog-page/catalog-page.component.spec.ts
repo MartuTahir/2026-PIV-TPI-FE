@@ -17,6 +17,8 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { elementOf } from '../../../../testing/dom.testing';
 
+import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
+import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
 import { PURCHASE_ERROR_MESSAGES } from '../../data-access/orders.errors';
@@ -52,6 +54,24 @@ const OFFER: MarketplaceOffer = {
   availableStock: 4,
   active: true,
   status: 'ACTIVE',
+};
+
+/** Cohort context double: the hub header shows this course name. */
+const courseMarketContextStub: Pick<CourseMarketContextService, 'cohortResource'> = {
+  cohortResource: () =>
+    ({
+      hasValue: (): boolean => true,
+      value: (): CourseCohortDetail => ({
+        id: 'COURSE_PROG4_2026',
+        courseBaseId: 'base-1',
+        courseBaseName: 'Programación IV',
+        status: 'ACTIVE',
+        startDate: '2026-03-01',
+        endDate: '2026-07-31',
+        professorRole: 'PROFESSOR',
+        settings: { displayName: 'Comisión 3K1' },
+      }),
+    }) as unknown as ReturnType<CourseMarketContextService['cohortResource']>,
 };
 
 describe('catalogErrorMessage', () => {
@@ -124,12 +144,30 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
           useValue: fakeMarketplaceService,
         },
         { provide: OrdersService, useValue: { createOrder: vi.fn() } },
+        { provide: CourseMarketContextService, useValue: courseMarketContextStub },
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CatalogPageComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
+  });
+
+  it('shows the course market header with the course name and its sections', () => {
+    mockValue.set([OFFER]);
+    fixture.detectChanges();
+
+    const header = element().querySelector('app-course-market-header');
+    expect(header?.textContent).toContain('Comisión 3K1');
+    expect(header?.textContent).toContain('Cambiar curso');
+    const hrefs = Array.from(header?.querySelectorAll<HTMLAnchorElement>('nav a') ?? []).map(a =>
+      a.getAttribute('href'),
+    );
+    expect(hrefs).toEqual([
+      '/marketplace/course/COURSE_PROG4_2026',
+      '/marketplace/course/COURSE_PROG4_2026/auctions',
+      '/marketplace/course/COURSE_PROG4_2026/goals',
+    ]);
   });
 
   it('filters rendered offers by name, ignoring accents and case', () => {
@@ -327,6 +365,7 @@ describe('CatalogPageComponent · role-aware empty state (professor-catalog-entr
         provideRouter([]),
         { provide: MarketplaceService, useValue: fakeMarketplaceService },
         { provide: OrdersService, useValue: { createOrder: vi.fn() } },
+        { provide: CourseMarketContextService, useValue: courseMarketContextStub },
       ],
     }).compileComponents();
 
@@ -453,6 +492,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
         provideRouter([]),
         { provide: MarketplaceService, useClass: MarketplaceServiceStub },
         { provide: OrdersService, useValue: orders },
+        { provide: CourseMarketContextService, useValue: courseMarketContextStub },
         { provide: LoggerService, useValue: logger },
       ],
     }).compileComponents();

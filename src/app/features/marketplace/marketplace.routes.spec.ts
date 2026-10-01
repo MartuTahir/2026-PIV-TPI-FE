@@ -217,3 +217,16 @@ describe('MARKETPLACE_ROUTES · picker heading through the real router input bin
     expect(statusArgs.map(status => status())).toEqual(['ALL']);
   });
 });
+
+describe('MARKETPLACE_ROUTES · course market sections', () => {
+  it.each(['auctions', 'goals'])('resolves /marketplace/course/:courseId/%s', async section => {
+    const router = setup(['STUDENT']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(`/marketplace/course/c-1/${section}`);
+
+    expect(router.url).toBe(`/marketplace/course/c-1/${section}`);
+    const matched = router.routerState.snapshot.root.firstChild?.firstChild;
+    expect(matched?.routeConfig?.path).toBe(`course/:courseId/${section}`);
+    expect(matched?.data['title']).toContain('próximamente');
+  });
+});
