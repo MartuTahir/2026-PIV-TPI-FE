@@ -1,10 +1,8 @@
-import { HttpContext } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { NEVER, Observable, TimeoutError, of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
-import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 import { CreateOrderResponse } from './orders.models';
 import { OrdersService, PURCHASE_REQUEST_TIMEOUT_MS } from './orders.service';
 
@@ -57,12 +55,10 @@ describe('OrdersService', () => {
     expect(http.post.mock.calls[0]?.[1]).toEqual({ offerId: 7, idempotencyKey: 'key-1' });
   });
 
-  it('skips the case conversion because tpi-market is already camelCase', () => {
+  it('leaves the case conversion to the global interceptor (no per-request options)', () => {
     service.createOrder({ offerId: 7, courseId: 'c-1', idempotencyKey: 'key-1' }).subscribe();
 
-    const context = http.post.mock.calls[0]?.[2]?.context;
-    expect(context).toBeInstanceOf(HttpContext);
-    expect(context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(http.post.mock.calls[0]?.[2]).toBeUndefined();
   });
 
   it('waits 30 seconds for tpi-market to accept the purchase', () => {
