@@ -1,0 +1,58 @@
+:host {
+  grid-template-columns: minmax(4.5rem, 23%) minmax(0, 1fr);
+}
+
+.offer-art {
+  display: grid;
+  place-items: center;
+  border-right: 1px solid var(--border-subtle);
+  background:
+    radial-gradient(
+      circle at center,
+      color-mix(in srgb, var(--offer-accent) 20%, transparent),
+      transparent 65%
+    ),
+    var(--bg-surface-alt);
+}
+
+.icon-frame {
+  display: grid;
+  width: 3.75rem;
+  height: 3.75rem;
+  place-items: center;
+  color: var(--offer-accent);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background: var(--bg-surface);
+  box-shadow: 0 0 1rem color-mix(in srgb, var(--offer-accent) 15%, transparent);
+}
+
+.offer-body {
+  display: grid;
+  grid-template-rows: auto auto minmax(4rem, auto) auto;
+  align-content: start;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.9rem;
+}
+
+.offer-eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.75rem;
+}
+
+.offer-footer {
+  display: grid;
+  align-self: end;
+  gap: 0.65rem;
+}
+
+@media (width <= 420px) {
+  :host {
+    grid-template-columns: 4.25rem minmax(0, 1fr);
+  }
+}

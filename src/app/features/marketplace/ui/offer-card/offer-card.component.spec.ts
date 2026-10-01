@@ -1,4 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { AppearanceService, GenericIcon } from '@2026-p4-fe/ui';
 
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { OfferCardComponent } from './offer-card.component';
@@ -31,7 +34,7 @@ describe('OfferCardComponent', () => {
     fixture.componentRef.setInput('offer', offer);
     fixture.detectChanges();
 
-    const front = host.querySelector<HTMLElement>('.offer-face--front');
+    const front = host.querySelector<HTMLElement>('.offer-face-front');
 
     expect(front?.textContent).toContain('Escudo rúnico');
     expect(front?.textContent).toContain('350');
@@ -50,8 +53,8 @@ describe('OfferCardComponent', () => {
     fixture.detectChanges();
 
     const shell = host.querySelector<HTMLElement>('.flip-shell');
-    const front = host.querySelector<HTMLElement>('.offer-face--front');
-    const back = host.querySelector<HTMLElement>('.offer-face--back');
+    const front = host.querySelector<HTMLElement>('.offer-face-front');
+    const back = host.querySelector<HTMLElement>('.offer-face-back');
 
     expect(shell?.classList.contains('is-flipped')).toBe(true);
     expect(front?.getAttribute('aria-hidden')).toBe('true');
@@ -96,13 +99,17 @@ describe('OfferCardComponent', () => {
     expect(host.getAttribute('data-tone')).toBe('red');
   });
 
-  it('keeps a visible coin fallback available for the sober UI Kit appearance', () => {
+  it('uses a UI Kit line icon for coin offers in the sober appearance', () => {
+    TestBed.inject(AppearanceService).set('sober');
     fixture.componentRef.setInput('offer', { ...offer, itemType: 'BOOST_COINS' });
     fixture.detectChanges();
 
     expect(host.getAttribute('data-tone')).toBe('gold');
-    expect(host.querySelectorAll('.coin-fallback').length).toBe(2);
-    expect(host.querySelector('.icon-frame generic-icon')).not.toBeNull();
-    expect(host.querySelector('.back-icon generic-icon')).not.toBeNull();
+    expect(host.querySelector('.coin-fallback')).toBeNull();
+    expect(host.querySelector('app-offer-card-front generic-icon')).not.toBeNull();
+    expect(host.querySelector('app-offer-card-back generic-icon')).not.toBeNull();
+    const icon = fixture.debugElement.query(By.directive(GenericIcon))
+      .componentInstance as GenericIcon;
+    expect(icon.name()).toBe('upload');
   });
 });

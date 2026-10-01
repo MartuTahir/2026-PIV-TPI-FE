@@ -75,6 +75,11 @@ describe('catalogErrorMessage', () => {
 });
 
 describe('normalizeCatalogSearch', () => {
+  it('preserves the Spanish ñ while ignoring vowel accents', () => {
+    expect(normalizeCatalogSearch('NIÑO ÉPICO')).toBe('niño epico');
+    expect(normalizeCatalogSearch('niño')).not.toBe(normalizeCatalogSearch('nino'));
+  });
+
   it('ignores case, surrounding whitespace and Spanish accents', () => {
     expect(normalizeCatalogSearch('  ÍTEM ÉPICO  ')).toBe('item epico');
   });
@@ -125,6 +130,44 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     fixture = TestBed.createComponent(CatalogPageComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
+  });
+
+  it('filters rendered offers by name, ignoring accents and case', () => {
+    mockValue.set([OFFER, { ...OFFER, id: 2, name: 'Vida épica', itemType: 'LIFE' }]);
+    fixture.detectChanges();
+    const search = element().querySelector<HTMLInputElement>('generic-input input');
+    expect(search?.labels?.[0]?.textContent).toContain('Buscar ítems');
+    if (!search) throw new Error('Search input not found');
+    search.value = 'ÉPICA';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(component.filteredOffers().map(offer => offer.name)).toEqual(['Vida épica']);
+    expect(element().querySelectorAll('app-offer-card')).toHaveLength(1);
+  });
+
+  it('distinguishes a search with no results and clears it through the UI', () => {
+    mockValue.set([OFFER]);
+    component.searchQuery.set('missing');
+    fixture.detectChanges();
+    expect(element().textContent).toContain('No encontramos ítems con esa búsqueda');
+    element().querySelector<HTMLButtonElement>('.search-clear button')?.click();
+    fixture.detectChanges();
+    expect(component.searchQuery()).toBe('');
+    expect(element().querySelectorAll('app-offer-card')).toHaveLength(1);
+  });
+
+  it('shows the category empty state when there is no search query', () => {
+    mockValue.set([]);
+    fixture.detectChanges();
+    expect(element().textContent).toContain('No hay recompensas en esta categoría');
+    expect(element().textContent).not.toContain('No encontramos ítems con esa búsqueda');
+  });
+
+  it('resets the search when changing course', () => {
+    component.searchQuery.set('shield');
+    fixture.componentRef.setInput('courseId', 'course-2');
+    fixture.detectChanges();
+    expect(component.searchQuery()).toBe('');
   });
 
   it('should display offers when query succeeds and student is enrolled (CA1)', () => {
@@ -226,7 +269,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     mockValue.set([OFFER]);
     fixture.detectChanges();
 
-    component.openDetails(OFFER);
+    component.openPurchaseDialog(OFFER);
     fixture.detectChanges();
     expect(element().querySelector('[role="dialog"]')?.textContent).toContain('Escudo protector');
 
@@ -792,11 +835,20 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(dialog()?.querySelector('generic-callout')).toBeNull();
   });
 
-  it('disables the confirmation for an unavailable offer', () => {
-    fixture.componentInstance.openDetails(SOLD_OUT);
+  it('shows sold-out details from the UI without allowing a purchase dialog', () => {
+    const soldOutCard = card('Impulso Agotado');
+    soldOutCard.querySelector<HTMLButtonElement>('.detail-action button')?.click();
     fixture.detectChanges();
 
-    expect(confirmButton()?.disabled).toBe(true);
+    expect(soldOutCard.querySelector('.flip-shell')?.classList.contains('is-flipped')).toBe(true);
+    const button = soldOutCard.querySelector<HTMLButtonElement>(
+      '.offer-face-back app-purchase-button button',
+    );
+    expect(button?.disabled).toBe(true);
+    button?.click();
+    fixture.detectChanges();
+    expect(dialog()).toBeNull();
+    expect(orders.createOrder).not.toHaveBeenCalled();
   });
 
   it('blocks confirming another offer while a purchase is in flight', () => {
