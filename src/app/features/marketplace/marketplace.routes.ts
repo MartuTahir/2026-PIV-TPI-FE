@@ -8,7 +8,11 @@ import { CatalogPageComponent } from './pages/catalog-page/catalog-page.componen
 import { AuctionsPageComponent } from './pages/auctions-page/auctions-page.component';
 import { OfferDetailPageComponent } from './pages/offer-detail-page/offer-detail-page.component';
 import { InventoryPageComponent } from './pages/inventory-page/inventory-page.component';
-import { CatalogManageListPageComponent } from './pages/catalog-manage-list-page/catalog-manage-list-page.component';
+import {
+  CatalogManageListPageComponent,
+  DEFAULT_HEADING,
+  DEFAULT_SUBTITLE,
+} from './pages/catalog-manage-list-page/catalog-manage-list-page.component';
 import { CatalogManagePageComponent } from './pages/catalog-manage-page/catalog-manage-page.component';
 import { PublishOfferPageComponent } from './pages/publish-offer-page/publish-offer-page.component';
 import { EditOfferPageComponent } from './pages/edit-offer-page/edit-offer-page.component';
@@ -43,6 +47,7 @@ export const MARKETPLACE_ROUTES: Routes = [
     pathMatch: 'full',
     canMatch: [permissionGuard('manageCourseCatalog')],
     component: CatalogManageListPageComponent,
+    data: { heading: DEFAULT_HEADING, subtitle: DEFAULT_SUBTITLE },
   },
   { path: 'manage/:courseId', component: CatalogManagePageComponent },
   { path: 'manage/:courseId/publish', component: PublishOfferPageComponent },
