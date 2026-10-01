@@ -223,6 +223,45 @@ describe('ParameterCatalogPageComponent', () => {
     expect(modal()).toBeNull();
   });
 
+  it('should keep the catalog read-only for a GESTOR (05-N3)', async () => {
+    role.set('gestor');
+    await createFixture();
+
+    fixture.componentInstance.openEditModal(apiParameters[0]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.isReadOnly()).toBe(true);
+    expect(fixture.componentInstance.selectedParamForEdit()).toBeNull();
+    expect(modal()).toBeNull();
+  });
+
+  it('should let a PROFESSOR view the catalog but not edit it (05-N3)', async () => {
+    role.set('professor');
+    await createFixture();
+
+    expect(fixture.componentInstance.isReadOnly()).toBe(true);
+    expect(rowKeys()).toContain('PAR-01');
+
+    editButtonOf('PAR-01')?.click();
+    fixture.detectChanges();
+
+    expect(modal()).toBeNull();
+  });
+
+  it('should disable the edit button in the DOM for a read-only role (05-N3)', async () => {
+    role.set('professor');
+    await createFixture();
+
+    expect(editButtonOf('PAR-01')?.querySelector('button')?.disabled).toBe(true);
+  });
+
+  it('should not be read-only for an ADMIN (05-N3)', async () => {
+    role.set('admin');
+    await createFixture();
+
+    expect(fixture.componentInstance.isReadOnly()).toBe(false);
+  });
+
   it('should open the modal with the current value of the parameter', async () => {
     await createFixture();
 
