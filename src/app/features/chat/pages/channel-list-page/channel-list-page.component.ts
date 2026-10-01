@@ -15,7 +15,9 @@ import type { ChatRoom } from '../../data-access/chat.models';
     <section class="rooms">
       <header class="rooms__header">
         <h2 class="rooms__title">Chat</h2>
-        <p class="rooms__lead">Salas disponibles. El historial de mensajes todavía no está en el backend.</p>
+        <p class="rooms__lead">
+          Salas disponibles. El historial de mensajes todavía no está en el backend.
+        </p>
       </header>
 
       @if (roomsResource.isLoading()) {

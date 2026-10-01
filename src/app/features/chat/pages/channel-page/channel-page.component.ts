@@ -49,9 +49,17 @@ import { ChatService } from '../../data-access/chat.service';
           </generic-button>
         </generic-callout>
       } @else if (!channelId()) {
-        <generic-empty-state title="Sala no indicada" description="Volvé al listado y elegí una sala." />
+        <generic-empty-state
+          title="Sala no indicada"
+          description="Volvé al listado y elegí una sala."
+        />
       } @else {
-        <generic-chat class="thread__chat" [name]="roomName()" tone="cyan" [messages]="messages()" />
+        <generic-chat
+          class="thread__chat"
+          [name]="roomName()"
+          tone="cyan"
+          [messages]="messages()"
+        />
 
         @if (blockedNotice()) {
           <generic-callout tone="gold" title="Mensaje bloqueado">
@@ -77,11 +85,7 @@ import { ChatService } from '../../data-access/chat.service';
             [value]="draft()"
             (valueChange)="draft.set($event)"
           />
-          <generic-button
-            type="submit"
-            variant="cyan"
-            [disabled]="!canSend()"
-          >
+          <generic-button type="submit" variant="cyan" [disabled]="!canSend()">
             Enviar
           </generic-button>
         </form>
