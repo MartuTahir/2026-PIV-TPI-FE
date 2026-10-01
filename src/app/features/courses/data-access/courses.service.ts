@@ -13,6 +13,7 @@ import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.mo
 import { UpdateCohortConfigurationRequest } from './cohort-settings.models';
 import {
   CohortStatus,
+  CourseCohortItem,
   CourseCohortPageResponse,
   CourseCohortResponse,
   CreateCourseCohortRequest,
@@ -140,7 +141,23 @@ export class CoursesService {
   }
 
   /**
-   * Declarative query resource to fetch cohorts associated with the authenticated professor.
+   * Cohorts of the authenticated user, whatever their role: GET /course/course-cohorts/me
+   * answers students too (their enrolled cohorts), not only professors and managers.
+   * Returns the first page, up to `size` cohorts, optionally filtered by `status`.
+   */
+  getMyCohorts(status?: CohortStatus, size = 100): Observable<CourseCohortItem[]> {
+    const params = new URLSearchParams({ page: '0', size: size.toString() });
+    if (status) {
+      params.set('status', status);
+    }
+    return this.httpService
+      .get<CourseCohortPageResponse>(`/course/course-cohorts/me?${params.toString()}`)
+      .pipe(map(page => page.content ?? []));
+  }
+
+  /**
+   * Declarative query resource to fetch the cohorts of the authenticated user
+   * (any role, see {@link getMyCohorts}).
    * Dynamically tracks signal reads for status, page, and size.
    */
   getMyCohortsResource(
