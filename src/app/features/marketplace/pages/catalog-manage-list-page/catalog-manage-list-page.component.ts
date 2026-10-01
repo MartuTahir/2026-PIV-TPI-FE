@@ -19,11 +19,12 @@ export const DEFAULT_HEADING = 'Gestionar vitrinas';
 export const DEFAULT_SUBTITLE = 'Elegí una cohorte para administrar su vitrina de recompensas.';
 
 /**
- * Cohort picker for a professor entering catalog management: lists ALL of
- * their cohorts, across every status, so they can reach a cohort's catalog
- * vitrina regardless of the Courses screen's own filter state. Mounted at
- * both `/marketplace/manage` and, for professors, `/marketplace`; the route
- * data sets the heading of each entry point.
+ * Course picker of the marketplace, for every role. In `manage` mode (a
+ * professor at `/marketplace/manage` or `/marketplace`) it lists ALL of their
+ * cohorts, across every status, to manage each vitrina regardless of the
+ * Courses screen's own filter state. In `enter` mode (any other role at
+ * `/marketplace`) it lists the user's ACTIVE courses, to enter their market.
+ * The route data sets the mode and the heading of each entry point.
  */
 @Component({
   selector: 'app-catalog-manage-list-page',
@@ -47,7 +48,7 @@ export const DEFAULT_SUBTITLE = 'Elegí una cohorte para administrar su vitrina 
           <div
             class="cohorts-grid"
             role="status"
-            aria-label="Cargando tus cohortes"
+            [attr.aria-label]="'Cargando tus ' + noun()"
             aria-busy="true"
           >
             @for (placeholder of skeletons; track placeholder) {
@@ -56,7 +57,7 @@ export const DEFAULT_SUBTITLE = 'Elegí una cohorte para administrar su vitrina 
           </div>
         } @else if (error()) {
           <generic-empty-state
-            title="No pudimos cargar tus cohortes"
+            [title]="'No pudimos cargar tus ' + noun()"
             description="Revisá tu conexión e intentá de nuevo."
           >
             <generic-button action variant="ghost" size="sm" (click)="reload()">
@@ -103,9 +104,9 @@ export const DEFAULT_SUBTITLE = 'Elegí una cohorte para administrar su vitrina 
           </div>
 
           @if (totalPages() > 1) {
-            <nav class="pagination-bar" aria-label="Paginación de cohortes">
+            <nav class="pagination-bar" [attr.aria-label]="'Paginación de ' + noun()">
               <span class="pagination-info">
-                Página {{ page() + 1 }} de {{ totalPages() }} ({{ totalElements() }} cohortes)
+                Página {{ page() + 1 }} de {{ totalPages() }} ({{ totalElements() }} {{ noun() }})
               </span>
               <div class="pagination-buttons">
                 <generic-button
@@ -233,6 +234,9 @@ export class CatalogManageListPageComponent {
 
   /** {@link mode} with its `manage` fallback (see {@link heading} for why). */
   readonly pickerMode = computed<CohortCardMode>(() => this.mode() ?? 'manage');
+
+  /** How the listed items are named: `cursos` for students, `cohortes` for professors. */
+  readonly noun = computed(() => (this.pickerMode() === 'enter' ? 'cursos' : 'cohortes'));
 
   readonly page = signal(0);
 

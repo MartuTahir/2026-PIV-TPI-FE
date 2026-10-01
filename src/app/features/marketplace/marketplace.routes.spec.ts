@@ -159,7 +159,10 @@ describe('MARKETPLACE_ROUTES · picker heading through the real router input bin
     reload: (): void => undefined,
   };
 
+  let statusArgs: (() => string)[] = [];
+
   async function headingAt(url: string, roles: Role[]): Promise<string> {
+    statusArgs = [];
     TestBed.configureTestingModule({
       providers: [
         provideRouter(
@@ -172,7 +175,12 @@ describe('MARKETPLACE_ROUTES · picker heading through the real router input bin
         { provide: TokenStoreService, useValue: stubStore(roles) },
         {
           provide: CoursesService,
-          useValue: { getMyCohortsResource: (): typeof idleResource => idleResource },
+          useValue: {
+            getMyCohortsResource: (status: () => string): typeof idleResource => {
+              statusArgs.push(status);
+              return idleResource;
+            },
+          },
         },
         {
           provide: CatalogSummaryService,
@@ -195,5 +203,17 @@ describe('MARKETPLACE_ROUTES · picker heading through the real router input bin
 
   it('shows the "Mercado" heading at /marketplace for a STUDENT', async () => {
     expect(await headingAt('/marketplace', ['STUDENT'])).toBe('Mercado');
+  });
+
+  it('asks Cursos only for the ACTIVE cohorts of a STUDENT at /marketplace', async () => {
+    await headingAt('/marketplace', ['STUDENT']);
+
+    expect(statusArgs.map(status => status())).toEqual(['ACTIVE']);
+  });
+
+  it('asks Cursos for every status for a PROFESSOR at /marketplace/manage', async () => {
+    await headingAt('/marketplace/manage', ['PROFESSOR']);
+
+    expect(statusArgs.map(status => status())).toEqual(['ALL']);
   });
 });

@@ -117,6 +117,19 @@ describe('CatalogManageListPageComponent', () => {
       );
     });
 
+    it('names the items "cursos", not "cohortes", in its loading and pagination texts', () => {
+      mockIsLoading.set(true);
+      fixture.detectChanges();
+      expect(element().querySelector('[aria-busy="true"]')?.getAttribute('aria-label')).toBe(
+        'Cargando tus cursos',
+      );
+
+      mockIsLoading.set(false);
+      mockValue.set({ content: [cohort()], totalElements: 12, totalPages: 2 });
+      fixture.detectChanges();
+      expect(element().querySelector('nav.pagination-bar')?.textContent).toContain('(12 cursos)');
+    });
+
     it('explains how to get a course when the user has none', () => {
       mockValue.set({ content: [], totalElements: 0, totalPages: 0 });
       fixture.detectChanges();

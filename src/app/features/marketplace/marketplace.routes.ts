@@ -20,8 +20,8 @@ import { EditOfferPageComponent } from './pages/edit-offer-page/edit-offer-page.
 /**
  * Lets `/marketplace` fall through to the next route instead of redirecting:
  * unlike `permissionGuard`, a user without the capability is not sent away,
- * they get the regular storefront entry. Reads the shared permission policy,
- * so the roles are not re-checked here.
+ * they get the course picker in enter mode (the next `''` route). Reads the
+ * shared permission policy, so the roles are not re-checked here.
  */
 const canPickCatalogCohort: CanMatchFn = () =>
   inject(PermissionsService).can('manageCourseCatalog');
