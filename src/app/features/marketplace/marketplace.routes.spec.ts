@@ -44,6 +44,33 @@ function setup(roles: Role[]): Router {
   return TestBed.inject(Router);
 }
 
+describe('MARKETPLACE_ROUTES · /marketplace entry point', () => {
+  it('shows a PROFESSOR the cohort picker, titled as the marketplace', async () => {
+    const router = setup(['PROFESSOR']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/marketplace');
+
+    expect(router.url).toBe('/marketplace');
+    const matched = router.routerState.snapshot.root.firstChild?.firstChild;
+    expect(matched?.routeConfig?.canMatch?.length).toBe(1);
+    expect(matched?.data['heading']).toBe('Mercado');
+  });
+
+  it.each<Role>(['STUDENT', 'GESTOR', 'ADMIN'])(
+    'falls through to the storefront entry for %s, without redirecting',
+    async role => {
+      const router = setup([role]);
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/marketplace');
+
+      expect(router.url).toBe('/marketplace');
+      const matched = router.routerState.snapshot.root.firstChild?.firstChild;
+      expect(matched?.routeConfig?.path).toBe('');
+      expect(matched?.routeConfig?.canMatch).toBeUndefined();
+    },
+  );
+});
+
 describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
   it('matches /marketplace/manage for a PROFESSOR', async () => {
     const router = setup(['PROFESSOR']);

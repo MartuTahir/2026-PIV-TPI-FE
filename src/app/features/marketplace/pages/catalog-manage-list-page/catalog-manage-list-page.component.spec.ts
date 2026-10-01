@@ -108,6 +108,37 @@ describe('CatalogManageListPageComponent', () => {
     expect(element().querySelectorAll('app-cohort-manage-card').length).toBe(2);
   });
 
+  it('lists active cohorts first, then drafts, then archived', () => {
+    mockValue.set({
+      content: [
+        cohort({ id: 'archived', courseBaseName: 'Archivada', status: 'ARCHIVED' }),
+        cohort({ id: 'draft', courseBaseName: 'Borrador', status: 'DRAFT' }),
+        cohort({ id: 'active', courseBaseName: 'Activa', status: 'ACTIVE' }),
+      ],
+      totalElements: 3,
+      totalPages: 1,
+    });
+    fixture.detectChanges();
+
+    const names = Array.from(element().querySelectorAll('app-cohort-manage-card .course-name')).map(
+      node => node.textContent?.trim(),
+    );
+    expect(names).toEqual(['Activa', 'Borrador', 'Archivada']);
+  });
+
+  it('shows the management heading by default and the one given by the route data', () => {
+    expect(element().querySelector('h1')?.textContent).toContain('Gestionar vitrinas');
+
+    fixture.componentRef.setInput('heading', 'Mercado');
+    fixture.componentRef.setInput('subtitle', 'Elegí una cohorte para abrir su vitrina.');
+    fixture.detectChanges();
+
+    expect(element().querySelector('h1')?.textContent).toContain('Mercado');
+    expect(element().querySelector('.page-subtitle')?.textContent).toContain(
+      'Elegí una cohorte para abrir su vitrina.',
+    );
+  });
+
   it('hides pagination when there is a single page', () => {
     mockValue.set({ content: [cohort()], totalElements: 1, totalPages: 1 });
     fixture.detectChanges();

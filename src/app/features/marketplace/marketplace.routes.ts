@@ -1,6 +1,8 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanMatchFn, Routes } from '@angular/router';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
+import { PermissionsService } from '../../core/services/permissions.service';
 
 import { CatalogPageComponent } from './pages/catalog-page/catalog-page.component';
 import { AuctionsPageComponent } from './pages/auctions-page/auctions-page.component';
@@ -11,7 +13,26 @@ import { CatalogManagePageComponent } from './pages/catalog-manage-page/catalog-
 import { PublishOfferPageComponent } from './pages/publish-offer-page/publish-offer-page.component';
 import { EditOfferPageComponent } from './pages/edit-offer-page/edit-offer-page.component';
 
+/**
+ * Lets `/marketplace` fall through to the next route instead of redirecting:
+ * unlike `permissionGuard`, a user without the capability is not sent away,
+ * they get the regular storefront entry. Reads the shared permission policy,
+ * so the roles are not re-checked here.
+ */
+const canPickCatalogCohort: CanMatchFn = () =>
+  inject(PermissionsService).can('manageCourseCatalog');
+
 export const MARKETPLACE_ROUTES: Routes = [
+  {
+    path: '',
+    pathMatch: 'full',
+    canMatch: [canPickCatalogCohort],
+    component: CatalogManageListPageComponent,
+    data: {
+      heading: 'Mercado',
+      subtitle: 'Elegí una cohorte para abrir y gestionar su vitrina de recompensas.',
+    },
+  },
   { path: '', component: CatalogPageComponent },
   { path: 'course/:courseId', component: CatalogPageComponent },
   { path: 'auctions', component: AuctionsPageComponent },
