@@ -1,193 +1,127 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 
-import { GenericBadge, GenericButton, GenericCard } from '@2026-p4-fe/ui';
+import { AppearanceService, ArcadeTone, GenericCard, GenericIconName } from '@2026-p4-fe/ui';
 
 import {
   MarketplaceOffer,
   isMarketplaceOfferAvailable,
 } from '../../data-access/marketplace.models';
 import { describeItemType } from '../../data-access/offer-effect.text';
-import { PurchaseButtonComponent } from '../purchase-button/purchase-button.component';
+import { OfferCardBackComponent } from './offer-card-back.component';
+import { OfferCardFrontComponent } from './offer-card-front.component';
+import { OfferCardView } from './offer-card-view';
 
-const ITEM_GLYPHS: Readonly<Record<MarketplaceOffer['itemType'], string>> = {
-  SHIELD: '◈',
-  BOOST_XP: '✦',
-  BOOST_COINS: '◆',
-  LIFE: '♥',
+const ITEM_ICONS: Readonly<Record<MarketplaceOffer['itemType'], GenericIconName>> = {
+  SHIELD: 'lock',
+  BOOST_XP: 'star',
+  BOOST_COINS: 'coin',
+  LIFE: 'heart',
+};
+const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
+  SHIELD: 'cyan',
+  BOOST_XP: 'magenta',
+  BOOST_COINS: 'gold',
+  LIFE: 'red',
 };
 
 @Component({
   selector: 'app-offer-card',
-  standalone: true,
-  imports: [GenericBadge, GenericButton, GenericCard, PurchaseButtonComponent],
+  host: { '[attr.data-tone]': 'view().tone' },
+  imports: [GenericCard, OfferCardFrontComponent, OfferCardBackComponent],
   template: `
-    <generic-card tone="gold" padding="none">
-      <article class="offer" [attr.aria-labelledby]="'offer-title-' + offer().id">
-        <div class="offer__art" aria-hidden="true">
-          <span>{{ iconGlyph() }}</span>
+    <generic-card [tone]="view().tone" padding="none">
+      <div class="flip-shell" [class.is-flipped]="isFlipped()">
+        <div class="flip-stage">
+          <article
+            #frontFace
+            class="offer-face offer-face-front"
+            [attr.aria-labelledby]="'offer-title-' + offer().id"
+            [attr.aria-hidden]="isFlipped()"
+            [attr.inert]="isFlipped() ? '' : null"
+          >
+            <app-offer-card-front
+              [view]="view()"
+              (details)="showDetails()"
+              (purchase)="purchase.emit($event)"
+            />
+          </article>
+          <article
+            #backFace
+            class="offer-face offer-face-back"
+            [attr.aria-labelledby]="'offer-back-title-' + offer().id"
+            [attr.aria-hidden]="!isFlipped()"
+            [attr.inert]="isFlipped() ? null : ''"
+          >
+            <app-offer-card-back
+              [view]="view()"
+              (back)="hideDetails()"
+              (purchase)="purchase.emit($event)"
+            />
+          </article>
         </div>
-
-        <div class="offer__body">
-          <div class="offer__eyebrow">
-            <generic-badge tone="gold" size="sm">{{ categoryLabel() }}</generic-badge>
-            <span class="stock" [class.stock--empty]="!isAvailable()">
-              {{ stockLabel() }}
-            </span>
-          </div>
-
-          <div>
-            <h3 [id]="'offer-title-' + offer().id">{{ offer().name }}</h3>
-            <p class="description">
-              {{ offer().description ?? 'Una recompensa especial para tu progreso en el curso.' }}
-            </p>
-          </div>
-
-          <p class="effect">
-            <span class="effect__label">Efecto</span>
-            {{ effectSummary() }}
-          </p>
-
-          <footer class="offer__footer">
-            <strong class="price" [attr.aria-label]="offer().coinPrice + ' monedas'">
-              <span aria-hidden="true">◆</span>
-              {{ offer().coinPrice }}
-            </strong>
-
-            <div class="actions">
-              <generic-button
-                class="detail-action"
-                variant="ghost"
-                size="sm"
-                (click)="details.emit(offer())"
-              >
-                Ver detalle
-              </generic-button>
-              <app-purchase-button
-                [disabled]="!isAvailable()"
-                (purchase)="purchase.emit(offer())"
-              />
-            </div>
-          </footer>
-        </div>
-      </article>
+      </div>
     </generic-card>
   `,
-  styles: `
-    :host {
-      display: block;
-      min-width: 0;
-    }
-
-    .offer {
-      display: grid;
-      grid-template-columns: 7.5rem minmax(0, 1fr);
-      min-height: 17rem;
-    }
-
-    .offer__art {
-      display: grid;
-      place-items: center;
-      color: #ffe58a;
-      border-right: 1px solid rgb(255 214 90 / 25%);
-      background:
-        radial-gradient(circle at 50% 35%, rgb(255 215 90 / 24%), transparent 42%),
-        repeating-linear-gradient(135deg, rgb(255 255 255 / 3%) 0 2px, transparent 2px 9px), #171322;
-    }
-
-    .offer__art span {
-      font-size: 3.5rem;
-      filter: drop-shadow(0 0 1rem rgb(255 201 67 / 40%));
-    }
-
-    .offer__body {
-      display: grid;
-      align-content: start;
-      gap: 1rem;
-      padding: 1.25rem;
-    }
-
-    .offer__eyebrow,
-    .offer__footer,
-    .actions {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-    }
-
-    .offer__eyebrow,
-    .offer__footer {
-      justify-content: space-between;
-    }
-
-    h3 {
-      margin: 0;
-      color: var(--text-primary, #f8fafc);
-      font-family: var(--font-retro);
-      font-size: 1.25rem;
-    }
-
-    .description {
-      min-height: 2.8rem;
-      margin: 0.45rem 0 0;
-      color: var(--text-muted, #a7afc0);
-      line-height: 1.45;
-    }
-
-    .effect {
-      margin: 0;
-      padding: 0.75rem;
-      color: #d9d5e5;
-      border-left: 3px solid #ffd65d;
-      background: rgb(255 214 93 / 7%);
-      line-height: 1.4;
-    }
-
-    .effect__label {
-      display: block;
-      margin-bottom: 0.2rem;
-      color: #ffd65d;
-      font-size: 0.68rem;
-      font-weight: 800;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-    }
-
-    .stock {
-      color: var(--text-muted, #a7afc0);
-      font-size: 0.75rem;
-    }
-
-    .stock--empty {
-      color: #ff9a94;
-    }
-
-    .price {
-      color: #ffd75e;
-      font-size: 1.2rem;
-    }
-  `,
+  styleUrl: './offer-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfferCardComponent {
   readonly offer = input.required<MarketplaceOffer>();
-  readonly details = output<MarketplaceOffer>();
   readonly purchase = output<MarketplaceOffer>();
-
-  protected readonly isAvailable = computed(() => isMarketplaceOfferAvailable(this.offer()));
-  protected readonly iconGlyph = computed(() => ITEM_GLYPHS[this.offer().itemType]);
-  protected readonly categoryLabel = computed(
-    () => this.offer().badgeLabel ?? describeItemType(this.offer().itemType),
-  );
-  protected readonly effectSummary = computed(
-    () => this.offer().configuration?.effectSummary ?? 'Consultá el detalle de esta recompensa.',
-  );
-  protected readonly stockLabel = computed(() => {
-    if (!this.isAvailable()) {
-      return 'Agotado';
-    }
-    if (!this.offer().limitedStock) {
-      return 'Stock ilimitado';
-    }
-    return `${this.offer().availableStock ?? 0} disponibles`;
+  protected readonly isFlipped = signal(false);
+  private readonly injector = inject(Injector);
+  private readonly appearance = inject(AppearanceService);
+  private readonly frontFace = viewChild<ElementRef<HTMLElement>>('frontFace');
+  private readonly backFace = viewChild<ElementRef<HTMLElement>>('backFace');
+  protected readonly view = computed<OfferCardView>(() => {
+    const offer = this.offer();
+    const available = isMarketplaceOfferAvailable(offer);
+    return {
+      offer,
+      available,
+      tone: ITEM_TONES[offer.itemType],
+      icon:
+        offer.itemType === 'BOOST_COINS' && this.appearance.appearance() === 'sober'
+          ? 'upload'
+          : ITEM_ICONS[offer.itemType],
+      category: offer.badgeLabel ?? describeItemType(offer.itemType),
+      effect: offer.configuration?.effectSummary ?? 'Consultá el detalle de esta recompensa.',
+      stock: !available
+        ? 'Agotado'
+        : !offer.limitedStock
+          ? 'Stock ilimitado'
+          : `${offer.availableStock ?? 0} disponibles`,
+    };
   });
+
+  protected showDetails(): void {
+    this.isFlipped.set(true);
+    this.focusAction(this.backFace, true);
+  }
+  protected hideDetails(): void {
+    this.isFlipped.set(false);
+    this.focusAction(this.frontFace, false);
+  }
+  private focusAction(face: typeof this.backFace, expectedFlipped: boolean): void {
+    afterNextRender(
+      () => {
+        if (this.isFlipped() === expectedFlipped) {
+          face()?.nativeElement.querySelector<HTMLButtonElement>('button')?.focus();
+        }
+      },
+      { injector: this.injector },
+    );
+  }
 }
