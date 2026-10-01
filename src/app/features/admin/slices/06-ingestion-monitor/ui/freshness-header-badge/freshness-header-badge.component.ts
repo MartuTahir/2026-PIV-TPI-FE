@@ -33,6 +33,8 @@ export function summarizeFreshness(stats: SourceIngestionStats[]): FreshnessHead
     };
   }
 
+  // PAR-23 is a single global parameter: the backend sends the same threshold
+  // in every source, so the first one stands for all of them.
   const thresholdMinutes = stats[0]?.thresholdMinutes ?? DEFAULT_THRESHOLD_MINUTES;
   const staleSources = stats.filter(source => source.stale);
   if (staleSources.length === 0) {

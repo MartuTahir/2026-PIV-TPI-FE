@@ -43,7 +43,7 @@ describe('describeFreshness', () => {
     expect(badge).toEqual({ tone: 'gold', label: 'Desactualizado · 16 min (umbral 15 min)' });
   });
 
-  it('describeFreshness_neverPublished_returnsNoEventsBadge', () => {
+  it('describeFreshness_neverPublished_returnsGoldNoEventsBadgeLikeTheHeader', () => {
     // GIVEN
     const stats = buildStats({ lastEventAt: null, minutesSinceLastEvent: null, stale: true });
 
@@ -51,7 +51,7 @@ describe('describeFreshness', () => {
     const badge = describeFreshness(stats);
 
     // THEN
-    expect(badge).toEqual({ tone: 'neutral', label: 'Sin eventos' });
+    expect(badge).toEqual({ tone: 'gold', label: 'Sin eventos' });
   });
 });
 

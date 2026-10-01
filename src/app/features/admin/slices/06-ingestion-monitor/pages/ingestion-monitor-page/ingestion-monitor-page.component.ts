@@ -4,6 +4,7 @@ import {
   computed,
   DestroyRef,
   inject,
+  linkedSignal,
   signal,
 } from '@angular/core';
 
@@ -15,7 +16,10 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
-import { INGESTION_EVENTS_LIMIT } from '../../data-access/ingestion-event.model';
+import {
+  INGESTION_EVENTS_LIMIT,
+  SourceIngestionStats,
+} from '../../data-access/ingestion-event.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
 import { FreshnessHeaderBadgeComponent } from '../../ui/freshness-header-badge/freshness-header-badge.component';
 import { IngestionEventsTableComponent } from '../../ui/ingestion-events-table/ingestion-events-table.component';
@@ -63,7 +67,17 @@ export const FRESHNESS_REFRESH_MS = 60_000;
       </header>
 
       <h3>Resumen por tema</h3>
-      @if (freshnessResource.isLoading() && !hasFreshness()) {
+      @if (hasFreshness()) {
+        @if (refreshFailed()) {
+          <generic-callout tone="gold" title="Sin actualizar">
+            <p>No se pudo actualizar la frescura; se muestran los últimos datos recibidos.</p>
+            <generic-button variant="ghost" size="sm" (click)="freshnessResource.reload()">
+              Reintentar
+            </generic-button>
+          </generic-callout>
+        }
+        <app-ingestion-summary-panel [stats]="sourceStats()" />
+      } @else if (freshnessResource.isLoading()) {
         <generic-spinner label="Cargando frescura por tema..." />
       } @else if (freshnessResource.error()) {
         <generic-callout tone="red" title="Error">
@@ -156,15 +170,30 @@ export class IngestionMonitorPageComponent {
   readonly freshnessResource = this.service.freshnessResource();
   readonly eventsResource = this.service.eventsResource(() => this.selectedSourceTeam());
 
+  // Resource.value() throws while the resource is in error, and the polling
+  // makes a failed reload routine: read it only through hasValue().
   /**
-   * True once the freshness loaded without error. A background reload keeps
-   * the previous value, so the badge and the cards stay on screen meanwhile.
+   * Last freshness that loaded fine. A background reload keeps it, and so
+   * does a failed one: the badge and the cards stay with the latest data.
    */
-  readonly hasFreshness = computed(
-    () => !this.freshnessResource.error() && this.freshnessResource.value() !== undefined,
+  private readonly lastFreshness = linkedSignal<
+    SourceIngestionStats[] | undefined,
+    SourceIngestionStats[] | undefined
+  >({
+    source: () => (this.freshnessResource.hasValue() ? this.freshnessResource.value() : undefined),
+    computation: (current, previous) => current ?? previous?.value,
+  });
+
+  /** True once the freshness loaded at least once. */
+  readonly hasFreshness = computed(() => this.lastFreshness() !== undefined);
+  /** True when the latest reload failed and older data stays on screen. */
+  readonly refreshFailed = computed(
+    () => this.hasFreshness() && Boolean(this.freshnessResource.error()),
   );
-  readonly sourceStats = computed(() => this.freshnessResource.value() ?? []);
-  readonly events = computed(() => this.eventsResource.value() ?? []);
+  readonly sourceStats = computed(() => this.lastFreshness() ?? []);
+  readonly events = computed(() =>
+    this.eventsResource.hasValue() ? this.eventsResource.value() : [],
+  );
   readonly sourceOptions = computed<GenericSelectOption[]>(() => [
     ALL_SOURCES_OPTION,
     ...this.sourceStats().map(stats => ({ value: stats.sourceTeam, label: stats.sourceTeam })),
