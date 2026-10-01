@@ -10,7 +10,7 @@ import {
 } from '../../data-access/catalog-summary.models';
 import { CatalogSummaryService } from '../../data-access/catalog-summary.service';
 import { sortCohortsForPicker } from '../../data-access/cohort-picker-order';
-import { CohortManageCardComponent } from '../../ui/cohort-manage-card';
+import { CohortCardMode, CohortManageCardComponent } from '../../ui/cohort-manage-card';
 import { CohortManageCardSkeletonComponent } from '../../ui/cohort-manage-card-skeleton';
 
 const PAGE_SIZE = 10;
@@ -64,18 +64,41 @@ export const DEFAULT_SUBTITLE = 'Elegí una cohorte para administrar su vitrina 
             </generic-button>
           </generic-empty-state>
         } @else if (cohorts().length === 0) {
-          <generic-empty-state
-            title="No tenés cohortes asociadas"
-            description="Todavía no tenés ninguna cohorte para gestionar."
-          >
-            <generic-button action variant="gold" size="sm" routerLink="/courses">
-              Ir a mis cursos
-            </generic-button>
-          </generic-empty-state>
+          @if (pickerMode() === 'enter') {
+            <generic-empty-state
+              title="No tenés cursos activos"
+              description="Cuando estés inscripto en un curso, vas a poder entrar a su mercado desde acá."
+            >
+              <generic-button action variant="gold" size="sm" routerLink="/roadmap/student">
+                Ir a mis clases
+              </generic-button>
+            </generic-empty-state>
+          } @else {
+            <generic-empty-state
+              title="No tenés cohortes asociadas"
+              description="Todavía no tenés ninguna cohorte para gestionar."
+            >
+              <generic-button action variant="gold" size="sm" routerLink="/courses">
+                Ir a mis cursos
+              </generic-button>
+            </generic-empty-state>
+          }
         } @else {
-          <div class="cohorts-grid" role="region" aria-label="Cohortes disponibles para gestionar">
+          <div
+            class="cohorts-grid"
+            role="region"
+            [attr.aria-label]="
+              pickerMode() === 'enter'
+                ? 'Cursos para entrar al mercado'
+                : 'Cohortes disponibles para gestionar'
+            "
+          >
             @for (cohort of cohorts(); track cohort.id) {
-              <app-cohort-manage-card [cohort]="cohort" [summary]="summaryFor(cohort.id)" />
+              <app-cohort-manage-card
+                [cohort]="cohort"
+                [mode]="pickerMode()"
+                [summary]="summaryFor(cohort.id)"
+              />
             }
           </div>
 
@@ -201,13 +224,23 @@ export class CatalogManageListPageComponent {
 
   readonly subtitleText = computed(() => this.subtitle() ?? DEFAULT_SUBTITLE);
 
+  /**
+   * `manage` lists every cohort a professor teaches, to manage its vitrina;
+   * `enter` lists the user's active courses, to enter their market. Both read
+   * GET /course/course-cohorts/me, which answers every role.
+   */
+  readonly mode = input<CohortCardMode>();
+
+  /** {@link mode} with its `manage` fallback (see {@link heading} for why). */
+  readonly pickerMode = computed<CohortCardMode>(() => this.mode() ?? 'manage');
+
   readonly page = signal(0);
 
   /** Placeholder cards shown while the cohorts load. */
   readonly skeletons = [0, 1, 2];
 
   private readonly cohortsResource = this.coursesService.getMyCohortsResource(
-    () => 'ALL',
+    () => (this.pickerMode() === 'enter' ? 'ACTIVE' : 'ALL'),
     () => this.page(),
     () => PAGE_SIZE,
   );
@@ -221,9 +254,12 @@ export class CatalogManageListPageComponent {
   readonly isLoading = computed(() => this.cohortsResource.isLoading());
   readonly error = computed(() => this.cohortsResource.error());
 
-  /** Vitrina figures of the cohorts on the current page, in a single request. */
+  /**
+   * Vitrina figures of the cohorts on the current page, in a single request.
+   * Only professors manage vitrinas, so enter mode asks for nothing.
+   */
   private readonly summaryResource = this.catalogSummaryService.summaryResource(() =>
-    this.cohorts().map(cohort => cohort.id),
+    this.pickerMode() === 'manage' ? this.cohorts().map(cohort => cohort.id) : [],
   );
 
   private readonly summariesByCourse = computed(() => {

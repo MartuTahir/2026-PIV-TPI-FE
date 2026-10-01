@@ -37,7 +37,16 @@ export const MARKETPLACE_ROUTES: Routes = [
       subtitle: 'Elegí una cohorte para abrir y gestionar su vitrina de recompensas.',
     },
   },
-  { path: '', component: CatalogPageComponent },
+  {
+    path: '',
+    pathMatch: 'full',
+    component: CatalogManageListPageComponent,
+    data: {
+      mode: 'enter',
+      heading: 'Mercado',
+      subtitle: 'Elegí un curso para entrar a su mercado: vitrina, subastas y metas colaborativas.',
+    },
+  },
   { path: 'course/:courseId', component: CatalogPageComponent },
   { path: 'auctions', component: AuctionsPageComponent },
   { path: 'offers/:offerId', component: OfferDetailPageComponent },

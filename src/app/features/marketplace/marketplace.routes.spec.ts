@@ -59,7 +59,7 @@ describe('MARKETPLACE_ROUTES · /marketplace entry point', () => {
   });
 
   it.each<Role>(['STUDENT', 'GESTOR', 'ADMIN'])(
-    'falls through to the storefront entry for %s, without redirecting',
+    'gives %s the course picker in enter mode, without redirecting',
     async role => {
       const router = setup([role]);
       const harness = await RouterTestingHarness.create();
@@ -69,6 +69,7 @@ describe('MARKETPLACE_ROUTES · /marketplace entry point', () => {
       const matched = router.routerState.snapshot.root.firstChild?.firstChild;
       expect(matched?.routeConfig?.path).toBe('');
       expect(matched?.routeConfig?.canMatch).toBeUndefined();
+      expect(matched?.data['mode']).toBe('enter');
     },
   );
 });
@@ -190,5 +191,9 @@ describe('MARKETPLACE_ROUTES · picker heading through the real router input bin
 
   it('shows the "Mercado" heading at /marketplace for a PROFESSOR', async () => {
     expect(await headingAt('/marketplace', ['PROFESSOR'])).toBe('Mercado');
+  });
+
+  it('shows the "Mercado" heading at /marketplace for a STUDENT', async () => {
+    expect(await headingAt('/marketplace', ['STUDENT'])).toBe('Mercado');
   });
 });
