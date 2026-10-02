@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { HttpGenericService } from '../../../../../../core/http';
+import { DEFAULT_MASKED_SECRET } from '../../data-access/llm-provider.models';
 import {
   LLM_CREDENTIALS_ENDPOINT,
   LLM_PROVIDERS_ENDPOINT,
@@ -76,13 +77,14 @@ describe('LlmProvidersPageComponent', () => {
     fixture.detectChanges();
   }
 
-  it('renders installed providers in the select dropdown', () => {
+  it('renders installed providers in the select dropdown and initializes selection', () => {
     flushInitialRequests();
 
     const element = fixture.nativeElement as HTMLElement;
     const options = element.querySelectorAll('select option');
     expect(options.length).toBe(4);
     expect(element.textContent).toContain('OpenAI (openai)');
+    expect(component.form.value.providerKey).toBe('openai');
   });
 
   it('renders existing credentials table', () => {
@@ -111,7 +113,7 @@ describe('LlmProvidersPageComponent', () => {
     expect(element.textContent).toContain('Por favor complete todos los campos requeridos');
   });
 
-  it('registers a new credential and never leaks plaintext secret to DOM', () => {
+  it('registers a new credential, resets apiKey control, and never leaks plaintext secret to DOM', () => {
     flushInitialRequests();
 
     const rawSecret = 'sk-super-secret-key-12345678';
@@ -142,8 +144,11 @@ describe('LlmProvidersPageComponent', () => {
     // Verify state in service
     const created = service.credentials().find(c => c.displayName === 'Google Production API');
     expect(created).toBeDefined();
-    expect(created?.maskedSecret).toBe('sk-****5678');
+    expect(created?.maskedSecret).toBe(DEFAULT_MASKED_SECRET);
     expect(component.successMessage()).toContain('Google Production API');
+
+    // Control apiKey must be cleared after creation
+    expect(component.form.value.apiKey).toBe('');
 
     // STRICT CHECK: Raw secret key must NEVER appear in the rendered DOM text
     const element = fixture.nativeElement as HTMLElement;
@@ -151,7 +156,27 @@ describe('LlmProvidersPageComponent', () => {
     expect(renderedText).not.toContain(rawSecret);
   });
 
-  it('discovers models when triggered for a credential', () => {
+  it('clears apiKey control when credential registration fails', () => {
+    flushInitialRequests();
+
+    component.form.setValue({
+      providerKey: 'google',
+      displayName: 'Google Production API',
+      apiKey: 'sk-invalid-secret-key-1234',
+    });
+
+    component.submit();
+    fixture.detectChanges();
+
+    const req = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT);
+    req.flush({ detail: 'Credencial inválida' }, { status: 400, statusText: 'Bad Request' });
+    fixture.detectChanges();
+
+    expect(component.errorMessage()).toContain('Credencial inválida');
+    expect(component.form.value.apiKey).toBe('');
+  });
+
+  it('discovers models and displays friendly credential name on badge', () => {
     flushInitialRequests();
 
     const cred = service.credentials()[0];
@@ -172,9 +197,53 @@ describe('LlmProvidersPageComponent', () => {
     expect(component.discoveredModels().length).toBe(2);
     expect(element.textContent).toContain('Modelos Disponibles en el Proveedor');
     expect(element.textContent).toContain('GPT-4o (Omni)');
+
+    // Badge shows displayName instead of raw UUID
+    expect(component.selectedCredentialName()).toBe('OpenAI Production');
+    expect(element.textContent).toContain('Credencial: OpenAI Production');
   });
 
-  it('tests connectivity to a discovered model and displays test results', () => {
+  it('tests connectivity successfully and tracks testingModelId', () => {
+    flushInitialRequests();
+
+    const cred = service.credentials()[0];
+    component.onDiscoverModels(cred.id);
+
+    const discReq = httpTesting.expectOne(
+      '/api' + LLM_CREDENTIALS_ENDPOINT + '/' + cred.id + '/discover-models',
+    );
+    discReq.flush([{ modelId: 'gpt-4o', name: 'GPT-4o (Omni)', contextWindow: 128000 }]);
+    fixture.detectChanges();
+
+    const model = component.discoveredModels()[0];
+    component.onTestModel(model);
+    expect(component.testingModelId()).toBe('gpt-4o');
+    fixture.detectChanges();
+
+    const testReq = httpTesting.expectOne(
+      '/api' + LLM_CREDENTIALS_ENDPOINT + '/' + cred.id + '/test-model',
+    );
+    expect(testReq.request.method).toBe('POST');
+    expect(testReq.request.body).toEqual({ modelId: 'gpt-4o' });
+    testReq.flush({
+      modelId: 'gpt-4o',
+      success: true,
+      latencyMs: 72,
+      message: 'OK',
+    });
+    fixture.detectChanges();
+
+    expect(component.testingModelId()).toBeNull();
+    expect(component.testResult()).not.toBeNull();
+    expect(component.testResult()?.status).toBe('OK');
+    expect(component.testResult()?.latencyMs).toBe(72);
+    expect(component.successMessage()).toContain('Conexión exitosa');
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).toContain('ESTADO: OK');
+    expect(element.textContent).toContain('72 ms');
+  });
+
+  it('handles failed model connectivity test and sets errorMessage without false success', () => {
     flushInitialRequests();
 
     const cred = service.credentials()[0];
@@ -193,29 +262,32 @@ describe('LlmProvidersPageComponent', () => {
     const testReq = httpTesting.expectOne(
       '/api' + LLM_CREDENTIALS_ENDPOINT + '/' + cred.id + '/test-model',
     );
-    expect(testReq.request.method).toBe('POST');
-    expect(testReq.request.body).toEqual({ modelId: 'gpt-4o' });
     testReq.flush({
       modelId: 'gpt-4o',
-      success: true,
-      latencyMs: 72,
-      message: 'OK',
+      success: false,
+      status: 'ERROR',
+      latencyMs: 1500,
+      message: 'Connection timed out',
     });
     fixture.detectChanges();
 
-    expect(component.testResult()).not.toBeNull();
-    expect(component.testResult()?.status).toBe('OK');
-    expect(component.testResult()?.latencyMs).toBe(72);
-    const element = fixture.nativeElement as HTMLElement;
-    expect(element.textContent).toContain('ESTADO: OK');
-    expect(element.textContent).toContain('72 ms');
+    expect(component.testingModelId()).toBeNull();
+    expect(component.testResult()?.success).toBe(false);
+    expect(component.errorMessage()).toContain('Connection timed out');
+    expect(component.successMessage()).toBeNull();
   });
 
-  it('disables a credential and shows confirmation banner', () => {
+  it('opens confirmation modal and only disables credential upon user confirmation', () => {
     flushInitialRequests();
 
     const cred = service.credentials()[0];
-    component.onDisableCredential(cred.id);
+    component.onInitiateDisable(cred.id);
+    fixture.detectChanges();
+
+    expect(component.pendingDisableCredential()).toEqual(cred);
+
+    // Confirm disable
+    component.confirmDisable();
     fixture.detectChanges();
 
     const delReq = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/' + cred.id);
@@ -223,9 +295,26 @@ describe('LlmProvidersPageComponent', () => {
     delReq.flush(null, { status: 204, statusText: 'No Content' });
     fixture.detectChanges();
 
-    expect(component.successMessage()).toContain('Credencial deshabilitada exitosamente');
+    expect(component.pendingDisableCredential()).toBeNull();
+    expect(component.successMessage()).toContain('deshabilitada exitosamente');
     const updated = service.credentials().find(c => c.id === cred.id);
     expect(updated?.active).toBe(false);
+  });
+
+  it('cancels credential disabling when cancel is clicked in modal', () => {
+    flushInitialRequests();
+
+    const cred = service.credentials()[0];
+    component.onInitiateDisable(cred.id);
+    fixture.detectChanges();
+
+    expect(component.pendingDisableCredential()).toEqual(cred);
+
+    component.cancelDisable();
+    fixture.detectChanges();
+
+    expect(component.pendingDisableCredential()).toBeNull();
+    httpTesting.expectNone('/api' + LLM_CREDENTIALS_ENDPOINT + '/' + cred.id);
   });
 
   it('renders empty state when no credentials are returned', () => {
@@ -247,6 +336,7 @@ describe('LlmProvidersPageComponent', () => {
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
+    expect(component.hasLoadError()).toBe(true);
     expect(component.errorMessage()).not.toBeNull();
     expect(element.textContent).toContain('Reintentar');
   });

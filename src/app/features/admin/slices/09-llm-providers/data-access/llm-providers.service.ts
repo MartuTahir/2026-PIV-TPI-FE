@@ -1,11 +1,12 @@
+import { HttpContext } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { catchError, map, Observable, tap, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
 import {
   CreateProviderCredentialRequest,
   DiscoveredModel,
-  maskApiKey,
   ProviderCredentialSummary,
   ProviderSummary,
   RawCredentialDto,
@@ -25,6 +26,13 @@ import {
  */
 export const LLM_PROVIDERS_ENDPOINT = '/backoffice/llm/providers';
 export const LLM_CREDENTIALS_ENDPOINT = '/backoffice/llm/provider-credentials';
+
+/**
+ * HTTP context options to bypass case conversion interceptor (backoffice expects camelCase).
+ */
+export const LLM_MUTATION_OPTIONS = {
+  context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
+};
 
 /**
  * Data access service for LLM Providers and Credentials.
@@ -130,13 +138,13 @@ export class LlmProvidersService {
     request: CreateProviderCredentialRequest,
   ): Observable<ProviderCredentialSummary> {
     if (!request.providerKey?.trim()) {
-      return throwError(() => new Error('Provider selection is required.'));
+      return throwError(() => new Error('El proveedor es obligatorio.'));
     }
     if (!request.displayName?.trim()) {
-      return throwError(() => new Error('Display name is required.'));
+      return throwError(() => new Error('El nombre identificatorio es obligatorio.'));
     }
     if (!request.apiKey?.trim()) {
-      return throwError(() => new Error('API key secret is required.'));
+      return throwError(() => new Error('La API key es obligatoria.'));
     }
 
     const payload = {
@@ -146,20 +154,18 @@ export class LlmProvidersService {
       secrets: request.secrets ?? { apiKey: request.apiKey.trim() },
     };
 
-    const clientMaskedSecret = maskApiKey(request.apiKey.trim());
-
-    return this.http.post<RawCredentialDto, typeof payload>(LLM_CREDENTIALS_ENDPOINT, payload).pipe(
-      map(dto => {
-        const created = toProviderCredentialSummary(dto);
-        if (!dto.maskedSecret) {
-          created.maskedSecret = clientMaskedSecret;
-        }
-        return created;
-      }),
-      tap(created => {
-        this.credentials.update(current => [...current, created]);
-      }),
-    );
+    return this.http
+      .post<RawCredentialDto, typeof payload>(
+        LLM_CREDENTIALS_ENDPOINT,
+        payload,
+        LLM_MUTATION_OPTIONS,
+      )
+      .pipe(
+        map(dto => toProviderCredentialSummary(dto)),
+        tap(created => {
+          this.credentials.update(current => [...current, created]);
+        }),
+      );
   }
 
   /**
@@ -169,7 +175,10 @@ export class LlmProvidersService {
    */
   disableCredential(credentialId: string): Observable<void> {
     return this.http
-      .delete<void>(`${LLM_CREDENTIALS_ENDPOINT}/${encodeURIComponent(credentialId)}`)
+      .delete<void>(
+        `${LLM_CREDENTIALS_ENDPOINT}/${encodeURIComponent(credentialId)}`,
+        LLM_MUTATION_OPTIONS,
+      )
       .pipe(
         tap(() => {
           this.credentials.update(list =>
@@ -192,13 +201,14 @@ export class LlmProvidersService {
   discoverModels(credentialId: string): Observable<DiscoveredModel[]> {
     const cred = this.credentials().find(c => c.id === credentialId);
     if (!cred) {
-      return throwError(() => new Error(`Credential with id "${credentialId}" was not found.`));
+      return throwError(() => new Error(`No se encontró la credencial con ID "${credentialId}".`));
     }
 
     return this.http
       .post<RawDiscoveredModelDto[]>(
         `${LLM_CREDENTIALS_ENDPOINT}/${encodeURIComponent(credentialId)}/discover-models`,
         {},
+        LLM_MUTATION_OPTIONS,
       )
       .pipe(
         map(items => (items ?? []).map(toDiscoveredModel)),
@@ -219,10 +229,12 @@ export class LlmProvidersService {
   testModel(credentialId: string, modelId: string): Observable<TestModelResponse> {
     const cred = this.credentials().find(c => c.id === credentialId);
     if (!cred) {
-      return throwError(() => new Error(`Credential with id "${credentialId}" was not found.`));
+      return throwError(() => new Error(`No se encontró la credencial con ID "${credentialId}".`));
     }
     if (!cred.active) {
-      return throwError(() => new Error('Cannot test connectivity using a disabled credential.'));
+      return throwError(
+        () => new Error('No se puede probar la conectividad de una credencial deshabilitada.'),
+      );
     }
 
     const payload: TestModelRequest = { modelId };
@@ -231,6 +243,7 @@ export class LlmProvidersService {
       .post<RawTestModelResponseDto, TestModelRequest>(
         `${LLM_CREDENTIALS_ENDPOINT}/${encodeURIComponent(credentialId)}/test-model`,
         payload,
+        LLM_MUTATION_OPTIONS,
       )
       .pipe(map(toTestModelResponse));
   }

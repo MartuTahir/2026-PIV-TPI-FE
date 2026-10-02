@@ -1,13 +1,18 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { HttpGenericService } from '../../../../../core/http';
 import {
+  caseConverterInterceptor,
+  SKIP_CASE_CONVERSION,
+} from '../../../../../core/interceptors/case-converter.interceptor';
+import {
   CreateProviderCredentialRequest,
-  maskApiKey,
+  DEFAULT_MASKED_SECRET,
   ProviderCredentialSummary,
+  toProviderCredentialSummary,
 } from './llm-provider.models';
 import {
   LLM_CREDENTIALS_ENDPOINT,
@@ -22,7 +27,7 @@ describe('LlmProvidersService', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         HttpGenericService,
         LlmProvidersService,
@@ -57,6 +62,22 @@ describe('LlmProvidersService', () => {
     expect(service.isLoadingProviders()).toBe(false);
   });
 
+  it('clears loading state and records error when loadProviders fails with 500', () => {
+    service.loadProviders().subscribe({
+      error: () => {
+        // Expected error handling
+      },
+    });
+
+    expect(service.isLoadingProviders()).toBe(true);
+
+    const req = httpTesting.expectOne('/api' + LLM_PROVIDERS_ENDPOINT);
+    req.flush({ message: 'Internal Server Error' }, { status: 500, statusText: 'Server Error' });
+
+    expect(service.isLoadingProviders()).toBe(false);
+    expect(service.error()).not.toBeNull();
+  });
+
   it('loads configured credentials from backend and updates signal', () => {
     const mockCredentials = [
       {
@@ -72,7 +93,7 @@ describe('LlmProvidersService', () => {
       expect(creds.length).toBe(1);
       expect(creds[0].id).toBe('cred-1');
       expect(creds[0].active).toBe(true);
-      expect(creds[0].maskedSecret).toBe('sk-****');
+      expect(creds[0].maskedSecret).toBe(DEFAULT_MASKED_SECRET);
     });
 
     const req = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT);
@@ -83,7 +104,23 @@ describe('LlmProvidersService', () => {
     expect(service.isLoadingCredentials()).toBe(false);
   });
 
-  it('creates credential and masks the secret key without retaining plaintext', () => {
+  it('clears loading state and records error when loadCredentials fails with 500', () => {
+    service.loadCredentials().subscribe({
+      error: () => {
+        // Expected error handling
+      },
+    });
+
+    expect(service.isLoadingCredentials()).toBe(true);
+
+    const req = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT);
+    req.flush({ message: 'Internal Server Error' }, { status: 500, statusText: 'Server Error' });
+
+    expect(service.isLoadingCredentials()).toBe(false);
+    expect(service.error()).not.toBeNull();
+  });
+
+  it('creates credential and masks the secret key without retaining plaintext, bypassing case conversion', () => {
     const rawApiKey = 'sk-proj-abc123xyz987654321';
     const request: CreateProviderCredentialRequest = {
       providerKey: 'google',
@@ -98,6 +135,9 @@ describe('LlmProvidersService', () => {
 
     const req = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT);
     expect(req.request.method).toBe('POST');
+    expect(req.request.context.get(SKIP_CASE_CONVERSION)).toBe(true);
+
+    // Bypassing case conversion ensures nested secrets.apiKey is not transformed to secrets.api_key
     expect(req.request.body).toEqual({
       providerKey: 'google',
       displayName: 'Google Cloud Gemini',
@@ -118,16 +158,17 @@ describe('LlmProvidersService', () => {
     expect(createdResult?.providerKey).toBe('google');
     expect(createdResult?.displayName).toBe('Google Cloud Gemini');
     expect(createdResult?.active).toBe(true);
-    expect(createdResult?.maskedSecret).toBe('sk-****4321');
+    expect(createdResult?.maskedSecret).toBe(DEFAULT_MASKED_SECRET);
     expect((createdResult as unknown as Record<string, unknown>)['apiKey']).toBeUndefined();
 
     // Verify stored credential in signals
     const stored = service.credentials().find(c => c.id === 'cred-google-101');
     expect(stored).toBeDefined();
+    expect(stored?.maskedSecret).toBe(DEFAULT_MASKED_SECRET);
     expect(stored?.maskedSecret).not.toContain(rawApiKey);
   });
 
-  it('throws when creating credential with missing required fields', () => {
+  it('throws when creating credential with missing required fields in Spanish', () => {
     let errorCaught = '';
 
     service.createCredential({ providerKey: '', displayName: 'Test', apiKey: 'sk-123' }).subscribe({
@@ -135,7 +176,7 @@ describe('LlmProvidersService', () => {
         errorCaught = err.message;
       },
     });
-    expect(errorCaught).toBe('Provider selection is required.');
+    expect(errorCaught).toBe('El proveedor es obligatorio.');
 
     service
       .createCredential({ providerKey: 'openai', displayName: '', apiKey: 'sk-123' })
@@ -144,25 +185,24 @@ describe('LlmProvidersService', () => {
           errorCaught = err.message;
         },
       });
-    expect(errorCaught).toBe('Display name is required.');
+    expect(errorCaught).toBe('El nombre identificatorio es obligatorio.');
 
     service.createCredential({ providerKey: 'openai', displayName: 'Test', apiKey: '' }).subscribe({
       error: (err: Error): void => {
         errorCaught = err.message;
       },
     });
-    expect(errorCaught).toBe('API key secret is required.');
+    expect(errorCaught).toBe('La API key es obligatoria.');
   });
 
-  it('disables an active credential via DELETE', () => {
-    // Populate credentials signal
+  it('disables an active credential via DELETE with SKIP_CASE_CONVERSION', () => {
     service.credentials.set([
       {
         id: 'cred-1',
         providerKey: 'openai',
         displayName: 'OpenAI Test',
         active: true,
-        maskedSecret: 'sk-****9999',
+        maskedSecret: DEFAULT_MASKED_SECRET,
       },
     ]);
 
@@ -170,6 +210,7 @@ describe('LlmProvidersService', () => {
 
     const req = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-1');
     expect(req.request.method).toBe('DELETE');
+    expect(req.request.context.get(SKIP_CASE_CONVERSION)).toBe(true);
     req.flush(null, { status: 204, statusText: 'No Content' });
 
     const updated = service.credentials().find(c => c.id === 'cred-1');
@@ -177,14 +218,14 @@ describe('LlmProvidersService', () => {
     expect(updated?.status).toBe('DISABLED');
   });
 
-  it('discovers models for a valid credential and updates selected signals', () => {
+  it('discovers models for a valid credential and updates selected signals with SKIP_CASE_CONVERSION', () => {
     service.credentials.set([
       {
         id: 'cred-openai',
         providerKey: 'openai',
         displayName: 'OpenAI Test',
         active: true,
-        maskedSecret: 'sk-****9999',
+        maskedSecret: DEFAULT_MASKED_SECRET,
       },
     ]);
 
@@ -203,13 +244,14 @@ describe('LlmProvidersService', () => {
       '/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-openai/discover-models',
     );
     expect(req.request.method).toBe('POST');
+    expect(req.request.context.get(SKIP_CASE_CONVERSION)).toBe(true);
     req.flush(mockModels);
 
     expect(service.selectedCredentialId()).toBe('cred-openai');
     expect(service.discoveredModels().length).toBe(2);
   });
 
-  it('throws error when discovering models for non-existent credential', () => {
+  it('throws error when discovering models for non-existent credential in Spanish', () => {
     let errorCaught = '';
     service.discoverModels('non-existent-id').subscribe({
       error: (err: Error): void => {
@@ -217,17 +259,17 @@ describe('LlmProvidersService', () => {
       },
     });
 
-    expect(errorCaught).toBe('Credential with id "non-existent-id" was not found.');
+    expect(errorCaught).toBe('No se encontró la credencial con ID "non-existent-id".');
   });
 
-  it('tests model connectivity successfully on an active credential', () => {
+  it('tests model connectivity successfully on an active credential with SKIP_CASE_CONVERSION', () => {
     service.credentials.set([
       {
         id: 'cred-active',
         providerKey: 'openai',
         displayName: 'OpenAI Test',
         active: true,
-        maskedSecret: 'sk-****9999',
+        maskedSecret: DEFAULT_MASKED_SECRET,
       },
     ]);
 
@@ -241,18 +283,20 @@ describe('LlmProvidersService', () => {
       '/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-active/test-model',
     );
     expect(req.request.method).toBe('POST');
+    expect(req.request.context.get(SKIP_CASE_CONVERSION)).toBe(true);
+    // Bypassing case conversion ensures modelId is not transformed to model_id
     expect(req.request.body).toEqual({ modelId: 'gpt-4o' });
     req.flush({ modelId: 'gpt-4o', success: true, latencyMs: 65, message: 'Connected' });
   });
 
-  it('throws error when testing model connectivity on a disabled credential', () => {
+  it('throws error when testing model connectivity on a disabled credential in Spanish', () => {
     service.credentials.set([
       {
         id: 'cred-disabled',
         providerKey: 'openai',
         displayName: 'OpenAI Test',
         active: false,
-        maskedSecret: 'sk-****9999',
+        maskedSecret: DEFAULT_MASKED_SECRET,
       },
     ]);
 
@@ -263,13 +307,16 @@ describe('LlmProvidersService', () => {
       },
     });
 
-    expect(errorCaught).toBe('Cannot test connectivity using a disabled credential.');
+    expect(errorCaught).toBe('No se puede probar la conectividad de una credencial deshabilitada.');
   });
 
-  it('handles short keys properly in masking', () => {
-    expect(maskApiKey('')).toBe('sk-****');
-    expect(maskApiKey('abc')).toBe('sk-****');
-    expect(maskApiKey('12345678')).toBe('sk-****');
-    expect(maskApiKey('sk-ant-api03-abcdef1234')).toBe('sk-****1234');
+  it('defaults maskedSecret to DEFAULT_MASKED_SECRET without plaintext derivation', () => {
+    const summary = toProviderCredentialSummary({
+      id: 'cred-test',
+      providerKey: 'anthropic',
+      displayName: 'Test',
+    });
+    expect(summary.maskedSecret).toBe(DEFAULT_MASKED_SECRET);
+    expect(DEFAULT_MASKED_SECRET).toBe('••••••••');
   });
 });

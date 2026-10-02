@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ProviderCredentialSummary } from '../../data-access/llm-provider.models';
 import { LlmProviderCredentialsTableComponent } from './llm-provider-credentials-table.component';
@@ -88,5 +88,21 @@ describe('LlmProviderCredentialsTableComponent', () => {
     const selectedRow = element.querySelector('tr.selected');
     expect(selectedRow).not.toBeNull();
     expect(selectedRow?.textContent).toContain('OpenAI Test');
+  });
+
+  it('prevents event emission when busy input is true', () => {
+    const discoverSpy = vi.fn();
+    const disableSpy = vi.fn();
+    component.discoverModels.subscribe(discoverSpy);
+    component.disableCredential.subscribe(disableSpy);
+
+    fixture.componentRef.setInput('busy', true);
+    fixture.detectChanges();
+
+    component.onDiscover('cred-1');
+    component.onDisable('cred-1');
+
+    expect(discoverSpy).not.toHaveBeenCalled();
+    expect(disableSpy).not.toHaveBeenCalled();
   });
 });

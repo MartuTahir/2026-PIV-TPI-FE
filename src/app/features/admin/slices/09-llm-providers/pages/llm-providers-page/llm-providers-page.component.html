@@ -12,7 +12,7 @@
   @if (errorMessage()) {
     <generic-callout tone="red" title="Atención">
       <p>{{ errorMessage() }}</p>
-      @if (providers().length === 0 && credentials().length === 0) {
+      @if (hasLoadError()) {
         <div class="retry-action">
           <generic-button variant="ghost" size="sm" (click)="loadInitialData()">
             Reintentar
@@ -29,7 +29,7 @@
   }
 
   <!-- Section 1: Formulario de Alta de Credencial -->
-  <div class="card form-card">
+  <generic-card padding="md" class="form-card">
     <h3 class="card-title">Registrar Nueva Credencial de Proveedor</h3>
     <p class="card-description">
       Ingrese los datos del proveedor y la clave secreta. La clave viaja protegida hacia el servicio
@@ -79,15 +79,15 @@
       </div>
 
       <div class="form-actions">
-        <generic-button variant="cyan" size="md" [disabled]="isSubmitting()" (click)="submit()">
+        <generic-button type="submit" variant="cyan" size="md" [disabled]="isSubmitting()">
           {{ isSubmitting() ? 'Guardando...' : 'Guardar Credencial' }}
         </generic-button>
       </div>
     </form>
-  </div>
+  </generic-card>
 
   <!-- Section 2: Credenciales Configuradas -->
-  <div class="card table-card">
+  <generic-card padding="md" class="table-card">
     <h3 class="card-title">Credenciales Configuradas</h3>
     <p class="card-description">
       Listado de credenciales registradas. Las claves se encuentran enmascaradas.
@@ -106,21 +106,22 @@
       <app-llm-provider-credentials-table
         [credentials]="credentials()"
         [selectedCredentialId]="selectedCredentialId()"
+        [busy]="isDiscovering() || isDisabling()"
         (discoverModels)="onDiscoverModels($event)"
-        (disableCredential)="onDisableCredential($event)"
+        (disableCredential)="onInitiateDisable($event)"
       />
     }
-  </div>
+  </generic-card>
 
   <!-- Section 3: Modelos Descubiertos y Pruebas de Conectividad -->
   @if (isDiscovering()) {
-    <div class="card loading-card">
+    <generic-card padding="md" class="loading-card">
       <div class="loading-state">
         <generic-spinner size="md" label="Descubriendo modelos disponibles..."></generic-spinner>
       </div>
-    </div>
+    </generic-card>
   } @else if (selectedCredentialId() && discoveredModels().length > 0) {
-    <div class="card models-card">
+    <generic-card padding="md" class="models-card">
       <div class="models-header">
         <div>
           <h3 class="card-title">Modelos Disponibles en el Proveedor</h3>
@@ -129,7 +130,7 @@
             prueba de latencia y conectividad.
           </p>
         </div>
-        <generic-badge tone="cyan">Credencial: {{ selectedCredentialId() }}</generic-badge>
+        <generic-badge tone="cyan">Credencial: {{ selectedCredentialName() }}</generic-badge>
       </div>
 
       <div class="models-grid">
@@ -149,10 +150,10 @@
               <generic-button
                 variant="ghost"
                 size="sm"
-                [disabled]="isTesting()"
+                [disabled]="testingModelId() === model.modelId"
                 (click)="onTestModel(model)"
               >
-                {{ isTesting() ? 'Probando...' : 'Probar Conectividad' }}
+                {{ testingModelId() === model.modelId ? 'Probando...' : 'Probar Conectividad' }}
               </generic-button>
             </div>
           </div>
@@ -160,7 +161,7 @@
       </div>
 
       @if (testResult()) {
-        <div class="test-result-box">
+        <div class="test-result-box" role="status" aria-live="polite">
           <span class="test-label">Resultado de última prueba:</span>
           <generic-badge [tone]="testResult()?.status === 'OK' ? 'green' : 'red'">
             ESTADO: {{ testResult()?.status }}
@@ -169,6 +170,48 @@
           <span class="test-model-id">Modelo: {{ testResult()?.modelId }}</span>
         </div>
       }
-    </div>
+    </generic-card>
+  }
+
+  <!-- Section 4: Modal de Confirmación para Deshabilitar Credencial -->
+  @if (pendingDisableCredential(); as target) {
+    <generic-modal
+      [open]="true"
+      title="Deshabilitar credencial"
+      subtitle="Esta acción es permanente y deshabilitará el acceso al proveedor"
+      tone="red"
+      size="sm"
+      [dismissable]="!isDisabling()"
+      (closed)="cancelDisable()"
+    >
+      <div class="confirm-content">
+        <p>
+          ¿Estás seguro de que deseas deshabilitar la credencial
+          <strong>{{ target.displayName }}</strong>
+          ?
+        </p>
+        <p class="confirm-warning">
+          Los modelos asociados a este proveedor dejarán de estar disponibles para el sistema.
+        </p>
+      </div>
+      <div class="modal-footer" footer>
+        <generic-button
+          type="button"
+          variant="ghost"
+          [disabled]="isDisabling()"
+          (click)="cancelDisable()"
+        >
+          Cancelar
+        </generic-button>
+        <generic-button
+          type="button"
+          variant="magenta"
+          [disabled]="isDisabling()"
+          (click)="confirmDisable()"
+        >
+          {{ isDisabling() ? 'Deshabilitando...' : 'Confirmar deshabilitación' }}
+        </generic-button>
+      </div>
+    </generic-modal>
   }
 </section>

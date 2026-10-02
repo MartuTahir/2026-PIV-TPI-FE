@@ -121,17 +121,9 @@ export interface TestModelResponse {
 }
 
 /**
- * Masks an API key secret, displaying only a standard prefix and the last 4 characters.
+ * Default constant mask for secrets (never derived from plaintext).
  */
-export function maskApiKey(rawKey: string): string {
-  if (!rawKey) {
-    return 'sk-****';
-  }
-  if (rawKey.length <= 8) {
-    return 'sk-****';
-  }
-  return `sk-****${rawKey.slice(-4)}`;
-}
+export const DEFAULT_MASKED_SECRET = '••••••••';
 
 /**
  * Converts a backend or mock provider item into a typed ProviderSummary.
@@ -155,7 +147,7 @@ export function toProviderSummary(dto: RawProviderDto): ProviderSummary {
 export function toProviderCredentialSummary(dto: RawCredentialDto): ProviderCredentialSummary {
   const id = dto.id ?? dto.credentialId ?? '';
   const active = dto.active !== undefined ? Boolean(dto.active) : dto.status === 'ACTIVE';
-  const maskedSecret = dto.maskedSecret ?? 'sk-****';
+  const maskedSecret = dto.maskedSecret ?? DEFAULT_MASKED_SECRET;
   return {
     id,
     credentialId: id,

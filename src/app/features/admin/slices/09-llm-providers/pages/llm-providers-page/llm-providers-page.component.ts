@@ -1,12 +1,23 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCard,
   GenericEmptyState,
+  GenericModal,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
@@ -14,6 +25,7 @@ import { ApiError } from '../../../../../../core/models/problem-details.model';
 import {
   CreateProviderCredentialRequest,
   DiscoveredModel,
+  ProviderCredentialSummary,
   TestModelResponse,
 } from '../../data-access/llm-provider.models';
 import { LlmProvidersService } from '../../data-access/llm-providers.service';
@@ -31,7 +43,9 @@ import { LlmProviderCredentialsTableComponent } from '../../ui/llm-provider-cred
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericCard,
     GenericEmptyState,
+    GenericModal,
     GenericSpinner,
     LlmProviderCredentialsTableComponent,
   ],
@@ -42,6 +56,7 @@ import { LlmProviderCredentialsTableComponent } from '../../ui/llm-provider-cred
 export class LlmProvidersPageComponent implements OnInit {
   private readonly service = inject(LlmProvidersService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
 
   /**
    * Installed providers available for credential registration.
@@ -73,8 +88,18 @@ export class LlmProvidersPageComponent implements OnInit {
    */
   readonly isSubmitting = signal(false);
   readonly isDiscovering = signal(false);
-  readonly isTesting = signal(false);
+  readonly testingModelId = signal<string | null>(null);
   readonly isDisabling = signal(false);
+
+  /**
+   * Flag indicating whether an initial load error occurred.
+   */
+  readonly hasLoadError = signal(false);
+
+  /**
+   * Credential pending confirmation for disabling.
+   */
+  readonly pendingDisableCredential = signal<ProviderCredentialSummary | null>(null);
 
   /**
    * Success notification message.
@@ -92,10 +117,22 @@ export class LlmProvidersPageComponent implements OnInit {
   readonly testResult = signal<TestModelResponse | null>(null);
 
   /**
+   * Friendly display name for the selected credential.
+   */
+  readonly selectedCredentialName = computed(() => {
+    const id = this.selectedCredentialId();
+    if (!id) {
+      return '';
+    }
+    const cred = this.credentials().find(c => c.id === id);
+    return cred?.displayName ?? id;
+  });
+
+  /**
    * Registration form with protected password input.
    */
   readonly form = this.formBuilder.group({
-    providerKey: ['openai', Validators.required],
+    providerKey: ['', Validators.required],
     displayName: ['', [Validators.required, Validators.minLength(3)]],
     apiKey: ['', [Validators.required, Validators.minLength(8)]],
   });
@@ -109,23 +146,32 @@ export class LlmProvidersPageComponent implements OnInit {
    */
   loadInitialData(): void {
     this.clearAlerts();
+    this.hasLoadError.set(false);
 
-    this.service.loadProviders().subscribe({
-      next: providers => {
-        if (providers.length > 0 && !this.form.value.providerKey) {
-          this.form.patchValue({ providerKey: providers[0].key });
-        }
-      },
-      error: err => {
-        this.errorMessage.set(this.formatError(err, 'Error al cargar los proveedores.'));
-      },
-    });
+    this.service
+      .loadProviders()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: providers => {
+          if (providers.length > 0 && !this.form.value.providerKey) {
+            this.form.patchValue({ providerKey: providers[0].key });
+          }
+        },
+        error: err => {
+          this.hasLoadError.set(true);
+          this.errorMessage.set(this.formatError(err, 'Error al cargar los proveedores.'));
+        },
+      });
 
-    this.service.loadCredentials().subscribe({
-      error: err => {
-        this.errorMessage.set(this.formatError(err, 'Error al cargar las credenciales.'));
-      },
-    });
+    this.service
+      .loadCredentials()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        error: err => {
+          this.hasLoadError.set(true);
+          this.errorMessage.set(this.formatError(err, 'Error al cargar las credenciales.'));
+        },
+      });
   }
 
   /**
@@ -141,26 +187,30 @@ export class LlmProvidersPageComponent implements OnInit {
     }
 
     const request: CreateProviderCredentialRequest = {
-      providerKey: this.form.value.providerKey ?? 'openai',
+      providerKey: this.form.value.providerKey ?? '',
       displayName: this.form.value.displayName ?? '',
       apiKey: this.form.value.apiKey ?? '',
     };
 
     this.isSubmitting.set(true);
-    this.service.createCredential(request).subscribe({
-      next: created => {
-        this.isSubmitting.set(false);
-        this.successMessage.set(
-          `Credencial "${created.displayName}" registrada exitosamente con clave enmascarada.`,
-        );
-        const defaultProvider = this.providers()[0]?.key ?? 'openai';
-        this.form.reset({ providerKey: defaultProvider, displayName: '', apiKey: '' });
-      },
-      error: err => {
-        this.isSubmitting.set(false);
-        this.errorMessage.set(this.formatError(err, 'Error inesperado al registrar credencial.'));
-      },
-    });
+    this.service
+      .createCredential(request)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: created => {
+          this.isSubmitting.set(false);
+          this.successMessage.set(
+            `Credencial "${created.displayName}" registrada exitosamente con clave enmascarada.`,
+          );
+          const defaultProvider = this.providers()[0]?.key ?? '';
+          this.form.reset({ providerKey: defaultProvider, displayName: '', apiKey: '' });
+        },
+        error: err => {
+          this.isSubmitting.set(false);
+          this.form.patchValue({ apiKey: '' });
+          this.errorMessage.set(this.formatError(err, 'Error inesperado al registrar credencial.'));
+        },
+      });
   }
 
   /**
@@ -169,36 +219,66 @@ export class LlmProvidersPageComponent implements OnInit {
   onDiscoverModels(credentialId: string): void {
     this.clearAlerts();
     this.isDiscovering.set(true);
-    this.service.discoverModels(credentialId).subscribe({
-      next: models => {
-        this.isDiscovering.set(false);
-        this.successMessage.set(
-          `Se descubrieron ${models.length} modelos para la credencial seleccionada.`,
-        );
-      },
-      error: err => {
-        this.isDiscovering.set(false);
-        this.errorMessage.set(this.formatError(err, 'Error al descubrir modelos.'));
-      },
-    });
+    this.service
+      .discoverModels(credentialId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: models => {
+          this.isDiscovering.set(false);
+          this.successMessage.set(
+            `Se descubrieron ${models.length} modelos para la credencial seleccionada.`,
+          );
+        },
+        error: err => {
+          this.isDiscovering.set(false);
+          this.errorMessage.set(this.formatError(err, 'Error al descubrir modelos.'));
+        },
+      });
   }
 
   /**
-   * Disables an active credential.
+   * Opens the confirmation modal for disabling a credential.
    */
-  onDisableCredential(credentialId: string): void {
+  onInitiateDisable(credentialId: string): void {
+    const cred = this.credentials().find(c => c.id === credentialId);
+    if (cred) {
+      this.pendingDisableCredential.set(cred);
+    }
+  }
+
+  /**
+   * Cancels the credential disabling operation.
+   */
+  cancelDisable(): void {
+    this.pendingDisableCredential.set(null);
+  }
+
+  /**
+   * Confirms and executes disabling the selected credential.
+   */
+  confirmDisable(): void {
+    const target = this.pendingDisableCredential();
+    if (!target) {
+      return;
+    }
+
     this.clearAlerts();
     this.isDisabling.set(true);
-    this.service.disableCredential(credentialId).subscribe({
-      next: () => {
-        this.isDisabling.set(false);
-        this.successMessage.set('Credencial deshabilitada exitosamente.');
-      },
-      error: err => {
-        this.isDisabling.set(false);
-        this.errorMessage.set(this.formatError(err, 'Error al deshabilitar la credencial.'));
-      },
-    });
+    this.service
+      .disableCredential(target.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isDisabling.set(false);
+          this.pendingDisableCredential.set(null);
+          this.successMessage.set(`Credencial "${target.displayName}" deshabilitada exitosamente.`);
+        },
+        error: err => {
+          this.isDisabling.set(false);
+          this.pendingDisableCredential.set(null);
+          this.errorMessage.set(this.formatError(err, 'Error al deshabilitar la credencial.'));
+        },
+      });
   }
 
   /**
@@ -212,20 +292,30 @@ export class LlmProvidersPageComponent implements OnInit {
     }
 
     this.clearAlerts();
-    this.isTesting.set(true);
-    this.service.testModel(credId, model.modelId).subscribe({
-      next: result => {
-        this.isTesting.set(false);
-        this.testResult.set(result);
-        this.successMessage.set(
-          `Conexión exitosa con el modelo ${model.displayName} (${result.latencyMs}ms).`,
-        );
-      },
-      error: err => {
-        this.isTesting.set(false);
-        this.errorMessage.set(this.formatError(err, 'Fallo en la prueba de conectividad.'));
-      },
-    });
+    this.testingModelId.set(model.modelId);
+    this.service
+      .testModel(credId, model.modelId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => {
+          this.testingModelId.set(null);
+          this.testResult.set(result);
+          if (result.success) {
+            this.successMessage.set(
+              `Conexión exitosa con el modelo ${model.displayName} (${result.latencyMs}ms).`,
+            );
+          } else {
+            this.errorMessage.set(
+              result.message ??
+                `Fallo en la prueba de conectividad con el modelo ${model.displayName}.`,
+            );
+          }
+        },
+        error: err => {
+          this.testingModelId.set(null);
+          this.errorMessage.set(this.formatError(err, 'Fallo en la prueba de conectividad.'));
+        },
+      });
   }
 
   /**
