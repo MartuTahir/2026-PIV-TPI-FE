@@ -132,7 +132,21 @@ describe('caseConverterInterceptor', () => {
     expect(error?.error).toEqual({ errors: [{ fieldName: 'email' }], retryAfterSeconds: 900 });
   });
 
-  it('leaves string, null and Blob error bodies untouched', () => {
+  it('converts dynamic map keys inside an error body to camelCase', () => {
+    let error: HttpErrorResponse | undefined;
+    http.get('/api/validation').subscribe({ error: (e: HttpErrorResponse) => (error = e) });
+
+    controller
+      .expectOne('/api/validation')
+      .flush(
+        { errors: { field_name: 'required' } },
+        { status: 422, statusText: 'Unprocessable Entity' },
+      );
+
+    expect(error?.error).toEqual({ errors: { fieldName: 'required' } });
+  });
+
+  it('leaves string and null error bodies untouched', () => {
     const errors: HttpErrorResponse[] = [];
     http
       .get('/api/a', { responseType: 'text' })
@@ -144,6 +158,20 @@ describe('caseConverterInterceptor', () => {
 
     expect(errors[0].error).toBe('plain text');
     expect(errors[1].error).toBeNull();
+  });
+
+  it('passes a Blob error body through untouched', () => {
+    const source = new Blob(['x'], { type: 'application/octet-stream' });
+    let error: HttpErrorResponse | undefined;
+    http
+      .get('/api/export', { responseType: 'blob' })
+      .subscribe({ error: (e: HttpErrorResponse) => (error = e) });
+
+    controller.expectOne('/api/export').flush(source, { status: 500, statusText: 'Server Error' });
+
+    expect(error?.status).toBe(500);
+    expect(error?.error).toBe(source);
+    expect(error?.error instanceof Blob).toBe(true);
   });
 
   it('does not convert the error body of a request that sets SKIP_CASE_CONVERSION', () => {
