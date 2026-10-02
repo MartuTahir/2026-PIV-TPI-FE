@@ -170,6 +170,9 @@ export class CourseInventoryPageComponent {
     }
     const err = this.itemsResource.error() as
       { status?: number; problem?: { status?: number } } | null | undefined;
-    return err?.status === 403 || err?.problem?.status === 403;
+    // 403 (not a student of the course) and 404 (no account in it) will not fix
+    // themselves, so they get their own message instead of a retry.
+    const status = err?.problem?.status ?? err?.status;
+    return status === 403 || status === 404;
   });
 }

@@ -65,17 +65,31 @@ export function toCourseInventoryView(
     }));
 }
 
+const DAY_FORMAT = new Intl.DateTimeFormat('es-AR', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
+
 /**
- * `2026-09-30T10:00:00Z` → `30/09/2026`, extracted from the ISO date prefix.
- * Kept deterministic across testing environments without browser timezone dependencies.
+ * Purchase day as the user sees it (`DD/MM/YYYY`). A timestamp with a zone
+ * (`Z` or an offset) is shown in the browser's local day, so a purchase at
+ * 22:30 in UTC-3 does not show up as the next day; a timestamp without a zone
+ * is already local and keeps its written day.
  */
-function formatDay(dateTime: string | null | undefined): string {
+export function formatDay(dateTime: string | null | undefined): string {
   if (!dateTime) {
     return '';
   }
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateTime);
   if (!match) {
     return '';
+  }
+  if (/(Z|[+-]\d{2}:?\d{2})$/i.test(dateTime)) {
+    const time = Date.parse(dateTime);
+    if (!Number.isNaN(time)) {
+      return DAY_FORMAT.format(new Date(time));
+    }
   }
   const [, year, month, day] = match;
   return `${day}/${month}/${year}`;

@@ -1,5 +1,5 @@
 import { BackendInventoryItem } from '../../accounting/data-access/accounting-http/backend-accounting.dto';
-import { toCourseInventoryView } from './course-inventory.models';
+import { formatDay, toCourseInventoryView } from './course-inventory.models';
 
 function item(overrides: Partial<BackendInventoryItem>): BackendInventoryItem {
   return {
@@ -69,5 +69,27 @@ describe('toCourseInventoryView', () => {
 
     expect(rows.map(r => r.id)).toEqual(['with-date', 'no-date']);
     expect(rows[1]?.acquiredOn).toBe('');
+  });
+});
+
+describe('formatDay', () => {
+  const localDay = (iso: string): string =>
+    new Intl.DateTimeFormat('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(
+      new Date(iso),
+    );
+
+  it('shows a zoned timestamp in the local day, not the UTC one', () => {
+    // 01:30 UTC is still the previous day in UTC-3.
+    expect(formatDay('2026-10-01T01:30:00Z')).toBe(localDay('2026-10-01T01:30:00Z'));
+    expect(formatDay('2026-09-30T22:30:00-03:00')).toBe(localDay('2026-09-30T22:30:00-03:00'));
+  });
+
+  it('keeps the written day of a timestamp without a zone', () => {
+    expect(formatDay('2026-09-30T22:30:00')).toBe('30/09/2026');
+  });
+
+  it('returns an empty label for missing or malformed values', () => {
+    expect(formatDay(null)).toBe('');
+    expect(formatDay('ayer')).toBe('');
   });
 });

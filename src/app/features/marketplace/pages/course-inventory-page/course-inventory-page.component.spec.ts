@@ -124,6 +124,14 @@ describe('CourseInventoryPageComponent', () => {
     expect(element().querySelector('button')?.textContent).not.toContain('Reintentar');
   });
 
+  it('shows the same message without retry for a 404 ProblemDetails from Accounting', () => {
+    error.set({ problem: { status: 404 } });
+    fixture.detectChanges();
+
+    expect(element().textContent).toContain('Inventario no disponible');
+    expect(element().textContent).not.toContain('Reintentar');
+  });
+
   it('shows forbidden empty state when the user is not allowed to view own inventory', () => {
     (contextStub.canSeeOwnInventory as import('@angular/core').WritableSignal<boolean>).set(false);
     fixture.detectChanges();
