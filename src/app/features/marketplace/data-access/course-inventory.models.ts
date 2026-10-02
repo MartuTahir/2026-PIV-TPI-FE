@@ -75,7 +75,12 @@ const DAY_FORMAT = new Intl.DateTimeFormat('es-AR', {
  * Purchase day as the user sees it (`DD/MM/YYYY`). A timestamp with a zone
  * (`Z` or an offset) is shown in the browser's local day, so a purchase at
  * 22:30 in UTC-3 does not show up as the next day; a timestamp without a zone
- * is already local and keeps its written day.
+ * is assumed to be local and keeps its written day.
+ *
+ * Limitation: the Accounting contract does not document what `createdDatetime`
+ * serializes (`Instant`/`OffsetDateTime` vs `LocalDateTime`). If the backend
+ * sent a zoneless server time (UTC in a container), the zoneless branch would
+ * show the server's day, not the user's.
  */
 export function formatDay(dateTime: string | null | undefined): string {
   if (!dateTime) {

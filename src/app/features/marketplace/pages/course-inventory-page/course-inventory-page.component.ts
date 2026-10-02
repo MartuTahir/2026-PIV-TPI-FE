@@ -32,7 +32,7 @@ import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
       />
 
       <div class="inventory" aria-live="polite">
-        @if (isForbidden()) {
+        @if (isUnavailable()) {
           <generic-empty-state
             title="Inventario no disponible"
             description="Esta sección es exclusiva para alumnos inscriptos en el curso."
@@ -164,7 +164,7 @@ export class CourseInventoryPageComponent {
 
   readonly showInventory = this.context.canSeeOwnInventory;
 
-  readonly isForbidden = computed(() => {
+  readonly isUnavailable = computed(() => {
     if (!this.showInventory()) {
       return true;
     }

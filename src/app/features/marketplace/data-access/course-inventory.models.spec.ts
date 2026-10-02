@@ -1,4 +1,4 @@
-import { BackendInventoryItem } from '../../accounting/data-access/accounting-http/backend-accounting.dto';
+﻿import { BackendInventoryItem } from '../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { formatDay, toCourseInventoryView } from './course-inventory.models';
 
 function item(overrides: Partial<BackendInventoryItem>): BackendInventoryItem {
@@ -7,7 +7,7 @@ function item(overrides: Partial<BackendInventoryItem>): BackendInventoryItem {
     itemName: 'Escudo rúnico',
     itemType: 'SHIELD',
     status: 'AVAILABLE',
-    createdDatetime: '2026-09-30T10:00:00Z',
+    createdDatetime: '2026-09-30T12:00:00Z',
     ...overrides,
   };
 }
@@ -64,7 +64,7 @@ describe('toCourseInventoryView', () => {
   it('handles empty or missing createdDatetime gracefully without crashing sort or format', () => {
     const rows = toCourseInventoryView([
       item({ itemInstanceId: 'no-date', createdDatetime: '' }),
-      item({ itemInstanceId: 'with-date', createdDatetime: '2026-09-30T10:00:00Z' }),
+      item({ itemInstanceId: 'with-date', createdDatetime: '2026-09-30T12:00:00Z' }),
     ]);
 
     expect(rows.map(r => r.id)).toEqual(['with-date', 'no-date']);
