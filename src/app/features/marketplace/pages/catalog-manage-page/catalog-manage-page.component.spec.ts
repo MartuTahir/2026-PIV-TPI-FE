@@ -1,7 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
+
+import { vi } from 'vitest';
 
 import { Role } from '../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -11,7 +13,7 @@ import { CatalogManagePageComponent } from './catalog-manage-page.component';
 
 const CATALOG_URL = '/api/market/courses/C1/catalog/manage';
 
-describe('CatalogManagePageComponent · forbidden state (professor-catalog-entry ext. 1)', () => {
+describe('CatalogManagePageComponent', () => {
   let fixture: ComponentFixture<CatalogManagePageComponent>;
   let http: HttpTestingController;
 
@@ -69,6 +71,103 @@ describe('CatalogManagePageComponent · forbidden state (professor-catalog-entry
     fixture.detectChanges();
 
     expect(text()).toContain('Gestión del catálogo');
+  });
+
+  const managementOffers = [
+    {
+      id: 101,
+      courseId: 'C1',
+      templateId: 'shield',
+      itemType: 'SHIELD',
+      name: 'Escudo Arcano',
+      description: 'Protege un intento.',
+      coinPrice: 350,
+      totalStock: 10,
+      availableStock: 4,
+      unitsSold: 6,
+      limitedStock: true,
+      active: true,
+      configuration: {
+        charges: 1,
+        applicableChallenges: 'ALL',
+        effectSummary: 'Absorbe un fallo.',
+      },
+    },
+    {
+      id: 102,
+      courseId: 'C1',
+      templateId: 'life',
+      itemType: 'LIFE',
+      name: 'Vida extra',
+      description: 'Recupera una oportunidad.',
+      coinPrice: 150,
+      totalStock: null,
+      availableStock: null,
+      unitsSold: 2,
+      limitedStock: false,
+      active: false,
+      configuration: { livesGranted: 1, effectSummary: 'Agrega una vida.' },
+    },
+  ];
+
+  async function renderOffers(): Promise<void> {
+    await renderAs('PROFESSOR');
+    http.expectOne(CATALOG_URL).flush(managementOffers);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  it('renders shared management cards without visible ids or purchase buttons', async () => {
+    await renderOffers();
+    expect(element().querySelectorAll('app-offer-card').length).toBe(2);
+    expect(element().querySelector('app-purchase-button')).toBeNull();
+    expect(text()).not.toContain('#101');
+    expect(text()).not.toContain('#102');
+    expect(text()).toContain('Todas (2)');
+    expect(text()).toContain('Activas (1)');
+    expect(text()).toContain('Inactivas (1)');
+  });
+
+  it('combines category, status and case-insensitive description search', async () => {
+    await renderOffers();
+    const page = fixture.componentInstance;
+    page.selectedCategory.set('LIFE');
+    page.statusFilter.set('INACTIVE');
+    page.searchQuery.set('  OPORTUNIDAD  ');
+    fixture.detectChanges();
+    expect(page.displayedOffers().map(offer => offer.id)).toEqual([102]);
+    expect(element().querySelectorAll('app-offer-card').length).toBe(1);
+    page.statusFilter.set('ACTIVE');
+    fixture.detectChanges();
+    expect(text()).toContain('No hay ofertas');
+    page.selectedCategory.set('all');
+    page.statusFilter.set('ALL');
+    page.searchQuery.set('');
+    fixture.detectChanges();
+    expect(element().querySelectorAll('app-offer-card').length).toBe(2);
+    expect(page.totalUnitsSold()).toBe(8);
+  });
+
+  it('keeps keyboard navigation of the original family tabs', async () => {
+    await renderOffers();
+    const first = element().querySelector<HTMLButtonElement>('[data-tab-id="all"]');
+    first?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.selectedCategory()).toBe('SHIELD');
+    expect(element().querySelector('[data-tab-id="SHIELD"]')?.getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    expect(fixture.componentInstance.displayedOffers().map(offer => offer.id)).toEqual([101]);
+  });
+
+  it('routes editing with the internal id and preserves publishing navigation', async () => {
+    await renderOffers();
+    const router = TestBed.inject(Router);
+    const navigation = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    element().querySelector<HTMLButtonElement>('.edit-action button')?.click();
+    expect(navigation).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'edit', 101]);
+    fixture.componentInstance.goToPublish();
+    expect(navigation).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'publish']);
   });
 
   it('shows the forbidden state instead of the generic callout on a 403', async () => {

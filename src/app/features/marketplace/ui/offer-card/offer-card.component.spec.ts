@@ -99,6 +99,75 @@ describe('OfferCardComponent', () => {
     expect(host.getAttribute('data-tone')).toBe('red');
   });
 
+  it('keeps inactive professor offers editable without exposing purchase controls', () => {
+    fixture.componentRef.setInput('variant', 'professor');
+    fixture.componentRef.setInput('offer', { ...offer, active: false, totalStock: 10 });
+    fixture.componentRef.setInput('administration', { active: false, unitsSold: 6 });
+    let editedId: number | undefined;
+    fixture.componentInstance.edit.subscribe(id => (editedId = id));
+    fixture.detectChanges();
+
+    expect(host.getAttribute('data-role')).toBe('professor');
+    expect(host.querySelector('app-purchase-button')).toBeNull();
+    expect(host.querySelector('.offer-face-front')?.textContent).toContain('Inactiva');
+    expect(host.textContent).toContain('4 / 10 disponibles');
+    const editButton = host.querySelector<HTMLButtonElement>('.edit-action button');
+    expect(editButton?.disabled).toBe(false);
+    editButton?.click();
+    expect(editedId).toBe(offer.id);
+  });
+
+  it('shows administration on the reverse and emits the same edit id from both faces', () => {
+    fixture.componentRef.setInput('variant', 'professor');
+    fixture.componentRef.setInput('offer', offer);
+    fixture.componentRef.setInput('administration', {
+      active: true,
+      unitsSold: 6,
+      itemValidityDays: 7,
+    });
+    let editedId: number | undefined;
+    fixture.componentInstance.edit.subscribe(id => (editedId = id));
+    fixture.detectChanges();
+
+    host.querySelector<HTMLButtonElement>('.detail-action button')?.click();
+    fixture.detectChanges();
+    const reverse = host.querySelector<HTMLElement>('.offer-face-back');
+    expect(reverse?.hasAttribute('inert')).toBe(false);
+    expect(reverse?.textContent).toContain('Vendidas');
+    expect(reverse?.textContent).toContain('7 días');
+    expect(reverse?.textContent).toContain(offer.description ?? '');
+    expect(host.querySelector('generic-modal')).toBeNull();
+    reverse?.querySelector<HTMLButtonElement>('.edit-action button')?.click();
+    expect(editedId).toBe(offer.id);
+
+    reverse?.querySelector<HTMLButtonElement>('.back-action button')?.click();
+    fixture.detectChanges();
+    expect(reverse?.hasAttribute('inert')).toBe(true);
+    expect(host.querySelector('.offer-face-front')?.hasAttribute('inert')).toBe(false);
+  });
+
+  it('preserves family visuals when switching between student and professor variants', () => {
+    fixture.componentRef.setInput('offer', { ...offer, itemType: 'BOOST_XP' });
+    fixture.detectChanges();
+    const studentTone = host.getAttribute('data-tone');
+    const studentIcon = fixture.debugElement.query(By.directive(GenericIcon))
+      .componentInstance as GenericIcon;
+    const iconName = studentIcon.name();
+
+    fixture.componentRef.setInput('variant', 'professor');
+    fixture.detectChanges();
+    const professorIcon = fixture.debugElement.query(By.directive(GenericIcon))
+      .componentInstance as GenericIcon;
+    expect(host.getAttribute('data-tone')).toBe(studentTone);
+    expect(professorIcon.name()).toBe(iconName);
+    expect(host.querySelector('app-purchase-button')).toBeNull();
+
+    fixture.componentRef.setInput('variant', 'student');
+    fixture.detectChanges();
+    expect(host.querySelector('app-purchase-button')).not.toBeNull();
+    expect(host.querySelector('.edit-action')).toBeNull();
+  });
+
   it('uses a UI Kit line icon for coin offers in the sober appearance', () => {
     TestBed.inject(AppearanceService).set('sober');
     fixture.componentRef.setInput('offer', { ...offer, itemType: 'BOOST_COINS' });
