@@ -33,12 +33,24 @@ export const DEFAULT_SUBTITLE = 'Elegí una cohorte para administrar su vitrina 
     RouterLink,
     CohortManageCardComponent,
     CohortManageCardSkeletonComponent,
+    GenericBadge,
     GenericButton,
     GenericEmptyState,
+    GenericIcon,
   ],
   template: `
-    <section class="catalog-manage-page">
-      <header class="page-header">
+    <section class="catalog-manage-page" [class.student-mode]="pickerMode() === 'enter'">
+      <header class="page-header" [class.student-header]="pickerMode() === 'enter'">
+        @if (pickerMode() === 'enter') {
+          <div class="market-hero-pill">
+            <generic-badge tone="gold" appearance="solid" size="sm">
+              <span class="badge-content">
+                <generic-icon name="chest" [size]="14" />
+                MERCADO DEL ALUMNO
+              </span>
+            </generic-badge>
+          </div>
+        }
         <h1>{{ headingText() }}</h1>
         <p class="page-subtitle">{{ subtitleText() }}</p>
       </header>
@@ -181,6 +193,28 @@ export const DEFAULT_SUBTITLE = 'Elegí una cohorte para administrar su vitrina 
       align-items: stretch;
     }
 
+    .student-header {
+      border-bottom-color: color-mix(in srgb, var(--accent-gold) 30%, var(--border-subtle));
+    }
+
+    .market-hero-pill {
+      margin-bottom: 0.25rem;
+    }
+
+    .badge-content {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+
+    .student-mode .cohorts-grid {
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+      gap: 1.75rem;
+    }
+
     .pagination-bar {
       display: flex;
       align-items: center;
@@ -249,10 +283,17 @@ export class CatalogManageListPageComponent {
     () => PAGE_SIZE,
   );
 
-  /** Cohorts of the current page, active first, then drafts, then archived. */
-  readonly cohorts = computed(() =>
-    sortCohortsForPicker(this.cohortsResource.value()?.content ?? []),
-  );
+  /**
+   * Cohorts of the current page. In enter mode (students), strictly ACTIVE only (drafts and archived are excluded).
+   * In manage mode, active first, then drafts, then archived.
+   */
+  readonly cohorts = computed(() => {
+    const raw = this.cohortsResource.value()?.content ?? [];
+    if (this.pickerMode() === 'enter') {
+      return raw.filter(cohort => cohort.status === 'ACTIVE');
+    }
+    return sortCohortsForPicker(raw);
+  });
   readonly totalElements = computed(() => this.cohortsResource.value()?.totalElements ?? 0);
   readonly totalPages = computed(() => this.cohortsResource.value()?.totalPages ?? 0);
   readonly isLoading = computed(() => this.cohortsResource.isLoading());

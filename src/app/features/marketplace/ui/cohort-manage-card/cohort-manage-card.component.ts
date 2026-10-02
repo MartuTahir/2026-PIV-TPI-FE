@@ -69,6 +69,8 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
   template: `
     <article
       class="cohort-manage-card"
+      [class.mode-enter]="mode() === 'enter'"
+      [class.mode-manage]="mode() === 'manage'"
       [class.status-active]="cohort().status === 'ACTIVE'"
       [class.status-draft]="cohort().status === 'DRAFT'"
       [class.status-archived]="cohort().status === 'ARCHIVED'"
@@ -111,6 +113,18 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
       </header>
 
       <dl class="card-body">
+        @if (mode() === 'enter') {
+          <div class="info-chip market-hero-chip">
+            <dt class="chip-label hero-chip-label">
+              <generic-icon name="chest" [size]="14" />
+              Mercado del curso
+            </dt>
+            <dd class="chip-value hero-chip-desc">
+              Canjeá tus monedas por escudos, vidas y potenciadores
+            </dd>
+          </div>
+        }
+
         <div class="info-chip">
           <dt class="chip-label">
             <generic-icon name="clock" [size]="14" />
@@ -168,11 +182,12 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
         }
       </dl>
 
-      <footer class="card-footer">
+      <footer class="card-footer" [class.student-footer]="mode() === 'enter'">
         @if (mode() === 'enter') {
           <generic-button
             variant="gold"
             size="sm"
+            class="enter-action-btn"
             [routerLink]="['/marketplace/course', cohort().id]"
           >
             Entrar al mercado
@@ -371,6 +386,56 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
+    }
+
+    .cohort-manage-card.mode-enter {
+      border: 1px solid var(--border-subtle);
+      background: radial-gradient(
+        ellipse at 85% 15%,
+        color-mix(in srgb, var(--accent-gold) 10%, var(--bg-surface)),
+        var(--bg-surface) 65%
+      );
+      transition:
+        transform 0.18s ease,
+        border-color 0.18s ease,
+        box-shadow 0.18s ease;
+    }
+
+    .cohort-manage-card.mode-enter:hover,
+    .cohort-manage-card.mode-enter:focus-within {
+      transform: translateY(-3px);
+      border-color: var(--accent-gold);
+      box-shadow: 0 8px 24px color-mix(in srgb, var(--accent-gold) 18%, transparent);
+    }
+
+    .cohort-manage-card.mode-enter .course-name {
+      font-family: var(--font-retro);
+      font-size: 1.15rem;
+      letter-spacing: 0.02em;
+    }
+
+    .market-hero-chip {
+      background: color-mix(in srgb, var(--accent-gold) 8%, var(--bg-surface-alt)) !important;
+      border-color: color-mix(in srgb, var(--accent-gold) 30%, var(--border-subtle)) !important;
+    }
+
+    .hero-chip-label {
+      color: var(--accent-gold) !important;
+    }
+
+    .hero-chip-desc {
+      font-size: 0.8125rem !important;
+      font-weight: 500 !important;
+      color: var(--text-primary) !important;
+    }
+
+    .student-footer {
+      display: flex;
+      justify-content: stretch;
+    }
+
+    .student-footer .enter-action-btn {
+      width: 100%;
     }
 
     .card-footer {

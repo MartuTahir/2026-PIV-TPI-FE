@@ -130,6 +130,25 @@ describe('CatalogManageListPageComponent', () => {
       expect(element().querySelector('nav.pagination-bar')?.textContent).toContain('(12 cursos)');
     });
 
+    it('strictly filters out non-active cohorts (drafts, archived) even if returned by the backend', () => {
+      mockValue.set({
+        content: [
+          cohort({ id: 'c-1', courseBaseName: 'Curso Activo', status: 'ACTIVE' }),
+          cohort({ id: 'c-2', courseBaseName: 'Curso Borrador', status: 'DRAFT' }),
+          cohort({ id: 'c-3', courseBaseName: 'Curso Archivado', status: 'ARCHIVED' }),
+        ],
+        totalElements: 3,
+        totalPages: 1,
+      });
+      fixture.detectChanges();
+
+      const cards = element().querySelectorAll('app-cohort-manage-card');
+      expect(cards.length).toBe(1);
+      expect(cards[0]?.textContent).toContain('Curso Activo');
+      expect(element().textContent).not.toContain('Curso Borrador');
+      expect(element().textContent).not.toContain('Curso Archivado');
+    });
+
     it('explains how to get a course when the user has none', () => {
       mockValue.set({ content: [], totalElements: 0, totalPages: 0 });
       fixture.detectChanges();
