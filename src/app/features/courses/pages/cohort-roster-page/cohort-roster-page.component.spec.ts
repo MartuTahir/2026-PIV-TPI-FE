@@ -31,6 +31,13 @@ class CoursesServiceStub {
     }),
   );
 
+  getCohortEnrollmentsResource = vi.fn(() => ({
+    value: signal({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }),
+    isLoading: signal(false),
+    error: signal<unknown>(undefined),
+    reload: vi.fn(),
+  }));
+
   exportCohortRosterCsv(_cohortId: string): Observable<Blob> {
     return this.blobResponse;
   }
@@ -56,6 +63,9 @@ class RosterFacadeStub {
     },
   ]);
   readonly searchTerm = signal('');
+  readonly specificDate = signal('');
+  readonly startDate = signal('');
+  readonly endDate = signal('');
   readonly page = signal(0);
   readonly totalPages = signal(1);
   readonly totalElements = signal(2);
@@ -73,6 +83,24 @@ class RosterFacadeStub {
 
   setSearch(term: string): void {
     this.searchTerm.set(term);
+    this.page.set(0);
+  }
+
+  setSpecificDate(date: string): void {
+    this.specificDate.set(date);
+    this.page.set(0);
+  }
+
+  setDateRange(from: string, to: string): void {
+    this.startDate.set(from);
+    this.endDate.set(to);
+    this.page.set(0);
+  }
+
+  clearDateFilters(): void {
+    this.specificDate.set('');
+    this.startDate.set('');
+    this.endDate.set('');
     this.page.set(0);
   }
 
@@ -129,7 +157,7 @@ describe('CohortRosterPageComponent', () => {
 
     const input = fixture.debugElement.query(By.css('generic-input'));
     expect(input).not.toBeNull();
-    expect((input.nativeElement as HTMLElement).textContent).toContain('Buscar alumno');
+    expect((input.nativeElement as HTMLElement).textContent).toContain('Buscar por email');
   });
 
   it('binds the route cohort id into the facade via the effect', () => {

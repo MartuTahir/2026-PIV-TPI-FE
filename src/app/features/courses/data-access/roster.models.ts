@@ -10,6 +10,8 @@ export interface RosterStudent {
   firstName: string;
   lastName: string;
   institutionalEmail: string;
+  registrationDate?: string;
+  createdAt?: string;
 }
 
 /**

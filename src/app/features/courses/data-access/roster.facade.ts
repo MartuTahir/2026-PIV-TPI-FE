@@ -20,8 +20,15 @@ export class RosterFacade {
   /** Identifier of the cohort whose roster is being consulted. */
   readonly cohortId = signal<string>('');
 
-  /** Real-time search term (student number or institutional email). */
+  /** Real-time search term (institutional email or query string). */
   readonly searchTerm = signal('');
+
+  /** Specific date filter (YYYY-MM-DD). */
+  readonly specificDate = signal('');
+
+  /** Date range filters (YYYY-MM-DD). */
+  readonly startDate = signal('');
+  readonly endDate = signal('');
 
   /** Zero-based pagination page index. */
   readonly page = signal<number>(0);
@@ -44,9 +51,34 @@ export class RosterFacade {
     return toCohortRosterPaginatedResponse(this.rosterResource.value());
   });
 
-  /** Student rows for the current page and search filter. */
+  /** Student rows for the current page and search filter, refined by date criteria when present. */
   readonly students = computed<RosterStudent[]>(() => {
-    return this.paginatedRoster().data;
+    const rawList = this.paginatedRoster().data;
+    const specDate = this.specificDate().trim();
+    const start = this.startDate().trim();
+    const end = this.endDate().trim();
+
+    if (!specDate && !start && !end) {
+      return rawList;
+    }
+
+    return rawList.filter(student => {
+      const studentDate = student.registrationDate ?? student.createdAt;
+      if (!studentDate) {
+        return true;
+      }
+      const datePart = studentDate.slice(0, 10);
+      if (specDate) {
+        return datePart === specDate;
+      }
+      if (start && datePart < start) {
+        return false;
+      }
+      if (end && datePart > end) {
+        return false;
+      }
+      return true;
+    });
   });
 
   /** Total number of students across all pages for the current filter. */
@@ -74,9 +106,14 @@ export class RosterFacade {
     return !this.isLoading() && !this.error() && this.students().length === 0;
   });
 
-  /** Whether a non-blank search term is currently applied. */
+  /** Whether a non-blank search term or date filter is currently applied. */
   readonly hasActiveSearch = computed<boolean>(() => {
-    return this.searchTerm().trim().length > 0;
+    return (
+      this.searchTerm().trim().length > 0 ||
+      this.specificDate().trim().length > 0 ||
+      this.startDate().trim().length > 0 ||
+      this.endDate().trim().length > 0
+    );
   });
 
   /**
@@ -90,13 +127,43 @@ export class RosterFacade {
   }
 
   /**
-   * Updates the search term and resets to the first page (real-time filtering).
+   * Updates the search term (email filter) and resets to the first page (real-time filtering).
    */
   setSearch(term: string): void {
     if (this.searchTerm() !== term) {
       this.searchTerm.set(term);
       this.page.set(0);
     }
+  }
+
+  /**
+   * Sets a specific date to filter by (YYYY-MM-DD).
+   */
+  setSpecificDate(date: string): void {
+    this.specificDate.set(date);
+    this.startDate.set('');
+    this.endDate.set('');
+    this.page.set(0);
+  }
+
+  /**
+   * Sets a date range to filter by (from / to in YYYY-MM-DD).
+   */
+  setDateRange(from: string, to: string): void {
+    this.specificDate.set('');
+    this.startDate.set(from);
+    this.endDate.set(to);
+    this.page.set(0);
+  }
+
+  /**
+   * Clears all date filters.
+   */
+  clearDateFilters(): void {
+    this.specificDate.set('');
+    this.startDate.set('');
+    this.endDate.set('');
+    this.page.set(0);
   }
 
   /**
