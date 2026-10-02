@@ -59,8 +59,9 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
  * name (its configured display name when set), status and the user's role in
  * the cohort, the period with how far it has run, and the modality when
  * configured; then either a "Gestionar vitrina" action or a block label,
- * decided by the pure eligibility rule. Follows the look of the Courses
- * cohort card: status accent bar and the cohort's configured color.
+ * decided by the pure eligibility rule. Takes the status accent bar and the
+ * cohort's configured color from the Courses cohort card, on a raised
+ * surface with a highlighted panel for the vitrina figures.
  */
 @Component({
   selector: 'app-cohort-manage-card',
@@ -207,26 +208,32 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
       border: 1px solid var(--border-subtle);
       border-radius: 12px;
       overflow: hidden;
+      box-shadow: 0 4px 12px color-mix(in srgb, var(--text-primary) 8%, transparent);
       transition:
-        transform 0.15s ease,
-        border-color 0.15s ease;
+        transform 0.2s ease,
+        box-shadow 0.2s ease,
+        border-color 0.2s ease;
     }
 
     .cohort-manage-card:hover,
     .cohort-manage-card:focus-within {
-      transform: translateY(-2px);
+      transform: translateY(-3px);
       border-color: var(--border-highlight);
+      box-shadow: 0 10px 24px color-mix(in srgb, var(--text-primary) 16%, transparent);
     }
 
     .card-accent-bar {
       position: absolute;
-      inset: 0 0 auto;
+      inset: 0 0 auto 0;
       height: 4px;
       background: var(--border-subtle);
     }
 
     .status-active .card-accent-bar {
       background: var(--accent-success-fill);
+      /* Offset into the card: the article clips (overflow: hidden) whatever
+         would glow outside it, so a centered glow would not show. */
+      box-shadow: 0 3px 10px color-mix(in srgb, var(--accent-success-fill) 60%, transparent);
     }
 
     .status-draft .card-accent-bar {
@@ -236,11 +243,11 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
     /* Configured cohort color: tints the card, as in the Courses cohort card. */
     .cohort-manage-card.has-color {
       background: linear-gradient(
-        160deg,
-        color-mix(in srgb, var(--cohort-color) 18%, var(--bg-surface)) 0%,
-        color-mix(in srgb, var(--cohort-color) 6%, var(--bg-surface)) 100%
+        165deg,
+        color-mix(in srgb, var(--cohort-color) 16%, var(--bg-surface)),
+        color-mix(in srgb, var(--cohort-color) 5%, var(--bg-surface))
       );
-      border-color: color-mix(in srgb, var(--cohort-color) 50%, var(--border-subtle));
+      border-color: color-mix(in srgb, var(--cohort-color) 45%, var(--border-subtle));
     }
 
     .cohort-manage-card.has-color:hover,
@@ -253,13 +260,40 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
       background: var(--cohort-color);
     }
 
+    .card-header,
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .card-header {
+      align-items: flex-start;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .header-main {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .course-name {
+      margin: 0;
+      font-size: 1.125rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.35;
+    }
+
     .title-link {
       color: inherit;
       text-decoration: none;
-      border-radius: 4px;
     }
 
     .title-link:hover {
+      color: var(--accent-gold);
       text-decoration: underline;
     }
 
@@ -268,33 +302,18 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
       outline-offset: 2px;
     }
 
-    .card-header {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 0.75rem;
-      padding-bottom: 0.75rem;
-      border-bottom: 1px solid var(--border-subtle);
-    }
-
-    .course-name {
-      margin: 0;
-      font-size: 1.05rem;
-      font-weight: 700;
-      color: var(--text-primary);
-    }
-
     .color-mark {
       display: inline-block;
-      width: 0.7rem;
-      height: 0.7rem;
-      margin-right: 0.35rem;
+      width: 0.75rem;
+      height: 0.75rem;
+      margin-right: 0.4rem;
       border-radius: 50%;
+      vertical-align: middle;
     }
 
     .course-base-name {
-      margin: 0.15rem 0 0;
-      font-size: 0.8rem;
+      margin: 0.25rem 0 0;
+      font-size: 0.8125rem;
       color: var(--text-muted);
     }
 
@@ -315,7 +334,7 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
 
     .card-body {
       display: grid;
-      gap: 0.6rem;
+      gap: 0.65rem;
       margin: 0;
       padding: 0.85rem 0;
       flex-grow: 1;
@@ -325,23 +344,22 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
     .info-chip {
       display: flex;
       flex-direction: column;
-      gap: 0.15rem;
+      gap: 0.2rem;
       padding: 0.5rem 0.75rem;
       background: var(--bg-surface-alt);
       border: 1px solid var(--border-subtle);
       border-radius: 8px;
-      color: var(--text-muted);
     }
 
     .cohort-manage-card.has-color .info-chip {
-      background: color-mix(in srgb, var(--cohort-color) 10%, var(--bg-surface-alt));
-      border-color: color-mix(in srgb, var(--cohort-color) 30%, var(--border-subtle));
+      background: color-mix(in srgb, var(--cohort-color) 8%, var(--bg-surface-alt));
+      border-color: color-mix(in srgb, var(--cohort-color) 25%, var(--border-subtle));
     }
 
     .chip-label {
       font-size: 0.6875rem;
       font-weight: 600;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.05em;
       text-transform: uppercase;
       color: var(--text-muted);
     }
@@ -356,8 +374,27 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
     .chip-hint {
       margin: 0;
       font-size: 0.75rem;
-      font-weight: 400;
       color: var(--text-muted);
+    }
+
+    .summary-chip {
+      background: color-mix(in srgb, var(--accent-gold) 10%, var(--bg-surface-alt));
+      border: 1px solid color-mix(in srgb, var(--accent-gold) 35%, var(--border-subtle));
+      border-left: 4px solid var(--accent-gold);
+    }
+
+    .summary-chip .chip-label {
+      color: var(--accent-gold);
+      font-weight: 700;
+    }
+
+    .summary-chip .chip-value {
+      font-size: 0.875rem;
+      font-weight: 700;
+    }
+
+    .timeline {
+      padding: 0.2rem 0;
     }
 
     .timeline dd {
@@ -374,15 +411,13 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
     }
 
     .card-footer {
-      display: flex;
       justify-content: flex-end;
-      align-items: center;
       padding-top: 0.75rem;
       border-top: 1px solid var(--border-subtle);
     }
 
     .manage-block-label {
-      font-size: 0.8rem;
+      font-size: 0.8125rem;
       color: var(--text-muted);
       font-style: italic;
     }
