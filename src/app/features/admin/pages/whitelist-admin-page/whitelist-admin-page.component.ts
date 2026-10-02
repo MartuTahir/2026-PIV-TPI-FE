@@ -37,7 +37,9 @@ const ROLE_OPTIONS: GenericSelectOption[] = [
 ];
 
 /** Supports the application's wrapped errors and direct HttpClient problem responses. */
-function whitelistProblem(error: unknown): Pick<ProblemDetails, 'type' | 'detail'> | null {
+function whitelistProblem(
+  error: unknown,
+): (Pick<ProblemDetails, 'type'> & { detail?: string }) | null {
   const value: unknown =
     error instanceof ApiError
       ? error.problem
@@ -48,13 +50,14 @@ function whitelistProblem(error: unknown): Pick<ProblemDetails, 'type' | 'detail
     typeof value !== 'object' ||
     value === null ||
     !('type' in value) ||
-    typeof value.type !== 'string' ||
-    !('detail' in value) ||
-    typeof value.detail !== 'string'
+    typeof value.type !== 'string'
   ) {
     return null;
   }
-  return { type: value.type, detail: value.detail };
+  return {
+    type: value.type,
+    detail: 'detail' in value && typeof value.detail === 'string' ? value.detail : undefined,
+  };
 }
 
 @Component({
@@ -193,11 +196,7 @@ export class WhitelistAdminPageComponent {
       .pipe(
         catchError((error: unknown) => {
           const problem = whitelistProblem(error);
-          if (
-            requestedPage > 0 &&
-            problem?.type.endsWith('/validation') &&
-            problem.detail === 'Requested page is out of range.'
-          ) {
+          if (requestedPage > 0 && problem?.type.endsWith('/validation')) {
             this.page.set(0);
             this.toast.info('The whitelist changed. Reloading the first page.');
             return this.adminService

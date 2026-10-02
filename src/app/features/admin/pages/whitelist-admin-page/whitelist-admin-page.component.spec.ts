@@ -51,7 +51,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     type: 'https://tpi.utn.edu.ar/errors/validation',
     title: 'Invalid request',
     status: 400,
-    detail: 'Requested page is out of range.',
+    detail: 'Some future backend wording.',
     instance: '/api/users/whitelist',
     requestId: 'test-request',
   };
@@ -300,7 +300,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     loadPage(1);
   });
 
-  it('recovers once to page zero if concurrent deletion makes the requested page invalid', () => {
+  it('recovers once to page zero on validation regardless of the backend detail wording', () => {
     loadPage(0);
     click('Next');
     loadPage(1);
@@ -310,7 +310,37 @@ describe('WhitelistAdminPageComponent pagination', () => {
     expect(compiled.querySelector('.pagination-info')?.textContent).toContain('Page 1 of 2');
     expect(compiled.querySelector('.pagination-info')?.textContent).toContain('19 records');
     expect(information).toEqual(['The whitelist changed. Reloading the first page.']);
+    expect(compiled.textContent).not.toContain('No pudimos cargar la whitelist.');
+    expect(compiled.textContent).not.toContain(outOfRangeProblem.detail);
+    expect(button('Previous').disabled).toBe(true);
     http.expectNone(request => request.url === API.whitelist);
+  });
+
+  it('recovers to page zero when a validation response omits detail', () => {
+    loadPage(0);
+    click('Next');
+    loadPage(1);
+    click('Next');
+    expectPage(2).flush(
+      { type: outOfRangeProblem.type, title: outOfRangeProblem.title, status: 400 },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    loadPage(0, 19);
+    expect(compiled.querySelector('.pagination-info')?.textContent).toContain('Page 1 of 2');
+    expect(compiled.textContent).not.toContain('No pudimos cargar la whitelist.');
+    expect(information.length).toBe(1);
+    http.expectNone(request => request.url === API.whitelist);
+  });
+
+  it('does not retry a validation error while requesting page zero', () => {
+    expectPage(0).flush(outOfRangeProblem, { status: 400, statusText: 'Bad Request' });
+    fixture.detectChanges();
+    http.expectNone(request => request.url === API.whitelist);
+    expect(compiled.textContent).toContain('No pudimos cargar la whitelist.');
+    expect(compiled.textContent).toContain(outOfRangeProblem.detail);
+    expect(information).toEqual([]);
+    expect(button('Previous').disabled).toBe(true);
+    expect(button('Next').disabled).toBe(true);
   });
 
   it('also handles direct HttpClient range errors without the application interceptor', () => {
@@ -331,21 +361,25 @@ describe('WhitelistAdminPageComponent pagination', () => {
     expectPage(0).flush(outOfRangeProblem, { status: 400, statusText: 'Bad Request' });
     fixture.detectChanges();
     http.expectNone(request => request.url === API.whitelist);
-    expect(compiled.textContent).toContain('Requested page is out of range.');
+    expect(compiled.textContent).toContain('No pudimos cargar la whitelist.');
+    expect(compiled.textContent).toContain(outOfRangeProblem.detail);
+    expect(information.length).toBe(1);
     click('Retry');
     loadPage(0);
   });
 
-  it('does not retry unrelated validation errors and shows their problem detail', () => {
+  it('does not retry non-validation errors on a non-zero page and shows their problem detail', () => {
     loadPage(0);
     click('Next');
     expectPage(1).flush(
-      { ...outOfRangeProblem, detail: 'Page size must be 10.' },
-      { status: 400, statusText: 'Bad Request' },
+      { ...outOfRangeProblem, type: 'https://tpi.utn.edu.ar/errors/access-denied', status: 403 },
+      { status: 403, statusText: 'Forbidden' },
     );
     fixture.detectChanges();
     http.expectNone(request => request.url === API.whitelist);
-    expect(compiled.textContent).toContain('Page size must be 10.');
+    expect(compiled.textContent).toContain('No pudimos cargar la whitelist.');
+    expect(compiled.textContent).toContain(outOfRangeProblem.detail);
+    expect(information).toEqual([]);
     expect(button('Next').disabled).toBe(true);
   });
 
