@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { MeResponse } from '../../../core/models/auth.model';
 import { ProfileService } from './profile.service';
@@ -35,7 +36,7 @@ describe('ProfileService avatar upload', () => {
     req.flush({ url: 'http://garage/put', key: 'avatars/u/1.png', expiresAt: 'x' });
 
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    const [url, init] = fetchMock.mock.calls[0];
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('http://garage/put');
     expect(init.method).toBe('PUT');
     expect(init.body).toBe(file);
