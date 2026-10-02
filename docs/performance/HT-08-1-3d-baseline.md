@@ -2,26 +2,26 @@
 
 ## Identificación
 
-| Campo | Valor |
-| --- | --- |
-| Historia / tarea | HT-08 / T-08.1 — Medir la línea base del mundo 3D |
-| Fecha | 2026-10-02 (America/Buenos_Aires) |
-| Repositorio | `https://github.com/2026-P4-FE/2026-PIV-TPI-FE.git` |
-| Rama de medición | `feature/t-08-1-3d-baseline` |
-| Commit medido | `cfaac18c77c98cf0fc3c680d9109f822fbe0e71e` |
-| Comparación con `origin/develop` | `0 0`; el commit medido coincide con `origin/develop` |
-| Sistema operativo | Microsoft Windows 11 Pro 10.0.26200, 64 bits |
-| CPU | Intel Core i5-10300H @ 2.50 GHz, 4 núcleos / 8 procesadores lógicos |
-| RAM física | 17.008.988.160 bytes (15,84 GiB) |
-| Node global | 22.20.0 (no alcanza el mínimo de Angular 22) |
-| Node usado para instalar, compilar y medir | 22.22.3 |
-| Package manager | npm 10.9.3 |
-| Navegador | Google Chrome 154.0.8037.93, headless |
-| Servidor HTTP | `nginx:1.27-alpine`, configuración `nginx.conf` del repositorio, puerto local 4200 |
-| Viewport del navegador | 1.440 × 900 CSS px, device scale factor 1 |
-| Throttling de red | **No throttling**; no se configuró emulación de latencia ni ancho de banda |
-| Throttling de CPU | Ninguno |
-| GPU WebGL observada | ANGLE sobre Intel UHD Graphics, Direct3D 11, WebGL 2.0 |
+| Campo                                      | Valor                                                                              |
+| ------------------------------------------ | ---------------------------------------------------------------------------------- |
+| Historia / tarea                           | HT-08 / T-08.1 — Medir la línea base del mundo 3D                                  |
+| Fecha                                      | 2026-10-02 (America/Buenos_Aires)                                                  |
+| Repositorio                                | `https://github.com/2026-P4-FE/2026-PIV-TPI-FE.git`                                |
+| Rama de medición                           | `feature/t-08-1-3d-baseline`                                                       |
+| Commit medido                              | `cfaac18c77c98cf0fc3c680d9109f822fbe0e71e`                                         |
+| Comparación con `origin/develop`           | `0 0`; el commit medido coincide con `origin/develop`                              |
+| Sistema operativo                          | Microsoft Windows 11 Pro 10.0.26200, 64 bits                                       |
+| CPU                                        | Intel Core i5-10300H @ 2.50 GHz, 4 núcleos / 8 procesadores lógicos                |
+| RAM física                                 | 17.008.988.160 bytes (15,84 GiB)                                                   |
+| Node global                                | 22.20.0 (no alcanza el mínimo de Angular 22)                                       |
+| Node usado para instalar, compilar y medir | 22.22.3                                                                            |
+| Package manager                            | npm 10.9.3                                                                         |
+| Navegador                                  | Google Chrome 154.0.8037.93, headless                                              |
+| Servidor HTTP                              | `nginx:1.27-alpine`, configuración `nginx.conf` del repositorio, puerto local 4200 |
+| Viewport del navegador                     | 1.440 × 900 CSS px, device scale factor 1                                          |
+| Throttling de red                          | **No throttling**; no se configuró emulación de latencia ni ancho de banda         |
+| Throttling de CPU                          | Ninguno                                                                            |
+| GPU WebGL observada                        | ANGLE sobre Intel UHD Graphics, Direct3D 11, WebGL 2.0                             |
 
 No existía una carpeta convencional de documentación de performance. Se creó
 `docs/performance/`, siguiendo la ubicación propuesta en la tarea. Los datos crudos y las
@@ -128,73 +128,73 @@ Alcance: recorrido recursivo de `src/assets/roadmap`. Los tamaños son bytes rea
 
 ### Por formato
 
-| Extensión | Cantidad | Bytes | KiB | MiB | Promedio (bytes) | Mínimo | Máximo |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `.bin` | 186 | 9.146.540 | 8.932,168 | 8,723 | 49.174,95 | 1.228 | 317.732 |
-| `.fbx` | 110 | 10.981.768 | 10.724,383 | 10,473 | 99.834,25 | 20.268 | 2.382.700 |
-| `.gif` | 4 | 8.037.648 | 7.849,266 | 7,665 | 2.009.412,00 | 1.196.120 | 3.072.204 |
-| `.glb` | 115 | 53.136.652 | 51.891,262 | 50,675 | 462.057,84 | 2.940 | 4.863.620 |
-| `.gltf` | 186 | 464.149 | 453,271 | 0,443 | 2.495,42 | 2.229 | 5.434 |
-| `.htm` | 1 | 12.306 | 12,018 | 0,012 | 12.306,00 | 12.306 | 12.306 |
-| `.html` | 2 | 473.275 | 462,183 | 0,451 | 236.637,50 | 103.764 | 369.511 |
-| `.import` | 171 | 181.798 | 177,537 | 0,173 | 1.063,15 | 739 | 1.268 |
-| `.jpg` | 3 | 5.577.130 | 5.446,416 | 5,319 | 1.859.043,33 | 899.022 | 3.703.282 |
-| `.js` | 5 | 113.634 | 110,971 | 0,108 | 22.726,80 | 5.704 | 68.165 |
-| `.md` | 2 | 6.541 | 6,388 | 0,006 | 3.270,50 | 2.751 | 3.790 |
-| `.mtl` | 71 | 13.282 | 12,971 | 0,013 | 187,07 | 98 | 308 |
-| `.obj` | 71 | 3.563.132 | 3.479,621 | 3,398 | 50.184,96 | 1.027 | 189.100 |
-| `.png` | 114 | 9.801.536 | 9.571,812 | 9,347 | 85.978,39 | 862 | 1.540.165 |
-| `.txt` | 2 | 2.260 | 2,207 | 0,002 | 1.130,00 | 706 | 1.554 |
-| `.url` | 6 | 766 | 0,748 | 0,001 | 127,67 | 55 | 185 |
+| Extensión | Cantidad |      Bytes |        KiB |    MiB | Promedio (bytes) |    Mínimo |    Máximo |
+| --------- | -------: | ---------: | ---------: | -----: | ---------------: | --------: | --------: |
+| `.bin`    |      186 |  9.146.540 |  8.932,168 |  8,723 |        49.174,95 |     1.228 |   317.732 |
+| `.fbx`    |      110 | 10.981.768 | 10.724,383 | 10,473 |        99.834,25 |    20.268 | 2.382.700 |
+| `.gif`    |        4 |  8.037.648 |  7.849,266 |  7,665 |     2.009.412,00 | 1.196.120 | 3.072.204 |
+| `.glb`    |      115 | 53.136.652 | 51.891,262 | 50,675 |       462.057,84 |     2.940 | 4.863.620 |
+| `.gltf`   |      186 |    464.149 |    453,271 |  0,443 |         2.495,42 |     2.229 |     5.434 |
+| `.htm`    |        1 |     12.306 |     12,018 |  0,012 |        12.306,00 |    12.306 |    12.306 |
+| `.html`   |        2 |    473.275 |    462,183 |  0,451 |       236.637,50 |   103.764 |   369.511 |
+| `.import` |      171 |    181.798 |    177,537 |  0,173 |         1.063,15 |       739 |     1.268 |
+| `.jpg`    |        3 |  5.577.130 |  5.446,416 |  5,319 |     1.859.043,33 |   899.022 | 3.703.282 |
+| `.js`     |        5 |    113.634 |    110,971 |  0,108 |        22.726,80 |     5.704 |    68.165 |
+| `.md`     |        2 |      6.541 |      6,388 |  0,006 |         3.270,50 |     2.751 |     3.790 |
+| `.mtl`    |       71 |     13.282 |     12,971 |  0,013 |           187,07 |        98 |       308 |
+| `.obj`    |       71 |  3.563.132 |  3.479,621 |  3,398 |        50.184,96 |     1.027 |   189.100 |
+| `.png`    |      114 |  9.801.536 |  9.571,812 |  9,347 |        85.978,39 |       862 | 1.540.165 |
+| `.txt`    |        2 |      2.260 |      2,207 |  0,002 |         1.130,00 |       706 |     1.554 |
+| `.url`    |        6 |        766 |      0,748 |  0,001 |           127,67 |        55 |       185 |
 
 ### Veinte archivos más pesados
 
-| # | Ruta relativa a `src/assets/roadmap` | Bytes | MiB |
-| ---: | --- | ---: | ---: |
-| 1 | `world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Warrior.glb` | 4.863.620 | 4,638 |
-| 2 | `world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Rogue.glb` | 4.827.024 | 4,603 |
-| 3 | `world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Minion.glb` | 4.814.296 | 4,591 |
-| 4 | `world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Mage.glb` | 4.761.048 | 4,540 |
-| 5 | `world/Hexagon/Assets/gltf/decoration/nature/cactus_3.glb` | 3.708.692 | 3,537 |
-| 6 | `img/biome_taiga.jpg` | 3.703.282 | 3,532 |
-| 7 | `img/nether_animated.gif` | 3.072.204 | 2,930 |
-| 8 | `world-3d/Assets/CharacterV2/Animations/fbx/Rig_Medium/Rig_Medium_General.fbx` | 2.382.700 | 2,272 |
-| 9 | `img/graveyard_animated.gif` | 2.367.443 | 2,258 |
-| 10 | `world-3d/Assets/Space/Decoration/Spaceprobe-dec.glb` | 2.107.760 | 2,010 |
-| 11 | `world-3d/Assets/Avatar/avatar-low-poly-approved.glb` | 1.916.676 | 1,828 |
-| 12 | `world-3d/Assets/Space/Decoration/Blackhole-dec.glb` | 1.892.040 | 1,804 |
-| 13 | `world-3d/Assets/Space/Decoration/Comet-dec.glb` | 1.852.412 | 1,767 |
-| 14 | `world-3d/Assets/CharacterV2/Animations/fbx/Rig_Medium/Rig_Medium_MovementBasic.fbx` | 1.821.068 | 1,737 |
-| 15 | `world-3d/Assets/CharacterV2/contents.png` | 1.540.165 | 1,469 |
-| 16 | `world/Hexagon/Assets/gltf/decoration/nature/cactus_1.glb` | 1.424.620 | 1,359 |
-| 17 | `world/Hexagon/Assets/gltf/decoration/nature/cactus_2.glb` | 1.424.620 | 1,359 |
-| 18 | `img/desert_animated.gif` | 1.401.881 | 1,337 |
-| 19 | `world-3d/Assets/CharacterV2/Samples/ranger.png` | 1.377.076 | 1,313 |
-| 20 | `world-3d/Assets/House/Forest/wooden_garden_house_low_poly.glb` | 1.314.228 | 1,253 |
+|   # | Ruta relativa a `src/assets/roadmap`                                                 |     Bytes |   MiB |
+| --: | ------------------------------------------------------------------------------------ | --------: | ----: |
+|   1 | `world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Warrior.glb`                   | 4.863.620 | 4,638 |
+|   2 | `world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Rogue.glb`                     | 4.827.024 | 4,603 |
+|   3 | `world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Minion.glb`                    | 4.814.296 | 4,591 |
+|   4 | `world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Mage.glb`                      | 4.761.048 | 4,540 |
+|   5 | `world/Hexagon/Assets/gltf/decoration/nature/cactus_3.glb`                           | 3.708.692 | 3,537 |
+|   6 | `img/biome_taiga.jpg`                                                                | 3.703.282 | 3,532 |
+|   7 | `img/nether_animated.gif`                                                            | 3.072.204 | 2,930 |
+|   8 | `world-3d/Assets/CharacterV2/Animations/fbx/Rig_Medium/Rig_Medium_General.fbx`       | 2.382.700 | 2,272 |
+|   9 | `img/graveyard_animated.gif`                                                         | 2.367.443 | 2,258 |
+|  10 | `world-3d/Assets/Space/Decoration/Spaceprobe-dec.glb`                                | 2.107.760 | 2,010 |
+|  11 | `world-3d/Assets/Avatar/avatar-low-poly-approved.glb`                                | 1.916.676 | 1,828 |
+|  12 | `world-3d/Assets/Space/Decoration/Blackhole-dec.glb`                                 | 1.892.040 | 1,804 |
+|  13 | `world-3d/Assets/Space/Decoration/Comet-dec.glb`                                     | 1.852.412 | 1,767 |
+|  14 | `world-3d/Assets/CharacterV2/Animations/fbx/Rig_Medium/Rig_Medium_MovementBasic.fbx` | 1.821.068 | 1,737 |
+|  15 | `world-3d/Assets/CharacterV2/contents.png`                                           | 1.540.165 | 1,469 |
+|  16 | `world/Hexagon/Assets/gltf/decoration/nature/cactus_1.glb`                           | 1.424.620 | 1,359 |
+|  17 | `world/Hexagon/Assets/gltf/decoration/nature/cactus_2.glb`                           | 1.424.620 | 1,359 |
+|  18 | `img/desert_animated.gif`                                                            | 1.401.881 | 1,337 |
+|  19 | `world-3d/Assets/CharacterV2/Samples/ranger.png`                                     | 1.377.076 | 1,313 |
+|  20 | `world-3d/Assets/House/Forest/wooden_garden_house_low_poly.glb`                      | 1.314.228 | 1,253 |
 
 ### Distribución por carpeta
 
-| Carpeta | Archivos | Bytes | MiB |
-| --- | ---: | ---: | ---: |
-| `world-3d` | 843 | 67.943.987 | 64,796 |
-| `world` | 201 | 21.827.500 | 20,816 |
-| `img` | 5 | 11.740.930 | 11,197 |
+| Carpeta    | Archivos |      Bytes |    MiB |
+| ---------- | -------: | ---------: | -----: |
+| `world-3d` |      843 | 67.943.987 | 64,796 |
+| `world`    |      201 | 21.827.500 | 20,816 |
+| `img`      |        5 | 11.740.930 | 11,197 |
 
 Dentro de la escena activa `world-3d`, la distribución principal es:
 
-| Carpeta | Archivos | Bytes | MiB |
-| --- | ---: | ---: | ---: |
-| `Assets/CharacterV2` | 283 | 43.061.122 | 41,066 |
-| `Assets/City` | 387 | 8.254.335 | 7,872 |
-| `Assets/Space` | 17 | 7.787.680 | 7,427 |
-| `Assets/House` | 13 | 3.654.260 | 3,485 |
-| `Assets/Avatar` | 2 | 1.919.427 | 1,831 |
-| `Assets/Cosmetics` | 120 | 1.404.686 | 1,340 |
-| `Assets/Structures` | 4 | 674.808 | 0,644 |
-| raíz de `world-3d` | 8 | 647.920 | 0,618 |
-| `Assets/Vehicles` | 4 | 400.921 | 0,382 |
-| `Assets/Pets` | 4 | 114.012 | 0,109 |
-| `Assets/Decoration` | 1 | 24.816 | 0,024 |
+| Carpeta              | Archivos |      Bytes |    MiB |
+| -------------------- | -------: | ---------: | -----: |
+| `Assets/CharacterV2` |      283 | 43.061.122 | 41,066 |
+| `Assets/City`        |      387 |  8.254.335 |  7,872 |
+| `Assets/Space`       |       17 |  7.787.680 |  7,427 |
+| `Assets/House`       |       13 |  3.654.260 |  3,485 |
+| `Assets/Avatar`      |        2 |  1.919.427 |  1,831 |
+| `Assets/Cosmetics`   |      120 |  1.404.686 |  1,340 |
+| `Assets/Structures`  |        4 |    674.808 |  0,644 |
+| raíz de `world-3d`   |        8 |    647.920 |  0,618 |
+| `Assets/Vehicles`    |        4 |    400.921 |  0,382 |
+| `Assets/Pets`        |        4 |    114.012 |  0,109 |
+| `Assets/Decoration`  |        1 |     24.816 |  0,024 |
 
 Las carpetas de casas por bioma ocupan: Desert 171.680 bytes, Forest 1.330.212,
 Nether 140.188, Sandstone 885.520, Snow 274.636 y Space 98.388. `House` también contiene
@@ -327,64 +327,64 @@ mismo origen temporal.
 La mediana es el valor representativo principal; promedio y rango se conservan para mostrar la
 dispersión completa. En especial, no se descartó la corrida fría de 91.905,7 ms.
 
-| Escenario | Utilizable, mediana | Promedio | Mínimo | Máximo | Requests, mediana | Transferidos, mediana |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Frío | **41.656,6 ms** | 48.771,2 ms | 29.466,2 ms | 91.905,7 ms | **203** | **13.894.621 bytes** |
-| Caliente | **7.528,9 ms** | 7.750,8 ms | 5.131,0 ms | 12.000,8 ms | **203** | **100.506 bytes** |
+| Escenario | Utilizable, mediana |    Promedio |      Mínimo |      Máximo | Requests, mediana | Transferidos, mediana |
+| --------- | ------------------: | ----------: | ----------: | ----------: | ----------------: | --------------------: |
+| Frío      |     **41.656,6 ms** | 48.771,2 ms | 29.466,2 ms | 91.905,7 ms |           **203** |  **13.894.621 bytes** |
+| Caliente  |      **7.528,9 ms** |  7.750,8 ms |  5.131,0 ms | 12.000,8 ms |           **203** |     **100.506 bytes** |
 
 Estos valores resumen la escena 3D alimentada con el payload determinista indicado; no resumen la
 carga end-to-end de la aplicación Angular.
 
 ### Cinco cargas frías
 
-| Corrida | DCL (ms) | Load (ms) | Visible (ms) | Listo/utilizable (ms) | Requests | Requests modelos | Transferidos CDP (bytes) | Subrecursos lógicos (bytes) | Request más lento |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| 1 | 1.833,3 | 1.953,2 | 1.855 | 41.656,6 | 203 | 32 | 13.894.531 | 13.515.251 | Blackhole, 5.335,4 ms |
-| 2 | 4.366,5 | 4.855,0 | 8.245 | 35.402,5 | 187 | 33 | 13.986.282 | 13.607.319 | Blackhole, 4.157,4 ms |
-| 3 | 2.258,8 | 2.609,8 | 4.710 | 91.905,7 | 190 | 33 | 14.022.969 | 13.642.671 | casa Forest, 15.290,2 ms |
-| 4 | 2.215,7 | 2.379,0 | 2.126 | 29.466,2 | 203 | 32 | 13.894.536 | 13.515.251 | asteroids, 2.654,9 ms |
-| 5 | 3.205,1 | 3.740,2 | 5.304 | 45.425,1 | 203 | 32 | 13.894.621 | 13.515.251 | planter, 4.478,6 ms |
+| Corrida | DCL (ms) | Load (ms) | Visible (ms) | Listo/utilizable (ms) | Requests | Requests modelos | Transferidos CDP (bytes) | Subrecursos lógicos (bytes) | Request más lento        |
+| ------- | -------: | --------: | -----------: | --------------------: | -------: | ---------------: | -----------------------: | --------------------------: | ------------------------ |
+| 1       |  1.833,3 |   1.953,2 |        1.855 |              41.656,6 |      203 |               32 |               13.894.531 |                  13.515.251 | Blackhole, 5.335,4 ms    |
+| 2       |  4.366,5 |   4.855,0 |        8.245 |              35.402,5 |      187 |               33 |               13.986.282 |                  13.607.319 | Blackhole, 4.157,4 ms    |
+| 3       |  2.258,8 |   2.609,8 |        4.710 |              91.905,7 |      190 |               33 |               14.022.969 |                  13.642.671 | casa Forest, 15.290,2 ms |
+| 4       |  2.215,7 |   2.379,0 |        2.126 |              29.466,2 |      203 |               32 |               13.894.536 |                  13.515.251 | asteroids, 2.654,9 ms    |
+| 5       |  3.205,1 |   3.740,2 |        5.304 |              45.425,1 |      203 |               32 |               13.894.621 |                  13.515.251 | planter, 4.478,6 ms      |
 
 Totales de las cinco: **986 requests**, 162 requests de modelos y **69.692.939 bytes**
 transferidos según CDP.
 
-| Métrica | Mediana (principal) | Promedio | Mínimo | Máximo |
-| --- | ---: | ---: | ---: | ---: |
-| DOMContentLoaded (ms) | **2.258,8** | 2.775,9 | 1.833,3 | 4.366,5 |
-| Load (ms) | **2.609,8** | 3.107,4 | 1.953,2 | 4.855,0 |
-| Canvas visible (ms) | **4.710** | 4.448 | 1.855 | 8.245 |
-| Mundo listo/utilizable (ms) | **41.656,6** | 48.771,2 | 29.466,2 | 91.905,7 |
-| Requests | **203** | 197,2 | 187 | 203 |
-| Requests de modelos | **32** | 32,4 | 32 | 33 |
-| Bytes transferidos CDP | **13.894.621** | 13.938.587,8 | 13.894.531 | 14.022.969 |
-| Subrecursos lógicos (bytes) | **13.515.251** | 13.559.148,6 | 13.515.251 | 13.642.671 |
-| Recursos lógicos + HTML (bytes) | **13.884.762** | 13.928.659,6 | 13.884.762 | 14.012.182 |
+| Métrica                         | Mediana (principal) |     Promedio |     Mínimo |     Máximo |
+| ------------------------------- | ------------------: | -----------: | ---------: | ---------: |
+| DOMContentLoaded (ms)           |         **2.258,8** |      2.775,9 |    1.833,3 |    4.366,5 |
+| Load (ms)                       |         **2.609,8** |      3.107,4 |    1.953,2 |    4.855,0 |
+| Canvas visible (ms)             |           **4.710** |        4.448 |      1.855 |      8.245 |
+| Mundo listo/utilizable (ms)     |        **41.656,6** |     48.771,2 |   29.466,2 |   91.905,7 |
+| Requests                        |             **203** |        197,2 |        187 |        203 |
+| Requests de modelos             |              **32** |         32,4 |         32 |         33 |
+| Bytes transferidos CDP          |      **13.894.621** | 13.938.587,8 | 13.894.531 | 14.022.969 |
+| Subrecursos lógicos (bytes)     |      **13.515.251** | 13.559.148,6 | 13.515.251 | 13.642.671 |
+| Recursos lógicos + HTML (bytes) |      **13.884.762** | 13.928.659,6 | 13.884.762 | 14.012.182 |
 
 ### Cinco cargas calientes
 
-| Corrida | DCL (ms) | Load (ms) | Visible (ms) | Listo/utilizable (ms) | Requests | Requests modelos | Transferidos CDP (bytes) | Subrecursos lógicos (bytes) | Request más lento |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| 1 | 1.107,2 | 1.115,9 | 1.265 | 12.000,8 | 187 | 33 | 100.506 | 13.619.831 | Comet, 1.121,6 ms |
-| 2 | 1.075,9 | 1.084,7 | 341 | 8.859,5 | 203 | 32 | 100.506 | 13.527.763 | HTML, 932,1 ms |
-| 3 | 1.882,9 | 1.892,1 | 445 | 7.528,9 | 203 | 32 | 100.506 | 13.527.763 | HTML, 1.611,1 ms |
-| 4 | 340,0 | 347,9 | 206 | 5.233,6 | 203 | 32 | 100.506 | 13.527.763 | Spaceprobe, 478,4 ms |
-| 5 | 490,2 | 500,0 | 273 | 5.131,0 | 203 | 32 | 100.506 | 13.527.763 | HTML, 342,6 ms |
+| Corrida | DCL (ms) | Load (ms) | Visible (ms) | Listo/utilizable (ms) | Requests | Requests modelos | Transferidos CDP (bytes) | Subrecursos lógicos (bytes) | Request más lento    |
+| ------- | -------: | --------: | -----------: | --------------------: | -------: | ---------------: | -----------------------: | --------------------------: | -------------------- |
+| 1       |  1.107,2 |   1.115,9 |        1.265 |              12.000,8 |      187 |               33 |                  100.506 |                  13.619.831 | Comet, 1.121,6 ms    |
+| 2       |  1.075,9 |   1.084,7 |          341 |               8.859,5 |      203 |               32 |                  100.506 |                  13.527.763 | HTML, 932,1 ms       |
+| 3       |  1.882,9 |   1.892,1 |          445 |               7.528,9 |      203 |               32 |                  100.506 |                  13.527.763 | HTML, 1.611,1 ms     |
+| 4       |    340,0 |     347,9 |          206 |               5.233,6 |      203 |               32 |                  100.506 |                  13.527.763 | Spaceprobe, 478,4 ms |
+| 5       |    490,2 |     500,0 |          273 |               5.131,0 |      203 |               32 |                  100.506 |                  13.527.763 | HTML, 342,6 ms       |
 
 Totales de las cinco: **999 requests**, 161 requests de modelos y **502.530 bytes**
 transferidos según CDP. Resource Timing informó transferencia 0 para los subrecursos cacheados;
 CDP conserva 100.506 bytes por corrida correspondientes a la navegación HTML.
 
-| Métrica | Mediana (principal) | Promedio | Mínimo | Máximo |
-| --- | ---: | ---: | ---: | ---: |
-| DOMContentLoaded (ms) | **1.075,9** | 979,2 | 340,0 | 1.882,9 |
-| Load (ms) | **1.084,7** | 988,1 | 347,9 | 1.892,1 |
-| Canvas visible (ms) | **341** | 506 | 206 | 1.265 |
-| Mundo listo/utilizable (ms) | **7.528,9** | 7.750,8 | 5.131,0 | 12.000,8 |
-| Requests | **203** | 199,8 | 187 | 203 |
-| Requests de modelos | **32** | 32,2 | 32 | 33 |
-| Bytes transferidos CDP | **100.506** | 100.506 | 100.506 | 100.506 |
-| Subrecursos lógicos (bytes) | **13.527.763** | 13.546.176,6 | 13.527.763 | 13.619.831 |
-| Recursos lógicos + HTML (bytes) | **13.897.274** | 13.915.687,6 | 13.897.274 | 13.989.342 |
+| Métrica                         | Mediana (principal) |     Promedio |     Mínimo |     Máximo |
+| ------------------------------- | ------------------: | -----------: | ---------: | ---------: |
+| DOMContentLoaded (ms)           |         **1.075,9** |        979,2 |      340,0 |    1.882,9 |
+| Load (ms)                       |         **1.084,7** |        988,1 |      347,9 |    1.892,1 |
+| Canvas visible (ms)             |             **341** |          506 |        206 |      1.265 |
+| Mundo listo/utilizable (ms)     |         **7.528,9** |      7.750,8 |    5.131,0 |   12.000,8 |
+| Requests                        |             **203** |        199,8 |        187 |        203 |
+| Requests de modelos             |              **32** |         32,2 |         32 |         33 |
+| Bytes transferidos CDP          |         **100.506** |      100.506 |    100.506 |    100.506 |
+| Subrecursos lógicos (bytes)     |      **13.527.763** | 13.546.176,6 | 13.527.763 | 13.619.831 |
+| Recursos lógicos + HTML (bytes) |      **13.897.274** | 13.915.687,6 | 13.897.274 | 13.989.342 |
 
 ### Red y consola en las diez cargas
 
@@ -404,14 +404,14 @@ mundo emitió `ready=true, busy=false`, no hubo errores HTTP, fallos de red, mod
 excepciones. Las cinco entradas de consola por corrida son auditorías de colliders preexistentes:
 billboard de racha, trampilla, macetas/tienda y trofeo/podio.
 
-| Bioma | Utilizable (ms) | Estado visual | Red | Evidencia |
-| --- | ---: | --- | --- | --- |
-| Desert | 9.492,3 | Casa y vegetación desértica visibles; sin modelo/textura faltante observable | 0 errores | [`biome-desert.png`](./evidence/biome-desert.png) |
-| Forest | 9.675,5 | Casa y jardín visibles; sin modelo/textura faltante observable | 0 errores | [`biome-forest.png`](./evidence/biome-forest.png) |
-| Sandstone | 6.411,0 | Portal de arenisca visible; sin modelo/textura faltante observable | 0 errores | [`biome-sandstone.png`](./evidence/biome-sandstone.png) |
-| Snow | 10.352,2 | Iglú/nieve visibles; sin modelo/textura faltante observable | 0 errores | [`biome-snow.png`](./evidence/biome-snow.png) |
-| Nether | 5.635,6 | Portal Nether y emisión visibles; sin modelo/textura faltante observable | 0 errores | [`biome-nether.png`](./evidence/biome-nether.png) |
-| Space | 7.311,0 | Sonda/terreno espacial visibles; sin modelo/textura faltante observable | 0 errores | [`biome-space.png`](./evidence/biome-space.png) |
+| Bioma     | Utilizable (ms) | Estado visual                                                                | Red       | Evidencia                                               |
+| --------- | --------------: | ---------------------------------------------------------------------------- | --------- | ------------------------------------------------------- |
+| Desert    |         9.492,3 | Casa y vegetación desértica visibles; sin modelo/textura faltante observable | 0 errores | [`biome-desert.png`](./evidence/biome-desert.png)       |
+| Forest    |         9.675,5 | Casa y jardín visibles; sin modelo/textura faltante observable               | 0 errores | [`biome-forest.png`](./evidence/biome-forest.png)       |
+| Sandstone |         6.411,0 | Portal de arenisca visible; sin modelo/textura faltante observable           | 0 errores | [`biome-sandstone.png`](./evidence/biome-sandstone.png) |
+| Snow      |        10.352,2 | Iglú/nieve visibles; sin modelo/textura faltante observable                  | 0 errores | [`biome-snow.png`](./evidence/biome-snow.png)           |
+| Nether    |         5.635,6 | Portal Nether y emisión visibles; sin modelo/textura faltante observable     | 0 errores | [`biome-nether.png`](./evidence/biome-nether.png)       |
+| Space     |         7.311,0 | Sonda/terreno espacial visibles; sin modelo/textura faltante observable      | 0 errores | [`biome-space.png`](./evidence/biome-space.png)         |
 
 Problema visual preexistente común: desde la cámara inicial el toldo del mercado tapa buena parte
 del primer plano. En las capturas generales, un cartel translúcido de gran tamaño también cruza la
@@ -421,15 +421,15 @@ parte superior/central de la vista. No se corrigió. Evidencias generales:
 
 ## Separación de tamaños
 
-| Concepto | Resultado |
-| --- | ---: |
-| Tamaño físico de `src/assets/roadmap` | 101.512.417 bytes |
-| Peso acumulado exclusivo de los 115 `.glb` | 53.136.652 bytes (50,675 MiB) |
-| Esos assets copiados al build | 101.512.417 bytes, idénticos por SHA-256 |
-| Build completo `dist/app/browser` | 117.202.279 bytes |
-| Transferencia fría por corrida | 13.894.531–14.022.969 bytes CDP |
-| Transferencia caliente por corrida | 100.506 bytes CDP |
-| Tamaño lógico utilizado por la escena | aproximadamente 13,88–14,01 MB por corrida |
+| Concepto                                   |                                  Resultado |
+| ------------------------------------------ | -----------------------------------------: |
+| Tamaño físico de `src/assets/roadmap`      |                          101.512.417 bytes |
+| Peso acumulado exclusivo de los 115 `.glb` |              53.136.652 bytes (50,675 MiB) |
+| Esos assets copiados al build              |   101.512.417 bytes, idénticos por SHA-256 |
+| Build completo `dist/app/browser`          |                          117.202.279 bytes |
+| Transferencia fría por corrida             |            13.894.531–14.022.969 bytes CDP |
+| Transferencia caliente por corrida         |                          100.506 bytes CDP |
+| Tamaño lógico utilizado por la escena      | aproximadamente 13,88–14,01 MB por corrida |
 
 Los conceptos no son intercambiables: el árbol físico contiene assets que una visita no solicita,
 el build agrega bundles de la aplicación y la transferencia HTTP depende de la selección de

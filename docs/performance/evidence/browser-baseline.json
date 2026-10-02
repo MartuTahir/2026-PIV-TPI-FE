@@ -21,14 +21,7 @@
     {
       "label": "cold-1",
       "cacheDisabled": true,
-      "biomes": [
-        "Desert",
-        "Forest",
-        "Sandstone",
-        "Snow",
-        "Nether",
-        "Space"
-      ],
+      "biomes": ["Desert", "Forest", "Sandstone", "Snow", "Nether", "Space"],
       "wallDurationMs": 44239,
       "canvasVisibleMs": 1855,
       "usableConditionObserved": true,
@@ -3357,14 +3350,7 @@
     {
       "label": "cold-2",
       "cacheDisabled": true,
-      "biomes": [
-        "Desert",
-        "Forest",
-        "Sandstone",
-        "Snow",
-        "Nether",
-        "Space"
-      ],
+      "biomes": ["Desert", "Forest", "Sandstone", "Snow", "Nether", "Space"],
       "wallDurationMs": 37755,
       "canvasVisibleMs": 8245,
       "usableConditionObserved": true,
@@ -6437,14 +6423,7 @@
     {
       "label": "cold-3",
       "cacheDisabled": true,
-      "biomes": [
-        "Desert",
-        "Forest",
-        "Sandstone",
-        "Snow",
-        "Nether",
-        "Space"
-      ],
+      "biomes": ["Desert", "Forest", "Sandstone", "Snow", "Nether", "Space"],
       "wallDurationMs": 94012,
       "canvasVisibleMs": 4710,
       "usableConditionObserved": true,
@@ -9565,14 +9544,7 @@
     {
       "label": "cold-4",
       "cacheDisabled": true,
-      "biomes": [
-        "Desert",
-        "Forest",
-        "Sandstone",
-        "Snow",
-        "Nether",
-        "Space"
-      ],
+      "biomes": ["Desert", "Forest", "Sandstone", "Snow", "Nether", "Space"],
       "wallDurationMs": 31425,
       "canvasVisibleMs": 2126,
       "usableConditionObserved": true,
@@ -12901,14 +12873,7 @@
     {
       "label": "cold-5",
       "cacheDisabled": true,
-      "biomes": [
-        "Desert",
-        "Forest",
-        "Sandstone",
-        "Snow",
-        "Nether",
-        "Space"
-      ],
+      "biomes": ["Desert", "Forest", "Sandstone", "Snow", "Nether", "Space"],
       "wallDurationMs": 47843,
       "canvasVisibleMs": 5304,
       "usableConditionObserved": true,
@@ -16238,14 +16203,7 @@
   "warmPrime": {
     "label": "warm-prime",
     "cacheDisabled": false,
-    "biomes": [
-      "Desert",
-      "Forest",
-      "Sandstone",
-      "Snow",
-      "Nether",
-      "Space"
-    ],
+    "biomes": ["Desert", "Forest", "Sandstone", "Snow", "Nether", "Space"],
     "wallDurationMs": 23494,
     "canvasVisibleMs": 4048,
     "usableConditionObserved": true,
@@ -19623,14 +19581,7 @@
     {
       "label": "warm-1",
       "cacheDisabled": false,
-      "biomes": [
-        "Desert",
-        "Forest",
-        "Sandstone",
-        "Snow",
-        "Nether",
-        "Space"
-      ],
+      "biomes": ["Desert", "Forest", "Sandstone", "Snow", "Nether", "Space"],
       "wallDurationMs": 14753,
       "canvasVisibleMs": 1265,
       "usableConditionObserved": true,
@@ -22703,14 +22654,7 @@
     {
       "label": "warm-2",
       "cacheDisabled": false,
-      "biomes": [
-        "Desert",
-        "Forest",
-        "Sandstone",
-        "Snow",
-        "Nether",
-        "Space"
-      ],
+      "biomes": ["Desert", "Forest", "Sandstone", "Snow", "Nether", "Space"],
       "wallDurationMs": 10756,
       "canvasVisibleMs": 341,
       "usableConditionObserved": true,
@@ -26039,14 +25983,7 @@
     {
       "label": "warm-3",
       "cacheDisabled": false,
-      "biomes": [
-        "Desert",
-        "Forest",
-        "Sandstone",
-        "Snow",
-        "Nether",
-        "Space"
-      ],
+      "biomes": ["Desert", "Forest", "Sandstone", "Snow", "Nether", "Space"],
       "wallDurationMs": 9542,
       "canvasVisibleMs": 445,
       "usableConditionObserved": true,
@@ -29375,14 +29312,7 @@
     {
       "label": "warm-4",
       "cacheDisabled": false,
-      "biomes": [
-        "Desert",
-        "Forest",
-        "Sandstone",
-        "Snow",
-        "Nether",
-        "Space"
-      ],
+      "biomes": ["Desert", "Forest", "Sandstone", "Snow", "Nether", "Space"],
       "wallDurationMs": 7019,
       "canvasVisibleMs": 206,
       "usableConditionObserved": true,
@@ -32711,14 +32641,7 @@
     {
       "label": "warm-5",
       "cacheDisabled": false,
-      "biomes": [
-        "Desert",
-        "Forest",
-        "Sandstone",
-        "Snow",
-        "Nether",
-        "Space"
-      ],
+      "biomes": ["Desert", "Forest", "Sandstone", "Snow", "Nether", "Space"],
       "wallDurationMs": 6933,
       "canvasVisibleMs": 273,
       "usableConditionObserved": true,
@@ -36049,9 +35972,7 @@
     {
       "label": "visual-desert",
       "cacheDisabled": true,
-      "biomes": [
-        "Desert"
-      ],
+      "biomes": ["Desert"],
       "wallDurationMs": 11737,
       "canvasVisibleMs": 1324,
       "usableConditionObserved": true,
@@ -38118,9 +38039,7 @@
     {
       "label": "visual-forest",
       "cacheDisabled": true,
-      "biomes": [
-        "Forest"
-      ],
+      "biomes": ["Forest"],
       "wallDurationMs": 12069,
       "canvasVisibleMs": 1511,
       "usableConditionObserved": true,
@@ -40427,9 +40346,7 @@
     {
       "label": "visual-sandstone",
       "cacheDisabled": true,
-      "biomes": [
-        "Sandstone"
-      ],
+      "biomes": ["Sandstone"],
       "wallDurationMs": 8755,
       "canvasVisibleMs": 1776,
       "usableConditionObserved": true,
@@ -42544,9 +42461,7 @@
     {
       "label": "visual-snow",
       "cacheDisabled": true,
-      "biomes": [
-        "Snow"
-      ],
+      "biomes": ["Snow"],
       "wallDurationMs": 12561,
       "canvasVisibleMs": 1910,
       "usableConditionObserved": true,
@@ -44597,9 +44512,7 @@
     {
       "label": "visual-nether",
       "cacheDisabled": true,
-      "biomes": [
-        "Nether"
-      ],
+      "biomes": ["Nether"],
       "wallDurationMs": 8228,
       "canvasVisibleMs": 1381,
       "usableConditionObserved": true,
@@ -46538,9 +46451,7 @@
     {
       "label": "visual-space",
       "cacheDisabled": true,
-      "biomes": [
-        "Space"
-      ],
+      "biomes": ["Space"],
       "wallDurationMs": 9541,
       "canvasVisibleMs": 1502,
       "usableConditionObserved": true,
