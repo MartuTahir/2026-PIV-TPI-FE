@@ -17,15 +17,20 @@ import { CohortManageCardSkeletonComponent } from '../../ui/cohort-manage-card-s
 const PAGE_SIZE = 10;
 
 export const DEFAULT_HEADING = 'Gestionar vitrinas';
-export const DEFAULT_SUBTITLE = 'Elegí una cohorte para administrar su vitrina de recompensas.';
+export const DEFAULT_SUBTITLE =
+  'Todas tus cohortes, en cualquier estado: elegí una para administrar su vitrina de recompensas.';
+export const ACTIVE_SUBTITLE =
+  'Tus cohortes activas. Las que están en borrador o archivadas se ven en "Ver todas las cohortes".';
 
 /**
  * Course picker of the marketplace, for every role. In `manage` mode (a
- * professor at `/marketplace/manage` or `/marketplace`) it lists ALL of their
- * cohorts, across every status, to manage each vitrina regardless of the
- * Courses screen's own filter state. In `enter` mode (any other role at
- * `/marketplace`) it lists the user's ACTIVE courses, to enter their market.
- * The route data sets the mode and the heading of each entry point.
+ * professor) it lists their cohorts to manage each vitrina: only the ACTIVE
+ * ones at `/marketplace`, ALL of them, across every status, at
+ * `/marketplace/manage` (where a draft cohort is reachable, regardless of the
+ * Courses screen's own filter state); each page links to the other. In
+ * `enter` mode (any other role at `/marketplace`) it lists the user's ACTIVE
+ * courses, to enter their market. The route data sets the mode, the status
+ * and the heading of each entry point.
  */
 @Component({
   selector: 'app-catalog-manage-list-page',
@@ -42,6 +47,19 @@ export const DEFAULT_SUBTITLE = 'Elegí una cohorte para administrar su vitrina 
       <header class="page-header">
         <h1>{{ headingText() }}</h1>
         <p class="page-subtitle">{{ subtitleText() }}</p>
+        @if (pickerMode() === 'manage') {
+          <nav class="scope-link" aria-label="Alcance de la lista">
+            @if (onlyActive()) {
+              <generic-button variant="ghost" size="sm" routerLink="/marketplace/manage">
+                Ver todas las cohortes
+              </generic-button>
+            } @else {
+              <generic-button variant="ghost" size="sm" routerLink="/marketplace">
+                Ver solo las activas
+              </generic-button>
+            }
+          </nav>
+        }
       </header>
 
       <main class="cohorts-section" aria-live="polite">
@@ -73,6 +91,15 @@ export const DEFAULT_SUBTITLE = 'Elegí una cohorte para administrar su vitrina 
             >
               <generic-button action variant="gold" size="sm" routerLink="/roadmap/student">
                 Ir a mis clases
+              </generic-button>
+            </generic-empty-state>
+          } @else if (onlyActive()) {
+            <generic-empty-state
+              title="No tenés cohortes activas"
+              description="Las cohortes en borrador o archivadas siguen disponibles en la lista completa."
+            >
+              <generic-button action variant="gold" size="sm" routerLink="/marketplace/manage">
+                Ver todas las cohortes
               </generic-button>
             </generic-empty-state>
           } @else {
@@ -171,6 +198,10 @@ export const DEFAULT_SUBTITLE = 'Elegí una cohorte para administrar su vitrina 
       color: var(--text-muted);
     }
 
+    .scope-link {
+      margin-top: 0.5rem;
+    }
+
     .cohorts-section {
       min-height: 16rem;
     }
@@ -237,8 +268,10 @@ export class CatalogManageListPageComponent {
   readonly pickerMode = computed<CohortCardMode>(() => this.mode() ?? 'manage');
 
   /**
-   * Status filter bound from route data (e.g. `ACTIVE` for the marketplace entry point).
-   * Falls back to `ACTIVE` in enter mode, or `ALL` in manage mode when not explicitly set.
+   * Status filter bound from route data: a professor's `/marketplace` sets
+   * `ACTIVE`. When the route does not set it, enter mode lists `ACTIVE`
+   * courses and manage mode lists `ALL` cohorts, so those two defaults live
+   * only in {@link cohortStatus}.
    */
   readonly status = input<CohortStatus | 'ALL'>();
 
@@ -249,6 +282,11 @@ export class CatalogManageListPageComponent {
     }
     return this.pickerMode() === 'enter' ? 'ACTIVE' : 'ALL';
   });
+
+  /** Manage mode narrowed to active cohorts: drafts are one link away. */
+  readonly onlyActive = computed(
+    () => this.pickerMode() === 'manage' && this.cohortStatus() === 'ACTIVE',
+  );
 
   /** How the listed items are named: `cursos` for students, `cohortes` for professors. */
   readonly noun = computed(() => (this.pickerMode() === 'enter' ? 'cursos' : 'cohortes'));

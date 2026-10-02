@@ -59,8 +59,9 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
  * name (its configured display name when set), status and the user's role in
  * the cohort, the period with how far it has run, and the modality when
  * configured; then either a "Gestionar vitrina" action or a block label,
- * decided by the pure eligibility rule. Follows the look of the Courses
- * cohort card: status accent bar and the cohort's configured color.
+ * decided by the pure eligibility rule. Takes the status accent bar and the
+ * cohort's configured color from the Courses cohort card, on a raised
+ * surface with a highlighted panel for the vitrina figures.
  */
 @Component({
   selector: 'app-cohort-manage-card',
@@ -207,7 +208,7 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
       border: 1px solid var(--border-subtle);
       border-radius: 12px;
       overflow: hidden;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+      box-shadow: 0 4px 12px color-mix(in srgb, var(--text-primary) 8%, transparent);
       transition:
         transform 0.2s ease,
         box-shadow 0.2s ease,
@@ -218,7 +219,7 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
     .cohort-manage-card:focus-within {
       transform: translateY(-3px);
       border-color: var(--border-highlight);
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
+      box-shadow: 0 10px 24px color-mix(in srgb, var(--text-primary) 16%, transparent);
     }
 
     .card-accent-bar {
@@ -230,13 +231,16 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
 
     .status-active .card-accent-bar {
       background: var(--accent-success-fill);
-      box-shadow: 0 0 8px var(--accent-success-fill);
+      /* Offset into the card: the article clips (overflow: hidden) whatever
+         would glow outside it, so a centered glow would not show. */
+      box-shadow: 0 3px 10px color-mix(in srgb, var(--accent-success-fill) 60%, transparent);
     }
 
     .status-draft .card-accent-bar {
       background: var(--accent-gold-fill);
     }
 
+    /* Configured cohort color: tints the card, as in the Courses cohort card. */
     .cohort-manage-card.has-color {
       background: linear-gradient(
         165deg,
@@ -336,6 +340,7 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
       flex-grow: 1;
     }
 
+    /* dt and dd are direct children of each group, as a <dl> requires. */
     .info-chip {
       display: flex;
       flex-direction: column;
