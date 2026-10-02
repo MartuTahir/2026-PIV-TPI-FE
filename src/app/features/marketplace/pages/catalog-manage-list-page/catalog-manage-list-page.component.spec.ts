@@ -83,6 +83,14 @@ describe('CatalogManageListPageComponent', () => {
     expect(statusArg()).toBe('ALL');
   });
 
+  it('respects an explicit status input when provided', () => {
+    fixture.componentRef.setInput('status', 'ACTIVE');
+    fixture.detectChanges();
+
+    const statusArg = getMyCohortsResource.mock.calls[0]?.[0] as () => string;
+    expect(statusArg()).toBe('ACTIVE');
+  });
+
   it('falls back to manage mode when the route binds an undefined mode', () => {
     fixture.componentRef.setInput('mode', undefined);
     fixture.detectChanges();

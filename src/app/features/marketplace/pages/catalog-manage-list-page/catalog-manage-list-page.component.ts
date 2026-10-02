@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
+import { CohortStatus } from '../../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import {
   CohortCatalogSummary,
@@ -235,6 +236,20 @@ export class CatalogManageListPageComponent {
   /** {@link mode} with its `manage` fallback (see {@link heading} for why). */
   readonly pickerMode = computed<CohortCardMode>(() => this.mode() ?? 'manage');
 
+  /**
+   * Status filter bound from route data (e.g. `ACTIVE` for the marketplace entry point).
+   * Falls back to `ACTIVE` in enter mode, or `ALL` in manage mode when not explicitly set.
+   */
+  readonly status = input<CohortStatus | 'ALL'>();
+
+  readonly cohortStatus = computed<CohortStatus | 'ALL'>(() => {
+    const explicit = this.status();
+    if (explicit) {
+      return explicit;
+    }
+    return this.pickerMode() === 'enter' ? 'ACTIVE' : 'ALL';
+  });
+
   /** How the listed items are named: `cursos` for students, `cohortes` for professors. */
   readonly noun = computed(() => (this.pickerMode() === 'enter' ? 'cursos' : 'cohortes'));
 
@@ -244,7 +259,7 @@ export class CatalogManageListPageComponent {
   readonly skeletons = [0, 1, 2];
 
   private readonly cohortsResource = this.coursesService.getMyCohortsResource(
-    () => (this.pickerMode() === 'enter' ? 'ACTIVE' : 'ALL'),
+    () => this.cohortStatus(),
     () => this.page(),
     () => PAGE_SIZE,
   );

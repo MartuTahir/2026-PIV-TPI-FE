@@ -33,8 +33,9 @@ export const MARKETPLACE_ROUTES: Routes = [
     canMatch: [canPickCatalogCohort],
     component: CatalogManageListPageComponent,
     data: {
-      heading: 'Mercado',
-      subtitle: 'Elegí una cohorte para abrir y gestionar su vitrina de recompensas.',
+      heading: DEFAULT_HEADING,
+      subtitle: DEFAULT_SUBTITLE,
+      status: 'ACTIVE',
     },
   },
   {
@@ -45,6 +46,7 @@ export const MARKETPLACE_ROUTES: Routes = [
       mode: 'enter',
       heading: 'Mercado',
       subtitle: 'Elegí un curso para entrar a su mercado: vitrina, subastas y metas colaborativas.',
+      status: 'ACTIVE',
     },
   },
   { path: 'course/:courseId', component: CatalogPageComponent },
