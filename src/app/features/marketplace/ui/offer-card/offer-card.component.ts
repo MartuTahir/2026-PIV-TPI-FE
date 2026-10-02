@@ -21,7 +21,7 @@ import {
 import { describeItemType } from '../../data-access/offer-effect.text';
 import { OfferCardBackComponent } from './offer-card-back.component';
 import { OfferCardFrontComponent } from './offer-card-front.component';
-import { OfferCardView } from './offer-card-view';
+import { OfferCardAdministration, OfferCardRole, OfferCardView } from './offer-card-view';
 
 const ITEM_ICONS: Readonly<Record<MarketplaceOffer['itemType'], GenericIconName>> = {
   SHIELD: 'lock',
@@ -38,7 +38,7 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
 
 @Component({
   selector: 'app-offer-card',
-  host: { '[attr.data-tone]': 'view().tone' },
+  host: { '[attr.data-tone]': 'view().tone', '[attr.data-role]': 'variant()' },
   imports: [GenericCard, OfferCardFrontComponent, OfferCardBackComponent],
   template: `
     <generic-card [tone]="view().tone" padding="none">
@@ -53,6 +53,9 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
           >
             <app-offer-card-front
               [view]="view()"
+              [role]="variant()"
+              [administration]="administration()"
+              (edit)="edit.emit(offer().id)"
               (details)="showDetails()"
               (purchase)="purchase.emit($event)"
             />
@@ -66,6 +69,9 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
           >
             <app-offer-card-back
               [view]="view()"
+              [role]="variant()"
+              [administration]="administration()"
+              (edit)="edit.emit(offer().id)"
               (back)="hideDetails()"
               (purchase)="purchase.emit($event)"
             />
@@ -80,6 +86,10 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
 export class OfferCardComponent {
   readonly offer = input.required<MarketplaceOffer>();
   readonly purchase = output<MarketplaceOffer>();
+  /** Selects controls without changing the shared artwork or animation. */
+  readonly variant = input<OfferCardRole>('student');
+  readonly administration = input<OfferCardAdministration>();
+  readonly edit = output<number>();
   protected readonly isFlipped = signal(false);
   private readonly injector = inject(Injector);
   private readonly appearance = inject(AppearanceService);
@@ -98,11 +108,16 @@ export class OfferCardComponent {
           : ITEM_ICONS[offer.itemType],
       category: offer.badgeLabel ?? describeItemType(offer.itemType),
       effect: offer.configuration?.effectSummary ?? 'Consultá el detalle de esta recompensa.',
-      stock: !available
-        ? 'Agotado'
-        : !offer.limitedStock
-          ? 'Stock ilimitado'
-          : `${offer.availableStock ?? 0} disponibles`,
+      stock:
+        this.variant() === 'professor'
+          ? !offer.limitedStock
+            ? 'Stock ilimitado'
+            : `${offer.availableStock ?? 0} / ${offer.totalStock ?? 0} disponibles`
+          : !available
+            ? 'Agotado'
+            : !offer.limitedStock
+              ? 'Stock ilimitado'
+              : `${offer.availableStock ?? 0} disponibles`,
     };
   });
 

@@ -1,0 +1,130 @@
+[
+  {
+    "label": "1366-light-arcade",
+    "overflow": false,
+    "columns": 4,
+    "tabOverflow": false,
+    "cardWidth": 317.5,
+    "studentWidth": 317.5
+  },
+  {
+    "label": "1366-light-sober",
+    "overflow": false,
+    "columns": 4,
+    "tabOverflow": false,
+    "cardWidth": 317.5,
+    "studentWidth": 317.5
+  },
+  {
+    "label": "1366-dark-arcade",
+    "overflow": false,
+    "columns": 4,
+    "tabOverflow": false,
+    "cardWidth": 317.5,
+    "studentWidth": 317.5
+  },
+  {
+    "label": "1366-dark-sober",
+    "overflow": false,
+    "columns": 4,
+    "tabOverflow": false,
+    "cardWidth": 317.5,
+    "studentWidth": 317.5
+  },
+  {
+    "label": "1920-light-arcade",
+    "overflow": false,
+    "columns": 4,
+    "tabOverflow": false,
+    "cardWidth": 360,
+    "studentWidth": 360
+  },
+  {
+    "label": "1920-light-sober",
+    "overflow": false,
+    "columns": 4,
+    "tabOverflow": false,
+    "cardWidth": 360,
+    "studentWidth": 360
+  },
+  {
+    "label": "1920-dark-arcade",
+    "overflow": false,
+    "columns": 4,
+    "tabOverflow": false,
+    "cardWidth": 360,
+    "studentWidth": 360
+  },
+  {
+    "label": "1920-dark-sober",
+    "overflow": false,
+    "columns": 4,
+    "tabOverflow": false,
+    "cardWidth": 360,
+    "studentWidth": 360
+  },
+  {
+    "label": "768-light-arcade",
+    "overflow": false,
+    "columns": 2,
+    "tabOverflow": false,
+    "cardWidth": 352,
+    "studentWidth": 352
+  },
+  {
+    "label": "768-light-sober",
+    "overflow": false,
+    "columns": 2,
+    "tabOverflow": false,
+    "cardWidth": 352,
+    "studentWidth": 352
+  },
+  {
+    "label": "768-dark-arcade",
+    "overflow": false,
+    "columns": 2,
+    "tabOverflow": false,
+    "cardWidth": 352,
+    "studentWidth": 352
+  },
+  {
+    "label": "768-dark-sober",
+    "overflow": false,
+    "columns": 2,
+    "tabOverflow": false,
+    "cardWidth": 352,
+    "studentWidth": 352
+  },
+  {
+    "label": "390-light-arcade",
+    "overflow": false,
+    "columns": 1,
+    "tabOverflow": false,
+    "cardWidth": 358,
+    "studentWidth": 358
+  },
+  {
+    "label": "390-light-sober",
+    "overflow": false,
+    "columns": 1,
+    "tabOverflow": false,
+    "cardWidth": 358,
+    "studentWidth": 358
+  },
+  {
+    "label": "390-dark-arcade",
+    "overflow": false,
+    "columns": 1,
+    "tabOverflow": false,
+    "cardWidth": 358,
+    "studentWidth": 358
+  },
+  {
+    "label": "390-dark-sober",
+    "overflow": false,
+    "columns": 1,
+    "tabOverflow": false,
+    "cardWidth": 358,
+    "studentWidth": 358
+  }
+]

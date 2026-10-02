@@ -23,14 +23,18 @@ export interface SourceSummaryCard {
   freshness: FreshnessBadge;
 }
 
-/** Maps the backend freshness flags of a source to a textual badge. */
+/**
+ * Maps the backend freshness flags of a source to a textual badge. A source
+ * that never published is stale for the backend, so it shares the gold tone
+ * of the header badge.
+ */
 export function describeFreshness(stats: SourceIngestionStats): FreshnessBadge {
   if (stats.minutesSinceLastEvent === null) {
-    return { tone: 'neutral', label: 'Sin eventos' };
+    return { tone: 'gold', label: 'Sin eventos' };
   }
   if (stats.stale) {
     return {
-      tone: 'red',
+      tone: 'gold',
       label: `Desactualizado · ${stats.minutesSinceLastEvent} min (umbral ${stats.thresholdMinutes} min)`,
     };
   }

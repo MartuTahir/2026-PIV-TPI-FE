@@ -1,3 +1,4 @@
+@import './app/features/marketplace/pages/catalog-manage-page/catalog-manage-tabs.css';
 @import '@2026-p4-fe/ui/theme/tokens.css';
 @import '@2026-p4-fe/ui/theme.css';
 @import '../node_modules/monaco-editor/min/vs/editor/editor.main.css';

@@ -2,6 +2,16 @@ import { ArcadeTone, GenericIconName } from '@2026-p4-fe/ui';
 
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 
+/** Role-specific controls; the default storefront remains student-facing. */
+export type OfferCardRole = 'student' | 'professor';
+
+/** Read-only administration data, never used to authorize a purchase. */
+export interface OfferCardAdministration {
+  readonly active: boolean;
+  readonly unitsSold: number;
+  readonly itemValidityDays?: number;
+}
+
 /** Presentation data shared by the two faces of one offer. */
 export interface OfferCardView {
   readonly offer: MarketplaceOffer;
