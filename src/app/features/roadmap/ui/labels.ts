@@ -1,5 +1,5 @@
 import type { BadgeOrigin } from '../data-access/badges/badges.models';
-import type { Difficulty, NodeType } from '../data-access/roadmap/roadmap.models';
+import type { Difficulty, NodeBlockReason, NodeType } from '../data-access/roadmap/roadmap.models';
 import type { AttachmentType } from '../domain/world-gen/world-types';
 import type { Biome } from '../data-access/roadmap/biomes';
 
@@ -46,4 +46,15 @@ export const NODE_TYPE_LABEL: Record<NodeType, string> = {
   'practical-challenge': 'Desafío práctico',
   boss: 'Examen final',
   milestone: 'Hito',
+};
+
+/** Why a locked node cannot be entered, as the student reads it (HU-14). Single place to edit the copy. */
+export const NODE_BLOCK_REASON_LABEL: Record<NodeBlockReason, string> = {
+  prerequisite_pending: 'Te falta completar un nodo previo',
+  content_not_read: 'Te falta leer el material obligatorio de la unidad',
+  no_lives: 'No tenés vidas disponibles',
+  node_unavailable: 'Este nodo no está disponible',
+  course_archived: 'El curso está archivado',
+  not_enrolled: 'No estás inscripto en este curso',
+  unknown: 'No disponible por ahora',
 };
