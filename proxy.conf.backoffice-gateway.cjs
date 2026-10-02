@@ -5,9 +5,8 @@
 // of the fake identity headers of the local profile. The gateway authenticates the
 // session cookie and injects the identity itself.
 //
-// The gateway only exposes the Backoffice under /api/backoffice/**, so the
-// /api/administration and /api/reports prefixes used by the screens are rewritten
-// here. The request URL seen by the app does not change.
+// The gateway only exposes the Backoffice under /api/backoffice/**, which is the prefix
+// every Backoffice screen calls.
 //
 // It targets the local gateway (http://localhost:8080, same as the /api fallback of
 // proxy.conf.json). Set GATEWAY_URL to use another gateway host.
@@ -36,7 +35,5 @@ const toGateway = pathRewrite => ({
 module.exports = {
   ...base,
   '/api/users': toGateway(),
-  '/api/administration': toGateway({ '^/api/administration': '/api/backoffice' }),
-  '/api/reports': toGateway({ '^/api/reports': '/api/backoffice/reports' }),
   '/api/backoffice': toGateway(),
 };

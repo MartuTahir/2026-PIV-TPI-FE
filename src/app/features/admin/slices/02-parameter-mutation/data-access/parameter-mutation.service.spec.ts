@@ -48,13 +48,13 @@ describe('ParameterMutationService', () => {
   it('sends the PUT to /administration/parameters/{key}, not /v1/parameters', () => {
     service.update('PAR-13', { value: 5, reason: 'Ajuste de sprint' }).subscribe();
 
-    expect(httpService.putEndpoint).toBe('/administration/parameters/PAR-13');
+    expect(httpService.putEndpoint).toBe('/backoffice/parameters/PAR-13');
   });
 
   it('URL-encodes the parameter key', () => {
     service.update('PAR/13', { value: 5, reason: 'Ajuste de sprint' }).subscribe();
 
-    expect(httpService.putEndpoint).toBe('/administration/parameters/PAR%2F13');
+    expect(httpService.putEndpoint).toBe('/backoffice/parameters/PAR%2F13');
   });
 
   it('sends the value and reason as the request body, unchanged', () => {

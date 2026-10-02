@@ -218,6 +218,11 @@ export interface TutorMessageRequest {
 }
 
 /**
+ * Outcome returned by the tutor interaction contract.
+ */
+export type TutorState = 'completed' | 'blocked' | 'unavailable';
+
+/**
  * Roles exposed by the tutor message contract.
  */
 export enum TutorRole {
@@ -229,11 +234,14 @@ export enum TutorRole {
  * Tutor message returned after a question is accepted by the backend.
  */
 export interface TutorMessageResponse {
-  readonly messageId: string;
-  readonly sessionId: string;
-  readonly role: TutorRole;
-  readonly content: string;
-  readonly createdAt: string;
+  readonly message?: string;
+  readonly state?: TutorState;
+  readonly conversationId?: string;
+  readonly messageId?: string;
+  readonly sessionId?: string;
+  readonly role?: TutorRole;
+  readonly content?: string;
+  readonly createdAt?: string;
 }
 
 /**

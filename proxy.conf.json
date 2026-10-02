@@ -57,12 +57,11 @@
 
   "/api/v1/challenges": {
     "_tema": "Tema 03 - Motor de Desafíos (Publicación/Entregas/Estados)",
-    "target": "http://localhost:8003",
+    "target": "http://localhost:8096",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug"
   },
-
   "/api/theoretical-challenge/attempts": {
     "_tema": "Tema 04 - Intento del alumno. Va antes de la entrada general: en local el alumno es otra identidad fija",
     "target": "http://localhost:8088",
@@ -215,6 +214,13 @@
     "changeOrigin": true,
     "logLevel": "debug"
   },
+  "/api/notifications": {
+    "_tema": "Tema 11 - Social y Notificaciones (Campana de Notificaciones, contrato sin /v1)",
+    "target": "http://localhost:8011",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
   "/api/v1/notifications": {
     "_tema": "Tema 11 - Social y Notificaciones (Campana de Notificaciones)",
     "target": "http://localhost:8011",
@@ -225,14 +231,14 @@
 
   "/api/v1/admin": {
     "_tema": "Tema 12 - Backoffice (Panel de Administración y Proveedores LLM)",
-    "target": "http://localhost:8012",
+    "target": "http://localhost:8098",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug"
   },
   "/api/v1/parameters": {
     "_tema": "Tema 12 - Backoffice (Catálogo de Parámetros Globales PAR)",
-    "target": "http://localhost:8012",
+    "target": "http://localhost:8098",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug"
@@ -240,7 +246,7 @@
 
   "/api/administration": {
     "_tema": "Tema 12 - Backoffice (rutas reales del microservicio, sin /v1: gobernanza y catálogo de parámetros globales PAR). Headers de identidad son un demo solo para levantar el back sin el API Gateway en local; el código real nunca los envía.",
-    "target": "http://localhost:8012",
+    "target": "http://localhost:8098",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug",
@@ -252,7 +258,7 @@
   },
   "/api/reports": {
     "_tema": "Tema 12 - Backoffice (rutas reales del microservicio, sin /v1: panel docente/analíticas/reportes; hoy sirve el monitor de ingesta: /reports/health/freshness y /reports/ingestion/events). Headers de identidad son un demo solo para levantar el back sin el API Gateway en local; el código real nunca los envía.",
-    "target": "http://localhost:8012",
+    "target": "http://localhost:8098",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug",
@@ -264,7 +270,7 @@
   },
   "/api/backoffice": {
     "_tema": "Tema 12 - Backoffice (prefijo del contrato del API Gateway: app.api.private-path = /api/backoffice; es la ruta que usa el Gateway en producción y las de arriba quedan como alias). Sirve la auditoría administrativa (/backoffice/audit), los proveedores LLM y los contratos de lectura (/backoffice/reports/contracts). Headers de identidad son un demo solo para levantar el back sin el API Gateway en local; el código real nunca los envía.",
-    "target": "http://localhost:8012",
+    "target": "http://localhost:8098",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug",

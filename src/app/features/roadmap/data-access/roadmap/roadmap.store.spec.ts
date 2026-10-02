@@ -1,4 +1,4 @@
-import { firstValueFrom, of, Subject } from 'rxjs';
+import { firstValueFrom, of, Subject, throwError } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoadmapStore } from './roadmap.store';
@@ -31,13 +31,16 @@ describe('RoadmapStore', () => {
     localStorage.clear();
   });
 
-  it('opens the seed course by default, so the current screens keep working', () => {
+  it('open(COURSE_SEED_ID) loads its roadmap, like any other course screen', () => {
+    store.open(COURSE_SEED_ID);
+
     expect(store.courseCohortId()).toBe(COURSE_SEED_ID);
     expect(store.roadmap()?.courseCohortId).toBe(COURSE_SEED_ID);
     expect(store.sections().length).toBeGreaterThan(0);
   });
 
   it('loadCourses() lists the courses with the real size of their roadmap', async () => {
+    store.open(COURSE_SEED_ID);
     await firstValueFrom(port.addSection(OTHER_COURSE, { name: 'Intro', xpThreshold: 0 }));
 
     store.loadCourses();
@@ -87,6 +90,7 @@ describe('RoadmapStore', () => {
   });
 
   it('open() of a course without roadmap leaves it empty instead of showing the previous one', () => {
+    store.open(COURSE_SEED_ID);
     expect(store.sections().length).toBeGreaterThan(0);
 
     store.open(OTHER_COURSE);
@@ -113,6 +117,27 @@ describe('RoadmapStore', () => {
     expect(store.sections().length).toBeGreaterThan(0);
   });
 
+  it('flags a course without roadmap (404) and builds it from the template', () => {
+    store.open(OTHER_COURSE);
+    expect(store.roadmap()).toBeNull();
+    expect(store.roadmapMissing()).toBe(true);
+
+    store.initFromTemplate();
+
+    expect(store.roadmap()?.courseCohortId).toBe(OTHER_COURSE);
+    expect(store.roadmapMissing()).toBe(false);
+  });
+
+  it('does not offer the template when the roadmap fails for another reason', () => {
+    vi.spyOn(port, 'getRoadmap').mockReturnValue(
+      throwError(() => Object.assign(new Error('down'), { status: 503 })),
+    );
+
+    store.open(OTHER_COURSE);
+
+    expect(store.roadmapMissing()).toBe(false);
+  });
+
   it('ignores a late answer for a course that is no longer open', () => {
     const late = new Subject<Roadmap>();
     const real = port.getRoadmap.bind(port);
@@ -128,6 +153,7 @@ describe('RoadmapStore', () => {
   });
 
   it('updateRules saves the rule, reloads and calls onOk', () => {
+    store.open(COURSE_SEED_ID);
     const ids = store.sections().flatMap(s => s.activities.map(a => a.id));
     const [a, b, target] = ids.slice(-3);
     const onOk = vi.fn();
@@ -148,6 +174,7 @@ describe('RoadmapStore', () => {
   });
 
   it('updateRules reports the rejection (cycle) through onError and keeps the roadmap', () => {
+    store.open(COURSE_SEED_ID);
     const ids = store.sections().flatMap(s => s.activities.map(a => a.id));
     const [a, b] = ids.slice(-2);
     store.updateRules(b, 'AND', [a]);

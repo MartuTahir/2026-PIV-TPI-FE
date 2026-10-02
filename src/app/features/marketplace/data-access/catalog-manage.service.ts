@@ -157,12 +157,19 @@ export class CatalogManageService {
     });
   }
 
-  /** Reactive query for the platform-wide base templates professors curate offers from (US-945). */
-  templatesResource(): HttpResourceRef<BaseTemplate[] | undefined> {
-    return this.httpService.resource<BaseTemplate[]>(() => ({
-      url: '/api/market/templates',
-      context: MARKET_REQUEST_OPTIONS.context,
-    }));
+  /**
+   * Reactive query for the platform-wide base templates professors curate offers from (US-945).
+   * Stays idle (no request) while `enabled()` is false, e.g. when the caller
+   * lacks `editCourseCatalog` and the page must not hit tpi-market at all.
+   */
+  templatesResource(
+    enabled: () => boolean = () => true,
+  ): HttpResourceRef<BaseTemplate[] | undefined> {
+    return this.httpService.resource<BaseTemplate[]>(() =>
+      enabled()
+        ? { url: '/api/market/templates', context: MARKET_REQUEST_OPTIONS.context }
+        : undefined,
+    );
   }
 
   /** Publishes a new catalog offer for a course. */

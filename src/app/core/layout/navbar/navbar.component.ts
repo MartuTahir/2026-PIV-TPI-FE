@@ -10,6 +10,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
 import { GenericNavbar, GenericNavItem } from '@2026-p4-fe/ui';
+import { NotificationBellComponent } from '../../../features/notifications/ui/notification-bell/notification-bell.component';
 import { PermissionsService } from '../../services/permissions.service';
 
 /**
@@ -20,14 +21,16 @@ import { PermissionsService } from '../../services/permissions.service';
 @Component({
   selector: 'app-navbar',
   standalone: true,
-  imports: [GenericNavbar],
+  imports: [GenericNavbar, NotificationBellComponent],
   template: `
     <generic-navbar
       brandLabel="TPI 2026"
       [items]="items()"
       [activeId]="activeId()"
       (itemClick)="onItemClick($event)"
-    />
+    >
+      <app-notification-bell account />
+    </generic-navbar>
   `,
   styles: [
     `
@@ -61,7 +64,6 @@ export class NavbarComponent {
       { id: '/roadmap', label: 'Roadmap', icon: 'scroll' },
       { id: '/ranking', label: 'Ranking', icon: 'trophy' },
       { id: '/chat', label: 'Chat', icon: 'chat' },
-      { id: '/notifications', label: 'Notifications', icon: 'bell' },
       { id: '/surveys', label: 'Surveys', icon: 'quiz' },
     ];
     if (this.permissions.can('manageUsers')) {

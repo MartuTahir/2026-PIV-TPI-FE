@@ -1,0 +1,146 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { provideRouter } from '@angular/router';
+import { vi } from 'vitest';
+
+import { CohortRole, CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
+import { CoursesService } from '../../../courses/data-access/courses.service';
+import { CatalogManageListPageComponent } from './catalog-manage-list-page.component';
+
+function cohort(overrides: Partial<CourseCohortItem> = {}): CourseCohortItem {
+  return {
+    id: 'c-1',
+    courseBaseName: 'Programación IV',
+    status: 'ACTIVE',
+    startDate: '2026-03-01',
+    endDate: '2026-07-31',
+    professorRole: CohortRole.Professor,
+    ...overrides,
+  };
+}
+
+describe('CatalogManageListPageComponent', () => {
+  let fixture: ComponentFixture<CatalogManageListPageComponent>;
+  let getMyCohortsResource: ReturnType<typeof vi.fn>;
+
+  const mockValue = signal<
+    { content: CourseCohortItem[]; totalElements: number; totalPages: number } | undefined
+  >(undefined);
+  const mockIsLoading = signal(false);
+  const mockError = signal<unknown>(undefined);
+  const reloadSpy = vi.fn();
+
+  const fakeResource = {
+    value: mockValue.asReadonly(),
+    isLoading: mockIsLoading.asReadonly(),
+    error: mockError.asReadonly(),
+    reload: reloadSpy,
+  };
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  beforeEach(async () => {
+    mockValue.set(undefined);
+    mockIsLoading.set(false);
+    mockError.set(undefined);
+    reloadSpy.mockReset();
+    getMyCohortsResource = vi.fn(() => fakeResource);
+
+    await TestBed.configureTestingModule({
+      imports: [CatalogManageListPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: CoursesService, useValue: { getMyCohortsResource } },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(CatalogManageListPageComponent);
+    fixture.detectChanges();
+  });
+
+  it('requests every status by passing a status function that resolves to ALL', () => {
+    const statusArg = getMyCohortsResource.mock.calls[0]?.[0] as () => string;
+    expect(statusArg()).toBe('ALL');
+  });
+
+  it('shows a spinner marked aria-busy while loading', () => {
+    mockIsLoading.set(true);
+    fixture.detectChanges();
+
+    const spinnerContainer = element().querySelector('[aria-busy="true"]');
+    expect(spinnerContainer).not.toBeNull();
+    expect(spinnerContainer?.querySelector('generic-spinner')).not.toBeNull();
+  });
+
+  it('shows an error state with a Reintentar action that reloads the list', () => {
+    mockError.set(new Error('network'));
+    fixture.detectChanges();
+
+    const emptyState = element().querySelector('generic-empty-state');
+    expect(emptyState?.textContent).toContain('No pudimos cargar tus cohortes');
+
+    const retry = element().querySelector<HTMLButtonElement>('generic-empty-state button');
+    retry?.click();
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows an empty state with a CTA to /courses when there are no cohorts', () => {
+    mockValue.set({ content: [], totalElements: 0, totalPages: 0 });
+    fixture.detectChanges();
+
+    const emptyState = element().querySelector('generic-empty-state');
+    expect(emptyState).not.toBeNull();
+    const cta = element().querySelector('generic-button[routerLink="/courses"]');
+    expect(cta).not.toBeNull();
+  });
+
+  it('renders one card per cohort', () => {
+    mockValue.set({
+      content: [cohort({ id: 'c-1' }), cohort({ id: 'c-2' })],
+      totalElements: 2,
+      totalPages: 1,
+    });
+    fixture.detectChanges();
+
+    expect(element().querySelectorAll('app-cohort-manage-card').length).toBe(2);
+  });
+
+  it('hides pagination when there is a single page', () => {
+    mockValue.set({ content: [cohort()], totalElements: 1, totalPages: 1 });
+    fixture.detectChanges();
+
+    expect(element().querySelector('nav.pagination-bar')).toBeNull();
+  });
+
+  it('advances and retreats the page signal within bounds via next/prev', () => {
+    mockValue.set({
+      content: [cohort()],
+      totalElements: 21,
+      totalPages: 3,
+    });
+    fixture.detectChanges();
+
+    const pageArg = getMyCohortsResource.mock.calls[0]?.[1] as () => number;
+    expect(pageArg()).toBe(0);
+
+    const nextButton = Array.from(
+      element().querySelectorAll<HTMLButtonElement>('nav.pagination-bar button'),
+    ).find(btn => btn.textContent?.includes('Siguiente'));
+    nextButton?.click();
+    fixture.detectChanges();
+    expect(pageArg()).toBe(1);
+
+    const prevButton = Array.from(
+      element().querySelectorAll<HTMLButtonElement>('nav.pagination-bar button'),
+    ).find(btn => btn.textContent?.includes('Anterior'));
+    prevButton?.click();
+    fixture.detectChanges();
+    expect(pageArg()).toBe(0);
+
+    prevButton?.click();
+    fixture.detectChanges();
+    expect(pageArg()).toBe(0);
+  });
+});

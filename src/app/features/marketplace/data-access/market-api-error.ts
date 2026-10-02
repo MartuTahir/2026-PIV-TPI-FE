@@ -61,6 +61,20 @@ export function marketProblemOf(error: unknown): MarketProblem | undefined {
 }
 
 /**
+ * True when a tpi-market error is a genuine access-denied response.
+ * An `ApiError` (thrown by `authInterceptor` for every problem+json response)
+ * narrows on its `slug`, since a 403 shares the status with unrelated
+ * conditions such as `pending-account` or `password-change-required`. Any
+ * other shape (e.g. a raw `HttpErrorResponse` with no slug) falls back to
+ * the HTTP status.
+ */
+export function isMarketForbidden(error: unknown): boolean {
+  return error instanceof ApiError
+    ? error.slug === 'access-denied'
+    : marketProblemOf(error)?.status === 403;
+}
+
+/**
  * Message to show for a tpi-market error: its `detail` when there is one;
  * otherwise the HTTP status, or a connection message for status 0 (no
  * response); otherwise `defaultMessage`. A non-HTTP error's own `message` is

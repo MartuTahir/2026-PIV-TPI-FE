@@ -1,0 +1,120 @@
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { describe, expect, it } from 'vitest';
+
+import { Role } from '../../core/models/auth.model';
+import { TokenStoreService } from '../../core/services/token-store.service';
+import { MARKETPLACE_ROUTES } from './marketplace.routes';
+
+@Component({ standalone: true, template: '' })
+class Blank {}
+
+/** Only the slice of TokenStoreService permissionGuard and PermissionsService read. */
+interface TokenStoreStub {
+  isAuthenticated: () => boolean;
+  roles: () => Role[];
+  isAdmin: () => boolean;
+  hasAnyRole: (allowed: Role[]) => boolean;
+}
+
+function stubStore(roles: Role[]): TokenStoreStub {
+  return {
+    isAuthenticated: () => true,
+    roles: () => roles,
+    isAdmin: () => roles.includes('ADMIN'),
+    hasAnyRole: (allowed: Role[]) => roles.some(role => allowed.includes(role)),
+  };
+}
+
+function setup(roles: Role[]): Router {
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([
+        { path: 'dashboard', component: Blank },
+        {
+          path: 'marketplace',
+          children: MARKETPLACE_ROUTES.map(route => ({ ...route, component: Blank })),
+        },
+      ]),
+      { provide: TokenStoreService, useValue: stubStore(roles) },
+    ],
+  });
+  return TestBed.inject(Router);
+}
+
+describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
+  it('matches /marketplace/manage for a PROFESSOR', async () => {
+    const router = setup(['PROFESSOR']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/marketplace/manage');
+
+    expect(router.url).toBe('/marketplace/manage');
+    const matched = router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path;
+    expect(matched).toBe('manage');
+  });
+
+  it('redirects a STUDENT away from /marketplace/manage', async () => {
+    const router = setup(['STUDENT']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/marketplace/manage');
+
+    expect(router.url).toBe('/dashboard');
+  });
+
+  it('redirects a GESTOR away from /marketplace/manage', async () => {
+    const router = setup(['GESTOR']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/marketplace/manage');
+
+    expect(router.url).toBe('/dashboard');
+  });
+
+  it.each<Role>(['STUDENT', 'GESTOR', 'PROFESSOR'])(
+    'still resolves the existing per-course manage route for %s',
+    async role => {
+      const router = setup([role]);
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/marketplace/manage/c-1');
+
+      expect(router.url).toBe('/marketplace/manage/c-1');
+      const matched = router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path;
+      expect(matched).toBe('manage/:courseId');
+    },
+  );
+
+  it('still matches the publish sub-route of a cohort', async () => {
+    const router = setup(['PROFESSOR']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/marketplace/manage/c-1/publish');
+
+    expect(router.url).toBe('/marketplace/manage/c-1/publish');
+  });
+
+  it.each<Role>(['STUDENT', 'GESTOR'])(
+    'keeps %s on the publish sub-route, with no route guard (professor-catalog-entry ext. 1)',
+    async role => {
+      const router = setup([role]);
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/marketplace/manage/c-1/publish');
+
+      expect(router.url).toBe('/marketplace/manage/c-1/publish');
+      const matched = router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path;
+      expect(matched).toBe('manage/:courseId/publish');
+    },
+  );
+
+  it.each<Role>(['STUDENT', 'GESTOR'])(
+    'keeps %s on the edit sub-route, with no route guard (professor-catalog-entry ext. 1)',
+    async role => {
+      const router = setup([role]);
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/marketplace/manage/c-1/edit/o-1');
+
+      expect(router.url).toBe('/marketplace/manage/c-1/edit/o-1');
+      const matched = router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path;
+      expect(matched).toBe('manage/:courseId/edit/:offerId');
+    },
+  );
+});
