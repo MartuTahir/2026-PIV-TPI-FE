@@ -202,61 +202,46 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
       display: flex;
       flex-direction: column;
       height: 100%;
-      padding: 1.35rem;
+      padding: 1.25rem;
       background: var(--bg-surface);
       border: 1px solid var(--border-subtle);
       border-radius: 12px;
       overflow: hidden;
-      box-shadow: 0 4px 16px -2px rgba(0, 0, 0, 0.05);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
       transition:
-        transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
-        box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1),
-        border-color 0.18s ease;
+        transform 0.2s ease,
+        box-shadow 0.2s ease,
+        border-color 0.2s ease;
     }
 
     .cohort-manage-card:hover,
     .cohort-manage-card:focus-within {
-      transform: translateY(-4px);
+      transform: translateY(-3px);
       border-color: var(--border-highlight);
-      box-shadow:
-        0 12px 28px -4px rgba(0, 0, 0, 0.12),
-        0 0 0 1px var(--border-highlight);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
     }
 
     .card-accent-bar {
       position: absolute;
-      inset: 0 0 auto;
+      inset: 0 0 auto 0;
       height: 4px;
       background: var(--border-subtle);
-      transition:
-        height 0.2s ease,
-        box-shadow 0.2s ease;
     }
 
     .status-active .card-accent-bar {
-      background: linear-gradient(90deg, var(--accent-success-fill), var(--accent-secondary-fill));
-      box-shadow: 0 0 8px color-mix(in srgb, var(--accent-success-fill) 50%, transparent);
+      background: var(--accent-success-fill);
+      box-shadow: 0 0 8px var(--accent-success-fill);
     }
 
     .status-draft .card-accent-bar {
-      background: linear-gradient(90deg, var(--accent-gold-fill), var(--accent-gold));
+      background: var(--accent-gold-fill);
     }
 
-    .cohort-manage-card:hover .card-accent-bar,
-    .cohort-manage-card:focus-within .card-accent-bar {
-      height: 5px;
-    }
-
-    .status-active:hover .card-accent-bar {
-      box-shadow: 0 0 14px var(--accent-success-fill);
-    }
-
-    /* Configured cohort color: tints the card, as in the Courses cohort card. */
     .cohort-manage-card.has-color {
       background: linear-gradient(
         165deg,
-        color-mix(in srgb, var(--cohort-color) 16%, var(--bg-surface)) 0%,
-        color-mix(in srgb, var(--cohort-color) 5%, var(--bg-surface)) 100%
+        color-mix(in srgb, var(--cohort-color) 16%, var(--bg-surface)),
+        color-mix(in srgb, var(--cohort-color) 5%, var(--bg-surface))
       );
       border-color: color-mix(in srgb, var(--cohort-color) 45%, var(--border-subtle));
     }
@@ -264,9 +249,6 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
     .cohort-manage-card.has-color:hover,
     .cohort-manage-card.has-color:focus-within {
       border-color: var(--cohort-color);
-      box-shadow:
-        0 14px 30px -4px rgba(0, 0, 0, 0.15),
-        0 0 0 1px var(--cohort-color);
     }
 
     .cohort-manage-card.has-color .card-accent-bar,
@@ -274,29 +256,17 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
       background: var(--cohort-color);
     }
 
-    .title-link {
-      color: inherit;
-      text-decoration: none;
-      border-radius: 4px;
-      transition: color 0.15s ease;
-    }
-
-    .title-link:hover {
-      color: var(--accent-gold);
-      text-decoration: underline;
-    }
-
-    .title-link:focus-visible {
-      outline: 2px solid var(--border-highlight);
-      outline-offset: 2px;
+    .card-header,
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
     }
 
     .card-header {
-      display: flex;
       align-items: flex-start;
-      justify-content: space-between;
-      gap: 0.85rem;
-      padding-bottom: 0.85rem;
+      padding-bottom: 0.75rem;
       border-bottom: 1px solid var(--border-subtle);
     }
 
@@ -311,7 +281,21 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
       font-weight: 700;
       color: var(--text-primary);
       line-height: 1.35;
-      letter-spacing: -0.01em;
+    }
+
+    .title-link {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .title-link:hover {
+      color: var(--accent-gold);
+      text-decoration: underline;
+    }
+
+    .title-link:focus-visible {
+      outline: 2px solid var(--border-highlight);
+      outline-offset: 2px;
     }
 
     .color-mark {
@@ -321,13 +305,11 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
       margin-right: 0.4rem;
       border-radius: 50%;
       vertical-align: middle;
-      box-shadow: 0 0 6px var(--cohort-color);
     }
 
     .course-base-name {
       margin: 0.25rem 0 0;
       font-size: 0.8125rem;
-      font-weight: 500;
       color: var(--text-muted);
     }
 
@@ -350,27 +332,18 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
       display: grid;
       gap: 0.65rem;
       margin: 0;
-      padding: 0.95rem 0;
+      padding: 0.85rem 0;
       flex-grow: 1;
     }
 
-    /* dt and dd are direct children of each group, as a <dl> requires. */
     .info-chip {
       display: flex;
       flex-direction: column;
       gap: 0.2rem;
-      padding: 0.55rem 0.85rem;
+      padding: 0.5rem 0.75rem;
       background: var(--bg-surface-alt);
       border: 1px solid var(--border-subtle);
       border-radius: 8px;
-      color: var(--text-muted);
-      transition:
-        background-color 0.15s ease,
-        border-color 0.15s ease;
-    }
-
-    .info-chip:hover {
-      border-color: color-mix(in srgb, var(--border-highlight) 60%, var(--border-subtle));
     }
 
     .cohort-manage-card.has-color .info-chip {
@@ -396,20 +369,13 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
     .chip-hint {
       margin: 0;
       font-size: 0.75rem;
-      font-weight: 400;
       color: var(--text-muted);
     }
 
-    /* Vitrina Summary Chip - Featured Showcase */
     .summary-chip {
-      background: linear-gradient(
-        135deg,
-        color-mix(in srgb, var(--accent-gold) 10%, var(--bg-surface-alt)) 0%,
-        color-mix(in srgb, var(--accent-gold) 4%, var(--bg-surface-alt)) 100%
-      );
-      border: 1px solid color-mix(in srgb, var(--accent-gold) 40%, var(--border-subtle));
+      background: color-mix(in srgb, var(--accent-gold) 10%, var(--bg-surface-alt));
+      border: 1px solid color-mix(in srgb, var(--accent-gold) 35%, var(--border-subtle));
       border-left: 4px solid var(--accent-gold);
-      box-shadow: 0 2px 8px color-mix(in srgb, var(--accent-gold) 8%, transparent);
     }
 
     .summary-chip .chip-label {
@@ -420,7 +386,6 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
     .summary-chip .chip-value {
       font-size: 0.875rem;
       font-weight: 700;
-      color: var(--text-primary);
     }
 
     .timeline {
@@ -441,10 +406,8 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
     }
 
     .card-footer {
-      display: flex;
       justify-content: flex-end;
-      align-items: center;
-      padding-top: 0.85rem;
+      padding-top: 0.75rem;
       border-top: 1px solid var(--border-subtle);
     }
 
