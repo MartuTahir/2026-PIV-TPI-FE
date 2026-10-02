@@ -65,6 +65,7 @@ import {
   isUnitLocked,
   loadUnitContent,
   readingSummaryOf,
+  unitNodeEntriesOf,
 } from '../../data-access/roadmap/unit-content';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
@@ -121,9 +122,9 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
             size="sm"
             [attr.aria-expanded]="contentsOpen()"
             (click)="contentsOpen.set(!contentsOpen())"
-            title="Mostrar u ocultar los contenidos de la unidad"
+            title="Mostrar u ocultar la lista de nodos de la unidad"
           >
-            📚 Contenidos
+            📋 Ver en lista
           </generic-button>
           <span class="spacer"></span>
           @if (avatarName()) {
@@ -154,11 +155,11 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
         </div>
         <p class="hex-hint ui-font">{{ hint() }} · arrastrar cámara · rueda zoom</p>
 
-        <!-- HU-05 (T-05.4): content nodes of this unit with their status; each one takes the
-             character to its chest, where the node detail and the reading are. -->
+        <!-- HU-05/HU-14: every node of this unit with its status and, if locked, why; each visible
+             one takes the character to its chest, where the node detail and the reading are. -->
         @if (contentsOpen()) {
-          <aside class="hud-panel hud-panel-contents" aria-label="Contenidos de la unidad">
-            <h2 class="hud-title title-font">Contenidos de la unidad</h2>
+          <aside class="hud-panel hud-panel-contents" aria-label="Nodos de la unidad">
+            <h2 class="hud-title title-font">Nodos de la unidad</h2>
             @if (unitContent.isLoading()) {
               <generic-spinner size="sm" label="Cargando contenidos de la unidad" />
             } @else if (unitContent.error()) {
@@ -184,11 +185,11 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
                   para ir a su cofre.
                 </p>
               }
-              @if (unitContent.value().nodes.length === 0) {
-                <p class="hud-text">Esta unidad todavía no tiene contenidos.</p>
+              @if (unitEntries().length === 0) {
+                <p class="hud-text">Esta unidad todavía no tiene nodos.</p>
               } @else {
                 <app-unit-node-list
-                  [nodes]="unitContent.value().nodes"
+                  [nodes]="unitEntries()"
                   [courseCohortId]="aid()"
                   [sectionId]="activeUnitId()"
                   [selectedNodeId]="near()?.attachmentId"
@@ -715,6 +716,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly unitNodes = computed(() =>
     this.unitContent.hasValue() ? this.unitContent.value().nodes : [],
   );
+  /** HU-14: every node of the unit (not only content) with the student's status and block reason. */
+  protected readonly unitEntries = computed(() => {
+    const section = this.store.sectionById(this.activeUnitId());
+    return section ? unitNodeEntriesOf(section, this.store.progress(), this.unitNodes()) : [];
+  });
   protected readonly unitLocked = computed(() => isUnitLocked(this.unitNodes()));
   protected readonly readingSummary = computed(() => readingSummaryOf(this.unitNodes()));
 

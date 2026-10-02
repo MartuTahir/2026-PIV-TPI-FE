@@ -3,7 +3,7 @@ import { ActivatedRoute, provideRouter } from '@angular/router';
 import { HexWorldPageComponent } from './hex-world-page.component';
 import type { AttachmentMarker } from '../../domain/world-gen/world-gen';
 import { World3dService } from '../../engine/world-3d.service';
-import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
+import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -387,6 +387,8 @@ describe('PlayComponent', () => {
   });
 
   describe('unit content list panel (HU-05, T-05.4)', () => {
+    const seedUnitSize = roadmapSeed().sections[0].activities.length;
+
     const goToAttachment = vi.fn().mockReturnValue(true);
 
     async function openSection(
@@ -441,7 +443,7 @@ describe('PlayComponent', () => {
 
     function panelOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement | null {
       return (fixture.nativeElement as HTMLElement).querySelector(
-        'aside[aria-label="Contenidos de la unidad"]',
+        'aside[aria-label="Nodos de la unidad"]',
       );
     }
 
@@ -467,6 +469,27 @@ describe('PlayComponent', () => {
       expect(panel?.textContent).toContain('Contenido 1 · bloqueado');
       expect(panel?.textContent).not.toContain('Introducción de la unidad');
       expect(panel?.querySelector('a')).toBeNull();
+    });
+
+    it('lists every node of the unit, not only the content ones (HU-14)', async () => {
+      const fixture = await openSection('u1');
+
+      const items = panelOf(fixture)?.querySelectorAll('li') ?? [];
+
+      expect(items.length).toBe(seedUnitSize);
+    });
+
+    it('says why every locked node of a locked unit is locked (HU-14)', async () => {
+      const fixture = await openSection('u2');
+
+      const panel = panelOf(fixture);
+      const locked = [...(panel?.querySelectorAll('li') ?? [])];
+
+      expect(locked.length).toBe(seedUnitSize);
+      for (const item of locked) {
+        expect(item.textContent).toContain('Bloqueado');
+        expect(item.textContent).toContain('Motivo: ');
+      }
     });
 
     it('takes the character to the chest of the node in the link', async () => {
