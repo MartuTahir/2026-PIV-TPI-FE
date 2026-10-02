@@ -54,7 +54,7 @@ export const FRESHNESS_REFRESH_MS = 60_000;
         <div class="title-row">
           <h2>Monitor de Ingesta</h2>
           @if (hasFreshness()) {
-            <app-freshness-header-badge [stats]="sourceStats()" />
+            <app-freshness-header-badge [stats]="sourceStats()" [refreshFailed]="refreshFailed()" />
           }
           <generic-button class="refresh" variant="ghost" size="sm" (click)="refresh()">
             Actualizar

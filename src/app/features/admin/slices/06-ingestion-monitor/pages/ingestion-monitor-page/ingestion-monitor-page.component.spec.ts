@@ -283,6 +283,39 @@ describe('IngestionMonitorPageComponent', () => {
     expect(element().querySelector('app-ingestion-events-table')).not.toBeNull();
   });
 
+  it('freshnessReloadFails_afterSyncedData_headerBadgeStopsShowingSynced', async () => {
+    // GIVEN
+    await createFixture({ value: [stats] }, { value: [] });
+    // Only the visible badge: the hidden detail names the last known status.
+    const badge = (): Element | null =>
+      element().querySelector('header app-freshness-header-badge generic-badge');
+    expect(badge()?.textContent).toContain('✓ Datos sincronizados');
+
+    // WHEN
+    freshness.set({ error: new Error('503') });
+    fixture.detectChanges();
+
+    // THEN
+    expect(badge()?.textContent).toContain('Sin actualizar');
+    expect(badge()?.textContent).not.toContain('✓ Datos sincronizados');
+  });
+
+  it('freshnessReloadFails_thenRecovers_headerBadgeShowsSyncedAgain', async () => {
+    // GIVEN
+    await createFixture({ value: [stats] }, { value: [] });
+    freshness.set({ error: new Error('503') });
+    fixture.detectChanges();
+
+    // WHEN
+    freshness.set({ value: [{ ...stats, minutesSinceLastEvent: 1 }] });
+    fixture.detectChanges();
+
+    // THEN
+    const badge = element().querySelector('header app-freshness-header-badge generic-badge');
+    expect(badge?.textContent).toContain('✓ Datos sincronizados');
+    expect(badge?.textContent).not.toContain('Sin actualizar');
+  });
+
   it('freshnessReloadFails_retryClicked_reloadsAndRecovers', async () => {
     // GIVEN
     await createFixture({ value: [stats] }, { value: [] });

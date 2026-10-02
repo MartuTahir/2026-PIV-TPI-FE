@@ -23,8 +23,28 @@ export interface FreshnessHeaderStatus {
  * The data is stale when at least one source is stale; the minutes shown are
  * those of the most delayed source. A source that never published counts as
  * stale, as the backend already flags it.
+ *
+ * When the latest reload failed the stats on screen are old, so the status
+ * turns neutral instead of keeping a green "synced" for data that could not
+ * be refreshed; the last known status stays in the detail.
  */
-export function summarizeFreshness(stats: SourceIngestionStats[]): FreshnessHeaderStatus {
+export function summarizeFreshness(
+  stats: SourceIngestionStats[],
+  refreshFailed = false,
+): FreshnessHeaderStatus {
+  const status = summarizeStats(stats);
+  if (!refreshFailed) {
+    return status;
+  }
+  return {
+    tone: 'neutral',
+    label: 'Sin actualizar',
+    detail: `No se pudo actualizar la frescura. Último estado conocido: ${status.label}.`,
+  };
+}
+
+/** Status of the stats as they were received, regardless of the reload outcome. */
+function summarizeStats(stats: SourceIngestionStats[]): FreshnessHeaderStatus {
   if (stats.length === 0) {
     return {
       tone: 'neutral',
@@ -78,7 +98,8 @@ function describeDelay(source: SourceIngestionStats): string {
 
 /**
  * Freshness badge for report headers (HU10): green when every source is up to
- * date, yellow with the delay when any of them is stale.
+ * date, yellow with the delay when any of them is stale, neutral when the
+ * latest reload failed.
  *
  * The badge sits in a plain button so it is focusable on keyboard and touch;
  * its visible text is the accessible name and the detail is its description.
@@ -146,8 +167,10 @@ export class FreshnessHeaderBadgeComponent {
   private static nextId = 0;
 
   readonly stats = input.required<SourceIngestionStats[]>();
+  /** True when the latest reload failed and `stats` are the last ones that loaded. */
+  readonly refreshFailed = input(false);
 
-  readonly status = computed(() => summarizeFreshness(this.stats()));
+  readonly status = computed(() => summarizeFreshness(this.stats(), this.refreshFailed()));
   /** True after Escape hides the tooltip; hovering or focusing again shows it. */
   readonly dismissed = signal(false);
   readonly detailId = `freshness-detail-${FreshnessHeaderBadgeComponent.nextId++}`;

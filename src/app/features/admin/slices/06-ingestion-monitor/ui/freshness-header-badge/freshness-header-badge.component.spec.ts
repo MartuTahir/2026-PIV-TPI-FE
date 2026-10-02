@@ -150,6 +150,36 @@ describe('summarizeFreshness', () => {
     // THEN
     expect(status.detail).toBe('Todas las fuentes recibieron eventos en los últimos 15 min.');
   });
+
+  it('summarizeFreshness_refreshFailedWithSyncedData_returnsNeutralStatusNotGreen', () => {
+    // GIVEN: the last data that loaded was up to date
+    const stats = [buildStats()];
+
+    // WHEN
+    const status = summarizeFreshness(stats, true);
+
+    // THEN
+    expect(status).toEqual({
+      tone: 'neutral',
+      label: 'Sin actualizar',
+      detail: 'No se pudo actualizar la frescura. Último estado conocido: ✓ Datos sincronizados.',
+    });
+  });
+
+  it('summarizeFreshness_refreshFailedWithStaleData_keepsTheLastKnownDelayInTheDetail', () => {
+    // GIVEN
+    const stats = [buildStats({ minutesSinceLastEvent: 30, stale: true })];
+
+    // WHEN
+    const status = summarizeFreshness(stats, true);
+
+    // THEN
+    expect(status.tone).toBe('neutral');
+    expect(status.label).toBe('Sin actualizar');
+    expect(status.detail).toBe(
+      'No se pudo actualizar la frescura. Último estado conocido: ⚠ Datos desactualizados: hace 30 min.',
+    );
+  });
 });
 
 describe('FreshnessHeaderBadgeComponent', () => {
@@ -239,6 +269,25 @@ describe('FreshnessHeaderBadgeComponent', () => {
     // THEN
     expect(element().querySelector('generic-badge')?.textContent).toContain(
       '✓ Datos sincronizados',
+    );
+  });
+
+  it('render_refreshFailed_showsNotUpdatedInsteadOfSynced', () => {
+    // GIVEN
+    fixture.componentRef.setInput('stats', [buildStats()]);
+    fixture.detectChanges();
+
+    // WHEN
+    fixture.componentRef.setInput('refreshFailed', true);
+    fixture.detectChanges();
+
+    // THEN
+    const trigger = element().querySelector('button.trigger');
+    expect(trigger?.textContent).toContain('Sin actualizar');
+    expect(trigger?.textContent).not.toContain('Datos sincronizados');
+    const detailId = trigger?.getAttribute('aria-describedby') ?? '';
+    expect(element().querySelector(`#${detailId}`)?.textContent).toBe(
+      'No se pudo actualizar la frescura. Último estado conocido: ✓ Datos sincronizados.',
     );
   });
 });
