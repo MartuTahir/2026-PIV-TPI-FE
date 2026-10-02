@@ -1,4 +1,10 @@
-import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpContext,
+  HttpErrorResponse,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
@@ -91,5 +97,66 @@ describe('caseConverterInterceptor', () => {
 
     expect(response).toBe(source);
     expect(await response.text()).toBe('legajo,nombre\n11999,Patricia');
+  });
+
+  it('converts snake_case keys of an error body to camelCase', () => {
+    let error: HttpErrorResponse | undefined;
+    http.get('/api/users/me').subscribe({ error: (e: HttpErrorResponse) => (error = e) });
+
+    controller
+      .expectOne('/api/users/me')
+      .flush(
+        { type: 'account-gate', request_id: 'r-1', account_status: 'PENDING_COURSE' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+    expect(error?.status).toBe(403);
+    expect(error?.error).toEqual({
+      type: 'account-gate',
+      requestId: 'r-1',
+      accountStatus: 'PENDING_COURSE',
+    });
+  });
+
+  it('converts nested and array structures inside an error body', () => {
+    let error: HttpErrorResponse | undefined;
+    http.get('/api/x').subscribe({ error: (e: HttpErrorResponse) => (error = e) });
+
+    controller
+      .expectOne('/api/x')
+      .flush(
+        { errors: [{ field_name: 'email' }], retry_after_seconds: 900 },
+        { status: 429, statusText: 'Too Many Requests' },
+      );
+
+    expect(error?.error).toEqual({ errors: [{ fieldName: 'email' }], retryAfterSeconds: 900 });
+  });
+
+  it('leaves string, null and Blob error bodies untouched', () => {
+    const errors: HttpErrorResponse[] = [];
+    http
+      .get('/api/a', { responseType: 'text' })
+      .subscribe({ error: (e: HttpErrorResponse) => errors.push(e) });
+    http.get('/api/b').subscribe({ error: (e: HttpErrorResponse) => errors.push(e) });
+
+    controller.expectOne('/api/a').flush('plain text', { status: 500, statusText: 'Server Error' });
+    controller.expectOne('/api/b').flush(null, { status: 500, statusText: 'Server Error' });
+
+    expect(errors[0].error).toBe('plain text');
+    expect(errors[1].error).toBeNull();
+  });
+
+  it('does not convert the error body of a request that sets SKIP_CASE_CONVERSION', () => {
+    const context = new HttpContext().set(SKIP_CASE_CONVERSION, true);
+    let error: HttpErrorResponse | undefined;
+    http
+      .get('/api/market/x', { context })
+      .subscribe({ error: (e: HttpErrorResponse) => (error = e) });
+
+    controller
+      .expectOne('/api/market/x')
+      .flush({ request_id: 'r-1' }, { status: 400, statusText: 'Bad Request' });
+
+    expect(error?.error).toEqual({ request_id: 'r-1' });
   });
 });
