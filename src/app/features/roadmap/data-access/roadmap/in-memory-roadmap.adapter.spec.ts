@@ -279,4 +279,42 @@ describe('InMemoryRoadmapAdapter', () => {
       expect(err.status).toBe(409);
     });
   });
+
+  describe('getProgress block reasons (HU-14)', () => {
+    it('gives every locked node a reason and none to enabled or completed ones', async () => {
+      const progress = await firstValueFrom(adapter.getProgress('stu-01', COURSE_SEED_ID));
+
+      const locked = progress.nodes.filter(n => n.status === 'locked');
+      expect(locked.length).toBeGreaterThan(0);
+      expect(locked.every(n => n.blockReason !== undefined)).toBe(true);
+      expect(
+        progress.nodes.filter(n => n.status !== 'locked').every(n => n.blockReason === undefined),
+      ).toBe(true);
+    });
+
+    it('explains the nodes of a locked unit by their pending prerequisites', async () => {
+      const progress = await firstValueFrom(adapter.getProgress('stu-01', COURSE_SEED_ID));
+      const lockedUnit = new Set(seed.sections[1].activities.map(a => a.id));
+
+      const reasons = progress.nodes.filter(n => lockedUnit.has(n.nodeId)).map(n => n.blockReason);
+
+      expect(reasons.every(r => r === 'prerequisite_pending' || r === 'content_not_read')).toBe(
+        true,
+      );
+    });
+
+    it('reports a node the teacher switched off as unavailable', async () => {
+      const target = seed.sections[1].activities[0];
+      const raw = JSON.parse(localStorage.getItem('roadmap-mock-v3') ?? '{}') as Roadmap;
+      raw.sections[1].activities[0].available = false;
+      localStorage.setItem('roadmap-mock-v3', JSON.stringify(raw));
+      const fresh = new InMemoryRoadmapAdapter();
+
+      const progress = await firstValueFrom(fresh.getProgress('stu-01', COURSE_SEED_ID));
+
+      expect(progress.nodes.find(n => n.nodeId === target.id)?.blockReason).toBe(
+        'node_unavailable',
+      );
+    });
+  });
 });
