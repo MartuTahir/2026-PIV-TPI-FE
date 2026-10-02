@@ -1,8 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 
-import { finalize } from 'rxjs';
+import { finalize, Observable } from 'rxjs';
 
 import {
   GenericBadge,
@@ -10,6 +17,7 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericIcon,
+  GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -20,8 +28,27 @@ import {
   ProfessorCandidate,
   toCourseCohortProfessorsPaginatedResponse,
 } from '../../data-access/professor-assignment.models';
+import {
+  CreateSectionRequest,
+  SECTIONS_PAGE_SIZE,
+  SectionResponse,
+  UpdateSectionRequest,
+  toSectionPaginatedResponse,
+} from '../../data-access/section.models';
+import { SectionsService } from '../../data-access/sections.service';
 import { CohortStaffListComponent } from '../../ui/cohort-staff-list/cohort-staff-list.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
+import { SectionCardComponent } from '../../ui/section-card/section-card.component';
+import { SectionDeleteConfirmModalComponent } from '../../ui/section-delete-confirm-modal/section-delete-confirm-modal.component';
+import {
+  SectionFormModalComponent,
+  SectionFormMode,
+  SectionFormValue,
+} from '../../ui/section-form-modal/section-form-modal.component';
+import {
+  SectionReorderEvent,
+  SectionReorderListComponent,
+} from '../../ui/section-reorder-list/section-reorder-list.component';
 
 /** Maps the wire error `{ status, code, message }` to a user-facing message. */
 function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
@@ -44,10 +71,16 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
   }
 }
 
+function backendErrorMessage(error: HttpErrorResponse, fallback: string): string {
+  const body: unknown = error.error;
+  if (typeof body !== 'object' || body === null || !('message' in body)) return fallback;
+  return typeof body.message === 'string' ? body.message : fallback;
+}
+
 /**
  * Default "General" page displayed when entering the course cohort layout.
  * Acts as the structural host container where Moodle-style course sections
- * and pedagogical activities are created and managed by their respective feature team.
+ * and pedagogical activities are created and managed.
  * For gestor users it also exposes the professor assignment modal.
  */
 @Component({
@@ -59,8 +92,13 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     GenericCallout,
     GenericEmptyState,
     GenericIcon,
+    GenericSpinner,
     CohortStaffListComponent,
     ProfessorAssignmentModalComponent,
+    SectionCardComponent,
+    SectionFormModalComponent,
+    SectionDeleteConfirmModalComponent,
+    SectionReorderListComponent,
   ],
   template: `
     <section class="general-page-container" aria-label="Sección General del Curso">
@@ -72,21 +110,23 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
             <generic-badge [tone]="canWrite() ? 'green' : 'neutral'" appearance="solid" size="sm">
               {{ roleLabel() }}
             </generic-badge>
-            @if (isGestor() && cohortId()) {
-              <generic-button
-                variant="cyan"
-                size="sm"
-                [disabled]="isSubmitting()"
-                (click)="openAssignModal()"
-              >
-                Asignar profesores
-              </generic-button>
-            }
-            @if (cohortId()) {
-              <generic-button variant="gold" size="sm" (click)="openMarketplace()">
-                Gestionar vitrina
-              </generic-button>
-            }
+            <div class="banner-actions">
+              @if (isGestor() && cohortId()) {
+                <generic-button
+                  variant="cyan"
+                  size="sm"
+                  [disabled]="isSubmittingStaff()"
+                  (click)="openAssignModal()"
+                >
+                  Asignar profesores
+                </generic-button>
+              }
+              @if (cohortId()) {
+                <generic-button variant="gold" size="sm" (click)="openMarketplace()">
+                  Gestionar vitrina
+                </generic-button>
+              }
+            </div>
           </div>
           <p class="banner-subtitle">
             Espacio principal de la cursada. Aquí se organiza la estructura de contenidos, unidades
@@ -127,14 +167,142 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
             <generic-icon name="folder" [size]="18" label="Secciones" />
             <h3>Contenidos y Actividades</h3>
           </div>
-          <span class="host-hint">Vista principal de la cursada</span>
+          <div class="header-actions">
+            @if (canWrite()) {
+              @if (isReorderMode()) {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="isReordering()"
+                  (click)="exitReorder()"
+                >
+                  Salir de ordenar
+                </generic-button>
+              } @else {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="totalElements() === 0"
+                  (click)="enterReorder()"
+                >
+                  Ordenar
+                </generic-button>
+                <generic-button variant="cyan" size="sm" (click)="openCreateSection()">
+                  Nueva sección
+                </generic-button>
+              }
+            }
+          </div>
         </div>
 
-        <div class="host-body">
-          <generic-empty-state
-            title="Estructura del Curso (Secciones y Actividades)"
-            description="Contenedor preparado para la gestión de unidades temáticas, recursos y actividades pedagógicas al estilo Moodle."
-          />
+        @if (sectionActionError()) {
+          <div class="section-alert-wrapper">
+            <generic-callout tone="red" title="No se pudo completar la acción">
+              <p>{{ sectionActionError() }}</p>
+            </generic-callout>
+          </div>
+        }
+
+        <p class="sr-only" role="status" aria-live="polite">{{ statusMessage() }}</p>
+
+        <div class="host-body" aria-live="polite">
+          @if (isReorderMode()) {
+            <div class="reorder-panel">
+              <p class="reorder-hint">
+                Reordená con los botones subir/bajar o arrastrando. Cada cambio se guarda
+                automáticamente.
+              </p>
+              @if (reorderError()) {
+                <generic-callout tone="red" title="No se pudo reordenar">
+                  <p>{{ reorderError() }}</p>
+                </generic-callout>
+              }
+              @if (isLoadingOrder()) {
+                <div class="state-container" aria-label="Cargando secciones" aria-busy="true">
+                  <generic-spinner label="Cargando todas las secciones..." />
+                </div>
+              } @else if (orderLoadError()) {
+                <generic-callout tone="red" title="Error al cargar las secciones">
+                  <p>{{ orderLoadError() }}</p>
+                  <div class="retry-action">
+                    <generic-button variant="ghost" size="sm" (click)="enterReorder()">
+                      Reintentar
+                    </generic-button>
+                  </div>
+                </generic-callout>
+              } @else {
+                <app-section-reorder-list
+                  [sections]="orderedSections()"
+                  [busy]="isReordering()"
+                  (reorder)="onReorder($event)"
+                />
+              }
+            </div>
+          } @else if (isSectionsLoading()) {
+            <div class="state-container" aria-label="Cargando secciones" aria-busy="true">
+              <generic-spinner label="Cargando secciones de la cohorte..." />
+            </div>
+          } @else if (sectionsError()) {
+            <generic-callout tone="red" title="Error al cargar las secciones">
+              <p>No se pudieron obtener las secciones. Verificá que el backend esté activo.</p>
+              <div class="retry-action">
+                <generic-button variant="ghost" size="sm" (click)="reloadSections()">
+                  Reintentar
+                </generic-button>
+              </div>
+            </generic-callout>
+          } @else if (sections().length === 0) {
+            <generic-empty-state
+              title="No hay secciones todavía"
+              description="Esta cohorte aún no tiene secciones activas."
+            />
+          } @else {
+            <div
+              class="sections-grid"
+              role="region"
+              aria-label="Listado de secciones de la cohorte"
+            >
+              @for (section of sections(); track section.id) {
+                <app-section-card
+                  [section]="section"
+                  [canWrite]="canWrite()"
+                  [busy]="mutatingId() === section.id"
+                  (viewSection)="onViewSection($event)"
+                  (editSection)="openEditSection($event)"
+                  (toggleVisibility)="onToggleVisibility($event)"
+                  (deleteSection)="requestDeleteSection($event)"
+                />
+              }
+            </div>
+
+            @if (totalPages() > 1) {
+              <nav class="pagination-bar" aria-label="Paginación de secciones">
+                <span class="pagination-info">
+                  Página {{ page() + 1 }} de {{ totalPages() }} ({{ totalElements() }} secciones)
+                </span>
+                <div class="pagination-buttons">
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="page() === 0"
+                    aria-label="Página anterior"
+                    (click)="prevPage()"
+                  >
+                    Anterior
+                  </generic-button>
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="page() >= totalPages() - 1"
+                    aria-label="Página siguiente"
+                    (click)="nextPage()"
+                  >
+                    Siguiente
+                  </generic-button>
+                </div>
+              </nav>
+            }
+          }
         </div>
       </div>
     </section>
@@ -143,16 +311,49 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       <app-professor-assignment-modal
         [candidates]="candidates()"
         [assignedIds]="assignedIds()"
-        [submitting]="isSubmitting()"
+        [submitting]="isSubmittingStaff()"
         [requestError]="assignmentError()"
         (submitted)="assignProfessor($event)"
         (cancelled)="closeAssignModal()"
+      />
+    }
+
+    @if (isSectionFormOpen()) {
+      <app-section-form-modal
+        [mode]="sectionFormMode()"
+        [section]="editingSection()"
+        [submitting]="isSubmittingSection()"
+        [requestError]="sectionFormRequestError()"
+        (submitted)="onSectionFormSubmitted($event)"
+        (cancelled)="closeSectionForm()"
+      />
+    }
+
+    @if (deleteTarget(); as target) {
+      <app-section-delete-confirm-modal
+        [section]="target"
+        [submitting]="isDeletingSection()"
+        [error]="deleteSectionError()"
+        (confirmed)="confirmDeleteSection()"
+        (cancelled)="cancelDeleteSection()"
       />
     }
   `,
   styles: `
     :host {
       display: block;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
 
     .general-page-container {
@@ -183,7 +384,10 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       font-weight: 700;
     }
 
-    .banner-title-row h2 + * {
+    .banner-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
       margin-left: auto;
     }
 
@@ -210,6 +414,8 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       padding: 1rem 1.25rem;
       background: var(--bg-surface-alt, #16181b);
       border-bottom: 1px solid var(--border-subtle, #333);
+      gap: 1rem;
+      flex-wrap: wrap;
     }
 
     .host-header-title {
@@ -225,13 +431,66 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       color: var(--text-primary, #fff);
     }
 
-    .host-hint {
-      font-size: 0.8rem;
-      color: var(--text-muted, #9ca3af);
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .section-alert-wrapper {
+      padding: 1rem 1.25rem 0;
     }
 
     .host-body {
-      padding: 2.5rem 1.5rem;
+      padding: 1.5rem;
+    }
+
+    .reorder-panel {
+      display: grid;
+      gap: 1rem;
+    }
+
+    .reorder-hint {
+      margin: 0;
+      color: var(--text-muted, #9ca3af);
+      font-size: 0.9rem;
+    }
+
+    .state-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 4rem 1rem;
+    }
+
+    .retry-action {
+      margin-top: 0.75rem;
+    }
+
+    .sections-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+      gap: 1.25rem;
+      align-items: stretch;
+    }
+
+    .pagination-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 1.5rem;
+      margin-top: 1.5rem;
+      border-top: 1px solid var(--border-subtle, #333);
+      font-size: 0.875rem;
+      color: var(--text-muted, #9ca3af);
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .pagination-buttons {
+      display: flex;
+      gap: 0.5rem;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -240,6 +499,7 @@ export class CohortGeneralPageComponent {
   private readonly router = inject(Router);
   private readonly facade = inject(CohortContextFacade);
   private readonly service = inject(CoursesService);
+  private readonly sectionsService = inject(SectionsService);
 
   readonly cohort = this.facade.cohort;
   readonly canWrite = this.facade.canWrite;
@@ -263,9 +523,7 @@ export class CohortGeneralPageComponent {
   readonly cohortId = computed(() => this.cohort()?.id);
 
   /**
-   * Reactive roster of professors already assigned to the cohort, fetched
-   * declaratively through httpResource (query) keyed by the active cohort id.
-   * Only requested for gestors, the only role the backend allows to list it.
+   * Reactive roster of professors already assigned to the cohort.
    */
   readonly rosterResource = this.service.listCourseCohortProfessors(() =>
     this.isGestor() ? this.cohortId() : undefined,
@@ -288,10 +546,290 @@ export class CohortGeneralPageComponent {
   /** Candidate users to assign as professors, fetched from User microservice. */
   readonly candidates = signal<ProfessorCandidate[]>([]);
   readonly isAssignModalOpen = signal(false);
-  readonly isSubmitting = signal(false);
+  readonly isSubmittingStaff = signal(false);
   readonly assignmentError = signal('');
   readonly assignedName = signal('');
 
+  // ------------------ SECTIONS MANAGEMENT ------------------
+  readonly page = signal(0);
+  private readonly pageSize = SECTIONS_PAGE_SIZE;
+
+  readonly isSectionFormOpen = signal(false);
+  readonly sectionFormMode = signal<SectionFormMode>('create');
+  readonly editingSection = signal<SectionResponse | null>(null);
+  readonly isSubmittingSection = signal(false);
+  readonly sectionFormRequestError = signal('');
+
+  readonly mutatingId = signal<string | null>(null);
+  readonly sectionActionError = signal('');
+  readonly statusMessage = signal('');
+  readonly deleteTarget = signal<SectionResponse | null>(null);
+  readonly isDeletingSection = signal(false);
+  readonly deleteSectionError = signal('');
+
+  readonly isReorderMode = signal(false);
+  readonly isLoadingOrder = signal(false);
+  readonly orderLoadError = signal('');
+  readonly orderedSections = signal<SectionResponse[]>([]);
+  readonly isReordering = signal(false);
+  readonly reorderError = signal('');
+
+  private readonly sectionsResource = this.sectionsService.listCohortSections(
+    () => this.cohortId(),
+    () => this.page(),
+    () => this.pageSize,
+  );
+
+  private readonly paginatedSections = computed(() =>
+    toSectionPaginatedResponse(this.sectionsResource.value()),
+  );
+
+  readonly sections = computed<SectionResponse[]>(() => this.paginatedSections().data);
+  readonly totalPages = computed<number>(() => this.paginatedSections().pagination.totalPages);
+  readonly totalElements = computed<number>(() => this.paginatedSections().pagination.totalItems);
+  readonly isSectionsLoading = this.sectionsResource.isLoading;
+  readonly sectionsError = this.sectionsResource.error;
+
+  constructor() {
+    effect(() => {
+      this.cohortId();
+      this.page.set(0);
+      this.isReorderMode.set(false);
+      this.orderedSections.set([]);
+    });
+  }
+
+  nextPage(): void {
+    if (this.page() < this.totalPages() - 1) {
+      this.page.update(current => current + 1);
+    }
+  }
+
+  prevPage(): void {
+    if (this.page() > 0) {
+      this.page.update(current => current - 1);
+    }
+  }
+
+  reloadSections(): void {
+    this.sectionsResource.reload();
+  }
+
+  onViewSection(section: SectionResponse): void {
+    const cohortId = this.cohortId();
+    if (cohortId) {
+      void this.router.navigate(['/courses', cohortId, 'sections', section.id]);
+    }
+  }
+
+  openCreateSection(): void {
+    this.sectionFormMode.set('create');
+    this.editingSection.set(null);
+    this.sectionFormRequestError.set('');
+    this.isSectionFormOpen.set(true);
+  }
+
+  openEditSection(section: SectionResponse): void {
+    this.sectionFormMode.set('edit');
+    this.editingSection.set(section);
+    this.sectionFormRequestError.set('');
+    this.isSectionFormOpen.set(true);
+  }
+
+  closeSectionForm(): void {
+    if (!this.isSubmittingSection()) {
+      this.isSectionFormOpen.set(false);
+      this.editingSection.set(null);
+    }
+  }
+
+  onSectionFormSubmitted(value: SectionFormValue): void {
+    const cohortId = this.cohortId();
+    if (this.isSubmittingSection() || !cohortId) return;
+
+    this.isSubmittingSection.set(true);
+    this.sectionFormRequestError.set('');
+
+    const request$ =
+      this.sectionFormMode() === 'edit'
+        ? this.editSection(value)
+        : this.sectionsService.createSection(cohortId, this.toCreatePayload(value));
+
+    if (!request$) {
+      this.isSubmittingSection.set(false);
+      return;
+    }
+
+    request$.pipe(finalize(() => this.isSubmittingSection.set(false))).subscribe({
+      next: () => {
+        this.isSectionFormOpen.set(false);
+        this.editingSection.set(null);
+        this.sectionsResource.reload();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.sectionFormRequestError.set(
+          backendErrorMessage(error, 'No se pudo guardar la sección. Intentá nuevamente.'),
+        );
+      },
+    });
+  }
+
+  private editSection(value: SectionFormValue): Observable<SectionResponse> | null {
+    const section = this.editingSection();
+    if (!section) return null;
+    const payload: UpdateSectionRequest = {
+      title: value.title,
+      description: value.description,
+      isVisible: value.isVisible,
+    };
+    return this.sectionsService.updateSection(section.id, payload);
+  }
+
+  private toCreatePayload(value: SectionFormValue): CreateSectionRequest {
+    return {
+      title: value.title,
+      isVisible: value.isVisible,
+      ...(value.description ? { description: value.description } : {}),
+    };
+  }
+
+  onToggleVisibility(section: SectionResponse): void {
+    if (this.mutatingId()) return;
+
+    const nextVisible = !section.isVisible;
+    this.mutatingId.set(section.id);
+    this.sectionActionError.set('');
+
+    const payload: UpdateSectionRequest = {
+      title: section.title,
+      description: section.description,
+      isVisible: nextVisible,
+    };
+
+    this.sectionsService
+      .updateSection(section.id, payload)
+      .pipe(finalize(() => this.mutatingId.set(null)))
+      .subscribe({
+        next: () => {
+          this.statusMessage.set(
+            `Sección "${section.title}" ${nextVisible ? 'visible para estudiantes' : 'oculta'}.`,
+          );
+          this.sectionsResource.reload();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.sectionActionError.set(
+            backendErrorMessage(error, 'No se pudo cambiar la visibilidad de la sección.'),
+          );
+        },
+      });
+  }
+
+  requestDeleteSection(section: SectionResponse): void {
+    this.deleteSectionError.set('');
+    this.deleteTarget.set(section);
+  }
+
+  cancelDeleteSection(): void {
+    if (!this.isDeletingSection()) {
+      this.deleteTarget.set(null);
+    }
+  }
+
+  confirmDeleteSection(): void {
+    const target = this.deleteTarget();
+    if (this.isDeletingSection() || !target) return;
+
+    this.isDeletingSection.set(true);
+    this.deleteSectionError.set('');
+
+    this.sectionsService
+      .deleteSection(target.id)
+      .pipe(finalize(() => this.isDeletingSection.set(false)))
+      .subscribe({
+        next: () => {
+          this.statusMessage.set(`Sección "${target.title}" dada de baja.`);
+          this.deleteTarget.set(null);
+          if (this.sections().length <= 1 && this.page() > 0) {
+            this.page.update(current => current - 1);
+          } else {
+            this.sectionsResource.reload();
+          }
+        },
+        error: (error: HttpErrorResponse) => {
+          this.deleteSectionError.set(
+            backendErrorMessage(error, 'No se pudo dar de baja la sección. Intentá nuevamente.'),
+          );
+        },
+      });
+  }
+
+  enterReorder(): void {
+    const cohortId = this.cohortId();
+    if (!cohortId) return;
+
+    this.isReorderMode.set(true);
+    this.reorderError.set('');
+    this.orderLoadError.set('');
+    this.isLoadingOrder.set(true);
+
+    this.sectionsService
+      .getAllActiveSections(cohortId)
+      .pipe(finalize(() => this.isLoadingOrder.set(false)))
+      .subscribe({
+        next: sections => this.orderedSections.set(sections),
+        error: (error: HttpErrorResponse) => {
+          this.orderLoadError.set(
+            backendErrorMessage(error, 'No se pudieron cargar las secciones para ordenar.'),
+          );
+        },
+      });
+  }
+
+  exitReorder(): void {
+    if (this.isReordering()) return;
+    this.isReorderMode.set(false);
+    this.orderedSections.set([]);
+    this.reorderError.set('');
+    this.orderLoadError.set('');
+    this.sectionsResource.reload();
+  }
+
+  onReorder(event: SectionReorderEvent): void {
+    const cohortId = this.cohortId();
+    if (this.isReordering() || !cohortId) return;
+
+    const previous = this.orderedSections();
+    this.orderedSections.set(this.applyOrder(event.orderedIds, previous));
+    this.isReordering.set(true);
+    this.reorderError.set('');
+
+    this.sectionsService
+      .reorderSections(cohortId, event.orderedIds)
+      .pipe(finalize(() => this.isReordering.set(false)))
+      .subscribe({
+        next: () => {
+          this.statusMessage.set(event.message);
+        },
+        error: (error: HttpErrorResponse) => {
+          this.orderedSections.set(previous);
+          this.reorderError.set(
+            backendErrorMessage(
+              error,
+              'No se pudo guardar el nuevo orden. Se restauró el anterior.',
+            ),
+          );
+        },
+      });
+  }
+
+  private applyOrder(ids: string[], source: SectionResponse[]): SectionResponse[] {
+    const byId = new Map(source.map(section => [section.id, section]));
+    return ids
+      .map(id => byId.get(id))
+      .filter((section): section is SectionResponse => section !== undefined);
+  }
+
+  // ------------------ PROFESSOR ASSIGNMENT & MARKETPLACE ------------------
   openMarketplace(): void {
     const currentCohortId = this.cohortId();
     if (currentCohortId) {
@@ -326,7 +864,7 @@ export class CohortGeneralPageComponent {
   }
 
   closeAssignModal(): void {
-    if (!this.isSubmitting()) {
+    if (!this.isSubmittingStaff()) {
       this.isAssignModalOpen.set(false);
     }
   }
@@ -336,11 +874,11 @@ export class CohortGeneralPageComponent {
     if (!this.isGestor() || !cohortId) {
       return;
     }
-    this.isSubmitting.set(true);
+    this.isSubmittingStaff.set(true);
     this.assignmentError.set('');
     this.service
       .inviteProfessor(cohortId, payload)
-      .pipe(finalize(() => this.isSubmitting.set(false)))
+      .pipe(finalize(() => this.isSubmittingStaff.set(false)))
       .subscribe({
         next: () => {
           const candidate = this.candidates().find(user => user.id === payload.professorId);

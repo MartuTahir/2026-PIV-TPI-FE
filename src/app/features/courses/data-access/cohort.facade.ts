@@ -37,11 +37,26 @@ export class CohortFacade {
     () => this.pageSize(),
   );
 
+  /** Overrides for invitation codes updated in the active session (e.g. regenerated). */
+  private readonly codeOverrides = signal<Record<string, string>>({});
+
   /** List of cohort items for the current page and filter. */
   readonly cohorts = computed<CourseCohortItem[]>(() => {
     const data: CourseCohortPageResponse | undefined = this.cohortsResource.value();
-    return data?.content ?? [];
+    const list = data?.content ?? [];
+    const overrides = this.codeOverrides();
+    if (Object.keys(overrides).length === 0) {
+      return list;
+    }
+    return list.map(item =>
+      overrides[item.id] ? { ...item, invitationCode: overrides[item.id] } : item,
+    );
   });
+
+  /** Updates an invitation code locally so navigation back to Home is instantly in sync. */
+  updateInvitationCode(cohortId: string, newCode: string): void {
+    this.codeOverrides.update(prev => ({ ...prev, [cohortId]: newCode }));
+  }
 
   /** Total number of elements across all pages for the current filter. */
   readonly totalElements = computed<number>(() => {

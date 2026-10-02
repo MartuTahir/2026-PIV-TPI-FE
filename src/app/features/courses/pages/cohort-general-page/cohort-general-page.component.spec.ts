@@ -13,7 +13,34 @@ import {
   CourseCohortProfessorPageResponse,
   InviteProfessorRequest,
 } from '../../data-access/professor-assignment.models';
+import { SectionsService } from '../../data-access/sections.service';
+import { SectionPageResponse } from '../../data-access/section.models';
 import { CohortGeneralPageComponent } from './cohort-general-page.component';
+
+class SectionsServiceStub {
+  readonly sectionsValue = signal<SectionPageResponse | undefined>({
+    content: [],
+    page: 0,
+    size: 50,
+    totalElements: 0,
+    totalPages: 0,
+  });
+
+  listCohortSections = vi.fn(() => ({
+    value: this.sectionsValue,
+    isLoading: signal(false),
+    error: signal<unknown>(undefined),
+    reload: vi.fn(),
+  }));
+
+  createSection = vi.fn(() => of({}));
+  updateSection = vi.fn(() => of({}));
+  deleteSection = vi.fn(() => of({}));
+  getAllActiveSections = vi.fn(() => of([]));
+  reorderSections = vi.fn(() =>
+    of({ content: [], page: 0, size: 50, totalElements: 0, totalPages: 0 }),
+  );
+}
 
 class CoursesServiceStub {
   readonly rosterValue = signal<CourseCohortProfessorPageResponse | undefined>(undefined);
@@ -50,6 +77,7 @@ describe('CohortGeneralPageComponent', () => {
   let fixture: ComponentFixture<CohortGeneralPageComponent>;
   let facade: CohortContextFacade;
   let service: CoursesServiceStub;
+  let sectionsService: SectionsServiceStub;
 
   const mockCohort: CourseCohortDetail = {
     id: 'cohort-200',
@@ -64,9 +92,14 @@ describe('CohortGeneralPageComponent', () => {
 
   beforeEach(async () => {
     service = new CoursesServiceStub();
+    sectionsService = new SectionsServiceStub();
     await TestBed.configureTestingModule({
       imports: [CohortGeneralPageComponent],
-      providers: [CohortContextFacade, { provide: CoursesService, useValue: service }],
+      providers: [
+        CohortContextFacade,
+        { provide: CoursesService, useValue: service },
+        { provide: SectionsService, useValue: sectionsService },
+      ],
     }).compileComponents();
 
     facade = TestBed.inject(CohortContextFacade);
@@ -97,7 +130,7 @@ describe('CohortGeneralPageComponent', () => {
     const hostEl = compiled.querySelector('.moodle-sections-host');
     expect(hostEl).toBeTruthy();
     expect(compiled.querySelector('generic-empty-state')).toBeTruthy();
-    expect(compiled.textContent).toContain('Estructura del Curso (Secciones y Actividades)');
+    expect(compiled.textContent).toContain('No hay secciones todavía');
   });
 
   it('hides the professor assignment action for non-gestor professors', () => {
