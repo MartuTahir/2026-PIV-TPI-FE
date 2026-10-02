@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
+import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 import { PublicProfile } from '../../../core/models/auth.model';
 import { ProfileService } from './profile.service';
 
@@ -11,6 +12,17 @@ class HttpGenericServiceStub {
   get<T>(endpoint: string, _options?: RequestOptions): Observable<T> {
     this.getEndpoint = endpoint;
     return of({ id: 'u-1' } as T);
+  }
+
+  patchEndpoint = '';
+  patchBody: unknown;
+  patchOptions?: RequestOptions;
+
+  patch<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
+    this.patchEndpoint = endpoint;
+    this.patchBody = body;
+    this.patchOptions = options;
+    return of({ city: 'Rosario' } as T);
   }
 }
 
@@ -32,5 +44,22 @@ describe('ProfileService', () => {
 
     expect(httpService.getEndpoint).toBe('/api/users/profile/u-1');
     expect(response?.id).toBe('u-1');
+  });
+
+  it('reads the extended profile from /me/profile-details', () => {
+    service.getProfileDetails().subscribe();
+
+    expect(httpService.getEndpoint).toBe('/api/users/me/profile-details');
+  });
+
+  it('patches only the given fields, without snake_case conversion', () => {
+    let city: string | null | undefined;
+    service.updateProfileDetails({ city: 'Rosario' }).subscribe(value => (city = value.city));
+
+    expect(httpService.patchEndpoint).toBe('/api/users/me/profile-details');
+    expect(httpService.patchBody).toEqual({ city: 'Rosario' });
+    // users-service is camelCase-native: `timeZone` must not become `time_zone`.
+    expect(httpService.patchOptions?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(city).toBe('Rosario');
   });
 });

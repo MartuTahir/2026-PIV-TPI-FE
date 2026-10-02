@@ -16,7 +16,12 @@ import { MeResponse } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { GitLinkService } from '../../../onboarding/data-access/git-link.service';
+import {
+  ProfileDetails,
+  UpdateProfileDetailsRequest,
+} from '../../data-access/profile-details.models';
 import { ProfileService } from '../../data-access/profile.service';
+import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profile-details-card.component';
 
 const ROLE_LABEL: Record<string, string> = {
   STUDENT: 'Estudiante',
@@ -38,6 +43,19 @@ const UNLINK_COPY: Record<string, string> = {
   'provider-unavailable': 'GitHub no respondió. Probá de nuevo en unos minutos.',
 };
 
+const DETAILS_ERROR_COPY: Record<string, string> = {
+  validation: 'Revisá los datos: algún campo no es válido.',
+};
+
+/** Local date and time, or `null` when the value is missing or unparsable. */
+function formatDateTime(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? null
+    : date.toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
 /** Profile: unlink / re-link the GitHub account (DEC-GL-15, §9.3). */
 @Component({
   selector: 'app-profile-page',
@@ -50,6 +68,7 @@ const UNLINK_COPY: Record<string, string> = {
     GenericButton,
     GenericTitle,
     GenericAvatar,
+    ProfileDetailsCardComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',
@@ -68,6 +87,19 @@ export class ProfilePageComponent {
   protected readonly confirmingUnlink = signal(false);
   protected readonly busy = signal(false);
   protected readonly gitError = signal<string | null>(null);
+
+  /** `null` when the extended profile failed to load: its sections are then left out. */
+  protected readonly profileDetails = signal<ProfileDetails | null>(null);
+  protected readonly editingDetails = signal(false);
+  protected readonly savingDetails = signal(false);
+  protected readonly detailsError = signal<string | null>(null);
+
+  protected readonly firstAccess = computed(() =>
+    formatDateTime(this.profileDetails()?.firstAccessAt),
+  );
+  protected readonly lastAccess = computed(() =>
+    formatDateTime(this.profileDetails()?.lastAccessAt),
+  );
 
   protected readonly details = computed(() => {
     const me = this.me();
@@ -98,6 +130,10 @@ export class ProfilePageComponent {
       .me()
       .pipe(catchError(() => of(null)))
       .subscribe(me => this.me.set(me));
+    this.profileService
+      .getProfileDetails()
+      .pipe(catchError(() => of(null)))
+      .subscribe(details => this.profileDetails.set(details));
     this.gitLinks
       .list()
       .pipe(catchError(() => of([])))
@@ -107,6 +143,37 @@ export class ProfilePageComponent {
           github?.linkedAt ? new Date(github.linkedAt).toLocaleDateString('es-AR') : null,
         );
       });
+  }
+
+  protected startEditingDetails(): void {
+    this.detailsError.set(null);
+    this.editingDetails.set(true);
+  }
+
+  protected cancelEditingDetails(): void {
+    if (this.savingDetails()) return;
+    this.editingDetails.set(false);
+  }
+
+  protected saveDetails(body: UpdateProfileDetailsRequest): void {
+    if (this.savingDetails()) return;
+    this.savingDetails.set(true);
+    this.detailsError.set(null);
+    this.profileService.updateProfileDetails(body).subscribe({
+      next: details => {
+        this.profileDetails.set(details);
+        this.savingDetails.set(false);
+        this.editingDetails.set(false);
+      },
+      error: (error: unknown) => {
+        this.savingDetails.set(false);
+        this.detailsError.set(
+          error instanceof ApiError && error.slug && DETAILS_ERROR_COPY[error.slug]
+            ? DETAILS_ERROR_COPY[error.slug]
+            : 'No pudimos guardar los cambios. Probá de nuevo.',
+        );
+      },
+    });
   }
 
   /** Same start as onboarding; the callback sends back to /perfil (§9.4). */

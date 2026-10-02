@@ -35,6 +35,8 @@ export const API = {
   terms: `${API_BASE}/api/users/public/legal/terms`,
   me: `${API_BASE}/api/users/me`,
   onboarding: `${API_BASE}/api/users/me/onboarding`,
+  // Own extended profile (country, city, time zone, bio, e-mail visibility, access times).
+  profileDetails: `${API_BASE}/api/users/me/profile-details`,
   profile: (id: string) => `${API_BASE}/api/users/profile/${id}`,
   // GET /api/users is the ADMIN/GESTOR directory (active accounts, newest first).
   users: `${API_BASE}/api/users`,

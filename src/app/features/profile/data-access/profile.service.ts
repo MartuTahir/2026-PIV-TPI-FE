@@ -10,6 +10,7 @@ import {
   CreateWhitelistRequest,
   WhitelistRequest,
 } from '../../admin/data-access/admin-users.model';
+import { ProfileDetails, UpdateProfileDetailsRequest } from './profile-details.models';
 
 /** users-service is camelCase-native (Java records, no snake_case Jackson strategy). */
 const USERS_REQUEST_OPTIONS = { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) };
@@ -33,6 +34,20 @@ export class ProfileService {
    */
   me(): Observable<MeResponse> {
     return this.httpService.get<MeResponse>(API.me);
+  }
+
+  /** The caller's extended profile; fields never set come back `null`, never a 404. */
+  getProfileDetails(): Observable<ProfileDetails> {
+    return this.httpService.get<ProfileDetails>(API.profileDetails, USERS_REQUEST_OPTIONS);
+  }
+
+  /** Partial update of the caller's extended profile; answers the profile after the change. */
+  updateProfileDetails(body: UpdateProfileDetailsRequest): Observable<ProfileDetails> {
+    return this.httpService.patch<ProfileDetails, UpdateProfileDetailsRequest>(
+      API.profileDetails,
+      body,
+      USERS_REQUEST_OPTIONS,
+    );
   }
 
   /** Another user's public profile: first name, last name, GitHub handle, avatar. */

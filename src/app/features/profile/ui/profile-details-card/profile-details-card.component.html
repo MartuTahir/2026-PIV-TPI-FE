@@ -1,0 +1,77 @@
+<generic-card tone="default" padding="md" class="profile-card">
+  <header class="card-header">
+    <generic-title [level]="3">Datos del perfil</generic-title>
+    <p class="card-subtitle">Información opcional sobre vos que podés completar y cambiar.</p>
+  </header>
+
+  @if (editing()) {
+    <form class="form" novalidate [formGroup]="form" (ngSubmit)="submit()">
+      <generic-select
+        label="País"
+        placeholder="Elegí un país"
+        [options]="countries"
+        [value]="form.controls.country.value"
+        (valueChange)="form.controls.country.setValue($event)"
+      />
+      <generic-input
+        label="Ciudad"
+        [value]="form.controls.city.value"
+        (valueChange)="form.controls.city.setValue($event)"
+        [error]="cityError()"
+        [disabled]="saving()"
+      />
+      <generic-select
+        label="Zona horaria"
+        placeholder="Elegí una zona horaria"
+        [options]="timeZones()"
+        [value]="form.controls.timeZone.value"
+        (valueChange)="form.controls.timeZone.setValue($event)"
+      />
+      <generic-textarea
+        label="Descripción breve"
+        [rows]="3"
+        [maxLength]="descriptionMaxLength"
+        [showCount]="true"
+        [value]="form.controls.description.value"
+        (valueChange)="form.controls.description.setValue($event)"
+        [error]="descriptionError()"
+        [disabled]="saving()"
+      />
+      <generic-switch
+        label="Mostrar mi email a los integrantes del curso"
+        [checked]="form.controls.emailVisibleToCourse.value"
+        (checkedChange)="form.controls.emailVisibleToCourse.setValue($event)"
+        [disabled]="saving()"
+      />
+
+      @if (errorMessage()) {
+        <generic-callout tone="red" title="No pudimos guardar los cambios">
+          <p>{{ errorMessage() }}</p>
+        </generic-callout>
+      }
+
+      <div class="actions">
+        <generic-button variant="ghost" size="md" [disabled]="saving()" (click)="cancelled.emit()">
+          Cancelar
+        </generic-button>
+        <generic-button type="submit" variant="cyan" size="md" [disabled]="saving()">
+          {{ saving() ? 'Guardando…' : 'Guardar cambios' }}
+        </generic-button>
+      </div>
+    </form>
+  } @else {
+    <dl class="details-grid">
+      @for (row of rows(); track row.label) {
+        <div class="detail-item">
+          <dt>{{ row.label }}</dt>
+          <dd>{{ row.value }}</dd>
+        </div>
+      }
+    </dl>
+    <div class="actions">
+      <generic-button variant="ghost" size="md" (click)="editRequested.emit()">
+        Editar datos
+      </generic-button>
+    </div>
+  }
+</generic-card>
