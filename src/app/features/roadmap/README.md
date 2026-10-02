@@ -78,4 +78,4 @@ modo claro/oscuro de la navbar aplica solo.
 - **Lint**: `ng lint` no tiene errores. Quedan 75 avisos (`explicit-function-return-type`, configurada como `warn`
   en TPI), sobre todo en funciones auxiliares de `engine/` y `domain/vertical-world/`.
 - **Componentes conectados**: algunos componentes de `ui/` inyectan servicios (`ranking-panel`, `ranking-detail`,
-  `avatar-panel`, `dungeon-shop-modal`) y deberían pasar a recibir datos por `input()` desde su página.
+  `avatar-panel`) y deberían pasar a recibir datos por `input()` desde su página.
