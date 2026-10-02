@@ -80,7 +80,12 @@ export class ProfileService {
    */
   uploadAvatarBytes(url: string, file: File): Observable<void> {
     return from(
-      fetch(url, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } }),
+      fetch(url, {
+        method: 'PUT',
+        body: file,
+        headers: { 'Content-Type': file.type },
+        credentials: 'omit',
+      }),
     ).pipe(
       map(res => {
         if (!res.ok) throw new Error(`Avatar upload failed with status ${res.status}`);

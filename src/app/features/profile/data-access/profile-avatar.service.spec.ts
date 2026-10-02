@@ -41,7 +41,7 @@ describe('ProfileService avatar upload', () => {
     expect(init.method).toBe('PUT');
     expect(init.body).toBe(file);
     expect(init.headers).toEqual({ 'Content-Type': 'image/png' });
-    expect(init.credentials).toBeUndefined();
+    expect(init.credentials).toBe('omit');
 
     const confirm = await vi.waitFor(() =>
       http.expectOne(r => r.url.endsWith('/api/users/me/avatar')),
