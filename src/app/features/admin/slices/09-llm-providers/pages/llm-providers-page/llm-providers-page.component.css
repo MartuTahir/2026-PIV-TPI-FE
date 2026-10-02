@@ -177,3 +177,18 @@
   color: #047857;
   font-weight: 500;
 }
+
+.loading-state {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 2rem 1rem;
+}
+
+.loading-card {
+  text-align: center;
+}
+
+.retry-action {
+  margin-top: 0.5rem;
+}

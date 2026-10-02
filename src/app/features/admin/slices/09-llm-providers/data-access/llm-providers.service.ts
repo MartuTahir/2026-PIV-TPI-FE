@@ -1,137 +1,49 @@
-import { Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { catchError, map, Observable, tap, throwError } from 'rxjs';
 
+import { HttpGenericService } from '../../../../../core/http';
 import {
   CreateProviderCredentialRequest,
   DiscoveredModel,
+  maskApiKey,
   ProviderCredentialSummary,
   ProviderSummary,
+  RawCredentialDto,
+  RawDiscoveredModelDto,
+  RawProviderDto,
+  RawTestModelResponseDto,
+  TestModelRequest,
   TestModelResponse,
+  toDiscoveredModel,
+  toProviderCredentialSummary,
+  toProviderSummary,
+  toTestModelResponse,
 } from './llm-provider.models';
 
-const DEFAULT_PROVIDERS: ProviderSummary[] = [
-  {
-    key: 'openai',
-    name: 'OpenAI',
-    description: 'Leading frontier models including GPT-4o, GPT-4o-mini and o1-preview.',
-  },
-  {
-    key: 'anthropic',
-    name: 'Anthropic Claude',
-    description: 'Enterprise reasoning models including Claude 3.5 Sonnet and Haiku.',
-  },
-  {
-    key: 'google',
-    name: 'Google Gemini',
-    description: 'Multimodal foundation models with long context windows (Gemini 1.5 Pro/Flash).',
-  },
-  {
-    key: 'mistral',
-    name: 'Mistral AI',
-    description: 'High-performance open-weight models including Mistral Large and Codestral.',
-  },
-];
-
-const INITIAL_CREDENTIALS: ProviderCredentialSummary[] = [
-  {
-    id: 'cred-001',
-    providerKey: 'openai',
-    displayName: 'OpenAI Production',
-    active: true,
-    maskedSecret: 'sk-****9ab1',
-    createdAt: '2026-09-20T10:00:00Z',
-    updatedAt: '2026-09-20T10:00:00Z',
-  },
-  {
-    id: 'cred-002',
-    providerKey: 'anthropic',
-    displayName: 'Anthropic Staging',
-    active: true,
-    maskedSecret: 'sk-****4fc2',
-    createdAt: '2026-09-22T14:30:00Z',
-    updatedAt: '2026-09-22T14:30:00Z',
-  },
-];
-
-const DISCOVERED_MODELS_MAP: Record<string, DiscoveredModel[]> = {
-  openai: [
-    {
-      modelId: 'gpt-4o',
-      displayName: 'GPT-4o (Omni)',
-      contextWindow: 128000,
-      maxOutputTokens: 4096,
-    },
-    {
-      modelId: 'gpt-4o-mini',
-      displayName: 'GPT-4o Mini',
-      contextWindow: 128000,
-      maxOutputTokens: 16384,
-    },
-    {
-      modelId: 'o1-mini',
-      displayName: 'o1 Mini (Reasoning)',
-      contextWindow: 128000,
-      maxOutputTokens: 65536,
-    },
-  ],
-  anthropic: [
-    {
-      modelId: 'claude-3-5-sonnet',
-      displayName: 'Claude 3.5 Sonnet',
-      contextWindow: 200000,
-      maxOutputTokens: 8192,
-    },
-    {
-      modelId: 'claude-3-haiku',
-      displayName: 'Claude 3 Haiku',
-      contextWindow: 200000,
-      maxOutputTokens: 4096,
-    },
-  ],
-  google: [
-    {
-      modelId: 'gemini-1.5-pro',
-      displayName: 'Gemini 1.5 Pro',
-      contextWindow: 2000000,
-      maxOutputTokens: 8192,
-    },
-    {
-      modelId: 'gemini-1.5-flash',
-      displayName: 'Gemini 1.5 Flash',
-      contextWindow: 1000000,
-      maxOutputTokens: 8192,
-    },
-  ],
-  mistral: [
-    {
-      modelId: 'mistral-large-latest',
-      displayName: 'Mistral Large',
-      contextWindow: 128000,
-      maxOutputTokens: 4096,
-    },
-    {
-      modelId: 'codestral-latest',
-      displayName: 'Codestral',
-      contextWindow: 32000,
-      maxOutputTokens: 4096,
-    },
-  ],
-};
+/**
+ * Endpoints for Backoffice LLM administration.
+ */
+export const LLM_PROVIDERS_ENDPOINT = '/backoffice/llm/providers';
+export const LLM_CREDENTIALS_ENDPOINT = '/backoffice/llm/provider-credentials';
 
 /**
  * Data access service for LLM Providers and Credentials.
- * Enforces key masking and prevents plaintext secret retention.
+ * Connects to `/api/backoffice/llm/...` via HttpGenericService.
+ * Enforces key masking and strictly prevents plaintext secret retention.
  */
 @Injectable({ providedIn: 'root' })
 export class LlmProvidersService {
+  private readonly http = inject(HttpGenericService);
+
   /**
    * Installed providers supported by the platform.
    */
-  readonly providers = signal<ProviderSummary[]>(DEFAULT_PROVIDERS);
+  readonly providers = signal<ProviderSummary[]>([]);
 
   /**
    * List of configured credentials with masked secrets.
    */
-  readonly credentials = signal<ProviderCredentialSummary[]>(INITIAL_CREDENTIALS);
+  readonly credentials = signal<ProviderCredentialSummary[]>([]);
 
   /**
    * Currently selected credential for model discovery / connectivity test.
@@ -144,36 +56,110 @@ export class LlmProvidersService {
   readonly discoveredModels = signal<DiscoveredModel[]>([]);
 
   /**
-   * Registers a new provider credential.
+   * Loading state for providers fetch.
+   */
+  readonly isLoadingProviders = signal<boolean>(false);
+
+  /**
+   * Loading state for credentials fetch.
+   */
+  readonly isLoadingCredentials = signal<boolean>(false);
+
+  /**
+   * Combined loading indicator for initial queries.
+   */
+  readonly isLoading = computed(() => this.isLoadingProviders() || this.isLoadingCredentials());
+
+  /**
+   * General error message from last operation, if any.
+   */
+  readonly error = signal<string | null>(null);
+
+  /**
+   * Loads installed providers from the backend.
+   *
+   * @returns Observable of provider summaries
+   */
+  loadProviders(): Observable<ProviderSummary[]> {
+    this.isLoadingProviders.set(true);
+    this.error.set(null);
+    return this.http.get<RawProviderDto[]>(LLM_PROVIDERS_ENDPOINT).pipe(
+      map(items => (items ?? []).map(toProviderSummary)),
+      tap(providers => {
+        this.providers.set(providers);
+        this.isLoadingProviders.set(false);
+      }),
+      catchError((err: unknown) => {
+        this.isLoadingProviders.set(false);
+        this.error.set(err instanceof Error ? err.message : 'Error al cargar proveedores.');
+        return throwError((): unknown => err);
+      }),
+    );
+  }
+
+  /**
+   * Loads registered credentials from the backend.
+   *
+   * @returns Observable of credential summaries
+   */
+  loadCredentials(): Observable<ProviderCredentialSummary[]> {
+    this.isLoadingCredentials.set(true);
+    this.error.set(null);
+    return this.http.get<RawCredentialDto[]>(LLM_CREDENTIALS_ENDPOINT).pipe(
+      map(items => (items ?? []).map(toProviderCredentialSummary)),
+      tap(credentials => {
+        this.credentials.set(credentials);
+        this.isLoadingCredentials.set(false);
+      }),
+      catchError((err: unknown) => {
+        this.isLoadingCredentials.set(false);
+        this.error.set(err instanceof Error ? err.message : 'Error al cargar credenciales.');
+        return throwError((): unknown => err);
+      }),
+    );
+  }
+
+  /**
+   * Registers a new provider credential on the backend.
    * Immediately masks the secret key and never retains the plaintext secret.
    *
    * @param request credential payload with plaintext key
-   * @returns the created credential summary
+   * @returns Observable of created credential summary
    */
-  createCredential(request: CreateProviderCredentialRequest): ProviderCredentialSummary {
+  createCredential(
+    request: CreateProviderCredentialRequest,
+  ): Observable<ProviderCredentialSummary> {
     if (!request.providerKey?.trim()) {
-      throw new Error('Provider selection is required.');
+      return throwError(() => new Error('Provider selection is required.'));
     }
     if (!request.displayName?.trim()) {
-      throw new Error('Display name is required.');
+      return throwError(() => new Error('Display name is required.'));
     }
     if (!request.apiKey?.trim()) {
-      throw new Error('API key secret is required.');
+      return throwError(() => new Error('API key secret is required.'));
     }
 
-    const maskedSecret = this.maskKey(request.apiKey.trim());
-    const newCredential: ProviderCredentialSummary = {
-      id: this.generateId(),
+    const payload = {
       providerKey: request.providerKey.trim(),
       displayName: request.displayName.trim(),
-      active: true,
-      maskedSecret,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      configuration: request.configuration ?? {},
+      secrets: request.secrets ?? { apiKey: request.apiKey.trim() },
     };
 
-    this.credentials.update(current => [...current, newCredential]);
-    return newCredential;
+    const clientMaskedSecret = maskApiKey(request.apiKey.trim());
+
+    return this.http.post<RawCredentialDto, typeof payload>(LLM_CREDENTIALS_ENDPOINT, payload).pipe(
+      map(dto => {
+        const created = toProviderCredentialSummary(dto);
+        if (!dto.maskedSecret) {
+          created.maskedSecret = clientMaskedSecret;
+        }
+        return created;
+      }),
+      tap(created => {
+        this.credentials.update(current => [...current, created]);
+      }),
+    );
   }
 
   /**
@@ -181,33 +167,46 @@ export class LlmProvidersService {
    *
    * @param credentialId unique identifier of the credential
    */
-  disableCredential(credentialId: string): void {
-    this.credentials.update(list =>
-      list.map(c =>
-        c.id === credentialId ? { ...c, active: false, updatedAt: new Date().toISOString() } : c,
-      ),
-    );
+  disableCredential(credentialId: string): Observable<void> {
+    return this.http
+      .delete<void>(`${LLM_CREDENTIALS_ENDPOINT}/${encodeURIComponent(credentialId)}`)
+      .pipe(
+        tap(() => {
+          this.credentials.update(list =>
+            list.map(c =>
+              c.id === credentialId
+                ? { ...c, active: false, status: 'DISABLED', updatedAt: new Date().toISOString() }
+                : c,
+            ),
+          );
+        }),
+      );
   }
 
   /**
    * Discovers available models for a given credential.
    *
    * @param credentialId unique identifier of the credential
-   * @returns list of discovered models
+   * @returns Observable of discovered models
    */
-  discoverModels(credentialId: string): DiscoveredModel[] {
+  discoverModels(credentialId: string): Observable<DiscoveredModel[]> {
     const cred = this.credentials().find(c => c.id === credentialId);
     if (!cred) {
-      throw new Error(`Credential with id "${credentialId}" was not found.`);
+      return throwError(() => new Error(`Credential with id "${credentialId}" was not found.`));
     }
 
-    const models = DISCOVERED_MODELS_MAP[cred.providerKey] ?? [
-      { modelId: `${cred.providerKey}-default`, displayName: `${cred.displayName} Default Model` },
-    ];
-
-    this.selectedCredentialId.set(credentialId);
-    this.discoveredModels.set(models);
-    return models;
+    return this.http
+      .post<RawDiscoveredModelDto[]>(
+        `${LLM_CREDENTIALS_ENDPOINT}/${encodeURIComponent(credentialId)}/discover-models`,
+        {},
+      )
+      .pipe(
+        map(items => (items ?? []).map(toDiscoveredModel)),
+        tap(models => {
+          this.selectedCredentialId.set(credentialId);
+          this.discoveredModels.set(models);
+        }),
+      );
   }
 
   /**
@@ -215,42 +214,24 @@ export class LlmProvidersService {
    *
    * @param credentialId unique identifier of the credential
    * @param modelId model identifier
-   * @returns test response with status and latency
+   * @returns Observable of test response with status and latency
    */
-  testModel(credentialId: string, modelId: string): TestModelResponse {
+  testModel(credentialId: string, modelId: string): Observable<TestModelResponse> {
     const cred = this.credentials().find(c => c.id === credentialId);
     if (!cred) {
-      throw new Error(`Credential with id "${credentialId}" was not found.`);
+      return throwError(() => new Error(`Credential with id "${credentialId}" was not found.`));
     }
     if (!cred.active) {
-      throw new Error('Cannot test connectivity using a disabled credential.');
+      return throwError(() => new Error('Cannot test connectivity using a disabled credential.'));
     }
 
-    return {
-      modelId,
-      status: 'OK',
-      latencyMs: Math.floor(Math.random() * 80) + 40,
-    };
-  }
+    const payload: TestModelRequest = { modelId };
 
-  /**
-   * Masks a raw key showing only prefix and the last 4 characters.
-   */
-  private maskKey(rawKey: string): string {
-    if (rawKey.length <= 8) {
-      return 'sk-****';
-    }
-    const suffix = rawKey.slice(-4);
-    return `sk-****${suffix}`;
-  }
-
-  /**
-   * Generates a unique client-side id.
-   */
-  private generateId(): string {
-    if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
-      return crypto.randomUUID();
-    }
-    return `cred-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+    return this.http
+      .post<RawTestModelResponseDto, TestModelRequest>(
+        `${LLM_CREDENTIALS_ENDPOINT}/${encodeURIComponent(credentialId)}/test-model`,
+        payload,
+      )
+      .pipe(map(toTestModelResponse));
   }
 }

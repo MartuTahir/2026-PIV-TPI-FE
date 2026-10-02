@@ -12,6 +12,13 @@
   @if (errorMessage()) {
     <generic-callout tone="red" title="Atención">
       <p>{{ errorMessage() }}</p>
+      @if (providers().length === 0 && credentials().length === 0) {
+        <div class="retry-action">
+          <generic-button variant="ghost" size="sm" (click)="loadInitialData()">
+            Reintentar
+          </generic-button>
+        </div>
+      }
     </generic-callout>
   }
 
@@ -72,8 +79,8 @@
       </div>
 
       <div class="form-actions">
-        <generic-button variant="cyan" size="md" (click)="submit()">
-          Guardar Credencial
+        <generic-button variant="cyan" size="md" [disabled]="isSubmitting()" (click)="submit()">
+          {{ isSubmitting() ? 'Guardando...' : 'Guardar Credencial' }}
         </generic-button>
       </div>
     </form>
@@ -86,7 +93,11 @@
       Listado de credenciales registradas. Las claves se encuentran enmascaradas.
     </p>
 
-    @if (credentials().length === 0) {
+    @if (isLoading() && credentials().length === 0) {
+      <div class="loading-state">
+        <generic-spinner size="lg" label="Cargando credenciales y proveedores..."></generic-spinner>
+      </div>
+    } @else if (credentials().length === 0) {
       <generic-empty-state
         title="No hay credenciales configuradas"
         description="Utilice el formulario superior para registrar la primera credencial de acceso a un proveedor LLM."
@@ -102,7 +113,13 @@
   </div>
 
   <!-- Section 3: Modelos Descubiertos y Pruebas de Conectividad -->
-  @if (selectedCredentialId() && discoveredModels().length > 0) {
+  @if (isDiscovering()) {
+    <div class="card loading-card">
+      <div class="loading-state">
+        <generic-spinner size="md" label="Descubriendo modelos disponibles..."></generic-spinner>
+      </div>
+    </div>
+  } @else if (selectedCredentialId() && discoveredModels().length > 0) {
     <div class="card models-card">
       <div class="models-header">
         <div>
@@ -129,8 +146,13 @@
             </div>
 
             <div class="model-actions">
-              <generic-button variant="ghost" size="sm" (click)="onTestModel(model)">
-                Probar Conectividad
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="isTesting()"
+                (click)="onTestModel(model)"
+              >
+                {{ isTesting() ? 'Probando...' : 'Probar Conectividad' }}
               </generic-button>
             </div>
           </div>
@@ -140,7 +162,9 @@
       @if (testResult()) {
         <div class="test-result-box">
           <span class="test-label">Resultado de última prueba:</span>
-          <generic-badge tone="green">ESTADO: {{ testResult()?.status }}</generic-badge>
+          <generic-badge [tone]="testResult()?.status === 'OK' ? 'green' : 'red'">
+            ESTADO: {{ testResult()?.status }}
+          </generic-badge>
           <span class="test-latency">Latencia: {{ testResult()?.latencyMs }} ms</span>
           <span class="test-model-id">Modelo: {{ testResult()?.modelId }}</span>
         </div>

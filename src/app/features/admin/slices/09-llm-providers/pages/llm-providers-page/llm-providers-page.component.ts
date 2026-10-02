@@ -1,8 +1,16 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
-import { GenericBadge, GenericButton, GenericCallout, GenericEmptyState } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
+import { ApiError } from '../../../../../../core/models/problem-details.model';
 import {
   CreateProviderCredentialRequest,
   DiscoveredModel,
@@ -24,13 +32,14 @@ import { LlmProviderCredentialsTableComponent } from '../../ui/llm-provider-cred
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericSpinner,
     LlmProviderCredentialsTableComponent,
   ],
   templateUrl: './llm-providers-page.component.html',
   styleUrl: './llm-providers-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class LlmProvidersPageComponent {
+export class LlmProvidersPageComponent implements OnInit {
   private readonly service = inject(LlmProvidersService);
   private readonly formBuilder = inject(FormBuilder);
 
@@ -53,6 +62,19 @@ export class LlmProvidersPageComponent {
    * Discovered models for the selected credential.
    */
   readonly discoveredModels = this.service.discoveredModels;
+
+  /**
+   * Loading state for providers and credentials fetching.
+   */
+  readonly isLoading = this.service.isLoading;
+
+  /**
+   * Pending status flags for user actions.
+   */
+  readonly isSubmitting = signal(false);
+  readonly isDiscovering = signal(false);
+  readonly isTesting = signal(false);
+  readonly isDisabling = signal(false);
 
   /**
    * Success notification message.
@@ -78,6 +100,34 @@ export class LlmProvidersPageComponent {
     apiKey: ['', [Validators.required, Validators.minLength(8)]],
   });
 
+  ngOnInit(): void {
+    this.loadInitialData();
+  }
+
+  /**
+   * Fetches installed providers and credentials from the backend.
+   */
+  loadInitialData(): void {
+    this.clearAlerts();
+
+    this.service.loadProviders().subscribe({
+      next: providers => {
+        if (providers.length > 0 && !this.form.value.providerKey) {
+          this.form.patchValue({ providerKey: providers[0].key });
+        }
+      },
+      error: err => {
+        this.errorMessage.set(this.formatError(err, 'Error al cargar los proveedores.'));
+      },
+    });
+
+    this.service.loadCredentials().subscribe({
+      error: err => {
+        this.errorMessage.set(this.formatError(err, 'Error al cargar las credenciales.'));
+      },
+    });
+  }
+
   /**
    * Handles credential form submission.
    */
@@ -90,23 +140,27 @@ export class LlmProvidersPageComponent {
       return;
     }
 
-    try {
-      const request: CreateProviderCredentialRequest = {
-        providerKey: this.form.value.providerKey ?? 'openai',
-        displayName: this.form.value.displayName ?? '',
-        apiKey: this.form.value.apiKey ?? '',
-      };
+    const request: CreateProviderCredentialRequest = {
+      providerKey: this.form.value.providerKey ?? 'openai',
+      displayName: this.form.value.displayName ?? '',
+      apiKey: this.form.value.apiKey ?? '',
+    };
 
-      this.service.createCredential(request);
-      this.successMessage.set(
-        `Credencial "${request.displayName}" registrada exitosamente con clave enmascarada.`,
-      );
-      this.form.reset({ providerKey: 'openai', displayName: '', apiKey: '' });
-    } catch (err) {
-      this.errorMessage.set(
-        err instanceof Error ? err.message : 'Error inesperado al registrar credencial.',
-      );
-    }
+    this.isSubmitting.set(true);
+    this.service.createCredential(request).subscribe({
+      next: created => {
+        this.isSubmitting.set(false);
+        this.successMessage.set(
+          `Credencial "${created.displayName}" registrada exitosamente con clave enmascarada.`,
+        );
+        const defaultProvider = this.providers()[0]?.key ?? 'openai';
+        this.form.reset({ providerKey: defaultProvider, displayName: '', apiKey: '' });
+      },
+      error: err => {
+        this.isSubmitting.set(false);
+        this.errorMessage.set(this.formatError(err, 'Error inesperado al registrar credencial.'));
+      },
+    });
   }
 
   /**
@@ -114,14 +168,19 @@ export class LlmProvidersPageComponent {
    */
   onDiscoverModels(credentialId: string): void {
     this.clearAlerts();
-    try {
-      const models = this.service.discoverModels(credentialId);
-      this.successMessage.set(
-        `Se descubrieron ${models.length} modelos para la credencial seleccionada.`,
-      );
-    } catch (err) {
-      this.errorMessage.set(err instanceof Error ? err.message : 'Error al descubrir modelos.');
-    }
+    this.isDiscovering.set(true);
+    this.service.discoverModels(credentialId).subscribe({
+      next: models => {
+        this.isDiscovering.set(false);
+        this.successMessage.set(
+          `Se descubrieron ${models.length} modelos para la credencial seleccionada.`,
+        );
+      },
+      error: err => {
+        this.isDiscovering.set(false);
+        this.errorMessage.set(this.formatError(err, 'Error al descubrir modelos.'));
+      },
+    });
   }
 
   /**
@@ -129,14 +188,17 @@ export class LlmProvidersPageComponent {
    */
   onDisableCredential(credentialId: string): void {
     this.clearAlerts();
-    try {
-      this.service.disableCredential(credentialId);
-      this.successMessage.set('Credencial deshabilitada exitosamente.');
-    } catch (err) {
-      this.errorMessage.set(
-        err instanceof Error ? err.message : 'Error al deshabilitar la credencial.',
-      );
-    }
+    this.isDisabling.set(true);
+    this.service.disableCredential(credentialId).subscribe({
+      next: () => {
+        this.isDisabling.set(false);
+        this.successMessage.set('Credencial deshabilitada exitosamente.');
+      },
+      error: err => {
+        this.isDisabling.set(false);
+        this.errorMessage.set(this.formatError(err, 'Error al deshabilitar la credencial.'));
+      },
+    });
   }
 
   /**
@@ -150,17 +212,20 @@ export class LlmProvidersPageComponent {
     }
 
     this.clearAlerts();
-    try {
-      const result = this.service.testModel(credId, model.modelId);
-      this.testResult.set(result);
-      this.successMessage.set(
-        `Conexión exitosa con el modelo ${model.displayName} (${result.latencyMs}ms).`,
-      );
-    } catch (err) {
-      this.errorMessage.set(
-        err instanceof Error ? err.message : 'Fallo en la prueba de conectividad.',
-      );
-    }
+    this.isTesting.set(true);
+    this.service.testModel(credId, model.modelId).subscribe({
+      next: result => {
+        this.isTesting.set(false);
+        this.testResult.set(result);
+        this.successMessage.set(
+          `Conexión exitosa con el modelo ${model.displayName} (${result.latencyMs}ms).`,
+        );
+      },
+      error: err => {
+        this.isTesting.set(false);
+        this.errorMessage.set(this.formatError(err, 'Fallo en la prueba de conectividad.'));
+      },
+    });
   }
 
   /**
@@ -170,5 +235,28 @@ export class LlmProvidersPageComponent {
     this.successMessage.set(null);
     this.errorMessage.set(null);
     this.testResult.set(null);
+  }
+
+  /**
+   * Extracts user-friendly error details from HTTP and application exceptions.
+   */
+  private formatError(err: unknown, fallback: string): string {
+    if (err instanceof ApiError) {
+      return err.problem?.detail || err.message || fallback;
+    }
+    if (err instanceof HttpErrorResponse) {
+      if (typeof err.error === 'object' && err.error !== null) {
+        const errorBody = err.error as Record<string, unknown>;
+        const detail = errorBody['detail'] ?? errorBody['message'];
+        if (typeof detail === 'string' && detail.trim()) {
+          return detail;
+        }
+      }
+      return err.message || fallback;
+    }
+    if (err instanceof Error) {
+      return err.message;
+    }
+    return fallback;
   }
 }
