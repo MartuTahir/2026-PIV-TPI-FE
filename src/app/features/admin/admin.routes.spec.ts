@@ -21,6 +21,7 @@ import { ParameterCatalogPageComponent } from './slices/01-parameters-catalog/pa
 import { ParameterHistoryPageComponent } from './slices/04-parameter-history/pages/parameter-history-page/parameter-history-page.component';
 import { AdminDashboardHomeComponent } from './slices/07-admin-dashboard-shell/admin-dashboard-home.component';
 import { AdminAccountsPageComponent } from './slices/03-admin-accounts/pages/admin-accounts-page/admin-accounts-page.component';
+import { KpiDashboardPageComponent } from './slices/15-kpi-dashboard/pages/kpi-dashboard-page/kpi-dashboard-page.component';
 
 const BACKOFFICE_SHELL_ROUTE: Route | undefined = ADMIN_ROUTES.find(
   route => route.path === '' && Boolean(route.children),
@@ -37,6 +38,7 @@ const REAL_ROUTE_PATHS = [
   'ingestion',
   'audit',
   'contracts',
+  'reports/kpis',
 ];
 
 const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
@@ -122,6 +124,7 @@ describe('ADMIN_ROUTES', () => {
     ['', AdminDashboardHomeComponent],
     ['parameters', ParameterCatalogPageComponent],
     ['parameters/:key/history', ParameterHistoryPageComponent],
+    ['reports/kpis', KpiDashboardPageComponent],
   ];
 
   for (const [path, screen] of SLICE_SCREENS) {

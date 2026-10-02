@@ -169,11 +169,13 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: loadPlaceholder,
         data: { sectionTitle: 'Panel docente' },
       },
-      // Placeholder; the CSAT KPIs dashboard (HU13) will replace this line
+      // 15-kpi-dashboard (HU13)
       {
         path: 'reports/kpis',
-        loadComponent: loadPlaceholder,
-        data: { sectionTitle: 'KPIs de satisfacción' },
+        loadComponent: () =>
+          import('./slices/15-kpi-dashboard/pages/kpi-dashboard-page/kpi-dashboard-page.component').then(
+            m => m.KpiDashboardPageComponent,
+          ),
       },
       // Placeholder; the dynamic report builder (US-15) will replace this line
       {
