@@ -6,11 +6,11 @@ COPY package*.json .npmrc ./
 # The token is mounted only for this step and never lands in an image layer.
 RUN --mount=type=secret,id=npmrc,target=/root/.npmrc npm ci
 COPY . .
-RUN npm run build --configuration production
+RUN npm run build:prod
 
 # Stage 2: Serve with Nginx
 FROM nginx:1.27-alpine
 COPY --from=build /app/dist/*/browser /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
-EXPOSE 80
+EXPOSE 4200
 CMD ["nginx", "-g", "daemon off;"]

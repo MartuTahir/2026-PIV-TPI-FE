@@ -1,16 +1,26 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
-import { HttpErrorResponse } from '@angular/common/http';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { OfferFormComponent } from '../../ui/offer-form/offer-form.component';
+import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import {
   ApiFieldErrors,
   CatalogManageService,
   mapApiError,
   mapOffer,
 } from '../../data-access/catalog-manage.service';
+import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
 import {
   CatalogOfferPublishRequest,
   CatalogOfferUpdateRequest,
@@ -27,61 +37,77 @@ import {
 @Component({
   selector: 'app-edit-offer-page',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericEmptyState, GenericSpinner, OfferFormComponent],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericEmptyState,
+    GenericSpinner,
+    OfferFormComponent,
+    ManageForbiddenStateComponent,
+  ],
   template: `
-    <section class="edit-offer-page">
-      <header class="page-header">
-        <div>
-          <h2>Edit offer</h2>
-          <p>
-            Changes are saved to the backend. Template, item type, and configuration are locked.
-          </p>
-        </div>
-        <generic-button variant="ghost" size="sm" (click)="goBack()">
-          ← Back to Catalog
-        </generic-button>
-      </header>
-
-      @if (catalog.isLoading()) {
-        <generic-spinner label="Loading offer..." />
-      } @else if (loadError(); as message) {
-        <generic-callout tone="red" title="Could not load the offer">
-          <p>{{ message }}</p>
-          <generic-button variant="ghost" size="sm" (click)="catalog.reload()">
-            Retry
+    @if (forbidden()) {
+      <app-manage-forbidden-state />
+    } @else {
+      <section class="edit-offer-page">
+        <header class="page-header">
+          <div>
+            <h2>Editar oferta</h2>
+            <p>
+              La plantilla, el tipo de ítem y la mecánica no se pueden cambiar después de publicar.
+            </p>
+          </div>
+          <generic-button variant="ghost" size="sm" (click)="goBack()">
+            ← Volver al catálogo
           </generic-button>
-        </generic-callout>
-      } @else if (!offer()) {
-        <generic-empty-state
-          title="Offer not found"
-          description="No offer with id {{ offerId() }} exists in the course catalog."
-        />
-      } @else {
-        @if (isSubmitting()) {
-          <generic-spinner label="Saving changes..." />
-        }
+        </header>
 
-        @if (updatedOffer(); as updated) {
-          <generic-callout tone="green" title="Offer updated on the backend">
-            <p>Offer "{{ updated.customName }}" (#{{ updated.id }}) was saved successfully.</p>
-          </generic-callout>
-        }
-
-        @if (errorDetail(); as message) {
-          <generic-callout tone="red" title="Update failed">
+        @if (catalog.isLoading()) {
+          <generic-spinner label="Cargando oferta..." />
+        } @else if (loadError(); as message) {
+          <generic-callout tone="red" title="No pudimos cargar la oferta">
             <p>{{ message }}</p>
-            <generic-button variant="ghost" size="sm" (click)="retry()">Retry</generic-button>
+            <generic-button variant="ghost" size="sm" (click)="catalog.reload()">
+              Reintentar
+            </generic-button>
           </generic-callout>
-        }
+        } @else if (!offer()) {
+          <generic-empty-state
+            title="No encontramos la oferta"
+            description="No hay ninguna oferta con id {{ offerId() }} en el catálogo del curso."
+          />
+        } @else {
+          @if (isSubmitting()) {
+            <generic-spinner label="Guardando cambios..." />
+          }
 
-        <app-offer-form
-          mode="edit"
-          [initialValue]="offer()"
-          [serverErrors]="fieldErrors()"
-          (formSubmit)="onSubmit($event)"
-        />
-      }
-    </section>
+          @if (updatedOffer(); as updated) {
+            <generic-callout tone="green" title="Oferta actualizada">
+              <p>
+                Los cambios de "{{ updated.customName }}" (#{{ updated.id }}) se guardaron
+                correctamente.
+              </p>
+            </generic-callout>
+          }
+
+          @if (errorDetail(); as message) {
+            <generic-callout tone="red" title="No pudimos guardar los cambios">
+              <p>{{ message }}</p>
+              <generic-button variant="ghost" size="sm" (click)="retry()">
+                Reintentar
+              </generic-button>
+            </generic-callout>
+          }
+
+          <app-offer-form
+            mode="edit"
+            [initialValue]="offer()"
+            [serverErrors]="fieldErrors()"
+            (formSubmit)="onSubmit($event)"
+          />
+        }
+      </section>
+    }
   `,
   styles: [
     `
@@ -109,27 +135,48 @@ import {
 export class EditOfferPageComponent {
   private readonly manageService = inject(CatalogManageService);
   private readonly router = inject(Router);
+  private readonly permissions = inject(PermissionsService);
 
   /** Route params bound via `withComponentInputBinding`. */
   readonly courseId = input.required<string>();
   readonly offerId = input.required<string>();
 
-  readonly catalog = this.manageService.catalogResource(() => this.courseId());
-  readonly offer = computed<CourseCatalogManageOffer | undefined>(() =>
-    this.catalog
+  readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
+
+  readonly catalog = this.manageService.catalogResource(() =>
+    this.canEdit() ? this.courseId() : undefined,
+  );
+  // `.value()` throws while the resource is in error state (no previous data yet).
+  readonly offer = computed<CourseCatalogManageOffer | undefined>(() => {
+    if (this.catalog.error()) return undefined;
+    return this.catalog
       .value()
       ?.map(mapOffer)
-      .find(o => o.id === Number(this.offerId())),
+      .find(o => o.id === Number(this.offerId()));
+  });
+
+  /** Set when the update submission itself comes back 403, not just the load. */
+  private readonly submitForbidden = signal(false);
+
+  /** Whole page renders the forbidden state instead of its content when true. */
+  readonly forbidden = computed(
+    () => !this.canEdit() || this.submitForbidden() || isMarketForbidden(this.catalog.error()),
   );
 
   readonly loadError = computed(() => {
     const error = this.catalog.error();
-    if (!error) return undefined;
-    if (error instanceof HttpErrorResponse) {
-      return mapApiError(error).detail ?? this.toFallbackMessage(error);
-    }
-    return error instanceof Error ? error.message : 'Failed to load the course catalog.';
+    if (!error || isMarketForbidden(error)) return undefined;
+    return marketErrorMessage(error, 'No pudimos cargar el catálogo del curso.');
   });
+
+  constructor() {
+    // Reset a sticky forbidden state whenever the route navigates to a different course/offer.
+    effect(() => {
+      this.courseId();
+      this.offerId();
+      this.submitForbidden.set(false);
+    });
+  }
 
   goBack(): void {
     void this.router.navigate(['/marketplace/manage', this.courseId()]);
@@ -169,16 +216,15 @@ export class EditOfferPageComponent {
         this.updatedOffer.set(updated);
         this.isSubmitting.set(false);
       },
-      error: (error: HttpErrorResponse) => {
-        const parsed = mapApiError(error);
-        this.errorDetail.set(parsed.detail ?? this.toFallbackMessage(error));
-        this.fieldErrors.set(parsed.fieldErrors);
+      error: (error: unknown) => {
+        if (isMarketForbidden(error)) {
+          this.submitForbidden.set(true);
+        } else {
+          this.errorDetail.set(marketErrorMessage(error, 'No pudimos guardar los cambios.'));
+          this.fieldErrors.set(mapApiError(error).fieldErrors);
+        }
         this.isSubmitting.set(false);
       },
     });
-  }
-
-  private toFallbackMessage(error: HttpErrorResponse): string {
-    return `Request failed with status ${error.status}. ${error.statusText}`.trim();
   }
 }

@@ -1,0 +1,136 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
+import {
+  ApiError,
+  ProblemDetails,
+  problemTypeSlug,
+} from '../../../core/models/problem-details.model';
+import { isMarketForbidden, marketErrorMessage, marketProblemOf } from './market-api-error';
+
+/** Builds the ApiError that authInterceptor throws for a tpi-market problem+json response. */
+function apiError(
+  slug: string,
+  status: number,
+  detail: string,
+  errors?: { field: string; message: string }[],
+): ApiError {
+  const problem = {
+    type: `https://tpi.utn.frc/errors/${slug}`,
+    title: 'Error',
+    status,
+    detail,
+    instance: '/api/market/courses/COURSE_PROG4_2026/catalog/manage',
+    requestId: 'request-1',
+    errors,
+  } as ProblemDetails;
+  return new ApiError(problem, problemTypeSlug(problem));
+}
+
+describe('marketProblemOf', () => {
+  it('reads status, detail and field errors from the ApiError thrown by authInterceptor', () => {
+    const problem = marketProblemOf(
+      apiError('validation-error', 400, 'La solicitud contiene campos inválidos.', [
+        { field: 'configuration.multiplier', message: 'debe ser al menos 1.10' },
+      ]),
+    );
+
+    expect(problem).toEqual({
+      status: 400,
+      detail: 'La solicitud contiene campos inválidos.',
+      errors: [{ field: 'configuration.multiplier', message: 'debe ser al menos 1.10' }],
+    });
+  });
+
+  it('returns no field errors when the ApiError has none', () => {
+    const problem = marketProblemOf(apiError('catalog-offer-not-found', 404, 'No existe'));
+
+    expect(problem?.status).toBe(404);
+    expect(problem?.errors).toEqual([]);
+  });
+
+  it('reads the status of a response that is not problem+json', () => {
+    const problem = marketProblemOf(
+      new HttpErrorResponse({ status: 504, error: 'Gateway Timeout' }),
+    );
+
+    expect(problem).toEqual({ status: 504, detail: undefined, errors: [] });
+  });
+
+  it('looks the problem up in the cause when the error comes wrapped', () => {
+    const wrapped = Object.assign(new Error('wrapped'), {
+      cause: apiError('student-not-enrolled', 403, 'No cursás la materia'),
+    });
+
+    expect(marketProblemOf(wrapped)?.status).toBe(403);
+  });
+
+  it('returns undefined for an error that carries no HTTP information', () => {
+    expect(marketProblemOf(new Error('boom'))).toBeUndefined();
+    expect(marketProblemOf(null)).toBeUndefined();
+    expect(marketProblemOf('boom')).toBeUndefined();
+  });
+});
+
+describe('isMarketForbidden', () => {
+  it('is true for an ApiError with the access-denied slug', () => {
+    expect(isMarketForbidden(apiError('access-denied', 403, 'No autorizado'))).toBe(true);
+  });
+
+  it('is false for a 403 ApiError with slug pending-account (not an access-denied response)', () => {
+    expect(isMarketForbidden(apiError('pending-account', 403, 'No autorizado'))).toBe(false);
+  });
+
+  it('is false for a 403 ApiError with slug password-change-required', () => {
+    expect(isMarketForbidden(apiError('password-change-required', 403, 'No autorizado'))).toBe(
+      false,
+    );
+  });
+
+  it('is false for a 403 ApiError with slug onboarding-pending', () => {
+    expect(isMarketForbidden(apiError('onboarding-pending', 403, 'No autorizado'))).toBe(false);
+  });
+
+  it('is true for an HttpErrorResponse with status 403 (no slug to narrow on)', () => {
+    expect(isMarketForbidden(new HttpErrorResponse({ status: 403 }))).toBe(true);
+  });
+
+  it('is false for a 400 ApiError', () => {
+    expect(isMarketForbidden(apiError('validation-error', 400, 'Campos inválidos'))).toBe(false);
+  });
+
+  it('is false for a 500 HttpErrorResponse', () => {
+    expect(isMarketForbidden(new HttpErrorResponse({ status: 500 }))).toBe(false);
+  });
+
+  it('is false when there is no HTTP information', () => {
+    expect(isMarketForbidden(undefined)).toBe(false);
+    expect(isMarketForbidden(new Error('boom'))).toBe(false);
+  });
+});
+
+describe('marketErrorMessage', () => {
+  it('shows the problem detail', () => {
+    expect(
+      marketErrorMessage(apiError('validation-error', 400, 'Campos inválidos'), 'fallback'),
+    ).toBe('Campos inválidos');
+  });
+
+  it('shows the real status when there is no detail', () => {
+    expect(marketErrorMessage(new HttpErrorResponse({ status: 502 }), 'fallback')).toBe(
+      'La solicitud falló (estado 502).',
+    );
+  });
+
+  it('shows a connection message when there was no response', () => {
+    expect(marketErrorMessage(new HttpErrorResponse({ status: 0 }), 'fallback')).toBe(
+      'No pudimos conectar con el Mercado. Probá de nuevo en unos momentos.',
+    );
+  });
+
+  it('shows the Spanish default message instead of a technical English one', () => {
+    expect(
+      marketErrorMessage(new Error('SSE connection closed for order 1'), 'No pudimos cargar.'),
+    ).toBe('No pudimos cargar.');
+    expect(marketErrorMessage(undefined, 'No pudimos cargar.')).toBe('No pudimos cargar.');
+  });
+});

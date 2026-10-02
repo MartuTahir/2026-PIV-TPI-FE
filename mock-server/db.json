@@ -4,9 +4,89 @@
       "id": "1",
       "email": "admin@utn.edu.ar",
       "password": "admin123",
-      "first_name": "Admin",
-      "last_name": "Demo",
-      "role": "GESTOR"
+      "first_names": "Admin",
+      "last_names": "Demo",
+      "role": "ADMIN",
+      "account_status": "ACTIVE",
+      "must_change_password": false,
+      "first_login": false,
+      "guided_tour_completed": true,
+      "email_verified": true,
+      "created_at": "2026-01-05T10:00:00Z"
+    },
+    {
+      "id": "2",
+      "email": "profesor@utn.edu.ar",
+      "password": "profesor123",
+      "first_names": "Profesor",
+      "last_names": "Demo",
+      "role": "PROFESSOR",
+      "account_status": "ACTIVE",
+      "must_change_password": false,
+      "first_login": false,
+      "guided_tour_completed": true,
+      "email_verified": true,
+      "created_at": "2026-01-06T10:00:00Z"
+    },
+    {
+      "id": "3",
+      "email": "gestor@utn.edu.ar",
+      "password": "gestor123",
+      "first_names": "Gestor",
+      "last_names": "Demo",
+      "role": "GESTOR",
+      "account_status": "ACTIVE",
+      "must_change_password": false,
+      "first_login": false,
+      "guided_tour_completed": true,
+      "email_verified": true,
+      "created_at": "2026-01-07T10:00:00Z"
+    },
+    {
+      "id": "4",
+      "email": "alumno@frc.utn.edu.ar",
+      "password": "alumno123",
+      "first_names": "Alumno",
+      "last_names": "Demo",
+      "legajo": "12345",
+      "role": "STUDENT",
+      "account_status": "ACTIVE",
+      "must_change_password": false,
+      "first_login": false,
+      "guided_tour_completed": true,
+      "email_verified": true,
+      "github_username": "octocat",
+      "created_at": "2026-01-08T10:00:00Z"
     }
-  ]
+  ],
+  "whitelist": [
+    {
+      "id": "w1",
+      "email": "nueva.profesora@utn.edu.ar",
+      "role": "PROFESSOR",
+      "created_at": "2026-01-10T10:00:00Z"
+    }
+  ],
+  "whitelistRequests": [
+    {
+      "id": "r1",
+      "email": "pendiente@utn.edu.ar",
+      "requested_by": "3",
+      "status": "PENDING",
+      "reason": "Designación de cátedra para el cuatrimestre.",
+      "created_at": "2026-01-11T10:00:00Z"
+    },
+    {
+      "id": "r2",
+      "email": "resuelto@utn.edu.ar",
+      "requested_by": "3",
+      "status": "APPROVED",
+      "created_at": "2026-01-02T10:00:00Z",
+      "reviewed_at": "2026-01-03T10:00:00Z"
+    }
+  ],
+  "terms": {
+    "version": "2026.1",
+    "texto": "Términos y condiciones de uso de la plataforma (texto de referencia para desarrollo local)."
+  }
 }

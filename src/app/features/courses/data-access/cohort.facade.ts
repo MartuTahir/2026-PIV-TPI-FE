@@ -3,6 +3,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { AuthService } from '../../../core/auth/auth.service';
 import {
   CohortProfessorRole,
+  CohortRole,
   CohortStatus,
   CourseCohortItem,
   CourseCohortPageResponse,
@@ -82,15 +83,32 @@ export class CohortFacade {
   });
 
   /**
-   * Whether the authenticated professor has 'GESTOR' privileges.
-   * Evaluated via professor user role ('gestor') or cohort-level 'GESTOR' assignment.
+   * Whether the authenticated professor has manager privileges.
+   * Evaluated via the authenticated user role claim ('gestor') or a cohort-level
+   * manager assignment on any of the currently loaded cohorts.
    */
   readonly isGestor = computed<boolean>(() => {
-    const role = this.authService.currentUser()?.role?.toLowerCase();
+    const user = this.authService.currentUser();
+    if (!user) {
+      return false;
+    }
+    const role = (user.role as string | undefined)?.toLowerCase();
     if (role === 'gestor') {
       return true;
     }
-    return this.cohorts().some(c => c.professorRole === 'GESTOR');
+    return this.cohorts().some(cohort => cohort.professorRole === CohortRole.Manager);
+  });
+
+  /**
+   * Whether the authenticated professor is allowed to manage the CSV roster
+   * import. Business rule: the operation is restricted to a professor with
+   * mutation access on at least one associated cohort, or to a manager.
+   */
+  readonly canManageRoster = computed<boolean>(() => {
+    if (this.isGestor()) {
+      return true;
+    }
+    return this.cohorts().some(cohort => this.canMutate(cohort));
   });
 
   /**
@@ -137,12 +155,13 @@ export class CohortFacade {
 
   /**
    * Evaluates if a role or cohort item permits mutation actions (managing, editing).
-   * 'PROFESOR' and 'GESTOR' are granted mutation permissions; 'PROFESOR_LECTURA' is strictly query-only.
+   * Professors and managers are granted mutation permissions; the read-only
+   * professor role is strictly query-only.
    */
   canMutate(roleOrCohort: CohortProfessorRole | CourseCohortItem): boolean {
     const role: CohortProfessorRole =
       typeof roleOrCohort === 'string' ? roleOrCohort : roleOrCohort.professorRole;
-    return role === 'GESTOR' || role === 'PROFESOR';
+    return role === CohortRole.Manager || role === CohortRole.Professor;
   }
 
   /**

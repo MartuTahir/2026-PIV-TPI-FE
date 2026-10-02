@@ -1,0 +1,34 @@
+<section class="page">
+  <header class="page-header">
+    <generic-title [level]="1">Inventario por curso</generic-title>
+    <generic-subtitle>Vista por usuario y curso</generic-subtitle>
+  </header>
+
+  @if (accounting.isLoading()) {
+    <generic-spinner label="Cargando inventario..." />
+  } @else if (accounting.error()) {
+    <generic-callout tone="red" title="Error">
+      <p>No pudimos cargar tu inventario.</p>
+      <generic-button variant="ghost" size="sm" (click)="accounting.reload()">
+        Reintentar
+      </generic-button>
+    </generic-callout>
+  } @else if (accounting.value(); as user) {
+    <app-user-accounting-summary [user]="user" />
+
+    <div class="courses">
+      @for (course of user.courses; track course.courseId) {
+        <app-course-accounting-card
+          [course]="course"
+          (equip)="accountingService.equipItem($event)"
+          (unequip)="accountingService.unequipItem($event)"
+        />
+      } @empty {
+        <generic-empty-state
+          title="Sin cursos"
+          description="Cuando te matricules en un curso vas a ver acá su inventario."
+        />
+      }
+    </div>
+  }
+</section>

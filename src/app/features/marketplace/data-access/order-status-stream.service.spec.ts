@@ -69,13 +69,13 @@ describe('OrderStatusStreamService', () => {
   it('opens the SSE stream of the given order through the API base URL', () => {
     watch('ord-88391a');
 
-    expect(source.url).toBe('/api/v1/market/orders/stream/ord-88391a');
+    expect(source.url).toBe('/api/market/orders/stream/ord-88391a');
   });
 
   it('encodes the order id in the stream URL', () => {
     watch('ord/1');
 
-    expect(source.url).toBe('/api/v1/market/orders/stream/ord%2F1');
+    expect(source.url).toBe('/api/market/orders/stream/ord%2F1');
   });
 
   it('emits PROCESSING events without completing', () => {
@@ -96,6 +96,20 @@ describe('OrderStatusStreamService', () => {
     expect(received[0]?.status).toBe('CONFIRMED');
     expect(hasCompleted).toBe(true);
     expect(source.isClosed).toBe(true);
+  });
+
+  it('converts the snake_case keys of the payload to camelCase', () => {
+    watch('ord-1');
+
+    source.emit({
+      step: 4,
+      status: 'CONFIRMED',
+      message: 'PURCHASE_COMPLETED_SUCCESSFULLY',
+      inventory_item_id: 'inv-8812',
+    });
+
+    expect(received[0]?.inventoryItemId).toBe('inv-8812');
+    expect('inventory_item_id' in (received[0] ?? {})).toBe(false);
   });
 
   it('completes when the order FAILED (e.g. insufficient funds)', () => {

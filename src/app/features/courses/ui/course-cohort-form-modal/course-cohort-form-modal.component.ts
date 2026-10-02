@@ -22,12 +22,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { CourseBaseResponse } from '../../data-access/course-base.models';
 import {
   CohortModality,
-  CourseBaseResponse,
+  CourseCohortItem,
   CreateCourseCohortRequest,
-} from '../../data-access/course-base.models';
-import { CourseCohortItem } from '../../data-access/course-cohort.models';
+} from '../../data-access/course-cohort.models';
 
 export interface ProfessorOption {
   id: string;
@@ -35,15 +35,6 @@ export interface ProfessorOption {
   email?: string;
   role?: string;
 }
-
-export const DEFAULT_PROFESSORS: ProfessorOption[] = [
-  {
-    id: '2db91e4f-a408-4b4f-85ec-a68804984cad',
-    name: 'Prof. Casamayor',
-    email: 'casamayor@utn.edu.ar',
-  },
-  { id: '3fa85f64-5717-4562-b3fc-2c963f66afa6', name: 'Prof. Almada', email: 'almada@utn.edu.ar' },
-];
 
 @Component({
   selector: 'app-course-cohort-form-modal',
@@ -455,31 +446,43 @@ export const DEFAULT_PROFESSORS: ProfessorOption[] = [
     .stepper-header {
       padding-bottom: 0.75rem;
       margin-bottom: 0.75rem;
-      border-bottom: 1px solid var(--border-subtle, #3a3b3e);
+      border-bottom: 1px solid var(--border-subtle);
     }
 
-    .modal-form {
+    .modal-form,
+    .step-content,
+    .professors-section,
+    .modality-section,
+    .summary-card,
+    .summary-grid {
       display: grid;
       gap: 1rem;
     }
 
     .step-content {
-      display: grid;
-      gap: 1rem;
       min-height: 17rem;
     }
 
-    .grid-2 {
+    .grid-2,
+    .modality-pills {
       display: grid;
-      grid-template-columns: 1fr 1fr;
       gap: 1rem;
+    }
+
+    .grid-2 {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .modality-pills {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
     }
 
     .field-label {
       display: block;
       font-size: 0.85rem;
       font-weight: 600;
-      color: var(--text-primary, #ffffff);
+      color: var(--text-primary);
       margin-bottom: 0.35rem;
       font-family: var(--font-arcade), sans-serif;
     }
@@ -500,19 +503,17 @@ export const DEFAULT_PROFESSORS: ProfessorOption[] = [
       width: 100%;
       height: 2.5rem;
       padding: 0 2rem 0 0.75rem;
-      background: var(--bg-surface, #1e1f22);
-      border: 1px solid var(--border-subtle, #3a3b3e);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
       border-radius: 4px;
-      color: var(--text-primary, #ffffff);
+      color: var(--text-primary);
       font-size: 0.9rem;
       font-family: inherit;
       outline: none;
-      transition: border-color 0.15s ease;
     }
 
     .arcade-search-input:focus {
-      border-color: var(--color-cyan, #00e5ff);
-      box-shadow: 0 0 0 1px var(--color-cyan, #00e5ff);
+      border-color: var(--color-cyan);
     }
 
     .dropdown-arrow {
@@ -520,11 +521,9 @@ export const DEFAULT_PROFESSORS: ProfessorOption[] = [
       right: 0.75rem;
       background: none;
       border: none;
-      padding: 0;
       font-size: 0.7rem;
-      color: var(--text-muted, #a0a0a0);
+      color: var(--text-muted);
       cursor: pointer;
-      user-select: none;
     }
 
     .dropdown-menu-list {
@@ -535,10 +534,9 @@ export const DEFAULT_PROFESSORS: ProfessorOption[] = [
       z-index: 50;
       max-height: 10rem;
       overflow-y: auto;
-      background: var(--bg-surface, #1e1f22);
-      border: 1px solid var(--color-cyan, #00e5ff);
+      background: var(--bg-surface);
+      border: 1px solid var(--color-cyan);
       border-radius: 4px;
-      box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4);
       margin-top: 0.25rem;
     }
 
@@ -548,8 +546,7 @@ export const DEFAULT_PROFESSORS: ProfessorOption[] = [
       justify-content: space-between;
       padding: 0.6rem 0.75rem;
       cursor: pointer;
-      border-bottom: 1px solid var(--border-subtle, #2b2c30);
-      transition: background 0.1s ease;
+      border-bottom: 1px solid var(--border-subtle);
     }
 
     .dropdown-menu-item:hover,
@@ -559,46 +556,59 @@ export const DEFAULT_PROFESSORS: ProfessorOption[] = [
 
     .dropdown-menu-item .item-name {
       font-size: 0.875rem;
-      color: var(--text-primary, #ffffff);
+      color: var(--text-primary);
     }
 
-    .dropdown-menu-item .item-sub {
+    .dropdown-menu-item .item-sub,
+    .add-tag,
+    .chip-remove,
+    .error-msg {
       font-size: 0.75rem;
-      color: var(--text-muted, #a0a0a0);
     }
 
-    .add-tag {
-      font-size: 0.75rem;
-      color: var(--color-cyan, #00e5ff);
+    .dropdown-menu-item .item-sub,
+    .no-prof-hint,
+    .summary-key {
+      color: var(--text-muted);
+    }
+
+    .add-tag,
+    .quick-add-btn,
+    .chip-remove,
+    .pill-btn.active {
+      color: var(--color-cyan);
       font-weight: 600;
     }
 
     .dropdown-empty {
       padding: 0.75rem;
       font-size: 0.85rem;
-      color: var(--text-muted, #a0a0a0);
+      color: var(--text-muted);
       text-align: center;
     }
 
     .professors-section {
-      display: grid;
       gap: 0.5rem;
     }
 
-    .section-top {
+    .section-top,
+    .modal-actions,
+    .summary-item {
       display: flex;
-      align-items: center;
       justify-content: space-between;
+      align-items: center;
+    }
+
+    .quick-add-btn,
+    .chip-remove {
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
     }
 
     .quick-add-btn {
-      background: none;
-      border: none;
-      color: var(--color-cyan, #00e5ff);
       font-size: 0.8rem;
-      cursor: pointer;
-      font-weight: 600;
-      padding: 0;
     }
 
     .quick-add-btn:hover {
@@ -615,7 +625,6 @@ export const DEFAULT_PROFESSORS: ProfessorOption[] = [
 
     .no-prof-hint {
       font-size: 0.8rem;
-      color: var(--text-muted, #a0a0a0);
       font-style: italic;
     }
 
@@ -624,101 +633,76 @@ export const DEFAULT_PROFESSORS: ProfessorOption[] = [
       align-items: center;
       gap: 0.25rem;
       background: rgba(0, 229, 255, 0.1);
-      border: 1px solid var(--color-cyan, #00e5ff);
+      border: 1px solid var(--color-cyan);
       border-radius: 4px;
       padding: 0.15rem 0.4rem;
     }
 
     .chip-remove {
-      background: none;
-      border: none;
-      color: var(--color-cyan, #00e5ff);
-      font-size: 0.75rem;
-      cursor: pointer;
       padding: 0 0.15rem;
       font-weight: bold;
     }
 
     .modality-section {
-      display: grid;
       gap: 0.35rem;
-    }
-
-    .modality-pills {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 0.5rem;
     }
 
     .pill-btn {
       padding: 0.5rem 0.75rem;
-      border: 1px solid var(--border-subtle, #3a3b3e);
+      border: 1px solid var(--border-subtle);
       border-radius: 4px;
-      background: var(--bg-surface, #1e1f22);
-      color: var(--text-muted, #a0a0a0);
+      background: var(--bg-surface);
+      color: var(--text-muted);
       font-size: 0.85rem;
       cursor: pointer;
-      transition: all 0.15s ease;
       text-align: center;
     }
 
     .pill-btn.active {
-      border-color: var(--color-cyan, #00e5ff);
+      border-color: var(--color-cyan);
       background: rgba(0, 229, 255, 0.15);
-      color: var(--color-cyan, #00e5ff);
-      font-weight: 600;
     }
 
     .summary-card {
-      border: 1px solid var(--border-subtle, #3a3b3e);
+      border: 1px solid var(--border-subtle);
       border-radius: 4px;
       padding: 1rem;
-      background: var(--bg-surface, #1e1f22);
-      display: grid;
+      background: var(--bg-surface);
       gap: 0.75rem;
     }
 
     .summary-title {
       margin: 0;
       font-size: 0.95rem;
-      color: var(--color-gold, #ffd700);
+      color: var(--color-gold);
       font-family: var(--font-arcade), sans-serif;
     }
 
     .summary-grid {
-      display: grid;
       gap: 0.5rem;
     }
 
     .summary-item {
-      display: flex;
-      justify-content: space-between;
       gap: 1rem;
       font-size: 0.85rem;
     }
 
-    .summary-key {
-      color: var(--text-muted, #a0a0a0);
-    }
-
     .summary-val {
-      color: var(--text-primary, #ffffff);
+      color: var(--text-primary);
       font-weight: 600;
       text-align: right;
     }
 
     .error-msg {
-      font-size: 0.75rem;
-      color: var(--color-red, #ff4444);
+      color: var(--color-red);
       margin-top: 0.2rem;
     }
 
     .modal-actions {
-      display: flex;
       justify-content: flex-end;
       gap: 0.75rem;
       padding-top: 0.75rem;
-      border-top: 1px solid var(--border-subtle, #3a3b3e);
+      border-top: 1px solid var(--border-subtle);
     }
 
     @media (max-width: 36rem) {
@@ -737,7 +721,7 @@ export class CourseCohortFormModalComponent {
   readonly title = input<string>('');
   readonly initialCohort = input<CourseCohortItem | null>(null);
   readonly courseBases = input<CourseBaseResponse[]>([]);
-  readonly professors = input<ProfessorOption[]>(DEFAULT_PROFESSORS);
+  readonly professors = input<ProfessorOption[]>([]);
   readonly initialCourseBaseId = input<string>('');
   readonly submitting = input(false);
   readonly requestError = input('');
@@ -778,7 +762,13 @@ export class CourseCohortFormModalComponent {
   readonly enrollmentDeadline = signal('');
 
   readonly hasSubmitted = signal(false);
-  readonly todayIso = new Date().toISOString().split('T')[0];
+  readonly todayIso = ((): string => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  })();
 
   readonly filteredCourseBases = computed(() => {
     const query = this.courseBaseSearch().toLowerCase().trim();
@@ -981,10 +971,8 @@ export class CourseCohortFormModalComponent {
   addSelfAsProfessor(): void {
     const user = this.authService?.currentUser();
     if (!user) return;
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(user.id);
-    const safeId = isUuid ? user.id : '2db91e4f-a408-4b4f-85ec-a68804984cad';
     this.addProfessor({
-      id: safeId,
+      id: user.id,
       name: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email || 'Mi Usuario',
       email: user.email,
     });
@@ -1071,11 +1059,8 @@ export class CourseCohortFormModalComponent {
     }
 
     const assigned = this.assignedProfessors();
-    const normalizeId = (id: string): string =>
-      id === '1' ? '2db91e4f-a408-4b4f-85ec-a68804984cad' : id;
-
-    const primaryProfId = assigned.length > 0 ? normalizeId(assigned[0].id) : undefined;
-    const allProfIds = assigned.length > 0 ? assigned.map(p => normalizeId(p.id)) : undefined;
+    const primaryProfId = assigned.length > 0 ? assigned[0].id : undefined;
+    const allProfIds = assigned.length > 0 ? assigned.map(p => p.id) : undefined;
     const deadline = this.enrollmentDeadline().trim() || undefined;
     const classroomVal = this.classroom().trim() || undefined;
     const startT = this.startTime().trim() || undefined;

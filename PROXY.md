@@ -27,21 +27,21 @@ Cada grupo tiene asignada una ruta en `proxy.conf.json`. Si tu equipo está desa
 
 ## 📋 Mapeo de Rutas por Grupo / Microservicio
 
-| Tema        | Dominio / Módulo              | Rutas API configuradas en proxy                         | Puerto sugerido         |
-| :---------- | :---------------------------- | :------------------------------------------------------ | :---------------------- |
-| **Tema 01** | **Identidad y Usuarios**      | `/api/v1/auth`<br>`/api/v1/users`                       | `http://localhost:8001` |
-| **Tema 02** | **Cursos y Matrícula**        | `/api/v1/courses`<br>`/api/v1/cohorts`                  | `http://localhost:8002` |
-| **Tema 03** | **Motor de Desafíos**         | `/api/v1/challenges`                                    | `http://localhost:8003` |
-| **Tema 04** | **Teóricos y Encuestas**      | `/api/v1/theory-items`<br>`/api/v1/surveys`             | `http://localhost:8004` |
-| **Tema 05** | **Desafíos Prácticos**        | `/api/v1/practical-challenges`<br>`/api/v1/submissions` | `http://localhost:8005` |
-| **Tema 06** | **Sandbox / Runtime**         | `/api/v1/sandbox`                                       | `http://localhost:8006` |
-| **Tema 07** | **Evaluación LLM (Tutor IA)** | `/api/v1/ai-tutor`<br>`/api/v1/ai-eval`                 | `http://localhost:8007` |
-| **Tema 08** | **Banco (Gamificación)**      | `/api/v1/bank`<br>`/api/v1/ledger`                      | `http://localhost:8008` |
-| **Tema 09** | **Mercado y Subastas**        | `/api/v1/marketplace`<br>`/api/v1/auctions`             | `http://localhost:8009` |
-| **Tema 10** | **Roadmap y Ranking**         | `/api/v1/roadmap`<br>`/api/v1/ranking`                  | `http://localhost:8010` |
-| **Tema 11** | **Social y Notificaciones**   | `/api/v1/chat`<br>`/api/v1/notifications`               | `http://localhost:8011` |
-| **Tema 12** | **Backoffice y Parámetros**   | `/api/v1/admin`<br>`/api/v1/parameters`                 | `http://localhost:8012` |
-| **Global**  | **API Gateway (Fallback)**    | `/api` (cualquier otra ruta)                            | `http://localhost:8080` |
+| Tema        | Dominio / Módulo              | Rutas API configuradas en proxy                              | Puerto sugerido                                    |
+| :---------- | :---------------------------- | :----------------------------------------------------------- | :------------------------------------------------- |
+| **Tema 01** | **Identidad y Usuarios**      | `/api/users` (sin versión — ver `core/config/api.config.ts`) | `http://localhost:8001`                            |
+| **Tema 02** | **Cursos y Matrícula**        | `/api/v1/courses`<br>`/api/v1/cohorts`                       | `http://localhost:8002`                            |
+| **Tema 03** | **Motor de Desafíos**         | `/api/v1/challenges`                                         | `http://localhost:8003`                            |
+| **Tema 04** | **Teóricos y Encuestas**      | `/api/theoretical-challenge`<br>`/api/v1/surveys`            | `http://localhost:8088`<br>`http://localhost:8004` |
+| **Tema 05** | **Desafíos Prácticos**        | `/api/v1/practical-challenges`<br>`/api/v1/submissions`      | `http://localhost:8005`                            |
+| **Tema 06** | **Sandbox / Runtime**         | `/api/v1/sandbox`                                            | `http://localhost:8006`                            |
+| **Tema 07** | **Evaluación LLM (Tutor IA)** | `/api/v1/ai-tutor`<br>`/api/v1/ai-eval`                      | `http://localhost:8007`                            |
+| **Tema 08** | **Banco (Gamificación)**      | `/api/v1/bank`<br>`/api/v1/ledger`                           | `http://localhost:8008`                            |
+| **Tema 09** | **Mercado y Subastas**        | `/api/v1/marketplace`<br>`/api/v1/auctions`                  | `http://localhost:8009`                            |
+| **Tema 10** | **Roadmap y Ranking**         | `/api/v1/roadmap`<br>`/api/v1/ranking`                       | `http://localhost:8010`                            |
+| **Tema 11** | **Social y Notificaciones**   | `/api/v1/chat`<br>`/api/v1/notifications`                    | `http://localhost:8011`                            |
+| **Tema 12** | **Backoffice y Parámetros**   | `/api/administration`<br>`/api/reports`<br>`/api/backoffice` | `http://localhost:8098`                            |
+| **Global**  | **API Gateway (Fallback)**    | `/api` (cualquier otra ruta)                                 | `http://localhost:8080`                            |
 
 ---
 
@@ -51,3 +51,23 @@ Si tenés levantado el ecosistema completo con Docker Compose y el **API Gateway
 
 - La regla general `"/api"` al final de `proxy.conf.json` captura cualquier endpoint que no hayas configurado explícitamente y lo envía al Gateway en `http://localhost:8080`.
 - De esta manera, podés usar el Gateway para todo el sistema excepto para tu microservicio, el cual podés apuntar a tu entorno local para debuggear con breakpoints en tu IDE.
+
+---
+
+## 🔒 Backoffice (Tema 12): jar local vs. instancia compartida
+
+**Jar local (`npm run dev`)**: las reglas del Tema 12 en `proxy.conf.json` apuntan a `localhost:8098`, el puerto de `backoffice-service` en el registry de la plataforma. El micro arranca en `8080` por defecto, así que levantalo con `SERVER_PORT=8098`. Esas reglas mandan headers de identidad fijos (`X-User-Roles: ADMIN`) porque el micro confía en que los puso el Gateway: sirven **solo** para tu jar personal.
+
+**Instancia compartida** (la de la malla del equipo o cualquier despliegue real): usá `proxy.conf.backoffice-gateway.cjs`, que rutea al API Gateway en vez de al micro directo. Iniciás sesión con una cuenta real del Tema 01 y el Gateway inyecta tu identidad; nunca se envían headers de identidad fijos.
+
+Contra el Gateway del tailnet del equipo (requiere tener la máquina unida a `tail767776.ts.net`), desde Git Bash:
+
+```bash
+GATEWAY_URL=http://tpi-plataforma.tail767776.ts.net:8080 npx ng serve --port 4200 --proxy-config proxy.conf.backoffice-gateway.cjs
+```
+
+Desde PowerShell:
+
+```powershell
+$env:GATEWAY_URL="http://tpi-plataforma.tail767776.ts.net:8080"; npx ng serve --port 4200 --proxy-config proxy.conf.backoffice-gateway.cjs
+```

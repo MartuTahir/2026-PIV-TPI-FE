@@ -17,7 +17,7 @@ class MockCoursesService {
         status: 'ACTIVE',
         startDate: '2026-03-01',
         endDate: '2026-07-15',
-        professorRole: 'PROFESOR',
+        professorRole: 'PROFESSOR',
         invitationCode: 'INV-123',
       },
     ],
@@ -182,16 +182,16 @@ describe('CohortFacade', () => {
   });
 
   describe('Permission Logic (canMutate)', () => {
-    it('returns true for PROFESOR role', () => {
-      expect(facade.canMutate('PROFESOR')).toBe(true);
+    it('returns true for PROFESSOR role', () => {
+      expect(facade.canMutate('PROFESSOR')).toBe(true);
     });
 
     it('returns true for GESTOR role', () => {
       expect(facade.canMutate('GESTOR')).toBe(true);
     });
 
-    it('returns false for PROFESOR_LECTURA role', () => {
-      expect(facade.canMutate('PROFESOR_LECTURA')).toBe(false);
+    it('returns false for PROFESSOR_READ_ONLY role', () => {
+      expect(facade.canMutate('PROFESSOR_READ_ONLY')).toBe(false);
     });
 
     it('accepts a CourseCohortItem object to verify mutation permissions', () => {
@@ -201,15 +201,107 @@ describe('CohortFacade', () => {
         status: 'ACTIVE',
         startDate: '2026-01-01',
         endDate: '2026-06-01',
-        professorRole: 'PROFESOR',
+        professorRole: 'PROFESSOR',
       };
       const cohortReadOnly: CourseCohortItem = {
         ...cohortWrite,
-        professorRole: 'PROFESOR_LECTURA',
+        professorRole: 'PROFESSOR_READ_ONLY',
       };
 
       expect(facade.canMutate(cohortWrite)).toBe(true);
       expect(facade.canMutate(cohortReadOnly)).toBe(false);
+    });
+  });
+
+  describe('Roster Management Permission (canManageRoster)', () => {
+    it('returns true for a gestor session regardless of cohorts', () => {
+      authMock.currentUser.set({
+        id: 'u-1',
+        email: 'gestor@utn.edu.ar',
+        firstName: 'Gestor',
+        lastName: 'User',
+        role: 'gestor' as unknown as 'teacher',
+      });
+
+      serviceMock.mockData.set({
+        content: [],
+        page: 0,
+        size: 10,
+        totalElements: 0,
+        totalPages: 0,
+      });
+
+      expect(facade.canManageRoster()).toBe(true);
+    });
+
+    it('returns true for a professor with WRITE access on at least one cohort', () => {
+      authMock.currentUser.set({
+        id: 'u-2',
+        email: 'teacher@utn.edu.ar',
+        firstName: 'Teacher',
+        lastName: 'User',
+        role: 'teacher',
+      });
+
+      serviceMock.mockData.set({
+        content: [
+          {
+            id: 'cohort-write',
+            courseBaseName: 'Programación',
+            status: 'ACTIVE',
+            startDate: '2026-03-01',
+            endDate: '2026-07-15',
+            professorRole: 'PROFESSOR',
+          },
+        ],
+        page: 0,
+        size: 10,
+        totalElements: 1,
+        totalPages: 1,
+      });
+
+      expect(facade.canManageRoster()).toBe(true);
+    });
+
+    it('returns false for a professor with only read-only cohorts', () => {
+      authMock.currentUser.set({
+        id: 'u-3',
+        email: 'teacher@utn.edu.ar',
+        firstName: 'Teacher',
+        lastName: 'User',
+        role: 'teacher',
+      });
+
+      serviceMock.mockData.set({
+        content: [
+          {
+            id: 'cohort-readonly',
+            courseBaseName: 'Programación',
+            status: 'ACTIVE',
+            startDate: '2026-03-01',
+            endDate: '2026-07-15',
+            professorRole: 'PROFESSOR_READ_ONLY',
+          },
+        ],
+        page: 0,
+        size: 10,
+        totalElements: 1,
+        totalPages: 1,
+      });
+
+      expect(facade.canManageRoster()).toBe(false);
+    });
+
+    it('returns false when no user is logged in', () => {
+      authMock.currentUser.set(null);
+      serviceMock.mockData.set({
+        content: [],
+        page: 0,
+        size: 10,
+        totalElements: 0,
+        totalPages: 0,
+      });
+      expect(facade.canManageRoster()).toBe(false);
     });
   });
 
@@ -274,7 +366,7 @@ describe('CohortFacade', () => {
             status: 'ACTIVE',
             startDate: '2026-03-01',
             endDate: '2026-07-15',
-            professorRole: 'PROFESOR',
+            professorRole: 'PROFESSOR',
           },
         ],
         page: 0,

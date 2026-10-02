@@ -1,0 +1,129 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+
+import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
+
+import { marketProblemOf } from '../../data-access/market-api-error';
+import { OfferDetailService } from '../../data-access/offer-detail.service';
+import { OfferDetailComponent } from '../../ui/offer-detail/offer-detail.component';
+import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
+import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+
+/** Why the offer cannot be shown. */
+type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
+
+/**
+ * Offer detail page for the student (US-98 · Task #972).
+ *
+ * Container: reads the `offerId` route parameter, asks `OfferDetailService` for the offer
+ * and shows the loading, unavailable (404), no access (403) and generic error states.
+ * Buying is out of scope here (US-138 / US-139).
+ */
+@Component({
+  selector: 'app-offer-detail-page',
+  standalone: true,
+  imports: [
+    OfferDetailComponent,
+    GenericSpinner,
+    GenericCallout,
+    GenericButton,
+    CourseMarketHeaderComponent,
+  ],
+  template: `
+    @if (courseId(); as id) {
+      <app-course-market-header
+        [courseId]="id"
+        [courseName]="courseName()"
+        [showInventory]="showInventory()"
+      />
+    }
+    @switch (failure()) {
+      @case ('unavailable') {
+        <div role="alert">
+          <generic-callout tone="cyan" [title]="'Oferta no disponible'">
+            <p>Esta oferta ya no está disponible.</p>
+          </generic-callout>
+        </div>
+      }
+      @case ('forbidden') {
+        <div role="alert">
+          <generic-callout tone="red" [title]="'Sin acceso'">
+            <p>No tenés acceso a esta oferta.</p>
+          </generic-callout>
+        </div>
+      }
+      @case ('failed') {
+        <div role="alert">
+          <generic-callout tone="red" [title]="'Error'">
+            <p>No pudimos cargar la oferta.</p>
+            <generic-button variant="ghost" size="sm" (click)="retry()">Reintentar</generic-button>
+          </generic-callout>
+        </div>
+      }
+      @default {
+        @if (offer(); as current) {
+          <app-offer-detail [offer]="current" />
+        } @else if (offerResource.isLoading()) {
+          <generic-spinner label="Cargando la oferta…" />
+        }
+      }
+    }
+  `,
+  styles: [
+    `
+      :host {
+        display: grid;
+        gap: 1.25rem;
+        padding: 1.5rem;
+      }
+    `,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class OfferDetailPageComponent {
+  private readonly service = inject(OfferDetailService);
+
+  /** Offer id, bound from the `:offerId` route parameter. */
+  readonly offerId = input<string>();
+
+  /** Course of the offer, bound from `course/:courseId/offers/:offerId`; shows the hub header. */
+  readonly courseId = input<string>();
+
+  private readonly context = inject(CourseMarketContextService);
+
+  protected readonly courseName = this.context.courseName(() => this.courseId());
+
+  protected readonly showInventory = this.context.canSeeOwnInventory;
+
+  protected readonly offerResource = this.service.detail(() => this.offerId());
+
+  /**
+   * Why the offer cannot be shown. The backend reads the offer by id only, so an
+   * offer of another course than the one in the URL is reported as unavailable
+   * instead of being shown under the wrong course header.
+   */
+  protected readonly failure = computed<OfferFailure | undefined>(() => {
+    const error = this.offerResource.error();
+    if (error == null) {
+      const offer = this.offerResource.value();
+      const courseId = this.courseId();
+      return offer && courseId && offer.courseId !== courseId ? 'unavailable' : undefined;
+    }
+    switch (marketProblemOf(error)?.status) {
+      case 404:
+        return 'unavailable';
+      case 403:
+        return 'forbidden';
+      default:
+        return 'failed';
+    }
+  });
+
+  /** Only read while there is no failure: a resource in error state throws on `value()`. */
+  protected readonly offer = computed(() =>
+    this.failure() === undefined ? this.offerResource.value() : undefined,
+  );
+
+  protected retry(): void {
+    this.offerResource.reload();
+  }
+}

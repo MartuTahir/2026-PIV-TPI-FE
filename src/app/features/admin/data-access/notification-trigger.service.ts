@@ -1,0 +1,60 @@
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+
+import { HttpGenericService } from '../../../core/http';
+import {
+  CreateNotificationTriggerRequest,
+  NotificationTrigger,
+  UpdateNotificationTriggerRequest,
+} from './notification-trigger.models';
+
+/**
+ * Service responsible for interacting with the backend Notification Trigger Catalog API.
+ * Provides a declarative Signal-based resource for fetching catalog entries.
+ */
+@Injectable({ providedIn: 'root' })
+export class NotificationTriggerService {
+  private readonly httpService = inject(HttpGenericService);
+
+  /**
+   * Reactive query resource for loading the trigger catalog.
+   * Endpoint: GET /api/admin/notification-triggers
+   */
+  readonly triggersResource = this.httpService.resource<NotificationTrigger[]>(
+    () => '/admin/notification-triggers',
+  );
+
+  /**
+   * Refreshes the triggers resource from the backend without a full browser reload.
+   */
+  reload(): void {
+    this.triggersResource.reload();
+  }
+
+  /**
+   * Creates a new notification trigger (POST /api/admin/notification-triggers).
+   *
+   * @param payload creation payload with mandatory triggerId and modificationReason.
+   * @returns Observable emitting the created NotificationTrigger.
+   */
+  createTrigger(payload: CreateNotificationTriggerRequest): Observable<NotificationTrigger> {
+    return this.httpService.post<NotificationTrigger>('/admin/notification-triggers', payload);
+  }
+
+  /**
+   * Updates an existing notification trigger (PATCH /api/admin/notification-triggers/{triggerId}).
+   *
+   * @param triggerId target trigger identifier.
+   * @param payload partial update payload with mandatory modificationReason.
+   * @returns Observable emitting the updated NotificationTrigger.
+   */
+  updateTrigger(
+    triggerId: string,
+    payload: UpdateNotificationTriggerRequest,
+  ): Observable<NotificationTrigger> {
+    return this.httpService.patch<NotificationTrigger>(
+      `/admin/notification-triggers/${triggerId}`,
+      payload,
+    );
+  }
+}

@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
-import { Observable, catchError, map, switchMap, throwError } from 'rxjs';
+import { Observable, catchError, map, of, switchMap, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { ApiResponse } from '../../../../core/models/api-response.model';
@@ -137,6 +137,16 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     return this.http.patch<T, string>(url, JSON.stringify(body), { headers: JSON_HEADERS });
   }
 
+  override initFromTemplate(courseCohortId: string): Observable<void> {
+    return this.postJson<unknown>(
+      `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/init-mvp`,
+      {},
+    ).pipe(
+      map(() => undefined),
+      this.fail('initFromTemplate'),
+    );
+  }
+
   override getRoadmap(courseCohortId: string): Observable<Roadmap> {
     return this.http
       .get<ApiResponse<BackendRoadmapResponse>>(`${ROADMAP_API_PREFIX}/courses/${courseCohortId}`)
@@ -150,7 +160,14 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
 
   override addSection(courseCohortId: string, dto: NewSection): Observable<Section> {
     return this.getRoadmap(courseCohortId).pipe(
-      switchMap((roadmap: Roadmap) =>
+      // The backend creates the roadmap on the first section (GraphService.createSection):
+      // a course with none yet 404s here, and that means 0 existing sections, not a failure.
+      catchError((error: unknown) =>
+        error instanceof RoadmapApiError && error.status === 404
+          ? of({ sections: [] } as Pick<Roadmap, 'sections'>)
+          : throwError(() => error),
+      ),
+      switchMap(roadmap =>
         this.postJson<ApiResponse<BackendSectionResponse>>(
           `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/sections`,
           toBackendSectionBody(dto.name, roadmap.sections.length + 1),

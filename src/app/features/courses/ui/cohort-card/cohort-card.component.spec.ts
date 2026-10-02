@@ -15,7 +15,7 @@ describe('CohortCardComponent', () => {
     status: 'ACTIVE',
     startDate: '2026-03-01',
     endDate: '2026-07-15',
-    professorRole: 'PROFESOR',
+    professorRole: 'PROFESSOR',
     invitationCode: 'FRONT-2026',
   };
 
@@ -25,7 +25,7 @@ describe('CohortCardComponent', () => {
     status: 'DRAFT',
     startDate: '2026-08-01',
     endDate: '2026-12-10',
-    professorRole: 'PROFESOR_LECTURA',
+    professorRole: 'PROFESSOR_READ_ONLY',
   };
 
   const mockCohortArchived: CourseCohortItem = {
@@ -34,7 +34,7 @@ describe('CohortCardComponent', () => {
     status: 'ARCHIVED',
     startDate: '2025-03-01',
     endDate: '2025-07-15',
-    professorRole: 'PROFESOR',
+    professorRole: 'PROFESSOR',
     invitationCode: 'BD-2025',
   };
 
@@ -114,7 +114,7 @@ describe('CohortCardComponent', () => {
   });
 
   describe('Role-based Actions & Permissions (CA3)', () => {
-    it('shows PROFESOR role badge and enables "Gestionar" button for PROFESOR role', () => {
+    it('shows profesor titular and enables "Gestionar" button for active cohort with WRITE role', () => {
       fixture.componentRef.setInput('cohort', mockCohortActive);
       fixture.detectChanges();
 
@@ -127,10 +127,10 @@ describe('CohortCardComponent', () => {
       expect(compiled.querySelector('.read-only-indicator')).toBeFalsy();
     });
 
-    it('shows "Editar" button for draft cohort when user can mutate', () => {
+    it('shows "Gestionar" button for draft cohort when user can mutate', () => {
       const mockDraftWritable: CourseCohortItem = {
         ...mockCohortDraft,
-        professorRole: 'PROFESOR',
+        professorRole: 'PROFESSOR',
       };
       fixture.componentRef.setInput('cohort', mockDraftWritable);
       fixture.detectChanges();
@@ -138,7 +138,7 @@ describe('CohortCardComponent', () => {
       const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
       const buttonLabels = buttons.map(b => b.textContent?.trim());
       expect(buttonLabels).toContain('Ver curso');
-      expect(buttonLabels).toContain('Editar');
+      expect(buttonLabels).toContain('Gestionar');
     });
 
     it('shows gestor titular and enables "Gestionar" button for GESTOR role', () => {
@@ -162,7 +162,7 @@ describe('CohortCardComponent', () => {
       expect(compiled.querySelector('.read-only-indicator')).toBeFalsy();
     });
 
-    it('shows PROFESOR_LECTURA badge and removes "Gestionar" button for PROFESOR_LECTURA role', () => {
+    it('shows solo lectura indicator and disables mutation buttons for PROFESSOR_READ_ONLY role', () => {
       fixture.componentRef.setInput('cohort', mockCohortDraft);
       fixture.detectChanges();
 
@@ -204,7 +204,7 @@ describe('CohortCardComponent', () => {
     it('emits deleteCohort output when clicking "Dar de baja" button for DRAFT', () => {
       const mockDraftWritable: CourseCohortItem = {
         ...mockCohortDraft,
-        professorRole: 'PROFESOR',
+        professorRole: 'PROFESSOR',
       };
       fixture.componentRef.setInput('cohort', mockDraftWritable);
       fixture.detectChanges();
@@ -215,7 +215,7 @@ describe('CohortCardComponent', () => {
       component.onDeleteCohort();
       expect(emittedCohort).toEqual(mockDraftWritable);
     });
-    it('does not emit manageCohort when role is PROFESOR_LECTURA', () => {
+    it('does not emit manageCohort when role is PROFESSOR_READ_ONLY', () => {
       fixture.componentRef.setInput('cohort', mockCohortDraft);
       fixture.detectChanges();
 
@@ -325,6 +325,37 @@ describe('CohortCardComponent', () => {
 
       expect(component.formattedStartDate()).toBe('—');
       expect(component.formattedEndDate()).toBe('2026/12/31');
+    });
+  });
+
+  describe('Cohort configuration', () => {
+    it('shows the configured display name and color, keeping the course base name visible', () => {
+      fixture.componentRef.setInput('cohort', {
+        ...mockCohortActive,
+        settings: { displayName: 'Comisión 1', color: '#3A86FF' },
+      });
+      fixture.detectChanges();
+
+      expect(compiled.querySelector('.course-name')?.textContent).toContain('Comisión 1');
+      expect(compiled.querySelector('.course-base-name')?.textContent).toContain(
+        'Programación Web Frontend',
+      );
+      expect(compiled.querySelector('.color-mark')).toBeTruthy();
+      expect(component.displayName()).toBe('Comisión 1');
+
+      const card = compiled.querySelector<HTMLElement>('.cohort-card');
+      expect(card?.classList).toContain('has-color');
+      expect(card?.style.getPropertyValue('--cohort-color')).toBe('#3A86FF');
+    });
+
+    it('falls back to the course base name without a color mark', () => {
+      fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.detectChanges();
+
+      expect(component.displayName()).toBe('Programación Web Frontend');
+      expect(compiled.querySelector('.color-mark')).toBeNull();
+      expect(compiled.querySelector('.course-base-name')).toBeNull();
+      expect(compiled.querySelector('.cohort-card')?.classList).not.toContain('has-color');
     });
   });
 });

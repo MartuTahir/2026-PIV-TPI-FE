@@ -1,8 +1,17 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
 import { GenericNavbar, GenericNavItem } from '@2026-p4-fe/ui';
+import { NotificationBellComponent } from '../../../features/notifications/ui/notification-bell/notification-bell.component';
+import { PermissionsService } from '../../services/permissions.service';
 
 /**
  * Main application navbar. Integrates the arcade neon `GenericNavbar` from `@2026-p4-fe/ui`,
@@ -12,14 +21,16 @@ import { GenericNavbar, GenericNavItem } from '@2026-p4-fe/ui';
 @Component({
   selector: 'app-navbar',
   standalone: true,
-  imports: [GenericNavbar],
+  imports: [GenericNavbar, NotificationBellComponent],
   template: `
     <generic-navbar
       brandLabel="TPI 2026"
-      [items]="items"
+      [items]="items()"
       [activeId]="activeId()"
       (itemClick)="onItemClick($event)"
-    />
+    >
+      <app-notification-bell account />
+    </generic-navbar>
   `,
   styles: [
     `
@@ -36,26 +47,31 @@ import { GenericNavbar, GenericNavItem } from '@2026-p4-fe/ui';
 export class NavbarComponent {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly permissions = inject(PermissionsService);
 
   /** Active route id tracked for highlighting in the navbar. */
   readonly activeId = signal<string>(this.router.url);
 
   /** One link per feature with neon arcade icons matching the design system. */
-  readonly items: GenericNavItem[] = [
-    { id: '/dashboard', label: 'Dashboard', icon: 'star' },
-    { id: '/courses', label: 'Courses', icon: 'scroll' },
-    { id: '/challenges', label: 'Challenges', icon: 'fire' },
-    { id: '/ai-tutor', label: 'AI Tutor', icon: 'quiz' },
-    { id: '/bank', label: 'Bank', icon: 'coin' },
-    { id: '/marketplace', label: 'Marketplace', icon: 'chest' },
-    { id: '/roadmap', label: 'Roadmap', icon: 'scroll' },
-    { id: '/ranking', label: 'Ranking', icon: 'trophy' },
-    { id: '/chat', label: 'Chat', icon: 'chat' },
-    { id: '/notifications', label: 'Notifications', icon: 'bell' },
-    { id: '/surveys', label: 'Surveys', icon: 'quiz' },
-    { id: '/admin', label: 'Admin', icon: 'lock' },
-    { id: '/profile', label: 'Profile', icon: 'user' },
-  ];
+  readonly items = computed<GenericNavItem[]>(() => {
+    const list: GenericNavItem[] = [
+      { id: '/dashboard', label: 'Dashboard', icon: 'star' },
+      { id: '/courses', label: 'Courses', icon: 'scroll' },
+      { id: '/challenges', label: 'Challenges', icon: 'fire' },
+      { id: '/ai-tutor', label: 'AI Tutor', icon: 'quiz' },
+      { id: '/accounting', label: 'Accounting', icon: 'coin' },
+      { id: '/marketplace', label: 'Marketplace', icon: 'chest' },
+      { id: '/roadmap', label: 'Roadmap', icon: 'scroll' },
+      { id: '/ranking', label: 'Ranking', icon: 'trophy' },
+      { id: '/chat', label: 'Chat', icon: 'chat' },
+      { id: '/surveys', label: 'Surveys', icon: 'quiz' },
+    ];
+    if (this.permissions.can('manageUsers')) {
+      list.push({ id: '/admin', label: 'Admin', icon: 'lock' });
+    }
+    list.push({ id: '/profile', label: 'Profile', icon: 'user' });
+    return list;
+  });
 
   constructor() {
     this.router.events

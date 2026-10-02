@@ -3,6 +3,7 @@ import { Injectable, InjectionToken, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
+import { snakeToCamel, transformKeys } from '../../../core/utils/case-converter.util';
 import { OrderStatusEvent, isFinalOrderStatus, isOrderStatusEvent } from './order-status.models';
 
 /** Opens the SSE connection. Provided as a token so tests can replace it. */
@@ -36,7 +37,7 @@ const EVENT_SOURCE_CLOSED = 2;
  * purchase(): void {
  *   this.isProcessing.set(true);
  *   this.orders
- *     .create(offerId) // POST /api/v1/market/orders (task #977)
+ *     .create(offerId) // POST /api/market/courses/{courseId}/orders (task #977)
  *     .pipe(
  *       switchMap(({ orderId }) => this.orderStatusStream.watch(orderId)),
  *       finalize(() => this.isProcessing.set(false)),
@@ -48,7 +49,8 @@ const EVENT_SOURCE_CLOSED = 2;
 @Injectable({ providedIn: 'root' })
 export class OrderStatusStreamService {
   private readonly createEventSource = inject(EVENT_SOURCE_FACTORY);
-  private readonly streamBaseUrl = `${environment.apiUrl}/v1/market/orders/stream`;
+  /** tpi-market `GET /api/market/orders/stream/{orderId}`; there is no `/v1` alias. */
+  private readonly streamBaseUrl = `${environment.apiUrl}/market/orders/stream`;
 
   watch(orderId: string): Observable<OrderStatusEvent> {
     return new Observable<OrderStatusEvent>(subscriber => {
@@ -78,9 +80,13 @@ export class OrderStatusStreamService {
     });
   }
 
+  /**
+   * `EventSource` bypasses the HttpClient interceptors, so the snake_case keys tpi-market
+   * sends are converted to camelCase here, the same way `caseConverterInterceptor` does.
+   */
   private parse(data: string): OrderStatusEvent | null {
     try {
-      const value: unknown = JSON.parse(data);
+      const value = transformKeys(JSON.parse(data), snakeToCamel);
       return isOrderStatusEvent(value) ? value : null;
     } catch {
       return null;

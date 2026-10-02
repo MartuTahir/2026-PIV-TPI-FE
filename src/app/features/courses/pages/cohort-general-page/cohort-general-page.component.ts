@@ -8,6 +8,8 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { Router } from '@angular/router';
+
 import { finalize } from 'rxjs';
 
 import {
@@ -19,6 +21,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import {
   EMPTY_SECTION_RESTRICTIONS,
   MockEditableSection,
@@ -27,10 +30,11 @@ import {
 import { CoursesService } from '../../data-access/courses.service';
 import {
   InviteProfessorRequest,
-  MOCK_PROFESSOR_CANDIDATES,
+  ProfessorCandidate,
   toCourseCohortProfessorsPaginatedResponse,
 } from '../../data-access/professor-assignment.models';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
+import { CohortStaffListComponent } from '../../ui/cohort-staff-list/cohort-staff-list.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
 import { SectionRestrictionEditorComponent } from '../../ui/section-restriction-editor/section-restriction-editor.component';
 import { SectionSettingsEditorComponent } from '../../ui/section-settings-editor/section-settings-editor.component';
@@ -105,6 +109,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     GenericCallout,
     GenericIcon,
     GenericSpinner,
+    CohortStaffListComponent,
     ProfessorAssignmentModalComponent,
     SectionRestrictionEditorComponent,
     SectionSettingsEditorComponent,
@@ -116,6 +121,21 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
           <div>
             <span class="eyebrow">Aula virtual</span>
             <h2>{{ courseBaseName() }}</h2>
+            @if (isGestor() && cohortId()) {
+              <generic-button
+                variant="cyan"
+                size="sm"
+                [disabled]="isSubmitting()"
+                (click)="openAssignModal()"
+              >
+                Asignar profesores
+              </generic-button>
+            }
+            @if (cohortId()) {
+              <generic-button variant="gold" size="sm" (click)="openMarketplace()">
+                Gestionar vitrina
+              </generic-button>
+            }
           </div>
           <generic-badge [tone]="canWrite() ? 'green' : 'neutral'" appearance="solid" size="sm">
             {{ roleLabel() }}
@@ -150,6 +170,15 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
         <generic-callout tone="green" title="Cambios guardados">
           <p>{{ sectionSuccess() }}</p>
         </generic-callout>
+      }
+
+      @if (isGestor()) {
+        <app-cohort-staff-list
+          [members]="roster().data"
+          [candidates]="candidates()"
+          [loading]="rosterResource.isLoading()"
+          [error]="rosterError()"
+        />
       }
 
       <section class="sections-workspace" aria-labelledby="sections-title">
@@ -492,23 +521,52 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortGeneralPageComponent {
+  private readonly router = inject(Router);
   private readonly facade = inject(CohortContextFacade);
   private readonly coursesService = inject(CoursesService);
   private readonly restrictionService = inject(SectionRestrictionsService);
   readonly cohort = this.facade.cohort;
   readonly canWrite = this.facade.canWrite;
   readonly roleLabel = this.facade.roleLabel;
-  readonly courseBaseName = computed(() => this.cohort()?.courseBaseName ?? 'Curso');
+  readonly courseBaseName = computed(() => {
+    const cohort = this.cohort();
+    return cohort ? cohortDisplayName(cohort) : 'Curso';
+  });
+
+  /** Whether the authenticated professor is a gestor and can assign professors. */
+  readonly isGestor = computed(() => {
+    const membershipRole = this.facade.membership()?.role;
+    if (membershipRole === 'GESTOR') {
+      return true;
+    }
+    return this.cohort()?.professorRole === 'GESTOR';
+  });
+
+  /** Identifier of the active cohort, derived from the shared cohort context. */
   readonly cohortId = computed(() => this.cohort()?.id);
-  readonly isGestor = computed(
-    () => this.facade.membership()?.role === 'GESTOR' || this.cohort()?.professorRole === 'GESTOR',
+
+  /**
+   * Reactive roster of professors already assigned to the cohort, fetched
+   * declaratively through httpResource (query) keyed by the active cohort id.
+   * Only requested for gestors, the only role the backend allows to list it.
+   */
+  readonly rosterResource = this.service.listCourseCohortProfessors(() =>
+    this.isGestor() ? this.cohortId() : undefined,
   );
-  readonly rosterResource = this.coursesService.listCourseCohortProfessors(() => this.cohortId());
+
+  readonly rosterError = computed(() =>
+    this.rosterResource.error()
+      ? 'Revisá que el backend esté activo y volvé a intentar en unos minutos.'
+      : '',
+  );
+
+  /** Roster adapted to the repository standard PaginatedResponse contract. */
   readonly roster = computed(() =>
     toCourseCohortProfessorsPaginatedResponse(this.rosterResource.value()),
   );
   readonly assignedIds = computed(() => this.roster().data.map(professor => professor.professorId));
-  readonly candidates = signal(MOCK_PROFESSOR_CANDIDATES);
+  /** Candidate users to assign as professors, fetched from User microservice. */
+  readonly candidates = signal<ProfessorCandidate[]>([]);
   readonly isAssignModalOpen = signal(false);
   readonly isSubmitting = signal(false);
   readonly assignmentError = signal('');
@@ -602,10 +660,35 @@ export class CohortGeneralPageComponent {
           ),
       });
   }
+
+  openMarketplace(): void {
+    const currentCohortId = this.cohortId();
+    if (currentCohortId) {
+      void this.router.navigate(['/marketplace/manage', currentCohortId]);
+    }
+  }
+
   openAssignModal(): void {
     if (!this.isGestor() || !this.cohortId()) return;
     this.assignmentError.set('');
     this.assignedName.set('');
+    this.service.getProfessors().subscribe({
+      next: profs => {
+        this.candidates.set(
+          profs.map(p => ({
+            id: p.id,
+            fullName: p.name,
+            role: p.role === 'student' ? 'student' : 'teacher',
+          })),
+        );
+      },
+      error: () => {
+        this.candidates.set([]);
+        this.assignmentError.set(
+          'No se pudo obtener la lista de profesores. Verificá que el servicio de usuarios esté activo.',
+        );
+      },
+    });
     this.isAssignModalOpen.set(true);
   }
   closeAssignModal(): void {

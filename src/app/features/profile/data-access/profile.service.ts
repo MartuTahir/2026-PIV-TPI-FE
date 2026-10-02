@@ -1,30 +1,58 @@
+import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { API } from '../../../core/config/api.config';
+import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
+import { MeResponse, PublicProfile } from '../../../core/models/auth.model';
+import {
+  CreateWhitelistRequest,
+  WhitelistRequest,
+} from '../../admin/data-access/admin-users.model';
+
+/** users-service is camelCase-native (Java records, no snake_case Jackson strategy). */
+const USERS_REQUEST_OPTIONS = { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) };
 
 /**
- * Example data-access service for the Profile feature.
+ * Data-access for the Profile feature.
  *
- * This is intentionally a minimal scaffolding example. Replace the
- * placeholder endpoint and add real typed models once the actual API
- * contract for this feature is defined.
+ * Migrated from `frontend-users` `core/services/profile.service.ts`.
  */
 @Injectable({ providedIn: 'root' })
 export class ProfileService {
   private readonly httpService = inject(HttpGenericService);
 
   /**
-   * Example reactive query using httpResource. Replace '/v1/profile'
-   * with the real endpoint when it exists.
+   * The signed-in user, read from the Gateway.
+   *
+   * NOTE: this lives in the feature instead of `core/auth/auth.service.ts`
+   * because that service is still wired to the local mock server and exposes
+   * no `me()`. Move it to AuthService once it speaks the real
+   * `/api/users/me` contract.
    */
-  readonly items = this.httpService.resource<unknown[]>(() => '/v1/profile');
+  me(): Observable<MeResponse> {
+    return this.httpService.get<MeResponse>(API.me);
+  }
+
+  /** Another user's public profile: first name, last name, GitHub handle, avatar. */
+  getPublicProfile(id: string): Observable<PublicProfile> {
+    return this.httpService.get<PublicProfile>(API.profile(id));
+  }
 
   /**
-   * Example imperative mutation. Replace with the real endpoint/payload
-   * type once the API contract is defined.
+   * Ask for an email to be whitelisted.
+   *
+   * NOTE: the call lives here, duplicated from `AdminUsersService`, because
+   * this is the self-service request (any professor/gestor asking for an
+   * email), not the admin review of it — different roles, different vertical
+   * slice, per the Container/Presentational + feature-slice convention.
    */
-  exampleCreate(payload: unknown): Observable<unknown> {
-    return this.httpService.post('/v1/profile', payload);
+  createWhitelistRequest(body: CreateWhitelistRequest): Observable<WhitelistRequest> {
+    return this.httpService.post<WhitelistRequest>(
+      API.whitelistRequests,
+      body,
+      USERS_REQUEST_OPTIONS,
+    );
   }
 }

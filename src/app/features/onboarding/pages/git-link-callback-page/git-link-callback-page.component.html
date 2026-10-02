@@ -1,0 +1,13 @@
+<div class="onboarding-step">
+  <generic-title [level]="1">Vinculación con GitHub</generic-title>
+  <p class="subtitle">Completando la vinculación</p>
+
+  @if (status() === 'working') {
+    <p class="working">Estamos vinculando tu cuenta…</p>
+  } @else {
+    <div class="alert alert-danger">{{ errorMessage() }}</div>
+    <generic-button variant="cyan" size="md" class="submit" (click)="retry()">
+      Volver a intentar
+    </generic-button>
+  }
+</div>

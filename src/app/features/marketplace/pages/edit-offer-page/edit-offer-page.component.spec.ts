@@ -1,0 +1,279 @@
+import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { Observable, throwError } from 'rxjs';
+
+import { Role } from '../../../../core/models/auth.model';
+import {
+  ApiError,
+  ProblemDetails,
+  problemTypeSlug,
+} from '../../../../core/models/problem-details.model';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { meWithRole } from '../../../../testing/me-with-role.testing';
+import { textOf } from '../../../../testing/dom.testing';
+import { CatalogManageService } from '../../data-access/catalog-manage.service';
+import { EditOfferPageComponent } from './edit-offer-page.component';
+
+/** Builds the ApiError that authInterceptor throws for a tpi-market problem+json response. */
+function apiError(
+  slug: string,
+  status: number,
+  detail: string,
+  errors?: { field: string; message: string }[],
+): ApiError {
+  const problem = {
+    type: `https://tpi.utn.frc/errors/${slug}`,
+    title: 'Bad Request',
+    status,
+    detail,
+    instance: '/api/market/courses/COURSE_PROG4_2026/catalog/manage/7',
+    requestId: 'request-1',
+    errors,
+  } as ProblemDetails;
+  return new ApiError(problem, problemTypeSlug(problem));
+}
+
+/** Raw tpi-market manage offer, as the catalog resource returns it. */
+const RAW_OFFER = {
+  id: 7,
+  courseId: 'COURSE_PROG4_2026',
+  templateId: 'tpl-shield-base',
+  itemType: 'SHIELD',
+  name: 'Escudo Rúnico',
+  description: 'Te protege cuando un desafío te sale mal.',
+  coinPrice: 350,
+  totalStock: 10,
+  availableStock: 8,
+  unitsSold: 2,
+  limitedStock: true,
+  active: true,
+  configuration: { charges: 2, applicableChallenges: 'ALL' },
+};
+
+class CatalogManageServiceStub {
+  readonly catalogValue = signal<unknown[] | undefined>([RAW_OFFER]);
+  readonly catalogError = signal<unknown>(undefined);
+  updateResult: Observable<never> = throwError(() => new Error('not set'));
+
+  catalogResource(_courseId?: () => string | undefined): HttpResourceRef<unknown[] | undefined> {
+    return {
+      value: this.catalogValue,
+      isLoading: signal(false),
+      error: this.catalogError,
+      reload: () => true,
+    } as unknown as HttpResourceRef<unknown[] | undefined>;
+  }
+
+  update(): Observable<never> {
+    return this.updateResult;
+  }
+}
+
+describe('EditOfferPageComponent', () => {
+  let fixture: ComponentFixture<EditOfferPageComponent>;
+  let service: CatalogManageServiceStub;
+
+  beforeEach(async () => {
+    service = new CatalogManageServiceStub();
+    await TestBed.configureTestingModule({
+      imports: [EditOfferPageComponent],
+      providers: [provideRouter([]), { provide: CatalogManageService, useValue: service }],
+    }).compileComponents();
+
+    TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
+
+    fixture = TestBed.createComponent(EditOfferPageComponent);
+    fixture.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
+    fixture.componentRef.setInput('offerId', '7');
+    fixture.detectChanges();
+  });
+
+  function submit(): void {
+    fixture.componentInstance.onSubmit({ customName: 'x', totalStock: 1 });
+    fixture.detectChanges();
+  }
+
+  function text(): string {
+    return textOf(fixture);
+  }
+
+  it('shows the problem detail and marks the invalid fields on a 400 from tpi-market', () => {
+    service.updateResult = throwError(() =>
+      apiError('validation-error', 400, 'La solicitud contiene campos inválidos.', [
+        { field: 'customName', message: 'El nombre es demasiado corto.' },
+        { field: 'totalStock', message: 'No puede ser menor que las unidades vendidas.' },
+      ]),
+    );
+
+    submit();
+
+    expect(text()).toContain('La solicitud contiene campos inválidos.');
+    // The edit form opens on the general step, so the name error is on screen.
+    expect(text()).toContain('El nombre es demasiado corto.');
+    expect(fixture.componentInstance.fieldErrors()).toEqual({
+      customName: 'El nombre es demasiado corto.',
+      totalStock: 'No puede ser menor que las unidades vendidas.',
+    });
+    expect(fixture.componentInstance.isSubmitting()).toBe(false);
+  });
+
+  it('shows the real status when the failure is not problem+json', () => {
+    service.updateResult = throwError(() => new HttpErrorResponse({ status: 502 }));
+
+    submit();
+
+    expect(text()).toContain('La solicitud falló (estado 502).');
+    expect(text()).not.toContain('undefined');
+  });
+
+  it('shows the problem detail when the catalog cannot be loaded', () => {
+    // A 403 gets its own forbidden state instead (professor-catalog-entry ext. 1),
+    // so this exercises the generic callout with a different status.
+    service.catalogError.set(
+      apiError('service-unavailable', 503, 'Mercado no está disponible en este momento.'),
+    );
+    fixture.detectChanges();
+
+    expect(text()).toContain('No pudimos cargar la oferta');
+    expect(text()).toContain('Mercado no está disponible en este momento.');
+  });
+});
+
+const CATALOG_URL = '/api/market/courses/C1/catalog/manage';
+
+describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext. 1)', () => {
+  let fixture: ComponentFixture<EditOfferPageComponent>;
+  let http: HttpTestingController;
+
+  function text(): string {
+    return textOf(fixture);
+  }
+
+  async function renderAs(role: Role): Promise<void> {
+    await TestBed.configureTestingModule({
+      imports: [EditOfferPageComponent],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+
+    TestBed.inject(TokenStoreService).setFromMe(meWithRole(role));
+    http = TestBed.inject(HttpTestingController);
+
+    fixture = TestBed.createComponent(EditOfferPageComponent);
+    fixture.componentRef.setInput('courseId', 'C1');
+    fixture.componentRef.setInput('offerId', '7');
+    fixture.detectChanges();
+  }
+
+  afterEach(() => {
+    try {
+      http.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('shows the forbidden state and makes no request for a STUDENT', async () => {
+    await renderAs('STUDENT');
+
+    expect(text()).toContain('No tenés permisos para gestionar esta vitrina');
+    http.expectNone(() => true);
+  });
+
+  it('shows the forbidden state instead of the generic callout when the catalog answers 403', async () => {
+    await renderAs('PROFESSOR');
+
+    http
+      .expectOne(CATALOG_URL)
+      .flush(
+        { status: 403, detail: 'No estás asignado a esta cohorte.' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(text()).toContain('No tenés permisos para gestionar esta vitrina');
+    expect(text()).not.toContain('No pudimos cargar la oferta');
+  });
+
+  it('loads the catalog for a GESTOR', async () => {
+    await renderAs('GESTOR');
+
+    http.expectOne(CATALOG_URL).flush([RAW_OFFER]);
+    fixture.detectChanges();
+
+    expect(text()).not.toContain('No tenés permisos para gestionar esta vitrina');
+  });
+
+  it('shows the forbidden state when the update submission answers 403', async () => {
+    await renderAs('PROFESSOR');
+
+    http.expectOne(CATALOG_URL).flush([RAW_OFFER]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.onSubmit({ customName: 'x', totalStock: 1 });
+    http
+      .expectOne(`${CATALOG_URL}/7`)
+      .flush(
+        { status: 403, detail: 'No estás asignado a esta cohorte.' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    fixture.detectChanges();
+
+    expect(text()).toContain('No tenés permisos para gestionar esta vitrina');
+    expect(text()).not.toContain('No pudimos guardar los cambios');
+  });
+
+  it('resets the forbidden state when the route navigates to a different offer', async () => {
+    await renderAs('PROFESSOR');
+
+    http.expectOne(CATALOG_URL).flush([RAW_OFFER]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.onSubmit({ customName: 'x', totalStock: 1 });
+    http
+      .expectOne(`${CATALOG_URL}/7`)
+      .flush(
+        { status: 403, detail: 'No estás asignado a esta cohorte.' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    fixture.detectChanges();
+
+    expect(text()).toContain('No tenés permisos para gestionar esta vitrina');
+
+    // The catalog resource is keyed only by `courseId()`, not `offerId()`, so no new
+    // request is made here — this navigation alone must reset the forbidden state.
+    fixture.componentRef.setInput('offerId', '9');
+    fixture.detectChanges();
+
+    expect(text()).not.toContain('No tenés permisos para gestionar esta vitrina');
+  });
+
+  it('resets the forbidden state when the route navigates to a different course', async () => {
+    await renderAs('PROFESSOR');
+
+    http.expectOne(CATALOG_URL).flush([RAW_OFFER]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.onSubmit({ customName: 'x', totalStock: 1 });
+    http
+      .expectOne(`${CATALOG_URL}/7`)
+      .flush(
+        { status: 403, detail: 'No estás asignado a esta cohorte.' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    fixture.detectChanges();
+
+    expect(text()).toContain('No tenés permisos para gestionar esta vitrina');
+
+    fixture.componentRef.setInput('courseId', 'c-2');
+    fixture.detectChanges();
+    http.expectOne('/api/market/courses/c-2/catalog/manage').flush([RAW_OFFER]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(text()).not.toContain('No tenés permisos para gestionar esta vitrina');
+  });
+});

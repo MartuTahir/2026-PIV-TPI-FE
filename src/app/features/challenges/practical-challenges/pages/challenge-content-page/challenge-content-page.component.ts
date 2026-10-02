@@ -1,0 +1,1061 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+
+import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+
+import { isWellFormedIdentifier } from '../../data-access/attempt-workspace.state';
+import {
+  AUTHORING_DRAFT_VERSION,
+  clearAuthoringDraft,
+  readAuthoringDraft,
+  writeAuthoringDraft,
+} from '../../data-access/authoring-draft.store';
+import {
+  ChallengeAuthoringService,
+  ChallengeAuthoringWriteError,
+} from '../../data-access/challenge-authoring.service';
+import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
+import {
+  describeWriteHttpError,
+  describeWriteHttpResponseError,
+} from '../../data-access/write-http-error';
+import { DRAFT_STORAGE, diffFiles } from '../../data-access/workspace-draft.store';
+import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
+import { TemplateFileEditorComponent } from '../../ui/template-file-editor/template-file-editor.component';
+
+/**
+ * Kind of template file the professor can add. It decides the repository
+ * directory (the layout lives in one place here, mirroring the backend rule)
+ * and, for tests, the visibility the case carries.
+ */
+type TemplateFileKind = 'starter' | 'test-public' | 'test-private';
+
+/**
+ * Repository directory of each kind of template file.
+ */
+const TEMPLATE_DIRECTORIES: Record<TemplateFileKind, string> = {
+  starter: 'template/starter',
+  'test-public': 'template/tests/public',
+  'test-private': 'template/tests/private',
+};
+
+/**
+ * Visibility a test case carries, matching the backend contract.
+ */
+const CASE_VISIBILITY: Record<TemplateFileKind, 'PUBLIC' | 'PRIVATE'> = {
+  starter: 'PUBLIC',
+  'test-public': 'PUBLIC',
+  'test-private': 'PRIVATE',
+};
+
+/**
+ * Extension of a test case file. The backend only counts a public case when it
+ * is a `.json` file under `tests/public/`.
+ */
+const CASE_EXTENSION = '.json';
+
+/**
+ * Tells whether a kind is a test case (as opposed to the starter code).
+ * @param kind kind of template file
+ * @returns whether the kind is a test case
+ */
+const isTestKind = (kind: TemplateFileKind): boolean => kind !== 'starter';
+
+/**
+ * Builds the repository path of a new template file from its kind and name.
+ * @param kind kind of template file
+ * @param name the file name typed by the professor
+ * @returns the repository relative path
+ */
+const buildFilePath = (kind: TemplateFileKind, name: string): string => {
+  const cleaned = name.trim();
+  if (!isTestKind(kind)) {
+    return `${TEMPLATE_DIRECTORIES.starter}/${cleaned}`;
+  }
+  const withExtension = cleaned.endsWith(CASE_EXTENSION) ? cleaned : `${cleaned}${CASE_EXTENSION}`;
+  return `${TEMPLATE_DIRECTORIES[kind]}/${withExtension}`;
+};
+
+/**
+ * Builds the initial content of a new template file. A test starts from a JSON
+ * case template so the professor only fills the fields; the starter starts
+ * empty.
+ * @param kind kind of template file
+ * @returns the initial file content
+ */
+const buildFileContent = (kind: TemplateFileKind): string => {
+  if (!isTestKind(kind)) {
+    return '';
+  }
+  return JSON.stringify(
+    {
+      name: '',
+      input: '',
+      expectedOutput: '',
+      visibility: CASE_VISIBILITY[kind],
+      code: null,
+    },
+    null,
+    2,
+  );
+};
+
+/**
+ * Default file name suggested for a demo example of each kind.
+ */
+const EXAMPLE_FILE_NAME: Record<TemplateFileKind, string> = {
+  starter: 'Main.java',
+  'test-public': 'suma-basica.json',
+  'test-private': 'suma-oculta.json',
+};
+
+/**
+ * Builds a ready-to-use demo example for a kind, so the professor can insert a
+ * working starter/test pair without deciding what to write from scratch.
+ * @param kind kind of template file
+ * @returns example file content
+ */
+const buildExampleContent = (kind: TemplateFileKind): string => {
+  if (!isTestKind(kind)) {
+    return [
+      'public class Main {',
+      '    public static int sumaPares(int[] numeros) {',
+      '        // TODO: implementar',
+      '        return 0;',
+      '    }',
+      '}',
+    ].join('\n');
+  }
+  return JSON.stringify(
+    {
+      name: 'Suma de pares',
+      input: '[2, 3, 4, 5, 6]',
+      expectedOutput: '12',
+      visibility: CASE_VISIBILITY[kind],
+      code: null,
+    },
+    null,
+    2,
+  );
+};
+
+/**
+ * Container page for the professor authoring flow (G05): edit the template
+ * content of a challenge. The content files (starter and test cases) are edited
+ * as a working copy: the professor adds or retires files, and saves an edited
+ * file with Guardar cambios, which only updates the local draft. The backend
+ * receives everything at once through Guardar contenido. Adding a file only asks
+ * for its kind and name, so the professor never types the layout path — and can
+ * use the "Usar ejemplo" button to skip deciding what to write from scratch.
+ */
+@Component({
+  selector: 'app-challenge-content-page',
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    GenericButton,
+    GenericCallout,
+    GenericEmptyState,
+    GenericSpinner,
+    MonacoEditorComponent,
+    TemplateFileEditorComponent,
+  ],
+  template: `
+    <section class="content">
+      <a routerLink="/challenges" class="content__back">← Volver al catálogo</a>
+
+      @if (needsCourse()) {
+        <section class="card">
+          <h2>¿En qué curso dictás este desafío?</h2>
+          <p class="add__hint">
+            El desafío se creó en Motor. Para preparar su contenido acá necesitamos el curso, que
+            resuelve la configuración Git del template.
+          </p>
+          <form [formGroup]="courseForm" (ngSubmit)="chooseCourse()">
+            <label for="course">Curso (courseId)</label>
+            <input id="course" formControlName="course" placeholder="ID del curso" />
+            <generic-button variant="gold" size="sm" type="submit" [disabled]="courseForm.invalid">
+              Preparar desafío
+            </generic-button>
+          </form>
+        </section>
+      } @else if (ensuring() || challenge.isLoading() || filesResource.isLoading()) {
+        <generic-spinner label="Preparando el desafío..." />
+      } @else if (ensureError(); as message) {
+        <generic-callout tone="red" title="No se pudo preparar el desafío">
+          <p>{{ message }}</p>
+          <generic-button variant="ghost" size="sm" (click)="retryEnsure()">
+            Reintentar
+          </generic-button>
+        </generic-callout>
+      } @else if (challenge.error() || filesResource.error()) {
+        <generic-callout tone="red" title="No se pudo cargar el desafío">
+          <p>Ocurrió un problema temporal. Volvé a intentarlo.</p>
+          <generic-button variant="ghost" size="sm" (click)="service.reload()">
+            Reintentar
+          </generic-button>
+        </generic-callout>
+      } @else if (challengeDetail(); as detail) {
+        <header class="content__header">
+          <h1>{{ detail.title }}</h1>
+          <span class="content__id">{{ detail.id }}</span>
+        </header>
+
+        @if (status(); as content) {
+          @if (content.complete) {
+            <generic-callout tone="green" title="Contenido completo">
+              <p>El desafío tiene todo lo necesario para publicarse.</p>
+            </generic-callout>
+          } @else {
+            <generic-callout tone="gold" title="Contenido incompleto">
+              <p>Falta completar: {{ content.missing.join(', ') }}</p>
+            </generic-callout>
+          }
+        }
+
+        <section class="card">
+          <h2>Consigna</h2>
+          @if (statementError(); as message) {
+            <generic-callout tone="red" title="No se pudo guardar la consigna">
+              <p>{{ message }}</p>
+            </generic-callout>
+          }
+          @if (statementSaved()) {
+            <generic-callout tone="green" title="Consigna guardada" />
+          }
+          <textarea
+            aria-label="Consigna"
+            rows="6"
+            placeholder="Escribí la consigna que va a ver el alumno."
+            [value]="statement()"
+            (input)="onStatementInput($event)"
+          ></textarea>
+          <div class="content__save">
+            <generic-button
+              variant="gold"
+              size="sm"
+              [disabled]="savingStatement() || !statementDirty() || !statement().trim()"
+              (click)="saveStatement()"
+            >
+              {{ savingStatement() ? 'Guardando...' : 'Guardar consigna' }}
+            </generic-button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Contenido del template</h2>
+          @if (contentError(); as message) {
+            <generic-callout tone="red" title="No se pudo guardar el contenido">
+              <p>{{ message }}</p>
+            </generic-callout>
+          }
+          @if (contentSaved()) {
+            <generic-callout tone="green" title="Contenido guardado" />
+          }
+
+          @if (draft().length === 0) {
+            <generic-empty-state
+              title="El template no tiene archivos"
+              description="Agregá el starter y al menos un caso de prueba."
+            />
+          } @else {
+            <app-template-file-editor
+              [files]="draft()"
+              [selectedPath]="selectedFilePath()"
+              [modifiedPaths]="modifiedPaths()"
+              (contentChange)="onFileContent($event.path, $event.content)"
+              (removeFile)="removeFile($event)"
+            />
+          }
+
+          <form [formGroup]="addForm" (ngSubmit)="addFile()" class="add">
+            <h3>Agregar archivo</h3>
+            <div class="add__row">
+              <select id="kind" formControlName="kind" (change)="onKindChange()">
+                <option value="starter">Starter (código base)</option>
+                <option value="test-public">Test público</option>
+                <option value="test-private">Test privado</option>
+              </select>
+              <input
+                id="name"
+                [placeholder]="isTestSelected() ? 'suma.json' : 'Main.java'"
+                formControlName="name"
+              />
+            </div>
+            <p class="add__hint">
+              Se va a crear en
+              <code>{{ addPreview() }}</code>
+              @if (isTestSelected()) {
+                — los tests van en formato JSON.
+              }
+            </p>
+            <generic-button variant="ghost" size="sm" type="button" (click)="insertExample()">
+              Usar ejemplo
+            </generic-button>
+            @defer {
+              <app-monaco-editor
+                class="files__editor"
+                [value]="addContent()"
+                (valueChange)="onAddContentChange($event)"
+                [language]="addLanguage()"
+              />
+            } @placeholder {
+              <div class="files__editor-loading">Preparando el editor…</div>
+            }
+            @if (addError(); as message) {
+              <p class="add__error">{{ message }}</p>
+            }
+            <div class="add__actions">
+              <generic-button variant="gold" size="sm" type="submit" [disabled]="addForm.invalid">
+                Agregar
+              </generic-button>
+            </div>
+          </form>
+
+          <div class="content__save">
+            <generic-button
+              variant="gold"
+              size="lg"
+              [disabled]="savingContent()"
+              (click)="saveContent()"
+            >
+              {{ savingContent() ? 'Guardando...' : 'Guardar contenido' }}
+            </generic-button>
+          </div>
+        </section>
+      } @else {
+        <generic-empty-state
+          title="Desafío no encontrado"
+          description="El desafío no existe o no sos su creador."
+        />
+      }
+    </section>
+  `,
+  styles: [
+    `
+      :host {
+        display: block;
+        padding: 1.5rem;
+      }
+
+      .content {
+        display: grid;
+        gap: 1.5rem;
+      }
+
+      .content__back {
+        color: var(--tpi-primary, #0056b3);
+        text-decoration: none;
+      }
+
+      .content__header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 1rem;
+      }
+
+      .content__id {
+        color: var(--tpi-text-secondary, #6b7280);
+        font-size: 0.75rem;
+      }
+
+      .card {
+        display: grid;
+        gap: 0.75rem;
+        padding: 1rem;
+        border: 1px solid var(--tpi-border, #e5e7eb);
+        border-radius: var(--tpi-radius-md, 0.375rem);
+        background: var(--tpi-surface, #ffffff);
+      }
+
+      form {
+        display: grid;
+        gap: 0.75rem;
+        justify-items: start;
+      }
+
+      textarea {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 0.5rem;
+        border: 1px solid var(--tpi-border, #ccc);
+        border-radius: 4px;
+        font-family: monospace;
+        font-size: 0.8125rem;
+      }
+
+      input,
+      select {
+        padding: 0.5rem;
+        border: 1px solid var(--tpi-border, #ccc);
+        border-radius: 4px;
+        font: inherit;
+      }
+
+      .files__editor {
+        display: block;
+        height: 12rem;
+        border: 1px solid var(--tpi-border, #e5e7eb);
+        border-radius: 0.375rem;
+        overflow: hidden;
+      }
+
+      .files__editor-loading {
+        display: grid;
+        place-items: center;
+        height: 12rem;
+        border: 1px dashed var(--tpi-border, #e5e7eb);
+        border-radius: 0.375rem;
+        color: var(--tpi-text-secondary, #6b7280);
+        font-size: 0.875rem;
+      }
+
+      .add {
+        border-top: 1px dashed var(--tpi-border, #e5e7eb);
+        padding-top: 0.75rem;
+      }
+
+      .add__row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        width: 100%;
+      }
+
+      .add__row input {
+        flex: 1;
+        min-width: 12rem;
+      }
+
+      .add__hint {
+        margin: 0;
+        color: var(--tpi-text-secondary, #6b7280);
+        font-size: 0.8125rem;
+      }
+
+      .add__hint code {
+        font-family: monospace;
+      }
+
+      .add__error {
+        margin: 0;
+        color: var(--tpi-danger, #b91c1c);
+        font-size: 0.8125rem;
+      }
+
+      .add__actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.5rem;
+        width: 100%;
+      }
+
+      .content__save {
+        display: flex;
+        justify-content: center;
+      }
+    `,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ChallengeContentPageComponent {
+  /**
+   * Service that loads and edits the challenge content, exposed for the template.
+   */
+  readonly service = inject(ChallengeAuthoringService);
+
+  private readonly fb = inject(NonNullableFormBuilder);
+
+  private readonly storage = inject(DRAFT_STORAGE);
+
+  /**
+   * Challenge identifier carried by the route parameter.
+   */
+  readonly challengeId = input<string>();
+
+  /**
+   * Course carried by the route query parameters, when the hand-off knows it.
+   */
+  readonly courseId = input<string>();
+
+  /**
+   * Course the professor is authoring the challenge for. It travels with the
+   * Motor hand-off and resolves the Git configuration of the template, so the
+   * page asks for it when the route did not carry one.
+   */
+  readonly courseChosen = signal<string | undefined>(undefined);
+
+  /**
+   * Whether the page still needs the course before it can prepare anything.
+   */
+  readonly needsCourse = computed(() => !this.courseChosen());
+
+  /**
+   * Form the professor uses to choose the course when the entry did not carry
+   * one.
+   */
+  readonly courseForm = this.fb.group({
+    course: ['', [Validators.required]],
+  });
+
+  /**
+   * Challenge detail resource, exposed for the template.
+   */
+  readonly challenge = this.service.challenge;
+
+  /**
+   * Template files resource, exposed for the template.
+   */
+  readonly filesResource = this.service.templateFiles;
+
+  /**
+   * Content readiness resource, exposed for the template.
+   */
+  readonly contentStatus = this.service.contentStatus;
+
+  /**
+   * Challenge detail, or undefined while the resource has no value.
+   */
+  readonly challengeDetail = computed(() =>
+    this.challenge.hasValue() ? this.challenge.value() : undefined,
+  );
+
+  /**
+   * Content readiness, or undefined while the resource has no value.
+   */
+  readonly status = computed(() =>
+    this.contentStatus.hasValue() ? this.contentStatus.value() : undefined,
+  );
+
+  /**
+   * Working copy of the template files the professor edits. It is seeded from
+   * the loaded files and never clobbers edits on a background refresh.
+   */
+  readonly draft = signal<WorkspaceFileDto[]>([]);
+
+  /**
+   * Paths the template had when it was loaded, used to tell a removal (a path
+   * that disappears) from a file that was only added in this session.
+   */
+  readonly originalPaths = signal<ReadonlySet<string>>(new Set());
+
+  /**
+   * Form used to add a new file: its kind, its name and its content, so it is
+   * created in a single step. The professor never types the layout path.
+   */
+  readonly addForm = this.fb.group({
+    kind: ['starter' as TemplateFileKind, [Validators.required]],
+    name: ['', [Validators.required]],
+    content: [''],
+  });
+
+  /**
+   * Live value of the add form, so the path preview stays reactive.
+   */
+  private readonly addValue = toSignal(this.addForm.valueChanges, {
+    initialValue: this.addForm.getRawValue(),
+  });
+
+  /**
+   * Whether the add form currently targets a test case.
+   */
+  readonly isTestSelected = computed(() => {
+    const kind = this.addValue().kind;
+    return kind !== undefined && isTestKind(kind);
+  });
+
+  /**
+   * Live content of the add form, exposed to the embedded editor.
+   */
+  readonly addContent = computed(() => this.addValue().content ?? '');
+
+  /**
+   * Monaco language of the content being added: JSON for a test case, Java for
+   * the starter.
+   */
+  readonly addLanguage = computed(() => (this.isTestSelected() ? 'json' : 'java'));
+
+  /**
+   * Preview of the repository path the add form would create.
+   */
+  readonly addPreview = computed(() => {
+    const kind = this.addValue().kind ?? 'starter';
+    const name = (this.addValue().name ?? '').trim();
+    return name ? buildFilePath(kind, name) : `${TEMPLATE_DIRECTORIES[kind]}/`;
+  });
+
+  /**
+   * Message of the last add attempt (for example, a duplicate path).
+   */
+  readonly addError = signal<string | undefined>(undefined);
+
+  /**
+   * Path of the file the explorer must reveal, set to the file that was just
+   * added so it opens in the editor without an extra click.
+   */
+  readonly selectedFilePath = signal<string | undefined>(undefined);
+
+  /**
+   * Paths of the working copy whose content differs from the saved template
+   * (including files added in this session), flagged in the explorer.
+   */
+  readonly modifiedPaths = computed(() => {
+    if (!this.filesResource.hasValue()) {
+      return [];
+    }
+    return diffFiles(this.filesResource.value() ?? [], this.draft())
+      .filter(diff => diff.kind !== 'removed')
+      .map(diff => diff.path);
+  });
+
+  /**
+   * Whether the working copy differs from the template the backend returned,
+   * i.e. there are local changes not yet saved. Drives the local-draft
+   * persistence and the discard affordance.
+   */
+  readonly hasLocalChanges = computed(() => {
+    if (!this.filesResource.hasValue()) {
+      return false;
+    }
+    return diffFiles(this.filesResource.value() ?? [], this.draft()).length > 0;
+  });
+
+  /**
+   * Whether a content save is in flight.
+   */
+  readonly savingContent = signal(false);
+
+  /**
+   * Message of the last content save failure, or undefined once it succeeds.
+   */
+  readonly contentError = signal<string | undefined>(undefined);
+
+  /**
+   * Whether the last content save succeeded.
+   */
+  readonly contentSaved = signal(false);
+
+  /**
+   * Whether the Motor hand-off is being materialized before selecting the
+   * challenge.
+   */
+  readonly ensuring = signal(false);
+
+  /**
+   * Message of the last Motor hand-off failure, or undefined once it succeeds.
+   */
+  readonly ensureError = signal<string | undefined>(undefined);
+
+  /**
+   * Statement draft the professor edits, seeded from the loaded challenge.
+   */
+  readonly statement = signal('');
+
+  /**
+   * Whether the edited statement differs from the loaded one.
+   */
+  readonly statementDirty = computed(
+    () => this.statement().trim() !== (this.challengeDetail()?.statement ?? '').trim(),
+  );
+
+  /**
+   * Whether a statement save is in flight.
+   */
+  readonly savingStatement = signal(false);
+
+  /**
+   * Message of the last statement save failure, or undefined once it succeeds.
+   */
+  readonly statementError = signal<string | undefined>(undefined);
+
+  /**
+   * Whether the last statement save succeeded.
+   */
+  readonly statementSaved = signal(false);
+
+  /**
+   * Challenge id the per-challenge state was prepared for, so a route change
+   * to another challenge resets it.
+   */
+  private preparedChallengeId: string | undefined;
+
+  /**
+   * Generation of the in-flight Motor hand-off, so a late response for a
+   * previous challenge never selects over the current one.
+   */
+  private ensureGeneration = 0;
+
+  /**
+   * Challenge id whose statement draft was already seeded.
+   */
+  private seededStatementId: string | undefined;
+
+  /**
+   * Challenge id whose working copy was already seeded. Gates the local-draft
+   * persistence so it never clears a stored draft before the copy is loaded.
+   */
+  private seededWorkingCopyId: string | undefined;
+
+  constructor() {
+    // Angular reuses this instance when only the route parameter changes (for
+    // example, browser back and forward between two authoring URLs), so the
+    // per-challenge state resets first, before anything runs with the previous
+    // challenge's data.
+    effect(() => {
+      const id = this.challengeId();
+      if (this.preparedChallengeId === id) {
+        return;
+      }
+      this.preparedChallengeId = id;
+      this.ensureGeneration++;
+      this.ensuring.set(false);
+      this.ensureError.set(undefined);
+      this.courseChosen.set(undefined);
+      this.contentSaved.set(false);
+      this.contentError.set(undefined);
+      this.statement.set('');
+      this.statementSaved.set(false);
+      this.statementError.set(undefined);
+    });
+
+    // Uses the course carried by the route, when the hand-off knows it.
+    effect(() => {
+      const courseId = this.courseId();
+      if (courseId?.trim() && !this.courseChosen()) {
+        this.courseChosen.set(courseId.trim());
+      }
+    });
+
+    // Materializes the challenge Motor hands over, then selects it: the entry
+    // point of this page is a challenge Motor already owns, so it is imported
+    // here first (an existing challenge is answered as it is). The course the
+    // professor is authoring for travels with the request.
+    effect(() => {
+      const id = this.challengeId();
+      const course = this.courseChosen();
+      if (isWellFormedIdentifier(id) && course) {
+        this.ensureFromMotor(id, course);
+      }
+    });
+
+    // Seeds the statement draft once, per challenge, from the loaded detail, so
+    // a background refresh never clobbers what the professor is typing. The
+    // detail must belong to the selected challenge: a reused instance may still
+    // hold the previous challenge's value while the new one loads.
+    effect(() => {
+      const id = this.challengeId();
+      const detail = this.challengeDetail();
+      if (
+        !isWellFormedIdentifier(id) ||
+        detail?.id !== id ||
+        this.challenge.isLoading() ||
+        this.seededStatementId === id
+      ) {
+        return;
+      }
+      this.seededStatementId = id;
+      this.statement.set(detail.statement ?? '');
+    });
+
+    // Seeds the working copy once, per challenge, from the loaded template. A
+    // local draft from a previous visit wins, so unsaved edits survive a reload.
+    effect(() => {
+      const id = this.challengeId();
+      const detail = this.challengeDetail();
+      if (
+        !isWellFormedIdentifier(id) ||
+        detail?.id !== id ||
+        this.challenge.isLoading() ||
+        this.filesResource.isLoading() ||
+        !this.filesResource.hasValue() ||
+        this.seededWorkingCopyId === id
+      ) {
+        return;
+      }
+      this.seededWorkingCopyId = id;
+      const serverFiles = this.filesResource.value() ?? [];
+      const local = readAuthoringDraft(this.storage, id);
+      this.draft.set([...(local?.files ?? serverFiles)]);
+      this.originalPaths.set(new Set(local?.originalPaths ?? serverFiles.map(file => file.path)));
+    });
+  }
+
+  /**
+   * Pre-fills the content with the template of the chosen kind when the kind
+   * changes, so a test starts from the JSON case template.
+   */
+  onKindChange(): void {
+    this.addForm.controls.content.setValue(buildFileContent(this.addForm.controls.kind.value));
+  }
+
+  /**
+   * Fills the add form with a ready-to-use example for the selected kind, so
+   * the professor doesn't have to decide what starter code or test case to
+   * write from scratch. Only fills the name when the professor hasn't typed
+   * one yet.
+   */
+  insertExample(): void {
+    const kind = this.addForm.controls.kind.value;
+    if (!this.addForm.controls.name.value) {
+      this.addForm.controls.name.setValue(EXAMPLE_FILE_NAME[kind]);
+    }
+    this.addForm.controls.content.setValue(buildExampleContent(kind));
+  }
+
+  /**
+   * Adds a file to the working copy, composing the path from its kind and name.
+   */
+  addFile(): void {
+    if (this.addForm.invalid) {
+      return;
+    }
+    const { kind, name, content } = this.addForm.getRawValue();
+    const path = buildFilePath(kind, name);
+    if (this.draft().some(file => file.path === path)) {
+      this.addError.set('Ya existe un archivo con esa ruta.');
+      return;
+    }
+    this.addError.set(undefined);
+    this.draft.update(files => [...files, { path, content }]);
+    this.persistDraft();
+    this.selectedFilePath.set(path);
+    this.addForm.controls.name.reset('');
+    this.addForm.controls.content.setValue(buildFileContent(kind));
+  }
+
+  /**
+   * Writes or drops the local draft so it mirrors the current working copy:
+   * stored while it differs from the loaded template, removed once it matches
+   * again. It is called from every mutation, so persistence never depends on a
+   * background effect.
+   */
+  private persistDraft(): void {
+    const id = this.challengeId();
+    if (!isWellFormedIdentifier(id) || this.seededWorkingCopyId !== id) {
+      return;
+    }
+    if (!this.hasLocalChanges()) {
+      clearAuthoringDraft(this.storage, id);
+      return;
+    }
+    writeAuthoringDraft(this.storage, {
+      version: AUTHORING_DRAFT_VERSION,
+      challengeId: id,
+      savedAt: new Date().toISOString(),
+      files: this.draft(),
+      originalPaths: [...this.originalPaths()],
+    });
+  }
+
+  /**
+   * Removes a file from the working copy. If it was already committed, the next
+   * save retires it from the template (the branch history keeps it).
+   * @param path repository relative path
+   */
+  removeFile(path: string): void {
+    this.draft.update(files => files.filter(file => file.path !== path));
+    this.persistDraft();
+  }
+
+  /**
+   * Replaces the content of a file in the working copy and persists the local
+   * draft. This is the handler of the editor's Guardar cambios: it updates the
+   * local copy only, never the repository.
+   * @param path repository relative path
+   * @param content new content emitted by the embedded editor
+   */
+  onFileContent(path: string, content: string): void {
+    this.draft.update(files =>
+      files.map(file => (file.path === path ? { ...file, content } : file)),
+    );
+    this.persistDraft();
+  }
+
+  /**
+   * Replaces the content the add form is composing.
+   * @param content new content emitted by the embedded editor
+   */
+  onAddContentChange(content: string): void {
+    this.addForm.controls.content.setValue(content);
+  }
+
+  /**
+   * Commits the template content of the working copy. A file that was present
+   * when the template was loaded and is gone now is retired from the template.
+   * The backend rejects a save that would leave the content incomplete with a
+   * 400, which is surfaced as a clear message.
+   */
+  saveContent(): void {
+    const files = this.draft();
+    const currentPaths = new Set(files.map(file => file.path));
+    const deletedPaths = [...this.originalPaths()].filter(path => !currentPaths.has(path));
+    this.savingContent.set(true);
+    this.contentError.set(undefined);
+    this.contentSaved.set(false);
+    this.service.syncTemplate(files, deletedPaths).subscribe({
+      next: () => {
+        this.savingContent.set(false);
+        this.contentSaved.set(true);
+        // The saved copy is now the baseline for future removals, and the local
+        // draft is redundant.
+        this.originalPaths.set(new Set(this.draft().map(file => file.path)));
+        const id = this.challengeId();
+        if (isWellFormedIdentifier(id)) {
+          clearAuthoringDraft(this.storage, id);
+        }
+        this.filesResource.reload();
+        this.contentStatus.reload();
+      },
+      error: (error: unknown) => {
+        this.savingContent.set(false);
+        this.contentError.set(this.describeWriteError(error, 'guardar el contenido'));
+      },
+    });
+  }
+
+  /**
+   * Materializes the challenge Motor hands over and selects it once the import
+   * answers. A failure keeps the selection untouched, so the page never reads a
+   * challenge that does not exist in this service yet.
+   * @param id challenge identifier carried by the route
+   * @param course course the professor is authoring the challenge for
+   */
+  private ensureFromMotor(id: string, course: string): void {
+    const generation = ++this.ensureGeneration;
+    this.ensuring.set(true);
+    this.ensureError.set(undefined);
+    this.service.ensureFromMotor(id, course).subscribe({
+      next: () => {
+        if (generation !== this.ensureGeneration) {
+          return;
+        }
+        this.ensuring.set(false);
+        this.service.select(id);
+      },
+      error: (error: unknown) => {
+        if (generation !== this.ensureGeneration) {
+          return;
+        }
+        this.ensuring.set(false);
+        this.ensureError.set(this.describeEnsureError(error));
+      },
+    });
+  }
+
+  /**
+   * Takes the course typed by the professor and starts the Motor hand-off with
+   * it.
+   */
+  chooseCourse(): void {
+    const course = this.courseForm.controls.course.value.trim();
+    if (!course) {
+      return;
+    }
+    this.courseChosen.set(course);
+  }
+
+  /**
+   * Retries the Motor hand-off after a failure.
+   */
+  retryEnsure(): void {
+    const id = this.challengeId();
+    const course = this.courseChosen();
+    if (isWellFormedIdentifier(id) && course) {
+      this.ensureFromMotor(id, course);
+    }
+  }
+
+  /**
+   * Replaces the statement draft the professor is editing.
+   * @param event input event of the statement textarea
+   */
+  onStatementInput(event: Event): void {
+    this.statement.set((event.target as HTMLTextAreaElement).value);
+    this.statementSaved.set(false);
+  }
+
+  /**
+   * Saves the edited statement. The backend re-derives the statement file of
+   * the template on every save, so the content readiness is reloaded too.
+   */
+  saveStatement(): void {
+    const statement = this.statement().trim();
+    if (!statement || this.savingStatement() || !this.statementDirty()) {
+      return;
+    }
+    this.savingStatement.set(true);
+    this.statementError.set(undefined);
+    this.statementSaved.set(false);
+    this.service.updateStatement(statement).subscribe({
+      next: () => {
+        this.savingStatement.set(false);
+        this.statementSaved.set(true);
+        this.challenge.reload();
+        this.contentStatus.reload();
+      },
+      error: (error: unknown) => {
+        this.savingStatement.set(false);
+        this.statementError.set(this.describeWriteError(error, 'guardar la consigna'));
+      },
+    });
+  }
+
+  /**
+   * Builds a user-facing message for a failed Motor hand-off.
+   * @param error the caught error
+   * @returns the message shown to the professor
+   */
+  private describeEnsureError(error: unknown): string {
+    if (error instanceof ChallengeAuthoringWriteError) {
+      const details = describeWriteHttpError(error, 'No se pudo preparar el desafío');
+      if (details && (error.title || error.detail || error.type || error.retryAfter)) {
+        return details;
+      }
+      if (error.status === 403) {
+        return 'El desafío no existe, no sos su creador o no es un desafío práctico.';
+      }
+      if (error.status === 503) {
+        return 'El servicio de desafíos no está disponible en este momento. Volvé a intentarlo en unos minutos.';
+      }
+      return details ?? `No se pudo preparar el desafío (HTTP ${error.status}).`;
+    }
+    return (
+      describeWriteHttpResponseError(error, 'preparar el desafío') ??
+      'No se pudo preparar el desafío. Revisá tu conexión e intentá de nuevo.'
+    );
+  }
+
+  /**
+   * Builds a user-facing message for a failed authoring write.
+   * @param error the caught error
+   * @param action the action that failed
+   * @returns the message shown to the professor
+   */
+  private describeWriteError(error: unknown, action: string): string {
+    if (error instanceof ChallengeAuthoringWriteError) {
+      const details = describeWriteHttpError(error, `No se pudo ${action}`);
+      if (details && (error.title || error.detail || error.type || error.retryAfter)) {
+        return details;
+      }
+      if (error.status === 400) {
+        return `No se pudo ${action}: el contenido quedaría incompleto. Revisá lo que falta.`;
+      }
+      return details ?? `No se pudo ${action} (HTTP ${error.status}).`;
+    }
+    return (
+      describeWriteHttpResponseError(error, action) ??
+      `No se pudo ${action}. Revisá tu conexión e intentá de nuevo.`
+    );
+  }
+}

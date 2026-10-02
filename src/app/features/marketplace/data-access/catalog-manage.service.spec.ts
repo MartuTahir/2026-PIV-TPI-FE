@@ -1,6 +1,15 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
 
-import { mapApiError, mapOffer } from './catalog-manage.service';
+import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
+import {
+  ApiError,
+  ProblemDetails,
+  problemTypeSlug,
+} from '../../../core/models/problem-details.model';
+import { CourseCatalogManageOffer } from './catalog-manage.models';
+import { CatalogManageService, mapApiError, mapOffer } from './catalog-manage.service';
 
 describe('mapOffer', () => {
   const rawBase = {
@@ -55,13 +64,27 @@ describe('mapOffer', () => {
 });
 
 describe('mapApiError', () => {
-  function errorResponse(body: unknown): HttpErrorResponse {
-    return new HttpErrorResponse({ error: body, status: 400, statusText: 'Bad Request' });
+  /** Builds the ApiError that authInterceptor throws for a tpi-market problem+json response. */
+  function apiError(
+    detail: string,
+    errors?: { field: string; message: string }[],
+    slug = 'validation-error',
+  ): ApiError {
+    const problem = {
+      type: `https://tpi.utn.frc/errors/${slug}`,
+      title: 'Bad Request',
+      status: 400,
+      detail,
+      instance: '/api/market/courses/COURSE_PROG4_2026/catalog/manage',
+      requestId: 'request-1',
+      errors,
+    } as ProblemDetails;
+    return new ApiError(problem, problemTypeSlug(problem));
   }
 
   it('extracts the problem+json detail', () => {
     const { detail } = mapApiError(
-      errorResponse({ detail: 'Stock cannot be reduced below units sold' }),
+      apiError('Stock cannot be reduced below units sold', undefined, 'offer-update-not-allowed'),
     );
 
     expect(detail).toBe('Stock cannot be reduced below units sold');
@@ -69,9 +92,11 @@ describe('mapApiError', () => {
 
   it('maps top-level field errors by name', () => {
     const { fieldErrors } = mapApiError(
-      errorResponse({
-        errors: [{ field: 'totalStock', message: 'must not be lower than unitsSold' }],
-      }),
+      apiError(
+        'Stock cannot be reduced below units sold',
+        [{ field: 'totalStock', message: 'must not be lower than unitsSold' }],
+        'offer-update-not-allowed',
+      ),
     );
 
     expect(fieldErrors['totalStock']).toBe('must not be lower than unitsSold');
@@ -79,19 +104,149 @@ describe('mapApiError', () => {
 
   it('strips the configuration. prefix from nested field errors', () => {
     const { fieldErrors } = mapApiError(
-      errorResponse({
-        errors: [{ field: 'configuration.charges', message: 'Este campo es requerido' }],
-      }),
+      apiError('La solicitud contiene campos inválidos.', [
+        { field: 'configuration.charges', message: 'Este campo es requerido' },
+      ]),
     );
 
     expect(fieldErrors['charges']).toBe('Este campo es requerido');
     expect(fieldErrors['configuration.charges']).toBeUndefined();
   });
 
-  it('returns an empty fieldErrors map when the body has none', () => {
-    const { fieldErrors, detail } = mapApiError(errorResponse(null));
+  it('returns an empty fieldErrors map when the problem has no errors', () => {
+    const { fieldErrors } = mapApiError(apiError('Acceso denegado', undefined, 'access-denied'));
+
+    expect(fieldErrors).toEqual({});
+  });
+
+  it('still reads a problem body that did not go through the interceptor', () => {
+    const { detail, fieldErrors } = mapApiError(
+      new HttpErrorResponse({
+        status: 400,
+        error: { detail: 'Invalid', errors: [{ field: 'coinPrice', message: 'must be positive' }] },
+      }),
+    );
+
+    expect(detail).toBe('Invalid');
+    expect(fieldErrors['coinPrice']).toBe('must be positive');
+  });
+
+  it('returns no detail and no field errors for an error without a body', () => {
+    const { fieldErrors, detail } = mapApiError(new HttpErrorResponse({ status: 504 }));
 
     expect(fieldErrors).toEqual({});
     expect(detail).toBeUndefined();
+  });
+});
+
+describe('CatalogManageService · templatesResource', () => {
+  let service: CatalogManageService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(CatalogManageService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('stays idle and issues no request when disabled', () => {
+    TestBed.runInInjectionContext(() => service.templatesResource(() => false));
+
+    TestBed.tick();
+
+    http.expectNone(() => true);
+  });
+
+  it('fetches the templates when enabled (default)', () => {
+    TestBed.runInInjectionContext(() => service.templatesResource());
+
+    TestBed.tick();
+
+    http.expectOne('/api/market/templates').flush([]);
+  });
+});
+
+describe('CatalogManageService · wire format through caseConverterInterceptor', () => {
+  const CATALOG_URL = '/api/market/courses/C1/catalog/manage';
+  let service: CatalogManageService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    service = TestBed.inject(CatalogManageService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('sends snake_case keys and maps the snake_case response back to the FE model', () => {
+    let offer: CourseCatalogManageOffer | undefined;
+
+    service
+      .publish('C1', {
+        templateId: 'tpl-shield-base',
+        itemType: 'SHIELD',
+        customName: 'Escudo Rúnico',
+        coinPrice: 350,
+        configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+      })
+      .subscribe(created => (offer = created));
+    const request = http.expectOne(CATALOG_URL);
+
+    expect(request.request.body).toEqual({
+      template_id: 'tpl-shield-base',
+      item_type: 'SHIELD',
+      custom_name: 'Escudo Rúnico',
+      coin_price: 350,
+      configuration: { item_type: 'SHIELD', charges: 2, applicable_challenges: 'ALL' },
+    });
+
+    request.flush({
+      id: 7,
+      course_id: 'C1',
+      template_id: 'tpl-shield-base',
+      item_type: 'SHIELD',
+      name: 'Escudo Rúnico',
+      coin_price: 350,
+      units_sold: 0,
+      limited_stock: false,
+      active: true,
+      configuration: { charges: 2, applicable_challenges: 'ALL', effect_summary: 'Absorbs 2 hits' },
+    });
+
+    expect(offer?.id).toBe(7);
+    expect(offer?.courseId).toBe('C1');
+    expect(offer?.customName).toBe('Escudo Rúnico');
+    expect(offer?.coinPrice).toBe(350);
+    expect(offer?.unitsSold).toBe(0);
+    expect(offer?.effectSummary).toBe('Absorbs 2 hits');
+  });
+
+  it('leaves the camelCase problem+json error body untouched (requestId)', () => {
+    let failure: HttpErrorResponse | undefined;
+
+    service
+      .publish('C1', {
+        templateId: 'tpl-shield-base',
+        itemType: 'SHIELD',
+        customName: 'Escudo Rúnico',
+        coinPrice: 350,
+        configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+      })
+      .subscribe({ error: (error: HttpErrorResponse) => (failure = error) });
+    http
+      .expectOne(CATALOG_URL)
+      .flush({ requestId: 'req-1', detail: 'Invalid' }, { status: 400, statusText: 'Bad Request' });
+
+    expect((failure?.error as { requestId?: string }).requestId).toBe('req-1');
   });
 });

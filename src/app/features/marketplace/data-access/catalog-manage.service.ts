@@ -1,9 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpContext, HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
-import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 import {
   ApplicableChallenges,
   BaseTemplate,
@@ -15,11 +14,13 @@ import {
   CourseCatalogManageOffer,
   ItemType,
 } from './catalog-manage.models';
+import { marketProblemOf } from './market-api-error';
 
 /**
- * Raw shape returned by tpi-market (`/api/market`). The backend is camelCase
- * end-to-end and names the display fields `name`/`description`, so this raw
- * shape is mapped to the FE `CourseCatalogManageOffer` model below.
+ * Raw shape returned by tpi-market (`/api/market`), after the case-converter
+ * interceptor has turned its snake_case keys into camelCase. The backend names
+ * the display fields `name`/`description`, so this raw shape is mapped to the
+ * FE `CourseCatalogManageOffer` model below.
  */
 interface RawManageOfferConfiguration {
   charges?: number;
@@ -112,25 +113,20 @@ export interface ApiErrorDetails {
 }
 
 /**
- * Maps an `HttpErrorResponse` from tpi-market's problem+json body
+ * Maps a tpi-market error (usually the `ApiError` thrown by `authInterceptor`,
+ * see {@link marketProblemOf}) with a problem+json body
  * (`{ detail, errors: [{ field, message }] }`) into a shape the offer form
  * can apply directly to its fields. Exported for focused unit testing.
  */
-export function mapApiError(error: HttpErrorResponse): ApiErrorDetails {
-  const body = error.error as {
-    detail?: string;
-    errors?: { field: string; message: string }[];
-  } | null;
+export function mapApiError(error: unknown): ApiErrorDetails {
+  const problem = marketProblemOf(error);
   const fieldErrors: ApiFieldErrors = {};
-  for (const fieldError of body?.errors ?? []) {
+  for (const fieldError of problem?.errors ?? []) {
     const field = fieldError.field.replace(/^configuration\./, '');
     fieldErrors[field] = fieldError.message;
   }
-  return { detail: body?.detail, fieldErrors };
+  return { detail: problem?.detail, fieldErrors };
 }
-
-/** Options to pass through the case-converter interceptor unchanged: tpi-market is already camelCase. */
-const MARKET_REQUEST_OPTIONS = { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) };
 
 /**
  * Data access for the course catalog manage endpoints of tpi-market.
@@ -152,18 +148,21 @@ export class CatalogManageService {
   ): HttpResourceRef<RawManageOffer[] | undefined> {
     return this.httpService.resource<RawManageOffer[]>(() => {
       const id = courseId();
-      return id
-        ? { url: this.catalogPath(id), context: MARKET_REQUEST_OPTIONS.context }
-        : undefined;
+      return id ? this.catalogPath(id) : undefined;
     });
   }
 
-  /** Reactive query for the platform-wide base templates professors curate offers from (US-945). */
-  templatesResource(): HttpResourceRef<BaseTemplate[] | undefined> {
-    return this.httpService.resource<BaseTemplate[]>(() => ({
-      url: '/api/market/templates',
-      context: MARKET_REQUEST_OPTIONS.context,
-    }));
+  /**
+   * Reactive query for the platform-wide base templates professors curate offers from (US-945).
+   * Stays idle (no request) while `enabled()` is false, e.g. when the caller
+   * lacks `editCourseCatalog` and the page must not hit tpi-market at all.
+   */
+  templatesResource(
+    enabled: () => boolean = () => true,
+  ): HttpResourceRef<BaseTemplate[] | undefined> {
+    return this.httpService.resource<BaseTemplate[]>(() =>
+      enabled() ? '/api/market/templates' : undefined,
+    );
   }
 
   /** Publishes a new catalog offer for a course. */
@@ -172,11 +171,7 @@ export class CatalogManageService {
     payload: CatalogOfferPublishRequest,
   ): Observable<CourseCatalogManageOffer> {
     return this.httpService
-      .post<RawManageOffer, CatalogOfferPublishRequest>(
-        this.catalogPath(courseId),
-        payload,
-        MARKET_REQUEST_OPTIONS,
-      )
+      .post<RawManageOffer, CatalogOfferPublishRequest>(this.catalogPath(courseId), payload)
       .pipe(map(offer => mapOffer(offer)));
   }
 
@@ -190,7 +185,6 @@ export class CatalogManageService {
       .patch<RawManageOffer, CatalogOfferUpdateRequest>(
         `${this.catalogPath(courseId)}/${offerId}`,
         payload,
-        MARKET_REQUEST_OPTIONS,
       )
       .pipe(map(offer => mapOffer(offer)));
   }

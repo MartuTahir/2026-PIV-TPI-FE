@@ -1,0 +1,226 @@
+import { Injectable, inject, signal } from '@angular/core';
+
+import { Observable, catchError, map, throwError } from 'rxjs';
+
+import { HttpGenericService } from '../../../../core/http';
+
+import {
+  ChallengeContentStatus,
+  PracticalChallengeResponse,
+  PracticalChallengeUpdateRequest,
+  TemplateSyncRequest,
+} from './challenge-authoring.models';
+import { WorkspaceFileDto, WorkspaceSyncResult } from './practical-challenges.models';
+import {
+  PRACTICAL_CHALLENGE_API_PATH,
+  SKIP_CASE_CONVERSION_OPTIONS,
+  challengeEndpoint,
+} from './practical-challenges.service';
+import {
+  WriteHttpError,
+  WriteHttpErrorDetails,
+  WriteHttpResponseError,
+  toWriteHttpError,
+} from './write-http-error';
+
+/**
+ * Endpoint of the practical challenge collection: lists the challenges of the
+ * calling professor and materializes the one Motor hands over.
+ * @returns the challenge collection endpoint
+ */
+export const challengeListEndpoint = (): string => `${PRACTICAL_CHALLENGE_API_PATH}/challenges`;
+
+/**
+ * Endpoint that reads the authoring template files of a challenge, without the
+ * editor projection, so the creator sees the tests too.
+ * @param challengeId challenge identifier
+ * @returns the template files endpoint
+ */
+export const templateFilesEndpoint = (challengeId: string): string =>
+  `${challengeEndpoint(challengeId)}/template/files`;
+
+/**
+ * Endpoint that commits the professor content and removes the deleted paths.
+ * @param challengeId challenge identifier
+ * @param message optional commit message
+ * @returns the template sync endpoint
+ */
+export const templateSyncEndpoint = (challengeId: string, message?: string): string => {
+  const base = `${challengeEndpoint(challengeId)}/template/sync`;
+  return message ? `${base}?message=${encodeURIComponent(message)}` : base;
+};
+
+/**
+ * Endpoint that reports the authoring content readiness of a challenge.
+ * @param challengeId challenge identifier
+ * @returns the content status endpoint
+ */
+export const contentStatusEndpoint = (challengeId: string): string =>
+  `${challengeEndpoint(challengeId)}/content/status`;
+
+/**
+ * Professor authoring of a practical challenge (G05).
+ *
+ * Reads are declarative `httpResource` queries: the selected challenge detail,
+ * its authoring template files and its content readiness. Mutations (import the
+ * challenge Motor hands over, edit the statement, sync the template) are
+ * event-driven Observables.
+ */
+@Injectable({ providedIn: 'root' })
+export class ChallengeAuthoringService {
+  private readonly httpService = inject(HttpGenericService);
+  private readonly challengeId = signal<string | undefined>(undefined);
+
+  /**
+   * Selected challenge detail. Disabled while no challenge id is selected.
+   */
+  readonly challenge = this.httpService.resource<PracticalChallengeResponse>(() => {
+    const id = this.challengeId();
+    return id ? challengeEndpoint(id) : undefined;
+  });
+
+  /**
+   * Authoring template files of the selected challenge. Disabled while no
+   * challenge id is selected.
+   */
+  readonly templateFiles = this.httpService.resource<WorkspaceFileDto[]>(() => {
+    const id = this.challengeId();
+    return id ? templateFilesEndpoint(id) : undefined;
+  });
+
+  /**
+   * Authoring content readiness of the selected challenge. Disabled while no
+   * challenge id is selected.
+   */
+  readonly contentStatus = this.httpService.resource<ChallengeContentStatus>(() => {
+    const id = this.challengeId();
+    return id ? contentStatusEndpoint(id) : undefined;
+  });
+
+  /**
+   * Selects the challenge to author. Repeated selections of the same identifier
+   * are safe: they resolve to the same single context.
+   * @param challengeId challenge identifier, or undefined to clear the selection
+   */
+  select(challengeId: string | undefined): void {
+    this.challengeId.set(challengeId);
+  }
+
+  /**
+   * Reloads every resource, used after a mutation or by a retry action.
+   */
+  reload(): void {
+    this.challenge.reload();
+    this.templateFiles.reload();
+    this.contentStatus.reload();
+  }
+
+  /**
+   * Materializes the challenge Motor hands over, reusing the identifier Motor
+   * generated so both services share it. The service reads the metadata from
+   * Motor's authoring context, and the course the professor is authoring for
+   * travels with the request: it resolves the Git configuration of the
+   * challenge template. The call is idempotent: a challenge that already
+   * exists is answered as it is.
+   * @param challengeId challenge identifier carried by the hand-off
+   * @param courseId course the professor is authoring the challenge for
+   * @returns the challenge as the service knows it
+   */
+  ensureFromMotor(challengeId: string, courseId: string): Observable<PracticalChallengeResponse> {
+    return this.writeJson<PracticalChallengeResponse>('POST', challengeListEndpoint(), {
+      challengeId,
+      courseId,
+    });
+  }
+
+  /**
+   * Edits the statement of the selected challenge. The backend re-derives the
+   * `consigna.md` file on the challenge template.
+   * @param statement new statement written by the professor
+   * @returns the challenge updated
+   */
+  updateStatement(statement: string): Observable<PracticalChallengeResponse> {
+    const id = this.challengeId();
+    if (!id) {
+      return throwError(() => new Error('No challenge selected: call select() first'));
+    }
+    const body: PracticalChallengeUpdateRequest = { statement };
+    return this.writeJson<PracticalChallengeResponse>('PATCH', challengeEndpoint(id), body);
+  }
+
+  /**
+   * Commits the professor content of the selected challenge and removes the
+   * given paths. Removing the only required piece is rejected by the backend
+   * with a `400`.
+   * @param files current content of every authoring file
+   * @param deletedPaths repository relative paths to remove
+   * @param message optional commit message
+   * @returns the resulting commit
+   */
+  syncTemplate(
+    files: readonly WorkspaceFileDto[],
+    deletedPaths: readonly string[] = [],
+    message?: string,
+  ): Observable<WorkspaceSyncResult> {
+    const id = this.challengeId();
+    if (!id) {
+      return throwError(() => new Error('No challenge selected: call select() first'));
+    }
+    const body: TemplateSyncRequest = { files, deletedPaths };
+    return this.writeJson<WorkspaceSyncResult>('POST', templateSyncEndpoint(id, message), body);
+  }
+
+  // The tpi-practical-challenge backend is camelCase end-to-end, so writes
+  // skip the case-converter interceptor (see #18) while still going through
+  // HttpGenericService, so the auth interceptor applies. Failures are
+  // normalized back to a ChallengeAuthoringWriteError so callers keep branching
+  // on 400/409.
+  private writeJson<T>(method: 'POST' | 'PATCH', path: string, body: unknown): Observable<T> {
+    const operation = `${method} ${path}`;
+    const request$ =
+      method === 'POST'
+        ? this.httpService.post<T>(path, body, SKIP_CASE_CONVERSION_OPTIONS)
+        : this.httpService.patch<T>(path, body, SKIP_CASE_CONVERSION_OPTIONS);
+    return request$.pipe(
+      catchError(error => throwError(() => this.toWriteError(error, operation))),
+      map(value => {
+        if (value === null || value === undefined) {
+          throw new WriteHttpResponseError('empty-body', operation);
+        }
+        return value;
+      }),
+    );
+  }
+
+  /**
+   * Maps a failed request to the feature's write error via the shared
+   * normalizer, keeping the HTTP status callers branch on.
+   * @param error rejection from an `HttpGenericService` call
+   * @param operation description of the request for diagnostics
+   * @returns the write error surfaced to callers
+   */
+  private toWriteError(
+    error: unknown,
+    operation: string,
+  ): ChallengeAuthoringWriteError | WriteHttpResponseError {
+    return toWriteHttpError(
+      error,
+      operation,
+      (status, message, details) => new ChallengeAuthoringWriteError(status, message, details),
+    );
+  }
+}
+
+/**
+ * Error thrown by the temporary fetch-based write path when the backend
+ * responds with a non-2xx status. Carries the HTTP status so callers can branch
+ * on `400` (incomplete content, with the missing pieces in the body) or `409`
+ * without depending on Angular's HttpErrorResponse, which this path does not
+ * produce.
+ */
+export class ChallengeAuthoringWriteError extends WriteHttpError {
+  constructor(status: number, message: string, details?: WriteHttpErrorDetails) {
+    super(status, message, details);
+    this.name = 'ChallengeAuthoringWriteError';
+  }
+}

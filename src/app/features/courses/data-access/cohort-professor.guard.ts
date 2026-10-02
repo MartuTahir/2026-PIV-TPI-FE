@@ -3,50 +3,44 @@ import { ActivatedRouteSnapshot, CanActivateFn, Router, UrlTree } from '@angular
 import { catchError, map, Observable, of } from 'rxjs';
 
 import { CohortContextFacade } from './cohort-context.facade';
-import { CoursesService } from './courses.service';
+import { ACCESS_DENIED_PATH, COHORT_ID_PARAM } from './cohort-membership.guard';
+import { CohortMembershipService } from './cohort-membership.service';
+import { MembershipRole } from './course-cohort.models';
 
-const ALLOWED_PROFESSOR_ROLES = new Set(['GESTOR', 'PROFESOR', 'PROFESOR_LECTURA']);
+const ALLOWED_PROFESSOR_ROLES: ReadonlySet<string> = new Set<string>([
+  MembershipRole.Manager,
+  MembershipRole.Professor,
+  MembershipRole.ReadOnlyProfessor,
+]);
 
 /**
- * Route guard that ensures only authenticated users with professor/gestor permissions
- * for the requested cohort can access the cohort layout and its subroutes.
+ * Lets into the professor cohort layout only members whose cohort role is a
+ * teaching one, and hydrates the layout context with that membership. Runs
+ * after cohortMembershipGuard and reuses its cached membership, so it adds no
+ * extra request. Like that guard, it only controls navigation: the backend
+ * enforces authorization on every request.
  */
 export const cohortProfessorGuard: CanActivateFn = (
   route: ActivatedRouteSnapshot,
-): Observable<boolean | UrlTree> | boolean | UrlTree => {
+): Observable<boolean | UrlTree> | UrlTree => {
   const router = inject(Router);
-  const coursesService = inject(CoursesService);
+  const membershipService = inject(CohortMembershipService);
   const cohortFacade = inject(CohortContextFacade);
 
-  const cohortId = route.paramMap.get('cohortId') ?? route.paramMap.get('courseId');
-
+  const cohortId = route.paramMap.get(COHORT_ID_PARAM);
   if (!cohortId) {
-    return router.parseUrl('/courses');
+    return router.parseUrl(ACCESS_DENIED_PATH);
   }
 
-  // If already loaded and matching in facade
-  const currentCohort = cohortFacade.cohort();
-  const currentMembership = cohortFacade.membership();
-  if (
-    currentCohort?.id === cohortId &&
-    currentMembership &&
-    ALLOWED_PROFESSOR_ROLES.has(currentMembership.role) &&
-    currentMembership.canRead
-  ) {
-    return true;
-  }
-
-  return coursesService.getMembership(cohortId).pipe(
+  return membershipService.getMembership(cohortId).pipe(
     map(membership => {
-      if (ALLOWED_PROFESSOR_ROLES.has(membership.role) && membership.canRead) {
-        cohortFacade.setMembership(membership);
-        cohortFacade.loadCohort(cohortId);
-        return true;
+      if (!ALLOWED_PROFESSOR_ROLES.has(membership.role) || !membership.canRead) {
+        return router.parseUrl('/courses');
       }
-      return router.parseUrl('/courses');
+      cohortFacade.setMembership(membership);
+      cohortFacade.loadCohort(cohortId);
+      return true;
     }),
-    catchError(() => {
-      return of(router.parseUrl('/courses'));
-    }),
+    catchError(() => of(router.parseUrl(ACCESS_DENIED_PATH))),
   );
 };
