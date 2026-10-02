@@ -5,6 +5,29 @@
 
 export type RiskLevel = 'GREEN' | 'YELLOW' | 'RED';
 
+/** Freshness of one source theme: `NO_EVENTS` when the theme never published. */
+export type SourceFreshnessStatus = 'FRESH' | 'STALE' | 'NO_EVENTS';
+
+/** Freshness of one source theme a report reads from (HU10). */
+export interface SourceFreshness {
+  /** Source theme, e.g. "T03". */
+  sourceTeam: string;
+  status: SourceFreshnessStatus;
+  /** ISO instant of the last event received, or null when none arrived yet. */
+  lastEventAt: string | null;
+  minutesSinceLastEvent: number | null;
+}
+
+/** Freshness of the data behind a report, computed by the backend at read time (PAR-23). */
+export interface DataFreshness {
+  /** ISO instant: the report holds every event up to it. Null when no source published. */
+  asOf: string | null;
+  /** True when any source exceeds the threshold or never published. */
+  stale: boolean;
+  thresholdMinutes: number;
+  sources: SourceFreshness[];
+}
+
 /** Closed list of dimensions a report can be grouped by. There is no teacher dimension. */
 export type ReportDimension = 'WEEK' | 'CHALLENGE' | 'RISK_LEVEL' | 'COURSE';
 
@@ -70,6 +93,7 @@ export interface ReportRunResponse {
   page: number;
   size: number;
   totalElements: number;
+  freshness: DataFreshness;
 }
 
 export interface StudentActivitySummary {
@@ -92,6 +116,7 @@ export interface TeacherPanelResponse {
   students: StudentActivitySummary[];
   riskDistribution: Partial<Record<RiskLevel, number>>;
   courseApprovalRate: number | null;
+  freshness: DataFreshness;
 }
 
 /** CSAT KPIs of a course, built from aggregated counts only. */
@@ -105,4 +130,5 @@ export interface CsatKpi {
   detractorPct: number | null;
   insufficientSample: boolean;
   availableAfterCourseClose: boolean;
+  freshness: DataFreshness;
 }
