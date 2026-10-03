@@ -830,13 +830,93 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
       .fields-grid {
         display: grid;
         grid-template-columns: 1fr;
-        gap: 1rem;
+        gap: 1.25rem 1rem;
+        align-items: start;
       }
       @media (min-width: 640px) {
         .fields-grid {
           grid-template-columns: 1fr 1fr;
         }
       }
+
+      /* Enhanced ComboBox / Select styling */
+      generic-select {
+        display: block;
+        width: 100%;
+      }
+
+      generic-select ::ng-deep label,
+      generic-select ::ng-deep .label {
+        display: block;
+        font-family: var(--font-arcade), sans-serif;
+        font-size: 0.82rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        color: var(--text-primary);
+        margin-bottom: 0.35rem;
+      }
+
+      generic-select ::ng-deep select {
+        width: 100%;
+        height: 2.75rem;
+        min-height: 2.75rem;
+        padding: 0.55rem 2.5rem 0.55rem 0.85rem;
+        background-color: var(--bg-surface-alt, #151522);
+        color: var(--text-primary, #ffffff);
+        border: 1px solid var(--border-subtle, #33334d);
+        border-radius: 4px;
+        font-family: var(--font-arcade), sans-serif;
+        font-size: 0.875rem;
+        font-weight: 500;
+        line-height: 1.5;
+        cursor: pointer;
+        appearance: none;
+        -webkit-appearance: none;
+        -moz-appearance: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2300f2fe' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 0.85rem center;
+        background-size: 1.1rem;
+        transition: border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+                    box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+                    background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      generic-select ::ng-deep select:hover:not(:disabled) {
+        border-color: var(--accent-secondary, #00f2fe);
+        background-color: color-mix(in srgb, var(--accent-secondary, #00f2fe) 6%, var(--bg-surface-alt, #151522));
+        box-shadow: 0 0 8px color-mix(in srgb, var(--accent-secondary, #00f2fe) 20%, transparent);
+      }
+
+      generic-select ::ng-deep select:focus {
+        outline: none;
+        border-color: var(--accent-secondary, #00f2fe);
+        background-color: color-mix(in srgb, var(--accent-secondary, #00f2fe) 10%, var(--bg-surface-alt, #151522));
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-secondary, #00f2fe) 25%, transparent),
+                    0 0 12px color-mix(in srgb, var(--accent-secondary, #00f2fe) 30%, transparent);
+      }
+
+      generic-select ::ng-deep select option {
+        background-color: var(--bg-surface, #12121a);
+        color: var(--text-primary, #ffffff);
+        padding: 0.6rem 0.85rem;
+      }
+
+      generic-select ::ng-deep select:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+
+      generic-select ::ng-deep .error,
+      generic-select ::ng-deep .error-message,
+      generic-select ::ng-deep [role="alert"] {
+        display: block;
+        font-size: 0.78rem;
+        color: var(--accent-danger, #ff4d4f);
+        margin-top: 0.35rem;
+        font-family: var(--font-arcade), sans-serif;
+      }
+
       .status-toggle-card {
         background: var(--bg-surface-alt);
         border: 1px solid var(--border-subtle);
