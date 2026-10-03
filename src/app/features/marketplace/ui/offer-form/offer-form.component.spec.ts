@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { OfferFormComponent } from './offer-form.component';
+import { TemplatePickerComponent } from '../template-picker/template-picker.component';
 import { BaseTemplate, CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
 
 /**
@@ -505,29 +506,23 @@ describe('OfferFormComponent', () => {
   });
 
   describe('preview and display computeds (US-MARKET-01-T02)', () => {
-    it('computes correct preview accent colors per item type', () => {
-      component.itemType.set('SHIELD');
-      expect(component.previewAccentColor()).toBe('var(--accent-secondary)');
-
-      component.itemType.set('BOOST_XP');
-      expect(component.previewAccentColor()).toBe('var(--accent-primary)');
-
-      component.itemType.set('BOOST_COINS');
-      expect(component.previewAccentColor()).toBe('var(--accent-gold)');
-
+    it('builds the preview offer for the storefront card from the form state', () => {
       component.itemType.set('LIFE');
-      expect(component.previewAccentColor()).toBe('var(--accent-success)');
+      component.customName.set('  Poción  ');
+      component.customDescription.set('Recupera una vida.');
+      component.coinPrice.set('120');
+      component.livesGranted.set('2');
+      component.totalStock.set('');
+
+      const offer = component.previewOffer();
+      expect(offer.name).toBe('Poción');
+      expect(offer.description).toBe('Recupera una vida.');
+      expect(offer.coinPrice).toBe(120);
+      expect(offer.limitedStock).toBe(false);
+      expect(offer.configuration?.effectSummary).toBe('Restaura +2 vida(s) del curso');
     });
 
-    it('computes stock label for unlimited, limited, and sold out', () => {
-      component.totalStock.set('');
-      expect(component.previewStockLabel()).toBe('Stock ilimitado');
-      expect(component.isOutOfStock()).toBe(false);
-
-      component.totalStock.set('15');
-      expect(component.previewStockLabel()).toBe('15 disponibles');
-      expect(component.isOutOfStock()).toBe(false);
-
+    it('discounts units already sold from the preview stock', () => {
       const offerWithSales: CourseCatalogManageOffer = {
         id: 99,
         courseId: 'COURSE_PROG4_2026',
@@ -545,8 +540,25 @@ describe('OfferFormComponent', () => {
       fixture.componentRef.setInput('initialValue', offerWithSales);
       fixture.detectChanges();
 
-      expect(component.previewStockLabel()).toBe('Agotado (0 disp.)');
-      expect(component.isOutOfStock()).toBe(true);
+      const offer = component.previewOffer();
+      expect(offer.id).toBe(99);
+      expect(offer.limitedStock).toBe(true);
+      expect(offer.totalStock).toBe(5);
+      expect(offer.availableStock).toBe(0);
+      expect(component.previewAdministration()).toEqual({ active: true, unitsSold: 5 });
+
+      component.totalStock.set('8');
+      expect(component.previewOffer().availableStock).toBe(3);
+    });
+
+    it('renders the real storefront card in the preview', () => {
+      component.customName.set('Escudo de prueba');
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('app-offer-preview app-offer-card')?.textContent).toContain(
+        'Escudo de prueba',
+      );
     });
 
     it('formats applicableChallenges and boostMode descriptions', () => {
@@ -560,6 +572,22 @@ describe('OfferFormComponent', () => {
       component.boostMode.set('PER_EXAM');
       component.attempts.set('5');
       expect(component.boostModeDisplay()).toBe('Por examen (5 intentos)');
+
+      component.consumptionRule.set('CONSUME_ON_PASS_ONLY');
+      expect(component.boostModeDisplay()).toBe(
+        'Por examen (5 intentos) · Solo se gasta si el alumno aprueba',
+      );
+    });
+
+    it('never fills a stored boost mode with made-up defaults', () => {
+      component.boostMode.set('TTL');
+      component.durationMinutes.set('');
+      expect(component.boostModeDisplay()).toBe('Por tiempo');
+
+      component.boostMode.set('PER_EXAM');
+      component.attempts.set('');
+      component.consumptionRule.set('');
+      expect(component.boostModeDisplay()).toBe('Por examen');
     });
 
     it('renders edit context banner and immutable mechanics panel in edit mode', () => {
@@ -600,10 +628,42 @@ describe('OfferFormComponent', () => {
 
     it('renders a square template card for each available template', () => {
       const el = fixture.nativeElement as HTMLElement;
-      const cards = el.querySelectorAll('.template-card');
-      expect(cards.length).toBe(ALL_TEMPLATES.length);
-      expect(cards[0].textContent).toContain('Escudo Base');
-      expect(cards[1].textContent).toContain('Poción de Vida Base');
+      const titles = Array.from(el.querySelectorAll('.template-card-title')).map(title =>
+        title.textContent?.trim(),
+      );
+      expect(titles.sort()).toEqual(ALL_TEMPLATES.map(template => template.name).sort());
+    });
+
+    it('selects a template when its card is clicked', () => {
+      const el = fixture.nativeElement as HTMLElement;
+      const card = Array.from(el.querySelectorAll<HTMLElement>('.template-card')).find(c =>
+        c.textContent?.includes(LIFE_TEMPLATE.name),
+      );
+
+      card?.click();
+      fixture.detectChanges();
+
+      expect(component.templateId()).toBe(LIFE_TEMPLATE.templateId);
+      expect(component.itemType()).toBe('LIFE');
+      expect(el.querySelector('.template-card.selected')?.textContent).toContain(
+        LIFE_TEMPLATE.name,
+      );
+    });
+
+    it('uses one native radio group, so it is a single tab stop with arrow keys', () => {
+      component.onTemplateChange(SHIELD_TEMPLATE.templateId);
+      fixture.detectChanges();
+
+      const radios = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+          '.template-card input[type="radio"]',
+        ),
+      );
+      expect(radios.length).toBe(ALL_TEMPLATES.length);
+      expect(new Set(radios.map(radio => radio.name)).size).toBe(1);
+      expect(radios.filter(radio => radio.checked).map(radio => radio.value)).toEqual([
+        SHIELD_TEMPLATE.templateId,
+      ]);
     });
 
     it('does NOT render app-template-details or configuration suggested panels', () => {
@@ -625,14 +685,15 @@ describe('OfferFormComponent', () => {
     });
 
     it('resolves correct templateIcon and templateTone helpers', () => {
-      expect(component.templateIcon(SHIELD_TEMPLATE)).toBe('lock');
-      expect(component.templateTone(SHIELD_TEMPLATE)).toBe('cyan');
-      expect(component.templateIcon(LIFE_TEMPLATE)).toBe('heart');
-      expect(component.templateTone(LIFE_TEMPLATE)).toBe('green');
-      expect(component.templateIcon(BOOST_XP_TEMPLATE)).toBe('star');
-      expect(component.templateTone(BOOST_XP_TEMPLATE)).toBe('magenta');
-      expect(component.templateIcon(BOOST_COINS_TEMPLATE)).toBe('coin');
-      expect(component.templateTone(BOOST_COINS_TEMPLATE)).toBe('gold');
+      const picker = TestBed.createComponent(TemplatePickerComponent).componentInstance;
+      expect(picker.templateIcon(SHIELD_TEMPLATE)).toBe('lock');
+      expect(picker.templateTone(SHIELD_TEMPLATE)).toBe('cyan');
+      expect(picker.templateIcon(LIFE_TEMPLATE)).toBe('heart');
+      expect(picker.templateTone(LIFE_TEMPLATE)).toBe('green');
+      expect(picker.templateIcon(BOOST_XP_TEMPLATE)).toBe('star');
+      expect(picker.templateTone(BOOST_XP_TEMPLATE)).toBe('magenta');
+      expect(picker.templateIcon(BOOST_COINS_TEMPLATE)).toBe('coin');
+      expect(picker.templateTone(BOOST_COINS_TEMPLATE)).toBe('gold');
     });
   });
 
@@ -700,6 +761,27 @@ describe('OfferFormComponent', () => {
       component.goToStep('pricing');
 
       expect(component.activeStepId()).toBe('pricing');
+    });
+
+    it('flags the missing template first when jumping ahead without one', () => {
+      component.templateId.set('');
+      component.activeStepId.set('template');
+
+      component.goToStep('pricing');
+
+      expect(component.activeStepId()).toBe('template');
+      expect(component.touchedFields().has('templateId')).toBe(true);
+      expect(component.touchedFields().has('customName')).toBe(false);
+    });
+
+    it('lands on the general step when jumping from the template step with empty info', () => {
+      component.activeStepId.set('template');
+      component.customName.set('');
+
+      component.goToStep('mechanics');
+
+      expect(component.activeStepId()).toBe('general');
+      expect(component.touchedFields().has('customName')).toBe(true);
     });
   });
 });

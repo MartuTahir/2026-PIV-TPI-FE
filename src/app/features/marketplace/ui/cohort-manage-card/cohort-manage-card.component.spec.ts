@@ -166,7 +166,7 @@ describe('CohortManageCardComponent', () => {
 
       const heroChip = element().querySelector('.market-hero-chip');
       expect(heroChip).not.toBeNull();
-      expect(heroChip?.textContent).toContain('Vitrina del curso');
+      expect(heroChip?.textContent).toContain('Mercado del curso');
       expect(heroChip?.textContent).toContain('Canjeá tus monedas');
     });
   });
