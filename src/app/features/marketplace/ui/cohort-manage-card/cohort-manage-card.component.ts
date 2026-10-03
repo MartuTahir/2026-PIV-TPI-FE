@@ -119,9 +119,7 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
               <generic-icon name="chest" [size]="14" />
               Mercado del curso
             </dt>
-            <dd class="chip-value hero-chip-desc">
-              Canjeá tus monedas por escudos, vidas y potenciadores
-            </dd>
+            <dd class="chip-value">Canjeá tus monedas por escudos, vidas y potenciadores</dd>
           </div>
         }
 
@@ -182,7 +180,7 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
         }
       </dl>
 
-      <footer class="card-footer" [class.student-footer]="mode() === 'enter'">
+      <footer class="card-footer">
         @if (mode() === 'enter') {
           <generic-button
             variant="gold"
@@ -388,54 +386,18 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
       white-space: nowrap;
     }
 
-    .cohort-manage-card.mode-enter {
-      border: 1px solid var(--border-subtle);
-      background: radial-gradient(
-        ellipse at 85% 15%,
-        color-mix(in srgb, var(--accent-gold) 10%, var(--bg-surface)),
-        var(--bg-surface) 65%
-      );
-      transition:
-        transform 0.18s ease,
-        border-color 0.18s ease,
-        box-shadow 0.18s ease;
-    }
-
-    .cohort-manage-card.mode-enter:hover,
-    .cohort-manage-card.mode-enter:focus-within {
-      transform: translateY(-3px);
+    /* Enter mode reuses the chip styles and only adds the gold market accent. */
+    .mode-enter:hover,
+    .mode-enter:focus-within {
       border-color: var(--accent-gold);
-      box-shadow: 0 8px 24px color-mix(in srgb, var(--accent-gold) 18%, transparent);
-    }
-
-    .cohort-manage-card.mode-enter .course-name {
-      font-family: var(--font-retro);
-      font-size: 1.15rem;
-      letter-spacing: 0.02em;
-    }
-
-    .market-hero-chip {
-      background: color-mix(in srgb, var(--accent-gold) 8%, var(--bg-surface-alt)) !important;
-      border-color: color-mix(in srgb, var(--accent-gold) 30%, var(--border-subtle)) !important;
     }
 
     .hero-chip-label {
-      color: var(--accent-gold) !important;
+      color: var(--accent-gold);
     }
 
-    .hero-chip-desc {
-      font-size: 0.8125rem !important;
-      font-weight: 500 !important;
-      color: var(--text-primary) !important;
-    }
-
-    .student-footer {
-      display: flex;
-      justify-content: stretch;
-    }
-
-    .student-footer .enter-action-btn {
-      width: 100%;
+    .enter-action-btn {
+      flex: 1;
     }
 
     .card-footer {
