@@ -21,20 +21,6 @@ export interface CourseSectionPageResponse {
   totalPages: number;
 }
 
-/** Local-only section presentation settings until the section ABM exposes settings. */
-export interface MockSectionSettings {
-  accentColor: string;
-  content: string;
-  displayStyle: 'CARD' | 'BANNER' | 'COMPACT';
-}
-
-/** Editable section projection used by the temporary section UI. */
-export interface MockEditableSection extends CourseSectionItem {
-  settings: MockSectionSettings;
-  /** True only for local examples shown when no backend section is available. */
-  isMock?: boolean;
-}
-
 export type RestrictionOperator = 'ALL' | 'ANY';
 export type RestrictionOnUnmet = 'HIDDEN' | 'LOCKED';
 export type RestrictionConditionType = 'DATE' | 'GROUP';
