@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericEmptyState, GenericIcon } from '@2026-p4-fe/ui';
 
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import {
