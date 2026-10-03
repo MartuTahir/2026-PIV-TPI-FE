@@ -160,6 +160,15 @@ describe('CohortManageCardComponent', () => {
       expect(element().querySelectorAll('generic-badge').length).toBe(1);
       expect(element().querySelector('.summary-chip')).toBeNull();
     });
+
+    it('shows the marketplace hero chip in enter mode', async () => {
+      await renderEnter(cohort());
+
+      const heroChip = element().querySelector('.market-hero-chip');
+      expect(heroChip).not.toBeNull();
+      expect(heroChip?.textContent).toContain('Mercado del curso');
+      expect(heroChip?.textContent).toContain('Canjeá tus monedas');
+    });
   });
 
   it('labels the card region with its title', async () => {
