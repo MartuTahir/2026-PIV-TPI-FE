@@ -79,9 +79,7 @@ describe('AdminUsersService (wire contract)', () => {
   });
 
   it('sends the self-service whitelist request in snake_case', () => {
-    service
-      .createWhitelistRequest({ email: 'p@utn.edu.ar', reason: 'new professor' })
-      .subscribe();
+    service.createWhitelistRequest({ email: 'p@utn.edu.ar', reason: 'new professor' }).subscribe();
 
     const req = controller.expectOne(r => r.method === 'POST' && r.url === API.whitelistRequests);
     expect(req.request.body).toEqual({ email: 'p@utn.edu.ar', reason: 'new professor' });
