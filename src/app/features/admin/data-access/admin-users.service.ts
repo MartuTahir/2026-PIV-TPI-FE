@@ -11,7 +11,7 @@ import {
   CreateWhitelistRequest,
   DeleteUserRequest,
   ReviewWhitelistRequest,
-  WhitelistEntry,
+  WhitelistPageResponse,
   WhitelistRequest,
 } from './admin-users.model';
 
@@ -51,9 +51,9 @@ export class AdminUsersService {
     return this.http.post<{ id: string }>(API.whitelist, body, USERS_REQUEST_OPTIONS);
   }
 
-  /** ADMIN whitelist contents — GET /api/users/whitelist. */
-  listWhitelist(): Observable<WhitelistEntry[]> {
-    return this.http.get<WhitelistEntry[]>(API.whitelist);
+  /** ADMIN/GESTOR whitelist page — GET /api/users/whitelist. */
+  listWhitelist(page = 0, size = 10): Observable<WhitelistPageResponse> {
+    return this.http.get<WhitelistPageResponse>(API.whitelist, { params: { page, size } });
   }
 
   /** ADMIN remove from whitelist — DELETE /api/users/whitelist/{id}. */

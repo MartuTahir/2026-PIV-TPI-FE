@@ -35,6 +35,8 @@ export const API = {
   terms: `${API_BASE}/api/users/public/legal/terms`,
   me: `${API_BASE}/api/users/me`,
   onboarding: `${API_BASE}/api/users/me/onboarding`,
+  avatarUploadUrl: `${API_BASE}/api/users/me/avatar/upload-url`,
+  avatar: `${API_BASE}/api/users/me/avatar`,
   profile: (id: string) => `${API_BASE}/api/users/profile/${id}`,
   // GET /api/users is the ADMIN/GESTOR directory (active accounts, newest first).
   users: `${API_BASE}/api/users`,
