@@ -32,6 +32,13 @@ describe('COURSES_ROUTES', () => {
     }
   });
 
+  it('redirects the retired sections tab to the integrated general page', () => {
+    const sections = (routeAt(':cohortId').children ?? []).find(child => child.path === 'sections');
+
+    expect(sections?.redirectTo).toBe('general');
+    expect(sections?.pathMatch).toBe('full');
+  });
+
   it('leaves the course list and the access denied page unguarded', () => {
     expect(routeAt('').canActivate).toBeUndefined();
     expect(routeAt('access-denied').canActivate).toBeUndefined();

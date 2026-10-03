@@ -26,13 +26,7 @@ export const COURSES_ROUTES: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
       { path: 'general', component: CohortGeneralPageComponent },
-      {
-        path: 'sections',
-        loadComponent: () =>
-          import('./pages/cohort-sections-page/cohort-sections-page.component').then(
-            m => m.CohortSectionsPageComponent,
-          ),
-      },
+      { path: 'sections', pathMatch: 'full', redirectTo: 'general' },
       {
         path: 'sections/:sectionId',
         loadComponent: () =>
