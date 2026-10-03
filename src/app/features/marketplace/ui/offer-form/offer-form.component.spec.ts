@@ -500,4 +500,90 @@ describe('OfferFormComponent', () => {
       expect(component.multiplier()).toBe('2.0');
     });
   });
+
+  describe('preview and display computeds (US-MARKET-01-T02)', () => {
+    it('computes correct preview accent colors per item type', () => {
+      component.itemType.set('SHIELD');
+      expect(component.previewAccentColor()).toBe('var(--accent-secondary)');
+
+      component.itemType.set('BOOST_XP');
+      expect(component.previewAccentColor()).toBe('var(--accent-primary)');
+
+      component.itemType.set('BOOST_COINS');
+      expect(component.previewAccentColor()).toBe('var(--accent-gold)');
+
+      component.itemType.set('LIFE');
+      expect(component.previewAccentColor()).toBe('var(--accent-success)');
+    });
+
+    it('computes stock label for unlimited, limited, and sold out', () => {
+      component.totalStock.set('');
+      expect(component.previewStockLabel()).toBe('Stock ilimitado');
+      expect(component.isOutOfStock()).toBe(false);
+
+      component.totalStock.set('15');
+      expect(component.previewStockLabel()).toBe('15 disponibles');
+      expect(component.isOutOfStock()).toBe(false);
+
+      const offerWithSales: CourseCatalogManageOffer = {
+        id: 99,
+        courseId: 'COURSE_PROG4_2026',
+        templateId: 'tpl-shield-base',
+        itemType: 'SHIELD',
+        customName: 'Escudo',
+        coinPrice: 100,
+        totalStock: 5,
+        unitsSold: 5,
+        availableStock: 0,
+        active: true,
+        configuration: { itemType: 'SHIELD', charges: 1, applicableChallenges: 'ALL' },
+      };
+      fixture.componentRef.setInput('mode', 'edit');
+      fixture.componentRef.setInput('initialValue', offerWithSales);
+      fixture.detectChanges();
+
+      expect(component.previewStockLabel()).toBe('Agotado (0 disp.)');
+      expect(component.isOutOfStock()).toBe(true);
+    });
+
+    it('formats applicableChallenges and boostMode descriptions', () => {
+      component.applicableChallenges.set('THEORETICAL_ONLY');
+      expect(component.applicableChallengesDisplay()).toBe('Solo teóricos');
+
+      component.boostMode.set('TTL');
+      component.durationMinutes.set('90');
+      expect(component.boostModeDisplay()).toBe('Por tiempo (90 min)');
+
+      component.boostMode.set('PER_EXAM');
+      component.attempts.set('5');
+      expect(component.boostModeDisplay()).toBe('Por examen (5 intentos)');
+    });
+
+    it('renders edit context banner and immutable mechanics panel in edit mode', () => {
+      const editOffer: CourseCatalogManageOffer = {
+        id: 42,
+        courseId: 'COURSE_PROG4_2026',
+        templateId: 'tpl-shield-base',
+        itemType: 'SHIELD',
+        customName: 'Escudo Legendario',
+        coinPrice: 600,
+        totalStock: 20,
+        unitsSold: 8,
+        availableStock: 12,
+        active: true,
+        configuration: { itemType: 'SHIELD', charges: 3, applicableChallenges: 'PRACTICAL_ONLY' },
+      };
+
+      fixture.componentRef.setInput('mode', 'edit');
+      fixture.componentRef.setInput('initialValue', editOffer);
+      component.activeStepId.set('mechanics');
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('.edit-context-banner')).toBeTruthy();
+      expect(el.querySelector('.context-title')?.textContent).toContain('Escudo Legendario');
+      expect(el.querySelector('.immutable-mechanics-panel')).toBeTruthy();
+      expect(el.querySelector('.immutable-params-grid')?.textContent).toContain('3 defensas');
+    });
+  });
 });
