@@ -1,7 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ProviderCredentialSummary } from '../../data-access/llm-provider.models';
+import {
+  DEFAULT_MASKED_SECRET,
+  ProviderCredentialSummary,
+} from '../../data-access/llm-provider.models';
 import { LlmProviderCredentialsTableComponent } from './llm-provider-credentials-table.component';
 
 describe('LlmProviderCredentialsTableComponent', () => {
@@ -14,14 +17,14 @@ describe('LlmProviderCredentialsTableComponent', () => {
       providerKey: 'openai',
       displayName: 'OpenAI Test',
       active: true,
-      maskedSecret: 'sk-****9999',
+      maskedSecret: DEFAULT_MASKED_SECRET,
     },
     {
       id: 'cred-2',
       providerKey: 'anthropic',
       displayName: 'Anthropic Test',
       active: false,
-      maskedSecret: 'sk-****1111',
+      maskedSecret: DEFAULT_MASKED_SECRET,
     },
   ];
 
@@ -41,8 +44,7 @@ describe('LlmProviderCredentialsTableComponent', () => {
     const text = element.textContent ?? '';
     expect(text).toContain('OpenAI Test');
     expect(text).toContain('Anthropic Test');
-    expect(text).toContain('sk-****9999');
-    expect(text).toContain('sk-****1111');
+    expect(text).toContain(DEFAULT_MASKED_SECRET);
   });
 
   it('never renders plaintext API keys in the DOM', () => {

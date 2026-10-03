@@ -275,6 +275,81 @@ describe('LlmProvidersPageComponent', () => {
     expect(component.testResult()?.success).toBe(false);
     expect(component.errorMessage()).toContain('Connection timed out');
     expect(component.successMessage()).toBeNull();
+    const element = fixture.nativeElement as HTMLElement;
+    const resultBox = element.querySelector('.test-result-box');
+    expect(resultBox?.classList.contains('test-result-error')).toBe(true);
+  });
+
+  it('prevents reentrant submit when isSubmitting is already true', () => {
+    flushInitialRequests();
+
+    component.form.setValue({
+      providerKey: 'google',
+      displayName: 'Google Test',
+      apiKey: 'sk-abcdef123456',
+    });
+
+    component.isSubmitting.set(true);
+    component.submit();
+    fixture.detectChanges();
+
+    httpTesting.expectNone('/api' + LLM_CREDENTIALS_ENDPOINT);
+  });
+
+  it('disables all model test buttons while any model connectivity test is in flight', () => {
+    flushInitialRequests();
+
+    const cred = service.credentials()[0];
+    component.onDiscoverModels(cred.id);
+
+    const discReq = httpTesting.expectOne(
+      '/api' + LLM_CREDENTIALS_ENDPOINT + '/' + cred.id + '/discover-models',
+    );
+    discReq.flush([
+      { modelId: 'gpt-4o', name: 'GPT-4o', contextWindow: 128000 },
+      { modelId: 'gpt-4o-mini', name: 'GPT-4o Mini', contextWindow: 128000 },
+    ]);
+    fixture.detectChanges();
+
+    component.testingModelId.set('gpt-4o');
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const buttons = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('.model-actions generic-button button'),
+    );
+    expect(buttons.length).toBe(2);
+    // Both buttons should be disabled while one test is running
+    expect(buttons[0].disabled).toBe(true);
+    expect(buttons[1].disabled).toBe(true);
+  });
+
+  it('clears discoveredModels and selectedCredentialId when disabling the currently selected credential', () => {
+    flushInitialRequests();
+
+    const cred = service.credentials()[0];
+    component.onDiscoverModels(cred.id);
+
+    const discReq = httpTesting.expectOne(
+      '/api' + LLM_CREDENTIALS_ENDPOINT + '/' + cred.id + '/discover-models',
+    );
+    discReq.flush([{ modelId: 'gpt-4o', name: 'GPT-4o', contextWindow: 128000 }]);
+    fixture.detectChanges();
+
+    expect(component.selectedCredentialId()).toBe(cred.id);
+    expect(component.discoveredModels().length).toBe(1);
+
+    component.onInitiateDisable(cred.id);
+    component.confirmDisable();
+    fixture.detectChanges();
+
+    const delReq = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/' + cred.id);
+    delReq.flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+
+    expect(service.selectedCredentialId()).toBeNull();
+    expect(component.discoveredModels().length).toBe(0);
+    expect(component.testResult()).toBeNull();
   });
 
   it('opens confirmation modal and only disables credential upon user confirmation', () => {

@@ -150,7 +150,7 @@
               <generic-button
                 variant="ghost"
                 size="sm"
-                [disabled]="testingModelId() === model.modelId"
+                [disabled]="testingModelId() !== null"
                 (click)="onTestModel(model)"
               >
                 {{ testingModelId() === model.modelId ? 'Probando...' : 'Probar Conectividad' }}
@@ -160,14 +160,19 @@
         }
       </div>
 
-      @if (testResult()) {
-        <div class="test-result-box" role="status" aria-live="polite">
+      @if (testResult(); as res) {
+        <div
+          class="test-result-box"
+          [class.test-result-error]="res.status !== 'OK' || !res.success"
+          role="status"
+          aria-live="polite"
+        >
           <span class="test-label">Resultado de última prueba:</span>
-          <generic-badge [tone]="testResult()?.status === 'OK' ? 'green' : 'red'">
-            ESTADO: {{ testResult()?.status }}
+          <generic-badge [tone]="res.status === 'OK' && res.success ? 'green' : 'red'">
+            ESTADO: {{ res.status }}
           </generic-badge>
-          <span class="test-latency">Latencia: {{ testResult()?.latencyMs }} ms</span>
-          <span class="test-model-id">Modelo: {{ testResult()?.modelId }}</span>
+          <span class="test-latency">Latencia: {{ res.latencyMs }} ms</span>
+          <span class="test-model-id">Modelo: {{ res.modelId }}</span>
         </div>
       }
     </generic-card>

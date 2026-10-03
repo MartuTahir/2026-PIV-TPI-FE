@@ -188,6 +188,10 @@ export class LlmProvidersService {
                 : c,
             ),
           );
+          if (this.selectedCredentialId() === credentialId) {
+            this.selectedCredentialId.set(null);
+            this.discoveredModels.set([]);
+          }
         }),
       );
   }

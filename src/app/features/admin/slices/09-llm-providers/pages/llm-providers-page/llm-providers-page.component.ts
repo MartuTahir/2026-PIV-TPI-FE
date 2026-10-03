@@ -178,6 +178,9 @@ export class LlmProvidersPageComponent implements OnInit {
    * Handles credential form submission.
    */
   submit(): void {
+    if (this.isSubmitting()) {
+      return;
+    }
     this.clearAlerts();
     if (this.form.invalid) {
       this.errorMessage.set(
@@ -271,6 +274,7 @@ export class LlmProvidersPageComponent implements OnInit {
         next: () => {
           this.isDisabling.set(false);
           this.pendingDisableCredential.set(null);
+          this.testResult.set(null);
           this.successMessage.set(`Credencial "${target.displayName}" deshabilitada exitosamente.`);
         },
         error: err => {
@@ -285,6 +289,10 @@ export class LlmProvidersPageComponent implements OnInit {
    * Tests connectivity to a discovered model.
    */
   onTestModel(model: DiscoveredModel): void {
+    if (this.testingModelId() !== null) {
+      return;
+    }
+
     const credId = this.selectedCredentialId();
     if (!credId) {
       this.errorMessage.set('No hay ninguna credencial seleccionada para probar.');

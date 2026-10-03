@@ -310,6 +310,133 @@ describe('LlmProvidersService', () => {
     expect(errorCaught).toBe('No se puede probar la conectividad de una credencial deshabilitada.');
   });
 
+  it('handles HTTP error on createCredential without mutating credentials signal', () => {
+    let errorCaught: unknown;
+    service
+      .createCredential({
+        providerKey: 'google',
+        displayName: 'Google Test',
+        apiKey: 'sk-abcdef123456',
+      })
+      .subscribe({
+        error: err => {
+          errorCaught = err;
+        },
+      });
+
+    const req = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT);
+    req.flush({ message: 'Invalid key' }, { status: 400, statusText: 'Bad Request' });
+
+    expect(errorCaught).toBeDefined();
+    expect(service.credentials().length).toBe(0);
+  });
+
+  it('handles HTTP error on disableCredential and leaves credential active', () => {
+    service.credentials.set([
+      {
+        id: 'cred-1',
+        providerKey: 'openai',
+        displayName: 'OpenAI Test',
+        active: true,
+        maskedSecret: DEFAULT_MASKED_SECRET,
+      },
+    ]);
+
+    let errorCaught: unknown;
+    service.disableCredential('cred-1').subscribe({
+      error: err => {
+        errorCaught = err;
+      },
+    });
+
+    const req = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-1');
+    req.flush({ message: 'Server error' }, { status: 500, statusText: 'Server Error' });
+
+    expect(errorCaught).toBeDefined();
+    const cred = service.credentials().find(c => c.id === 'cred-1');
+    expect(cred?.active).toBe(true);
+  });
+
+  it('clears selectedCredentialId and discoveredModels when the currently selected credential is disabled', () => {
+    service.credentials.set([
+      {
+        id: 'cred-1',
+        providerKey: 'openai',
+        displayName: 'OpenAI Test',
+        active: true,
+        maskedSecret: DEFAULT_MASKED_SECRET,
+      },
+    ]);
+    service.selectedCredentialId.set('cred-1');
+    service.discoveredModels.set([
+      { modelId: 'gpt-4o', displayName: 'GPT-4o', contextWindow: 128000 },
+    ]);
+
+    service.disableCredential('cred-1').subscribe();
+
+    const req = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-1');
+    req.flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(service.selectedCredentialId()).toBeNull();
+    expect(service.discoveredModels().length).toBe(0);
+  });
+
+  it('handles HTTP error on discoverModels without setting models', () => {
+    service.credentials.set([
+      {
+        id: 'cred-openai',
+        providerKey: 'openai',
+        displayName: 'OpenAI Test',
+        active: true,
+        maskedSecret: DEFAULT_MASKED_SECRET,
+      },
+    ]);
+
+    let errorCaught: unknown;
+    service.discoverModels('cred-openai').subscribe({
+      error: err => {
+        errorCaught = err;
+      },
+    });
+
+    const req = httpTesting.expectOne(
+      '/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-openai/discover-models',
+    );
+    req.flush({ message: 'Downstream timeout' }, { status: 504, statusText: 'Gateway Timeout' });
+
+    expect(errorCaught).toBeDefined();
+    expect(service.discoveredModels().length).toBe(0);
+  });
+
+  it('handles HTTP error on testModel and propagates error', () => {
+    service.credentials.set([
+      {
+        id: 'cred-active',
+        providerKey: 'openai',
+        displayName: 'OpenAI Test',
+        active: true,
+        maskedSecret: DEFAULT_MASKED_SECRET,
+      },
+    ]);
+
+    let errorCaught: unknown;
+    service.testModel('cred-active', 'gpt-4o').subscribe({
+      error: err => {
+        errorCaught = err;
+      },
+    });
+
+    const req = httpTesting.expectOne(
+      '/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-active/test-model',
+    );
+    req.flush(
+      { message: 'Provider unavailable' },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+
+    expect(errorCaught).toBeDefined();
+  });
+
   it('defaults maskedSecret to DEFAULT_MASKED_SECRET without plaintext derivation', () => {
     const summary = toProviderCredentialSummary({
       id: 'cred-test',
