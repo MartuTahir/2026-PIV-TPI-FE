@@ -500,4 +500,117 @@ describe('OfferFormComponent', () => {
       expect(component.multiplier()).toBe('2.0');
     });
   });
+
+  describe('preview and display computeds (US-MARKET-01-T02)', () => {
+    it('builds the preview offer for the storefront card from the form state', () => {
+      component.itemType.set('LIFE');
+      component.customName.set('  Poción  ');
+      component.customDescription.set('Recupera una vida.');
+      component.coinPrice.set('120');
+      component.livesGranted.set('2');
+      component.totalStock.set('');
+
+      const offer = component.previewOffer();
+      expect(offer.name).toBe('Poción');
+      expect(offer.description).toBe('Recupera una vida.');
+      expect(offer.coinPrice).toBe(120);
+      expect(offer.limitedStock).toBe(false);
+      expect(offer.configuration?.effectSummary).toBe('Restaura +2 vida(s) del curso');
+    });
+
+    it('discounts units already sold from the preview stock', () => {
+      const offerWithSales: CourseCatalogManageOffer = {
+        id: 99,
+        courseId: 'COURSE_PROG4_2026',
+        templateId: 'tpl-shield-base',
+        itemType: 'SHIELD',
+        customName: 'Escudo',
+        coinPrice: 100,
+        totalStock: 5,
+        unitsSold: 5,
+        availableStock: 0,
+        active: true,
+        configuration: { itemType: 'SHIELD', charges: 1, applicableChallenges: 'ALL' },
+      };
+      fixture.componentRef.setInput('mode', 'edit');
+      fixture.componentRef.setInput('initialValue', offerWithSales);
+      fixture.detectChanges();
+
+      const offer = component.previewOffer();
+      expect(offer.id).toBe(99);
+      expect(offer.limitedStock).toBe(true);
+      expect(offer.totalStock).toBe(5);
+      expect(offer.availableStock).toBe(0);
+      expect(component.previewAdministration()).toEqual({ active: true, unitsSold: 5 });
+
+      component.totalStock.set('8');
+      expect(component.previewOffer().availableStock).toBe(3);
+    });
+
+    it('renders the real storefront card in the preview', () => {
+      component.customName.set('Escudo de prueba');
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('app-offer-preview app-offer-card')?.textContent).toContain(
+        'Escudo de prueba',
+      );
+    });
+
+    it('formats applicableChallenges and boostMode descriptions', () => {
+      component.applicableChallenges.set('THEORETICAL_ONLY');
+      expect(component.applicableChallengesDisplay()).toBe('Solo teóricos');
+
+      component.boostMode.set('TTL');
+      component.durationMinutes.set('90');
+      expect(component.boostModeDisplay()).toBe('Por tiempo (90 min)');
+
+      component.boostMode.set('PER_EXAM');
+      component.attempts.set('5');
+      expect(component.boostModeDisplay()).toBe('Por examen (5 intentos)');
+
+      component.consumptionRule.set('CONSUME_ON_PASS_ONLY');
+      expect(component.boostModeDisplay()).toBe(
+        'Por examen (5 intentos) · Solo se gasta si el alumno aprueba',
+      );
+    });
+
+    it('never fills a stored boost mode with made-up defaults', () => {
+      component.boostMode.set('TTL');
+      component.durationMinutes.set('');
+      expect(component.boostModeDisplay()).toBe('Por tiempo');
+
+      component.boostMode.set('PER_EXAM');
+      component.attempts.set('');
+      component.consumptionRule.set('');
+      expect(component.boostModeDisplay()).toBe('Por examen');
+    });
+
+    it('renders edit context banner and immutable mechanics panel in edit mode', () => {
+      const editOffer: CourseCatalogManageOffer = {
+        id: 42,
+        courseId: 'COURSE_PROG4_2026',
+        templateId: 'tpl-shield-base',
+        itemType: 'SHIELD',
+        customName: 'Escudo Legendario',
+        coinPrice: 600,
+        totalStock: 20,
+        unitsSold: 8,
+        availableStock: 12,
+        active: true,
+        configuration: { itemType: 'SHIELD', charges: 3, applicableChallenges: 'PRACTICAL_ONLY' },
+      };
+
+      fixture.componentRef.setInput('mode', 'edit');
+      fixture.componentRef.setInput('initialValue', editOffer);
+      component.activeStepId.set('mechanics');
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('.edit-context-banner')).toBeTruthy();
+      expect(el.querySelector('.context-title')?.textContent).toContain('Escudo Legendario');
+      expect(el.querySelector('.immutable-mechanics-panel')).toBeTruthy();
+      expect(el.querySelector('.immutable-params-grid')?.textContent).toContain('3 defensas');
+    });
+  });
 });
