@@ -502,29 +502,23 @@ describe('OfferFormComponent', () => {
   });
 
   describe('preview and display computeds (US-MARKET-01-T02)', () => {
-    it('computes correct preview accent colors per item type', () => {
-      component.itemType.set('SHIELD');
-      expect(component.previewAccentColor()).toBe('var(--accent-secondary)');
-
-      component.itemType.set('BOOST_XP');
-      expect(component.previewAccentColor()).toBe('var(--accent-primary)');
-
-      component.itemType.set('BOOST_COINS');
-      expect(component.previewAccentColor()).toBe('var(--accent-gold)');
-
+    it('builds the preview offer for the storefront card from the form state', () => {
       component.itemType.set('LIFE');
-      expect(component.previewAccentColor()).toBe('var(--accent-success)');
+      component.customName.set('  Poción  ');
+      component.customDescription.set('Recupera una vida.');
+      component.coinPrice.set('120');
+      component.livesGranted.set('2');
+      component.totalStock.set('');
+
+      const offer = component.previewOffer();
+      expect(offer.name).toBe('Poción');
+      expect(offer.description).toBe('Recupera una vida.');
+      expect(offer.coinPrice).toBe(120);
+      expect(offer.limitedStock).toBe(false);
+      expect(offer.configuration?.effectSummary).toBe('Restaura +2 vida(s) del curso');
     });
 
-    it('computes stock label for unlimited, limited, and sold out', () => {
-      component.totalStock.set('');
-      expect(component.previewStockLabel()).toBe('Stock ilimitado');
-      expect(component.isOutOfStock()).toBe(false);
-
-      component.totalStock.set('15');
-      expect(component.previewStockLabel()).toBe('15 disponibles');
-      expect(component.isOutOfStock()).toBe(false);
-
+    it('discounts units already sold from the preview stock', () => {
       const offerWithSales: CourseCatalogManageOffer = {
         id: 99,
         courseId: 'COURSE_PROG4_2026',
@@ -542,8 +536,25 @@ describe('OfferFormComponent', () => {
       fixture.componentRef.setInput('initialValue', offerWithSales);
       fixture.detectChanges();
 
-      expect(component.previewStockLabel()).toBe('Agotado (0 disp.)');
-      expect(component.isOutOfStock()).toBe(true);
+      const offer = component.previewOffer();
+      expect(offer.id).toBe(99);
+      expect(offer.limitedStock).toBe(true);
+      expect(offer.totalStock).toBe(5);
+      expect(offer.availableStock).toBe(0);
+      expect(component.previewAdministration()).toEqual({ active: true, unitsSold: 5 });
+
+      component.totalStock.set('8');
+      expect(component.previewOffer().availableStock).toBe(3);
+    });
+
+    it('renders the real storefront card in the preview', () => {
+      component.customName.set('Escudo de prueba');
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('app-offer-preview app-offer-card')?.textContent).toContain(
+        'Escudo de prueba',
+      );
     });
 
     it('formats applicableChallenges and boostMode descriptions', () => {
@@ -557,6 +568,22 @@ describe('OfferFormComponent', () => {
       component.boostMode.set('PER_EXAM');
       component.attempts.set('5');
       expect(component.boostModeDisplay()).toBe('Por examen (5 intentos)');
+
+      component.consumptionRule.set('CONSUME_ON_PASS_ONLY');
+      expect(component.boostModeDisplay()).toBe(
+        'Por examen (5 intentos) · Solo se gasta si el alumno aprueba',
+      );
+    });
+
+    it('never fills a stored boost mode with made-up defaults', () => {
+      component.boostMode.set('TTL');
+      component.durationMinutes.set('');
+      expect(component.boostModeDisplay()).toBe('Por tiempo');
+
+      component.boostMode.set('PER_EXAM');
+      component.attempts.set('');
+      component.consumptionRule.set('');
+      expect(component.boostModeDisplay()).toBe('Por examen');
     });
 
     it('renders edit context banner and immutable mechanics panel in edit mode', () => {

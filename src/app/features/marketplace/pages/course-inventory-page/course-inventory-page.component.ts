@@ -32,7 +32,7 @@ import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
       />
 
       <div class="inventory" aria-live="polite">
-        @if (isForbidden()) {
+        @if (isUnavailable()) {
           <generic-empty-state
             title="Inventario no disponible"
             description="Esta sección es exclusiva para alumnos inscriptos en el curso."
@@ -164,12 +164,15 @@ export class CourseInventoryPageComponent {
 
   readonly showInventory = this.context.canSeeOwnInventory;
 
-  readonly isForbidden = computed(() => {
+  readonly isUnavailable = computed(() => {
     if (!this.showInventory()) {
       return true;
     }
     const err = this.itemsResource.error() as
       { status?: number; problem?: { status?: number } } | null | undefined;
-    return err?.status === 403 || err?.problem?.status === 403;
+    // 403 (not a student of the course) and 404 (no account in it) will not fix
+    // themselves, so they get their own message instead of a retry.
+    const status = err?.problem?.status ?? err?.status;
+    return status === 403 || status === 404;
   });
 }

@@ -55,7 +55,8 @@ import {
             <span class="header-eyebrow">Gestión de Vitrina</span>
             <h2>Editar oferta</h2>
             <p>
-              Actualizá la información, disponibilidad y precio. La plantilla y mecánica del ítem quedan fijadas para proteger la coherencia de las compras.
+              Actualizá la información, disponibilidad y precio. La plantilla y mecánica del ítem
+              quedan fijadas para proteger la coherencia de las compras.
             </p>
           </div>
           <generic-button variant="ghost" size="sm" (click)="goBack()">
