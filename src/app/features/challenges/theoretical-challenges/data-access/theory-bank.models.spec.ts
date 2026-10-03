@@ -48,6 +48,9 @@ const BACKEND_KEYS_OF_EDITABLE_TYPES = [
   'item.criterion.ordering.unknownElement',
   'item.criterion.ordering.duplicateElement',
   'item.criterion.ordering.missingElement',
+  'item.payload.openAnswer.instructionsRequired',
+  'item.criterion.openAnswer.mustBeObject',
+  'item.criterion.openAnswer.rubricMustBeText',
 ];
 
 describe('ERROR_TRANSLATIONS', () => {

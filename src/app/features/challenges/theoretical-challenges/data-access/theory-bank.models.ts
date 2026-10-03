@@ -11,6 +11,7 @@ export const THEORY_ITEM_TYPES = [
   'NUMERIC',
   'MISSING_WORD',
   'RANDOM_MATCHING',
+  'OPEN_ANSWER',
 ] as const;
 
 /**
@@ -30,6 +31,7 @@ export const THEORY_ITEM_TYPE_LABELS: Readonly<Record<TheoryItemType, string>> =
   NUMERIC: 'Numérica',
   MISSING_WORD: 'Palabra faltante',
   RANDOM_MATCHING: 'Emparejamiento aleatorio',
+  OPEN_ANSWER: 'Respuesta abierta',
 };
 
 /**
@@ -176,6 +178,22 @@ export interface OrderingCriterion {
 }
 
 /**
+ * `OPEN_ANSWER` (HU13): the instructions the student reads. The statement
+ * travels apart, in `statement`, as in every other type.
+ */
+export interface OpenAnswerPayload {
+  instructions: string;
+}
+
+/**
+ * `OPEN_ANSWER` (HU13): the optional rubric. It guides the professor who
+ * grades the answer and never reaches the student.
+ */
+export interface OpenAnswerCriterion {
+  rubric?: string;
+}
+
+/**
  * Payload sent to create (POST) or update (PUT) an item in the bank.
  */
 export interface TheoryItemRequest {
@@ -183,7 +201,8 @@ export interface TheoryItemRequest {
   itemType: TheoryItemType;
   type?: TheoryItemType;
   payload: unknown;
-  criterion: unknown;
+  /** Required by every type but `OPEN_ANSWER`, whose rubric is optional (HU13). */
+  criterion?: unknown;
 }
 
 /**
@@ -203,7 +222,7 @@ export interface BackendErrorApi {
 
 /**
  * Spanish text of each validation key the theoretical-challenge service returns
- * for the four editable question types (`ItemRequestDto` and its payload validators).
+ * for the editable question types (`ItemRequestDto` and its payload validators).
  */
 export const ERROR_TRANSLATIONS: Readonly<Record<string, string>> = {
   'Statement must not be blank': 'El enunciado no puede estar vacío',
@@ -255,6 +274,9 @@ export const ERROR_TRANSLATIONS: Readonly<Record<string, string>> = {
   'item.criterion.ordering.unknownElement': 'El orden contiene un elemento que no existe',
   'item.criterion.ordering.duplicateElement': 'El orden repite un elemento',
   'item.criterion.ordering.missingElement': 'Al orden le falta un elemento',
+  'item.payload.openAnswer.instructionsRequired': 'Falta la consigna',
+  'item.criterion.openAnswer.mustBeObject': 'La rúbrica no es válida',
+  'item.criterion.openAnswer.rubricMustBeText': 'La rúbrica tiene que ser texto',
 };
 
 /**
