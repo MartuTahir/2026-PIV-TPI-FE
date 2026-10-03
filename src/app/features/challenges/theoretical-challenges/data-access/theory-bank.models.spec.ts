@@ -100,6 +100,17 @@ describe('parseBackendError', () => {
     });
   });
 
+  it('maps the 422 of a deferred type to the type field (HU13)', () => {
+    const deferred = new HttpErrorResponse({
+      status: 422,
+      error: { status: 422, message: 'type: item.type.deferred' },
+    });
+
+    expect(parseBackendError(deferred)).toEqual({
+      fieldErrors: { type: 'Este tipo de pregunta está diferido y todavía no se puede usar' },
+    });
+  });
+
   it('turns a message without a field into a translated general error', () => {
     expect(parseBackendError(badRequest('item.type.required'))).toEqual({
       fieldErrors: {},

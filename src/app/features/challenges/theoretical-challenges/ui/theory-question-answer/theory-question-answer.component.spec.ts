@@ -135,4 +135,68 @@ describe('TheoryQuestionAnswerComponent', () => {
 
     expect(emitted).toBe(false);
   });
+  describe('open answer (HU13)', () => {
+    const OPEN = { type: 'OPEN_ANSWER', payload: { instructions: 'Use an example of your own' } };
+
+    const textarea = (
+      fixture: ComponentFixture<TheoryQuestionAnswerComponent>,
+    ): HTMLTextAreaElement => {
+      const element = (fixture.nativeElement as HTMLElement).querySelector('textarea');
+      if (!element) {
+        throw new Error('textarea not found');
+      }
+      return element;
+    };
+
+    const type = (
+      fixture: ComponentFixture<TheoryQuestionAnswerComponent>,
+      value: string,
+    ): void => {
+      const element = textarea(fixture);
+      element.value = value;
+      element.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+
+    it('shows the instructions and a free text field instead of the "not answerable" notice', () => {
+      const { fixture } = render(OPEN);
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(el.querySelector('.open-answer-instructions')?.textContent).toContain(
+        'Use an example of your own',
+      );
+      expect(el.querySelector('generic-textarea')).not.toBeNull();
+      expect(el.textContent).not.toContain('sin respuesta en este front');
+      expect(el.textContent).toContain('Respuesta abierta');
+    });
+
+    it('answers with the text as typed, in the same shape as a short answer', () => {
+      const { fixture, component } = render(OPEN);
+
+      const typed = ['  Depend on abstractions,', 'not on details  '].join(String.fromCharCode(10));
+      type(fixture, typed);
+
+      expect(component.response()).toEqual({ answer: typed });
+    });
+
+    it('counts a blank text as not answered', () => {
+      const { fixture, component } = render({ ...OPEN, response: { answer: 'draft' } });
+
+      type(fixture, '   ');
+
+      expect(component.response()).toBeUndefined();
+    });
+
+    it('restores a saved answer from the draft', () => {
+      const { fixture } = render({ ...OPEN, response: { answer: 'Saved before' } });
+
+      expect(textarea(fixture).value).toBe('Saved before');
+    });
+
+    it('cannot be changed once the attempt was submitted', () => {
+      const { fixture } = render({ ...OPEN, disabled: true, response: { answer: 'Final' } });
+
+      expect(textarea(fixture).disabled).toBe(true);
+    });
+  });
 });
