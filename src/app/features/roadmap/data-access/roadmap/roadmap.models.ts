@@ -173,6 +173,13 @@ export interface ReadingContent {
   registeredIn: string;
 }
 
+export interface SectionReadingProgress {
+  sectionId: string;
+  mandatoryTotal: number;
+  readCount: number;
+  complete: boolean;
+}
+
 /** Detail of a content node the student can see: its unit is unlocked (HU-05 CA1). */
 export interface UnlockedNodeDetail {
   id: string;
