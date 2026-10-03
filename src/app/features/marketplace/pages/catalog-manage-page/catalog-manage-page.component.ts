@@ -2,18 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { Router } from '@angular/router';
 
 import {
-  ArcadeTone,
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericCard,
-  GenericCoinCounter,
   GenericEmptyState,
-  GenericIcon,
-  GenericIconName,
   GenericInput,
   GenericSpinner,
-  GenericStat,
+  GenericIcon,
   GenericTabItem,
   GenericTabs,
 } from '@2026-p4-fe/ui';
@@ -21,9 +16,9 @@ import {
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage.service';
-import { ItemType } from '../../data-access/catalog-manage.models';
+import { toProfessorCardOffer } from '../../ui/offer-card/professor-offer-card.mapper';
+import { OfferCardComponent } from '../../ui/offer-card/offer-card.component';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
-import { describeItemType } from '../../data-access/offer-effect.text';
 
 type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
 
@@ -43,20 +38,18 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
     GenericButton,
     GenericSpinner,
     GenericTabs,
-    GenericCard,
     GenericBadge,
-    GenericStat,
-    GenericCoinCounter,
-    GenericInput,
     GenericIcon,
+    GenericInput,
     ManageForbiddenStateComponent,
+    OfferCardComponent,
   ],
   template: `
     @if (forbidden()) {
       <app-manage-forbidden-state />
     } @else {
       <section class="marketplace-dashboard">
-        <!-- Header with action -->
+        <!-- Catalog identity -->
         <header class="dashboard-header">
           <div class="header-titles">
             <generic-badge tone="cyan" appearance="outline" size="sm">
@@ -67,36 +60,35 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
               Configurá los escudos, potenciadores y vidas que pueden comprar los alumnos del curso.
             </p>
           </div>
-          <div class="header-actions">
-            <generic-button variant="green" (click)="goToPublish()">
-              + Publicar oferta
-            </generic-button>
-          </div>
         </header>
 
-        <!-- Stats Overview -->
-        <div class="stats-row">
-          <generic-stat
-            label="Ofertas"
-            [value]="offers().length"
-            hint="En el catálogo"
-            tone="cyan"
-            icon="scroll"
-          />
-          <generic-stat
-            label="Activas en la tienda"
-            [value]="activeOffersCount()"
-            hint="Visibles para los alumnos"
-            tone="green"
-            icon="check"
-          />
-          <generic-stat
-            label="Unidades vendidas"
-            [value]="totalUnitsSold()"
-            hint="Compras completadas"
-            tone="gold"
-            icon="coin"
-          />
+        <div class="catalog-summary-row">
+          <dl class="catalog-summary" aria-label="Estadísticas del catálogo">
+            <div class="summary-item summary-offers">
+              <dt class="summary-label">Ofertas</dt>
+              <dd class="summary-value">
+                <generic-icon name="scroll" [size]="18" aria-hidden="true" />
+                <strong class="summary-count">{{ offers().length }}</strong>
+              </dd>
+            </div>
+            <div class="summary-item summary-active">
+              <dt class="summary-label">Activas</dt>
+              <dd class="summary-value">
+                <generic-icon name="check" [size]="18" aria-hidden="true" />
+                <strong class="summary-count">{{ activeOffersCount() }}</strong>
+              </dd>
+            </div>
+            <div class="summary-item summary-sold">
+              <dt class="summary-label">Unidades vendidas</dt>
+              <dd class="summary-value">
+                <generic-icon name="coin" [size]="18" aria-hidden="true" />
+                <strong class="summary-count">{{ totalUnitsSold() }}</strong>
+              </dd>
+            </div>
+          </dl>
+          <generic-button class="publish-offer-action" variant="green" (click)="goToPublish()">
+            + Publicar oferta
+          </generic-button>
         </div>
 
         <!-- Category Tabs -->
@@ -160,299 +152,19 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
         } @else {
           <div class="offers-grid">
             @for (offer of displayedOffers(); track offer.id) {
-              <generic-card
-                [tone]="getCardTone(offer.itemType)"
-                padding="md"
-                class="catalog-item-card"
-                [class.card-inactive]="!offer.active"
-              >
-                <div class="item-card-layout">
-                  <!-- Card Header -->
-                  <div class="item-header-row">
-                    <div class="item-avatar-badge">
-                      <generic-icon [name]="getItemIcon(offer.itemType)" [size]="24" />
-                    </div>
-                    <div class="item-header-tags">
-                      <generic-badge
-                        [tone]="getCardTone(offer.itemType)"
-                        appearance="solid"
-                        size="sm"
-                      >
-                        {{ itemTypeLabel(offer.itemType) }}
-                      </generic-badge>
-                      <generic-badge
-                        [tone]="offer.active ? 'green' : 'red'"
-                        appearance="outline"
-                        size="sm"
-                      >
-                        {{ offer.active ? 'Activa' : 'Inactiva' }}
-                      </generic-badge>
-                    </div>
-                  </div>
-
-                  <!-- Card Title & Description -->
-                  <div class="item-main-info">
-                    <h3 class="item-title">
-                      <span class="item-id">#{{ offer.id }}</span>
-                      {{ offer.customName }}
-                    </h3>
-                    <p class="item-desc">
-                      {{ offer.customDescription || 'Sin descripción.' }}
-                    </p>
-                  </div>
-
-                  <!-- Effect Summary Pill: the slot keeps its height even without a summary -->
-                  <div class="effect-slot">
-                    @if (offer.effectSummary) {
-                      <div class="effect-chip" [attr.data-type]="offer.itemType">
-                        <generic-icon name="star" [size]="14" />
-                        <span class="chip-text">{{ offer.effectSummary }}</span>
-                      </div>
-                    }
-                  </div>
-
-                  <!-- Price & Stock Stats Panel -->
-                  <div class="item-economics-panel">
-                    <div class="eco-col">
-                      <span class="eco-label">Precio</span>
-                      <generic-coin-counter [count]="offer.coinPrice" size="sm" />
-                    </div>
-                    <div class="eco-col">
-                      <span class="eco-label">Stock</span>
-                      <span class="eco-val">
-                        @if (offer.totalStock) {
-                          <strong>{{ offer.availableStock }}</strong>
-                          / {{ offer.totalStock }}
-                        } @else {
-                          <generic-badge tone="cyan" appearance="outline" size="sm">
-                            Ilimitado
-                          </generic-badge>
-                        }
-                      </span>
-                    </div>
-                    <div class="eco-col">
-                      <span class="eco-label">Vendidas</span>
-                      <span class="eco-val sold-val">{{ offer.unitsSold }}</span>
-                    </div>
-                  </div>
-
-                  <!-- Card Footer Action -->
-                  <div class="item-footer">
-                    <generic-button variant="cyan" size="sm" (click)="editOffer(offer.id)">
-                      Editar oferta
-                    </generic-button>
-                  </div>
-                </div>
-              </generic-card>
+              <app-offer-card
+                variant="professor"
+                [offer]="cardOffer(offer)"
+                [administration]="offer"
+                (edit)="editOffer($event)"
+              />
             }
           </div>
         }
       </section>
     }
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        padding: 1.5rem;
-        max-width: 1400px;
-        margin: 0 auto;
-        font-family: var(--font-arcade), sans-serif;
-      }
-      .marketplace-dashboard {
-        display: grid;
-        gap: 1.5rem;
-      }
-      .dashboard-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        flex-wrap: wrap;
-        gap: 1.25rem;
-        padding-bottom: 1rem;
-        border-bottom: 1px solid var(--border-subtle);
-      }
-      .header-titles h2 {
-        margin: 0.35rem 0 0;
-        font-size: 1.6rem;
-        font-weight: 700;
-        color: var(--text-primary);
-      }
-      .subtitle {
-        margin: 0.25rem 0 0;
-        font-size: 0.9rem;
-        color: var(--text-muted);
-      }
-      .stats-row {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-        gap: 1rem;
-      }
-      .tabs-wrapper {
-        background: var(--bg-surface);
-        border: 1px solid var(--border-subtle);
-        border-radius: 4px;
-        padding: 0.5rem 0.75rem;
-      }
-      .filter-toolbar {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 1rem;
-      }
-      .search-box {
-        flex: 1;
-        min-width: 260px;
-        max-width: 420px;
-      }
-      .status-pills {
-        display: flex;
-        gap: 0.35rem;
-      }
-      .loading-box {
-        padding: 3rem;
-        display: flex;
-        justify-content: center;
-      }
-      .offers-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-        gap: 1.25rem;
-      }
-      .catalog-item-card {
-        display: flex;
-        flex-direction: column;
-        transition: transform 0.15s ease;
-      }
-      .catalog-item-card:hover {
-        transform: translateY(-2px);
-      }
-      .card-inactive {
-        opacity: 0.75;
-      }
-      .item-card-layout {
-        display: flex;
-        flex-direction: column;
-        height: 100%;
-        gap: 0.85rem;
-      }
-      .item-header-row {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-      }
-      .item-avatar-badge {
-        width: 2.75rem;
-        height: 2.75rem;
-        border-radius: 4px;
-        background: var(--bg-surface-alt);
-        border: 1px solid var(--border-subtle);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      }
-      .item-header-tags {
-        display: flex;
-        gap: 0.35rem;
-      }
-      .item-main-info {
-        flex: 1;
-      }
-      /* Fixed-height text slots keep every card the same size (GenericCard cannot stretch). */
-      .item-title {
-        margin: 0 0 0.35rem;
-        font-size: 1.05rem;
-        font-weight: 700;
-        color: var(--text-primary);
-        line-height: 1.3;
-        height: 2lh;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-      }
-      .item-id {
-        color: var(--text-muted);
-        font-weight: 500;
-      }
-      .item-desc {
-        margin: 0;
-        font-size: 0.825rem;
-        color: var(--text-muted);
-        line-height: 1.4;
-        height: 2lh;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-      }
-      .effect-slot {
-        font-size: 0.775rem;
-        line-height: 1.35;
-        height: calc(2lh + 0.8rem + 2px);
-      }
-      .effect-chip {
-        height: 100%;
-        box-sizing: border-box;
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
-        background: color-mix(in srgb, var(--accent-secondary) 10%, transparent);
-        border: 1px solid var(--border-subtle);
-        padding: 0.4rem 0.6rem;
-        border-radius: 4px;
-        font-weight: 600;
-        color: var(--accent-secondary);
-      }
-      .chip-text {
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-      }
-      .item-economics-panel {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        background: var(--bg-surface-alt);
-        border: 1px solid var(--border-subtle);
-        border-radius: 4px;
-        padding: 0.5rem 0.75rem;
-      }
-      .eco-col {
-        display: flex;
-        flex-direction: column;
-        gap: 0.15rem;
-      }
-      .eco-label {
-        font-size: 0.675rem;
-        text-transform: uppercase;
-        color: var(--text-muted);
-      }
-      .eco-val {
-        display: flex;
-        align-items: center;
-        height: 1.75rem;
-        font-size: 0.825rem;
-        color: var(--text-primary);
-      }
-      .sold-val {
-        font-weight: 600;
-        color: var(--accent-success);
-      }
-      .item-footer {
-        display: flex;
-        justify-content: flex-end;
-        align-items: center;
-        padding-top: 0.5rem;
-        border-top: 1px solid var(--border-subtle);
-      }
-    `,
-  ],
+  styleUrl: './catalog-manage-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CatalogManagePageComponent {
@@ -483,7 +195,7 @@ export class CatalogManagePageComponent {
     return marketErrorMessage(error, 'No pudimos cargar el catálogo del curso.');
   });
 
-  readonly itemTypeLabel = describeItemType;
+  readonly cardOffer = toProfessorCardOffer;
 
   readonly categoryTabs: GenericTabItem[] = [
     { id: 'all', label: 'Todas', icon: 'chest' },
@@ -545,35 +257,5 @@ export class CatalogManagePageComponent {
   countByStatus(status: 'ACTIVE' | 'INACTIVE'): number {
     const items = this.filteredByCategoryOffers();
     return items.filter(o => (status === 'ACTIVE' ? o.active : !o.active)).length;
-  }
-
-  getCardTone(itemType: ItemType): ArcadeTone {
-    switch (itemType) {
-      case 'SHIELD':
-        return 'cyan';
-      case 'BOOST_XP':
-        return 'magenta';
-      case 'BOOST_COINS':
-        return 'gold';
-      case 'LIFE':
-        return 'green';
-      default:
-        return 'neutral';
-    }
-  }
-
-  getItemIcon(itemType: ItemType): GenericIconName {
-    switch (itemType) {
-      case 'SHIELD':
-        return 'lock';
-      case 'BOOST_XP':
-        return 'star';
-      case 'BOOST_COINS':
-        return 'coin';
-      case 'LIFE':
-        return 'heart';
-      default:
-        return 'chest';
-    }
   }
 }
