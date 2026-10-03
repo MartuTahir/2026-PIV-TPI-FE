@@ -11,6 +11,9 @@ import type { PrerequisiteMode } from '../roadmap/roadmap.models';
 export type BackendNodeType =
   'UNIT' | 'CONTENT' | 'THEORETICAL_CHALLENGE' | 'PRACTICAL_CHALLENGE' | 'EXAM';
 
+/** Lives policy as the backend names it (T-15.4, T-41.1). */
+export type BackendLivesPolicy = 'STANDARD' | 'RECOVERY' | 'LLM';
+
 /** Single node as returned by the backend (flat `NodeResponse` with unwrapped `NodeRequest`). */
 export interface BackendNodeResponse {
   id: string;
@@ -19,7 +22,7 @@ export interface BackendNodeResponse {
   sortOrder: number;
   mandatory: boolean;
   challengeId?: string;
-  lifeRecovery?: boolean;
+  livesPolicy?: BackendLivesPolicy;
   prerequisiteMode?: PrerequisiteMode;
   prerequisiteNodeIds?: string[];
   /** Visible but not startable when false (T-01.4). Absent means available. */
@@ -52,14 +55,24 @@ export interface BackendSectionRequest {
   sortOrder: number;
 }
 
-/** Body for `POST /sections/{sectionId}/nodes` and `PUT /nodes/{nodeId}`. */
+/** Body for `POST /sections/{sectionId}/nodes` and `PUT /nodes/{nodeId}` (full). */
 export interface BackendNodeRequest {
   type: BackendNodeType;
   name: string;
   sortOrder: number;
   challengeId?: string;
   mandatory: boolean;
-  lifeRecovery?: boolean;
+  livesPolicy?: BackendLivesPolicy;
+}
+
+/** Body for `PATCH /nodes/{nodeId}` (T-41.1): partial, absent fields are preserved. */
+export interface BackendNodePatch {
+  type?: BackendNodeType;
+  name?: string;
+  sortOrder?: number;
+  challengeId?: string;
+  mandatory?: boolean;
+  livesPolicy?: BackendLivesPolicy;
 }
 
 /** Body for `PATCH /nodes/{nodeId}/prerequisite-mode`. */
