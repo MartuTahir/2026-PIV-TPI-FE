@@ -243,7 +243,7 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
               </div>
 
               <generic-input
-                label="Nombre de la oferta"
+                label="Nombre de la oferta *"
                 placeholder="Ej.: Escudo Rúnico de Laboratorio"
                 [value]="customName()"
                 (valueChange)="onFieldChange('customName', customName, $event)"
@@ -251,7 +251,7 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
               />
 
               <generic-textarea
-                label="Descripción para los alumnos"
+                label="Descripción para los alumnos *"
                 placeholder="Contá qué hace este ítem cuando un alumno lo compra..."
                 [maxLength]="500"
                 [showCount]="true"
@@ -1279,8 +1279,15 @@ export class OfferFormComponent {
     return '';
   });
 
-  readonly customDescriptionRawError = computed(() =>
-    this.customDescription().length > 500 ? 'La descripción puede tener hasta 500 caracteres.' : '',
+  readonly customDescriptionRawError = computed(() => {
+    const value = this.customDescription().trim();
+    if (!value) return 'La descripción es obligatoria.';
+    if (value.length > 500) return 'La descripción puede tener hasta 500 caracteres.';
+    return '';
+  });
+
+  readonly isGeneralStepValid = computed(
+    () => !this.customNameRawError() && !this.customDescriptionRawError(),
   );
 
   readonly coinPriceRawError = computed(() => {
@@ -1575,11 +1582,30 @@ export class OfferFormComponent {
   }
 
   goToStep(stepId: string): void {
+    const targetIndex = this.stepIds().indexOf(stepId);
+    const generalIndex = this.stepIds().indexOf('general');
+
+    // Advancing past the 'general' step requires both name and description to be valid
+    if (targetIndex > generalIndex && !this.isGeneralStepValid()) {
+      this.touch('customName');
+      this.touch('customDescription');
+      return;
+    }
+
+    // In create mode, a base template must be chosen before advancing past 'template'
+    if (!this.isEdit()) {
+      const templateIndex = this.stepIds().indexOf('template');
+      if (targetIndex > templateIndex && this.templateIdError()) {
+        this.touch('templateId');
+        return;
+      }
+    }
+
     this.activeStepId.set(stepId);
   }
 
   onStepClick(event: { step: GenericStep; index: number }): void {
-    this.activeStepId.set(event.step.id);
+    this.goToStep(event.step.id);
   }
 
   onSubmit(event: Event): void {
