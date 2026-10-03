@@ -1,0 +1,56 @@
+<section class="report-results" aria-label="Resultado del reporte">
+  @if (response().freshness.stale) {
+    <generic-callout tone="gold" title="Datos posiblemente desactualizados">
+      <p>
+        @if (response().freshness.asOf) {
+          El reporte incluye los eventos recibidos hasta el
+          {{ response().freshness.asOf | date: 'dd/MM/yyyy HH:mm' }}.
+        } @else {
+          Ninguna de las fuentes publicó eventos todavía.
+        }
+        Alguna fuente superó los {{ response().freshness.thresholdMinutes }} minutos sin novedades.
+      </p>
+    </generic-callout>
+  }
+
+  @if (unavailableLabels().length > 0) {
+    <generic-callout tone="gold" title="Métricas sin datos todavía">
+      <p>
+        Estas métricas dependen de un contrato con otro equipo que aún no está disponible:
+        {{ unavailableLabels().join(', ') }}.
+      </p>
+    </generic-callout>
+  }
+
+  @if (rows().length === 0) {
+    <generic-empty-state
+      title="Sin resultados"
+      description="No hay datos para el período y los filtros elegidos."
+    />
+  } @else {
+    <generic-table [columns]="columns()" [rows]="rows()" [pageSize]="response().size" />
+
+    <nav class="pager" aria-label="Páginas del reporte">
+      <generic-button
+        variant="ghost"
+        size="sm"
+        [disabled]="!hasPrevious() || loading()"
+        (click)="previous()"
+      >
+        Anterior
+      </generic-button>
+      <span class="page-status" aria-live="polite">
+        Página {{ response().page + 1 }} de {{ totalPages() }} ·
+        {{ response().totalElements }} filas
+      </span>
+      <generic-button
+        variant="ghost"
+        size="sm"
+        [disabled]="!hasNext() || loading()"
+        (click)="next()"
+      >
+        Siguiente
+      </generic-button>
+    </nav>
+  }
+</section>

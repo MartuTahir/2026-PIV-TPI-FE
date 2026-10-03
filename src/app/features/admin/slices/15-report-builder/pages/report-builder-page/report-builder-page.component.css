@@ -1,0 +1,15 @@
+:host {
+  display: block;
+}
+
+.report-builder-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  padding: 1.5rem;
+}
+
+.context {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}

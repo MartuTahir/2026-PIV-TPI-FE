@@ -1,0 +1,52 @@
+<section class="report-builder-page">
+  <header>
+    <h2>Reportes dinámicos</h2>
+    <p class="context">
+      Elegí las métricas, cómo agruparlas y el período. Cada reporte muestra solo datos agregados
+      del curso que te corresponde, nunca comparaciones entre docentes.
+    </p>
+  </header>
+
+  <generic-card padding="md">
+    @if (metricsResource.isLoading()) {
+      <generic-spinner label="Cargando el catálogo de métricas..." />
+    } @else if (metricsResource.error()) {
+      <generic-callout tone="red" title="Error">
+        <p>No se pudo cargar el catálogo de métricas.</p>
+        <generic-button variant="ghost" size="sm" (click)="metricsResource.reload()">
+          Reintentar
+        </generic-button>
+      </generic-callout>
+    } @else if (metrics().length === 0) {
+      <generic-empty-state
+        title="Sin métricas disponibles"
+        description="El backend no informó ninguna métrica para armar reportes."
+      />
+    } @else {
+      <app-report-config-form
+        [metrics]="metrics()"
+        [requiresCourse]="requiresCourse"
+        [running]="running()"
+        (configSubmitted)="onConfigSubmitted($event)"
+      />
+    }
+  </generic-card>
+
+  @if (runError()) {
+    <generic-callout tone="red" title="No se pudo generar el reporte">
+      <p>{{ runError() }}</p>
+    </generic-callout>
+  }
+
+  @if (running()) {
+    <generic-spinner label="Generando el reporte..." />
+  } @else if (runResource.value(); as result) {
+    <generic-card padding="md">
+      <app-report-results
+        [response]="result"
+        [loading]="running()"
+        (pageRequested)="onPageRequested($event)"
+      />
+    </generic-card>
+  }
+</section>

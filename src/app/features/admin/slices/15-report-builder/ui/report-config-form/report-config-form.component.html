@@ -1,0 +1,71 @@
+<form
+  class="report-config"
+  aria-label="Definición del reporte"
+  (submit)="$event.preventDefault(); submit()"
+>
+  <div class="scope">
+    <generic-input
+      label="Curso"
+      [placeholder]="requiresCourse() ? 'Identificador del curso' : 'Vacío: toda la plataforma'"
+      [(value)]="courseId"
+    />
+    <generic-input label="Desde" type="date" [(value)]="from" />
+    <generic-input label="Hasta" type="date" [(value)]="to" />
+  </div>
+
+  <fieldset class="choices">
+    <legend>Métricas (columnas del reporte)</legend>
+    <div class="choice-grid">
+      @for (choice of metricChoices(); track choice.value) {
+        <generic-checkbox
+          [label]="choice.label"
+          [checked]="selectedMetrics().includes(choice.value)"
+          (checkedChange)="toggleMetric(choice.value, $event)"
+        />
+      }
+    </div>
+  </fieldset>
+
+  <fieldset class="choices">
+    <legend>Agrupar por</legend>
+    <div class="choice-grid">
+      @for (choice of dimensionChoices; track choice.value) {
+        <generic-checkbox
+          [label]="choice.label"
+          [checked]="groupBy().includes(choice.value)"
+          (checkedChange)="toggleDimension(choice.value, $event)"
+        />
+      }
+    </div>
+  </fieldset>
+
+  <fieldset class="choices">
+    <legend>Filtrar por nivel de riesgo</legend>
+    <p class="hint">Sin selección se incluyen todos los niveles.</p>
+    <div class="choice-grid">
+      @for (choice of riskLevelChoices; track choice.value) {
+        <generic-checkbox
+          [label]="choice.label"
+          [checked]="riskLevels().includes(choice.value)"
+          (checkedChange)="toggleRiskLevel(choice.value, $event)"
+        />
+      }
+    </div>
+  </fieldset>
+
+  @if (visibleErrors().length > 0) {
+    <generic-callout tone="red" title="Revisá la definición del reporte">
+      <ul class="errors" role="alert">
+        @for (message of visibleErrors(); track message) {
+          <li>{{ message }}</li>
+        }
+      </ul>
+    </generic-callout>
+  }
+
+  <div class="actions">
+    <generic-button type="submit" variant="cyan" size="md" [disabled]="running()">
+      {{ running() ? 'Generando...' : 'Generar reporte' }}
+    </generic-button>
+  </div>
+</form>
