@@ -17,7 +17,6 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
-  GenericCoinCounter,
   GenericIcon,
   GenericIconName,
   GenericInput,
@@ -41,6 +40,12 @@ import {
   TemplateParameter,
 } from '../../data-access/catalog-manage.models';
 import { describeItemType } from '../../data-access/offer-effect.text';
+import { MarketplaceOffer } from '../../data-access/marketplace.models';
+import { OfferCardAdministration } from '../offer-card/offer-card-view';
+import { toProfessorCardOffer } from '../offer-card/professor-offer-card.mapper';
+import { OfferPreviewComponent } from '../offer-preview/offer-preview.component';
+import { TemplatePickerComponent } from '../template-picker/template-picker.component';
+import { ITEM_ICON, ITEM_TONE } from './offer-item-visuals';
 
 const APPLICABLE_CHALLENGES_OPTIONS: GenericSelectOption[] = [
   { value: 'ALL', label: 'Todos los desafíos' },
@@ -58,20 +63,6 @@ const CONSUMPTION_RULE_OPTIONS: GenericSelectOption[] = [
   { value: 'ALWAYS_CONSUME', label: 'Se gasta en cada intento' },
   { value: 'CONSUME_ON_PASS_ONLY', label: 'Solo se gasta si el alumno aprueba' },
 ];
-
-const ITEM_ICON: Record<ItemType, GenericIconName> = {
-  SHIELD: 'lock',
-  BOOST_XP: 'star',
-  BOOST_COINS: 'coin',
-  LIFE: 'heart',
-};
-
-const ITEM_TONE: Record<ItemType, ArcadeTone> = {
-  SHIELD: 'cyan',
-  BOOST_XP: 'magenta',
-  BOOST_COINS: 'gold',
-  LIFE: 'green',
-};
 
 /**
  * Renders a value coming from the backend into the string a form field holds.
@@ -123,8 +114,9 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
     GenericCard,
     GenericBadge,
     GenericCallout,
-    GenericCoinCounter,
     GenericIcon,
+    OfferPreviewComponent,
+    TemplatePickerComponent,
   ],
   template: `
     <div class="offer-builder-container">
@@ -134,7 +126,7 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
           <div class="edit-context-banner">
             <div class="context-main">
               <span class="context-pill">Modo Edición · Oferta #{{ offer.id }}</span>
-              <h4 class="context-title">{{ offer.customName }}</h4>
+              <p class="context-title">{{ offer.customName }}</p>
             </div>
             <div class="context-badges">
               <generic-badge [tone]="previewTone()" appearance="solid" size="sm">
@@ -162,41 +154,17 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
             <div class="tab-pane">
               <div class="section-intro">
                 <h3>Elegí una plantilla base</h3>
-                <p>Seleccioná una plantilla para definir la dinámica y el tipo de ítem de la oferta.</p>
+                <p>
+                  Seleccioná una plantilla para definir la dinámica y el tipo de ítem de la oferta.
+                </p>
               </div>
 
               <div class="template-selector-container">
-                <div class="template-cards-grid" role="radiogroup" aria-label="Plantilla base">
-                  @for (template of templates(); track template.templateId) {
-                    <button
-                      type="button"
-                      role="radio"
-                      class="template-card"
-                      [class.selected]="templateId() === template.templateId"
-                      [attr.data-tone]="templateTone(template)"
-                      [attr.aria-checked]="templateId() === template.templateId"
-                      (click)="onTemplateChange(template.templateId)"
-                    >
-                      <div class="template-card-top">
-                        <span class="template-card-icon-box">
-                          <generic-icon [name]="templateIcon(template)" [size]="28" />
-                        </span>
-                        @if (templateId() === template.templateId) {
-                          <span class="template-check-pill" aria-hidden="true">
-                            <generic-icon name="check" [size]="12" />
-                          </span>
-                        }
-                      </div>
-
-                      <div class="template-card-body">
-                        <span class="template-card-title">{{ template.name }}</span>
-                        <generic-badge [tone]="templateTone(template)" appearance="solid" size="sm">
-                          {{ describeTemplateType(template.itemType) }}
-                        </generic-badge>
-                      </div>
-                    </button>
-                  }
-                </div>
+                <app-template-picker
+                  [templates]="templates()"
+                  [selectedId]="templateId()"
+                  (templateSelect)="onTemplateChange($event)"
+                />
 
                 @if (visibleError('templateId', templateIdError()); as error) {
                   <p class="field-error-text" role="alert">{{ error }}</p>
@@ -320,7 +288,10 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
               @if (isEdit() && initialValue(); as offer) {
                 @if (offer.unitsSold > 0) {
                   <generic-callout tone="cyan" title="Stock mínimo protegido">
-                    <strong>{{ offer.unitsSold }} {{ offer.unitsSold === 1 ? 'unidad ya vendida' : 'unidades ya vendidas' }}.</strong>
+                    <strong>
+                      {{ offer.unitsSold }}
+                      {{ offer.unitsSold === 1 ? 'unidad ya vendida' : 'unidades ya vendidas' }}.
+                    </strong>
                     El stock total no puede quedar por debajo de lo ya vendido.
                   </generic-callout>
                 }
@@ -382,7 +353,9 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
                     <generic-icon name="lock" [size]="18" />
                     <div class="immutable-banner-text">
                       <strong>Configuración fijada</strong>
-                      <span>La mecánica quedó establecida en la creación y no puede alterarse.</span>
+                      <span>
+                        La mecánica quedó establecida en la creación y no puede alterarse.
+                      </span>
                     </div>
                   </div>
 
@@ -448,7 +421,9 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
                         (valueChange)="
                           onFieldChange('applicableChallenges', applicableChallenges, $event)
                         "
-                        [error]="visibleError('applicableChallenges', applicableChallengesRawError())"
+                        [error]="
+                          visibleError('applicableChallenges', applicableChallengesRawError())
+                        "
                       />
                     </div>
                   }
@@ -544,74 +519,11 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
         </form>
       </generic-card>
 
-      <!-- Right side: Real-Time Preview matching Student Vitrina -->
-      <aside class="preview-column">
-        <div class="preview-sticky">
-          <div class="preview-header">
-            <generic-badge tone="gold" appearance="solid" size="sm">
-              <span class="badge-content">
-                <generic-icon name="chest" [size]="12" />
-                VISTA PREVIA EN VIVO
-              </span>
-            </generic-badge>
-            <h4>Así la ve el alumno</h4>
-            <p>Así se muestra la tarjeta en la vitrina del mercado</p>
-          </div>
-
-          <div
-            class="vitrina-card-preview"
-            [attr.data-tone]="previewTone()"
-            [style.--offer-accent]="previewAccentColor()"
-          >
-            <div class="offer-art" aria-hidden="true">
-              <span class="icon-frame">
-                <generic-icon [name]="previewIcon()" [size]="42" />
-              </span>
-            </div>
-
-            <div class="offer-body">
-              <div class="offer-eyebrow">
-                <generic-badge [tone]="previewTone()" appearance="solid" size="sm">
-                  {{ itemTypeLabel() }}
-                </generic-badge>
-                <generic-badge
-                  class="administrative-status"
-                  [tone]="active() ? 'green' : 'red'"
-                  appearance="outline"
-                  size="sm"
-                >
-                  {{ active() ? 'Activa' : 'Inactiva' }}
-                </generic-badge>
-                <span class="stock" [class.stock-empty]="isOutOfStock()">
-                  {{ previewStockLabel() }}
-                </span>
-              </div>
-
-              <h3 class="preview-item-title">{{ customName() || 'Oferta sin nombre' }}</h3>
-
-              <p class="effect">
-                <span class="effect-label">Efecto</span>
-                {{ previewEffectSummary() || customDescription() || 'Escribí una descripción o configurá la mecánica...' }}
-              </p>
-
-              <footer class="offer-footer">
-                <generic-coin-counter [count]="parsedCoinPrice()" size="md" />
-
-                <div class="actions">
-                  <generic-button
-                    class="catalog-action"
-                    variant="cyan"
-                    size="sm"
-                    [disabled]="true"
-                  >
-                    Comprar
-                  </generic-button>
-                </div>
-              </footer>
-            </div>
-          </div>
-        </div>
-      </aside>
+      <app-offer-preview
+        class="preview-column"
+        [offer]="previewOffer()"
+        [administration]="previewAdministration()"
+      />
     </div>
   `,
   styles: [
@@ -687,108 +599,6 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
         display: flex;
         flex-direction: column;
         gap: 0.75rem;
-      }
-      .template-cards-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-        gap: 1rem;
-      }
-      .template-card {
-        --card-tone: var(--accent-secondary);
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        align-items: center;
-        aspect-ratio: 1 / 1;
-        min-height: 140px;
-        padding: 0.85rem 0.5rem;
-        background: var(--bg-surface-alt);
-        border: 2px solid var(--border-subtle);
-        border-radius: 6px;
-        cursor: pointer;
-        position: relative;
-        text-align: center;
-        font-family: inherit;
-        transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
-      }
-      .template-card[data-tone='cyan'] {
-        --card-tone: var(--accent-secondary);
-      }
-      .template-card[data-tone='magenta'] {
-        --card-tone: var(--accent-primary);
-      }
-      .template-card[data-tone='gold'] {
-        --card-tone: var(--accent-gold);
-      }
-      .template-card[data-tone='green'] {
-        --card-tone: var(--accent-success);
-      }
-      .template-card:hover {
-        border-color: var(--card-tone);
-        background: color-mix(in srgb, var(--card-tone) 8%, var(--bg-surface-alt));
-        transform: translateY(-2px);
-      }
-      .template-card:focus-visible {
-        outline: 2px solid var(--card-tone);
-        outline-offset: 2px;
-      }
-      .template-card.selected {
-        border-color: var(--card-tone);
-        background: color-mix(in srgb, var(--card-tone) 16%, var(--bg-surface));
-        box-shadow: 0 0 12px color-mix(in srgb, var(--card-tone) 35%, transparent);
-      }
-      .template-card-top {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 100%;
-        position: relative;
-      }
-      .template-card-icon-box {
-        display: grid;
-        place-items: center;
-        width: 2.85rem;
-        height: 2.85rem;
-        border-radius: 4px;
-        background: var(--bg-surface);
-        border: 1px solid var(--border-subtle);
-        color: var(--card-tone);
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-      }
-      .template-card.selected .template-card-icon-box {
-        border-color: var(--card-tone);
-        box-shadow: 0 0 8px color-mix(in srgb, var(--card-tone) 40%, transparent);
-      }
-      .template-check-pill {
-        position: absolute;
-        top: -0.25rem;
-        right: 0.25rem;
-        display: grid;
-        place-items: center;
-        width: 1.25rem;
-        height: 1.25rem;
-        border-radius: 50%;
-        background: var(--card-tone);
-        color: var(--bg-surface);
-      }
-      .template-card-body {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 0.35rem;
-        width: 100%;
-      }
-      .template-card-title {
-        font-family: var(--font-retro), sans-serif;
-        font-size: 0.8rem;
-        font-weight: 700;
-        color: var(--text-primary);
-        line-height: 1.2;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
       }
       .field-error-text {
         margin: 0.25rem 0 0;
@@ -921,157 +731,6 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
         font-weight: 600;
         color: var(--text-primary);
       }
-
-      /* Preview column */
-      .preview-column {
-        position: relative;
-      }
-      .preview-sticky {
-        position: sticky;
-        top: 1.5rem;
-        display: grid;
-        gap: 1rem;
-      }
-      .preview-header {
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
-      }
-      .badge-content {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.35rem;
-      }
-      .preview-header h4 {
-        margin: 0.25rem 0 0;
-        font-size: 1rem;
-        font-weight: 700;
-        color: var(--text-primary);
-        font-family: var(--font-retro), sans-serif;
-      }
-      .preview-header p {
-        margin: 0;
-        font-size: 0.8rem;
-        color: var(--text-muted);
-      }
-
-      /* Real-Time Preview Card matching student vitrina */
-      .vitrina-card-preview {
-        --offer-accent: var(--accent-secondary);
-        display: grid;
-        grid-template-columns: minmax(4.5rem, 24%) minmax(0, 1fr);
-        min-height: 18.5rem;
-        background: var(--bg-surface);
-        border: 1px solid var(--border-subtle);
-        border-radius: 4px;
-        overflow: hidden;
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
-        font-family: var(--font-arcade), sans-serif;
-      }
-      .vitrina-card-preview[data-tone='magenta'] {
-        --offer-accent: var(--accent-primary);
-      }
-      .vitrina-card-preview[data-tone='gold'] {
-        --offer-accent: var(--accent-gold);
-      }
-      .vitrina-card-preview[data-tone='green'] {
-        --offer-accent: var(--accent-success);
-      }
-      .vitrina-card-preview[data-tone='red'] {
-        --offer-accent: var(--accent-danger);
-      }
-
-      .offer-art {
-        display: grid;
-        place-items: center;
-        border-right: 1px solid var(--border-subtle);
-        background:
-          radial-gradient(
-            circle at center,
-            color-mix(in srgb, var(--offer-accent) 20%, transparent),
-            transparent 65%
-          ),
-          var(--bg-surface-alt);
-      }
-      .icon-frame {
-        display: grid;
-        width: 3.75rem;
-        height: 3.75rem;
-        place-items: center;
-        color: var(--offer-accent);
-        border: 1px solid var(--border-subtle);
-        border-radius: 4px;
-        background: var(--bg-surface);
-        box-shadow: 0 0 1rem color-mix(in srgb, var(--offer-accent) 15%, transparent);
-      }
-      .offer-body {
-        display: grid;
-        grid-template-rows: auto auto minmax(4rem, auto) auto;
-        align-content: start;
-        gap: 0.75rem;
-        min-width: 0;
-        padding: 0.9rem;
-      }
-      .offer-eyebrow {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        align-items: center;
-        gap: 0.5rem;
-        min-height: 1.75rem;
-      }
-      .preview-item-title {
-        margin: 0;
-        color: var(--text-primary);
-        font-family: var(--font-retro), sans-serif;
-        font-size: 0.95rem;
-        line-height: 1.35;
-        overflow-wrap: anywhere;
-      }
-      .effect {
-        margin: 0;
-        padding: 0.55rem 0.65rem;
-        color: var(--text-primary);
-        border: 1px solid var(--border-subtle);
-        border-left: 2px solid var(--offer-accent);
-        background: color-mix(in srgb, var(--offer-accent) 10%, transparent);
-        font-family: var(--font-arcade), sans-serif;
-        font-size: 0.8rem;
-        line-height: 1.35;
-      }
-      .effect-label {
-        display: block;
-        margin-bottom: 0.2rem;
-        color: var(--offer-accent);
-        font-size: 0.68rem;
-        font-weight: 800;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-      }
-      .stock {
-        min-width: 0;
-        color: var(--text-muted);
-        font-size: 0.75rem;
-        text-align: right;
-      }
-      .stock-empty {
-        color: var(--accent-danger);
-      }
-      .offer-footer {
-        display: grid;
-        align-self: end;
-        gap: 0.65rem;
-      }
-      .actions {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.5rem;
-      }
-      .catalog-action {
-        min-width: 0;
-        width: 100%;
-      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -1127,18 +786,6 @@ export class OfferFormComponent {
       ? CONSUMPTION_RULE_OPTIONS.filter(option => allowed.includes(option.value))
       : CONSUMPTION_RULE_OPTIONS;
   });
-
-  templateIcon(template: BaseTemplate): GenericIconName {
-    return ITEM_ICON[template.itemType] ?? 'chest';
-  }
-
-  templateTone(template: BaseTemplate): ArcadeTone {
-    return ITEM_TONE[template.itemType] ?? 'neutral';
-  }
-
-  describeTemplateType(type: ItemType): string {
-    return describeItemType(type);
-  }
 
   readonly selectedTemplate = computed<BaseTemplate | undefined>(() =>
     this.templates().find(template => template.templateId === this.templateId()),
@@ -1205,48 +852,36 @@ export class OfferFormComponent {
     }
   });
 
-  readonly previewAccentColor = computed(() => {
-    switch (this.previewTone()) {
-      case 'cyan':
-        return 'var(--accent-secondary)';
-      case 'magenta':
-        return 'var(--accent-primary)';
-      case 'gold':
-        return 'var(--accent-gold)';
-      case 'green':
-        return 'var(--accent-success)';
-      case 'red':
-        return 'var(--accent-danger)';
-      default:
-        return 'var(--accent-secondary)';
-    }
+  /**
+   * The form state as the storefront card sees it, built with the same mapper
+   * the professor vitrina uses, so the preview renders the real card.
+   */
+  readonly previewOffer = computed<MarketplaceOffer>(() => {
+    const offer = this.initialValue();
+    const unitsSold = offer?.unitsSold ?? 0;
+    const rawStock = this.totalStock().trim();
+    const totalStock = rawStock ? Number(rawStock) : undefined;
+    return toProfessorCardOffer({
+      id: offer?.id ?? 0,
+      courseId: offer?.courseId ?? '',
+      templateId: this.templateId(),
+      itemType: this.itemType(),
+      customName: this.customName().trim() || 'Oferta sin nombre',
+      customDescription: this.customDescription().trim() || undefined,
+      coinPrice: this.parsedCoinPrice(),
+      totalStock,
+      unitsSold,
+      availableStock: totalStock === undefined ? undefined : Math.max(0, totalStock - unitsSold),
+      active: this.active(),
+      configuration: this.buildConfiguration(),
+      effectSummary: this.previewEffectSummary(),
+    });
   });
 
-  readonly isOutOfStock = computed(() => {
-    const rawStock = this.totalStock().trim();
-    if (!rawStock) return false;
-    const stock = Number(rawStock);
-    if (!Number.isFinite(stock) || stock <= 0) return true;
-    const sold = this.initialValue()?.unitsSold ?? 0;
-    return stock - sold <= 0;
-  });
-
-  readonly previewStockLabel = computed(() => {
-    const rawStock = this.totalStock().trim();
-    if (!rawStock) {
-      return 'Stock ilimitado';
-    }
-    const stock = Number(rawStock);
-    if (!Number.isFinite(stock) || stock <= 0) {
-      return 'Agotado';
-    }
-    const sold = this.initialValue()?.unitsSold ?? 0;
-    const remaining = Math.max(0, stock - sold);
-    if (remaining === 0) {
-      return 'Agotado (0 disp.)';
-    }
-    return `${remaining} disponible${remaining === 1 ? '' : 's'}`;
-  });
+  readonly previewAdministration = computed<OfferCardAdministration>(() => ({
+    active: this.active(),
+    unitsSold: this.initialValue()?.unitsSold ?? 0,
+  }));
 
   readonly applicableChallengesDisplay = computed(() => {
     const val = this.applicableChallenges();
@@ -1254,14 +889,17 @@ export class OfferFormComponent {
     return opt?.label ?? (val || 'Todos los desafíos');
   });
 
+  /** Read-only summary of the stored boost mode; shows only real values, never defaults. */
   readonly boostModeDisplay = computed(() => {
     if (this.boostMode() === 'TTL') {
-      const mins = this.durationMinutes().trim() || '60';
-      return `Por tiempo (${mins} min)`;
+      const mins = this.durationMinutes().trim();
+      return mins ? `Por tiempo (${mins} min)` : 'Por tiempo';
     }
     if (this.boostMode() === 'PER_EXAM') {
-      const atts = this.attempts().trim() || '1';
-      return `Por examen (${atts} intento${atts === '1' ? '' : 's'})`;
+      const atts = this.attempts().trim();
+      const mode = atts ? `Por examen (${atts} intento${atts === '1' ? '' : 's'})` : 'Por examen';
+      const rule = CONSUMPTION_RULE_OPTIONS.find(o => o.value === this.consumptionRule())?.label;
+      return rule ? `${mode} · ${rule}` : mode;
     }
     return 'No especificado';
   });

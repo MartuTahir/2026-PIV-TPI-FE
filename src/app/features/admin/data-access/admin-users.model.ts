@@ -64,6 +64,15 @@ export interface WhitelistEntry {
   createdAt?: string;
 }
 
+/** One server-side page of active whitelist entries. */
+export interface WhitelistPageResponse {
+  content: WhitelistEntry[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
 /** Matches the backend `ResolveWhitelistRequest` record. */
 export interface ReviewWhitelistRequest {
   approve: boolean;
