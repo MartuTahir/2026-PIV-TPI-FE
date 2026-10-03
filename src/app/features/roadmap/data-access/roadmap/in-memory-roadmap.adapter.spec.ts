@@ -279,4 +279,25 @@ describe('InMemoryRoadmapAdapter', () => {
       expect(err.status).toBe(409);
     });
   });
+
+  describe('updateAvailability (T-41.3, mirror of PATCH /nodes/{id}/availability)', () => {
+    it('marks the node unavailable and keeps it after a refresh', async () => {
+      const target = nodeIds[0];
+
+      const saved = await firstValueFrom(adapter.updateAvailability(COURSE_SEED_ID, target, false));
+      expect(saved.available).toBe(false);
+
+      const fresh = new InMemoryRoadmapAdapter();
+      const reloaded = await firstValueFrom(fresh.getRoadmap(COURSE_SEED_ID));
+      expect(node(reloaded, target)?.available).toBe(false);
+    });
+
+    it('rejects with 404 a node that does not exist', async () => {
+      const err = await failure(
+        firstValueFrom(adapter.updateAvailability(COURSE_SEED_ID, 'no-existe', false)),
+      );
+
+      expect(err.status).toBe(404);
+    });
+  });
 });

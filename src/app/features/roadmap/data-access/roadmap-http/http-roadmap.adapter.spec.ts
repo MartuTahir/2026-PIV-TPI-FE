@@ -181,6 +181,31 @@ describe('HttpRoadmapAdapter', () => {
     expect(httpService.lastBody).toBe('{"mode":"OR","prerequisiteNodeIds":["n-1"]}');
   });
 
+  it('updates availability through PATCH /nodes/{id}/availability (T-41.3)', () => {
+    httpService.patchHandler = (endpoint: string, body: string): Observable<never> => {
+      void endpoint;
+      const parsed = JSON.parse(body) as Record<string, unknown>;
+      const updated = {
+        id: 'n-2',
+        type: 'EXAM',
+        name: 'Final',
+        sortOrder: 2,
+        mandatory: true,
+        available: parsed['available'],
+      };
+      return of(wrap(updated) as never) as unknown as Observable<never>;
+    };
+
+    let available: boolean | undefined;
+    adapter.updateAvailability('c-1', 'n-2', false).subscribe(activity => {
+      available = activity.available;
+    });
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2/availability');
+    expect(httpService.lastBody).toBe('{"available":false}');
+    expect(available).toBe(false);
+  });
+
   it('updates an activity through PATCH /nodes/{id} preserving RECOVERY (T-41.1)', () => {
     httpService.patchHandler = (endpoint: string, body: string): Observable<never> => {
       void endpoint;

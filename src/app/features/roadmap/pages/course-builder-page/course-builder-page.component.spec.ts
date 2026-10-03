@@ -1,10 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, ActivatedRoute, RouterLink } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Observable, of, throwError } from 'rxjs';
 import { CourseBuilderPageComponent } from './course-builder-page.component';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 
 const NEW_COURSE = '22222222-2222-2222-2222-222222222222';
@@ -24,6 +26,12 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
       providers: [
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: ChallengesService,
+          useValue: {
+            getChallengeById: (_id: string): Observable<{ retries: number }> => of({ retries: 2 }),
+          },
+        },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap: { get: (): string => courseId } } },
@@ -268,5 +276,86 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
       const count = component.prerequisiteCountFor(targetId);
       expect(count).toBeGreaterThan(0);
     }
+  });
+
+  it('preloads lives policy and availability into the node editor (T-41.3)', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const section = component.store.sections()[0];
+    const node = section.activities[0];
+
+    component.editNode(section.id, node);
+
+    expect(component.editing()?.livesPolicy).toBe(node.livesPolicy);
+    expect(component.editing()?.available).toBe(node.available);
+  });
+
+  it('saves lives policy and availability from the dialog, persisting a reload (T-41.3)', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const section = component.store
+      .sections()
+      .find(s => s.activities.some(a => a.type === 'practical-challenge'));
+    const node = section?.activities.find(a => a.type === 'practical-challenge');
+    if (!section || !node) throw new Error('seed has no practical challenge to test against');
+
+    component.editNode(section.id, node);
+    component.onSave({
+      title: node.name,
+      description: node.description ?? '',
+      nodeType: node.type,
+      livesPolicy: 'RECOVERY',
+      available: false,
+    });
+
+    const saved = component.store.sectionById(section.id)?.activities.find(a => a.id === node.id);
+    expect(saved?.livesPolicy).toBe('RECOVERY');
+    expect(saved?.available).toBe(false);
+    expect(component.editing()).toBeNull();
+
+    // Persists a reload (criterion: vidas y disponibilidad persisten al recargar).
+    component.store.open(COURSE_SEED_ID);
+    const reloaded = component.store
+      .sectionById(section.id)
+      ?.activities.find(a => a.id === node.id);
+    expect(reloaded?.livesPolicy).toBe('RECOVERY');
+    expect(reloaded?.available).toBe(false);
+  });
+
+  it('shows the Motor retries read-only without editing them (T-41.3)', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const section = component.store.sections().find(s => s.activities.some(a => a.challengeId));
+    const node = section?.activities.find(a => a.challengeId);
+    if (!section || !node) throw new Error('seed has no node with challengeId to test against');
+    const retriesBefore = node.allowedRetries;
+
+    component.editNode(section.id, node);
+    expect(component.retriesFromMotor()).toBe(2);
+
+    component.onSave({ title: node.name, description: '', nodeType: node.type });
+
+    const saved = component.store.sectionById(section.id)?.activities.find(a => a.id === node.id);
+    expect(saved?.allowedRetries).toBe(retriesBefore);
+    expect(component.retriesFromMotor()).toBeNull();
+  });
+
+  it('keeps the panel usable when the Motor is unreachable (T-41.3)', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const challenges = TestBed.inject(ChallengesService) as unknown as {
+      getChallengeById: (id: string) => ReturnType<ChallengesService['getChallengeById']>;
+    };
+    vi.spyOn(challenges, 'getChallengeById').mockReturnValue(
+      throwError(() => new Error('motor down')),
+    );
+    const section = component.store.sections().find(s => s.activities.some(a => a.challengeId));
+    const node = section?.activities.find(a => a.challengeId);
+    if (!section || !node) throw new Error('seed has no node with challengeId to test against');
+
+    component.editNode(section.id, node);
+
+    expect(component.editing()?.nodeId).toBe(node.id);
+    expect(component.retriesFromMotor()).toBeNull();
   });
 });

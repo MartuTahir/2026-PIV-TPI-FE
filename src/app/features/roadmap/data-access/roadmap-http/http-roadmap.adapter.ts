@@ -22,6 +22,7 @@ import {
 } from '../roadmap/roadmap.models';
 import { RoadmapDataPort } from '../roadmap/roadmap-data.port';
 import {
+  BackendAvailabilityRequest,
   BackendContentRead,
   BackendNodeDetail,
   BackendNodeResponse,
@@ -353,6 +354,25 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
         ).pipe(map((): void => undefined));
       }),
       this.fail('moveActivity'),
+    );
+  }
+
+  /**
+   * Marks a node available or not (T-41.3) — mirrors PATCH /nodes/{nodeId}/availability.
+   */
+  override updateAvailability(
+    courseCohortId: string,
+    nodeId: string,
+    available: boolean,
+  ): Observable<Activity> {
+    void courseCohortId;
+    const body: BackendAvailabilityRequest = { available };
+    return this.patchJson<ApiResponse<BackendNodeResponse>>(
+      `${ROADMAP_API_PREFIX}/nodes/${nodeId}/availability`,
+      body,
+    ).pipe(
+      map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
+      this.fail('updateAvailability'),
     );
   }
 

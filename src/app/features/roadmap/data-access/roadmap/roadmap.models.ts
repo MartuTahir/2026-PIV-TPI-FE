@@ -121,6 +121,8 @@ export interface NewActivity {
   challengeId?: string;
   // Lives policy for challenge nodes (T-15.4, T-41.1). Absent means keep/standard.
   livesPolicy?: LivesPolicy;
+  // Visible but not startable when false (T-41.3, backend T-01.4). Absent means keep/available.
+  available?: boolean;
 }
 
 export interface Section {

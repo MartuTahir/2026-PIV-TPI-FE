@@ -75,6 +75,11 @@ export interface BackendNodePatch {
   livesPolicy?: BackendLivesPolicy;
 }
 
+/** Body for `PATCH /nodes/{nodeId}/availability` (T-41.3). */
+export interface BackendAvailabilityRequest {
+  available: boolean;
+}
+
 /** Body for `PATCH /nodes/{nodeId}/prerequisite-mode`. */
 export interface BackendPrerequisiteModeRequest {
   mode: PrerequisiteMode;
