@@ -1,5 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   GenericButton,
@@ -11,19 +19,34 @@ import {
 
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
-import { ReportConfig, ReportRunRequest } from '../../../../data-access/reports.models';
-import { configRunRequest } from '../../data-access/report-builder.models';
+import {
+  ReportConfig,
+  ReportRunRequest,
+  ReportTemplate,
+} from '../../../../data-access/reports.models';
+import {
+  TemplateSaveRequest,
+  configRunRequest,
+  newTemplate,
+  rowsLabel,
+  templateRunRequest,
+} from '../../data-access/report-builder.models';
 import { ReportBuilderService } from '../../data-access/report-builder.service';
 import { ReportConfigFormComponent } from '../../ui/report-config-form/report-config-form.component';
 import { ReportResultsComponent } from '../../ui/report-results/report-results.component';
+import { ReportTemplatesComponent } from '../../ui/report-templates/report-templates.component';
 
 /** Shown when the run fails and the backend sent no ErrorApi message. */
 export const RUN_FAILED_MESSAGE = 'No se pudo generar el reporte.';
 
+/** Shown when saving a template fails and the backend sent no ErrorApi message. */
+export const SAVE_FAILED_MESSAGE = 'No se pudo guardar la plantilla.';
+
 /**
  * Smart page of the dynamic report builder (US-15 phase 2, 15-T8). It loads
- * the metrics catalog, turns the form's definition into a run request and
- * pages the result through the backend.
+ * the metrics catalog and the caller's templates, turns the form's definition
+ * (or a template) into a run request, pages the result through the backend
+ * and saves definitions as templates.
  */
 @Component({
   selector: 'app-report-builder-page',
@@ -35,6 +58,7 @@ export const RUN_FAILED_MESSAGE = 'No se pudo generar el reporte.';
     GenericSpinner,
     ReportConfigFormComponent,
     ReportResultsComponent,
+    ReportTemplatesComponent,
   ],
   templateUrl: './report-builder-page.component.html',
   styleUrl: './report-builder-page.component.css',
@@ -43,6 +67,7 @@ export const RUN_FAILED_MESSAGE = 'No se pudo generar el reporte.';
 export class ReportBuilderPageComponent {
   private readonly reportBuilder = inject(ReportBuilderService);
   private readonly permissions = inject(PermissionsService);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Only ADMIN may leave the course empty and read the whole platform. */
   readonly requiresCourse = !this.permissions.can('editGlobalConfig');
@@ -66,11 +91,39 @@ export class ReportBuilderPageComponent {
     this.runResource.hasValue() ? this.runResource.value() : undefined,
   );
 
+  /**
+   * Short status for screen readers (aria-live): the results appear below the
+   * form without moving the focus, so the change is announced instead.
+   */
+  readonly runStatus = computed(() => {
+    if (this.running()) {
+      return 'Generando el reporte.';
+    }
+    const result = this.result();
+    if (result) {
+      return `Reporte generado: ${rowsLabel(result.totalElements)} en total.`;
+    }
+    return '';
+  });
+
   /** Message of the last failed run: the backend ErrorApi message when there is one. */
   readonly runError = computed(() => {
     const error = this.runResource.error();
-    return error ? errorMessage(error) : null;
+    return error ? errorMessage(error, RUN_FAILED_MESSAGE) : null;
   });
+
+  readonly templatesResource = this.reportBuilder.templatesResource();
+
+  readonly templates = computed(() =>
+    this.templatesResource.hasValue() ? this.templatesResource.value() : [],
+  );
+
+  /** Definition loaded from a template into the form; a new object refills it. */
+  readonly formPreset = signal<ReportConfig | null>(null);
+
+  readonly saving = signal(false);
+  readonly saveMessage = signal<string | null>(null);
+  readonly saveError = signal<string | null>(null);
 
   onConfigSubmitted(config: ReportConfig): void {
     this.runRequest.set(configRunRequest(config));
@@ -79,13 +132,44 @@ export class ReportBuilderPageComponent {
   onPageRequested(page: number): void {
     this.runRequest.update(request => (request ? { ...request, page } : request));
   }
+
+  onTemplateApplied(template: ReportTemplate): void {
+    // A copy, so applying the same template twice still refills the form.
+    this.formPreset.set({ ...template.config });
+  }
+
+  onTemplateRunRequested(template: ReportTemplate): void {
+    if (template.id !== null) {
+      this.runRequest.set(templateRunRequest(template.id));
+    }
+  }
+
+  onTemplateSaveRequested(request: TemplateSaveRequest): void {
+    this.saving.set(true);
+    this.saveMessage.set(null);
+    this.saveError.set(null);
+    this.reportBuilder
+      .saveTemplate(newTemplate(request))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: saved => {
+          this.saving.set(false);
+          this.saveMessage.set(`Plantilla «${saved.name}» guardada.`);
+          this.templatesResource.reload();
+        },
+        error: (error: unknown) => {
+          this.saving.set(false);
+          this.saveError.set(errorMessage(error, SAVE_FAILED_MESSAGE));
+        },
+      });
+  }
 }
 
 /**
- * Reads the ErrorApi message of a failed run (e.g. a period longer than the
- * backend allows), falling back to a generic message.
+ * Reads the ErrorApi message of a failed request (e.g. a period longer than
+ * the backend allows), falling back to the given generic message.
  */
-function errorMessage(error: unknown): string {
+function errorMessage(error: unknown, fallback: string): string {
   if (error instanceof HttpErrorResponse) {
     const body: unknown = error.error;
     if (typeof body === 'object' && body !== null && 'message' in body) {
@@ -95,5 +179,5 @@ function errorMessage(error: unknown): string {
       }
     }
   }
-  return RUN_FAILED_MESSAGE;
+  return fallback;
 }

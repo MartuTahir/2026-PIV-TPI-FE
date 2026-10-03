@@ -1,6 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ReportConfig, ReportMetric } from '../../../../data-access/reports.models';
+import {
+  TEMPLATE_NAME_REQUIRED_MESSAGE,
+  TemplateSaveRequest,
+} from '../../data-access/report-builder.models';
 import { REPORT_CONFIG_ERROR_MESSAGES } from '../../data-access/report-config.validation';
 import { COURSE_REQUIRED_MESSAGE, ReportConfigFormComponent } from './report-config-form.component';
 
@@ -10,6 +14,7 @@ describe('ReportConfigFormComponent', () => {
   let fixture: ComponentFixture<ReportConfigFormComponent>;
   let component: ReportConfigFormComponent;
   let emitted: ReportConfig[];
+  let saveRequests: TemplateSaveRequest[];
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -20,6 +25,8 @@ describe('ReportConfigFormComponent', () => {
     fixture.componentRef.setInput('metrics', CATALOG);
     emitted = [];
     component.configSubmitted.subscribe(config => emitted.push(config));
+    saveRequests = [];
+    component.templateSaveRequested.subscribe(request => saveRequests.push(request));
     fixture.detectChanges();
   });
 
@@ -36,7 +43,9 @@ describe('ReportConfigFormComponent', () => {
 
   it('render_withCatalog_offersOneCheckboxPerMetricDimensionAndRiskLevel', () => {
     // GIVEN / WHEN
-    const checkboxes = (fixture.nativeElement as HTMLElement).querySelectorAll('generic-checkbox');
+    const checkboxes = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      '.choice-grid generic-checkbox',
+    );
 
     // THEN: 2 catalog metrics + 4 dimensions + 3 risk levels
     expect(checkboxes.length).toBe(9);
@@ -155,5 +164,145 @@ describe('ReportConfigFormComponent', () => {
 
     // THEN
     expect(component.selectedMetrics()).toEqual([]);
+  });
+
+  const PRESET: ReportConfig = {
+    courseId: 'CURS-2W2',
+    metrics: ['ACTIVE_STUDENTS'],
+    groupBy: ['COURSE'],
+    riskLevels: ['YELLOW'],
+    from: '2026-08-01',
+    to: '2026-08-31',
+  };
+
+  it('preset_template_refillsEveryField', () => {
+    // GIVEN / WHEN
+    fixture.componentRef.setInput('preset', PRESET);
+
+    // THEN
+    expect(component.config()).toEqual(PRESET);
+  });
+
+  it('preset_newTemplateAfterEdits_replacesTheEditsAndHidesOldErrors', () => {
+    // GIVEN: the user failed a run and edited the course
+    component.submit();
+    component.courseId.set('EDITED');
+
+    // WHEN
+    fixture.componentRef.setInput('preset', { ...PRESET });
+
+    // THEN
+    expect(component.courseId()).toBe('CURS-2W2');
+    expect(component.visibleErrors()).toEqual([]);
+  });
+
+  it('preset_editingAField_doesNotChangeTheTemplate', () => {
+    // GIVEN
+    fixture.componentRef.setInput('preset', PRESET);
+
+    // WHEN
+    component.toggleMetric('APPROVAL_RATE', true);
+
+    // THEN: the form copies the lists instead of mutating the template
+    expect(PRESET.metrics).toEqual(['ACTIVE_STUDENTS']);
+  });
+
+  it('saveAsTemplate_withoutName_asksForItAndEmitsNothing', () => {
+    // GIVEN
+    fillValidDefinition();
+
+    // WHEN
+    component.saveAsTemplate();
+
+    // THEN
+    expect(saveRequests).toEqual([]);
+    expect(component.templateNameError()).toBe(TEMPLATE_NAME_REQUIRED_MESSAGE);
+  });
+
+  it('saveAsTemplate_invalidDefinition_emitsNothing', () => {
+    // GIVEN: a name but no metrics nor period
+    component.templateName.set('Mi plantilla');
+
+    // WHEN
+    component.saveAsTemplate();
+
+    // THEN
+    expect(saveRequests).toEqual([]);
+    expect(component.visibleErrors().length).toBeGreaterThan(0);
+  });
+
+  it('saveAsTemplate_validDefinitionAndName_emitsAndClearsTheName', () => {
+    // GIVEN
+    fillValidDefinition();
+    component.templateName.set('  Aprobación semanal  ');
+    component.templateFavorite.set(true);
+
+    // WHEN
+    component.saveAsTemplate();
+
+    // THEN
+    expect(saveRequests).toEqual([
+      { name: 'Aprobación semanal', favorite: true, config: component.config() },
+    ]);
+    expect(component.templateName()).toBe('');
+    expect(component.templateFavorite()).toBe(false);
+    expect(component.templateNameError()).toBe('');
+  });
+
+  it('saveAsTemplate_whileSaving_emitsNothing', () => {
+    // GIVEN
+    fixture.componentRef.setInput('saving', true);
+    fillValidDefinition();
+    component.templateName.set('Mi plantilla');
+
+    // WHEN
+    component.saveAsTemplate();
+
+    // THEN
+    expect(saveRequests).toEqual([]);
+  });
+
+  it('render_textAndDateFields_haveAnAssociatedLabel', () => {
+    // GIVEN / WHEN
+    const inputs = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+        'input.field-control',
+      ),
+    );
+
+    // THEN: WCAG 1.3.1 / 4.1.2, every field is named by its <label for>
+    expect(
+      inputs.map(input => [...(input.labels ?? [])].map(label => label.textContent?.trim())),
+    ).toEqual([['Curso'], ['Desde'], ['Hasta'], ['Nombre de la plantilla']]);
+  });
+
+  it('typing_inTheDateField_updatesThePeriod', () => {
+    // GIVEN
+    const element = fixture.nativeElement as HTMLElement;
+    const from = element.querySelector<HTMLInputElement>('#report-from');
+
+    // WHEN
+    if (from) {
+      from.value = '2026-09-01';
+      from.dispatchEvent(new Event('input'));
+    }
+
+    // THEN
+    expect(component.from()).toBe('2026-09-01');
+  });
+
+  it('saveAsTemplate_withoutName_marksTheFieldInvalidAndDescribesIt', () => {
+    // GIVEN
+    fillValidDefinition();
+
+    // WHEN
+    component.saveAsTemplate();
+    fixture.detectChanges();
+
+    // THEN
+    const name = (fixture.nativeElement as HTMLElement).querySelector('#report-template-name');
+    expect(name?.getAttribute('aria-invalid')).toBe('true');
+    expect(name?.getAttribute('aria-describedby')).toBe('report-template-name-error');
+    expect(renderedText()).toContain(TEMPLATE_NAME_REQUIRED_MESSAGE);
   });
 });

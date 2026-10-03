@@ -2,6 +2,7 @@ import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Observable, Subject } from 'rxjs';
 
 import {
   Capability,
@@ -13,9 +14,14 @@ import {
   ReportMetric,
   ReportRunRequest,
   ReportRunResponse,
+  ReportTemplate,
 } from '../../../../data-access/reports.models';
 import { ReportBuilderService } from '../../data-access/report-builder.service';
-import { RUN_FAILED_MESSAGE, ReportBuilderPageComponent } from './report-builder-page.component';
+import {
+  RUN_FAILED_MESSAGE,
+  ReportBuilderPageComponent,
+  SAVE_FAILED_MESSAGE,
+} from './report-builder-page.component';
 
 /** The slice of an HttpResourceRef the page reads, backed by writable signals. */
 interface FakeResource<T> {
@@ -46,7 +52,20 @@ function fakeResource<T>(value?: T): FakeResource<T> {
 class ReportBuilderServiceStub {
   readonly metrics = fakeResource<ReportMetric[]>(['APPROVAL_RATE']);
   readonly run = fakeResource<ReportRunResponse>();
+  readonly templates = fakeResource<ReportTemplate[]>([]);
   runRequestFn: (() => ReportRunRequest | undefined) | undefined;
+  readonly savedTemplates: ReportTemplate[] = [];
+  /** Completes or fails the pending save, as the test decides. */
+  saveResult = new Subject<ReportTemplate>();
+
+  templatesResource(): HttpResourceRef<ReportTemplate[] | undefined> {
+    return this.templates as unknown as HttpResourceRef<ReportTemplate[] | undefined>;
+  }
+
+  saveTemplate(template: ReportTemplate): Observable<ReportTemplate> {
+    this.savedTemplates.push(template);
+    return this.saveResult;
+  }
 
   metricsResource(): HttpResourceRef<ReportMetric[] | undefined> {
     return this.metrics as unknown as HttpResourceRef<ReportMetric[] | undefined>;
@@ -269,6 +288,147 @@ describe('ReportBuilderPageComponent', () => {
     // THEN
     expect(component.runError()).toBeNull();
   });
+
+  const TEMPLATE: ReportTemplate = {
+    id: 7,
+    name: 'Aprobación semanal',
+    courseId: 'CURS-2W2',
+    config: CONFIG,
+    favorite: true,
+  };
+
+  it('render_templatesLoading_showsTheSpinnerInTheTemplatesCard', async () => {
+    // GIVEN
+    await render(true);
+
+    // WHEN
+    service.templates.isLoading.set(true);
+    fixture.detectChanges();
+
+    // THEN
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-report-templates')).toBeNull();
+    expect(text()).toContain('Mis plantillas');
+  });
+
+  it('render_templatesFailed_offersARetry', async () => {
+    // GIVEN
+    await render(true);
+    service.templates.error.set(new Error('down'));
+    fixture.detectChanges();
+    const retry = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'),
+    ).find(button => button.textContent?.includes('Reintentar')) as HTMLElement;
+
+    // WHEN
+    retry.querySelector('button')?.click();
+
+    // THEN
+    expect(text()).toContain('No se pudieron cargar tus plantillas');
+    expect(service.templates.reloads).toBe(1);
+  });
+
+  it('onTemplateApplied_sameTemplateTwice_refillsTheFormEachTime', async () => {
+    // GIVEN
+    await render(true);
+    component.onTemplateApplied(TEMPLATE);
+    const first = component.formPreset();
+
+    // WHEN
+    component.onTemplateApplied(TEMPLATE);
+
+    // THEN: equal content but a new object, so the form resets again
+    expect(component.formPreset()).toEqual(CONFIG);
+    expect(component.formPreset()).not.toBe(first);
+  });
+
+  it('onTemplateRunRequested_savedTemplate_runsItByIdWithoutConfig', async () => {
+    // GIVEN
+    await render(true);
+
+    // WHEN
+    component.onTemplateRunRequested(TEMPLATE);
+
+    // THEN
+    expect(service.runRequestFn?.()).toEqual({ templateId: 7, config: null, page: 0, size: 50 });
+  });
+
+  it('onTemplateRunRequested_templateWithoutId_runsNothing', async () => {
+    // GIVEN
+    await render(true);
+
+    // WHEN
+    component.onTemplateRunRequested({ ...TEMPLATE, id: null });
+
+    // THEN
+    expect(service.runRequestFn?.()).toBeUndefined();
+  });
+
+  it('onTemplateSaveRequested_backendSaves_confirmsAndReloadsTheList', async () => {
+    // GIVEN
+    await render(true);
+
+    // WHEN
+    component.onTemplateSaveRequested({
+      name: 'Aprobación semanal',
+      favorite: true,
+      config: CONFIG,
+    });
+    const savingWhilePending = component.saving();
+    service.saveResult.next(TEMPLATE);
+
+    // THEN
+    expect(savingWhilePending).toBe(true);
+    expect(service.savedTemplates).toEqual([{ ...TEMPLATE, id: null }]);
+    expect(component.saving()).toBe(false);
+    expect(component.saveMessage()).toBe('Plantilla «Aprobación semanal» guardada.');
+    expect(service.templates.reloads).toBe(1);
+  });
+
+  it('onTemplateSaveRequested_backendRejects_showsTheErrorApiMessage', async () => {
+    // GIVEN
+    await render(true);
+
+    // WHEN
+    component.onTemplateSaveRequested({ name: 'X', favorite: false, config: CONFIG });
+    service.saveResult.error(
+      new HttpErrorResponse({ status: 400, error: { message: 'Template name already used' } }),
+    );
+
+    // THEN
+    expect(component.saving()).toBe(false);
+    expect(component.saveError()).toBe('Template name already used');
+    expect(text()).toContain('Template name already used');
+    expect(service.templates.reloads).toBe(0);
+  });
+
+  it('onTemplateSaveRequested_networkFailure_usesTheGenericMessage', async () => {
+    // GIVEN
+    await render(true);
+
+    // WHEN
+    component.onTemplateSaveRequested({ name: 'X', favorite: false, config: CONFIG });
+    service.saveResult.error(new HttpErrorResponse({ status: 0 }));
+
+    // THEN
+    expect(component.saveError()).toBe(SAVE_FAILED_MESSAGE);
+  });
+
+  it('runStatus_eachState_announcesItForScreenReaders', async () => {
+    // GIVEN
+    await render(true);
+    const before = component.runStatus();
+
+    // WHEN
+    service.run.isLoading.set(true);
+    const whileRunning = component.runStatus();
+    service.run.isLoading.set(false);
+    service.run.value.set(RESPONSE);
+
+    // THEN
+    expect(before).toBe('');
+    expect(whileRunning).toBe('Generando el reporte.');
+    expect(component.runStatus()).toBe('Reporte generado: 1 fila en total.');
+  });
 });
 
 /**
@@ -296,6 +456,7 @@ describe('ReportBuilderPageComponent with real resources', () => {
     fixture.detectChanges();
     TestBed.tick();
     http.expectOne('/api/backoffice/reports/metrics').flush(['APPROVAL_RATE']);
+    http.expectOne('/api/backoffice/reports/templates').flush([]);
     await flushMicrotasks();
     TestBed.tick();
     fixture.componentInstance.onConfigSubmitted(CONFIG);

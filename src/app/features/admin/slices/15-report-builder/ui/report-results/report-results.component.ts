@@ -12,21 +12,13 @@ import {
   DIMENSION_LABELS,
   METRIC_LABELS,
   RISK_LEVEL_LABELS,
+  ReportTableColumn,
+  ReportTableRow,
+  rowsLabel,
 } from '../../data-access/report-builder.models';
 
 /** Shown in a cell when the backend has no value for that metric and group. */
 export const MISSING_VALUE = '—';
-
-/**
- * Column and row shapes of GenericTable. The UI kit exports the component but
- * not these types, so they are declared here with the same structure.
- */
-export interface ReportTableColumn {
-  key: string;
-  header: string;
-  align?: 'left' | 'center' | 'right';
-}
-export type ReportTableRow = Record<string, string | number | boolean | null>;
 
 /**
  * Presentational result of a report run (15-T8): one page of rows, the data
@@ -84,6 +76,8 @@ export class ReportResultsComponent {
   readonly totalPages = computed(() =>
     Math.max(1, Math.ceil(this.response().totalElements / this.response().size)),
   );
+
+  readonly totalRowsLabel = computed(() => rowsLabel(this.response().totalElements));
 
   readonly hasPrevious = computed(() => this.response().page > 0);
 

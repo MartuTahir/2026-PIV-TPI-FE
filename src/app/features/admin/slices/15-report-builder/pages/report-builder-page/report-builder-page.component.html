@@ -11,8 +11,8 @@
     @if (metricsResource.isLoading()) {
       <generic-spinner label="Cargando el catálogo de métricas..." />
     } @else if (metricsResource.error()) {
-      <generic-callout tone="red" title="Error">
-        <p>No se pudo cargar el catálogo de métricas.</p>
+      <generic-callout tone="red" title="">
+        <p><strong>No se pudo cargar el catálogo de métricas.</strong></p>
         <generic-button variant="ghost" size="sm" (click)="metricsResource.reload()">
           Reintentar
         </generic-button>
@@ -27,16 +27,63 @@
         [metrics]="metrics()"
         [requiresCourse]="requiresCourse"
         [running]="running()"
+        [saving]="saving()"
+        [preset]="formPreset()"
         (configSubmitted)="onConfigSubmitted($event)"
+        (templateSaveRequested)="onTemplateSaveRequested($event)"
+      />
+    }
+  </generic-card>
+
+  <div aria-live="polite">
+    @if (saveMessage()) {
+      <generic-callout tone="green" title="Plantilla guardada">
+        <p>{{ saveMessage() }}</p>
+      </generic-callout>
+    }
+  </div>
+
+  @if (saveError()) {
+    <generic-callout tone="red" title="">
+      <p role="alert">
+        <strong>No se pudo guardar la plantilla:</strong>
+        {{ saveError() }}
+      </p>
+    </generic-callout>
+  }
+
+  <generic-card padding="md">
+    <h3 class="section-title">Mis plantillas</h3>
+    @if (templatesResource.isLoading()) {
+      <generic-spinner label="Cargando tus plantillas..." />
+    } @else if (templatesResource.error()) {
+      <generic-callout tone="red" title="">
+        <p><strong>No se pudieron cargar tus plantillas.</strong></p>
+        <generic-button variant="ghost" size="sm" (click)="templatesResource.reload()">
+          Reintentar
+        </generic-button>
+      </generic-callout>
+    } @else {
+      <app-report-templates
+        [templates]="templates()"
+        (templateApplied)="onTemplateApplied($event)"
+        (templateRunRequested)="onTemplateRunRequested($event)"
       />
     }
   </generic-card>
 
   @if (runError()) {
-    <generic-callout tone="red" title="No se pudo generar el reporte">
-      <p>{{ runError() }}</p>
+    <generic-callout tone="red" title="">
+      <p role="alert">
+        <strong>No se pudo generar el reporte:</strong>
+        {{ runError() }}
+      </p>
     </generic-callout>
   }
+
+  <!-- Red callouts use an empty kit title: its default "Error" fails WCAG AA contrast (3.97:1)
+       on the dark theme, so the message carries its own bold heading instead. -->
+  <p class="visually-hidden" aria-live="polite">{{ runStatus() }}</p>
 
   @if (running()) {
     <generic-spinner label="Generando el reporte..." />

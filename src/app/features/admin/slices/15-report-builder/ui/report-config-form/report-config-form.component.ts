@@ -1,6 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  linkedSignal,
+  output,
+  signal,
+} from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericCheckbox, GenericInput } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericCheckbox } from '@2026-p4-fe/ui';
 
 import {
   ReportConfig,
@@ -12,6 +20,8 @@ import {
   DIMENSION_LABELS,
   METRIC_LABELS,
   RISK_LEVEL_LABELS,
+  TEMPLATE_NAME_REQUIRED_MESSAGE,
+  TemplateSaveRequest,
 } from '../../data-access/report-builder.models';
 import {
   REPORT_CONFIG_ERROR_MESSAGES,
@@ -32,12 +42,16 @@ interface Choice<T extends string> {
 
 /**
  * Presentational form of the report builder (15-T8). It keeps the choices in
- * signals and emits a validated ReportConfig when the user runs the report;
- * it never calls the backend.
+ * signals, emits a validated ReportConfig when the user runs the report and a
+ * save request when they keep it as a template; it never calls the backend.
+ * Each field follows `preset`, so loading a template refills the form.
+ * Text and date fields are native inputs with a `<label for>`: the UI kit's
+ * GenericInput draws a label that is not associated with its input, so those
+ * fields had no accessible name (WCAG 1.3.1 / 4.1.2).
  */
 @Component({
   selector: 'app-report-config-form',
-  imports: [GenericButton, GenericCallout, GenericCheckbox, GenericInput],
+  imports: [GenericButton, GenericCallout, GenericCheckbox],
   templateUrl: './report-config-form.component.html',
   styleUrl: './report-config-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,19 +66,41 @@ export class ReportConfigFormComponent {
   /** True while a report is running, to block a second submit. */
   readonly running = input(false);
 
+  /** True while a template is being saved, to block a second save. */
+  readonly saving = input(false);
+
+  /** Definition to load into the form (a template); a new object refills every field. */
+  readonly preset = input<ReportConfig | null>(null);
+
   /** Emitted with a valid definition when the user runs the report. */
   readonly configSubmitted = output<ReportConfig>();
 
-  readonly courseId = signal('');
-  readonly selectedMetrics = signal<ReportMetric[]>([]);
-  readonly groupBy = signal<ReportDimension[]>([]);
-  readonly riskLevels = signal<RiskLevel[]>([]);
-  /** `date` inputs: `yyyy-MM-dd`, so text order is chronological. */
-  readonly from = signal('');
-  readonly to = signal('');
+  /** Emitted with a valid definition and a name when the user saves it as a template. */
+  readonly templateSaveRequested = output<TemplateSaveRequest>();
 
-  /** Errors are shown only after the first attempt, not while the user starts typing. */
-  readonly attempted = signal(false);
+  readonly courseId = linkedSignal(() => this.preset()?.courseId ?? '');
+  readonly selectedMetrics = linkedSignal<ReportMetric[]>(() => [
+    ...(this.preset()?.metrics ?? []),
+  ]);
+  readonly groupBy = linkedSignal<ReportDimension[]>(() => [...(this.preset()?.groupBy ?? [])]);
+  readonly riskLevels = linkedSignal<RiskLevel[]>(() => [...(this.preset()?.riskLevels ?? [])]);
+  /** `date` inputs: `yyyy-MM-dd`, so text order is chronological. */
+  readonly from = linkedSignal(() => this.preset()?.from ?? '');
+  readonly to = linkedSignal(() => this.preset()?.to ?? '');
+
+  /** Errors are shown only after the first attempt; loading a template starts over. */
+  readonly attempted = linkedSignal(() => {
+    this.preset();
+    return false;
+  });
+
+  readonly templateName = signal('');
+  readonly templateFavorite = signal(false);
+  readonly saveAttempted = signal(false);
+
+  readonly templateNameError = computed(() =>
+    this.saveAttempted() && this.templateName().trim() === '' ? TEMPLATE_NAME_REQUIRED_MESSAGE : '',
+  );
 
   readonly metricChoices = computed<Choice<ReportMetric>[]>(() =>
     this.metrics().map(metric => ({ value: metric, label: METRIC_LABELS[metric] })),
@@ -103,6 +139,11 @@ export class ReportConfigFormComponent {
 
   readonly visibleErrors = computed(() => (this.attempted() ? this.errors() : []));
 
+  /** Value of the input that fired the event. */
+  readValue(event: Event): string {
+    return (event.target as HTMLInputElement).value;
+  }
+
   toggleMetric(metric: ReportMetric, checked: boolean): void {
     this.selectedMetrics.update(current => toggle(current, metric, checked));
   }
@@ -121,6 +162,24 @@ export class ReportConfigFormComponent {
       return;
     }
     this.configSubmitted.emit(this.config());
+  }
+
+  /** Saves the current definition: it must be runnable and have a name. */
+  saveAsTemplate(): void {
+    this.attempted.set(true);
+    this.saveAttempted.set(true);
+    const name = this.templateName().trim();
+    if (this.saving() || this.errors().length > 0 || name === '') {
+      return;
+    }
+    this.templateSaveRequested.emit({
+      name,
+      favorite: this.templateFavorite(),
+      config: this.config(),
+    });
+    this.templateName.set('');
+    this.templateFavorite.set(false);
+    this.saveAttempted.set(false);
   }
 }
 

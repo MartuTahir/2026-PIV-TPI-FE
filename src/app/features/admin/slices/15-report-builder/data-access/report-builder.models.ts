@@ -7,6 +7,7 @@ import {
   ReportDimension,
   ReportMetric,
   ReportRunRequest,
+  ReportTemplate,
   RiskLevel,
 } from '../../../data-access/reports.models';
 
@@ -95,4 +96,64 @@ export function templateRunRequest(
   size = DEFAULT_PAGE_SIZE,
 ): ReportRunRequest {
   return { templateId, config: null, page, size };
+}
+
+/** What the form asks to save: the current definition under a name. */
+export interface TemplateSaveRequest {
+  name: string;
+  favorite: boolean;
+  config: ReportConfig;
+}
+
+/** Shown when the user tries to save a template without a name. */
+export const TEMPLATE_NAME_REQUIRED_MESSAGE = 'Poné un nombre para la plantilla.';
+
+/**
+ * Builds the template the backend saves. Its course is the one of the config,
+ * so both always agree; the id stays null until the backend assigns it.
+ *
+ * @param request name, favorite flag and definition coming from the form
+ */
+export function newTemplate(request: TemplateSaveRequest): ReportTemplate {
+  return {
+    id: null,
+    name: request.name,
+    courseId: request.config.courseId,
+    config: request.config,
+    favorite: request.favorite,
+  };
+}
+
+/**
+ * Orders the caller's templates for the list: favorites first, then by name.
+ *
+ * @param templates templates as the backend returned them
+ * @returns a new sorted array; the input is not mutated
+ */
+export function sortTemplates(templates: readonly ReportTemplate[]): ReportTemplate[] {
+  return [...templates].sort(
+    (left, right) =>
+      Number(right.favorite) - Number(left.favorite) || left.name.localeCompare(right.name, 'es'),
+  );
+}
+
+/**
+ * Column and row shapes of GenericTable. The UI kit exports the component but
+ * not these types, so they are declared here with the same structure.
+ */
+export interface ReportTableColumn {
+  key: string;
+  header: string;
+  align?: 'left' | 'center' | 'right';
+}
+
+export type ReportTableRow = Record<string, string | number | boolean | null>;
+
+/**
+ * Row count in words, singular for one row.
+ *
+ * @param count number of rows
+ */
+export function rowsLabel(count: number): string {
+  return count === 1 ? '1 fila' : `${count} filas`;
 }

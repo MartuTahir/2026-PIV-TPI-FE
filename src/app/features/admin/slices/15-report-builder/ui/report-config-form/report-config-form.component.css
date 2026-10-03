@@ -43,3 +43,57 @@
   display: flex;
   justify-content: flex-end;
 }
+
+.save-row {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) auto auto;
+  gap: 1rem;
+  align-items: end;
+}
+
+@media (width <= 40rem) {
+  .save-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.field-label {
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.field-control {
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  color: var(--tpi-text);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: 0.375rem;
+}
+
+.field-control:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.field-control[aria-invalid='true'] {
+  border-color: var(--tpi-danger);
+}
+
+/* Text in the body color: --tpi-danger on the dark surface is 3.92:1, below WCAG AA. */
+.field-error {
+  padding-left: 0.5rem;
+  font-weight: 600;
+  color: var(--tpi-text);
+  border-left: 3px solid var(--tpi-danger);
+}
+
+.callout-title {
+  margin: 0 0 0.5rem;
+}

@@ -1,6 +1,6 @@
 import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
 
-import { ReportConfig } from '../../../data-access/reports.models';
+import { ReportConfig, ReportTemplate } from '../../../data-access/reports.models';
 import {
   DEFAULT_PAGE_SIZE,
   DIMENSION_LABELS,
@@ -10,6 +10,9 @@ import {
   RISK_LEVEL_LABELS,
   camelCaseBody,
   configRunRequest,
+  newTemplate,
+  rowsLabel,
+  sortTemplates,
   templateRunRequest,
 } from './report-builder.models';
 
@@ -81,5 +84,49 @@ describe('report-builder.models', () => {
       YELLOW: 'Riesgo medio',
       RED: 'Riesgo alto',
     });
+  });
+
+  it('newTemplate_request_takesTheCourseFromTheConfig', () => {
+    // GIVEN / WHEN
+    const template = newTemplate({ name: 'Riesgo', favorite: true, config: CONFIG });
+
+    // THEN: course and config cannot disagree; the backend assigns the id
+    expect(template).toEqual({
+      id: null,
+      name: 'Riesgo',
+      courseId: null,
+      config: CONFIG,
+      favorite: true,
+    });
+  });
+
+  it('sortTemplates_mixed_favoritesFirstThenByNameWithoutMutating', () => {
+    // GIVEN
+    const named = (name: string, favorite: boolean): ReportTemplate => ({
+      id: null,
+      name,
+      courseId: null,
+      config: CONFIG,
+      favorite,
+    });
+    const input = [named('Ñandú', false), named('Zeta', true), named('árbol', false)];
+
+    // WHEN
+    const sorted = sortTemplates(input);
+
+    // THEN: Spanish collation puts "árbol" before "Ñandú"
+    expect(sorted.map(template => template.name)).toEqual(['Zeta', 'árbol', 'Ñandú']);
+    expect(input.map(template => template.name)).toEqual(['Ñandú', 'Zeta', 'árbol']);
+  });
+
+  it('rowsLabel_oneRow_isSingular', () => {
+    // GIVEN / WHEN / THEN
+    expect(rowsLabel(1)).toBe('1 fila');
+  });
+
+  it('rowsLabel_zeroOrMany_isPlural', () => {
+    // GIVEN / WHEN / THEN
+    expect(rowsLabel(0)).toBe('0 filas');
+    expect(rowsLabel(120)).toBe('120 filas');
   });
 });

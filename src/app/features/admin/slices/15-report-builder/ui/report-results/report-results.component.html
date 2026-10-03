@@ -52,7 +52,7 @@
       </generic-button>
       <span class="page-status" aria-live="polite">
         Página {{ response().page + 1 }} de {{ totalPages() }} ·
-        {{ response().totalElements }} filas
+        {{ totalRowsLabel() }}
       </span>
       <generic-button
         variant="ghost"

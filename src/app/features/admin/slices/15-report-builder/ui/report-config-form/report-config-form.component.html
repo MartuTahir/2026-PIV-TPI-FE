@@ -4,13 +4,40 @@
   (submit)="$event.preventDefault(); submit()"
 >
   <div class="scope">
-    <generic-input
-      label="Curso"
-      [placeholder]="requiresCourse() ? 'Identificador del curso' : 'Vacío: toda la plataforma'"
-      [(value)]="courseId"
-    />
-    <generic-input label="Desde" type="date" [(value)]="from" />
-    <generic-input label="Hasta" type="date" [(value)]="to" />
+    <div class="field">
+      <label class="field-label" for="report-course">Curso</label>
+      <input
+        id="report-course"
+        class="field-control"
+        type="text"
+        aria-describedby="report-course-hint"
+        [value]="courseId()"
+        (input)="courseId.set(readValue($event))"
+      />
+      <small id="report-course-hint" class="hint">
+        {{ requiresCourse() ? 'Identificador del curso.' : 'Vacío: toda la plataforma.' }}
+      </small>
+    </div>
+    <div class="field">
+      <label class="field-label" for="report-from">Desde</label>
+      <input
+        id="report-from"
+        class="field-control"
+        type="date"
+        [value]="from()"
+        (input)="from.set(readValue($event))"
+      />
+    </div>
+    <div class="field">
+      <label class="field-label" for="report-to">Hasta</label>
+      <input
+        id="report-to"
+        class="field-control"
+        type="date"
+        [value]="to()"
+        (input)="to.set(readValue($event))"
+      />
+    </div>
   </div>
 
   <fieldset class="choices">
@@ -54,18 +81,57 @@
   </fieldset>
 
   @if (visibleErrors().length > 0) {
-    <generic-callout tone="red" title="Revisá la definición del reporte">
-      <ul class="errors" role="alert">
-        @for (message of visibleErrors(); track message) {
-          <li>{{ message }}</li>
-        }
-      </ul>
+    <!-- Empty kit title: its default "Error" fails WCAG AA contrast (3.97:1) on the dark theme. -->
+    <generic-callout tone="red" title="">
+      <div role="alert">
+        <p class="callout-title"><strong>Revisá la definición del reporte</strong></p>
+        <ul class="errors">
+          @for (message of visibleErrors(); track message) {
+            <li>{{ message }}</li>
+          }
+        </ul>
+      </div>
     </generic-callout>
   }
 
   <div class="actions">
-    <generic-button type="submit" variant="cyan" size="md" [disabled]="running()">
+    <!-- gold, not cyan: the kit's cyan button text is 3.66:1 on the light theme (WCAG AA 4.5:1). -->
+    <generic-button type="submit" variant="gold" size="md" [disabled]="running()">
       {{ running() ? 'Generando...' : 'Generar reporte' }}
     </generic-button>
   </div>
+
+  <fieldset class="choices save-template">
+    <legend>Guardar como plantilla</legend>
+    <div class="save-row">
+      <div class="field">
+        <label class="field-label" for="report-template-name">Nombre de la plantilla</label>
+        <input
+          id="report-template-name"
+          class="field-control"
+          type="text"
+          placeholder="Ej.: Aprobación semanal del curso"
+          [attr.aria-invalid]="templateNameError() ? 'true' : null"
+          [attr.aria-describedby]="templateNameError() ? 'report-template-name-error' : null"
+          [value]="templateName()"
+          (input)="templateName.set(readValue($event))"
+        />
+        @if (templateNameError()) {
+          <small id="report-template-name-error" class="field-error" role="alert">
+            {{ templateNameError() }}
+          </small>
+        }
+      </div>
+      <generic-checkbox label="Marcar como favorita" [(checked)]="templateFavorite" />
+      <generic-button
+        type="button"
+        variant="ghost"
+        size="md"
+        [disabled]="saving()"
+        (click)="saveAsTemplate()"
+      >
+        {{ saving() ? 'Guardando...' : 'Guardar plantilla' }}
+      </generic-button>
+    </div>
+  </fieldset>
 </form>
