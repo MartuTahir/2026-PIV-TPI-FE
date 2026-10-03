@@ -10,17 +10,16 @@ export type LlmModelStatus =
   'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'ACTIVE' | 'RESERVE' | 'RETIRED';
 
 /**
- * LLM model registered in the backoffice.
+ * Evaluator model as the Backoffice facade exposes it (LlmModelDto of the
+ * backend): the provider is a display name resolved server-side from the
+ * credential, so it travels as a single string.
  */
 export interface LlmModel {
-  /** Model id. */
+  /** Model id (deployment id of llm-service). */
   id: string;
 
-  /** Provider id the model belongs to, when the facade exposes it. */
-  providerId?: string;
-
-  /** Provider display name. */
-  providerName?: string;
+  /** Provider display name, e.g. "openai". */
+  provider: string;
 
   /** Model name, e.g. "claude-sonnet". */
   modelName: string;
@@ -39,13 +38,10 @@ export interface LlmModel {
 
   /** Lifecycle status. */
   status: LlmModelStatus;
-
-  /** Creation instant, ISO-8601. */
-  createdAt?: string;
 }
 
 /**
- * Request to register a new LLM model.
+ * Request to register a new LLM model (backend DeployModelRequestDto).
  */
 export interface CreateLlmModelRequest {
   credentialId: string;

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { GenericButton, GenericCallout, GenericEmptyState } from '@2026-p4-fe/ui';
@@ -32,9 +33,9 @@ export class LlmModelsPageComponent {
   private readonly formBuilder = inject(FormBuilder);
 
   /**
-   * Full model catalog.
+   * Full model catalog, loaded from the Backoffice facade.
    */
-  readonly models = this.service.models;
+  readonly models = this.service.modelsResource();
 
   /**
    * Available LLM functions.
@@ -76,9 +77,9 @@ export class LlmModelsPageComponent {
   /**
    * Models filtered by the selected function.
    */
-  readonly filteredModels = computed(() => {
+  readonly filteredModels = computed<LlmModel[]>(() => {
     const filter = this.filterFunction();
-    const list = this.models();
+    const list = this.models.value() ?? [];
     if (!filter) {
       return list;
     }
@@ -113,8 +114,13 @@ export class LlmModelsPageComponent {
       temperature: Number(this.form.value.temperature),
       maxTokens: Number(this.form.value.maxTokens),
     };
-    this.service.create(request);
-    this.form.reset({ function: 'EVALUATOR', temperature: 0.2, maxTokens: 800 });
+    this.service.create(request).subscribe({
+      next: () => {
+        this.form.reset({ function: 'EVALUATOR', temperature: 0.2, maxTokens: 800 });
+        this.models.reload();
+      },
+      error: error => this.errorMessage.set(this.messageOf(error)),
+    });
   }
 
   /**
@@ -137,14 +143,14 @@ export class LlmModelsPageComponent {
     if (!target) {
       return;
     }
-    try {
-      this.service.activate(target.id);
-    } catch (error) {
-      this.activationError.set(this.messageOf(error));
-      return;
-    }
-    this.activationError.set('');
-    this.activationTarget.set(null);
+    this.service.activate(target.id).subscribe({
+      next: () => {
+        this.activationError.set('');
+        this.activationTarget.set(null);
+        this.models.reload();
+      },
+      error: error => this.activationError.set(this.messageOf(error)),
+    });
   }
 
   /**
@@ -164,7 +170,7 @@ export class LlmModelsPageComponent {
    */
   currentActiveModel(model: LlmModel): LlmModel | null {
     return (
-      this.models().find(
+      (this.models.value() ?? []).find(
         candidate =>
           candidate.function === model.function &&
           candidate.status === 'ACTIVE' &&
@@ -180,11 +186,10 @@ export class LlmModelsPageComponent {
    */
   retire(model: LlmModel): void {
     this.errorMessage.set(null);
-    try {
-      this.service.retire(model.id);
-    } catch (error) {
-      this.errorMessage.set(this.messageOf(error));
-    }
+    this.service.retire(model.id).subscribe({
+      next: () => this.models.reload(),
+      error: error => this.errorMessage.set(this.messageOf(error)),
+    });
   }
 
   /**
@@ -204,6 +209,10 @@ export class LlmModelsPageComponent {
    * @returns the message.
    */
   private messageOf(error: unknown): string {
+    if (error instanceof HttpErrorResponse) {
+      const body = error.error as { message?: string } | null;
+      return body?.message ?? `Request failed (${error.status}).`;
+    }
     return error instanceof Error ? error.message : 'Unexpected error.';
   }
 }

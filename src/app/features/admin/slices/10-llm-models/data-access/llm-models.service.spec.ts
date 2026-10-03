@@ -1,18 +1,55 @@
+import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { EMPTY, Observable } from 'rxjs';
+
+import { HttpGenericService } from '../../../../../core/http/http-generic.service';
+
 import { CreateLlmModelRequest } from './llm-model.models';
-import { LlmModelsService } from './llm-models.service';
+import { LLM_MODELS_ENDPOINT, LlmModelsService } from './llm-models.service';
+
+class HttpGenericServiceStub {
+  readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
+  readonly postCalls: { url: string; body: unknown }[] = [];
+  readonly deleteCalls: string[] = [];
+
+  resource<T>(
+    urlOrRequestFn: () => string | HttpResourceRequest | undefined,
+  ): HttpResourceRef<T | undefined> {
+    this.capturedRequestFns.push(urlOrRequestFn);
+    return {} as HttpResourceRef<T | undefined>;
+  }
+
+  post<T, B>(url: string, body: B): Observable<T> {
+    this.postCalls.push({ url, body });
+    return EMPTY;
+  }
+
+  delete<T>(url: string): Observable<T> {
+    this.deleteCalls.push(url);
+    return EMPTY;
+  }
+}
 
 describe('LlmModelsService', () => {
+  let httpService: HttpGenericServiceStub;
   let service: LlmModelsService;
 
   beforeEach(() => {
-    service = new LlmModelsService();
+    httpService = new HttpGenericServiceStub();
+    TestBed.configureTestingModule({
+      providers: [{ provide: HttpGenericService, useValue: httpService }],
+    });
+    service = TestBed.inject(LlmModelsService);
   });
 
-  it('exposes the mock catalog', () => {
-    expect(service.models().length).toBeGreaterThan(0);
+  it('queries the model catalog through HttpGenericService', () => {
+    service.modelsResource();
+
+    expect(httpService.capturedRequestFns[0]()).toBe(LLM_MODELS_ENDPOINT);
+    expect(LLM_MODELS_ENDPOINT).toBe('/backoffice/llm/models');
   });
 
-  it('creates a model in PENDING_REVIEW', () => {
+  it('creates a model through POST with the deploy request', () => {
     const request: CreateLlmModelRequest = {
       credentialId: 'credential-x',
       modelName: 'model-x',
@@ -24,46 +61,19 @@ describe('LlmModelsService', () => {
 
     service.create(request);
 
-    const created = service.models().find(model => model.modelName === 'model-x');
-    expect(created?.status).toBe('PENDING_REVIEW');
-    // LlmModel.providerId is optional post-T07-facade-alignment: the facade resolves it
-    // from the credential server-side, so the mock leaves it unset at creation time.
-    expect(created?.providerId).toBeUndefined();
+    expect(httpService.postCalls[0].url).toBe(LLM_MODELS_ENDPOINT);
+    expect(httpService.postCalls[0].body).toBe(request);
   });
 
-  it('activates an APPROVED model and demotes the previous ACTIVE of the function', () => {
-    const approved = service.models().find(model => model.status === 'APPROVED');
-    expect(approved).toBeDefined();
+  it('activates a model through POST to its activate endpoint', () => {
+    service.activate('m-1');
 
-    service.activate(approved!.id);
-
-    expect(service.models().find(model => model.id === approved!.id)?.status).toBe('ACTIVE');
-    const actives = service
-      .models()
-      .filter(model => model.function === approved!.function && model.status === 'ACTIVE');
-    expect(actives.length).toBe(1);
+    expect(httpService.postCalls[0].url).toBe('/backoffice/llm/models/m-1/activate');
   });
 
-  it('throws when activating from PENDING_REVIEW', () => {
-    const pending = service.models().find(model => model.status === 'PENDING_REVIEW');
-    expect(pending).toBeDefined();
+  it('retires a model through DELETE', () => {
+    service.retire('m-1');
 
-    expect(() => service.activate(pending!.id)).toThrow();
-  });
-
-  it('throws when retiring an ACTIVE model', () => {
-    const active = service.models().find(model => model.status === 'ACTIVE');
-    expect(active).toBeDefined();
-
-    expect(() => service.retire(active!.id)).toThrow();
-  });
-
-  it('retires a non-active model', () => {
-    const reserve = service.models().find(model => model.status === 'RESERVE');
-    expect(reserve).toBeDefined();
-
-    service.retire(reserve!.id);
-
-    expect(service.models().find(model => model.id === reserve!.id)?.status).toBe('RETIRED');
+    expect(httpService.deleteCalls[0]).toBe('/backoffice/llm/models/m-1');
   });
 });

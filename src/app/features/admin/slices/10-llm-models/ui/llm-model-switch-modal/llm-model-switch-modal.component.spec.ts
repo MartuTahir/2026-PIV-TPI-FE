@@ -9,7 +9,7 @@ describe('LlmModelSwitchModalComponent', () => {
 
   const targetModel: LlmModel = {
     id: 'model-new',
-    providerName: 'anthropic',
+    provider: 'anthropic',
     modelName: 'claude-sonnet',
     modelVersion: '2026-06',
     function: 'EVALUATOR',
@@ -20,7 +20,7 @@ describe('LlmModelSwitchModalComponent', () => {
 
   const currentModel: LlmModel = {
     id: 'model-active',
-    providerName: 'openai',
+    provider: 'openai',
     modelName: 'gpt-4o-mini',
     modelVersion: '2024-07-18',
     function: 'EVALUATOR',
