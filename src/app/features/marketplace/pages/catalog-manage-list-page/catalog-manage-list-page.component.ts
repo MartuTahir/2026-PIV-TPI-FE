@@ -1,17 +1,30 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
 import { CoursesService } from '../../../courses/data-access/courses.service';
-import { CohortManageCardComponent } from '../../ui/cohort-manage-card';
+import {
+  CohortCatalogSummary,
+  CohortCatalogSummaryState,
+} from '../../data-access/catalog-summary.models';
+import { CatalogSummaryService } from '../../data-access/catalog-summary.service';
+import { sortCohortsForPicker } from '../../data-access/cohort-picker-order';
+import { CohortCardMode, CohortManageCardComponent } from '../../ui/cohort-manage-card';
+import { CohortManageCardSkeletonComponent } from '../../ui/cohort-manage-card-skeleton';
 
 const PAGE_SIZE = 10;
 
+export const DEFAULT_HEADING = 'Gestionar vitrinas';
+export const DEFAULT_SUBTITLE = 'Elegí una cohorte para administrar su vitrina de recompensas.';
+
 /**
- * Cohort picker for a professor entering catalog management: lists ALL of
- * their cohorts, across every status, so they can reach a cohort's catalog
- * vitrina regardless of the Courses screen's own filter state.
+ * Course picker of the marketplace, for every role. In `manage` mode (a
+ * professor at `/marketplace/manage` or `/marketplace`) it lists ALL of their
+ * cohorts, across every status, to manage each vitrina regardless of the
+ * Courses screen's own filter state. In `enter` mode (any other role at
+ * `/marketplace`) it lists the user's ACTIVE courses, to enter their market.
+ * The route data sets the mode and the heading of each entry point.
  */
 @Component({
   selector: 'app-catalog-manage-list-page',
@@ -19,25 +32,32 @@ const PAGE_SIZE = 10;
   imports: [
     RouterLink,
     CohortManageCardComponent,
+    CohortManageCardSkeletonComponent,
     GenericButton,
     GenericEmptyState,
-    GenericSpinner,
   ],
   template: `
     <section class="catalog-manage-page">
       <header class="page-header">
-        <h1>Gestionar vitrinas</h1>
-        <p class="page-subtitle">Elegí una cohorte para administrar su vitrina de recompensas.</p>
+        <h1>{{ headingText() }}</h1>
+        <p class="page-subtitle">{{ subtitleText() }}</p>
       </header>
 
       <main class="cohorts-section" aria-live="polite">
         @if (isLoading()) {
-          <div class="state-container" aria-label="Cargando cohortes" aria-busy="true">
-            <generic-spinner label="Cargando tus cohortes..." />
+          <div
+            class="cohorts-grid"
+            role="status"
+            [attr.aria-label]="'Cargando tus ' + noun()"
+            aria-busy="true"
+          >
+            @for (placeholder of skeletons; track placeholder) {
+              <app-cohort-manage-card-skeleton />
+            }
           </div>
         } @else if (error()) {
           <generic-empty-state
-            title="No pudimos cargar tus cohortes"
+            [title]="'No pudimos cargar tus ' + noun()"
             description="Revisá tu conexión e intentá de nuevo."
           >
             <generic-button action variant="ghost" size="sm" (click)="reload()">
@@ -45,25 +65,48 @@ const PAGE_SIZE = 10;
             </generic-button>
           </generic-empty-state>
         } @else if (cohorts().length === 0) {
-          <generic-empty-state
-            title="No tenés cohortes asociadas"
-            description="Todavía no tenés ninguna cohorte para gestionar."
-          >
-            <generic-button action variant="gold" size="sm" routerLink="/courses">
-              Ir a mis cursos
-            </generic-button>
-          </generic-empty-state>
+          @if (pickerMode() === 'enter') {
+            <generic-empty-state
+              title="No tenés cursos activos"
+              description="Cuando estés inscripto en un curso, vas a poder entrar a su mercado desde acá."
+            >
+              <generic-button action variant="gold" size="sm" routerLink="/roadmap/student">
+                Ir a mis clases
+              </generic-button>
+            </generic-empty-state>
+          } @else {
+            <generic-empty-state
+              title="No tenés cohortes asociadas"
+              description="Todavía no tenés ninguna cohorte para gestionar."
+            >
+              <generic-button action variant="gold" size="sm" routerLink="/courses">
+                Ir a mis cursos
+              </generic-button>
+            </generic-empty-state>
+          }
         } @else {
-          <div class="cohorts-grid" role="region" aria-label="Cohortes disponibles para gestionar">
+          <div
+            class="cohorts-grid"
+            role="region"
+            [attr.aria-label]="
+              pickerMode() === 'enter'
+                ? 'Cursos para entrar al mercado'
+                : 'Cohortes disponibles para gestionar'
+            "
+          >
             @for (cohort of cohorts(); track cohort.id) {
-              <app-cohort-manage-card [cohort]="cohort" />
+              <app-cohort-manage-card
+                [cohort]="cohort"
+                [mode]="pickerMode()"
+                [summary]="summaryFor(cohort.id)"
+              />
             }
           </div>
 
           @if (totalPages() > 1) {
-            <nav class="pagination-bar" aria-label="Paginación de cohortes">
+            <nav class="pagination-bar" [attr.aria-label]="'Paginación de ' + noun()">
               <span class="pagination-info">
-                Página {{ page() + 1 }} de {{ totalPages() }} ({{ totalElements() }} cohortes)
+                Página {{ page() + 1 }} de {{ totalPages() }} ({{ totalElements() }} {{ noun() }})
               </span>
               <div class="pagination-buttons">
                 <generic-button
@@ -131,16 +174,9 @@ const PAGE_SIZE = 10;
       min-height: 16rem;
     }
 
-    .state-container {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 4rem 1rem;
-    }
-
     .cohorts-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
       gap: 1.5rem;
       align-items: stretch;
     }
@@ -172,20 +208,86 @@ const PAGE_SIZE = 10;
 })
 export class CatalogManageListPageComponent {
   private readonly coursesService = inject(CoursesService);
+  private readonly catalogSummaryService = inject(CatalogSummaryService);
+
+  /**
+   * Page heading, set per entry point through the route data. The router's
+   * input binding runs in `alwaysUndefined` mode and sets `undefined` when a
+   * route has no such data key, which would override an `input()` default, so
+   * the fallback lives in {@link headingText} instead.
+   */
+  readonly heading = input<string>();
+
+  /** Line under the heading, set per entry point through the route data. */
+  readonly subtitle = input<string>();
+
+  readonly headingText = computed(() => this.heading() ?? DEFAULT_HEADING);
+
+  readonly subtitleText = computed(() => this.subtitle() ?? DEFAULT_SUBTITLE);
+
+  /**
+   * `manage` lists every cohort a professor teaches, to manage its vitrina;
+   * `enter` lists the user's active courses, to enter their market. Both read
+   * GET /course/course-cohorts/me, which answers every role.
+   */
+  readonly mode = input<CohortCardMode>();
+
+  /** {@link mode} with its `manage` fallback (see {@link heading} for why). */
+  readonly pickerMode = computed<CohortCardMode>(() => this.mode() ?? 'manage');
+
+  /** How the listed items are named: `cursos` for students, `cohortes` for professors. */
+  readonly noun = computed(() => (this.pickerMode() === 'enter' ? 'cursos' : 'cohortes'));
 
   readonly page = signal(0);
 
+  /** Placeholder cards shown while the cohorts load. */
+  readonly skeletons = [0, 1, 2];
+
   private readonly cohortsResource = this.coursesService.getMyCohortsResource(
-    () => 'ALL',
+    () => (this.pickerMode() === 'enter' ? 'ACTIVE' : 'ALL'),
     () => this.page(),
     () => PAGE_SIZE,
   );
 
-  readonly cohorts = computed(() => this.cohortsResource.value()?.content ?? []);
+  /** Cohorts of the current page, active first, then drafts, then archived. */
+  readonly cohorts = computed(() =>
+    sortCohortsForPicker(this.cohortsResource.value()?.content ?? []),
+  );
   readonly totalElements = computed(() => this.cohortsResource.value()?.totalElements ?? 0);
   readonly totalPages = computed(() => this.cohortsResource.value()?.totalPages ?? 0);
   readonly isLoading = computed(() => this.cohortsResource.isLoading());
   readonly error = computed(() => this.cohortsResource.error());
+
+  /**
+   * Vitrina figures of the cohorts on the current page, in a single request.
+   * Only professors manage vitrinas, so enter mode asks for nothing.
+   */
+  private readonly summaryResource = this.catalogSummaryService.summaryResource(() =>
+    this.pickerMode() === 'manage' ? this.cohorts().map(cohort => cohort.id) : [],
+  );
+
+  private readonly summariesByCourse = computed(() => {
+    const byCourse = new Map<string, CohortCatalogSummary>();
+    for (const summary of this.summaryResource.value() ?? []) {
+      byCourse.set(summary.courseId, summary);
+    }
+    return byCourse;
+  });
+
+  /**
+   * Summary for one card: `undefined` while loading, the figures when they
+   * arrived, `null` when the request failed or left the cohort out. A failed
+   * summary never blocks the list.
+   */
+  summaryFor(cohortId: string): CohortCatalogSummaryState {
+    if (this.summaryResource.error()) {
+      return null;
+    }
+    if (this.summaryResource.isLoading() || !this.summaryResource.hasValue()) {
+      return undefined;
+    }
+    return this.summariesByCourse().get(cohortId) ?? null;
+  }
 
   nextPage(): void {
     if (this.page() < this.totalPages() - 1) {

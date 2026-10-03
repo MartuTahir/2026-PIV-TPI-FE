@@ -4,7 +4,7 @@ import { GenericBadge, GenericButton, GenericCoinCounter, GenericIcon } from '@2
 
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { PurchaseButtonComponent } from '../purchase-button/purchase-button.component';
-import { OfferCardView } from './offer-card-view';
+import { OfferCardAdministration, OfferCardRole, OfferCardView } from './offer-card-view';
 
 @Component({
   selector: 'app-offer-card-back',
@@ -40,6 +40,22 @@ import { OfferCardView } from './offer-card-view';
         <small>Disponibilidad</small>
         <strong [class.stock-empty]="!view().available">{{ view().stock }}</strong>
       </span>
+      @if (administration(); as admin) {
+        <span>
+          <small>Estado</small>
+          <strong>{{ admin.active ? 'Activa' : 'Inactiva' }}</strong>
+        </span>
+        <span>
+          <small>Vendidas</small>
+          <strong>{{ admin.unitsSold }}</strong>
+        </span>
+        @if (admin.itemValidityDays !== undefined) {
+          <span>
+            <small>Vigencia del ítem</small>
+            <strong>{{ admin.itemValidityDays }} días</strong>
+          </span>
+        }
+      }
     </div>
 
     <footer class="actions back-actions">
@@ -51,11 +67,22 @@ import { OfferCardView } from './offer-card-view';
       >
         Volver
       </generic-button>
-      <app-purchase-button
-        class="catalog-action"
-        [disabled]="!view().available"
-        (purchase)="purchase.emit(view().offer)"
-      />
+      @if (role() === 'professor') {
+        <generic-button
+          class="catalog-action edit-action"
+          variant="cyan"
+          size="sm"
+          (click)="edit.emit()"
+        >
+          Editar oferta
+        </generic-button>
+      } @else {
+        <app-purchase-button
+          class="catalog-action"
+          [disabled]="!view().available"
+          (purchase)="purchase.emit(view().offer)"
+        />
+      }
     </footer>
   `,
   styleUrls: ['./offer-card-face.css', './offer-card-back.component.css'],
@@ -64,5 +91,8 @@ import { OfferCardView } from './offer-card-view';
 export class OfferCardBackComponent {
   readonly view = input.required<OfferCardView>();
   readonly purchase = output<MarketplaceOffer>();
+  readonly role = input<OfferCardRole>('student');
+  readonly administration = input<OfferCardAdministration>();
+  readonly edit = output<void>();
   readonly back = output<void>();
 }

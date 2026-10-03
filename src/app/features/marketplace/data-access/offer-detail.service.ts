@@ -1,8 +1,7 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 
 import { HttpGenericService } from '../../../core/http';
-import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 import { StorefrontOffer } from './offer-detail.models';
 
 /**
@@ -18,18 +17,12 @@ export class OfferDetailService {
 
   /**
    * Reactive query of one offer. It re-fetches when `offerId()` changes and does not
-   * request anything while there is no id. tpi-market is already camelCase, so the
-   * case-converter interceptor is skipped.
+   * request anything while there is no id.
    */
   detail(offerId: () => string | undefined): HttpResourceRef<StorefrontOffer | undefined> {
     return this.httpService.resource<StorefrontOffer>(() => {
       const id = offerId();
-      return id
-        ? {
-            url: `/market/offers/${encodeURIComponent(id)}`,
-            context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
-          }
-        : undefined;
+      return id ? `/market/offers/${encodeURIComponent(id)}` : undefined;
     });
   }
 }

@@ -1,11 +1,13 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { describe, expect, it } from 'vitest';
 
 import { Role } from '../../core/models/auth.model';
 import { TokenStoreService } from '../../core/services/token-store.service';
+import { CoursesService } from '../courses/data-access/courses.service';
+import { CatalogSummaryService } from './data-access/catalog-summary.service';
 import { MARKETPLACE_ROUTES } from './marketplace.routes';
 
 @Component({ standalone: true, template: '' })
@@ -43,6 +45,34 @@ function setup(roles: Role[]): Router {
   });
   return TestBed.inject(Router);
 }
+
+describe('MARKETPLACE_ROUTES · /marketplace entry point', () => {
+  it('shows a PROFESSOR the cohort picker, titled as the marketplace', async () => {
+    const router = setup(['PROFESSOR']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/marketplace');
+
+    expect(router.url).toBe('/marketplace');
+    const matched = router.routerState.snapshot.root.firstChild?.firstChild;
+    expect(matched?.routeConfig?.canMatch?.length).toBe(1);
+    expect(matched?.data['heading']).toBe('Mercado');
+  });
+
+  it.each<Role>(['STUDENT', 'GESTOR', 'ADMIN'])(
+    'gives %s the course picker in enter mode, without redirecting',
+    async role => {
+      const router = setup([role]);
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/marketplace');
+
+      expect(router.url).toBe('/marketplace');
+      const matched = router.routerState.snapshot.root.firstChild?.firstChild;
+      expect(matched?.routeConfig?.path).toBe('');
+      expect(matched?.routeConfig?.canMatch).toBeUndefined();
+      expect(matched?.data['mode']).toBe('enter');
+    },
+  );
+});
 
 describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
   it('matches /marketplace/manage for a PROFESSOR', async () => {
@@ -117,4 +147,121 @@ describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
       expect(matched).toBe('manage/:courseId/edit/:offerId');
     },
   );
+});
+
+describe('MARKETPLACE_ROUTES · picker heading through the real router input binding', () => {
+  const emptyPage = signal({ content: [], totalElements: 0, totalPages: 0 });
+  const idleResource = {
+    value: emptyPage.asReadonly(),
+    isLoading: signal(false).asReadonly(),
+    error: signal(undefined).asReadonly(),
+    hasValue: (): boolean => true,
+    reload: (): void => undefined,
+  };
+
+  let statusArgs: (() => string)[] = [];
+
+  async function headingAt(url: string, roles: Role[]): Promise<string> {
+    statusArgs = [];
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(
+          [
+            { path: 'dashboard', component: Blank },
+            { path: 'marketplace', children: MARKETPLACE_ROUTES },
+          ],
+          withComponentInputBinding(),
+        ),
+        { provide: TokenStoreService, useValue: stubStore(roles) },
+        {
+          provide: CoursesService,
+          useValue: {
+            getMyCohortsResource: (status: () => string): typeof idleResource => {
+              statusArgs.push(status);
+              return idleResource;
+            },
+          },
+        },
+        {
+          provide: CatalogSummaryService,
+          useValue: { summaryResource: (): typeof idleResource => idleResource },
+        },
+      ],
+    });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url);
+    return (harness.routeNativeElement?.querySelector('h1')?.textContent ?? '').trim();
+  }
+
+  it('keeps the "Gestionar vitrinas" heading at /marketplace/manage', async () => {
+    expect(await headingAt('/marketplace/manage', ['PROFESSOR'])).toBe('Gestionar vitrinas');
+  });
+
+  it('shows the "Mercado" heading at /marketplace for a PROFESSOR', async () => {
+    expect(await headingAt('/marketplace', ['PROFESSOR'])).toBe('Mercado');
+  });
+
+  it('shows the "Mercado" heading at /marketplace for a STUDENT', async () => {
+    expect(await headingAt('/marketplace', ['STUDENT'])).toBe('Mercado');
+  });
+
+  it('asks Cursos only for the ACTIVE cohorts of a STUDENT at /marketplace', async () => {
+    await headingAt('/marketplace', ['STUDENT']);
+
+    expect(statusArgs.map(status => status())).toEqual(['ACTIVE']);
+  });
+
+  it('asks Cursos for every status for a PROFESSOR at /marketplace/manage', async () => {
+    await headingAt('/marketplace/manage', ['PROFESSOR']);
+
+    expect(statusArgs.map(status => status())).toEqual(['ALL']);
+  });
+});
+
+describe('MARKETPLACE_ROUTES · course market sections', () => {
+  it.each(['auctions', 'goals'])('resolves /marketplace/course/:courseId/%s', async section => {
+    const router = setup(['STUDENT']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(`/marketplace/course/c-1/${section}`);
+
+    expect(router.url).toBe(`/marketplace/course/c-1/${section}`);
+    const matched = router.routerState.snapshot.root.firstChild?.firstChild;
+    expect(matched?.routeConfig?.path).toBe(`course/:courseId/${section}`);
+    expect(matched?.data['title']).toContain('próximamente');
+  });
+});
+
+describe('MARKETPLACE_ROUTES · legacy auctions path', () => {
+  it('sends /marketplace/auctions to the course picker instead of course-less auctions', async () => {
+    const router = setup(['STUDENT']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/marketplace/auctions');
+
+    expect(router.url).toBe('/marketplace');
+  });
+});
+
+describe('MARKETPLACE_ROUTES · course-scoped offers and inventory', () => {
+  it.each(['/marketplace/offers/7', '/marketplace/inventory'])(
+    'sends the course-less %s to the course picker',
+    async url => {
+      const router = setup(['STUDENT']);
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl(url);
+
+      expect(router.url).toBe('/marketplace');
+    },
+  );
+
+  it.each([
+    ['/marketplace/course/c-1/offers/7', 'course/:courseId/offers/:offerId'],
+    ['/marketplace/course/c-1/inventory', 'course/:courseId/inventory'],
+  ])('resolves %s under the course', async (url, path) => {
+    const router = setup(['STUDENT']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url);
+
+    expect(router.url).toBe(url);
+    expect(router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path).toBe(path);
+  });
 });

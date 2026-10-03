@@ -6,6 +6,7 @@ import { GenericButton, GenericCallout, GenericEmptyState } from '@2026-p4-fe/ui
 import { CreateLlmModelRequest, LlmFunction, LlmModel } from '../../data-access/llm-model.models';
 import { LlmModelsService } from '../../data-access/llm-models.service';
 import { LlmModelStatusBadgeComponent } from '../../ui/llm-model-status-badge/llm-model-status-badge.component';
+import { LlmModelSwitchModalComponent } from '../../ui/llm-model-switch-modal/llm-model-switch-modal.component';
 
 /**
  * Container page of the LLM models slice: registration form, catalog with status
@@ -20,6 +21,7 @@ import { LlmModelStatusBadgeComponent } from '../../ui/llm-model-status-badge/ll
     GenericCallout,
     GenericEmptyState,
     LlmModelStatusBadgeComponent,
+    LlmModelSwitchModalComponent,
   ],
   templateUrl: './llm-models-page.component.html',
   styleUrl: './llm-models-page.component.css',
@@ -48,6 +50,16 @@ export class LlmModelsPageComponent {
    * Last operation error, shown as a callout.
    */
   readonly errorMessage = signal<string | null>(null);
+
+  /**
+   * Model awaiting explicit activation confirmation, opens the switch modal.
+   */
+  readonly activationTarget = signal<LlmModel | null>(null);
+
+  /**
+   * Last activation error, shown inside the switch modal.
+   */
+  readonly activationError = signal('');
 
   /**
    * Registration form.
@@ -106,17 +118,59 @@ export class LlmModelsPageComponent {
   }
 
   /**
-   * Activates a model, moving the previous active model of its function to RESERVE.
+   * Opens the switch confirmation modal for a model.
    *
    * @param model the model to activate.
    */
   activate(model: LlmModel): void {
     this.errorMessage.set(null);
-    try {
-      this.service.activate(model.id);
-    } catch (error) {
-      this.errorMessage.set(this.messageOf(error));
+    this.activationError.set('');
+    this.activationTarget.set(model);
+  }
+
+  /**
+   * Executes the switch after the explicit confirmation, moving the previous
+   * active model of the function to RESERVE.
+   */
+  confirmActivation(): void {
+    const target = this.activationTarget();
+    if (!target) {
+      return;
     }
+    try {
+      this.service.activate(target.id);
+    } catch (error) {
+      this.activationError.set(this.messageOf(error));
+      return;
+    }
+    this.activationError.set('');
+    this.activationTarget.set(null);
+  }
+
+  /**
+   * Closes the switch modal without changing anything.
+   */
+  cancelActivation(): void {
+    this.activationTarget.set(null);
+    this.activationError.set('');
+  }
+
+  /**
+   * The model currently ACTIVE for the target's function, shown in the switch
+   * modal as the model being replaced.
+   *
+   * @param model the model to activate.
+   * @returns the active model or null when there is none.
+   */
+  currentActiveModel(model: LlmModel): LlmModel | null {
+    return (
+      this.models().find(
+        candidate =>
+          candidate.function === model.function &&
+          candidate.status === 'ACTIVE' &&
+          candidate.id !== model.id,
+      ) ?? null
+    );
   }
 
   /**
