@@ -1,0 +1,553 @@
+{
+  "generatedAt": "2026-10-03T00:17:56.813Z",
+  "technique": {
+    "tool": "@gltf-transform/cli",
+    "version": "4.5.1",
+    "command": "quantize",
+    "pattern": "{POSITION,NORMAL,TEXCOORD_*,COLOR_*}",
+    "quantizePosition": 14,
+    "quantizeNormal": 10,
+    "quantizeTexcoord": 12,
+    "quantizeColor": 8,
+    "quantizeWeights": false,
+    "quantizationVolume": "mesh"
+  },
+  "samples": [
+    {
+      "name": "Skeleton_Warrior",
+      "originalPath": "src/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Warrior.glb",
+      "optimizedPath": "docs/performance/evidence/t-08-2/optimized/Skeleton_Warrior.quantized.glb",
+      "original": {
+        "bytes": 4863620,
+        "mib": 4.638309478759766,
+        "sha256": "178b6fda810b814c250d8a2010c24dfd9b458b9006dd323353e620b7ff118bbe",
+        "vertices": 6117,
+        "triangles": 5934,
+        "primitives": 10,
+        "meshes": 10,
+        "nodes": 52,
+        "materials": 2,
+        "textures": 1,
+        "embeddedImages": {
+          "count": 1,
+          "totalBytes": 17037,
+          "metadataSha256": "c5c5b7a6204f36d5fe79e240aecd09083ebad24c1a963517d2b18de6c88f993a"
+        },
+        "animations": {
+          "count": 95,
+          "channels": 10807,
+          "samplers": 10807,
+          "namesSha256": "1699609ccf8ce019a49fc1bddb9553f1af4099f03153c7b75367df9eb9f3283a",
+          "durationsSha256": "05cab1f82a5be7121133221c91c8d09800efc6683f9fa4091acedc5460942e04"
+        },
+        "skinning": {
+          "skins": 1,
+          "skinnedNodes": 9,
+          "jointCounts": [41],
+          "jointSetsSha256": "a11d3756b23c431c8bfd2beb03109a604e5c262957abea1277b7a55594e600dd"
+        },
+        "weights": {
+          "accessors": 9,
+          "values": 20192
+        },
+        "attributes": {
+          "POSITION": [5126],
+          "NORMAL": [5126],
+          "TEXCOORD_0": [5126],
+          "JOINTS_0": [5121],
+          "WEIGHTS_0": [5126]
+        },
+        "extensionsUsed": [],
+        "extensionsRequired": []
+      },
+      "optimized": {
+        "bytes": 3940976,
+        "mib": 3.7584075927734375,
+        "sha256": "8943232c3f4dca9be00084edabf2ba65408086eee2abfcdfe83d84d208018ef5",
+        "vertices": 6117,
+        "triangles": 5934,
+        "primitives": 10,
+        "meshes": 10,
+        "nodes": 52,
+        "materials": 2,
+        "textures": 1,
+        "embeddedImages": {
+          "count": 1,
+          "totalBytes": 17037,
+          "metadataSha256": "c5c5b7a6204f36d5fe79e240aecd09083ebad24c1a963517d2b18de6c88f993a"
+        },
+        "animations": {
+          "count": 95,
+          "channels": 10807,
+          "samplers": 10807,
+          "namesSha256": "1699609ccf8ce019a49fc1bddb9553f1af4099f03153c7b75367df9eb9f3283a",
+          "durationsSha256": "05cab1f82a5be7121133221c91c8d09800efc6683f9fa4091acedc5460942e04"
+        },
+        "skinning": {
+          "skins": 9,
+          "skinnedNodes": 9,
+          "jointCounts": [41],
+          "jointSetsSha256": "f201e7011ae8dbe85f51feb8044f223f3f2cd951eddc218d314b30c12fc4f33b"
+        },
+        "weights": {
+          "accessors": 9,
+          "values": 20192
+        },
+        "attributes": {
+          "JOINTS_0": [5121],
+          "WEIGHTS_0": [5126],
+          "POSITION": [5122],
+          "NORMAL": [5122],
+          "TEXCOORD_0": [5123]
+        },
+        "extensionsUsed": ["KHR_mesh_quantization"],
+        "extensionsRequired": ["KHR_mesh_quantization"]
+      },
+      "reduction": {
+        "bytes": 922644,
+        "percent": 18.97031429264622
+      },
+      "validation": {
+        "original": {
+          "errors": 0,
+          "warnings": 9,
+          "infos": 1,
+          "hints": 58
+        },
+        "optimized": {
+          "errors": 0,
+          "warnings": 9,
+          "infos": 1,
+          "hints": 0
+        }
+      },
+      "comparison": {
+        "reductionBytes": 922644,
+        "reductionPercent": 18.97031429264622,
+        "trianglesEqual": true,
+        "primitiveCountEqual": true,
+        "namedNodesPreserved": true,
+        "meshNamesPreserved": true,
+        "materialsFunctionallyEqual": true,
+        "embeddedImagesByteEqual": true,
+        "skinCountEqual": false,
+        "skinnedNodeBindingsEqual": true,
+        "optimizedSkinsUseOriginalJointSets": true,
+        "jointNamesEqual": false,
+        "weightsByteValuesEqual": false,
+        "animationNamesEqual": true,
+        "animationDurationsEqual": true,
+        "animationChannelsEqual": true,
+        "animationAccessorValuesEqual": true
+      },
+      "numericChecks": {
+        "weights": {
+          "accessorCountEqual": true,
+          "comparedValues": 20192,
+          "differingValues": 57,
+          "maxAbsoluteDifference": 2.9802322387695312e-8
+        }
+      }
+    },
+    {
+      "name": "cactus_3",
+      "originalPath": "src/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_3.glb",
+      "optimizedPath": "docs/performance/evidence/t-08-2/optimized/cactus_3.quantized.glb",
+      "original": {
+        "bytes": 3708692,
+        "mib": 3.536884307861328,
+        "sha256": "be7cdbcf0858fbc7f3ec9be2e4b1a323a2da04b192bafbf62407017b252bf84b",
+        "vertices": 3976,
+        "triangles": 1906,
+        "primitives": 1,
+        "meshes": 1,
+        "nodes": 1,
+        "materials": 1,
+        "textures": 1,
+        "embeddedImages": {
+          "count": 1,
+          "totalBytes": 3567889,
+          "metadataSha256": "ab095e06d9f0e9a1b867f2fe06c6b6ba1645458cf819604d1bb6b1185bb6b03f"
+        },
+        "animations": {
+          "count": 0,
+          "channels": 0,
+          "samplers": 0,
+          "namesSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "durationsSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "skinning": {
+          "skins": 0,
+          "skinnedNodes": 0,
+          "jointCounts": [],
+          "jointSetsSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "weights": {
+          "accessors": 0,
+          "values": 0
+        },
+        "attributes": {
+          "POSITION": [5126],
+          "NORMAL": [5126],
+          "TEXCOORD_0": [5126]
+        },
+        "extensionsUsed": [],
+        "extensionsRequired": []
+      },
+      "optimized": {
+        "bytes": 3660620,
+        "mib": 3.491039276123047,
+        "sha256": "cc112271535da31045d6e5c0f9762f7508bebfd87acc38e5f8ae8e44214852c0",
+        "vertices": 3976,
+        "triangles": 1906,
+        "primitives": 1,
+        "meshes": 1,
+        "nodes": 1,
+        "materials": 1,
+        "textures": 1,
+        "embeddedImages": {
+          "count": 1,
+          "totalBytes": 3567889,
+          "metadataSha256": "ab095e06d9f0e9a1b867f2fe06c6b6ba1645458cf819604d1bb6b1185bb6b03f"
+        },
+        "animations": {
+          "count": 0,
+          "channels": 0,
+          "samplers": 0,
+          "namesSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "durationsSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "skinning": {
+          "skins": 0,
+          "skinnedNodes": 0,
+          "jointCounts": [],
+          "jointSetsSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "weights": {
+          "accessors": 0,
+          "values": 0
+        },
+        "attributes": {
+          "POSITION": [5122],
+          "NORMAL": [5122],
+          "TEXCOORD_0": [5123]
+        },
+        "extensionsUsed": ["KHR_mesh_quantization"],
+        "extensionsRequired": ["KHR_mesh_quantization"]
+      },
+      "reduction": {
+        "bytes": 48072,
+        "percent": 1.2961982283780913
+      },
+      "validation": {
+        "original": {
+          "errors": 0,
+          "warnings": 0,
+          "infos": 0,
+          "hints": 0
+        },
+        "optimized": {
+          "errors": 0,
+          "warnings": 0,
+          "infos": 0,
+          "hints": 0
+        }
+      },
+      "comparison": {
+        "reductionBytes": 48072,
+        "reductionPercent": 1.2961982283780913,
+        "trianglesEqual": true,
+        "primitiveCountEqual": true,
+        "namedNodesPreserved": true,
+        "meshNamesPreserved": true,
+        "materialsFunctionallyEqual": true,
+        "embeddedImagesByteEqual": true,
+        "skinCountEqual": true,
+        "skinnedNodeBindingsEqual": true,
+        "optimizedSkinsUseOriginalJointSets": true,
+        "jointNamesEqual": true,
+        "weightsByteValuesEqual": true,
+        "animationNamesEqual": true,
+        "animationDurationsEqual": true,
+        "animationChannelsEqual": true,
+        "animationAccessorValuesEqual": true
+      },
+      "numericChecks": {
+        "weights": {
+          "accessorCountEqual": true,
+          "comparedValues": 0,
+          "differingValues": 0,
+          "maxAbsoluteDifference": 0
+        }
+      }
+    },
+    {
+      "name": "Spaceprobe-dec",
+      "originalPath": "src/assets/roadmap/world-3d/Assets/Space/Decoration/Spaceprobe-dec.glb",
+      "optimizedPath": "docs/performance/evidence/t-08-2/optimized/Spaceprobe-dec.quantized.glb",
+      "original": {
+        "bytes": 2107760,
+        "mib": 2.0101165771484375,
+        "sha256": "0be87943c2cf54e3b928e5650ebb8f2fd5cdd1dca12fec442f0ee4cc3033d0c4",
+        "vertices": 2617,
+        "triangles": 1324,
+        "primitives": 1,
+        "meshes": 1,
+        "nodes": 1,
+        "materials": 1,
+        "textures": 1,
+        "embeddedImages": {
+          "count": 1,
+          "totalBytes": 2014044,
+          "metadataSha256": "310f1281caad51ff1de3a28c0d8686c902b0540bd63faafbbb30485a61d794db"
+        },
+        "animations": {
+          "count": 0,
+          "channels": 0,
+          "samplers": 0,
+          "namesSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "durationsSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "skinning": {
+          "skins": 0,
+          "skinnedNodes": 0,
+          "jointCounts": [],
+          "jointSetsSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "weights": {
+          "accessors": 0,
+          "values": 0
+        },
+        "attributes": {
+          "POSITION": [5126],
+          "NORMAL": [5126],
+          "TEXCOORD_0": [5126]
+        },
+        "extensionsUsed": [],
+        "extensionsRequired": []
+      },
+      "optimized": {
+        "bytes": 2076048,
+        "mib": 1.9798736572265625,
+        "sha256": "8bb3f282a2c124b756cb240f343f93450920aaaaa29f48981184e1ca64fb0f7b",
+        "vertices": 2617,
+        "triangles": 1324,
+        "primitives": 1,
+        "meshes": 1,
+        "nodes": 1,
+        "materials": 1,
+        "textures": 1,
+        "embeddedImages": {
+          "count": 1,
+          "totalBytes": 2014044,
+          "metadataSha256": "310f1281caad51ff1de3a28c0d8686c902b0540bd63faafbbb30485a61d794db"
+        },
+        "animations": {
+          "count": 0,
+          "channels": 0,
+          "samplers": 0,
+          "namesSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "durationsSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "skinning": {
+          "skins": 0,
+          "skinnedNodes": 0,
+          "jointCounts": [],
+          "jointSetsSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "weights": {
+          "accessors": 0,
+          "values": 0
+        },
+        "attributes": {
+          "POSITION": [5122],
+          "NORMAL": [5122],
+          "TEXCOORD_0": [5123]
+        },
+        "extensionsUsed": ["KHR_mesh_quantization"],
+        "extensionsRequired": ["KHR_mesh_quantization"]
+      },
+      "reduction": {
+        "bytes": 31712,
+        "percent": 1.5045356207537859
+      },
+      "validation": {
+        "original": {
+          "errors": 0,
+          "warnings": 0,
+          "infos": 0,
+          "hints": 0
+        },
+        "optimized": {
+          "errors": 0,
+          "warnings": 0,
+          "infos": 0,
+          "hints": 0
+        }
+      },
+      "comparison": {
+        "reductionBytes": 31712,
+        "reductionPercent": 1.5045356207537859,
+        "trianglesEqual": true,
+        "primitiveCountEqual": true,
+        "namedNodesPreserved": true,
+        "meshNamesPreserved": true,
+        "materialsFunctionallyEqual": true,
+        "embeddedImagesByteEqual": true,
+        "skinCountEqual": true,
+        "skinnedNodeBindingsEqual": true,
+        "optimizedSkinsUseOriginalJointSets": true,
+        "jointNamesEqual": true,
+        "weightsByteValuesEqual": true,
+        "animationNamesEqual": true,
+        "animationDurationsEqual": true,
+        "animationChannelsEqual": true,
+        "animationAccessorValuesEqual": true
+      },
+      "numericChecks": {
+        "weights": {
+          "accessorCountEqual": true,
+          "comparedValues": 0,
+          "differingValues": 0,
+          "maxAbsoluteDifference": 0
+        }
+      }
+    },
+    {
+      "name": "avatar-low-poly-approved",
+      "originalPath": "src/assets/roadmap/world-3d/Assets/Avatar/avatar-low-poly-approved.glb",
+      "optimizedPath": "docs/performance/evidence/t-08-2/optimized/avatar-low-poly-approved.quantized.glb",
+      "original": {
+        "bytes": 1916676,
+        "mib": 1.8278846740722656,
+        "sha256": "be997ea6627575f2faed1fef6de8c9efb5f05db670ecdf37554039efd437e23f",
+        "vertices": 29112,
+        "triangles": 12278,
+        "primitives": 203,
+        "meshes": 203,
+        "nodes": 280,
+        "materials": 1,
+        "textures": 0,
+        "embeddedImages": {
+          "count": 0,
+          "totalBytes": 0,
+          "metadataSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "animations": {
+          "count": 3,
+          "channels": 162,
+          "samplers": 162,
+          "namesSha256": "b0ec27fec64f3da9f2489bb4e3b649d77bed1a30eb743c5e6493fe00aacd7e3a",
+          "durationsSha256": "f2918be9a5e44d549241c71e2b54480aa8f5d8f8f25cccbec63109101d47c642"
+        },
+        "skinning": {
+          "skins": 1,
+          "skinnedNodes": 203,
+          "jointCounts": [18],
+          "jointSetsSha256": "42aa92c488bf01ea673ca4951b2baa8c8790fb993d280a0947046a985e859c1e"
+        },
+        "weights": {
+          "accessors": 203,
+          "values": 116448
+        },
+        "attributes": {
+          "POSITION": [5126],
+          "NORMAL": [5126],
+          "COLOR_0": [5126],
+          "JOINTS_0": [5121],
+          "WEIGHTS_0": [5126]
+        },
+        "extensionsUsed": [],
+        "extensionsRequired": []
+      },
+      "optimized": {
+        "bytes": 883792,
+        "mib": 0.8428497314453125,
+        "sha256": "ddc39e65c0ef4136c4ad5274655b85cb6bc665cb218511927d4f0858366554ba",
+        "vertices": 29112,
+        "triangles": 12278,
+        "primitives": 203,
+        "meshes": 203,
+        "nodes": 280,
+        "materials": 1,
+        "textures": 0,
+        "embeddedImages": {
+          "count": 0,
+          "totalBytes": 0,
+          "metadataSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "animations": {
+          "count": 3,
+          "channels": 162,
+          "samplers": 162,
+          "namesSha256": "b0ec27fec64f3da9f2489bb4e3b649d77bed1a30eb743c5e6493fe00aacd7e3a",
+          "durationsSha256": "f2918be9a5e44d549241c71e2b54480aa8f5d8f8f25cccbec63109101d47c642"
+        },
+        "skinning": {
+          "skins": 136,
+          "skinnedNodes": 203,
+          "jointCounts": [18],
+          "jointSetsSha256": "6c3c1b91317c79be133c622d4b3c875c7c8fc6669016f80a8c7a9bba0207b59f"
+        },
+        "weights": {
+          "accessors": 203,
+          "values": 116448
+        },
+        "attributes": {
+          "JOINTS_0": [5121],
+          "WEIGHTS_0": [5126],
+          "POSITION": [5122],
+          "NORMAL": [5122],
+          "COLOR_0": [5121]
+        },
+        "extensionsUsed": ["KHR_mesh_quantization"],
+        "extensionsRequired": ["KHR_mesh_quantization"]
+      },
+      "reduction": {
+        "bytes": 1032884,
+        "percent": 53.88933758235612
+      },
+      "validation": {
+        "original": {
+          "errors": 0,
+          "warnings": 203,
+          "infos": 0,
+          "hints": 0
+        },
+        "optimized": {
+          "errors": 0,
+          "warnings": 203,
+          "infos": 67,
+          "hints": 0
+        }
+      },
+      "comparison": {
+        "reductionBytes": 1032884,
+        "reductionPercent": 53.88933758235612,
+        "trianglesEqual": true,
+        "primitiveCountEqual": true,
+        "namedNodesPreserved": true,
+        "meshNamesPreserved": true,
+        "materialsFunctionallyEqual": true,
+        "embeddedImagesByteEqual": true,
+        "skinCountEqual": false,
+        "skinnedNodeBindingsEqual": true,
+        "optimizedSkinsUseOriginalJointSets": true,
+        "jointNamesEqual": false,
+        "weightsByteValuesEqual": true,
+        "animationNamesEqual": true,
+        "animationDurationsEqual": true,
+        "animationChannelsEqual": true,
+        "animationAccessorValuesEqual": true
+      },
+      "numericChecks": {
+        "weights": {
+          "accessorCountEqual": true,
+          "comparedValues": 116448,
+          "differingValues": 0,
+          "maxAbsoluteDifference": 0
+        }
+      }
+    }
+  ]
+}
