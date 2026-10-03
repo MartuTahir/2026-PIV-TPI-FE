@@ -13,6 +13,7 @@ import {
   GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
+  GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { THEORY_ITEM_TYPE_LABELS, TheoryItemType } from '../../data-access/theory-bank.models';
@@ -21,6 +22,7 @@ import {
   MissingWordPayload,
   MissingWordSegment,
   MultipleChoicePayload,
+  OpenAnswerPayload,
   OrderingPayload,
   splitMissingWordText,
 } from '../theory-question-view/theory-question-view.models';
@@ -58,6 +60,7 @@ const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
     GenericMultipleChoice,
     GenericRadioGroup,
     GenericSelect,
+    GenericTextarea,
   ],
   template: `
     <generic-card padding="md">
@@ -118,6 +121,18 @@ const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
               [disabled]="disabled()"
               [value]="textValue('answer')"
               (valueChange)="response.set({ answer: $event })"
+            />
+          }
+          @case ('OPEN_ANSWER') {
+            @if (openInstructions()) {
+              <p class="open-answer-instructions">{{ openInstructions() }}</p>
+            }
+            <generic-textarea
+              placeholder="Escribí tu respuesta"
+              [rows]="6"
+              [disabled]="disabled()"
+              [value]="textValue('answer')"
+              (valueChange)="setOpenAnswer($event)"
             />
           }
           @case ('NUMERIC') {
@@ -251,6 +266,11 @@ const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
         flex-wrap: wrap;
         align-items: center;
         gap: 0.5rem;
+      }
+
+      .open-answer-instructions {
+        margin: 0 0 0.75rem;
+        white-space: pre-line;
       }
 
       .multiple-choice-checkboxes {
@@ -391,6 +411,20 @@ export class TheoryQuestionAnswerComponent {
   protected textValue(key: string): string {
     const value = responseField(this.response(), key);
     return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+  }
+
+  /** The instructions of an `OPEN_ANSWER` question (HU13); its rubric never gets here. */
+  protected readonly openInstructions = computed(
+    () => (this.payload() as Partial<OpenAnswerPayload> | null)?.instructions ?? '',
+  );
+
+  /**
+   * Sets an `OPEN_ANSWER` text. Only blanks count as not answered: the text is
+   * kept as typed, because a professor reads it.
+   * @param text what the student typed
+   */
+  protected setOpenAnswer(text: string): void {
+    this.response.set(text.trim() === '' ? undefined : { answer: text });
   }
 
   /**
