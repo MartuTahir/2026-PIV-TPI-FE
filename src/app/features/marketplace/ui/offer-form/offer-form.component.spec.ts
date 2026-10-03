@@ -586,4 +586,50 @@ describe('OfferFormComponent', () => {
       expect(el.querySelector('.immutable-params-grid')?.textContent).toContain('3 defensas');
     });
   });
+
+  describe('template grid cards selector (US-MARKET-01-T03)', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('mode', 'create');
+      fixture.componentRef.setInput('templates', ALL_TEMPLATES);
+      component.activeStepId.set('template');
+      fixture.detectChanges();
+    });
+
+    it('renders a square template card for each available template', () => {
+      const el = fixture.nativeElement as HTMLElement;
+      const cards = el.querySelectorAll('.template-card');
+      expect(cards.length).toBe(ALL_TEMPLATES.length);
+      expect(cards[0].textContent).toContain('Escudo Base');
+      expect(cards[1].textContent).toContain('Poción de Vida Base');
+    });
+
+    it('does NOT render app-template-details or configuration suggested panels', () => {
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('app-template-details')).toBeNull();
+      expect(el.textContent).not.toContain('Qué podemos configurar');
+      expect(el.textContent).not.toContain('Configuración sugerida');
+    });
+
+    it('marks the selected template card with selected class and check indicator', () => {
+      component.onTemplateChange('tpl-shield-base');
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      const selectedCard = el.querySelector('.template-card.selected');
+      expect(selectedCard).toBeTruthy();
+      expect(selectedCard?.textContent).toContain('Escudo Base');
+      expect(selectedCard?.querySelector('.template-check-pill')).toBeTruthy();
+    });
+
+    it('resolves correct templateIcon and templateTone helpers', () => {
+      expect(component.templateIcon(SHIELD_TEMPLATE)).toBe('lock');
+      expect(component.templateTone(SHIELD_TEMPLATE)).toBe('cyan');
+      expect(component.templateIcon(LIFE_TEMPLATE)).toBe('heart');
+      expect(component.templateTone(LIFE_TEMPLATE)).toBe('green');
+      expect(component.templateIcon(BOOST_XP_TEMPLATE)).toBe('star');
+      expect(component.templateTone(BOOST_XP_TEMPLATE)).toBe('magenta');
+      expect(component.templateIcon(BOOST_COINS_TEMPLATE)).toBe('coin');
+      expect(component.templateTone(BOOST_COINS_TEMPLATE)).toBe('gold');
+    });
+  });
 });
