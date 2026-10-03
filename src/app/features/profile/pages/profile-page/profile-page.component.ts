@@ -7,6 +7,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCard,
+  GenericModal,
   GenericSpinner,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -53,6 +54,7 @@ const UNLINK_COPY: Record<string, string> = {
     GenericButton,
     GenericTitle,
     GenericAvatar,
+    GenericModal,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',
@@ -71,6 +73,7 @@ export class ProfilePageComponent {
   protected readonly confirmingUnlink = signal(false);
   protected readonly busy = signal(false);
   protected readonly gitError = signal<string | null>(null);
+  protected readonly logoutConfirmOpen = signal(false);
   protected readonly avatarUploading = signal(false);
   protected readonly avatarError = signal<string | null>(null);
 
@@ -200,10 +203,19 @@ export class ProfilePageComponent {
     });
   }
 
+  protected requestLogout(): void {
+    this.logoutConfirmOpen.set(true);
+  }
+
+  protected cancelLogout(): void {
+    this.logoutConfirmOpen.set(false);
+  }
+
   /**
    * Triggers the logout process.
    */
-  logout(): void {
+  protected confirmLogout(): void {
+    this.logoutConfirmOpen.set(false);
     this.authService.logout().subscribe({
       next: () => void this.router.navigateByUrl('/login'),
       error: () => void this.router.navigateByUrl('/login'),
