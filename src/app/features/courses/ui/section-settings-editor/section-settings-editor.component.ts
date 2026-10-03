@@ -7,20 +7,34 @@ import {
   GenericButton,
   GenericCallout,
   GenericDropdown,
-  GenericEmptyState,
-  GenericImportButton,
   GenericInput,
   GenericMenuItem,
   GenericModal,
   GenericSelect,
   GenericSelectOption,
+  GenericSwitch,
   GenericTabItem,
   GenericTabs,
+  GenericTextarea,
 } from '@2026-p4-fe/ui';
 
-import { MockEditableSection, MockSectionSettings } from '../../data-access/course-section.models';
+import {
+  SectionContentFormat,
+  SectionDisplayStyle,
+  SectionOpenMode,
+  SectionResponse,
+  SectionSettingsRequest,
+} from '../../data-access/section.models';
 
-/** Local-only editor that prototypes the future section settings JSON. */
+/** Complete editable value coordinated and persisted by the container page. */
+export interface SectionEditorValue {
+  title: string;
+  description: string;
+  isVisible: boolean;
+  settings: SectionSettingsRequest;
+}
+
+/** Presentational Moodle-inspired editor for core data and versioned section settings. */
 @Component({
   selector: 'app-section-settings-editor',
   standalone: true,
@@ -28,12 +42,12 @@ import { MockEditableSection, MockSectionSettings } from '../../data-access/cour
     GenericButton,
     GenericCallout,
     GenericDropdown,
-    GenericEmptyState,
-    GenericImportButton,
     GenericInput,
     GenericModal,
     GenericSelect,
+    GenericSwitch,
     GenericTabs,
+    GenericTextarea,
     FormsModule,
     EditorComponent,
   ],
@@ -42,119 +56,228 @@ import { MockEditableSection, MockSectionSettings } from '../../data-access/cour
     <generic-modal
       [open]="true"
       title="Editar sección"
-      subtitle="Vista temporal: estos cambios no se envían al backend"
+      subtitle="Configuración editorial y de presentación"
       tone="magenta"
       size="lg"
+      [dismissable]="!saving()"
       (closed)="cancelled.emit()"
     >
       <nav class="editor-navigation" aria-label="Configuración de la sección">
-        <generic-tabs
-          [tabs]="editorTabs"
-          [activeId]="activeTab()"
-          (activeIdChange)="setActiveTab($event)"
-        />
+        <generic-tabs [tabs]="editorTabs" activeId="settings" />
         <generic-dropdown label="Más" [items]="moreItems" align="right" />
       </nav>
 
-      <div class="tab-content">
-        @if (activeTab() === 'settings') {
-          <div class="editor-form" role="tabpanel" aria-label="Configuración">
-            <generic-input label="Título" [value]="title()" (valueChange)="title.set($event)" />
-            <section class="rich-description" aria-labelledby="description-label">
-              <div class="field-heading">
-                <label id="description-label" for="section-description-editor">Descripción</label>
-                <span>Texto enriquecido</span>
-              </div>
-              <editor
-                id="section-description-editor"
-                licenseKey="gpl"
-                [init]="editorConfig"
-                [ngModel]="description()"
-                (ngModelChange)="description.set($event)"
-              />
-              <p class="field-help">
-                Podés aplicar formato, crear listas y tablas, insertar enlaces, imágenes por URL,
-                multimedia y bloques de código.
-              </p>
-            </section>
-            <div class="presentation-grid">
-              <generic-input
-                label="Color de la sección"
-                type="color"
-                [value]="accentColor()"
-                (valueChange)="accentColor.set($event)"
-              />
-              <generic-select
-                label="Presentación"
-                [options]="displayOptions"
-                [value]="displayStyle()"
-                (valueChange)="setDisplayStyle($event)"
-              />
+      <form class="editor-form" (submit)="submit($event)" novalidate>
+        @if (requestError()) {
+          <generic-callout tone="red" title="No se pudo guardar la sección">
+            <p>{{ requestError() }}</p>
+          </generic-callout>
+        }
+
+        <section class="settings-group" aria-labelledby="identity-title">
+          <div class="group-heading">
+            <div>
+              <h3 id="identity-title">Identificación</h3>
+              <p>Información principal que se muestra en el contenido del curso.</p>
             </div>
-            <section class="json-preview" aria-labelledby="json-title">
-              <h3 id="json-title">Vista previa de settings JSON</h3>
-              <pre>{{ settingsPreview() }}</pre>
-            </section>
           </div>
-        } @else {
-          <section class="resources-panel" role="tabpanel" aria-labelledby="resources-title">
-            <header class="resources-header">
-              <div>
-                <h3 id="resources-title">Subir recursos</h3>
-                <p>Prepará imágenes, documentos, audio o video para asociarlos a esta sección.</p>
-              </div>
-              <generic-import-button
-                label="Seleccionar recursos"
-                variant="cyan"
-                [multiple]="true"
-                accept="image/*,audio/*,video/*,.pdf,.doc,.docx,.ppt,.pptx,.zip,.txt"
-                (filesSelected)="addResourceFiles($event)"
-              />
-            </header>
+          <generic-input
+            label="Título"
+            [value]="title()"
+            [error]="titleError()"
+            [disabled]="saving()"
+            (valueChange)="title.set($event)"
+          />
+          <generic-textarea
+            label="Resumen corto"
+            placeholder="Una breve introducción a la sección"
+            [rows]="3"
+            [showCount]="true"
+            [maxLength]="1000"
+            [disabled]="saving()"
+            [value]="description()"
+            (valueChange)="description.set($event)"
+          />
+          <generic-switch
+            label="Visible para estudiantes"
+            [disabled]="saving()"
+            [checked]="isVisible()"
+            (checkedChange)="isVisible.set($event)"
+          />
+        </section>
 
-            <generic-callout tone="gold" title="Carga temporal">
-              <p>
-                Los archivos se mantienen sólo mientras este editor está abierto. La subida real se
-                habilitará cuando exista el endpoint de recursos en el backend.
-              </p>
-            </generic-callout>
+        <section class="settings-group" aria-labelledby="content-title">
+          <div class="group-heading">
+            <div>
+              <h3 id="content-title">Contenido</h3>
+              <p>Texto principal enriquecido de la sección.</p>
+            </div>
+            <generic-select
+              label="Formato"
+              [options]="contentFormatOptions"
+              [value]="contentFormat()"
+              [disabled]="saving()"
+              (valueChange)="setContentFormat($event)"
+            />
+          </div>
+          @if (contentFormat() === 'HTML') {
+            <editor
+              id="section-content-editor"
+              licenseKey="gpl"
+              [disabled]="saving()"
+              [init]="editorConfig"
+              [ngModel]="contentHtml()"
+              [ngModelOptions]="{ standalone: true }"
+              (ngModelChange)="contentHtml.set($event)"
+            />
+            <p class="field-help">
+              Podés aplicar formato, crear listas y tablas, e insertar enlaces y bloques de código.
+              Los archivos y las imágenes se habilitarán cuando exista el servicio de recursos.
+            </p>
+          } @else {
+            <generic-textarea
+              label="Texto de la sección"
+              [rows]="10"
+              [maxLength]="100000"
+              [disabled]="saving()"
+              [value]="contentHtml()"
+              (valueChange)="contentHtml.set($event)"
+            />
+          }
+        </section>
 
-            @if (resourceFiles().length === 0) {
-              <generic-empty-state
-                title="Todavía no seleccionaste recursos"
-                description="Usá “Seleccionar recursos” para preparar los archivos de esta sección."
-              />
-            } @else {
-              <ul class="resource-list" aria-label="Recursos seleccionados">
-                @for (file of resourceFiles(); track resourceFileKey(file)) {
-                  <li>
-                    <div>
-                      <strong>{{ file.name }}</strong>
-                      <span>{{ file.type || 'Archivo' }} · {{ formatFileSize(file.size) }}</span>
-                    </div>
-                    <generic-button variant="ghost" size="sm" (click)="removeResourceFile(file)">
-                      Quitar
-                    </generic-button>
-                  </li>
-                }
-              </ul>
-            }
-          </section>
-        }
-      </div>
+        <section class="settings-group" aria-labelledby="presentation-title">
+          <div class="group-heading">
+            <div>
+              <h3 id="presentation-title">Presentación</h3>
+              <p>Aspecto y comportamiento del bloque dentro del curso.</p>
+            </div>
+          </div>
+          <div class="settings-grid">
+            <generic-select
+              label="Diseño"
+              [options]="displayOptions"
+              [value]="displayStyle()"
+              [disabled]="saving()"
+              (valueChange)="setDisplayStyle($event)"
+            />
+            <generic-input
+              label="Color de la sección"
+              type="color"
+              [value]="accentColor()"
+              [disabled]="saving()"
+              (valueChange)="accentColor.set($event)"
+            />
+            <generic-input
+              label="Ícono"
+              placeholder="book"
+              [value]="icon()"
+              [disabled]="saving()"
+              (valueChange)="icon.set($event)"
+            />
+          </div>
+          <div class="switch-grid">
+            <generic-switch
+              label="Permitir plegar la sección"
+              [disabled]="saving()"
+              [checked]="collapsible()"
+              (checkedChange)="setCollapsible($event)"
+            />
+            <generic-switch
+              label="Iniciar plegada"
+              [disabled]="saving() || !collapsible()"
+              [checked]="collapsedByDefault()"
+              (checkedChange)="collapsedByDefault.set($event)"
+            />
+            <generic-switch
+              label="Mostrar resumen"
+              [disabled]="saving()"
+              [checked]="showDescription()"
+              (checkedChange)="showDescription.set($event)"
+            />
+            <generic-switch
+              label="Mostrar cantidad de actividades"
+              [disabled]="saving()"
+              [checked]="showActivityCount()"
+              (checkedChange)="showActivityCount.set($event)"
+            />
+          </div>
+        </section>
 
-      <div footer class="actions">
-        <generic-button variant="ghost" (click)="cancelled.emit()">Cancelar</generic-button>
-        @if (activeTab() === 'settings') {
-          <generic-button variant="magenta" (click)="submit()">
-            Aplicar en la vista mock
+        <section class="settings-group" aria-labelledby="navigation-title">
+          <div class="group-heading">
+            <div>
+              <h3 id="navigation-title">Navegación</h3>
+              <p>Cómo aparece y se abre la sección para el estudiante.</p>
+            </div>
+          </div>
+          <div class="settings-grid one-column">
+            <generic-select
+              label="Modo de apertura"
+              [options]="openModeOptions"
+              [value]="openMode()"
+              [disabled]="saving()"
+              (valueChange)="setOpenMode($event)"
+            />
+          </div>
+          <div class="switch-grid">
+            <generic-switch
+              label="Mostrar en el índice del curso"
+              [disabled]="saving()"
+              [checked]="displayInCourseIndex()"
+              (checkedChange)="displayInCourseIndex.set($event)"
+            />
+            <generic-switch
+              label="Habilitar enlace permanente"
+              [disabled]="saving()"
+              [checked]="permalinkEnabled()"
+              (checkedChange)="permalinkEnabled.set($event)"
+            />
+          </div>
+        </section>
+
+        <section class="settings-group" aria-labelledby="experience-title">
+          <div class="group-heading">
+            <div>
+              <h3 id="experience-title">Experiencia del estudiante</h3>
+              <p>Indicadores informativos visibles dentro de la sección.</p>
+            </div>
+          </div>
+          <div class="switch-grid">
+            <generic-switch
+              label="Mostrar progreso"
+              [disabled]="saving()"
+              [checked]="showProgress()"
+              (checkedChange)="showProgress.set($event)"
+            />
+            <generic-switch
+              label="Mostrar finalización"
+              [disabled]="saving()"
+              [checked]="showCompletion()"
+              (checkedChange)="showCompletion.set($event)"
+            />
+          </div>
+        </section>
+
+        <section class="json-preview" aria-labelledby="json-title">
+          <h3 id="json-title">Vista previa de settings JSON</h3>
+          <pre>{{ settingsPreview() }}</pre>
+        </section>
+
+        <div footer class="actions">
+          <generic-button
+            type="button"
+            variant="ghost"
+            [disabled]="saving()"
+            (click)="cancelled.emit()"
+          >
+            Cancelar
           </generic-button>
-        } @else {
-          <generic-button variant="cyan" (click)="activeTab.set('settings')">
-            Volver a configuración
+          <generic-button type="submit" variant="magenta" [disabled]="saving()">
+            {{ saving() ? 'Guardando...' : 'Guardar cambios' }}
           </generic-button>
-        }
-      </div>
+        </div>
+      </form>
     </generic-modal>
   `,
   styles: `
@@ -164,111 +287,69 @@ import { MockEditableSection, MockSectionSettings } from '../../data-access/cour
       align-items: end;
       gap: 0.5rem;
       margin: -0.35rem 0 1.25rem;
-      border-bottom: 2px solid var(--border-subtle);
+      border-bottom: 2px solid var(--tpi-border);
     }
-    .tab-content,
-    .editor-form,
-    .resources-panel {
-      display: flex;
-      flex-direction: column;
+    .editor-form {
+      display: grid;
       gap: 1rem;
     }
-    .presentation-grid {
+    .editor-form > generic-callout p,
+    .group-heading p,
+    .field-help {
+      margin: 0;
+    }
+    .settings-group {
+      display: grid;
+      gap: 1rem;
+      padding: 1rem;
+      border: 1px solid var(--tpi-border);
+      border-radius: 8px;
+      background: var(--tpi-surface);
+    }
+    .group-heading {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .group-heading h3,
+    .json-preview h3 {
+      margin: 0;
+      color: var(--tpi-text);
+      font-size: 0.95rem;
+    }
+    .group-heading p,
+    .field-help {
+      margin-top: 0.25rem;
+      color: var(--tpi-text-secondary);
+      font-size: 0.78rem;
+      line-height: 1.45;
+    }
+    .settings-grid,
+    .switch-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 1rem;
     }
-    .rich-description {
-      display: flex;
-      flex-direction: column;
-      gap: 0.45rem;
+    .settings-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-    .field-heading {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 1rem;
-    }
-    .field-heading label {
-      color: var(--text-primary);
-      font-size: 0.9rem;
-      font-weight: 700;
-    }
-    .field-heading span,
-    .field-help {
-      color: var(--text-muted);
-      font-size: 0.75rem;
-    }
-    .field-help {
-      margin: 0;
-      line-height: 1.45;
-    }
-    .resources-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 1rem;
-    }
-    .resources-header h3 {
-      margin: 0;
-      color: var(--text-primary);
-      font-size: 1rem;
-    }
-    .resources-header p {
-      margin: 0.35rem 0 0;
-      color: var(--text-muted);
-      font-size: 0.82rem;
-      line-height: 1.45;
-    }
-    .resource-list {
-      display: flex;
-      flex-direction: column;
-      gap: 0.65rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    .resource-list li {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      padding: 0.85rem 1rem;
-      border: 1px solid var(--border-subtle);
-      border-radius: 8px;
-      background: var(--bg-surface-alt);
-    }
-    .resource-list li div {
-      display: flex;
-      min-width: 0;
-      flex-direction: column;
-      gap: 0.2rem;
-    }
-    .resource-list strong {
-      overflow: hidden;
-      color: var(--text-primary);
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .resource-list span {
-      color: var(--text-muted);
-      font-size: 0.75rem;
+    .settings-grid.one-column {
+      grid-template-columns: minmax(0, 24rem);
     }
     .json-preview {
-      border: 1px solid var(--border-subtle);
-      border-radius: 8px;
-      background: var(--bg-app);
+      overflow: hidden;
       padding: 0.9rem;
-    }
-    .json-preview h3 {
-      margin: 0 0 0.5rem;
-      color: var(--text-primary);
-      font-size: 0.9rem;
+      border: 1px solid var(--tpi-border);
+      border-radius: 8px;
+      background: var(--tpi-bg);
     }
     .json-preview pre {
-      margin: 0;
+      overflow: auto;
+      max-height: 14rem;
+      margin: 0.65rem 0 0;
       white-space: pre-wrap;
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary);
       font-size: 0.78rem;
     }
     .actions {
@@ -276,13 +357,15 @@ import { MockEditableSection, MockSectionSettings } from '../../data-access/cour
       justify-content: flex-end;
       gap: 0.75rem;
     }
-    @media (max-width: 620px) {
+    @media (max-width: 720px) {
       .editor-navigation,
-      .presentation-grid {
+      .settings-grid,
+      .settings-grid.one-column,
+      .switch-grid {
         grid-template-columns: 1fr;
       }
-      .resources-header {
-        align-items: flex-start;
+      .group-heading {
+        align-items: stretch;
         flex-direction: column;
       }
     }
@@ -290,20 +373,34 @@ import { MockEditableSection, MockSectionSettings } from '../../data-access/cour
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SectionSettingsEditorComponent {
-  readonly section = input.required<MockEditableSection>();
-  readonly saved = output<MockEditableSection>();
+  readonly section = input.required<SectionResponse>();
+  readonly saving = input(false);
+  readonly requestError = input('');
+  readonly saved = output<SectionEditorValue>();
   readonly cancelled = output<void>();
 
   readonly title = signal('');
   readonly description = signal('');
-  readonly accentColor = signal('#00e5ff');
-  readonly displayStyle = signal<MockSectionSettings['displayStyle']>('CARD');
-  readonly content = signal('');
-  readonly activeTab = signal<'settings' | 'resources'>('settings');
-  readonly resourceFiles = signal<File[]>([]);
+  readonly isVisible = signal(false);
+  readonly titleError = signal('');
+  readonly contentFormat = signal<SectionContentFormat>('HTML');
+  readonly contentHtml = signal('');
+  readonly displayStyle = signal<SectionDisplayStyle>('CARD');
+  readonly accentColor = signal('#00E5FF');
+  readonly icon = signal('book');
+  readonly collapsedByDefault = signal(false);
+  readonly collapsible = signal(true);
+  readonly showDescription = signal(true);
+  readonly showActivityCount = signal(true);
+  readonly displayInCourseIndex = signal(true);
+  readonly openMode = signal<SectionOpenMode>('INLINE');
+  readonly permalinkEnabled = signal(true);
+  readonly showProgress = signal(true);
+  readonly showCompletion = signal(true);
+
   readonly editorTabs: GenericTabItem[] = [
     { id: 'settings', label: 'Configuración' },
-    { id: 'resources', label: 'Subir recursos', icon: 'upload' },
+    { id: 'resources', label: 'Subir recursos', icon: 'upload', disabled: true },
   ];
   readonly moreItems: GenericMenuItem[] = [
     { id: 'permissions', label: 'Permisos', disabled: true },
@@ -314,16 +411,24 @@ export class SectionSettingsEditorComponent {
     { id: 'competencies', label: 'Marcos de competencias', disabled: true },
     { id: 'content-bank', label: 'Banco de contenidos', disabled: true },
   ];
+  readonly contentFormatOptions: GenericSelectOption[] = [
+    { value: 'HTML', label: 'HTML enriquecido' },
+    { value: 'PLAIN_TEXT', label: 'Texto plano' },
+  ];
   readonly displayOptions: GenericSelectOption[] = [
     { value: 'CARD', label: 'Tarjeta' },
     { value: 'BANNER', label: 'Banner destacado' },
     { value: 'COMPACT', label: 'Compacta' },
   ];
+  readonly openModeOptions: GenericSelectOption[] = [
+    { value: 'INLINE', label: 'Dentro del curso' },
+    { value: 'SEPARATE_PAGE', label: 'Página separada' },
+  ];
   readonly editorConfig: NonNullable<EditorComponent['init']> = {
     base_url: '/tinymce',
     suffix: '.min',
-    height: 420,
-    min_height: 320,
+    height: 380,
+    min_height: 300,
     menubar: 'edit view insert format tools table help',
     plugins: [
       'advlist',
@@ -336,11 +441,9 @@ export class SectionSettingsEditorComponent {
       'emoticons',
       'fullscreen',
       'help',
-      'image',
       'insertdatetime',
       'link',
       'lists',
-      'media',
       'nonbreaking',
       'pagebreak',
       'preview',
@@ -353,13 +456,11 @@ export class SectionSettingsEditorComponent {
     toolbar:
       'undo redo | blocks | bold italic underline strikethrough | forecolor backcolor | ' +
       'alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | ' +
-      'link image media table codesample charmap emoticons | removeformat preview code fullscreen help',
+      'link table codesample charmap emoticons | removeformat preview code fullscreen help',
     toolbar_mode: 'sliding',
     browser_spellcheck: true,
-    contextmenu: 'link image table',
-    image_advtab: true,
+    contextmenu: 'link table',
     link_default_target: '_blank',
-    media_live_embeds: true,
     paste_data_images: false,
     promotion: false,
     branding: false,
@@ -371,11 +472,24 @@ export class SectionSettingsEditorComponent {
   constructor() {
     effect(() => {
       const section = this.section();
+      const settings = section.settings;
       this.title.set(section.title);
       this.description.set(section.description ?? '');
-      this.accentColor.set(section.settings.accentColor);
-      this.displayStyle.set(section.settings.displayStyle);
-      this.content.set(section.settings.content);
+      this.isVisible.set(section.isVisible);
+      this.contentFormat.set(settings.content.format);
+      this.contentHtml.set(settings.content.html);
+      this.displayStyle.set(settings.presentation.displayStyle);
+      this.accentColor.set(settings.presentation.accentColor);
+      this.icon.set(settings.presentation.icon);
+      this.collapsedByDefault.set(settings.presentation.collapsedByDefault);
+      this.collapsible.set(settings.presentation.collapsible);
+      this.showDescription.set(settings.presentation.showDescription);
+      this.showActivityCount.set(settings.presentation.showActivityCount);
+      this.displayInCourseIndex.set(settings.navigation.displayInCourseIndex);
+      this.openMode.set(settings.navigation.openMode);
+      this.permalinkEnabled.set(settings.navigation.permalinkEnabled);
+      this.showProgress.set(settings.studentExperience.showProgress);
+      this.showCompletion.set(settings.studentExperience.showCompletion);
     });
   }
 
@@ -383,52 +497,63 @@ export class SectionSettingsEditorComponent {
     return JSON.stringify(this.currentSettings(), null, 2);
   }
 
+  setContentFormat(value: string): void {
+    if (value === 'HTML' || value === 'PLAIN_TEXT') this.contentFormat.set(value);
+  }
+
   setDisplayStyle(value: string): void {
-    if (value === 'CARD' || value === 'BANNER' || value === 'COMPACT') this.displayStyle.set(value);
+    if (value === 'CARD' || value === 'BANNER' || value === 'COMPACT') {
+      this.displayStyle.set(value);
+    }
   }
 
-  setActiveTab(value: string): void {
-    if (value === 'settings' || value === 'resources') this.activeTab.set(value);
+  setOpenMode(value: string): void {
+    if (value === 'INLINE' || value === 'SEPARATE_PAGE') this.openMode.set(value);
   }
 
-  addResourceFiles(files: File[]): void {
-    this.resourceFiles.update(current => {
-      const uniqueFiles = new Map(current.map(file => [this.resourceFileKey(file), file]));
-      for (const file of files) uniqueFiles.set(this.resourceFileKey(file), file);
-      return [...uniqueFiles.values()];
-    });
+  setCollapsible(value: boolean): void {
+    this.collapsible.set(value);
+    if (!value) this.collapsedByDefault.set(false);
   }
 
-  removeResourceFile(fileToRemove: File): void {
-    const key = this.resourceFileKey(fileToRemove);
-    this.resourceFiles.update(files => files.filter(file => this.resourceFileKey(file) !== key));
-  }
-
-  resourceFileKey(file: File): string {
-    return `${file.name}-${file.size}-${file.lastModified}`;
-  }
-
-  formatFileSize(size: number): string {
-    if (size < 1024) return `${size} B`;
-    if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
-    return `${(size / (1024 * 1024)).toFixed(1)} MB`;
-  }
-
-  submit(): void {
-    if (!this.title().trim()) return;
+  submit(event: SubmitEvent): void {
+    event.preventDefault();
+    const title = this.title().trim();
+    if (!title) {
+      this.titleError.set('El título es obligatorio.');
+      return;
+    }
+    this.titleError.set('');
     this.saved.emit({
-      ...this.section(),
-      title: this.title().trim(),
+      title,
       description: this.description().trim(),
+      isVisible: this.isVisible(),
       settings: this.currentSettings(),
     });
   }
 
-  private currentSettings(): MockSectionSettings {
+  private currentSettings(): SectionSettingsRequest {
     return {
-      accentColor: this.accentColor(),
-      displayStyle: this.displayStyle(),
-      content: this.content(),
+      schemaVersion: 1,
+      content: { format: this.contentFormat(), html: this.contentHtml() },
+      presentation: {
+        displayStyle: this.displayStyle(),
+        accentColor: this.accentColor(),
+        icon: this.icon().trim() || 'book',
+        collapsedByDefault: this.collapsedByDefault(),
+        collapsible: this.collapsible(),
+        showDescription: this.showDescription(),
+        showActivityCount: this.showActivityCount(),
+      },
+      navigation: {
+        displayInCourseIndex: this.displayInCourseIndex(),
+        openMode: this.openMode(),
+        permalinkEnabled: this.permalinkEnabled(),
+      },
+      studentExperience: {
+        showProgress: this.showProgress(),
+        showCompletion: this.showCompletion(),
+      },
     };
   }
 }

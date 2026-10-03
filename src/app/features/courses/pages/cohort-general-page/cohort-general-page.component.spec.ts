@@ -9,7 +9,6 @@ import { vi } from 'vitest';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import {
-  CourseSectionPageResponse,
   EMPTY_SECTION_RESTRICTIONS,
   SectionRestrictionConfiguration,
 } from '../../data-access/course-section.models';
@@ -19,6 +18,13 @@ import {
   InviteProfessorRequest,
 } from '../../data-access/professor-assignment.models';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
+import {
+  DEFAULT_SECTION_SETTINGS,
+  DEFAULT_SECTION_SETTINGS_RESPONSE,
+  SectionPageResponse,
+  SectionResponse,
+} from '../../data-access/section.models';
+import { SectionsService } from '../../data-access/sections.service';
 import { CohortGeneralPageComponent } from './cohort-general-page.component';
 
 class CoursesServiceStub {
@@ -53,31 +59,6 @@ class CoursesServiceStub {
 }
 
 class SectionRestrictionsServiceStub {
-  sectionsResource = {
-    value: () =>
-      ({
-        content: [
-          {
-            id: '11111111-1111-4111-8111-111111111111',
-            courseCohortId: 'cohort-200',
-            title: 'Unidad 1',
-            description: 'Fundamentos',
-            orderIndex: 0,
-            isVisible: true,
-            isActive: true,
-            activeActivityCount: 2,
-          },
-        ],
-        page: 0,
-        size: 50,
-        totalElements: 1,
-        totalPages: 1,
-      }) satisfies CourseSectionPageResponse,
-    isLoading: () => false,
-    error: () => undefined,
-    reload: vi.fn<() => void>(),
-  } as unknown as HttpResourceRef<CourseSectionPageResponse | undefined>;
-
   restrictionsResource = {
     value: () => EMPTY_SECTION_RESTRICTIONS,
     isLoading: () => false,
@@ -85,10 +66,44 @@ class SectionRestrictionsServiceStub {
     reload: vi.fn<() => void>(),
   } as unknown as HttpResourceRef<SectionRestrictionConfiguration | undefined>;
 
-  listSections = vi.fn(() => this.sectionsResource);
   restrictions = vi.fn(() => this.restrictionsResource);
   replaceRestrictions = vi.fn((_sectionId: string, value: SectionRestrictionConfiguration) =>
     of(value),
+  );
+}
+
+class SectionsServiceStub {
+  readonly section: SectionResponse = {
+    id: '11111111-1111-4111-8111-111111111111',
+    courseCohortId: 'cohort-200',
+    title: 'Unidad 1',
+    description: 'Fundamentos',
+    orderIndex: 0,
+    isVisible: true,
+    isActive: true,
+    activeActivityCount: 2,
+    settings: DEFAULT_SECTION_SETTINGS_RESPONSE,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+  };
+  readonly sectionsResource = {
+    value: () =>
+      ({
+        content: [this.section],
+        page: 0,
+        size: 50,
+        totalElements: 1,
+        totalPages: 1,
+      }) satisfies SectionPageResponse,
+    isLoading: () => false,
+    error: () => undefined,
+    reload: vi.fn<() => void>(),
+  } as unknown as HttpResourceRef<SectionPageResponse | undefined>;
+
+  listCohortSections = vi.fn(() => this.sectionsResource);
+  updateSection = vi.fn((_id: string, _payload: unknown) => of(this.section));
+  replaceSectionSettings = vi.fn((_id: string, _revision: number, _payload: unknown) =>
+    of(DEFAULT_SECTION_SETTINGS_RESPONSE),
   );
 }
 
@@ -97,6 +112,7 @@ describe('CohortGeneralPageComponent', () => {
   let facade: CohortContextFacade;
   let service: CoursesServiceStub;
   let restrictionService: SectionRestrictionsServiceStub;
+  let sectionsService: SectionsServiceStub;
 
   const mockCohort: CourseCohortDetail = {
     id: 'cohort-200',
@@ -112,12 +128,14 @@ describe('CohortGeneralPageComponent', () => {
   beforeEach(async () => {
     service = new CoursesServiceStub();
     restrictionService = new SectionRestrictionsServiceStub();
+    sectionsService = new SectionsServiceStub();
     await TestBed.configureTestingModule({
       imports: [CohortGeneralPageComponent],
       providers: [
         CohortContextFacade,
         { provide: CoursesService, useValue: service },
         { provide: SectionRestrictionsService, useValue: restrictionService },
+        { provide: SectionsService, useValue: sectionsService },
       ],
     }).compileComponents();
 
@@ -144,12 +162,34 @@ describe('CohortGeneralPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Gestionar vitrina');
   });
 
-  it('renders the temporary section workspace with backend section data', () => {
+  it('renders the integrated section workspace with backend section data', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const hostEl = compiled.querySelector('.sections-workspace');
     expect(hostEl).toBeTruthy();
     expect(compiled.querySelector('.section-card')).toBeTruthy();
     expect(compiled.textContent).toContain('Unidad 1');
+  });
+
+  it('updates core fields before replacing settings with the latest revision', () => {
+    const component = fixture.componentInstance;
+    const section = component.sections()[0];
+    component.openSectionEditor(section);
+
+    component.saveSectionSettings({
+      title: 'Unidad actualizada',
+      description: 'Nuevo resumen',
+      isVisible: false,
+      settings: DEFAULT_SECTION_SETTINGS,
+    });
+
+    expect(sectionsService.updateSection).toHaveBeenCalled();
+    expect(sectionsService.replaceSectionSettings).toHaveBeenCalledWith(
+      section.id,
+      section.settings.revision,
+      DEFAULT_SECTION_SETTINGS,
+    );
+    expect(component.selectedSettingsSection()).toBeNull();
+    expect(component.sectionSuccess()).toContain('se guardó en el backend');
   });
 
   it('hides the professor assignment action for non-gestor professors', () => {

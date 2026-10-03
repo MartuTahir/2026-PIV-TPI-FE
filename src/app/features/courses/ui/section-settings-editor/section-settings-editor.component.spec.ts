@@ -1,13 +1,19 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
-import { MockEditableSection } from '../../data-access/course-section.models';
-import { SectionSettingsEditorComponent } from './section-settings-editor.component';
+import {
+  DEFAULT_SECTION_SETTINGS_RESPONSE,
+  SectionResponse,
+} from '../../data-access/section.models';
+import {
+  SectionEditorValue,
+  SectionSettingsEditorComponent,
+} from './section-settings-editor.component';
 
 describe('SectionSettingsEditorComponent', () => {
   let fixture: ComponentFixture<SectionSettingsEditorComponent>;
 
-  const section: MockEditableSection = {
+  const section: SectionResponse = {
     id: 'section-1',
     courseCohortId: 'cohort-1',
     title: 'Unidad 1',
@@ -16,7 +22,9 @@ describe('SectionSettingsEditorComponent', () => {
     isVisible: true,
     isActive: true,
     activeActivityCount: 0,
-    settings: { accentColor: '#00e5ff', content: '', displayStyle: 'CARD' },
+    settings: DEFAULT_SECTION_SETTINGS_RESPONSE,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
   };
 
   beforeEach(async () => {
@@ -28,29 +36,32 @@ describe('SectionSettingsEditorComponent', () => {
     fixture.detectChanges();
   });
 
-  it('emits local section changes inside the settings object', () => {
+  it('emits core data and the complete typed settings document', () => {
     const component = fixture.componentInstance;
-    const saved = vi.fn<(value: MockEditableSection) => void>();
+    const saved = vi.fn<(value: SectionEditorValue) => void>();
     component.saved.subscribe(saved);
-    component.accentColor.set('#ff0000');
-    component.content.set('Texto introductorio');
+    component.title.set('Unidad editada');
+    component.accentColor.set('#FF0000');
+    component.contentHtml.set('<p>Texto introductorio</p>');
     component.setDisplayStyle('BANNER');
-    component.submit();
+    component.submit(new Event('submit') as SubmitEvent);
 
-    expect(saved).toHaveBeenCalledWith({
-      ...section,
-      settings: {
-        accentColor: '#ff0000',
-        content: 'Texto introductorio',
-        displayStyle: 'BANNER',
-      },
+    const emitted = saved.mock.calls[0][0];
+    expect(emitted.title).toBe('Unidad editada');
+    expect(emitted.settings.schemaVersion).toBe(1);
+    expect(emitted.settings.content).toEqual({
+      format: 'HTML',
+      html: '<p>Texto introductorio</p>',
     });
+    expect(emitted.settings.presentation.accentColor).toBe('#FF0000');
+    expect(emitted.settings.presentation.displayStyle).toBe('BANNER');
   });
 
-  it('shows settings, resource upload and future options inside the section editor', () => {
+  it('shows settings, a disabled future resource tab and future options', () => {
     const component = fixture.componentInstance;
 
     expect(component.editorTabs.map(tab => tab.label)).toEqual(['Configuración', 'Subir recursos']);
+    expect(component.editorTabs[1].disabled).toBe(true);
     expect(component.moreItems.map(item => item.label)).toEqual([
       'Permisos',
       'Cohortes',
@@ -63,26 +74,28 @@ describe('SectionSettingsEditorComponent', () => {
     expect(component.moreItems.every(item => item.disabled)).toBe(true);
     expect(component.editorConfig.plugins).toContain('table');
     expect(component.editorConfig.plugins).toContain('code');
-    expect(component.editorConfig.toolbar).toContain('image media table codesample');
+    expect(component.editorConfig.plugins).not.toContain('image');
   });
 
-  it('keeps a deduplicated local resource queue until backend upload exists', () => {
+  it('keeps collapsedByDefault false when collapsing is disabled', () => {
     const component = fixture.componentInstance;
-    const file = new File(['content'], 'guide.pdf', {
-      type: 'application/pdf',
-      lastModified: 10,
-    });
+    component.collapsedByDefault.set(true);
 
-    component.setActiveTab('resources');
-    component.addResourceFiles([file, file]);
-    fixture.detectChanges();
+    component.setCollapsible(false);
 
-    expect(component.activeTab()).toBe('resources');
-    expect(component.resourceFiles()).toEqual([file]);
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('guide.pdf');
+    expect(component.collapsible()).toBe(false);
+    expect(component.collapsedByDefault()).toBe(false);
+  });
 
-    component.removeResourceFile(file);
-    expect(component.resourceFiles()).toEqual([]);
+  it('requires a title before emitting', () => {
+    const component = fixture.componentInstance;
+    const saved = vi.fn<(value: SectionEditorValue) => void>();
+    component.saved.subscribe(saved);
+    component.title.set('   ');
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(component.titleError()).toContain('obligatorio');
+    expect(saved).not.toHaveBeenCalled();
   });
 });

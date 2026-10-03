@@ -6,11 +6,10 @@ import {
   effect,
   inject,
   signal,
-  untracked,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { finalize } from 'rxjs';
+import { concatMap, finalize, Observable, of } from 'rxjs';
 
 import {
   GenericBadge,
@@ -24,7 +23,6 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import {
   EMPTY_SECTION_RESTRICTIONS,
-  MockEditableSection,
   SectionRestrictionConfiguration,
 } from '../../data-access/course-section.models';
 import { CoursesService } from '../../data-access/courses.service';
@@ -34,47 +32,30 @@ import {
   toCourseCohortProfessorsPaginatedResponse,
 } from '../../data-access/professor-assignment.models';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
+import {
+  CreateSectionRequest,
+  SECTIONS_PAGE_SIZE,
+  SectionDisplayStyle,
+  SectionResponse,
+  UpdateSectionRequest,
+} from '../../data-access/section.models';
+import { SectionsService } from '../../data-access/sections.service';
 import { CohortStaffListComponent } from '../../ui/cohort-staff-list/cohort-staff-list.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
+import { SectionDeleteConfirmModalComponent } from '../../ui/section-delete-confirm-modal/section-delete-confirm-modal.component';
+import {
+  SectionFormModalComponent,
+  SectionFormValue,
+} from '../../ui/section-form-modal/section-form-modal.component';
+import {
+  SectionReorderEvent,
+  SectionReorderListComponent,
+} from '../../ui/section-reorder-list/section-reorder-list.component';
 import { SectionRestrictionEditorComponent } from '../../ui/section-restriction-editor/section-restriction-editor.component';
-import { SectionSettingsEditorComponent } from '../../ui/section-settings-editor/section-settings-editor.component';
-
-const SECTION_COLORS = ['#00e5ff', '#f14bc0', '#ffb020', '#41d17d'];
-
-const LOCAL_SECTION_EXAMPLES: MockEditableSection[] = [
-  {
-    id: 'mock-section-welcome',
-    courseCohortId: 'mock',
-    title: 'Bienvenida y presentación',
-    description: 'Información inicial, cronograma y canales de consulta.',
-    orderIndex: 0,
-    isVisible: true,
-    isActive: true,
-    activeActivityCount: 0,
-    isMock: true,
-    settings: {
-      accentColor: SECTION_COLORS[0],
-      content: 'Presentación general de la materia y acuerdos de cursado.',
-      displayStyle: 'BANNER',
-    },
-  },
-  {
-    id: 'mock-section-unit-1',
-    courseCohortId: 'mock',
-    title: 'Unidad 1 · Fundamentos',
-    description: 'Primer bloque de contenidos y actividades.',
-    orderIndex: 1,
-    isVisible: false,
-    isActive: true,
-    activeActivityCount: 3,
-    isMock: true,
-    settings: {
-      accentColor: SECTION_COLORS[1],
-      content: 'Completá las lecturas antes de resolver el cuestionario.',
-      displayStyle: 'CARD',
-    },
-  },
-];
+import {
+  SectionEditorValue,
+  SectionSettingsEditorComponent,
+} from '../../ui/section-settings-editor/section-settings-editor.component';
 
 function requestErrorMessage(error: HttpErrorResponse, fallback: string): string {
   const body: unknown = error.error;
@@ -84,6 +65,10 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string): string
   }
   if (error.status === 403) return 'No tenés permisos para modificar esta sección.';
   if (error.status === 404) return 'La sección ya no existe o no está activa.';
+  if (error.status === 409) {
+    return 'La sección fue modificada por otra persona. Cerrá el editor, recargá e intentá nuevamente.';
+  }
+  if (error.status === 428) return 'Falta la versión de la sección. Recargá e intentá nuevamente.';
   return fallback;
 }
 
@@ -111,6 +96,9 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     GenericSpinner,
     CohortStaffListComponent,
     ProfessorAssignmentModalComponent,
+    SectionDeleteConfirmModalComponent,
+    SectionFormModalComponent,
+    SectionReorderListComponent,
     SectionRestrictionEditorComponent,
     SectionSettingsEditorComponent,
   ],
@@ -192,31 +180,92 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
               <p>Secciones ordenadas como las verá el equipo docente.</p>
             </div>
           </div>
-          <generic-badge tone="neutral" appearance="outline" size="sm">
-            Vista temporal
-          </generic-badge>
+          @if (canWrite()) {
+            <div class="workspace-actions">
+              @if (isReorderMode()) {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="isReordering()"
+                  (click)="exitReorder()"
+                >
+                  Salir de ordenar
+                </generic-button>
+              } @else {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="sections().length === 0"
+                  (click)="enterReorder()"
+                >
+                  Ordenar
+                </generic-button>
+                <generic-button variant="cyan" size="sm" (click)="openCreateSection()">
+                  Nueva sección
+                </generic-button>
+              }
+            </div>
+          }
         </header>
+
+        @if (sectionActionError()) {
+          <div class="workspace-message">
+            <generic-callout tone="red" title="No se pudo completar la acción">
+              <p>{{ sectionActionError() }}</p>
+            </generic-callout>
+          </div>
+        }
+        <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
 
         @if (sectionsResource.isLoading()) {
           <div class="loading-state">
             <generic-spinner label="Cargando secciones del curso..." />
           </div>
-        } @else {
-          @if (sectionsResource.error()) {
-            <generic-callout tone="gold" title="Mostrando secciones de ejemplo">
-              <p>
-                No se pudo consultar el listado del backend. Podés probar el diseño, pero las
-                restricciones reales se habilitan únicamente para secciones existentes.
-              </p>
+        } @else if (sectionsResource.error()) {
+          <div class="workspace-message">
+            <generic-callout tone="red" title="No se pudieron cargar las secciones">
+              <p>Verificá que el backend esté disponible y volvé a intentar.</p>
+              <generic-button variant="ghost" size="sm" (click)="sectionsResource.reload()">
+                Reintentar
+              </generic-button>
             </generic-callout>
-          }
+          </div>
+        } @else if (isReorderMode()) {
+          <div class="reorder-panel">
+            <p>Reordená con los botones o arrastrando. Cada movimiento se guarda en el backend.</p>
+            @if (reorderError()) {
+              <generic-callout tone="red" title="No se pudo reordenar">
+                <p>{{ reorderError() }}</p>
+              </generic-callout>
+            }
+            @if (isLoadingOrder()) {
+              <div class="loading-state"><generic-spinner label="Cargando el orden..." /></div>
+            } @else {
+              <app-section-reorder-list
+                [sections]="orderedSections()"
+                [busy]="isReordering()"
+                (reorder)="onReorder($event)"
+              />
+            }
+          </div>
+        } @else if (sections().length === 0) {
+          <div class="empty-sections">
+            <h4>Todavía no hay secciones</h4>
+            <p>Creá la primera sección para organizar el contenido de esta cohorte.</p>
+            @if (canWrite()) {
+              <generic-button variant="cyan" size="sm" (click)="openCreateSection()">
+                Nueva sección
+              </generic-button>
+            }
+          </div>
+        } @else {
           <div class="section-list">
             @for (section of sections(); track section.id; let position = $index) {
               <article
                 class="section-card"
-                [class.compact]="section.settings.displayStyle === 'COMPACT'"
-                [class.banner]="section.settings.displayStyle === 'BANNER'"
-                [style.--section-accent]="section.settings.accentColor"
+                [class.compact]="section.settings.presentation.displayStyle === 'COMPACT'"
+                [class.banner]="section.settings.presentation.displayStyle === 'BANNER'"
+                [style.--section-accent]="section.settings.presentation.accentColor"
               >
                 <div class="section-index" aria-hidden="true">
                   {{ (position + 1).toString().padStart(2, '0') }}
@@ -227,43 +276,82 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                     <generic-badge [tone]="section.isVisible ? 'green' : 'neutral'" size="sm">
                       {{ section.isVisible ? 'Visible' : 'Oculta' }}
                     </generic-badge>
-                    @if (section.isMock) {
+                    @if (!section.settings.navigation.displayInCourseIndex) {
                       <generic-badge tone="gold" appearance="outline" size="sm">
-                        Demo local
+                        Fuera del índice
                       </generic-badge>
                     }
                   </div>
-                  @if (section.description) {
-                    <div
-                      class="section-description rich-content"
-                      [innerHTML]="section.description"
-                    ></div>
-                  } @else {
-                    <p class="section-description">Sin descripción.</p>
+                  @if (section.settings.presentation.showDescription) {
+                    <p class="section-description">
+                      {{ section.description || 'Sin resumen.' }}
+                    </p>
                   }
-                  @if (section.settings.content) {
-                    <p class="section-content">{{ section.settings.content }}</p>
+                  @if (section.settings.content.html) {
+                    @if (section.settings.content.format === 'HTML') {
+                      <div
+                        class="section-content rich-content"
+                        [innerHTML]="section.settings.content.html"
+                      ></div>
+                    } @else {
+                      <p class="section-content plain-text">{{ section.settings.content.html }}</p>
+                    }
                   }
                   <div class="section-meta">
-                    <span>{{ section.activeActivityCount }} actividades</span>
-                    <span>Formato {{ displayStyleLabel(section.settings.displayStyle) }}</span>
+                    @if (section.settings.presentation.showActivityCount) {
+                      <span>{{ section.activeActivityCount }} actividades</span>
+                    }
+                    <span>
+                      Formato {{ displayStyleLabel(section.settings.presentation.displayStyle) }}
+                    </span>
+                    <span>
+                      {{
+                        section.settings.navigation.openMode === 'INLINE'
+                          ? 'En el curso'
+                          : 'Página separada'
+                      }}
+                    </span>
+                    @if (section.settings.studentExperience.showProgress) {
+                      <span>Progreso visible</span>
+                    }
+                    @if (section.settings.studentExperience.showCompletion) {
+                      <span>Finalización visible</span>
+                    }
                   </div>
                 </div>
                 <div class="section-actions">
                   @if (canWrite()) {
-                    <generic-button variant="ghost" size="sm" (click)="openSectionEditor(section)">
-                      ✎ Editar sección
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="mutatingSectionId() === section.id"
+                      (click)="openSectionEditor(section)"
+                    >
+                      Editar sección
+                    </generic-button>
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="mutatingSectionId() === section.id"
+                      (click)="toggleSectionVisibility(section)"
+                    >
+                      {{ section.isVisible ? 'Ocultar' : 'Mostrar' }}
                     </generic-button>
                   }
-                  <generic-button
-                    variant="cyan"
-                    size="sm"
-                    [disabled]="section.isMock === true"
-                    (click)="openRestrictionEditor(section)"
-                  >
+                  <generic-button variant="cyan" size="sm" (click)="openRestrictionEditor(section)">
                     <generic-icon name="lock" [size]="14" label="Restricciones" />
                     Restricciones
                   </generic-button>
+                  @if (canWrite()) {
+                    <generic-button
+                      variant="magenta"
+                      size="sm"
+                      [disabled]="mutatingSectionId() === section.id"
+                      (click)="requestSectionDelete(section)"
+                    >
+                      Dar de baja
+                    </generic-button>
+                  }
                 </div>
               </article>
             }
@@ -300,8 +388,28 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     @if (selectedSettingsSection(); as section) {
       <app-section-settings-editor
         [section]="section"
-        (saved)="applyMockSettings($event)"
-        (cancelled)="selectedSettingsSection.set(null)"
+        [saving]="isSavingSection()"
+        [requestError]="sectionSaveError()"
+        (saved)="saveSectionSettings($event)"
+        (cancelled)="closeSectionEditor()"
+      />
+    }
+    @if (isCreateSectionOpen()) {
+      <app-section-form-modal
+        mode="create"
+        [submitting]="isCreatingSection()"
+        [requestError]="sectionCreateError()"
+        (submitted)="createSection($event)"
+        (cancelled)="closeCreateSection()"
+      />
+    }
+    @if (deleteSectionTarget(); as section) {
+      <app-section-delete-confirm-modal
+        [section]="section"
+        [submitting]="isDeletingSection()"
+        [error]="sectionDeleteError()"
+        (confirmed)="confirmSectionDelete()"
+        (cancelled)="cancelSectionDelete()"
       />
     }
     @if (isAssignModalOpen()) {
@@ -382,6 +490,50 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       padding: 1.15rem 1.25rem;
       border-bottom: 1px solid var(--border-subtle);
       background: var(--bg-surface-alt);
+    }
+    .workspace-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .workspace-message,
+    .reorder-panel,
+    .empty-sections {
+      padding: 1rem 1.25rem;
+    }
+    .workspace-message p,
+    .reorder-panel p,
+    .empty-sections p {
+      margin: 0;
+    }
+    .reorder-panel {
+      display: grid;
+      gap: 1rem;
+    }
+    .reorder-panel > p,
+    .empty-sections p {
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+    .empty-sections {
+      display: grid;
+      justify-items: start;
+      gap: 0.65rem;
+    }
+    .empty-sections h4 {
+      margin: 0;
+      color: var(--text-primary);
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
     .workspace-title h3 {
       margin: 0;
@@ -471,6 +623,8 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     }
     .section-content {
       color: var(--text-primary);
+    }
+    .section-content.plain-text {
       white-space: pre-wrap;
     }
     .section-meta {
@@ -525,6 +679,7 @@ export class CohortGeneralPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly coursesService = inject(CoursesService);
   private readonly restrictionService = inject(SectionRestrictionsService);
+  private readonly sectionsService = inject(SectionsService);
   readonly cohort = this.facade.cohort;
   readonly canWrite = this.facade.canWrite;
   readonly roleLabel = this.facade.roleLabel;
@@ -550,7 +705,7 @@ export class CohortGeneralPageComponent {
    * declaratively through httpResource (query) keyed by the active cohort id.
    * Only requested for gestors, the only role the backend allows to list it.
    */
-  readonly rosterResource = this.service.listCourseCohortProfessors(() =>
+  readonly rosterResource = this.coursesService.listCourseCohortProfessors(() =>
     this.isGestor() ? this.cohortId() : undefined,
   );
 
@@ -571,10 +726,17 @@ export class CohortGeneralPageComponent {
   readonly isSubmitting = signal(false);
   readonly assignmentError = signal('');
   readonly assignedName = signal('');
-  readonly sectionsResource = this.restrictionService.listSections(() => this.cohortId());
-  readonly sections = signal<MockEditableSection[]>(LOCAL_SECTION_EXAMPLES);
-  readonly selectedSettingsSection = signal<MockEditableSection | null>(null);
-  readonly selectedRestrictionSection = signal<MockEditableSection | null>(null);
+  private readonly sectionPageSize = SECTIONS_PAGE_SIZE;
+  readonly sectionsResource = this.sectionsService.listCohortSections(
+    () => this.cohortId(),
+    () => 0,
+    () => this.sectionPageSize,
+  );
+  readonly sections = computed<SectionResponse[]>(
+    () => this.sectionsResource.value()?.content ?? [],
+  );
+  readonly selectedSettingsSection = signal<SectionResponse | null>(null);
+  readonly selectedRestrictionSection = signal<SectionResponse | null>(null);
   readonly selectedRestrictionId = computed(() => this.selectedRestrictionSection()?.id);
   readonly restrictionResource = this.restrictionService.restrictions(() =>
     this.selectedRestrictionId(),
@@ -582,6 +744,22 @@ export class CohortGeneralPageComponent {
   readonly isSavingRestrictions = signal(false);
   readonly restrictionSaveError = signal('');
   readonly sectionSuccess = signal('');
+  readonly sectionActionError = signal('');
+  readonly sectionStatus = signal('');
+  readonly isCreateSectionOpen = signal(false);
+  readonly isCreatingSection = signal(false);
+  readonly sectionCreateError = signal('');
+  readonly isSavingSection = signal(false);
+  readonly sectionSaveError = signal('');
+  readonly mutatingSectionId = signal<string | null>(null);
+  readonly deleteSectionTarget = signal<SectionResponse | null>(null);
+  readonly isDeletingSection = signal(false);
+  readonly sectionDeleteError = signal('');
+  readonly isReorderMode = signal(false);
+  readonly isLoadingOrder = signal(false);
+  readonly orderedSections = signal<SectionResponse[]>([]);
+  readonly isReordering = signal(false);
+  readonly reorderError = signal('');
   readonly emptyRestrictions = EMPTY_SECTION_RESTRICTIONS;
   readonly restrictionLoadError = computed(() => {
     const error = this.restrictionResource.error();
@@ -592,40 +770,218 @@ export class CohortGeneralPageComponent {
 
   constructor() {
     effect(() => {
-      const response = this.sectionsResource.value();
-      if (!response) return;
-      if (response.content.length === 0) {
-        this.sections.set(LOCAL_SECTION_EXAMPLES);
-        return;
-      }
-      const current = new Map(untracked(this.sections).map(section => [section.id, section]));
-      this.sections.set(
-        response.content.map((section, index) => ({
-          ...section,
-          settings: current.get(section.id)?.settings ?? {
-            accentColor: SECTION_COLORS[index % SECTION_COLORS.length],
-            content: '',
-            displayStyle: 'CARD',
-          },
-        })),
-      );
+      this.cohortId();
+      this.isReorderMode.set(false);
+      this.orderedSections.set([]);
     });
   }
 
-  displayStyleLabel(style: MockEditableSection['settings']['displayStyle']): string {
+  displayStyleLabel(style: SectionDisplayStyle): string {
     return style === 'BANNER' ? 'banner' : style === 'COMPACT' ? 'compacto' : 'tarjeta';
   }
-  openSectionEditor(section: MockEditableSection): void {
+
+  openCreateSection(): void {
+    this.sectionCreateError.set('');
+    this.isCreateSectionOpen.set(true);
+  }
+
+  closeCreateSection(): void {
+    if (!this.isCreatingSection()) this.isCreateSectionOpen.set(false);
+  }
+
+  createSection(value: SectionFormValue): void {
+    const cohortId = this.cohortId();
+    if (!cohortId || this.isCreatingSection()) return;
+    const payload: CreateSectionRequest = {
+      title: value.title,
+      description: value.description,
+      isVisible: value.isVisible,
+    };
+    this.isCreatingSection.set(true);
+    this.sectionCreateError.set('');
+    this.sectionsService
+      .createSection(cohortId, payload)
+      .pipe(finalize(() => this.isCreatingSection.set(false)))
+      .subscribe({
+        next: section => {
+          this.isCreateSectionOpen.set(false);
+          this.sectionSuccess.set(`La sección “${section.title}” se creó correctamente.`);
+          this.sectionStatus.set(`Se creó la sección ${section.title}.`);
+          this.sectionsResource.reload();
+        },
+        error: (error: HttpErrorResponse) =>
+          this.sectionCreateError.set(
+            requestErrorMessage(error, 'No se pudo crear la sección. Intentá nuevamente.'),
+          ),
+      });
+  }
+
+  openSectionEditor(section: SectionResponse): void {
     this.sectionSuccess.set('');
+    this.sectionSaveError.set('');
     this.selectedSettingsSection.set(section);
   }
-  applyMockSettings(section: MockEditableSection): void {
-    this.sections.update(items => items.map(item => (item.id === section.id ? section : item)));
+
+  closeSectionEditor(): void {
+    if (this.isSavingSection()) return;
     this.selectedSettingsSection.set(null);
-    this.sectionSuccess.set('La configuración visual se aplicó sólo en esta vista temporal.');
+    this.sectionSaveError.set('');
   }
-  openRestrictionEditor(section: MockEditableSection): void {
-    if (section.isMock) return;
+
+  saveSectionSettings(value: SectionEditorValue): void {
+    const section = this.selectedSettingsSection();
+    if (!section || !this.canWrite() || this.isSavingSection()) return;
+
+    this.isSavingSection.set(true);
+    this.sectionSaveError.set('');
+    const coreChanged =
+      value.title !== section.title ||
+      value.description !== (section.description ?? '') ||
+      value.isVisible !== section.isVisible;
+    const section$: Observable<SectionResponse> = coreChanged
+      ? this.sectionsService.updateSection(section.id, {
+          title: value.title,
+          description: value.description,
+          isVisible: value.isVisible,
+        })
+      : of(section);
+
+    section$
+      .pipe(
+        concatMap(updatedSection =>
+          this.sectionsService.replaceSectionSettings(
+            section.id,
+            updatedSection.settings.revision,
+            value.settings,
+          ),
+        ),
+        finalize(() => this.isSavingSection.set(false)),
+      )
+      .subscribe({
+        next: () => {
+          this.selectedSettingsSection.set(null);
+          this.sectionSuccess.set(`La configuración de “${value.title}” se guardó en el backend.`);
+          this.sectionStatus.set(`Se actualizó la sección ${value.title}.`);
+          this.sectionsResource.reload();
+        },
+        error: (error: HttpErrorResponse) =>
+          this.sectionSaveError.set(
+            requestErrorMessage(error, 'No se pudo guardar la configuración de la sección.'),
+          ),
+      });
+  }
+
+  toggleSectionVisibility(section: SectionResponse): void {
+    if (this.mutatingSectionId()) return;
+    const isVisible = !section.isVisible;
+    const payload: UpdateSectionRequest = {
+      title: section.title,
+      description: section.description,
+      isVisible,
+    };
+    this.mutatingSectionId.set(section.id);
+    this.sectionActionError.set('');
+    this.sectionsService
+      .updateSection(section.id, payload)
+      .pipe(finalize(() => this.mutatingSectionId.set(null)))
+      .subscribe({
+        next: () => {
+          this.sectionStatus.set(
+            `Sección ${section.title} ${isVisible ? 'visible' : 'oculta'} para estudiantes.`,
+          );
+          this.sectionsResource.reload();
+        },
+        error: (error: HttpErrorResponse) =>
+          this.sectionActionError.set(
+            requestErrorMessage(error, 'No se pudo cambiar la visibilidad de la sección.'),
+          ),
+      });
+  }
+
+  requestSectionDelete(section: SectionResponse): void {
+    this.sectionDeleteError.set('');
+    this.deleteSectionTarget.set(section);
+  }
+
+  cancelSectionDelete(): void {
+    if (!this.isDeletingSection()) this.deleteSectionTarget.set(null);
+  }
+
+  confirmSectionDelete(): void {
+    const section = this.deleteSectionTarget();
+    if (!section || this.isDeletingSection()) return;
+    this.isDeletingSection.set(true);
+    this.sectionDeleteError.set('');
+    this.sectionsService
+      .deleteSection(section.id)
+      .pipe(finalize(() => this.isDeletingSection.set(false)))
+      .subscribe({
+        next: () => {
+          this.deleteSectionTarget.set(null);
+          this.sectionSuccess.set(`La sección “${section.title}” fue dada de baja.`);
+          this.sectionStatus.set(`Se dio de baja la sección ${section.title}.`);
+          this.sectionsResource.reload();
+        },
+        error: (error: HttpErrorResponse) =>
+          this.sectionDeleteError.set(
+            requestErrorMessage(error, 'No se pudo dar de baja la sección.'),
+          ),
+      });
+  }
+
+  enterReorder(): void {
+    const cohortId = this.cohortId();
+    if (!cohortId) return;
+    this.isReorderMode.set(true);
+    this.isLoadingOrder.set(true);
+    this.reorderError.set('');
+    this.sectionsService
+      .getAllActiveSections(cohortId)
+      .pipe(finalize(() => this.isLoadingOrder.set(false)))
+      .subscribe({
+        next: sections => this.orderedSections.set(sections),
+        error: (error: HttpErrorResponse) =>
+          this.reorderError.set(
+            requestErrorMessage(error, 'No se pudieron cargar las secciones para ordenar.'),
+          ),
+      });
+  }
+
+  exitReorder(): void {
+    if (this.isReordering()) return;
+    this.isReorderMode.set(false);
+    this.orderedSections.set([]);
+    this.reorderError.set('');
+    this.sectionsResource.reload();
+  }
+
+  onReorder(event: SectionReorderEvent): void {
+    const cohortId = this.cohortId();
+    if (!cohortId || this.isReordering()) return;
+    const previous = this.orderedSections();
+    const byId = new Map(previous.map(section => [section.id, section]));
+    this.orderedSections.set(
+      event.orderedIds
+        .map(id => byId.get(id))
+        .filter((section): section is SectionResponse => section !== undefined),
+    );
+    this.isReordering.set(true);
+    this.reorderError.set('');
+    this.sectionsService
+      .reorderSections(cohortId, event.orderedIds)
+      .pipe(finalize(() => this.isReordering.set(false)))
+      .subscribe({
+        next: () => this.sectionStatus.set(event.message),
+        error: (error: HttpErrorResponse) => {
+          this.orderedSections.set(previous);
+          this.reorderError.set(
+            requestErrorMessage(error, 'No se pudo guardar el orden. Se restauró el anterior.'),
+          );
+        },
+      });
+  }
+
+  openRestrictionEditor(section: SectionResponse): void {
     this.sectionSuccess.set('');
     this.restrictionSaveError.set('');
     this.selectedRestrictionSection.set(section);
@@ -672,7 +1028,7 @@ export class CohortGeneralPageComponent {
     if (!this.isGestor() || !this.cohortId()) return;
     this.assignmentError.set('');
     this.assignedName.set('');
-    this.service.getProfessors().subscribe({
+    this.coursesService.getProfessors().subscribe({
       next: profs => {
         this.candidates.set(
           profs.map(p => ({
