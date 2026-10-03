@@ -9,7 +9,6 @@ import {
   GenericDropdown,
   GenericInput,
   GenericMenuItem,
-  GenericModal,
   GenericSelect,
   GenericSelectOption,
   GenericSwitch,
@@ -43,7 +42,6 @@ export interface SectionEditorValue {
     GenericCallout,
     GenericDropdown,
     GenericInput,
-    GenericModal,
     GenericSelect,
     GenericSwitch,
     GenericTabs,
@@ -53,15 +51,7 @@ export interface SectionEditorValue {
   ],
   providers: [{ provide: TINYMCE_SCRIPT_SRC, useValue: '/tinymce/tinymce.min.js' }],
   template: `
-    <generic-modal
-      [open]="true"
-      title="Editar sección"
-      subtitle="Configuración editorial y de presentación"
-      tone="magenta"
-      size="lg"
-      [dismissable]="!saving()"
-      (closed)="cancelled.emit()"
-    >
+    <section class="settings-editor" aria-label="Configuración de la sección">
       <nav class="editor-navigation" aria-label="Configuración de la sección">
         <generic-tabs [tabs]="editorTabs" activeId="settings" />
         <generic-dropdown label="Más" [items]="moreItems" align="right" />
@@ -74,44 +64,50 @@ export interface SectionEditorValue {
           </generic-callout>
         }
 
-        <section class="settings-group" aria-labelledby="identity-title">
-          <div class="group-heading">
+        <details class="settings-group" open>
+          <summary class="group-heading">
             <div>
               <h3 id="identity-title">Identificación</h3>
               <p>Información principal que se muestra en el contenido del curso.</p>
             </div>
+            <span class="group-chevron" aria-hidden="true">⌄</span>
+          </summary>
+          <div class="group-content">
+            <generic-input
+              label="Título"
+              [value]="title()"
+              [error]="titleError()"
+              [disabled]="saving()"
+              (valueChange)="title.set($event)"
+            />
+            <generic-textarea
+              label="Resumen corto"
+              placeholder="Una breve introducción a la sección"
+              [rows]="3"
+              [showCount]="true"
+              [maxLength]="1000"
+              [disabled]="saving()"
+              [value]="description()"
+              (valueChange)="description.set($event)"
+            />
+            <generic-switch
+              label="Visible para estudiantes"
+              [disabled]="saving()"
+              [checked]="isVisible()"
+              (checkedChange)="isVisible.set($event)"
+            />
           </div>
-          <generic-input
-            label="Título"
-            [value]="title()"
-            [error]="titleError()"
-            [disabled]="saving()"
-            (valueChange)="title.set($event)"
-          />
-          <generic-textarea
-            label="Resumen corto"
-            placeholder="Una breve introducción a la sección"
-            [rows]="3"
-            [showCount]="true"
-            [maxLength]="1000"
-            [disabled]="saving()"
-            [value]="description()"
-            (valueChange)="description.set($event)"
-          />
-          <generic-switch
-            label="Visible para estudiantes"
-            [disabled]="saving()"
-            [checked]="isVisible()"
-            (checkedChange)="isVisible.set($event)"
-          />
-        </section>
+        </details>
 
-        <section class="settings-group" aria-labelledby="content-title">
-          <div class="group-heading">
+        <details class="settings-group">
+          <summary class="group-heading">
             <div>
               <h3 id="content-title">Contenido</h3>
               <p>Texto principal enriquecido de la sección.</p>
             </div>
+            <span class="group-chevron" aria-hidden="true">⌄</span>
+          </summary>
+          <div class="group-content">
             <generic-select
               label="Formato"
               [options]="contentFormatOptions"
@@ -119,152 +115,157 @@ export interface SectionEditorValue {
               [disabled]="saving()"
               (valueChange)="setContentFormat($event)"
             />
+            @if (contentFormat() === 'HTML') {
+              <editor
+                id="section-content-editor"
+                licenseKey="gpl"
+                [disabled]="saving()"
+                [init]="editorConfig"
+                [ngModel]="contentHtml()"
+                [ngModelOptions]="{ standalone: true }"
+                (ngModelChange)="contentHtml.set($event)"
+              />
+              <p class="field-help">
+                Podés aplicar formato, crear listas y tablas, e insertar enlaces y bloques de
+                código. Los archivos y las imágenes se habilitarán cuando exista el servicio de
+                recursos.
+              </p>
+            } @else {
+              <generic-textarea
+                label="Texto de la sección"
+                [rows]="10"
+                [maxLength]="100000"
+                [disabled]="saving()"
+                [value]="contentHtml()"
+                (valueChange)="contentHtml.set($event)"
+              />
+            }
           </div>
-          @if (contentFormat() === 'HTML') {
-            <editor
-              id="section-content-editor"
-              licenseKey="gpl"
-              [disabled]="saving()"
-              [init]="editorConfig"
-              [ngModel]="contentHtml()"
-              [ngModelOptions]="{ standalone: true }"
-              (ngModelChange)="contentHtml.set($event)"
-            />
-            <p class="field-help">
-              Podés aplicar formato, crear listas y tablas, e insertar enlaces y bloques de código.
-              Los archivos y las imágenes se habilitarán cuando exista el servicio de recursos.
-            </p>
-          } @else {
-            <generic-textarea
-              label="Texto de la sección"
-              [rows]="10"
-              [maxLength]="100000"
-              [disabled]="saving()"
-              [value]="contentHtml()"
-              (valueChange)="contentHtml.set($event)"
-            />
-          }
-        </section>
+        </details>
 
-        <section class="settings-group" aria-labelledby="presentation-title">
-          <div class="group-heading">
+        <details class="settings-group">
+          <summary class="group-heading">
             <div>
               <h3 id="presentation-title">Presentación</h3>
               <p>Aspecto y comportamiento del bloque dentro del curso.</p>
             </div>
+            <span class="group-chevron" aria-hidden="true">⌄</span>
+          </summary>
+          <div class="group-content">
+            <div class="settings-grid">
+              <generic-select
+                label="Diseño"
+                [options]="displayOptions"
+                [value]="displayStyle()"
+                [disabled]="saving()"
+                (valueChange)="setDisplayStyle($event)"
+              />
+              <generic-input
+                label="Color de la sección"
+                type="color"
+                [value]="accentColor()"
+                [disabled]="saving()"
+                (valueChange)="accentColor.set($event)"
+              />
+              <generic-input
+                label="Ícono"
+                placeholder="book"
+                [value]="icon()"
+                [disabled]="saving()"
+                (valueChange)="icon.set($event)"
+              />
+            </div>
+            <div class="switch-grid">
+              <generic-switch
+                label="Permitir plegar la sección"
+                [disabled]="saving()"
+                [checked]="collapsible()"
+                (checkedChange)="setCollapsible($event)"
+              />
+              <generic-switch
+                label="Iniciar plegada"
+                [disabled]="saving() || !collapsible()"
+                [checked]="collapsedByDefault()"
+                (checkedChange)="collapsedByDefault.set($event)"
+              />
+              <generic-switch
+                label="Mostrar resumen"
+                [disabled]="saving()"
+                [checked]="showDescription()"
+                (checkedChange)="showDescription.set($event)"
+              />
+              <generic-switch
+                label="Mostrar cantidad de actividades"
+                [disabled]="saving()"
+                [checked]="showActivityCount()"
+                (checkedChange)="showActivityCount.set($event)"
+              />
+            </div>
           </div>
-          <div class="settings-grid">
-            <generic-select
-              label="Diseño"
-              [options]="displayOptions"
-              [value]="displayStyle()"
-              [disabled]="saving()"
-              (valueChange)="setDisplayStyle($event)"
-            />
-            <generic-input
-              label="Color de la sección"
-              type="color"
-              [value]="accentColor()"
-              [disabled]="saving()"
-              (valueChange)="accentColor.set($event)"
-            />
-            <generic-input
-              label="Ícono"
-              placeholder="book"
-              [value]="icon()"
-              [disabled]="saving()"
-              (valueChange)="icon.set($event)"
-            />
-          </div>
-          <div class="switch-grid">
-            <generic-switch
-              label="Permitir plegar la sección"
-              [disabled]="saving()"
-              [checked]="collapsible()"
-              (checkedChange)="setCollapsible($event)"
-            />
-            <generic-switch
-              label="Iniciar plegada"
-              [disabled]="saving() || !collapsible()"
-              [checked]="collapsedByDefault()"
-              (checkedChange)="collapsedByDefault.set($event)"
-            />
-            <generic-switch
-              label="Mostrar resumen"
-              [disabled]="saving()"
-              [checked]="showDescription()"
-              (checkedChange)="showDescription.set($event)"
-            />
-            <generic-switch
-              label="Mostrar cantidad de actividades"
-              [disabled]="saving()"
-              [checked]="showActivityCount()"
-              (checkedChange)="showActivityCount.set($event)"
-            />
-          </div>
-        </section>
+        </details>
 
-        <section class="settings-group" aria-labelledby="navigation-title">
-          <div class="group-heading">
+        <details class="settings-group">
+          <summary class="group-heading">
             <div>
               <h3 id="navigation-title">Navegación</h3>
               <p>Cómo aparece y se abre la sección para el estudiante.</p>
             </div>
+            <span class="group-chevron" aria-hidden="true">⌄</span>
+          </summary>
+          <div class="group-content">
+            <div class="settings-grid one-column">
+              <generic-select
+                label="Modo de apertura"
+                [options]="openModeOptions"
+                [value]="openMode()"
+                [disabled]="saving()"
+                (valueChange)="setOpenMode($event)"
+              />
+            </div>
+            <div class="switch-grid">
+              <generic-switch
+                label="Mostrar en el índice del curso"
+                [disabled]="saving()"
+                [checked]="displayInCourseIndex()"
+                (checkedChange)="displayInCourseIndex.set($event)"
+              />
+              <generic-switch
+                label="Habilitar enlace permanente"
+                [disabled]="saving()"
+                [checked]="permalinkEnabled()"
+                (checkedChange)="permalinkEnabled.set($event)"
+              />
+            </div>
           </div>
-          <div class="settings-grid one-column">
-            <generic-select
-              label="Modo de apertura"
-              [options]="openModeOptions"
-              [value]="openMode()"
-              [disabled]="saving()"
-              (valueChange)="setOpenMode($event)"
-            />
-          </div>
-          <div class="switch-grid">
-            <generic-switch
-              label="Mostrar en el índice del curso"
-              [disabled]="saving()"
-              [checked]="displayInCourseIndex()"
-              (checkedChange)="displayInCourseIndex.set($event)"
-            />
-            <generic-switch
-              label="Habilitar enlace permanente"
-              [disabled]="saving()"
-              [checked]="permalinkEnabled()"
-              (checkedChange)="permalinkEnabled.set($event)"
-            />
-          </div>
-        </section>
+        </details>
 
-        <section class="settings-group" aria-labelledby="experience-title">
-          <div class="group-heading">
+        <details class="settings-group">
+          <summary class="group-heading">
             <div>
               <h3 id="experience-title">Experiencia del estudiante</h3>
               <p>Indicadores informativos visibles dentro de la sección.</p>
             </div>
+            <span class="group-chevron" aria-hidden="true">⌄</span>
+          </summary>
+          <div class="group-content">
+            <div class="switch-grid">
+              <generic-switch
+                label="Mostrar progreso"
+                [disabled]="saving()"
+                [checked]="showProgress()"
+                (checkedChange)="showProgress.set($event)"
+              />
+              <generic-switch
+                label="Mostrar finalización"
+                [disabled]="saving()"
+                [checked]="showCompletion()"
+                (checkedChange)="showCompletion.set($event)"
+              />
+            </div>
           </div>
-          <div class="switch-grid">
-            <generic-switch
-              label="Mostrar progreso"
-              [disabled]="saving()"
-              [checked]="showProgress()"
-              (checkedChange)="showProgress.set($event)"
-            />
-            <generic-switch
-              label="Mostrar finalización"
-              [disabled]="saving()"
-              [checked]="showCompletion()"
-              (checkedChange)="showCompletion.set($event)"
-            />
-          </div>
-        </section>
+        </details>
 
-        <section class="json-preview" aria-labelledby="json-title">
-          <h3 id="json-title">Vista previa de settings JSON</h3>
-          <pre>{{ settingsPreview() }}</pre>
-        </section>
-
-        <div footer class="actions">
+        <div class="actions">
           <generic-button
             type="button"
             variant="ghost"
@@ -278,9 +279,18 @@ export interface SectionEditorValue {
           </generic-button>
         </div>
       </form>
-    </generic-modal>
+    </section>
   `,
   styles: `
+    :host {
+      display: block;
+    }
+    .settings-editor {
+      padding: 1.25rem;
+      border: 1px solid var(--tpi-border);
+      border-radius: 12px;
+      background: var(--tpi-surface);
+    }
     .editor-navigation {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -299,21 +309,23 @@ export interface SectionEditorValue {
       margin: 0;
     }
     .settings-group {
-      display: grid;
-      gap: 1rem;
-      padding: 1rem;
       border: 1px solid var(--tpi-border);
       border-radius: 8px;
       background: var(--tpi-surface);
     }
     .group-heading {
       display: flex;
-      align-items: flex-end;
+      align-items: center;
       justify-content: space-between;
       gap: 1rem;
+      padding: 1rem;
+      cursor: pointer;
+      list-style: none;
     }
-    .group-heading h3,
-    .json-preview h3 {
+    .group-heading::-webkit-details-marker {
+      display: none;
+    }
+    .group-heading h3 {
       margin: 0;
       color: var(--tpi-text);
       font-size: 0.95rem;
@@ -324,6 +336,23 @@ export interface SectionEditorValue {
       color: var(--tpi-text-secondary);
       font-size: 0.78rem;
       line-height: 1.45;
+    }
+    .group-chevron {
+      color: var(--tpi-text-secondary);
+      font-size: 1.25rem;
+      transition: transform 150ms ease;
+    }
+    .settings-group[open] .group-chevron {
+      transform: rotate(180deg);
+    }
+    .group-content {
+      display: grid;
+      gap: 1rem;
+      padding: 0 1rem 1rem;
+      border-top: 1px solid var(--tpi-border);
+    }
+    .group-content > :first-child {
+      margin-top: 1rem;
     }
     .settings-grid,
     .switch-grid {
@@ -336,21 +365,6 @@ export interface SectionEditorValue {
     }
     .settings-grid.one-column {
       grid-template-columns: minmax(0, 24rem);
-    }
-    .json-preview {
-      overflow: hidden;
-      padding: 0.9rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: 8px;
-      background: var(--tpi-bg);
-    }
-    .json-preview pre {
-      overflow: auto;
-      max-height: 14rem;
-      margin: 0.65rem 0 0;
-      white-space: pre-wrap;
-      color: var(--tpi-text-secondary);
-      font-size: 0.78rem;
     }
     .actions {
       display: flex;
@@ -427,6 +441,8 @@ export class SectionSettingsEditorComponent {
   readonly editorConfig: NonNullable<EditorComponent['init']> = {
     base_url: '/tinymce',
     suffix: '.min',
+    skin: 'oxide-dark',
+    content_css: 'dark',
     height: 380,
     min_height: 300,
     menubar: 'edit view insert format tools table help',
@@ -465,8 +481,15 @@ export class SectionSettingsEditorComponent {
     promotion: false,
     branding: false,
     content_style:
-      'body { font-family: Inter, system-ui, sans-serif; font-size: 16px; line-height: 1.6; padding: 12px; } ' +
-      'pre { background: #f4f4f5; border-radius: 4px; padding: 12px; }',
+      'html { background: #121316; } ' +
+      'body { background: #121316; color: #f4f4f5; font-family: Inter, system-ui, sans-serif; ' +
+      'font-size: 16px; line-height: 1.6; min-height: 100%; padding: 12px; } ' +
+      'a { color: #00e5ff; } ' +
+      'blockquote { border-left: 3px solid #00e5ff; color: #c5c7ce; margin-left: 0; padding-left: 16px; } ' +
+      'pre { background: #0b0c0e; border: 1px solid #34373d; border-radius: 6px; color: #f4f4f5; padding: 12px; } ' +
+      'code { background: #0b0c0e; color: #ffb020; padding: 2px 4px; } ' +
+      'table, th, td { border-color: #4a4e57; } th { background: #24262b; } ' +
+      'hr { border-color: #34373d; }',
   };
 
   constructor() {
@@ -491,10 +514,6 @@ export class SectionSettingsEditorComponent {
       this.showProgress.set(settings.studentExperience.showProgress);
       this.showCompletion.set(settings.studentExperience.showCompletion);
     });
-  }
-
-  settingsPreview(): string {
-    return JSON.stringify(this.currentSettings(), null, 2);
   }
 
   setContentFormat(value: string): void {

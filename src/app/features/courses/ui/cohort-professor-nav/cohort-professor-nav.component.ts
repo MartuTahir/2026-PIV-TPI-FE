@@ -124,7 +124,7 @@ export class CohortProfessorNavComponent {
   readonly canWrite = input<boolean>(true);
 
   readonly navTabs: NavTab[] = [
-    { id: 'general', label: 'General', path: 'general', icon: 'folder', exact: true },
+    { id: 'general', label: 'General', path: 'general', icon: 'folder' },
     { id: 'roster', label: 'Padrón de Alumnos', path: 'roster', icon: 'user' },
     {
       id: 'pending-requests',

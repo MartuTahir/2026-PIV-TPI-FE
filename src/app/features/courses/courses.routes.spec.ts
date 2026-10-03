@@ -10,6 +10,7 @@ import { CohortSettingsPageComponent } from './pages/cohort-settings-page/cohort
 import { CohortSubmodulePageComponent } from './pages/cohort-submodule-page/cohort-submodule-page.component';
 import { CsvImportPageComponent } from './pages/csv-import-page/csv-import-page.component';
 import { PendingRequestsPageComponent } from './pages/pending-requests-page/pending-requests-page.component';
+import { SectionSettingsPageComponent } from './pages/section-settings-page/section-settings-page.component';
 
 function routeAt(path: string): Route {
   const route = COURSES_ROUTES.find(candidate => candidate.path === path);
@@ -37,6 +38,15 @@ describe('COURSES_ROUTES', () => {
 
     expect(sections?.redirectTo).toBe('general');
     expect(sections?.pathMatch).toBe('full');
+  });
+
+  it('lazy loads section settings inside the cohort layout', async () => {
+    const settings = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'general/sections/:sectionId/settings',
+    );
+    if (!settings?.loadComponent) throw new Error('section settings is not lazy loaded');
+
+    expect((await settings.loadComponent()) as Type<unknown>).toBe(SectionSettingsPageComponent);
   });
 
   it('leaves the course list and the access denied page unguarded', () => {

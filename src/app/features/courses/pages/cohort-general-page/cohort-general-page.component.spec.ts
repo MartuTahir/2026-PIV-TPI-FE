@@ -8,18 +8,12 @@ import { vi } from 'vitest';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
-import {
-  EMPTY_SECTION_RESTRICTIONS,
-  SectionRestrictionConfiguration,
-} from '../../data-access/course-section.models';
 import { CoursesService } from '../../data-access/courses.service';
 import {
   CourseCohortProfessorPageResponse,
   InviteProfessorRequest,
 } from '../../data-access/professor-assignment.models';
-import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import {
-  DEFAULT_SECTION_SETTINGS,
   DEFAULT_SECTION_SETTINGS_RESPONSE,
   SectionPageResponse,
   SectionResponse,
@@ -56,20 +50,6 @@ class CoursesServiceStub {
   getProfessors = vi.fn<
     () => Observable<{ id: string; name: string; email?: string; role?: string }[]>
   >(() => of([{ id: 'prof-001', name: 'María González', role: 'teacher' }]));
-}
-
-class SectionRestrictionsServiceStub {
-  restrictionsResource = {
-    value: () => EMPTY_SECTION_RESTRICTIONS,
-    isLoading: () => false,
-    error: () => undefined,
-    reload: vi.fn<() => void>(),
-  } as unknown as HttpResourceRef<SectionRestrictionConfiguration | undefined>;
-
-  restrictions = vi.fn(() => this.restrictionsResource);
-  replaceRestrictions = vi.fn((_sectionId: string, value: SectionRestrictionConfiguration) =>
-    of(value),
-  );
 }
 
 class SectionsServiceStub {
@@ -111,7 +91,6 @@ describe('CohortGeneralPageComponent', () => {
   let fixture: ComponentFixture<CohortGeneralPageComponent>;
   let facade: CohortContextFacade;
   let service: CoursesServiceStub;
-  let restrictionService: SectionRestrictionsServiceStub;
   let sectionsService: SectionsServiceStub;
 
   const mockCohort: CourseCohortDetail = {
@@ -127,14 +106,12 @@ describe('CohortGeneralPageComponent', () => {
 
   beforeEach(async () => {
     service = new CoursesServiceStub();
-    restrictionService = new SectionRestrictionsServiceStub();
     sectionsService = new SectionsServiceStub();
     await TestBed.configureTestingModule({
       imports: [CohortGeneralPageComponent],
       providers: [
         CohortContextFacade,
         { provide: CoursesService, useValue: service },
-        { provide: SectionRestrictionsService, useValue: restrictionService },
         { provide: SectionsService, useValue: sectionsService },
       ],
     }).compileComponents();
@@ -170,26 +147,57 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.textContent).toContain('Unidad 1');
   });
 
-  it('updates core fields before replacing settings with the latest revision', () => {
+  it('keeps the section description visible while its details are collapsed', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const disclosure = compiled.querySelector<HTMLDetailsElement>('.section-disclosure');
+    const summary = disclosure?.querySelector('.section-summary');
+
+    expect(disclosure).toBeTruthy();
+    expect(disclosure?.open).toBe(false);
+    expect(summary?.textContent).toContain('Unidad 1');
+    expect(summary?.textContent).toContain('Fundamentos');
+    expect(summary?.querySelector('.section-description')).toBeTruthy();
+  });
+
+  it('shows section actions in a three-dot menu without expanding its details', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const card = compiled.querySelector('.section-card');
+    const disclosure = card?.querySelector<HTMLDetailsElement>('.section-disclosure');
+    const menuSlot = card?.querySelector('.section-menu-slot');
+    const menuTrigger = menuSlot?.querySelector<HTMLButtonElement>('.trigger');
+
+    expect(disclosure?.open).toBe(false);
+    expect(menuSlot).toBeTruthy();
+    expect(disclosure?.contains(menuSlot ?? null)).toBe(false);
+    expect(menuTrigger?.textContent).toContain('•••');
+
+    menuTrigger?.click();
+    fixture.detectChanges();
+
+    const menuItems = menuSlot?.querySelectorAll('[role="menuitem"]');
+    expect(disclosure?.open).toBe(false);
+    expect(menuItems?.length).toBe(3);
+    expect(menuSlot?.textContent).toContain('Configuración');
+    expect(menuSlot?.textContent).toContain('Ocultar');
+    expect(menuSlot?.textContent).toContain('Dar de baja');
+  });
+
+  it('navigates to the routed settings screen for a section', () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const component = fixture.componentInstance;
     const section = component.sections()[0];
-    component.openSectionEditor(section);
 
-    component.saveSectionSettings({
-      title: 'Unidad actualizada',
-      description: 'Nuevo resumen',
-      isVisible: false,
-      settings: DEFAULT_SECTION_SETTINGS,
-    });
+    component.openSectionSettings(section);
 
-    expect(sectionsService.updateSection).toHaveBeenCalled();
-    expect(sectionsService.replaceSectionSettings).toHaveBeenCalledWith(
+    expect(navigateSpy).toHaveBeenCalledWith([
+      '/courses',
+      'cohort-200',
+      'general',
+      'sections',
       section.id,
-      section.settings.revision,
-      DEFAULT_SECTION_SETTINGS,
-    );
-    expect(component.selectedSettingsSection()).toBeNull();
-    expect(component.sectionSuccess()).toContain('se guardó en el backend');
+      'settings',
+    ]);
   });
 
   it('hides the professor assignment action for non-gestor professors', () => {
@@ -271,24 +279,6 @@ describe('CohortGeneralPageComponent', () => {
     expect(component.isAssignModalOpen()).toBe(true);
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('generic-callout')).toBeTruthy();
-  });
-
-  it('opens and persists restrictions for a real backend section', () => {
-    const component = fixture.componentInstance;
-    const section = component.sections()[0];
-    const configuration: SectionRestrictionConfiguration = {
-      operator: 'ALL',
-      onUnmet: 'LOCKED',
-      conditions: [{ type: 'DATE', from: '2026-10-01T09:00:00-03:00' }],
-    };
-
-    component.openRestrictionEditor(section);
-    fixture.detectChanges();
-    component.saveRestrictions(configuration);
-
-    expect(restrictionService.replaceRestrictions).toHaveBeenCalledWith(section.id, configuration);
-    expect(component.selectedRestrictionSection()).toBeNull();
-    expect(component.sectionSuccess()).toContain('se guardaron en el backend');
   });
 
   describe('invitation error messages', () => {

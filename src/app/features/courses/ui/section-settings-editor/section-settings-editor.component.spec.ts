@@ -75,6 +75,9 @@ describe('SectionSettingsEditorComponent', () => {
     expect(component.editorConfig.plugins).toContain('table');
     expect(component.editorConfig.plugins).toContain('code');
     expect(component.editorConfig.plugins).not.toContain('image');
+    expect(component.editorConfig.skin).toBe('oxide-dark');
+    expect(component.editorConfig.content_css).toBe('dark');
+    expect(component.editorConfig.content_style).toContain('background: #121316');
   });
 
   it('keeps collapsedByDefault false when collapsing is disabled', () => {
@@ -85,6 +88,16 @@ describe('SectionSettingsEditorComponent', () => {
 
     expect(component.collapsible()).toBe(false);
     expect(component.collapsedByDefault()).toBe(false);
+  });
+
+  it('renders five collapsible groups without the JSON preview', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const groups = compiled.querySelectorAll<HTMLDetailsElement>('details.settings-group');
+
+    expect(groups.length).toBe(5);
+    expect(groups[0].open).toBe(true);
+    expect(compiled.textContent).not.toContain('Vista previa de settings JSON');
+    expect(compiled.querySelector('.json-preview')).toBeNull();
   });
 
   it('requires a title before emitting', () => {
