@@ -1,15 +1,22 @@
-import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { EMPTY, Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
+import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { CreateLlmModelRequest } from './llm-model.models';
 import { LLM_MODELS_ENDPOINT, LlmModelsService } from './llm-models.service';
 
+interface PostCall {
+  url: string;
+  body: unknown;
+  options?: { context?: HttpContext };
+}
+
 class HttpGenericServiceStub {
   readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
-  readonly postCalls: { url: string; body: unknown }[] = [];
+  readonly postCalls: PostCall[] = [];
   readonly deleteCalls: string[] = [];
 
   resource<T>(
@@ -19,8 +26,8 @@ class HttpGenericServiceStub {
     return {} as HttpResourceRef<T | undefined>;
   }
 
-  post<T, B>(url: string, body: B): Observable<T> {
-    this.postCalls.push({ url, body });
+  post<T, B>(url: string, body: B, options?: { context?: HttpContext }): Observable<T> {
+    this.postCalls.push({ url, body, options });
     return EMPTY;
   }
 
@@ -49,7 +56,7 @@ describe('LlmModelsService', () => {
     expect(LLM_MODELS_ENDPOINT).toBe('/backoffice/llm/models');
   });
 
-  it('creates a model through POST with the deploy request', () => {
+  it('creates a model through POST with the deploy request, skipping case conversion', () => {
     const request: CreateLlmModelRequest = {
       credentialId: 'credential-x',
       modelName: 'model-x',
@@ -59,20 +66,21 @@ describe('LlmModelsService', () => {
       maxTokens: 500,
     };
 
-    service.create(request);
+    service.create(request).subscribe();
 
     expect(httpService.postCalls[0].url).toBe(LLM_MODELS_ENDPOINT);
     expect(httpService.postCalls[0].body).toBe(request);
+    expect(httpService.postCalls[0].options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
   });
 
   it('activates a model through POST to its activate endpoint', () => {
-    service.activate('m-1');
+    service.activate('m-1').subscribe();
 
     expect(httpService.postCalls[0].url).toBe('/backoffice/llm/models/m-1/activate');
   });
 
   it('retires a model through DELETE', () => {
-    service.retire('m-1');
+    service.retire('m-1').subscribe();
 
     expect(httpService.deleteCalls[0]).toBe('/backoffice/llm/models/m-1');
   });

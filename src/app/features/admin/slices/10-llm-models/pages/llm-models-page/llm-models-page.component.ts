@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
-import { GenericButton, GenericCallout, GenericEmptyState } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { CreateLlmModelRequest, LlmFunction, LlmModel } from '../../data-access/llm-model.models';
 import { LlmModelsService } from '../../data-access/llm-models.service';
@@ -21,6 +21,7 @@ import { LlmModelSwitchModalComponent } from '../../ui/llm-model-switch-modal/ll
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericSpinner,
     LlmModelStatusBadgeComponent,
     LlmModelSwitchModalComponent,
   ],
@@ -51,6 +52,16 @@ export class LlmModelsPageComponent {
    * Last operation error, shown as a callout.
    */
   readonly errorMessage = signal<string | null>(null);
+
+  /**
+   * Whether a register request is being sent, to disable the submit button.
+   */
+  readonly isSubmitting = signal(false);
+
+  /**
+   * Whether an activation is being confirmed, to disable the switch modal.
+   */
+  readonly isActivating = signal(false);
 
   /**
    * Model awaiting explicit activation confirmation, opens the switch modal.
@@ -100,6 +111,9 @@ export class LlmModelsPageComponent {
    */
   submit(): void {
     this.errorMessage.set(null);
+    if (this.isSubmitting()) {
+      return;
+    }
     if (this.form.invalid) {
       this.errorMessage.set(
         'Provider, model name, version, temperature and max tokens are required.',
@@ -114,12 +128,17 @@ export class LlmModelsPageComponent {
       temperature: Number(this.form.value.temperature),
       maxTokens: Number(this.form.value.maxTokens),
     };
+    this.isSubmitting.set(true);
     this.service.create(request).subscribe({
       next: () => {
+        this.isSubmitting.set(false);
         this.form.reset({ function: 'EVALUATOR', temperature: 0.2, maxTokens: 800 });
         this.models.reload();
       },
-      error: error => this.errorMessage.set(this.messageOf(error)),
+      error: error => {
+        this.isSubmitting.set(false);
+        this.errorMessage.set(this.messageOf(error));
+      },
     });
   }
 
@@ -140,16 +159,21 @@ export class LlmModelsPageComponent {
    */
   confirmActivation(): void {
     const target = this.activationTarget();
-    if (!target) {
+    if (!target || this.isActivating()) {
       return;
     }
+    this.isActivating.set(true);
     this.service.activate(target.id).subscribe({
       next: () => {
+        this.isActivating.set(false);
         this.activationError.set('');
         this.activationTarget.set(null);
         this.models.reload();
       },
-      error: error => this.activationError.set(this.messageOf(error)),
+      error: error => {
+        this.isActivating.set(false);
+        this.activationError.set(this.messageOf(error));
+      },
     });
   }
 
