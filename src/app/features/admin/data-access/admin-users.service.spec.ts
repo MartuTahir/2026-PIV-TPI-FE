@@ -64,15 +64,15 @@ describe('AdminUsersService (wire contract)', () => {
     req.flush(null);
   });
 
-  it('sends the role change in snake_case and reads the user back as camelCase', () => {
+  it('sends the single role change in snake_case and reads the user back as camelCase', () => {
     let accountStatus: string | undefined;
     service
-      .changeRole('u-1', { roles: ['PROFESSOR'] })
+      .changeRole('u-1', { role: 'PROFESSOR' })
       .subscribe(user => (accountStatus = user.accountStatus));
 
     const req = controller.expectOne(r => r.method === 'PATCH');
     expect(req.request.url).toBe(API.userRole('u-1'));
-    expect(req.request.body).toEqual({ roles: ['PROFESSOR'] });
+    expect(req.request.body).toEqual({ role: 'PROFESSOR' });
     req.flush({ id: 'u-1', first_names: 'Ana', last_names: 'Paz', account_status: 'ACTIVE' });
 
     expect(accountStatus).toBe('ACTIVE');
