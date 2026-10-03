@@ -20,8 +20,6 @@ import {
   GenericIcon,
   GenericIconName,
   GenericInput,
-  GenericRadioGroup,
-  GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
   GenericStep,
@@ -46,7 +44,8 @@ import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { OfferCardAdministration } from '../offer-card/offer-card-view';
 import { toProfessorCardOffer } from '../offer-card/professor-offer-card.mapper';
 import { OfferPreviewComponent } from '../offer-preview/offer-preview.component';
-import { TemplateDetailsComponent } from '../template-details/template-details.component';
+import { TemplatePickerComponent } from '../template-picker/template-picker.component';
+import { ITEM_ICON, ITEM_TONE } from './offer-item-visuals';
 
 const APPLICABLE_CHALLENGES_OPTIONS: GenericSelectOption[] = [
   { value: 'ALL', label: 'Todos los desafíos' },
@@ -64,20 +63,6 @@ const CONSUMPTION_RULE_OPTIONS: GenericSelectOption[] = [
   { value: 'ALWAYS_CONSUME', label: 'Se gasta en cada intento' },
   { value: 'CONSUME_ON_PASS_ONLY', label: 'Solo se gasta si el alumno aprueba' },
 ];
-
-const ITEM_ICON: Record<ItemType, GenericIconName> = {
-  SHIELD: 'lock',
-  BOOST_XP: 'star',
-  BOOST_COINS: 'coin',
-  LIFE: 'heart',
-};
-
-const ITEM_TONE: Record<ItemType, ArcadeTone> = {
-  SHIELD: 'cyan',
-  BOOST_XP: 'magenta',
-  BOOST_COINS: 'gold',
-  LIFE: 'green',
-};
 
 /**
  * Renders a value coming from the backend into the string a form field holds.
@@ -126,13 +111,12 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
     GenericSwitch,
     GenericButton,
     GenericStepper,
-    GenericRadioGroup,
     GenericCard,
     GenericBadge,
     GenericCallout,
     GenericIcon,
     OfferPreviewComponent,
-    TemplateDetailsComponent,
+    TemplatePickerComponent,
   ],
   template: `
     <div class="offer-builder-container">
@@ -170,21 +154,22 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
             <div class="tab-pane">
               <div class="section-intro">
                 <h3>Elegí una plantilla base</h3>
-                <p>Cada oferta se arma a partir de una plantilla base de la plataforma.</p>
+                <p>
+                  Seleccioná una plantilla para definir la dinámica y el tipo de ítem de la oferta.
+                </p>
               </div>
 
-              <generic-radio-group
-                name="templateId"
-                label="Plantilla base"
-                [options]="templateOptions()"
-                [value]="templateId()"
-                (valueChange)="onTemplateChange($event)"
-                [error]="visibleError('templateId', templateIdError())"
-              />
+              <div class="template-selector-container">
+                <app-template-picker
+                  [templates]="templates()"
+                  [selectedId]="templateId()"
+                  (templateSelect)="onTemplateChange($event)"
+                />
 
-              @if (selectedTemplate(); as template) {
-                <app-template-details [template]="template" />
-              }
+                @if (visibleError('templateId', templateIdError()); as error) {
+                  <p class="field-error-text" role="alert">{{ error }}</p>
+                }
+              </div>
 
               <div class="step-actions">
                 <div class="spacer"></div>
@@ -608,6 +593,18 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
         display: grid;
         gap: 1.25rem;
       }
+
+      /* Template cards grid */
+      .template-selector-container {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      .field-error-text {
+        margin: 0.25rem 0 0;
+        font-size: 0.8rem;
+        color: var(--accent-danger);
+      }
       .section-intro h3 {
         margin: 0;
         font-size: 1.1rem;
@@ -790,13 +787,6 @@ export class OfferFormComponent {
       : CONSUMPTION_RULE_OPTIONS;
   });
 
-  readonly templateOptions = computed<GenericRadioOption[]>(() =>
-    this.templates().map(template => ({
-      value: template.templateId,
-      label: template.name,
-      description: template.description,
-    })),
-  );
   readonly selectedTemplate = computed<BaseTemplate | undefined>(() =>
     this.templates().find(template => template.templateId === this.templateId()),
   );

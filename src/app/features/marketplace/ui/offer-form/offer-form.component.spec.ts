@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { OfferFormComponent } from './offer-form.component';
+import { TemplatePickerComponent } from '../template-picker/template-picker.component';
 import { BaseTemplate, CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
 
 /**
@@ -611,6 +612,85 @@ describe('OfferFormComponent', () => {
       expect(el.querySelector('.context-title')?.textContent).toContain('Escudo Legendario');
       expect(el.querySelector('.immutable-mechanics-panel')).toBeTruthy();
       expect(el.querySelector('.immutable-params-grid')?.textContent).toContain('3 defensas');
+    });
+  });
+
+  describe('template grid cards selector (US-MARKET-01-T03)', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('mode', 'create');
+      fixture.componentRef.setInput('templates', ALL_TEMPLATES);
+      component.activeStepId.set('template');
+      fixture.detectChanges();
+    });
+
+    it('renders a square template card for each available template', () => {
+      const el = fixture.nativeElement as HTMLElement;
+      const titles = Array.from(el.querySelectorAll('.template-card-title')).map(title =>
+        title.textContent?.trim(),
+      );
+      expect(titles.sort()).toEqual(ALL_TEMPLATES.map(template => template.name).sort());
+    });
+
+    it('selects a template when its card is clicked', () => {
+      const el = fixture.nativeElement as HTMLElement;
+      const card = Array.from(el.querySelectorAll<HTMLElement>('.template-card')).find(c =>
+        c.textContent?.includes(LIFE_TEMPLATE.name),
+      );
+
+      card?.click();
+      fixture.detectChanges();
+
+      expect(component.templateId()).toBe(LIFE_TEMPLATE.templateId);
+      expect(component.itemType()).toBe('LIFE');
+      expect(el.querySelector('.template-card.selected')?.textContent).toContain(
+        LIFE_TEMPLATE.name,
+      );
+    });
+
+    it('uses one native radio group, so it is a single tab stop with arrow keys', () => {
+      component.onTemplateChange(SHIELD_TEMPLATE.templateId);
+      fixture.detectChanges();
+
+      const radios = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+          '.template-card input[type="radio"]',
+        ),
+      );
+      expect(radios.length).toBe(ALL_TEMPLATES.length);
+      expect(new Set(radios.map(radio => radio.name)).size).toBe(1);
+      expect(radios.filter(radio => radio.checked).map(radio => radio.value)).toEqual([
+        SHIELD_TEMPLATE.templateId,
+      ]);
+    });
+
+    it('does NOT render app-template-details or configuration suggested panels', () => {
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('app-template-details')).toBeNull();
+      expect(el.textContent).not.toContain('Qué podemos configurar');
+      expect(el.textContent).not.toContain('Configuración sugerida');
+    });
+
+    it('marks the selected template card with selected class and check indicator', () => {
+      component.onTemplateChange('tpl-shield-base');
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      const selectedCard = el.querySelector('.template-card.selected');
+      expect(selectedCard).toBeTruthy();
+      expect(selectedCard?.textContent).toContain('Escudo Base');
+      expect(selectedCard?.querySelector('.template-check-pill')).toBeTruthy();
+    });
+
+    it('resolves correct templateIcon and templateTone helpers', () => {
+      const picker = TestBed.createComponent(TemplatePickerComponent).componentInstance;
+      expect(picker.templateIcon(SHIELD_TEMPLATE)).toBe('lock');
+      expect(picker.templateTone(SHIELD_TEMPLATE)).toBe('cyan');
+      expect(picker.templateIcon(LIFE_TEMPLATE)).toBe('heart');
+      expect(picker.templateTone(LIFE_TEMPLATE)).toBe('green');
+      expect(picker.templateIcon(BOOST_XP_TEMPLATE)).toBe('star');
+      expect(picker.templateTone(BOOST_XP_TEMPLATE)).toBe('magenta');
+      expect(picker.templateIcon(BOOST_COINS_TEMPLATE)).toBe('coin');
+      expect(picker.templateTone(BOOST_COINS_TEMPLATE)).toBe('gold');
     });
   });
 });
