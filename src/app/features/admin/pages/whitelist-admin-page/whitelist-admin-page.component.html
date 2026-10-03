@@ -133,6 +133,11 @@
               @if (request.createdAt) {
                 <p class="request-date">{{ request.createdAt | date: 'dd/MM/yyyy HH:mm' }}</p>
               }
+              @if (request.expiresAt) {
+                <p class="request-date">
+                  Vence: {{ request.expiresAt | date: 'dd/MM/yyyy HH:mm' }}
+                </p>
+              }
               @if (request.reason) {
                 <p class="request-reason">{{ request.reason }}</p>
               }
@@ -169,18 +174,40 @@
     </div>
 
     @if (resolved().length) {
-      <generic-title [level]="2" class="resolved-title">Resueltas</generic-title>
+      <generic-title [level]="2" class="resolved-title">Finalizadas</generic-title>
       <div class="request-list request-list-tight">
         @for (request of resolved(); track request.id) {
-          <generic-card [tone]="request.status === 'APPROVED' ? 'green' : 'red'" padding="sm">
+          <generic-card
+            [tone]="
+              request.status === 'EXPIRED'
+                ? 'default'
+                : request.status === 'APPROVED'
+                  ? 'green'
+                  : 'red'
+            "
+            padding="sm"
+          >
             <div class="request-header">
               <div class="request-info">
                 <p class="request-email break">{{ request.email }}</p>
+                @if (request.status === 'EXPIRED' && request.expiresAt) {
+                  <p class="request-date">
+                    Venció: {{ request.expiresAt | date: 'dd/MM/yyyy HH:mm' }}
+                  </p>
+                }
                 @if (request.rejectionReason) {
                   <p class="request-reason">Motivo: {{ request.rejectionReason }}</p>
                 }
               </div>
-              <generic-badge [tone]="request.status === 'APPROVED' ? 'green' : 'red'">
+              <generic-badge
+                [tone]="
+                  request.status === 'EXPIRED'
+                    ? 'neutral'
+                    : request.status === 'APPROVED'
+                      ? 'green'
+                      : 'red'
+                "
+              >
                 {{ statusLabel(request.status) }}
               </generic-badge>
             </div>

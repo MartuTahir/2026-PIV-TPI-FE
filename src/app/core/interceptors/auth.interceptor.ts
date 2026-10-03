@@ -15,6 +15,7 @@ import { AuthService } from '../auth/auth.service';
 /** Types the component itself is expected to show inline (form errors, countdowns). */
 const INLINE_HANDLED = new Set([
   'validation',
+  'whitelist-request-expired',
   'invalid-code',
   'invalid-credentials',
   'invalid-link',
