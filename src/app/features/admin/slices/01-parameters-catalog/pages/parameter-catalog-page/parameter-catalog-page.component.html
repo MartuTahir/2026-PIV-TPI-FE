@@ -223,6 +223,7 @@
                       variant="cyan"
                       size="sm"
                       [disabled]="isReadOnly()"
+                      [attr.aria-disabled]="isReadOnly()"
                       (click)="openEditModal(param)"
                       [title]="
                         isReadOnly()

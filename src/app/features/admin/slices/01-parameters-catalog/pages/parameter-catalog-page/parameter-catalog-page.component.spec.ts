@@ -212,15 +212,50 @@ describe('ParameterCatalogPageComponent', () => {
     expect(resource.reloadCalls).toBe(1);
   });
 
-  it('should keep the edit button disabled for a non-admin role', async () => {
+  it('should keep the edit button disabled and prevent opening modal for PROFESOR role', async () => {
     role.set('profesor');
     await createFixture();
 
+    const editBtn = editButtonOf('PAR-01');
+    const innerBtn = editBtn?.querySelector('button');
+    expect(fixture.componentInstance.isReadOnly()).toBe(true);
+    expect(innerBtn?.disabled).toBe(true);
+    expect(editBtn?.getAttribute('aria-disabled')).toBe('true');
+    expect(editBtn?.getAttribute('title')).toBe('Solo ADMIN puede editar parámetros');
+
+    editBtn?.click();
     fixture.componentInstance.openEditModal(apiParameters[0]);
     fixture.detectChanges();
+    expect(modal()).toBeNull();
+  });
+
+  it('should keep the edit button disabled for teacher role alias', async () => {
+    role.set('teacher');
+    await createFixture();
 
     expect(fixture.componentInstance.isReadOnly()).toBe(true);
+    fixture.componentInstance.openEditModal(apiParameters[0]);
+    fixture.detectChanges();
     expect(modal()).toBeNull();
+  });
+
+  it('should keep the edit button disabled for GESTOR role', async () => {
+    role.set('gestor');
+    await createFixture();
+
+    expect(fixture.componentInstance.isReadOnly()).toBe(true);
+    fixture.componentInstance.openEditModal(apiParameters[0]);
+    fixture.detectChanges();
+    expect(modal()).toBeNull();
+  });
+
+  it('should allow viewing history even when the user is in readonly mode (PROFESOR)', async () => {
+    role.set('profesor');
+    await createFixture();
+
+    fixture.componentInstance.viewHistory('PAR-01');
+
+    expect(navigate).toHaveBeenCalledWith(['/admin/parameters', 'PAR-01', 'history']);
   });
 
   it('should open the modal with the current value of the parameter', async () => {
