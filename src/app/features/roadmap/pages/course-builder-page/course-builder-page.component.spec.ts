@@ -74,32 +74,30 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
     expect(text(fixture)).not.toContain('Crear desde plantilla');
   });
 
-  it('adds a section with the quick input', async () => {
+  it('shows the sections read-only, with no way to add, edit, move or remove them (T-37.1)', async () => {
     const fixture = await create(COURSE_SEED_ID);
-    const component = fixture.componentInstance;
-    const before = component.counts().sections;
+    const root = fixture.nativeElement as HTMLElement;
+    const sectionRows = Array.from(root.querySelectorAll('.section-row'));
 
-    component.addSection('Unidad Glacial');
-    component.addSection('   ');
-    fixture.detectChanges();
-
-    expect(component.counts().sections).toBe(before + 1);
-    expect(text(fixture)).toContain('Unidad Glacial');
+    expect(sectionRows.length).toBe(fixture.componentInstance.counts().sections);
+    expect(root.querySelector('input')).toBeNull();
+    expect(text(fixture)).not.toContain('+ Unidad');
+    for (const row of sectionRows) {
+      expect(row.querySelector('button')).toBeNull();
+      expect(row.querySelector('generic-button')).toBeNull();
+    }
+    expect(root.querySelector('[aria-label="Subir unidad"]')).toBeNull();
+    expect(root.querySelector('[aria-label="Bajar unidad"]')).toBeNull();
   });
 
-  it('edits the name and biome of a section from the dialog', async () => {
+  it('links every section to the section list of the cohort in Courses', async () => {
     const fixture = await create(COURSE_SEED_ID);
-    const component = fixture.componentInstance;
-    const section = component.store.sections()[0];
+    const links = fixture.debugElement
+      .queryAll(By.css('a.section-link'))
+      .map(el => el.injector.get(RouterLink).urlTree?.toString());
 
-    component.editSection(section.id);
-    expect(component.editing()?.title).toBe(section.name);
-    component.onSave({ title: 'Unidad Nevada', description: '', biome: 'snow' });
-
-    const saved = component.store.sectionById(section.id);
-    expect(saved?.name).toBe('Unidad Nevada');
-    expect(saved?.biome).toBe('Snow');
-    expect(component.editing()).toBeNull();
+    expect(links.length).toBe(fixture.componentInstance.counts().sections);
+    expect(new Set(links)).toEqual(new Set([`/courses/${COURSE_SEED_ID}/sections`]));
   });
 
   it('creates a node of the chosen type in a section', async () => {
@@ -170,19 +168,15 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
     expect(saved?.isMandatory).toBe(!node.isMandatory);
   });
 
-  it('shows a course without roadmap as empty, and its first section creates it', async () => {
+  it('shows a course without roadmap as empty, without offering to add sections by hand', async () => {
     const fixture = await create(NEW_COURSE);
     const component = fixture.componentInstance;
 
     expect(component.store.roadmap()).toBeNull();
     expect(text(fixture)).toContain('Curso nuevo');
-    expect(text(fixture)).toContain('añadí tu primera unidad a mano');
-
-    component.addSection('Intro');
-    fixture.detectChanges();
-
-    expect(component.store.roadmap()?.courseCohortId).toBe(NEW_COURSE);
-    expect(component.store.sections().map(s => s.name)).toEqual(['Intro']);
+    expect(text(fixture)).toContain('Las unidades se gestionan en Cursos');
+    expect(text(fixture)).not.toContain('a mano');
+    expect((fixture.nativeElement as HTMLElement).querySelector('input')).toBeNull();
   });
 
   it('links to the map of the same course', async () => {
@@ -338,6 +332,29 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
     const saved = component.store.sectionById(section.id)?.activities.find(a => a.id === node.id);
     expect(saved?.allowedRetries).toBe(retriesBefore);
     expect(component.retriesFromMotor()).toBeNull();
+  });
+
+  it('does not save availability when the node edit fails (chained save)', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const port = TestBed.inject(RoadmapDataPort);
+    const section = component.store.sections()[0];
+    const node = section.activities[0];
+    vi.spyOn(port, 'updateActivity').mockReturnValue(throwError(() => new Error('edit rejected')));
+    const availability = vi.spyOn(port, 'updateAvailability');
+
+    component.editNode(section.id, node);
+    component.onSave({
+      title: 'Nuevo nombre',
+      description: '',
+      nodeType: node.type,
+      available: false,
+    });
+
+    expect(component.editing()).not.toBeNull();
+    expect(availability).not.toHaveBeenCalled();
+    const kept = component.store.sectionById(section.id)?.activities.find(a => a.id === node.id);
+    expect(kept?.available).toBe(node.available);
   });
 
   it('keeps the panel usable when the Motor is unreachable (T-41.3)', async () => {

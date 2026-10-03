@@ -247,8 +247,19 @@ describe('HttpRoadmapAdapter', () => {
     adapter.moveActivity('c-1', 's-1', 'n-2', 'up').subscribe();
 
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2');
-    expect(httpService.lastBody).toContain('"sortOrder"');
+    expect(httpService.lastBody).toBe('{"sortOrder":1}');
     expect(httpService.lastBody).not.toContain('lifeRecovery');
+  });
+
+  it('rejects moving the first activity up without calling the backend', () => {
+    let failure: RoadmapApiError | undefined;
+    adapter.moveActivity('c-1', 's-1', 'n-1', 'up').subscribe({
+      error: (error: RoadmapApiError) => (failure = error),
+    });
+
+    expect(failure).toBeInstanceOf(RoadmapApiError);
+    // Only the roadmap read happens; no PATCH reaches the backend.
+    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1');
   });
 
   it('maps a 409 cycle rejection to RoadmapApiError reading the problem type', () => {

@@ -12,12 +12,9 @@ import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import {
   editedNodeFromEditor,
   newNodeFromEditor,
-  toEditorBiome,
-  toRoadmapBiome,
 } from '../../ui/entity-editor-dialog/editor-mappers';
 import {
   EntityEditorDialogComponent,
-  type EditorKind,
   type EditorResult,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import { BIOME_LABEL, DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
@@ -33,8 +30,7 @@ import {
 
 interface Editing {
   isNew: boolean;
-  kind: EditorKind;
-  sectionId?: string;
+  sectionId: string;
   nodeId?: string;
   heading: string;
   title: string;
@@ -61,8 +57,9 @@ const NODE_ICON: Record<NodeType, string> = {
 /**
  * Teacher list editor (phase 2 of the move to nodes): sections and their nodes, straight on the
  * `RoadmapStore` — the same model as the teacher map and the backend. The course comes from the
- * route (`:id` = courseCohortId); a course without roadmap shows empty and its first section
- * creates it. Nodes are created and edited with the same dialog and rules as the map.
+ * route (`:id` = courseCohortId). Sections are read-only here (HU-37, T-37.1): they are managed in
+ * Courses, so this page links there instead of creating, renaming, moving or removing them. Nodes
+ * are created and edited with the same dialog and rules as the map.
  */
 @Component({
   selector: 'app-course-builder-page',
@@ -105,21 +102,11 @@ const NODE_ICON: Record<NodeType, string> = {
         <generic-badge tone="cyan">🔗 {{ counts().prerequisites }} prerrequisitos</generic-badge>
       </div>
 
-      <!-- Quick section creation (the first one creates the course's roadmap) -->
-      <div class="quick-add quick-add-top">
-        <input
-          #u
-          placeholder="Nueva unidad (mundo/nivel)…"
-          aria-label="Nombre de la nueva unidad"
-          class="quick-input"
-          (keydown.enter)="addSection(u.value); u.value = ''"
-        />
-        <generic-button variant="cyan" size="sm" (click)="addSection(u.value); u.value = ''">
-          + Unidad
-        </generic-button>
-      </div>
+      <p class="sections-hint">
+        Las unidades se gestionan en Cursos: desde acá solo se editan sus nodos.
+      </p>
 
-      <!-- Section list -->
+      <!-- Section list (read-only: sections belong to Courses) -->
       <div class="rm-list">
         @for (un of store.sections(); track un.id) {
           <generic-card>
@@ -134,30 +121,14 @@ const NODE_ICON: Record<NodeType, string> = {
 
               <span class="spacer"></span>
 
-              <div class="row-actions">
-                <button
-                  (click)="store.moveSection(un.id, 'up')"
-                  aria-label="Subir unidad"
-                  class="icon-btn"
-                  [disabled]="$index === 0"
-                >
-                  ↑
-                </button>
-                <button
-                  (click)="store.moveSection(un.id, 'down')"
-                  aria-label="Bajar unidad"
-                  class="icon-btn"
-                  [disabled]="$last"
-                >
-                  ↓
-                </button>
-                <generic-button variant="cyan" size="sm" (click)="editSection(un.id)">
-                  Editar
-                </generic-button>
-                <generic-button variant="magenta" size="sm" (click)="store.removeSection(un.id)">
-                  ✕
-                </generic-button>
-              </div>
+              <!-- Links to the cohort's section list until the section carries its Courses id. -->
+              <a
+                class="section-link"
+                [routerLink]="coursesSectionsLink()"
+                [attr.aria-label]="'Ver la unidad ' + un.name + ' en Cursos'"
+              >
+                ↗ Ver en Cursos
+              </a>
             </div>
 
             <!-- Section nodes -->
@@ -247,7 +218,7 @@ const NODE_ICON: Record<NodeType, string> = {
           @if (store.roadmapMissing()) {
             <generic-empty-state
               title="Este curso todavía no tiene roadmap"
-              description="Crealo desde la plantilla estándar (lectura, práctica y desafío integrador por unidad) o añadí tu primera unidad a mano."
+              description="Crealo desde la plantilla estándar (lectura, práctica y desafío integrador por unidad). Las unidades se gestionan en Cursos."
             >
               <generic-button action variant="gold" (click)="store.initFromTemplate()">
                 Crear desde plantilla
@@ -255,8 +226,8 @@ const NODE_ICON: Record<NodeType, string> = {
             </generic-empty-state>
           } @else {
             <generic-empty-state
-              title="Vacío"
-              description="Añade tu primera unidad para empezar a construir el curso 👾"
+              title="Sin unidades"
+              description="Este curso todavía no tiene unidades. Se crean y ordenan desde Cursos."
             />
           }
         }
@@ -264,7 +235,7 @@ const NODE_ICON: Record<NodeType, string> = {
 
       @if (editing(); as e) {
         <app-entity-editor-dialog
-          [kind]="e.kind"
+          kind="node"
           [heading]="e.heading"
           [initialTitle]="e.title"
           [initialDescription]="e.description"
@@ -318,18 +289,10 @@ const NODE_ICON: Record<NodeType, string> = {
       font-weight: 700;
       color: var(--accent-primary);
     }
-    .quick-add {
-      display: flex;
-      gap: 0.5rem;
-    }
-    .quick-add-top {
-      margin-top: 1.25rem;
-    }
-    .quick-input {
-      flex: 1;
-      padding: 0.375rem 0.625rem;
-      border-radius: 0.25rem;
+    .sections-hint {
+      margin: 1.25rem 0 0;
       font-size: 0.875rem;
+      opacity: 0.7;
     }
     .section-row {
       display: flex;
@@ -350,10 +313,9 @@ const NODE_ICON: Record<NodeType, string> = {
     .spacer {
       flex: 1;
     }
-    .row-actions {
-      display: flex;
-      align-items: center;
-      gap: 0.25rem;
+    .section-link {
+      font-size: 0.75rem;
+      color: var(--accent-primary);
     }
     .icon-btn {
       padding: 0.125rem 0.5rem;
@@ -455,33 +417,15 @@ export class CourseBuilderPageComponent {
     return this.store.connections().filter(c => c.nodeDestinationId === nodeId).length;
   }
 
-  addSection(name: string): void {
-    if (name.trim()) {
-      this.store.addSection({ name: name.trim(), xpThreshold: 0, biome: toRoadmapBiome('meadow') });
-    }
-  }
-
-  editSection(sectionId: string): void {
-    const section = this.store.sectionById(sectionId);
-    if (!section) return;
-    this.editing.set({
-      isNew: false,
-      kind: 'section',
-      sectionId,
-      heading: 'Editar unidad',
-      title: section.name,
-      description: '',
-      biome: toEditorBiome(section.biome),
-      nodeType: 'theory',
-      url: '',
-    });
+  /** Section list of this cohort in Courses, where sections are created, renamed and ordered. */
+  coursesSectionsLink(): string[] {
+    return ['/courses', this.store.courseCohortId(), 'sections'];
   }
 
   newNode(sectionId: string): void {
     this.retriesFromMotor.set(null);
     this.editing.set({
       isNew: true,
-      kind: 'node',
       sectionId,
       heading: 'Nuevo nodo',
       title: '',
@@ -495,7 +439,6 @@ export class CourseBuilderPageComponent {
   editNode(sectionId: string, node: Activity): void {
     this.editing.set({
       isNew: false,
-      kind: 'node',
       sectionId,
       nodeId: node.id,
       heading: 'Editar nodo',
@@ -563,32 +506,28 @@ export class CourseBuilderPageComponent {
   /** Saves the dialog; it only closes once the store confirms, so an error keeps what was typed. */
   onSave(r: EditorResult): void {
     const e = this.editing();
-    if (!e?.sectionId) return;
+    if (!e) return;
     const close = (): void => this.cancelEditing();
-    if (e.kind === 'section') {
-      const current = this.store.sectionById(e.sectionId);
-      if (!current) return;
-      this.store.editSection(
-        e.sectionId,
-        {
-          name: r.title.trim() || current.name,
-          xpThreshold: current.xpThreshold,
-          biome: toRoadmapBiome(r.biome ?? 'meadow'),
-        },
-        close,
-      );
-    } else if (e.kind === 'node' && e.isNew) {
+    if (e.isNew) {
       if (!r.title.trim()) return;
       this.store.addActivity(e.sectionId, newNodeFromEditor(r), close);
-    } else if (e.kind === 'node' && e.nodeId) {
-      const current = this.store.sectionById(e.sectionId)?.activities.find(a => a.id === e.nodeId);
+    } else if (e.nodeId) {
+      const nodeId: string = e.nodeId;
+      const current = this.store.sectionById(e.sectionId)?.activities.find(a => a.id === nodeId);
       if (!current) return;
       const dto = editedNodeFromEditor(r, current);
-      this.store.editActivity(e.sectionId, e.nodeId, dto, close);
-      // Availability travels on its own endpoint (T-41.3, PATCH /nodes/{id}/availability).
-      if (r.available !== undefined && r.available !== (current.available ?? true)) {
-        this.store.updateAvailability(e.nodeId, r.available);
-      }
+      // Availability travels on its own endpoint (T-41.3, PATCH /nodes/{id}/availability),
+      // chained after the edit: if the edit fails, availability stays untouched.
+      const availabilityChanged =
+        r.available !== undefined && r.available !== (current.available ?? true);
+      const saveAvailability = (): void => {
+        if (availabilityChanged && r.available !== undefined) {
+          this.store.updateAvailability(nodeId, r.available, close);
+        } else {
+          close();
+        }
+      };
+      this.store.editActivity(e.sectionId, nodeId, dto, saveAvailability);
     }
   }
 }
