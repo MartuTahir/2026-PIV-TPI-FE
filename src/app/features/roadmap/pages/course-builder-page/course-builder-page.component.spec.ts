@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CourseBuilderPageComponent } from './course-builder-page.component';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
+import { Section } from '../../data-access/roadmap/roadmap.models';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 
 const NEW_COURSE = '22222222-2222-2222-2222-222222222222';
@@ -262,5 +263,171 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
       const count = component.prerequisiteCountFor(targetId);
       expect(count).toBeGreaterThan(0);
     }
+  });
+
+  describe('read-only sections with editable nodes (HU-37, T-37.5)', () => {
+    type Fixture = ComponentFixture<CourseBuilderPageComponent>;
+
+    function root(fixture: Fixture): HTMLElement {
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    function sectionNames(fixture: Fixture): string[] {
+      return Array.from(root(fixture).querySelectorAll('.section-name')).map(
+        el => el.textContent?.trim() ?? '',
+      );
+    }
+
+    /** First section with at least two nodes, with the card that renders it. */
+    function sectionWithNodes(fixture: Fixture): { card: Element; section: Section } {
+      const sections = fixture.componentInstance.store.sections();
+      const index = sections.findIndex(s => s.activities.length >= 2);
+      const card = root(fixture).querySelectorAll('.section-row')[index]?.closest('generic-card');
+      if (index < 0 || !card) throw new Error('seed has no section with two nodes to test against');
+      return { card, section: sections[index] };
+    }
+
+    function buttonByText(scope: Element, label: string): HTMLElement {
+      const button = Array.from(scope.querySelectorAll<HTMLElement>('generic-button')).find(b =>
+        b.textContent?.includes(label),
+      );
+      if (!button) throw new Error(`no "${label}" button to click`);
+      return button;
+    }
+
+    function nodeIds(fixture: Fixture, sectionId: string): string[] {
+      const section = fixture.componentInstance.store.sectionById(sectionId);
+      return section?.activities.map(a => a.id) ?? [];
+    }
+
+    it('tells the teacher that sections are managed in Courses while listing them', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+
+      expect(sectionNames(fixture).length).toBeGreaterThan(0);
+      expect(text(fixture)).toContain(
+        'Las unidades se gestionan en Cursos: desde acá solo se editan sus nodos.',
+      );
+    });
+
+    it('numbers the sections in the order it receives them', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      const expected = fixture.componentInstance.store
+        .sections()
+        .map((section, index) => `${index + 1}. ${section.name}`);
+
+      expect(sectionNames(fixture)).toEqual(expected);
+    });
+
+    it('follows a new section order from the data source without sorting on its own', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      const store = fixture.componentInstance.store;
+      const [first, second] = store.sections();
+
+      TestBed.inject(RoadmapDataPort).moveSection(COURSE_SEED_ID, second.id, 'up').subscribe();
+      store.reload();
+      fixture.detectChanges();
+
+      expect(sectionNames(fixture).slice(0, 2)).toEqual([`1. ${second.name}`, `2. ${first.name}`]);
+    });
+
+    it('names the section in the accessible label of each Courses link', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      const labels = Array.from(root(fixture).querySelectorAll('a.section-link')).map(link =>
+        link.getAttribute('aria-label'),
+      );
+      const expected = fixture.componentInstance.store
+        .sections()
+        .map(section => `Ver la unidad ${section.name} en Cursos`);
+
+      expect(labels).toEqual(expected);
+    });
+
+    it('exposes no section create, edit, move or remove action on the page', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      const component = fixture.componentInstance;
+
+      for (const action of ['addSection', 'editSection', 'moveSection', 'removeSection']) {
+        expect(action in component).toBe(false);
+      }
+    });
+
+    it('shows a roadmap without sections as empty and points to Courses', async () => {
+      const fixture = await create(NEW_COURSE);
+      buttonByText(root(fixture), 'Crear desde plantilla').click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.store.roadmap()).not.toBeNull();
+      expect(text(fixture)).toContain('Sin unidades');
+      expect(text(fixture)).toContain('Se crean y ordenan desde Cursos');
+      expect(root(fixture).querySelector('.section-row')).toBeNull();
+      expect(root(fixture).querySelector('input')).toBeNull();
+      expect(text(fixture)).not.toContain('+ Unidad');
+    });
+
+    it('moves a node down from its row button', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      const { card, section } = sectionWithNodes(fixture);
+      const [first, second] = section.activities;
+
+      card.querySelector<HTMLElement>('[aria-label="Bajar nodo"]')?.click();
+      fixture.detectChanges();
+
+      expect(nodeIds(fixture, section.id).slice(0, 2)).toEqual([second.id, first.id]);
+    });
+
+    it('disables moving the first node up and the last node down', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      const { card } = sectionWithNodes(fixture);
+      const up = card.querySelectorAll<HTMLButtonElement>('[aria-label="Subir nodo"]');
+      const down = card.querySelectorAll<HTMLButtonElement>('[aria-label="Bajar nodo"]');
+
+      expect(up[0].disabled).toBe(true);
+      expect(up[up.length - 1].disabled).toBe(false);
+      expect(down[0].disabled).toBe(false);
+      expect(down[down.length - 1].disabled).toBe(true);
+    });
+
+    it('removes a node from its row button', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      const { card, section } = sectionWithNodes(fixture);
+      const removed = section.activities[0];
+
+      buttonByText(card, '✕').click();
+      fixture.detectChanges();
+
+      expect(nodeIds(fixture, section.id)).not.toContain(removed.id);
+      expect(nodeIds(fixture, section.id).length).toBe(section.activities.length - 1);
+    });
+
+    it('opens the new node dialog for the section whose button was clicked', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      const { card, section } = sectionWithNodes(fixture);
+
+      buttonByText(card, '+ Nodo').click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.editing()?.isNew).toBe(true);
+      expect(fixture.componentInstance.editing()?.sectionId).toBe(section.id);
+    });
+
+    it('leaves the sections untouched after adding, moving and removing nodes', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      const component = fixture.componentInstance;
+      const { card, section } = sectionWithNodes(fixture);
+      const sectionsSnapshot = (): unknown =>
+        component.store
+          .sections()
+          .map(({ id, name, order, biome }) => ({ id, name, order, biome }));
+      const before = sectionsSnapshot();
+
+      card.querySelector<HTMLElement>('[aria-label="Bajar nodo"]')?.click();
+      buttonByText(card, '✕').click();
+      component.newNode(section.id);
+      component.onSave({ title: 'Nodo nuevo', description: '', nodeType: 'theory' });
+      fixture.detectChanges();
+
+      expect(sectionsSnapshot()).toEqual(before);
+      expect(sectionNames(fixture).length).toBe(component.counts().sections);
+    });
   });
 });
