@@ -17,6 +17,7 @@ import {
   Progress,
   Roadmap,
   Section,
+  SectionReadingProgress,
   Student,
 } from '../roadmap/roadmap.models';
 import { RoadmapDataPort } from '../roadmap/roadmap-data.port';
@@ -498,6 +499,22 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           backendProgressToProgress(response.data),
         ),
         this.fail('getProgress'),
+      );
+  }
+
+  override getSectionReadingProgress(
+    studentId: string,
+    courseCohortId: string,
+    sectionId: string,
+  ): Observable<SectionReadingProgress> {
+    void studentId;
+    return this.http
+      .get<ApiResponse<SectionReadingProgress>>(
+        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/sections/${sectionId}/reading-progress`,
+      )
+      .pipe(
+        map((response: ApiResponse<SectionReadingProgress>) => response.data),
+        this.fail('getSectionReadingProgress'),
       );
   }
 
