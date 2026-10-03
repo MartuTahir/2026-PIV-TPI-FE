@@ -22,9 +22,22 @@ function permissionsFor(role: Role): PermissionsService {
  */
 const EXPECTED: Record<Role, Capability[]> = {
   STUDENT: [],
-  PROFESSOR: ['requestWhitelist', 'authorChallenges', 'manageCourseCatalog', 'editCourseCatalog'],
-  GESTOR: ['manageUsers', 'manageWhitelist', 'editCourseCatalog'],
-  ADMIN: ['manageUsers', 'createUsers', 'manageWhitelist', 'editGlobalConfig', 'editCourseCatalog'],
+  PROFESSOR: [
+    'requestWhitelist',
+    'authorChallenges',
+    'manageCourseCatalog',
+    'editCourseCatalog',
+    'viewGlobalConfig',
+  ],
+  GESTOR: ['manageUsers', 'manageWhitelist', 'editCourseCatalog', 'viewGlobalConfig'],
+  ADMIN: [
+    'manageUsers',
+    'createUsers',
+    'manageWhitelist',
+    'editGlobalConfig',
+    'editCourseCatalog',
+    'viewGlobalConfig',
+  ],
 };
 
 describe('PermissionsService · capability table', () => {

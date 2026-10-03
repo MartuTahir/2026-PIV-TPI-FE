@@ -7,7 +7,7 @@ import { Router } from '@angular/router';
 import { Observable, of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 
-import { AuthService } from '../../../../../../core/auth/auth.service';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
 import {
   ParameterToEdit,
@@ -106,7 +106,7 @@ describe('ParameterCatalogPageComponent', () => {
             },
           },
         },
-        { provide: AuthService, useValue: { roles: role } },
+        { provide: PermissionsService, useValue: { can: () => role() === 'admin' } },
         { provide: Router, useValue: { navigate } },
       ],
     }).compileComponents();
@@ -260,6 +260,7 @@ describe('ParameterCatalogPageComponent', () => {
     await createFixture();
 
     expect(fixture.componentInstance.isReadOnly()).toBe(false);
+    expect(editButtonOf('PAR-01')?.querySelector('button')?.disabled).toBe(false);
   });
 
   it('should open the modal with the current value of the parameter', async () => {

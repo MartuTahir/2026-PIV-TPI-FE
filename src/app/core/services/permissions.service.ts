@@ -24,6 +24,7 @@ const RULES = {
   createUsers: ['ADMIN'],
   manageWhitelist: ['ADMIN', 'GESTOR'],
   editGlobalConfig: ['ADMIN'],
+  viewGlobalConfig: ['ADMIN', 'PROFESSOR', 'GESTOR'],
 } satisfies Record<string, Role[]>;
 
 export type Capability = keyof typeof RULES;

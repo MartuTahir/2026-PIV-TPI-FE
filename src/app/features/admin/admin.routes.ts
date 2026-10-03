@@ -85,10 +85,10 @@ export const ADMIN_ROUTES: Routes = [
             m => m.ParameterHistoryPageComponent,
           ),
       },
-      // 01-parameters-catalog (editing global configuration is ADMIN-only)
+      // 01-parameters-catalog (anyone with viewGlobalConfig reads it; edits stay ADMIN-only)
       {
         path: 'parameters',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('viewGlobalConfig')],
         loadComponent: () =>
           import('./slices/01-parameters-catalog/pages/parameter-catalog-page/parameter-catalog-page.component').then(
             m => m.ParameterCatalogPageComponent,
