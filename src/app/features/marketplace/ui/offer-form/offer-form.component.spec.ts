@@ -827,4 +827,42 @@ describe('OfferFormComponent', () => {
       });
     });
   });
+
+  describe('comboBox / select styling enhancements (US-MARKET-01-T05)', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('mode', 'create');
+      fixture.componentRef.setInput('templates', ALL_TEMPLATES);
+      component.templateId.set('tpl-shield-base');
+      component.customName.set('Escudo Legendario');
+      component.customDescription.set('Protección mística.');
+      component.coinPrice.set('350');
+      component.charges.set('2');
+      component.activeStepId.set('mechanics');
+      fixture.detectChanges();
+    });
+
+    it('renders generic-select for mechanics options with options and labels', () => {
+      const el = fixture.nativeElement as HTMLElement;
+      const selectComponent = el.querySelector('generic-select');
+      expect(selectComponent).toBeTruthy();
+      expect(selectComponent?.textContent).toContain('Desafíos donde aplica');
+
+      const nativeSelect = selectComponent?.querySelector('select');
+      expect(nativeSelect).toBeTruthy();
+      expect(nativeSelect?.options.length).toBeGreaterThan(1);
+    });
+
+    it('updates applicableChallenges value and clears validation error on selection', () => {
+      component.applicableChallenges.set('');
+      expect(component.applicableChallengesRawError()).toBe('Elegí dónde aplica.');
+
+      component.onFieldChange(
+        'applicableChallenges',
+        component.applicableChallenges,
+        'PRACTICAL_ONLY',
+      );
+      expect(component.applicableChallenges()).toBe('PRACTICAL_ONLY');
+      expect(component.applicableChallengesRawError()).toBe('');
+    });
+  });
 });

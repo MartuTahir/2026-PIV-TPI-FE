@@ -20,7 +20,6 @@ import {
   GenericIcon,
   GenericIconName,
   GenericInput,
-  GenericSelect,
   GenericSelectOption,
   GenericStep,
   GenericStepper,
@@ -43,6 +42,7 @@ import { describeItemType } from '../../data-access/offer-effect.text';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { OfferCardAdministration } from '../offer-card/offer-card-view';
 import { toProfessorCardOffer } from '../offer-card/professor-offer-card.mapper';
+import { ArcadeSelectComponent } from '../arcade-select/arcade-select.component';
 import { OfferPreviewComponent } from '../offer-preview/offer-preview.component';
 import { TemplatePickerComponent } from '../template-picker/template-picker.component';
 import { ITEM_ICON, ITEM_TONE } from './offer-item-visuals';
@@ -106,7 +106,6 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
   imports: [
     NgTemplateOutlet,
     GenericInput,
-    GenericSelect,
     GenericTextarea,
     GenericSwitch,
     GenericButton,
@@ -115,6 +114,7 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
     GenericBadge,
     GenericCallout,
     GenericIcon,
+    ArcadeSelectComponent,
     OfferPreviewComponent,
     TemplatePickerComponent,
   ],
@@ -413,7 +413,7 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
                         (keydown)="preventIntegerKey($event)"
                         [error]="visibleError('charges', chargesRawError())"
                       />
-                      <generic-select
+                      <app-arcade-select
                         label="Desafíos donde aplica"
                         placeholder="Elegí dónde aplica"
                         [options]="applicableChallengesOptions()"
@@ -460,7 +460,7 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
                       (focusout)="onDecimalFieldBlur(multiplier)"
                       [error]="visibleError('multiplier', multiplierRawError())"
                     />
-                    <generic-select
+                    <app-arcade-select
                       label="Modo del potenciador"
                       placeholder="Elegí el modo"
                       [options]="boostModeOptions()"
@@ -493,7 +493,7 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
                         (keydown)="preventIntegerKey($event)"
                         [error]="visibleError('attempts', attemptsRawError())"
                       />
-                      <generic-select
+                      <app-arcade-select
                         label="Regla de consumo"
                         placeholder="Elegí la regla de consumo"
                         [options]="consumptionRuleOptions()"
@@ -640,7 +640,8 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
       .fields-grid {
         display: grid;
         grid-template-columns: 1fr;
-        gap: 1rem;
+        gap: 1.25rem 1rem;
+        align-items: start;
       }
       @media (min-width: 640px) {
         .fields-grid {
