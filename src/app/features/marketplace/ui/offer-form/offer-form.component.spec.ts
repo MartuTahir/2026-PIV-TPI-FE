@@ -102,6 +102,7 @@ describe('OfferFormComponent', () => {
   function fillCommonFields(): void {
     component.templateId.set('tpl-shield-base');
     component.customName.set('Escudo Rúnico');
+    component.customDescription.set('Protege contra un fallo en exámenes prácticos.');
     component.coinPrice.set('350');
   }
 
@@ -177,6 +178,7 @@ describe('OfferFormComponent', () => {
     it('builds a publish payload with the real template id after seeding', () => {
       component.onTemplateChange('tpl-shield-base');
       component.customName.set('Escudo Rúnico de Laboratorio');
+      component.customDescription.set('Protege contra un fallo en exámenes prácticos.');
 
       expect(component.isValid()).toBe(true);
     });
@@ -235,6 +237,7 @@ describe('OfferFormComponent', () => {
 
     it('requires a template to be picked', () => {
       component.customName.set('Escudo Rúnico');
+      component.customDescription.set('Protege contra un fallo en exámenes prácticos.');
       component.coinPrice.set('350');
       component.itemType.set('SHIELD');
       component.charges.set('2');
@@ -691,6 +694,137 @@ describe('OfferFormComponent', () => {
       expect(picker.templateTone(BOOST_XP_TEMPLATE)).toBe('magenta');
       expect(picker.templateIcon(BOOST_COINS_TEMPLATE)).toBe('coin');
       expect(picker.templateTone(BOOST_COINS_TEMPLATE)).toBe('gold');
+    });
+  });
+
+  describe('mandatory name and description step guards (US-MARKET-01-T04)', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('mode', 'create');
+      fixture.componentRef.setInput('templates', ALL_TEMPLATES);
+      component.templateId.set('tpl-shield-base');
+      component.activeStepId.set('general');
+      fixture.detectChanges();
+    });
+
+    it('requires customDescription to be non-empty', () => {
+      component.customDescription.set('');
+      expect(component.customDescriptionRawError()).toBe('La descripción es obligatoria.');
+
+      component.customDescription.set('   ');
+      expect(component.customDescriptionRawError()).toBe('La descripción es obligatoria.');
+
+      component.customDescription.set('Descripción adecuada.');
+      expect(component.customDescriptionRawError()).toBe('');
+    });
+
+    it('blocks advancing to pricing if customName is empty and marks it touched', () => {
+      component.customName.set('');
+      component.customDescription.set('Descripción completa');
+
+      component.goToStep('pricing');
+
+      expect(component.activeStepId()).toBe('general');
+      expect(component.touchedFields().has('customName')).toBe(true);
+      expect(component.visibleError('customName', component.customNameRawError())).toBe(
+        'El nombre es obligatorio.',
+      );
+    });
+
+    it('blocks advancing to pricing if customDescription is empty and marks it touched', () => {
+      component.customName.set('Ítem Válido');
+      component.customDescription.set('');
+
+      component.goToStep('pricing');
+
+      expect(component.activeStepId()).toBe('general');
+      expect(component.touchedFields().has('customDescription')).toBe(true);
+      expect(
+        component.visibleError('customDescription', component.customDescriptionRawError()),
+      ).toBe('La descripción es obligatoria.');
+    });
+
+    it('blocks jumping to mechanics via onStepClick if general info is invalid', () => {
+      component.customName.set('');
+      component.customDescription.set('');
+
+      component.onStepClick({ step: { id: 'mechanics', label: 'Mecánica' }, index: 3 });
+
+      expect(component.activeStepId()).toBe('general');
+      expect(component.touchedFields().has('customName')).toBe(true);
+      expect(component.touchedFields().has('customDescription')).toBe(true);
+    });
+
+    it('successfully advances to pricing when both name and description are filled', () => {
+      component.customName.set('Escudo Legendario');
+      component.customDescription.set('Protección mística en desafíos prácticos.');
+
+      component.goToStep('pricing');
+
+      expect(component.activeStepId()).toBe('pricing');
+    });
+
+    it('flags the missing template first when jumping ahead without one', () => {
+      component.templateId.set('');
+      component.activeStepId.set('template');
+
+      component.goToStep('pricing');
+
+      expect(component.activeStepId()).toBe('template');
+      expect(component.touchedFields().has('templateId')).toBe(true);
+      expect(component.touchedFields().has('customName')).toBe(false);
+    });
+
+    it('lands on the general step when jumping from the template step with empty info', () => {
+      component.activeStepId.set('template');
+      component.customName.set('');
+
+      component.goToStep('mechanics');
+
+      expect(component.activeStepId()).toBe('general');
+      expect(component.touchedFields().has('customName')).toBe(true);
+    });
+
+    describe('in edit mode', () => {
+      const offerWithoutDescription: CourseCatalogManageOffer = {
+        id: 7,
+        courseId: 'COURSE_PROG4_2026',
+        templateId: 'tpl-shield-base',
+        itemType: 'SHIELD',
+        customName: 'Escudo Rúnico',
+        coinPrice: 350,
+        totalStock: 10,
+        unitsSold: 0,
+        availableStock: 10,
+        active: true,
+        configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+      };
+
+      beforeEach(() => {
+        fixture.componentRef.setInput('mode', 'edit');
+        fixture.componentRef.setInput('initialValue', offerWithoutDescription);
+        component.activeStepId.set('general');
+        fixture.detectChanges();
+      });
+
+      it('does not require a description on an offer published without one', () => {
+        expect(component.customDescription()).toBe('');
+        expect(component.customDescriptionRawError()).toBe('');
+        expect(component.isValid()).toBe(true);
+      });
+
+      it('lets that offer advance past the general step', () => {
+        component.goToStep('pricing');
+
+        expect(component.activeStepId()).toBe('pricing');
+      });
+
+      it('still caps the description length', () => {
+        component.customDescription.set('x'.repeat(501));
+
+        expect(component.customDescriptionRawError()).toBe(
+          'La descripción puede tener hasta 500 caracteres.',
+        );
+      });
     });
   });
 });
