@@ -227,6 +227,7 @@ export interface BackendErrorApi {
 export const ERROR_TRANSLATIONS: Readonly<Record<string, string>> = {
   'Statement must not be blank': 'El enunciado no puede estar vacío',
   'item.type.required': 'El tipo de pregunta es obligatorio',
+  'item.type.deferred': 'Este tipo de pregunta está diferido y todavía no se puede usar',
   'item.payload.required': 'La configuración del contenido es obligatoria',
   'item.criterion.required': 'El criterio de corrección es obligatorio',
   'item.payload.inconsistent': 'El contenido no corresponde al tipo de pregunta',

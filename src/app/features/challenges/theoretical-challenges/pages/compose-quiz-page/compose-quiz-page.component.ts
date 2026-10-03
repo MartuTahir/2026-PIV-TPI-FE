@@ -1251,7 +1251,11 @@ export class ComposeQuizPageComponent {
     );
   }
 
-  /** Opens the new question the bank rejected, with its errors next to each field. */
+  /**
+   * Opens the new question the bank rejected, with its errors next to each field.
+   * The form has no field for the type, so a type error (a deferred type, HU13)
+   * goes in the message itself instead of pointing at fields that are fine.
+   */
   private showDraftError({ draftKey, error }: DraftSaveError): void {
     const parsed = parseBackendError(error);
     const position = this.selected().findIndex(selection => selection.key === draftKey) + 1;
@@ -1259,7 +1263,7 @@ export class ComposeQuizPageComponent {
     this.expandedDrafts.update(open => new Set([...open, draftKey]));
     this.submitError.set(
       `No se pudo guardar la pregunta ${position} en tu banco: ` +
-        (parsed.generalError ?? 'revisá los campos marcados.'),
+        (parsed.generalError ?? parsed.fieldErrors['type'] ?? 'revisá los campos marcados.'),
     );
   }
 

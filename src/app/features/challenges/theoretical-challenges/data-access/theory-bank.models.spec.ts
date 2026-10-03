@@ -51,6 +51,7 @@ const BACKEND_KEYS_OF_EDITABLE_TYPES = [
   'item.payload.openAnswer.instructionsRequired',
   'item.criterion.openAnswer.mustBeObject',
   'item.criterion.openAnswer.rubricMustBeText',
+  'item.type.deferred',
 ];
 
 describe('ERROR_TRANSLATIONS', () => {
