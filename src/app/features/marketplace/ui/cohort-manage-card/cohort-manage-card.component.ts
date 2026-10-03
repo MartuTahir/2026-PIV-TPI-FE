@@ -70,6 +70,8 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
   template: `
     <article
       class="cohort-manage-card"
+      [class.mode-enter]="mode() === 'enter'"
+      [class.mode-manage]="mode() === 'manage'"
       [class.status-active]="cohort().status === 'ACTIVE'"
       [class.status-draft]="cohort().status === 'DRAFT'"
       [class.status-archived]="cohort().status === 'ARCHIVED'"
@@ -112,6 +114,16 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
       </header>
 
       <dl class="card-body">
+        @if (mode() === 'enter') {
+          <div class="info-chip market-hero-chip">
+            <dt class="chip-label hero-chip-label">
+              <generic-icon name="chest" [size]="14" />
+              Mercado del curso
+            </dt>
+            <dd class="chip-value">Canjeá tus monedas por escudos, vidas y potenciadores</dd>
+          </div>
+        }
+
         <div class="info-chip">
           <dt class="chip-label">
             <generic-icon name="clock" [size]="14" />
@@ -174,6 +186,7 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
           <generic-button
             variant="gold"
             size="sm"
+            class="enter-action-btn"
             [routerLink]="['/marketplace/course', cohort().id]"
           >
             Entrar al mercado
@@ -408,6 +421,20 @@ const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
+    }
+
+    /* Enter mode reuses the chip styles and only adds the gold market accent. */
+    .mode-enter:hover,
+    .mode-enter:focus-within {
+      border-color: var(--accent-gold);
+    }
+
+    .hero-chip-label {
+      color: var(--accent-gold);
+    }
+
+    .enter-action-btn {
+      flex: 1;
     }
 
     .card-footer {
