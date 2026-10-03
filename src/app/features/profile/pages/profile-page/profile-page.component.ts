@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { catchError, of } from 'rxjs';
+import { Observable, catchError, of, switchMap } from 'rxjs';
 
 import {
   GenericAvatar,
@@ -31,6 +31,9 @@ const STATUS_LABEL: Record<string, string> = {
   ACTIVE: 'Cuenta activa',
   DEACTIVATED: 'Cuenta desactivada',
 };
+
+const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 
 const UNLINK_COPY: Record<string, string> = {
   'provider-not-linked': 'No hay una cuenta de GitHub para desvincular.',
@@ -68,6 +71,8 @@ export class ProfilePageComponent {
   protected readonly confirmingUnlink = signal(false);
   protected readonly busy = signal(false);
   protected readonly gitError = signal<string | null>(null);
+  protected readonly avatarUploading = signal(false);
+  protected readonly avatarError = signal<string | null>(null);
 
   protected readonly details = computed(() => {
     const me = this.me();
@@ -107,6 +112,49 @@ export class ProfilePageComponent {
           github?.linkedAt ? new Date(github.linkedAt).toLocaleDateString('es-AR') : null,
         );
       });
+  }
+
+  /** Client-side checks are UX only; users-service is the authority. */
+  protected onAvatarSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || this.avatarUploading()) return;
+    if (!AVATAR_TYPES.includes(file.type)) {
+      this.avatarError.set('Elegí una imagen JPG, PNG o WebP.');
+      return;
+    }
+    if (file.size > AVATAR_MAX_BYTES) {
+      this.avatarError.set('La imagen no puede pesar más de 5 MB.');
+      return;
+    }
+    this.runAvatar(
+      this.profileService.uploadAvatar(file),
+      'No pudimos subir la foto. Probá de nuevo.',
+    );
+  }
+
+  protected removeAvatar(): void {
+    if (this.avatarUploading()) return;
+    this.runAvatar(
+      this.profileService.deleteAvatar().pipe(switchMap(() => this.profileService.me())),
+      'No pudimos quitar la foto. Probá de nuevo.',
+    );
+  }
+
+  private runAvatar(request: Observable<MeResponse>, errorCopy: string): void {
+    this.avatarUploading.set(true);
+    this.avatarError.set(null);
+    request.subscribe({
+      next: me => {
+        this.avatarUploading.set(false);
+        this.me.set(me);
+      },
+      error: () => {
+        this.avatarUploading.set(false);
+        this.avatarError.set(errorCopy);
+      },
+    });
   }
 
   /** Same start as onboarding; the callback sends back to /perfil (§9.4). */

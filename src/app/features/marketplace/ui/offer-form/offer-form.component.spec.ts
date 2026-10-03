@@ -783,6 +783,49 @@ describe('OfferFormComponent', () => {
       expect(component.activeStepId()).toBe('general');
       expect(component.touchedFields().has('customName')).toBe(true);
     });
+
+    describe('in edit mode', () => {
+      const offerWithoutDescription: CourseCatalogManageOffer = {
+        id: 7,
+        courseId: 'COURSE_PROG4_2026',
+        templateId: 'tpl-shield-base',
+        itemType: 'SHIELD',
+        customName: 'Escudo Rúnico',
+        coinPrice: 350,
+        totalStock: 10,
+        unitsSold: 0,
+        availableStock: 10,
+        active: true,
+        configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+      };
+
+      beforeEach(() => {
+        fixture.componentRef.setInput('mode', 'edit');
+        fixture.componentRef.setInput('initialValue', offerWithoutDescription);
+        component.activeStepId.set('general');
+        fixture.detectChanges();
+      });
+
+      it('does not require a description on an offer published without one', () => {
+        expect(component.customDescription()).toBe('');
+        expect(component.customDescriptionRawError()).toBe('');
+        expect(component.isValid()).toBe(true);
+      });
+
+      it('lets that offer advance past the general step', () => {
+        component.goToStep('pricing');
+
+        expect(component.activeStepId()).toBe('pricing');
+      });
+
+      it('still caps the description length', () => {
+        component.customDescription.set('x'.repeat(501));
+
+        expect(component.customDescriptionRawError()).toBe(
+          'La descripción puede tener hasta 500 caracteres.',
+        );
+      });
+    });
   });
 
   describe('comboBox / select styling enhancements (US-MARKET-01-T05)', () => {

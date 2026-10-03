@@ -920,7 +920,8 @@ export class OfferFormComponent {
 
   readonly customDescriptionRawError = computed(() => {
     const value = this.customDescription().trim();
-    if (!value) return 'La descripción es obligatoria.';
+    // Required only on create: offers published before it became mandatory may have none.
+    if (!value && !this.isEdit()) return 'La descripción es obligatoria.';
     if (value.length > 500) return 'La descripción puede tener hasta 500 caracteres.';
     return '';
   });
