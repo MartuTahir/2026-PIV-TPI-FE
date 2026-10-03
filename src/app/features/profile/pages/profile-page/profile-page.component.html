@@ -176,11 +176,23 @@
             Cambiar contraseña
           </generic-button>
 
-          <generic-button variant="magenta" size="md" (click)="logout()">
+          <generic-button variant="magenta" size="md" (click)="requestLogout()">
             Cerrar sesión
           </generic-button>
         </div>
       </generic-card>
+
+      <generic-modal [(open)]="logoutConfirmOpen" title="¿Cerrar sesión?" tone="magenta" size="sm">
+        <p>Si confirmás, se cierra tu sesión. Si cancelás, seguís conectado.</p>
+        <div footer class="confirm-actions">
+          <generic-button variant="ghost" size="sm" (click)="cancelLogout()">
+            Cancelar
+          </generic-button>
+          <generic-button variant="magenta" size="sm" (click)="confirmLogout()">
+            Cerrar sesión
+          </generic-button>
+        </div>
+      </generic-modal>
     </div>
   } @else {
     <generic-card tone="red" padding="md" class="error-card">
