@@ -83,6 +83,61 @@ describe('CatalogManageListPageComponent', () => {
     expect(statusArg()).toBe('ALL');
   });
 
+  it('respects an explicit status input when provided', () => {
+    fixture.componentRef.setInput('status', 'ACTIVE');
+    fixture.detectChanges();
+
+    const statusArg = getMyCohortsResource.mock.calls[0]?.[0] as () => string;
+    expect(statusArg()).toBe('ACTIVE');
+  });
+
+  it('leaves enter mode to default to ACTIVE when the route sets no status', () => {
+    fixture.componentRef.setInput('mode', 'enter');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.cohortStatus()).toBe('ACTIVE');
+  });
+
+  describe('scope link between the active and the full list', () => {
+    function scopeLink(): HTMLElement | null {
+      return element().querySelector<HTMLElement>('.scope-link generic-button');
+    }
+
+    function routerLinkOf(el: Element | null | undefined): string | null | undefined {
+      return el?.getAttribute('routerLink');
+    }
+
+    it('offers the full list from the ACTIVE-only picker, so drafts stay reachable', () => {
+      fixture.componentRef.setInput('status', 'ACTIVE');
+      fixture.detectChanges();
+
+      expect(scopeLink()?.textContent?.trim()).toBe('Ver todas las cohortes');
+      expect(routerLinkOf(scopeLink())).toBe('/marketplace/manage');
+    });
+
+    it('offers the way back to the active list from the full one', () => {
+      expect(scopeLink()?.textContent?.trim()).toBe('Ver solo las activas');
+      expect(routerLinkOf(scopeLink())).toBe('/marketplace');
+    });
+
+    it('does not show it in enter mode', () => {
+      fixture.componentRef.setInput('mode', 'enter');
+      fixture.detectChanges();
+
+      expect(scopeLink()).toBeNull();
+    });
+
+    it('points to the full list when a professor has no active cohorts', () => {
+      fixture.componentRef.setInput('status', 'ACTIVE');
+      mockValue.set({ content: [], totalElements: 0, totalPages: 0 });
+      fixture.detectChanges();
+
+      const empty = element().querySelector('generic-empty-state');
+      expect(empty?.textContent).toContain('No tenés cohortes activas');
+      expect(routerLinkOf(empty?.querySelector('generic-button'))).toBe('/marketplace/manage');
+    });
+  });
+
   it('falls back to manage mode when the route binds an undefined mode', () => {
     fixture.componentRef.setInput('mode', undefined);
     fixture.detectChanges();
@@ -279,7 +334,9 @@ describe('CatalogManageListPageComponent', () => {
 
       expect(element().querySelectorAll('app-cohort-manage-card').length).toBe(2);
       expect(summaryText(0)).toContain('—');
-      expect(element().querySelectorAll('generic-button button').length).toBe(2);
+      expect(
+        element().querySelectorAll('app-cohort-manage-card generic-button button').length,
+      ).toBe(2);
     });
   });
 

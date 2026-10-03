@@ -39,6 +39,8 @@
   } @else if (entries() === null) {
     <generic-card tone="red" padding="sm" class="empty-card">
       No pudimos cargar la whitelist.
+      <p>{{ entriesError() }}</p>
+      <generic-button variant="ghost" size="sm" (click)="retryEntries()">Retry</generic-button>
     </generic-card>
   } @else {
     @if (entries()!.length === 0) {
@@ -86,6 +88,33 @@
       </generic-card>
     }
   }
+
+  <nav class="pagination-bar" aria-label="Whitelist pagination">
+    <span class="pagination-info lead" role="status" aria-live="polite" aria-atomic="true">
+      @if (!entriesLoading() && entries() !== null && entries() !== undefined) {
+        Page {{ totalPages() === 0 ? 0 : page() + 1 }} of {{ totalPages() }} ·
+        {{ totalElements() }} records
+      }
+    </span>
+    <generic-button
+      variant="ghost"
+      size="sm"
+      [disabled]="!canPrevious()"
+      aria-label="Previous whitelist page"
+      (click)="previousPage()"
+    >
+      Previous
+    </generic-button>
+    <generic-button
+      variant="ghost"
+      size="sm"
+      [disabled]="!canNext()"
+      aria-label="Next whitelist page"
+      (click)="nextPage()"
+    >
+      Next
+    </generic-button>
+  </nav>
 
   @if (requests() === undefined) {
     <div class="loading loading-lg"><generic-spinner size="md" /></div>
