@@ -93,7 +93,8 @@ export interface ReportRunResponse {
   page: number;
   size: number;
   totalElements: number;
-  freshness: DataFreshness;
+  /** Null when the engine does not report it: ReportRunResponseDto.freshness has no default. */
+  freshness: DataFreshness | null;
 }
 
 export interface StudentActivitySummary {

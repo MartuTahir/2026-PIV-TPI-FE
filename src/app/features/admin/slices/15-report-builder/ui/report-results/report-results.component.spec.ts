@@ -170,4 +170,43 @@ describe('ReportResultsComponent', () => {
     // THEN
     expect(component.totalPages()).toBe(1);
   });
+
+  it('render_freshnessNotReported_saysSoWithoutBreaking', async () => {
+    // GIVEN / WHEN: ReportRunResponseDto.freshness has no default in the backend
+    await render(response({ freshness: null }));
+
+    // THEN
+    expect(text()).toContain('Frescura no informada');
+    expect(text()).not.toContain('desactualizados');
+  });
+
+  it('render_rows_offersNoClientSideSearch', async () => {
+    // GIVEN / WHEN
+    await render(response());
+
+    // THEN: the table only holds one backend page, so a search box would mislead
+    expect((fixture.nativeElement as HTMLElement).querySelector('input[type="search"]')).toBeNull();
+  });
+
+  it('rows_groupedByRiskLevel_showTheRiskLabels', async () => {
+    // GIVEN / WHEN
+    await render(
+      response({
+        groupBy: ['RISK_LEVEL'],
+        metrics: ['ACTIVE_STUDENTS'],
+        rows: [
+          { dimensions: { RISK_LEVEL: 'RED' }, values: { ACTIVE_STUDENTS: 3 } },
+          { dimensions: { RISK_LEVEL: 'UNKNOWN' }, values: { ACTIVE_STUDENTS: 1 } },
+          { dimensions: {}, values: { ACTIVE_STUDENTS: 2 } },
+        ],
+      }),
+    );
+
+    // THEN: known levels translated, an unexpected value shown as is, a missing one marked
+    expect(component.rows().map(row => row['RISK_LEVEL'])).toEqual([
+      'Riesgo alto',
+      'UNKNOWN',
+      MISSING_VALUE,
+    ]);
+  });
 });

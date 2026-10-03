@@ -1,15 +1,21 @@
 <section class="report-results" aria-label="Resultado del reporte">
-  @if (response().freshness.stale) {
-    <generic-callout tone="gold" title="Datos posiblemente desactualizados">
-      <p>
-        @if (response().freshness.asOf) {
-          El reporte incluye los eventos recibidos hasta el
-          {{ response().freshness.asOf | date: 'dd/MM/yyyy HH:mm' }}.
-        } @else {
-          Ninguna de las fuentes publicó eventos todavía.
-        }
-        Alguna fuente superó los {{ response().freshness.thresholdMinutes }} minutos sin novedades.
-      </p>
+  @if (response().freshness; as freshness) {
+    @if (freshness.stale) {
+      <generic-callout tone="gold" title="Datos posiblemente desactualizados">
+        <p>
+          @if (freshness.asOf) {
+            El reporte incluye los eventos recibidos hasta el
+            {{ freshness.asOf | date: 'dd/MM/yyyy HH:mm' }}.
+          } @else {
+            Ninguna de las fuentes publicó eventos todavía.
+          }
+          Alguna fuente superó los {{ freshness.thresholdMinutes }} minutos sin novedades.
+        </p>
+      </generic-callout>
+    }
+  } @else {
+    <generic-callout tone="neutral" title="Frescura no informada">
+      <p>El backend no informó hasta cuándo llegan los datos de este reporte.</p>
     </generic-callout>
   }
 
@@ -28,7 +34,12 @@
       description="No hay datos para el período y los filtros elegidos."
     />
   } @else {
-    <generic-table [columns]="columns()" [rows]="rows()" [pageSize]="response().size" />
+    <generic-table
+      [columns]="columns()"
+      [rows]="rows()"
+      [pageSize]="response().size"
+      [searchable]="false"
+    />
 
     <nav class="pager" aria-label="Páginas del reporte">
       <generic-button

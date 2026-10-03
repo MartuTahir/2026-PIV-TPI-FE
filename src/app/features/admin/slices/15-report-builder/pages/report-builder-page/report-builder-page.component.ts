@@ -49,7 +49,10 @@ export class ReportBuilderPageComponent {
 
   readonly metricsResource = this.reportBuilder.metricsResource();
 
-  readonly metrics = computed(() => this.metricsResource.value() ?? []);
+  // value() throws while a resource is in error, so it is only read once hasValue() says so.
+  readonly metrics = computed(() =>
+    this.metricsResource.hasValue() ? this.metricsResource.value() : [],
+  );
 
   /** Current request; undefined until the first run, so nothing is sent on load. */
   readonly runRequest = signal<ReportRunRequest | undefined>(undefined);
@@ -57,6 +60,11 @@ export class ReportBuilderPageComponent {
   readonly runResource = this.reportBuilder.runResource(this.runRequest);
 
   readonly running = computed(() => this.runResource.isLoading());
+
+  /** Last successful page; undefined while nothing ran or the last run failed. */
+  readonly result = computed(() =>
+    this.runResource.hasValue() ? this.runResource.value() : undefined,
+  );
 
   /** Message of the last failed run: the backend ErrorApi message when there is one. */
   readonly runError = computed(() => {

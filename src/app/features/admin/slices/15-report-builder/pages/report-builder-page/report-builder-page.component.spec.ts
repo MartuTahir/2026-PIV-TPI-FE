@@ -1,4 +1,5 @@
-import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
@@ -21,6 +22,8 @@ interface FakeResource<T> {
   value: WritableSignal<T | undefined>;
   isLoading: WritableSignal<boolean>;
   error: WritableSignal<unknown>;
+  /** Like the real resource: true only with a value and no error. */
+  hasValue: () => boolean;
   reload: () => boolean;
   reloads: number;
 }
@@ -30,6 +33,7 @@ function fakeResource<T>(value?: T): FakeResource<T> {
     value: signal<T | undefined>(value),
     isLoading: signal(false),
     error: signal<unknown>(undefined),
+    hasValue: () => resource.value() !== undefined && !resource.error(),
     reloads: 0,
     reload: () => {
       resource.reloads += 1;
@@ -264,5 +268,75 @@ describe('ReportBuilderPageComponent', () => {
 
     // THEN
     expect(component.runError()).toBeNull();
+  });
+});
+
+/**
+ * Same page against the real ReportBuilderService and httpResource. The fakes
+ * above never throw, but a real resource in error throws from value(): this
+ * suite pins that a failed run is rendered instead of breaking the page.
+ */
+describe('ReportBuilderPageComponent with real resources', () => {
+  let fixture: ComponentFixture<ReportBuilderPageComponent>;
+  let http: HttpTestingController;
+
+  const flushMicrotasks = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 0));
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [ReportBuilderPageComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(ReportBuilderPageComponent);
+    http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/backoffice/reports/metrics').flush(['APPROVAL_RATE']);
+    await flushMicrotasks();
+    TestBed.tick();
+    fixture.componentInstance.onConfigSubmitted(CONFIG);
+    TestBed.tick();
+  });
+
+  afterEach(() => http.verify());
+
+  const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+  it('run_failsWithErrorApi_showsTheMessageWithoutBreakingThePage', async () => {
+    // GIVEN: the backend rejects the run (e.g. a period longer than allowed)
+    http
+      .expectOne('/api/backoffice/reports/run')
+      .flush(
+        { status: 400, error: 'Bad Request', message: 'The period is longer than allowed' },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    await flushMicrotasks();
+
+    // WHEN / THEN: rendering a resource in error must not throw
+    expect(() => {
+      TestBed.tick();
+      fixture.detectChanges();
+    }).not.toThrow();
+    expect(text()).toContain('The period is longer than allowed');
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-report-results')).toBeNull();
+  });
+
+  it('run_succeeds_rendersTheResults', async () => {
+    // GIVEN
+    http.expectOne('/api/backoffice/reports/run').flush(RESPONSE);
+    await flushMicrotasks();
+
+    // WHEN
+    TestBed.tick();
+    fixture.detectChanges();
+
+    // THEN
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-report-results'),
+    ).not.toBeNull();
   });
 });

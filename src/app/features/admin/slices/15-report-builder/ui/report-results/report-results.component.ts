@@ -3,8 +3,16 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericTable } from '@2026-p4-fe/ui';
 
-import { ReportRunResponse } from '../../../../data-access/reports.models';
-import { DIMENSION_LABELS, METRIC_LABELS } from '../../data-access/report-builder.models';
+import {
+  ReportDimension,
+  ReportRunResponse,
+  RiskLevel,
+} from '../../../../data-access/reports.models';
+import {
+  DIMENSION_LABELS,
+  METRIC_LABELS,
+  RISK_LEVEL_LABELS,
+} from '../../data-access/report-builder.models';
 
 /** Shown in a cell when the backend has no value for that metric and group. */
 export const MISSING_VALUE = '—';
@@ -60,7 +68,7 @@ export class ReportResultsComponent {
     return rows.map(row => {
       const cells: ReportTableRow = {};
       for (const dimension of groupBy) {
-        cells[dimension] = row.dimensions[dimension] ?? MISSING_VALUE;
+        cells[dimension] = dimensionCell(dimension, row.dimensions[dimension]);
       }
       for (const metric of metrics) {
         cells[metric] = row.values[metric] ?? MISSING_VALUE;
@@ -92,4 +100,18 @@ export class ReportResultsComponent {
       this.pageRequested.emit(this.response().page + 1);
     }
   }
+}
+
+/**
+ * Text of a dimension cell: a risk level shows the same words as the teacher
+ * panel ("Riesgo alto"), any other dimension its raw value (week, challenge, course).
+ */
+function dimensionCell(dimension: ReportDimension, value: string | undefined): string {
+  if (value === undefined) {
+    return MISSING_VALUE;
+  }
+  if (dimension === 'RISK_LEVEL' && value in RISK_LEVEL_LABELS) {
+    return RISK_LEVEL_LABELS[value as RiskLevel];
+  }
+  return value;
 }

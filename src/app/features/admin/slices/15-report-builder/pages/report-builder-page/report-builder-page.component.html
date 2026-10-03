@@ -40,7 +40,7 @@
 
   @if (running()) {
     <generic-spinner label="Generando el reporte..." />
-  } @else if (runResource.value(); as result) {
+  } @else if (result(); as result) {
     <generic-card padding="md">
       <app-report-results
         [response]="result"
