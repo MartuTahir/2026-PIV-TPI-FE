@@ -107,33 +107,15 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
           <div>
             <span class="eyebrow">Aula virtual</span>
             <h2>{{ courseBaseName() }}</h2>
-            <generic-badge [tone]="canWrite() ? 'green' : 'neutral'" appearance="solid" size="sm">
-              {{ roleLabel() }}
-            </generic-badge>
-            @if (canWrite() && cohortId()) {
-              <generic-button variant="ghost" size="sm" (click)="openCloneModal()">
-                Clonar cohorte
-              </generic-button>
-            }
-            @if (isGestor() && cohortId()) {
-              <generic-button
-                variant="cyan"
-                size="sm"
-                [disabled]="isSubmitting()"
-                (click)="openAssignModal()"
-              >
-                Asignar profesores
-              </generic-button>
-            }
-            @if (cohortId()) {
-              <generic-button variant="gold" size="sm" (click)="openMarketplace()">
-                Gestionar vitrina
-              </generic-button>
-            }
           </div>
           <generic-badge [tone]="canWrite() ? 'green' : 'neutral'" appearance="solid" size="sm">
             {{ roleLabel() }}
           </generic-badge>
+          @if (canWrite() && cohortId()) {
+            <generic-button variant="ghost" size="sm" (click)="openCloneModal()">
+              Clonar cohorte
+            </generic-button>
+          }
           @if (isGestor() && cohortId()) {
             <generic-button
               variant="cyan"
@@ -142,6 +124,11 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
               (click)="openAssignModal()"
             >
               Asignar profesores
+            </generic-button>
+          }
+          @if (cohortId()) {
+            <generic-button variant="gold" size="sm" (click)="openMarketplace()">
+              Gestionar vitrina
             </generic-button>
           }
         </div>
@@ -1005,7 +992,7 @@ export class CohortGeneralPageComponent {
       },
     ]);
 
-    this.service
+    this.coursesService
       .getProfessors()
       .pipe(catchError(() => of([])))
       .subscribe(profs => {
@@ -1030,7 +1017,7 @@ export class CohortGeneralPageComponent {
   cloneCohort(event: { originCohortId: string; payload: CloneCourseCohortRequest }): void {
     this.isSubmittingClone.set(true);
     this.cloneRequestError.set('');
-    this.service
+    this.coursesService
       .cloneCourseCohort(event.originCohortId, event.payload)
       .pipe(finalize(() => this.isSubmittingClone.set(false)))
       .subscribe({
