@@ -190,6 +190,33 @@ describe('AttemptPageComponent', () => {
     expect(page.loadError()).toBe('Este intento no es tuyo.');
   });
 
+  it('shows partial scores without a final grade after a deferred submission (HU33)', () => {
+    service.submit.mockReturnValue(
+      of({
+        ...open,
+        status: 'UNDER_REVIEW',
+        submitted: true,
+        correction: 'DIFERIDA',
+        items: [
+          { itemVersionId: 7, pointsObtained: 25, pointsPossible: 25 },
+          { itemVersionId: 8, pointsObtained: null, pointsPossible: 75 },
+        ],
+      }),
+    );
+    const page = render();
+    page.submit();
+    fixture.detectChanges();
+
+    expect(pageText()).toContain('En corrección');
+    expect(pageText()).toContain('Corrección parcial');
+    expect(pageText()).toContain('25,00 / 25,00');
+    expect(pageText()).toContain('— / 75,00');
+    expect(pageText()).not.toContain('Tu nota');
+    expect(pageText()).not.toContain('Incorrecta');
+    expect(pageText()).not.toContain('Entregar');
+    expect(page.canAnswer()).toBe(false);
+  });
+
   it('autosaves multipleAnswers question answers with selectedIndexes in the draft (HU70 #3473)', () => {
     const multipleChoiceView = {
       contenidoId: 'c-2',

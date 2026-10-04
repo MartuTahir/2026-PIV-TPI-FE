@@ -10,7 +10,7 @@ import {
 } from '../../data-access/student-attempt.models';
 
 /** How a graded question went, told with text and an icon, never by color alone. */
-export type QuestionOutcome = 'correct' | 'partial' | 'incorrect' | 'penalized';
+export type QuestionOutcome = 'correct' | 'partial' | 'incorrect' | 'penalized' | 'pending';
 
 /** One row of the detail per question. */
 export interface ResultRow {
@@ -31,6 +31,7 @@ interface StatusNotice {
 
 /** Text of each outcome. */
 const OUTCOME_LABELS: Readonly<Record<QuestionOutcome, string>> = {
+  pending: 'Pendiente de corrección',
   correct: 'Correcta',
   partial: 'Parcialmente correcta',
   incorrect: 'Incorrecta',
@@ -39,6 +40,7 @@ const OUTCOME_LABELS: Readonly<Record<QuestionOutcome, string>> = {
 
 /** Icon of each outcome, shown next to its text. */
 const OUTCOME_ICONS: Readonly<Record<QuestionOutcome, string>> = {
+  pending: '◷',
   correct: '✓',
   partial: '◐',
   incorrect: '✗',
@@ -81,6 +83,9 @@ export const formatPoints = (value: number): string => value.toFixed(2).replace(
  * @returns the outcome
  */
 export const outcomeOf = (item: AttemptResultItem): QuestionOutcome => {
+  if (item.pointsObtained === null) {
+    return 'pending';
+  }
   if (item.pointsObtained < 0) {
     return 'penalized';
   }
@@ -119,7 +124,7 @@ export const toResultRows = (
       outcome,
       outcomeLabel: OUTCOME_LABELS[outcome],
       icon: OUTCOME_ICONS[outcome],
-      pointsLabel: `${formatPoints(item.pointsObtained)} / ${formatPoints(item.pointsPossible)}`,
+      pointsLabel: `${item.pointsObtained === null ? '—' : formatPoints(item.pointsObtained)} / ${formatPoints(item.pointsPossible)}`,
     };
   });
 };
@@ -137,19 +142,26 @@ export const toResultRows = (
       <generic-callout [tone]="current.tone" [title]="current.title">
         <p>{{ current.message }}</p>
       </generic-callout>
-    } @else if (result().status === 'GRADED') {
+    }
+    @if (
+      result().status === 'GRADED' || (result().status === 'UNDER_REVIEW' && rows().length > 0)
+    ) {
       <generic-card padding="md">
-        <h3>Resultado</h3>
-        <p class="grade">
-          Tu nota:
-          <strong>{{ gradeLabel() }}</strong>
-          / 100
-        </p>
-        @if (rows().length > 0) {
-          <p class="summary">
-            {{ correctCount() }} de {{ rows().length }}
-            {{ rows().length === 1 ? 'pregunta correcta' : 'preguntas correctas' }}
+        <h3>{{ result().status === 'GRADED' ? 'Resultado' : 'Corrección parcial' }}</h3>
+        @if (result().status === 'GRADED') {
+          <p class="grade">
+            Tu nota:
+            <strong>{{ gradeLabel() }}</strong>
+            / 100
           </p>
+        }
+        @if (rows().length > 0) {
+          @if (result().status === 'GRADED') {
+            <p class="summary">
+              {{ correctCount() }} de {{ rows().length }}
+              {{ rows().length === 1 ? 'pregunta correcta' : 'preguntas correctas' }}
+            </p>
+          }
           <ol class="result-list" aria-label="Detalle por pregunta">
             @for (row of rows(); track row.position) {
               <li class="result-row" [class]="'outcome-' + row.outcome">
