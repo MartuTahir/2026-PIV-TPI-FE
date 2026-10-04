@@ -11,6 +11,9 @@ export type GradeScale = 10 | 100;
 /** The scale of every content composed before HU71, and of any without one. */
 export const DEFAULT_GRADE_SCALE: GradeScale = 100;
 
+/** The scales the professor can choose from, the default first. */
+export const GRADE_SCALES: readonly GradeScale[] = [100, 10];
+
 /**
  * Reads the scale of a content. Anything but 10 is the default, so a content
  * read before the backend sends the field still shows on 100.
@@ -71,6 +74,18 @@ export const formatInScale = (valueOn100: number, scale: GradeScale): string =>
  */
 export const toStoredCents = (centsOnScale: number, scale: GradeScale): number =>
   centsOnScale * storedPerShown(scale);
+
+/**
+ * Moves an amount typed on one scale to another, for a professor who changes
+ * the scale before saving: 50,00 on 100 is 5,00 on 10. Going up is exact;
+ * going down rounds half away from zero, so 33,33 becomes 3,33.
+ * @param cents the amount in cents of the scale it was typed in
+ * @param from the scale it was typed in
+ * @param to the scale to move it to
+ * @returns the amount in cents of the new scale
+ */
+export const convertScaleCents = (cents: number, from: GradeScale, to: GradeScale): number =>
+  toScaleCents(toStoredCents(cents, from) / 100, to);
 
 /**
  * The total the points of a content add up to, in cents of its scale: 10,00

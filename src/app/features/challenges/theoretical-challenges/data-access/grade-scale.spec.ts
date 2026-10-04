@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_GRADE_SCALE,
+  GRADE_SCALES,
+  convertScaleCents,
   formatCents,
   formatInScale,
   fullScoreCents,
@@ -90,7 +92,28 @@ describe('grade scale (HU71)', () => {
     });
   });
 
+  describe('convertScaleCents', () => {
+    it('moves 50,00 on 100 to 5,00 on 10 and back', () => {
+      expect(convertScaleCents(5000, 100, 10)).toBe(500);
+      expect(convertScaleCents(500, 10, 100)).toBe(5000);
+    });
+
+    it('rounds when going down loses a decimal', () => {
+      expect(convertScaleCents(3333, 100, 10)).toBe(333);
+      expect(convertScaleCents(6667, 100, 10)).toBe(667);
+    });
+
+    it('leaves the amount as it is on the same scale', () => {
+      expect(convertScaleCents(3333, 100, 100)).toBe(3333);
+      expect(convertScaleCents(333, 10, 10)).toBe(333);
+    });
+  });
+
   describe('fullScoreCents and gradeScaleLabel', () => {
+    it('offers 100 first and then 10', () => {
+      expect(GRADE_SCALES).toEqual([100, 10]);
+    });
+
     it('totals 10,00 on a scale of 10 and 100,00 on a scale of 100', () => {
       expect(fullScoreCents(10)).toBe(1000);
       expect(fullScoreCents(100)).toBe(10000);
