@@ -77,9 +77,10 @@ export const ADMIN_ROUTES: Routes = [
             m => m.AdminDashboardHomeComponent,
           ),
       },
-      // 04-parameter-history
+      // 04-parameter-history (reading the audit history is ADMIN-only)
       {
         path: 'parameters/:key/history',
+        canMatch: [permissionGuard('editGlobalConfig')],
         loadComponent: () =>
           import('./slices/04-parameter-history/pages/parameter-history-page/parameter-history-page.component').then(
             m => m.ParameterHistoryPageComponent,

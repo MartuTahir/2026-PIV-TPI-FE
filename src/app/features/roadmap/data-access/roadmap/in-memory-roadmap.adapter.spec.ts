@@ -280,6 +280,75 @@ describe('InMemoryRoadmapAdapter', () => {
     });
   });
 
+  describe('updateAvailability (T-41.3, mirror of PATCH /nodes/{id}/availability)', () => {
+    it('marks the node unavailable and keeps it after a refresh', async () => {
+      const target = nodeIds[0];
+
+      const saved = await firstValueFrom(adapter.updateAvailability(COURSE_SEED_ID, target, false));
+      expect(saved.available).toBe(false);
+
+      const fresh = new InMemoryRoadmapAdapter();
+      const reloaded = await firstValueFrom(fresh.getRoadmap(COURSE_SEED_ID));
+      expect(node(reloaded, target)?.available).toBe(false);
+    });
+
+    it('rejects with 404 a node that does not exist', async () => {
+      const err = await failure(
+        firstValueFrom(adapter.updateAvailability(COURSE_SEED_ID, 'no-existe', false)),
+      );
+
+      expect(err.status).toBe(404);
+    });
+  });
+
+  describe('iconKey (HU-43, T-43.3)', () => {
+    it('saves the chosen icon on a new challenge node and keeps it after a refresh', async () => {
+      const sectionId = seed.sections[0].id;
+
+      const created = await firstValueFrom(
+        adapter.addActivity(COURSE_SEED_ID, sectionId, {
+          name: 'Desafío con ícono',
+          type: 'practical-challenge',
+          isMandatory: true,
+          allowedRetries: 1,
+          challengeId: 'desafio-ext-1',
+          iconKey: 'generic_sword',
+        }),
+      );
+      expect(created.iconKey).toBe('generic_sword');
+
+      const fresh = new InMemoryRoadmapAdapter();
+      const reloaded = await firstValueFrom(fresh.getRoadmap(COURSE_SEED_ID));
+      expect(node(reloaded, created.id)?.iconKey).toBe('generic_sword');
+    });
+
+    it('keeps the previous icon when editing other fields without choosing a new one', async () => {
+      const sectionId = seed.sections[0].id;
+      const created = await firstValueFrom(
+        adapter.addActivity(COURSE_SEED_ID, sectionId, {
+          name: 'Desafío con ícono',
+          type: 'practical-challenge',
+          isMandatory: true,
+          allowedRetries: 1,
+          challengeId: 'desafio-ext-1',
+          iconKey: 'generic_gem',
+        }),
+      );
+
+      const updated = await firstValueFrom(
+        adapter.updateActivity(COURSE_SEED_ID, sectionId, created.id, {
+          name: 'Nuevo nombre',
+          type: 'practical-challenge',
+          isMandatory: true,
+          allowedRetries: 1,
+          challengeId: 'desafio-ext-1',
+        }),
+      );
+
+      expect(updated.iconKey).toBe('generic_gem');
+    });
+  });
+
   describe('getProgress block reasons (HU-14)', () => {
     it('gives every locked node a reason and none to enabled or completed ones', async () => {
       const progress = await firstValueFrom(adapter.getProgress('stu-01', COURSE_SEED_ID));

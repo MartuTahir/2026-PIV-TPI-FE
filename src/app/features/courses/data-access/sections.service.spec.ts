@@ -5,7 +5,12 @@ import { Observable, of } from 'rxjs';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 import { SectionsService } from './sections.service';
-import { SectionPageResponse, SectionResponse } from './section.models';
+import {
+  DEFAULT_SECTION_SETTINGS,
+  DEFAULT_SECTION_SETTINGS_RESPONSE,
+  SectionPageResponse,
+  SectionResponse,
+} from './section.models';
 
 interface Capture {
   endpoint: string;
@@ -23,6 +28,7 @@ function section(id: string, orderIndex: number): SectionResponse {
     isVisible: true,
     isActive: true,
     activeActivityCount: 0,
+    settings: DEFAULT_SECTION_SETTINGS_RESPONSE,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
   };
@@ -34,6 +40,7 @@ class HttpGenericServiceStub {
   getResponses = new Map<string, Observable<unknown>>();
   lastPost: Capture | undefined;
   lastPut: Capture | undefined;
+  lastPatch: Capture | undefined;
   deleteEndpoint = '';
 
   resource<T>(urlFn: () => string | undefined): HttpResourceRef<T | undefined> {
@@ -55,6 +62,11 @@ class HttpGenericServiceStub {
   put<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
     this.lastPut = { endpoint, body, options };
     return of({ content: [], page: 0, size: 50, totalElements: 0, totalPages: 0 } as T);
+  }
+
+  patch<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
+    this.lastPatch = { endpoint, body, options };
+    return of({ ...DEFAULT_SECTION_SETTINGS_RESPONSE, revision: 2 } as T);
   }
 
   delete<T>(endpoint: string): Observable<T> {
@@ -103,6 +115,11 @@ describe('SectionsService', () => {
     expect(http.resourceEndpoint).toBe('');
   });
 
+  it('builds the settings resource by section id', () => {
+    service.getSectionSettings(() => 'sec-9');
+    expect(http.resourceEndpoint).toBe('/course/course-sections/sec-9/settings');
+  });
+
   it('creates a section with an object body and the skip-case-conversion context', () => {
     service.createSection('cohort-1', { title: 'Nueva', isVisible: false }).subscribe();
 
@@ -119,6 +136,30 @@ describe('SectionsService', () => {
     expect(http.lastPut?.endpoint).toBe('/course/course-sections/sec-1');
     expect(http.lastPut?.body).toEqual({ title: 'Editada', description: 'd', isVisible: true });
     expect(http.lastPut?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+  });
+
+  it('replaces settings with the quoted If-Match revision', () => {
+    service.replaceSectionSettings('sec-1', 4, DEFAULT_SECTION_SETTINGS).subscribe();
+
+    expect(http.lastPut?.endpoint).toBe('/course/course-sections/sec-1/settings');
+    expect(http.lastPut?.options?.headers).toEqual({
+      'Content-Type': 'application/json',
+      'If-Match': '"4"',
+    });
+    expect(http.lastPut?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+  });
+
+  it('patches settings without sending a complete document', () => {
+    const payload = { presentation: { accentColor: '#FF8800' } } as const;
+
+    service.patchSectionSettings('sec-1', 5, payload).subscribe();
+
+    expect(http.lastPatch?.endpoint).toBe('/course/course-sections/sec-1/settings');
+    expect(http.lastPatch?.body).toEqual(payload);
+    expect(http.lastPatch?.options?.headers).toEqual({
+      'Content-Type': 'application/json',
+      'If-Match': '"5"',
+    });
   });
 
   it('reorders sections sending the complete ordered id set with the context token', () => {

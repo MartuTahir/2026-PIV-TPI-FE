@@ -76,9 +76,24 @@
           Verificar estado
         }
       </generic-button>
-      <generic-button variant="ghost" size="md" class="account-pending__action" (click)="reLogin()">
+      <generic-button
+        variant="ghost"
+        size="md"
+        class="account-pending__action"
+        (click)="requestLogout()"
+      >
         Cerrar sesión
       </generic-button>
     }
   </div>
+
+  <generic-modal [(open)]="logoutConfirmOpen" title="¿Cerrar sesión?" tone="magenta" size="sm">
+    <p>¿Estás seguro que querés cerrar sesión?</p>
+    <div footer class="confirm-actions">
+      <generic-button variant="ghost" size="sm" (click)="cancelLogout()">Cancelar</generic-button>
+      <generic-button variant="magenta" size="sm" (click)="confirmLogout()">
+        Cerrar sesión
+      </generic-button>
+    </div>
+  </generic-modal>
 </div>

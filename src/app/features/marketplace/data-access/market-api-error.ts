@@ -61,6 +61,13 @@ export function marketProblemOf(error: unknown): MarketProblem | undefined {
 }
 
 /**
+ * Slugs of the 403 responses that mean "you may not manage this":
+ * the Gateway/Spring `access-denied` and tpi-market's `professor-not-assigned`
+ * (a professor who is not on the cohort's staff).
+ */
+const FORBIDDEN_SLUGS: ReadonlySet<string> = new Set(['access-denied', 'professor-not-assigned']);
+
+/**
  * True when a tpi-market error is a genuine access-denied response.
  * An `ApiError` (thrown by `authInterceptor` for every problem+json response)
  * narrows on its `slug`, since a 403 shares the status with unrelated
@@ -69,9 +76,12 @@ export function marketProblemOf(error: unknown): MarketProblem | undefined {
  * the HTTP status.
  */
 export function isMarketForbidden(error: unknown): boolean {
-  return error instanceof ApiError
-    ? error.slug === 'access-denied'
-    : marketProblemOf(error)?.status === 403;
+  if (error instanceof ApiError) {
+    // ErrorTypeSlug only lists the Gateway's platform slugs; tpi-market adds its own.
+    const slug: string | null = error.slug;
+    return slug !== null && FORBIDDEN_SLUGS.has(slug);
+  }
+  return marketProblemOf(error)?.status === 403;
 }
 
 /**

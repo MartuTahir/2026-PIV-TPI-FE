@@ -1,6 +1,12 @@
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import type { Biome as RoadmapBiome } from '../../data-access/roadmap/biomes';
-import type { Activity, NewActivity, NodeType } from '../../data-access/roadmap/roadmap.models';
+import type {
+  Activity,
+  IconKey,
+  LivesPolicy,
+  NewActivity,
+  NodeType,
+} from '../../data-access/roadmap/roadmap.models';
 import type { EditorResult } from './entity-editor-dialog.component';
 
 // Shared by the teacher map and the list editor, so both save nodes and sections the same way.
@@ -35,7 +41,8 @@ function trimmedOrUndefined(value: string | undefined): string | undefined {
 /**
  * New node from the dialog: one retry by default (tech-debt D10). Mandatory reading (HU-11,
  * T-11.4) is only configurable for content nodes — the dialog's checkbox; other types stay
- * mandatory, unrelated to this HU.
+ * mandatory, unrelated to this HU. The lives policy (T-41.3) only applies to challenge nodes
+ * (the backend rejects it elsewhere); new nodes are available unless unchecked.
  */
 export function newNodeFromEditor(r: EditorResult): NewActivity {
   const nodeType = r.nodeType ?? 'theory';
@@ -47,12 +54,21 @@ export function newNodeFromEditor(r: EditorResult): NewActivity {
     description: r.description,
     resourceUrl: nodeType === 'theory' ? r.url : undefined,
     challengeId: isChallengeType(nodeType) ? trimmedOrUndefined(r.challengeId) : undefined,
+    livesPolicy: isChallengeType(nodeType) ? r.livesPolicy : undefined,
+    available: r.available ?? true,
+    iconKey: isChallengeType(nodeType) ? r.iconKey : undefined,
   };
 }
 
 /** Edited node: the dialog only changes name, type, description, link and mandatory; the rest is kept. */
 export function editedNodeFromEditor(r: EditorResult, current: Activity): NewActivity {
   const nodeType = r.nodeType ?? current.type;
+  const livesPolicy: LivesPolicy = isChallengeType(nodeType)
+    ? (r.livesPolicy ?? current.livesPolicy ?? 'STANDARD')
+    : 'STANDARD';
+  const iconKey: IconKey | undefined = isChallengeType(nodeType)
+    ? (r.iconKey ?? current.iconKey)
+    : undefined;
   return {
     name: r.title.trim() || current.name,
     type: nodeType,
@@ -66,5 +82,8 @@ export function editedNodeFromEditor(r: EditorResult, current: Activity): NewAct
     challengeId: isChallengeType(nodeType)
       ? (trimmedOrUndefined(r.challengeId) ?? current.challengeId)
       : undefined,
+    livesPolicy,
+    available: r.available ?? current.available ?? true,
+    iconKey,
   };
 }

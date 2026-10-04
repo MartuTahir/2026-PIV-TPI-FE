@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { GenericButton, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericButton, GenericModal, GenericTitle } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 
@@ -14,7 +14,7 @@ type CheckState = 'idle' | 'checking' | 'still-pending' | 'now-active';
 @Component({
   selector: 'app-account-pending-page',
   standalone: true,
-  imports: [GenericButton, GenericTitle],
+  imports: [GenericButton, GenericModal, GenericTitle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './account-pending-page.component.html',
   styles: [
@@ -70,6 +70,11 @@ type CheckState = 'idle' | 'checking' | 'still-pending' | 'now-active';
         width: 100%;
         margin-top: 0.75rem;
       }
+      .confirm-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.5rem;
+      }
     `,
   ],
 })
@@ -81,6 +86,7 @@ export class AccountPendingPageComponent {
   protected readonly checkState = signal<CheckState>('idle');
   protected readonly accountStatus = signal(this.tokenStore.accountStatus());
   protected readonly isPendingEmail = computed(() => this.accountStatus() === 'PENDING_EMAIL');
+  protected readonly logoutConfirmOpen = signal(false);
 
   checkStatus(): void {
     this.checkState.set('checking');
@@ -108,5 +114,18 @@ export class AccountPendingPageComponent {
       next: () => void this.router.navigateByUrl('/login'),
       error: () => void this.router.navigateByUrl('/login'),
     });
+  }
+
+  protected requestLogout(): void {
+    this.logoutConfirmOpen.set(true);
+  }
+
+  protected cancelLogout(): void {
+    this.logoutConfirmOpen.set(false);
+  }
+
+  protected confirmLogout(): void {
+    this.logoutConfirmOpen.set(false);
+    this.reLogin();
   }
 }

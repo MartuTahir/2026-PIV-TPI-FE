@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
 import { HexWorldPageComponent } from './hex-world-page.component';
 import type { AttachmentMarker } from '../../domain/world-gen/world-gen';
 import { World3dService } from '../../engine/world-3d.service';
@@ -509,6 +510,179 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
 
       expect(panelOf(fixture)).toBeNull();
+    });
+  });
+
+  describe('mandatory-reading pill (HU-19, T-19.2)', () => {
+    async function openSectionWithReadingProgress(
+      progress: { mandatoryTotal: number; readCount: number; complete: boolean } | undefined,
+    ): Promise<ComponentFixture<HexWorldPageComponent>> {
+      const adapter = new InMemoryRoadmapAdapter();
+      vi.spyOn(adapter, 'getSectionReadingProgress').mockReturnValue(
+        progress
+          ? of({ sectionId: 'u1', ...progress })
+          : throwError(() => new Error('student.not-enrolled')),
+      );
+
+      await TestBed.configureTestingModule({
+        imports: [HexWorldPageComponent],
+        providers: [
+          provideRouter([]),
+          { provide: RoadmapDataPort, useValue: adapter },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                paramMap: {
+                  get: (key: string): string | null =>
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+                },
+              },
+            },
+          },
+        ],
+      })
+        .overrideComponent(HexWorldPageComponent, {
+          set: {
+            providers: [
+              {
+                provide: World3dService,
+                useValue: {
+                  init: vi.fn().mockResolvedValue(undefined),
+                  applyTheme: vi.fn(),
+                  setEffectsEnabled: vi.fn(),
+                  refreshVisibility: vi.fn(),
+                  destroy: vi.fn(),
+                  dispose: vi.fn(),
+                },
+              },
+            ],
+          },
+        })
+        .compileComponents();
+      const fixture = TestBed.createComponent(HexWorldPageComponent);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    function pillOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector('.hex-pill-violet');
+    }
+
+    it('shows «X de Y» when the unit has mandatory readings (CA1)', async () => {
+      const fixture = await openSectionWithReadingProgress({
+        mandatoryTotal: 5,
+        readCount: 3,
+        complete: false,
+      });
+
+      expect(pillOf(fixture)?.textContent?.trim()).toBe('📖 3 de 5');
+    });
+
+    it('shows «sin lecturas obligatorias» when the unit has none (CA3)', async () => {
+      const fixture = await openSectionWithReadingProgress({
+        mandatoryTotal: 0,
+        readCount: 0,
+        complete: true,
+      });
+
+      expect(pillOf(fixture)?.textContent?.trim()).toBe('📖 sin lecturas obligatorias');
+    });
+
+    it('hides the pill when the request fails (e.g. student.not-enrolled)', async () => {
+      const fixture = await openSectionWithReadingProgress(undefined);
+
+      expect(pillOf(fixture)).toBeNull();
+    });
+  });
+
+  describe('mandatory-reading pill updates without reloading (HU-19, T-19.3)', () => {
+    /** The chest of a node, as the 3D engine reports it when the avatar walks up to it. */
+    function chestOf(nodeId: string, sectionId: string): AttachmentMarker {
+      return {
+        q: 0,
+        r: 0,
+        model: 'chest',
+        ox: 0,
+        oz: 0,
+        rotY: 0,
+        sectionId,
+        moduleId: `${sectionId}-a2`,
+        attachmentId: nodeId,
+        title: 'Introducción de la unidad',
+        description: '',
+        type: 'document',
+      };
+    }
+
+    async function openSection(
+      sectionId: string,
+    ): Promise<ComponentFixture<HexWorldPageComponent>> {
+      await TestBed.configureTestingModule({
+        imports: [HexWorldPageComponent],
+        providers: [
+          provideRouter([]),
+          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                paramMap: {
+                  get: (key: string): string | null =>
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? sectionId : null,
+                },
+              },
+            },
+          },
+        ],
+      })
+        .overrideComponent(HexWorldPageComponent, {
+          set: {
+            providers: [
+              {
+                provide: World3dService,
+                useValue: {
+                  init: vi.fn().mockResolvedValue(undefined),
+                  applyTheme: vi.fn(),
+                  setEffectsEnabled: vi.fn(),
+                  refreshVisibility: vi.fn(),
+                  startReading: vi.fn(),
+                  finishReading: vi.fn(),
+                  destroy: vi.fn(),
+                  dispose: vi.fn(),
+                },
+              },
+            ],
+          },
+        })
+        .compileComponents();
+      const fixture = TestBed.createComponent(HexWorldPageComponent);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    function pillOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector('.hex-pill-violet');
+    }
+
+    it('goes from «0 de 1» to «1 de 1» right after marking the content read, with no reload', async () => {
+      // 'u1-a1' is the only mandatory CONTENT node of section u1 in the seed (roadmapSeed()).
+      const fixture = await openSection('u1');
+      const page = fixture.componentInstance;
+
+      expect(pillOf(fixture)?.textContent?.trim()).toBe('📖 0 de 1');
+
+      page.startReading(chestOf('u1-a1', 'u1'));
+      page.finishReading();
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(pillOf(fixture)?.textContent?.trim()).toBe('📖 1 de 1');
     });
   });
 });
