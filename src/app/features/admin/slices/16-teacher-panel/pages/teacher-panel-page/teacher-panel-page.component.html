@@ -1,0 +1,94 @@
+<section class="teacher-panel-page">
+  <header class="page-header">
+    <div>
+      <h2>Panel docente</h2>
+      <p class="context">
+        Los alumnos del curso con su nivel de riesgo, para saber a quién acompañar primero. Solo ves
+        los datos del curso que te corresponde.
+      </p>
+    </div>
+    @if (panel()) {
+      <div class="header-actions">
+        @if (hasFreshness()) {
+          <app-freshness-header-badge [stats]="freshnessStats()" />
+        } @else {
+          <!-- The shared badge words an empty list as "no ingestion sources", which says
+               nothing true about a report whose backend simply did not report freshness. -->
+          <generic-badge tone="neutral">Frescura no informada</generic-badge>
+        }
+        <generic-button variant="ghost" size="sm" (click)="refresh()">Actualizar</generic-button>
+      </div>
+    }
+  </header>
+
+  <generic-card padding="md">
+    <app-teacher-panel-course-form
+      [courseId]="course()"
+      (courseSelected)="onCourseSelected($event)"
+    />
+  </generic-card>
+
+  @if (!course()) {
+    <generic-empty-state
+      title="Elegí un curso"
+      description="Indicá el identificador del curso para ver el panel de sus alumnos."
+    />
+  } @else if (panelResource.isLoading()) {
+    <generic-spinner label="Cargando el panel del curso..." />
+  } @else if (failure(); as problem) {
+    <!-- Red callouts use an empty kit title: its default "Error" fails WCAG AA contrast on the
+         dark theme, so the message carries its own bold heading instead. -->
+    <generic-callout tone="red" title="">
+      <p role="alert">
+        <strong>{{ problem.title }}.</strong>
+        {{ problem.message }}
+      </p>
+      @if (problem.retryable) {
+        <generic-button variant="ghost" size="sm" (click)="refresh()">Reintentar</generic-button>
+      }
+    </generic-callout>
+  } @else if (panel(); as data) {
+    <app-teacher-panel-risk-summary
+      [distribution]="data.riskDistribution"
+      [total]="data.students.length"
+      [approvalRate]="data.courseApprovalRate"
+    />
+
+    @if (data.students.length === 0) {
+      <generic-empty-state
+        title="Sin alumnos con datos"
+        description="Todavía no hay alumnos con actividad registrada en este curso."
+      />
+    } @else {
+      <generic-card padding="md">
+        <generic-radio-group
+          name="risk-filter"
+          label="Filtrar por nivel de riesgo"
+          [options]="filterOptions()"
+          [value]="filter()"
+          (valueChange)="onFilterChange($event)"
+        />
+      </generic-card>
+
+      @if (rows().length === 0) {
+        <generic-empty-state
+          title="Ningún alumno con ese nivel de riesgo"
+          description="Elegí otro nivel o volvé a ver a todos los alumnos."
+        />
+      } @else {
+        <p class="order-note">
+          Ordenados por urgencia: primero el riesgo más alto y, dentro de cada nivel, quien lleva
+          más tiempo sin actividad.
+        </p>
+        <generic-table
+          [columns]="columns"
+          [rows]="rows()"
+          [pageSize]="pageSize"
+          [searchable]="false"
+        />
+      }
+    }
+  }
+
+  <p class="visually-hidden" aria-live="polite">{{ status() }}</p>
+</section>

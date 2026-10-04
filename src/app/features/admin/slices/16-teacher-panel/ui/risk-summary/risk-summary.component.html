@@ -1,0 +1,22 @@
+<ul class="summary" aria-label="Resumen del curso">
+  <li>
+    <generic-card padding="md">
+      <p class="label">Alumnos</p>
+      <p class="value">{{ total() }}</p>
+    </generic-card>
+  </li>
+  @for (card of levels(); track card.level) {
+    <li>
+      <generic-card [tone]="card.tone" padding="md">
+        <p class="label">{{ card.text }}</p>
+        <p class="value">{{ card.count }}</p>
+      </generic-card>
+    </li>
+  }
+  <li>
+    <generic-card tone="cyan" padding="md">
+      <p class="label">Tasa de aprobación</p>
+      <p class="value">{{ approvalText() }}</p>
+    </generic-card>
+  </li>
+</ul>
