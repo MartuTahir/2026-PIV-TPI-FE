@@ -361,46 +361,19 @@ describe('TeacherPanelPageComponent', () => {
       .flush(panel({ courseId: 'CURS-2' }));
   });
 
-  it('should keep lives and XP out of the table even when the backend sends them', async () => {
-    openCourse();
-
-    await answer(
-      panel({
-        students: [
-          {
-            ...student({ studentId: 'red-0001', riskLevel: 'RED' }),
-            livesRemaining: 1,
-            livesMax: 3,
-            xp: 2400,
-            level: 2,
-          },
-        ],
-        riskDistribution: { RED: 1 },
-      }),
-    );
-
-    expect(element().querySelector('generic-table')?.textContent).not.toContain('2.400 XP');
-    expect(element().querySelector('generic-table [role="meter"]')).toBeNull();
-  });
-
-  it('should open the detail of a student with the lives, XP and level the backend sent', async () => {
+  it('should open the detail of a student with the data the panel has', async () => {
     openCourse();
     await answer(
       panel({
         students: [
-          {
-            ...student({
-              studentId: 'red-0001',
-              riskLevel: 'RED',
-              attempts: 10,
-              passed: 4,
-              failed: 6,
-            }),
-            livesRemaining: 1,
-            livesMax: 3,
-            xp: 2400,
-            level: 2,
-          },
+          student({
+            studentId: 'red-0001',
+            riskLevel: 'RED',
+            attempts: 10,
+            passed: 4,
+            failed: 6,
+            livesExhausted: 3,
+          }),
         ],
         riskDistribution: { RED: 1 },
       }),
@@ -412,19 +385,9 @@ describe('TeacherPanelPageComponent', () => {
     const text = dialog()?.textContent ?? '';
     expect(text).toContain('red-0001@alumnos.frc.utn.edu.ar');
     expect(text).not.toContain('Identificador');
-    expect(text).toContain('2.400 XP');
     expect(text).toContain('4 aprobados');
     expect(text).toContain('6 fallidos');
-    expect(dialog()?.querySelectorAll('[role="meter"] generic-icon').length).toBe(3);
-  });
-
-  it('should say lives and XP are not available yet in the detail when the backend omits them', async () => {
-    openCourse();
-    await answer(panel());
-
-    openDetailOf(0);
-
-    expect(dialog()?.textContent).toContain('Todavía no disponible');
+    expect(text).toContain('Se quedó sin vidas 3 veces.');
   });
 
   it('should close the detail', async () => {

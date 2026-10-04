@@ -9,11 +9,10 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
-import { RiskLevel } from '../../../data-access/reports.models';
+import { RiskLevel, StudentActivitySummary } from '../../../data-access/reports.models';
 import { RISK_LEVEL_LABELS } from '../../../data-access/risk-labels';
 
 import {
-  PanelStudent,
   RISK_LEVELS_BY_SEVERITY,
   RISK_TRENDS,
   RISK_TREND_LABELS,
@@ -109,11 +108,6 @@ export function activityText(instant: string | null): string {
   }
 }
 
-/** XP with thousands separators, e.g. "12.450 XP". */
-export function xpText(xp: number): string {
-  return `${new Intl.NumberFormat('es-AR').format(xp)} XP`;
-}
-
 /** Symbol that goes before the words of every trend. It never travels alone: the words say it. */
 const TREND_SYMBOLS: Readonly<Record<RiskTrend, string>> = {
   WORSENED: '▼',
@@ -141,7 +135,7 @@ export interface EvolutionView {
   to: string;
 }
 
-function evolutionOf(student: PanelStudent): EvolutionView {
+function evolutionOf(student: StudentActivitySummary): EvolutionView {
   const trend = riskTrendOf(student);
   return {
     trend,
@@ -192,12 +186,6 @@ export interface StudentRowView {
   livesExhausted: number;
   /** Times the lives of the student ran out, in words: "1 vez", "3 veces". */
   livesExhaustedText: string;
-  /** Null while the backend does not send the lives of the student. */
-  livesRemaining: number | null;
-  livesMax: number | null;
-  /** Null while the backend does not send the XP of the student. */
-  xpText: string | null;
-  level: number | null;
 }
 
 /**
@@ -209,13 +197,12 @@ export interface StudentRowView {
  * @param identities users directory indexed by account id; empty when it could not be read
  */
 export function toStudentRows(
-  students: readonly PanelStudent[],
+  students: readonly StudentActivitySummary[],
   identities: ReadonlyMap<string, StudentIdentity>,
 ): StudentRowView[] {
   return students.map(student => {
     const identity = identities.get(student.studentId);
     const name = identity?.name ?? '';
-    const hasLives = student.livesRemaining != null && student.livesMax != null;
     const factorList = describeRiskFactors(student.riskFactors);
     return {
       studentId: student.studentId,
@@ -240,10 +227,6 @@ export function toStudentRows(
       failedText: countedText(student.failed, 'fallido', 'fallidos'),
       livesExhausted: student.livesExhausted,
       livesExhaustedText: countedText(student.livesExhausted, 'vez', 'veces'),
-      livesRemaining: hasLives ? (student.livesRemaining ?? null) : null,
-      livesMax: hasLives ? (student.livesMax ?? null) : null,
-      xpText: student.xp == null ? null : xpText(student.xp),
-      level: student.level ?? null,
     };
   });
 }
@@ -253,7 +236,7 @@ export function toStudentRows(
  * with how many of the given students it holds. Pass the students the other filter lets through,
  * so the numbers match what the table would show if the item were picked.
  */
-export function riskFilterItems(students: readonly PanelStudent[]): GenericMenuItem[] {
+export function riskFilterItems(students: readonly StudentActivitySummary[]): GenericMenuItem[] {
   const all: GenericMenuItem = { id: 'ALL', label: `Todos (${students.length})` };
   const levels = RISK_LEVELS_BY_SEVERITY.map(level => ({
     id: level,
@@ -266,7 +249,7 @@ export function riskFilterItems(students: readonly PanelStudent[]): GenericMenuI
  * Items of the evolution filter menu: everyone first, then each way a risk can move, every one with
  * how many of the given students moved that way (the ones the risk filter lets through).
  */
-export function trendFilterItems(students: readonly PanelStudent[]): GenericMenuItem[] {
+export function trendFilterItems(students: readonly StudentActivitySummary[]): GenericMenuItem[] {
   const counts = countTrends(students);
   const all: GenericMenuItem = { id: 'ALL', label: `Todos (${students.length})` };
   const groups = RISK_TRENDS.map(trend => ({

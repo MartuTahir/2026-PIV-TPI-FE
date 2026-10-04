@@ -80,17 +80,6 @@ dd {
   font-size: 0.875rem;
 }
 
-.xp {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.xp-value {
-  font-size: 1.25rem;
-  font-weight: 700;
-}
-
 .trend {
   font-weight: 700;
 }

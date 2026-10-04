@@ -1,8 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
-import { RiskLevel } from '../../../data-access/reports.models';
+import { RiskLevel, StudentActivitySummary } from '../../../data-access/reports.models';
 
-import { PanelStudent, StudentIdentity } from './teacher-panel.models';
+import { StudentIdentity } from './teacher-panel.models';
 import {
   NO_ACTIVITY_LABEL,
   NO_LEGAJO_LABEL,
@@ -25,10 +25,9 @@ import {
   toTableRows,
   toTrendFilter,
   trendFilterItems,
-  xpText,
 } from './teacher-panel.view';
 
-const student = (overrides: Partial<PanelStudent> = {}): PanelStudent => ({
+const student = (overrides: Partial<StudentActivitySummary> = {}): StudentActivitySummary => ({
   courseId: 'CURS-1',
   studentId: 'stu-1',
   lastActivityAt: '2026-10-01T10:00:00-03:00',
@@ -130,18 +129,6 @@ describe('activityText', () => {
 
     // THEN: the exact hour depends on the time zone of the machine running the test
     expect(text).toMatch(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
-  });
-});
-
-describe('xpText', () => {
-  it('xpText_thousands_usesTheArgentineSeparator', () => {
-    // GIVEN / WHEN / THEN
-    expect(xpText(12450)).toBe('12.450 XP');
-  });
-
-  it('xpText_zero_isARealValue', () => {
-    // GIVEN / WHEN / THEN
-    expect(xpText(0)).toBe('0 XP');
   });
 });
 
@@ -352,51 +339,6 @@ describe('toStudentRows', () => {
     expect(row.progressMax).toBe(1);
   });
 
-  it('toStudentRows_noLivesOrXpFromTheBackend_leavesThemNull', () => {
-    // GIVEN / WHEN
-    const [row] = toStudentRows([student()], identities());
-
-    // THEN: the backend does not send them yet
-    expect(row.livesRemaining).toBeNull();
-    expect(row.livesMax).toBeNull();
-    expect(row.xpText).toBeNull();
-    expect(row.level).toBeNull();
-  });
-
-  it('toStudentRows_livesXpAndLevelFromTheBackend_areCarriedToTheRow', () => {
-    // GIVEN
-    const rich = student({ livesRemaining: 2, livesMax: 3, xp: 8900, level: 4 });
-
-    // WHEN
-    const [row] = toStudentRows([rich], identities());
-
-    // THEN
-    expect(row.livesRemaining).toBe(2);
-    expect(row.livesMax).toBe(3);
-    expect(row.xpText).toBe('8.900 XP');
-    expect(row.level).toBe(4);
-  });
-
-  it('toStudentRows_livesRemainingWithoutAMaximum_isNotShownAsHearts', () => {
-    // GIVEN: hearts need both numbers
-    const half = student({ livesRemaining: 2, livesMax: null });
-
-    // WHEN
-    const [row] = toStudentRows([half], identities());
-
-    // THEN
-    expect(row.livesRemaining).toBeNull();
-    expect(row.livesMax).toBeNull();
-  });
-
-  it('toStudentRows_zeroXp_isARealValueNotMissing', () => {
-    // GIVEN / WHEN
-    const [row] = toStudentRows([student({ xp: 0 })], identities());
-
-    // THEN
-    expect(row.xpText).toBe('0 XP');
-  });
-
   it('toStudentRows_severalStudents_keepsTheGivenOrder', () => {
     // GIVEN
     const students = [student({ studentId: 'b' }), student({ studentId: 'a' })];
@@ -471,7 +413,7 @@ describe('riskFilterItems', () => {
 });
 
 describe('toTableRows', () => {
-  const rowOf = (overrides: Partial<PanelStudent> = {}): StudentRowView[] =>
+  const rowOf = (overrides: Partial<StudentActivitySummary> = {}): StudentRowView[] =>
     toStudentRows([student(overrides)], identities([['stu-1', identity()]]));
 
   it('toTableRows_student_hasOneTextCellPerColumnPlusTheId', () => {

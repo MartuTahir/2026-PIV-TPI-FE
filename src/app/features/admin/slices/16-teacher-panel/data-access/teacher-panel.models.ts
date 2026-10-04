@@ -12,31 +12,10 @@ export const teacherPanelEndpoint = (courseId: string): string =>
   `/backoffice/reports/courses/${encodeURIComponent(courseId)}/teacher`;
 
 /**
- * Fields the panel is meant to carry once the lives of T08 and the XP of T10 reach the Backoffice
- * read model. The backend does not send them yet (it only counts how many times lives ran out),
- * so every one is optional: the screen shows a column only when some student has its value.
- * The names are a proposal to agree with the backend owners, not an existing contract.
- */
-export interface StudentExtras {
-  /** Lives the student has left, out of `livesMax`. */
-  livesRemaining?: number | null;
-  /** Lives a student starts with (PAR-12). */
-  livesMax?: number | null;
-  /** XP the student has accumulated. */
-  xp?: number | null;
-  /** Level the student has reached. */
-  level?: number | null;
-}
-
-/** A student of the panel, with the extras the backend may add. */
-export type PanelStudent = StudentActivitySummary & StudentExtras;
-
-/**
  * Panel as the backend really answers: `freshness` is declared on the DTO but the service does
  * not fill it yet, so it can arrive null even though the shared contract types it as present.
  */
-export type TeacherPanel = Omit<TeacherPanelResponse, 'freshness' | 'students'> & {
-  students: PanelStudent[];
+export type TeacherPanel = Omit<TeacherPanelResponse, 'freshness'> & {
   freshness: DataFreshness | null;
 };
 

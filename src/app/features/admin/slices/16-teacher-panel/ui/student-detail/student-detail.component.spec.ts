@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { StudentRowView } from '../../data-access/teacher-panel.view';
-import { NOT_AVAILABLE_YET, TeacherPanelStudentDetailComponent } from './student-detail.component';
+import { TeacherPanelStudentDetailComponent } from './student-detail.component';
 
 const student = (overrides: Partial<StudentRowView> = {}): StudentRowView => ({
   studentId: '3f2b1c00-7d4e-4b8a-9c1d-0e5f6a7b8c00',
@@ -32,10 +32,6 @@ const student = (overrides: Partial<StudentRowView> = {}): StudentRowView => ({
   failedText: '6 fallidos',
   livesExhausted: 3,
   livesExhaustedText: '3 veces',
-  livesRemaining: null,
-  livesMax: null,
-  xpText: null,
-  level: null,
   ...overrides,
 });
 
@@ -123,43 +119,18 @@ describe('TeacherPanelStudentDetailComponent', () => {
     expect(bar?.getAttribute('aria-valuemax')).toBe('10');
   });
 
-  it('should say lives are not available yet, and still say how often they ran out', () => {
+  it('should say how often the lives of the student ran out', () => {
     show(student());
 
-    expect(text()).toContain(NOT_AVAILABLE_YET);
     expect(text()).toContain('Se quedó sin vidas 3 veces.');
-    expect(dialog()?.querySelector('[role="meter"]')).toBeNull();
   });
 
-  it('should show the hearts when the backend sends the lives', () => {
-    show(student({ livesRemaining: 2, livesMax: 3 }));
-
-    const meter = dialog()?.querySelector('[role="meter"]');
-    expect(meter?.getAttribute('aria-valuenow')).toBe('2');
-    expect(meter?.getAttribute('aria-valuemax')).toBe('3');
-    expect(meter?.querySelectorAll('generic-icon').length).toBe(3);
-  });
-
-  it('should say XP is not available yet when the backend does not send it', () => {
+  it('should not show lives, XP or level, which the backend does not send', () => {
     show(student());
 
-    const sections = Array.from(dialog()?.querySelectorAll('section') ?? []);
-    const experience = sections.find(section => section.textContent?.includes('Experiencia'));
-    expect(experience?.textContent).toContain(NOT_AVAILABLE_YET);
-  });
-
-  it('should show the XP and the level when the backend sends them', () => {
-    show(student({ xpText: '8.900 XP', level: 4 }));
-
-    expect(text()).toContain('8.900 XP');
-    expect(dialog()?.querySelector('generic-level-badge')?.textContent).toContain('4');
-  });
-
-  it('should show the XP without a level badge when the level is missing', () => {
-    show(student({ xpText: '100 XP', level: null }));
-
-    expect(text()).toContain('100 XP');
-    expect(dialog()?.querySelector('generic-level-badge')).toBeNull();
+    expect(dialog()?.querySelector('[role="meter"]')).toBeNull();
+    expect(text()).not.toContain('Experiencia');
+    expect(text()).not.toContain('Todavía no disponible');
   });
 
   it('should show the evolution from where to where, and when it was computed', () => {

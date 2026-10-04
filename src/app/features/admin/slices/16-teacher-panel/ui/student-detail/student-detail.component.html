@@ -54,36 +54,7 @@
           </generic-badge>
           <span class="muted">{{ student.attempts }} intentos en total</span>
         </p>
-      </section>
-
-      <section class="block" aria-labelledby="detail-lives">
-        <h3 id="detail-lives">Vidas</h3>
-        @if (student.livesRemaining !== null && student.livesMax !== null) {
-          <generic-progress
-            size="md"
-            [hearts]="true"
-            [value]="student.livesRemaining"
-            [max]="student.livesMax"
-            [showValue]="true"
-          />
-        } @else {
-          <p class="muted">{{ notAvailable }}</p>
-        }
         <p class="muted">Se quedó sin vidas {{ student.livesExhaustedText }}.</p>
-      </section>
-
-      <section class="block" aria-labelledby="detail-xp">
-        <h3 id="detail-xp">Experiencia</h3>
-        @if (student.xpText !== null) {
-          <p class="xp">
-            <span class="xp-value">{{ student.xpText }}</span>
-            @if (student.level !== null) {
-              <generic-level-badge [level]="student.level" />
-            }
-          </p>
-        } @else {
-          <p class="muted">{{ notAvailable }}</p>
-        }
       </section>
 
       <section class="block wide" aria-labelledby="detail-risk">
