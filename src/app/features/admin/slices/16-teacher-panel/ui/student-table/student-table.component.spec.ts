@@ -7,6 +7,7 @@ const row = (index: number, overrides: Partial<StudentRowView> = {}): StudentRow
   studentId: `stu-${index}`,
   name: `Estudiante ${index}`,
   email: `estudiante${index}@alumnos.frc.utn.edu.ar`,
+  hasAccount: true,
   legajo: `1000${String(index).padStart(2, '0')}`,
   riskWords: 'Riesgo alto',
   riskTone: 'red',

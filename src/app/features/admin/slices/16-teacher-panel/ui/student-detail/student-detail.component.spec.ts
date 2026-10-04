@@ -7,6 +7,7 @@ const student = (overrides: Partial<StudentRowView> = {}): StudentRowView => ({
   studentId: '3f2b1c00-7d4e-4b8a-9c1d-0e5f6a7b8c00',
   name: 'Ana Pérez',
   email: 'ana@alumnos.frc.utn.edu.ar',
+  hasAccount: true,
   legajo: '100001',
   riskWords: 'Riesgo alto',
   riskTone: 'red',
@@ -76,12 +77,38 @@ describe('TeacherPanelStudentDetailComponent', () => {
     expect(text()).toContain('ana@alumnos.frc.utn.edu.ar');
   });
 
-  it('should show the legajo, the id and the last activity', () => {
+  it('should show the legajo and the last activity', () => {
     show(student());
 
     expect(text()).toContain('100001');
-    expect(text()).toContain('3f2b1c00-7d4e-4b8a-9c1d-0e5f6a7b8c00');
     expect(text()).toContain('01/10/2026 10:00');
+  });
+
+  it('should not show the internal id of a student whose account is known', () => {
+    show(student());
+
+    expect(text()).not.toContain('3f2b1c00-7d4e-4b8a-9c1d-0e5f6a7b8c00');
+    expect(text()).not.toContain('Identificador');
+  });
+
+  it('should show the id, and say why, when the account is not in the directory', () => {
+    show(student({ hasAccount: false, name: 'Alumno sin datos de cuenta' }));
+
+    expect(text()).toContain('No se encontró la cuenta de este alumno');
+    expect(text()).toContain('3f2b1c00-7d4e-4b8a-9c1d-0e5f6a7b8c00');
+  });
+
+  it('should use the widest dialog of the kit so the data does not need scrolling', () => {
+    show(student());
+
+    expect(dialog()?.className).toContain('size-xl');
+  });
+
+  it('should lay the blocks out in two columns, with the risk block across both', () => {
+    show(student());
+
+    expect(dialog()?.querySelector('.detail')).not.toBeNull();
+    expect(dialog()?.querySelector('section.wide')?.textContent).toContain('Riesgo y evolución');
   });
 
   it('should show how many challenges were passed and failed, and the attempts', () => {

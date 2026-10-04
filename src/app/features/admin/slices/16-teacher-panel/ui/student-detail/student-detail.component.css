@@ -4,7 +4,20 @@
 
 .detail {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
+}
+
+/* The dialog is wide, so its blocks sit in two columns instead of one long scrolling column. */
+@media (width >= 40rem) {
+  .detail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 2rem;
+  }
+
+  .wide {
+    grid-column: 1 / -1;
+  }
 }
 
 .block h3 {

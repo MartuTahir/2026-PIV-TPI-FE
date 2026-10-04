@@ -2,7 +2,7 @@
   [open]="row() !== null"
   [title]="row()?.name ?? ''"
   [subtitle]="row()?.email ?? ''"
-  size="md"
+  size="xl"
   closeLabel="Cerrar el detalle del alumno"
   (closed)="closed.emit()"
 >
@@ -18,15 +18,19 @@
               <dd>{{ student.legajo }}</dd>
             </div>
             <div>
-              <dt>Identificador</dt>
-              <dd class="mono">{{ student.studentId }}</dd>
-            </div>
-            <div>
               <dt>Última actividad</dt>
               <dd>{{ student.lastActivity }}</dd>
             </div>
           </dl>
         </div>
+        @if (!student.hasAccount) {
+          <!-- The id is an internal code that tells a teacher nothing, so it only shows when it
+               is all there is to find the student by. -->
+          <p class="muted">
+            No se encontró la cuenta de este alumno en el directorio. Identificador:
+            <span class="mono">{{ student.studentId }}</span>
+          </p>
+        }
       </section>
 
       <section class="block" aria-labelledby="detail-challenges">
@@ -82,7 +86,7 @@
         }
       </section>
 
-      <section class="block" aria-labelledby="detail-risk">
+      <section class="block wide" aria-labelledby="detail-risk">
         <h3 id="detail-risk">Riesgo y evolución</h3>
         <p>
           <generic-badge [tone]="student.riskTone">{{ student.riskWords }}</generic-badge>

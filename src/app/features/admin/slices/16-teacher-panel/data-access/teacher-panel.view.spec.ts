@@ -152,6 +152,7 @@ describe('toStudentRows', () => {
     expect(row.name).toBe('Ana Pérez');
     expect(row.email).toBe('ana@alumnos.frc.utn.edu.ar');
     expect(row.legajo).toBe('100001');
+    expect(row.hasAccount).toBe(true);
   });
 
   it('toStudentRows_accountMissingFromTheDirectory_keepsTheIdWhereTheEmailGoes', () => {
@@ -165,6 +166,7 @@ describe('toStudentRows', () => {
     expect(row.name).toBe(UNKNOWN_STUDENT_NAME);
     expect(row.email).toBe('ghost-9');
     expect(row.legajo).toBe(NO_LEGAJO_LABEL);
+    expect(row.hasAccount).toBe(false);
   });
 
   it('toStudentRows_accountWithoutLegajo_showsADash', () => {

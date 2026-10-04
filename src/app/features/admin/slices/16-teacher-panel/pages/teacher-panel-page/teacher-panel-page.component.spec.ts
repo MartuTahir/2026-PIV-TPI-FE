@@ -413,6 +413,7 @@ describe('TeacherPanelPageComponent', () => {
     expect(dialog()?.getAttribute('aria-label')).toBe('Rosa Rojo');
     const text = dialog()?.textContent ?? '';
     expect(text).toContain('red-0001@alumnos.frc.utn.edu.ar');
+    expect(text).not.toContain('Identificador');
     expect(text).toContain('2.400 XP');
     expect(text).toContain('4 aprobados');
     expect(text).toContain('6 fallidos');

@@ -160,6 +160,8 @@ export interface StudentRowView {
   name: string;
   /** Email of the account; for an unknown account, the id, so the student can still be found. */
   email: string;
+  /** False when the users directory does not know the account: the id is then all there is. */
+  hasAccount: boolean;
   legajo: string;
   riskWords: string;
   riskTone: ArcadeTone;
@@ -213,6 +215,7 @@ export function toStudentRows(
       studentId: student.studentId,
       name: name === '' ? UNKNOWN_STUDENT_NAME : name,
       email: identity?.email ?? student.studentId,
+      hasAccount: identity !== undefined,
       legajo: identity?.legajo ?? NO_LEGAJO_LABEL,
       riskWords: riskWords(student.riskLevel),
       riskTone: student.riskLevel ? (RISK_TONES[student.riskLevel] ?? 'neutral') : 'neutral',
