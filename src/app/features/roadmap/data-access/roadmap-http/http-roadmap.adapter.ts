@@ -38,7 +38,7 @@ import {
   backendRulesToNodeRules,
   effectiveModeOf,
   toBackendNodeBody,
-  toBackendNodeUpdateBody,
+  toBackendNodePatchBody,
   toBackendRulesBody,
   toBackendSectionBody,
 } from './roadmap-mapper';
@@ -291,18 +291,27 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       switchMap((roadmap: Roadmap) => {
         const activities = roadmap.sections.flatMap((section: Section) => section.activities);
         const index = activities.findIndex((activity: Activity) => activity.id === activityId);
-        if (index < 0) {
+        const current = activities[index];
+        if (index < 0 || !current) {
           return throwError(
             () => new RoadmapApiError('updateActivity', 404, 'node.not-found', activityId),
           );
         }
-        const current: Activity = { ...activities[index], ...dto };
-        return this.putJson<ApiResponse<BackendNodeResponse>>(
+        // T-41.1: PATCH parcial — solo campos editables. livesPolicy se preserva
+        // desde current/dto para que un RECOVERY no caiga a STANDARD.
+        const mergedLivesPolicy = dto.livesPolicy ?? current.livesPolicy;
+        return this.patchJson<ApiResponse<BackendNodeResponse>>(
           `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
-          toBackendNodeUpdateBody(current, index),
+          toBackendNodePatchBody({
+            type: dto.type,
+            name: dto.name,
+            mandatory: dto.isMandatory,
+            challengeId: dto.challengeId ?? current.challengeId,
+            livesPolicy: mergedLivesPolicy,
+          }),
         );
       }),
-      // PUT /nodes/{id} returns the updated node itself, not the whole roadmap.
+      // PATCH /nodes/{id} returns the updated node itself, not the whole roadmap.
       map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
       this.fail('updateActivity'),
     );
@@ -337,10 +346,10 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             () => new RoadmapApiError('moveActivity', 400, 'node.cannot-move', activityId),
           );
         }
-        const current = activities[index];
-        return this.putJson<ApiResponse<BackendNodeResponse>>(
+        // T-41.1: PATCH parcial con solo sortOrder — no toca livesPolicy.
+        return this.patchJson<ApiResponse<BackendNodeResponse>>(
           `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
-          toBackendNodeUpdateBody(current, index + (direction === 'up' ? -1 : 1)),
+          toBackendNodePatchBody({ sortOrder: index + (direction === 'up' ? -1 : 1) }),
         ).pipe(map((): void => undefined));
       }),
       this.fail('moveActivity'),
