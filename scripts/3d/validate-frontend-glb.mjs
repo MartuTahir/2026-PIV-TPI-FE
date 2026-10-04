@@ -135,12 +135,54 @@ function serializeObservation(observation) {
     loadedGlbCount: observation.loadedGlbs.size,
     failedGlbs: [...observation.failedGlbs].sort(),
     failedGlbCount: observation.failedGlbs.size,
-    httpErrors: observation.httpErrors,
-    networkFailures: observation.networkFailures,
-    consoleErrors: observation.consoleErrors,
-    consoleWarnings: observation.consoleWarnings,
-    javascriptExceptions: observation.javascriptExceptions,
+    httpErrors: [...observation.httpErrors],
+    networkFailures: [...observation.networkFailures],
+    consoleErrors: [...observation.consoleErrors],
+    consoleWarnings: [...observation.consoleWarnings],
+    javascriptExceptions: [...observation.javascriptExceptions],
   };
+}
+
+function recordObservationEvent(observation, requests, method, params) {
+  if (!observation) return;
+  if (method === 'Network.requestWillBeSent') {
+    requests.set(params.requestId, params.request.url);
+    if (/\.glb(?:[?#]|$)/iu.test(params.request.url)) {
+      observation.requestedGlbs.add(new URL(params.request.url).pathname);
+    }
+  }
+  if (method === 'Network.responseReceived') {
+    const url = params.response.url;
+    if (/\.glb(?:[?#]|$)/iu.test(url) && params.response.status < 400) {
+      observation.loadedGlbs.add(new URL(url).pathname);
+    }
+    if (params.response.status >= 400) {
+      const entry = { url, status: params.response.status };
+      observation.httpErrors.push(entry);
+      if (/\.glb(?:[?#]|$)/iu.test(url)) {
+        observation.failedGlbs.add(new URL(url).pathname);
+      }
+    }
+  }
+  if (method === 'Network.loadingFailed') {
+    const url = requests.get(params.requestId) ?? '';
+    if (!params.canceled) {
+      observation.networkFailures.push({ url, errorText: params.errorText });
+      if (/\.glb(?:[?#]|$)/iu.test(url)) {
+        observation.failedGlbs.add(new URL(url).pathname);
+      }
+    }
+  }
+  if (method === 'Runtime.consoleAPICalled') {
+    const text = params.args.map(remoteArgumentText).join(' ');
+    if (params.type === 'error') observation.consoleErrors.push(text);
+    if (params.type === 'warning') observation.consoleWarnings.push(text);
+  }
+  if (method === 'Runtime.exceptionThrown') {
+    observation.javascriptExceptions.push(
+      params.exceptionDetails.exception?.description ?? params.exceptionDetails.text,
+    );
+  }
 }
 
 async function captureVariant(variant) {
@@ -202,45 +244,7 @@ async function captureVariant(variant) {
     const requests = new Map();
     let currentObservation = null;
     cdp.onEvent((method, params) => {
-      if (!currentObservation) return;
-      if (method === 'Network.requestWillBeSent') {
-        requests.set(params.requestId, params.request.url);
-        if (/\.glb(?:[?#]|$)/iu.test(params.request.url)) {
-          currentObservation.requestedGlbs.add(new URL(params.request.url).pathname);
-        }
-      }
-      if (method === 'Network.responseReceived') {
-        const url = params.response.url;
-        if (/\.glb(?:[?#]|$)/iu.test(url) && params.response.status < 400) {
-          currentObservation.loadedGlbs.add(new URL(url).pathname);
-        }
-        if (params.response.status >= 400) {
-          const entry = { url, status: params.response.status };
-          currentObservation.httpErrors.push(entry);
-          if (/\.glb(?:[?#]|$)/iu.test(url)) {
-            currentObservation.failedGlbs.add(new URL(url).pathname);
-          }
-        }
-      }
-      if (method === 'Network.loadingFailed') {
-        const url = requests.get(params.requestId) ?? '';
-        if (!params.canceled) {
-          currentObservation.networkFailures.push({ url, errorText: params.errorText });
-          if (/\.glb(?:[?#]|$)/iu.test(url)) {
-            currentObservation.failedGlbs.add(new URL(url).pathname);
-          }
-        }
-      }
-      if (method === 'Runtime.consoleAPICalled') {
-        const text = params.args.map(remoteArgumentText).join(' ');
-        if (params.type === 'error') currentObservation.consoleErrors.push(text);
-        if (params.type === 'warning') currentObservation.consoleWarnings.push(text);
-      }
-      if (method === 'Runtime.exceptionThrown') {
-        currentObservation.javascriptExceptions.push(
-          params.exceptionDetails.exception?.description ?? params.exceptionDetails.text,
-        );
-      }
+      recordObservationEvent(currentObservation, requests, method, params);
     });
 
     await mkdir(path.join(capturesDirectory, variant), { recursive: true });
@@ -341,6 +345,9 @@ async function captureVariant(variant) {
     }
 
     const galleryPages = [];
+    const galleryObservation = newObservation('galleries');
+    currentObservation = galleryObservation;
+    requests.clear();
     const galleryPageSize = 10;
     for (let offset = 0; offset < candidateUrls.length; offset += galleryPageSize) {
       const pageNumber = offset / galleryPageSize + 1;
@@ -503,6 +510,7 @@ async function captureVariant(variant) {
       },
       biomes: biomeResults,
       galleryPages,
+      galleryObservation: serializeObservation(galleryObservation),
       corpus: {
         models: corpusResults,
         failed: corpusFailed,
@@ -526,6 +534,67 @@ async function captureVariant(variant) {
       console.warn(`Could not remove temporary Chrome profile: ${error.message}`);
     }
   }
+}
+
+function simulateGalleryAttribution() {
+  const requests = new Map();
+  const spaceObservation = newObservation('Space');
+  const frozenSpace = serializeObservation(spaceObservation);
+  const galleryObservation = newObservation('galleries');
+  const failedUrl = 'http://127.0.0.1:4200/assets/test/gallery-failure.glb';
+
+  recordObservationEvent(galleryObservation, requests, 'Network.requestWillBeSent', {
+    requestId: 'gallery-request',
+    request: { url: failedUrl },
+  });
+  recordObservationEvent(galleryObservation, requests, 'Network.responseReceived', {
+    response: { url: failedUrl, status: 500 },
+  });
+  recordObservationEvent(galleryObservation, requests, 'Runtime.consoleAPICalled', {
+    type: 'error',
+    args: [{ value: 'gallery console error' }],
+  });
+  recordObservationEvent(galleryObservation, requests, 'Runtime.exceptionThrown', {
+    exceptionDetails: { text: 'gallery exception' },
+  });
+
+  const space = serializeObservation(spaceObservation);
+  const galleries = serializeObservation(galleryObservation);
+  if (
+    JSON.stringify(space) !== JSON.stringify(frozenSpace) ||
+    space.httpErrors.length !== 0 ||
+    space.consoleErrors.length !== 0 ||
+    space.javascriptExceptions.length !== 0
+  ) {
+    throw new Error('Gallery events contaminated the Space observation.');
+  }
+  if (
+    galleries.httpErrors.length !== 1 ||
+    galleries.consoleErrors.length !== 1 ||
+    galleries.javascriptExceptions.length !== 1
+  ) {
+    throw new Error('Gallery events were not attributed to the gallery observation.');
+  }
+  console.log(
+    JSON.stringify(
+      {
+        simulation: 'gallery-observation-attribution',
+        space: {
+          httpErrors: space.httpErrors.length,
+          consoleErrors: space.consoleErrors.length,
+          javascriptExceptions: space.javascriptExceptions.length,
+        },
+        galleries: {
+          httpErrors: galleries.httpErrors.length,
+          consoleErrors: galleries.consoleErrors.length,
+          javascriptExceptions: galleries.javascriptExceptions.length,
+        },
+        result: 'gallery events remain separate from Space',
+      },
+      null,
+      2,
+    ),
+  );
 }
 
 async function captureIsolated(version) {
@@ -811,8 +880,9 @@ const command = process.argv[2];
 if (command === 'capture') await captureVariant(process.argv[3]);
 else if (command === 'capture-isolated') await captureIsolated(process.argv[3]);
 else if (command === 'compare') await compareCaptures();
+else if (command === 'simulate-gallery-attribution') simulateGalleryAttribution();
 else {
   throw new Error(
-    'Usage: node scripts/3d/validate-frontend-glb.mjs capture <original|optimized> | capture-isolated <r160|r186> | compare',
+    'Usage: node scripts/3d/validate-frontend-glb.mjs capture <original|optimized> | capture-isolated <r160|r186> | compare | simulate-gallery-attribution',
   );
 }
