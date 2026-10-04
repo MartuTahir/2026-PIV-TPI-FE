@@ -277,6 +277,71 @@ describe('ComposeQuizPageComponent', () => {
     expect(routerNavigate).not.toHaveBeenCalled();
   });
 
+  describe('points that do not add up to 100,00 on the service (HU49)', () => {
+    const rejectWithSum = (sum: string): void => {
+      catalogCompose.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 422,
+              error: {
+                status: 422,
+                message: `puntaje: content.points.total-mismatch; suma: ${sum}`,
+              },
+            }),
+        ),
+      );
+    };
+
+    it('says how much the points add up to and how much is missing', () => {
+      rejectWithSum('90.00');
+      const page = render();
+      page.addItem(bankItems()[0]);
+      page.setPoints(0, '100');
+
+      page.save();
+
+      expect(page.submitting()).toBe(false);
+      expect(page.submitError()).toBe(
+        'Los puntajes suman 90,00 y tienen que sumar exactamente 100,00: faltan 10,00.',
+      );
+      expect(routerNavigate).not.toHaveBeenCalled();
+    });
+
+    it('says how much is left over when the points add up to more', () => {
+      rejectWithSum('100.01');
+      const page = render();
+      page.addItem(bankItems()[0]);
+      page.setPoints(0, '100');
+
+      page.save();
+
+      expect(page.submitError()).toBe(
+        'Los puntajes suman 100,01 y tienen que sumar exactamente 100,00: sobran 0,01.',
+      );
+    });
+
+    it('shows the message in the footer, next to the live sum', () => {
+      rejectWithSum('99.99');
+      const fixture = TestBed.createComponent(ComposeQuizPageComponent);
+      fixture.componentRef.setInput('challengeId', CHALLENGE);
+      fixture.detectChanges();
+      const page = fixture.componentInstance;
+      page.addItem(bankItems()[0]);
+      page.setPoints(0, '100');
+
+      page.save();
+      fixture.detectChanges();
+
+      const footer = (fixture.nativeElement as HTMLElement).querySelector('.compose-footer');
+      const footerText = footer?.textContent?.replace(/\s+/g, ' ') ?? '';
+      expect(footerText).toContain('Suma: 100,00 / 100,00');
+      expect(footerText).toContain(
+        'Los puntajes suman 99,99 y tienen que sumar exactamente 100,00: faltan 0,01.',
+      );
+    });
+  });
+
   describe('adding custom questions', () => {
     let fixture: ComponentFixture<ComposeQuizPageComponent>;
 

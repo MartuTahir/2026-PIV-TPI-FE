@@ -119,6 +119,34 @@ const toCents = (raw: string): number => {
  */
 const formatCents = (cents: number): string => (cents / 100).toFixed(2).replace('.', ',');
 
+/** The i18n key the service answers when the points do not add up to 100,00 (HU49). */
+const TOTAL_MISMATCH_KEY = 'content.points.total-mismatch';
+
+/**
+ * Reads the 422 the service answers when the points do not add up to 100,00
+ * (HU49): `puntaje: content.points.total-mismatch; suma: 90.00`. The sum comes
+ * from the service, so the message says how far the saved points really are
+ * from 100,00, even if the live sum on screen said otherwise.
+ * @param error the error of the compose request
+ * @returns the message for the professor, or null when it is another error
+ */
+const totalMismatchMessage = (error: unknown): string | null => {
+  const { fieldErrors } = parseBackendError(error);
+  if (fieldErrors['puntaje'] !== TOTAL_MISMATCH_KEY) {
+    return null;
+  }
+  const sum = fieldErrors['suma'];
+  if (sum === undefined) {
+    return 'Los puntajes tienen que sumar exactamente 100,00.';
+  }
+  const cents = toCents(sum);
+  const gap =
+    cents < FULL_SCORE_CENTS
+      ? `faltan ${formatCents(FULL_SCORE_CENTS - cents)}`
+      : `sobran ${formatCents(cents - FULL_SCORE_CENTS)}`;
+  return `Los puntajes suman ${formatCents(cents)} y tienen que sumar exactamente 100,00: ${gap}.`;
+};
+
 /**
  * A number with up to 3 whole digits and 2 decimals, with "," or "."
  * (`NUMERIC(5,2)`). The minus sign is read only to say that it is not allowed.
@@ -1209,7 +1237,8 @@ export class ComposeQuizPageComponent {
             return;
           }
           this.submitError.set(
-            ((error as HttpErrorResponse).error as { message?: string } | null)?.message ??
+            totalMismatchMessage(error) ??
+              ((error as HttpErrorResponse).error as { message?: string } | null)?.message ??
               'No se pudo guardar el cuestionario.',
           );
         },
