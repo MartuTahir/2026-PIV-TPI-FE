@@ -175,14 +175,11 @@ describe('ADMIN_ROUTES', () => {
 });
 
 /** Routes whose `canMatch` guard must stay pinned (05-N3, guard specs). */
-const VIEWABLE_ROUTES: readonly { path: string; capability: Capability }[] = [
-  { path: 'parameters', capability: 'viewGlobalConfig' },
-];
-
-/** Routes reserved to the ADMIN: editing the configuration is ADMIN-only. */
-const ADMIN_ONLY_ROUTES: readonly { path: string; capability: Capability }[] = [
+const GUARDED_ROUTES: readonly { path: string; capability: Capability }[] = [
   { path: 'users/new', capability: 'createUsers' },
   { path: 'settings', capability: 'editGlobalConfig' },
+  { path: 'parameters', capability: 'editGlobalConfig' },
+  { path: 'parameters/:key/history', capability: 'editGlobalConfig' },
   { path: 'llm/providers', capability: 'editGlobalConfig' },
 ];
 
@@ -230,7 +227,7 @@ describe('admin route guards (05-N3)', () => {
     return TestBed.runInInjectionContext(() => guard(route, [], {} as PartialMatchRouteSnapshot));
   }
 
-  for (const { path, capability } of [...VIEWABLE_ROUTES, ...ADMIN_ONLY_ROUTES]) {
+  for (const { path, capability } of GUARDED_ROUTES) {
     it(`guards "${path}" with a single ${capability} canMatch`, () => {
       expect(findAnyRoute(path).canMatch?.length).toBe(1);
     });
@@ -240,37 +237,7 @@ describe('admin route guards (05-N3)', () => {
       setup(false, []);
       expect(runGuard(route)).toBe(true);
     });
-  }
 
-  for (const { path, capability } of VIEWABLE_ROUTES) {
-    it(`lets an ADMIN through "${path}" (${capability})`, () => {
-      const route = findAnyRoute(path);
-      setup(true, ['ADMIN']);
-      expect(runGuard(route)).toBe(true);
-    });
-
-    it(`lets a PROFESSOR through "${path}" read-only (${capability})`, () => {
-      const route = findAnyRoute(path);
-      setup(true, ['PROFESSOR']);
-      expect(runGuard(route)).toBe(true);
-    });
-
-    it(`lets a GESTOR through "${path}" read-only (${capability})`, () => {
-      const route = findAnyRoute(path);
-      setup(true, ['GESTOR']);
-      expect(runGuard(route)).toBe(true);
-    });
-
-    it(`redirects a STUDENT from "${path}" to /dashboard (${capability})`, () => {
-      const route = findAnyRoute(path);
-      setup(true, ['STUDENT']);
-      const result = runGuard(route);
-      expect(result).toBeInstanceOf(UrlTree);
-      expect((result as UrlTree).toString()).toBe('/dashboard');
-    });
-  }
-
-  for (const { path, capability } of ADMIN_ONLY_ROUTES) {
     it(`lets an ADMIN through "${path}" (${capability})`, () => {
       const route = findAnyRoute(path);
       setup(true, ['ADMIN']);

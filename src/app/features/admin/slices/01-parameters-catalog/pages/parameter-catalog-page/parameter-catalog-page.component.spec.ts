@@ -106,7 +106,12 @@ describe('ParameterCatalogPageComponent', () => {
             },
           },
         },
-        { provide: PermissionsService, useValue: { can: () => role() === 'admin' } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string) => role() === 'admin' && capability === 'editGlobalConfig',
+          },
+        },
         { provide: Router, useValue: { navigate } },
       ],
     }).compileComponents();
