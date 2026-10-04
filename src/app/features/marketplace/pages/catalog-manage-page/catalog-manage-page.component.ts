@@ -19,8 +19,9 @@ import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage
 import { toProfessorCardOffer } from '../../ui/offer-card/professor-offer-card.mapper';
 import { OfferCardComponent } from '../../ui/offer-card/offer-card.component';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
+import { OfferPublicationState, publicationState } from '../../data-access/offer-publication';
 
-type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
+type StatusFilter = 'ALL' | OfferPublicationState;
 
 /**
  * Professor-facing course catalog management dashboard.
@@ -129,6 +130,13 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
             >
               Inactivas ({{ countByStatus('INACTIVE') }})
             </generic-button>
+            <generic-button
+              [variant]="statusFilter() === 'EXPIRED' ? 'cyan' : 'ghost'"
+              size="sm"
+              (click)="statusFilter.set('EXPIRED')"
+            >
+              Vencidas ({{ countByStatus('EXPIRED') }})
+            </generic-button>
           </div>
         </div>
 
@@ -209,7 +217,10 @@ export class CatalogManagePageComponent {
   readonly searchQuery = signal<string>('');
   readonly statusFilter = signal<StatusFilter>('ALL');
 
-  readonly activeOffersCount = computed(() => this.offers().filter(o => o.active).length);
+  /** Expired offers keep `active = true` in tpi-market, so they are not counted as active. */
+  readonly activeOffersCount = computed(
+    () => this.offers().filter(o => publicationState(o) === 'ACTIVE').length,
+  );
 
   readonly totalUnitsSold = computed(() =>
     this.offers().reduce((sum, offer) => sum + (offer.unitsSold || 0), 0),
@@ -227,10 +238,8 @@ export class CatalogManagePageComponent {
     let items = this.filteredByCategoryOffers();
 
     const status = this.statusFilter();
-    if (status === 'ACTIVE') {
-      items = items.filter(o => o.active);
-    } else if (status === 'INACTIVE') {
-      items = items.filter(o => !o.active);
+    if (status !== 'ALL') {
+      items = items.filter(o => publicationState(o) === status);
     }
 
     // Search only visible fields: templateId is an internal detail, not shown in the UI.
@@ -254,8 +263,7 @@ export class CatalogManagePageComponent {
     void this.router.navigate(['/marketplace/manage', this.courseId(), 'edit', offerId]);
   }
 
-  countByStatus(status: 'ACTIVE' | 'INACTIVE'): number {
-    const items = this.filteredByCategoryOffers();
-    return items.filter(o => (status === 'ACTIVE' ? o.active : !o.active)).length;
+  countByStatus(status: OfferPublicationState): number {
+    return this.filteredByCategoryOffers().filter(o => publicationState(o) === status).length;
   }
 }

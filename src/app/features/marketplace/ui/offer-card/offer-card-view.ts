@@ -10,6 +10,8 @@ export interface OfferCardAdministration {
   readonly active: boolean;
   readonly unitsSold: number;
   readonly itemValidityDays?: number;
+  /** Publication deadline; once reached the offer shows as expired, whatever `active` says. */
+  readonly publicationExpiresAt?: string;
 }
 
 /** Presentation data shared by the two faces of one offer. */

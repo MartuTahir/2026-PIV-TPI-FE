@@ -99,11 +99,19 @@ export interface CourseCatalogManageOffer {
   unitsSold: number;
   /** Undefined means unlimited stock. */
   availableStock?: number;
+  /**
+   * Stored publication flag. An expired offer can still report `true`:
+   * use `publicationState` (offer-publication.ts) to tell the real state.
+   */
   active: boolean;
+  /** Publication deadline (`LocalDateTime`, no offset). Undefined means it never expires. */
+  publicationExpiresAt?: string;
   itemValidityDays?: number;
   configuration: CatalogOfferConfiguration;
   /** Backend-computed, human-readable summary of the mechanical effect. */
   effectSummary?: string;
+  /** Last modification (`yyyy-MM-ddTHH:mm:ss`). */
+  updatedAt?: string;
 }
 
 /**
