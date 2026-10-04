@@ -160,6 +160,14 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
             <generic-button
               variant="ghost"
               size="sm"
+              [attr.aria-label]="'Clonar cohorte ' + displayName()"
+              (click)="onCloneCohort()"
+            >
+              Clonar
+            </generic-button>
+            <generic-button
+              variant="ghost"
+              size="sm"
               [attr.aria-label]="'Gestionar cohorte ' + displayName()"
               (click)="onManageCohort()"
             >
@@ -370,6 +378,7 @@ export class CohortCardComponent {
 
   readonly viewCohort = output<CourseCohortItem>();
   readonly manageCohort = output<CourseCohortItem>();
+  readonly cloneCohort = output<CourseCohortItem>();
   readonly deleteCohort = output<CourseCohortItem>();
 
   readonly copySuccess = signal(false);
@@ -433,6 +442,12 @@ export class CohortCardComponent {
   onManageCohort(): void {
     if (this.canMutate()) {
       this.manageCohort.emit(this.cohort());
+    }
+  }
+
+  onCloneCohort(): void {
+    if (this.canMutate()) {
+      this.cloneCohort.emit(this.cohort());
     }
   }
 

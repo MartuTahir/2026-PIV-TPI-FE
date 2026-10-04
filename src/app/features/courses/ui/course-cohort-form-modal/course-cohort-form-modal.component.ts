@@ -23,7 +23,9 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
+import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import {
+  CloneCourseCohortRequest,
   CohortModality,
   CourseCohortItem,
   CreateCourseCohortRequest,
@@ -72,153 +74,284 @@ export interface ProfessorOption {
           </generic-callout>
         }
 
-        <!-- PASO 0: Curso Base y Docentes Asignados -->
+        <!-- Selector Modo de Creación (si no es edición de cohorte existente y hay cohortes para clonar) -->
+        @if (!initialCohort() && existingCohorts().length > 0) {
+          <div class="creation-mode-toggle">
+            <button
+              type="button"
+              class="pill-btn"
+              [class.active]="creationMode() === 'NEW'"
+              (click)="setCreationMode('NEW')"
+            >
+              Nueva desde cero
+            </button>
+            <button
+              type="button"
+              class="pill-btn"
+              [class.active]="creationMode() === 'CLONE'"
+              (click)="setCreationMode('CLONE')"
+            >
+              Clonar cohorte existente
+            </button>
+          </div>
+        }
+
+        <!-- PASO 0: Curso Base y Docentes Asignados (o Selección de Cohorte Origen) -->
         @if (currentStep() === 0) {
           <div class="step-content">
-            <!-- Searchable Dropdown de Curso Base -->
-            <div class="searchable-dropdown-wrapper">
-              <label class="field-label" for="course-search-input">Curso Base *</label>
-              <div class="search-input-box">
-                <input
-                  id="course-search-input"
-                  class="arcade-search-input"
-                  type="text"
-                  placeholder="Escribí para buscar o seleccioná un curso..."
-                  autocomplete="off"
-                  [disabled]="submitting()"
-                  [value]="courseBaseSearch()"
-                  (input)="onCourseSearchInput($event)"
-                  (focus)="isCourseDropdownOpen.set(true)"
-                />
-                <button
-                  type="button"
-                  class="dropdown-arrow"
-                  aria-label="Desplegar opciones de curso base"
-                  [disabled]="submitting()"
-                  (click)="toggleCourseDropdown()"
-                >
-                  ▼
-                </button>
-              </div>
-
-              @if (courseBaseIdError()) {
-                <span class="error-msg">{{ courseBaseIdError() }}</span>
-              }
-
-              @if (isCourseDropdownOpen()) {
-                <div class="dropdown-menu-list" role="listbox">
-                  @if (filteredCourseBases().length === 0) {
-                    <div class="dropdown-empty">No se encontraron cursos coincidentes.</div>
-                  } @else {
-                    @for (course of filteredCourseBases(); track course.id) {
-                      <div
-                        class="dropdown-menu-item"
-                        [class.selected]="course.id === courseBaseId()"
-                        role="option"
-                        [attr.aria-selected]="course.id === courseBaseId()"
-                        (mousedown)="selectCourseBase(course)"
-                      >
-                        <span class="item-name">{{ course.name }}</span>
-                      </div>
-                    }
-                  }
-                </div>
-              }
-            </div>
-
-            <!-- Searchable Dropdown de Profesores (Multi-Docente) -->
-            <div class="professors-section">
-              <div class="section-top">
-                <label class="field-label" for="prof-search-input">Cuerpo Docente Asignado</label>
-                @if (canAddSelf()) {
-                  <button
-                    type="button"
-                    class="quick-add-btn"
-                    [disabled]="submitting()"
-                    (click)="addSelfAsProfessor()"
-                  >
-                    + Añadirme como docente
-                  </button>
-                }
-              </div>
-
-              <!-- Badges de profesores asignados -->
-              <div class="assigned-chips-container" aria-label="Docentes asignados">
-                @if (assignedProfessors().length === 0) {
-                  <span class="no-prof-hint">
-                    Asignación automática al docente logueado (o seleccioná docentes abajo).
-                  </span>
-                } @else {
-                  @for (prof of assignedProfessors(); track prof.id) {
-                    <span class="prof-chip">
-                      <generic-badge tone="cyan" appearance="solid" size="sm">
-                        {{ prof.name }}
-                      </generic-badge>
-                      <button
-                        type="button"
-                        class="chip-remove"
-                        aria-label="Quitar profesor"
-                        [disabled]="submitting()"
-                        (click)="removeProfessor(prof.id)"
-                      >
-                        ✕
-                      </button>
-                    </span>
-                  }
-                }
-              </div>
-
-              <!-- Input buscador de profesores -->
+            @if (creationMode() === 'CLONE') {
+              <!-- Searchable Dropdown de Cohorte Origen -->
               <div class="searchable-dropdown-wrapper">
+                <label class="field-label" for="origin-search-input">
+                  Cohorte de Origen a Clonar *
+                </label>
                 <div class="search-input-box">
                   <input
-                    id="prof-search-input"
+                    id="origin-search-input"
                     class="arcade-search-input"
                     type="text"
-                    placeholder="Buscar y añadir profesores por nombre o email..."
+                    placeholder="Buscar cohorte por nombre o curso..."
                     autocomplete="off"
-                    [disabled]="submitting()"
-                    [value]="professorSearch()"
-                    (input)="onProfSearchInput($event)"
-                    (focus)="isProfDropdownOpen.set(true)"
+                    [disabled]="submitting() || !!cloneOriginCohort()"
+                    [value]="originCohortSearch()"
+                    (input)="onOriginCohortSearchInput($event)"
+                    (focus)="isOriginDropdownOpen.set(true)"
                   />
-                  <button
-                    type="button"
-                    class="dropdown-arrow"
-                    aria-label="Desplegar opciones de profesores"
-                    [disabled]="submitting()"
-                    (click)="toggleProfDropdown()"
-                  >
-                    ▼
-                  </button>
+                  @if (!cloneOriginCohort()) {
+                    <button
+                      type="button"
+                      class="dropdown-arrow"
+                      aria-label="Desplegar opciones de cohorte origen"
+                      [disabled]="submitting()"
+                      (click)="toggleOriginDropdown()"
+                    >
+                      ▼
+                    </button>
+                  }
                 </div>
 
-                @if (isProfDropdownOpen()) {
+                @if (originCohortIdError()) {
+                  <span class="error-msg">{{ originCohortIdError() }}</span>
+                }
+
+                @if (isOriginDropdownOpen()) {
                   <div class="dropdown-menu-list" role="listbox">
-                    @if (filteredProfessors().length === 0) {
-                      <div class="dropdown-empty">No se encontraron más profesores.</div>
+                    @if (filteredOriginCohorts().length === 0) {
+                      <div class="dropdown-empty">No se encontraron cohortes.</div>
                     } @else {
-                      @for (prof of filteredProfessors(); track prof.id) {
+                      @for (cohort of filteredOriginCohorts(); track cohort.id) {
                         <div
                           class="dropdown-menu-item"
+                          [class.selected]="cohort.id === selectedOriginCohortId()"
                           role="option"
-                          aria-selected="false"
-                          (mousedown)="addProfessor(prof)"
+                          [attr.aria-selected]="cohort.id === selectedOriginCohortId()"
+                          (mousedown)="selectOriginCohort(cohort)"
                         >
                           <div class="prof-item-content">
-                            <strong class="item-name">{{ prof.name }}</strong>
-                            @if (prof.email) {
-                              <span class="item-sub">{{ prof.email }}</span>
-                            }
+                            <strong class="item-name">{{ getCohortDisplayName(cohort) }}</strong>
+                            <span class="item-sub">
+                              {{ cohort.courseBaseName }} ({{ cohort.startDate }} a
+                              {{ cohort.endDate }})
+                            </span>
                           </div>
-                          <span class="add-tag">+ Añadir</span>
                         </div>
                       }
                     }
                   </div>
                 }
               </div>
-            </div>
+
+              <generic-input
+                label="Nombre / Comisión de la nueva cohorte (opcional)"
+                placeholder="Ej. Comisión 2K1 - 2026"
+                [disabled]="submitting()"
+                [(value)]="cohortName"
+              />
+
+              <!-- Opciones de Herencia / Clonación -->
+              <div class="clone-options-box">
+                <h4 class="clone-options-title">Configuración de herencia para la nueva cohorte</h4>
+                <div class="checkbox-grid">
+                  <label class="checkbox-label">
+                    <input
+                      type="checkbox"
+                      [checked]="inheritSettings()"
+                      (change)="inheritSettings.set($any($event.target).checked)"
+                    />
+                    <span>Heredar configuraciones (modalidad, horarios, cupo)</span>
+                  </label>
+                  <label class="checkbox-label">
+                    <input
+                      type="checkbox"
+                      [checked]="inheritProfessors()"
+                      (change)="inheritProfessors.set($any($event.target).checked)"
+                    />
+                    <span>Heredar cuerpo docente asignado</span>
+                  </label>
+                  <label class="checkbox-label">
+                    <input
+                      type="checkbox"
+                      [checked]="inheritSections()"
+                      (change)="inheritSections.set($any($event.target).checked)"
+                    />
+                    <span>Heredar contenidos (secciones y actividades)</span>
+                  </label>
+                  <label class="checkbox-label">
+                    <input
+                      type="checkbox"
+                      [checked]="inheritRestrictions()"
+                      (change)="inheritRestrictions.set($any($event.target).checked)"
+                    />
+                    <span>Heredar restricciones de acceso</span>
+                  </label>
+                </div>
+              </div>
+            } @else {
+              <!-- Searchable Dropdown de Curso Base -->
+              <div class="searchable-dropdown-wrapper">
+                <label class="field-label" for="course-search-input">Curso Base *</label>
+                <div class="search-input-box">
+                  <input
+                    id="course-search-input"
+                    class="arcade-search-input"
+                    type="text"
+                    placeholder="Escribí para buscar o seleccioná un curso..."
+                    autocomplete="off"
+                    [disabled]="submitting()"
+                    [value]="courseBaseSearch()"
+                    (input)="onCourseSearchInput($event)"
+                    (focus)="isCourseDropdownOpen.set(true)"
+                  />
+                  <button
+                    type="button"
+                    class="dropdown-arrow"
+                    aria-label="Desplegar opciones de curso base"
+                    [disabled]="submitting()"
+                    (click)="toggleCourseDropdown()"
+                  >
+                    ▼
+                  </button>
+                </div>
+
+                @if (courseBaseIdError()) {
+                  <span class="error-msg">{{ courseBaseIdError() }}</span>
+                }
+
+                @if (isCourseDropdownOpen()) {
+                  <div class="dropdown-menu-list" role="listbox">
+                    @if (filteredCourseBases().length === 0) {
+                      <div class="dropdown-empty">No se encontraron cursos coincidentes.</div>
+                    } @else {
+                      @for (course of filteredCourseBases(); track course.id) {
+                        <div
+                          class="dropdown-menu-item"
+                          [class.selected]="course.id === courseBaseId()"
+                          role="option"
+                          [attr.aria-selected]="course.id === courseBaseId()"
+                          (mousedown)="selectCourseBase(course)"
+                        >
+                          <span class="item-name">{{ course.name }}</span>
+                        </div>
+                      }
+                    }
+                  </div>
+                }
+              </div>
+
+              <!-- Searchable Dropdown de Profesores (Multi-Docente) -->
+              <div class="professors-section">
+                <div class="section-top">
+                  <label class="field-label" for="prof-search-input">Cuerpo Docente Asignado</label>
+                  @if (canAddSelf()) {
+                    <button
+                      type="button"
+                      class="quick-add-btn"
+                      [disabled]="submitting()"
+                      (click)="addSelfAsProfessor()"
+                    >
+                      + Añadirme como docente
+                    </button>
+                  }
+                </div>
+
+                <!-- Badges de profesores asignados -->
+                <div class="assigned-chips-container" aria-label="Docentes asignados">
+                  @if (assignedProfessors().length === 0) {
+                    <span class="no-prof-hint">
+                      Asignación automática al docente logueado (o seleccioná docentes abajo).
+                    </span>
+                  } @else {
+                    @for (prof of assignedProfessors(); track prof.id) {
+                      <span class="prof-chip">
+                        <generic-badge tone="cyan" appearance="solid" size="sm">
+                          {{ prof.name }}
+                        </generic-badge>
+                        <button
+                          type="button"
+                          class="chip-remove"
+                          aria-label="Quitar profesor"
+                          [disabled]="submitting()"
+                          (click)="removeProfessor(prof.id)"
+                        >
+                          ✕
+                        </button>
+                      </span>
+                    }
+                  }
+                </div>
+
+                <!-- Input buscador de profesores -->
+                <div class="searchable-dropdown-wrapper">
+                  <div class="search-input-box">
+                    <input
+                      id="prof-search-input"
+                      class="arcade-search-input"
+                      type="text"
+                      placeholder="Buscar y añadir profesores por nombre o email..."
+                      autocomplete="off"
+                      [disabled]="submitting()"
+                      [value]="professorSearch()"
+                      (input)="onProfSearchInput($event)"
+                      (focus)="isProfDropdownOpen.set(true)"
+                    />
+                    <button
+                      type="button"
+                      class="dropdown-arrow"
+                      aria-label="Desplegar opciones de profesores"
+                      [disabled]="submitting()"
+                      (click)="toggleProfDropdown()"
+                    >
+                      ▼
+                    </button>
+                  </div>
+
+                  @if (isProfDropdownOpen()) {
+                    <div class="dropdown-menu-list" role="listbox">
+                      @if (filteredProfessors().length === 0) {
+                        <div class="dropdown-empty">No se encontraron profesores disponibles.</div>
+                      } @else {
+                        @for (prof of filteredProfessors(); track prof.id) {
+                          <div
+                            class="dropdown-menu-item"
+                            role="option"
+                            aria-selected="false"
+                            (mousedown)="addProfessor(prof)"
+                          >
+                            <div class="prof-item-content">
+                              <strong class="item-name">{{ prof.name }}</strong>
+                              @if (prof.email) {
+                                <span class="item-sub">{{ prof.email }}</span>
+                              }
+                            </div>
+                            <span class="add-tag">+ Añadir</span>
+                          </div>
+                        }
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            }
           </div>
         }
 
@@ -367,20 +500,40 @@ export interface ProfessorOption {
             <div class="summary-card">
               <h3 class="summary-title">Resumen de la Cohorte</h3>
               <div class="summary-grid">
+                @if (creationMode() === 'CLONE') {
+                  <div class="summary-item">
+                    <span class="summary-key">Modo:</span>
+                    <span class="summary-val" style="color: var(--color-cyan)">
+                      Clonada desde {{ selectedOriginCohortName() }}
+                    </span>
+                  </div>
+                  @if (cohortName().trim()) {
+                    <div class="summary-item">
+                      <span class="summary-key">Comisión:</span>
+                      <span class="summary-val">{{ cohortName() }}</span>
+                    </div>
+                  }
+                  <div class="summary-item">
+                    <span class="summary-key">Hereda:</span>
+                    <span class="summary-val">{{ inheritedItemsSummary() }}</span>
+                  </div>
+                }
                 <div class="summary-item">
                   <span class="summary-key">Curso Base:</span>
                   <span class="summary-val">{{ selectedCourseName() || 'No seleccionado' }}</span>
                 </div>
-                <div class="summary-item">
-                  <span class="summary-key">Docentes:</span>
-                  <span class="summary-val">
-                    @if (assignedProfessors().length === 0) {
-                      Asignación automática al docente logueado
-                    } @else {
-                      {{ assignedProfessorsNames() }}
-                    }
-                  </span>
-                </div>
+                @if (creationMode() !== 'CLONE' || !inheritProfessors()) {
+                  <div class="summary-item">
+                    <span class="summary-key">Docentes:</span>
+                    <span class="summary-val">
+                      @if (assignedProfessors().length === 0) {
+                        Asignación automática al docente logueado
+                      } @else {
+                        {{ assignedProfessorsNames() }}
+                      }
+                    </span>
+                  </div>
+                }
                 <div class="summary-item">
                   <span class="summary-key">Período:</span>
                   <span class="summary-val">{{ startDate() }} al {{ endDate() }}</span>
@@ -429,9 +582,15 @@ export interface ProfessorOption {
             <generic-button
               type="submit"
               variant="cyan"
-              [disabled]="submitting() || courseBases().length === 0"
+              [disabled]="submitting() || (creationMode() === 'NEW' && courseBases().length === 0)"
             >
-              {{ submitting() ? 'Creando cohorte...' : 'Confirmar y Crear Cohorte' }}
+              {{
+                submitting()
+                  ? 'Procesando...'
+                  : creationMode() === 'CLONE'
+                    ? 'Confirmar y Clonar Cohorte'
+                    : 'Confirmar y Crear Cohorte'
+              }}
             </generic-button>
           }
         </div>
@@ -442,13 +601,11 @@ export interface ProfessorOption {
     :host {
       display: block;
     }
-
     .stepper-header {
       padding-bottom: 0.75rem;
       margin-bottom: 0.75rem;
       border-bottom: 1px solid var(--border-subtle);
     }
-
     .modal-form,
     .step-content,
     .professors-section,
@@ -456,49 +613,62 @@ export interface ProfessorOption {
     .summary-card,
     .summary-grid {
       display: grid;
-      gap: 1rem;
+      gap: 0.75rem;
     }
-
     .step-content {
       min-height: 17rem;
     }
-
+    .creation-mode-toggle,
     .grid-2,
+    .checkbox-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+    }
+    .clone-options-box {
+      background: rgba(0, 229, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 0.75rem;
+      display: grid;
+      gap: 0.5rem;
+    }
+    .clone-options-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--color-cyan);
+      margin: 0;
+    }
+    .checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.825rem;
+      cursor: pointer;
+    }
+    .checkbox-label input {
+      accent-color: var(--color-cyan);
+    }
     .modality-pills {
       display: grid;
-      gap: 1rem;
-    }
-
-    .grid-2 {
-      grid-template-columns: 1fr 1fr;
-    }
-
-    .modality-pills {
       grid-template-columns: repeat(3, 1fr);
       gap: 0.5rem;
     }
-
     .field-label {
       display: block;
       font-size: 0.85rem;
       font-weight: 600;
-      color: var(--text-primary);
-      margin-bottom: 0.35rem;
+      margin-bottom: 0.25rem;
       font-family: var(--font-arcade), sans-serif;
     }
-
-    .searchable-dropdown-wrapper {
-      position: relative;
-      display: grid;
-      gap: 0.25rem;
-    }
-
+    .searchable-dropdown-wrapper,
     .search-input-box {
       position: relative;
+    }
+    .search-input-box {
       display: flex;
       align-items: center;
     }
-
     .arcade-search-input {
       width: 100%;
       height: 2.5rem;
@@ -507,15 +677,11 @@ export interface ProfessorOption {
       border: 1px solid var(--border-subtle);
       border-radius: 4px;
       color: var(--text-primary);
-      font-size: 0.9rem;
-      font-family: inherit;
       outline: none;
     }
-
     .arcade-search-input:focus {
       border-color: var(--color-cyan);
     }
-
     .dropdown-arrow {
       position: absolute;
       right: 0.75rem;
@@ -525,7 +691,6 @@ export interface ProfessorOption {
       color: var(--text-muted);
       cursor: pointer;
     }
-
     .dropdown-menu-list {
       position: absolute;
       top: 100%;
@@ -539,39 +704,29 @@ export interface ProfessorOption {
       border-radius: 4px;
       margin-top: 0.25rem;
     }
-
     .dropdown-menu-item {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0.6rem 0.75rem;
+      padding: 0.5rem 0.75rem;
       cursor: pointer;
       border-bottom: 1px solid var(--border-subtle);
     }
-
     .dropdown-menu-item:hover,
     .dropdown-menu-item.selected {
       background: rgba(0, 229, 255, 0.12);
     }
-
-    .dropdown-menu-item .item-name {
-      font-size: 0.875rem;
-      color: var(--text-primary);
-    }
-
-    .dropdown-menu-item .item-sub,
+    .item-sub,
     .add-tag,
     .chip-remove,
     .error-msg {
       font-size: 0.75rem;
     }
-
-    .dropdown-menu-item .item-sub,
+    .item-sub,
     .no-prof-hint,
     .summary-key {
       color: var(--text-muted);
     }
-
     .add-tag,
     .quick-add-btn,
     .chip-remove,
@@ -579,18 +734,12 @@ export interface ProfessorOption {
       color: var(--color-cyan);
       font-weight: 600;
     }
-
     .dropdown-empty {
       padding: 0.75rem;
       font-size: 0.85rem;
       color: var(--text-muted);
       text-align: center;
     }
-
-    .professors-section {
-      gap: 0.5rem;
-    }
-
     .section-top,
     .modal-actions,
     .summary-item {
@@ -598,36 +747,24 @@ export interface ProfessorOption {
       justify-content: space-between;
       align-items: center;
     }
-
     .quick-add-btn,
     .chip-remove {
       background: none;
       border: none;
       padding: 0;
       cursor: pointer;
-    }
-
-    .quick-add-btn {
       font-size: 0.8rem;
     }
-
-    .quick-add-btn:hover {
-      text-decoration: underline;
-    }
-
     .assigned-chips-container {
       display: flex;
       flex-wrap: wrap;
       gap: 0.5rem;
-      min-height: 2rem;
       align-items: center;
     }
-
     .no-prof-hint {
       font-size: 0.8rem;
       font-style: italic;
     }
-
     .prof-chip {
       display: inline-flex;
       align-items: center;
@@ -637,18 +774,8 @@ export interface ProfessorOption {
       border-radius: 4px;
       padding: 0.15rem 0.4rem;
     }
-
-    .chip-remove {
-      padding: 0 0.15rem;
-      font-weight: bold;
-    }
-
-    .modality-section {
-      gap: 0.35rem;
-    }
-
     .pill-btn {
-      padding: 0.5rem 0.75rem;
+      padding: 0.5rem;
       border: 1px solid var(--border-subtle);
       border-radius: 4px;
       background: var(--bg-surface);
@@ -657,57 +784,44 @@ export interface ProfessorOption {
       cursor: pointer;
       text-align: center;
     }
-
     .pill-btn.active {
       border-color: var(--color-cyan);
       background: rgba(0, 229, 255, 0.15);
     }
-
     .summary-card {
       border: 1px solid var(--border-subtle);
       border-radius: 4px;
-      padding: 1rem;
+      padding: 0.75rem;
       background: var(--bg-surface);
-      gap: 0.75rem;
     }
-
     .summary-title {
       margin: 0;
       font-size: 0.95rem;
       color: var(--color-gold);
       font-family: var(--font-arcade), sans-serif;
     }
-
-    .summary-grid {
-      gap: 0.5rem;
-    }
-
     .summary-item {
-      gap: 1rem;
       font-size: 0.85rem;
     }
-
     .summary-val {
       color: var(--text-primary);
       font-weight: 600;
       text-align: right;
     }
-
     .error-msg {
       color: var(--color-red);
-      margin-top: 0.2rem;
     }
-
     .modal-actions {
       justify-content: flex-end;
       gap: 0.75rem;
       padding-top: 0.75rem;
       border-top: 1px solid var(--border-subtle);
     }
-
     @media (max-width: 36rem) {
       .grid-2,
-      .modality-pills {
+      .modality-pills,
+      .creation-mode-toggle,
+      .checkbox-grid {
         grid-template-columns: 1fr;
       }
     }
@@ -720,16 +834,32 @@ export class CourseCohortFormModalComponent {
 
   readonly title = input<string>('');
   readonly initialCohort = input<CourseCohortItem | null>(null);
+  readonly cloneOriginCohort = input<CourseCohortItem | null>(null);
+  readonly existingCohorts = input<CourseCohortItem[]>([]);
   readonly courseBases = input<CourseBaseResponse[]>([]);
   readonly professors = input<ProfessorOption[]>([]);
   readonly initialCourseBaseId = input<string>('');
   readonly submitting = input(false);
   readonly requestError = input('');
   readonly submitted = output<CreateCourseCohortRequest>();
+  readonly cloneSubmitted = output<{ originCohortId: string; payload: CloneCourseCohortRequest }>();
   readonly cancelled = output<void>();
+
+  readonly creationMode = signal<'NEW' | 'CLONE'>('NEW');
+
+  // Clonación
+  readonly selectedOriginCohortId = signal('');
+  readonly originCohortSearch = signal('');
+  readonly isOriginDropdownOpen = signal(false);
+  readonly cohortName = signal('');
+  readonly inheritSettings = signal(true);
+  readonly inheritProfessors = signal(true);
+  readonly inheritSections = signal(true);
+  readonly inheritRestrictions = signal(true);
 
   readonly modalTitle = computed(() => {
     if (this.title()) return this.title();
+    if (this.creationMode() === 'CLONE') return 'Clonar Cohorte';
     return this.initialCohort() ? 'Editar Cohorte' : 'Crear Nueva Cohorte';
   });
 
@@ -787,6 +917,36 @@ export class CourseCohortFormModalComponent {
     return match ? match.name : id;
   });
 
+  readonly selectedOriginCohort = computed(() => {
+    const id = this.selectedOriginCohortId();
+    if (!id) return null;
+    return this.existingCohorts().find(c => c.id === id) ?? null;
+  });
+
+  readonly selectedOriginCohortName = computed(() => {
+    const orig = this.selectedOriginCohort();
+    if (!orig) return '';
+    return this.getCohortDisplayName(orig);
+  });
+
+  readonly filteredOriginCohorts = computed(() => {
+    const query = this.originCohortSearch().toLowerCase().trim();
+    return this.existingCohorts().filter(cohort => {
+      const dispName = this.getCohortDisplayName(cohort).toLowerCase();
+      const baseName = (cohort.courseBaseName || '').toLowerCase();
+      return !query || dispName.includes(query) || baseName.includes(query);
+    });
+  });
+
+  readonly inheritedItemsSummary = computed(() => {
+    const items: string[] = [];
+    if (this.inheritSettings()) items.push('Configuraciones');
+    if (this.inheritProfessors()) items.push('Docentes');
+    if (this.inheritSections()) items.push('Secciones/Actividades');
+    if (this.inheritRestrictions()) items.push('Restricciones');
+    return items.length > 0 ? items.join(', ') : 'Ninguno';
+  });
+
   readonly filteredProfessors = computed(() => {
     const query = this.professorSearch().toLowerCase().trim();
     const assignedIds = new Set(this.assignedProfessors().map(p => p.id));
@@ -826,9 +986,19 @@ export class CourseCohortFormModalComponent {
   });
 
   // Validaciones
+  readonly originCohortIdError = computed(() => {
+    if (!this.hasSubmitted() && this.currentStep() === 0) return '';
+    if (this.creationMode() === 'CLONE' && !this.selectedOriginCohortId()) {
+      return 'Tenés que seleccionar una cohorte de origen para clonar.';
+    }
+    return '';
+  });
+
   readonly courseBaseIdError = computed(() => {
     if (!this.hasSubmitted() && this.currentStep() === 0) return '';
-    if (!this.courseBaseId()) return 'Tenés que seleccionar un curso base.';
+    if (this.creationMode() === 'NEW' && !this.courseBaseId()) {
+      return 'Tenés que seleccionar un curso base.';
+    }
     return '';
   });
 
@@ -875,6 +1045,13 @@ export class CourseCohortFormModalComponent {
 
   constructor() {
     effect(() => {
+      const cloneOrigin = this.cloneOriginCohort();
+      if (cloneOrigin) {
+        this.creationMode.set('CLONE');
+        this.selectOriginCohort(cloneOrigin);
+        return;
+      }
+
       const cohort = this.initialCohort();
       if (cohort) {
         this.startDate.set(cohort.startDate || '');
@@ -901,6 +1078,17 @@ export class CourseCohortFormModalComponent {
     });
   }
 
+  getCohortDisplayName(cohort: CourseCohortItem): string {
+    return cohortDisplayName(cohort);
+  }
+
+  setCreationMode(mode: 'NEW' | 'CLONE'): void {
+    this.creationMode.set(mode);
+    if (mode === 'CLONE' && !this.selectedOriginCohortId() && this.existingCohorts().length > 0) {
+      this.selectOriginCohort(this.existingCohorts()[0]);
+    }
+  }
+
   onStartDateInput(event: Event): void {
     this.startDate.set((event.target as HTMLInputElement).value);
   }
@@ -924,6 +1112,40 @@ export class CourseCohortFormModalComponent {
     if (target && host && !host.contains(target)) {
       this.isCourseDropdownOpen.set(false);
       this.isProfDropdownOpen.set(false);
+      this.isOriginDropdownOpen.set(false);
+    }
+  }
+
+  toggleOriginDropdown(): void {
+    if (!this.submitting()) {
+      this.isOriginDropdownOpen.update(v => !v);
+    }
+  }
+
+  onOriginCohortSearchInput(event: Event): void {
+    const val = (event.target as HTMLInputElement).value;
+    this.originCohortSearch.set(val);
+    this.isOriginDropdownOpen.set(true);
+    if (!val) {
+      this.selectedOriginCohortId.set('');
+    }
+  }
+
+  selectOriginCohort(cohort: CourseCohortItem): void {
+    this.selectedOriginCohortId.set(cohort.id);
+    this.originCohortSearch.set(this.getCohortDisplayName(cohort));
+    this.isOriginDropdownOpen.set(false);
+
+    const match = this.courseBases().find(c => c.name === cohort.courseBaseName);
+    if (match) {
+      this.courseBaseId.set(match.id);
+      this.courseBaseSearch.set(match.name);
+    }
+
+    const origName = this.getCohortDisplayName(cohort);
+
+    if (!this.cohortName()) {
+      this.cohortName.set(`Copia de ${origName}`);
     }
   }
 
@@ -983,6 +1205,9 @@ export class CourseCohortFormModalComponent {
   }
 
   private isStep0Valid(): boolean {
+    if (this.creationMode() === 'CLONE') {
+      return Boolean(this.selectedOriginCohortId());
+    }
     return Boolean(this.courseBaseId());
   }
 
@@ -1042,6 +1267,38 @@ export class CourseCohortFormModalComponent {
   submit(event: SubmitEvent): void {
     event.preventDefault();
     this.hasSubmitted.set(true);
+
+    if (this.creationMode() === 'CLONE') {
+      if (!this.selectedOriginCohortId()) {
+        this.currentStep.set(0);
+        return;
+      }
+      if (this.startDateError() || this.endDateError()) {
+        this.currentStep.set(1);
+        return;
+      }
+
+      const assigned = this.assignedProfessors();
+      const profsList =
+        assigned.length > 0
+          ? assigned.map(p => ({ professorId: p.id, role: 'PROFESSOR' as const }))
+          : undefined;
+
+      this.cloneSubmitted.emit({
+        originCohortId: this.selectedOriginCohortId(),
+        payload: {
+          startDate: this.startDate().trim(),
+          endDate: this.endDate().trim(),
+          ...(this.cohortName().trim() ? { name: this.cohortName().trim() } : {}),
+          inheritSettings: this.inheritSettings(),
+          inheritProfessors: this.inheritProfessors(),
+          inheritSections: this.inheritSections(),
+          inheritRestrictions: this.inheritRestrictions(),
+          ...(profsList ? { professors: profsList } : {}),
+        },
+      });
+      return;
+    }
 
     if (!this.courseBaseId()) {
       this.currentStep.set(0);

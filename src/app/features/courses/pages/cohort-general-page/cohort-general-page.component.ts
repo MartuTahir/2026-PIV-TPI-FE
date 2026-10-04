@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { finalize } from 'rxjs';
+import { catchError, finalize, of } from 'rxjs';
 
 import {
   GenericBadge,
@@ -12,8 +12,10 @@ import {
   GenericIcon,
 } from '@2026-p4-fe/ui';
 
+import { CourseBaseResponse } from '../../data-access/course-base.models';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
+import { CloneCourseCohortRequest, CourseCohortItem } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import {
   InviteProfessorRequest,
@@ -21,6 +23,10 @@ import {
   toCourseCohortProfessorsPaginatedResponse,
 } from '../../data-access/professor-assignment.models';
 import { CohortStaffListComponent } from '../../ui/cohort-staff-list/cohort-staff-list.component';
+import {
+  CourseCohortFormModalComponent,
+  ProfessorOption,
+} from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
 
 /** Maps the wire error `{ status, code, message }` to a user-facing message. */
@@ -60,6 +66,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     GenericEmptyState,
     GenericIcon,
     CohortStaffListComponent,
+    CourseCohortFormModalComponent,
     ProfessorAssignmentModalComponent,
   ],
   template: `
@@ -72,6 +79,11 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
             <generic-badge [tone]="canWrite() ? 'green' : 'neutral'" appearance="solid" size="sm">
               {{ roleLabel() }}
             </generic-badge>
+            @if (canWrite() && cohortId()) {
+              <generic-button variant="ghost" size="sm" (click)="openCloneModal()">
+                Clonar cohorte
+              </generic-button>
+            }
             @if (isGestor() && cohortId()) {
               <generic-button
                 variant="cyan"
@@ -94,6 +106,12 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
           </p>
         </div>
       </div>
+
+      @if (clonedSuccessMessage()) {
+        <generic-callout tone="green" title="Cohorte clonada exitosamente">
+          <p>{{ clonedSuccessMessage() }}</p>
+        </generic-callout>
+      }
 
       @if (assignmentError()) {
         <generic-callout tone="red" title="No se pudo asignar el profesor">
@@ -147,6 +165,20 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
         [requestError]="assignmentError()"
         (submitted)="assignProfessor($event)"
         (cancelled)="closeAssignModal()"
+      />
+    }
+
+    @if (isCloneModalOpen() && currentCohortAsItem()) {
+      <app-course-cohort-form-modal
+        [courseBases]="availableCourseBases()"
+        [professors]="availableProfessors()"
+        [existingCohorts]="[currentCohortAsItem()!]"
+        [cloneOriginCohort]="currentCohortAsItem()"
+        [submitting]="isSubmittingClone()"
+        [requestError]="cloneRequestError()"
+        (submitted)="closeCloneModal()"
+        (cloneSubmitted)="cloneCohort($event)"
+        (cancelled)="closeCloneModal()"
       />
     }
   `,
@@ -292,11 +324,99 @@ export class CohortGeneralPageComponent {
   readonly assignmentError = signal('');
   readonly assignedName = signal('');
 
+  // Clone cohort modal state
+  readonly isCloneModalOpen = signal(false);
+  readonly isSubmittingClone = signal(false);
+  readonly cloneRequestError = signal('');
+  readonly clonedSuccessMessage = signal('');
+  readonly availableCourseBases = signal<CourseBaseResponse[]>([]);
+  readonly availableProfessors = signal<ProfessorOption[]>([]);
+
+  readonly currentCohortAsItem = computed<CourseCohortItem | null>(() => {
+    const c = this.cohort();
+    if (!c) return null;
+    return {
+      id: c.id,
+      courseBaseName: c.courseBaseName,
+      status: c.status,
+      startDate: c.startDate,
+      endDate: c.endDate,
+      professorRole: c.professorRole ?? 'PROFESSOR',
+      invitationCode: c.invitationCode,
+      settings: c.settings,
+    };
+  });
+
   openMarketplace(): void {
     const currentCohortId = this.cohortId();
     if (currentCohortId) {
       void this.router.navigate(['/marketplace/manage', currentCohortId]);
     }
+  }
+
+  openCloneModal(): void {
+    this.cloneRequestError.set('');
+    this.clonedSuccessMessage.set('');
+    const c = this.cohort();
+    if (!c) return;
+
+    // Pre-populate available base with current cohort's course base
+    this.availableCourseBases.set([
+      {
+        id: c.courseBaseId,
+        name: c.courseBaseName,
+        institutionId: '',
+        createdAt: new Date().toISOString(),
+      },
+    ]);
+
+    this.service
+      .getProfessors()
+      .pipe(catchError(() => of([])))
+      .subscribe(profs => {
+        this.availableProfessors.set(
+          profs.map(p => ({
+            id: p.id,
+            name: p.name,
+            email: p.email,
+          })),
+        );
+      });
+
+    this.isCloneModalOpen.set(true);
+  }
+
+  closeCloneModal(): void {
+    if (!this.isSubmittingClone()) {
+      this.isCloneModalOpen.set(false);
+    }
+  }
+
+  cloneCohort(event: { originCohortId: string; payload: CloneCourseCohortRequest }): void {
+    this.isSubmittingClone.set(true);
+    this.cloneRequestError.set('');
+    this.service
+      .cloneCourseCohort(event.originCohortId, event.payload)
+      .pipe(finalize(() => this.isSubmittingClone.set(false)))
+      .subscribe({
+        next: cloned => {
+          this.clonedSuccessMessage.set(
+            `Cohorte "${cloned.courseBaseName ?? 'Clonada'}" creada como borrador exitosamente.`,
+          );
+          this.isCloneModalOpen.set(false);
+        },
+        error: (error: HttpErrorResponse) => {
+          const body: unknown = error.error;
+          const msg =
+            typeof body === 'object' &&
+            body !== null &&
+            'message' in body &&
+            typeof body.message === 'string'
+              ? body.message
+              : 'No se pudo clonar la cohorte. Revisá que el backend esté activo y los datos sean válidos.';
+          this.cloneRequestError.set(msg);
+        },
+      });
   }
 
   openAssignModal(): void {
