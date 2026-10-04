@@ -14,6 +14,9 @@ export type NodeStatus = 'locked' | 'enabled' | 'completed' | 'failed';
 export type NodeType =
   'theory' | 'theoretical-challenge' | 'practical-challenge' | 'boss' | 'milestone';
 
+// Lives policy of a challenge node (mirror of the backend's LivesPolicy, T-15.4).
+export type LivesPolicy = 'STANDARD' | 'RECOVERY' | 'LLM';
+
 // Type of external resource the teacher uploads for a 'theory' node — the project has no
 // file-upload backend, so the "content" is always a link (YouTube,
 // Google Drive, OneDrive, etc.), never a file of its own.
@@ -68,8 +71,8 @@ export interface Activity {
   // Optional so nodes saved before this field keep working: read it through
   // `prerequisiteModeOf()`, which treats absent as 'AND' (backend default).
   prerequisiteMode?: PrerequisiteMode;
-  // Life-recovery challenge (mirror of the backend's `lifeRecovery`). Absent means false.
-  lifeRecovery?: boolean;
+  // Lives policy (mirror of the backend's `livesPolicy`, T-15.4). Absent means STANDARD.
+  livesPolicy?: LivesPolicy;
   // Visible but not startable when false (backend T-01.4). Absent means available.
   available?: boolean;
 }
@@ -116,6 +119,10 @@ export interface NewActivity {
   // Required by the backend for challenge types (theoretical/practical); it validates it
   // against the Motor catalog, degrading gracefully if Motor is unreachable.
   challengeId?: string;
+  // Lives policy for challenge nodes (T-15.4, T-41.1). Absent means keep/standard.
+  livesPolicy?: LivesPolicy;
+  // Visible but not startable when false (T-41.3, backend T-01.4). Absent means keep/available.
+  available?: boolean;
 }
 
 export interface Section {

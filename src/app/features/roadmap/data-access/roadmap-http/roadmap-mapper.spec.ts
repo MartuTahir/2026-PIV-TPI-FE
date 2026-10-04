@@ -5,6 +5,7 @@ import {
   backendNodeTypeToFront,
   frontNodeTypeToBackend,
   toBackendNodeBody,
+  toBackendNodePatchBody,
   toBackendRulesBody,
   toBackendSectionBody,
 } from './roadmap-mapper';
@@ -35,7 +36,7 @@ describe('roadmap-mapper', () => {
       sortOrder: 1,
       mandatory: true,
       challengeId: 'ch-1',
-      lifeRecovery: true,
+      livesPolicy: 'RECOVERY',
     });
 
     expect(activity).toEqual({
@@ -48,7 +49,7 @@ describe('roadmap-mapper', () => {
       positionX: 0,
       positionY: 0,
       prerequisiteMode: 'AND',
-      lifeRecovery: true,
+      livesPolicy: 'RECOVERY',
       available: true,
     });
   });
@@ -155,6 +156,15 @@ describe('roadmap-mapper', () => {
       mandatory: true,
     });
     expect(toBackendRulesBody('OR', ['n-1'])).toEqual({ mode: 'OR', prerequisiteNodeIds: ['n-1'] });
+  });
+
+  it('builds a partial PATCH body omitting undefined fields (T-41.1)', () => {
+    expect(toBackendNodePatchBody({ name: 'Quiz' })).toEqual({ name: 'Quiz' });
+    expect(toBackendNodePatchBody({ livesPolicy: 'RECOVERY' })).toEqual({
+      livesPolicy: 'RECOVERY',
+    });
+    expect(toBackendNodePatchBody({ sortOrder: 2 })).toEqual({ sortOrder: 2 });
+    expect(toBackendNodePatchBody({})).toEqual({});
   });
 
   it('falls back to the requested ids when the rules response omits them', () => {
