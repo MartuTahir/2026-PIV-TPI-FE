@@ -162,6 +162,26 @@ describe('CatalogManagePageComponent', () => {
     expect(text()).toContain('Vencida');
   });
 
+  it('turns an offer expired when its deadline passes while the page is open', async () => {
+    await renderAs('PROFESSOR');
+    http
+      .expectOne(CATALOG_URL)
+      .flush([{ ...managementOffers[0], publicationExpiresAt: '2026-10-04T15:00:00' }]);
+    await fixture.whenStable();
+    const page = fixture.componentInstance;
+    const stateOf101 = (): string | undefined =>
+      page.offerCards().find(item => item.id === 101)?.administration.publicationState;
+
+    page.now.set(new Date(Date.UTC(2026, 9, 4, 14, 59, 59)));
+    expect(stateOf101()).toBe('ACTIVE');
+    expect(page.activeOffersCount()).toBe(1);
+
+    page.now.set(new Date(Date.UTC(2026, 9, 4, 15, 0, 0)));
+    expect(stateOf101()).toBe('EXPIRED');
+    expect(page.activeOffersCount()).toBe(0);
+    expect(page.countByStatus('EXPIRED')).toBe(1);
+  });
+
   it('combines category, status and case-insensitive description search', async () => {
     await renderOffers();
     const page = fixture.componentInstance;

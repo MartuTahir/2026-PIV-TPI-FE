@@ -91,6 +91,8 @@ function withOneDecimal(value: string): string {
 }
 
 const MINUTES_PER_DAY = 24 * 60;
+/** Ten years; keeps `days * MINUTES_PER_DAY` far below tpi-market's Integer TTL limit. */
+const MAX_PUBLICATION_DAYS = 3650;
 
 const CREATE_STEP_IDS = ['template', 'general', 'pricing', 'mechanics'] as const;
 const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
@@ -1016,9 +1018,11 @@ export class OfferFormComponent {
     const raw = this.publicationDays().trim();
     if (!raw) return '';
     const value = Number(raw);
-    return Number.isInteger(value) && value > 0
-      ? ''
-      : 'La duración tiene que ser una cantidad entera y positiva de días.';
+    if (!Number.isInteger(value) || value <= 0)
+      return 'La duración tiene que ser una cantidad entera y positiva de días.';
+    return value > MAX_PUBLICATION_DAYS
+      ? `La duración puede ser de hasta ${MAX_PUBLICATION_DAYS} días.`
+      : '';
   });
 
   readonly chargesRawError = computed(() => {
@@ -1423,7 +1427,11 @@ export class OfferFormComponent {
       customDescription: this.customDescription().trim(),
       coinPrice: Number(this.coinPrice()),
       ...(raw ? { totalStock: Number(raw), unlimitedStock: false } : { unlimitedStock: true }),
-      ...(this.isExpired() ? {} : { active: this.active() }),
+      // Checked against the current time, not `isExpired()`: that computed has no clock
+      // dependency, so it would miss a deadline reached while the form stayed open.
+      ...(isPublicationExpired(this.initialValue()?.publicationExpiresAt)
+        ? {}
+        : { active: this.active() }),
     };
   }
 }

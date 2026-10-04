@@ -123,7 +123,7 @@ describe('OfferCardComponent', () => {
     fixture.componentRef.setInput('administration', {
       active: true,
       unitsSold: 0,
-      publicationExpiresAt: '2020-01-02T09:05:00',
+      publicationExpiresAt: '2020-01-02T12:05:00',
     });
     fixture.detectChanges();
 
@@ -139,7 +139,7 @@ describe('OfferCardComponent', () => {
     fixture.componentRef.setInput('administration', {
       active: true,
       unitsSold: 0,
-      publicationExpiresAt: '2999-12-31T23:59:00',
+      publicationExpiresAt: '2999-12-31T12:00:00',
     });
     fixture.detectChanges();
 

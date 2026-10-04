@@ -19,13 +19,19 @@ const STATUS_VIEWS: Readonly<Record<OfferPublicationState, OfferPublicationStatu
   EXPIRED: { state: 'EXPIRED', label: 'Vencida', tone: 'gold' },
 };
 
-const LOCAL_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/;
+const LOCAL_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/;
 const HAS_OFFSET = /(Z|[+-]\d{2}:?\d{2})$/i;
 
 /**
- * Parses a tpi-market date-time. The backend serializes a `LocalDateTime`
- * (no offset), which is read as local time; an ISO string with an offset is
- * honoured as such.
+ * Parses a tpi-market date-time.
+ *
+ * The backend serializes a `LocalDateTime` (no offset) taken from
+ * `Clock.systemDefaultZone()`, and its containers run in UTC with no `TZ` set
+ * (the platform also pins its databases to UTC). A value without offset is
+ * therefore read as **UTC**, not as the browser's local time; reading it as
+ * local time shifts every deadline by the browser's offset (3 h in Argentina).
+ * A value with an explicit offset is honoured as such. Seconds are kept: the
+ * backend compares the deadline at second precision.
  *
  * @returns the instant, or `undefined` when the value is missing or malformed
  */
@@ -41,8 +47,10 @@ export function parseMarketDateTime(value: string | null | undefined): Date | un
   if (!match) {
     return undefined;
   }
-  const [, year, month, day, hours, minutes] = match.map(Number);
-  return new Date(year, month - 1, day, hours, minutes);
+  const [, year, month, day, hours, minutes, seconds = 0] = match.map(part =>
+    part === undefined ? undefined : Number(part),
+  ) as number[];
+  return new Date(Date.UTC(year, month - 1, day, hours, minutes, seconds));
 }
 
 /** True when the publication has a deadline and it has already been reached. */
@@ -54,9 +62,20 @@ export function isPublicationExpired(
   return expiresAt !== undefined && expiresAt.getTime() <= now.getTime();
 }
 
+/** What the state helpers need from an offer. */
+export interface PublicationSnapshot {
+  readonly active: boolean;
+  readonly publicationExpiresAt?: string;
+  /**
+   * State already resolved by the container against its ticking clock; when
+   * present it wins over a fresh computation with `new Date()`.
+   */
+  readonly publicationState?: OfferPublicationState;
+}
+
 /** Expiry wins over `active`: an expired offer is never visible, whatever its flag says. */
 export function publicationState(
-  offer: { readonly active: boolean; readonly publicationExpiresAt?: string },
+  offer: PublicationSnapshot,
   now: Date = new Date(),
 ): OfferPublicationState {
   if (isPublicationExpired(offer.publicationExpiresAt, now)) {
@@ -66,10 +85,10 @@ export function publicationState(
 }
 
 export function publicationStatusView(
-  offer: { readonly active: boolean; readonly publicationExpiresAt?: string },
+  offer: PublicationSnapshot,
   now: Date = new Date(),
 ): OfferPublicationStatusView {
-  return STATUS_VIEWS[publicationState(offer, now)];
+  return STATUS_VIEWS[offer.publicationState ?? publicationState(offer, now)];
 }
 
 const DATE_TIME_FORMAT = new Intl.DateTimeFormat('es-AR', {

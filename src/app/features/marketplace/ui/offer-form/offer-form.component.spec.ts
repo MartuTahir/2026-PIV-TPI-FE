@@ -351,6 +351,13 @@ describe('OfferFormComponent', () => {
       expect(component.publicationDaysRawError()).toBe('');
     });
 
+    it('caps the duration so the minutes fit the backend Integer', () => {
+      component.publicationDays.set('3651');
+      expect(component.publicationDaysRawError()).toContain('hasta 3650 días');
+      component.publicationDays.set('3650');
+      expect(component.publicationDaysRawError()).toBe('');
+    });
+
     it('shows the backend error for publicationTtlMinutes on the field', () => {
       fixture.componentRef.setInput('serverErrors', {
         publicationTtlMinutes: 'debe ser mayor que 0',
@@ -537,7 +544,7 @@ describe('OfferFormComponent', () => {
     });
 
     it('still sends active and shows the deadline for a publication that has not ended', () => {
-      editExpired({ ...expiredOffer, publicationExpiresAt: '2999-12-31T23:59:00' });
+      editExpired({ ...expiredOffer, publicationExpiresAt: '2999-12-31T12:00:00' });
 
       expect(component.isExpired()).toBe(false);
       expect(component.buildUpdateRequest().active).toBe(true);

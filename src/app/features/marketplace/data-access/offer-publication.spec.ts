@@ -6,16 +6,24 @@ import {
   publicationStatusView,
 } from './offer-publication';
 
-const NOW = new Date(2026, 9, 4, 12, 0);
+const NOW = new Date(Date.UTC(2026, 9, 4, 12, 0, 0));
 
 describe('parseMarketDateTime', () => {
-  it('reads a LocalDateTime without offset as local time', () => {
-    expect(parseMarketDateTime('2026-10-11T18:30:00')).toEqual(new Date(2026, 9, 11, 18, 30));
+  it('reads a LocalDateTime without offset as UTC (tpi-market runs in UTC)', () => {
+    expect(parseMarketDateTime('2026-10-11T18:30:00')).toEqual(
+      new Date(Date.UTC(2026, 9, 11, 18, 30, 0)),
+    );
   });
 
-  it('accepts fractional seconds', () => {
-    expect(parseMarketDateTime('2026-10-11T18:30:00.123456')).toEqual(
-      new Date(2026, 9, 11, 18, 30),
+  it('keeps the seconds and ignores fractional seconds', () => {
+    expect(parseMarketDateTime('2026-10-11T18:30:45.123456')).toEqual(
+      new Date(Date.UTC(2026, 9, 11, 18, 30, 45)),
+    );
+  });
+
+  it('accepts a value without seconds', () => {
+    expect(parseMarketDateTime('2026-10-11T18:30')).toEqual(
+      new Date(Date.UTC(2026, 9, 11, 18, 30, 0)),
     );
   });
 
@@ -42,6 +50,11 @@ describe('isPublicationExpired', () => {
     expect(isPublicationExpired('2026-10-04T12:01:00', NOW)).toBe(false);
     expect(isPublicationExpired('2026-10-04T12:00:00', NOW)).toBe(true);
     expect(isPublicationExpired('2026-10-01T08:00:00', NOW)).toBe(true);
+  });
+
+  it('compares at second precision, like the backend', () => {
+    expect(isPublicationExpired('2026-10-04T12:00:30', NOW)).toBe(false);
+    expect(isPublicationExpired('2026-10-04T11:59:59', NOW)).toBe(true);
   });
 });
 
@@ -77,13 +90,28 @@ describe('publicationStatusView', () => {
         .label,
     ).toBe('Vencida');
   });
+
+  it('uses the state already resolved by the container', () => {
+    expect(publicationStatusView({ active: true, publicationState: 'EXPIRED' }, NOW).label).toBe(
+      'Vencida',
+    );
+  });
 });
 
 describe('formatPublicationExpiry', () => {
-  it('formats the deadline as dd/mm/aaaa and hh:mm', () => {
-    const text = formatPublicationExpiry('2026-10-11T18:30:00');
-    expect(text).toContain('11/10/2026');
-    expect(text).toContain('18:30');
+  it('formats the deadline as dd/mm/aaaa and hh:mm in the browser time zone', () => {
+    const expected = new Intl.DateTimeFormat('es-AR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date(Date.UTC(2026, 9, 11, 12, 30)));
+
+    // Midday UTC keeps the same calendar day in any American or European zone.
+    expect(formatPublicationExpiry('2026-10-11T12:30:00')).toBe(expected);
+    expect(expected).toContain('11/10/2026');
   });
 
   it('is empty when there is no deadline', () => {
