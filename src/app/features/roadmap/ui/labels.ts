@@ -1,5 +1,5 @@
 import type { BadgeOrigin } from '../data-access/badges/badges.models';
-import type { Difficulty, NodeType } from '../data-access/roadmap/roadmap.models';
+import type { Difficulty, LivesPolicy, NodeType } from '../data-access/roadmap/roadmap.models';
 import type { AttachmentType } from '../domain/world-gen/world-types';
 import type { Biome } from '../data-access/roadmap/biomes';
 
@@ -46,4 +46,11 @@ export const NODE_TYPE_LABEL: Record<NodeType, string> = {
   'practical-challenge': 'Desafío práctico',
   boss: 'Examen final',
   milestone: 'Hito',
+};
+
+/** Lives policy of a challenge node (T-41.3), as the teacher sees it in the node editor. */
+export const LIVES_POLICY_LABEL: Record<LivesPolicy, string> = {
+  STANDARD: 'Común (exige vidas)',
+  RECOVERY: 'Recuperación de vida',
+  LLM: 'LLM (sin vidas)',
 };

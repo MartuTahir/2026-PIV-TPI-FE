@@ -3,8 +3,8 @@ import { Component, input, output, signal } from '@angular/core';
 import { GenericButton, GenericCheckbox, GenericInput, GenericModal } from '@2026-p4-fe/ui';
 
 import type { Biome, AttachmentType } from '../../domain/world-gen/world-types';
-import type { NodeType } from '../../data-access/roadmap/roadmap.models';
-import { ATTACHMENT_TYPE_LABEL, NODE_TYPE_LABEL } from '../labels';
+import type { LivesPolicy, NodeType } from '../../data-access/roadmap/roadmap.models';
+import { ATTACHMENT_TYPE_LABEL, LIVES_POLICY_LABEL, NODE_TYPE_LABEL } from '../labels';
 
 export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
 
@@ -18,6 +18,10 @@ export interface EditorResult {
   nodeType?: NodeType;
   challengeId?: string;
   isMandatory?: boolean;
+  // Lives policy for challenge nodes (T-41.3). Absent means keep the current one.
+  livesPolicy?: LivesPolicy;
+  // Visible but not startable when false (T-41.3). Absent means keep the current one.
+  available?: boolean;
 }
 
 @Component({
@@ -140,6 +144,30 @@ export interface EditorResult {
               (valueChange)="challengeId.set($event)"
             />
           }
+          @if (isPolicyType()) {
+            <label class="field">
+              Política de vidas
+              <select
+                [value]="livesPolicy()"
+                (change)="livesPolicy.set(inputLivesPolicy($event))"
+                class="field-input"
+              >
+                @for (p of livesPolicies; track p) {
+                  <option [value]="p">{{ livesPolicyLabel[p] }}</option>
+                }
+              </select>
+            </label>
+          }
+          @if (!isNew()) {
+            <generic-checkbox
+              label="Disponible"
+              [checked]="available()"
+              (checkedChange)="available.set($event)"
+            />
+          }
+          @if (retriesFromMotor() !== null) {
+            <p class="field-hint">Reintentos (Motor): {{ retriesFromMotor() }} · solo lectura</p>
+          }
         </div>
       }
 
@@ -174,6 +202,12 @@ export interface EditorResult {
       display: grid;
       grid-template-columns: 1fr;
       gap: 0.75rem;
+    }
+    .field-hint {
+      margin: 0.25rem 0 0;
+      font-size: 0.75rem;
+      font-weight: 400;
+      opacity: 0.7;
     }
     .color-row {
       display: flex;
@@ -222,6 +256,12 @@ export class EntityEditorDialogComponent {
   readonly initialNodeType = input<NodeType>('theory');
   readonly initialChallengeId = input('');
   readonly initialIsMandatory = input(true);
+  readonly initialLivesPolicy = input<LivesPolicy>('STANDARD');
+  readonly initialAvailable = input(true);
+  /** Retries reported by the Motor (P-23): shown read-only, never edited here. */
+  readonly retriesFromMotor = input<number | null>(null);
+  /** New nodes are always created available (backend default); the flag is edited afterwards. */
+  readonly isNew = input(false);
 
   saveResult = output<EditorResult>();
   cancelled = output<void>();
@@ -235,10 +275,14 @@ export class EntityEditorDialogComponent {
   readonly nodeType = signal<NodeType>('theory');
   readonly challengeId = signal('');
   readonly isMandatory = signal(true);
+  readonly livesPolicy = signal<LivesPolicy>('STANDARD');
+  readonly available = signal(true);
   typeLabel = ATTACHMENT_TYPE_LABEL;
   types: AttachmentType[] = ['document', 'video', 'link', 'image', 'exercise'];
   nodeTypeLabel = NODE_TYPE_LABEL;
   nodeTypes: NodeType[] = ['theory', 'theoretical-challenge', 'practical-challenge', 'boss'];
+  livesPolicyLabel = LIVES_POLICY_LABEL;
+  livesPolicies: LivesPolicy[] = ['STANDARD', 'RECOVERY', 'LLM'];
 
   constructor() {
     queueMicrotask(() => {
@@ -251,12 +295,19 @@ export class EntityEditorDialogComponent {
       this.nodeType.set(this.initialNodeType());
       this.challengeId.set(this.initialChallengeId());
       this.isMandatory.set(this.initialIsMandatory());
+      this.livesPolicy.set(this.initialLivesPolicy());
+      this.available.set(this.initialAvailable());
     });
   }
 
   /** Theoretical/practical challenges need a challengeId; the backend validates it (Motor). */
   isChallengeType(): boolean {
     return this.nodeType() === 'theoretical-challenge' || this.nodeType() === 'practical-challenge';
+  }
+
+  /** Only theoretical/practical challenges accept a non-STANDARD lives policy (backend rule). */
+  isPolicyType(): boolean {
+    return this.isChallengeType();
   }
 
   inputValue(e: Event): string {
@@ -280,6 +331,11 @@ export class EntityEditorDialogComponent {
   inputNodeType(e: Event): NodeType {
     const val = (e.target as HTMLSelectElement | null)?.value;
     return (this.nodeTypes.includes(val as NodeType) ? val : 'theory') as NodeType;
+  }
+
+  inputLivesPolicy(e: Event): LivesPolicy {
+    const val = (e.target as HTMLSelectElement | null)?.value;
+    return (this.livesPolicies.includes(val as LivesPolicy) ? val : 'STANDARD') as LivesPolicy;
   }
 
   iconOf(t: AttachmentType): string {
@@ -310,6 +366,8 @@ export class EntityEditorDialogComponent {
       nodeType: this.nodeType(),
       challengeId: this.challengeId(),
       isMandatory: this.isMandatory(),
+      livesPolicy: this.livesPolicy(),
+      available: this.available(),
     });
   }
 }
