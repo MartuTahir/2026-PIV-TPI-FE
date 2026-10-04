@@ -300,4 +300,52 @@ describe('InMemoryRoadmapAdapter', () => {
       expect(err.status).toBe(404);
     });
   });
+
+  describe('iconKey (HU-43, T-43.3)', () => {
+    it('saves the chosen icon on a new challenge node and keeps it after a refresh', async () => {
+      const sectionId = seed.sections[0].id;
+
+      const created = await firstValueFrom(
+        adapter.addActivity(COURSE_SEED_ID, sectionId, {
+          name: 'Desafío con ícono',
+          type: 'practical-challenge',
+          isMandatory: true,
+          allowedRetries: 1,
+          challengeId: 'desafio-ext-1',
+          iconKey: 'generic_sword',
+        }),
+      );
+      expect(created.iconKey).toBe('generic_sword');
+
+      const fresh = new InMemoryRoadmapAdapter();
+      const reloaded = await firstValueFrom(fresh.getRoadmap(COURSE_SEED_ID));
+      expect(node(reloaded, created.id)?.iconKey).toBe('generic_sword');
+    });
+
+    it('keeps the previous icon when editing other fields without choosing a new one', async () => {
+      const sectionId = seed.sections[0].id;
+      const created = await firstValueFrom(
+        adapter.addActivity(COURSE_SEED_ID, sectionId, {
+          name: 'Desafío con ícono',
+          type: 'practical-challenge',
+          isMandatory: true,
+          allowedRetries: 1,
+          challengeId: 'desafio-ext-1',
+          iconKey: 'generic_gem',
+        }),
+      );
+
+      const updated = await firstValueFrom(
+        adapter.updateActivity(COURSE_SEED_ID, sectionId, created.id, {
+          name: 'Nuevo nombre',
+          type: 'practical-challenge',
+          isMandatory: true,
+          allowedRetries: 1,
+          challengeId: 'desafio-ext-1',
+        }),
+      );
+
+      expect(updated.iconKey).toBe('generic_gem');
+    });
+  });
 });
