@@ -1,26 +1,42 @@
 /**
- * Order statuses streamed by Market over SSE.
- * Contract: CONTRATOS-COMUNICACION-SPRINT1.md §1.2 and
- * Comunicacion/Grupo-08-Banco/flujo-comunicacion-banco.md (docs repo).
+ * Order statuses streamed by Market over SSE: the wire label of its persisted order status
+ * (tpi-market `PurchaseOrderMapper.toWireStatus`, where `CREATED` is reported as `PROCESSING`).
+ * Contract: tpi-market `openspec/specs/order-progress-stream/`.
  */
-export type OrderStatus = 'PROCESSING' | 'CONFIRMED' | 'FAILED';
+const IN_PROGRESS_ORDER_STATUSES = [
+  'PROCESSING',
+  'HOLD_REQUESTED',
+  'HOLD_GRANTED',
+  'ITEM_PROVISION_REQUESTED',
+  'ITEM_PROVISIONED',
+] as const;
+
+const FINAL_ORDER_STATUSES = [
+  'CONFIRMED',
+  'REJECTED_INSUFFICIENT_FUNDS',
+  'CANCELLED',
+  'EXPIRED',
+] as const;
+
+export type OrderStatus =
+  (typeof IN_PROGRESS_ORDER_STATUSES)[number] | (typeof FINAL_ORDER_STATUSES)[number];
 
 /**
- * Message pushed by `GET /api/market/orders/stream/{orderId}`.
- * Examples from the contract:
- * `{ step: 2, status: 'PROCESSING', message: 'FUNDS_HELD_SUCCESSFULLY' }`
- * `{ step: 2, status: 'FAILED', reason: 'INSUFFICIENT_FUNDS' }`
- * `{ step: 4, status: 'CONFIRMED', message: 'PURCHASE_COMPLETED_SUCCESSFULLY', inventoryItemId: 'inv-8812' }`
+ * Message pushed by `GET /api/market/orders/stream/{orderId}` (tpi-market `OrderStatusEventDto`),
+ * already converted to camelCase. `reason` and `message` are only present for rejected, expired
+ * and cancelled orders.
  */
 export interface OrderStatusEvent {
-  readonly step: number;
+  readonly orderId: string;
   readonly status: OrderStatus;
-  readonly message?: string;
+  readonly courseId: string;
+  readonly offerId: number;
+  readonly createdAt: string;
   readonly reason?: string;
-  readonly inventoryItemId?: string;
+  readonly message?: string;
 }
 
-const ORDER_STATUSES: readonly OrderStatus[] = ['PROCESSING', 'CONFIRMED', 'FAILED'];
+const ORDER_STATUSES: readonly string[] = [...IN_PROGRESS_ORDER_STATUSES, ...FINAL_ORDER_STATUSES];
 
 /** Type guard for untrusted SSE payloads. */
 export function isOrderStatusEvent(value: unknown): value is OrderStatusEvent {
@@ -29,12 +45,13 @@ export function isOrderStatusEvent(value: unknown): value is OrderStatusEvent {
   }
   const candidate = value as Record<string, unknown>;
   return (
-    typeof candidate['step'] === 'number' &&
-    ORDER_STATUSES.includes(candidate['status'] as OrderStatus)
+    typeof candidate['orderId'] === 'string' &&
+    typeof candidate['status'] === 'string' &&
+    ORDER_STATUSES.includes(candidate['status'])
   );
 }
 
-/** An order stops being "in progress" once it leaves PROCESSING (confirmed or failed). */
+/** An order stops being "in progress" once it is confirmed, rejected, cancelled or expired. */
 export function isFinalOrderStatus(status: OrderStatus): boolean {
-  return status !== 'PROCESSING';
+  return (FINAL_ORDER_STATUSES as readonly string[]).includes(status);
 }

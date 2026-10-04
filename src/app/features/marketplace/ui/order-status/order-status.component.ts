@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 import { GenericBadge, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
-import { OrderStatus, OrderStatusEvent } from '../../data-access/order-status.models';
+import { OrderStatusEvent, isFinalOrderStatus } from '../../data-access/order-status.models';
 
 /** Student-facing description of an order status, ready to render. */
 export interface OrderStatusView {
@@ -21,28 +21,29 @@ export interface OrderStatusView {
 /** Market only debits coins on confirmation, so no failed order was ever charged. */
 const GENERIC_FAILURE_DETAIL = 'No pudimos completar la compra. No se te cobró nada.';
 
-const STATUS_VIEWS: Record<OrderStatus, OrderStatusView> = {
-  PROCESSING: {
-    tone: 'cyan',
-    label: 'En proceso',
-    title: 'Compra en proceso',
-    detail: 'Tu compra está en proceso…',
-    busy: true,
-  },
-  CONFIRMED: {
-    tone: 'green',
-    label: 'Confirmada',
-    title: '¡Compra confirmada!',
-    detail: 'El ítem ya está en tu inventario.',
-    busy: false,
-  },
-  FAILED: {
-    tone: 'red',
-    label: 'Rechazada',
-    title: 'La compra fue rechazada',
-    detail: GENERIC_FAILURE_DETAIL,
-    busy: false,
-  },
+const PROCESSING_VIEW: OrderStatusView = {
+  tone: 'cyan',
+  label: 'En proceso',
+  title: 'Compra en proceso',
+  detail: 'Tu compra está en proceso…',
+  busy: true,
+};
+
+const CONFIRMED_VIEW: OrderStatusView = {
+  tone: 'green',
+  label: 'Confirmada',
+  title: '¡Compra confirmada!',
+  detail: 'El ítem ya está en tu inventario.',
+  busy: false,
+};
+
+/** Rejected, cancelled and expired orders all end without the purchase being completed. */
+const FAILED_VIEW: OrderStatusView = {
+  tone: 'red',
+  label: 'Rechazada',
+  title: 'La compra fue rechazada',
+  detail: GENERIC_FAILURE_DETAIL,
+  busy: false,
 };
 
 const FAILURE_DETAILS: Record<string, string> = {
@@ -65,8 +66,13 @@ function failureDetail(reason: string | undefined): string {
  * needs them, extract them to a `*.text.ts` file like `data-access/offer-effect.text.ts`.
  */
 export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView {
-  const view = STATUS_VIEWS[event.status];
-  return event.status === 'FAILED' ? { ...view, detail: failureDetail(event.reason) } : view;
+  if (event.status === 'CONFIRMED') {
+    return CONFIRMED_VIEW;
+  }
+  if (!isFinalOrderStatus(event.status)) {
+    return PROCESSING_VIEW;
+  }
+  return { ...FAILED_VIEW, detail: failureDetail(event.reason) };
 }
 
 /**
