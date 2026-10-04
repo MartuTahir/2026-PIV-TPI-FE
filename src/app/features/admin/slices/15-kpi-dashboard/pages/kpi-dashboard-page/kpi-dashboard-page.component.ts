@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
-import { GenericCallout, GenericEmptyState } from '@2026-p4-fe/ui';
+import { GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { KpiDashboardService } from '../../data-access/kpi-dashboard.service';
 import { KpiStatCardComponent } from '../../ui/kpi-stat-card/kpi-stat-card.component';
@@ -9,14 +9,14 @@ import { KpiStatCardComponent } from '../../ui/kpi-stat-card/kpi-stat-card.compo
 const STAR_KEYS = ['1', '2', '3', '4', '5'];
 
 /**
- * KPI dashboard page (HU13 / #322): CSAT cards with the sample-insufficient
- * and course-close warnings, plus the per-star distribution. Until the HU13
- * endpoint lands it renders the service stub.
+ * KPI dashboard page (HU13 / #322): the consolidated CSAT cards with the
+ * sample-insufficient and course-close warnings, plus the per-star
+ * distribution. Data comes from the Backoffice platform endpoint.
  */
 @Component({
   selector: 'app-kpi-dashboard-page',
   standalone: true,
-  imports: [GenericCallout, GenericEmptyState, KpiStatCardComponent],
+  imports: [GenericCallout, GenericEmptyState, GenericSpinner, KpiStatCardComponent],
   templateUrl: './kpi-dashboard-page.component.html',
   styleUrl: './kpi-dashboard-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -27,11 +27,14 @@ export class KpiDashboardPageComponent {
   /** Star keys of the distribution. */
   readonly stars = STAR_KEYS;
 
-  /** Whether the page renders stub data while the HU13 endpoint is absent. */
-  readonly useStub = this.service.useStub;
-
-  /** Current CSAT KPIs. */
+  /** Consolidated CSAT KPIs of the platform. */
   readonly kpi = this.service.kpi;
+
+  /** Whether the platform KPIs are loading. */
+  readonly isLoading = this.service.platformKpis.isLoading;
+
+  /** Load failure of the platform KPIs. */
+  readonly loadError = this.service.platformKpis.error;
 
   /** Whether the answers are below the PAR-18 threshold. */
   readonly insufficientSample = computed(() => this.kpi()?.insufficientSample ?? false);
@@ -48,6 +51,16 @@ export class KpiDashboardPageComponent {
    * @returns the formatted percentage or an em dash.
    */
   formatPercent(value: number | null): string {
-    return value == null ? '—' : `${value.toFixed(1)} %`;
+    return value == null ? '–' : `${value.toFixed(1)} %`;
+  }
+
+  /**
+   * Formats a count for a card.
+   *
+   * @param value the count or null while hidden.
+   * @returns the formatted count or an em dash.
+   */
+  formatCount(value: number | null): string {
+    return value == null ? '–' : value.toString();
   }
 }

@@ -12,8 +12,8 @@ export interface CsatKpi {
   /** Answers received, not counting abstentions. */
   responses: number;
 
-  /** Explicit abstentions, reported apart (RF-ENC-10). */
-  abstentions: number;
+  /** Explicit abstentions, reported apart; null while hidden (RF-ENC-10). */
+  abstentions: number | null;
 
   /** Share of 4-5 star answers, or null when it is not shown. */
   satisfiedPct: number | null;

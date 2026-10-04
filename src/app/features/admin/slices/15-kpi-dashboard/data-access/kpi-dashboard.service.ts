@@ -1,34 +1,34 @@
-import { Injectable, signal } from '@angular/core';
+import { HttpResourceRef } from '@angular/common/http';
+import { Injectable, computed, inject } from '@angular/core';
+
+import { HttpGenericService } from '../../../../../core/http';
 
 import { CsatKpi } from './csat-kpi.models';
 
-/**
- * Sample KPIs used until the HU13 endpoint (Joaquín) is available. The
- * backend exposes `GET /api/backoffice/reports/courses/{courseId}/kpis`
- * (PROFESSOR) and `GET /api/backoffice/reports/platform` (ADMIN).
- */
-const STUB_KPI: CsatKpi = {
-  courseId: null,
-  distribution: { '1': 12, '2': 18, '3': 40, '4': 80, '5': 150 },
-  responses: 300,
-  abstentions: 15,
-  satisfiedPct: 76.7,
-  detractorPct: 10.0,
-  insufficientSample: false,
-  availableAfterCourseClose: false,
-};
+/** Endpoint of the platform CSAT KPIs owned by the Backoffice (ADMIN, HU13). */
+export const KPI_ENDPOINT = '/backoffice/reports/platform';
 
 /**
- * Data-access service of the KPI dashboard slice (HU13 / #322).
- *
- * Until Joaquín's HU13 endpoint lands, the service serves a sample behind
- * the `useStub` flag; when disabled it must query the endpoint above.
+ * Data-access service of the KPI dashboard slice (HU13 / #322): the platform
+ * CSAT KPIs consolidated from every course, reserved to the ADMIN.
  */
 @Injectable({ providedIn: 'root' })
 export class KpiDashboardService {
-  /** Stub mode: keep the sample while the HU13 endpoint is absent. */
-  readonly useStub = true;
+  private readonly httpService = inject(HttpGenericService);
 
-  /** Current CSAT KPIs, or null when none are loaded. */
-  readonly kpi = signal<CsatKpi | null>(STUB_KPI);
+  /** Platform KPIs: consolidated first, then one entry per course. */
+  readonly platformKpis: HttpResourceRef<CsatKpi[] | undefined> = this.httpService.resource<
+    CsatKpi[]
+  >(() => KPI_ENDPOINT);
+
+  /**
+   * Consolidated CSAT KPIs of the whole platform: the first entry of the
+   * platform view, whose course id "ALL" is the platform marker.
+   */
+  readonly kpi = computed<CsatKpi | null>(() => {
+    const list = this.platformKpis.value() ?? [];
+    const consolidated =
+      list.find(entry => entry.courseId === null || entry.courseId === 'ALL') ?? list[0] ?? null;
+    return consolidated ? { ...consolidated, courseId: null } : null;
+  });
 }

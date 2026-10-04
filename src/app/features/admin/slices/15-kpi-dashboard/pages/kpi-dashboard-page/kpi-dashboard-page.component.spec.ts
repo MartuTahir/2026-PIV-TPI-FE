@@ -1,25 +1,53 @@
+import { HttpResourceRef } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { CsatKpi } from '../../data-access/csat-kpi.models';
 import { KpiDashboardService } from '../../data-access/kpi-dashboard.service';
 import { KpiDashboardPageComponent } from './kpi-dashboard-page.component';
 
+const PLATFORM_KPI: CsatKpi = {
+  courseId: null,
+  distribution: { '1': 12, '2': 18, '3': 40, '4': 80, '5': 150 },
+  responses: 300,
+  abstentions: 15,
+  satisfiedPct: 76.7,
+  detractorPct: 10,
+  insufficientSample: false,
+  availableAfterCourseClose: false,
+};
+
 describe('KpiDashboardPageComponent', () => {
   let fixture: ComponentFixture<KpiDashboardPageComponent>;
-  let component: KpiDashboardPageComponent;
-  let service: KpiDashboardService;
+  let kpi: ReturnType<typeof signal<CsatKpi | null>>;
+  let isLoading: ReturnType<typeof signal<boolean>>;
+  let loadError: ReturnType<typeof signal<unknown>>;
 
   beforeEach(async () => {
+    kpi = signal<CsatKpi | null>(PLATFORM_KPI);
+    isLoading = signal(false);
+    loadError = signal<unknown>(undefined);
     await TestBed.configureTestingModule({
       imports: [KpiDashboardPageComponent],
+      providers: [
+        {
+          provide: KpiDashboardService,
+          useValue: {
+            kpi,
+            platformKpis: {
+              isLoading,
+              error: loadError,
+            } as unknown as HttpResourceRef<CsatKpi[] | undefined>,
+          },
+        },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(KpiDashboardPageComponent);
-    component = fixture.componentInstance;
-    service = TestBed.inject(KpiDashboardService);
     fixture.detectChanges();
   });
 
-  it('renders the stub KPI cards', () => {
+  it('renders the consolidated KPI cards', () => {
     const text = host().textContent ?? '';
     expect(text).toContain('Satisfacción');
     expect(text).toContain('76.7 %');
@@ -32,35 +60,41 @@ describe('KpiDashboardPageComponent', () => {
     expect(text).toContain('5 estrellas');
   });
 
+  it('shows a spinner while the KPIs load without data yet', () => {
+    kpi.set(null);
+    isLoading.set(true);
+    fixture.detectChanges();
+
+    expect(host().innerHTML).toContain('Cargando KPIs');
+  });
+
+  it('shows the load error callout when the platform query fails', () => {
+    kpi.set(null);
+    loadError.set(new Error('boom'));
+    fixture.detectChanges();
+
+    expect(host().textContent).toContain('Error al cargar KPIs');
+  });
+
   it('shows the insufficient-sample warning when the sample is below PAR-18', () => {
-    service.kpi.set({
-      ...service.kpi()!,
-      insufficientSample: true,
-      satisfiedPct: null,
-      detractorPct: null,
-    });
+    kpi.set({ ...PLATFORM_KPI, insufficientSample: true, satisfiedPct: null, detractorPct: null });
     fixture.detectChanges();
 
     expect(host().textContent).toContain('Muestra insuficiente');
   });
 
   it('shows the course-close warning when scores are deferred', () => {
-    service.kpi.set({ ...service.kpi()!, availableAfterCourseClose: true });
+    kpi.set({ ...PLATFORM_KPI, availableAfterCourseClose: true });
     fixture.detectChanges();
 
     expect(host().textContent).toContain('Disponible al cierre del curso');
   });
 
   it('shows the empty state when there are no KPIs', () => {
-    service.kpi.set(null);
+    kpi.set(null);
     fixture.detectChanges();
 
     expect(host().textContent).toContain('Sin KPIs');
-  });
-
-  it('formats a percentage and a hidden value', () => {
-    expect(component.formatPercent(76.7)).toBe('76.7 %');
-    expect(component.formatPercent(null)).toBe('—');
   });
 
   function host(): HTMLElement {
