@@ -39,6 +39,7 @@ import {
   TemplateParameter,
 } from '../../data-access/catalog-manage.models';
 import { describeItemType } from '../../data-access/offer-effect.text';
+import { formatPublicationExpiry, isPublicationExpired } from '../../data-access/offer-publication';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { OfferCardAdministration } from '../offer-card/offer-card-view';
 import { toProfessorCardOffer } from '../offer-card/professor-offer-card.mapper';
@@ -312,20 +313,34 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
               }
 
               @if (isEdit()) {
-                <div class="status-toggle-card">
-                  <generic-switch
-                    label="Oferta activa en la vitrina de alumnos"
-                    [checked]="active()"
-                    (checkedChange)="active.set($event)"
-                  />
-                  <p class="toggle-desc">
-                    {{
-                      active()
-                        ? 'La oferta está visible y disponible para ser comprada por los alumnos.'
-                        : 'La oferta está pausada: los alumnos no la verán en el catálogo.'
-                    }}
-                  </p>
-                </div>
+                @if (isExpired()) {
+                  <generic-callout tone="gold" title="Publicación vencida">
+                    La publicación venció el {{ publicationExpiry() }} y ya no se muestra en la
+                    vitrina. Una oferta vencida no puede reactivarse: publicá una oferta nueva.
+                    Podés seguir editando el resto de los datos.
+                  </generic-callout>
+                } @else {
+                  <div class="status-toggle-card">
+                    <generic-switch
+                      label="Oferta activa en la vitrina de alumnos"
+                      [checked]="active()"
+                      (checkedChange)="active.set($event)"
+                    />
+                    <p class="toggle-desc">
+                      {{
+                        active()
+                          ? 'La oferta está visible y disponible para ser comprada por los alumnos.'
+                          : 'La oferta está pausada: los alumnos no la verán en el catálogo.'
+                      }}
+                    </p>
+                    @if (publicationExpiry(); as expiry) {
+                      <p class="toggle-desc">Publicada hasta el {{ expiry }}.</p>
+                    }
+                    @if (serverErrors()['active']; as activeError) {
+                      <p class="toggle-error" role="alert">{{ activeError }}</p>
+                    }
+                  </div>
+                }
               }
 
               <div class="step-actions">
@@ -673,6 +688,11 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
         font-size: 0.8rem;
         color: var(--text-muted);
       }
+      .toggle-error {
+        margin: 0;
+        font-size: 0.85rem;
+        color: var(--tpi-danger);
+      }
       .step-actions {
         display: flex;
         justify-content: space-between;
@@ -760,6 +780,18 @@ export class OfferFormComponent {
   readonly formSubmit = output<CatalogOfferPublishRequest | CatalogOfferUpdateRequest>();
 
   readonly isEdit = computed(() => this.mode() === 'edit');
+
+  /**
+   * tpi-market rejects `active: true` for an offer whose publication deadline
+   * passed, and such an offer still reports `active = true`: the switch is
+   * hidden and `active` is left out of the update so other edits still save.
+   */
+  readonly isExpired = computed(
+    () => this.isEdit() && isPublicationExpired(this.initialValue()?.publicationExpiresAt),
+  );
+  readonly publicationExpiry = computed(() =>
+    formatPublicationExpiry(this.initialValue()?.publicationExpiresAt),
+  );
 
   readonly stepIds = computed<readonly string[]>(() =>
     this.isEdit() ? EDIT_STEP_IDS : CREATE_STEP_IDS,
@@ -898,6 +930,7 @@ export class OfferFormComponent {
   readonly previewAdministration = computed<OfferCardAdministration>(() => ({
     active: this.active(),
     unitsSold: this.initialValue()?.unitsSold ?? 0,
+    publicationExpiresAt: this.initialValue()?.publicationExpiresAt,
   }));
 
   readonly applicableChallengesDisplay = computed(() => {
@@ -1390,7 +1423,7 @@ export class OfferFormComponent {
       customDescription: this.customDescription().trim(),
       coinPrice: Number(this.coinPrice()),
       ...(raw ? { totalStock: Number(raw), unlimitedStock: false } : { unlimitedStock: true }),
-      active: this.active(),
+      ...(this.isExpired() ? {} : { active: this.active() }),
     };
   }
 }

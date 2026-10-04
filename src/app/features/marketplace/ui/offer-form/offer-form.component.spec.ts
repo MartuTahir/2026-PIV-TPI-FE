@@ -494,6 +494,68 @@ describe('OfferFormComponent', () => {
     });
   });
 
+  describe('edit mode: expired publication (US-6518 T03)', () => {
+    const expiredOffer: CourseCatalogManageOffer = {
+      id: 7,
+      courseId: 'COURSE_PROG4_2026',
+      templateId: 'tpl-shield-base',
+      itemType: 'SHIELD',
+      customName: 'Escudo de temporada',
+      coinPrice: 200,
+      unitsSold: 0,
+      // tpi-market keeps the stored flag on after the deadline.
+      active: true,
+      publicationExpiresAt: '2020-01-01T00:00:00',
+      configuration: { itemType: 'SHIELD', charges: 1, applicableChallenges: 'ALL' },
+    };
+
+    function editExpired(offer: CourseCatalogManageOffer = expiredOffer): void {
+      fixture.componentRef.setInput('mode', 'edit');
+      fixture.componentRef.setInput('initialValue', offer);
+      fixture.detectChanges();
+      component.goToStep('pricing');
+      fixture.detectChanges();
+    }
+
+    it('hides the active switch and explains that the offer cannot be reactivated', () => {
+      editExpired();
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+      expect(component.isExpired()).toBe(true);
+      expect(text).toContain('Publicación vencida');
+      expect(text).toContain('no puede reactivarse');
+      expect((fixture.nativeElement as HTMLElement).querySelector('generic-switch')).toBeNull();
+    });
+
+    it('leaves active out of the update so other edits are not rejected', () => {
+      editExpired();
+      component.customDescription.set('Nueva descripción');
+
+      const request = component.buildUpdateRequest();
+      expect('active' in request).toBe(false);
+      expect(request.customDescription).toBe('Nueva descripción');
+    });
+
+    it('still sends active and shows the deadline for a publication that has not ended', () => {
+      editExpired({ ...expiredOffer, publicationExpiresAt: '2999-12-31T23:59:00' });
+
+      expect(component.isExpired()).toBe(false);
+      expect(component.buildUpdateRequest().active).toBe(true);
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Publicada hasta el');
+    });
+
+    it('shows the backend error for the active field under the switch', () => {
+      fixture.componentRef.setInput('serverErrors', {
+        active: 'Una oferta vencida no puede reactivarse; publique una nueva oferta',
+      });
+      editExpired({ ...expiredOffer, publicationExpiresAt: undefined });
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.toggle-error')?.textContent,
+      ).toContain('no puede reactivarse');
+    });
+  });
+
   describe('edit mode: total stock floor', () => {
     const offer: CourseCatalogManageOffer = {
       id: 1,
