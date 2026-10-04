@@ -1,3 +1,4 @@
+import { GradeScale } from './grade-scale';
 import { TheoryItemType } from './theory-bank.models';
 
 /**
@@ -18,6 +19,8 @@ export interface ContentSummary {
   correccion: CorrectionMode;
   itemCount: number;
   createdAt: string;
+  /** HU71: the scale points and grades show in; absent means 100 (`gradeScaleOf`). */
+  gradeScale?: GradeScale;
 }
 
 /**
@@ -46,10 +49,13 @@ export interface ComposeQuestionRequest {
 /**
  * Body of `POST /api/theoretical-challenge/contents` (`ComposeContentRequest`).
  * `challengeId` is the engine challenge the professor arrived from (HU64).
+ * The points always go on 100, whatever `gradeScale` the professor chose (HU71).
  */
 export interface ComposeContentRequest {
   challengeId: string;
   items: ComposeQuestionRequest[];
+  /** HU71: 10 or 100; absent means 100. */
+  gradeScale?: GradeScale;
 }
 
 /**
@@ -59,6 +65,8 @@ export interface ComposedContent {
   contenidoId: string;
   puntajeTotal: number;
   correccion: CorrectionMode;
+  /** HU71: the scale points and grades show in; absent means 100 (`gradeScaleOf`). */
+  gradeScale?: GradeScale;
 }
 
 /**
@@ -82,4 +90,6 @@ export interface TeacherContentQuestion {
 export interface TeacherContent {
   contenidoId: string;
   questions: TeacherContentQuestion[];
+  /** HU71: the scale points and grades show in; absent means 100 (`gradeScaleOf`). */
+  gradeScale?: GradeScale;
 }

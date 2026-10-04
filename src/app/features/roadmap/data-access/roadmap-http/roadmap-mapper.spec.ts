@@ -1,8 +1,10 @@
 import {
+  backendIconKeyToFront,
   backendNodeToActivity,
   backendRoadmapToRoadmap,
   backendRulesToNodeRules,
   backendNodeTypeToFront,
+  frontIconKeyToBackend,
   frontNodeTypeToBackend,
   toBackendNodeBody,
   toBackendNodePatchBody,
@@ -65,6 +67,25 @@ describe('roadmap-mapper', () => {
     });
 
     expect(activity.available).toBe(false);
+  });
+
+  it('translates every front icon key to its backend counterpart and back (HU-43)', () => {
+    expect(frontIconKeyToBackend('generic_sword')).toBe('GENERIC_SWORD');
+    expect(backendIconKeyToFront('GENERIC_SWORD')).toBe('generic_sword');
+    expect(backendIconKeyToFront(undefined)).toBeUndefined();
+  });
+
+  it('maps the backend icon key onto the front activity (HU-43, T-43.2)', () => {
+    const activity = backendNodeToActivity({
+      id: 'n-1',
+      type: 'PRACTICAL_CHALLENGE',
+      name: 'Lab',
+      sortOrder: 1,
+      mandatory: true,
+      iconKey: 'GENERIC_GEM',
+    });
+
+    expect(activity.iconKey).toBe('generic_gem');
   });
 
   it('keeps the backend prerequisite mode when present', () => {
@@ -158,6 +179,27 @@ describe('roadmap-mapper', () => {
     expect(toBackendRulesBody('OR', ['n-1'])).toEqual({ mode: 'OR', prerequisiteNodeIds: ['n-1'] });
   });
 
+  it('builds the node body with the backend icon key when chosen (HU-43)', () => {
+    expect(
+      toBackendNodeBody(
+        {
+          name: 'Lab',
+          type: 'practical-challenge',
+          isMandatory: true,
+          allowedRetries: 2,
+          iconKey: 'generic_sword',
+        },
+        1,
+      ),
+    ).toEqual({
+      type: 'PRACTICAL_CHALLENGE',
+      name: 'Lab',
+      sortOrder: 1,
+      mandatory: true,
+      iconKey: 'GENERIC_SWORD',
+    });
+  });
+
   it('builds a partial PATCH body omitting undefined fields (T-41.1)', () => {
     expect(toBackendNodePatchBody({ name: 'Quiz' })).toEqual({ name: 'Quiz' });
     expect(toBackendNodePatchBody({ livesPolicy: 'RECOVERY' })).toEqual({
@@ -165,6 +207,9 @@ describe('roadmap-mapper', () => {
     });
     expect(toBackendNodePatchBody({ sortOrder: 2 })).toEqual({ sortOrder: 2 });
     expect(toBackendNodePatchBody({})).toEqual({});
+    expect(toBackendNodePatchBody({ iconKey: 'generic_medal' })).toEqual({
+      iconKey: 'GENERIC_MEDAL',
+    });
   });
 
   it('falls back to the requested ids when the rules response omits them', () => {

@@ -52,6 +52,18 @@ describe('newNodeFromEditor', () => {
     expect(newNodeFromEditor(result({})).available).toBe(true);
     expect(newNodeFromEditor(result({ available: false })).available).toBe(false);
   });
+
+  it('reads the icon from the dialog for a challenge node (HU-43, T-43.3)', () => {
+    const dto = newNodeFromEditor(
+      result({ nodeType: 'practical-challenge', iconKey: 'generic_sword' }),
+    );
+    expect(dto.iconKey).toBe('generic_sword');
+  });
+
+  it('drops the icon for non-challenge nodes (HU-43)', () => {
+    const dto = newNodeFromEditor(result({ nodeType: 'theory', iconKey: 'generic_sword' }));
+    expect(dto.iconKey).toBeUndefined();
+  });
 });
 
 describe('editedNodeFromEditor', () => {
@@ -104,5 +116,23 @@ describe('editedNodeFromEditor', () => {
     const current = activity({ available: true });
     expect(editedNodeFromEditor(result({ available: false }), current).available).toBe(false);
     expect(editedNodeFromEditor(result({ available: undefined }), current).available).toBe(true);
+  });
+
+  it('updates the icon from the dialog, keeping the current one when absent (HU-43)', () => {
+    const current = activity({ type: 'practical-challenge', iconKey: 'generic_star' });
+    expect(
+      editedNodeFromEditor(
+        result({ nodeType: 'practical-challenge', iconKey: 'generic_gem' }),
+        current,
+      ).iconKey,
+    ).toBe('generic_gem');
+    expect(editedNodeFromEditor(result({ nodeType: 'practical-challenge' }), current).iconKey).toBe(
+      'generic_star',
+    );
+  });
+
+  it('drops the icon when the node stops being a challenge (HU-43)', () => {
+    const current = activity({ type: 'practical-challenge', iconKey: 'generic_star' });
+    expect(editedNodeFromEditor(result({ nodeType: 'theory' }), current).iconKey).toBeUndefined();
   });
 });

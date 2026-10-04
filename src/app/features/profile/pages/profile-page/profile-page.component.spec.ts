@@ -41,7 +41,13 @@ describe('ProfilePageComponent logout confirmation', () => {
           provide: ProfileService,
           useValue: { me: (): Observable<MeResponse> => of(me) },
         },
-        { provide: GitLinkService, useValue: { list: (): Observable<never[]> => of([]) } },
+        {
+          provide: GitLinkService,
+          useValue: {
+            list: (): Observable<never[]> => of([]),
+            takeNotice: (): null => null,
+          },
+        },
         {
           provide: AuthService,
           useValue: {

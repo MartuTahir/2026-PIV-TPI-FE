@@ -13,6 +13,7 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { DEFAULT_GRADE_SCALE, GradeScale, formatInScale } from '../../data-access/grade-scale';
 import { THEORY_ITEM_TYPE_LABELS, TheoryItemType } from '../../data-access/theory-bank.models';
 import {
   MatchingPayload,
@@ -56,9 +57,9 @@ const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
           <generic-badge tone="cyan" appearance="outline" size="sm">
             {{ typeLabel() }}
           </generic-badge>
-          @if (points(); as pointsValue) {
+          @if (pointsLabel(); as label) {
             <generic-badge tone="gold" appearance="outline" size="sm">
-              {{ pointsValue }} pts
+              {{ label }} pts
             </generic-badge>
           }
         </div>
@@ -216,8 +217,17 @@ export class TheoryQuestionViewComponent {
    */
   readonly payload = input.required<unknown>();
 
-  /** How much the question is worth, when it belongs to a composed content. */
+  /** How much the question is worth on 100, when it belongs to a composed content. */
   readonly points = input<number>();
+
+  /** The scale of the content, to show the points in it (HU71). */
+  readonly gradeScale = input<GradeScale>(DEFAULT_GRADE_SCALE);
+
+  /** The points in the scale of the content, or null when there are none to show. */
+  protected readonly pointsLabel = computed(() => {
+    const points = this.points();
+    return points ? formatInScale(points, this.gradeScale()) : null;
+  });
 
   /** User-facing label of {@link type}. */
   protected readonly typeLabel = computed(

@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { GenericCallout, GenericSpinner, GenericSubtitle, GenericTitle } from '@2026-p4-fe/ui';
 
+import { gradeScaleOf } from '../../data-access/grade-scale';
 import { TeacherContentViewService } from '../../data-access/teacher-content-view.service';
 import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
 
@@ -47,6 +48,7 @@ import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theor
               [type]="question.type"
               [payload]="question.payload"
               [points]="question.points"
+              [gradeScale]="gradeScale()"
             />
           }
         </div>
@@ -88,6 +90,9 @@ export class QuizPreviewPageComponent {
 
   /** The previewed content, with its questions. */
   readonly content = this.service.content;
+
+  /** The scale the professor chose for the content (HU71); 100 until it loads. */
+  readonly gradeScale = computed(() => gradeScaleOf(this.content.value()?.gradeScale));
 
   constructor() {
     effect(() => this.service.view(this.contentId()));

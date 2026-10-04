@@ -4,7 +4,12 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
 
 import type { Biome } from '../../data-access/roadmap/biomes';
-import type { Activity, LivesPolicy, NodeType } from '../../data-access/roadmap/roadmap.models';
+import type {
+  Activity,
+  IconKey,
+  LivesPolicy,
+  NodeType,
+} from '../../data-access/roadmap/roadmap.models';
 import { XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
@@ -42,6 +47,7 @@ interface Editing {
   isMandatory?: boolean;
   livesPolicy?: LivesPolicy;
   available?: boolean;
+  iconKey?: IconKey;
 }
 
 const SECTION_COLOR = '#6366f1';
@@ -246,6 +252,7 @@ const NODE_ICON: Record<NodeType, string> = {
           [initialIsMandatory]="e.isMandatory ?? true"
           [initialLivesPolicy]="e.livesPolicy ?? 'STANDARD'"
           [initialAvailable]="e.available ?? true"
+          [initialIconKey]="e.iconKey"
           [isNew]="e.isNew"
           [retriesFromMotor]="retriesFromMotor()"
           (cancelled)="cancelEditing()"
@@ -451,6 +458,7 @@ export class CourseBuilderPageComponent {
       isMandatory: node.isMandatory,
       livesPolicy: node.livesPolicy,
       available: node.available,
+      iconKey: node.iconKey,
     });
     this.loadRetriesFromMotor(node.challengeId);
   }

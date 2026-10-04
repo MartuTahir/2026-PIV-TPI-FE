@@ -578,6 +578,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       resourceType: isTheory ? (dto.resourceType ?? 'pdf') : undefined,
       livesPolicy: isChallenge ? (dto.livesPolicy ?? previous?.livesPolicy) : undefined,
       available: dto.available ?? previous?.available ?? true,
+      iconKey: dto.iconKey ?? previous?.iconKey,
     };
   }
 

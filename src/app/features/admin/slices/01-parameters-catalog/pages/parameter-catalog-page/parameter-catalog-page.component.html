@@ -237,6 +237,7 @@
                     <generic-button
                       variant="ghost"
                       size="sm"
+                      [disabled]="isReadOnly()"
                       (click)="viewHistory(param.key)"
                       title="Ver historial de auditoría"
                     >

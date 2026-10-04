@@ -91,4 +91,36 @@ describe('QuizPreviewPageComponent', () => {
     expect(callout).toBeTruthy();
     expect(callout?.textContent).toContain('El cuestionario no existe o no es tuyo.');
   });
+
+  describe('points in the scale of the content (HU71, CA5)', () => {
+    const withPoints = (gradeScale?: 10 | 100): TeacherContent => ({
+      contenidoId: 'c123',
+      questions: [
+        {
+          itemVersionId: 42,
+          type: 'TRUE_FALSE',
+          statement: 'Java compila a bytecode',
+          points: 25,
+          payload: {},
+          criterio: null,
+        },
+      ],
+      gradeScale,
+    });
+
+    const shownText = (fixture: ComponentFixture<QuizPreviewPageComponent>): string =>
+      (fixture.nativeElement as HTMLElement).textContent?.replace(/\s+/g, ' ') ?? '';
+
+    it('shows each question on 10 when the professor chose a scale of 10', () => {
+      contentValue.set(withPoints(10));
+
+      expect(shownText(render().fixture)).toContain('2,50 pts');
+    });
+
+    it('shows each question on 100 for a content without a scale (CA3)', () => {
+      contentValue.set(withPoints());
+
+      expect(shownText(render().fixture)).toContain('25,00 pts');
+    });
+  });
 });

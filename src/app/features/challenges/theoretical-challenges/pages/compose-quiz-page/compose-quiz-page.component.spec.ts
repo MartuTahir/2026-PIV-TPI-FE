@@ -219,9 +219,11 @@ describe('ComposeQuizPageComponent', () => {
 
     page.save();
 
-    expect(catalogCompose).toHaveBeenCalledWith(CHALLENGE, [
-      { itemVersionId: 10, orden: 1, puntaje: 100 },
-    ]);
+    expect(catalogCompose).toHaveBeenCalledWith(
+      CHALLENGE,
+      [{ itemVersionId: 10, orden: 1, puntaje: 100 }],
+      100,
+    );
     expect(catalogReload).toHaveBeenCalled();
     expect(routerNavigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
   });
@@ -532,11 +534,15 @@ describe('ComposeQuizPageComponent', () => {
         payload: {},
         criterion: { correctValue: false },
       });
-      expect(catalogCompose).toHaveBeenCalledWith(CHALLENGE, [
-        { itemVersionId: 101, orden: 1, puntaje: 30 },
-        { itemVersionId: 10, orden: 2, puntaje: 30 },
-        { itemVersionId: 102, orden: 3, puntaje: 40 },
-      ]);
+      expect(catalogCompose).toHaveBeenCalledWith(
+        CHALLENGE,
+        [
+          { itemVersionId: 101, orden: 1, puntaje: 30 },
+          { itemVersionId: 10, orden: 2, puntaje: 30 },
+          { itemVersionId: 102, orden: 3, puntaje: 40 },
+        ],
+        100,
+      );
       expect(routerNavigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
     });
 
@@ -657,6 +663,166 @@ describe('ComposeQuizPageComponent', () => {
         '33,33',
       ]);
       expect(page.totalCents()).toBe(10000);
+    });
+  });
+
+  describe('grade scale (HU71)', () => {
+    /** The page with the two bank questions chosen, on a scale of 10. */
+    const onScaleOfTen = (): ComposeQuizPageComponent => {
+      const page = render();
+      page.onGradeScaleChange('10');
+      page.addItem(bankItems()[0]);
+      page.addItem(bankItems()[1]);
+      return page;
+    };
+
+    const pointsTyped = (page: ComposeQuizPageComponent): string[] =>
+      page.selected().map(selection => selection.pointsInput);
+
+    it('starts on 100 and offers both scales', () => {
+      const page = render();
+
+      expect(page.gradeScale()).toBe(100);
+      expect(page.gradeScaleOptions).toEqual([
+        { value: '100', label: '0 a 100' },
+        { value: '10', label: '0 a 10' },
+      ]);
+    });
+
+    it('asks for 10,00 on a scale of 10 and explains what is missing or left over', () => {
+      const page = onScaleOfTen();
+
+      page.setPoints(0, '4');
+      page.setPoints(1, '3');
+      expect(page.disabledReason()).toBe('Faltan 3,00 puntos para llegar a 10,00.');
+
+      page.setPoints(1, '8');
+      expect(page.disabledReason()).toBe(
+        'El puntaje supera el total por 2,00 puntos (debe ser exactamente 10,00).',
+      );
+
+      page.setPoints(1, '6');
+      expect(page.canSave()).toBe(true);
+      expect(page.sumLabel()).toBe('10,00');
+      expect(page.sumTone()).toBe('green');
+    });
+
+    it('shows the scale and the live sum against 10,00 (escenario 1)', () => {
+      const fixture = TestBed.createComponent(ComposeQuizPageComponent);
+      fixture.componentRef.setInput('challengeId', CHALLENGE);
+      fixture.detectChanges();
+      const page = fixture.componentInstance;
+      page.onGradeScaleChange('10');
+      page.addItem(bankItems()[0]);
+      page.setPoints(0, '10');
+      fixture.detectChanges();
+
+      const shown = (fixture.nativeElement as HTMLElement).textContent?.replace(/\s+/g, ' ');
+      expect(shown).toContain('Escala de nota');
+      expect(shown).toContain('Los puntajes tienen que sumar 10,00.');
+      expect(shown).toContain('Suma: 10,00 / 10,00');
+    });
+
+    it('saves the points multiplied by 10 along with the scale (escenario 1)', () => {
+      catalogCompose.mockReturnValue(of({}));
+      const page = onScaleOfTen();
+      page.setPoints(0, '3,33');
+      page.setPoints(1, '6.67');
+
+      page.save();
+
+      expect(catalogCompose).toHaveBeenCalledWith(
+        CHALLENGE,
+        [
+          { itemVersionId: 10, orden: 1, puntaje: 33.3 },
+          { itemVersionId: 20, orden: 2, puntaje: 66.7 },
+        ],
+        10,
+      );
+    });
+
+    it('splits the 10,00 evenly on a scale of 10', () => {
+      const page = onScaleOfTen();
+      page.addDrafts('TRUE_FALSE', 1);
+
+      page.splitPointsEvenly();
+
+      expect(pointsTyped(page)).toEqual(['3,34', '3,33', '3,33']);
+      expect(page.totalCents()).toBe(1000);
+    });
+
+    it('moves the points already typed when the scale changes, so the sum still closes', () => {
+      const page = render();
+      page.addItem(bankItems()[0]);
+      page.addItem(bankItems()[1]);
+      page.setPoints(0, '50');
+      page.setPoints(1, '50');
+
+      page.onGradeScaleChange('10');
+      expect(pointsTyped(page)).toEqual(['5,00', '5,00']);
+      expect(page.canSave()).toBe(true);
+
+      page.onGradeScaleChange('100');
+      expect(pointsTyped(page)).toEqual(['50,00', '50,00']);
+      expect(page.canSave()).toBe(true);
+    });
+
+    it('rounds a point that loses a decimal and lets the live sum show the gap', () => {
+      const page = render();
+      page.addItem(bankItems()[0]);
+      page.addItem(bankItems()[1]);
+      page.addDrafts('TRUE_FALSE', 1);
+      page.splitPointsEvenly();
+      expect(pointsTyped(page)).toEqual(['33,34', '33,33', '33,33']);
+
+      page.onGradeScaleChange('10');
+
+      expect(pointsTyped(page)).toEqual(['3,33', '3,33', '3,33']);
+      expect(page.sumLabel()).toBe('9,99');
+      expect(page.sumTone()).toBe('gold');
+    });
+
+    it('leaves empty or invalid points as typed when the scale changes', () => {
+      const page = onScaleOfTen();
+      page.setPoints(1, 'abc');
+
+      page.onGradeScaleChange('100');
+
+      expect(pointsTyped(page)).toEqual(['', 'abc']);
+    });
+
+    it('does nothing when the same scale is chosen again', () => {
+      const page = render();
+      page.addItem(bankItems()[0]);
+      page.setPoints(0, '50');
+
+      page.onGradeScaleChange('100');
+
+      expect(pointsTyped(page)).toEqual(['50']);
+    });
+
+    it('tells the 422 of HU49 in the scale of 10: the service sums on 100', () => {
+      catalogCompose.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 422,
+              error: {
+                status: 422,
+                message: 'puntaje: content.points.total-mismatch; suma: 90.00',
+              },
+            }),
+        ),
+      );
+      const page = onScaleOfTen();
+      page.setPoints(0, '5');
+      page.setPoints(1, '5');
+
+      page.save();
+
+      expect(page.submitError()).toBe(
+        'Los puntajes suman 9,00 y tienen que sumar exactamente 10,00: faltan 1,00.',
+      );
     });
   });
 
