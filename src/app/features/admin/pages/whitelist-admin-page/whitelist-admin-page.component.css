@@ -29,6 +29,14 @@
     flex-direction: row;
     align-items: flex-end;
   }
+
+  .direct-submit {
+    font-family: var(--font-arcade), sans-serif;
+    font-size: 1rem;
+    line-height: normal;
+    height: calc(1lh + 1rem + 2 * var(--border-width, 2px) - var(--press-y, 4px));
+    margin-bottom: var(--press-y, 4px);
+  }
 }
 
 .direct-email {
@@ -179,4 +187,11 @@ generic-textarea {
 
 .resolved-title {
   margin-top: 2rem;
+}
+
+.pagination-bar {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 0.5rem;
 }

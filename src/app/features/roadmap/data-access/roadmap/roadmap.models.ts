@@ -14,6 +14,22 @@ export type NodeStatus = 'locked' | 'enabled' | 'completed' | 'failed';
 export type NodeType =
   'theory' | 'theoretical-challenge' | 'practical-challenge' | 'boss' | 'milestone';
 
+// Lives policy of a challenge node (mirror of the backend's LivesPolicy, T-15.4).
+export type LivesPolicy = 'STANDARD' | 'RECOVERY' | 'LLM';
+
+// Closed catalog of icons a challenge can show (HU-43, P-15): same keys as GENERIC_ICONS
+// (ui/badge-icons/generic-icons.ts) — kept as plain strings here so this data-access layer
+// does not depend on that UI registry; roadmap-mapper.ts maps to/from the backend's IconKey.
+export type IconKey =
+  | 'generic_star'
+  | 'generic_gem'
+  | 'generic_sword'
+  | 'generic_book'
+  | 'generic_lightning'
+  | 'generic_medal'
+  | 'generic_key'
+  | 'generic_skull';
+
 // Type of external resource the teacher uploads for a 'theory' node — the project has no
 // file-upload backend, so the "content" is always a link (YouTube,
 // Google Drive, OneDrive, etc.), never a file of its own.
@@ -68,10 +84,12 @@ export interface Activity {
   // Optional so nodes saved before this field keep working: read it through
   // `prerequisiteModeOf()`, which treats absent as 'AND' (backend default).
   prerequisiteMode?: PrerequisiteMode;
-  // Life-recovery challenge (mirror of the backend's `lifeRecovery`). Absent means false.
-  lifeRecovery?: boolean;
+  // Lives policy (mirror of the backend's `livesPolicy`, T-15.4). Absent means STANDARD.
+  livesPolicy?: LivesPolicy;
   // Visible but not startable when false (backend T-01.4). Absent means available.
   available?: boolean;
+  // Icon chosen by the teacher (HU-43); absent means the map's default icon by node type.
+  iconKey?: IconKey;
 }
 
 /** Mirror of the backend's PrerequisiteMode: all prerequisites (AND) or any one of them (OR). */
@@ -116,6 +134,12 @@ export interface NewActivity {
   // Required by the backend for challenge types (theoretical/practical); it validates it
   // against the Motor catalog, degrading gracefully if Motor is unreachable.
   challengeId?: string;
+  // Lives policy for challenge nodes (T-15.4, T-41.1). Absent means keep/standard.
+  livesPolicy?: LivesPolicy;
+  // Visible but not startable when false (T-41.3, backend T-01.4). Absent means keep/available.
+  available?: boolean;
+  // Icon chosen by the teacher (HU-43, T-43.3). Absent means keep/default.
+  iconKey?: IconKey;
 }
 
 export interface Section {
@@ -171,6 +195,13 @@ export interface Progress {
 export interface ReadingContent {
   nodeId: string;
   registeredIn: string;
+}
+
+export interface SectionReadingProgress {
+  sectionId: string;
+  mandatoryTotal: number;
+  readCount: number;
+  complete: boolean;
 }
 
 /** Detail of a content node the student can see: its unit is unlocked (HU-05 CA1). */

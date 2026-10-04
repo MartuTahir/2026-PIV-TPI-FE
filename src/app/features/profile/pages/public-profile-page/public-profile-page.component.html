@@ -4,9 +4,17 @@
   } @else if (profile(); as profile) {
     <generic-card tone="cyan" padding="md">
       <div class="header">
-        <div class="avatar">
-          {{ profile.firstNames.charAt(0) }}{{ profile.lastNames.charAt(0) }}
-        </div>
+        @if (profile.avatarUrl) {
+          <img
+            class="avatar avatar-img"
+            [src]="profile.avatarUrl"
+            [alt]="'Foto de ' + profile.firstNames + ' ' + profile.lastNames"
+          />
+        } @else {
+          <div class="avatar">
+            {{ profile.firstNames.charAt(0) }}{{ profile.lastNames.charAt(0) }}
+          </div>
+        }
         <div class="identity">
           <generic-title [level]="1">
             {{ profile.firstNames }} {{ profile.lastNames }}

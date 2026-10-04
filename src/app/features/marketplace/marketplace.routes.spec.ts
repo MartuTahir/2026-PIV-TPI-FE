@@ -8,6 +8,7 @@ import { Role } from '../../core/models/auth.model';
 import { TokenStoreService } from '../../core/services/token-store.service';
 import { CoursesService } from '../courses/data-access/courses.service';
 import { CatalogSummaryService } from './data-access/catalog-summary.service';
+import { DEFAULT_HEADING } from './pages/catalog-manage-list-page/catalog-manage-list-page.component';
 import { MARKETPLACE_ROUTES } from './marketplace.routes';
 
 @Component({ standalone: true, template: '' })
@@ -47,7 +48,7 @@ function setup(roles: Role[]): Router {
 }
 
 describe('MARKETPLACE_ROUTES · /marketplace entry point', () => {
-  it('shows a PROFESSOR the cohort picker, titled as the marketplace', async () => {
+  it('shows a PROFESSOR the cohort picker, titled as managing vitrinas', async () => {
     const router = setup(['PROFESSOR']);
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/marketplace');
@@ -55,7 +56,7 @@ describe('MARKETPLACE_ROUTES · /marketplace entry point', () => {
     expect(router.url).toBe('/marketplace');
     const matched = router.routerState.snapshot.root.firstChild?.firstChild;
     expect(matched?.routeConfig?.canMatch?.length).toBe(1);
-    expect(matched?.data['heading']).toBe('Mercado');
+    expect(matched?.data['heading']).toBe(DEFAULT_HEADING);
   });
 
   it.each<Role>(['STUDENT', 'GESTOR', 'ADMIN'])(
@@ -197,8 +198,8 @@ describe('MARKETPLACE_ROUTES · picker heading through the real router input bin
     expect(await headingAt('/marketplace/manage', ['PROFESSOR'])).toBe('Gestionar vitrinas');
   });
 
-  it('shows the "Mercado" heading at /marketplace for a PROFESSOR', async () => {
-    expect(await headingAt('/marketplace', ['PROFESSOR'])).toBe('Mercado');
+  it('shows the "Gestionar vitrinas" heading at /marketplace for a PROFESSOR', async () => {
+    expect(await headingAt('/marketplace', ['PROFESSOR'])).toBe('Gestionar vitrinas');
   });
 
   it('shows the "Mercado" heading at /marketplace for a STUDENT', async () => {
@@ -207,6 +208,12 @@ describe('MARKETPLACE_ROUTES · picker heading through the real router input bin
 
   it('asks Cursos only for the ACTIVE cohorts of a STUDENT at /marketplace', async () => {
     await headingAt('/marketplace', ['STUDENT']);
+
+    expect(statusArgs.map(status => status())).toEqual(['ACTIVE']);
+  });
+
+  it('asks Cursos only for the ACTIVE cohorts of a PROFESSOR at /marketplace', async () => {
+    await headingAt('/marketplace', ['PROFESSOR']);
 
     expect(statusArgs.map(status => status())).toEqual(['ACTIVE']);
   });

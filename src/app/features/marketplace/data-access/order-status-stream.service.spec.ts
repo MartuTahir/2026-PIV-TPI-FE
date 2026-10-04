@@ -3,12 +3,24 @@ import { TestBed } from '@angular/core/testing';
 import { EVENT_SOURCE_FACTORY, OrderStatusStreamService } from './order-status-stream.service';
 import { OrderStatusEvent } from './order-status.models';
 
+/** Frame as tpi-market serializes it: snake_case keys, no `step`. */
+function frame(status: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    order_id: '42',
+    status,
+    course_id: 'COURSE_PROG4_2026',
+    offer_id: 1,
+    created_at: '2026-10-01T10:00:00',
+    ...extra,
+  };
+}
+
 /** Stand-in for EventSource that lets each test push what the backend would send. */
 class FakeEventSource {
   readyState = 1;
   isClosed = false;
-  onmessage: ((message: MessageEvent<string>) => void) | null = null;
   onerror: (() => void) | null = null;
+  private readonly listeners = new Map<string, ((event: Event) => void)[]>();
 
   constructor(readonly url: string) {}
 
@@ -17,12 +29,17 @@ class FakeEventSource {
     this.readyState = 2;
   }
 
+  addEventListener(type: string, listener: (event: Event) => void): void {
+    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
+  }
+
+  /** Pushes a named `order-status` event, like tpi-market does. */
   emit(data: unknown): void {
     this.emitRaw(JSON.stringify(data));
   }
 
-  emitRaw(data: string): void {
-    this.onmessage?.(new MessageEvent('message', { data }));
+  emitRaw(data: string, type = 'order-status'): void {
+    this.listeners.get(type)?.forEach(listener => listener(new MessageEvent(type, { data })));
   }
 
   fail(isConnectionClosed: boolean): void {
@@ -81,7 +98,7 @@ describe('OrderStatusStreamService', () => {
   it('emits PROCESSING events without completing', () => {
     watch('ord-1');
 
-    source.emit({ step: 2, status: 'PROCESSING', message: 'FUNDS_HELD_SUCCESSFULLY' });
+    source.emit(frame('HOLD_GRANTED'));
 
     expect(received.length).toBe(1);
     expect(hasCompleted).toBe(false);
@@ -91,7 +108,7 @@ describe('OrderStatusStreamService', () => {
   it('completes and closes the connection when the order is CONFIRMED', () => {
     watch('ord-1');
 
-    source.emit({ step: 4, status: 'CONFIRMED', message: 'PURCHASE_COMPLETED_SUCCESSFULLY' });
+    source.emit(frame('CONFIRMED'));
 
     expect(received[0]?.status).toBe('CONFIRMED');
     expect(hasCompleted).toBe(true);
@@ -101,23 +118,53 @@ describe('OrderStatusStreamService', () => {
   it('converts the snake_case keys of the payload to camelCase', () => {
     watch('ord-1');
 
-    source.emit({
-      step: 4,
-      status: 'CONFIRMED',
-      message: 'PURCHASE_COMPLETED_SUCCESSFULLY',
-      inventory_item_id: 'inv-8812',
-    });
+    source.emit(frame('CONFIRMED'));
 
-    expect(received[0]?.inventoryItemId).toBe('inv-8812');
-    expect('inventory_item_id' in (received[0] ?? {})).toBe(false);
+    expect(received[0]).toEqual({
+      orderId: '42',
+      status: 'CONFIRMED',
+      courseId: 'COURSE_PROG4_2026',
+      offerId: 1,
+      createdAt: '2026-10-01T10:00:00',
+    });
+    expect('order_id' in (received[0] ?? {})).toBe(false);
   });
 
-  it('completes when the order FAILED (e.g. insufficient funds)', () => {
+  for (const status of ['REJECTED_INSUFFICIENT_FUNDS', 'CANCELLED', 'EXPIRED']) {
+    it(`completes when the order ends as ${status}`, () => {
+      watch('ord-1');
+
+      source.emit(frame(status));
+
+      expect(received[0]?.status).toBe(status);
+      expect(hasCompleted).toBe(true);
+      expect(source.isClosed).toBe(true);
+    });
+  }
+
+  it('keeps the reason of a rejected order', () => {
     watch('ord-1');
 
-    source.emit({ step: 2, status: 'FAILED', reason: 'INSUFFICIENT_FUNDS' });
+    source.emit(frame('REJECTED_INSUFFICIENT_FUNDS', { reason: 'INSUFFICIENT_FUNDS' }));
 
-    expect(hasCompleted).toBe(true);
+    expect(received[0]?.reason).toBe('INSUFFICIENT_FUNDS');
+  });
+
+  it('ignores unnamed messages, which tpi-market never sends', () => {
+    watch('ord-1');
+
+    source.emitRaw(JSON.stringify(frame('CONFIRMED')), 'message');
+
+    expect(received).toEqual([]);
+    expect(hasCompleted).toBe(false);
+  });
+
+  it('errors on a payload with an unknown status', () => {
+    watch('ord-1');
+
+    source.emit(frame('FAILED'));
+
+    expect(hasFailed).toBe(true);
   });
 
   it('errors and closes the connection on an invalid payload', () => {

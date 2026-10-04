@@ -26,8 +26,7 @@ const INLINE_HANDLED = new Set([
   'invalid-audience',
   'route-not-found',
   'email-not-whitelisted',
-  // Git provider linking (SPEC-git-provider-linking §9.5): shown inline on
-  // the onboarding/profile screens, never as a generic toast.
+  // Git provider linking: the providers list shows its own corner toast.
   'provider-not-supported',
   'invalid-link-state',
   'link-user-mismatch',
@@ -35,6 +34,7 @@ const INLINE_HANDLED = new Set([
   'provider-account-taken',
   'provider-not-linked',
   'provider-unavailable',
+  'provider-invalid-identity',
 ]);
 
 const RETRIED_503 = new HttpContextToken<boolean>(() => false);
@@ -111,7 +111,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => apiError);
 
       case 'onboarding-pending':
-        if (router.url !== '/onboarding') {
+        if (!router.url.startsWith('/onboarding')) {
           void router.navigateByUrl('/onboarding');
         }
         return throwError(() => apiError);

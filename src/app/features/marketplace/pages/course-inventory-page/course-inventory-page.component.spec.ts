@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+﻿import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
@@ -67,7 +67,7 @@ describe('CourseInventoryPageComponent', () => {
           itemName: 'Escudo rúnico',
           itemType: 'SHIELD',
           status: 'EQUIPPED',
-          createdDatetime: '2026-09-30T10:00:00Z',
+          createdDatetime: '2026-09-30T12:00:00Z',
         },
       ],
     });
@@ -122,6 +122,31 @@ describe('CourseInventoryPageComponent', () => {
       'Ir a la vitrina',
     );
     expect(element().querySelector('button')?.textContent).not.toContain('Reintentar');
+  });
+
+  const unavailableErrors: [string, unknown][] = [
+    ['an ApiError (problem.status) 403', { problem: { status: 403 } }],
+    ['an ApiError (problem.status) 404', { problem: { status: 404 } }],
+    ['an HttpErrorResponse (status) 403', { status: 403 }],
+    ['an HttpErrorResponse (status) 404', { status: 404 }],
+  ];
+
+  for (const [label, err] of unavailableErrors) {
+    it(`shows the unavailable message without retry for ${label}`, () => {
+      error.set(err);
+      fixture.detectChanges();
+
+      expect(element().textContent).toContain('Inventario no disponible');
+      expect(element().textContent).not.toContain('Reintentar');
+    });
+  }
+
+  it('keeps the retry for errors that can fix themselves', () => {
+    error.set({ status: 500 });
+    fixture.detectChanges();
+
+    expect(element().textContent).toContain('No pudimos cargar tu inventario');
+    expect(element().textContent).toContain('Reintentar');
   });
 
   it('shows forbidden empty state when the user is not allowed to view own inventory', () => {

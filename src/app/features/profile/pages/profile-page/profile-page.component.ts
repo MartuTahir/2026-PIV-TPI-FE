@@ -1,22 +1,22 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { catchError, of } from 'rxjs';
+import { Observable, catchError, of, switchMap } from 'rxjs';
 
 import {
   GenericAvatar,
   GenericBadge,
   GenericButton,
   GenericCard,
+  GenericModal,
   GenericSpinner,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { MeResponse } from '../../../../core/models/auth.model';
-import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
-import { GitLinkService } from '../../../onboarding/data-access/git-link.service';
 import { ProfileService } from '../../data-access/profile.service';
+import { LinkedProvidersComponent } from '../../ui/linked-providers/linked-providers.component';
 
 const ROLE_LABEL: Record<string, string> = {
   STUDENT: 'Estudiante',
@@ -32,13 +32,10 @@ const STATUS_LABEL: Record<string, string> = {
   DEACTIVATED: 'Cuenta desactivada',
 };
 
-const UNLINK_COPY: Record<string, string> = {
-  'provider-not-linked': 'No hay una cuenta de GitHub para desvincular.',
-  'provider-not-supported': 'GitHub no está disponible ahora.',
-  'provider-unavailable': 'GitHub no respondió. Probá de nuevo en unos minutos.',
-};
+const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 
-/** Profile: unlink / re-link the GitHub account (DEC-GL-15, §9.3). */
+/** Profile of the signed-in account. */
 @Component({
   selector: 'app-profile-page',
   standalone: true,
@@ -50,6 +47,8 @@ const UNLINK_COPY: Record<string, string> = {
     GenericButton,
     GenericTitle,
     GenericAvatar,
+    GenericModal,
+    LinkedProvidersComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',
@@ -57,17 +56,14 @@ const UNLINK_COPY: Record<string, string> = {
 })
 export class ProfilePageComponent {
   private readonly profileService = inject(ProfileService);
-  private readonly gitLinks = inject(GitLinkService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   readonly permissions = inject(PermissionsService);
 
   protected readonly me = signal<MeResponse | null | undefined>(undefined);
-  protected readonly linkedAt = signal<string | null>(null);
-  /** Inline confirmation, not a flow: unlink asks for no password (§9.3). */
-  protected readonly confirmingUnlink = signal(false);
-  protected readonly busy = signal(false);
-  protected readonly gitError = signal<string | null>(null);
+  protected readonly logoutConfirmOpen = signal(false);
+  protected readonly avatarUploading = signal(false);
+  protected readonly avatarError = signal<string | null>(null);
 
   protected readonly details = computed(() => {
     const me = this.me();
@@ -98,64 +94,62 @@ export class ProfilePageComponent {
       .me()
       .pipe(catchError(() => of(null)))
       .subscribe(me => this.me.set(me));
-    this.gitLinks
-      .list()
-      .pipe(catchError(() => of([])))
-      .subscribe(links => {
-        const github = links.find(l => l.provider === 'GITHUB');
-        this.linkedAt.set(
-          github?.linkedAt ? new Date(github.linkedAt).toLocaleDateString('es-AR') : null,
-        );
-      });
   }
 
-  /** Same start as onboarding; the callback sends back to /perfil (§9.4). */
-  protected linkGithub(): void {
-    if (this.busy()) return;
-    this.busy.set(true);
-    this.gitError.set(null);
-    this.gitLinks.start('GITHUB').subscribe({
-      next: res => {
-        this.gitLinks.rememberReturn('profile');
-        window.location.assign(res.authorizationUrl);
+  /** Client-side checks are UX only; users-service is the authority. */
+  protected onAvatarSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || this.avatarUploading()) return;
+    if (!AVATAR_TYPES.includes(file.type)) {
+      this.avatarError.set('Elegí una imagen JPG, PNG o WebP.');
+      return;
+    }
+    if (file.size > AVATAR_MAX_BYTES) {
+      this.avatarError.set('La imagen no puede pesar más de 5 MB.');
+      return;
+    }
+    this.runAvatar(
+      this.profileService.uploadAvatar(file),
+      'No pudimos subir la foto. Probá de nuevo.',
+    );
+  }
+
+  protected removeAvatar(): void {
+    if (this.avatarUploading()) return;
+    this.runAvatar(
+      this.profileService.deleteAvatar().pipe(switchMap(() => this.profileService.me())),
+      'No pudimos quitar la foto. Probá de nuevo.',
+    );
+  }
+
+  private runAvatar(request: Observable<MeResponse>, errorCopy: string): void {
+    this.avatarUploading.set(true);
+    this.avatarError.set(null);
+    request.subscribe({
+      next: me => {
+        this.avatarUploading.set(false);
+        this.me.set(me);
       },
-      error: (error: unknown) => {
-        this.busy.set(false);
-        this.gitError.set(
-          error instanceof ApiError && error.slug && UNLINK_COPY[error.slug]
-            ? UNLINK_COPY[error.slug]
-            : 'No pudimos iniciar la vinculación. Probá de nuevo.',
-        );
+      error: () => {
+        this.avatarUploading.set(false);
+        this.avatarError.set(errorCopy);
       },
     });
   }
 
-  protected unlinkGithub(): void {
-    if (this.busy()) return;
-    this.busy.set(true);
-    this.gitError.set(null);
-    this.gitLinks.unlink('GITHUB').subscribe({
-      next: () => {
-        this.busy.set(false);
-        this.confirmingUnlink.set(false);
-        this.reload();
-      },
-      error: (error: unknown) => {
-        this.busy.set(false);
-        this.confirmingUnlink.set(false);
-        this.gitError.set(
-          error instanceof ApiError && error.slug && UNLINK_COPY[error.slug]
-            ? UNLINK_COPY[error.slug]
-            : 'No pudimos desvincular la cuenta. Probá de nuevo.',
-        );
-      },
-    });
+  protected requestLogout(): void {
+    this.logoutConfirmOpen.set(true);
   }
 
-  /**
-   * Triggers the logout process.
-   */
-  logout(): void {
+  protected cancelLogout(): void {
+    this.logoutConfirmOpen.set(false);
+  }
+
+  /** Closes the confirm dialog and ends the session. */
+  protected confirmLogout(): void {
+    this.logoutConfirmOpen.set(false);
     this.authService.logout().subscribe({
       next: () => void this.router.navigateByUrl('/login'),
       error: () => void this.router.navigateByUrl('/login'),

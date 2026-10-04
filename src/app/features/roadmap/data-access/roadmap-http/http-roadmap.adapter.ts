@@ -17,10 +17,12 @@ import {
   Progress,
   Roadmap,
   Section,
+  SectionReadingProgress,
   Student,
 } from '../roadmap/roadmap.models';
 import { RoadmapDataPort } from '../roadmap/roadmap-data.port';
 import {
+  BackendAvailabilityRequest,
   BackendContentRead,
   BackendNodeDetail,
   BackendNodeResponse,
@@ -37,7 +39,7 @@ import {
   backendRulesToNodeRules,
   effectiveModeOf,
   toBackendNodeBody,
-  toBackendNodeUpdateBody,
+  toBackendNodePatchBody,
   toBackendRulesBody,
   toBackendSectionBody,
 } from './roadmap-mapper';
@@ -290,18 +292,28 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       switchMap((roadmap: Roadmap) => {
         const activities = roadmap.sections.flatMap((section: Section) => section.activities);
         const index = activities.findIndex((activity: Activity) => activity.id === activityId);
-        if (index < 0) {
+        const current = activities[index];
+        if (index < 0 || !current) {
           return throwError(
             () => new RoadmapApiError('updateActivity', 404, 'node.not-found', activityId),
           );
         }
-        const current: Activity = { ...activities[index], ...dto };
-        return this.putJson<ApiResponse<BackendNodeResponse>>(
+        // T-41.1: PATCH parcial — solo campos editables. livesPolicy se preserva
+        // desde current/dto para que un RECOVERY no caiga a STANDARD.
+        const mergedLivesPolicy = dto.livesPolicy ?? current.livesPolicy;
+        return this.patchJson<ApiResponse<BackendNodeResponse>>(
           `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
-          toBackendNodeUpdateBody(current, index),
+          toBackendNodePatchBody({
+            type: dto.type,
+            name: dto.name,
+            mandatory: dto.isMandatory,
+            challengeId: dto.challengeId ?? current.challengeId,
+            livesPolicy: mergedLivesPolicy,
+            iconKey: dto.iconKey ?? current.iconKey,
+          }),
         );
       }),
-      // PUT /nodes/{id} returns the updated node itself, not the whole roadmap.
+      // PATCH /nodes/{id} returns the updated node itself, not the whole roadmap.
       map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
       this.fail('updateActivity'),
     );
@@ -336,13 +348,34 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             () => new RoadmapApiError('moveActivity', 400, 'node.cannot-move', activityId),
           );
         }
-        const current = activities[index];
-        return this.putJson<ApiResponse<BackendNodeResponse>>(
+        // T-41.1: PATCH parcial con solo sortOrder — no toca livesPolicy.
+        // sortOrder is 1-based on the backend (min 1); the list index is 0-based.
+        const target = direction === 'up' ? index - 1 : index + 1;
+        return this.patchJson<ApiResponse<BackendNodeResponse>>(
           `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
-          toBackendNodeUpdateBody(current, index + (direction === 'up' ? -1 : 1)),
+          toBackendNodePatchBody({ sortOrder: target + 1 }),
         ).pipe(map((): void => undefined));
       }),
       this.fail('moveActivity'),
+    );
+  }
+
+  /**
+   * Marks a node available or not (T-41.3) — mirrors PATCH /nodes/{nodeId}/availability.
+   */
+  override updateAvailability(
+    courseCohortId: string,
+    nodeId: string,
+    available: boolean,
+  ): Observable<Activity> {
+    void courseCohortId;
+    const body: BackendAvailabilityRequest = { available };
+    return this.patchJson<ApiResponse<BackendNodeResponse>>(
+      `${ROADMAP_API_PREFIX}/nodes/${nodeId}/availability`,
+      body,
+    ).pipe(
+      map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
+      this.fail('updateAvailability'),
     );
   }
 
@@ -498,6 +531,22 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           backendProgressToProgress(response.data),
         ),
         this.fail('getProgress'),
+      );
+  }
+
+  override getSectionReadingProgress(
+    studentId: string,
+    courseCohortId: string,
+    sectionId: string,
+  ): Observable<SectionReadingProgress> {
+    void studentId;
+    return this.http
+      .get<ApiResponse<SectionReadingProgress>>(
+        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/sections/${sectionId}/reading-progress`,
+      )
+      .pipe(
+        map((response: ApiResponse<SectionReadingProgress>) => response.data),
+        this.fail('getSectionReadingProgress'),
       );
   }
 
