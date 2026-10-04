@@ -5,7 +5,6 @@ import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http';
-import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 
 import {
@@ -327,7 +326,8 @@ describe('PracticalChallengesService', () => {
       expect(result.commitSha).toBe('sha-1');
       expect(lastPost?.path).toBe('/practical-challenge/attempts/intento-1/workspace/sync');
       expect(lastPost?.body).toEqual({ files: [{ path: 'a.java', content: 'x' }] });
-      expect(lastPost?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+      // No opt-out: the shared case-converter interceptor converts this body to the snake wire.
+      expect(lastPost?.options).toBeUndefined();
     });
 
     it('posts to the submit endpoint and resolves the evaluation status', async () => {
@@ -434,7 +434,8 @@ describe('PracticalChallengesService', () => {
 
       expect(result).toEqual({ attemptId: 'intento-1', sessionId: 'session-xyz' });
       expect(lastGet?.path).toBe('/practical-challenge/attempts/intento-1/tutor/session');
-      expect(lastGet?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+      // No opt-out: the interceptor converts the snake wire to camelCase.
+      expect(lastGet?.options).toBeUndefined();
     });
 
     it('ensures the tutor session by calling initTutorSession', async () => {
