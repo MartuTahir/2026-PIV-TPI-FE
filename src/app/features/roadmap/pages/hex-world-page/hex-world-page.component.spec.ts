@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import { of, throwError } from 'rxjs';
 import { HexWorldPageComponent } from './hex-world-page.component';
 import type { AttachmentMarker, ModulePlaced } from '../../domain/world-gen/world-gen';
 import { World3dService } from '../../engine/world-3d.service';
@@ -621,6 +622,93 @@ describe('PlayComponent', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
 
       expect(navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('mandatory-reading pill (HU-19, T-19.2)', () => {
+    async function openSectionWithReadingProgress(
+      progress: { mandatoryTotal: number; readCount: number; complete: boolean } | undefined,
+    ): Promise<ComponentFixture<HexWorldPageComponent>> {
+      const adapter = new InMemoryRoadmapAdapter();
+      vi.spyOn(adapter, 'getSectionReadingProgress').mockReturnValue(
+        progress
+          ? of({ sectionId: 'u1', ...progress })
+          : throwError(() => new Error('student.not-enrolled')),
+      );
+
+      await TestBed.configureTestingModule({
+        imports: [HexWorldPageComponent],
+        providers: [
+          provideRouter([]),
+          { provide: RoadmapDataPort, useValue: adapter },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                paramMap: {
+                  get: (key: string): string | null =>
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+                },
+              },
+            },
+          },
+        ],
+      })
+        .overrideComponent(HexWorldPageComponent, {
+          set: {
+            providers: [
+              {
+                provide: World3dService,
+                useValue: {
+                  init: vi.fn().mockResolvedValue(undefined),
+                  applyTheme: vi.fn(),
+                  setEffectsEnabled: vi.fn(),
+                  refreshVisibility: vi.fn(),
+                  startReading: vi.fn(),
+                  finishReading: vi.fn(),
+                  destroy: vi.fn(),
+                  dispose: vi.fn(),
+                },
+              },
+            ],
+          },
+        })
+        .compileComponents();
+      const fixture = TestBed.createComponent(HexWorldPageComponent);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    function pillOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector('.hex-pill-violet');
+    }
+
+    it('shows «X de Y» when the unit has mandatory readings (CA1)', async () => {
+      const fixture = await openSectionWithReadingProgress({
+        mandatoryTotal: 5,
+        readCount: 3,
+        complete: false,
+      });
+
+      expect(pillOf(fixture)?.textContent?.trim()).toBe('📖 3 de 5');
+    });
+
+    it('shows «sin lecturas obligatorias» when the unit has none (CA3)', async () => {
+      const fixture = await openSectionWithReadingProgress({
+        mandatoryTotal: 0,
+        readCount: 0,
+        complete: true,
+      });
+
+      expect(pillOf(fixture)?.textContent?.trim()).toBe('📖 sin lecturas obligatorias');
+    });
+
+    it('hides the pill when the request fails (e.g. student.not-enrolled)', async () => {
+      const fixture = await openSectionWithReadingProgress(undefined);
+
+      expect(pillOf(fixture)).toBeNull();
     });
   });
 });

@@ -14,11 +14,12 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Subscription, firstValueFrom } from 'rxjs';
+import { catchError, of, Subscription, firstValueFrom } from 'rxjs';
 import type { Section as WorldSection } from '../../domain/world-gen/world-types';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
+import { DEMO_STUDENT_ID } from '../../data-access/mocks/seed';
 import type {
   Activity,
   NodeDetail,
@@ -108,6 +109,14 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
           }
           <strong class="hex-name">{{ biomeEmoji() }} {{ title() }}</strong>
           <span class="hex-pill hex-pill-green">⭐ {{ visitedIds().length }}/{{ total() }}</span>
+          @if (readingProgressLabel(); as label) {
+            <span
+              class="hex-pill hex-pill-violet"
+              title="Avance de lectura obligatoria de la unidad (HU-19)"
+            >
+              📖 {{ label }}
+            </span>
+          }
           <generic-button
             variant="ghost"
             size="sm"
@@ -685,6 +694,30 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly unitLocked = computed(() => isUnitLocked(this.unitNodes()));
   protected readonly readingSummary = computed(() => readingSummaryOf(this.unitNodes()));
 
+  protected readonly readingProgress = rxResource({
+    params: () =>
+      this.aid() && this.activeUnitId()
+        ? { courseCohortId: this.aid(), sectionId: this.activeUnitId() }
+        : undefined,
+    stream: ({ params }) =>
+      this.port
+        .getSectionReadingProgress(
+          this.auth.currentUser()?.id ?? DEMO_STUDENT_ID,
+          params.courseCohortId,
+          params.sectionId,
+        )
+        .pipe(catchError(() => of(undefined))),
+  });
+
+  /** «3 de 5» with mandatory content, «sin lecturas obligatorias» without any (CA1/CA3). */
+  protected readonly readingProgressLabel = computed(() => {
+    const p = this.readingProgress.value();
+    if (!p) return null;
+    return p.mandatoryTotal === 0
+      ? 'sin lecturas obligatorias'
+      : `${p.readCount} de ${p.mandatoryTotal}`;
+  });
+
   readonly challenge = signal<ModulePlaced | null>(null);
   readonly question = signal<Question | null>(null);
   readonly wrongMsg = signal('');
@@ -1088,6 +1121,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * the real Market screen (G09), which owns the catalog, the balance and the
    * orders. The local coin balance and the locally owned list are gone, together
    * with the simulated purchase that contradicted the Accounting ownership.
+   *
+   * <p>The world used to hold the reading camera while the shop modal was open.
+   * That pause is released before navigating away, so the avatar is never left
+   * with the camera engaged.
    */
   goToMarket(): void {
     this.audio.playClick();

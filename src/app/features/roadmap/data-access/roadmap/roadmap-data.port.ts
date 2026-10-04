@@ -12,6 +12,7 @@ import {
   Progress,
   Roadmap,
   Section,
+  SectionReadingProgress,
 } from './roadmap.models';
 
 /**
@@ -111,6 +112,12 @@ export abstract class RoadmapDataPort {
   abstract removeCourse(courseCohortId: string): Observable<void>;
 
   abstract getProgress(studentId: string, courseCohortId: string): Observable<Progress>;
+
+  abstract getSectionReadingProgress(
+    studentId: string,
+    courseCohortId: string,
+    sectionId: string,
+  ): Observable<SectionReadingProgress>;
   abstract registerProgress(
     studentId: string,
     courseCohortId: string,

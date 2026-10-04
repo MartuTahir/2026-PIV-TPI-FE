@@ -8,6 +8,7 @@
 import {
   Activity,
   Connection,
+  LivesPolicy,
   NewActivity,
   NodeDetail,
   NodeRules,
@@ -20,6 +21,7 @@ import {
 } from '../roadmap/roadmap.models';
 import {
   BackendNodeDetail,
+  BackendNodePatch,
   BackendNodeRequest,
   BackendNodeResponse,
   BackendNodeType,
@@ -74,7 +76,7 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     positionX: 0,
     positionY: 0,
     prerequisiteMode: node.prerequisiteMode ?? 'AND',
-    lifeRecovery: node.lifeRecovery,
+    livesPolicy: node.livesPolicy,
     available: node.available ?? true,
   };
 }
@@ -129,25 +131,34 @@ export function toBackendSectionBody(name: string, sortOrder: number): BackendSe
 
 /** Front activity draft -> backend create body (known fields only, D4). */
 export function toBackendNodeBody(dto: NewActivity, sortOrder: number): BackendNodeRequest {
-  return {
+  const body: BackendNodeRequest = {
     type: frontNodeTypeToBackend(dto.type),
     name: dto.name,
     sortOrder,
     mandatory: dto.isMandatory,
     challengeId: dto.challengeId,
   };
+  if (dto.livesPolicy !== undefined) body.livesPolicy = dto.livesPolicy;
+  return body;
 }
 
-/** Current front activity -> backend update body (known fields only, D4). */
-export function toBackendNodeUpdateBody(activity: Activity, sortOrder: number): BackendNodeRequest {
-  return {
-    type: frontNodeTypeToBackend(activity.type),
-    name: activity.name,
-    sortOrder,
-    challengeId: activity.challengeId,
-    mandatory: activity.isMandatory,
-    lifeRecovery: activity.lifeRecovery,
-  };
+/** Partial changes -> backend `PATCH /nodes/{id}` body (T-41.1): omits undefined. */
+export function toBackendNodePatchBody(changes: {
+  type?: NodeType;
+  name?: string;
+  sortOrder?: number;
+  challengeId?: string;
+  mandatory?: boolean;
+  livesPolicy?: LivesPolicy;
+}): BackendNodePatch {
+  const body: BackendNodePatch = {};
+  if (changes.type !== undefined) body.type = frontNodeTypeToBackend(changes.type);
+  if (changes.name !== undefined) body.name = changes.name;
+  if (changes.sortOrder !== undefined) body.sortOrder = changes.sortOrder;
+  if (changes.challengeId !== undefined) body.challengeId = changes.challengeId;
+  if (changes.mandatory !== undefined) body.mandatory = changes.mandatory;
+  if (changes.livesPolicy !== undefined) body.livesPolicy = changes.livesPolicy;
+  return body;
 }
 
 /** Rules editor state -> backend `PATCH /rules` body. */

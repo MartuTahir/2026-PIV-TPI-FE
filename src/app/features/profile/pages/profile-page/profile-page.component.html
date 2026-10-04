@@ -7,7 +7,45 @@
     <!-- Hero / Header Card -->
     <generic-card tone="cyan" padding="md" class="profile-hero-card">
       <div class="hero-content">
-        <generic-avatar [name]="me.firstNames + ' ' + me.lastNames" size="xl" ring="cyan" />
+        <div class="avatar-block">
+          <generic-avatar
+            [name]="me.firstNames + ' ' + me.lastNames"
+            [src]="me.avatarUrl ?? undefined"
+            size="xl"
+            ring="cyan"
+          />
+          <input
+            #avatarInput
+            class="avatar-input"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            aria-label="Elegir foto de perfil"
+            (change)="onAvatarSelected($event)"
+          />
+          <div class="avatar-actions">
+            <generic-button
+              variant="ghost"
+              size="sm"
+              (click)="avatarInput.click()"
+              [disabled]="avatarUploading()"
+            >
+              {{ avatarUploading() ? 'Subiendo…' : 'Cambiar foto' }}
+            </generic-button>
+            @if (me.avatarUrl) {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                (click)="removeAvatar()"
+                [disabled]="avatarUploading()"
+              >
+                Quitar foto
+              </generic-button>
+            }
+          </div>
+          @if (avatarError()) {
+            <div class="alert alert-danger" role="alert">{{ avatarError() }}</div>
+          }
+        </div>
         <div class="hero-identity">
           <generic-title [level]="1">{{ me.firstNames }} {{ me.lastNames }}</generic-title>
           <p class="hero-email">{{ me.email }}</p>
@@ -176,11 +214,23 @@
             Cambiar contraseña
           </generic-button>
 
-          <generic-button variant="magenta" size="md" (click)="logout()">
+          <generic-button variant="magenta" size="md" (click)="requestLogout()">
             Cerrar sesión
           </generic-button>
         </div>
       </generic-card>
+
+      <generic-modal [(open)]="logoutConfirmOpen" title="¿Cerrar sesión?" tone="magenta" size="sm">
+        <p>¿Estás seguro que querés cerrar sesión?</p>
+        <div footer class="confirm-actions">
+          <generic-button variant="ghost" size="sm" (click)="cancelLogout()">
+            Cancelar
+          </generic-button>
+          <generic-button variant="magenta" size="sm" (click)="confirmLogout()">
+            Cerrar sesión
+          </generic-button>
+        </div>
+      </generic-modal>
     </div>
   } @else {
     <generic-card tone="red" padding="md" class="error-card">

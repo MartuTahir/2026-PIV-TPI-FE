@@ -70,6 +70,23 @@ modo claro/oscuro de la navbar aplica solo.
   `ui/vertical-world-art/vertical-world-palette.ts`.
 - Varios componentes pasan los 2 kB (aviso, no error, del build de producción); el límite duro es 4 kB.
 
+## Unidades de solo lectura (HU-37)
+
+Las unidades (secciones) son de Cursos: el editor de lista (`pages/course-builder-page`) las muestra de solo
+lectura y enlaza a `/courses/:cohortId/sections` (T-37.1). No ofrece alta, renombre, orden ni baja de unidades.
+
+- **Pendiente — bioma de la unidad**: el bioma es un dato propio del roadmap (no viene de Cursos) y **debe poder
+  editarse**. Hasta T-37.1 se cambiaba desde el diálogo «Editar unidad», junto con el nombre; al quitar ese diálogo
+  el editor de lista quedó sin forma de cambiarlo. Falta un control que edite solo el bioma, sin tocar nombre ni
+  orden (hoy `RoadmapStore.editSection` manda nombre, `xpThreshold` y bioma juntos), y confirmar con el back
+  (HU-36) que el bioma se conserva al sincronizar las unidades con Cursos.
+- **Pendiente — enlace por unidad**: el enlace va a la lista de secciones de la cohorte. Cuando `Section` traiga el
+  id de la sección de Cursos (`course_section_id`, HU-36) debe apuntar a `/courses/:cohortId/sections/:sectionId`.
+- **Pendiente — mapa del profesor**: `pages/course-map-page` todavía permite crear, editar, mover y borrar
+  unidades; T-37.1 solo cubrió el editor de lista.
+- **Pendiente — plantilla**: «Crear desde plantilla» sigue creando unidades propias hasta que la sincronización
+  con Cursos (HU-36) la reemplace.
+
 ## Pendiente para integrarlo en el monolito
 
 - **Datos**: reemplazar los adaptadores `InMemory*` por adaptadores HTTP con `HttpGenericService` y mapear

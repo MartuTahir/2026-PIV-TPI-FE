@@ -32,6 +32,10 @@
   box-shadow: 0 1px 2px rgb(0 0 0 / 10%);
 }
 
+.avatar-img {
+  object-fit: cover;
+}
+
 .identity {
   min-width: 0;
 }
