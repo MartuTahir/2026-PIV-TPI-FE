@@ -31,12 +31,18 @@ export function worldBiomeOf(biome: Biome | undefined): WorldBiome {
  * A section of nodes as the world draws it: every challenge is a tower, and the contents before
  * it (in the section's order) are its chests. Contents after the last challenge go with the last
  * tower; a section without challenges gets a single "Contenido de la unidad" tower. Towers and
- * chests keep the node ids, so the student's progress is saved per node.
+ * chests keep the node ids, so the student's progress is saved per node. `milestone` nodes (the
+ * section's non-evaluated opening marker, e.g. "Fundamentos") get no chest at all: they have no
+ * material to read and the backend's `/read` only accepts CONTENT nodes — a chest for one would
+ * 409 as soon as the student tried to "read" it.
  */
 export function worldSectionOf(section: Section): WorldSection {
   const modules: Module[] = [];
   let pending: Attachment[] = [];
   for (const node of section.activities) {
+    if (node.type === 'milestone') {
+      continue;
+    }
     if (TOWER_TYPES.has(node.type)) {
       modules.push(tower(node.id, node.name, node.description, modules.length, pending));
       pending = [];

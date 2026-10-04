@@ -35,6 +35,23 @@ describe('newNodeFromEditor', () => {
     const dto = newNodeFromEditor(result({ nodeType: 'practical-challenge', isMandatory: false }));
     expect(dto.isMandatory).toBe(true);
   });
+
+  it('reads the lives policy from the dialog for a challenge node (T-41.3)', () => {
+    const dto = newNodeFromEditor(
+      result({ nodeType: 'practical-challenge', livesPolicy: 'RECOVERY' }),
+    );
+    expect(dto.livesPolicy).toBe('RECOVERY');
+  });
+
+  it('drops the lives policy for non-challenge nodes (backend only accepts STANDARD there)', () => {
+    const dto = newNodeFromEditor(result({ nodeType: 'theory', livesPolicy: 'RECOVERY' }));
+    expect(dto.livesPolicy).toBeUndefined();
+  });
+
+  it('creates nodes as available unless the dialog says otherwise (T-41.3)', () => {
+    expect(newNodeFromEditor(result({})).available).toBe(true);
+    expect(newNodeFromEditor(result({ available: false })).available).toBe(false);
+  });
 });
 
 describe('editedNodeFromEditor', () => {
@@ -57,5 +74,35 @@ describe('editedNodeFromEditor', () => {
     const current = activity({ type: 'boss', isMandatory: true });
     const dto = editedNodeFromEditor(result({ nodeType: 'boss', isMandatory: false }), current);
     expect(dto.isMandatory).toBe(true);
+  });
+
+  it('updates the lives policy from the dialog for a challenge node (T-41.3)', () => {
+    const current = activity({ type: 'practical-challenge', livesPolicy: 'STANDARD' });
+    const dto = editedNodeFromEditor(
+      result({ nodeType: 'practical-challenge', livesPolicy: 'RECOVERY' }),
+      current,
+    );
+    expect(dto.livesPolicy).toBe('RECOVERY');
+  });
+
+  it('keeps the current lives policy when the dialog does not say (T-41.3)', () => {
+    const current = activity({ type: 'practical-challenge', livesPolicy: 'RECOVERY' });
+    const dto = editedNodeFromEditor(
+      result({ nodeType: 'practical-challenge', livesPolicy: undefined }),
+      current,
+    );
+    expect(dto.livesPolicy).toBe('RECOVERY');
+  });
+
+  it('resets the lives policy to STANDARD when the node stops being a challenge (T-41.3)', () => {
+    const current = activity({ type: 'practical-challenge', livesPolicy: 'RECOVERY' });
+    const dto = editedNodeFromEditor(result({ nodeType: 'theory' }), current);
+    expect(dto.livesPolicy).toBe('STANDARD');
+  });
+
+  it('updates availability from the dialog, keeping the current value when absent (T-41.3)', () => {
+    const current = activity({ available: true });
+    expect(editedNodeFromEditor(result({ available: false }), current).available).toBe(false);
+    expect(editedNodeFromEditor(result({ available: undefined }), current).available).toBe(true);
   });
 });

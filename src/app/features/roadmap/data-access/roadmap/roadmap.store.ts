@@ -355,6 +355,28 @@ export class RoadmapStore {
   }
 
   /**
+   * Marks a node available or not (T-41.3): visible but not startable while false.
+   */
+  updateAvailability(
+    nodeId: string,
+    available: boolean,
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+  ): void {
+    this.port.updateAvailability(this.courseCohortId(), nodeId, available).subscribe({
+      next: () => {
+        this.reload();
+        this.feedback.ok('Disponibilidad guardada ✓');
+        onOk();
+      },
+      error: err => {
+        this.feedback.error(this.message(err, 'No se pudo guardar la disponibilidad'));
+        onError(err);
+      },
+    });
+  }
+
+  /**
    * Loads the courses with the size of their roadmap. A course whose roadmap cannot be read is
    * still listed, with 0 sections, instead of hiding it.
    */

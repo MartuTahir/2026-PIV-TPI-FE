@@ -2,18 +2,18 @@
   <generic-title [level]="1">¡Bienvenido!</generic-title>
   <p class="subtitle">Un par de pasos antes de arrancar</p>
 
-  @if (phase() === 'tour') {
-    <div
-      class="progress"
-      role="progressbar"
-      [attr.aria-valuenow]="stepIndex() + 1"
-      [attr.aria-valuemax]="steps.length"
-    >
-      @for (s of steps; track $index) {
-        <span class="dot" [class.active]="$index <= stepIndex()"></span>
-      }
-    </div>
+  <div
+    class="progress"
+    role="progressbar"
+    [attr.aria-valuenow]="shownStep() + 1"
+    [attr.aria-valuemax]="progressDots.length"
+  >
+    @for (dot of progressDots; track dot) {
+      <span class="dot" [class.active]="dot <= shownStep()"></span>
+    }
+  </div>
 
+  @if (phase() === 'tour') {
     <div class="tour-card">
       <div class="tour-icon">{{ steps[stepIndex()].icon }}</div>
       <generic-title [level]="2">{{ steps[stepIndex()].title }}</generic-title>
@@ -29,23 +29,19 @@
     </generic-button>
   } @else {
     <div class="tour-card">
-      <div class="tour-icon">🐙</div>
-      <generic-title [level]="2">Vinculá tu GitHub</generic-title>
-      @if (githubDisabled()) {
-        <p>GitHub no está disponible ahora. Podés entrar igual.</p>
-      } @else {
-        <p>
-          Usá la cuenta institucional, no una personal. Si te equivocás, después la podés cambiar
-          desde tu perfil.
-        </p>
-      }
+      <generic-title [level]="2">Vinculá un proveedor</generic-title>
+      <p>Vinculá al menos un proveedor para continuar.</p>
     </div>
 
-    @if (errorMessage()) {
-      <div class="alert alert-danger">{{ errorMessage() }}</div>
-    }
+    <app-linked-providers
+      returnTo="onboarding"
+      [framed]="false"
+      (linked)="enter()"
+      (unavailable)="markUnavailable($event)"
+    />
 
-    @if (githubDisabled()) {
+    @if (providersUnavailable()) {
+      <p class="subtitle">Los proveedores no están disponibles ahora. Podés entrar igual.</p>
       <generic-button
         variant="cyan"
         size="md"
@@ -54,16 +50,6 @@
         (click)="enter()"
       >
         Terminar e ingresar
-      </generic-button>
-    } @else {
-      <generic-button
-        variant="cyan"
-        size="md"
-        class="submit"
-        [disabled]="loading()"
-        (click)="linkGithub()"
-      >
-        Continuar con GitHub
       </generic-button>
     }
   }
