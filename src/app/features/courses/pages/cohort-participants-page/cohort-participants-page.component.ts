@@ -19,15 +19,13 @@ import { CohortParticipantsService } from '../../data-access/cohort-participants
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortParticipantsTableComponent } from '../../ui/cohort-participants-table/cohort-participants-table.component';
 
-/** Active date filter criteria mode: specific single date vs range. */
-export type DateFilterMode = 'specific' | 'range';
-
-/** Which date field is matched by the date filter. */
-export type DateFilterTarget = 'any' | 'lastConnection' | 'enrolled';
+/** Filter criteria for participant last connection timeline and sorting. */
+export type ConnectionDateFilter =
+  'ALL' | 'NEWEST' | 'OLDEST' | 'LAST_24_HOURS' | 'LAST_7_DAYS' | 'NEVER';
 
 /**
  * Smart container page for cohort participants management.
- * Coordinates reactive data queries, live search, role/group/date filtering,
+ * Coordinates reactive data queries, live search, role/group/connection filtering,
  * pagination, and role/group assignment modal workflows.
  * Unifies students with cohort professors to ensure complete staff visibility.
  */
@@ -81,20 +79,11 @@ export class CohortParticipantsPageComponent {
   /** Participant group filter ('', 'UNASSIGNED', or specific group identifier/name). */
   readonly groupFilter = signal<string>('');
 
-  /** Active date filter mode: 'specific' (single date) or 'range' (start & end). */
-  readonly dateFilterMode = signal<DateFilterMode>('specific');
+  /** Last connection timeline filter ('ALL', 'NEWEST', 'OLDEST', etc.). */
+  readonly connectionFilter = signal<ConnectionDateFilter>('ALL');
 
-  /** Field targeted by date filter: 'any', 'lastConnection', or 'enrolled'. */
-  readonly dateFilterTarget = signal<DateFilterTarget>('any');
-
-  /** Specific date filter value (YYYY-MM-DD). */
-  readonly specificDate = signal<string>('');
-
-  /** Date range filter start date (YYYY-MM-DD). */
-  readonly startDate = signal<string>('');
-
-  /** Date range filter end date (YYYY-MM-DD). */
-  readonly endDate = signal<string>('');
+  /** Whether the collapsible filter dropdown panel is visible. */
+  readonly isFilterPanelOpen = signal<boolean>(false);
 
   /** Active zero-based page index. */
   readonly page = signal<number>(0);
@@ -279,40 +268,44 @@ export class CohortParticipantsPageComponent {
     return Array.from(groups).sort();
   });
 
-  /** Whether any date filter criterion is currently set. */
-  readonly hasActiveDateFilter = computed<boolean>(() => {
-    return (
-      this.specificDate().trim().length > 0 ||
-      this.startDate().trim().length > 0 ||
-      this.endDate().trim().length > 0
-    );
-  });
-
-  /** Whether any search or filter criterion is active. */
+  /** Whether any filter (role, group, connection date, or search) is active. */
   readonly hasActiveFilters = computed<boolean>(() => {
     return (
       this.searchTerm().trim().length > 0 ||
       this.roleFilter().trim().length > 0 ||
       this.groupFilter().trim().length > 0 ||
-      this.hasActiveDateFilter()
+      this.connectionFilter() !== 'ALL'
     );
   });
 
+  /** Number of active filters applied in the filter panel. */
+  readonly activeFiltersCount = computed<number>(() => {
+    let count = 0;
+    if (this.roleFilter().trim().length > 0) {
+      count++;
+    }
+    if (this.groupFilter().trim().length > 0) {
+      count++;
+    }
+    if (this.connectionFilter() !== 'ALL') {
+      count++;
+    }
+    return count;
+  });
+
   /**
-   * Filtered participants applying live search, role, group, and date filters.
+   * Filtered and sorted participants applying live search, role, group,
+   * and last connection timeline/order.
    */
   readonly filteredParticipants = computed<CohortParticipant[]>(() => {
     const list = this.combinedParticipants();
     const search = this.searchTerm().trim().toLowerCase();
     const role = this.roleFilter().trim();
     const group = this.groupFilter().trim();
-    const dateMode = this.dateFilterMode();
-    const dateTarget = this.dateFilterTarget();
-    const specDate = this.specificDate().trim();
-    const start = this.startDate().trim();
-    const end = this.endDate().trim();
+    const connFilter = this.connectionFilter();
+    const now = Date.now();
 
-    return list.filter(participant => {
+    const filtered = list.filter(participant => {
       // 1. Search term (fullName, firstName, lastName, email, studentNumber)
       if (search) {
         const name = (
@@ -345,44 +338,54 @@ export class CohortParticipantsPageComponent {
         }
       }
 
-      // 4. Date filter
-      if (specDate || start || end) {
-        const candidateDates: string[] = [];
-        if (dateTarget === 'any' || dateTarget === 'lastConnection') {
-          if (participant.lastConnectionDatetime) {
-            candidateDates.push(participant.lastConnectionDatetime.slice(0, 10));
-          }
-        }
-        if (dateTarget === 'any' || dateTarget === 'enrolled') {
-          if (participant.enrolledDatetime) {
-            candidateDates.push(participant.enrolledDatetime.slice(0, 10));
-          }
-        }
-
-        if (candidateDates.length === 0) {
+      // 4. Connection date filter
+      if (connFilter === 'NEVER') {
+        if (participant.lastConnectionDatetime) {
           return false;
         }
-
-        const matchesAnyCandidate = candidateDates.some(dateStr => {
-          if (dateMode === 'specific') {
-            return specDate ? dateStr === specDate : true;
-          }
-          if (start && dateStr < start) {
-            return false;
-          }
-          if (end && dateStr > end) {
-            return false;
-          }
-          return true;
-        });
-
-        if (!matchesAnyCandidate) {
+      } else if (connFilter === 'LAST_24_HOURS') {
+        if (!participant.lastConnectionDatetime) {
+          return false;
+        }
+        const time = new Date(participant.lastConnectionDatetime).getTime();
+        if (Number.isNaN(time) || now - time > 24 * 60 * 60 * 1000) {
+          return false;
+        }
+      } else if (connFilter === 'LAST_7_DAYS') {
+        if (!participant.lastConnectionDatetime) {
+          return false;
+        }
+        const time = new Date(participant.lastConnectionDatetime).getTime();
+        if (Number.isNaN(time) || now - time > 7 * 24 * 60 * 60 * 1000) {
           return false;
         }
       }
 
       return true;
     });
+
+    // 5. Connection sorting (most recent or oldest first)
+    if (connFilter === 'NEWEST' || connFilter === 'LAST_24_HOURS' || connFilter === 'LAST_7_DAYS') {
+      return [...filtered].sort((a, b) => {
+        const timeA = a.lastConnectionDatetime ? new Date(a.lastConnectionDatetime).getTime() : -1;
+        const timeB = b.lastConnectionDatetime ? new Date(b.lastConnectionDatetime).getTime() : -1;
+        return timeB - timeA;
+      });
+    }
+
+    if (connFilter === 'OLDEST') {
+      return [...filtered].sort((a, b) => {
+        const timeA = a.lastConnectionDatetime
+          ? new Date(a.lastConnectionDatetime).getTime()
+          : Number.MAX_SAFE_INTEGER;
+        const timeB = b.lastConnectionDatetime
+          ? new Date(b.lastConnectionDatetime).getTime()
+          : Number.MAX_SAFE_INTEGER;
+        return timeA - timeB;
+      });
+    }
+
+    return filtered;
   });
 
   /** Total matching items across all active filters. */
@@ -419,6 +422,10 @@ export class CohortParticipantsPageComponent {
     this.page.set(0);
   }
 
+  toggleFilterPanel(): void {
+    this.isFilterPanelOpen.update(open => !open);
+  }
+
   onRoleFilterChange(event: Event): void {
     const target = event.target as HTMLSelectElement;
     this.roleFilter.set(target.value);
@@ -431,50 +438,21 @@ export class CohortParticipantsPageComponent {
     this.page.set(0);
   }
 
-  setDateMode(mode: DateFilterMode): void {
-    this.dateFilterMode.set(mode);
-    this.page.set(0);
-  }
-
-  onDateTargetChange(event: Event): void {
+  onConnectionFilterChange(event: Event): void {
     const target = event.target as HTMLSelectElement;
-    this.dateFilterTarget.set(target.value as DateFilterTarget);
+    this.connectionFilter.set(target.value as ConnectionDateFilter);
     this.page.set(0);
   }
 
-  onSpecificDateInput(event: Event): void {
-    const target = event.target as HTMLInputElement;
-    this.specificDate.set(target.value.trim());
-    this.page.set(0);
-  }
-
-  onStartDateInput(event: Event): void {
-    const target = event.target as HTMLInputElement;
-    this.startDate.set(target.value.trim());
-    this.page.set(0);
-  }
-
-  onEndDateInput(event: Event): void {
-    const target = event.target as HTMLInputElement;
-    this.endDate.set(target.value.trim());
-    this.page.set(0);
-  }
-
-  clearDates(): void {
-    this.specificDate.set('');
-    this.startDate.set('');
-    this.endDate.set('');
+  clearAllFilters(): void {
+    this.roleFilter.set('');
+    this.groupFilter.set('');
+    this.connectionFilter.set('ALL');
     this.page.set(0);
   }
 
   onPageChange(newPage: number): void {
     this.page.set(newPage);
-  }
-
-  refresh(): void {
-    this.participantsResource.reload();
-    this.cohortProfessorsResource.reload();
-    this.loadUserDirectory();
   }
 
   openRoleModal(participant: CohortParticipant): void {

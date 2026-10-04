@@ -274,31 +274,35 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.filteredParticipants()[0].fullName).toBe('Mario Santos');
   });
 
-  it('filters participants by specific date', () => {
-    component.setDateMode('specific');
-    component.specificDate.set('2026-03-15');
-    fixture.detectChanges();
-
-    const filtered = component.filteredParticipants();
-    expect(filtered.length).toBe(1);
-    expect(filtered[0].fullName).toBe('Román Riquelme');
-
-    // Clear dates
-    component.clearDates();
-    fixture.detectChanges();
-    expect(component.filteredParticipants().length).toBe(2);
+  it('toggles filter panel visibility', () => {
+    expect(component.isFilterPanelOpen()).toBe(false);
+    component.toggleFilterPanel();
+    expect(component.isFilterPanelOpen()).toBe(true);
+    component.toggleFilterPanel();
+    expect(component.isFilterPanelOpen()).toBe(false);
   });
 
-  it('filters participants by date range', () => {
-    component.setDateMode('range');
-    component.startDate.set('2026-03-04');
-    component.endDate.set('2026-03-06');
+  it('filters participants by last connection timeline', () => {
+    // Mario Santos has no last connection, Román Riquelme has 2026-03-15
+    component.connectionFilter.set('NEVER');
     fixture.detectChanges();
 
-    // Mario Santos enrolled on 2026-03-05
-    const filtered = component.filteredParticipants();
+    let filtered = component.filteredParticipants();
     expect(filtered.length).toBe(1);
     expect(filtered[0].fullName).toBe('Mario Santos');
+
+    // Filter by NEWEST (sorts connected participants first)
+    component.connectionFilter.set('NEWEST');
+    fixture.detectChanges();
+    filtered = component.filteredParticipants();
+    expect(filtered.length).toBe(2);
+    expect(filtered[0].fullName).toBe('Román Riquelme');
+
+    // Reset filters
+    component.clearAllFilters();
+    fixture.detectChanges();
+    expect(component.connectionFilter()).toBe('ALL');
+    expect(component.filteredParticipants().length).toBe(2);
   });
 
   it('opens and closes role change modal', () => {
