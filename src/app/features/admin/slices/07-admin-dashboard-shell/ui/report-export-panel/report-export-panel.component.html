@@ -1,0 +1,77 @@
+<generic-card padding="md" class="report-export-card">
+  <h2 class="panel-title">Exportar reportes</h2>
+  <p class="panel-description">
+    El CSV se genera en el servidor. Cuando esté listo vas a poder descargarlo durante 24 horas.
+  </p>
+
+  <form class="export-form" (submit)="$event.preventDefault(); submit()">
+    <label class="field">
+      Reporte
+      <select [value]="selectedType()" (change)="onTypeChange($event)">
+        @for (option of options; track option.type) {
+          <option [value]="option.type">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+
+    <label class="field">
+      Curso {{ courseRequired() ? '(obligatorio)' : '(opcional: vacío es toda la plataforma)' }}
+      <input
+        type="text"
+        placeholder="CURS-2W2"
+        [value]="courseId()"
+        [attr.aria-invalid]="courseError() !== null"
+        [attr.aria-describedby]="courseError() ? 'course-error' : null"
+        (input)="onCourseInput($event)"
+      />
+      @if (courseError(); as message) {
+        <small id="course-error" class="field-error">{{ message }}</small>
+      }
+    </label>
+
+    <generic-button type="submit" variant="cyan" size="md" [disabled]="submitting()">
+      {{ submitting() ? 'Generando...' : 'Generar CSV' }}
+    </generic-button>
+  </form>
+
+  @if (error(); as message) {
+    <generic-callout tone="red" title="No se pudo completar el export">
+      <p>{{ message }}</p>
+    </generic-callout>
+  }
+
+  @if (jobs().length > 0) {
+    <ul class="jobs" aria-label="Exports de esta sesión">
+      @for (job of jobs(); track job.jobId) {
+        <li class="job">
+          <div class="job-info">
+            <span class="job-name">
+              {{ reportLabel(job) }} · {{ job.courseId ?? 'Toda la plataforma' }}
+            </span>
+            @if (job.status === 'COMPLETED' && job.expiresAt) {
+              <small class="job-detail">
+                Disponible hasta el {{ job.expiresAt | date: 'dd/MM HH:mm' }}
+              </small>
+            }
+            @if (job.errorMessage) {
+              <small class="job-detail job-error">{{ job.errorMessage }}</small>
+            }
+          </div>
+          <div class="job-actions">
+            <generic-badge [tone]="statusTone(job)">{{ statusLabel(job) }}</generic-badge>
+            @if (job.status === 'COMPLETED') {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="downloadingJobId() !== null"
+                (click)="download(job)"
+              >
+                {{ downloadingJobId() === job.jobId ? 'Descargando...' : 'Descargar' }}
+              </generic-button>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</generic-card>
