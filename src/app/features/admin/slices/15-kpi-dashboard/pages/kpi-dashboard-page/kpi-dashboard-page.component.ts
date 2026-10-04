@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
-import { GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { KpiDashboardService } from '../../data-access/kpi-dashboard.service';
 import { KpiStatCardComponent } from '../../ui/kpi-stat-card/kpi-stat-card.component';
@@ -16,7 +16,7 @@ const STAR_KEYS = ['1', '2', '3', '4', '5'];
 @Component({
   selector: 'app-kpi-dashboard-page',
   standalone: true,
-  imports: [GenericCallout, GenericEmptyState, GenericSpinner, KpiStatCardComponent],
+  imports: [GenericButton, GenericCallout, GenericEmptyState, GenericSpinner, KpiStatCardComponent],
   templateUrl: './kpi-dashboard-page.component.html',
   styleUrl: './kpi-dashboard-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,6 +52,13 @@ export class KpiDashboardPageComponent {
    */
   formatPercent(value: number | null): string {
     return value == null ? '–' : `${value.toFixed(1)} %`;
+  }
+
+  /**
+   * Retries the platform KPIs load after a failure.
+   */
+  reload(): void {
+    this.service.platformKpis.reload();
   }
 
   /**

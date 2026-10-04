@@ -1,6 +1,7 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { CsatKpi } from '../../data-access/csat-kpi.models';
 import { KpiDashboardService } from '../../data-access/kpi-dashboard.service';
@@ -22,11 +23,13 @@ describe('KpiDashboardPageComponent', () => {
   let kpi: ReturnType<typeof signal<CsatKpi | null>>;
   let isLoading: ReturnType<typeof signal<boolean>>;
   let loadError: ReturnType<typeof signal<unknown>>;
+  let reloadMock: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     kpi = signal<CsatKpi | null>(PLATFORM_KPI);
     isLoading = signal(false);
     loadError = signal<unknown>(undefined);
+    reloadMock = vi.fn();
     await TestBed.configureTestingModule({
       imports: [KpiDashboardPageComponent],
       providers: [
@@ -37,6 +40,7 @@ describe('KpiDashboardPageComponent', () => {
             platformKpis: {
               isLoading,
               error: loadError,
+              reload: reloadMock,
             } as unknown as HttpResourceRef<CsatKpi[] | undefined>,
           },
         },
@@ -74,6 +78,20 @@ describe('KpiDashboardPageComponent', () => {
     fixture.detectChanges();
 
     expect(host().textContent).toContain('Error al cargar KPIs');
+  });
+
+  it('retries the load when the retry button is clicked', () => {
+    kpi.set(null);
+    loadError.set(new Error('boom'));
+    fixture.detectChanges();
+
+    const retry = Array.from(host().querySelectorAll('button')).find(button =>
+      (button.textContent ?? '').includes('Reintentar'),
+    );
+    expect(retry).toBeDefined();
+    retry!.click();
+
+    expect(reloadMock).toHaveBeenCalled();
   });
 
   it('shows the insufficient-sample warning when the sample is below PAR-18', () => {

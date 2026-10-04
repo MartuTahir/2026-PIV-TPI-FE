@@ -179,6 +179,7 @@ describe('ADMIN_ROUTES', () => {
       'llm/models',
       'llm/golden-set/cases',
       'llm/golden-set/runs',
+      'reports/kpis',
       'ingestion',
       'contracts',
     ];

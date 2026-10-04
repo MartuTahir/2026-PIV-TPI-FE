@@ -12,7 +12,10 @@
     <generic-spinner size="lg" label="Cargando KPIs..." />
   } @else if (loadError()) {
     <generic-callout tone="red" title="Error al cargar KPIs">
-      <p>No se pudieron obtener las métricas de satisfacción. Intente nuevamente.</p>
+      <p>No se pudieron obtener las métricas de satisfacción.</p>
+      <div class="retry-action">
+        <generic-button variant="ghost" size="sm" (click)="reload()">Reintentar</generic-button>
+      </div>
     </generic-callout>
   } @else {
     @if (insufficientSample()) {
@@ -57,7 +60,7 @@
           @for (star of stars; track star) {
             <div class="star-row">
               <dt>{{ star }} {{ star === '1' ? 'estrella' : 'estrellas' }}</dt>
-              <dd>{{ kpi.distribution[star] ?? 0 }}</dd>
+              <dd>{{ kpi.distribution?.[star] ?? 0 }}</dd>
             </div>
           }
         </dl>

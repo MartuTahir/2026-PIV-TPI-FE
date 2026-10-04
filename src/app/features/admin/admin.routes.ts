@@ -169,9 +169,10 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: loadPlaceholder,
         data: { sectionTitle: 'Panel docente' },
       },
-      // 15-kpi-dashboard (HU13)
+      // 15-kpi-dashboard (HU13, ADMIN-only platform view)
       {
         path: 'reports/kpis',
+        canMatch: [permissionGuard('editGlobalConfig')],
         loadComponent: () =>
           import('./slices/15-kpi-dashboard/pages/kpi-dashboard-page/kpi-dashboard-page.component').then(
             m => m.KpiDashboardPageComponent,
