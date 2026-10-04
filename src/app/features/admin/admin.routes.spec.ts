@@ -21,6 +21,7 @@ import { ParameterCatalogPageComponent } from './slices/01-parameters-catalog/pa
 import { ParameterHistoryPageComponent } from './slices/04-parameter-history/pages/parameter-history-page/parameter-history-page.component';
 import { AdminDashboardHomeComponent } from './slices/07-admin-dashboard-shell/admin-dashboard-home.component';
 import { AdminAccountsPageComponent } from './slices/03-admin-accounts/pages/admin-accounts-page/admin-accounts-page.component';
+import { ReportBuilderPageComponent } from './slices/15-report-builder/pages/report-builder-page/report-builder-page.component';
 
 const BACKOFFICE_SHELL_ROUTE: Route | undefined = ADMIN_ROUTES.find(
   route => route.path === '' && Boolean(route.children),
@@ -37,6 +38,7 @@ const REAL_ROUTE_PATHS = [
   'ingestion',
   'audit',
   'contracts',
+  'reports/builder',
 ];
 
 const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
@@ -44,7 +46,6 @@ const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
   ['llm/golden-set/runs', 'Corridas del golden set'],
   ['reports/teacher/:courseId', 'Panel docente'],
   ['reports/kpis', 'KPIs de satisfacción'],
-  ['reports/builder', 'Reportes dinámicos'],
   ['alerts', 'Alertas'],
 ];
 
@@ -122,6 +123,7 @@ describe('ADMIN_ROUTES', () => {
     ['', AdminDashboardHomeComponent],
     ['parameters', ParameterCatalogPageComponent],
     ['parameters/:key/history', ParameterHistoryPageComponent],
+    ['reports/builder', ReportBuilderPageComponent],
   ];
 
   for (const [path, screen] of SLICE_SCREENS) {
@@ -229,6 +231,23 @@ describe('ADMIN_ROUTES', () => {
         expect((result as UrlTree).toString()).toBe('/dashboard');
       });
     }
+
+    // The report builder backend serves ADMIN and PROFESSOR, but /admin does not let a PROFESSOR
+    // in yet; meanwhile the guard keeps out the GESTOR, who would only get 403s.
+    it('lets an ADMIN into "reports/builder"', () => {
+      signIn(['ADMIN']);
+
+      expect(runCanMatch('reports/builder')).toEqual([true]);
+    });
+
+    it('sends a GESTOR away from "reports/builder" to /dashboard', () => {
+      signIn(['GESTOR']);
+
+      const [result] = runCanMatch('reports/builder');
+
+      expect(result).toBeInstanceOf(UrlTree);
+      expect((result as UrlTree).toString()).toBe('/dashboard');
+    });
 
     it('keeps the Backoffice dashboard open to everyone who reaches /admin', () => {
       expect(findRoute('').canMatch).toBeUndefined();

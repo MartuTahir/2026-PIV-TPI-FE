@@ -1,0 +1,209 @@
+<form
+  class="report-config"
+  aria-label="Definición del reporte"
+  (submit)="$event.preventDefault(); submit()"
+>
+  <div class="scope">
+    <div class="field">
+      <label class="field-label" for="report-template">Plantilla guardada</label>
+      <select
+        id="report-template"
+        class="field-control"
+        [disabled]="templatesUnavailable() || sortedTemplates().length === 0"
+        (change)="pickTemplate($event)"
+      >
+        <option value="">
+          {{
+            sortedTemplates().length === 0 ? 'Sin plantillas guardadas' : 'Elegí una para cargarla'
+          }}
+        </option>
+        @for (template of sortedTemplates(); track template.id) {
+          <option [value]="template.id">
+            {{ template.favorite ? '★ ' : '' }}{{ template.name }}
+          </option>
+        }
+      </select>
+      @if (templatesUnavailable()) {
+        <div class="templates-error">
+          <small class="hint">No se pudieron cargar tus plantillas.</small>
+          <generic-button
+            type="button"
+            variant="ghost"
+            size="sm"
+            (click)="templatesReloadRequested.emit()"
+          >
+            Reintentar
+          </generic-button>
+        </div>
+      }
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="report-course">Curso</label>
+      <input
+        id="report-course"
+        class="field-control"
+        type="text"
+        [placeholder]="requiresCourse() ? 'Identificador del curso' : 'Vacío: toda la plataforma'"
+        [value]="courseId()"
+        (input)="courseId.set(readValue($event))"
+      />
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="report-from">Desde</label>
+      <input
+        id="report-from"
+        class="field-control"
+        type="date"
+        [value]="from()"
+        (input)="from.set(readValue($event))"
+      />
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="report-to">Hasta</label>
+      <input
+        id="report-to"
+        class="field-control"
+        type="date"
+        [attr.aria-invalid]="periodTooLong() ? 'true' : null"
+        [attr.aria-describedby]="periodTooLong() ? 'report-config-errors' : null"
+        [value]="to()"
+        (input)="to.set(readValue($event))"
+      />
+    </div>
+  </div>
+
+  <div class="sections">
+    <generic-tabs [tabs]="tabs()" [activeId]="activeTab()" (tabChange)="selectTab($event)" />
+
+    <div class="tab-panel" role="tabpanel" [attr.aria-label]="activeTabLabel()">
+      @switch (activeTab()) {
+        @case ('metrics') {
+          <fieldset class="choices">
+            <legend class="visually-hidden">Métricas (columnas del reporte)</legend>
+            <div class="choice-grid">
+              @for (choice of metricChoices(); track choice.value) {
+                <generic-checkbox
+                  [label]="choice.label"
+                  [checked]="selectedMetrics().includes(choice.value)"
+                  (checkedChange)="toggleMetric(choice.value, $event)"
+                />
+              }
+            </div>
+          </fieldset>
+        }
+        @case ('groupBy') {
+          <fieldset
+            id="report-group-by"
+            class="choices"
+            [attr.aria-describedby]="riskLevelRequired() ? 'report-config-errors' : null"
+          >
+            <legend class="visually-hidden">Agrupar por</legend>
+            <div class="choice-grid">
+              @for (choice of dimensionChoices; track choice.value) {
+                <generic-checkbox
+                  [label]="choice.label"
+                  [checked]="groupBy().includes(choice.value)"
+                  (checkedChange)="toggleDimension(choice.value, $event)"
+                />
+              }
+            </div>
+          </fieldset>
+        }
+        @case ('risk') {
+          <fieldset class="choices">
+            <legend class="visually-hidden">Filtrar por nivel de riesgo</legend>
+            <div class="choice-grid">
+              @for (choice of riskLevelChoices; track choice.value) {
+                <generic-checkbox
+                  [label]="choice.label"
+                  [checked]="riskLevels().includes(choice.value)"
+                  (checkedChange)="toggleRiskLevel(choice.value, $event)"
+                />
+              }
+            </div>
+            <p class="hint">Sin selección se incluyen todos los niveles.</p>
+          </fieldset>
+        }
+      }
+    </div>
+  </div>
+
+  <p class="summary" aria-live="polite">
+    <strong>Resumen:</strong>
+    {{ summary() }}
+  </p>
+
+  @if (visibleErrors().length > 0) {
+    <!-- Empty kit title: its default "Error" fails WCAG AA contrast (3.97:1) on the dark theme. -->
+    <generic-callout tone="red" title="">
+      <div id="report-config-errors" role="alert">
+        <p class="callout-title"><strong>Revisá la definición del reporte</strong></p>
+        <ul class="errors">
+          @for (message of visibleErrors(); track message) {
+            <li>{{ message }}</li>
+          }
+        </ul>
+      </div>
+    </generic-callout>
+  }
+
+  <div class="actions">
+    <generic-button
+      type="button"
+      variant="ghost"
+      size="md"
+      [disabled]="saving()"
+      (click)="openSaveDialog()"
+    >
+      {{ saving() ? 'Guardando...' : 'Guardar como plantilla' }}
+    </generic-button>
+    <!-- gold, not cyan: the kit's cyan button text is 3.66:1 on the light theme (WCAG AA 4.5:1). -->
+    <generic-button type="submit" variant="gold" size="md" [disabled]="running()">
+      {{ running() ? 'Generando...' : 'Generar reporte' }}
+    </generic-button>
+  </div>
+</form>
+
+@if (saveDialogOpen()) {
+  <generic-modal
+    [open]="true"
+    title="Guardar como plantilla"
+    subtitle="Guarda la definición actual para volver a generarla en un clic"
+    tone="gold"
+    size="sm"
+    (closed)="closeSaveDialog()"
+  >
+    <form class="save-form" (submit)="$event.preventDefault(); saveAsTemplate()">
+      <div class="field">
+        <label class="field-label" for="report-template-name">Nombre de la plantilla</label>
+        <input
+          id="report-template-name"
+          class="field-control"
+          type="text"
+          placeholder="Ej.: Aprobación semanal del curso"
+          [attr.aria-invalid]="templateNameError() ? 'true' : null"
+          [attr.aria-describedby]="templateNameError() ? 'report-template-name-error' : null"
+          [value]="templateName()"
+          (input)="templateName.set(readValue($event))"
+        />
+        @if (templateNameError()) {
+          <small id="report-template-name-error" class="field-error" role="alert">
+            {{ templateNameError() }}
+          </small>
+        }
+      </div>
+      <generic-checkbox label="Marcar como favorita" [(checked)]="templateFavorite" />
+    </form>
+    <div class="modal-footer" footer>
+      <generic-button type="button" variant="ghost" (click)="closeSaveDialog()">
+        Cancelar
+      </generic-button>
+      <generic-button type="button" variant="gold" [disabled]="saving()" (click)="saveAsTemplate()">
+        Guardar plantilla
+      </generic-button>
+    </div>
+  </generic-modal>
+}
