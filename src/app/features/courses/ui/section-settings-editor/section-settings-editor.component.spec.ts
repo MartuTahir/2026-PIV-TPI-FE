@@ -90,14 +90,43 @@ describe('SectionSettingsEditorComponent', () => {
     expect(component.collapsedByDefault()).toBe(false);
   });
 
-  it('renders five collapsible groups without the JSON preview', () => {
+  it('renders only identity, content and presentation settings', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const groups = compiled.querySelectorAll<HTMLDetailsElement>('details.settings-group');
 
-    expect(groups.length).toBe(5);
+    expect(groups.length).toBe(3);
     expect(groups[0].open).toBe(true);
+    expect(compiled.textContent).not.toContain('Navegación');
+    expect(compiled.textContent).not.toContain('Experiencia del estudiante');
     expect(compiled.textContent).not.toContain('Vista previa de settings JSON');
     expect(compiled.querySelector('.json-preview')).toBeNull();
+  });
+
+  it('preserves hidden navigation and student experience settings when saving', () => {
+    const component = fixture.componentInstance;
+    const saved = vi.fn<(value: SectionEditorValue) => void>();
+    component.saved.subscribe(saved);
+    const navigation = {
+      displayInCourseIndex: false,
+      openMode: 'SEPARATE_PAGE' as const,
+      permalinkEnabled: false,
+    };
+    const studentExperience = { showProgress: false, showCompletion: false };
+    fixture.componentRef.setInput('section', {
+      ...section,
+      settings: {
+        ...section.settings,
+        navigation,
+        studentExperience,
+      },
+    });
+    fixture.detectChanges();
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    const emitted = saved.mock.calls[0][0];
+    expect(emitted.settings.navigation).toBe(navigation);
+    expect(emitted.settings.studentExperience).toBe(studentExperience);
   });
 
   it('requires a title before emitting', () => {

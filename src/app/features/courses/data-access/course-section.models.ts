@@ -23,13 +23,14 @@ export interface CourseSectionPageResponse {
 
 export type RestrictionOperator = 'ALL' | 'ANY';
 export type RestrictionOnUnmet = 'HIDDEN' | 'LOCKED';
-export type RestrictionConditionType = 'DATE' | 'GROUP';
+export type RestrictionConditionType = 'DATE' | 'GROUP' | 'SECTION_COMPLETED';
 
 export interface RestrictionCondition {
   type: RestrictionConditionType;
   from?: string;
   until?: string;
   cohortGroupId?: string;
+  requiredSectionId?: string;
 }
 
 /** Exact request/response body of the section restriction API. */

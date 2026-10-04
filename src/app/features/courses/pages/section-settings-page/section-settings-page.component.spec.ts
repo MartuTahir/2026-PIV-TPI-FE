@@ -1,13 +1,17 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
+
+import { GenericSelect } from '@2026-p4-fe/ui';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
+  CourseSectionPageResponse,
   EMPTY_SECTION_RESTRICTIONS,
   SectionRestrictionConfiguration,
 } from '../../data-access/course-section.models';
@@ -21,6 +25,7 @@ import {
   UpdateSectionRequest,
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
+import { SectionRestrictionEditorComponent } from '../../ui/section-restriction-editor/section-restriction-editor.component';
 import { SectionSettingsPageComponent } from './section-settings-page.component';
 
 const SECTION: SectionResponse = {
@@ -91,6 +96,38 @@ class SectionRestrictionsServiceStub {
     reload: this.reload,
   } as unknown as HttpResourceRef<SectionRestrictionConfiguration | undefined>;
   readonly restrictions = vi.fn(() => this.resource);
+  readonly sectionListResource = {
+    value: signal<CourseSectionPageResponse | undefined>({
+      content: [
+        {
+          id: SECTION.id,
+          courseCohortId: SECTION.courseCohortId,
+          title: SECTION.title,
+          orderIndex: SECTION.orderIndex,
+          isVisible: true,
+          isActive: true,
+          activeActivityCount: 2,
+        },
+        {
+          id: '7aa28d82-c436-48e1-8181-c530ec214f89',
+          courseCohortId: SECTION.courseCohortId,
+          title: 'Unidad previa',
+          orderIndex: 1,
+          isVisible: true,
+          isActive: true,
+          activeActivityCount: 1,
+        },
+      ],
+      page: 0,
+      size: 50,
+      totalElements: 2,
+      totalPages: 1,
+    }),
+    isLoading: signal(false),
+    error: signal<unknown>(undefined),
+    reload: vi.fn<() => void>(),
+  } as unknown as HttpResourceRef<CourseSectionPageResponse | undefined>;
+  readonly listSections = vi.fn(() => this.sectionListResource);
   readonly replaceRestrictions = vi.fn(
     (_id: string, configuration: SectionRestrictionConfiguration) => of(configuration),
   );
@@ -199,6 +236,9 @@ describe('SectionSettingsPageComponent', () => {
 
     expect(fixture.componentInstance.isRestrictionsOpen()).toBe(true);
     expect(compiled.querySelector('app-section-restriction-editor')).toBeTruthy();
+    expect(
+      fixture.componentInstance.availablePrerequisiteSections().map(section => section.id),
+    ).toEqual(['7aa28d82-c436-48e1-8181-c530ec214f89']);
 
     fixture.componentInstance.saveRestrictions(configuration);
 
@@ -206,4 +246,70 @@ describe('SectionSettingsPageComponent', () => {
     expect(fixture.componentInstance.isRestrictionsOpen()).toBe(false);
     expect(fixture.componentInstance.successMessage()).toContain('restricciones');
   });
+
+  it('keeps the persisted prerequisite when the restrictions editor is reopened', () => {
+    const configuration: SectionRestrictionConfiguration = {
+      operator: 'ALL',
+      onUnmet: 'LOCKED',
+      conditions: [
+        {
+          type: 'SECTION_COMPLETED',
+          requiredSectionId: '7aa28d82-c436-48e1-8181-c530ec214f89',
+        },
+      ],
+    };
+
+    fixture.componentInstance.openRestrictions();
+    fixture.componentInstance.saveRestrictions(configuration);
+    fixture.componentInstance.openRestrictions();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.currentRestrictions()).toEqual(configuration);
+    const editorDebugElement = fixture.debugElement.query(
+      By.directive(SectionRestrictionEditorComponent),
+    );
+    const editor = editorDebugElement.componentInstance as SectionRestrictionEditorComponent;
+    expect(editor.conditions()[0].requiredSectionId).toBe('7aa28d82-c436-48e1-8181-c530ec214f89');
+    const selects = editorDebugElement.queryAll(By.directive(GenericSelect));
+    expect((selects[2].componentInstance as GenericSelect).value()).toBe(
+      '7aa28d82-c436-48e1-8181-c530ec214f89',
+    );
+    const compiled = fixture.nativeElement as HTMLElement;
+    const prerequisiteField = Array.from(
+      compiled.querySelectorAll<HTMLElement>('app-section-restriction-editor generic-select'),
+    ).find(field => field.textContent?.includes('Sección que debe completar primero'));
+    expect(prerequisiteField?.querySelector('select')?.value).toBe(
+      '7aa28d82-c436-48e1-8181-c530ec214f89',
+    );
+  });
+
+  const apiErrors: readonly { status: number; code: string; message: string }[] = [
+    { status: 400, code: 'BAD_REQUEST', message: 'La dependencia genera un ciclo.' },
+    {
+      status: 403,
+      code: 'FORBIDDEN',
+      message: 'No tenés permisos para cambiar las restricciones.',
+    },
+    { status: 404, code: 'NOT_FOUND', message: 'La sección requerida no existe.' },
+  ];
+
+  for (const apiError of apiErrors) {
+    it(`keeps the editor open and displays the API message for a ${apiError.status} response`, () => {
+      restrictionService.replaceRestrictions.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: apiError.status,
+              error: apiError,
+            }),
+        ),
+      );
+      fixture.componentInstance.openRestrictions();
+
+      fixture.componentInstance.saveRestrictions(EMPTY_SECTION_RESTRICTIONS);
+
+      expect(fixture.componentInstance.isRestrictionsOpen()).toBe(true);
+      expect(fixture.componentInstance.restrictionSaveError()).toBe(apiError.message);
+    });
+  }
 });

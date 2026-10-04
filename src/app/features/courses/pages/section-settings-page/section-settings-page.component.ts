@@ -16,6 +16,7 @@ import {
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import {
+  CourseSectionItem,
   EMPTY_SECTION_RESTRICTIONS,
   SectionRestrictionConfiguration,
 } from '../../data-access/course-section.models';
@@ -146,7 +147,10 @@ function settingsErrorMessage(error: HttpErrorResponse): string {
         } @else if (section(); as current) {
           <app-section-restriction-editor
             [sectionTitle]="current.title"
-            [configuration]="restrictionResource.value() ?? emptyRestrictions"
+            [configuration]="currentRestrictions()"
+            [availableSections]="availablePrerequisiteSections()"
+            [sectionsLoading]="sectionListResource.isLoading()"
+            [sectionsError]="sectionListError()"
             [readOnly]="!canWrite()"
             [saving]="isSavingRestrictions()"
             [requestError]="restrictionSaveError()"
@@ -273,9 +277,30 @@ export class SectionSettingsPageComponent {
   readonly isSavingRestrictions = signal(false);
   readonly restrictionSaveError = signal('');
   readonly emptyRestrictions = EMPTY_SECTION_RESTRICTIONS;
+  /** Last configuration confirmed by the restrictions API for this section. */
+  readonly persistedRestrictions = signal<SectionRestrictionConfiguration | null>(null);
   readonly restrictionResource = this.restrictionService.restrictions(() =>
     this.isRestrictionsOpen() ? this.sectionId() : undefined,
   );
+  readonly currentRestrictions = computed<SectionRestrictionConfiguration>(
+    () =>
+      this.persistedRestrictions() ?? this.restrictionResource.value() ?? this.emptyRestrictions,
+  );
+  readonly sectionListResource = this.restrictionService.listSections(() =>
+    this.isRestrictionsOpen() ? this.section()?.courseCohortId : undefined,
+  );
+  readonly availablePrerequisiteSections = computed<readonly CourseSectionItem[]>(() => {
+    const currentSectionId = this.sectionId();
+    return (this.sectionListResource.value()?.content ?? []).filter(
+      candidate => candidate.isActive && candidate.id !== currentSectionId,
+    );
+  });
+  readonly sectionListError = computed(() => {
+    const error = this.sectionListResource.error();
+    return error
+      ? 'No se pudieron cargar las secciones disponibles. Reintentá abriendo nuevamente el editor.'
+      : '';
+  });
   readonly restrictionLoadError = computed(() => {
     const error = this.restrictionResource.error();
     return error instanceof HttpErrorResponse
@@ -345,10 +370,10 @@ export class SectionSettingsPageComponent {
       .replaceRestrictions(sectionId, configuration)
       .pipe(finalize(() => this.isSavingRestrictions.set(false)))
       .subscribe({
-        next: () => {
+        next: persistedConfiguration => {
+          this.persistedRestrictions.set(persistedConfiguration);
           this.isRestrictionsOpen.set(false);
           this.successMessage.set('Las restricciones de acceso se guardaron correctamente.');
-          this.restrictionResource.reload();
         },
         error: (error: HttpErrorResponse) =>
           this.restrictionSaveError.set(settingsErrorMessage(error)),

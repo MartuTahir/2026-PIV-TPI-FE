@@ -2,10 +2,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   input,
+  OnChanges,
   output,
   signal,
+  SimpleChanges,
 } from '@angular/core';
 
 import {
@@ -19,6 +20,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import {
+  CourseSectionItem,
   RestrictionCondition,
   RestrictionConditionType,
   RestrictionOnUnmet,
@@ -95,6 +97,14 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
                 >
                   + Comisión
                 </generic-button>
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="conditions().length >= 10 || saving() || sectionsLoading()"
+                  (click)="addCondition('SECTION_COMPLETED')"
+                >
+                  + Sección previa
+                </generic-button>
               </div>
             }
           </div>
@@ -106,11 +116,15 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
             </div>
           }
 
-          @for (condition of conditions(); track condition.clientId; let index = $index) {
+          @for (
+            condition of conditions();
+            track condition.clientId + (condition.requiredSectionId ?? '');
+            let index = $index
+          ) {
             <article class="condition-card">
               <div class="condition-title">
-                <generic-badge [tone]="condition.type === 'DATE' ? 'cyan' : 'magenta'" size="sm">
-                  {{ condition.type === 'DATE' ? 'FECHA' : 'COMISIÓN' }}
+                <generic-badge [tone]="conditionTone(condition.type)" size="sm">
+                  {{ conditionLabel(condition.type) }}
                 </generic-badge>
                 <span>Condición {{ index + 1 }}</span>
                 @if (!readOnly()) {
@@ -142,7 +156,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
                     (valueChange)="updateDate(condition.clientId, 'until', $event)"
                   />
                 </div>
-              } @else {
+              } @else if (condition.type === 'GROUP') {
                 <generic-input
                   label="UUID de la comisión"
                   placeholder="11111111-1111-4111-8111-111111111111"
@@ -154,6 +168,27 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
                   Debe ser una comisión activa de esta misma cohorte. El backend valida la
                   pertenencia.
                 </p>
+              } @else {
+                <generic-select
+                  label="Sección que debe completar primero"
+                  placeholder="Seleccioná una sección"
+                  [options]="sectionOptions(condition.requiredSectionId)"
+                  [value]="condition.requiredSectionId ?? ''"
+                  [disabled]="readOnly() || saving() || sectionsLoading() || !!sectionsError()"
+                  (valueChange)="updateRequiredSection(condition.clientId, $event)"
+                />
+                @if (sectionsLoading()) {
+                  <p class="field-help">Cargando secciones disponibles…</p>
+                } @else if (sectionsError()) {
+                  <p class="field-error">{{ sectionsError() }}</p>
+                } @else if (availableSections().length === 0) {
+                  <p class="field-help">No hay otra sección activa disponible en esta cohorte.</p>
+                } @else {
+                  <p class="field-help">
+                    Solo se muestran secciones activas de esta cohorte. La sección actual está
+                    excluida.
+                  </p>
+                }
               }
             </article>
           }
@@ -215,13 +250,18 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
       font-size: 1rem;
     }
     .conditions-header p,
-    .field-help {
+    .field-help,
+    .field-error {
       margin: 0.25rem 0 0;
       color: var(--text-muted);
       font-size: 0.78rem;
     }
+    .field-error {
+      color: var(--tpi-danger);
+    }
     .add-actions {
       display: flex;
+      flex-wrap: wrap;
       gap: 0.5rem;
     }
     .condition-card,
@@ -267,9 +307,12 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SectionRestrictionEditorComponent {
+export class SectionRestrictionEditorComponent implements OnChanges {
   readonly sectionTitle = input.required<string>();
   readonly configuration = input.required<SectionRestrictionConfiguration>();
+  readonly availableSections = input<readonly CourseSectionItem[]>([]);
+  readonly sectionsLoading = input(false);
+  readonly sectionsError = input('');
   readonly readOnly = input(false);
   readonly saving = input(false);
   readonly requestError = input('');
@@ -299,19 +342,19 @@ export class SectionRestrictionEditorComponent {
     return `El estudiante debe cumplir ${combination} de las ${count} condiciones. Si no cumple, la sección ${result}.`;
   });
 
-  constructor() {
-    effect(() => {
-      const configuration = this.configuration();
-      this.operator.set(configuration.operator);
-      this.onUnmet.set(configuration.onUnmet);
-      this.conditions.set(
-        configuration.conditions.map(condition => ({
-          ...condition,
-          clientId: this.nextClientId++,
-        })),
-      );
-      this.validationError.set('');
-    });
+  ngOnChanges(changes: SimpleChanges): void {
+    if (!changes['configuration']) return;
+
+    const configuration = this.configuration();
+    this.operator.set(configuration.operator);
+    this.onUnmet.set(configuration.onUnmet);
+    this.conditions.set(
+      configuration.conditions.map(condition => ({
+        ...condition,
+        clientId: this.nextClientId++,
+      })),
+    );
+    this.validationError.set('');
   }
 
   setOperator(value: string): void {
@@ -347,6 +390,38 @@ export class SectionRestrictionEditorComponent {
     );
   }
 
+  updateRequiredSection(clientId: number, requiredSectionId: string): void {
+    this.conditions.update(items =>
+      items.map(item => (item.clientId === clientId ? { ...item, requiredSectionId } : item)),
+    );
+  }
+
+  sectionOptions(selectedSectionId?: string): GenericSelectOption[] {
+    const options = this.availableSections().map(section => ({
+      value: section.id,
+      label: section.title,
+    }));
+    if (selectedSectionId && !options.some(option => option.value === selectedSectionId)) {
+      options.push({
+        value: selectedSectionId,
+        label: `Sección configurada (${selectedSectionId})`,
+      });
+    }
+    return options;
+  }
+
+  conditionLabel(type: RestrictionConditionType): string {
+    if (type === 'DATE') return 'FECHA';
+    if (type === 'GROUP') return 'COMISIÓN';
+    return 'SECCIÓN PREVIA';
+  }
+
+  conditionTone(type: RestrictionConditionType): 'cyan' | 'magenta' | 'gold' {
+    if (type === 'DATE') return 'cyan';
+    if (type === 'GROUP') return 'magenta';
+    return 'gold';
+  }
+
   toLocalValue(value?: string): string {
     return value ? value.slice(0, 16) : '';
   }
@@ -358,8 +433,18 @@ export class SectionRestrictionEditorComponent {
     this.saved.emit({
       operator: this.operator(),
       onUnmet: this.onUnmet(),
-      conditions: this.conditions().map(({ clientId: _clientId, ...condition }) => condition),
+      conditions: this.conditions().map(condition => this.toPayloadCondition(condition)),
     });
+  }
+
+  private toPayloadCondition(condition: EditableRestrictionCondition): RestrictionCondition {
+    if (condition.type === 'DATE') {
+      return { type: condition.type, from: condition.from, until: condition.until };
+    }
+    if (condition.type === 'GROUP') {
+      return { type: condition.type, cohortGroupId: condition.cohortGroupId };
+    }
+    return { type: condition.type, requiredSectionId: condition.requiredSectionId };
   }
 
   private validate(): string {
@@ -374,8 +459,18 @@ export class SectionRestrictionEditorComponent {
         ) {
           return 'La fecha de apertura debe ser anterior a la fecha de cierre.';
         }
-      } else if (!condition.cohortGroupId || !UUID_PATTERN.test(condition.cohortGroupId)) {
-        return 'Cada condición de comisión necesita un UUID válido.';
+      } else if (condition.type === 'GROUP') {
+        if (!condition.cohortGroupId || !UUID_PATTERN.test(condition.cohortGroupId)) {
+          return 'Cada condición de comisión necesita un UUID válido.';
+        }
+      } else if (!condition.requiredSectionId) {
+        return 'Cada condición de sección previa necesita una sección.';
+      } else if (!UUID_PATTERN.test(condition.requiredSectionId)) {
+        return 'La sección previa seleccionada debe tener un UUID válido.';
+      } else if (
+        !this.availableSections().some(section => section.id === condition.requiredSectionId)
+      ) {
+        return 'La sección previa debe estar activa y pertenecer a esta cohorte.';
       }
     }
     return '';

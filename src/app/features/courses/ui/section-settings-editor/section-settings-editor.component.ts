@@ -20,7 +20,6 @@ import {
 import {
   SectionContentFormat,
   SectionDisplayStyle,
-  SectionOpenMode,
   SectionResponse,
   SectionSettingsRequest,
 } from '../../data-access/section.models';
@@ -204,67 +203,6 @@ export interface SectionEditorValue {
           </div>
         </details>
 
-        <details class="settings-group">
-          <summary class="group-heading">
-            <div>
-              <h3 id="navigation-title">Navegación</h3>
-              <p>Cómo aparece y se abre la sección para el estudiante.</p>
-            </div>
-            <span class="group-chevron" aria-hidden="true">⌄</span>
-          </summary>
-          <div class="group-content">
-            <div class="settings-grid one-column">
-              <generic-select
-                label="Modo de apertura"
-                [options]="openModeOptions"
-                [value]="openMode()"
-                [disabled]="saving()"
-                (valueChange)="setOpenMode($event)"
-              />
-            </div>
-            <div class="switch-grid">
-              <generic-switch
-                label="Mostrar en el índice del curso"
-                [disabled]="saving()"
-                [checked]="displayInCourseIndex()"
-                (checkedChange)="displayInCourseIndex.set($event)"
-              />
-              <generic-switch
-                label="Habilitar enlace permanente"
-                [disabled]="saving()"
-                [checked]="permalinkEnabled()"
-                (checkedChange)="permalinkEnabled.set($event)"
-              />
-            </div>
-          </div>
-        </details>
-
-        <details class="settings-group">
-          <summary class="group-heading">
-            <div>
-              <h3 id="experience-title">Experiencia del estudiante</h3>
-              <p>Indicadores informativos visibles dentro de la sección.</p>
-            </div>
-            <span class="group-chevron" aria-hidden="true">⌄</span>
-          </summary>
-          <div class="group-content">
-            <div class="switch-grid">
-              <generic-switch
-                label="Mostrar progreso"
-                [disabled]="saving()"
-                [checked]="showProgress()"
-                (checkedChange)="showProgress.set($event)"
-              />
-              <generic-switch
-                label="Mostrar finalización"
-                [disabled]="saving()"
-                [checked]="showCompletion()"
-                (checkedChange)="showCompletion.set($event)"
-              />
-            </div>
-          </div>
-        </details>
-
         <div class="actions">
           <generic-button
             type="button"
@@ -363,9 +301,6 @@ export interface SectionEditorValue {
     .settings-grid {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-    .settings-grid.one-column {
-      grid-template-columns: minmax(0, 24rem);
-    }
     .actions {
       display: flex;
       justify-content: flex-end;
@@ -374,7 +309,6 @@ export interface SectionEditorValue {
     @media (max-width: 720px) {
       .editor-navigation,
       .settings-grid,
-      .settings-grid.one-column,
       .switch-grid {
         grid-template-columns: 1fr;
       }
@@ -406,11 +340,6 @@ export class SectionSettingsEditorComponent {
   readonly collapsible = signal(true);
   readonly showDescription = signal(true);
   readonly showActivityCount = signal(true);
-  readonly displayInCourseIndex = signal(true);
-  readonly openMode = signal<SectionOpenMode>('INLINE');
-  readonly permalinkEnabled = signal(true);
-  readonly showProgress = signal(true);
-  readonly showCompletion = signal(true);
 
   readonly editorTabs: GenericTabItem[] = [
     { id: 'settings', label: 'Configuración' },
@@ -433,10 +362,6 @@ export class SectionSettingsEditorComponent {
     { value: 'CARD', label: 'Tarjeta' },
     { value: 'BANNER', label: 'Banner destacado' },
     { value: 'COMPACT', label: 'Compacta' },
-  ];
-  readonly openModeOptions: GenericSelectOption[] = [
-    { value: 'INLINE', label: 'Dentro del curso' },
-    { value: 'SEPARATE_PAGE', label: 'Página separada' },
   ];
   readonly editorConfig: NonNullable<EditorComponent['init']> = {
     base_url: '/tinymce',
@@ -508,11 +433,6 @@ export class SectionSettingsEditorComponent {
       this.collapsible.set(settings.presentation.collapsible);
       this.showDescription.set(settings.presentation.showDescription);
       this.showActivityCount.set(settings.presentation.showActivityCount);
-      this.displayInCourseIndex.set(settings.navigation.displayInCourseIndex);
-      this.openMode.set(settings.navigation.openMode);
-      this.permalinkEnabled.set(settings.navigation.permalinkEnabled);
-      this.showProgress.set(settings.studentExperience.showProgress);
-      this.showCompletion.set(settings.studentExperience.showCompletion);
     });
   }
 
@@ -524,10 +444,6 @@ export class SectionSettingsEditorComponent {
     if (value === 'CARD' || value === 'BANNER' || value === 'COMPACT') {
       this.displayStyle.set(value);
     }
-  }
-
-  setOpenMode(value: string): void {
-    if (value === 'INLINE' || value === 'SEPARATE_PAGE') this.openMode.set(value);
   }
 
   setCollapsible(value: boolean): void {
@@ -564,15 +480,8 @@ export class SectionSettingsEditorComponent {
         showDescription: this.showDescription(),
         showActivityCount: this.showActivityCount(),
       },
-      navigation: {
-        displayInCourseIndex: this.displayInCourseIndex(),
-        openMode: this.openMode(),
-        permalinkEnabled: this.permalinkEnabled(),
-      },
-      studentExperience: {
-        showProgress: this.showProgress(),
-        showCompletion: this.showCompletion(),
-      },
+      navigation: this.section().settings.navigation,
+      studentExperience: this.section().settings.studentExperience,
     };
   }
 }

@@ -59,4 +59,25 @@ describe('SectionRestrictionsService', () => {
       { headers: { 'Content-Type': 'application/json' } },
     );
   });
+
+  it('preserves requiredSectionId in the completed-section condition', () => {
+    const configuration: SectionRestrictionConfiguration = {
+      operator: 'ALL',
+      onUnmet: 'LOCKED',
+      conditions: [
+        {
+          type: 'SECTION_COMPLETED',
+          requiredSectionId: '7aa28d82-c436-48e1-8181-c530ec214f89',
+        },
+      ],
+    };
+
+    service.replaceRestrictions('section-1', configuration);
+
+    expect(http.put).toHaveBeenCalledWith(
+      '/course/course-sections/section-1/restrictions',
+      JSON.stringify(configuration),
+      { headers: { 'Content-Type': 'application/json' } },
+    );
+  });
 });
