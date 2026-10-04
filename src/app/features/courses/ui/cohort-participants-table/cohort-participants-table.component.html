@@ -1,0 +1,139 @@
+<div class="table-container" role="region" aria-label="Nómina de participantes">
+  @if (participants().length === 0) {
+    <generic-empty-state
+      title="No hay participantes"
+      description="No hay participantes registrados en esta cohorte."
+    />
+  } @else {
+    <div class="table-wrapper">
+      <table class="participants-table">
+        <thead>
+          <tr>
+            <th scope="col" class="name-col">Nombre Completo</th>
+            <th scope="col" class="email-col">Legajo / Email</th>
+            <th scope="col" class="connection-col">Última Conexión</th>
+            <th scope="col" class="role-col">Rol</th>
+            <th scope="col" class="group-col">Grupo</th>
+            <th scope="col" class="status-col">Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (participant of participants(); track participant.id) {
+            <tr class="participant-row">
+              <td class="name-cell">
+                <span class="user-fullname">{{ getDisplayName(participant) }}</span>
+              </td>
+              <td class="email-cell">
+                @if (participant.studentNumber) {
+                  <span class="student-number">{{ participant.studentNumber }}</span>
+                  <span class="separator">/</span>
+                }
+                <span class="email-text">{{ participant.email }}</span>
+              </td>
+              <td class="connection-cell">
+                <span class="connection-time">
+                  {{ formatTime(participant.lastConnectionDatetime) }}
+                </span>
+              </td>
+              <td class="role-cell">
+                <div class="interactive-cell">
+                  <generic-badge [tone]="getRoleTone(participant.role)">
+                    {{ getRoleLabel(participant.role) }}
+                  </generic-badge>
+                  @if (canEdit()) {
+                    <button
+                      type="button"
+                      class="edit-action-btn"
+                      [attr.aria-label]="'Cambiar rol de ' + getDisplayName(participant)"
+                      title="Cambiar rol"
+                      (click)="onEditRoleClick(participant)"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        width="14"
+                        height="14"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                        <path d="m15 5 4 4" />
+                      </svg>
+                    </button>
+                  }
+                </div>
+              </td>
+              <td class="group-cell">
+                <div class="interactive-cell">
+                  @if (participant.groupName) {
+                    <span class="group-tag">{{ participant.groupName }}</span>
+                  } @else {
+                    <span class="no-group">—</span>
+                  }
+                  @if (canEdit()) {
+                    <button
+                      type="button"
+                      class="edit-action-btn"
+                      [attr.aria-label]="'Editar grupo de ' + getDisplayName(participant)"
+                      title="Asignar o cambiar grupo"
+                      (click)="onEditGroupClick(participant)"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        width="14"
+                        height="14"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                        <path d="m15 5 4 4" />
+                      </svg>
+                    </button>
+                  }
+                </div>
+              </td>
+              <td class="status-cell">
+                <generic-badge [tone]="getStatusTone(participant.status)">
+                  {{ getStatusLabel(participant.status) }}
+                </generic-badge>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (totalPages() > 1) {
+      <nav class="table-pagination" aria-label="Paginación de participantes">
+        <button
+          type="button"
+          class="page-nav-btn"
+          [disabled]="page() <= 0"
+          (click)="onPageChange(page() - 1)"
+          aria-label="Página anterior"
+        >
+          ‹ Anterior
+        </button>
+        <span class="page-indicator">Página {{ page() + 1 }} de {{ totalPages() }}</span>
+        <button
+          type="button"
+          class="page-nav-btn"
+          [disabled]="page() >= totalPages() - 1"
+          (click)="onPageChange(page() + 1)"
+          aria-label="Página siguiente"
+        >
+          Siguiente ›
+        </button>
+      </nav>
+    }
+  }
+</div>
