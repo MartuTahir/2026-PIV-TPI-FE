@@ -1,0 +1,309 @@
+{
+  "generatedAt": "2026-10-04T15:18:17.943Z",
+  "configurationSha256": "601431fb802cca15dc315259edc300c331478158d42be9bb2a83a8a38b69efb8",
+  "boundsTolerance": {
+    "relative": 0.0001,
+    "absolute": 0.00001
+  },
+  "toolConfiguration": {
+    "executable": "npx",
+    "package": "@gltf-transform/cli",
+    "version": "4.5.1",
+    "loader": {
+      "package": "three",
+      "version": "0.186.0"
+    },
+    "command": "quantize-conservative",
+    "config": "scripts/3d/gltf-transform.config.mjs",
+    "moduleIntegration": "ESM @gltf-transform/functions entry colocated with the pinned CLI",
+    "arguments": [
+      "--pattern",
+      "{POSITION,NORMAL,TEXCOORD_*,COLOR_*}",
+      "--quantize-position",
+      "14",
+      "--quantize-normal",
+      "10",
+      "--quantize-texcoord",
+      "12",
+      "--quantize-color",
+      "8",
+      "--quantization-volume",
+      "mesh"
+    ],
+    "cleanup": "dispose only original accessors replaced and orphaned by quantization",
+    "explicitlyExcluded": [
+      "WEIGHTS_*",
+      "simplify",
+      "texture compression or conversion",
+      "animation resampling",
+      "join",
+      "flatten",
+      "prune",
+      "weld",
+      "Draco",
+      "Meshopt",
+      "KTX2"
+    ],
+    "reportFormatter": "prettier@3.9.8"
+  },
+  "summary": {
+    "requested": 3,
+    "passed": 3,
+    "failed": 0,
+    "originalsUnchanged": true
+  },
+  "models": [
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.glb",
+      "originalBytes": 115636,
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.quantized.glb",
+      "outputBytes": 79184,
+      "reductionBytes": 36452,
+      "reductionPercent": 31.523055103946866,
+      "validator": {
+        "errors": 0,
+        "warnings": 0,
+        "infos": 0,
+        "hints": 0
+      },
+      "structuralChecks": {
+        "verticesEqual": true,
+        "trianglesEqual": true,
+        "primitivesEqual": true,
+        "meshNamesPreserved": true,
+        "nodeNamesPreserved": true,
+        "materialsPreserved": true,
+        "embeddedImagesPreserved": true,
+        "animationsPreserved": true,
+        "skinJointSetsPreserved": true,
+        "weightComponentTypesPreserved": true,
+        "weightValuesPreserved": true,
+        "quantizationExtensionRequired": true,
+        "boundsCenterPreserved": true,
+        "boundsSizePreserved": true,
+        "effectiveScalePreserved": true,
+        "bounds": {
+          "tolerance": {
+            "relative": 0.0001,
+            "absolute": 0.00001,
+            "component": 0.00158164471684
+          },
+          "original": {
+            "minimum": [-5.5, -0.5, -5],
+            "maximum": [5.5, 4.90000009537, 5],
+            "center": [0, 2.20000004768, 0],
+            "size": [11, 5.40000009537, 10],
+            "effectiveScale": 15.8164471684,
+            "maxExtent": 11,
+            "positionCount": 2264
+          },
+          "output": {
+            "minimum": [-5.5, -0.499953609481, -4.99980162969],
+            "maximum": [5.5, 4.90006000819, 4.99980162969],
+            "center": [0, 2.20005319935, 0],
+            "size": [11, 5.40001361767, 9.99960325938],
+            "effectiveScale": 15.8162009476,
+            "maxExtent": 11,
+            "positionCount": 2264
+          },
+          "delta": {
+            "center": [0, 0.00005315167, 0],
+            "size": [0, 0.0000135222999997, 0.000396740619999],
+            "effectiveScaleDelta": 0.000246220799999,
+            "maxExtentDelta": 0
+          },
+          "centerPreserved": true,
+          "sizePreserved": true,
+          "effectiveScalePreserved": true
+        }
+      },
+      "loader": {
+        "token": "be5b85043334e68d",
+        "loaderVersion": "0.186.0",
+        "original": {
+          "loaded": true,
+          "nodes": 35,
+          "meshes": 24,
+          "animations": 0,
+          "animationNames": []
+        },
+        "output": {
+          "loaded": true,
+          "nodes": 35,
+          "meshes": 24,
+          "animations": 0,
+          "animationNames": []
+        }
+      },
+      "status": "passed"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Space/Nodes/earth-dec.glb",
+      "originalBytes": 57512,
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/Space/Nodes/earth-dec.quantized.glb",
+      "outputBytes": 41720,
+      "reductionBytes": 15792,
+      "reductionPercent": 27.45861733203505,
+      "validator": {
+        "errors": 0,
+        "warnings": 0,
+        "infos": 0,
+        "hints": 0
+      },
+      "structuralChecks": {
+        "verticesEqual": true,
+        "trianglesEqual": true,
+        "primitivesEqual": true,
+        "meshNamesPreserved": true,
+        "nodeNamesPreserved": true,
+        "materialsPreserved": true,
+        "embeddedImagesPreserved": true,
+        "animationsPreserved": true,
+        "skinJointSetsPreserved": true,
+        "weightComponentTypesPreserved": true,
+        "weightValuesPreserved": true,
+        "quantizationExtensionRequired": true,
+        "boundsCenterPreserved": true,
+        "boundsSizePreserved": true,
+        "effectiveScalePreserved": true,
+        "bounds": {
+          "tolerance": {
+            "relative": 0.0001,
+            "absolute": 0.00001,
+            "component": 0.0700837983208
+          },
+          "original": {
+            "minimum": [-302.2137146, -206.773498535, -493.357208252],
+            "maximum": [75.0246963501, 176.032699585, -43.5572013855],
+            "center": [-113.594509125, -15.3703994751, -268.457204819],
+            "size": [377.23841095, 382.80619812, 449.800006866],
+            "effectiveScale": 700.834823758,
+            "maxExtent": 449.800006866,
+            "positionCount": 1402
+          },
+          "output": {
+            "minimum": [-302.217131634, -206.773498535, -493.358768589],
+            "maximum": [75.0281133841, 176.032699585, -43.5595706142],
+            "center": [-113.594509125, -15.3703994751, -268.459169602],
+            "size": [377.245245018, 382.80619812, 449.799197975],
+            "effectiveScale": 700.837983208,
+            "maxExtent": 449.799197975,
+            "positionCount": 1402
+          },
+          "delta": {
+            "center": [0, 0, 0.00196478299995],
+            "size": [0.00683406799999, 0, 0.000808890999963],
+            "effectiveScaleDelta": 0.00315945,
+            "maxExtentDelta": 0.000808890999963
+          },
+          "centerPreserved": true,
+          "sizePreserved": true,
+          "effectiveScalePreserved": true
+        }
+      },
+      "loader": {
+        "token": "7851d3964934a129",
+        "loaderVersion": "0.186.0",
+        "original": {
+          "loaded": true,
+          "nodes": 8,
+          "meshes": 5,
+          "animations": 0,
+          "animationNames": []
+        },
+        "output": {
+          "loaded": true,
+          "nodes": 8,
+          "meshes": 5,
+          "animations": 0,
+          "animationNames": []
+        }
+      },
+      "status": "passed"
+    },
+    {
+      "model": "src/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/snowman.glb",
+      "originalBytes": 176156,
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world/Hexagon/Assets/gltf/decoration/nature/snowman.quantized.glb",
+      "outputBytes": 139528,
+      "reductionBytes": 36628,
+      "reductionPercent": 20.792933536183835,
+      "validator": {
+        "errors": 0,
+        "warnings": 0,
+        "infos": 0,
+        "hints": 0
+      },
+      "structuralChecks": {
+        "verticesEqual": true,
+        "trianglesEqual": true,
+        "primitivesEqual": true,
+        "meshNamesPreserved": true,
+        "nodeNamesPreserved": true,
+        "materialsPreserved": true,
+        "embeddedImagesPreserved": true,
+        "animationsPreserved": true,
+        "skinJointSetsPreserved": true,
+        "weightComponentTypesPreserved": true,
+        "weightValuesPreserved": true,
+        "quantizationExtensionRequired": true,
+        "boundsCenterPreserved": true,
+        "boundsSizePreserved": true,
+        "effectiveScalePreserved": true,
+        "bounds": {
+          "tolerance": {
+            "relative": 0.0001,
+            "absolute": 0.00001,
+            "component": 0.000181937224209
+          },
+          "original": {
+            "minimum": [-0.501633226871, -0.584719181061, -0.374371707439],
+            "maximum": [0.566791713238, 0.624403774738, 0.466200500727],
+            "center": [0.0325792431831, 0.0198422968388, 0.0459143966436],
+            "size": [1.06842494011, 1.2091229558, 0.840572208166],
+            "effectiveScale": 1.81936027549,
+            "maxExtent": 1.2091229558,
+            "positionCount": 4103
+          },
+          "output": {
+            "minimum": [-0.501633226871, -0.584730909061, -0.37436681335],
+            "maximum": [0.566802668369, 0.624403774738, 0.466200500727],
+            "center": [0.0325847207487, 0.0198364328387, 0.0459168436883],
+            "size": [1.06843589524, 1.2091346838, 0.840567314077],
+            "effectiveScale": 1.81937224209,
+            "maxExtent": 1.2091346838,
+            "positionCount": 4103
+          },
+          "delta": {
+            "center": [0.0000054775656, 0.0000058640001, 0.0000024470447],
+            "size": [0.0000109551299998, 0.000011728, 0.00000489408899995],
+            "effectiveScaleDelta": 0.0000119666,
+            "maxExtentDelta": 0.000011728
+          },
+          "centerPreserved": true,
+          "sizePreserved": true,
+          "effectiveScalePreserved": true
+        }
+      },
+      "loader": {
+        "token": "e510e1ec36a8a2b4",
+        "loaderVersion": "0.186.0",
+        "original": {
+          "loaded": true,
+          "nodes": 37,
+          "meshes": 32,
+          "animations": 0,
+          "animationNames": []
+        },
+        "output": {
+          "loaded": true,
+          "nodes": 37,
+          "meshes": 32,
+          "animations": 0,
+          "animationNames": []
+        }
+      },
+      "status": "passed"
+    }
+  ]
+}
