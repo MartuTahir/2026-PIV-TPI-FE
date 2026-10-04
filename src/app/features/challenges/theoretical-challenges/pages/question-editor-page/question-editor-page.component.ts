@@ -31,7 +31,8 @@ import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-f
 
 /**
  * Question Editor Page component for creating, editing, and logically deleting
- * theoretical questions across the 4 supported types (HU59, Tasks #3021, #3022, #3023; HU70, Task #3472).
+ * theoretical questions across the supported types (HU59, Tasks #3021, #3022, #3023; HU70, Task #3472;
+ * HU13, Task #4904 for the open answer).
  */
 @Component({
   selector: 'app-question-editor-page',
@@ -86,6 +87,7 @@ export class QuestionEditorPageComponent implements OnInit {
     { value: 'TRUE_FALSE', label: 'Verdadero / Falso' },
     { value: 'MATCHING', label: 'Emparejar' },
     { value: 'ORDERING', label: 'Ordenar' },
+    { value: 'OPEN_ANSWER', label: 'Respuesta abierta' },
   ];
 
   ngOnInit(): void {

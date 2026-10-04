@@ -409,4 +409,33 @@
       </div>
     </fieldset>
   }
+
+  <!-- 5. OPEN_ANSWER (HU13) -->
+  @case ('OPEN_ANSWER') {
+    <fieldset class="form-section">
+      <legend class="section-legend">Consigna y rúbrica</legend>
+      <p class="section-desc">
+        El alumno responde con un texto libre y la respuesta la corregís vos: el cuestionario que
+        incluya esta pregunta se corrige en diferido.
+      </p>
+
+      <generic-textarea
+        label="Consigna"
+        placeholder="Qué tiene que hacer el alumno, por ejemplo: «Explicalo con un ejemplo propio»"
+        [rows]="3"
+        [value]="openInstructions()"
+        (valueChange)="openInstructions.set($event)"
+        [error]="getFieldError('payload.instructions') || getFieldError('payload')"
+      />
+
+      <generic-textarea
+        label="Rúbrica (opcional)"
+        placeholder="Qué vas a mirar al corregir. El alumno no la ve."
+        [rows]="4"
+        [value]="openRubric()"
+        (valueChange)="openRubric.set($event)"
+        [error]="getFieldError('criterion.rubric') || getFieldError('criterion')"
+      />
+    </fieldset>
+  }
 }

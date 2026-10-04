@@ -111,7 +111,7 @@ describe('TheoryBankPageComponent', () => {
     const page = render();
 
     expect(page.typeOptions[0]).toEqual({ value: ALL_TYPES, label: 'Todos los tipos' });
-    expect(page.typeOptions.length).toBe(9);
+    expect(page.typeOptions.length).toBe(10);
     expect(page.selectedTypeValue()).toBe(ALL_TYPES);
   });
 

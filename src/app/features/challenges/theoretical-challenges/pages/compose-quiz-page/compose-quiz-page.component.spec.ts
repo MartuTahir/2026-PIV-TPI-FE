@@ -506,6 +506,33 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.isExpanded('draft-2')).toBe(true);
       expect(text()).toContain('El enunciado no puede estar vacío');
     });
+
+    it('says a deferred type is the problem, since the inline form has no type field (HU13)', () => {
+      createItem.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 422,
+              error: { status: 422, message: 'type: item.type.deferred' },
+            }),
+        ),
+      );
+      const page = renderFixture();
+      page.addDrafts('TRUE_FALSE', 1);
+      fixture.detectChanges();
+      draftForms()[0]?.statement.set('TCP es orientado a conexión');
+      page.setPoints(0, '100');
+      fixture.detectChanges();
+
+      page.save();
+      fixture.detectChanges();
+
+      expect(catalogCompose).not.toHaveBeenCalled();
+      expect(page.submitError()).toBe(
+        'No se pudo guardar la pregunta 1 en tu banco: ' +
+          'Este tipo de pregunta está diferido y todavía no se puede usar',
+      );
+    });
   });
 
   describe('points of each question (CI-69)', () => {

@@ -10,6 +10,7 @@ import {
   GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
+  GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { THEORY_ITEM_TYPE_LABELS, TheoryItemType } from '../../data-access/theory-bank.models';
@@ -19,6 +20,7 @@ import {
   MissingWordPayload,
   MissingWordSegment,
   MultipleChoicePayload,
+  OpenAnswerPayload,
   OrderingPayload,
   splitMissingWordText,
 } from './theory-question-view.models';
@@ -44,6 +46,7 @@ const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
     GenericMultipleChoice,
     GenericRadioGroup,
     GenericSelect,
+    GenericTextarea,
   ],
   template: `
     <generic-card padding="md">
@@ -77,6 +80,12 @@ const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
         }
         @case ('NUMERIC') {
           <generic-input type="number" placeholder="Respuesta numerica" [disabled]="true" />
+        }
+        @case ('OPEN_ANSWER') {
+          @if (openInstructions()) {
+            <p class="open-answer-instructions">{{ openInstructions() }}</p>
+          }
+          <generic-textarea placeholder="Respuesta abierta" [rows]="4" [disabled]="true" />
         }
         @case ('ORDERING') {
           <ol class="ordering-list">
@@ -185,6 +194,11 @@ const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
         align-items: center;
         gap: 0.5rem;
       }
+
+      .open-answer-instructions {
+        margin: 0 0 0.75rem;
+        white-space: pre-line;
+      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -218,6 +232,11 @@ export class TheoryQuestionViewComponent {
 
   /** The two disabled options every `TRUE_FALSE` question offers. */
   protected readonly trueFalseOptions = TRUE_FALSE_OPTIONS;
+
+  /** Instructions of an `OPEN_ANSWER` question (HU13). The rubric is not in the payload. */
+  protected readonly openInstructions = computed(
+    () => (this.payload() as Partial<OpenAnswerPayload> | null)?.instructions ?? '',
+  );
 
   /** Elements of an `ORDERING` question, in the order the payload gives them. */
   protected readonly orderingItems = computed<string[]>(

@@ -10,6 +10,11 @@ export interface MatchingPayload {
   right: string[];
 }
 
+/** Shape of `payload` when `type` is `OPEN_ANSWER` (HU13): the instructions, never the rubric. */
+export interface OpenAnswerPayload {
+  instructions: string;
+}
+
 /** Shape of `payload` when `type` is `ORDERING`. */
 export interface OrderingPayload {
   items: string[];
