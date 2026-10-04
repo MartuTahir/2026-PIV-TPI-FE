@@ -58,9 +58,6 @@ export const STUDENT_PAGE_SIZE = 10;
 /** Format of every instant on the panel; the numeric pattern does not depend on the locale. */
 const INSTANT_FORMAT = 'dd/MM/yyyy HH:mm';
 
-/** Separator between the risk factors of a student on one line. */
-const FACTOR_SEPARATOR = ' • ';
-
 /** Tone of the status badge of every risk level; no risk is neutral. */
 const RISK_TONES: Readonly<Record<RiskLevel, ArcadeTone>> = {
   RED: 'red',
@@ -166,8 +163,6 @@ export interface StudentRowView {
   riskWords: string;
   riskTone: ArcadeTone;
   progressTone: ProgressTone;
-  /** Risk factors on one line, or empty. */
-  factors: string;
   /** Risk factors one by one, for the detail. */
   factorList: string[];
   evolution: EvolutionView;
@@ -214,7 +209,6 @@ export function toStudentRows(
       riskWords: riskWords(student.riskLevel),
       riskTone: student.riskLevel ? (RISK_TONES[student.riskLevel] ?? 'neutral') : 'neutral',
       progressTone: student.riskLevel ? (PROGRESS_TONES[student.riskLevel] ?? 'cyan') : 'cyan',
-      factors: factorList.join(FACTOR_SEPARATOR),
       factorList,
       evolution: evolutionOf(student),
       computedAt: activityText(student.riskComputedAt),
@@ -298,8 +292,6 @@ export const STUDENT_TABLE_COLUMNS: GenericTableColumn[] = [
   { key: 'legajo', header: 'Legajo' },
   { key: 'student', header: 'Alumno' },
   { key: 'challenges', header: 'Desafíos' },
-  { key: 'evolution', header: 'Evolución' },
-  { key: 'lastActivity', header: 'Última actividad' },
   { key: 'status', header: 'Estado académico' },
 ];
 
@@ -313,21 +305,17 @@ export const STUDENT_TABLE_ACTIONS: GenericTableAction[] = [
 
 /**
  * Rows of the kit table, in the order given. The id travels in the row so the Detail action can say
- * which student it was asked for; the rest is text: who, challenges passed and failed, how the risk
- * moved, last activity, and the status with its reasons.
+ * which student it was asked for; the rest is text: who, challenges passed and failed, and the
+ * risk. The reasons, how the risk moved and the last activity live in the detail.
  */
 export function toTableRows(rows: readonly StudentRowView[]): GenericTableRow[] {
   return rows.map(row => {
-    const evolution = row.evolution;
-    const moved = evolution.from ? `${evolution.from} → ${evolution.to}` : evolution.to;
     return {
       id: row.studentId,
       legajo: row.legajo,
       student: `${row.name} · ${row.email}`,
       challenges: `${row.passed}/${row.attempts} · ${row.passedText} · ${row.failedText}`,
-      evolution: `${evolution.symbol} ${evolution.words} (${moved})`,
-      lastActivity: row.lastActivity,
-      status: row.factors ? `${row.riskLabel} — ${row.factors}` : row.riskLabel,
+      status: row.riskLabel,
     };
   });
 }

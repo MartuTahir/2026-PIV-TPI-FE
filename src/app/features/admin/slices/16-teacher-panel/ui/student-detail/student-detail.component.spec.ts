@@ -13,7 +13,6 @@ const student = (overrides: Partial<StudentRowView> = {}): StudentRowView => ({
   riskWords: 'Riesgo alto',
   riskTone: 'red',
   progressTone: 'red',
-  factors: 'Más de 10 días sin actividad • Se quedó sin vidas',
   factorList: ['Más de 10 días sin actividad', 'Se quedó sin vidas'],
   evolution: {
     trend: 'WORSENED',
@@ -170,7 +169,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
   });
 
   it('should say there are no reasons when the student has none', () => {
-    show(student({ factorList: [], factors: '' }));
+    show(student({ factorList: [] }));
 
     expect(text()).toContain('Sin motivos registrados.');
     expect(dialog()?.querySelector('.factors')).toBeNull();

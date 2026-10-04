@@ -192,7 +192,6 @@ describe('toStudentRows', () => {
     expect(row.riskWords).toBe('Riesgo alto');
     expect(row.riskTone).toBe('red');
     expect(row.progressTone).toBe('red');
-    expect(row.factors).toBe('Más del 60 % de intentos fallidos • Se quedó sin vidas');
     expect(row.factorList).toEqual(['Más del 60 % de intentos fallidos', 'Se quedó sin vidas']);
   });
 
@@ -225,7 +224,6 @@ describe('toStudentRows', () => {
     expect(row.riskTone).toBe('neutral');
     expect(row.progressTone).toBe('cyan');
     expect(row.riskWords).toBe(RISK_NOT_COMPUTED_WORDS);
-    expect(row.factors).toBe('');
     expect(row.factorList).toEqual([]);
     expect(row.evolution.trend).toBe('UNKNOWN');
   });
@@ -442,35 +440,18 @@ describe('toTableRows', () => {
     expect(row['challenges']).toBe('4/10 · 4 aprobados · 6 fallidos');
   });
 
-  it('toTableRows_riskThatMoved_saysFromWhereToWhere', () => {
+  it('toTableRows_student_leavesEvolutionAndLastActivityToTheDetail', () => {
     // GIVEN / WHEN
     const [row] = toTableRows(rowOf());
 
     // THEN
-    expect(row['evolution']).toBe('▼ Empeoró (🟡 Riesgo medio → 🔴 Riesgo alto)');
+    expect(row['evolution']).toBeUndefined();
+    expect(row['lastActivity']).toBeUndefined();
   });
 
-  it('toTableRows_firstMeasurement_showsOnlyTheCurrentRisk', () => {
-    // GIVEN / WHEN
-    const [row] = toTableRows(rowOf({ previousRiskLevel: null }));
-
-    // THEN
-    expect(row['evolution']).toBe('• Primera medición (🔴 Riesgo alto)');
-  });
-
-  it('toTableRows_statusWithReasons_putsTheReasonsAfterTheRisk', () => {
+  it('toTableRows_studentWithReasons_showsOnlyTheRiskInTheStatus', () => {
     // GIVEN / WHEN
     const [row] = toTableRows(rowOf());
-
-    // THEN
-    expect(row['status']).toBe(
-      '🔴 Riesgo alto — Más del 60 % de intentos fallidos • Se quedó sin vidas',
-    );
-  });
-
-  it('toTableRows_statusWithoutReasons_isJustTheRisk', () => {
-    // GIVEN / WHEN
-    const [row] = toTableRows(rowOf({ riskFactors: null }));
 
     // THEN
     expect(row['status']).toBe('🔴 Riesgo alto');

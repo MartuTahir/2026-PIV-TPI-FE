@@ -183,8 +183,7 @@ describe('TeacherPanelPageComponent', () => {
     expect(text).toContain('red-0001@alumnos.frc.utn.edu.ar');
     expect(text).toContain('L-red-0001');
     expect(text).toContain('Riesgo alto');
-    expect(text).toContain('Más de 10 días sin actividad');
-    expect(text).toContain('Empeoró');
+    expect(text).not.toContain('Más de 10 días sin actividad');
   });
 
   it('should show the id of a student the directory does not know', async () => {
@@ -373,6 +372,7 @@ describe('TeacherPanelPageComponent', () => {
             passed: 4,
             failed: 6,
             livesExhausted: 3,
+            riskFactors: 'INACTIVITY_GT_10_DAYS',
           }),
         ],
         riskDistribution: { RED: 1 },
@@ -388,6 +388,7 @@ describe('TeacherPanelPageComponent', () => {
     expect(text).toContain('4 aprobados');
     expect(text).toContain('6 fallidos');
     expect(text).toContain('Se quedó sin vidas 3 veces.');
+    expect(text).toContain('Más de 10 días sin actividad');
   });
 
   it('should close the detail', async () => {
@@ -468,14 +469,14 @@ describe('TeacherPanelPageComponent', () => {
     expect(element().textContent).toContain('Ningún alumno con esos filtros');
   });
 
-  it('should show the evolution of each student in the table', async () => {
+  it('should leave the evolution of each student to the detail, not the table', async () => {
     openCourse();
 
     await answer(panel());
 
     const text = element().querySelector('generic-table')?.textContent ?? '';
-    expect(text).toContain('Empeoró');
-    expect(text).toContain('Primera medición');
+    expect(text).not.toContain('Empeoró');
+    expect(text).not.toContain('Primera medición');
   });
 
   it('should start the evolution filter again from everyone when another course is requested', async () => {
