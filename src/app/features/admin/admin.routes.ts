@@ -178,11 +178,15 @@ export const ADMIN_ROUTES: Routes = [
             m => m.KpiDashboardPageComponent,
           ),
       },
-      // Placeholder; the dynamic report builder (US-15) will replace this line
+      // 15-report-builder (US-15 phase 2). The backend serves ADMIN and PROFESSOR, but /admin only
+      // lets ADMIN and GESTOR in, so until reports get their own module this keeps the GESTOR out.
       {
         path: 'reports/builder',
-        loadComponent: loadPlaceholder,
-        data: { sectionTitle: 'Reportes dinámicos' },
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/15-report-builder/pages/report-builder-page/report-builder-page.component').then(
+            m => m.ReportBuilderPageComponent,
+          ),
       },
       // Placeholder; the alert thresholds and active alerts (HU14) will replace this line
       {

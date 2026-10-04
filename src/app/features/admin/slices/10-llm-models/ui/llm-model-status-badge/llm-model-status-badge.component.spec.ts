@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { it } from 'vitest';
 
 import { LlmModelStatusBadgeComponent } from './llm-model-status-badge.component';
 
@@ -36,5 +37,23 @@ describe('LlmModelStatusBadgeComponent', () => {
     fixture.detectChanges();
 
     expect(component.tone()).toBe('cyan');
+  });
+
+  it.each([
+    ['APPROVED', 'gold'],
+    ['RESERVE', 'gold'],
+    ['RETIRED', 'neutral'],
+  ] as const)('maps %s to the %s tone', (status, tone) => {
+    fixture.componentRef.setInput('status', status);
+    fixture.detectChanges();
+
+    expect(component.tone()).toBe(tone);
+  });
+
+  it('renders the status text so the state is not told by color alone', () => {
+    fixture.componentRef.setInput('status', 'RESERVE');
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('RESERVE');
   });
 });

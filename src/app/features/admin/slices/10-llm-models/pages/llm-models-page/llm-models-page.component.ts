@@ -207,7 +207,14 @@ export class LlmModelsPageComponent {
           this.successMessage.set(
             `Modelo ${created.modelName} registrado: queda en revisión hasta que se apruebe.`,
           );
-          this.form.reset({ function: 'EVALUATOR', temperature: 0.2, maxTokens: 800 });
+          this.form.reset({
+            credentialId: '',
+            modelName: '',
+            modelVersion: '',
+            function: 'EVALUATOR',
+            temperature: 0.2,
+            maxTokens: 800,
+          });
           this.models.reload();
         },
         error: error => {

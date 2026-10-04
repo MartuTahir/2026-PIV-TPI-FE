@@ -81,7 +81,8 @@ export interface ReportRunRequest {
 
 export interface ReportRow {
   dimensions: Partial<Record<ReportDimension, string>>;
-  values: Partial<Record<ReportMetric, number>>;
+  /** A metric is null when the backend has no data for it in that group. */
+  values: Partial<Record<ReportMetric, number | null>>;
 }
 
 export interface ReportRunResponse {
@@ -93,7 +94,8 @@ export interface ReportRunResponse {
   page: number;
   size: number;
   totalElements: number;
-  freshness: DataFreshness;
+  /** Null when the engine does not report it: ReportRunResponseDto.freshness has no default. */
+  freshness: DataFreshness | null;
 }
 
 export interface StudentActivitySummary {

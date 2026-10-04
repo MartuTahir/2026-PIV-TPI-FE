@@ -1,9 +1,11 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../../../core/http';
+import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { DEFAULT_MASKED_SECRET } from '../../data-access/llm-provider.models';
 import {
   LLM_CREDENTIALS_ENDPOINT,
@@ -414,5 +416,395 @@ describe('LlmProvidersPageComponent', () => {
     expect(component.hasLoadError()).toBe(true);
     expect(component.errorMessage()).not.toBeNull();
     expect(element.textContent).toContain('Reintentar');
+  });
+
+  describe('connected screen states', () => {
+    function element(): HTMLElement {
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    function findButton(label: string): HTMLButtonElement | undefined {
+      return Array.from(
+        element().querySelectorAll<HTMLButtonElement>('generic-button button'),
+      ).find(b => b.textContent?.includes(label));
+    }
+
+    function discoverFirstCredential(
+      models: Record<string, unknown>[] = [{ modelId: 'gpt-4o', name: 'GPT-4o' }],
+    ): string {
+      const credId = service.credentials()[0].id;
+      component.onDiscoverModels(credId);
+      httpTesting
+        .expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/' + credId + '/discover-models')
+        .flush(models);
+      fixture.detectChanges();
+      return credId;
+    }
+
+    it('shows the loading spinner while the initial requests are pending', () => {
+      fixture.detectChanges();
+
+      expect(component.isLoading()).toBe(true);
+      expect(element().querySelector('.loading-state generic-spinner')).not.toBeNull();
+      expect(element().textContent).not.toContain('No hay credenciales configuradas');
+
+      httpTesting.expectOne('/api' + LLM_PROVIDERS_ENDPOINT).flush(mockProviders);
+      httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT).flush(mockCredentials);
+      fixture.detectChanges();
+
+      expect(component.isLoading()).toBe(false);
+      expect(element().querySelector('.loading-state')).toBeNull();
+      expect(element().querySelector('app-llm-provider-credentials-table')).not.toBeNull();
+    });
+
+    it('renders only what the backend returns, with no in-memory providers or credentials', () => {
+      flushInitialRequests([], []);
+
+      expect(element().querySelectorAll('select option').length).toBe(0);
+      expect(component.form.value.providerKey).toBe('');
+      expect(element().querySelector('app-llm-provider-credentials-table')).toBeNull();
+      expect(element().textContent).toContain('No hay credenciales configuradas');
+      expect(element().textContent).not.toContain('OpenAI');
+    });
+
+    it('shows the problem detail when credentials fail to load and offers a retry', () => {
+      fixture.detectChanges();
+      httpTesting.expectOne('/api' + LLM_PROVIDERS_ENDPOINT).flush(mockProviders);
+      httpTesting
+        .expectOne('/api' + LLM_CREDENTIALS_ENDPOINT)
+        .flush(
+          { detail: 'El servicio de LLM no responde.' },
+          { status: 503, statusText: 'Service Unavailable' },
+        );
+      fixture.detectChanges();
+
+      expect(component.hasLoadError()).toBe(true);
+      expect(component.errorMessage()).toBe('El servicio de LLM no responde.');
+      expect(element().textContent).toContain('El servicio de LLM no responde.');
+      expect(findButton('Reintentar')).toBeDefined();
+    });
+
+    it('reloads providers and credentials when Reintentar is clicked and clears the error', () => {
+      fixture.detectChanges();
+      httpTesting
+        .expectOne('/api' + LLM_PROVIDERS_ENDPOINT)
+        .flush({ detail: 'Gateway caído' }, { status: 502, statusText: 'Bad Gateway' });
+      httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT).flush([]);
+      fixture.detectChanges();
+      expect(component.errorMessage()).toBe('Gateway caído');
+
+      findButton('Reintentar')?.click();
+      fixture.detectChanges();
+
+      expect(component.hasLoadError()).toBe(false);
+      expect(component.errorMessage()).toBeNull();
+      httpTesting.expectOne('/api' + LLM_PROVIDERS_ENDPOINT).flush(mockProviders);
+      httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT).flush(mockCredentials);
+      fixture.detectChanges();
+
+      expect(findButton('Reintentar')).toBeUndefined();
+      expect(element().textContent).toContain('OpenAI Production');
+      expect(component.form.value.providerKey).toBe('openai');
+    });
+
+    it('does not overwrite a provider the user already picked when providers reload', () => {
+      component.form.patchValue({ providerKey: 'mistral' });
+
+      flushInitialRequests();
+
+      expect(component.form.value.providerKey).toBe('mistral');
+    });
+
+    it('resets the form to the first provider after a successful registration', () => {
+      flushInitialRequests();
+      component.form.setValue({
+        providerKey: 'anthropic',
+        displayName: 'Anthropic Prod',
+        apiKey: 'sk-ant-12345678',
+      });
+
+      component.submit();
+      expect(component.isSubmitting()).toBe(true);
+      fixture.detectChanges();
+      expect(findButton('Guardando...')?.disabled).toBe(true);
+
+      httpTesting
+        .expectOne('/api' + LLM_CREDENTIALS_ENDPOINT)
+        .flush({ credentialId: 'cred-009', displayName: 'Anthropic Prod', status: 'ACTIVE' });
+      fixture.detectChanges();
+
+      expect(component.isSubmitting()).toBe(false);
+      expect(component.form.value).toEqual({ providerKey: 'openai', displayName: '', apiKey: '' });
+      expect(component.successMessage()).toBe(
+        'Credencial "Anthropic Prod" registrada exitosamente con clave enmascarada.',
+      );
+    });
+
+    it('rejects an API key shorter than 8 characters without calling the backend', () => {
+      flushInitialRequests();
+      component.form.setValue({ providerKey: 'openai', displayName: 'OpenAI', apiKey: 'sk-1' });
+
+      component.submit();
+
+      expect(component.errorMessage()).toContain('al menos 8 caracteres');
+      httpTesting.expectNone('/api' + LLM_CREDENTIALS_ENDPOINT);
+    });
+
+    it('rejects a display name shorter than 3 characters without calling the backend', () => {
+      flushInitialRequests();
+      component.form.setValue({ providerKey: 'openai', displayName: 'AB', apiKey: 'sk-12345678' });
+
+      component.submit();
+
+      expect(component.errorMessage()).toContain('Por favor complete todos los campos requeridos');
+      httpTesting.expectNone('/api' + LLM_CREDENTIALS_ENDPOINT);
+    });
+
+    it('uses the message field of the error body when there is no detail', () => {
+      flushInitialRequests();
+      component.form.setValue({
+        providerKey: 'openai',
+        displayName: 'OpenAI Prod',
+        apiKey: 'sk-12345678',
+      });
+
+      component.submit();
+      httpTesting
+        .expectOne('/api' + LLM_CREDENTIALS_ENDPOINT)
+        .flush({ message: 'Nombre duplicado' }, { status: 409, statusText: 'Conflict' });
+
+      expect(component.errorMessage()).toBe('Nombre duplicado');
+      expect(component.isSubmitting()).toBe(false);
+    });
+
+    it('clears the previous success banner when a new action starts', () => {
+      flushInitialRequests();
+      component.successMessage.set('Credencial registrada.');
+
+      component.onDiscoverModels(service.credentials()[0].id);
+
+      expect(component.successMessage()).toBeNull();
+      httpTesting
+        .expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-001/discover-models')
+        .flush([]);
+    });
+
+    it('shows the discovery spinner and blocks the table actions while discovering', () => {
+      flushInitialRequests();
+
+      component.onDiscoverModels('cred-001');
+      fixture.detectChanges();
+
+      expect(component.isDiscovering()).toBe(true);
+      expect(element().querySelector('.loading-card generic-spinner')).not.toBeNull();
+      const tableButtons = Array.from(
+        element().querySelectorAll<HTMLButtonElement>(
+          'app-llm-provider-credentials-table generic-button button',
+        ),
+      );
+      expect(tableButtons.length).toBeGreaterThan(0);
+      expect(tableButtons.every(b => b.disabled)).toBe(true);
+
+      httpTesting
+        .expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-001/discover-models')
+        .flush([]);
+      fixture.detectChanges();
+
+      expect(element().querySelector('.loading-card')).toBeNull();
+    });
+
+    it('reports zero discovered models without rendering the models card', () => {
+      flushInitialRequests();
+
+      discoverFirstCredential([]);
+
+      expect(component.successMessage()).toBe(
+        'Se descubrieron 0 modelos para la credencial seleccionada.',
+      );
+      expect(element().querySelector('.models-card')).toBeNull();
+    });
+
+    it('shows the backend detail and no models card when discovery fails', () => {
+      flushInitialRequests();
+
+      component.onDiscoverModels('cred-001');
+      httpTesting
+        .expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-001/discover-models')
+        .flush(
+          { detail: 'El proveedor no respondió a tiempo.' },
+          { status: 504, statusText: 'Gateway Timeout' },
+        );
+      fixture.detectChanges();
+
+      expect(component.isDiscovering()).toBe(false);
+      expect(component.errorMessage()).toBe('El proveedor no respondió a tiempo.');
+      expect(element().querySelector('.models-card')).toBeNull();
+      expect(component.hasLoadError()).toBe(false);
+      expect(findButton('Reintentar')).toBeUndefined();
+    });
+
+    it('renders the context window only for models that report it', () => {
+      flushInitialRequests();
+
+      discoverFirstCredential([
+        { modelId: 'gpt-4o', name: 'GPT-4o', contextWindow: 128000 },
+        { modelId: 'gpt-mystery', name: 'GPT Mystery' },
+      ]);
+
+      const specs = element().querySelectorAll('.model-spec');
+      expect(specs.length).toBe(1);
+      expect(specs[0].textContent).toContain('128000 tokens');
+    });
+
+    it('shows the ProblemDetails detail when the service fails with an ApiError', () => {
+      flushInitialRequests();
+      const problem = {
+        type: 'https://errors.tpi/provider-unavailable',
+        title: 'Provider unavailable',
+        status: 503,
+        detail: 'OpenAI no está disponible en este momento.',
+        instance: '/api/backoffice/llm/provider-credentials/cred-001/discover-models',
+        requestId: 'req-1',
+      };
+      vi.spyOn(service, 'discoverModels').mockReturnValue(
+        throwError(() => new ApiError(problem, 'provider-unavailable')),
+      );
+
+      component.onDiscoverModels('cred-001');
+
+      expect(component.errorMessage()).toBe('OpenAI no está disponible en este momento.');
+    });
+
+    it('falls back to the Spanish default message for unknown errors', () => {
+      flushInitialRequests();
+      vi.spyOn(service, 'discoverModels').mockReturnValue(throwError(() => 'unexpected'));
+
+      component.onDiscoverModels('cred-001');
+
+      expect(component.errorMessage()).toBe('Error al descubrir modelos.');
+    });
+
+    it('falls back to the credential id on the badge when the credential is not listed', () => {
+      flushInitialRequests();
+
+      service.selectedCredentialId.set('cred-unknown');
+
+      expect(component.selectedCredentialName()).toBe('cred-unknown');
+    });
+
+    it('does not call the backend when testing a model without a selected credential', () => {
+      flushInitialRequests();
+
+      component.onTestModel({ modelId: 'gpt-4o', displayName: 'GPT-4o' });
+
+      expect(component.errorMessage()).toBe('No hay ninguna credencial seleccionada para probar.');
+      expect(component.testingModelId()).toBeNull();
+      httpTesting.expectNone('/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-001/test-model');
+    });
+
+    it('ignores a second connectivity test while one is in flight', () => {
+      flushInitialRequests();
+      discoverFirstCredential([
+        { modelId: 'gpt-4o', name: 'GPT-4o' },
+        { modelId: 'gpt-4o-mini', name: 'GPT-4o Mini' },
+      ]);
+      const [first, second] = component.discoveredModels();
+
+      component.onTestModel(first);
+      component.onTestModel(second);
+      fixture.detectChanges();
+
+      expect(component.testingModelId()).toBe('gpt-4o');
+      expect(element().textContent).toContain('Probando...');
+      const req = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-001/test-model');
+      expect(req.request.body).toEqual({ modelId: 'gpt-4o' });
+      req.flush({ modelId: 'gpt-4o', success: true, latencyMs: 10 });
+    });
+
+    it('uses the generic Spanish message when a failed test has no backend message', () => {
+      flushInitialRequests();
+      discoverFirstCredential();
+
+      component.onTestModel(component.discoveredModels()[0]);
+      httpTesting
+        .expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-001/test-model')
+        .flush({ modelId: 'gpt-4o', success: false, latencyMs: 0 });
+      fixture.detectChanges();
+
+      expect(component.errorMessage()).toBe(
+        'Fallo en la prueba de conectividad con el modelo GPT-4o.',
+      );
+      expect(element().textContent).toContain('ESTADO: ERROR');
+    });
+
+    it('releases the testing lock and shows the detail when the test request fails', () => {
+      flushInitialRequests();
+      discoverFirstCredential();
+
+      component.onTestModel(component.discoveredModels()[0]);
+      httpTesting
+        .expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-001/test-model')
+        .flush({ detail: 'Cuota agotada' }, { status: 429, statusText: 'Too Many Requests' });
+      fixture.detectChanges();
+
+      expect(component.testingModelId()).toBeNull();
+      expect(component.testResult()).toBeNull();
+      expect(component.errorMessage()).toBe('Cuota agotada');
+      expect(findButton('Probar Conectividad')?.disabled).toBe(false);
+    });
+
+    it('renders the confirmation modal with the credential name and closes it on Cancelar', () => {
+      flushInitialRequests();
+
+      component.onInitiateDisable('cred-002');
+      fixture.detectChanges();
+
+      expect(element().querySelector('generic-modal')).not.toBeNull();
+      expect(element().textContent).toContain('Anthropic Staging');
+
+      findButton('Cancelar')?.click();
+      fixture.detectChanges();
+
+      expect(component.pendingDisableCredential()).toBeNull();
+      expect(element().querySelector('generic-modal')).toBeNull();
+      httpTesting.expectNone('/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-002');
+    });
+
+    it('does not open the modal for an unknown credential', () => {
+      flushInitialRequests();
+
+      component.onInitiateDisable('cred-unknown');
+
+      expect(component.pendingDisableCredential()).toBeNull();
+    });
+
+    it('does nothing when confirming without a pending credential', () => {
+      flushInitialRequests();
+
+      component.confirmDisable();
+
+      expect(component.isDisabling()).toBe(false);
+      httpTesting.expectNone(req => req.method === 'DELETE');
+    });
+
+    it('closes the modal, shows the detail and keeps the credential active when disabling fails', () => {
+      flushInitialRequests();
+      component.onInitiateDisable('cred-001');
+
+      component.confirmDisable();
+      expect(component.isDisabling()).toBe(true);
+      httpTesting
+        .expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-001')
+        .flush(
+          { detail: 'La credencial está en uso por el modelo activo.' },
+          { status: 409, statusText: 'Conflict' },
+        );
+      fixture.detectChanges();
+
+      expect(component.isDisabling()).toBe(false);
+      expect(component.pendingDisableCredential()).toBeNull();
+      expect(component.errorMessage()).toBe('La credencial está en uso por el modelo activo.');
+      expect(service.credentials().find(c => c.id === 'cred-001')?.active).toBe(true);
+    });
   });
 });
