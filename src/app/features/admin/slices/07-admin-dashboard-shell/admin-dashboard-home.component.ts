@@ -16,7 +16,9 @@ import { Capability, PermissionsService } from '../../../../core/services/permis
 import { EXTERNAL_PARAMETERS } from '../01-parameters-catalog/data-access/global-parameter.model';
 import { ParametersService } from '../01-parameters-catalog/data-access/parameters.service';
 import { CsvColumn, ExportService } from './services/export.service';
+import { ReportExportTracker } from './services/report-export-tracker.service';
 import { ExportRequest, ExportToolsComponent } from './ui/export-tools/export-tools.component';
+import { ReportExportPanelComponent } from './ui/report-export-panel/report-export-panel.component';
 
 export interface AdminKpi {
   id: string;
@@ -71,7 +73,10 @@ const PARAMETER_CSV_COLUMNS: CsvColumn<ExportedParameter>[] = [
     GenericSpinner,
     GenericIcon,
     ExportToolsComponent,
+    ReportExportPanelComponent,
   ],
+  // One tracker per page: leaving the dashboard stops following its exports.
+  providers: [ReportExportTracker],
   templateUrl: './admin-dashboard-home.component.html',
   styleUrl: './admin-dashboard-home.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -80,6 +85,9 @@ export class AdminDashboardHomeComponent {
   private readonly parametersService = inject(ParametersService);
   private readonly exportService = inject(ExportService);
   private readonly permissions = inject(PermissionsService);
+
+  /** Asynchronous report exports requested from this page (HU09, 09-T2). */
+  readonly reportExports = inject(ReportExportTracker);
 
   /**
    * Whether the governance block (KPIs, catalog export) applies. The registry

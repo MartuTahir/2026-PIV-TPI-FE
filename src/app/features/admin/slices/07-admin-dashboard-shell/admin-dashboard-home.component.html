@@ -59,6 +59,18 @@
           (exportRequested)="onExport($event)"
         />
       </div>
+
+      <!-- Asynchronous CSV export of the reports (HU09 · 09-T2) -->
+      <div class="export-section">
+        <app-report-export-panel
+          [jobs]="reportExports.jobs()"
+          [submitting]="reportExports.submitting()"
+          [downloadingJobId]="reportExports.downloadingJobId()"
+          [error]="reportExports.error()"
+          (exportRequested)="reportExports.request($event)"
+          (downloadRequested)="reportExports.download($event)"
+        />
+      </div>
     } @else {
       <!-- Governance is ADMIN-only: other roles only get their own modules (05-N2) -->
       <div class="role-notice">
