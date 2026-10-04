@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -106,8 +107,12 @@ export class QuestionEditorPageComponent implements OnInit {
         this.isLoading.set(false);
       },
       error: err => {
-        const parsed = parseBackendError(err);
-        this.generalError.set(parsed.generalError ?? 'No se pudo cargar la pregunta');
+        if (err instanceof HttpErrorResponse && (err.status === 403 || err.status === 404)) {
+          this.generalError.set('La pregunta no existe o no es tuya.');
+        } else {
+          const parsed = parseBackendError(err);
+          this.generalError.set(parsed.generalError ?? 'No se pudo cargar la pregunta');
+        }
         this.isLoading.set(false);
       },
     });

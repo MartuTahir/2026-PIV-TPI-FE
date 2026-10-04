@@ -89,6 +89,6 @@ describe('QuizPreviewPageComponent', () => {
 
     const callout = (fixture.nativeElement as HTMLElement).querySelector('generic-callout');
     expect(callout).toBeTruthy();
-    expect(callout?.textContent).toContain('El cuestionario no existe o no te pertenece.');
+    expect(callout?.textContent).toContain('El cuestionario no existe o no es tuyo.');
   });
 });

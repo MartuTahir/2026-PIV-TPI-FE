@@ -328,20 +328,24 @@ describe('QuestionEditorPageComponent', () => {
       expect(form().orderingItems()).toEqual(['A', 'B', 'C']);
     });
 
-    it('shows the backend message when the question cannot be loaded', () => {
-      getItem.mockReturnValue(
-        throwError(
-          () =>
-            new HttpErrorResponse({
-              status: 404,
-              error: { status: 404, message: 'Item not found with id: 7' },
-            }),
-        ),
-      );
-      render('7');
+    [403, 404].forEach(status =>
+      it('hides ownership details when loading fails with ' + status, () => {
+        getItem.mockReturnValue(
+          throwError(
+            () =>
+              new HttpErrorResponse({
+                status,
+                error: { status, message: 'Item not found with id: 7' },
+              }),
+          ),
+        );
+        render('7');
 
-      expect(query('generic-callout').textContent).toContain('Item not found with id: 7');
-    });
+        expect(query('generic-callout').textContent).toContain(
+          'La pregunta no existe o no es tuya.',
+        );
+      }),
+    );
   });
 
   describe('backend errors next to the failing field (CA4, CA5)', () => {

@@ -1,4 +1,16 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Routes, Router, UrlTree } from '@angular/router';
+
+import { AuthService } from '../../../core/auth/auth.service';
+
+export const localRoleGuard =
+  (requiredRole: string): (() => true | UrlTree) =>
+  () => {
+    const auth = inject(AuthService);
+    const role = auth.roles();
+    const hasRole = Array.isArray(role) ? role.includes(requiredRole) : role === requiredRole;
+    return hasRole || inject(Router).createUrlTree(['/dashboard']);
+  };
 
 /**
  * Routes for the theoretical challenges (Tema 04) slice, mounted by the
@@ -8,6 +20,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'quizzes' },
   {
     path: 'bank',
+    canActivate: [localRoleGuard('PROFESSOR')],
     loadComponent: () =>
       import('./pages/theory-bank-page/theory-bank-page.component').then(
         m => m.TheoryBankPageComponent,
@@ -15,6 +28,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   },
   {
     path: 'questions/new',
+    canActivate: [localRoleGuard('PROFESSOR')],
     loadComponent: () =>
       import('./pages/question-editor-page/question-editor-page.component').then(
         m => m.QuestionEditorPageComponent,
@@ -22,6 +36,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   },
   {
     path: 'questions/:itemId/edit',
+    canActivate: [localRoleGuard('PROFESSOR')],
     loadComponent: () =>
       import('./pages/question-editor-page/question-editor-page.component').then(
         m => m.QuestionEditorPageComponent,
@@ -30,6 +45,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
 
   {
     path: 'quizzes',
+    canActivate: [localRoleGuard('PROFESSOR')],
     pathMatch: 'full',
     loadComponent: () =>
       import('./pages/my-quizzes-page/my-quizzes-page.component').then(
@@ -38,12 +54,14 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   },
   {
     path: 'quizzes/new',
+    canActivate: [localRoleGuard('PROFESSOR')],
     pathMatch: 'full',
     redirectTo: 'authoring/00000000-0000-0000-0000-000000000001',
   },
   {
     // HU64: el motor redirige al profesor aca con el desafio que esta armando.
     path: 'authoring/:challengeId',
+    canActivate: [localRoleGuard('PROFESSOR')],
     loadComponent: () =>
       import('./pages/compose-quiz-page/compose-quiz-page.component').then(
         m => m.ComposeQuizPageComponent,
@@ -52,11 +70,13 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   {
     // HU61/HU62: el motor abre el intento y redirige al alumno con su attemptId.
     path: 'attempts/:attemptId',
+    canActivate: [localRoleGuard('STUDENT')],
     loadComponent: () =>
       import('./pages/attempt-page/attempt-page.component').then(m => m.AttemptPageComponent),
   },
   {
     path: 'quizzes/:contentId/preview',
+    canActivate: [localRoleGuard('PROFESSOR')],
     loadComponent: () =>
       import('./pages/quiz-preview-page/quiz-preview-page.component').then(
         m => m.QuizPreviewPageComponent,
