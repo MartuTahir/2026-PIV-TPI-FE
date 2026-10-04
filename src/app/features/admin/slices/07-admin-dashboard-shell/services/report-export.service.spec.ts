@@ -120,6 +120,14 @@ describe('ReportExportService', () => {
 
       expect(message).toBe('export_type is mandatory');
     });
+
+    it('sends the format the admin picked (#299)', () => {
+      service.request({ exportType: 'DYNAMIC_METRICS', format: 'PDF' }).subscribe();
+
+      const req = httpTesting.expectOne(URL);
+      expect(req.request.body).toEqual({ export_type: 'DYNAMIC_METRICS', format: 'PDF' });
+      req.flush(wire(job({ exportType: 'DYNAMIC_METRICS', courseId: null })));
+    });
   });
 
   it('reads the state of a job in camelCase, encoding its id', () => {

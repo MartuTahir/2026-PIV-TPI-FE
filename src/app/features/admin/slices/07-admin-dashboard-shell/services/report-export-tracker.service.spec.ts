@@ -3,6 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ToastService } from '../../../../../core/services/toast.service';
+
 import { ExportService } from './export.service';
 import { ReportExportJob } from './report-export.models';
 import { ReportExportService } from './report-export.service';
@@ -35,6 +37,7 @@ describe('ReportExportTracker', () => {
     download: ReturnType<typeof vi.fn>;
   };
   let saveBlob: ReturnType<typeof vi.fn>;
+  let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     requestSubject = new Subject<ReportExportJob>();
@@ -46,12 +49,14 @@ describe('ReportExportTracker', () => {
       download: vi.fn(() => downloadSubject.asObservable()),
     };
     saveBlob = vi.fn();
+    toast = { success: vi.fn(), error: vi.fn() };
 
     TestBed.configureTestingModule({
       providers: [
         ReportExportTracker,
         { provide: ReportExportService, useValue: api },
         { provide: ExportService, useValue: { saveBlob } },
+        { provide: ToastService, useValue: toast },
       ],
     });
     tracker = TestBed.inject(ReportExportTracker);
@@ -156,6 +161,75 @@ describe('ReportExportTracker', () => {
 
       expect(tracker.error()).toBe('La solicitud falló (500).');
       expect(tracker.downloadingJobId()).toBeNull();
+    });
+  });
+
+  describe('ready notice (#299)', () => {
+    function startExport(): void {
+      tracker.request({ exportType: 'COHORT_SUMMARY', courseId: 'CURS-2W2' });
+      requestSubject.next(job());
+    }
+
+    it('announces an export that becomes ready and keeps it as the notice with its link', () => {
+      startExport();
+      trackSubject.next(job({ status: 'PROCESSING' }));
+      expect(tracker.readyJob()).toBeNull();
+
+      trackSubject.next(job({ status: 'COMPLETED', expiresAt: '2026-10-05T12:00:00Z' }));
+
+      expect(tracker.readyJob()?.jobId).toBe('job-1');
+      expect(toast.success).toHaveBeenCalledWith(
+        'Tu CSV está listo',
+        'Resumen de cohorte (CURS-2W2)',
+      );
+    });
+
+    it('announces it once even if the same state arrives again', () => {
+      startExport();
+      trackSubject.next(job({ status: 'COMPLETED' }));
+      trackSubject.next(job({ status: 'COMPLETED' }));
+
+      expect(toast.success).toHaveBeenCalledTimes(1);
+    });
+
+    it('announces a failed export with its reason and leaves no ready notice', () => {
+      startExport();
+      trackSubject.next(job({ status: 'FAILED', errorMessage: 'No hay datos del curso' }));
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo generar el CSV',
+        'No hay datos del curso',
+      );
+      expect(tracker.readyJob()).toBeNull();
+    });
+
+    it('clears the notice once its file is downloaded', () => {
+      startExport();
+      trackSubject.next(job({ status: 'COMPLETED' }));
+
+      tracker.download(tracker.jobs()[0]);
+      downloadSubject.next(new Blob(['a,b']));
+
+      expect(tracker.readyJob()).toBeNull();
+    });
+
+    it('clears the notice when its link already expired (410)', () => {
+      startExport();
+      trackSubject.next(job({ status: 'COMPLETED' }));
+
+      tracker.download(tracker.jobs()[0]);
+      downloadSubject.error(new HttpErrorResponse({ status: 410 }));
+
+      expect(tracker.readyJob()).toBeNull();
+    });
+
+    it('hides the notice when the admin dismisses it', () => {
+      startExport();
+      trackSubject.next(job({ status: 'COMPLETED' }));
+
+      tracker.dismissReady();
+
+      expect(tracker.readyJob()).toBeNull();
     });
   });
 });

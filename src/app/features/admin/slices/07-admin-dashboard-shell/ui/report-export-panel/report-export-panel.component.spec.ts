@@ -87,7 +87,11 @@ describe('ReportExportPanelComponent', () => {
 
     submitForm();
 
-    expect(requested).toHaveBeenCalledWith({ exportType: 'TEACHER_PANEL', courseId: 'CURS-2W2' });
+    expect(requested).toHaveBeenCalledWith({
+      exportType: 'TEACHER_PANEL',
+      format: 'CSV',
+      courseId: 'CURS-2W2',
+    });
   });
 
   it('does not request a per-course report without a course and says why', () => {
@@ -111,7 +115,7 @@ describe('ReportExportPanelComponent', () => {
     expect(host().textContent).toContain('vacío es toda la plataforma');
     submitForm();
 
-    expect(requested).toHaveBeenCalledWith({ exportType: 'DYNAMIC_METRICS' });
+    expect(requested).toHaveBeenCalledWith({ exportType: 'DYNAMIC_METRICS', format: 'CSV' });
   });
 
   it('disables the button and ignores the form while a request is being sent', () => {
@@ -172,5 +176,76 @@ describe('ReportExportPanelComponent', () => {
     fixture.detectChanges();
 
     expect(host().textContent).toContain('No tenés acceso a los reportes de ese curso.');
+  });
+
+  describe('format, spinner and ready notice (#299)', () => {
+    function formatRadio(format: string): HTMLInputElement {
+      const radio = host().querySelector<HTMLInputElement>(
+        `input[name="export-format"][value="${format}"]`,
+      );
+      if (!radio) {
+        throw new Error(`No ${format} format option`);
+      }
+      return radio;
+    }
+
+    function readyNotice(): HTMLElement | null {
+      return host().querySelector('.ready-notice');
+    }
+
+    it('offers CSV selected and PDF disabled, saying the server only generates CSV', () => {
+      expect(formatRadio('CSV').checked).toBe(true);
+      expect(formatRadio('PDF').disabled).toBe(true);
+      expect(host().textContent).toContain('el servidor por ahora solo genera CSV');
+      expect(button('Generar CSV')).toBeDefined();
+    });
+
+    it('shows a spinner inside the button while the request is being sent', () => {
+      fixture.componentRef.setInput('submitting', true);
+      fixture.detectChanges();
+
+      const submit = button('Generando...');
+      expect(submit?.disabled).toBe(true);
+      expect(submit?.querySelector('generic-spinner')).not.toBeNull();
+    });
+
+    it('shows no spinner while nothing is being sent', () => {
+      expect(button('Generar CSV')?.querySelector('generic-spinner')).toBeNull();
+    });
+
+    it('announces a ready export with its report, course, format and expiry', () => {
+      fixture.componentRef.setInput('readyJob', job());
+      fixture.detectChanges();
+
+      const notice = readyNotice();
+      expect(notice?.getAttribute('role')).toBe('status');
+      expect(notice?.textContent).toContain('Tu archivo está listo');
+      expect(notice?.textContent).toContain('Resumen de cohorte · CURS-2W2 (CSV)');
+      expect(notice?.textContent).toContain('disponible hasta el 05/10 15:30');
+    });
+
+    it('downloads the ready export from the link of the notice', () => {
+      fixture.componentRef.setInput('readyJob', job());
+      fixture.detectChanges();
+
+      button('Descargar ahora')?.click();
+
+      expect(downloaded).toHaveBeenCalledWith(job());
+    });
+
+    it('lets the admin close the notice', () => {
+      let dismissed = 0;
+      component.readyDismissed.subscribe(() => dismissed++);
+      fixture.componentRef.setInput('readyJob', job());
+      fixture.detectChanges();
+
+      button('Cerrar aviso')?.click();
+
+      expect(dismissed).toBe(1);
+    });
+
+    it('shows no notice while no export is ready', () => {
+      expect(readyNotice()).toBeNull();
+    });
   });
 });

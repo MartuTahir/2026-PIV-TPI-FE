@@ -67,8 +67,10 @@
           [submitting]="reportExports.submitting()"
           [downloadingJobId]="reportExports.downloadingJobId()"
           [error]="reportExports.error()"
+          [readyJob]="reportExports.readyJob()"
           (exportRequested)="reportExports.request($event)"
           (downloadRequested)="reportExports.download($event)"
+          (readyDismissed)="reportExports.dismissReady()"
         />
       </div>
     } @else {
