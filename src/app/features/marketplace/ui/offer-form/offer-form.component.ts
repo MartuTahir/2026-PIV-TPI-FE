@@ -39,6 +39,7 @@ import {
   TemplateParameter,
 } from '../../data-access/catalog-manage.models';
 import { describeItemType } from '../../data-access/offer-effect.text';
+import { formatPublicationExpiry, isPublicationExpired } from '../../data-access/offer-publication';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { OfferCardAdministration } from '../offer-card/offer-card-view';
 import { toProfessorCardOffer } from '../offer-card/professor-offer-card.mapper';
@@ -88,6 +89,10 @@ function withOneDecimal(value: string): string {
   const match = /^(\d+)\.?$/.exec(value.trim());
   return match ? `${match[1]}.0` : value;
 }
+
+const MINUTES_PER_DAY = 24 * 60;
+/** Ten years; keeps `days * MINUTES_PER_DAY` far below tpi-market's Integer TTL limit. */
+const MAX_PUBLICATION_DAYS = 3650;
 
 const CREATE_STEP_IDS = ['template', 'general', 'pricing', 'mechanics'] as const;
 const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
@@ -285,6 +290,18 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
                 />
               }
 
+              @if (!isEdit()) {
+                <generic-input
+                  label="Duración de la publicación (días, opcional)"
+                  type="number"
+                  placeholder="Dejalo vacío para que quede publicada sin fecha de fin"
+                  [value]="publicationDays()"
+                  (valueChange)="onIntFieldChange('publicationTtlMinutes', publicationDays, $event)"
+                  (keydown)="preventIntegerKey($event)"
+                  [error]="visibleError('publicationTtlMinutes', publicationDaysRawError())"
+                />
+              }
+
               @if (isEdit() && initialValue(); as offer) {
                 @if (offer.unitsSold > 0) {
                   <generic-callout tone="cyan" title="Stock mínimo protegido">
@@ -298,20 +315,34 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
               }
 
               @if (isEdit()) {
-                <div class="status-toggle-card">
-                  <generic-switch
-                    label="Oferta activa en la vitrina de alumnos"
-                    [checked]="active()"
-                    (checkedChange)="active.set($event)"
-                  />
-                  <p class="toggle-desc">
-                    {{
-                      active()
-                        ? 'La oferta está visible y disponible para ser comprada por los alumnos.'
-                        : 'La oferta está pausada: los alumnos no la verán en el catálogo.'
-                    }}
-                  </p>
-                </div>
+                @if (isExpired()) {
+                  <generic-callout tone="gold" title="Publicación vencida">
+                    La publicación venció el {{ publicationExpiry() }} y ya no se muestra en la
+                    vitrina. Una oferta vencida no puede reactivarse: publicá una oferta nueva.
+                    Podés seguir editando el resto de los datos.
+                  </generic-callout>
+                } @else {
+                  <div class="status-toggle-card">
+                    <generic-switch
+                      label="Oferta activa en la vitrina de alumnos"
+                      [checked]="active()"
+                      (checkedChange)="active.set($event)"
+                    />
+                    <p class="toggle-desc">
+                      {{
+                        active()
+                          ? 'La oferta está visible y disponible para ser comprada por los alumnos.'
+                          : 'La oferta está pausada: los alumnos no la verán en el catálogo.'
+                      }}
+                    </p>
+                    @if (publicationExpiry(); as expiry) {
+                      <p class="toggle-desc">Publicada hasta el {{ expiry }}.</p>
+                    }
+                    @if (serverErrors()['active']; as activeError) {
+                      <p class="toggle-error" role="alert">{{ activeError }}</p>
+                    }
+                  </div>
+                }
               }
 
               <div class="step-actions">
@@ -659,6 +690,11 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
         font-size: 0.8rem;
         color: var(--text-muted);
       }
+      .toggle-error {
+        margin: 0;
+        font-size: 0.85rem;
+        color: var(--tpi-danger);
+      }
       .step-actions {
         display: flex;
         justify-content: space-between;
@@ -747,6 +783,18 @@ export class OfferFormComponent {
 
   readonly isEdit = computed(() => this.mode() === 'edit');
 
+  /**
+   * tpi-market rejects `active: true` for an offer whose publication deadline
+   * passed, and such an offer still reports `active = true`: the switch is
+   * hidden and `active` is left out of the update so other edits still save.
+   */
+  readonly isExpired = computed(
+    () => this.isEdit() && isPublicationExpired(this.initialValue()?.publicationExpiresAt),
+  );
+  readonly publicationExpiry = computed(() =>
+    formatPublicationExpiry(this.initialValue()?.publicationExpiresAt),
+  );
+
   readonly stepIds = computed<readonly string[]>(() =>
     this.isEdit() ? EDIT_STEP_IDS : CREATE_STEP_IDS,
   );
@@ -799,6 +847,8 @@ export class OfferFormComponent {
   readonly coinPrice = signal('');
   readonly totalStock = signal('');
   readonly itemValidityDays = signal('');
+  /** Publication length in days; sent as `publicationTtlMinutes` (create only). */
+  readonly publicationDays = signal('');
   readonly active = signal(true);
 
   readonly charges = signal('');
@@ -882,6 +932,7 @@ export class OfferFormComponent {
   readonly previewAdministration = computed<OfferCardAdministration>(() => ({
     active: this.active(),
     unitsSold: this.initialValue()?.unitsSold ?? 0,
+    publicationExpiresAt: this.initialValue()?.publicationExpiresAt,
   }));
 
   readonly applicableChallengesDisplay = computed(() => {
@@ -960,6 +1011,18 @@ export class OfferFormComponent {
     return Number.isInteger(value) && value > 0
       ? ''
       : 'La vigencia tiene que ser una cantidad entera y positiva de días.';
+  });
+
+  readonly publicationDaysRawError = computed(() => {
+    if (this.isEdit()) return '';
+    const raw = this.publicationDays().trim();
+    if (!raw) return '';
+    const value = Number(raw);
+    if (!Number.isInteger(value) || value <= 0)
+      return 'La duración tiene que ser una cantidad entera y positiva de días.';
+    return value > MAX_PUBLICATION_DAYS
+      ? `La duración puede ser de hasta ${MAX_PUBLICATION_DAYS} días.`
+      : '';
   });
 
   readonly chargesRawError = computed(() => {
@@ -1043,6 +1106,7 @@ export class OfferFormComponent {
       !this.coinPriceRawError() &&
       !this.totalStockRawError() &&
       !this.itemValidityDaysRawError() &&
+      !this.publicationDaysRawError() &&
       !this.chargesRawError() &&
       !this.applicableChallengesRawError() &&
       !this.multiplierRawError() &&
@@ -1061,6 +1125,7 @@ export class OfferFormComponent {
     coinPrice: 'pricing',
     totalStock: 'pricing',
     itemValidityDays: 'pricing',
+    publicationTtlMinutes: 'pricing',
     charges: 'mechanics',
     applicableChallenges: 'mechanics',
     multiplier: 'mechanics',
@@ -1079,6 +1144,7 @@ export class OfferFormComponent {
       coinPrice: this.coinPriceRawError(),
       totalStock: this.totalStockRawError(),
       itemValidityDays: this.itemValidityDaysRawError(),
+      publicationTtlMinutes: this.publicationDaysRawError(),
       charges: this.chargesRawError(),
       applicableChallenges: this.applicableChallengesRawError(),
       multiplier: this.multiplierRawError(),
@@ -1346,6 +1412,9 @@ export class OfferFormComponent {
         this.itemType() !== 'LIFE' && this.itemValidityDays().trim()
           ? Number(this.itemValidityDays())
           : undefined,
+      publicationTtlMinutes: this.publicationDays().trim()
+        ? Number(this.publicationDays()) * MINUTES_PER_DAY
+        : undefined,
       configuration: this.buildConfiguration(),
     };
   }
@@ -1358,7 +1427,11 @@ export class OfferFormComponent {
       customDescription: this.customDescription().trim(),
       coinPrice: Number(this.coinPrice()),
       ...(raw ? { totalStock: Number(raw), unlimitedStock: false } : { unlimitedStock: true }),
-      active: this.active(),
+      // Checked against the current time, not `isExpired()`: that computed has no clock
+      // dependency, so it would miss a deadline reached while the form stayed open.
+      ...(isPublicationExpired(this.initialValue()?.publicationExpiresAt)
+        ? {}
+        : { active: this.active() }),
     };
   }
 }

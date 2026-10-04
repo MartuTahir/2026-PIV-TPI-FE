@@ -76,6 +76,12 @@ describe('isMarketForbidden', () => {
     expect(isMarketForbidden(apiError('access-denied', 403, 'No autorizado'))).toBe(true);
   });
 
+  it('is true for an ApiError with the professor-not-assigned slug', () => {
+    expect(
+      isMarketForbidden(apiError('professor-not-assigned', 403, 'No estás asignado a este curso')),
+    ).toBe(true);
+  });
+
   it('is false for a 403 ApiError with slug pending-account (not an access-denied response)', () => {
     expect(isMarketForbidden(apiError('pending-account', 403, 'No autorizado'))).toBe(false);
   });

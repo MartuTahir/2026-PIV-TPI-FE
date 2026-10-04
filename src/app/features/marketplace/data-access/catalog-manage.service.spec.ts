@@ -61,6 +61,23 @@ describe('mapOffer', () => {
 
     expect(offer.customDescription).toBeUndefined();
   });
+
+  it('keeps the publication deadline and the last update', () => {
+    const offer = mapOffer({
+      ...rawBase,
+      publicationExpiresAt: '2026-10-11T18:30:00',
+      updatedAt: '2026-10-04T10:00:00',
+    });
+
+    expect(offer.publicationExpiresAt).toBe('2026-10-11T18:30:00');
+    expect(offer.updatedAt).toBe('2026-10-04T10:00:00');
+  });
+
+  it('maps a null publication deadline to undefined (never expires)', () => {
+    expect(
+      mapOffer({ ...rawBase, publicationExpiresAt: null }).publicationExpiresAt,
+    ).toBeUndefined();
+  });
 });
 
 describe('mapApiError', () => {
