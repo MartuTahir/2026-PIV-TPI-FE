@@ -7,8 +7,8 @@ const response = (overrides: Partial<ReportRunResponse> = {}): ReportRunResponse
   metrics: ['APPROVAL_RATE', 'ACTIVE_STUDENTS'],
   groupBy: ['WEEK'],
   rows: [
-    { dimensions: { WEEK: '2026-W36' }, values: { APPROVAL_RATE: 75.5, ACTIVE_STUDENTS: 12 } },
-    { dimensions: { WEEK: '2026-W37' }, values: { APPROVAL_RATE: 80 } },
+    { dimensions: { WEEK: '2026-09-07' }, values: { APPROVAL_RATE: 75.5, ACTIVE_STUDENTS: 12 } },
+    { dimensions: { WEEK: '2026-09-14' }, values: { APPROVAL_RATE: 80 } },
   ],
   unavailableMetrics: [],
   page: 0,
@@ -53,9 +53,32 @@ describe('ReportResultsComponent', () => {
 
     // THEN
     expect(component.rows()).toEqual([
-      { WEEK: '2026-W36', APPROVAL_RATE: 75.5, ACTIVE_STUDENTS: 12 },
-      { WEEK: '2026-W37', APPROVAL_RATE: 80, ACTIVE_STUDENTS: MISSING_VALUE },
+      { WEEK: '2026-09-07', APPROVAL_RATE: 75.5, ACTIVE_STUDENTS: 12 },
+      { WEEK: '2026-09-14', APPROVAL_RATE: 80, ACTIVE_STUDENTS: MISSING_VALUE },
     ]);
+  });
+
+  it('rows_nullMetricValue_showsTheMissingMark', async () => {
+    // GIVEN: the backend sends null when a metric has no data for a group
+    // WHEN
+    await render(
+      response({
+        rows: [
+          {
+            dimensions: { WEEK: '2026-09-07' },
+            values: { APPROVAL_RATE: null, ACTIVE_STUDENTS: 0 },
+          },
+        ],
+        totalElements: 1,
+      }),
+    );
+
+    // THEN: null is "no data", while a real zero stays a zero
+    expect(component.rows()).toEqual([
+      { WEEK: '2026-09-07', APPROVAL_RATE: MISSING_VALUE, ACTIVE_STUDENTS: 0 },
+    ]);
+    expect(text()).toContain(MISSING_VALUE);
+    expect(text()).not.toContain('null');
   });
 
   it('render_freshData_showsNoFreshnessWarning', async () => {

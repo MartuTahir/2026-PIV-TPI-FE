@@ -81,7 +81,8 @@ export interface ReportRunRequest {
 
 export interface ReportRow {
   dimensions: Partial<Record<ReportDimension, string>>;
-  values: Partial<Record<ReportMetric, number>>;
+  /** A metric is null when the backend has no data for it in that group. */
+  values: Partial<Record<ReportMetric, number | null>>;
 }
 
 export interface ReportRunResponse {

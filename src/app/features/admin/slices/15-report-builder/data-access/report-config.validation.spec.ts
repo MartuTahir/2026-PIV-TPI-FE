@@ -78,12 +78,80 @@ describe('validateReportConfig', () => {
     expect(errors).toEqual(['NO_METRICS', 'PERIOD_MISSING']);
   });
 
+  it('validateReportConfig_exactly180Days_isValid', () => {
+    // GIVEN: 1 Jan to 29 Jun 2026 is 180 calendar days, both ends included
+    // WHEN
+    const errors = validateReportConfig(validConfig({ from: '2026-01-01', to: '2026-06-29' }));
+
+    // THEN
+    expect(errors).toEqual([]);
+  });
+
+  it('validateReportConfig_181Days_returnsPeriodTooLong', () => {
+    // GIVEN: one more day than the backend allows (it answers 422)
+    // WHEN
+    const errors = validateReportConfig(validConfig({ from: '2026-01-01', to: '2026-06-30' }));
+
+    // THEN
+    expect(errors).toEqual(['PERIOD_TOO_LONG']);
+  });
+
+  it('validateReportConfig_180DaysAcrossALeapDay_isValid', () => {
+    // GIVEN: 29 Feb 2024 counts as a day, so the 180th day is 28 Jun
+    // WHEN
+    const valid = validateReportConfig(validConfig({ from: '2024-01-01', to: '2024-06-28' }));
+    const tooLong = validateReportConfig(validConfig({ from: '2024-01-01', to: '2024-06-29' }));
+
+    // THEN
+    expect(valid).toEqual([]);
+    expect(tooLong).toEqual(['PERIOD_TOO_LONG']);
+  });
+
+  it('validateReportConfig_180DaysAcrossAYearEnd_isValid', () => {
+    // GIVEN: days are counted on the calendar, not on the day of the month
+    // WHEN
+    const valid = validateReportConfig(validConfig({ from: '2026-10-01', to: '2027-03-29' }));
+    const tooLong = validateReportConfig(validConfig({ from: '2026-10-01', to: '2027-03-30' }));
+
+    // THEN
+    expect(valid).toEqual([]);
+    expect(tooLong).toEqual(['PERIOD_TOO_LONG']);
+  });
+
+  it('validateReportConfig_reversedPeriod_isNotAlsoTooLong', () => {
+    // GIVEN / WHEN
+    const errors = validateReportConfig(validConfig({ from: '2026-12-31', to: '2026-01-01' }));
+
+    // THEN
+    expect(errors).toEqual(['PERIOD_REVERSED']);
+  });
+
+  it('validateReportConfig_riskDistributionWithoutRiskLevel_returnsRiskLevelRequired', () => {
+    // GIVEN / WHEN
+    const errors = validateReportConfig(
+      validConfig({ metrics: ['APPROVAL_RATE', 'RISK_DISTRIBUTION'], groupBy: ['WEEK'] }),
+    );
+
+    // THEN
+    expect(errors).toEqual(['RISK_LEVEL_REQUIRED']);
+  });
+
+  it('validateReportConfig_riskDistributionGroupedByRiskLevel_isValid', () => {
+    // GIVEN / WHEN
+    const errors = validateReportConfig(
+      validConfig({ metrics: ['RISK_DISTRIBUTION'], groupBy: ['WEEK', 'RISK_LEVEL'] }),
+    );
+
+    // THEN
+    expect(errors).toEqual([]);
+  });
+
   it('REPORT_CONFIG_ERROR_MESSAGES_everyError_hasAMessage', () => {
     // GIVEN / WHEN
     const messages = Object.values(REPORT_CONFIG_ERROR_MESSAGES);
 
     // THEN
-    expect(messages.length).toBe(3);
+    expect(messages.length).toBe(5);
     for (const message of messages) {
       expect(message.trim().length).toBeGreaterThan(0);
     }

@@ -25,6 +25,7 @@ import {
 } from '../../data-access/report-builder.models';
 import {
   REPORT_CONFIG_ERROR_MESSAGES,
+  ReportConfigError,
   validateReportConfig,
 } from '../../data-access/report-config.validation';
 
@@ -126,11 +127,12 @@ export class ReportConfigFormComponent {
     to: this.to(),
   }));
 
+  /** Every rule of the report definition the current choices break. */
+  readonly configErrors = computed<ReportConfigError[]>(() => validateReportConfig(this.config()));
+
   /** Every rule the current definition breaks, as messages for the user. */
   readonly errors = computed<string[]>(() => {
-    const messages = validateReportConfig(this.config()).map(
-      error => REPORT_CONFIG_ERROR_MESSAGES[error],
-    );
+    const messages = this.configErrors().map(error => REPORT_CONFIG_ERROR_MESSAGES[error]);
     if (this.requiresCourse() && this.config().courseId === null) {
       messages.unshift(COURSE_REQUIRED_MESSAGE);
     }
@@ -138,6 +140,16 @@ export class ReportConfigFormComponent {
   });
 
   readonly visibleErrors = computed(() => (this.attempted() ? this.errors() : []));
+
+  /** True once the period error is on screen, to mark the end date as invalid. */
+  readonly periodTooLong = computed(
+    () => this.attempted() && this.configErrors().includes('PERIOD_TOO_LONG'),
+  );
+
+  /** True once the grouping error is on screen, to tie it to the "group by" choices. */
+  readonly riskLevelRequired = computed(
+    () => this.attempted() && this.configErrors().includes('RISK_LEVEL_REQUIRED'),
+  );
 
   /** Value of the input that fired the event. */
   readValue(event: Event): string {

@@ -34,6 +34,8 @@
         id="report-to"
         class="field-control"
         type="date"
+        [attr.aria-invalid]="periodTooLong() ? 'true' : null"
+        [attr.aria-describedby]="periodTooLong() ? 'report-config-errors' : null"
         [value]="to()"
         (input)="to.set(readValue($event))"
       />
@@ -53,7 +55,11 @@
     </div>
   </fieldset>
 
-  <fieldset class="choices">
+  <fieldset
+    id="report-group-by"
+    class="choices"
+    [attr.aria-describedby]="riskLevelRequired() ? 'report-config-errors' : null"
+  >
     <legend>Agrupar por</legend>
     <div class="choice-grid">
       @for (choice of dimensionChoices; track choice.value) {
@@ -83,7 +89,7 @@
   @if (visibleErrors().length > 0) {
     <!-- Empty kit title: its default "Error" fails WCAG AA contrast (3.97:1) on the dark theme. -->
     <generic-callout tone="red" title="">
-      <div role="alert">
+      <div id="report-config-errors" role="alert">
         <p class="callout-title"><strong>Revisá la definición del reporte</strong></p>
         <ul class="errors">
           @for (message of visibleErrors(); track message) {

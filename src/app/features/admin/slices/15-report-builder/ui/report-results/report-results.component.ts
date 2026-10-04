@@ -1,7 +1,14 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericTable } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericTable,
+  GenericTableColumn,
+  GenericTableRow,
+} from '@2026-p4-fe/ui';
 
 import {
   ReportDimension,
@@ -12,8 +19,6 @@ import {
   DIMENSION_LABELS,
   METRIC_LABELS,
   RISK_LEVEL_LABELS,
-  ReportTableColumn,
-  ReportTableRow,
   rowsLabel,
 } from '../../data-access/report-builder.models';
 
@@ -43,7 +48,7 @@ export class ReportResultsComponent {
   readonly pageRequested = output<number>();
 
   /** Dimension columns first, then one column per metric, in the order requested. */
-  readonly columns = computed<ReportTableColumn[]>(() => [
+  readonly columns = computed<GenericTableColumn[]>(() => [
     ...this.response().groupBy.map(dimension => ({
       key: dimension,
       header: DIMENSION_LABELS[dimension],
@@ -55,10 +60,10 @@ export class ReportResultsComponent {
     })),
   ]);
 
-  readonly rows = computed<ReportTableRow[]>(() => {
+  readonly rows = computed<GenericTableRow[]>(() => {
     const { groupBy, metrics, rows } = this.response();
     return rows.map(row => {
-      const cells: ReportTableRow = {};
+      const cells: GenericTableRow = {};
       for (const dimension of groupBy) {
         cells[dimension] = dimensionCell(dimension, row.dimensions[dimension]);
       }

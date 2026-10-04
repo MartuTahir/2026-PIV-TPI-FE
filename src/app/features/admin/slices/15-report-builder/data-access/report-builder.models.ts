@@ -138,18 +138,6 @@ export function sortTemplates(templates: readonly ReportTemplate[]): ReportTempl
 }
 
 /**
- * Column and row shapes of GenericTable. The UI kit exports the component but
- * not these types, so they are declared here with the same structure.
- */
-export interface ReportTableColumn {
-  key: string;
-  header: string;
-  align?: 'left' | 'center' | 'right';
-}
-
-export type ReportTableRow = Record<string, string | number | boolean | null>;
-
-/**
  * Row count in words, singular for one row.
  *
  * @param count number of rows

@@ -207,6 +207,105 @@ describe('ReportConfigFormComponent', () => {
     expect(PRESET.metrics).toEqual(['ACTIVE_STUDENTS']);
   });
 
+  it('preset_thenEdit_submitEmitsTheEditedConfig', () => {
+    // GIVEN: a template loaded into the form
+    fixture.componentRef.setInput('preset', PRESET);
+
+    // WHEN: the user edits it before running
+    component.toggleMetric('APPROVAL_RATE', true);
+    component.toggleDimension('WEEK', true);
+    component.toggleRiskLevel('YELLOW', false);
+    component.to.set('2026-08-15');
+    component.submit();
+
+    // THEN: the run carries the edits, not the template as it was saved
+    expect(emitted).toEqual([
+      {
+        courseId: 'CURS-2W2',
+        metrics: ['ACTIVE_STUDENTS', 'APPROVAL_RATE'],
+        groupBy: ['COURSE', 'WEEK'],
+        riskLevels: [],
+        from: '2026-08-01',
+        to: '2026-08-15',
+      },
+    ]);
+  });
+
+  it('submit_riskDistributionWithoutRiskLevel_showsTheErrorAndEmitsNothing', () => {
+    // GIVEN
+    fillValidDefinition();
+    component.toggleMetric('RISK_DISTRIBUTION', true);
+
+    // WHEN
+    component.submit();
+    fixture.detectChanges();
+
+    // THEN: the message is announced and tied to the group it is about
+    const element = fixture.nativeElement as HTMLElement;
+    expect(emitted).toEqual([]);
+    expect(component.visibleErrors()).toEqual([REPORT_CONFIG_ERROR_MESSAGES.RISK_LEVEL_REQUIRED]);
+    expect(element.querySelector('#report-config-errors')?.getAttribute('role')).toBe('alert');
+    expect(element.querySelector('#report-config-errors')?.textContent).toContain(
+      REPORT_CONFIG_ERROR_MESSAGES.RISK_LEVEL_REQUIRED,
+    );
+    expect(element.querySelector('#report-group-by')?.getAttribute('aria-describedby')).toBe(
+      'report-config-errors',
+    );
+  });
+
+  it('submit_riskDistributionGroupedByRiskLevel_emits', () => {
+    // GIVEN
+    fillValidDefinition();
+    component.toggleMetric('RISK_DISTRIBUTION', true);
+    component.toggleDimension('RISK_LEVEL', true);
+
+    // WHEN
+    component.submit();
+    fixture.detectChanges();
+
+    // THEN
+    expect(emitted.length).toBe(1);
+    expect(
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('#report-group-by')
+        ?.hasAttribute('aria-describedby'),
+    ).toBe(false);
+  });
+
+  it('submit_periodOf181Days_showsPeriodTooLongAndEmitsNothing', () => {
+    // GIVEN
+    fillValidDefinition();
+    component.from.set('2026-01-01');
+    component.to.set('2026-06-30');
+
+    // WHEN
+    component.submit();
+    fixture.detectChanges();
+
+    // THEN
+    const to = (fixture.nativeElement as HTMLElement).querySelector('#report-to');
+    expect(emitted).toEqual([]);
+    expect(renderedText()).toContain(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_LONG);
+    expect(to?.getAttribute('aria-invalid')).toBe('true');
+    expect(to?.getAttribute('aria-describedby')).toBe('report-config-errors');
+  });
+
+  it('submit_periodOf180Days_emits', () => {
+    // GIVEN
+    fillValidDefinition();
+    component.from.set('2026-01-01');
+    component.to.set('2026-06-29');
+
+    // WHEN
+    component.submit();
+    fixture.detectChanges();
+
+    // THEN
+    const to = (fixture.nativeElement as HTMLElement).querySelector('#report-to');
+    expect(emitted.length).toBe(1);
+    expect(to?.hasAttribute('aria-invalid')).toBe(false);
+  });
+
   it('saveAsTemplate_withoutName_asksForItAndEmitsNothing', () => {
     // GIVEN
     fillValidDefinition();

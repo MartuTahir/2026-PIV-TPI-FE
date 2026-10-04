@@ -1,9 +1,17 @@
-import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
+import {
+  HttpErrorResponse,
+  HttpInterceptorFn,
+  HttpResourceRef,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Observable, Subject } from 'rxjs';
 
+import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
 import {
   Capability,
   PermissionsService,
@@ -17,6 +25,7 @@ import {
   ReportTemplate,
 } from '../../../../data-access/reports.models';
 import { ReportBuilderService } from '../../data-access/report-builder.service';
+import { ReportConfigFormComponent } from '../../ui/report-config-form/report-config-form.component';
 import {
   RUN_FAILED_MESSAGE,
   ReportBuilderPageComponent,
@@ -352,6 +361,40 @@ describe('ReportBuilderPageComponent', () => {
     expect(service.runRequestFn?.()).toEqual({ templateId: 7, config: null, page: 0, size: 50 });
   });
 
+  it('onPageRequested_afterATemplateRun_keepsTheTemplateId', async () => {
+    // GIVEN
+    await render(true);
+    component.onTemplateRunRequested(TEMPLATE);
+
+    // WHEN
+    component.onPageRequested(2);
+
+    // THEN: the next page is still the template's, with no inline config
+    expect(service.runRequestFn?.()).toEqual({ templateId: 7, config: null, page: 2, size: 50 });
+  });
+
+  it('onTemplateApplied_thenSubmit_runsInlineNotByTemplate', async () => {
+    // GIVEN: a template that already ran by id is then loaded into the form
+    await render(true);
+    component.onTemplateRunRequested(TEMPLATE);
+    component.onTemplateApplied(TEMPLATE);
+    fixture.detectChanges();
+    const form = fixture.debugElement.query(By.directive(ReportConfigFormComponent))
+      .componentInstance as ReportConfigFormComponent;
+
+    // WHEN: the user edits the loaded definition and runs it
+    form.toggleDimension('WEEK', true);
+    form.submit();
+
+    // THEN: the edited definition runs inline, the saved template is not run again
+    expect(service.runRequestFn?.()).toEqual({
+      templateId: null,
+      config: { ...CONFIG, groupBy: ['WEEK'] },
+      page: 0,
+      size: 50,
+    });
+  });
+
   it('onTemplateRunRequested_templateWithoutId_runsNothing', async () => {
     // GIVEN
     await render(true);
@@ -486,6 +529,50 @@ describe('ReportBuilderPageComponent with real resources', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('app-report-results')).toBeNull();
   });
 
+  it('run_forbidden_showsTheBackendMessageWithoutBreakingThePage', async () => {
+    // GIVEN: the caller may not read that course
+    http
+      .expectOne('/api/backoffice/reports/run')
+      .flush(
+        { status: 403, error: 'Forbidden', message: 'Access denied: insufficient permissions' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    await flushMicrotasks();
+
+    // WHEN / THEN
+    expect(() => {
+      TestBed.tick();
+      fixture.detectChanges();
+    }).not.toThrow();
+    expect(text()).toContain('Access denied: insufficient permissions');
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-report-results')).toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-report-config-form'),
+    ).not.toBeNull();
+  });
+
+  it('run_periodTooLong_showsThe422Message', async () => {
+    // GIVEN: the engine rejects a period over its maximum with 422, not 400
+    http.expectOne('/api/backoffice/reports/run').flush(
+      {
+        timestamp: '2026-10-03T12:00:00Z',
+        status: 422,
+        error: 'Unprocessable Entity',
+        message: 'The period covers 181 days and the maximum is 180',
+      },
+      { status: 422, statusText: 'Unprocessable Entity' },
+    );
+    await flushMicrotasks();
+
+    // WHEN
+    TestBed.tick();
+    fixture.detectChanges();
+
+    // THEN
+    expect(text()).toContain('The period covers 181 days and the maximum is 180');
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-report-results')).toBeNull();
+  });
+
   it('run_succeeds_rendersTheResults', async () => {
     // GIVEN
     http.expectOne('/api/backoffice/reports/run').flush(RESPONSE);
@@ -499,5 +586,226 @@ describe('ReportBuilderPageComponent with real resources', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-report-results'),
     ).not.toBeNull();
+  });
+});
+
+/**
+ * User flows over the real service, httpResource and HttpClient, starting from
+ * a loaded page with nothing run yet: what actually travels to the backend and
+ * how its answers (201, 403, 404) reach the screen.
+ */
+describe('ReportBuilderPageComponent flows over real HTTP', () => {
+  const RUN_URL = '/api/backoffice/reports/run';
+  const TEMPLATES_URL = '/api/backoffice/reports/templates';
+
+  const SAVED_TEMPLATE: ReportTemplate = {
+    id: 7,
+    name: 'Aprobación semanal',
+    courseId: 'CURS-2W2',
+    config: CONFIG,
+    favorite: true,
+  };
+
+  let fixture: ComponentFixture<ReportBuilderPageComponent>;
+  let component: ReportBuilderPageComponent;
+  let http: HttpTestingController;
+
+  const flushMicrotasks = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 0));
+
+  /** Lets the resources react to a signal change or to a flushed response. */
+  async function settle(): Promise<void> {
+    TestBed.tick();
+    await flushMicrotasks();
+    TestBed.tick();
+    fixture.detectChanges();
+  }
+
+  async function render(interceptors: HttpInterceptorFn[] = []): Promise<void> {
+    await TestBed.configureTestingModule({
+      imports: [ReportBuilderPageComponent],
+      providers: [
+        provideHttpClient(withInterceptors(interceptors)),
+        provideHttpClientTesting(),
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(ReportBuilderPageComponent);
+    component = fixture.componentInstance;
+    http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/backoffice/reports/metrics').flush(['APPROVAL_RATE']);
+    http.expectOne(TEMPLATES_URL).flush([]);
+    await settle();
+  }
+
+  afterEach(() => http.verify());
+
+  const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const text = (): string => element().textContent ?? '';
+
+  it('templateRun_realHttp_postsTemplateIdWithoutConfig', async () => {
+    // GIVEN
+    await render();
+
+    // WHEN
+    component.onTemplateRunRequested(SAVED_TEMPLATE);
+    await settle();
+
+    // THEN
+    const run = http.expectOne(RUN_URL);
+    expect(run.request.method).toBe('POST');
+    expect(run.request.body).toEqual({ templateId: 7, config: null, page: 0, size: 50 });
+    run.flush(RESPONSE);
+    await settle();
+    expect(element().querySelector('app-report-results')).not.toBeNull();
+  });
+
+  it('run_templateNotFound_showsThe404Message', async () => {
+    // GIVEN: the template was deleted, or belongs to someone else
+    await render();
+    component.onTemplateRunRequested(SAVED_TEMPLATE);
+    await settle();
+
+    // WHEN
+    http
+      .expectOne(RUN_URL)
+      .flush(
+        { status: 404, error: 'Not Found', message: 'Report template 7 not found' },
+        { status: 404, statusText: 'Not Found' },
+      );
+    await settle();
+
+    // THEN
+    expect(text()).toContain('Report template 7 not found');
+    expect(element().querySelector('app-report-results')).toBeNull();
+  });
+
+  it('onPageRequested_afterATemplateRun_keepsTheTemplateId', async () => {
+    // GIVEN: a template run with more than one page
+    await render();
+    component.onTemplateRunRequested(SAVED_TEMPLATE);
+    await settle();
+    http.expectOne(RUN_URL).flush({ ...RESPONSE, totalElements: 120 });
+    await settle();
+
+    // WHEN
+    component.onPageRequested(1);
+    await settle();
+
+    // THEN
+    const nextPage = http.expectOne(RUN_URL);
+    expect(nextPage.request.body).toEqual({ templateId: 7, config: null, page: 1, size: 50 });
+    nextPage.flush({ ...RESPONSE, page: 1, totalElements: 120 });
+    await settle();
+    expect(text()).toContain('Página 2 de 3');
+  });
+
+  it('run_withCaseConverterInterceptor_keepsCamelCaseKeys', async () => {
+    // GIVEN: the app's global interceptor, which turns bodies into snake_case
+    await render([caseConverterInterceptor]);
+    const config: ReportConfig = {
+      ...CONFIG,
+      groupBy: ['RISK_LEVEL'],
+      riskLevels: ['RED'],
+    };
+
+    // WHEN
+    component.onConfigSubmitted(config);
+    await settle();
+
+    // THEN: the Backoffice is camelCase end to end
+    const run = http.expectOne(RUN_URL);
+    const sent = JSON.stringify(run.request.body);
+    expect(run.request.body).toEqual({ templateId: null, config, page: 0, size: 50 });
+    expect(sent).toContain('"templateId"');
+    expect(sent).toContain('"courseId"');
+    expect(sent).toContain('"groupBy"');
+    expect(sent).toContain('"riskLevels"');
+    expect(sent).not.toContain('course_id');
+    expect(sent).not.toContain('group_by');
+    expect(sent).not.toContain('risk_levels');
+    expect(sent).not.toContain('template_id');
+    run.flush(RESPONSE);
+    await settle();
+    expect(element().querySelector('app-report-results')).not.toBeNull();
+  });
+
+  it('saveTemplate_withCaseConverterInterceptor_keepsCamelCaseKeys', async () => {
+    // GIVEN
+    await render([caseConverterInterceptor]);
+
+    // WHEN
+    component.onTemplateSaveRequested({
+      name: 'Aprobación semanal',
+      favorite: true,
+      config: CONFIG,
+    });
+
+    // THEN
+    const save = http.expectOne(
+      request => request.method === 'POST' && request.url === TEMPLATES_URL,
+    );
+    const sent = JSON.stringify(save.request.body);
+    expect(sent).toContain('"courseId"');
+    expect(sent).toContain('"riskLevels"');
+    expect(sent).not.toContain('course_id');
+    save.flush(SAVED_TEMPLATE, { status: 201, statusText: 'Created' });
+    await settle();
+    http.expectOne(TEMPLATES_URL).flush([SAVED_TEMPLATE]);
+    await settle();
+  });
+
+  it('saveTemplate_realHttp_postsTheTemplateAndReloadsTheList', async () => {
+    // GIVEN
+    await render();
+
+    // WHEN
+    component.onTemplateSaveRequested({
+      name: 'Aprobación semanal',
+      favorite: true,
+      config: CONFIG,
+    });
+
+    // THEN: the template travels without id and the backend answers 201 with it
+    const save = http.expectOne(
+      request => request.method === 'POST' && request.url === TEMPLATES_URL,
+    );
+    expect(save.request.body).toEqual({ ...SAVED_TEMPLATE, id: null });
+    save.flush(SAVED_TEMPLATE, { status: 201, statusText: 'Created' });
+    await settle();
+    const reload = http.expectOne(TEMPLATES_URL);
+    expect(reload.request.method).toBe('GET');
+    reload.flush([SAVED_TEMPLATE]);
+    await settle();
+    expect(text()).toContain('Plantilla «Aprobación semanal» guardada.');
+    expect(element().querySelector('app-report-templates')?.textContent).toContain(
+      'Aprobación semanal',
+    );
+  });
+
+  it('onTemplateSaveRequested_forbidden_showsTheMessage', async () => {
+    // GIVEN
+    await render();
+
+    // WHEN
+    component.onTemplateSaveRequested({
+      name: 'Aprobación semanal',
+      favorite: true,
+      config: CONFIG,
+    });
+    http
+      .expectOne(request => request.method === 'POST' && request.url === TEMPLATES_URL)
+      .flush(
+        { status: 403, error: 'Forbidden', message: 'Access denied: insufficient permissions' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    await settle();
+
+    // THEN: the error is visible and the list is not asked for again
+    expect(component.saving()).toBe(false);
+    expect(text()).toContain('Access denied: insufficient permissions');
+    expect(text()).not.toContain('guardada');
+    http.expectNone(TEMPLATES_URL);
   });
 });
