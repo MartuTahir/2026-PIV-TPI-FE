@@ -71,3 +71,33 @@ Desde PowerShell:
 ```powershell
 $env:GATEWAY_URL="http://tpi-plataforma.tail767776.ts.net:8080"; npx ng serve --port 4200 --proxy-config proxy.conf.backoffice-gateway.cjs
 ```
+
+---
+
+## 🧪 Probar contra una variante de un backend
+
+Para que tus requests vayan a **tu** versión de un microservicio (levantada junto a la estable) en vez de a la estable:
+
+- **Con `npm run dev` (dev server):** agregá una entrada `headers` a la regla `/api` que apunta al Gateway (no a la regla que apunta a tu micro local, que no pasa por el Gateway y por eso no lee el header) en `proxy.conf.json` (cambio local, no se commitea):
+
+  ```json
+  "/api": {
+    "target": "http://localhost:8080",
+    "headers": { "X-Tpi-Variant": "tu-hint" }
+  }
+  ```
+
+  `tu-hint` son de 1 a 5 identificadores en minúscula separados por coma (por ejemplo `ramiro` o `ramiro,martina`). Hay que reiniciar el dev server.
+
+- **Con un front que pasa por el borde de la plataforma (local o servidor):** desde una página del mismo origen, en la consola del navegador:
+
+  ```js
+  const h = { 'X-Tpi-Variant-Set': '1' };
+  fetch('/api/__variant/tu-hint', { method: 'POST', headers: h }); // activa (cookie por 1 hora)
+  fetch('/api/__variant/status').then(r => r.text()); // muestra el hint activo
+  fetch('/api/__variant/clear', { headers: h }); // lo saca
+  ```
+
+  Un link, un formulario o un `GET` no activan la variante, a propósito: el header `X-Tpi-Variant-Set` es la protección.
+
+Sin header ni cookie, siempre te atiende la versión estable. El hint tiene que estar en la lista permitida del gateway.
