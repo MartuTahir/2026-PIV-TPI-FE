@@ -92,6 +92,30 @@ describe('AttemptResultComponent', () => {
   });
 
   describe('graded attempt (CA2, Escenario 1)', () => {
+    it('shows partial scores and switches to the final grade after manual correction (HU33)', () => {
+      const host = render(
+        result('UNDER_REVIEW', {
+          correction: 'DIFERIDA',
+          items: [
+            { itemVersionId: 10, pointsObtained: 25, pointsPossible: 25 },
+            { itemVersionId: 20, pointsObtained: null, pointsPossible: 25 },
+          ],
+        }),
+      );
+
+      expect(text(host)).toContain('En corrección');
+      expect(text(host)).toContain('Corrección parcial');
+      expect(text(host)).toContain('Pendiente de corrección');
+      expect(text(host)).not.toContain('Incorrecta');
+      expect(host.querySelector('.grade')).toBeNull();
+      expect(host.querySelector('.summary')).toBeNull();
+
+      fixture.componentRef.setInput('result', GRADED);
+      fixture.detectChanges();
+      expect(text(host)).toContain('Tu nota: 75,00 / 100');
+      expect(text(host)).not.toContain('En corrección');
+    });
+
     it('shows the grade with two decimals', () => {
       expect(text(render(GRADED))).toContain('Tu nota: 75,00 / 100');
     });

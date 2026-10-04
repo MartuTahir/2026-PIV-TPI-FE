@@ -67,15 +67,15 @@ export type AttemptResultStatus =
  */
 export interface AttemptResultItem {
   itemVersionId: number;
-  pointsObtained: number;
+  pointsObtained: number | null;
   pointsPossible: number;
 }
 
 /**
  * The state of the student's attempt (`AttemptResultResponse`), from
  * `POST /submit` or `GET /result`. There is no pass/fail: the engine owns the
- * threshold, this service only grades. `grade` and `items` only come with
- * `GRADED`; otherwise they are `null` and empty.
+ * threshold, this service only grades. `UNDER_REVIEW` includes partial item
+ * scores, with null points for questions awaiting a teacher and no final grade.
  */
 export interface AttemptResult {
   attemptId: string;

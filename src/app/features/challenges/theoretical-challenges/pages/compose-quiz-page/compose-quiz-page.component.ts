@@ -44,6 +44,7 @@ import {
   FieldErrors,
   THEORY_ITEM_TYPE_LABELS,
   THEORY_ITEM_TYPES,
+  TheoryItemBase,
   TheoryItemSummary,
   TheoryItemType,
   isTheoryItemType,
@@ -61,7 +62,8 @@ import {
 interface BankSelection {
   kind: 'bank';
   key: string;
-  item: TheoryItemSummary;
+  /** A listed question or one just created from a draft: only their common fields are used. */
+  item: TheoryItemBase;
   pointsInput: string;
 }
 
@@ -118,6 +120,34 @@ const toCents = (raw: string): number => {
  * @returns the amount formatted with a comma, e.g. "100,00"
  */
 const formatCents = (cents: number): string => (cents / 100).toFixed(2).replace('.', ',');
+
+/** The i18n key the service answers when the points do not add up to 100,00 (HU49). */
+const TOTAL_MISMATCH_KEY = 'content.points.total-mismatch';
+
+/**
+ * Reads the 422 the service answers when the points do not add up to 100,00
+ * (HU49): `puntaje: content.points.total-mismatch; suma: 90.00`. The sum comes
+ * from the service, so the message says how far the saved points really are
+ * from 100,00, even if the live sum on screen said otherwise.
+ * @param error the error of the compose request
+ * @returns the message for the professor, or null when it is another error
+ */
+const totalMismatchMessage = (error: unknown): string | null => {
+  const { fieldErrors } = parseBackendError(error);
+  if (fieldErrors['puntaje'] !== TOTAL_MISMATCH_KEY) {
+    return null;
+  }
+  const sum = fieldErrors['suma'];
+  if (sum === undefined) {
+    return 'Los puntajes tienen que sumar exactamente 100,00.';
+  }
+  const cents = toCents(sum);
+  const gap =
+    cents < FULL_SCORE_CENTS
+      ? `faltan ${formatCents(FULL_SCORE_CENTS - cents)}`
+      : `sobran ${formatCents(cents - FULL_SCORE_CENTS)}`;
+  return `Los puntajes suman ${formatCents(cents)} y tienen que sumar exactamente 100,00: ${gap}.`;
+};
 
 /**
  * A number with up to 3 whole digits and 2 decimals, with "," or "."
@@ -1209,7 +1239,8 @@ export class ComposeQuizPageComponent {
             return;
           }
           this.submitError.set(
-            ((error as HttpErrorResponse).error as { message?: string } | null)?.message ??
+            totalMismatchMessage(error) ??
+              ((error as HttpErrorResponse).error as { message?: string } | null)?.message ??
               'No se pudo guardar el cuestionario.',
           );
         },
@@ -1236,7 +1267,7 @@ export class ComposeQuizPageComponent {
   }
 
   /** Turns a new question the bank just saved into a bank question of the content. */
-  private replaceDraft(key: string, item: TheoryItemSummary): void {
+  private replaceDraft(key: string, item: TheoryItemBase): void {
     this.selected.update(list =>
       list.map(selection =>
         selection.key === key
@@ -1251,7 +1282,11 @@ export class ComposeQuizPageComponent {
     );
   }
 
-  /** Opens the new question the bank rejected, with its errors next to each field. */
+  /**
+   * Opens the new question the bank rejected, with its errors next to each field.
+   * The form has no field for the type, so a type error (a deferred type, HU13)
+   * goes in the message itself instead of pointing at fields that are fine.
+   */
   private showDraftError({ draftKey, error }: DraftSaveError): void {
     const parsed = parseBackendError(error);
     const position = this.selected().findIndex(selection => selection.key === draftKey) + 1;
@@ -1259,7 +1294,7 @@ export class ComposeQuizPageComponent {
     this.expandedDrafts.update(open => new Set([...open, draftKey]));
     this.submitError.set(
       `No se pudo guardar la pregunta ${position} en tu banco: ` +
-        (parsed.generalError ?? 'revisá los campos marcados.'),
+        (parsed.generalError ?? parsed.fieldErrors['type'] ?? 'revisá los campos marcados.'),
     );
   }
 

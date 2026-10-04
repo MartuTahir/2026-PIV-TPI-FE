@@ -5,6 +5,7 @@ import { TheoryItemSummary } from '../../data-access/theory-bank.models';
 import {
   TheoryBankTableComponent,
   formatBankDate,
+  formatUsage,
   toBankRows,
 } from './theory-bank-table.component';
 
@@ -17,6 +18,7 @@ const item = (overrides: Partial<TheoryItemSummary> = {}): TheoryItemSummary => 
   authorId: 'dev-professor-1',
   totalVersions: 3,
   createdAt: '2026-09-24T15:30:00Z',
+  usedInContents: 2,
   ...overrides,
 });
 
@@ -33,7 +35,26 @@ describe('TheoryBankTableComponent', () => {
   it('never shows the correction key or the payload in the listing', () => {
     const [row] = toBankRows([item()]);
 
-    expect(Object.keys(row)).toEqual(['itemId', 'statement', 'type', 'version', 'createdAt']);
+    expect(Object.keys(row)).toEqual([
+      'itemId',
+      'statement',
+      'type',
+      'version',
+      'usage',
+      'createdAt',
+    ]);
+  });
+
+  it('shows in how many quizzes each question was copied (HU50)', () => {
+    const [used, unused] = toBankRows([item(), item({ itemId: 8, usedInContents: 0 })]);
+
+    expect(used['usage']).toBe('Usada en 2 cuestionarios');
+    expect(unused['usage']).toBe('Sin usar');
+  });
+
+  it('names a single quiz in singular', () => {
+    expect(formatUsage(1)).toBe('Usada en 1 cuestionario');
+    expect(formatUsage(0)).toBe('Sin usar');
   });
 
   it('keeps an unparseable date as it came instead of showing "Invalid Date"', () => {
