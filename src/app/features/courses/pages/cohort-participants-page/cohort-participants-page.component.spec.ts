@@ -274,35 +274,55 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.filteredParticipants()[0].fullName).toBe('Mario Santos');
   });
 
-  it('toggles filter panel visibility', () => {
-    expect(component.isFilterPanelOpen()).toBe(false);
-    component.toggleFilterPanel();
-    expect(component.isFilterPanelOpen()).toBe(true);
-    component.toggleFilterPanel();
-    expect(component.isFilterPanelOpen()).toBe(false);
+  it('toggles filter menu popover and accordion sections', () => {
+    expect(component.isFilterMenuOpen()).toBe(false);
+    component.toggleFilterMenu();
+    expect(component.isFilterMenuOpen()).toBe(true);
+
+    // Accordion section toggling
+    expect(component.expandedSection()).toBe('role');
+    component.toggleSection('group');
+    expect(component.expandedSection()).toBe('group');
+    component.toggleSection('group');
+    expect(component.expandedSection()).toBeNull();
+
+    component.closeFilterMenu();
+    expect(component.isFilterMenuOpen()).toBe(false);
   });
 
-  it('filters participants by last connection timeline', () => {
-    // Mario Santos has no last connection, Román Riquelme has 2026-03-15
-    component.connectionFilter.set('NEVER');
+  it('selects role and group from filter menu and clears them', () => {
+    component.selectRole('PROFESSOR');
     fixture.detectChanges();
+    expect(component.roleFilter()).toBe('PROFESSOR');
+    expect(component.activeFiltersCount()).toBe(1);
+    expect(component.filteredParticipants().length).toBe(1);
+    expect(component.filteredParticipants()[0].fullName).toBe('Mario Santos');
 
-    let filtered = component.filteredParticipants();
-    expect(filtered.length).toBe(1);
-    expect(filtered[0].fullName).toBe('Mario Santos');
-
-    // Filter by NEWEST (sorts connected participants first)
-    component.connectionFilter.set('NEWEST');
+    component.selectGroup('Grupo Alpha');
     fixture.detectChanges();
-    filtered = component.filteredParticipants();
-    expect(filtered.length).toBe(2);
-    expect(filtered[0].fullName).toBe('Román Riquelme');
+    expect(component.groupFilter()).toBe('Grupo Alpha');
+    expect(component.activeFiltersCount()).toBe(2);
 
     // Reset filters
     component.clearAllFilters();
     fixture.detectChanges();
-    expect(component.connectionFilter()).toBe('ALL');
+    expect(component.roleFilter()).toBe('');
+    expect(component.groupFilter()).toBe('');
+    expect(component.activeFiltersCount()).toBe(0);
     expect(component.filteredParticipants().length).toBe(2);
+  });
+
+  it('sorts participants by last connection date', () => {
+    // Román Riquelme has 2026-03-15, Mario Santos has null
+    component.sortBy.set('NEWEST_CONNECTION');
+    fixture.detectChanges();
+    let sorted = component.filteredParticipants();
+    expect(sorted[0].fullName).toBe('Román Riquelme');
+
+    component.sortBy.set('OLDEST_CONNECTION');
+    fixture.detectChanges();
+    sorted = component.filteredParticipants();
+    expect(sorted[0].fullName).toBe('Román Riquelme');
   });
 
   it('opens and closes role change modal', () => {

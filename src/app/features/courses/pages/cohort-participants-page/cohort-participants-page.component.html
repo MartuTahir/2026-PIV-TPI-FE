@@ -24,106 +24,257 @@
       </div>
 
       <div class="toolbar-actions">
-        <generic-button
-          [variant]="hasActiveFilters() ? 'cyan' : 'ghost'"
-          size="sm"
-          (click)="toggleFilterPanel()"
-          [attr.aria-expanded]="isFilterPanelOpen()"
-          aria-label="Abrir panel de filtros"
-        >
-          <span class="filter-btn-content">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              width="15"
-              height="15"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
-            </svg>
-            Filtrar
-            @if (activeFiltersCount() > 0) {
-              <span class="active-filters-badge">{{ activeFiltersCount() }}</span>
-            }
-          </span>
-        </generic-button>
+        <!-- Ordenar por (Última conexión) -->
+        <div class="sort-control">
+          <label for="sort-select" class="sort-label">Ordenar por:</label>
+          <select
+            id="sort-select"
+            class="sort-select"
+            [value]="sortBy()"
+            (change)="onSortChange($event)"
+          >
+            <option value="DEFAULT">Por defecto</option>
+            <option value="NEWEST_CONNECTION">Más recientes</option>
+            <option value="OLDEST_CONNECTION">Más antiguos</option>
+          </select>
+        </div>
 
-        @if (hasActiveFilters()) {
-          <generic-button variant="ghost" size="sm" (click)="clearAllFilters()">
-            Restablecer
+        <!-- Botón Filtrar con menú desplegable -->
+        <div class="filter-dropdown-container">
+          <generic-button
+            [variant]="hasActiveFilters() ? 'cyan' : 'ghost'"
+            size="sm"
+            (click)="toggleFilterMenu()"
+            [attr.aria-expanded]="isFilterMenuOpen()"
+            aria-label="Abrir opciones de filtrado"
+          >
+            <span class="filter-btn-content">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                width="15"
+                height="15"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+              </svg>
+              Filtrar
+              @if (activeFiltersCount() > 0) {
+                <span class="active-filters-badge">{{ activeFiltersCount() }}</span>
+              }
+              <svg
+                class="chevron-icon"
+                [class.rotated]="isFilterMenuOpen()"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                width="13"
+                height="13"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </span>
           </generic-button>
-        }
+
+          @if (isFilterMenuOpen()) {
+            <div
+              class="menu-backdrop"
+              (click)="closeFilterMenu()"
+              tabindex="-1"
+              aria-hidden="true"
+            ></div>
+            <div class="filter-menu-popover" role="menu">
+              <!-- Sección: Rol -->
+              <div class="filter-menu-group">
+                <button
+                  type="button"
+                  class="filter-menu-header"
+                  (click)="toggleSection('role')"
+                  [attr.aria-expanded]="expandedSection() === 'role'"
+                >
+                  <span class="menu-header-label">
+                    Rol
+                    @if (roleFilter()) {
+                      <span class="selected-pill">{{ getRoleLabel(roleFilter()) }}</span>
+                    }
+                  </span>
+                  <svg
+                    class="chevron-sm"
+                    [class.rotated]="expandedSection() === 'role'"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    width="14"
+                    height="14"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </button>
+
+                @if (expandedSection() === 'role') {
+                  <div class="filter-submenu">
+                    <button
+                      type="button"
+                      class="submenu-item"
+                      [class.active]="roleFilter() === ''"
+                      (click)="selectRole('')"
+                    >
+                      Todos los roles
+                      @if (roleFilter() === '') {
+                        <span class="check-icon">✓</span>
+                      }
+                    </button>
+                    <button
+                      type="button"
+                      class="submenu-item"
+                      [class.active]="roleFilter() === 'STUDENT'"
+                      (click)="selectRole('STUDENT')"
+                    >
+                      Estudiantes
+                      @if (roleFilter() === 'STUDENT') {
+                        <span class="check-icon">✓</span>
+                      }
+                    </button>
+                    <button
+                      type="button"
+                      class="submenu-item"
+                      [class.active]="roleFilter() === 'PROFESSOR'"
+                      (click)="selectRole('PROFESSOR')"
+                    >
+                      Profesores Titulares/Adjuntos
+                      @if (roleFilter() === 'PROFESSOR') {
+                        <span class="check-icon">✓</span>
+                      }
+                    </button>
+                    <button
+                      type="button"
+                      class="submenu-item"
+                      [class.active]="roleFilter() === 'PROFESSOR_READ_ONLY'"
+                      (click)="selectRole('PROFESSOR_READ_ONLY')"
+                    >
+                      Profesores Observadores
+                      @if (roleFilter() === 'PROFESSOR_READ_ONLY') {
+                        <span class="check-icon">✓</span>
+                      }
+                    </button>
+                    <button
+                      type="button"
+                      class="submenu-item"
+                      [class.active]="roleFilter() === 'GESTOR'"
+                      (click)="selectRole('GESTOR')"
+                    >
+                      Gestores
+                      @if (roleFilter() === 'GESTOR') {
+                        <span class="check-icon">✓</span>
+                      }
+                    </button>
+                  </div>
+                }
+              </div>
+
+              <div class="menu-divider"></div>
+
+              <!-- Sección: Grupo -->
+              <div class="filter-menu-group">
+                <button
+                  type="button"
+                  class="filter-menu-header"
+                  (click)="toggleSection('group')"
+                  [attr.aria-expanded]="expandedSection() === 'group'"
+                >
+                  <span class="menu-header-label">
+                    Grupo
+                    @if (groupFilter()) {
+                      <span class="selected-pill">{{ getGroupDisplayLabel(groupFilter()) }}</span>
+                    }
+                  </span>
+                  <svg
+                    class="chevron-sm"
+                    [class.rotated]="expandedSection() === 'group'"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    width="14"
+                    height="14"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </button>
+
+                @if (expandedSection() === 'group') {
+                  <div class="filter-submenu">
+                    <button
+                      type="button"
+                      class="submenu-item"
+                      [class.active]="groupFilter() === ''"
+                      (click)="selectGroup('')"
+                    >
+                      Todos los grupos
+                      @if (groupFilter() === '') {
+                        <span class="check-icon">✓</span>
+                      }
+                    </button>
+                    <button
+                      type="button"
+                      class="submenu-item"
+                      [class.active]="groupFilter() === 'UNASSIGNED'"
+                      (click)="selectGroup('UNASSIGNED')"
+                    >
+                      Sin grupo asignado
+                      @if (groupFilter() === 'UNASSIGNED') {
+                        <span class="check-icon">✓</span>
+                      }
+                    </button>
+                    @for (grp of availableGroups(); track grp) {
+                      <button
+                        type="button"
+                        class="submenu-item"
+                        [class.active]="groupFilter() === grp"
+                        (click)="selectGroup(grp)"
+                      >
+                        {{ grp }}
+                        @if (groupFilter() === grp) {
+                          <span class="check-icon">✓</span>
+                        }
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+
+              @if (hasActiveFilters()) {
+                <div class="menu-divider"></div>
+                <div class="menu-footer">
+                  <button type="button" class="clear-filters-btn" (click)="clearAllFilters()">
+                    Limpiar filtros
+                  </button>
+                </div>
+              }
+            </div>
+          }
+        </div>
       </div>
     </div>
-
-    @if (isFilterPanelOpen()) {
-      <div class="filter-dropdown-panel" role="region" aria-label="Opciones de filtrado">
-        <div class="filter-dropdown-grid">
-          <div class="filter-item">
-            <label for="role-filter" class="filter-label">Rol</label>
-            <select
-              id="role-filter"
-              class="filter-select"
-              [value]="roleFilter()"
-              (change)="onRoleFilterChange($event)"
-            >
-              <option value="">Todos los roles</option>
-              <option value="STUDENT">Estudiantes</option>
-              <option value="PROFESSOR">Profesores Titulares/Adjuntos</option>
-              <option value="PROFESSOR_READ_ONLY">Profesores Observadores</option>
-              <option value="GESTOR">Gestores</option>
-            </select>
-          </div>
-
-          <div class="filter-item">
-            <label for="group-filter" class="filter-label">Grupo</label>
-            <select
-              id="group-filter"
-              class="filter-select"
-              [value]="groupFilter()"
-              (change)="onGroupFilterChange($event)"
-            >
-              <option value="">Todos los grupos</option>
-              <option value="UNASSIGNED">Sin grupo asignado</option>
-              @for (grp of availableGroups(); track grp) {
-                <option [value]="grp">{{ grp }}</option>
-              }
-            </select>
-          </div>
-
-          <div class="filter-item">
-            <label for="connection-filter" class="filter-label">Última Conexión</label>
-            <select
-              id="connection-filter"
-              class="filter-select"
-              [value]="connectionFilter()"
-              (change)="onConnectionFilterChange($event)"
-            >
-              <option value="ALL">Todas las conexiones</option>
-              <option value="NEWEST">Más recientes primero</option>
-              <option value="OLDEST">Más antiguos primero</option>
-              <option value="LAST_24_HOURS">Últimas 24 horas</option>
-              <option value="LAST_7_DAYS">Últimos 7 días</option>
-              <option value="NEVER">Sin conexión registrada</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="filter-panel-footer">
-          <generic-button variant="ghost" size="sm" (click)="clearAllFilters()">
-            Limpiar filtros
-          </generic-button>
-          <generic-button variant="cyan" size="sm" (click)="toggleFilterPanel()">
-            Listo
-          </generic-button>
-        </div>
-      </div>
-    }
   </section>
 
   @if (actionError()) {
@@ -152,7 +303,7 @@
       [emptyTitle]="hasActiveFilters() ? 'Sin coincidencias' : 'No hay participantes'"
       [emptyDescription]="
         hasActiveFilters()
-          ? 'No se encontraron participantes que coincidan con los filtros aplicados. Probá ajustar la búsqueda, rol, grupo o última conexión.'
+          ? 'No se encontraron participantes que coincidan con los filtros aplicados. Probá ajustar la búsqueda, rol o grupo.'
           : 'No hay participantes registrados en esta cohorte.'
       "
       (pageChange)="onPageChange($event)"

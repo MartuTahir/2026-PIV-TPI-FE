@@ -19,14 +19,13 @@ import { CohortParticipantsService } from '../../data-access/cohort-participants
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortParticipantsTableComponent } from '../../ui/cohort-participants-table/cohort-participants-table.component';
 
-/** Filter criteria for participant last connection timeline and sorting. */
-export type ConnectionDateFilter =
-  'ALL' | 'NEWEST' | 'OLDEST' | 'LAST_24_HOURS' | 'LAST_7_DAYS' | 'NEVER';
+/** Sorting options for cohort participants. */
+export type SortOption = 'DEFAULT' | 'NEWEST_CONNECTION' | 'OLDEST_CONNECTION';
 
 /**
  * Smart container page for cohort participants management.
- * Coordinates reactive data queries, live search, role/group/connection filtering,
- * pagination, and role/group assignment modal workflows.
+ * Coordinates reactive data queries, live search, hierarchical role/group filtering,
+ * last connection sorting, pagination, and role/group assignment modal workflows.
  * Unifies students with cohort professors to ensure complete staff visibility.
  */
 @Component({
@@ -79,11 +78,14 @@ export class CohortParticipantsPageComponent {
   /** Participant group filter ('', 'UNASSIGNED', or specific group identifier/name). */
   readonly groupFilter = signal<string>('');
 
-  /** Last connection timeline filter ('ALL', 'NEWEST', 'OLDEST', etc.). */
-  readonly connectionFilter = signal<ConnectionDateFilter>('ALL');
+  /** Active sort criterion (Default, Newest connection, Oldest connection). */
+  readonly sortBy = signal<SortOption>('DEFAULT');
 
-  /** Whether the collapsible filter dropdown panel is visible. */
-  readonly isFilterPanelOpen = signal<boolean>(false);
+  /** Whether the dropdown filter menu popover is currently open. */
+  readonly isFilterMenuOpen = signal<boolean>(false);
+
+  /** Currently expanded accordion section within the filter menu ('role' | 'group' | null). */
+  readonly expandedSection = signal<'role' | 'group' | null>('role');
 
   /** Active zero-based page index. */
   readonly page = signal<number>(0);
@@ -119,8 +121,8 @@ export class CohortParticipantsPageComponent {
 
   /**
    * Declarative query resource using Angular 22 httpResource for cohort participants.
-   * Loads up to 100 participants per cohort so client-side group/date filtering and
-   * synthesis remain fast and reactive.
+   * Loads up to 100 participants per cohort so client-side group/role filtering,
+   * sorting and synthesis remain fast and reactive.
    */
   readonly participantsResource = this.participantsService.getCohortParticipantsResource(
     () => this.effectiveCohortId(),
@@ -268,17 +270,16 @@ export class CohortParticipantsPageComponent {
     return Array.from(groups).sort();
   });
 
-  /** Whether any filter (role, group, connection date, or search) is active. */
+  /** Whether any filter (role, group, or search) is active. */
   readonly hasActiveFilters = computed<boolean>(() => {
     return (
       this.searchTerm().trim().length > 0 ||
       this.roleFilter().trim().length > 0 ||
-      this.groupFilter().trim().length > 0 ||
-      this.connectionFilter() !== 'ALL'
+      this.groupFilter().trim().length > 0
     );
   });
 
-  /** Number of active filters applied in the filter panel. */
+  /** Number of active filters applied in the filter menu. */
   readonly activeFiltersCount = computed<number>(() => {
     let count = 0;
     if (this.roleFilter().trim().length > 0) {
@@ -287,23 +288,19 @@ export class CohortParticipantsPageComponent {
     if (this.groupFilter().trim().length > 0) {
       count++;
     }
-    if (this.connectionFilter() !== 'ALL') {
-      count++;
-    }
     return count;
   });
 
   /**
    * Filtered and sorted participants applying live search, role, group,
-   * and last connection timeline/order.
+   * and sort options.
    */
   readonly filteredParticipants = computed<CohortParticipant[]>(() => {
     const list = this.combinedParticipants();
     const search = this.searchTerm().trim().toLowerCase();
     const role = this.roleFilter().trim();
     const group = this.groupFilter().trim();
-    const connFilter = this.connectionFilter();
-    const now = Date.now();
+    const sort = this.sortBy();
 
     const filtered = list.filter(participant => {
       // 1. Search term (fullName, firstName, lastName, email, studentNumber)
@@ -338,34 +335,11 @@ export class CohortParticipantsPageComponent {
         }
       }
 
-      // 4. Connection date filter
-      if (connFilter === 'NEVER') {
-        if (participant.lastConnectionDatetime) {
-          return false;
-        }
-      } else if (connFilter === 'LAST_24_HOURS') {
-        if (!participant.lastConnectionDatetime) {
-          return false;
-        }
-        const time = new Date(participant.lastConnectionDatetime).getTime();
-        if (Number.isNaN(time) || now - time > 24 * 60 * 60 * 1000) {
-          return false;
-        }
-      } else if (connFilter === 'LAST_7_DAYS') {
-        if (!participant.lastConnectionDatetime) {
-          return false;
-        }
-        const time = new Date(participant.lastConnectionDatetime).getTime();
-        if (Number.isNaN(time) || now - time > 7 * 24 * 60 * 60 * 1000) {
-          return false;
-        }
-      }
-
       return true;
     });
 
-    // 5. Connection sorting (most recent or oldest first)
-    if (connFilter === 'NEWEST' || connFilter === 'LAST_24_HOURS' || connFilter === 'LAST_7_DAYS') {
+    // 4. Sort by last connection datetime if requested
+    if (sort === 'NEWEST_CONNECTION') {
       return [...filtered].sort((a, b) => {
         const timeA = a.lastConnectionDatetime ? new Date(a.lastConnectionDatetime).getTime() : -1;
         const timeB = b.lastConnectionDatetime ? new Date(b.lastConnectionDatetime).getTime() : -1;
@@ -373,7 +347,7 @@ export class CohortParticipantsPageComponent {
       });
     }
 
-    if (connFilter === 'OLDEST') {
+    if (sort === 'OLDEST_CONNECTION') {
       return [...filtered].sort((a, b) => {
         const timeA = a.lastConnectionDatetime
           ? new Date(a.lastConnectionDatetime).getTime()
@@ -422,33 +396,60 @@ export class CohortParticipantsPageComponent {
     this.page.set(0);
   }
 
-  toggleFilterPanel(): void {
-    this.isFilterPanelOpen.update(open => !open);
+  toggleFilterMenu(): void {
+    this.isFilterMenuOpen.update(open => !open);
   }
 
-  onRoleFilterChange(event: Event): void {
-    const target = event.target as HTMLSelectElement;
-    this.roleFilter.set(target.value);
+  closeFilterMenu(): void {
+    this.isFilterMenuOpen.set(false);
+  }
+
+  toggleSection(section: 'role' | 'group'): void {
+    this.expandedSection.update(curr => (curr === section ? null : section));
+  }
+
+  selectRole(role: string): void {
+    this.roleFilter.set(role);
     this.page.set(0);
   }
 
-  onGroupFilterChange(event: Event): void {
-    const target = event.target as HTMLSelectElement;
-    this.groupFilter.set(target.value);
+  selectGroup(group: string): void {
+    this.groupFilter.set(group);
     this.page.set(0);
   }
 
-  onConnectionFilterChange(event: Event): void {
+  onSortChange(event: Event): void {
     const target = event.target as HTMLSelectElement;
-    this.connectionFilter.set(target.value as ConnectionDateFilter);
+    this.sortBy.set(target.value as SortOption);
     this.page.set(0);
   }
 
   clearAllFilters(): void {
     this.roleFilter.set('');
     this.groupFilter.set('');
-    this.connectionFilter.set('ALL');
     this.page.set(0);
+  }
+
+  getRoleLabel(role: string): string {
+    switch (role) {
+      case 'STUDENT':
+        return 'Estudiantes';
+      case 'PROFESSOR':
+        return 'Profesores';
+      case 'PROFESSOR_READ_ONLY':
+        return 'Observadores';
+      case 'GESTOR':
+        return 'Gestores';
+      default:
+        return role;
+    }
+  }
+
+  getGroupDisplayLabel(group: string): string {
+    if (group === 'UNASSIGNED') {
+      return 'Sin grupo';
+    }
+    return group;
   }
 
   onPageChange(newPage: number): void {
