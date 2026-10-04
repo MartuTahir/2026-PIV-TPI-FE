@@ -118,7 +118,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
       case 'service-unavailable': {
         if (currentReq.context.get(RETRIED_503)) {
-          toast.error('Servicio no disponible', problem.detail);
+          toast.error(apiError.message);
           return throwError(() => apiError);
         }
         const rawRetry = error.headers.get('Retry-After');
@@ -136,7 +136,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
       default:
         if (!INLINE_HANDLED.has(slug ?? '')) {
-          toast.error(problem.title, problem.detail);
+          toast.error(apiError.message);
         }
         return throwError(() => apiError);
     }

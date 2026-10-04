@@ -44,12 +44,46 @@ export function problemTypeSlug(problem: ProblemDetails | null | undefined): Err
   return (slug as ErrorTypeSlug) ?? null;
 }
 
+/**
+ * Agreed user-facing message per error type (T-4223). Replaces the backend's
+ * technical title/detail. `validation` is left out on purpose: its `detail`
+ * names the offending field, which is more useful than a generic text.
+ */
+export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
+  'invalid-code': 'El código es incorrecto o venció.',
+  'invalid-link': 'El enlace no es válido o ya venció.',
+  'not-authenticated': 'Tu sesión expiró. Iniciá sesión de nuevo.',
+  'invalid-credentials': 'Email o contraseña incorrectos.',
+  'session-closed': 'Tu sesión se cerró. Iniciá sesión de nuevo.',
+  'session-superseded': 'Iniciaste sesión en otro dispositivo, así que cerramos esta sesión.',
+  'pending-account': 'Tu cuenta todavía está pendiente de aprobación.',
+  'password-change-required': 'Tenés que cambiar tu contraseña antes de continuar.',
+  'onboarding-pending': 'Completá tu perfil antes de continuar.',
+  'email-not-whitelisted': 'Tu email no está habilitado. Contactá a un administrador.',
+  'access-denied': 'No tenés permisos para realizar esta acción.',
+  'invalid-audience': 'No tenés acceso a esta sección.',
+  'route-not-found': 'No encontramos lo que buscabas.',
+  'duplicate-email': 'Ya existe una cuenta con ese email.',
+  'last-admin': 'Tiene que quedar al menos un administrador.',
+  'invalid-transition': 'Ese cambio no está permitido en el estado actual.',
+  'too-many-attempts': 'Demasiados intentos. Esperá un momento y probá de nuevo.',
+  'service-unavailable':
+    'El servicio no está disponible en este momento. Probá de nuevo en unos minutos.',
+  'provider-not-supported': 'Ese proveedor no está soportado.',
+  'invalid-link-state': 'La vinculación expiró. Empezá de nuevo.',
+  'link-user-mismatch': 'La cuenta vinculada no coincide con tu usuario.',
+  'provider-already-linked': 'Ya tenés una cuenta vinculada con ese proveedor.',
+  'provider-account-taken': 'Esa cuenta ya está vinculada a otro usuario.',
+  'provider-not-linked': 'No tenés una cuenta vinculada con ese proveedor.',
+  'provider-unavailable': 'El proveedor no responde. Probá de nuevo más tarde.',
+};
+
 /** Error thrown/propagated by the auth interceptor, wrapping the parsed ProblemDetails. */
 export class ApiError extends Error {
   constructor(
     public readonly problem: ProblemDetails,
     public readonly slug: ErrorTypeSlug | null,
   ) {
-    super(problem.detail || problem.title);
+    super((slug ? ERROR_MESSAGES[slug] : undefined) ?? (problem.detail || problem.title));
   }
 }
