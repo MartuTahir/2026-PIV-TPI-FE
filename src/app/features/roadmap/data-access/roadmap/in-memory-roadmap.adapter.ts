@@ -14,6 +14,7 @@ import {
   Progress,
   Roadmap,
   Section,
+  SectionReadingProgress,
 } from './roadmap.models';
 import {
   COURSE_SEED_ID,
@@ -252,6 +253,23 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(void 0);
   }
 
+  /**
+   * Marks a node available or not (T-41.3, mirror of PATCH /nodes/{nodeId}/availability).
+   */
+  override updateAvailability(
+    courseCohortId: string,
+    nodeId: string,
+    available: boolean,
+  ): Observable<Activity> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const activity = roadmap && this.node(roadmap, nodeId);
+    if (!roadmap || !activity)
+      return throwError(() => new RoadmapApiError(`No existe la actividad ${nodeId}`, 404));
+    activity.available = available;
+    this.save(roadmap);
+    return of(structuredClone(activity));
+  }
+
   moveNode(
     courseCohortId: string,
     sectionId: string,
@@ -475,6 +493,34 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(structuredClone(p));
   }
 
+  getSectionReadingProgress(
+    studentId: string,
+    courseCohortId: string,
+    sectionId: string,
+  ): Observable<SectionReadingProgress> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const section = roadmap && this.section(roadmap, sectionId);
+    if (!roadmap || !section) {
+      return throwError(() => new RoadmapApiError(`No existe la unidad ${sectionId}`, 404));
+    }
+    const mandatoryIds = section.activities
+      .filter(a => a.type === 'theory' && a.isMandatory)
+      .map(a => a.id);
+    if (mandatoryIds.length === 0) {
+      return of({ sectionId, mandatoryTotal: 0, readCount: 0, complete: true });
+    }
+    const readings = this.loadProgress(studentId).readingsContent ?? [];
+    const readCount = mandatoryIds.filter(id =>
+      readings.some(reading => reading.nodeId === id),
+    ).length;
+    return of({
+      sectionId,
+      mandatoryTotal: mandatoryIds.length,
+      readCount,
+      complete: readCount >= mandatoryIds.length,
+    });
+  }
+
   getStudents(_courseCohortId: string): Observable<Student[]> {
     return of(structuredClone(this.students));
   }
@@ -530,6 +576,8 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       difficulty: isChallenge ? (dto.difficulty ?? 'BASIC') : undefined,
       resourceUrl: isTheory && dto.resourceUrl?.trim() ? dto.resourceUrl.trim() : undefined,
       resourceType: isTheory ? (dto.resourceType ?? 'pdf') : undefined,
+      livesPolicy: isChallenge ? (dto.livesPolicy ?? previous?.livesPolicy) : undefined,
+      available: dto.available ?? previous?.available ?? true,
     };
   }
 
