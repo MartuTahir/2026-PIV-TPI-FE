@@ -96,8 +96,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   background: transparent;
   border: 1px solid transparent;
@@ -107,10 +107,14 @@
   transition: all 0.15s ease-in-out;
 }
 
+.edit-action-btn svg {
+  pointer-events: none;
+}
+
 .edit-action-btn:hover {
   color: var(--tpi-primary, #00e5ff);
-  background: rgb(0 229 255 / 8%);
-  border-color: rgb(0 229 255 / 20%);
+  background: rgb(0 229 255 / 12%);
+  border-color: rgb(0 229 255 / 25%);
 }
 
 .edit-action-btn:focus-visible {

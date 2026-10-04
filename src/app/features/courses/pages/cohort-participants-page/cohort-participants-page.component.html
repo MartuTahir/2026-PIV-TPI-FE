@@ -27,16 +27,12 @@
         <!-- Ordenar por (Última conexión) -->
         <div class="sort-control">
           <label for="sort-select" class="sort-label">Ordenar por:</label>
-          <select
+          <generic-select
             id="sort-select"
-            class="sort-select"
+            [options]="sortOptions"
             [value]="sortBy()"
-            (change)="onSortChange($event)"
-          >
-            <option value="DEFAULT">Por defecto</option>
-            <option value="NEWEST_CONNECTION">Más recientes</option>
-            <option value="OLDEST_CONNECTION">Más antiguos</option>
-          </select>
+            (valueChange)="onSortChange($event)"
+          />
         </div>
 
         <!-- Botón Filtrar con menú desplegable -->
@@ -314,7 +310,7 @@
 
   @if (editingRoleParticipant()) {
     <generic-modal
-      [open]="true"
+      [open]="isRoleModalOpen()"
       title="Cambiar Rol de Participante"
       [subtitle]="getParticipantSubtitle(editingRoleParticipant()!)"
       size="md"
@@ -322,6 +318,12 @@
       (closed)="closeRoleModal()"
     >
       <div class="modal-body-form">
+        @if (actionError()) {
+          <div class="modal-alert-banner" role="alert">
+            <span>{{ actionError() }}</span>
+          </div>
+        }
+
         <p class="modal-desc">
           Selecciona el nuevo rol para
           <strong>
@@ -330,20 +332,12 @@
           dentro de esta cohorte:
         </p>
 
-        <label for="new-role-select" class="form-field-label">
-          Nuevo Rol:
-          <select
-            id="new-role-select"
-            class="form-select"
-            [value]="selectedNewRole()"
-            (change)="onNewRoleChange($event)"
-          >
-            <option value="STUDENT">Estudiante</option>
-            <option value="PROFESSOR">Profesor Titular/Adjunto</option>
-            <option value="PROFESSOR_READ_ONLY">Profesor Observador (Solo Lectura)</option>
-            <option value="GESTOR">Gestor</option>
-          </select>
-        </label>
+        <generic-select
+          label="Nuevo Rol:"
+          [options]="roleSelectOptions"
+          [value]="selectedNewRole()"
+          (valueChange)="onNewRoleChange($event)"
+        />
       </div>
 
       <div class="modal-footer-actions" footer>
@@ -359,7 +353,7 @@
 
   @if (editingGroupParticipant()) {
     <generic-modal
-      [open]="true"
+      [open]="isGroupModalOpen()"
       title="Asignar o Modificar Grupo"
       [subtitle]="getParticipantSubtitle(editingGroupParticipant()!)"
       size="md"
@@ -367,6 +361,12 @@
       (closed)="closeGroupModal()"
     >
       <div class="modal-body-form">
+        @if (actionError()) {
+          <div class="modal-alert-banner" role="alert">
+            <span>{{ actionError() }}</span>
+          </div>
+        }
+
         <p class="modal-desc">
           Gestiona el grupo de trabajo para
           <strong>

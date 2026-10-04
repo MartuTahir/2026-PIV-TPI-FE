@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { finalize } from 'rxjs';
+import { Observable, finalize } from 'rxjs';
 
 import {
   GenericButton,
   GenericEmptyState,
   GenericModal,
+  GenericSelect,
+  GenericSelectOption,
   GenericSpinner,
   ToastService,
 } from '@2026-p4-fe/ui';
@@ -35,6 +37,7 @@ export type SortOption = 'DEFAULT' | 'NEWEST_CONNECTION' | 'OLDEST_CONNECTION';
     GenericButton,
     GenericEmptyState,
     GenericModal,
+    GenericSelect,
     GenericSpinner,
     CohortParticipantsTableComponent,
   ],
@@ -81,6 +84,21 @@ export class CohortParticipantsPageComponent {
   /** Active sort criterion (Default, Newest connection, Oldest connection). */
   readonly sortBy = signal<SortOption>('DEFAULT');
 
+  /** Options for sorting by last connection. */
+  readonly sortOptions: GenericSelectOption[] = [
+    { value: 'DEFAULT', label: 'Por defecto' },
+    { value: 'NEWEST_CONNECTION', label: 'Más recientes' },
+    { value: 'OLDEST_CONNECTION', label: 'Más antiguos' },
+  ];
+
+  /** Options for changing a participant's role. */
+  readonly roleSelectOptions: GenericSelectOption[] = [
+    { value: 'STUDENT', label: 'Estudiante' },
+    { value: 'PROFESSOR', label: 'Profesor Titular/Adjunto' },
+    { value: 'PROFESSOR_READ_ONLY', label: 'Profesor Observador (Solo Lectura)' },
+    { value: 'GESTOR', label: 'Gestor' },
+  ];
+
   /** Whether the dropdown filter menu popover is currently open. */
   readonly isFilterMenuOpen = signal<boolean>(false);
 
@@ -99,11 +117,17 @@ export class CohortParticipantsPageComponent {
   /** Target role selected in role change modal. */
   readonly selectedNewRole = signal<CohortParticipantRole>('STUDENT');
 
+  /** Whether role edit modal is open. */
+  readonly isRoleModalOpen = signal<boolean>(false);
+
   /** Active participant being edited for group assignment. */
   readonly editingGroupParticipant = signal<CohortParticipant | null>(null);
 
   /** Target group identifier in group modal. */
   readonly newGroupId = signal<string>('');
+
+  /** Whether group edit modal is open. */
+  readonly isGroupModalOpen = signal<boolean>(false);
 
   /** Submission in-flight indicator for modals. */
   readonly isSubmitting = signal<boolean>(false);
@@ -418,9 +442,13 @@ export class CohortParticipantsPageComponent {
     this.page.set(0);
   }
 
-  onSortChange(event: Event): void {
-    const target = event.target as HTMLSelectElement;
-    this.sortBy.set(target.value as SortOption);
+  onSortChange(value: string | Event): void {
+    if (typeof value === 'string') {
+      this.sortBy.set(value as SortOption);
+    } else {
+      const target = value.target as HTMLSelectElement;
+      this.sortBy.set(target.value as SortOption);
+    }
     this.page.set(0);
   }
 
@@ -460,15 +488,22 @@ export class CohortParticipantsPageComponent {
     this.editingRoleParticipant.set(participant);
     this.selectedNewRole.set(participant.role);
     this.actionError.set('');
+    this.isRoleModalOpen.set(true);
   }
 
   closeRoleModal(): void {
+    this.isRoleModalOpen.set(false);
     this.editingRoleParticipant.set(null);
+    this.actionError.set('');
   }
 
-  onNewRoleChange(event: Event): void {
-    const target = event.target as HTMLSelectElement;
-    this.selectedNewRole.set(target.value as CohortParticipantRole);
+  onNewRoleChange(value: string | Event): void {
+    if (typeof value === 'string') {
+      this.selectedNewRole.set(value as CohortParticipantRole);
+    } else {
+      const target = value.target as HTMLSelectElement;
+      this.selectedNewRole.set(target.value as CohortParticipantRole);
+    }
   }
 
   saveRoleChange(): void {
@@ -478,36 +513,79 @@ export class CohortParticipantsPageComponent {
       return;
     }
 
+    const newRole = this.selectedNewRole();
     this.isSubmitting.set(true);
     this.actionError.set('');
 
-    this.participantsService
-      .changeParticipantRole(cohortId, participant.id, {
-        newRole: this.selectedNewRole(),
-      })
-      .pipe(finalize(() => this.isSubmitting.set(false)))
-      .subscribe({
-        next: () => {
-          this.closeRoleModal();
-          this.participantsResource.reload();
-          this.cohortProfessorsResource.reload();
-          this.toast.show('Rol actualizado correctamente', { tone: 'green' });
-        },
-        error: (err: unknown) => {
-          const message = err instanceof Error ? err.message : 'No se pudo actualizar el rol.';
-          this.actionError.set(message);
-        },
-      });
+    const isProfessor =
+      participant.role === 'PROFESSOR' ||
+      participant.role === 'PROFESSOR_READ_ONLY' ||
+      participant.id.startsWith('cohort-prof-') ||
+      participant.id.startsWith('prof-');
+
+    const targetId = isProfessor && participant.userId ? participant.userId : participant.id;
+
+    const roleObservable: Observable<unknown> =
+      isProfessor &&
+      participant.userId &&
+      (newRole === 'PROFESSOR' || newRole === 'PROFESSOR_READ_ONLY')
+        ? this.coursesService.inviteProfessor(cohortId, {
+            professorId: participant.userId,
+            rol: newRole,
+          })
+        : this.participantsService.changeParticipantRole(cohortId, targetId, {
+            newRole,
+          });
+
+    roleObservable.pipe(finalize(() => this.isSubmitting.set(false))).subscribe({
+      next: () => {
+        this.closeRoleModal();
+        this.participantsResource.reload();
+        this.cohortProfessorsResource.reload();
+        this.toast.show('Rol actualizado correctamente', { tone: 'green' });
+      },
+      error: (err: unknown) => {
+        if (isProfessor && participant.userId) {
+          // If first attempt failed on professor, try fallback via changeParticipantRole
+          this.participantsService
+            .changeParticipantRole(cohortId, participant.userId, { newRole })
+            .subscribe({
+              next: () => {
+                this.closeRoleModal();
+                this.participantsResource.reload();
+                this.cohortProfessorsResource.reload();
+                this.toast.show('Rol actualizado correctamente', { tone: 'green' });
+              },
+              error: (fallbackErr: unknown) => {
+                const message =
+                  fallbackErr instanceof Error
+                    ? fallbackErr.message
+                    : err instanceof Error
+                      ? err.message
+                      : 'No se pudo actualizar el rol.';
+                this.actionError.set(message);
+              },
+            });
+          return;
+        }
+
+        const message = err instanceof Error ? err.message : 'No se pudo actualizar el rol.';
+        this.actionError.set(message);
+      },
+    });
   }
 
   openGroupModal(participant: CohortParticipant): void {
     this.editingGroupParticipant.set(participant);
     this.newGroupId.set(participant.groupName ?? participant.groupId ?? '');
     this.actionError.set('');
+    this.isGroupModalOpen.set(true);
   }
 
   closeGroupModal(): void {
+    this.isGroupModalOpen.set(false);
     this.editingGroupParticipant.set(null);
+    this.actionError.set('');
   }
 
   onGroupIdInput(event: Event): void {

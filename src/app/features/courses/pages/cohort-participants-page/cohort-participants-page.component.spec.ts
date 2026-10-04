@@ -130,6 +130,19 @@ class MockCoursesService {
       },
     ]);
   }
+
+  lastInviteProfessorCall: { cohortId: string; req: unknown } | null = null;
+  inviteProfessor(cohortId: string, req: unknown): Observable<unknown> {
+    this.lastInviteProfessorCall = { cohortId, req };
+    return of({
+      id: 'ccp-1',
+      courseCohortId: cohortId,
+      professorId: 'prof-1',
+      rol: 'PROFESSOR',
+      activo: true,
+      createdAt: '2026-03-05T10:00:00Z',
+    });
+  }
 }
 
 class MockToastService {
@@ -352,6 +365,24 @@ describe('CohortParticipantsPageComponent', () => {
     });
     expect(toastService.lastMessage).toContain('Rol actualizado correctamente');
     expect(participantsService.reloaded).toBe(true);
+    expect(component.editingRoleParticipant()).toBeNull();
+  });
+
+  it('updates professor role via inviteProfessor when participant is a cohort professor', () => {
+    const professor = component.combinedParticipants().find(p => p.role === 'PROFESSOR')!;
+    component.openRoleModal(professor);
+    component.selectedNewRole.set('PROFESSOR_READ_ONLY');
+
+    component.saveRoleChange();
+
+    expect(coursesService.lastInviteProfessorCall).toEqual({
+      cohortId: 'cohort-100',
+      req: {
+        professorId: 'prof-1',
+        rol: 'PROFESSOR_READ_ONLY',
+      },
+    });
+    expect(toastService.lastMessage).toContain('Rol actualizado correctamente');
     expect(component.editingRoleParticipant()).toBeNull();
   });
 
