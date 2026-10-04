@@ -35,6 +35,7 @@ describe('ComposeQuizPageComponent', () => {
     authorId: 'prof-1',
     totalVersions: 1,
     createdAt: '2026-09-26T12:00:00Z',
+    usedInContents: 0,
   });
 
   const bankValue = signal<BankPage<TheoryItemSummary> | undefined>(undefined);

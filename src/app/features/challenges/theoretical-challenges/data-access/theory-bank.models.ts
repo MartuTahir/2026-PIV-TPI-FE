@@ -35,11 +35,10 @@ export const THEORY_ITEM_TYPE_LABELS: Readonly<Record<TheoryItemType, string>> =
 };
 
 /**
- * A question of the professor's bank with its current version, as listed by
- * `GET /api/theoretical-challenge/items` (`ItemSummaryResponse`). The listing
- * never carries the payload nor the correction key (HU58).
+ * A question of the professor's bank with its current version: the fields
+ * that both the listing and the single-question endpoints return.
  */
-export interface TheoryItemSummary {
+export interface TheoryItemBase {
   itemId: number;
   itemVersionId: number;
   versionNumber: number;
@@ -51,13 +50,27 @@ export interface TheoryItemSummary {
 }
 
 /**
+ * A question of the professor's bank with its current version, as listed by
+ * `GET /api/theoretical-challenge/items` (`ItemSummaryResponse`). The listing
+ * never carries the payload nor the correction key (HU58).
+ */
+export interface TheoryItemSummary extends TheoryItemBase {
+  /**
+   * Number of quizzes that hold a copy of this question (HU50). Composing a
+   * quiz copies each question, so editing it in the bank does not change them.
+   */
+  usedInContents: number;
+}
+
+/**
  * A single question with its content, as returned by
  * `GET /api/theoretical-challenge/items/{itemId}` (`ItemResponseDto`), which
- * the editor reads.
+ * the editor reads. It does not carry the usage count, which only the listing
+ * computes.
  *
  * `payload` and `criterion` are free JSON whose shape depends on `type`.
  */
-export interface TheoryItem extends TheoryItemSummary {
+export interface TheoryItem extends TheoryItemBase {
   payload: unknown;
   criterion: unknown;
 }

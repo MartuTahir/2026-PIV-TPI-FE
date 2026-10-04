@@ -44,6 +44,7 @@ import {
   FieldErrors,
   THEORY_ITEM_TYPE_LABELS,
   THEORY_ITEM_TYPES,
+  TheoryItemBase,
   TheoryItemSummary,
   TheoryItemType,
   isTheoryItemType,
@@ -61,7 +62,8 @@ import {
 interface BankSelection {
   kind: 'bank';
   key: string;
-  item: TheoryItemSummary;
+  /** A listed question or one just created from a draft: only their common fields are used. */
+  item: TheoryItemBase;
   pointsInput: string;
 }
 
@@ -1265,7 +1267,7 @@ export class ComposeQuizPageComponent {
   }
 
   /** Turns a new question the bank just saved into a bank question of the content. */
-  private replaceDraft(key: string, item: TheoryItemSummary): void {
+  private replaceDraft(key: string, item: TheoryItemBase): void {
     this.selected.update(list =>
       list.map(selection =>
         selection.key === key
