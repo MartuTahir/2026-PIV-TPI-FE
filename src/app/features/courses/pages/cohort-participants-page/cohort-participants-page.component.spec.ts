@@ -15,7 +15,9 @@ import {
 } from '../../data-access/cohort-participant.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
 import { CoursesService } from '../../data-access/courses.service';
+import { EnrollmentPageResponse } from '../../data-access/enrollment.models';
 import { CourseCohortProfessorPageResponse } from '../../data-access/professor-assignment.models';
+import { CohortRosterPageResponse } from '../../data-access/roster.models';
 import { CohortParticipantsPageComponent } from './cohort-participants-page.component';
 
 class MockCohortParticipantsService {
@@ -118,6 +120,42 @@ class MockCoursesService {
         return true;
       },
     } as unknown as HttpResourceRef<CourseCohortProfessorPageResponse | undefined>;
+  }
+
+  readonly mockRosterData = signal<CohortRosterPageResponse>({
+    content: [],
+    page: 0,
+    size: 20,
+    totalElements: 0,
+    totalPages: 0,
+  });
+
+  getCohortRosterResource(): HttpResourceRef<CohortRosterPageResponse | undefined> {
+    return {
+      value: this.mockRosterData,
+      isLoading: signal(false),
+      error: signal(null),
+      status: () => 'resolved',
+      reload: () => true,
+    } as unknown as HttpResourceRef<CohortRosterPageResponse | undefined>;
+  }
+
+  readonly mockEnrollmentsData = signal<EnrollmentPageResponse>({
+    content: [],
+    page: 0,
+    size: 20,
+    totalElements: 0,
+    totalPages: 0,
+  });
+
+  getCohortEnrollmentsResource(): HttpResourceRef<EnrollmentPageResponse | undefined> {
+    return {
+      value: this.mockEnrollmentsData,
+      isLoading: signal(false),
+      error: signal(null),
+      status: () => 'resolved',
+      reload: () => true,
+    } as unknown as HttpResourceRef<EnrollmentPageResponse | undefined>;
   }
 
   getProfessors(): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
@@ -242,6 +280,44 @@ describe('CohortParticipantsPageComponent', () => {
     expect(participants.length).toBe(1);
     expect(participants[0].fullName).toBe('Mario Santos');
     expect(participants[0].role).toBe('PROFESSOR');
+  });
+
+  it('unifies roster students and professors when API participants endpoint is unavailable or empty', () => {
+    participantsService.mockData.set({
+      content: [],
+      page: 0,
+      size: 10,
+      pageSize: 10,
+      total: 0,
+      totalElements: 0,
+      totalPages: 0,
+    });
+    coursesService.mockRosterData.set({
+      content: [
+        {
+          studentNumber: '556677',
+          firstName: 'Clara',
+          lastName: 'Oswald',
+          institutionalEmail: 'clara@alumnos.utn.edu.ar',
+        },
+      ],
+      page: 0,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1,
+    });
+    fixture.detectChanges();
+
+    const participants = component.combinedParticipants();
+    expect(participants.length).toBe(2);
+    const student = participants.find(p => p.role === 'STUDENT');
+    const professor = participants.find(p => p.role === 'PROFESSOR');
+
+    expect(student).toBeDefined();
+    expect(student?.fullName).toBe('Clara Oswald');
+    expect(student?.studentNumber).toBe('556677');
+    expect(professor).toBeDefined();
+    expect(professor?.fullName).toBe('Mario Santos');
   });
 
   it('updates searchTerm and resets page on search input', () => {
