@@ -1,0 +1,253 @@
+:host {
+  display: block;
+}
+
+.hex {
+  position: relative;
+  width: 100%;
+  height: calc(100dvh - var(--roadmap-navbar-h));
+  overflow: hidden;
+}
+
+.hex-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.hex-hud {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  left: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 0.75rem;
+  background: rgb(0 0 0 / 60%);
+  backdrop-filter: blur(4px);
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 30%);
+  font-size: 0.875rem;
+  color: #fff;
+}
+
+.hex-name {
+  overflow: hidden;
+  font-weight: 700;
+  color: var(--accent-gold-fill);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hex-pill {
+  padding: 0.125rem 0.5rem;
+  border-radius: 9999px;
+  font:
+    0.75rem ui-monospace,
+    monospace;
+  color: #fff;
+}
+
+.hex-pill-green {
+  background: rgb(22 163 74 / 80%);
+}
+
+.hex-pill-gold {
+  background: rgb(245 158 11 / 80%);
+}
+
+.hex-pill-violet {
+  background: rgb(124 58 237 / 80%);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.hex-hint {
+  position: absolute;
+  bottom: 0.5rem;
+  left: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.25rem;
+  background: rgb(0 0 0 / 50%);
+  font-size: 8px;
+  color: rgb(255 255 255 / 80%);
+}
+
+.hud-panel {
+  position: absolute;
+  top: 4rem;
+  right: 0.5rem;
+  width: 18rem;
+  padding: 1rem;
+  border: 1px solid color-mix(in srgb, var(--accent-primary-fill) 40%, transparent);
+  border-radius: 0.75rem;
+  background: #1c1e2b;
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 50%);
+  color: #fff;
+}
+
+.hud-panel-center {
+  text-align: center;
+}
+
+.hud-panel-contents {
+  right: auto;
+  left: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 20rem;
+  max-height: calc(100% - 6rem);
+  overflow-y: auto;
+}
+
+.hud-title {
+  margin-top: 0.25rem;
+  font-weight: 700;
+  color: var(--accent-primary-fill);
+}
+
+.hud-panel-contents .hud-title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.hud-panel-reading {
+  bottom: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  width: 20rem;
+}
+
+.hud-icon {
+  font-size: 1.875rem;
+}
+
+.hud-icon-bounce {
+  animation: hud-bounce 1s infinite;
+}
+
+@keyframes hud-bounce {
+  0%,
+  100% {
+    transform: translateY(-25%);
+  }
+
+  50% {
+    transform: none;
+  }
+}
+
+.hud-text {
+  font-size: 0.875rem;
+  color: #9ca3af;
+}
+
+.hud-reading {
+  flex: 1;
+  margin-top: 0.5rem;
+  overflow-y: auto;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: #d1d5db;
+}
+
+.hud-link {
+  display: inline-block;
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--accent-primary-fill);
+  text-decoration: underline;
+}
+
+.hud-question {
+  margin-top: 0.5rem;
+  font:
+    700 1.5rem ui-monospace,
+    monospace;
+  color: var(--accent-gold-fill);
+}
+
+.hud-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.hud-wrong {
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
+  color: #fca5a5;
+}
+
+.hud-linkbtn {
+  margin-top: 0.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.75rem;
+  color: #9ca3af;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.hud-ok {
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #86efac;
+}
+
+.hud-hint {
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: #9ca3af;
+}
+
+.hex-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 70%);
+  color: #fff;
+}
+
+.hex-overlay-error {
+  gap: 0.75rem;
+  background: rgb(0 0 0 / 80%);
+}
+
+.hex-loading {
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+}
+
+.hud-btn {
+  display: flex;
+  width: 100%;
+  margin-top: 0.5rem;
+}
+
+.hud-btn ::ng-deep .btn {
+  flex: 1;
+}
+
+.hud-btn-lg {
+  margin-top: 0.75rem;
+}
+
+.hud-answer ::ng-deep .btn {
+  font-family: ui-monospace, monospace;
+  font-size: 1rem;
+}
