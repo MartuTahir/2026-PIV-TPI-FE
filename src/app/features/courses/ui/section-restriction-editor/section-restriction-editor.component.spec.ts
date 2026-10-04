@@ -112,4 +112,62 @@ describe('SectionRestrictionEditorComponent', () => {
 
     expect(component.validationError()).toContain('activa y pertenecer a esta cohorte');
   });
+
+  describe('persisted configuration hydration', () => {
+    const savedConfiguration: SectionRestrictionConfiguration = {
+      operator: 'ANY',
+      onUnmet: 'HIDDEN',
+      conditions: [
+        { type: 'SECTION_COMPLETED', requiredSectionId: '7aa28d82-c436-48e1-8181-c530ec214f89' },
+      ],
+    };
+
+    function selectDomValue(label: string): string | undefined {
+      const compiled = fixture.nativeElement as HTMLElement;
+      const field = Array.from(compiled.querySelectorAll<HTMLElement>('generic-select')).find(
+        candidate => candidate.textContent?.includes(label),
+      );
+      return field?.querySelector('select')?.value;
+    }
+
+    it('displays the persisted values once the selects are rendered', () => {
+      fixture.componentRef.setInput('configuration', savedConfiguration);
+      TestBed.tick();
+
+      expect(selectDomValue('Cómo combinar las condiciones')).toBe('ANY');
+      expect(selectDomValue('Si el estudiante no cumple')).toBe('HIDDEN');
+      expect(selectDomValue('Sección que debe completar primero')).toBe(
+        '7aa28d82-c436-48e1-8181-c530ec214f89',
+      );
+    });
+
+    it('keeps the persisted prerequisite selected when sections finish loading afterwards', () => {
+      fixture.componentRef.setInput('configuration', savedConfiguration);
+      fixture.componentRef.setInput('availableSections', []);
+      fixture.componentRef.setInput('sectionsLoading', true);
+      TestBed.tick();
+
+      expect(selectDomValue('Sección que debe completar primero')).toBe(
+        '7aa28d82-c436-48e1-8181-c530ec214f89',
+      );
+
+      fixture.componentRef.setInput('availableSections', [
+        {
+          id: '7aa28d82-c436-48e1-8181-c530ec214f89',
+          courseCohortId: '11111111-1111-4111-8111-111111111111',
+          title: 'Introducción',
+          orderIndex: 0,
+          isVisible: true,
+          isActive: true,
+          activeActivityCount: 2,
+        },
+      ]);
+      fixture.componentRef.setInput('sectionsLoading', false);
+      TestBed.tick();
+
+      expect(selectDomValue('Sección que debe completar primero')).toBe(
+        '7aa28d82-c436-48e1-8181-c530ec214f89',
+      );
+    });
+  });
 });

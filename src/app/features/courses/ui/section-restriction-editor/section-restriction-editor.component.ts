@@ -1,12 +1,11 @@
 import {
+  afterEveryRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   input,
-  OnChanges,
   output,
   signal,
-  SimpleChanges,
 } from '@angular/core';
 
 import {
@@ -60,14 +59,14 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
           <generic-select
             label="Cómo combinar las condiciones"
             [options]="operatorOptions"
-            [value]="operator()"
+            [value]="selectsReady() ? operator() : 'ALL'"
             [disabled]="readOnly() || saving()"
             (valueChange)="setOperator($event)"
           />
           <generic-select
             label="Si el estudiante no cumple"
             [options]="onUnmetOptions"
-            [value]="onUnmet()"
+            [value]="selectsReady() ? onUnmet() : 'LOCKED'"
             [disabled]="readOnly() || saving()"
             (valueChange)="setOnUnmet($event)"
           />
@@ -116,11 +115,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
             </div>
           }
 
-          @for (
-            condition of conditions();
-            track condition.clientId + (condition.requiredSectionId ?? '');
-            let index = $index
-          ) {
+          @for (condition of conditions(); track condition.clientId; let index = $index) {
             <article class="condition-card">
               <div class="condition-title">
                 <generic-badge [tone]="conditionTone(condition.type)" size="sm">
@@ -173,7 +168,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
                   label="Sección que debe completar primero"
                   placeholder="Seleccioná una sección"
                   [options]="sectionOptions(condition.requiredSectionId)"
-                  [value]="condition.requiredSectionId ?? ''"
+                  [value]="selectsReady() ? (condition.requiredSectionId ?? '') : ''"
                   [disabled]="readOnly() || saving() || sectionsLoading() || !!sectionsError()"
                   (valueChange)="updateRequiredSection(condition.clientId, $event)"
                 />
@@ -307,7 +302,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SectionRestrictionEditorComponent implements OnChanges {
+export class SectionRestrictionEditorComponent {
   readonly sectionTitle = input.required<string>();
   readonly configuration = input.required<SectionRestrictionConfiguration>();
   readonly availableSections = input<readonly CourseSectionItem[]>([]);
@@ -323,7 +318,40 @@ export class SectionRestrictionEditorComponent implements OnChanges {
   readonly onUnmet = signal<RestrictionOnUnmet>('LOCKED');
   readonly conditions = signal<EditableRestrictionCondition[]>([]);
   readonly validationError = signal('');
+  /**
+   * Gates every GenericSelect `[value]` binding. GenericSelect writes its native
+   * `<select>` value before its `@for` options reach the DOM, so a value that is
+   * already bound when the select mounts is never displayed and a persisted
+   * configuration looks empty on reopen. The editor therefore mounts the selects
+   * with their first option (placeholder) and only exposes the persisted values
+   * after the next render, when the options already exist in the DOM.
+   */
+  readonly selectsReady = signal(false);
   private nextClientId = 0;
+  private syncedConfiguration: SectionRestrictionConfiguration | null = null;
+
+  constructor() {
+    afterEveryRender(() => this.syncWithConfiguration());
+  }
+
+  private syncWithConfiguration(): void {
+    const configuration = this.configuration();
+    if (this.syncedConfiguration !== configuration) {
+      this.syncedConfiguration = configuration;
+      this.selectsReady.set(false);
+      this.validationError.set('');
+      this.operator.set(configuration.operator);
+      this.onUnmet.set(configuration.onUnmet);
+      this.conditions.set(
+        configuration.conditions.map(condition => ({
+          ...condition,
+          clientId: this.nextClientId++,
+        })),
+      );
+      return;
+    }
+    if (!this.selectsReady()) this.selectsReady.set(true);
+  }
 
   readonly operatorOptions: GenericSelectOption[] = [
     { value: 'ALL', label: 'Todas' },
@@ -341,21 +369,6 @@ export class SectionRestrictionEditorComponent implements OnChanges {
     const result = this.onUnmet() === 'LOCKED' ? 'se mostrará bloqueada' : 'se ocultará';
     return `El estudiante debe cumplir ${combination} de las ${count} condiciones. Si no cumple, la sección ${result}.`;
   });
-
-  ngOnChanges(changes: SimpleChanges): void {
-    if (!changes['configuration']) return;
-
-    const configuration = this.configuration();
-    this.operator.set(configuration.operator);
-    this.onUnmet.set(configuration.onUnmet);
-    this.conditions.set(
-      configuration.conditions.map(condition => ({
-        ...condition,
-        clientId: this.nextClientId++,
-      })),
-    );
-    this.validationError.set('');
-  }
 
   setOperator(value: string): void {
     if (value === 'ALL' || value === 'ANY') this.operator.set(value);
