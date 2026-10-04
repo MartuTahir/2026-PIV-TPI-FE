@@ -19,4 +19,22 @@
       <p class="value">{{ approvalText() }}</p>
     </generic-card>
   </li>
+  <li>
+    <generic-card tone="red" padding="md">
+      <p class="label">
+        <span aria-hidden="true">▼</span>
+        Empeoraron
+      </p>
+      <p class="value">{{ worsened() }}</p>
+    </generic-card>
+  </li>
+  <li>
+    <generic-card tone="green" padding="md">
+      <p class="label">
+        <span aria-hidden="true">▲</span>
+        Mejoraron
+      </p>
+      <p class="value">{{ improved() }}</p>
+    </generic-card>
+  </li>
 </ul>

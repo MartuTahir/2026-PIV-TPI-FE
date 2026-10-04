@@ -71,6 +71,12 @@ export type RiskFilter = 'ALL' | RiskLevel;
 /** How the risk of a student moved since the previous computation. */
 export type RiskTrend = 'WORSENED' | 'IMPROVED' | 'SAME' | 'UNKNOWN';
 
+/** Evolution filter of the panel: every student, or only those whose risk moved a given way. */
+export type TrendFilter = 'ALL' | RiskTrend;
+
+/** Every way a risk can move, in the order the evolution filter lists them. */
+export const RISK_TRENDS: readonly RiskTrend[] = ['WORSENED', 'IMPROVED', 'SAME', 'UNKNOWN'];
+
 /** Levels from the most to the least severe, which is the order the panel lists them in. */
 export const RISK_LEVELS_BY_SEVERITY: readonly RiskLevel[] = ['RED', 'YELLOW', 'GREEN'];
 
@@ -174,8 +180,27 @@ export const RISK_TREND_LABELS: Readonly<Record<RiskTrend, string>> = {
   WORSENED: 'Empeoró',
   IMPROVED: 'Mejoró',
   SAME: 'Sin cambios',
-  UNKNOWN: 'Sin referencia previa',
+  UNKNOWN: 'Primera medición',
 };
+
+/** Students whose risk moved the given way; everyone for "ALL". */
+export function filterByTrend<T extends StudentActivitySummary>(
+  students: readonly T[],
+  filter: TrendFilter,
+): T[] {
+  return filter === 'ALL' ? [...students] : students.filter(s => riskTrendOf(s) === filter);
+}
+
+/** How many students moved each way; a way nobody moved counts as 0. */
+export function countTrends(
+  students: readonly StudentActivitySummary[],
+): Record<RiskTrend, number> {
+  const counts: Record<RiskTrend, number> = { WORSENED: 0, IMPROVED: 0, SAME: 0, UNKNOWN: 0 };
+  for (const student of students) {
+    counts[riskTrendOf(student)] += 1;
+  }
+  return counts;
+}
 
 /** Approval rate of the course as a percentage with at most two decimals, or "Sin datos". */
 export function approvalRateLabel(rate: number | null): string {

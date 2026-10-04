@@ -26,7 +26,7 @@ interface LevelCard {
 
 /**
  * Course aggregates of the teacher panel (HU12): how many students there are, how many sit at
- * each risk level and the approval rate of the course. Each level is named in words, so the
+ * each risk level, the approval rate of the course and how many got worse or better. Each level is named in words, so the
  * color is never the only way to tell them apart.
  */
 @Component({
@@ -45,6 +45,12 @@ export class TeacherPanelRiskSummaryComponent {
 
   /** Approval rate of the course in percent, or null when it cannot be computed. */
   readonly approvalRate = input.required<number | null>();
+
+  /** Students whose risk got worse since the previous computation. */
+  readonly worsened = input(0);
+
+  /** Students whose risk got better since the previous computation. */
+  readonly improved = input(0);
 
   readonly levels = computed<LevelCard[]>(() =>
     RISK_LEVELS_BY_SEVERITY.map(level => ({

@@ -54,7 +54,7 @@ tbody td {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  min-width: 14rem;
+  min-width: 17rem;
 }
 
 .identity {
@@ -70,24 +70,49 @@ tbody td {
 .email {
   color: var(--tpi-text-secondary);
   font-size: 0.8rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .challenges {
   min-width: 11rem;
 }
 
-.lives {
-  min-width: 8rem;
+.chips generic-badge {
+  display: inline-block;
 }
 
-.xp {
-  white-space: nowrap;
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
 }
 
-.xp-value {
-  margin-right: 0.5rem;
+.evolution {
+  min-width: 11rem;
+}
+
+.trend {
+  display: block;
   font-weight: 700;
+}
+
+.trend[data-trend='WORSENED'] {
+  color: var(--tpi-danger);
+}
+
+.trend[data-trend='IMPROVED'] {
+  color: var(--tpi-success);
+}
+
+.trend[data-trend='SAME'],
+.trend[data-trend='UNKNOWN'] {
+  color: var(--tpi-text-secondary);
+}
+
+.actions {
+  text-align: right;
+  white-space: nowrap;
 }
 
 .activity {
@@ -103,10 +128,6 @@ tbody td {
   margin-top: 0.25rem;
   color: var(--tpi-text-secondary);
   font-size: 0.8rem;
-}
-
-.empty {
-  color: var(--tpi-text-secondary);
 }
 
 .pager {

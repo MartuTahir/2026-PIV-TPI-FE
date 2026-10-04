@@ -12,13 +12,24 @@ const row = (index: number, overrides: Partial<StudentRowView> = {}): StudentRow
   riskTone: 'red',
   progressTone: 'red',
   factors: 'Se quedó sin vidas',
-  trend: '',
+  factorList: ['Se quedó sin vidas'],
+  evolution: {
+    trend: 'WORSENED',
+    words: 'Empeoró',
+    symbol: '▼',
+    from: '🟡 Riesgo medio',
+    to: '🔴 Riesgo alto',
+  },
+  computedAt: '02/10/2026 10:00',
   lastActivity: '01/10/2026 10:00',
   attempts: 10,
   passed: 4,
+  passedText: '4 aprobados',
   progressMax: 10,
   failed: 6,
+  failedText: '6 fallidos',
   livesExhausted: 1,
+  livesExhaustedText: '1 vez',
   livesRemaining: null,
   livesMax: null,
   xpText: null,
@@ -31,12 +42,15 @@ const rows = (count: number): StudentRowView[] =>
 
 describe('TeacherPanelStudentTableComponent', () => {
   let fixture: ComponentFixture<TeacherPanelStudentTableComponent>;
+  let requested: string[];
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TeacherPanelStudentTableComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(TeacherPanelStudentTableComponent);
+    requested = [];
+    fixture.componentInstance.detailRequested.subscribe(id => requested.push(id));
   });
 
   function show(list: StudentRowView[]): void {
@@ -54,7 +68,7 @@ describe('TeacherPanelStudentTableComponent', () => {
   const headers = (): string[] =>
     Array.from(element().querySelectorAll('thead th')).map(th => th.textContent?.trim() ?? '');
 
-  /** The native button inside the kit button: it is the one that carries `disabled`. */
+  /** The native button inside a kit button: it is the one that carries `disabled`. */
   const pagerButton = (label: string): HTMLButtonElement | undefined =>
     Array.from(element().querySelectorAll<HTMLElement>('.pager generic-button'))
       .find(button => button.textContent?.includes(label))
@@ -70,13 +84,12 @@ describe('TeacherPanelStudentTableComponent', () => {
   });
 
   it('should show the legajo, the last activity and the status in words', () => {
-    show([row(1, { legajo: '100001', lastActivity: '03/10/2026 09:35', trend: 'Empeoró' })]);
+    show([row(1, { legajo: '100001', lastActivity: '03/10/2026 09:35' })]);
 
     const text = bodyRows()[0].textContent ?? '';
     expect(text).toContain('100001');
     expect(text).toContain('03/10/2026 09:35');
     expect(text).toContain('Riesgo alto');
-    expect(text).toContain('Empeoró');
     expect(text).toContain('Se quedó sin vidas');
   });
 
@@ -89,43 +102,67 @@ describe('TeacherPanelStudentTableComponent', () => {
     expect(element().querySelector('tbody generic-progress')?.textContent).toContain('14/18');
   });
 
-  it('should leave out the lives and XP columns while no student has them', () => {
-    show(rows(2));
+  it('should say how many challenges were passed and how many failed', () => {
+    show([row(1, { passedText: '14 aprobados', failedText: '4 fallidos' })]);
+
+    const chips = element().querySelector('tbody .chips')?.textContent ?? '';
+    expect(chips).toContain('14 aprobados');
+    expect(chips).toContain('4 fallidos');
+  });
+
+  it('should show where the risk came from and where it went when it moved', () => {
+    show([row(1)]);
+
+    const cell = element().querySelector('tbody .evolution')?.textContent ?? '';
+    expect(cell).toContain('Empeoró');
+    expect(cell).toContain('🟡 Riesgo medio');
+    expect(cell).toContain('🔴 Riesgo alto');
+    expect(element().querySelector('tbody .trend')?.getAttribute('data-trend')).toBe('WORSENED');
+  });
+
+  it('should say it is the first measurement and show only the current risk', () => {
+    show([
+      row(1, {
+        evolution: {
+          trend: 'UNKNOWN',
+          words: 'Primera medición',
+          symbol: '•',
+          from: null,
+          to: '🟢 Riesgo bajo',
+        },
+      }),
+    ]);
+
+    const cell = element().querySelector('tbody .evolution')?.textContent ?? '';
+    expect(cell).toContain('Primera medición');
+    expect(cell).toContain('🟢 Riesgo bajo');
+    expect(cell).not.toContain('pasó a');
+  });
+
+  it('should keep lives and XP out of the table, so it does not scroll sideways', () => {
+    show([row(1, { livesRemaining: 2, livesMax: 3, xpText: '8.900 XP', level: 4 })]);
 
     expect(headers()).not.toContain('Vidas restantes');
     expect(headers()).not.toContain('XP acumulado');
     expect(element().querySelector('[role="meter"]')).toBeNull();
+    expect(element().textContent).not.toContain('8.900 XP');
   });
 
-  it('should show the hearts of the lives when a student has them', () => {
-    show([row(1, { livesRemaining: 2, livesMax: 3 }), row(2)]);
+  it('should have a detail button per student that names the student for screen readers', () => {
+    show([row(1)]);
 
-    expect(headers()).toContain('Vidas restantes');
-    const meter = element().querySelector('[role="meter"]');
-    expect(meter?.getAttribute('aria-valuenow')).toBe('2');
-    expect(meter?.getAttribute('aria-valuemax')).toBe('3');
-    expect(meter?.querySelectorAll('generic-icon').length).toBe(3);
+    const button = element().querySelector<HTMLElement>('tbody .actions generic-button');
+    expect(button?.textContent).toContain('Detalle');
+    expect(button?.textContent).toContain('de Estudiante 1');
   });
 
-  it('should show a dash for a student without lives when others have them', () => {
-    show([row(1, { livesRemaining: 3, livesMax: 3 }), row(2)]);
+  it('should ask for the detail of the student whose button is clicked', () => {
+    show([row(1), row(2)]);
 
-    expect(bodyRows()[1].querySelector('.lives')?.textContent?.trim()).toBe('—');
-  });
+    const buttons = element().querySelectorAll<HTMLElement>('tbody .actions generic-button');
+    buttons[1].click();
 
-  it('should show the XP and the level when a student has them', () => {
-    show([row(1, { xpText: '8.900 XP', level: 4 })]);
-
-    expect(headers()).toContain('XP acumulado');
-    const cell = element().querySelector('tbody .xp');
-    expect(cell?.textContent).toContain('8.900 XP');
-    expect(cell?.querySelector('generic-level-badge')?.textContent).toContain('4');
-  });
-
-  it('should show the XP without a level badge when the level is missing', () => {
-    show([row(1, { xpText: '100 XP', level: null })]);
-
-    expect(element().querySelector('tbody .xp generic-level-badge')).toBeNull();
+    expect(requested).toEqual(['stu-2']);
   });
 
   it('should list ten students per page and say which ones it shows', () => {

@@ -10,6 +10,7 @@ import {
   RISK_NOT_COMPUTED_WORDS,
   UNKNOWN_STUDENT_NAME,
   activityText,
+  countedText,
   describePanelFailure,
   pageWindow,
   riskFilterItems,
@@ -17,6 +18,8 @@ import {
   riskWords,
   toRiskFilter,
   toStudentRows,
+  toTrendFilter,
+  trendFilterItems,
   xpText,
 } from './teacher-panel.view';
 
@@ -195,7 +198,7 @@ describe('toStudentRows', () => {
     expect(row.riskTone).toBe('red');
     expect(row.progressTone).toBe('red');
     expect(row.factors).toBe('Más del 60 % de intentos fallidos • Se quedó sin vidas');
-    expect(row.trend).toBe('Empeoró');
+    expect(row.factorList).toEqual(['Más del 60 % de intentos fallidos', 'Se quedó sin vidas']);
   });
 
   it('toStudentRows_yellowStudent_hasTheGoldTone', () => {
@@ -228,15 +231,22 @@ describe('toStudentRows', () => {
     expect(row.progressTone).toBe('cyan');
     expect(row.riskWords).toBe(RISK_NOT_COMPUTED_WORDS);
     expect(row.factors).toBe('');
-    expect(row.trend).toBe('');
+    expect(row.factorList).toEqual([]);
+    expect(row.evolution.trend).toBe('UNKNOWN');
   });
 
-  it('toStudentRows_riskThatDidNotMove_saysNothingAboutTheTrend', () => {
+  it('toStudentRows_riskThatGotWorse_saysFromWhereToWhere', () => {
     // GIVEN / WHEN
-    const [row] = toStudentRows([student({ previousRiskLevel: 'RED' })], identities());
+    const [row] = toStudentRows([student()], identities());
 
     // THEN
-    expect(row.trend).toBe('');
+    expect(row.evolution).toEqual({
+      trend: 'WORSENED',
+      words: 'Empeoró',
+      symbol: '▼',
+      from: '🟡 Riesgo medio',
+      to: '🔴 Riesgo alto',
+    });
   });
 
   it('toStudentRows_riskThatImproved_saysItImproved', () => {
@@ -247,7 +257,73 @@ describe('toStudentRows', () => {
     );
 
     // THEN
-    expect(row.trend).toBe('Mejoró');
+    expect(row.evolution.words).toBe('Mejoró');
+    expect(row.evolution.symbol).toBe('▲');
+    expect(row.evolution.from).toBe('🔴 Riesgo alto');
+    expect(row.evolution.to).toBe('🟢 Riesgo bajo');
+  });
+
+  it('toStudentRows_riskThatDidNotMove_saysItDidNotChangeAndKeepsTheReference', () => {
+    // GIVEN / WHEN
+    const [row] = toStudentRows([student({ previousRiskLevel: 'RED' })], identities());
+
+    // THEN
+    expect(row.evolution.words).toBe('Sin cambios');
+    expect(row.evolution.from).toBe('🔴 Riesgo alto');
+    expect(row.evolution.to).toBe('🔴 Riesgo alto');
+  });
+
+  it('toStudentRows_riskComputedOnce_saysItIsTheFirstMeasurementWithoutAReference', () => {
+    // GIVEN / WHEN
+    const [row] = toStudentRows([student({ previousRiskLevel: null })], identities());
+
+    // THEN
+    expect(row.evolution.words).toBe('Primera medición');
+    expect(row.evolution.from).toBeNull();
+    expect(row.evolution.to).toBe('🔴 Riesgo alto');
+  });
+
+  it('toStudentRows_riskComputedAt_isFormattedForTheDetail', () => {
+    // GIVEN / WHEN
+    const [row] = toStudentRows([student()], identities());
+
+    // THEN
+    expect(row.computedAt).toMatch(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
+  });
+
+  it('toStudentRows_passedAndFailed_areSpelledOutWithTheirNoun', () => {
+    // GIVEN / WHEN
+    const [row] = toStudentRows([student({ passed: 4, failed: 6 })], identities());
+
+    // THEN
+    expect(row.passedText).toBe('4 aprobados');
+    expect(row.failedText).toBe('6 fallidos');
+  });
+
+  it('toStudentRows_oneOfEach_usesTheSingular', () => {
+    // GIVEN / WHEN
+    const [row] = toStudentRows(
+      [student({ attempts: 2, passed: 1, failed: 1, livesExhausted: 1 })],
+      identities(),
+    );
+
+    // THEN
+    expect(row.passedText).toBe('1 aprobado');
+    expect(row.failedText).toBe('1 fallido');
+    expect(row.livesExhaustedText).toBe('1 vez');
+  });
+
+  it('toStudentRows_noneOfEach_usesThePluralWithZero', () => {
+    // GIVEN / WHEN
+    const [row] = toStudentRows(
+      [student({ attempts: 0, passed: 0, failed: 0, livesExhausted: 0 })],
+      identities(),
+    );
+
+    // THEN
+    expect(row.passedText).toBe('0 aprobados');
+    expect(row.failedText).toBe('0 fallidos');
+    expect(row.livesExhaustedText).toBe('0 veces');
   });
 
   it('toStudentRows_challenges_keepsPassedAndAttemptsForTheBar', () => {
@@ -355,6 +431,79 @@ describe('riskFilterItems', () => {
       '🟡 Riesgo medio (0)',
       '🟢 Riesgo bajo (5)',
     ]);
+  });
+});
+
+describe('countedText', () => {
+  it('countedText_one_isSingular', () => {
+    // GIVEN / WHEN / THEN
+    expect(countedText(1, 'vez', 'veces')).toBe('1 vez');
+  });
+
+  it('countedText_otherNumbers_arePlural', () => {
+    // GIVEN / WHEN / THEN
+    expect(countedText(0, 'vez', 'veces')).toBe('0 veces');
+    expect(countedText(3, 'vez', 'veces')).toBe('3 veces');
+  });
+});
+
+describe('trendFilterItems', () => {
+  const students = [
+    student({ studentId: 'a', riskLevel: 'RED', previousRiskLevel: 'GREEN' }),
+    student({ studentId: 'b', riskLevel: 'RED', previousRiskLevel: 'YELLOW' }),
+    student({ studentId: 'c', riskLevel: 'GREEN', previousRiskLevel: 'RED' }),
+    student({ studentId: 'd', riskLevel: 'GREEN', previousRiskLevel: 'GREEN' }),
+    student({ studentId: 'e', riskLevel: 'GREEN', previousRiskLevel: null }),
+  ];
+
+  it('trendFilterItems_students_listsEveryoneFirstThenEachWayARiskCanMove', () => {
+    // GIVEN / WHEN
+    const items = trendFilterItems(students);
+
+    // THEN
+    expect(items.map(item => item.id)).toEqual(['ALL', 'WORSENED', 'IMPROVED', 'SAME', 'UNKNOWN']);
+  });
+
+  it('trendFilterItems_students_showsHowManyStudentsMovedEachWay', () => {
+    // GIVEN / WHEN
+    const items = trendFilterItems(students);
+
+    // THEN
+    expect(items.map(item => item.label)).toEqual([
+      'Todos (5)',
+      'Empeoraron (2)',
+      'Mejoraron (1)',
+      'Sin cambios (1)',
+      'Primera medición (1)',
+    ]);
+  });
+
+  it('trendFilterItems_noStudents_countsEverythingAsZero', () => {
+    // GIVEN / WHEN
+    const items = trendFilterItems([]);
+
+    // THEN
+    expect(items.map(item => item.label)).toEqual([
+      'Todos (0)',
+      'Empeoraron (0)',
+      'Mejoraron (0)',
+      'Sin cambios (0)',
+      'Primera medición (0)',
+    ]);
+  });
+});
+
+describe('toTrendFilter', () => {
+  it('toTrendFilter_knownTrend_returnsIt', () => {
+    // GIVEN / WHEN / THEN
+    expect(toTrendFilter('WORSENED')).toBe('WORSENED');
+  });
+
+  it('toTrendFilter_unknownOrMissing_returnsAll', () => {
+    // GIVEN / WHEN / THEN
+    expect(toTrendFilter('PURPLE')).toBe('ALL');
+    expect(toTrendFilter(undefined)).toBe('ALL');
+    expect(toTrendFilter('ALL')).toBe('ALL');
   });
 });
 

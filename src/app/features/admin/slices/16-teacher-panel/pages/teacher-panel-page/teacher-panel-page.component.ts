@@ -20,6 +20,9 @@ import {
 import { FreshnessHeaderBadgeComponent } from '../../../06-ingestion-monitor/ui/freshness-header-badge/freshness-header-badge.component';
 import {
   RiskFilter,
+  TrendFilter,
+  countTrends,
+  filterByTrend,
   filterStudents,
   sortStudentsByUrgency,
   toFreshnessStats,
@@ -29,11 +32,15 @@ import { TeacherPanelService } from '../../data-access/teacher-panel.service';
 import {
   describePanelFailure,
   riskFilterItems,
+  toRiskFilter,
   toStudentRows,
+  toTrendFilter,
+  trendFilterItems,
 } from '../../data-access/teacher-panel.view';
 import { TeacherPanelCourseFormComponent } from '../../ui/course-form/course-form.component';
-import { TeacherPanelRiskFilterComponent } from '../../ui/risk-filter/risk-filter.component';
+import { TeacherPanelFilterMenuComponent } from '../../ui/filter-menu/filter-menu.component';
 import { TeacherPanelRiskSummaryComponent } from '../../ui/risk-summary/risk-summary.component';
+import { TeacherPanelStudentDetailComponent } from '../../ui/student-detail/student-detail.component';
 import { TeacherPanelStudentTableComponent } from '../../ui/student-table/student-table.component';
 
 /**
@@ -54,8 +61,9 @@ import { TeacherPanelStudentTableComponent } from '../../ui/student-table/studen
     GenericEmptyState,
     GenericSpinner,
     TeacherPanelCourseFormComponent,
-    TeacherPanelRiskFilterComponent,
+    TeacherPanelFilterMenuComponent,
     TeacherPanelRiskSummaryComponent,
+    TeacherPanelStudentDetailComponent,
     TeacherPanelStudentTableComponent,
   ],
   templateUrl: './teacher-panel-page.component.html',
@@ -111,17 +119,42 @@ export class TeacherPanelPageComponent {
     computation: () => 'ALL',
   });
 
+  /** Evolution filter; asking for another course starts again from everyone. */
+  readonly trendFilter = linkedSignal<string | undefined, TrendFilter>({
+    source: () => this.course(),
+    computation: () => 'ALL',
+  });
+
   readonly filterItems = computed(() => {
     const panel = this.panel();
     return panel ? riskFilterItems(panel) : [];
   });
 
+  readonly trendItems = computed(() => trendFilterItems(this.panel()?.students ?? []));
+
+  /** How many students got worse and better, for the cards of the summary. */
+  readonly trendCounts = computed(() => countTrends(this.panel()?.students ?? []));
+
   readonly rows = computed(() => {
     const students = this.panel()?.students ?? [];
-    return toStudentRows(
+    const visible = filterByTrend(
       filterStudents(sortStudentsByUrgency(students), this.filter()),
-      this.identities(),
+      this.trendFilter(),
     );
+    return toStudentRows(visible, this.identities());
+  });
+
+  /** Student whose detail is open; asking for another course closes it. */
+  readonly selectedStudentId = linkedSignal<string | undefined, string | null>({
+    source: () => this.course(),
+    computation: () => null,
+  });
+
+  /** The student of the open detail, built from the whole panel so a filter does not close it. */
+  readonly selectedRow = computed(() => {
+    const id = this.selectedStudentId();
+    const student = this.panel()?.students.find(candidate => candidate.studentId === id);
+    return student ? toStudentRows([student], this.identities())[0] : null;
   });
 
   readonly freshnessStats = computed(() => toFreshnessStats(this.panel()?.freshness ?? null));
@@ -148,8 +181,20 @@ export class TeacherPanelPageComponent {
     void this.router.navigate(['/admin/reports/teacher', courseId]);
   }
 
-  onFilterChange(filter: RiskFilter): void {
-    this.filter.set(filter);
+  onRiskFilterChange(id: string): void {
+    this.filter.set(toRiskFilter(id));
+  }
+
+  onTrendFilterChange(id: string): void {
+    this.trendFilter.set(toTrendFilter(id));
+  }
+
+  openDetail(studentId: string): void {
+    this.selectedStudentId.set(studentId);
+  }
+
+  closeDetail(): void {
+    this.selectedStudentId.set(null);
   }
 
   /** Reads the panel again: asking for the course already on screen does not navigate anywhere. */

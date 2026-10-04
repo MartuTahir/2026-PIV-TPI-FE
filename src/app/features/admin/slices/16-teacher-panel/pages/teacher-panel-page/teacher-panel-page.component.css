@@ -37,6 +37,12 @@
   color: var(--tpi-text-secondary);
 }
 
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .header-actions {
   display: flex;
   flex-wrap: wrap;

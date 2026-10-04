@@ -9,11 +9,15 @@ import { RISK_LEVEL_LABELS } from '../../15-report-builder/data-access/report-bu
 import {
   PanelStudent,
   RISK_LEVELS_BY_SEVERITY,
+  RISK_TRENDS,
   RISK_TREND_LABELS,
   RiskFilter,
+  RiskTrend,
   StudentIdentity,
   TeacherPanel,
+  TrendFilter,
   countAtLevel,
+  countTrends,
   describeRiskFactors,
   riskTrendOf,
 } from './teacher-panel.models';
@@ -106,10 +110,47 @@ export function xpText(xp: number): string {
   return `${new Intl.NumberFormat('es-AR').format(xp)} XP`;
 }
 
-/** Words of a risk that moved; one that did not, or has no reference, says nothing. */
-function trendText(student: PanelStudent): string {
+/** Symbol that goes before the words of every trend. It never travels alone: the words say it. */
+const TREND_SYMBOLS: Readonly<Record<RiskTrend, string>> = {
+  WORSENED: '▼',
+  IMPROVED: '▲',
+  SAME: '=',
+  UNKNOWN: '•',
+};
+
+/** Words that name every group of the evolution filter, in the plural. */
+const TREND_GROUP_LABELS: Readonly<Record<RiskTrend, string>> = {
+  WORSENED: 'Empeoraron',
+  IMPROVED: 'Mejoraron',
+  SAME: 'Sin cambios',
+  UNKNOWN: 'Primera medición',
+};
+
+/** How the risk of a student moved, ready to print: the words, a symbol and from where to where. */
+export interface EvolutionView {
+  trend: RiskTrend;
+  words: string;
+  symbol: string;
+  /** Risk before the last computation with its semaphore, or null when there is no reference. */
+  from: string | null;
+  /** Risk now with its semaphore. */
+  to: string;
+}
+
+function evolutionOf(student: PanelStudent): EvolutionView {
   const trend = riskTrendOf(student);
-  return trend === 'WORSENED' || trend === 'IMPROVED' ? RISK_TREND_LABELS[trend] : '';
+  return {
+    trend,
+    words: RISK_TREND_LABELS[trend],
+    symbol: TREND_SYMBOLS[trend],
+    from: trend === 'UNKNOWN' ? null : riskText(student.previousRiskLevel),
+    to: riskText(student.riskLevel),
+  };
+}
+
+/** "4 aprobados", "1 aprobado": the count with its noun in the right number. */
+export function countedText(count: number, singular: string, plural: string): string {
+  return `${count} ${count === 1 ? singular : plural}`;
 }
 
 /** One student of the table, with everything the screen prints already worked out. */
@@ -125,15 +166,24 @@ export interface StudentRowView {
   progressTone: ProgressTone;
   /** Risk factors on one line, or empty. */
   factors: string;
-  /** "Empeoró" or "Mejoró" when the risk moved since the previous computation, else empty. */
-  trend: string;
+  /** Risk factors one by one, for the detail. */
+  factorList: string[];
+  evolution: EvolutionView;
+  /** When the risk was last computed. */
+  computedAt: string;
   lastActivity: string;
   attempts: number;
   passed: number;
+  /** "4 aprobados" */
+  passedText: string;
   /** Maximum of the progress bar: never zero, so a student without attempts shows an empty bar. */
   progressMax: number;
   failed: number;
+  /** "6 fallidos" */
+  failedText: string;
   livesExhausted: number;
+  /** Times the lives of the student ran out, in words: "1 vez", "3 veces". */
+  livesExhaustedText: string;
   /** Null while the backend does not send the lives of the student. */
   livesRemaining: number | null;
   livesMax: number | null;
@@ -158,6 +208,7 @@ export function toStudentRows(
     const identity = identities.get(student.studentId);
     const name = identity?.name ?? '';
     const hasLives = student.livesRemaining != null && student.livesMax != null;
+    const factorList = describeRiskFactors(student.riskFactors);
     return {
       studentId: student.studentId,
       name: name === '' ? UNKNOWN_STUDENT_NAME : name,
@@ -166,14 +217,19 @@ export function toStudentRows(
       riskWords: riskWords(student.riskLevel),
       riskTone: student.riskLevel ? (RISK_TONES[student.riskLevel] ?? 'neutral') : 'neutral',
       progressTone: student.riskLevel ? (PROGRESS_TONES[student.riskLevel] ?? 'cyan') : 'cyan',
-      factors: describeRiskFactors(student.riskFactors).join(FACTOR_SEPARATOR),
-      trend: trendText(student),
+      factors: factorList.join(FACTOR_SEPARATOR),
+      factorList,
+      evolution: evolutionOf(student),
+      computedAt: activityText(student.riskComputedAt),
       lastActivity: activityText(student.lastActivityAt),
       attempts: student.attempts,
       passed: student.passed,
+      passedText: countedText(student.passed, 'aprobado', 'aprobados'),
       progressMax: Math.max(student.attempts, 1),
       failed: student.failed,
+      failedText: countedText(student.failed, 'fallido', 'fallidos'),
       livesExhausted: student.livesExhausted,
+      livesExhaustedText: countedText(student.livesExhausted, 'vez', 'veces'),
       livesRemaining: hasLives ? (student.livesRemaining ?? null) : null,
       livesMax: hasLives ? (student.livesMax ?? null) : null,
       xpText: student.xp == null ? null : xpText(student.xp),
@@ -195,6 +251,25 @@ export function riskFilterItems(
     label: `${riskText(level)} (${countAtLevel(panel, level)})`,
   }));
   return [all, ...levels];
+}
+
+/**
+ * Items of the evolution filter menu: everyone first, then each way a risk can move, every one with
+ * how many students moved that way.
+ */
+export function trendFilterItems(students: readonly PanelStudent[]): GenericMenuItem[] {
+  const counts = countTrends(students);
+  const all: GenericMenuItem = { id: 'ALL', label: `Todos (${students.length})` };
+  const groups = RISK_TRENDS.map(trend => ({
+    id: trend,
+    label: `${TREND_GROUP_LABELS[trend]} (${counts[trend]})`,
+  }));
+  return [all, ...groups];
+}
+
+/** Reads the id of a menu item back as an evolution filter; anything unknown means everyone. */
+export function toTrendFilter(value: string | undefined): TrendFilter {
+  return RISK_TRENDS.find(trend => trend === value) ?? 'ALL';
 }
 
 /** Reads the id of a menu item back as a filter; anything unknown means everyone. */

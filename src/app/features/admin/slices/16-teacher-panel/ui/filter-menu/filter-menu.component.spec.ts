@@ -2,8 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { GenericMenuItem } from '@2026-p4-fe/ui';
 
-import { RiskFilter } from '../../data-access/teacher-panel.models';
-import { TeacherPanelRiskFilterComponent } from './risk-filter.component';
+import { TeacherPanelFilterMenuComponent } from './filter-menu.component';
 
 const OPTIONS: GenericMenuItem[] = [
   { id: 'ALL', label: 'Todos (32)' },
@@ -12,17 +11,18 @@ const OPTIONS: GenericMenuItem[] = [
   { id: 'GREEN', label: '🟢 Riesgo bajo (20)' },
 ];
 
-describe('TeacherPanelRiskFilterComponent', () => {
-  let fixture: ComponentFixture<TeacherPanelRiskFilterComponent>;
-  let chosen: RiskFilter[];
+describe('TeacherPanelFilterMenuComponent', () => {
+  let fixture: ComponentFixture<TeacherPanelFilterMenuComponent>;
+  let chosen: string[];
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [TeacherPanelRiskFilterComponent],
+      imports: [TeacherPanelFilterMenuComponent],
     }).compileComponents();
-    fixture = TestBed.createComponent(TeacherPanelRiskFilterComponent);
+    fixture = TestBed.createComponent(TeacherPanelFilterMenuComponent);
     chosen = [];
-    fixture.componentInstance.filterChange.subscribe(filter => chosen.push(filter));
+    fixture.componentInstance.chosen.subscribe(id => chosen.push(id));
+    fixture.componentRef.setInput('title', 'Riesgo');
     fixture.componentRef.setInput('options', OPTIONS);
     fixture.detectChanges();
   });
@@ -47,19 +47,26 @@ describe('TeacherPanelRiskFilterComponent', () => {
     fixture.detectChanges();
   }
 
-  it('should be a single button that names the filter in force', () => {
-    expect(trigger().textContent).toContain('Filtrar: Todos (32)');
+  it('should be a single button that names what it filters and the choice in force', () => {
+    expect(trigger().textContent).toContain('Riesgo: Todos (32)');
     expect(menuItems()).toEqual([]);
   });
 
-  it('should name the chosen level on the button', () => {
+  it('should use the title it is given, so the same menu can filter something else', () => {
+    fixture.componentRef.setInput('title', 'Evolución');
+    fixture.detectChanges();
+
+    expect(trigger().textContent).toContain('Evolución: Todos (32)');
+  });
+
+  it('should name the chosen item on the button', () => {
     fixture.componentRef.setInput('selected', 'RED');
     fixture.detectChanges();
 
-    expect(trigger().textContent).toContain('Filtrar: 🔴 Riesgo alto (4)');
+    expect(trigger().textContent).toContain('Riesgo: 🔴 Riesgo alto (4)');
   });
 
-  it('should list every filter once the button is opened', () => {
+  it('should list every choice once the button is opened', () => {
     openMenu();
 
     expect(menuItems().map(item => item.textContent?.trim())).toEqual([
@@ -70,7 +77,7 @@ describe('TeacherPanelRiskFilterComponent', () => {
     ]);
   });
 
-  it('should mark the filter in force and only that one', () => {
+  it('should mark the choice in force and only that one', () => {
     fixture.componentRef.setInput('selected', 'YELLOW');
     fixture.detectChanges();
 
@@ -81,7 +88,7 @@ describe('TeacherPanelRiskFilterComponent', () => {
     expect(marked[0].textContent).toContain('Riesgo medio');
   });
 
-  it('should emit the level the user picks', () => {
+  it('should emit the id of the choice the user makes', () => {
     openMenu();
 
     menuItems()[2].click();
@@ -89,7 +96,7 @@ describe('TeacherPanelRiskFilterComponent', () => {
     expect(chosen).toEqual(['YELLOW']);
   });
 
-  it('should emit everyone when the user picks the first item', () => {
+  it('should emit the first id when the user picks the first item', () => {
     fixture.componentRef.setInput('selected', 'RED');
     fixture.detectChanges();
     openMenu();
@@ -99,16 +106,10 @@ describe('TeacherPanelRiskFilterComponent', () => {
     expect(chosen).toEqual(['ALL']);
   });
 
-  it('should read an item it does not know as everyone', () => {
-    fixture.componentInstance.onSelect({ id: 'PURPLE', label: 'Violeta' });
-
-    expect(chosen).toEqual(['ALL']);
-  });
-
-  it('should fall back to everyone on the button when the filter is not among the options', () => {
+  it('should fall back to everyone on the button when the choice is not among the options', () => {
     fixture.componentRef.setInput('options', []);
     fixture.detectChanges();
 
-    expect(trigger().textContent).toContain('Filtrar: Todos');
+    expect(trigger().textContent).toContain('Riesgo: Todos');
   });
 });

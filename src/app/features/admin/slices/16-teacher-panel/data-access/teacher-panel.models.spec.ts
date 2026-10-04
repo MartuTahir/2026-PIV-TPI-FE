@@ -12,6 +12,8 @@ import {
   RiskTrend,
   approvalRateLabel,
   countAtLevel,
+  countTrends,
+  filterByTrend,
   describeRiskFactors,
   filterStudents,
   riskTrendOf,
@@ -530,5 +532,73 @@ describe('toFreshnessStats', () => {
   it('toFreshnessStats_noSources_returnsNoStats', () => {
     // GIVEN / WHEN / THEN
     expect(toFreshnessStats(freshness({ sources: [] }))).toEqual([]);
+  });
+});
+
+describe('filterByTrend', () => {
+  const moved = (
+    id: string,
+    now: RiskLevel | null,
+    before: RiskLevel | null,
+  ): StudentActivitySummary =>
+    student({ studentId: id, riskLevel: now, previousRiskLevel: before });
+
+  const students = [
+    moved('worse', 'RED', 'GREEN'),
+    moved('better', 'GREEN', 'RED'),
+    moved('same', 'YELLOW', 'YELLOW'),
+    moved('first', 'RED', null),
+  ];
+
+  it('filterByTrend_all_returnsEveryoneInACopy', () => {
+    // GIVEN / WHEN
+    const result = filterByTrend(students, 'ALL');
+
+    // THEN
+    expect(result.map(s => s.studentId)).toEqual(['worse', 'better', 'same', 'first']);
+    expect(result).not.toBe(students);
+  });
+
+  it('filterByTrend_worsened_returnsOnlyThoseWhoGotWorse', () => {
+    // GIVEN / WHEN / THEN
+    expect(filterByTrend(students, 'WORSENED').map(s => s.studentId)).toEqual(['worse']);
+  });
+
+  it('filterByTrend_improved_returnsOnlyThoseWhoGotBetter', () => {
+    // GIVEN / WHEN / THEN
+    expect(filterByTrend(students, 'IMPROVED').map(s => s.studentId)).toEqual(['better']);
+  });
+
+  it('filterByTrend_same_returnsOnlyThoseWhoDidNotMove', () => {
+    // GIVEN / WHEN / THEN
+    expect(filterByTrend(students, 'SAME').map(s => s.studentId)).toEqual(['same']);
+  });
+
+  it('filterByTrend_unknown_returnsOnlyThoseWithoutAReference', () => {
+    // GIVEN / WHEN / THEN
+    expect(filterByTrend(students, 'UNKNOWN').map(s => s.studentId)).toEqual(['first']);
+  });
+});
+
+describe('countTrends', () => {
+  it('countTrends_students_countsEachWay', () => {
+    // GIVEN
+    const students = [
+      student({ riskLevel: 'RED', previousRiskLevel: 'GREEN' }),
+      student({ riskLevel: 'RED', previousRiskLevel: 'YELLOW' }),
+      student({ riskLevel: 'GREEN', previousRiskLevel: 'RED' }),
+      student({ riskLevel: 'GREEN', previousRiskLevel: null }),
+    ];
+
+    // WHEN
+    const counts = countTrends(students);
+
+    // THEN
+    expect(counts).toEqual({ WORSENED: 2, IMPROVED: 1, SAME: 0, UNKNOWN: 1 });
+  });
+
+  it('countTrends_noStudents_isAllZeros', () => {
+    // GIVEN / WHEN / THEN
+    expect(countTrends([])).toEqual({ WORSENED: 0, IMPROVED: 0, SAME: 0, UNKNOWN: 0 });
   });
 });

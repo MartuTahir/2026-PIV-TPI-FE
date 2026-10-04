@@ -5,15 +5,11 @@
       <tr>
         <th scope="col">Legajo</th>
         <th scope="col">Alumno</th>
-        <th scope="col">Desafíos aprobados</th>
-        @if (showLives()) {
-          <th scope="col">Vidas restantes</th>
-        }
-        @if (showXp()) {
-          <th scope="col">XP acumulado</th>
-        }
+        <th scope="col">Desafíos</th>
+        <th scope="col">Evolución</th>
         <th scope="col">Última actividad</th>
         <th scope="col">Estado académico</th>
+        <th scope="col"><span class="visually-hidden">Acciones</span></th>
       </tr>
     </thead>
     <tbody>
@@ -38,43 +34,45 @@
               [label]="row.passed + '/' + row.attempts"
               [showPercent]="true"
             />
+            <div class="chips">
+              <generic-badge size="sm" tone="green">
+                <span aria-hidden="true">✓</span>
+                {{ row.passedText }}
+              </generic-badge>
+              <generic-badge size="sm" tone="red">
+                <span aria-hidden="true">✗</span>
+                {{ row.failedText }}
+              </generic-badge>
+            </div>
           </td>
-          @if (showLives()) {
-            <td class="lives">
-              @if (row.livesRemaining !== null && row.livesMax !== null) {
-                <generic-progress
-                  size="sm"
-                  [hearts]="true"
-                  [value]="row.livesRemaining"
-                  [max]="row.livesMax"
-                  [showValue]="true"
-                />
-              } @else {
-                <span class="empty">—</span>
-              }
-            </td>
-          }
-          @if (showXp()) {
-            <td class="xp">
-              @if (row.xpText !== null) {
-                <span class="xp-value">{{ row.xpText }}</span>
-                @if (row.level !== null) {
-                  <generic-level-badge size="sm" [level]="row.level" />
-                }
-              } @else {
-                <span class="empty">—</span>
-              }
-            </td>
-          }
+          <td class="evolution">
+            <span class="trend" [attr.data-trend]="row.evolution.trend">
+              <span aria-hidden="true">{{ row.evolution.symbol }}</span>
+              {{ row.evolution.words }}
+            </span>
+            @if (row.evolution.from) {
+              <span class="detail">
+                {{ row.evolution.from }}
+                <span aria-hidden="true">→</span>
+                <span class="visually-hidden">pasó a</span>
+                {{ row.evolution.to }}
+              </span>
+            } @else {
+              <span class="detail">{{ row.evolution.to }}</span>
+            }
+          </td>
           <td class="activity">{{ row.lastActivity }}</td>
           <td class="status">
             <generic-badge size="sm" [tone]="row.riskTone">{{ row.riskWords }}</generic-badge>
-            @if (row.trend) {
-              <span class="detail">{{ row.trend }}</span>
-            }
             @if (row.factors) {
               <span class="detail">{{ row.factors }}</span>
             }
+          </td>
+          <td class="actions">
+            <generic-button variant="ghost" size="sm" (click)="detailRequested.emit(row.studentId)">
+              Detalle
+              <span class="visually-hidden">de {{ row.name }}</span>
+            </generic-button>
           </td>
         </tr>
       }

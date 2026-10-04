@@ -130,14 +130,12 @@ describe('TeacherPanelPageComponent', () => {
     ).map(name => name.textContent?.trim() ?? '');
   }
 
-  const columnHeaders = (): string[] =>
-    Array.from(element().querySelectorAll('app-teacher-panel-student-table thead th')).map(
-      th => th.textContent?.trim() ?? '',
-    );
-
-  /** Opens the filter menu and picks the item whose text contains `text`. */
-  function pickFilter(text: string): void {
-    element().querySelector<HTMLElement>('app-teacher-panel-risk-filter button.trigger')?.click();
+  /** Opens the menu called `menu` ("Riesgo" or "Evolución") and picks the item whose text contains `text`. */
+  function pickFilter(text: string, menu = 'Riesgo'): void {
+    const trigger = Array.from(
+      element().querySelectorAll<HTMLElement>('app-teacher-panel-filter-menu button.trigger'),
+    ).find(candidate => candidate.textContent?.trim().startsWith(menu));
+    trigger?.click();
     fixture.detectChanges();
     const item = Array.from(element().querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
       candidate => candidate.textContent?.includes(text),
@@ -145,6 +143,20 @@ describe('TeacherPanelPageComponent', () => {
     item?.click();
     fixture.detectChanges();
   }
+
+  const filterMenus = (): string[] =>
+    Array.from(element().querySelectorAll('app-teacher-panel-filter-menu button.trigger')).map(
+      button => button.textContent?.trim() ?? '',
+    );
+
+  /** Clicks the Detail button of the student listed at `position` (0-based). */
+  function openDetailOf(position: number): void {
+    const buttons = element().querySelectorAll<HTMLElement>('tbody .actions generic-button');
+    buttons[position].click();
+    fixture.detectChanges();
+  }
+
+  const dialog = (): HTMLElement | null => element().querySelector('[role="dialog"]');
 
   it('should ask for a course and request nothing when the route has none', async () => {
     await settle();
@@ -295,12 +307,10 @@ describe('TeacherPanelPageComponent', () => {
     pickFilter('Riesgo medio');
 
     expect(listedNames()).toEqual(['Yago Amarillo']);
-    expect(
-      element().querySelector('app-teacher-panel-risk-filter button.trigger')?.textContent,
-    ).toContain('Riesgo medio');
+    expect(filterMenus()[0]).toContain('Riesgo medio');
   });
 
-  it('should say no student has the level when the filter leaves nobody', async () => {
+  it('should say no student matches when the filters leave nobody', async () => {
     openCourse();
     await answer(
       panel({
@@ -311,7 +321,7 @@ describe('TeacherPanelPageComponent', () => {
 
     pickFilter('Riesgo alto');
 
-    expect(element().textContent).toContain('Ningún alumno con ese nivel de riesgo');
+    expect(element().textContent).toContain('Ningún alumno con esos filtros');
     expect(listedNames()).toEqual([]);
   });
 
@@ -351,14 +361,7 @@ describe('TeacherPanelPageComponent', () => {
       .flush(panel({ courseId: 'CURS-2' }));
   });
 
-  it('should show lives and XP columns only when the backend sends them', async () => {
-    openCourse();
-    await answer(panel());
-    expect(columnHeaders()).not.toContain('Vidas restantes');
-    expect(columnHeaders()).not.toContain('XP acumulado');
-  });
-
-  it('should show the lives, XP and level when the backend sends them', async () => {
+  it('should keep lives and XP out of the table even when the backend sends them', async () => {
     openCourse();
 
     await answer(
@@ -376,10 +379,155 @@ describe('TeacherPanelPageComponent', () => {
       }),
     );
 
-    expect(columnHeaders()).toContain('Vidas restantes');
-    expect(columnHeaders()).toContain('XP acumulado');
-    expect(element().textContent).toContain('2.400 XP');
-    expect(element().querySelectorAll('[role="meter"] generic-icon').length).toBe(3);
+    expect(element().querySelector('app-teacher-panel-student-table')?.textContent).not.toContain(
+      '2.400 XP',
+    );
+    expect(element().querySelector('app-teacher-panel-student-table [role="meter"]')).toBeNull();
+  });
+
+  it('should open the detail of a student with the lives, XP and level the backend sent', async () => {
+    openCourse();
+    await answer(
+      panel({
+        students: [
+          {
+            ...student({
+              studentId: 'red-0001',
+              riskLevel: 'RED',
+              attempts: 10,
+              passed: 4,
+              failed: 6,
+            }),
+            livesRemaining: 1,
+            livesMax: 3,
+            xp: 2400,
+            level: 2,
+          },
+        ],
+        riskDistribution: { RED: 1 },
+      }),
+    );
+
+    openDetailOf(0);
+
+    expect(dialog()?.getAttribute('aria-label')).toBe('Rosa Rojo');
+    const text = dialog()?.textContent ?? '';
+    expect(text).toContain('red-0001@alumnos.frc.utn.edu.ar');
+    expect(text).toContain('2.400 XP');
+    expect(text).toContain('4 aprobados');
+    expect(text).toContain('6 fallidos');
+    expect(dialog()?.querySelectorAll('[role="meter"] generic-icon').length).toBe(3);
+  });
+
+  it('should say lives and XP are not available yet in the detail when the backend omits them', async () => {
+    openCourse();
+    await answer(panel());
+
+    openDetailOf(0);
+
+    expect(dialog()?.textContent).toContain('Todavía no disponible');
+  });
+
+  it('should close the detail', async () => {
+    openCourse();
+    await answer(panel());
+    openDetailOf(0);
+
+    dialog()?.querySelector<HTMLButtonElement>('button.x')?.click();
+    fixture.detectChanges();
+
+    expect(dialog()).toBeNull();
+  });
+
+  it('should keep the detail open when a filter hides that student from the table', async () => {
+    openCourse();
+    await answer(panel());
+    openDetailOf(0);
+
+    pickFilter('Riesgo bajo');
+
+    expect(dialog()?.getAttribute('aria-label')).toBe('Rosa Rojo');
+  });
+
+  it('should close the detail when another course is requested', async () => {
+    openCourse();
+    await answer(panel());
+    openDetailOf(0);
+
+    fixture.componentRef.setInput('courseId', 'CURS-2');
+    fixture.detectChanges();
+
+    expect(dialog()).toBeNull();
+    http
+      .expectOne('/api/backoffice/reports/courses/CURS-2/teacher')
+      .flush(panel({ courseId: 'CURS-2' }));
+  });
+
+  it('should count in the summary how many students got worse and how many got better', async () => {
+    openCourse();
+
+    await answer(panel());
+
+    const summary = element().querySelector('app-teacher-panel-risk-summary')?.textContent ?? '';
+    expect(summary).toContain('Empeoraron');
+    expect(summary).toContain('Mejoraron');
+    const values = Array.from(element().querySelectorAll('app-teacher-panel-risk-summary li')).map(
+      item => item.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(values).toContain('▼ Empeoraron 1');
+    expect(values).toContain('▲ Mejoraron 0');
+  });
+
+  it('should offer an evolution filter next to the risk filter', async () => {
+    openCourse();
+
+    await answer(panel());
+
+    expect(filterMenus()).toEqual(['Riesgo: Todos (3)', 'Evolución: Todos (3)']);
+  });
+
+  it('should keep only the students whose risk got worse when that evolution is picked', async () => {
+    openCourse();
+    await answer(panel());
+
+    pickFilter('Empeoraron', 'Evolución');
+
+    expect(listedNames()).toEqual(['Rosa Rojo']);
+    expect(filterMenus()[1]).toContain('Empeoraron');
+  });
+
+  it('should combine the risk filter and the evolution filter', async () => {
+    openCourse();
+    await answer(panel());
+    pickFilter('Empeoraron', 'Evolución');
+
+    pickFilter('Riesgo bajo');
+
+    expect(element().textContent).toContain('Ningún alumno con esos filtros');
+  });
+
+  it('should show the evolution of each student in the table', async () => {
+    openCourse();
+
+    await answer(panel());
+
+    const text = element().querySelector('app-teacher-panel-student-table')?.textContent ?? '';
+    expect(text).toContain('Empeoró');
+    expect(text).toContain('Primera medición');
+  });
+
+  it('should start the evolution filter again from everyone when another course is requested', async () => {
+    openCourse();
+    await answer(panel());
+    pickFilter('Empeoraron', 'Evolución');
+
+    fixture.componentRef.setInput('courseId', 'CURS-2');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.trendFilter()).toBe('ALL');
+    http
+      .expectOne('/api/backoffice/reports/courses/CURS-2/teacher')
+      .flush(panel({ courseId: 'CURS-2' }));
   });
 
   it('should go back to the first page of the table when the filter leaves fewer rows', async () => {
@@ -418,7 +566,7 @@ describe('TeacherPanelPageComponent', () => {
 
     expect(element().textContent).toContain('Sin alumnos con datos');
     expect(element().querySelector('app-teacher-panel-student-table')).toBeNull();
-    expect(element().querySelector('app-teacher-panel-risk-filter')).toBeNull();
+    expect(element().querySelector('app-teacher-panel-filter-menu')).toBeNull();
   });
 
   it('should show a plain message and no data on a 403', async () => {
@@ -431,7 +579,7 @@ describe('TeacherPanelPageComponent', () => {
     expect(text).not.toContain('denied by rule X');
     expect(element().querySelector('app-teacher-panel-student-table')).toBeNull();
     expect(element().querySelector('app-teacher-panel-risk-summary')).toBeNull();
-    expect(element().querySelector('app-teacher-panel-risk-filter')).toBeNull();
+    expect(element().querySelector('app-teacher-panel-filter-menu')).toBeNull();
     expect(element().querySelector('app-freshness-header-badge')).toBeNull();
     expect(element().querySelector('generic-callout generic-button')).toBeNull();
   });
