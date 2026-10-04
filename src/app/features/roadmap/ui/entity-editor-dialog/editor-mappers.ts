@@ -2,6 +2,7 @@ import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import type { Biome as RoadmapBiome } from '../../data-access/roadmap/biomes';
 import type {
   Activity,
+  IconKey,
   LivesPolicy,
   NewActivity,
   NodeType,
@@ -55,6 +56,7 @@ export function newNodeFromEditor(r: EditorResult): NewActivity {
     challengeId: isChallengeType(nodeType) ? trimmedOrUndefined(r.challengeId) : undefined,
     livesPolicy: isChallengeType(nodeType) ? r.livesPolicy : undefined,
     available: r.available ?? true,
+    iconKey: isChallengeType(nodeType) ? r.iconKey : undefined,
   };
 }
 
@@ -64,6 +66,9 @@ export function editedNodeFromEditor(r: EditorResult, current: Activity): NewAct
   const livesPolicy: LivesPolicy = isChallengeType(nodeType)
     ? (r.livesPolicy ?? current.livesPolicy ?? 'STANDARD')
     : 'STANDARD';
+  const iconKey: IconKey | undefined = isChallengeType(nodeType)
+    ? (r.iconKey ?? current.iconKey)
+    : undefined;
   return {
     name: r.title.trim() || current.name,
     type: nodeType,
@@ -79,5 +84,6 @@ export function editedNodeFromEditor(r: EditorResult, current: Activity): NewAct
       : undefined,
     livesPolicy,
     available: r.available ?? current.available ?? true,
+    iconKey,
   };
 }
