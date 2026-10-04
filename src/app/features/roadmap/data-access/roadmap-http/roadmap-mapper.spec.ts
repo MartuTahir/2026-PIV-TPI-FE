@@ -1,14 +1,20 @@
 import {
+  backendIconKeyToFront,
   backendNodeToActivity,
+  backendProgressToProgress,
   backendRoadmapToRoadmap,
   backendRulesToNodeRules,
   backendNodeTypeToFront,
+  frontIconKeyToBackend,
   frontNodeTypeToBackend,
   toBackendNodeBody,
+  toBackendNodePatchBody,
   toBackendRulesBody,
   toBackendSectionBody,
+  toNodeBlockReason,
 } from './roadmap-mapper';
-import { BackendRoadmapResponse } from './backend-roadmap.dto';
+import type { NodeBlockReason } from '../roadmap/roadmap.models';
+import { BackendNodeProgressView, BackendRoadmapResponse } from './backend-roadmap.dto';
 
 describe('roadmap-mapper', () => {
   it('translates every front node type to its backend counterpart', () => {
@@ -35,7 +41,7 @@ describe('roadmap-mapper', () => {
       sortOrder: 1,
       mandatory: true,
       challengeId: 'ch-1',
-      lifeRecovery: true,
+      livesPolicy: 'RECOVERY',
     });
 
     expect(activity).toEqual({
@@ -48,7 +54,7 @@ describe('roadmap-mapper', () => {
       positionX: 0,
       positionY: 0,
       prerequisiteMode: 'AND',
-      lifeRecovery: true,
+      livesPolicy: 'RECOVERY',
       available: true,
     });
   });
@@ -64,6 +70,25 @@ describe('roadmap-mapper', () => {
     });
 
     expect(activity.available).toBe(false);
+  });
+
+  it('translates every front icon key to its backend counterpart and back (HU-43)', () => {
+    expect(frontIconKeyToBackend('generic_sword')).toBe('GENERIC_SWORD');
+    expect(backendIconKeyToFront('GENERIC_SWORD')).toBe('generic_sword');
+    expect(backendIconKeyToFront(undefined)).toBeUndefined();
+  });
+
+  it('maps the backend icon key onto the front activity (HU-43, T-43.2)', () => {
+    const activity = backendNodeToActivity({
+      id: 'n-1',
+      type: 'PRACTICAL_CHALLENGE',
+      name: 'Lab',
+      sortOrder: 1,
+      mandatory: true,
+      iconKey: 'GENERIC_GEM',
+    });
+
+    expect(activity.iconKey).toBe('generic_gem');
   });
 
   it('keeps the backend prerequisite mode when present', () => {
@@ -157,6 +182,39 @@ describe('roadmap-mapper', () => {
     expect(toBackendRulesBody('OR', ['n-1'])).toEqual({ mode: 'OR', prerequisiteNodeIds: ['n-1'] });
   });
 
+  it('builds the node body with the backend icon key when chosen (HU-43)', () => {
+    expect(
+      toBackendNodeBody(
+        {
+          name: 'Lab',
+          type: 'practical-challenge',
+          isMandatory: true,
+          allowedRetries: 2,
+          iconKey: 'generic_sword',
+        },
+        1,
+      ),
+    ).toEqual({
+      type: 'PRACTICAL_CHALLENGE',
+      name: 'Lab',
+      sortOrder: 1,
+      mandatory: true,
+      iconKey: 'GENERIC_SWORD',
+    });
+  });
+
+  it('builds a partial PATCH body omitting undefined fields (T-41.1)', () => {
+    expect(toBackendNodePatchBody({ name: 'Quiz' })).toEqual({ name: 'Quiz' });
+    expect(toBackendNodePatchBody({ livesPolicy: 'RECOVERY' })).toEqual({
+      livesPolicy: 'RECOVERY',
+    });
+    expect(toBackendNodePatchBody({ sortOrder: 2 })).toEqual({ sortOrder: 2 });
+    expect(toBackendNodePatchBody({})).toEqual({});
+    expect(toBackendNodePatchBody({ iconKey: 'generic_medal' })).toEqual({
+      iconKey: 'GENERIC_MEDAL',
+    });
+  });
+
   it('falls back to the requested ids when the rules response omits them', () => {
     expect(
       backendRulesToNodeRules(
@@ -168,6 +226,68 @@ describe('roadmap-mapper', () => {
       nodeId: 'n-2',
       mode: 'AND',
       prerequisiteNodeIds: ['n-1'],
+    });
+  });
+
+  describe('progress block reason (HU-14)', () => {
+    const progressWith = (
+      node: BackendNodeProgressView,
+    ): ReturnType<typeof backendProgressToProgress> =>
+      backendProgressToProgress({
+        studentId: 'stu-1',
+        courseId: 'c-1',
+        xpTotal: 0,
+        currentLives: 3,
+        nodes: [node],
+      });
+
+    const known: NodeBlockReason[] = [
+      'not_enrolled',
+      'course_archived',
+      'content_not_read',
+      'prerequisite_pending',
+      'no_lives',
+      'node_unavailable',
+    ];
+    for (const reason of known) {
+      it(`keeps the known reason ${reason} on a locked node`, () => {
+        expect(
+          progressWith({ nodeId: 'n-1', status: 'locked', blockReason: reason }).nodes,
+        ).toEqual([{ nodeId: 'n-1', status: 'locked', blockReason: reason }]);
+      });
+    }
+
+    it('maps an unrecognized reason to unknown instead of breaking', () => {
+      expect(
+        progressWith({ nodeId: 'n-1', status: 'locked', blockReason: 'other_group' }).nodes,
+      ).toEqual([{ nodeId: 'n-1', status: 'locked', blockReason: 'unknown' }]);
+    });
+
+    it('leaves the reason absent when the backend sends null or omits it', () => {
+      expect(progressWith({ nodeId: 'n-1', status: 'locked', blockReason: null }).nodes[0]).toEqual(
+        { nodeId: 'n-1', status: 'locked' },
+      );
+      expect(progressWith({ nodeId: 'n-1', status: 'locked' }).nodes[0]).toEqual({
+        nodeId: 'n-1',
+        status: 'locked',
+      });
+    });
+
+    it('drops the reason on enabled and completed nodes', () => {
+      expect(
+        progressWith({ nodeId: 'n-1', status: 'enabled', blockReason: 'no_lives' }).nodes[0],
+      ).toEqual({ nodeId: 'n-1', status: 'enabled' });
+      expect(progressWith({ nodeId: 'n-2', status: 'completed' }).nodes[0]).toEqual({
+        nodeId: 'n-2',
+        status: 'completed',
+      });
+    });
+
+    it('translates single values', () => {
+      expect(toNodeBlockReason(undefined)).toBeUndefined();
+      expect(toNodeBlockReason(null)).toBeUndefined();
+      expect(toNodeBlockReason('no_lives')).toBe('no_lives');
+      expect(toNodeBlockReason('')).toBe('unknown');
     });
   });
 });

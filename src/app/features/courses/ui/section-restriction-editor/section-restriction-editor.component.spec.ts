@@ -1,0 +1,173 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
+
+import { SectionRestrictionConfiguration } from '../../data-access/course-section.models';
+import { SectionRestrictionEditorComponent } from './section-restriction-editor.component';
+
+describe('SectionRestrictionEditorComponent', () => {
+  let fixture: ComponentFixture<SectionRestrictionEditorComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [SectionRestrictionEditorComponent],
+    }).compileComponents();
+    fixture = TestBed.createComponent(SectionRestrictionEditorComponent);
+    fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+    fixture.componentRef.setInput('configuration', {
+      operator: 'ALL',
+      onUnmet: 'LOCKED',
+      conditions: [],
+    } satisfies SectionRestrictionConfiguration);
+    fixture.componentRef.setInput('availableSections', [
+      {
+        id: '7aa28d82-c436-48e1-8181-c530ec214f89',
+        courseCohortId: '11111111-1111-4111-8111-111111111111',
+        title: 'Introducción',
+        orderIndex: 0,
+        isVisible: true,
+        isActive: true,
+        activeActivityCount: 2,
+      },
+    ]);
+    fixture.detectChanges();
+  });
+
+  it('validates that a date condition has at least one boundary', () => {
+    const component = fixture.componentInstance;
+    component.addCondition('DATE');
+    component.submit();
+
+    expect(component.validationError()).toContain('apertura, cierre o ambos');
+  });
+
+  it('uses clear combination labels without boolean terminology', () => {
+    const component = fixture.componentInstance;
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(component.operatorOptions.map(option => option.label)).toEqual(['Todas', 'Alguna']);
+    expect(compiled.textContent).not.toContain('Cómo se evalúa');
+    expect(compiled.textContent).not.toContain('(AND)');
+    expect(compiled.textContent).not.toContain('(OR)');
+  });
+
+  it('emits the exact backend contract with an explicit UTC offset', () => {
+    const component = fixture.componentInstance;
+    const saved = vi.fn<(configuration: SectionRestrictionConfiguration) => void>();
+    component.saved.subscribe(saved);
+    component.addCondition('DATE');
+    const condition = component.conditions()[0];
+    component.updateDate(condition.clientId, 'from', '2026-10-01T09:00');
+    component.setOperator('ANY');
+    component.setOnUnmet('HIDDEN');
+    component.submit();
+
+    expect(saved).toHaveBeenCalledTimes(1);
+    const payload = saved.mock.calls[0][0];
+    expect(payload.operator).toBe('ANY');
+    expect(payload.onUnmet).toBe('HIDDEN');
+    expect(payload.conditions[0].from).toMatch(/2026-10-01T09:00:00[+-]\d{2}:\d{2}/);
+    expect('clientId' in payload.conditions[0]).toBe(false);
+  });
+
+  it('rejects malformed group identifiers', () => {
+    const component = fixture.componentInstance;
+    component.addCondition('GROUP');
+    component.updateGroup(component.conditions()[0].clientId, 'not-a-uuid');
+    component.submit();
+
+    expect(component.validationError()).toContain('UUID válido');
+  });
+
+  it('emits a completed-section prerequisite selected from the current cohort', () => {
+    const component = fixture.componentInstance;
+    const saved = vi.fn<(configuration: SectionRestrictionConfiguration) => void>();
+    component.saved.subscribe(saved);
+    component.addCondition('SECTION_COMPLETED');
+    const condition = component.conditions()[0];
+    component.updateRequiredSection(condition.clientId, '7aa28d82-c436-48e1-8181-c530ec214f89');
+
+    component.submit();
+
+    expect(saved).toHaveBeenCalledWith({
+      operator: 'ALL',
+      onUnmet: 'LOCKED',
+      conditions: [
+        {
+          type: 'SECTION_COMPLETED',
+          requiredSectionId: '7aa28d82-c436-48e1-8181-c530ec214f89',
+        },
+      ],
+    });
+  });
+
+  it('rejects a completed-section prerequisite outside the available cohort sections', () => {
+    const component = fixture.componentInstance;
+    component.addCondition('SECTION_COMPLETED');
+    component.updateRequiredSection(
+      component.conditions()[0].clientId,
+      '22222222-2222-4222-8222-222222222222',
+    );
+
+    component.submit();
+
+    expect(component.validationError()).toContain('activa y pertenecer a esta cohorte');
+  });
+
+  describe('persisted configuration hydration', () => {
+    const savedConfiguration: SectionRestrictionConfiguration = {
+      operator: 'ANY',
+      onUnmet: 'HIDDEN',
+      conditions: [
+        { type: 'SECTION_COMPLETED', requiredSectionId: '7aa28d82-c436-48e1-8181-c530ec214f89' },
+      ],
+    };
+
+    function selectDomValue(label: string): string | undefined {
+      const compiled = fixture.nativeElement as HTMLElement;
+      const field = Array.from(compiled.querySelectorAll<HTMLElement>('generic-select')).find(
+        candidate => candidate.textContent?.includes(label),
+      );
+      return field?.querySelector('select')?.value;
+    }
+
+    it('displays the persisted values once the selects are rendered', () => {
+      fixture.componentRef.setInput('configuration', savedConfiguration);
+      TestBed.tick();
+
+      expect(selectDomValue('Cómo combinar las condiciones')).toBe('ANY');
+      expect(selectDomValue('Si el estudiante no cumple')).toBe('HIDDEN');
+      expect(selectDomValue('Sección que debe completar primero')).toBe(
+        '7aa28d82-c436-48e1-8181-c530ec214f89',
+      );
+    });
+
+    it('keeps the persisted prerequisite selected when sections finish loading afterwards', () => {
+      fixture.componentRef.setInput('configuration', savedConfiguration);
+      fixture.componentRef.setInput('availableSections', []);
+      fixture.componentRef.setInput('sectionsLoading', true);
+      TestBed.tick();
+
+      expect(selectDomValue('Sección que debe completar primero')).toBe(
+        '7aa28d82-c436-48e1-8181-c530ec214f89',
+      );
+
+      fixture.componentRef.setInput('availableSections', [
+        {
+          id: '7aa28d82-c436-48e1-8181-c530ec214f89',
+          courseCohortId: '11111111-1111-4111-8111-111111111111',
+          title: 'Introducción',
+          orderIndex: 0,
+          isVisible: true,
+          isActive: true,
+          activeActivityCount: 2,
+        },
+      ]);
+      fixture.componentRef.setInput('sectionsLoading', false);
+      TestBed.tick();
+
+      expect(selectDomValue('Sección que debe completar primero')).toBe(
+        '7aa28d82-c436-48e1-8181-c530ec214f89',
+      );
+    });
+  });
+});

@@ -2,7 +2,12 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
-import type { Activity, NodeType, Section } from '../../data-access/roadmap/roadmap.models';
+import type {
+  Activity,
+  IconKey,
+  NodeType,
+  Section,
+} from '../../data-access/roadmap/roadmap.models';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import {
@@ -62,6 +67,7 @@ interface Dlg {
   url: string;
   challengeId?: string;
   isMandatory?: boolean;
+  iconKey?: IconKey;
 }
 
 const DX = 220;
@@ -358,6 +364,7 @@ function linesFor(s: string): string[] {
           [initialUrl]="d.url"
           [initialChallengeId]="d.challengeId ?? ''"
           [initialIsMandatory]="d.isMandatory ?? true"
+          [initialIconKey]="d.iconKey"
           (cancelled)="dlg.set(null)"
           (saveResult)="onSave($event)"
         />
@@ -817,6 +824,7 @@ export class CourseMapPageComponent {
         nodeType: a.type,
         url: a.resourceUrl ?? '',
         challengeId: a.challengeId,
+        iconKey: a.iconKey,
         isMandatory: a.isMandatory,
       });
     }

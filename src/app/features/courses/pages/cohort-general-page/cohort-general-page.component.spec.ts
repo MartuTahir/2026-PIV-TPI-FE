@@ -13,6 +13,12 @@ import {
   CourseCohortProfessorPageResponse,
   InviteProfessorRequest,
 } from '../../data-access/professor-assignment.models';
+import {
+  DEFAULT_SECTION_SETTINGS_RESPONSE,
+  SectionPageResponse,
+  SectionResponse,
+} from '../../data-access/section.models';
+import { SectionsService } from '../../data-access/sections.service';
 import { CohortGeneralPageComponent } from './cohort-general-page.component';
 
 class CoursesServiceStub {
@@ -46,10 +52,46 @@ class CoursesServiceStub {
   >(() => of([{ id: 'prof-001', name: 'María González', role: 'teacher' }]));
 }
 
+class SectionsServiceStub {
+  readonly section: SectionResponse = {
+    id: '11111111-1111-4111-8111-111111111111',
+    courseCohortId: 'cohort-200',
+    title: 'Unidad 1',
+    description: 'Fundamentos',
+    orderIndex: 0,
+    isVisible: true,
+    isActive: true,
+    activeActivityCount: 2,
+    settings: DEFAULT_SECTION_SETTINGS_RESPONSE,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+  };
+  readonly sectionsResource = {
+    value: () =>
+      ({
+        content: [this.section],
+        page: 0,
+        size: 50,
+        totalElements: 1,
+        totalPages: 1,
+      }) satisfies SectionPageResponse,
+    isLoading: () => false,
+    error: () => undefined,
+    reload: vi.fn<() => void>(),
+  } as unknown as HttpResourceRef<SectionPageResponse | undefined>;
+
+  listCohortSections = vi.fn(() => this.sectionsResource);
+  updateSection = vi.fn((_id: string, _payload: unknown) => of(this.section));
+  replaceSectionSettings = vi.fn((_id: string, _revision: number, _payload: unknown) =>
+    of(DEFAULT_SECTION_SETTINGS_RESPONSE),
+  );
+}
+
 describe('CohortGeneralPageComponent', () => {
   let fixture: ComponentFixture<CohortGeneralPageComponent>;
   let facade: CohortContextFacade;
   let service: CoursesServiceStub;
+  let sectionsService: SectionsServiceStub;
 
   const mockCohort: CourseCohortDetail = {
     id: 'cohort-200',
@@ -64,9 +106,14 @@ describe('CohortGeneralPageComponent', () => {
 
   beforeEach(async () => {
     service = new CoursesServiceStub();
+    sectionsService = new SectionsServiceStub();
     await TestBed.configureTestingModule({
       imports: [CohortGeneralPageComponent],
-      providers: [CohortContextFacade, { provide: CoursesService, useValue: service }],
+      providers: [
+        CohortContextFacade,
+        { provide: CoursesService, useValue: service },
+        { provide: SectionsService, useValue: sectionsService },
+      ],
     }).compileComponents();
 
     facade = TestBed.inject(CohortContextFacade);
@@ -79,7 +126,7 @@ describe('CohortGeneralPageComponent', () => {
   it('renders course name and general header', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Programación IV');
-    expect(compiled.textContent).toContain('Contenidos y Actividades');
+    expect(compiled.textContent).toContain('Contenido del curso');
   });
 
   it('opens the marketplace management page for staff', () => {
@@ -92,12 +139,65 @@ describe('CohortGeneralPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Gestionar vitrina');
   });
 
-  it('renders Moodle-style sections host container and empty state slot', () => {
+  it('renders the integrated section workspace with backend section data', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const hostEl = compiled.querySelector('.moodle-sections-host');
+    const hostEl = compiled.querySelector('.sections-workspace');
     expect(hostEl).toBeTruthy();
-    expect(compiled.querySelector('generic-empty-state')).toBeTruthy();
-    expect(compiled.textContent).toContain('Estructura del Curso (Secciones y Actividades)');
+    expect(compiled.querySelector('.section-card')).toBeTruthy();
+    expect(compiled.textContent).toContain('Unidad 1');
+  });
+
+  it('keeps the section description visible while its details are collapsed', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const disclosure = compiled.querySelector<HTMLDetailsElement>('.section-disclosure');
+    const summary = disclosure?.querySelector('.section-summary');
+
+    expect(disclosure).toBeTruthy();
+    expect(disclosure?.open).toBe(false);
+    expect(summary?.textContent).toContain('Unidad 1');
+    expect(summary?.textContent).toContain('Fundamentos');
+    expect(summary?.querySelector('.section-description')).toBeTruthy();
+  });
+
+  it('shows section actions in a three-dot menu without expanding its details', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const card = compiled.querySelector('.section-card');
+    const disclosure = card?.querySelector<HTMLDetailsElement>('.section-disclosure');
+    const menuSlot = card?.querySelector('.section-menu-slot');
+    const menuTrigger = menuSlot?.querySelector<HTMLButtonElement>('.trigger');
+
+    expect(disclosure?.open).toBe(false);
+    expect(menuSlot).toBeTruthy();
+    expect(disclosure?.contains(menuSlot ?? null)).toBe(false);
+    expect(menuTrigger?.textContent).toContain('•••');
+
+    menuTrigger?.click();
+    fixture.detectChanges();
+
+    const menuItems = menuSlot?.querySelectorAll('[role="menuitem"]');
+    expect(disclosure?.open).toBe(false);
+    expect(menuItems?.length).toBe(3);
+    expect(menuSlot?.textContent).toContain('Configuración');
+    expect(menuSlot?.textContent).toContain('Ocultar');
+    expect(menuSlot?.textContent).toContain('Dar de baja');
+  });
+
+  it('navigates to the routed settings screen for a section', () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const component = fixture.componentInstance;
+    const section = component.sections()[0];
+
+    component.openSectionSettings(section);
+
+    expect(navigateSpy).toHaveBeenCalledWith([
+      '/courses',
+      'cohort-200',
+      'general',
+      'sections',
+      section.id,
+      'settings',
+    ]);
   });
 
   it('hides the professor assignment action for non-gestor professors', () => {

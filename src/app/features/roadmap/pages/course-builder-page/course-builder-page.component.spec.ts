@@ -1,10 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, ActivatedRoute, RouterLink } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Observable, of, throwError } from 'rxjs';
 import { CourseBuilderPageComponent } from './course-builder-page.component';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 
 const NEW_COURSE = '22222222-2222-2222-2222-222222222222';
@@ -24,6 +26,12 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
       providers: [
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: ChallengesService,
+          useValue: {
+            getChallengeById: (_id: string): Observable<{ retries: number }> => of({ retries: 2 }),
+          },
+        },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap: { get: (): string => courseId } } },
@@ -66,32 +74,30 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
     expect(text(fixture)).not.toContain('Crear desde plantilla');
   });
 
-  it('adds a section with the quick input', async () => {
+  it('shows the sections read-only, with no way to add, edit, move or remove them (T-37.1)', async () => {
     const fixture = await create(COURSE_SEED_ID);
-    const component = fixture.componentInstance;
-    const before = component.counts().sections;
+    const root = fixture.nativeElement as HTMLElement;
+    const sectionRows = Array.from(root.querySelectorAll('.section-row'));
 
-    component.addSection('Unidad Glacial');
-    component.addSection('   ');
-    fixture.detectChanges();
-
-    expect(component.counts().sections).toBe(before + 1);
-    expect(text(fixture)).toContain('Unidad Glacial');
+    expect(sectionRows.length).toBe(fixture.componentInstance.counts().sections);
+    expect(root.querySelector('input')).toBeNull();
+    expect(text(fixture)).not.toContain('+ Unidad');
+    for (const row of sectionRows) {
+      expect(row.querySelector('button')).toBeNull();
+      expect(row.querySelector('generic-button')).toBeNull();
+    }
+    expect(root.querySelector('[aria-label="Subir unidad"]')).toBeNull();
+    expect(root.querySelector('[aria-label="Bajar unidad"]')).toBeNull();
   });
 
-  it('edits the name and biome of a section from the dialog', async () => {
+  it('links every section to the section list of the cohort in Courses', async () => {
     const fixture = await create(COURSE_SEED_ID);
-    const component = fixture.componentInstance;
-    const section = component.store.sections()[0];
+    const links = fixture.debugElement
+      .queryAll(By.css('a.section-link'))
+      .map(el => el.injector.get(RouterLink).urlTree?.toString());
 
-    component.editSection(section.id);
-    expect(component.editing()?.title).toBe(section.name);
-    component.onSave({ title: 'Unidad Nevada', description: '', biome: 'snow' });
-
-    const saved = component.store.sectionById(section.id);
-    expect(saved?.name).toBe('Unidad Nevada');
-    expect(saved?.biome).toBe('Snow');
-    expect(component.editing()).toBeNull();
+    expect(links.length).toBe(fixture.componentInstance.counts().sections);
+    expect(new Set(links)).toEqual(new Set([`/courses/${COURSE_SEED_ID}/sections`]));
   });
 
   it('creates a node of the chosen type in a section', async () => {
@@ -162,19 +168,15 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
     expect(saved?.isMandatory).toBe(!node.isMandatory);
   });
 
-  it('shows a course without roadmap as empty, and its first section creates it', async () => {
+  it('shows a course without roadmap as empty, without offering to add sections by hand', async () => {
     const fixture = await create(NEW_COURSE);
     const component = fixture.componentInstance;
 
     expect(component.store.roadmap()).toBeNull();
     expect(text(fixture)).toContain('Curso nuevo');
-    expect(text(fixture)).toContain('añadí tu primera unidad a mano');
-
-    component.addSection('Intro');
-    fixture.detectChanges();
-
-    expect(component.store.roadmap()?.courseCohortId).toBe(NEW_COURSE);
-    expect(component.store.sections().map(s => s.name)).toEqual(['Intro']);
+    expect(text(fixture)).toContain('Las unidades se gestionan en Cursos');
+    expect(text(fixture)).not.toContain('a mano');
+    expect((fixture.nativeElement as HTMLElement).querySelector('input')).toBeNull();
   });
 
   it('links to the map of the same course', async () => {
@@ -268,5 +270,109 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
       const count = component.prerequisiteCountFor(targetId);
       expect(count).toBeGreaterThan(0);
     }
+  });
+
+  it('preloads lives policy and availability into the node editor (T-41.3)', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const section = component.store.sections()[0];
+    const node = section.activities[0];
+
+    component.editNode(section.id, node);
+
+    expect(component.editing()?.livesPolicy).toBe(node.livesPolicy);
+    expect(component.editing()?.available).toBe(node.available);
+  });
+
+  it('saves lives policy and availability from the dialog, persisting a reload (T-41.3)', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const section = component.store
+      .sections()
+      .find(s => s.activities.some(a => a.type === 'practical-challenge'));
+    const node = section?.activities.find(a => a.type === 'practical-challenge');
+    if (!section || !node) throw new Error('seed has no practical challenge to test against');
+
+    component.editNode(section.id, node);
+    component.onSave({
+      title: node.name,
+      description: node.description ?? '',
+      nodeType: node.type,
+      livesPolicy: 'RECOVERY',
+      available: false,
+    });
+
+    const saved = component.store.sectionById(section.id)?.activities.find(a => a.id === node.id);
+    expect(saved?.livesPolicy).toBe('RECOVERY');
+    expect(saved?.available).toBe(false);
+    expect(component.editing()).toBeNull();
+
+    // Persists a reload (criterion: vidas y disponibilidad persisten al recargar).
+    component.store.open(COURSE_SEED_ID);
+    const reloaded = component.store
+      .sectionById(section.id)
+      ?.activities.find(a => a.id === node.id);
+    expect(reloaded?.livesPolicy).toBe('RECOVERY');
+    expect(reloaded?.available).toBe(false);
+  });
+
+  it('shows the Motor retries read-only without editing them (T-41.3)', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const section = component.store.sections().find(s => s.activities.some(a => a.challengeId));
+    const node = section?.activities.find(a => a.challengeId);
+    if (!section || !node) throw new Error('seed has no node with challengeId to test against');
+    const retriesBefore = node.allowedRetries;
+
+    component.editNode(section.id, node);
+    expect(component.retriesFromMotor()).toBe(2);
+
+    component.onSave({ title: node.name, description: '', nodeType: node.type });
+
+    const saved = component.store.sectionById(section.id)?.activities.find(a => a.id === node.id);
+    expect(saved?.allowedRetries).toBe(retriesBefore);
+    expect(component.retriesFromMotor()).toBeNull();
+  });
+
+  it('does not save availability when the node edit fails (chained save)', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const port = TestBed.inject(RoadmapDataPort);
+    const section = component.store.sections()[0];
+    const node = section.activities[0];
+    vi.spyOn(port, 'updateActivity').mockReturnValue(throwError(() => new Error('edit rejected')));
+    const availability = vi.spyOn(port, 'updateAvailability');
+
+    component.editNode(section.id, node);
+    component.onSave({
+      title: 'Nuevo nombre',
+      description: '',
+      nodeType: node.type,
+      available: false,
+    });
+
+    expect(component.editing()).not.toBeNull();
+    expect(availability).not.toHaveBeenCalled();
+    const kept = component.store.sectionById(section.id)?.activities.find(a => a.id === node.id);
+    expect(kept?.available).toBe(node.available);
+  });
+
+  it('keeps the panel usable when the Motor is unreachable (T-41.3)', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const challenges = TestBed.inject(ChallengesService) as unknown as {
+      getChallengeById: (id: string) => ReturnType<ChallengesService['getChallengeById']>;
+    };
+    vi.spyOn(challenges, 'getChallengeById').mockReturnValue(
+      throwError(() => new Error('motor down')),
+    );
+    const section = component.store.sections().find(s => s.activities.some(a => a.challengeId));
+    const node = section?.activities.find(a => a.challengeId);
+    if (!section || !node) throw new Error('seed has no node with challengeId to test against');
+
+    component.editNode(section.id, node);
+
+    expect(component.editing()?.nodeId).toBe(node.id);
+    expect(component.retriesFromMotor()).toBeNull();
   });
 });

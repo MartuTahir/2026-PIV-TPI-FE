@@ -1,5 +1,16 @@
 import { Type } from '@angular/core';
-import { Route } from '@angular/router';
+import { TestBed } from '@angular/core/testing';
+import {
+  CanMatchFn,
+  PartialMatchRouteSnapshot,
+  Route,
+  UrlTree,
+  provideRouter,
+} from '@angular/router';
+
+import { Role } from '../../core/models/auth.model';
+import { Capability } from '../../core/services/permissions.service';
+import { TokenStoreService } from '../../core/services/token-store.service';
 
 import { AdminRoutePlaceholderComponent } from './slices/08-resilience-error-api/ui/admin-route-placeholder.component';
 import { BackofficeShellComponent } from './slices/08-resilience-error-api/backoffice-shell.component';
@@ -161,4 +172,92 @@ describe('ADMIN_ROUTES', () => {
 
     expect(shadowedPaths).toEqual([]);
   });
+});
+
+/** Routes whose `canMatch` guard must stay pinned (05-N3, guard specs). */
+const GUARDED_ROUTES: readonly { path: string; capability: Capability }[] = [
+  { path: 'users/new', capability: 'createUsers' },
+  { path: 'settings', capability: 'editGlobalConfig' },
+  { path: 'parameters', capability: 'editGlobalConfig' },
+  { path: 'parameters/:key/history', capability: 'editGlobalConfig' },
+  { path: 'llm/providers', capability: 'editGlobalConfig' },
+];
+
+/** Only the slice of TokenStoreService the guards and PermissionsService read. */
+function stubStoreForGuards(authenticated: boolean, roles: Role[]) {
+  return {
+    isAuthenticated: () => authenticated,
+    roles: () => roles,
+    isAdmin: () => roles.includes('ADMIN'),
+    hasAnyRole: (allowed: Role[]) => roles.some(role => allowed.includes(role)),
+    accountStatus: () => 'ACTIVE' as const,
+    mustChangePassword: () => false,
+    onboardingPending: () => false,
+  };
+}
+
+/** Finds a route whether it is declared outside the shell or among its children. */
+function findAnyRoute(path: string): Route {
+  const route =
+    ADMIN_ROUTES.find(candidate => candidate.path === path) ??
+    BACKOFFICE_ROUTES.find(candidate => candidate.path === path);
+  if (!route) {
+    throw new Error(`Expected the Admin routes to contain a route for path "${path}"`);
+  }
+  return route;
+}
+
+describe('admin route guards (05-N3)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  function setup(authenticated: boolean, roles: Role[]): void {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: TokenStoreService, useValue: stubStoreForGuards(authenticated, roles) },
+      ],
+    });
+  }
+
+  function runGuard(route: Route): unknown {
+    const guard = route.canMatch?.[0] as CanMatchFn | undefined;
+    if (!guard) {
+      throw new Error(`Expected route "${route.path}" to declare a guard`);
+    }
+    return TestBed.runInInjectionContext(() => guard(route, [], {} as PartialMatchRouteSnapshot));
+  }
+
+  for (const { path, capability } of GUARDED_ROUTES) {
+    it(`guards "${path}" with a single ${capability} canMatch`, () => {
+      expect(findAnyRoute(path).canMatch?.length).toBe(1);
+    });
+
+    it(`lets an anonymous visitor pass through "${path}" so the shell keeps the deep link`, () => {
+      const route = findAnyRoute(path);
+      setup(false, []);
+      expect(runGuard(route)).toBe(true);
+    });
+
+    it(`lets an ADMIN through "${path}" (${capability})`, () => {
+      const route = findAnyRoute(path);
+      setup(true, ['ADMIN']);
+      expect(runGuard(route)).toBe(true);
+    });
+
+    it(`redirects a GESTOR from "${path}" to /dashboard (${capability})`, () => {
+      const route = findAnyRoute(path);
+      setup(true, ['GESTOR']);
+      const result = runGuard(route);
+      expect(result).toBeInstanceOf(UrlTree);
+      expect((result as UrlTree).toString()).toBe('/dashboard');
+    });
+
+    it(`redirects a PROFESSOR from "${path}" to /dashboard (${capability})`, () => {
+      const route = findAnyRoute(path);
+      setup(true, ['PROFESSOR']);
+      const result = runGuard(route);
+      expect(result).toBeInstanceOf(UrlTree);
+      expect((result as UrlTree).toString()).toBe('/dashboard');
+    });
+  }
 });
