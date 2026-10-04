@@ -1,4 +1,5 @@
 import { HttpResourceRef } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
@@ -13,10 +14,12 @@ import {
   CohortParticipantPageResponse,
 } from '../../data-access/cohort-participant.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
+import { CoursesService } from '../../data-access/courses.service';
+import { CourseCohortProfessorPageResponse } from '../../data-access/professor-assignment.models';
 import { CohortParticipantsPageComponent } from './cohort-participants-page.component';
 
 class MockCohortParticipantsService {
-  mockData: CohortParticipantPageResponse = {
+  readonly mockData = signal<CohortParticipantPageResponse>({
     content: [
       {
         id: 'part-1',
@@ -27,7 +30,8 @@ class MockCohortParticipantsService {
         status: 'VALIDATED',
         groupId: 'g-1',
         groupName: 'Grupo Alpha',
-        lastConnectionDatetime: new Date().toISOString(),
+        lastConnectionDatetime: '2026-03-15T12:00:00Z',
+        enrolledDatetime: '2026-03-01T08:00:00Z',
       },
     ],
     page: 0,
@@ -36,18 +40,18 @@ class MockCohortParticipantsService {
     total: 1,
     totalElements: 1,
     totalPages: 1,
-  };
+  });
 
-  loading = false;
-  error: unknown = null;
+  readonly loading = signal(false);
+  readonly error = signal<unknown>(null);
   reloaded = false;
 
   getCohortParticipantsResource(): HttpResourceRef<CohortParticipantPageResponse | undefined> {
     return {
-      value: () => this.mockData,
-      isLoading: () => this.loading,
-      error: () => this.error,
-      status: () => (this.loading ? 'loading' : 'resolved'),
+      value: this.mockData,
+      isLoading: this.loading,
+      error: this.error,
+      status: () => (this.loading() ? 'loading' : 'resolved'),
       reload: () => {
         this.reloaded = true;
         return true;
@@ -81,6 +85,53 @@ class MockCohortParticipantsService {
   }
 }
 
+class MockCoursesService {
+  readonly mockProfessorsData = signal<CourseCohortProfessorPageResponse>({
+    content: [
+      {
+        id: 'ccp-1',
+        courseCohortId: 'cohort-100',
+        professorId: 'prof-1',
+        rol: 'PROFESSOR',
+        activo: true,
+        createdAt: '2026-03-05T10:00:00Z',
+      },
+    ],
+    page: 0,
+    size: 20,
+    totalElements: 1,
+    totalPages: 1,
+  });
+
+  readonly loading = signal(false);
+  readonly error = signal<unknown>(null);
+  reloaded = false;
+
+  listCourseCohortProfessors(): HttpResourceRef<CourseCohortProfessorPageResponse | undefined> {
+    return {
+      value: this.mockProfessorsData,
+      isLoading: this.loading,
+      error: this.error,
+      status: () => (this.loading() ? 'loading' : 'resolved'),
+      reload: () => {
+        this.reloaded = true;
+        return true;
+      },
+    } as unknown as HttpResourceRef<CourseCohortProfessorPageResponse | undefined>;
+  }
+
+  getProfessors(): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
+    return of([
+      {
+        id: 'prof-1',
+        name: 'Mario Santos',
+        email: 'santos@utn.edu.ar',
+        role: 'teacher',
+      },
+    ]);
+  }
+}
+
 class MockToastService {
   lastMessage = '';
   show(message: string): string {
@@ -93,16 +144,19 @@ describe('CohortParticipantsPageComponent', () => {
   let fixture: ComponentFixture<CohortParticipantsPageComponent>;
   let component: CohortParticipantsPageComponent;
   let participantsService: MockCohortParticipantsService;
+  let coursesService: MockCoursesService;
   let toastService: MockToastService;
 
   beforeEach(async () => {
     participantsService = new MockCohortParticipantsService();
+    coursesService = new MockCoursesService();
     toastService = new MockToastService();
 
     await TestBed.configureTestingModule({
       imports: [CohortParticipantsPageComponent],
       providers: [
         { provide: CohortParticipantsService, useValue: participantsService },
+        { provide: CoursesService, useValue: coursesService },
         { provide: ToastService, useValue: toastService },
         {
           provide: ActivatedRoute,
@@ -118,9 +172,10 @@ describe('CohortParticipantsPageComponent', () => {
         {
           provide: CohortContextFacade,
           useValue: {
-            cohort: (): { id: string; name: string } => ({
+            cohort: (): { id: string; name: string; professorId?: string } => ({
               id: 'cohort-100',
               name: 'Cohorte 2026',
+              professorId: 'prof-1',
             }),
           },
         },
@@ -143,12 +198,37 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.effectiveCohortId()).toBe('cohort-100');
   });
 
-  it('renders participant table with loaded data', () => {
+  it('unifies students and assigned cohort professors with user metadata', () => {
     const element = fixture.nativeElement as HTMLElement;
-    const table = element.querySelector('app-cohort-participants-table');
-    expect(table).not.toBeNull();
-    expect(element.textContent).toContain('Román Riquelme');
-    expect(element.textContent).toContain('roman@utn.edu.ar');
+    const text = element.textContent ?? '';
+
+    // Student from participants API
+    expect(text).toContain('Román Riquelme');
+    expect(text).toContain('roman@utn.edu.ar');
+
+    // Professor synthesized and enriched from coursesService + user directory
+    expect(text).toContain('Mario Santos');
+    expect(text).toContain('santos@utn.edu.ar');
+
+    expect(component.combinedParticipants().length).toBe(2);
+  });
+
+  it('renders professors even when API participants list is completely empty', () => {
+    participantsService.mockData.set({
+      content: [],
+      page: 0,
+      size: 10,
+      pageSize: 10,
+      total: 0,
+      totalElements: 0,
+      totalPages: 0,
+    });
+    fixture.detectChanges();
+
+    const participants = component.combinedParticipants();
+    expect(participants.length).toBe(1);
+    expect(participants[0].fullName).toBe('Mario Santos');
+    expect(participants[0].role).toBe('PROFESSOR');
   });
 
   it('updates searchTerm and resets page on search input', () => {
@@ -163,24 +243,66 @@ describe('CohortParticipantsPageComponent', () => {
 
     expect(component.searchTerm()).toBe('Riquelme');
     expect(component.page()).toBe(0);
+    expect(component.filteredParticipants().length).toBe(1);
+    expect(component.filteredParticipants()[0].fullName).toBe('Román Riquelme');
   });
 
-  it('updates roleFilter and resets page on filter select change', () => {
-    const element = fixture.nativeElement as HTMLElement;
-    const roleSelect = element.querySelector<HTMLSelectElement>('#role-filter');
-    expect(roleSelect).not.toBeNull();
-    if (roleSelect) {
-      roleSelect.value = 'STUDENT';
-      roleSelect.dispatchEvent(new Event('change'));
-      fixture.detectChanges();
-    }
+  it('filters participants by role', () => {
+    component.roleFilter.set('PROFESSOR');
+    fixture.detectChanges();
 
-    expect(component.roleFilter()).toBe('STUDENT');
-    expect(component.page()).toBe(0);
+    const filtered = component.filteredParticipants();
+    expect(filtered.length).toBe(1);
+    expect(filtered[0].role).toBe('PROFESSOR');
+    expect(filtered[0].fullName).toBe('Mario Santos');
+  });
+
+  it('filters participants by group', () => {
+    // Both participants: one in 'Grupo Alpha', one with no group
+    expect(component.availableGroups()).toEqual(['Grupo Alpha']);
+
+    // Filter by specific group
+    component.groupFilter.set('Grupo Alpha');
+    fixture.detectChanges();
+    expect(component.filteredParticipants().length).toBe(1);
+    expect(component.filteredParticipants()[0].groupName).toBe('Grupo Alpha');
+
+    // Filter by UNASSIGNED
+    component.groupFilter.set('UNASSIGNED');
+    fixture.detectChanges();
+    expect(component.filteredParticipants().length).toBe(1);
+    expect(component.filteredParticipants()[0].fullName).toBe('Mario Santos');
+  });
+
+  it('filters participants by specific date', () => {
+    component.setDateMode('specific');
+    component.specificDate.set('2026-03-15');
+    fixture.detectChanges();
+
+    const filtered = component.filteredParticipants();
+    expect(filtered.length).toBe(1);
+    expect(filtered[0].fullName).toBe('Román Riquelme');
+
+    // Clear dates
+    component.clearDates();
+    fixture.detectChanges();
+    expect(component.filteredParticipants().length).toBe(2);
+  });
+
+  it('filters participants by date range', () => {
+    component.setDateMode('range');
+    component.startDate.set('2026-03-04');
+    component.endDate.set('2026-03-06');
+    fixture.detectChanges();
+
+    // Mario Santos enrolled on 2026-03-05
+    const filtered = component.filteredParticipants();
+    expect(filtered.length).toBe(1);
+    expect(filtered[0].fullName).toBe('Mario Santos');
   });
 
   it('opens and closes role change modal', () => {
-    const participant = participantsService.mockData.content[0];
+    const participant = component.combinedParticipants()[0];
     component.openRoleModal(participant);
     fixture.detectChanges();
 
@@ -193,7 +315,7 @@ describe('CohortParticipantsPageComponent', () => {
   });
 
   it('saves role change successfully and shows toast', () => {
-    const participant = participantsService.mockData.content[0];
+    const participant = component.combinedParticipants()[0];
     component.openRoleModal(participant);
     component.selectedNewRole.set('PROFESSOR');
 
@@ -210,7 +332,7 @@ describe('CohortParticipantsPageComponent', () => {
   });
 
   it('handles role change failure gracefully', () => {
-    const participant = participantsService.mockData.content[0];
+    const participant = component.combinedParticipants()[0];
     component.openRoleModal(participant);
     participantsService.failRole = true;
 
@@ -222,12 +344,12 @@ describe('CohortParticipantsPageComponent', () => {
   });
 
   it('opens and closes group assignment modal', () => {
-    const participant = participantsService.mockData.content[0];
+    const participant = component.combinedParticipants()[0];
     component.openGroupModal(participant);
     fixture.detectChanges();
 
     expect(component.editingGroupParticipant()).toBe(participant);
-    expect(component.newGroupId()).toBe('g-1');
+    expect(component.newGroupId()).toBe('Grupo Alpha');
 
     component.closeGroupModal();
     fixture.detectChanges();
@@ -235,16 +357,16 @@ describe('CohortParticipantsPageComponent', () => {
   });
 
   it('saves group assignment successfully and shows toast', () => {
-    const participant = participantsService.mockData.content[0];
+    const participant = component.combinedParticipants()[0];
     component.openGroupModal(participant);
-    component.newGroupId.set('g-99');
+    component.newGroupId.set('Grupo Beta');
 
     component.saveGroupAssignment();
 
     expect(participantsService.lastGroupCall).toEqual({
       cohortId: 'cohort-100',
       participantId: 'part-1',
-      req: { cohortGroupId: 'g-99' },
+      req: { cohortGroupId: 'Grupo Beta' },
     });
     expect(toastService.lastMessage).toContain('Grupo actualizado correctamente');
     expect(component.editingGroupParticipant()).toBeNull();
