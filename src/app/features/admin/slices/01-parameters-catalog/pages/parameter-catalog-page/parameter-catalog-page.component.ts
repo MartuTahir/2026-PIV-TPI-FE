@@ -23,6 +23,7 @@ import { ParameterMutationService } from '../../../02-parameter-mutation/data-ac
 import { ParameterEditModalComponent } from '../../../02-parameter-mutation/ui/parameter-edit-modal/parameter-edit-modal.component';
 import { EXTERNAL_PARAMETERS, GlobalParameter } from '../../data-access/global-parameter.model';
 import { ParametersService } from '../../data-access/parameters.service';
+import { ParameterValueComponent } from '../../ui/parameter-value/parameter-value.component';
 
 /** Tab filter of the catalog. */
 export type CatalogTab = 'ALL' | 'CONFIRMED' | 'CANDIDATE' | 'EXTERNAL';
@@ -44,6 +45,7 @@ export type CatalogTab = 'ALL' | 'CONFIRMED' | 'CANDIDATE' | 'EXTERNAL';
     GenericIcon,
     GenericSpinner,
     ParameterEditModalComponent,
+    ParameterValueComponent,
   ],
   templateUrl: './parameter-catalog-page.component.html',
   styleUrl: './parameter-catalog-page.component.css',
@@ -148,19 +150,6 @@ export class ParameterCatalogPageComponent {
 
   viewHistory(key: string): void {
     void this.router.navigate(['/admin/parameters', key, 'history']);
-  }
-
-  formatValue(value: unknown): string {
-    if (value === null || value === undefined) {
-      return '—';
-    }
-    if (typeof value === 'string') {
-      return value;
-    }
-    if (typeof value === 'number' || typeof value === 'boolean') {
-      return value.toString();
-    }
-    return JSON.stringify(value);
   }
 }
 

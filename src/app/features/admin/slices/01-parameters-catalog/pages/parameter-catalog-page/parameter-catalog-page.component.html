@@ -145,9 +145,7 @@
             <th>Clave</th>
             <th>Nombre & Descripción</th>
             <th>Estado</th>
-            <th>Tipo</th>
             <th>Valor Vigente</th>
-            <th>Consumidores</th>
             <th class="actions-header">Acciones</th>
           </tr>
         </thead>
@@ -191,27 +189,9 @@
                 }
               </td>
 
-              <!-- Value type -->
-              <td class="type-cell">
-                <code>{{ param.valueType ?? '—' }}</code>
-              </td>
-
               <!-- Current value -->
               <td class="value-cell">
-                <code class="value-box">{{ formatValue(param.value) }}</code>
-              </td>
-
-              <!-- Consumers -->
-              <td class="consumers-cell">
-                @if (param.consumers && param.consumers.length > 0) {
-                  <div class="consumer-tags">
-                    @for (consumer of param.consumers; track consumer) {
-                      <span class="consumer-tag">{{ consumer }}</span>
-                    }
-                  </div>
-                } @else {
-                  <span class="text-muted">—</span>
-                }
+                <app-parameter-value [value]="param.value" [parameterKey]="param.key" />
               </td>
 
               <!-- Actions -->

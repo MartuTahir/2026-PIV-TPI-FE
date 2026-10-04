@@ -193,14 +193,61 @@ describe('ParameterCatalogPageComponent', () => {
     expect(rowKeys()).toContain('PAR-01');
   });
 
-  it('should not invent a value nor a type for parameters owned by other teams', async () => {
+  function rowOf(key: string): Element | undefined {
+    return Array.from(element().querySelectorAll('.param-row')).find(
+      candidate => candidate.querySelector('.param-key-tag')?.textContent?.trim() === key,
+    );
+  }
+
+  it('should not invent a value for parameters owned by other teams', async () => {
     await createFixture();
 
-    const row = Array.from(element().querySelectorAll('.param-row')).find(
-      candidate => candidate.querySelector('.param-key-tag')?.textContent?.trim() === 'PAR-03',
+    expect(rowOf('PAR-03')?.querySelector('app-parameter-value')?.textContent?.trim()).toBe('—');
+  });
+
+  it('should not show the value type nor the consumers columns', async () => {
+    await createFixture();
+
+    const headers = Array.from(element().querySelectorAll('th'), th => th.textContent?.trim());
+    expect(headers).toEqual([
+      'Clave',
+      'Nombre & Descripción',
+      'Estado',
+      'Valor Vigente',
+      'Acciones',
+    ]);
+    expect(rowOf('PAR-01')?.textContent).not.toContain('INTEGER');
+    expect(rowOf('PAR-01')?.textContent).not.toContain('T03');
+  });
+
+  it('should show the value of a parameter with the unit of its key', async () => {
+    await createFixture();
+
+    expect(rowOf('PAR-01')?.querySelector('app-parameter-value')?.textContent?.trim()).toBe(
+      '10 XP',
     );
-    expect(row?.querySelector('.value-box')?.textContent?.trim()).toBe('—');
-    expect(row?.querySelector('.type-cell')?.textContent?.trim()).toBe('—');
+  });
+
+  it('should show an object value as labelled values instead of JSON', async () => {
+    await createFixture({
+      value: [
+        {
+          key: 'PAR-01',
+          name: 'XP base por dificultad',
+          status: 'CONFIRMED',
+          valueType: 'OBJECT',
+          value: { easy: 100, hard: 500, medium: 250 },
+          version: 1,
+          consumers: ['T03'],
+        },
+      ],
+    });
+
+    const value = rowOf('PAR-01')?.querySelector('app-parameter-value');
+    expect(
+      Array.from(value?.querySelectorAll('dt') ?? [], term => term.textContent?.trim()),
+    ).toEqual(['Fácil', 'Medio', 'Difícil']);
+    expect(value?.textContent).not.toContain('{');
   });
 
   it('should show the error and reload on retry', async () => {

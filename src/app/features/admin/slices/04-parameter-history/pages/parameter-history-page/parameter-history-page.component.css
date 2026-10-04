@@ -131,21 +131,14 @@
   text-transform: uppercase;
 }
 
-.timeline-item .timeline-content .diff-grid .diff-col .code-box {
-  margin: 0;
+.timeline-item .timeline-content .diff-grid .diff-col .value-box {
   padding: 0.65rem;
   border-radius: 6px;
   background: rgb(0 0 0 / 30%);
-  font-family: ui-monospace, monospace;
-  font-size: 0.85rem;
-  overflow-x: auto;
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
 }
 
-.timeline-item .timeline-content .diff-grid .diff-col .code-box.highlight {
+.timeline-item .timeline-content .diff-grid .diff-col .value-box.highlight {
   border-left: 3px solid var(--tpi-success, #22c55e);
-  color: #86efac;
 }
 
 .timeline-item .timeline-content .diff-grid .diff-arrow {
