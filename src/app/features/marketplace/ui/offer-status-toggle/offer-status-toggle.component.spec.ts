@@ -22,7 +22,7 @@ describe('OfferStatusToggleComponent', () => {
   });
 
   function setInput(
-    name: 'active' | 'processing' | 'disabled' | 'error',
+    name: 'active' | 'processing' | 'disabled' | 'error' | 'expired',
     value: boolean | string | null,
   ): void {
     fixture.componentRef.setInput(name, value);
@@ -177,5 +177,14 @@ describe('OfferStatusToggleComponent', () => {
     setInput('error', 'No se pudo cambiar el estado. Probá de nuevo.');
 
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('No se pudo cambiar');
+  });
+
+  it('shows an expired offer as Vencida and offers no action (US-6518 T03)', () => {
+    setInput('expired', true);
+
+    expect(statusBadgeText()).toBe('Vencida');
+    expect(mainButton()).toBeNull();
+    expect(host.textContent).toContain('Publicá una oferta nueva');
+    expect(emitted).toEqual([]);
   });
 });

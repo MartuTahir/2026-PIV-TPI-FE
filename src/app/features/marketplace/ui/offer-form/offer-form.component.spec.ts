@@ -324,6 +324,56 @@ describe('OfferFormComponent', () => {
     });
   });
 
+  describe('publication duration (US-6518 T01)', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('templates', ALL_TEMPLATES);
+      fixture.detectChanges();
+      component.onTemplateChange('tpl-shield-base');
+    });
+
+    it('sends the duration in minutes', () => {
+      component.publicationDays.set('7');
+
+      expect(component.buildPublishRequest().publicationTtlMinutes).toBe(10080);
+    });
+
+    it('omits the duration when left empty, so the publication never expires', () => {
+      expect(component.buildPublishRequest().publicationTtlMinutes).toBeUndefined();
+    });
+
+    it('rejects a non-positive or fractional number of days', () => {
+      component.publicationDays.set('0');
+      expect(component.publicationDaysRawError()).toContain('entera y positiva');
+      component.publicationDays.set('1.5');
+      expect(component.publicationDaysRawError()).toContain('entera y positiva');
+      expect(component.isValid()).toBe(false);
+      component.publicationDays.set('3');
+      expect(component.publicationDaysRawError()).toBe('');
+    });
+
+    it('caps the duration so the minutes fit the backend Integer', () => {
+      component.publicationDays.set('3651');
+      expect(component.publicationDaysRawError()).toContain('hasta 3650 días');
+      component.publicationDays.set('3650');
+      expect(component.publicationDaysRawError()).toBe('');
+    });
+
+    it('shows the backend error for publicationTtlMinutes on the field', () => {
+      fixture.componentRef.setInput('serverErrors', {
+        publicationTtlMinutes: 'debe ser mayor que 0',
+      });
+
+      expect(component.visibleError('publicationTtlMinutes', '')).toBe('debe ser mayor que 0');
+    });
+
+    it('is not offered when editing: the deadline is set only at publication', () => {
+      fixture.componentRef.setInput('mode', 'edit');
+      component.publicationDays.set('0');
+
+      expect(component.publicationDaysRawError()).toBe('');
+    });
+  });
+
   describe('multiplier shown with at least one decimal (US-3684 T03)', () => {
     it('adds ".0" to a whole number when leaving the field, not while typing', () => {
       component.onDecimalFieldChange('multiplier', component.multiplier, '2');
@@ -448,6 +498,68 @@ describe('OfferFormComponent', () => {
       const request = component.buildUpdateRequest();
       expect(request.totalStock).toBe(10);
       expect(request.unlimitedStock).toBe(false);
+    });
+  });
+
+  describe('edit mode: expired publication (US-6518 T03)', () => {
+    const expiredOffer: CourseCatalogManageOffer = {
+      id: 7,
+      courseId: 'COURSE_PROG4_2026',
+      templateId: 'tpl-shield-base',
+      itemType: 'SHIELD',
+      customName: 'Escudo de temporada',
+      coinPrice: 200,
+      unitsSold: 0,
+      // tpi-market keeps the stored flag on after the deadline.
+      active: true,
+      publicationExpiresAt: '2020-01-01T00:00:00',
+      configuration: { itemType: 'SHIELD', charges: 1, applicableChallenges: 'ALL' },
+    };
+
+    function editExpired(offer: CourseCatalogManageOffer = expiredOffer): void {
+      fixture.componentRef.setInput('mode', 'edit');
+      fixture.componentRef.setInput('initialValue', offer);
+      fixture.detectChanges();
+      component.goToStep('pricing');
+      fixture.detectChanges();
+    }
+
+    it('hides the active switch and explains that the offer cannot be reactivated', () => {
+      editExpired();
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+      expect(component.isExpired()).toBe(true);
+      expect(text).toContain('Publicación vencida');
+      expect(text).toContain('no puede reactivarse');
+      expect((fixture.nativeElement as HTMLElement).querySelector('generic-switch')).toBeNull();
+    });
+
+    it('leaves active out of the update so other edits are not rejected', () => {
+      editExpired();
+      component.customDescription.set('Nueva descripción');
+
+      const request = component.buildUpdateRequest();
+      expect('active' in request).toBe(false);
+      expect(request.customDescription).toBe('Nueva descripción');
+    });
+
+    it('still sends active and shows the deadline for a publication that has not ended', () => {
+      editExpired({ ...expiredOffer, publicationExpiresAt: '2999-12-31T12:00:00' });
+
+      expect(component.isExpired()).toBe(false);
+      expect(component.buildUpdateRequest().active).toBe(true);
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Publicada hasta el');
+    });
+
+    it('shows the backend error for the active field under the switch', () => {
+      fixture.componentRef.setInput('serverErrors', {
+        active: 'Una oferta vencida no puede reactivarse; publique una nueva oferta',
+      });
+      editExpired({ ...expiredOffer, publicationExpiresAt: undefined });
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.toggle-error')?.textContent,
+      ).toContain('no puede reactivarse');
     });
   });
 
