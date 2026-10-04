@@ -324,6 +324,49 @@ describe('OfferFormComponent', () => {
     });
   });
 
+  describe('publication duration (US-6518 T01)', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('templates', ALL_TEMPLATES);
+      fixture.detectChanges();
+      component.onTemplateChange('tpl-shield-base');
+    });
+
+    it('sends the duration in minutes', () => {
+      component.publicationDays.set('7');
+
+      expect(component.buildPublishRequest().publicationTtlMinutes).toBe(10080);
+    });
+
+    it('omits the duration when left empty, so the publication never expires', () => {
+      expect(component.buildPublishRequest().publicationTtlMinutes).toBeUndefined();
+    });
+
+    it('rejects a non-positive or fractional number of days', () => {
+      component.publicationDays.set('0');
+      expect(component.publicationDaysRawError()).toContain('entera y positiva');
+      component.publicationDays.set('1.5');
+      expect(component.publicationDaysRawError()).toContain('entera y positiva');
+      expect(component.isValid()).toBe(false);
+      component.publicationDays.set('3');
+      expect(component.publicationDaysRawError()).toBe('');
+    });
+
+    it('shows the backend error for publicationTtlMinutes on the field', () => {
+      fixture.componentRef.setInput('serverErrors', {
+        publicationTtlMinutes: 'debe ser mayor que 0',
+      });
+
+      expect(component.visibleError('publicationTtlMinutes', '')).toBe('debe ser mayor que 0');
+    });
+
+    it('is not offered when editing: the deadline is set only at publication', () => {
+      fixture.componentRef.setInput('mode', 'edit');
+      component.publicationDays.set('0');
+
+      expect(component.publicationDaysRawError()).toBe('');
+    });
+  });
+
   describe('multiplier shown with at least one decimal (US-3684 T03)', () => {
     it('adds ".0" to a whole number when leaving the field, not while typing', () => {
       component.onDecimalFieldChange('multiplier', component.multiplier, '2');

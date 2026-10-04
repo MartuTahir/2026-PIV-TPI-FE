@@ -63,6 +63,11 @@ export interface CatalogOfferPublishRequest {
    * expiry. Rejected by the backend for `itemType: 'LIFE'` (US-785).
    */
   itemValidityDays?: number;
+  /**
+   * Minutes the offer stays published; tpi-market stores `now + ttl` as
+   * `publicationExpiresAt`. Omit for a publication that never expires (US-2402).
+   */
+  publicationTtlMinutes?: number;
   configuration: CatalogOfferConfiguration;
 }
 

@@ -89,6 +89,8 @@ function withOneDecimal(value: string): string {
   return match ? `${match[1]}.0` : value;
 }
 
+const MINUTES_PER_DAY = 24 * 60;
+
 const CREATE_STEP_IDS = ['template', 'general', 'pricing', 'mechanics'] as const;
 const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
 
@@ -282,6 +284,18 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
                   (valueChange)="onIntFieldChange('itemValidityDays', itemValidityDays, $event)"
                   (keydown)="preventIntegerKey($event)"
                   [error]="visibleError('itemValidityDays', itemValidityDaysRawError())"
+                />
+              }
+
+              @if (!isEdit()) {
+                <generic-input
+                  label="Duración de la publicación (días, opcional)"
+                  type="number"
+                  placeholder="Dejalo vacío para que quede publicada sin fecha de fin"
+                  [value]="publicationDays()"
+                  (valueChange)="onIntFieldChange('publicationTtlMinutes', publicationDays, $event)"
+                  (keydown)="preventIntegerKey($event)"
+                  [error]="visibleError('publicationTtlMinutes', publicationDaysRawError())"
                 />
               }
 
@@ -799,6 +813,8 @@ export class OfferFormComponent {
   readonly coinPrice = signal('');
   readonly totalStock = signal('');
   readonly itemValidityDays = signal('');
+  /** Publication length in days; sent as `publicationTtlMinutes` (create only). */
+  readonly publicationDays = signal('');
   readonly active = signal(true);
 
   readonly charges = signal('');
@@ -962,6 +978,16 @@ export class OfferFormComponent {
       : 'La vigencia tiene que ser una cantidad entera y positiva de días.';
   });
 
+  readonly publicationDaysRawError = computed(() => {
+    if (this.isEdit()) return '';
+    const raw = this.publicationDays().trim();
+    if (!raw) return '';
+    const value = Number(raw);
+    return Number.isInteger(value) && value > 0
+      ? ''
+      : 'La duración tiene que ser una cantidad entera y positiva de días.';
+  });
+
   readonly chargesRawError = computed(() => {
     if (this.isEdit() || this.itemType() !== 'SHIELD') return '';
     const raw = this.charges().trim();
@@ -1043,6 +1069,7 @@ export class OfferFormComponent {
       !this.coinPriceRawError() &&
       !this.totalStockRawError() &&
       !this.itemValidityDaysRawError() &&
+      !this.publicationDaysRawError() &&
       !this.chargesRawError() &&
       !this.applicableChallengesRawError() &&
       !this.multiplierRawError() &&
@@ -1061,6 +1088,7 @@ export class OfferFormComponent {
     coinPrice: 'pricing',
     totalStock: 'pricing',
     itemValidityDays: 'pricing',
+    publicationTtlMinutes: 'pricing',
     charges: 'mechanics',
     applicableChallenges: 'mechanics',
     multiplier: 'mechanics',
@@ -1079,6 +1107,7 @@ export class OfferFormComponent {
       coinPrice: this.coinPriceRawError(),
       totalStock: this.totalStockRawError(),
       itemValidityDays: this.itemValidityDaysRawError(),
+      publicationTtlMinutes: this.publicationDaysRawError(),
       charges: this.chargesRawError(),
       applicableChallenges: this.applicableChallengesRawError(),
       multiplier: this.multiplierRawError(),
@@ -1346,6 +1375,9 @@ export class OfferFormComponent {
         this.itemType() !== 'LIFE' && this.itemValidityDays().trim()
           ? Number(this.itemValidityDays())
           : undefined,
+      publicationTtlMinutes: this.publicationDays().trim()
+        ? Number(this.publicationDays()) * MINUTES_PER_DAY
+        : undefined,
       configuration: this.buildConfiguration(),
     };
   }
