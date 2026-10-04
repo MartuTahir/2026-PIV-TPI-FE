@@ -253,6 +253,23 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(void 0);
   }
 
+  /**
+   * Marks a node available or not (T-41.3, mirror of PATCH /nodes/{nodeId}/availability).
+   */
+  override updateAvailability(
+    courseCohortId: string,
+    nodeId: string,
+    available: boolean,
+  ): Observable<Activity> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const activity = roadmap && this.node(roadmap, nodeId);
+    if (!roadmap || !activity)
+      return throwError(() => new RoadmapApiError(`No existe la actividad ${nodeId}`, 404));
+    activity.available = available;
+    this.save(roadmap);
+    return of(structuredClone(activity));
+  }
+
   moveNode(
     courseCohortId: string,
     sectionId: string,
@@ -559,6 +576,9 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       difficulty: isChallenge ? (dto.difficulty ?? 'BASIC') : undefined,
       resourceUrl: isTheory && dto.resourceUrl?.trim() ? dto.resourceUrl.trim() : undefined,
       resourceType: isTheory ? (dto.resourceType ?? 'pdf') : undefined,
+      livesPolicy: isChallenge ? (dto.livesPolicy ?? previous?.livesPolicy) : undefined,
+      available: dto.available ?? previous?.available ?? true,
+      iconKey: dto.iconKey ?? previous?.iconKey,
     };
   }
 

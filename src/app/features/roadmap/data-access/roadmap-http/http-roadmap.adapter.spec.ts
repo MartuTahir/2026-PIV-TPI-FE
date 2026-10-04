@@ -181,6 +181,31 @@ describe('HttpRoadmapAdapter', () => {
     expect(httpService.lastBody).toBe('{"mode":"OR","prerequisiteNodeIds":["n-1"]}');
   });
 
+  it('updates availability through PATCH /nodes/{id}/availability (T-41.3)', () => {
+    httpService.patchHandler = (endpoint: string, body: string): Observable<never> => {
+      void endpoint;
+      const parsed = JSON.parse(body) as Record<string, unknown>;
+      const updated = {
+        id: 'n-2',
+        type: 'EXAM',
+        name: 'Final',
+        sortOrder: 2,
+        mandatory: true,
+        available: parsed['available'],
+      };
+      return of(wrap(updated) as never) as unknown as Observable<never>;
+    };
+
+    let available: boolean | undefined;
+    adapter.updateAvailability('c-1', 'n-2', false).subscribe(activity => {
+      available = activity.available;
+    });
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2/availability');
+    expect(httpService.lastBody).toBe('{"available":false}');
+    expect(available).toBe(false);
+  });
+
   it('updates an activity through PATCH /nodes/{id} preserving RECOVERY (T-41.1)', () => {
     httpService.patchHandler = (endpoint: string, body: string): Observable<never> => {
       void endpoint;
@@ -222,8 +247,19 @@ describe('HttpRoadmapAdapter', () => {
     adapter.moveActivity('c-1', 's-1', 'n-2', 'up').subscribe();
 
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2');
-    expect(httpService.lastBody).toContain('"sortOrder"');
+    expect(httpService.lastBody).toBe('{"sortOrder":1}');
     expect(httpService.lastBody).not.toContain('lifeRecovery');
+  });
+
+  it('rejects moving the first activity up without calling the backend', () => {
+    let failure: RoadmapApiError | undefined;
+    adapter.moveActivity('c-1', 's-1', 'n-1', 'up').subscribe({
+      error: (error: RoadmapApiError) => (failure = error),
+    });
+
+    expect(failure).toBeInstanceOf(RoadmapApiError);
+    // Only the roadmap read happens; no PATCH reaches the backend.
+    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1');
   });
 
   it('maps a 409 cycle rejection to RoadmapApiError reading the problem type', () => {

@@ -4,9 +4,15 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
 
 import type { Biome } from '../../data-access/roadmap/biomes';
-import type { Activity, NodeType } from '../../data-access/roadmap/roadmap.models';
+import type {
+  Activity,
+  IconKey,
+  LivesPolicy,
+  NodeType,
+} from '../../data-access/roadmap/roadmap.models';
 import { XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import {
   editedNodeFromEditor,
@@ -39,6 +45,9 @@ interface Editing {
   url: string;
   challengeId?: string;
   isMandatory?: boolean;
+  livesPolicy?: LivesPolicy;
+  available?: boolean;
+  iconKey?: IconKey;
 }
 
 const SECTION_COLOR = '#6366f1';
@@ -241,7 +250,12 @@ const NODE_ICON: Record<NodeType, string> = {
           [initialUrl]="e.url"
           [initialChallengeId]="e.challengeId ?? ''"
           [initialIsMandatory]="e.isMandatory ?? true"
-          (cancelled)="editing.set(null)"
+          [initialLivesPolicy]="e.livesPolicy ?? 'STANDARD'"
+          [initialAvailable]="e.available ?? true"
+          [initialIconKey]="e.iconKey"
+          [isNew]="e.isNew"
+          [retriesFromMotor]="retriesFromMotor()"
+          (cancelled)="cancelEditing()"
           (saveResult)="onSave($event)"
         />
       }
@@ -381,9 +395,12 @@ export class CourseBuilderPageComponent {
   protected readonly xpByDifficulty = XP_BY_DIFFICULTY;
   protected readonly sectionColor = SECTION_COLOR;
   readonly store = inject(RoadmapStore);
+  private readonly challenges = inject(ChallengesService);
   readonly editing = signal<Editing | null>(null);
   readonly wizardSectionId = signal<string | null>(null);
   readonly rulesNodeId = signal<string | null>(null);
+  /** Retries reported by the Motor for the node being edited (P-23): read-only, never saved. */
+  readonly retriesFromMotor = signal<number | null>(null);
 
   readonly counts = computed(() => {
     const sections = this.store.sections();
@@ -413,6 +430,7 @@ export class CourseBuilderPageComponent {
   }
 
   newNode(sectionId: string): void {
+    this.retriesFromMotor.set(null);
     this.editing.set({
       isNew: true,
       sectionId,
@@ -438,7 +456,27 @@ export class CourseBuilderPageComponent {
       url: node.resourceUrl ?? '',
       challengeId: node.challengeId,
       isMandatory: node.isMandatory,
+      livesPolicy: node.livesPolicy,
+      available: node.available,
+      iconKey: node.iconKey,
     });
+    this.loadRetriesFromMotor(node.challengeId);
+  }
+
+  /** Reads the retries from the Motor (P-23, owner of the data): shown read-only in the panel. */
+  private loadRetriesFromMotor(challengeId: string | undefined): void {
+    this.retriesFromMotor.set(null);
+    if (!challengeId) return;
+    this.challenges.getChallengeById(challengeId).subscribe({
+      next: challenge => this.retriesFromMotor.set(challenge.retries),
+      error: () => this.retriesFromMotor.set(null),
+    });
+  }
+
+  /** Closes the editor discarding the Motor retries preview. */
+  cancelEditing(): void {
+    this.editing.set(null);
+    this.retriesFromMotor.set(null);
   }
 
   /** Opens the node assistant with the unit preselected. */
@@ -477,14 +515,27 @@ export class CourseBuilderPageComponent {
   onSave(r: EditorResult): void {
     const e = this.editing();
     if (!e) return;
-    const close = (): void => this.editing.set(null);
+    const close = (): void => this.cancelEditing();
     if (e.isNew) {
       if (!r.title.trim()) return;
       this.store.addActivity(e.sectionId, newNodeFromEditor(r), close);
     } else if (e.nodeId) {
-      const current = this.store.sectionById(e.sectionId)?.activities.find(a => a.id === e.nodeId);
+      const nodeId: string = e.nodeId;
+      const current = this.store.sectionById(e.sectionId)?.activities.find(a => a.id === nodeId);
       if (!current) return;
-      this.store.editActivity(e.sectionId, e.nodeId, editedNodeFromEditor(r, current), close);
+      const dto = editedNodeFromEditor(r, current);
+      // Availability travels on its own endpoint (T-41.3, PATCH /nodes/{id}/availability),
+      // chained after the edit: if the edit fails, availability stays untouched.
+      const availabilityChanged =
+        r.available !== undefined && r.available !== (current.available ?? true);
+      const saveAvailability = (): void => {
+        if (availabilityChanged && r.available !== undefined) {
+          this.store.updateAvailability(nodeId, r.available, close);
+        } else {
+          close();
+        }
+      };
+      this.store.editActivity(e.sectionId, nodeId, dto, saveAvailability);
     }
   }
 }
