@@ -75,6 +75,15 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       import('./pages/attempt-page/attempt-page.component').then(m => m.AttemptPageComponent),
   },
   {
+    // HU36/HU56: la cola de correccion manual del profesor, sin datos del alumno.
+    path: 'corrections',
+    canActivate: [localRoleGuard('PROFESSOR')],
+    loadComponent: () =>
+      import('./pages/manual-correction-page/manual-correction-page.component').then(
+        m => m.ManualCorrectionPageComponent,
+      ),
+  },
+  {
     path: 'quizzes/:contentId/preview',
     canActivate: [localRoleGuard('PROFESSOR')],
     loadComponent: () =>

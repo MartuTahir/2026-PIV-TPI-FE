@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
 /**
- * The professor's two entry points of the theoretical slice, shown on top of
- * both so either one leads to the other.
+ * The professor's entry points of the theoretical slice, shown on top of
+ * each so any one leads to the others.
  */
 @Component({
   selector: 'app-theory-nav',
@@ -14,6 +14,9 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         Mis cuestionarios
       </a>
       <a routerLink="/challenges/theoretical/bank" routerLinkActive="active">Banco de preguntas</a>
+      <a routerLink="/challenges/theoretical/corrections" routerLinkActive="active">
+        Correccion pendiente
+      </a>
     </nav>
   `,
   styles: [
