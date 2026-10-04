@@ -1,9 +1,10 @@
-/* Local aliases of the design tokens used below, each with its fallback. */
 :host {
-  --muted: var(--tpi-text-muted, #94a3b8);
-  --line: var(--tpi-border, #334155);
-  --text: var(--tpi-text-primary, #f8fafc);
-  --faint: var(--tpi-text-muted, #64748b);
+  --muted: var(--text-muted, #8f918e);
+  --line: var(--border-subtle, #3a3b3e);
+  --text: var(--text-primary, #e4e2dc);
+  --faint: var(--text-muted, #8f918e);
+
+  font-family: var(--font-arcade), sans-serif;
 }
 
 .parameter-catalog-container {
@@ -31,13 +32,15 @@
   margin: 0;
   font-size: 1.75rem;
   font-weight: 700;
-  color: var(--text);
+  color: var(--text-primary, #e4e2dc);
+  font-family: var(--font-arcade), sans-serif;
 }
 
 .catalog-subtitle {
   margin: 0;
   font-size: 0.95rem;
-  color: var(--muted);
+  color: var(--text-muted, #8f918e);
+  font-family: var(--font-arcade), sans-serif;
 }
 
 .bento-kpi-grid {
@@ -50,7 +53,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  color: var(--muted);
+  color: var(--text-muted, #8f918e);
   font-size: 0.85rem;
   font-weight: 600;
 }
@@ -59,19 +62,20 @@
   font-size: 2rem;
   font-weight: 700;
   line-height: 1;
-  color: var(--text);
+  color: var(--text-primary, #e4e2dc);
+  font-family: var(--font-arcade), sans-serif;
 }
 
 .kpi-sub {
   font-size: 0.8rem;
-  color: var(--faint);
+  color: var(--text-muted, #8f918e);
 }
 
 .toolbar-section,
 .table-container {
-  background: var(--tpi-surface-card, #1e293b);
-  border-radius: var(--tpi-radius-md, 0.5rem);
-  border: 1px solid var(--line);
+  background: var(--bg-surface, #1e1f21);
+  border-radius: var(--radius-control, 4px);
+  border: var(--border-width, 1px) solid var(--border-subtle, #3a3b3e);
 }
 
 .toolbar-section {
@@ -83,41 +87,39 @@
   padding: 0.75rem 1rem;
 }
 
-.search-box,
-.tab-btn {
-  border: 1px solid var(--line);
-  border-radius: 0.375rem;
-  color: var(--muted);
-}
-
 .search-box {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background: var(--tpi-surface-input, #0f172a);
+  background: var(--bg-surface-alt, #18191b);
+  border: 1px solid var(--border-subtle, #3a3b3e);
+  border-radius: var(--radius-control, 4px);
   padding: 0.5rem 0.75rem;
   flex: 1;
   min-width: 260px;
   max-width: 450px;
+  color: var(--text-muted, #8f918e);
 }
 
 .search-input {
   background: transparent;
   border: none;
   outline: none;
-  color: var(--text);
+  color: var(--text-primary, #e4e2dc);
   width: 100%;
+  font-family: var(--font-arcade), sans-serif;
   font-size: 0.9rem;
 }
 
 .search-input::placeholder {
-  color: var(--faint);
+  color: var(--text-muted, #8f918e);
+  opacity: 0.7;
 }
 
 .clear-search-btn {
   background: none;
   border: none;
-  color: var(--muted);
+  color: var(--text-muted, #8f918e);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -125,7 +127,7 @@
 }
 
 .clear-search-btn:hover {
-  color: #f8fafc;
+  color: var(--text-primary, #e4e2dc);
 }
 
 .tabs-filter {
@@ -136,7 +138,11 @@
 
 .tab-btn {
   background: transparent;
+  border: 1px solid var(--border-subtle, #3a3b3e);
+  border-radius: var(--radius-control, 4px);
+  color: var(--text-muted, #8f918e);
   padding: 0.45rem 0.85rem;
+  font-family: var(--font-arcade), sans-serif;
   font-size: 0.85rem;
   font-weight: 500;
   cursor: pointer;
@@ -145,15 +151,16 @@
 }
 
 .tab-btn:hover {
-  background: rgb(255 255 255 / 5%);
-  color: #f8fafc;
+  background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+  color: var(--text-primary, #e4e2dc);
+  border-color: var(--border-highlight, #b8a87a);
 }
 
 .tab-btn.active {
-  background: var(--tpi-primary, #3b82f6);
-  border-color: var(--tpi-primary, #3b82f6);
-  color: #fff;
-  font-weight: 600;
+  background: var(--accent-primary-fill, #c47a68);
+  border-color: var(--accent-primary-fill, #c47a68);
+  color: #1a1814;
+  font-weight: 700;
 }
 
 .loading-state,
@@ -172,19 +179,20 @@
 .parameters-table {
   width: 100%;
   border-collapse: collapse;
+  font-family: var(--font-arcade), sans-serif;
   font-size: 0.9rem;
   text-align: left;
 }
 
 .parameters-table thead {
-  background: var(--tpi-surface-subtle, #0f172a);
-  border-bottom: 1px solid var(--line);
+  background: var(--bg-surface-alt, #18191b);
+  border-bottom: 1px solid var(--border-subtle, #3a3b3e);
 }
 
 .parameters-table th {
   padding: 0.85rem 1rem;
   font-weight: 600;
-  color: var(--muted);
+  color: var(--text-muted, #8f918e);
   font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -195,33 +203,30 @@
 }
 
 .param-row {
-  border-bottom: 1px solid var(--tpi-border-subtle, rgb(51 65 85 / 50%));
+  border-bottom: 1px solid var(--border-subtle, #3a3b3e);
   transition: background 0.15s ease;
 }
 
 .param-row:hover {
-  background: rgb(255 255 255 / 2%);
-}
-
-.param-row.external-row {
-  background: rgb(15 23 42 / 30%);
-  opacity: 0.85;
+  background: color-mix(in srgb, var(--text-primary, #e4e2dc) 3%, transparent);
 }
 
 .param-row td {
   padding: 0.85rem 1rem;
   vertical-align: middle;
+  user-select: text;
 }
 
 .param-key-tag {
-  font-family: ui-monospace, monospace;
-  border-radius: 0.25rem;
+  font-family: var(--font-arcade), monospace;
+  border-radius: var(--radius-control, 4px);
   font-weight: 700;
-  color: #60a5fa;
-  background: rgb(59 130 246 / 10%);
+  color: var(--accent-secondary, #6a92a3);
+  background: color-mix(in srgb, var(--accent-secondary, #6a92a3) 12%, transparent);
   padding: 0.2rem 0.5rem;
-  border: 1px solid rgb(59 130 246 / 20%);
+  border: 1px solid color-mix(in srgb, var(--accent-secondary, #6a92a3) 35%, transparent);
   white-space: nowrap;
+  user-select: text;
 }
 
 .info-cell {
@@ -230,19 +235,22 @@
 
 .param-title {
   font-weight: 600;
-  color: var(--text);
+  color: var(--text-primary, #e4e2dc);
   margin-bottom: 0.2rem;
+  user-select: text;
 }
 
 .param-desc {
   font-size: 0.8rem;
-  color: var(--muted);
+  color: var(--text-muted, #8f918e);
   line-height: 1.3;
+  user-select: text;
 }
 
 .value-cell {
   min-width: 14rem;
-  max-width: 22rem;
+  max-width: 24rem;
+  user-select: text;
 }
 
 .actions-cell {

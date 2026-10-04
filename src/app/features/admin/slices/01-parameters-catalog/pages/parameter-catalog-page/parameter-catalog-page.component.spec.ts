@@ -199,23 +199,20 @@ describe('ParameterCatalogPageComponent', () => {
     );
   }
 
-  it('should not invent a value for parameters owned by other teams', async () => {
+  it('should show the value of external parameters that are enabled', async () => {
     await createFixture();
 
-    expect(rowOf('PAR-03')?.querySelector('app-parameter-value')?.textContent?.trim()).toBe('—');
+    const value = rowOf('PAR-03')?.querySelector('app-parameter-value');
+    expect(
+      Array.from(value?.querySelectorAll('dt') ?? [], term => term.textContent?.trim()),
+    ).toEqual(['Obligatorio', 'Opcional']);
   });
 
   it('should not show the value type nor the consumers columns', async () => {
     await createFixture();
 
     const headers = Array.from(element().querySelectorAll('th'), th => th.textContent?.trim());
-    expect(headers).toEqual([
-      'Clave',
-      'Nombre & Descripción',
-      'Estado',
-      'Valor Vigente',
-      'Acciones',
-    ]);
+    expect(headers).toEqual(['Clave', 'Nombre & Descripción', 'Valor Vigente', 'Acciones']);
     expect(rowOf('PAR-01')?.textContent).not.toContain('INTEGER');
     expect(rowOf('PAR-01')?.textContent).not.toContain('T03');
   });
@@ -280,13 +277,14 @@ describe('ParameterCatalogPageComponent', () => {
     expect(element().querySelector('textarea')?.value).toBe('10');
   });
 
-  it('should never open the modal for an external parameter', async () => {
+  it('should open the modal for an enabled parameter that was previously external', async () => {
     await createFixture();
 
     fixture.componentInstance.openEditModal(EXTERNAL_PARAMETERS[0]);
     fixture.detectChanges();
 
-    expect(modal()).toBeNull();
+    expect(modal()).not.toBeNull();
+    expect(modal()?.parameter().key).toBe(EXTERNAL_PARAMETERS[0].key);
   });
 
   it('should close the modal when it emits cancelled', async () => {

@@ -85,8 +85,14 @@ export class ParameterCatalogPageComponent {
         combined.push(external);
       }
     }
-    // Natural order by key number (PAR-01..PAR-24).
-    return combined.sort((a, b) => keyNumber(a.key) - keyNumber(b.key));
+    // All 24 parameters are enabled in the unified catalog; normalize legacy external/suspended.
+    return combined
+      .map(param => ({
+        ...param,
+        status:
+          param.status === 'SUSPENDED' || param.status === 'EXTERNAL' ? 'CONFIRMED' : param.status,
+      }))
+      .sort((a, b) => keyNumber(a.key) - keyNumber(b.key));
   });
 
   readonly filteredParameters = computed<GlobalParameter[]>(() => {
@@ -113,7 +119,7 @@ export class ParameterCatalogPageComponent {
   }
 
   openEditModal(param: GlobalParameter): void {
-    if (this.isReadOnly() || isExternal(param)) {
+    if (this.isReadOnly()) {
       return;
     }
     this.idempotencyKey = generateIdempotencyKey();

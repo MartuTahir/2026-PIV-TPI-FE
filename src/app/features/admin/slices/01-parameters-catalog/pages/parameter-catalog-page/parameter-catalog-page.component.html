@@ -8,8 +8,7 @@
       </div>
       <h1 class="catalog-title">Catálogo Unificado de Parámetros Globales</h1>
       <p class="catalog-subtitle">
-        Administración y visualización de parámetros de la plataforma: 14 confirmados, 4 candidatos
-        y 6 externos/suspendidos.
+        Catálogo de parámetros globales de la plataforma: 24 parámetros habilitados y versionados.
       </p>
     </div>
   </header>
@@ -27,7 +26,7 @@
       </div>
     </generic-card>
 
-    <generic-card tone="cyan" padding="md" class="kpi-card">
+    <generic-card tone="green" padding="md" class="kpi-card">
       <div class="kpi-content">
         <div class="kpi-header">
           <span class="kpi-title">Confirmados (DB)</span>
@@ -52,11 +51,11 @@
     <generic-card tone="magenta" padding="md" class="kpi-card">
       <div class="kpi-content">
         <div class="kpi-header">
-          <span class="kpi-title">Externos / Suspendidos</span>
-          <generic-icon name="link"></generic-icon>
+          <span class="kpi-title">Parámetros Habilitados</span>
+          <generic-icon name="check"></generic-icon>
         </div>
-        <div class="kpi-value">{{ externalCount() }}</div>
-        <div class="kpi-sub">Gestionados por T01/T08/T09</div>
+        <div class="kpi-value">{{ totalCount() }}</div>
+        <div class="kpi-sub">100% operativos y editables</div>
       </div>
     </generic-card>
   </div>
@@ -106,13 +105,6 @@
       >
         Candidatos ({{ candidateCount() }})
       </button>
-      <button
-        class="tab-btn"
-        [class.active]="selectedTab() === 'EXTERNAL'"
-        (click)="selectedTab.set('EXTERNAL')"
-      >
-        Externos ({{ externalCount() }})
-      </button>
     </div>
   </div>
 
@@ -144,17 +136,13 @@
           <tr>
             <th>Clave</th>
             <th>Nombre & Descripción</th>
-            <th>Estado</th>
             <th>Valor Vigente</th>
             <th class="actions-header">Acciones</th>
           </tr>
         </thead>
         <tbody>
           @for (param of filteredParameters(); track param.key) {
-            <tr
-              class="param-row"
-              [class.external-row]="param.status === 'EXTERNAL' || param.status === 'SUSPENDED'"
-            >
+            <tr class="param-row">
               <!-- Key -->
               <td class="key-cell">
                 <span class="param-key-tag">{{ param.key }}</span>
@@ -168,27 +156,6 @@
                 }
               </td>
 
-              <!-- Status -->
-              <td class="status-cell">
-                @switch (param.status) {
-                  @case ('CONFIRMED') {
-                    <generic-badge tone="cyan">Confirmado</generic-badge>
-                  }
-                  @case ('CANDIDATE') {
-                    <generic-badge tone="gold">Candidato</generic-badge>
-                  }
-                  @case ('EXTERNAL') {
-                    <generic-badge tone="neutral">Externo</generic-badge>
-                  }
-                  @case ('SUSPENDED') {
-                    <generic-badge tone="red">Suspendido</generic-badge>
-                  }
-                  @default {
-                    <generic-badge tone="neutral">{{ param.status }}</generic-badge>
-                  }
-                }
-              </td>
-
               <!-- Current value -->
               <td class="value-cell">
                 <app-parameter-value [value]="param.value" [parameterKey]="param.key" />
@@ -197,37 +164,30 @@
               <!-- Actions -->
               <td class="actions-cell">
                 <div class="action-buttons">
-                  <!-- Edit button (ADMIN only, registry parameters only) -->
-                  @if (param.status !== 'EXTERNAL' && param.status !== 'SUSPENDED') {
-                    <generic-button
-                      variant="cyan"
-                      size="sm"
-                      [disabled]="isReadOnly()"
-                      (click)="openEditModal(param)"
-                      [title]="
-                        isReadOnly()
-                          ? 'Solo ADMIN puede editar parámetros'
-                          : 'Modificar valor del parámetro'
-                      "
-                    >
-                      <generic-icon name="scroll" [size]="14"></generic-icon>
-                      Editar
-                    </generic-button>
+                  <generic-button
+                    variant="cyan"
+                    size="sm"
+                    [disabled]="isReadOnly()"
+                    (click)="openEditModal(param)"
+                    [title]="
+                      isReadOnly()
+                        ? 'Solo ADMIN puede editar parámetros'
+                        : 'Modificar valor del parámetro'
+                    "
+                  >
+                    <generic-icon name="scroll" [size]="14"></generic-icon>
+                    Editar
+                  </generic-button>
 
-                    <generic-button
-                      variant="ghost"
-                      size="sm"
-                      (click)="viewHistory(param.key)"
-                      title="Ver historial de auditoría"
-                    >
-                      <generic-icon name="clock" [size]="14"></generic-icon>
-                      Historial
-                    </generic-button>
-                  } @else {
-                    <generic-badge tone="neutral">
-                      Gestionado por microservicio externo
-                    </generic-badge>
-                  }
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    (click)="viewHistory(param.key)"
+                    title="Ver historial de auditoría"
+                  >
+                    <generic-icon name="clock" [size]="14"></generic-icon>
+                    Historial
+                  </generic-button>
                 </div>
               </td>
             </tr>
