@@ -1,4 +1,5 @@
 import {
+  DEFAULT_SECTION_SETTINGS_RESPONSE,
   SECTIONS_PAGE_SIZE,
   SectionPageResponse,
   toSectionPaginatedResponse,
@@ -19,6 +20,7 @@ describe('section.models', () => {
             isVisible: true,
             isActive: true,
             activeActivityCount: 3,
+            settings: DEFAULT_SECTION_SETTINGS_RESPONSE,
             createdAt: '2026-01-01T00:00:00Z',
             updatedAt: '2026-01-02T00:00:00Z',
           },

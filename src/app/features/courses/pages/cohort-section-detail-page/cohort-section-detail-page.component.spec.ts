@@ -4,7 +4,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { SectionResponse } from '../../data-access/section.models';
+import {
+  DEFAULT_SECTION_SETTINGS_RESPONSE,
+  SectionResponse,
+} from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { CohortSectionDetailPageComponent } from './cohort-section-detail-page.component';
 
@@ -17,6 +20,7 @@ const SECTION: SectionResponse = {
   isVisible: true,
   isActive: true,
   activeActivityCount: 4,
+  settings: DEFAULT_SECTION_SETTINGS_RESPONSE,
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
 };

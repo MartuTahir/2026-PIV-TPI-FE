@@ -1,0 +1,143 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
+
+import {
+  DEFAULT_SECTION_SETTINGS_RESPONSE,
+  SectionResponse,
+} from '../../data-access/section.models';
+import {
+  SectionEditorValue,
+  SectionSettingsEditorComponent,
+} from './section-settings-editor.component';
+
+describe('SectionSettingsEditorComponent', () => {
+  let fixture: ComponentFixture<SectionSettingsEditorComponent>;
+
+  const section: SectionResponse = {
+    id: 'section-1',
+    courseCohortId: 'cohort-1',
+    title: 'Unidad 1',
+    description: 'Descripción inicial',
+    orderIndex: 0,
+    isVisible: true,
+    isActive: true,
+    activeActivityCount: 0,
+    settings: DEFAULT_SECTION_SETTINGS_RESPONSE,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [SectionSettingsEditorComponent],
+    }).compileComponents();
+    fixture = TestBed.createComponent(SectionSettingsEditorComponent);
+    fixture.componentRef.setInput('section', section);
+    fixture.detectChanges();
+  });
+
+  it('emits core data and the complete typed settings document', () => {
+    const component = fixture.componentInstance;
+    const saved = vi.fn<(value: SectionEditorValue) => void>();
+    component.saved.subscribe(saved);
+    component.title.set('Unidad editada');
+    component.accentColor.set('#FF0000');
+    component.contentHtml.set('<p>Texto introductorio</p>');
+    component.setDisplayStyle('BANNER');
+    component.submit(new Event('submit') as SubmitEvent);
+
+    const emitted = saved.mock.calls[0][0];
+    expect(emitted.title).toBe('Unidad editada');
+    expect(emitted.settings.schemaVersion).toBe(1);
+    expect(emitted.settings.content).toEqual({
+      format: 'HTML',
+      html: '<p>Texto introductorio</p>',
+    });
+    expect(emitted.settings.presentation.accentColor).toBe('#FF0000');
+    expect(emitted.settings.presentation.displayStyle).toBe('BANNER');
+  });
+
+  it('shows settings, a disabled future resource tab and future options', () => {
+    const component = fixture.componentInstance;
+
+    expect(component.editorTabs.map(tab => tab.label)).toEqual(['Configuración', 'Subir recursos']);
+    expect(component.editorTabs[1].disabled).toBe(true);
+    expect(component.moreItems.map(item => item.label)).toEqual([
+      'Permisos',
+      'Cohortes',
+      'Filtros',
+      'Restaurar sección',
+      'Plantillas de plan de aprendizaje',
+      'Marcos de competencias',
+      'Banco de contenidos',
+    ]);
+    expect(component.moreItems.every(item => item.disabled)).toBe(true);
+    expect(component.editorConfig.plugins).toContain('table');
+    expect(component.editorConfig.plugins).toContain('code');
+    expect(component.editorConfig.plugins).not.toContain('image');
+    expect(component.editorConfig.skin).toBe('oxide-dark');
+    expect(component.editorConfig.content_css).toBe('dark');
+    expect(component.editorConfig.content_style).toContain('background: #121316');
+  });
+
+  it('keeps collapsedByDefault false when collapsing is disabled', () => {
+    const component = fixture.componentInstance;
+    component.collapsedByDefault.set(true);
+
+    component.setCollapsible(false);
+
+    expect(component.collapsible()).toBe(false);
+    expect(component.collapsedByDefault()).toBe(false);
+  });
+
+  it('renders only identity, content and presentation settings', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const groups = compiled.querySelectorAll<HTMLDetailsElement>('details.settings-group');
+
+    expect(groups.length).toBe(3);
+    expect(groups[0].open).toBe(true);
+    expect(compiled.textContent).not.toContain('Navegación');
+    expect(compiled.textContent).not.toContain('Experiencia del estudiante');
+    expect(compiled.textContent).not.toContain('Vista previa de settings JSON');
+    expect(compiled.querySelector('.json-preview')).toBeNull();
+  });
+
+  it('preserves hidden navigation and student experience settings when saving', () => {
+    const component = fixture.componentInstance;
+    const saved = vi.fn<(value: SectionEditorValue) => void>();
+    component.saved.subscribe(saved);
+    const navigation = {
+      displayInCourseIndex: false,
+      openMode: 'SEPARATE_PAGE' as const,
+      permalinkEnabled: false,
+    };
+    const studentExperience = { showProgress: false, showCompletion: false };
+    fixture.componentRef.setInput('section', {
+      ...section,
+      settings: {
+        ...section.settings,
+        navigation,
+        studentExperience,
+      },
+    });
+    fixture.detectChanges();
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    const emitted = saved.mock.calls[0][0];
+    expect(emitted.settings.navigation).toBe(navigation);
+    expect(emitted.settings.studentExperience).toBe(studentExperience);
+  });
+
+  it('requires a title before emitting', () => {
+    const component = fixture.componentInstance;
+    const saved = vi.fn<(value: SectionEditorValue) => void>();
+    component.saved.subscribe(saved);
+    component.title.set('   ');
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(component.titleError()).toContain('obligatorio');
+    expect(saved).not.toHaveBeenCalled();
+  });
+});

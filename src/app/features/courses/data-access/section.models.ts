@@ -1,5 +1,92 @@
 import { PaginatedResponse, PaginationMeta } from '../../../core/models';
 
+export type SectionContentFormat = 'HTML' | 'PLAIN_TEXT';
+export type SectionDisplayStyle = 'CARD' | 'BANNER' | 'COMPACT';
+export type SectionOpenMode = 'INLINE' | 'SEPARATE_PAGE';
+
+export interface SectionContentSettings {
+  format: SectionContentFormat;
+  html: string;
+}
+
+export interface SectionPresentationSettings {
+  displayStyle: SectionDisplayStyle;
+  accentColor: string;
+  icon: string;
+  collapsedByDefault: boolean;
+  collapsible: boolean;
+  showDescription: boolean;
+  showActivityCount: boolean;
+}
+
+export interface SectionNavigationSettings {
+  displayInCourseIndex: boolean;
+  openMode: SectionOpenMode;
+  permalinkEnabled: boolean;
+}
+
+export interface SectionStudentExperienceSettings {
+  showProgress: boolean;
+  showCompletion: boolean;
+}
+
+/** Effective, normalized section settings returned by the backend. */
+export interface SectionSettings {
+  schemaVersion: 1;
+  content: SectionContentSettings;
+  presentation: SectionPresentationSettings;
+  navigation: SectionNavigationSettings;
+  studentExperience: SectionStudentExperienceSettings;
+}
+
+/** Settings response. Revision is row concurrency metadata, not JSONB content. */
+export interface SectionSettingsResponse extends SectionSettings {
+  revision: number;
+}
+
+/** Complete settings payload accepted by PUT. */
+export type SectionSettingsRequest = SectionSettings;
+
+/** Recursive partial payload accepted by the backend PATCH endpoint. */
+export interface SectionSettingsPatchRequest {
+  schemaVersion?: 1;
+  content?: Partial<SectionContentSettings>;
+  presentation?: Partial<SectionPresentationSettings>;
+  navigation?: Partial<SectionNavigationSettings>;
+  studentExperience?: Partial<SectionStudentExperienceSettings>;
+}
+
+export const DEFAULT_SECTION_SETTINGS: SectionSettings = {
+  schemaVersion: 1,
+  content: {
+    format: 'HTML',
+    html: '',
+  },
+  presentation: {
+    displayStyle: 'CARD',
+    accentColor: '#00E5FF',
+    icon: 'book',
+    collapsedByDefault: false,
+    collapsible: true,
+    showDescription: true,
+    showActivityCount: true,
+  },
+  navigation: {
+    displayInCourseIndex: true,
+    openMode: 'INLINE',
+    permalinkEnabled: true,
+  },
+  studentExperience: {
+    showProgress: true,
+    showCompletion: true,
+  },
+};
+
+export const DEFAULT_SECTION_SETTINGS_RESPONSE: SectionSettingsResponse = {
+  ...DEFAULT_SECTION_SETTINGS,
+  revision: 0,
+};
+
 /**
  * Section of a course cohort as returned by the tpi-course backend.
  * Field names mirror the backend contract (camelCase) for both the list
@@ -14,6 +101,7 @@ export interface SectionResponse {
   isVisible: boolean;
   isActive: boolean;
   activeActivityCount: number;
+  settings: SectionSettingsResponse;
   createdAt: string;
   updatedAt: string;
 }
@@ -27,6 +115,7 @@ export interface CreateSectionRequest {
   description?: string;
   orderIndex?: number;
   isVisible?: boolean;
+  settings?: SectionSettingsRequest;
 }
 
 /**
