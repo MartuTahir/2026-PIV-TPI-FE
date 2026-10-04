@@ -173,6 +173,11 @@
   font-size: 0.875rem;
 }
 
+.confirm-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
 .account-actions-row {
   display: flex;
   align-items: center;

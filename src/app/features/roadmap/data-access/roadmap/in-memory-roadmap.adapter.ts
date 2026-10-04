@@ -14,6 +14,7 @@ import {
   Progress,
   Roadmap,
   Section,
+  SectionReadingProgress,
 } from './roadmap.models';
 import {
   COURSE_SEED_ID,
@@ -473,6 +474,34 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     this.saveProgress(studentId, p);
     if (studentId === 'stu-01') this.subjectProgress.next(structuredClone(p));
     return of(structuredClone(p));
+  }
+
+  getSectionReadingProgress(
+    studentId: string,
+    courseCohortId: string,
+    sectionId: string,
+  ): Observable<SectionReadingProgress> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const section = roadmap && this.section(roadmap, sectionId);
+    if (!roadmap || !section) {
+      return throwError(() => new RoadmapApiError(`No existe la unidad ${sectionId}`, 404));
+    }
+    const mandatoryIds = section.activities
+      .filter(a => a.type === 'theory' && a.isMandatory)
+      .map(a => a.id);
+    if (mandatoryIds.length === 0) {
+      return of({ sectionId, mandatoryTotal: 0, readCount: 0, complete: true });
+    }
+    const readings = this.loadProgress(studentId).readingsContent ?? [];
+    const readCount = mandatoryIds.filter(id =>
+      readings.some(reading => reading.nodeId === id),
+    ).length;
+    return of({
+      sectionId,
+      mandatoryTotal: mandatoryIds.length,
+      readCount,
+      complete: readCount >= mandatoryIds.length,
+    });
   }
 
   getStudents(_courseCohortId: string): Observable<Student[]> {

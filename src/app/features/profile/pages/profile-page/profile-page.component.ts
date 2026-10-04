@@ -7,6 +7,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCard,
+  GenericModal,
   GenericSpinner,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -46,6 +47,7 @@ const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
     GenericButton,
     GenericTitle,
     GenericAvatar,
+    GenericModal,
     LinkedProvidersComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -59,6 +61,7 @@ export class ProfilePageComponent {
   readonly permissions = inject(PermissionsService);
 
   protected readonly me = signal<MeResponse | null | undefined>(undefined);
+  protected readonly logoutConfirmOpen = signal(false);
   protected readonly avatarUploading = signal(false);
   protected readonly avatarError = signal<string | null>(null);
 
@@ -136,7 +139,17 @@ export class ProfilePageComponent {
     });
   }
 
-  logout(): void {
+  protected requestLogout(): void {
+    this.logoutConfirmOpen.set(true);
+  }
+
+  protected cancelLogout(): void {
+    this.logoutConfirmOpen.set(false);
+  }
+
+  /** Closes the confirm dialog and ends the session. */
+  protected confirmLogout(): void {
+    this.logoutConfirmOpen.set(false);
     this.authService.logout().subscribe({
       next: () => void this.router.navigateByUrl('/login'),
       error: () => void this.router.navigateByUrl('/login'),
