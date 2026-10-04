@@ -609,9 +609,9 @@ describe('TeacherPanelPageComponent', () => {
     );
     expect(labels).toEqual([
       '✓ Todos (1)',
-      '🔴 Riesgo alto (1)',
-      '🟡 Riesgo medio (0)',
-      '🟢 Riesgo bajo (0)',
+      'Riesgo alto (1)',
+      'Riesgo medio (0)',
+      'Riesgo bajo (0)',
     ]);
   });
 

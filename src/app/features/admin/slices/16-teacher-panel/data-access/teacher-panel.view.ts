@@ -40,9 +40,6 @@ export const RISK_SEMAPHORE: Readonly<Record<RiskLevel, string>> = {
 /** Words of a student whose risk has not been computed yet. */
 export const RISK_NOT_COMPUTED_WORDS = 'Sin calcular';
 
-/** Shown for a student whose risk has not been computed yet, next to its semaphore. */
-export const RISK_NOT_COMPUTED_LABEL = `⚪ ${RISK_NOT_COMPUTED_WORDS}`;
-
 /** Shown in the activity column of a student who never acted. */
 export const NO_ACTIVITY_LABEL = 'Sin actividad';
 
@@ -76,15 +73,10 @@ const PROGRESS_TONES: Readonly<Record<RiskLevel, ProgressTone>> = {
 };
 
 /**
- * Text of a risk level with its semaphore, e.g. "🔴 Riesgo alto". A missing level, or one this
- * screen does not know, reads as "not computed" instead of printing "undefined".
+ * Words of a risk level. Everything that reaches a table cell or a menu item is plain text that a
+ * screen reader reads as it is, so it carries the words and never the semaphore emoji; the
+ * semaphore only lives where the component has its own markup to hide it.
  */
-export function riskText(level: RiskLevel | null): string {
-  const words = level ? RISK_LEVEL_LABELS[level] : undefined;
-  return level && words ? `${RISK_SEMAPHORE[level]} ${words}` : RISK_NOT_COMPUTED_LABEL;
-}
-
-/** Words of a risk level without the semaphore, for the status badge that carries its own color. */
 export function riskWords(level: RiskLevel | null): string {
   return (level ? RISK_LEVEL_LABELS[level] : undefined) ?? RISK_NOT_COMPUTED_WORDS;
 }
@@ -138,8 +130,8 @@ function evolutionOf(student: StudentActivitySummary): EvolutionView {
     trend,
     words: RISK_TREND_LABELS[trend],
     symbol: TREND_SYMBOLS[trend],
-    from: trend === 'UNKNOWN' ? null : riskText(student.previousRiskLevel),
-    to: riskText(student.riskLevel),
+    from: trend === 'UNKNOWN' ? null : riskWords(student.previousRiskLevel),
+    to: riskWords(student.riskLevel),
   };
 }
 
@@ -158,8 +150,7 @@ export interface StudentRowView {
   /** False when the users directory does not know the account: the id is then all there is. */
   hasAccount: boolean;
   legajo: string;
-  /** Risk with its semaphore, e.g. "🔴 Riesgo alto". */
-  riskLabel: string;
+  /** Risk in words only, e.g. "Riesgo alto"; the semaphore emoji is never part of it. */
   riskWords: string;
   riskTone: ArcadeTone;
   progressTone: ProgressTone;
@@ -205,7 +196,6 @@ export function toStudentRows(
       email: identity?.email ?? student.studentId,
       hasAccount: identity !== undefined,
       legajo: identity?.legajo ?? NO_LEGAJO_LABEL,
-      riskLabel: riskText(student.riskLevel),
       riskWords: riskWords(student.riskLevel),
       riskTone: student.riskLevel ? (RISK_TONES[student.riskLevel] ?? 'neutral') : 'neutral',
       progressTone: student.riskLevel ? (PROGRESS_TONES[student.riskLevel] ?? 'cyan') : 'cyan',
@@ -234,7 +224,7 @@ export function riskFilterItems(students: readonly StudentActivitySummary[]): Ge
   const all: GenericMenuItem = { id: 'ALL', label: `Todos (${students.length})` };
   const levels = RISK_LEVELS_BY_SEVERITY.map(level => ({
     id: level,
-    label: `${riskText(level)} (${students.filter(student => student.riskLevel === level).length})`,
+    label: `${riskWords(level)} (${students.filter(student => student.riskLevel === level).length})`,
   }));
   return [all, ...levels];
 }
@@ -315,7 +305,7 @@ export function toTableRows(rows: readonly StudentRowView[]): GenericTableRow[] 
       legajo: row.legajo,
       student: `${row.name} · ${row.email}`,
       challenges: `${row.passed}/${row.attempts} · ${row.passedText} · ${row.failedText}`,
-      status: row.riskLabel,
+      status: row.riskWords,
     };
   });
 }

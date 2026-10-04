@@ -9,7 +9,6 @@ const student = (overrides: Partial<StudentRowView> = {}): StudentRowView => ({
   email: 'ana@alumnos.frc.utn.edu.ar',
   hasAccount: true,
   legajo: '100001',
-  riskLabel: '🔴 Riesgo alto',
   riskWords: 'Riesgo alto',
   riskTone: 'red',
   progressTone: 'red',
@@ -18,8 +17,8 @@ const student = (overrides: Partial<StudentRowView> = {}): StudentRowView => ({
     trend: 'WORSENED',
     words: 'Empeoró',
     symbol: '▼',
-    from: '🟡 Riesgo medio',
-    to: '🔴 Riesgo alto',
+    from: 'Riesgo medio',
+    to: 'Riesgo alto',
   },
   computedAt: '02/10/2026 10:00',
   lastActivity: '01/10/2026 10:00',
@@ -136,8 +135,8 @@ describe('TeacherPanelStudentDetailComponent', () => {
     show(student());
 
     expect(text()).toContain('Empeoró');
-    expect(text()).toContain('🟡 Riesgo medio');
-    expect(text()).toContain('🔴 Riesgo alto');
+    expect(text()).toContain('Riesgo medio');
+    expect(text()).toContain('Riesgo alto');
     expect(text()).toContain('Calculado el 02/10/2026 10:00');
     expect(dialog()?.querySelector('.trend')?.getAttribute('data-trend')).toBe('WORSENED');
   });
@@ -150,7 +149,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
           words: 'Primera medición',
           symbol: '•',
           from: null,
-          to: '🟢 Riesgo bajo',
+          to: 'Riesgo bajo',
         },
       }),
     );

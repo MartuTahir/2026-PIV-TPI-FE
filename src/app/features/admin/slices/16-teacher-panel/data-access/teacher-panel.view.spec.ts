@@ -7,7 +7,6 @@ import {
   NO_ACTIVITY_LABEL,
   NO_LEGAJO_LABEL,
   StudentRowView,
-  RISK_NOT_COMPUTED_LABEL,
   RISK_NOT_COMPUTED_WORDS,
   UNKNOWN_STUDENT_NAME,
   activityText,
@@ -15,7 +14,6 @@ import {
   describePanelFailure,
   pageWindow,
   riskFilterItems,
-  riskText,
   riskWords,
   DETAIL_ACTION,
   STUDENT_TABLE_ACTIONS,
@@ -51,34 +49,6 @@ const identity = (overrides: Partial<StudentIdentity> = {}): StudentIdentity => 
 
 const identities = (entries: [string, StudentIdentity][] = []): Map<string, StudentIdentity> =>
   new Map(entries);
-
-describe('riskText', () => {
-  it('riskText_red_hasTheSemaphoreAndTheWords', () => {
-    // GIVEN / WHEN / THEN: color and text together, never the color alone
-    expect(riskText('RED')).toBe('🔴 Riesgo alto');
-  });
-
-  it('riskText_yellow_hasTheSemaphoreAndTheWords', () => {
-    // GIVEN / WHEN / THEN
-    expect(riskText('YELLOW')).toBe('🟡 Riesgo medio');
-  });
-
-  it('riskText_green_hasTheSemaphoreAndTheWords', () => {
-    // GIVEN / WHEN / THEN
-    expect(riskText('GREEN')).toBe('🟢 Riesgo bajo');
-  });
-
-  it('riskText_levelTheScreenDoesNotKnow_saysTheRiskIsNotComputed', () => {
-    // GIVEN: a level a future backend adds must not print "undefined"
-    // WHEN / THEN
-    expect(riskText('CRITICAL' as unknown as RiskLevel)).toBe(RISK_NOT_COMPUTED_LABEL);
-  });
-
-  it('riskText_null_saysTheRiskIsNotComputed', () => {
-    // GIVEN / WHEN / THEN
-    expect(riskText(null)).toBe(RISK_NOT_COMPUTED_LABEL);
-  });
-});
 
 describe('riskWords', () => {
   it('riskWords_level_isTheWordsWithoutTheSemaphore', () => {
@@ -188,7 +158,6 @@ describe('toStudentRows', () => {
     const [row] = toStudentRows([student()], identities());
 
     // THEN
-    expect(row.riskLabel).toBe('🔴 Riesgo alto');
     expect(row.riskWords).toBe('Riesgo alto');
     expect(row.riskTone).toBe('red');
     expect(row.progressTone).toBe('red');
@@ -237,8 +206,8 @@ describe('toStudentRows', () => {
       trend: 'WORSENED',
       words: 'Empeoró',
       symbol: '▼',
-      from: '🟡 Riesgo medio',
-      to: '🔴 Riesgo alto',
+      from: 'Riesgo medio',
+      to: 'Riesgo alto',
     });
   });
 
@@ -252,8 +221,8 @@ describe('toStudentRows', () => {
     // THEN
     expect(row.evolution.words).toBe('Mejoró');
     expect(row.evolution.symbol).toBe('▲');
-    expect(row.evolution.from).toBe('🔴 Riesgo alto');
-    expect(row.evolution.to).toBe('🟢 Riesgo bajo');
+    expect(row.evolution.from).toBe('Riesgo alto');
+    expect(row.evolution.to).toBe('Riesgo bajo');
   });
 
   it('toStudentRows_riskThatDidNotMove_saysItDidNotChangeAndKeepsTheReference', () => {
@@ -262,8 +231,8 @@ describe('toStudentRows', () => {
 
     // THEN
     expect(row.evolution.words).toBe('Sin cambios');
-    expect(row.evolution.from).toBe('🔴 Riesgo alto');
-    expect(row.evolution.to).toBe('🔴 Riesgo alto');
+    expect(row.evolution.from).toBe('Riesgo alto');
+    expect(row.evolution.to).toBe('Riesgo alto');
   });
 
   it('toStudentRows_riskComputedOnce_saysItIsTheFirstMeasurementWithoutAReference', () => {
@@ -273,7 +242,7 @@ describe('toStudentRows', () => {
     // THEN
     expect(row.evolution.words).toBe('Primera medición');
     expect(row.evolution.from).toBeNull();
-    expect(row.evolution.to).toBe('🔴 Riesgo alto');
+    expect(row.evolution.to).toBe('Riesgo alto');
   });
 
   it('toStudentRows_riskComputedAt_isFormattedForTheDetail', () => {
@@ -379,9 +348,9 @@ describe('riskFilterItems', () => {
     // THEN: a level nobody is in counts as zero, and a student without risk is only in "all"
     expect(items.map(item => item.label)).toEqual([
       'Todos (8)',
-      '🔴 Riesgo alto (2)',
-      '🟡 Riesgo medio (0)',
-      '🟢 Riesgo bajo (5)',
+      'Riesgo alto (2)',
+      'Riesgo medio (0)',
+      'Riesgo bajo (5)',
     ]);
   });
 
@@ -395,9 +364,9 @@ describe('riskFilterItems', () => {
     // THEN: the menu matches what the table would show if the item were picked
     expect(items.map(item => item.label)).toEqual([
       'Todos (2)',
-      '🔴 Riesgo alto (2)',
-      '🟡 Riesgo medio (0)',
-      '🟢 Riesgo bajo (0)',
+      'Riesgo alto (2)',
+      'Riesgo medio (0)',
+      'Riesgo bajo (0)',
     ]);
   });
 
@@ -407,6 +376,25 @@ describe('riskFilterItems', () => {
 
     // THEN
     expect(items.map(item => item.label)[0]).toBe('Todos (0)');
+  });
+});
+
+describe('the text that reaches cells and menus', () => {
+  const SEMAPHORE_EMOJI = /[🔴🟡🟢⚪]/u;
+
+  it('semaphoreText_tableStatusMenuAndEvolution_isWordsOnlySoAScreenReaderDoesNotSayCircle', () => {
+    // GIVEN: GenericTable and GenericDropdown only take text, where an emoji cannot be hidden
+    const [row] = toStudentRows([student()], identities());
+    const [tableRow] = toTableRows([row]);
+    const menu = riskFilterItems([student()]).map(item => item.label);
+
+    // WHEN
+    const texts = [String(tableRow['status']), row.evolution.from ?? '', row.evolution.to, ...menu];
+
+    // THEN
+    for (const text of texts) {
+      expect(SEMAPHORE_EMOJI.test(text)).toBe(false);
+    }
   });
 });
 
@@ -454,7 +442,7 @@ describe('toTableRows', () => {
     const [row] = toTableRows(rowOf());
 
     // THEN
-    expect(row['status']).toBe('🔴 Riesgo alto');
+    expect(row['status']).toBe('Riesgo alto');
   });
 
   it('toTableRows_noRows_returnsNoRows', () => {
