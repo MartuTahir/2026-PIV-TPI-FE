@@ -11,6 +11,9 @@ import {
   SECTIONS_PAGE_SIZE,
   SectionPageResponse,
   SectionResponse,
+  SectionSettingsPatchRequest,
+  SectionSettingsRequest,
+  SectionSettingsResponse,
   UpdateSectionRequest,
 } from './section.models';
 
@@ -81,6 +84,16 @@ export class SectionsService {
     });
   }
 
+  /** Retrieves the normalized settings and concurrency revision for one section. */
+  getSectionSettings(
+    courseSectionId: () => string | undefined,
+  ): HttpResourceRef<SectionSettingsResponse | undefined> {
+    return this.httpService.resource<SectionSettingsResponse>(() => {
+      const id = courseSectionId();
+      return id ? `/course/course-sections/${id}/settings` : undefined;
+    });
+  }
+
   /**
    * Creates a section within a cohort. The section is hidden by default and,
    * when no orderIndex is provided, appended at the end (resolved by the backend).
@@ -113,6 +126,38 @@ export class SectionsService {
       `/course/course-sections/${courseSectionId}`,
       payload,
       skipCaseConversion(),
+    );
+  }
+
+  /** Replaces the complete section settings document using optimistic concurrency. */
+  replaceSectionSettings(
+    courseSectionId: string,
+    revision: number,
+    payload: SectionSettingsRequest,
+  ): Observable<SectionSettingsResponse> {
+    return this.httpService.put<SectionSettingsResponse, SectionSettingsRequest>(
+      `/course/course-sections/${courseSectionId}/settings`,
+      payload,
+      {
+        ...skipCaseConversion(),
+        headers: { 'Content-Type': 'application/json', 'If-Match': `"${revision}"` },
+      },
+    );
+  }
+
+  /** Merges a partial settings document using optimistic concurrency. */
+  patchSectionSettings(
+    courseSectionId: string,
+    revision: number,
+    payload: SectionSettingsPatchRequest,
+  ): Observable<SectionSettingsResponse> {
+    return this.httpService.patch<SectionSettingsResponse, SectionSettingsPatchRequest>(
+      `/course/course-sections/${courseSectionId}/settings`,
+      payload,
+      {
+        ...skipCaseConversion(),
+        headers: { 'Content-Type': 'application/json', 'If-Match': `"${revision}"` },
+      },
     );
   }
 

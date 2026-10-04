@@ -6,6 +6,7 @@ import { Observable, of, throwError } from 'rxjs';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
+  DEFAULT_SECTION_SETTINGS_RESPONSE,
   SectionPageResponse,
   SectionResponse,
   UpdateSectionRequest,
@@ -23,6 +24,7 @@ function makeSection(id: string, overrides: Partial<SectionResponse> = {}): Sect
     isVisible: true,
     isActive: true,
     activeActivityCount: 0,
+    settings: DEFAULT_SECTION_SETTINGS_RESPONSE,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
     ...overrides,

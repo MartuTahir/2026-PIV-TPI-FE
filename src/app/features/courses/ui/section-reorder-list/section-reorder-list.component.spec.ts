@@ -1,7 +1,10 @@
 import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { SectionResponse } from '../../data-access/section.models';
+import {
+  DEFAULT_SECTION_SETTINGS_RESPONSE,
+  SectionResponse,
+} from '../../data-access/section.models';
 import { SectionReorderEvent, SectionReorderListComponent } from './section-reorder-list.component';
 
 function makeSection(id: string, orderIndex: number): SectionResponse {
@@ -14,6 +17,7 @@ function makeSection(id: string, orderIndex: number): SectionResponse {
     isVisible: true,
     isActive: true,
     activeActivityCount: 0,
+    settings: DEFAULT_SECTION_SETTINGS_RESPONSE,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
   };
