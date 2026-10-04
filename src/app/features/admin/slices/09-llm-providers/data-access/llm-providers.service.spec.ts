@@ -446,4 +446,211 @@ describe('LlmProvidersService', () => {
     expect(summary.maskedSecret).toBe(DEFAULT_MASKED_SECRET);
     expect(DEFAULT_MASKED_SECRET).toBe('••••••••');
   });
+
+  describe('connected screen states', () => {
+    function activeCredential(id: string): ProviderCredentialSummary {
+      return {
+        id,
+        providerKey: 'openai',
+        displayName: `Credential ${id}`,
+        active: true,
+        maskedSecret: DEFAULT_MASKED_SECRET,
+      };
+    }
+
+    it('treats a null providers body as an empty list', () => {
+      let received: unknown;
+      service.loadProviders().subscribe(providers => {
+        received = providers;
+      });
+
+      httpTesting.expectOne('/api' + LLM_PROVIDERS_ENDPOINT).flush(null);
+
+      expect(received).toEqual([]);
+      expect(service.providers()).toEqual([]);
+    });
+
+    it('treats a null credentials body as an empty list', () => {
+      service.loadCredentials().subscribe();
+
+      httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT).flush(null);
+
+      expect(service.credentials()).toEqual([]);
+      expect(service.isLoadingCredentials()).toBe(false);
+    });
+
+    it('records the Spanish fallback message when loadProviders fails with an HTTP error', () => {
+      service.loadProviders().subscribe({ error: () => undefined });
+
+      httpTesting
+        .expectOne('/api' + LLM_PROVIDERS_ENDPOINT)
+        .flush({ detail: 'boom' }, { status: 502, statusText: 'Bad Gateway' });
+
+      expect(service.error()).toBe('Error al cargar proveedores.');
+    });
+
+    it('records the Spanish fallback message when loadCredentials fails with an HTTP error', () => {
+      service.loadCredentials().subscribe({ error: () => undefined });
+
+      httpTesting
+        .expectOne('/api' + LLM_CREDENTIALS_ENDPOINT)
+        .flush({ detail: 'boom' }, { status: 503, statusText: 'Service Unavailable' });
+
+      expect(service.error()).toBe('Error al cargar credenciales.');
+    });
+
+    it('clears the previous error when a reload starts', () => {
+      service.error.set('Error al cargar proveedores.');
+
+      service.loadProviders().subscribe();
+      expect(service.error()).toBeNull();
+
+      httpTesting.expectOne('/api' + LLM_PROVIDERS_ENDPOINT).flush([]);
+    });
+
+    it('keeps the combined loading flag on until both initial requests finish', () => {
+      service.loadProviders().subscribe();
+      service.loadCredentials().subscribe();
+      expect(service.isLoading()).toBe(true);
+
+      httpTesting.expectOne('/api' + LLM_PROVIDERS_ENDPOINT).flush([]);
+      expect(service.isLoading()).toBe(true);
+
+      httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT).flush([]);
+      expect(service.isLoading()).toBe(false);
+    });
+
+    it('does not keep any providers or credentials in memory before the backend answers', () => {
+      expect(service.providers()).toEqual([]);
+      expect(service.credentials()).toEqual([]);
+      expect(service.discoveredModels()).toEqual([]);
+      expect(service.selectedCredentialId()).toBeNull();
+    });
+
+    it('trims the credential fields before sending them', () => {
+      service
+        .createCredential({
+          providerKey: '  openai ',
+          displayName: '  OpenAI Prod  ',
+          apiKey: '  sk-trim-me-123456  ',
+        })
+        .subscribe();
+
+      const req = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT);
+      expect(req.request.body).toEqual({
+        providerKey: 'openai',
+        displayName: 'OpenAI Prod',
+        configuration: {},
+        secrets: { apiKey: 'sk-trim-me-123456' },
+      });
+      req.flush({ credentialId: 'cred-trim', status: 'ACTIVE' });
+    });
+
+    it('sends explicit configuration and secrets instead of building them from the API key', () => {
+      service
+        .createCredential({
+          providerKey: 'azure-openai',
+          displayName: 'Azure',
+          apiKey: 'sk-azure-123456',
+          configuration: { endpoint: 'https://example.openai.azure.com' },
+          secrets: { apiKey: 'sk-azure-123456', organization: 'org-1' },
+        })
+        .subscribe();
+
+      const req = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT);
+      expect(req.request.body).toEqual({
+        providerKey: 'azure-openai',
+        displayName: 'Azure',
+        configuration: { endpoint: 'https://example.openai.azure.com' },
+        secrets: { apiKey: 'sk-azure-123456', organization: 'org-1' },
+      });
+      req.flush({ credentialId: 'cred-azure', status: 'ACTIVE' });
+    });
+
+    it('rejects whitespace-only fields without calling the backend', () => {
+      const messages: string[] = [];
+      const collect = {
+        error: (err: Error): void => {
+          messages.push(err.message);
+        },
+      };
+
+      service
+        .createCredential({ providerKey: '   ', displayName: 'X', apiKey: 'k' })
+        .subscribe(collect);
+      service
+        .createCredential({ providerKey: 'p', displayName: '  ', apiKey: 'k' })
+        .subscribe(collect);
+      service
+        .createCredential({ providerKey: 'p', displayName: 'X', apiKey: '   ' })
+        .subscribe(collect);
+
+      expect(messages).toEqual([
+        'El proveedor es obligatorio.',
+        'El nombre identificatorio es obligatorio.',
+        'La API key es obligatoria.',
+      ]);
+      httpTesting.expectNone('/api' + LLM_CREDENTIALS_ENDPOINT);
+    });
+
+    it('URL-encodes the credential id on every credential endpoint', () => {
+      const id = 'cred/with space';
+      const encoded = encodeURIComponent(id);
+      service.credentials.set([activeCredential(id)]);
+
+      service.discoverModels(id).subscribe();
+      httpTesting.expectOne(`/api${LLM_CREDENTIALS_ENDPOINT}/${encoded}/discover-models`).flush([]);
+
+      service.testModel(id, 'gpt-4o').subscribe();
+      httpTesting
+        .expectOne(`/api${LLM_CREDENTIALS_ENDPOINT}/${encoded}/test-model`)
+        .flush({ success: true });
+
+      service.disableCredential(id).subscribe();
+      httpTesting
+        .expectOne(`/api${LLM_CREDENTIALS_ENDPOINT}/${encoded}`)
+        .flush(null, { status: 204, statusText: 'No Content' });
+    });
+
+    it('rejects a connectivity test for an unknown credential without calling the backend', () => {
+      let errorCaught = '';
+      service.testModel('missing-cred', 'gpt-4o').subscribe({
+        error: (err: Error): void => {
+          errorCaught = err.message;
+        },
+      });
+
+      expect(errorCaught).toBe('No se encontró la credencial con ID "missing-cred".');
+    });
+
+    it('keeps the current selection when a different credential is disabled', () => {
+      service.credentials.set([activeCredential('cred-1'), activeCredential('cred-2')]);
+      service.selectedCredentialId.set('cred-1');
+      service.discoveredModels.set([{ modelId: 'gpt-4o', displayName: 'GPT-4o' }]);
+
+      service.disableCredential('cred-2').subscribe();
+      httpTesting
+        .expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-2')
+        .flush(null, { status: 204, statusText: 'No Content' });
+
+      expect(service.selectedCredentialId()).toBe('cred-1');
+      expect(service.discoveredModels().length).toBe(1);
+      expect(service.credentials().find(c => c.id === 'cred-1')?.active).toBe(true);
+      expect(service.credentials().find(c => c.id === 'cred-2')?.active).toBe(false);
+    });
+
+    it('replaces the previously discovered models when discovering for another credential', () => {
+      service.credentials.set([activeCredential('cred-1'), activeCredential('cred-2')]);
+      service.selectedCredentialId.set('cred-1');
+      service.discoveredModels.set([{ modelId: 'gpt-4o', displayName: 'GPT-4o' }]);
+
+      service.discoverModels('cred-2').subscribe();
+      httpTesting
+        .expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-2/discover-models')
+        .flush([{ modelId: 'claude-sonnet', displayName: 'Claude Sonnet' }]);
+
+      expect(service.selectedCredentialId()).toBe('cred-2');
+      expect(service.discoveredModels().map(m => m.modelId)).toEqual(['claude-sonnet']);
+    });
+  });
 });
