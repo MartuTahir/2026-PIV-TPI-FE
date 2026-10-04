@@ -157,7 +157,9 @@
       </aside>
     } @else if (challenge()) {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
-        <p class="hud-icon">🗼</p>
+        <p class="hud-icon">
+          <app-icon-3d [iconKey]="towerIcon(challenge()!.moduleId)" [size]="40" />
+        </p>
         <h2 class="hud-title title-font">Desafío: {{ challenge()!.title }}</h2>
         @if (question(); as q) {
           <p class="hud-question">{{ q.text }}</p>
@@ -225,7 +227,13 @@
       </aside>
     } @else if (nearTower()) {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
-        <p class="hud-icon">{{ towerPassed(nearTower()!.moduleId) ? '✅' : '🗼' }}</p>
+        <p class="hud-icon">
+          @if (towerPassed(nearTower()!.moduleId)) {
+            ✅
+          } @else {
+            <app-icon-3d [iconKey]="towerIcon(nearTower()!.moduleId)" [size]="40" />
+          }
+        </p>
         <h2 class="hud-title title-font">{{ nearTower()!.title }}</h2>
         @if (!towerPassed(nearTower()!.moduleId)) {
           @if (canChallenge(nearTower()!.moduleId)) {
