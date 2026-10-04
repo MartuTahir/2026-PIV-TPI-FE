@@ -1,11 +1,17 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Subject } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import {
+  DEFAULT_MASKED_SECRET,
+  ProviderCredentialSummary,
+} from '../../../09-llm-providers/data-access/llm-provider.models';
+import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
 import { LlmModel } from '../../data-access/llm-model.models';
 import { LlmModelsService } from '../../data-access/llm-models.service';
-import { LlmModelsPageComponent } from './llm-models-page.component';
+import { LlmModelsPageComponent, MAX_TOKENS_PER_CALL } from './llm-models-page.component';
 
 interface FakeResource<T> {
   value: () => T | undefined;
@@ -64,12 +70,49 @@ const CATALOG: LlmModel[] = [
     maxTokens: 2000,
     status: 'RESERVE',
   },
+  {
+    id: 'm-4',
+    provider: 'openai',
+    modelName: 'gpt-3.5',
+    modelVersion: '2023-11',
+    function: 'EVALUATOR',
+    temperature: 0.2,
+    maxTokens: 800,
+    status: 'RETIRED',
+  },
 ];
+
+const CREDENTIALS: ProviderCredentialSummary[] = [
+  {
+    id: '123e4567-e89b-12d3-a456-426614174000',
+    providerKey: 'anthropic',
+    displayName: 'Anthropic Prod',
+    active: true,
+    maskedSecret: DEFAULT_MASKED_SECRET,
+  },
+  {
+    id: '123e4567-e89b-12d3-a456-426614174001',
+    providerKey: 'openai',
+    displayName: 'OpenAI Old',
+    active: false,
+    maskedSecret: DEFAULT_MASKED_SECRET,
+  },
+];
+
+const VALID_FORM = {
+  credentialId: CREDENTIALS[0].id,
+  modelName: 'model-x',
+  modelVersion: 'v1',
+  function: 'TUTOR' as const,
+  temperature: 0.5,
+  maxTokens: 500,
+};
 
 describe('LlmModelsPageComponent', () => {
   let fixture: ComponentFixture<LlmModelsPageComponent>;
   let component: LlmModelsPageComponent;
   let resource: FakeResource<LlmModel[]>;
+  let credentials: WritableSignal<ProviderCredentialSummary[]>;
   let createSubject: Subject<LlmModel>;
   let activateSubject: Subject<LlmModel>;
   let retireSubject: Subject<void>;
@@ -77,8 +120,12 @@ describe('LlmModelsPageComponent', () => {
   let activateMock: ReturnType<typeof vi.fn>;
   let retireMock: ReturnType<typeof vi.fn>;
 
-  beforeEach(async () => {
-    resource = stubResource<LlmModel[]>({ value: CATALOG });
+  async function setup(
+    state: { value?: LlmModel[]; isLoading?: boolean; error?: unknown } = { value: CATALOG },
+    loadCredentials: () => Observable<ProviderCredentialSummary[]> = () => of(CREDENTIALS),
+  ): Promise<void> {
+    resource = stubResource<LlmModel[]>(state);
+    credentials = signal(CREDENTIALS);
     createSubject = new Subject<LlmModel>();
     activateSubject = new Subject<LlmModel>();
     retireSubject = new Subject<void>();
@@ -92,11 +139,16 @@ describe('LlmModelsPageComponent', () => {
         {
           provide: LlmModelsService,
           useValue: {
-            modelsResource: () => resource as unknown as HttpResourceRef<LlmModel[] | undefined>,
+            modelsResource: (): HttpResourceRef<LlmModel[] | undefined> =>
+              resource as unknown as HttpResourceRef<LlmModel[] | undefined>,
             create: createMock,
             activate: activateMock,
             retire: retireMock,
           },
+        },
+        {
+          provide: LlmProvidersService,
+          useValue: { credentials, loadCredentials: vi.fn(loadCredentials) },
         },
       ],
     }).compileComponents();
@@ -104,153 +156,320 @@ describe('LlmModelsPageComponent', () => {
     fixture = TestBed.createComponent(LlmModelsPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
-  });
+  }
 
-  it('renders the model catalog', () => {
-    expect(component.filteredModels().length).toBe(CATALOG.length);
-  });
+  function host(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
 
-  it('filters models by function', () => {
-    component.onFilterChange({ target: { value: 'TUTOR' } } as unknown as Event);
-    fixture.detectChanges();
+  function button(label: string, scope: ParentNode = host()): HTMLButtonElement | undefined {
+    return Array.from(scope.querySelectorAll<HTMLButtonElement>('generic-button button')).find(b =>
+      (b.textContent ?? '').includes(label),
+    );
+  }
 
-    expect(component.filteredModels().length).toBeGreaterThan(0);
-    expect(component.filteredModels().every(model => model.function === 'TUTOR')).toBe(true);
-  });
+  function cardOf(modelName: string): HTMLElement {
+    const card = Array.from(host().querySelectorAll<HTMLElement>('.model-card')).find(c =>
+      (c.textContent ?? '').includes(modelName),
+    );
+    if (!card) {
+      throw new Error(`No card for ${modelName}`);
+    }
+    return card;
+  }
 
-  it('registers a model and reloads the catalog on success', () => {
-    component.form.setValue({
-      credentialId: 'credential-x',
-      modelName: 'model-x',
-      modelVersion: 'v1',
-      function: 'TUTOR',
-      temperature: 0.5,
-      maxTokens: 500,
+  function model(id: string): LlmModel {
+    const found = CATALOG.find(candidate => candidate.id === id);
+    if (!found) {
+      throw new Error(`No model ${id}`);
+    }
+    return found;
+  }
+
+  describe('catalog', () => {
+    beforeEach(async () => {
+      await setup();
     });
 
-    component.submit();
-    expect(createMock).toHaveBeenCalled();
-    createSubject.next({
-      ...CATALOG[1],
-      id: 'm-4',
-      modelName: 'model-x',
-      status: 'PENDING_REVIEW',
-    });
-    fixture.detectChanges();
-
-    expect(resource.reloadCalls).toBe(1);
-  });
-
-  it('shows the error banner when the create fails', () => {
-    component.form.setValue({
-      credentialId: 'credential-x',
-      modelName: 'model-x',
-      modelVersion: 'v1',
-      function: 'TUTOR',
-      temperature: 0.5,
-      maxTokens: 500,
+    it('renders the model catalog', () => {
+      expect(component.filteredModels().length).toBe(CATALOG.length);
+      expect(host().querySelectorAll('.model-card').length).toBe(CATALOG.length);
     });
 
-    component.submit();
-    createSubject.error(
-      new HttpErrorResponse({ status: 409, error: { message: 'Transition rejected' } }),
-    );
-    fixture.detectChanges();
+    it('filters models by function', () => {
+      component.onFilterChange({ target: { value: 'TUTOR' } } as unknown as Event);
+      fixture.detectChanges();
 
-    expect(component.errorMessage()).toBe('Transition rejected');
+      expect(component.filteredModels().length).toBe(3);
+      expect(component.filteredModels().every(m => m.function === 'TUTOR')).toBe(true);
+    });
+
+    it('exposes the current ACTIVE model of the same function', () => {
+      const current = component.currentActiveModel(model('m-3'));
+
+      expect(current?.id).toBe('m-1');
+    });
   });
 
-  it('activates an APPROVED model after confirmation and reloads on success', () => {
-    const approved = component.filteredModels().find(model => model.status === 'APPROVED');
-    expect(approved).toBeDefined();
+  describe('loading and error states', () => {
+    it('shows the spinner while the catalog loads and keeps the form available', async () => {
+      await setup({ isLoading: true });
 
-    component.activate(approved!);
-    expect(component.activationTarget()).not.toBeNull();
-    expect(activateMock).not.toHaveBeenCalled();
+      expect(host().querySelector('generic-spinner')).not.toBeNull();
+      expect(host().querySelector('form.create-form')).not.toBeNull();
+      expect(host().querySelector('.models-list')).toBeNull();
+    });
 
-    component.confirmActivation();
-    expect(activateMock).toHaveBeenCalledWith(approved!.id);
-    activateSubject.next({ ...approved!, status: 'ACTIVE' });
-    fixture.detectChanges();
+    it('keeps showing the catalog while it reloads with a value', async () => {
+      await setup({ isLoading: true, value: CATALOG });
 
-    expect(component.activationTarget()).toBeNull();
-    expect(resource.reloadCalls).toBe(1);
+      expect(host().querySelector('generic-spinner')).toBeNull();
+      expect(host().querySelectorAll('.model-card').length).toBe(CATALOG.length);
+    });
+
+    it('shows the load error with a retry and keeps the form available', async () => {
+      await setup({ error: new Error('down') });
+
+      expect(host().textContent).toContain('No se pudo cargar el catálogo de modelos');
+      expect(host().querySelector('form.create-form')).not.toBeNull();
+
+      button('Reintentar')?.click();
+
+      expect(resource.reloadCalls).toBe(1);
+    });
+
+    it('shows the empty state when no model matches', async () => {
+      await setup({ value: [] });
+
+      expect(host().textContent).toContain('No hay modelos');
+    });
   });
 
-  it('does not switch until the confirmation is explicit', () => {
-    const approved = component.filteredModels().find(model => model.status === 'APPROVED');
-    expect(approved).toBeDefined();
+  describe('credentials', () => {
+    it('offers only the active credentials of screen 09', async () => {
+      await setup();
 
-    component.activate(approved!);
-    fixture.detectChanges();
+      const options = Array.from(
+        host().querySelectorAll('select[formcontrolname="credentialId"] option'),
+      );
 
-    expect(component.filteredModels().find(model => model.id === approved!.id)?.status).toBe(
-      'APPROVED',
-    );
-    expect(component.activationTarget()).not.toBeNull();
-    expect(activateMock).not.toHaveBeenCalled();
+      expect(options.map(option => option.textContent?.trim())).toEqual([
+        'Elegí una credencial',
+        'Anthropic Prod (anthropic)',
+      ]);
+    });
+
+    it('explains when there is no active credential', async () => {
+      await setup();
+      credentials.set([]);
+      fixture.detectChanges();
+
+      expect(host().textContent).toContain('No hay credenciales activas');
+    });
+
+    it('explains when the credentials could not be loaded', async () => {
+      await setup({ value: CATALOG }, () => throwError(() => new Error('down')));
+
+      expect(component.credentialsLoadFailed()).toBe(true);
+      expect(host().textContent).toContain('No se pudieron cargar las credenciales');
+    });
   });
 
-  it('shows the error in the modal when the activation fails', () => {
-    const approved = component.filteredModels().find(model => model.status === 'APPROVED');
-    expect(approved).toBeDefined();
+  describe('register', () => {
+    beforeEach(async () => {
+      await setup();
+    });
 
-    component.activate(approved!);
-    component.confirmActivation();
-    activateSubject.error(
-      new HttpErrorResponse({ status: 409, error: { message: 'Transition rejected' } }),
-    );
-    fixture.detectChanges();
+    it('registers a model, shows the success and reloads the catalog', () => {
+      component.form.setValue(VALID_FORM);
 
-    expect(component.activationError()).not.toBe('');
-    expect(component.activationTarget()).not.toBeNull();
+      component.submit();
+      expect(createMock).toHaveBeenCalledWith(VALID_FORM);
+      createSubject.next({
+        ...model('m-2'),
+        id: 'm-9',
+        modelName: 'model-x',
+        status: 'PENDING_REVIEW',
+      });
+      fixture.detectChanges();
+
+      expect(resource.reloadCalls).toBe(1);
+      expect(component.successMessage()).toContain('model-x');
+      expect(component.form.value.credentialId).toBeNull();
+    });
+
+    it('ignores a second submit while the first one is in flight and disables the button', () => {
+      component.form.setValue(VALID_FORM);
+
+      component.submit();
+      component.submit();
+      fixture.detectChanges();
+
+      expect(createMock).toHaveBeenCalledTimes(1);
+      expect(button('Registrando...')?.disabled).toBe(true);
+    });
+
+    it('rejects max tokens above the backend limit without calling it', () => {
+      component.form.setValue({ ...VALID_FORM, maxTokens: MAX_TOKENS_PER_CALL + 1 });
+
+      component.submit();
+
+      expect(createMock).not.toHaveBeenCalled();
+      expect(component.errorMessage()).toContain('credencial');
+    });
+
+    it('shows the error banner when the create fails', () => {
+      component.form.setValue(VALID_FORM);
+
+      component.submit();
+      createSubject.error(
+        new HttpErrorResponse({ status: 409, error: { message: 'Transition rejected' } }),
+      );
+      fixture.detectChanges();
+
+      expect(component.errorMessage()).toBe('Transition rejected');
+      expect(component.isSubmitting()).toBe(false);
+    });
+
+    it('prefers the ProblemDetails detail and falls back to the status', () => {
+      component.form.setValue(VALID_FORM);
+      component.submit();
+      createSubject.error(
+        new HttpErrorResponse({ status: 400, error: { detail: 'maxTokens fuera de rango' } }),
+      );
+
+      expect(component.errorMessage()).toBe('maxTokens fuera de rango');
+
+      createSubject = new Subject<LlmModel>();
+      createMock.mockImplementation(() => createSubject.asObservable());
+      component.submit();
+      createSubject.error(new HttpErrorResponse({ status: 503, error: null }));
+
+      expect(component.errorMessage()).toBe('La solicitud falló (503).');
+    });
   });
 
-  it('exposes the current ACTIVE model of the same function', () => {
-    const reserve = component.filteredModels().find(model => model.status === 'RESERVE');
-    expect(reserve).toBeDefined();
+  describe('activate', () => {
+    beforeEach(async () => {
+      await setup();
+    });
 
-    const current = component.currentActiveModel(reserve!);
-    expect(current?.status).toBe('ACTIVE');
-    expect(current?.function).toBe(reserve!.function);
+    it('activates an APPROVED model after confirmation and reloads on success', () => {
+      component.activate(model('m-2'));
+      expect(activateMock).not.toHaveBeenCalled();
+
+      component.confirmActivation();
+      expect(activateMock).toHaveBeenCalledWith('m-2');
+      activateSubject.next({ ...model('m-2'), status: 'ACTIVE' });
+
+      expect(component.activationTarget()).toBeNull();
+      expect(resource.reloadCalls).toBe(1);
+      expect(component.successMessage()).toContain('claude-sonnet');
+    });
+
+    it('ignores a second confirmation while the switch is in flight', () => {
+      component.activate(model('m-2'));
+
+      component.confirmActivation();
+      component.confirmActivation();
+
+      expect(activateMock).toHaveBeenCalledTimes(1);
+      expect(component.isActivating()).toBe(true);
+    });
+
+    it('shows the error in the modal when the activation fails', () => {
+      component.activate(model('m-2'));
+      component.confirmActivation();
+      activateSubject.error(
+        new HttpErrorResponse({ status: 409, error: { message: 'Transition rejected' } }),
+      );
+
+      expect(component.activationError()).toBe('Transition rejected');
+      expect(component.activationTarget()).not.toBeNull();
+      expect(component.isActivating()).toBe(false);
+    });
+
+    it('clears the modal without switching on cancel', () => {
+      component.activate(model('m-2'));
+
+      component.cancelActivation();
+
+      expect(component.activationTarget()).toBeNull();
+      expect(activateMock).not.toHaveBeenCalled();
+    });
   });
 
-  it('clears the modal without switching on cancel', () => {
-    const approved = component.filteredModels().find(model => model.status === 'APPROVED');
-    expect(approved).toBeDefined();
+  describe('retire', () => {
+    beforeEach(async () => {
+      await setup();
+    });
 
-    component.activate(approved!);
-    component.cancelActivation();
+    it('disables Retirar for ACTIVE and RETIRED models only', () => {
+      expect(button('Retirar', cardOf('gpt-4o-mini'))?.disabled).toBe(true);
+      expect(button('Retirar', cardOf('gpt-3.5'))?.disabled).toBe(true);
+      expect(button('Retirar', cardOf('claude-sonnet'))?.disabled).toBe(false);
+      expect(button('Retirar', cardOf('gemini-pro'))?.disabled).toBe(false);
+    });
 
-    expect(component.activationTarget()).toBeNull();
-    expect(activateMock).not.toHaveBeenCalled();
-  });
+    it('does not open the confirmation for a model that cannot be retired', () => {
+      component.retire(model('m-1'));
+      component.retire(model('m-4'));
 
-  it('retires a non-active model and reloads on success', () => {
-    const reserve = component.filteredModels().find(model => model.status === 'RESERVE');
-    expect(reserve).toBeDefined();
+      expect(component.retireTarget()).toBeNull();
+    });
 
-    component.retire(reserve!);
-    expect(retireMock).toHaveBeenCalledWith(reserve!.id);
-    retireSubject.next();
-    fixture.detectChanges();
+    it('asks for confirmation before retiring and does nothing on cancel', () => {
+      component.retire(model('m-3'));
+      fixture.detectChanges();
 
-    expect(resource.reloadCalls).toBe(1);
-  });
+      expect(host().querySelector('generic-modal')).not.toBeNull();
+      expect(retireMock).not.toHaveBeenCalled();
 
-  it('shows the error banner when retiring an ACTIVE model is rejected', () => {
-    const active = component.filteredModels().find(model => model.status === 'ACTIVE');
-    expect(active).toBeDefined();
+      button('Cancelar')?.click();
+      fixture.detectChanges();
 
-    component.retire(active!);
-    retireSubject.error(
-      new HttpErrorResponse({
-        status: 409,
-        error: { message: 'An active model cannot be retired.' },
-      }),
-    );
-    fixture.detectChanges();
+      expect(component.retireTarget()).toBeNull();
+      expect(retireMock).not.toHaveBeenCalled();
+    });
 
-    expect(component.errorMessage()).toBe('An active model cannot be retired.');
+    it('retires after confirmation, shows the success and reloads', () => {
+      component.retire(model('m-3'));
+
+      component.confirmRetire();
+      expect(retireMock).toHaveBeenCalledWith('m-3');
+      retireSubject.next();
+      retireSubject.complete();
+
+      expect(resource.reloadCalls).toBe(1);
+      expect(component.retireTarget()).toBeNull();
+      expect(component.retiringModelId()).toBeNull();
+      expect(component.successMessage()).toContain('gemini-pro');
+    });
+
+    it('ignores a second confirmation and blocks the other Retirar buttons while in flight', () => {
+      component.retire(model('m-3'));
+
+      component.confirmRetire();
+      component.confirmRetire();
+      component.cancelRetire();
+      fixture.detectChanges();
+
+      expect(retireMock).toHaveBeenCalledTimes(1);
+      expect(component.retireTarget()).not.toBeNull();
+      expect(button('Retirar', cardOf('claude-sonnet'))?.disabled).toBe(true);
+    });
+
+    it('closes the confirmation and shows the error when the retire fails', () => {
+      component.retire(model('m-3'));
+      component.confirmRetire();
+      retireSubject.error(
+        new HttpErrorResponse({ status: 409, error: { message: 'Model in use' } }),
+      );
+
+      expect(component.errorMessage()).toBe('Model in use');
+      expect(component.retireTarget()).toBeNull();
+      expect(component.retiringModelId()).toBeNull();
+      expect(resource.reloadCalls).toBe(0);
+    });
   });
 });

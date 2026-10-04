@@ -85,6 +85,18 @@ describe('LlmModelSwitchModalComponent', () => {
     expect(cancelled).toBe(true);
   });
 
+  it('disables both actions and shows progress while the switch is submitting', () => {
+    fixture.componentRef.setInput('submitting', true);
+    fixture.detectChanges();
+
+    const actions = buttons().filter(button =>
+      ['Cancelar', 'Activando...'].some(label => (button.textContent ?? '').includes(label)),
+    );
+    expect(actions.length).toBe(2);
+    expect(actions.every(button => button.disabled)).toBe(true);
+    expect(host().textContent).not.toContain('Activar y conmutar');
+  });
+
   function host(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
   }

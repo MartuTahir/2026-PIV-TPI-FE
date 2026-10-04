@@ -51,6 +51,7 @@ export class LlmModelsService {
     return this.httpService.post<LlmModel, void>(
       `${LLM_MODELS_ENDPOINT}/${encodeURIComponent(modelId)}/activate`,
       undefined,
+      { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) },
     );
   }
 
@@ -60,6 +61,8 @@ export class LlmModelsService {
    * @param modelId the model id.
    */
   retire(modelId: string): Observable<void> {
-    return this.httpService.delete<void>(`${LLM_MODELS_ENDPOINT}/${encodeURIComponent(modelId)}`);
+    return this.httpService.delete<void>(`${LLM_MODELS_ENDPOINT}/${encodeURIComponent(modelId)}`, {
+      context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
+    });
   }
 }

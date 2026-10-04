@@ -1,13 +1,33 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  signal,
+} from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericModal,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
+import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
 import { CreateLlmModelRequest, LlmFunction, LlmModel } from '../../data-access/llm-model.models';
 import { LlmModelsService } from '../../data-access/llm-models.service';
 import { LlmModelStatusBadgeComponent } from '../../ui/llm-model-status-badge/llm-model-status-badge.component';
 import { LlmModelSwitchModalComponent } from '../../ui/llm-model-switch-modal/llm-model-switch-modal.component';
+
+/**
+ * Highest max tokens per call accepted by the backend (DeployModelRequestDto).
+ */
+export const MAX_TOKENS_PER_CALL = 100_000;
 
 /**
  * Container page of the LLM models slice: registration form, catalog with status
@@ -21,6 +41,7 @@ import { LlmModelSwitchModalComponent } from '../../ui/llm-model-switch-modal/ll
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericModal,
     GenericSpinner,
     LlmModelStatusBadgeComponent,
     LlmModelSwitchModalComponent,
@@ -31,7 +52,9 @@ import { LlmModelSwitchModalComponent } from '../../ui/llm-model-switch-modal/ll
 })
 export class LlmModelsPageComponent {
   private readonly service = inject(LlmModelsService);
+  private readonly providersService = inject(LlmProvidersService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
 
   /**
    * Full model catalog, loaded from the Backoffice facade.
@@ -39,9 +62,26 @@ export class LlmModelsPageComponent {
   readonly models = this.service.modelsResource();
 
   /**
+   * Active provider credentials a model can be registered with (screen 09).
+   */
+  readonly activeCredentials = computed(() =>
+    this.providersService.credentials().filter(credential => credential.active),
+  );
+
+  /**
+   * Whether the provider credentials could not be loaded.
+   */
+  readonly credentialsLoadFailed = signal(false);
+
+  /**
    * Available LLM functions.
    */
   readonly functions: LlmFunction[] = ['TUTOR', 'EVALUATOR', 'GENERATOR', 'MODERATOR'];
+
+  /**
+   * Highest max tokens per call, shown in the form.
+   */
+  readonly maxTokensPerCall = MAX_TOKENS_PER_CALL;
 
   /**
    * Function used to filter the catalog.
@@ -52,6 +92,11 @@ export class LlmModelsPageComponent {
    * Last operation error, shown as a callout.
    */
   readonly errorMessage = signal<string | null>(null);
+
+  /**
+   * Last operation success, shown as a callout.
+   */
+  readonly successMessage = signal<string | null>(null);
 
   /**
    * Whether a register request is being sent, to disable the submit button.
@@ -74,6 +119,16 @@ export class LlmModelsPageComponent {
   readonly activationError = signal('');
 
   /**
+   * Model awaiting explicit retire confirmation, opens the retire modal.
+   */
+  readonly retireTarget = signal<LlmModel | null>(null);
+
+  /**
+   * Id of the model whose retire request is in flight, to ignore a second click.
+   */
+  readonly retiringModelId = signal<string | null>(null);
+
+  /**
    * Registration form.
    */
   readonly form = this.formBuilder.group({
@@ -82,7 +137,7 @@ export class LlmModelsPageComponent {
     modelVersion: ['', Validators.required],
     function: ['EVALUATOR' as LlmFunction, Validators.required],
     temperature: [0.2, [Validators.required, Validators.min(0), Validators.max(2)]],
-    maxTokens: [800, [Validators.required, Validators.min(1)]],
+    maxTokens: [800, [Validators.required, Validators.min(1), Validators.max(MAX_TOKENS_PER_CALL)]],
   });
 
   /**
@@ -97,6 +152,13 @@ export class LlmModelsPageComponent {
     return list.filter(model => model.function === filter);
   });
 
+  constructor() {
+    this.providersService
+      .loadCredentials()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ error: () => this.credentialsLoadFailed.set(true) });
+  }
+
   /**
    * Updates the function filter from the select.
    *
@@ -107,16 +169,23 @@ export class LlmModelsPageComponent {
   }
 
   /**
+   * Loads the model catalog again after a failed load.
+   */
+  reloadModels(): void {
+    this.models.reload();
+  }
+
+  /**
    * Registers a new model.
    */
   submit(): void {
-    this.errorMessage.set(null);
     if (this.isSubmitting()) {
       return;
     }
+    this.clearAlerts();
     if (this.form.invalid) {
       this.errorMessage.set(
-        'Provider, model name, version, temperature and max tokens are required.',
+        `Completá la credencial, el nombre y la versión del modelo, la temperatura (0 a 2) y el máximo de tokens (1 a ${MAX_TOKENS_PER_CALL}).`,
       );
       return;
     }
@@ -129,17 +198,23 @@ export class LlmModelsPageComponent {
       maxTokens: Number(this.form.value.maxTokens),
     };
     this.isSubmitting.set(true);
-    this.service.create(request).subscribe({
-      next: () => {
-        this.isSubmitting.set(false);
-        this.form.reset({ function: 'EVALUATOR', temperature: 0.2, maxTokens: 800 });
-        this.models.reload();
-      },
-      error: error => {
-        this.isSubmitting.set(false);
-        this.errorMessage.set(this.messageOf(error));
-      },
-    });
+    this.service
+      .create(request)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: created => {
+          this.isSubmitting.set(false);
+          this.successMessage.set(
+            `Modelo ${created.modelName} registrado: queda en revisión hasta que se apruebe.`,
+          );
+          this.form.reset({ function: 'EVALUATOR', temperature: 0.2, maxTokens: 800 });
+          this.models.reload();
+        },
+        error: error => {
+          this.isSubmitting.set(false);
+          this.errorMessage.set(this.messageOf(error));
+        },
+      });
   }
 
   /**
@@ -148,7 +223,7 @@ export class LlmModelsPageComponent {
    * @param model the model to activate.
    */
   activate(model: LlmModel): void {
-    this.errorMessage.set(null);
+    this.clearAlerts();
     this.activationError.set('');
     this.activationTarget.set(model);
   }
@@ -163,18 +238,22 @@ export class LlmModelsPageComponent {
       return;
     }
     this.isActivating.set(true);
-    this.service.activate(target.id).subscribe({
-      next: () => {
-        this.isActivating.set(false);
-        this.activationError.set('');
-        this.activationTarget.set(null);
-        this.models.reload();
-      },
-      error: error => {
-        this.isActivating.set(false);
-        this.activationError.set(this.messageOf(error));
-      },
-    });
+    this.service
+      .activate(target.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isActivating.set(false);
+          this.activationError.set('');
+          this.activationTarget.set(null);
+          this.successMessage.set(`Modelo ${target.modelName} activado.`);
+          this.models.reload();
+        },
+        error: error => {
+          this.isActivating.set(false);
+          this.activationError.set(this.messageOf(error));
+        },
+      });
   }
 
   /**
@@ -204,16 +283,55 @@ export class LlmModelsPageComponent {
   }
 
   /**
-   * Retires a model.
+   * Opens the retire confirmation modal for a model.
    *
    * @param model the model to retire.
    */
   retire(model: LlmModel): void {
-    this.errorMessage.set(null);
-    this.service.retire(model.id).subscribe({
-      next: () => this.models.reload(),
-      error: error => this.errorMessage.set(this.messageOf(error)),
-    });
+    if (!this.canRetire(model) || this.retiringModelId() !== null) {
+      return;
+    }
+    this.clearAlerts();
+    this.retireTarget.set(model);
+  }
+
+  /**
+   * Retires the model after the explicit confirmation; a second click while
+   * the request is in flight is ignored.
+   */
+  confirmRetire(): void {
+    const target = this.retireTarget();
+    if (!target || this.retiringModelId() !== null) {
+      return;
+    }
+    this.retiringModelId.set(target.id);
+    this.service
+      .retire(target.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.retiringModelId.set(null);
+          this.retireTarget.set(null);
+          this.successMessage.set(`Modelo ${target.modelName} retirado.`);
+          this.models.reload();
+        },
+        error: error => {
+          this.retiringModelId.set(null);
+          this.retireTarget.set(null);
+          this.errorMessage.set(this.messageOf(error));
+        },
+      });
+  }
+
+  /**
+   * Closes the retire modal without changing anything, unless the request is
+   * already in flight.
+   */
+  cancelRetire(): void {
+    if (this.retiringModelId() !== null) {
+      return;
+    }
+    this.retireTarget.set(null);
   }
 
   /**
@@ -227,6 +345,25 @@ export class LlmModelsPageComponent {
   }
 
   /**
+   * Whether a model can be retired: an ACTIVE one must be switched first and a
+   * RETIRED one is already out.
+   *
+   * @param model the model.
+   * @returns true when the model is neither ACTIVE nor RETIRED.
+   */
+  canRetire(model: LlmModel): boolean {
+    return model.status !== 'ACTIVE' && model.status !== 'RETIRED';
+  }
+
+  /**
+   * Clears the alert banners.
+   */
+  private clearAlerts(): void {
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+  }
+
+  /**
    * Extracts a readable message from an unknown error.
    *
    * @param error the thrown value.
@@ -234,9 +371,9 @@ export class LlmModelsPageComponent {
    */
   private messageOf(error: unknown): string {
     if (error instanceof HttpErrorResponse) {
-      const body = error.error as { message?: string } | null;
-      return body?.message ?? `Request failed (${error.status}).`;
+      const body = error.error as { message?: string; detail?: string } | null;
+      return body?.detail ?? body?.message ?? `La solicitud falló (${error.status}).`;
     }
-    return error instanceof Error ? error.message : 'Unexpected error.';
+    return error instanceof Error ? error.message : 'Ocurrió un error inesperado.';
   }
 }

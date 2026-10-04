@@ -1,65 +1,86 @@
 <section class="llm-models-page">
   <header class="page-header">
-    <h2>LLM Models</h2>
-    <p class="page-subtitle">Register models and manage their lifecycle.</p>
+    <h2>Modelos LLM</h2>
+    <p class="page-subtitle">Registrá modelos y gestioná su ciclo de vida.</p>
   </header>
 
+  @if (errorMessage(); as message) {
+    <generic-callout tone="red" title="No se pudo completar la operación">
+      <p>{{ message }}</p>
+    </generic-callout>
+  }
+
+  @if (successMessage(); as message) {
+    <generic-callout tone="green" title="Operación exitosa">
+      <p>{{ message }}</p>
+    </generic-callout>
+  }
+
+  <form class="create-form" [formGroup]="form" (ngSubmit)="submit()">
+    <label>
+      Credencial
+      <select formControlName="credentialId">
+        <option value="" disabled>Elegí una credencial</option>
+        @for (credential of activeCredentials(); track credential.id) {
+          <option [value]="credential.id">
+            {{ credential.displayName }} ({{ credential.providerKey }})
+          </option>
+        }
+      </select>
+      @if (credentialsLoadFailed()) {
+        <small class="field-hint">No se pudieron cargar las credenciales.</small>
+      } @else if (activeCredentials().length === 0) {
+        <small class="field-hint">
+          No hay credenciales activas: registrá una en Proveedores LLM.
+        </small>
+      }
+    </label>
+    <label>
+      Nombre del modelo
+      <input formControlName="modelName" type="text" placeholder="claude-sonnet" />
+    </label>
+    <label>
+      Versión
+      <input formControlName="modelVersion" type="text" placeholder="2026-06" />
+    </label>
+    <label>
+      Función
+      <select formControlName="function">
+        @for (fn of functions; track fn) {
+          <option [value]="fn">{{ fn }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      Temperatura
+      <input formControlName="temperature" type="number" step="0.1" min="0" max="2" />
+    </label>
+    <label>
+      Máximo de tokens
+      <input formControlName="maxTokens" type="number" min="1" [max]="maxTokensPerCall" />
+    </label>
+    <generic-button type="submit" [disabled]="form.invalid || isSubmitting()">
+      {{ isSubmitting() ? 'Registrando...' : 'Registrar modelo' }}
+    </generic-button>
+  </form>
+
   @if (models.isLoading() && !models.value()) {
-    <generic-spinner size="lg" label="Loading models..." />
+    <generic-spinner size="lg" label="Cargando modelos..." />
   } @else if (models.error()) {
-    <generic-callout tone="red" title="Error loading models">
-      The evaluator model catalog could not be loaded.
+    <generic-callout tone="red" title="No se pudo cargar el catálogo de modelos">
+      <p>Revisá la conexión con el servicio de LLM e intentá de nuevo.</p>
+      <div class="retry-action">
+        <generic-button variant="ghost" size="sm" (click)="reloadModels()">
+          Reintentar
+        </generic-button>
+      </div>
     </generic-callout>
   } @else {
-    @if (errorMessage(); as message) {
-      <generic-callout [tone]="'red'" [title]="message">
-        Fix the issue and try again.
-      </generic-callout>
-    }
-
-    <form class="create-form" [formGroup]="form" (ngSubmit)="submit()">
-      <label>
-        Credential id
-        <input
-          formControlName="credentialId"
-          type="text"
-          placeholder="123e4567-e89b-12d3-a456-426614174000"
-        />
-      </label>
-      <label>
-        Model name
-        <input formControlName="modelName" type="text" placeholder="claude-sonnet" />
-      </label>
-      <label>
-        Model version
-        <input formControlName="modelVersion" type="text" placeholder="2026-06" />
-      </label>
-      <label>
-        Function
-        <select formControlName="function">
-          @for (fn of functions; track fn) {
-            <option [value]="fn">{{ fn }}</option>
-          }
-        </select>
-      </label>
-      <label>
-        Temperature
-        <input formControlName="temperature" type="number" step="0.1" min="0" max="2" />
-      </label>
-      <label>
-        Max tokens
-        <input formControlName="maxTokens" type="number" min="1" />
-      </label>
-      <generic-button type="submit" [disabled]="form.invalid || isSubmitting()">
-        Register model
-      </generic-button>
-    </form>
-
     <div class="filter">
       <label>
-        Filter by function
+        Filtrar por función
         <select [value]="filterFunction()" (change)="onFilterChange($event)">
-          <option value="">All</option>
+          <option value="">Todas</option>
           @for (fn of functions; track fn) {
             <option [value]="fn">{{ fn }}</option>
           }
@@ -69,8 +90,8 @@
 
     @if (filteredModels().length === 0) {
       <generic-empty-state
-        title="No models"
-        description="No LLM models match the current filter."
+        title="No hay modelos"
+        description="Ningún modelo LLM coincide con el filtro actual."
       />
     } @else {
       <div class="models-list">
@@ -83,7 +104,7 @@
               </span>
             </div>
             <p class="model-meta">
-              {{ model.function }} · temperature {{ model.temperature }} · max
+              {{ model.function }} · temperatura {{ model.temperature }} · máximo
               {{ model.maxTokens }} tokens
             </p>
             <div class="model-actions">
@@ -93,15 +114,15 @@
                 [disabled]="!canActivate(model)"
                 (click)="activate(model)"
               >
-                Activate
+                Activar
               </generic-button>
               <generic-button
                 variant="ghost"
                 size="sm"
-                [disabled]="model.status === 'ACTIVE'"
+                [disabled]="!canRetire(model) || retiringModelId() !== null"
                 (click)="retire(model)"
               >
-                Retire
+                {{ retiringModelId() === model.id ? 'Retirando...' : 'Retirar' }}
               </generic-button>
             </div>
           </div>
@@ -120,4 +141,40 @@
     (confirmed)="confirmActivation()"
     (cancelled)="cancelActivation()"
   />
+}
+
+@if (retireTarget(); as target) {
+  <generic-modal
+    [open]="true"
+    title="Retirar modelo"
+    subtitle="Un modelo retirado deja de estar disponible para activarse"
+    tone="red"
+    size="sm"
+    [dismissable]="retiringModelId() === null"
+    (closed)="cancelRetire()"
+  >
+    <p class="confirm-content">
+      ¿Retirar el modelo
+      <strong>{{ target.provider }} · {{ target.modelName }} {{ target.modelVersion }}</strong>
+      ?
+    </p>
+    <div class="modal-footer" footer>
+      <generic-button
+        type="button"
+        variant="ghost"
+        [disabled]="retiringModelId() !== null"
+        (click)="cancelRetire()"
+      >
+        Cancelar
+      </generic-button>
+      <generic-button
+        type="button"
+        variant="magenta"
+        [disabled]="retiringModelId() !== null"
+        (click)="confirmRetire()"
+      >
+        {{ retiringModelId() !== null ? 'Retirando...' : 'Confirmar retiro' }}
+      </generic-button>
+    </div>
+  </generic-modal>
 }

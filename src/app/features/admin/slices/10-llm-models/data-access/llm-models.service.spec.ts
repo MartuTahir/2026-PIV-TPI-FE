@@ -17,7 +17,7 @@ interface PostCall {
 class HttpGenericServiceStub {
   readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
   readonly postCalls: PostCall[] = [];
-  readonly deleteCalls: string[] = [];
+  readonly deleteCalls: { url: string; options?: { context?: HttpContext } }[] = [];
 
   resource<T>(
     urlOrRequestFn: () => string | HttpResourceRequest | undefined,
@@ -31,8 +31,8 @@ class HttpGenericServiceStub {
     return EMPTY;
   }
 
-  delete<T>(url: string): Observable<T> {
-    this.deleteCalls.push(url);
+  delete<T>(url: string, options?: { context?: HttpContext }): Observable<T> {
+    this.deleteCalls.push({ url, options });
     return EMPTY;
   }
 }
@@ -73,15 +73,23 @@ describe('LlmModelsService', () => {
     expect(httpService.postCalls[0].options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
   });
 
-  it('activates a model through POST to its activate endpoint', () => {
+  it('activates a model through POST to its activate endpoint, skipping case conversion', () => {
     service.activate('m-1').subscribe();
 
     expect(httpService.postCalls[0].url).toBe('/backoffice/llm/models/m-1/activate');
+    expect(httpService.postCalls[0].options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
   });
 
-  it('retires a model through DELETE', () => {
+  it('retires a model through DELETE, skipping case conversion', () => {
     service.retire('m-1').subscribe();
 
-    expect(httpService.deleteCalls[0]).toBe('/backoffice/llm/models/m-1');
+    expect(httpService.deleteCalls[0].url).toBe('/backoffice/llm/models/m-1');
+    expect(httpService.deleteCalls[0].options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+  });
+
+  it('encodes the model id in the URL', () => {
+    service.retire('m 1/x').subscribe();
+
+    expect(httpService.deleteCalls[0].url).toBe('/backoffice/llm/models/m%201%2Fx');
   });
 });
