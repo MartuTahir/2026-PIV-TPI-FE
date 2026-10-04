@@ -22,6 +22,7 @@ import { ParameterHistoryPageComponent } from './slices/04-parameter-history/pag
 import { AdminDashboardHomeComponent } from './slices/07-admin-dashboard-shell/admin-dashboard-home.component';
 import { AdminAccountsPageComponent } from './slices/03-admin-accounts/pages/admin-accounts-page/admin-accounts-page.component';
 import { ReportBuilderPageComponent } from './slices/15-report-builder/pages/report-builder-page/report-builder-page.component';
+import { TeacherPanelPageComponent } from './slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component';
 
 const BACKOFFICE_SHELL_ROUTE: Route | undefined = ADMIN_ROUTES.find(
   route => route.path === '' && Boolean(route.children),
@@ -39,12 +40,13 @@ const REAL_ROUTE_PATHS = [
   'audit',
   'contracts',
   'reports/builder',
+  'reports/teacher',
+  'reports/teacher/:courseId',
 ];
 
 const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
   ['llm/golden-set/cases', 'Casos del golden set'],
   ['llm/golden-set/runs', 'Corridas del golden set'],
-  ['reports/teacher/:courseId', 'Panel docente'],
   ['reports/kpis', 'KPIs de satisfacción'],
   ['alerts', 'Alertas'],
 ];
@@ -124,6 +126,8 @@ describe('ADMIN_ROUTES', () => {
     ['parameters', ParameterCatalogPageComponent],
     ['parameters/:key/history', ParameterHistoryPageComponent],
     ['reports/builder', ReportBuilderPageComponent],
+    ['reports/teacher', TeacherPanelPageComponent],
+    ['reports/teacher/:courseId', TeacherPanelPageComponent],
   ];
 
   for (const [path, screen] of SLICE_SCREENS) {
@@ -248,6 +252,25 @@ describe('ADMIN_ROUTES', () => {
       expect(result).toBeInstanceOf(UrlTree);
       expect((result as UrlTree).toString()).toBe('/dashboard');
     });
+
+    // Same reasoning as the report builder: the panel backend also serves a PROFESSOR, but /admin
+    // does not let one in yet and T02 membership answers 403 until C3 is signed.
+    for (const path of ['reports/teacher', 'reports/teacher/:courseId']) {
+      it(`lets an ADMIN into "${path}"`, () => {
+        signIn(['ADMIN']);
+
+        expect(runCanMatch(path)).toEqual([true]);
+      });
+
+      it(`sends a GESTOR away from "${path}" to /dashboard`, () => {
+        signIn(['GESTOR']);
+
+        const [result] = runCanMatch(path);
+
+        expect(result).toBeInstanceOf(UrlTree);
+        expect((result as UrlTree).toString()).toBe('/dashboard');
+      });
+    }
 
     it('keeps the Backoffice dashboard open to everyone who reaches /admin', () => {
       expect(findRoute('').canMatch).toBeUndefined();

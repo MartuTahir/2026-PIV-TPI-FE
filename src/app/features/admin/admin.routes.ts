@@ -163,11 +163,24 @@ export const ADMIN_ROUTES: Routes = [
             m => m.ReadContractsPageComponent,
           ),
       },
-      // Placeholder; the teacher panel (HU12) will replace this line
+      // 16-teacher-panel (HU12). The backend serves ADMIN and PROFESSOR (own course), but /admin
+      // only lets ADMIN and GESTOR in, so until reports get their own module this keeps the GESTOR
+      // out. `reports/teacher` has no course yet: the page asks for it, then goes to the next path.
+      {
+        path: 'reports/teacher',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component').then(
+            m => m.TeacherPanelPageComponent,
+          ),
+      },
       {
         path: 'reports/teacher/:courseId',
-        loadComponent: loadPlaceholder,
-        data: { sectionTitle: 'Panel docente' },
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component').then(
+            m => m.TeacherPanelPageComponent,
+          ),
       },
       // Placeholder; the CSAT KPIs dashboard (HU13) will replace this line
       {
