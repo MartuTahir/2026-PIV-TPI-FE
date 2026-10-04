@@ -574,4 +574,92 @@ describe('PlayComponent', () => {
       expect(pillOf(fixture)).toBeNull();
     });
   });
+
+  describe('mandatory-reading pill updates without reloading (HU-19, T-19.3)', () => {
+    /** The chest of a node, as the 3D engine reports it when the avatar walks up to it. */
+    function chestOf(nodeId: string, sectionId: string): AttachmentMarker {
+      return {
+        q: 0,
+        r: 0,
+        model: 'chest',
+        ox: 0,
+        oz: 0,
+        rotY: 0,
+        sectionId,
+        moduleId: `${sectionId}-a2`,
+        attachmentId: nodeId,
+        title: 'Introducción de la unidad',
+        description: '',
+        type: 'document',
+      };
+    }
+
+    async function openSection(
+      sectionId: string,
+    ): Promise<ComponentFixture<HexWorldPageComponent>> {
+      await TestBed.configureTestingModule({
+        imports: [HexWorldPageComponent],
+        providers: [
+          provideRouter([]),
+          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                paramMap: {
+                  get: (key: string): string | null =>
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? sectionId : null,
+                },
+              },
+            },
+          },
+        ],
+      })
+        .overrideComponent(HexWorldPageComponent, {
+          set: {
+            providers: [
+              {
+                provide: World3dService,
+                useValue: {
+                  init: vi.fn().mockResolvedValue(undefined),
+                  applyTheme: vi.fn(),
+                  setEffectsEnabled: vi.fn(),
+                  refreshVisibility: vi.fn(),
+                  startReading: vi.fn(),
+                  finishReading: vi.fn(),
+                  destroy: vi.fn(),
+                  dispose: vi.fn(),
+                },
+              },
+            ],
+          },
+        })
+        .compileComponents();
+      const fixture = TestBed.createComponent(HexWorldPageComponent);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    function pillOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector('.hex-pill-violet');
+    }
+
+    it('goes from «0 de 1» to «1 de 1» right after marking the content read, with no reload', async () => {
+      // 'u1-a1' is the only mandatory CONTENT node of section u1 in the seed (roadmapSeed()).
+      const fixture = await openSection('u1');
+      const page = fixture.componentInstance;
+
+      expect(pillOf(fixture)?.textContent?.trim()).toBe('📖 0 de 1');
+
+      page.startReading(chestOf('u1-a1', 'u1'));
+      page.finishReading();
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(pillOf(fixture)?.textContent?.trim()).toBe('📖 1 de 1');
+    });
+  });
 });
