@@ -1,3 +1,4 @@
+import { AdminUser } from '../../../data-access/admin-users.model';
 import {
   DataFreshness,
   RiskLevel,
@@ -14,6 +15,7 @@ import {
   describeRiskFactors,
   filterStudents,
   riskTrendOf,
+  toIdentityMap,
   sortStudentsByUrgency,
   teacherPanelEndpoint,
   toFreshnessStats,
@@ -32,6 +34,73 @@ const student = (overrides: Partial<StudentActivitySummary> = {}): StudentActivi
   riskComputedAt: '2026-10-02T10:00:00Z',
   previousRiskLevel: null,
   ...overrides,
+});
+
+describe('toIdentityMap', () => {
+  const user = (overrides: Partial<AdminUser> = {}): AdminUser => ({
+    id: 'u-1',
+    firstNames: 'Ana María',
+    lastNames: 'Pérez',
+    email: 'ana@alumnos.frc.utn.edu.ar',
+    role: 'STUDENT',
+    accountStatus: 'ACTIVE',
+    legajo: '100001',
+    ...overrides,
+  });
+
+  it('toIdentityMap_users_indexesThemByAccountId', () => {
+    // GIVEN
+    const users = [user(), user({ id: 'u-2', firstNames: 'Luis', lastNames: 'Gómez' })];
+
+    // WHEN
+    const map = toIdentityMap(users);
+
+    // THEN
+    expect(map.get('u-1')).toEqual({
+      name: 'Ana María Pérez',
+      email: 'ana@alumnos.frc.utn.edu.ar',
+      legajo: '100001',
+    });
+    expect(map.get('u-2')?.name).toBe('Luis Gómez');
+  });
+
+  it('toIdentityMap_userWithoutLegajo_hasNullLegajo', () => {
+    // GIVEN
+    const users = [user({ legajo: undefined })];
+
+    // WHEN
+    const map = toIdentityMap(users);
+
+    // THEN
+    expect(map.get('u-1')?.legajo).toBeNull();
+  });
+
+  it('toIdentityMap_blankNames_givesAnEmptyNameNotASpace', () => {
+    // GIVEN
+    const users = [user({ firstNames: '', lastNames: '' })];
+
+    // WHEN
+    const map = toIdentityMap(users);
+
+    // THEN
+    expect(map.get('u-1')?.name).toBe('');
+  });
+
+  it('toIdentityMap_noUsers_returnsAnEmptyMap', () => {
+    // GIVEN / WHEN / THEN
+    expect(toIdentityMap([]).size).toBe(0);
+  });
+
+  it('toIdentityMap_sameIdTwice_keepsTheLastOne', () => {
+    // GIVEN
+    const users = [user({ firstNames: 'Old' }), user({ firstNames: 'New' })];
+
+    // WHEN
+    const map = toIdentityMap(users);
+
+    // THEN
+    expect(map.get('u-1')?.name).toBe('New Pérez');
+  });
 });
 
 describe('teacherPanelEndpoint', () => {

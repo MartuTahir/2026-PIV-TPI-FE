@@ -54,21 +54,32 @@
       [approvalRate]="data.courseApprovalRate"
     />
 
+    @if (directoryUnavailable()) {
+      <generic-callout tone="gold" title="Alumnos sin nombre">
+        <p>
+          No se pudo leer el directorio de usuarios, así que los alumnos se muestran por su
+          identificador.
+        </p>
+      </generic-callout>
+    }
+
     @if (data.students.length === 0) {
       <generic-empty-state
         title="Sin alumnos con datos"
         description="Todavía no hay alumnos con actividad registrada en este curso."
       />
     } @else {
-      <generic-card padding="md">
-        <generic-radio-group
-          name="risk-filter"
-          label="Filtrar por nivel de riesgo"
-          [options]="filterOptions()"
-          [value]="filter()"
-          (valueChange)="onFilterChange($event)"
+      <div class="toolbar">
+        <p class="order-note">
+          Ordenados por urgencia: primero el riesgo más alto y, dentro de cada nivel, quien lleva
+          más tiempo sin actividad.
+        </p>
+        <app-teacher-panel-risk-filter
+          [options]="filterItems()"
+          [selected]="filter()"
+          (filterChange)="onFilterChange($event)"
         />
-      </generic-card>
+      </div>
 
       @if (rows().length === 0) {
         <generic-empty-state
@@ -76,16 +87,7 @@
           description="Elegí otro nivel o volvé a ver a todos los alumnos."
         />
       } @else {
-        <p class="order-note">
-          Ordenados por urgencia: primero el riesgo más alto y, dentro de cada nivel, quien lleva
-          más tiempo sin actividad.
-        </p>
-        <generic-table
-          [columns]="columns"
-          [rows]="rows()"
-          [pageSize]="pageSize"
-          [searchable]="false"
-        />
+        <app-teacher-panel-student-table [rows]="rows()" />
       }
     }
   }

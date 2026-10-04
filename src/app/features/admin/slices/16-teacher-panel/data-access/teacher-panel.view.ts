@@ -1,15 +1,17 @@
 import { formatDate } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 
-import { GenericRadioOption, GenericTableColumn, GenericTableRow } from '@2026-p4-fe/ui';
+import { ArcadeTone, GenericMenuItem } from '@2026-p4-fe/ui';
 
-import { RiskLevel, StudentActivitySummary } from '../../../data-access/reports.models';
+import { RiskLevel } from '../../../data-access/reports.models';
 import { RISK_LEVEL_LABELS } from '../../15-report-builder/data-access/report-builder.models';
 
 import {
+  PanelStudent,
   RISK_LEVELS_BY_SEVERITY,
   RISK_TREND_LABELS,
   RiskFilter,
+  StudentIdentity,
   TeacherPanel,
   countAtLevel,
   describeRiskFactors,
@@ -28,33 +30,46 @@ export const RISK_SEMAPHORE: Readonly<Record<RiskLevel, string>> = {
   GREEN: '🟢',
 };
 
-/** Shown for a student whose risk has not been computed yet. */
-export const RISK_NOT_COMPUTED_LABEL = '⚪ Sin calcular';
+/** Words of a student whose risk has not been computed yet. */
+export const RISK_NOT_COMPUTED_WORDS = 'Sin calcular';
+
+/** Shown for a student whose risk has not been computed yet, next to its semaphore. */
+export const RISK_NOT_COMPUTED_LABEL = `⚪ ${RISK_NOT_COMPUTED_WORDS}`;
 
 /** Shown in the activity column of a student who never acted. */
 export const NO_ACTIVITY_LABEL = 'Sin actividad';
 
-/** Shown in the factors column of a student without risk factors. */
-export const NO_FACTORS_LABEL = '—';
+/** Shown where a student has no legajo, or the account is unknown. */
+export const NO_LEGAJO_LABEL = '—';
 
-/** Rows of the student table per page. */
-export const STUDENT_PAGE_SIZE = 25;
+/** Name shown for a student whose account the users directory does not know. */
+export const UNKNOWN_STUDENT_NAME = 'Alumno sin datos de cuenta';
+
+/** Students listed per page. */
+export const STUDENT_PAGE_SIZE = 10;
 
 /** Format of every instant on the panel; the numeric pattern does not depend on the locale. */
 const INSTANT_FORMAT = 'dd/MM/yyyy HH:mm';
 
-/** Columns of the student table, in the order the teacher reads them. */
-export const STUDENT_COLUMNS: GenericTableColumn[] = [
-  { key: 'student', header: 'Alumno' },
-  { key: 'risk', header: 'Riesgo' },
-  { key: 'trend', header: 'Evolución' },
-  { key: 'lastActivity', header: 'Última actividad' },
-  { key: 'attempts', header: 'Intentos', align: 'right' },
-  { key: 'passed', header: 'Aprobados', align: 'right' },
-  { key: 'failed', header: 'Fallidos', align: 'right' },
-  { key: 'livesExhausted', header: 'Vidas agotadas', align: 'right' },
-  { key: 'factors', header: 'Motivos' },
-];
+/** Separator between the risk factors of a student on one line. */
+const FACTOR_SEPARATOR = ' • ';
+
+/** Tone of the status badge of every risk level; no risk is neutral. */
+const RISK_TONES: Readonly<Record<RiskLevel, ArcadeTone>> = {
+  RED: 'red',
+  YELLOW: 'gold',
+  GREEN: 'green',
+};
+
+/** Tones the kit progress bar accepts: it has no neutral one. */
+export type ProgressTone = 'cyan' | 'gold' | 'green' | 'red';
+
+/** Tone of the progress bar of every risk level; no risk uses the neutral cyan. */
+const PROGRESS_TONES: Readonly<Record<RiskLevel, ProgressTone>> = {
+  RED: 'red',
+  YELLOW: 'gold',
+  GREEN: 'green',
+};
 
 /**
  * Text of a risk level with its semaphore, e.g. "🔴 Riesgo alto". A missing level, or one this
@@ -63,6 +78,11 @@ export const STUDENT_COLUMNS: GenericTableColumn[] = [
 export function riskText(level: RiskLevel | null): string {
   const words = level ? RISK_LEVEL_LABELS[level] : undefined;
   return level && words ? `${RISK_SEMAPHORE[level]} ${words}` : RISK_NOT_COMPUTED_LABEL;
+}
+
+/** Words of a risk level without the semaphore, for the status badge that carries its own color. */
+export function riskWords(level: RiskLevel | null): string {
+  return (level ? RISK_LEVEL_LABELS[level] : undefined) ?? RISK_NOT_COMPUTED_WORDS;
 }
 
 /**
@@ -81,43 +101,129 @@ export function activityText(instant: string | null): string {
   }
 }
 
-/**
- * Rows of the student table, in the order given. The panel carries ids and no names, so the
- * student column shows the whole id: a shortened one could not tell students apart when ids
- * share a prefix, and the teacher can copy it to look the student up elsewhere.
- */
-export function toStudentRows(students: readonly StudentActivitySummary[]): GenericTableRow[] {
-  return students.map(student => ({
-    student: student.studentId,
-    risk: riskText(student.riskLevel),
-    trend: RISK_TREND_LABELS[riskTrendOf(student)],
-    lastActivity: activityText(student.lastActivityAt),
-    attempts: student.attempts,
-    passed: student.passed,
-    failed: student.failed,
-    livesExhausted: student.livesExhausted,
-    factors: describeRiskFactors(student.riskFactors).join('; ') || NO_FACTORS_LABEL,
-  }));
+/** XP with thousands separators, e.g. "12.450 XP". */
+export function xpText(xp: number): string {
+  return `${new Intl.NumberFormat('es-AR').format(xp)} XP`;
+}
+
+/** Words of a risk that moved; one that did not, or has no reference, says nothing. */
+function trendText(student: PanelStudent): string {
+  const trend = riskTrendOf(student);
+  return trend === 'WORSENED' || trend === 'IMPROVED' ? RISK_TREND_LABELS[trend] : '';
+}
+
+/** One student of the table, with everything the screen prints already worked out. */
+export interface StudentRowView {
+  studentId: string;
+  /** Name of the account, or a notice that the account is unknown. */
+  name: string;
+  /** Email of the account; for an unknown account, the id, so the student can still be found. */
+  email: string;
+  legajo: string;
+  riskWords: string;
+  riskTone: ArcadeTone;
+  progressTone: ProgressTone;
+  /** Risk factors on one line, or empty. */
+  factors: string;
+  /** "Empeoró" or "Mejoró" when the risk moved since the previous computation, else empty. */
+  trend: string;
+  lastActivity: string;
+  attempts: number;
+  passed: number;
+  /** Maximum of the progress bar: never zero, so a student without attempts shows an empty bar. */
+  progressMax: number;
+  failed: number;
+  livesExhausted: number;
+  /** Null while the backend does not send the lives of the student. */
+  livesRemaining: number | null;
+  livesMax: number | null;
+  /** Null while the backend does not send the XP of the student. */
+  xpText: string | null;
+  level: number | null;
 }
 
 /**
- * Options of the risk filter: everyone first, then each level from the most severe, every one
+ * Rows of the student table, in the order given. The panel carries ids and no names, so each row
+ * takes its name, email and legajo from the users directory; a student the directory does not know
+ * keeps its id where the email goes, so the teacher can still tell who it is.
+ *
+ * @param students students as the panel lists them
+ * @param identities users directory indexed by account id; empty when it could not be read
+ */
+export function toStudentRows(
+  students: readonly PanelStudent[],
+  identities: ReadonlyMap<string, StudentIdentity>,
+): StudentRowView[] {
+  return students.map(student => {
+    const identity = identities.get(student.studentId);
+    const name = identity?.name ?? '';
+    const hasLives = student.livesRemaining != null && student.livesMax != null;
+    return {
+      studentId: student.studentId,
+      name: name === '' ? UNKNOWN_STUDENT_NAME : name,
+      email: identity?.email ?? student.studentId,
+      legajo: identity?.legajo ?? NO_LEGAJO_LABEL,
+      riskWords: riskWords(student.riskLevel),
+      riskTone: student.riskLevel ? (RISK_TONES[student.riskLevel] ?? 'neutral') : 'neutral',
+      progressTone: student.riskLevel ? (PROGRESS_TONES[student.riskLevel] ?? 'cyan') : 'cyan',
+      factors: describeRiskFactors(student.riskFactors).join(FACTOR_SEPARATOR),
+      trend: trendText(student),
+      lastActivity: activityText(student.lastActivityAt),
+      attempts: student.attempts,
+      passed: student.passed,
+      progressMax: Math.max(student.attempts, 1),
+      failed: student.failed,
+      livesExhausted: student.livesExhausted,
+      livesRemaining: hasLives ? (student.livesRemaining ?? null) : null,
+      livesMax: hasLives ? (student.livesMax ?? null) : null,
+      xpText: student.xp == null ? null : xpText(student.xp),
+      level: student.level ?? null,
+    };
+  });
+}
+
+/**
+ * Items of the risk filter menu: everyone first, then each level from the most severe, every one
  * with how many students it holds.
  */
-export function riskFilterOptions(
+export function riskFilterItems(
   panel: Pick<TeacherPanel, 'riskDistribution' | 'students'>,
-): GenericRadioOption[] {
-  const all: GenericRadioOption = { value: 'ALL', label: `Todos (${panel.students.length})` };
+): GenericMenuItem[] {
+  const all: GenericMenuItem = { id: 'ALL', label: `Todos (${panel.students.length})` };
   const levels = RISK_LEVELS_BY_SEVERITY.map(level => ({
-    value: level,
+    id: level,
     label: `${riskText(level)} (${countAtLevel(panel, level)})`,
   }));
   return [all, ...levels];
 }
 
-/** Reads the value of the radio group back as a filter; anything unknown means everyone. */
+/** Reads the id of a menu item back as a filter; anything unknown means everyone. */
 export function toRiskFilter(value: string | undefined): RiskFilter {
   return RISK_LEVELS_BY_SEVERITY.find(level => level === value) ?? 'ALL';
+}
+
+/** Page in force, first and last position (1-based) it shows, and the number of pages. */
+export interface PageWindow {
+  page: number;
+  from: number;
+  to: number;
+  pageCount: number;
+}
+
+/**
+ * Which rows a page shows. An empty list has one empty page, and a page outside the list is
+ * brought back to the nearest one, so a page that no longer exists never leaves the table empty.
+ *
+ * @param page 1-based page asked for
+ * @param pageSize rows per page
+ * @param total rows in the whole list
+ */
+export function pageWindow(page: number, pageSize: number, total: number): PageWindow {
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const current = Math.min(Math.max(page, 1), pageCount);
+  const from = total === 0 ? 0 : (current - 1) * pageSize + 1;
+  const to = Math.min(current * pageSize, total);
+  return { page: current, from, to, pageCount };
 }
 
 /** What the screen says when the panel cannot be shown. */

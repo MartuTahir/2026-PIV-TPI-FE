@@ -2,11 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   inject,
   input,
   linkedSignal,
-  viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -16,9 +14,7 @@ import {
   GenericCallout,
   GenericCard,
   GenericEmptyState,
-  GenericRadioGroup,
   GenericSpinner,
-  GenericTable,
 } from '@2026-p4-fe/ui';
 
 import { FreshnessHeaderBadgeComponent } from '../../../06-ingestion-monitor/ui/freshness-header-badge/freshness-header-badge.component';
@@ -27,24 +23,25 @@ import {
   filterStudents,
   sortStudentsByUrgency,
   toFreshnessStats,
+  toIdentityMap,
 } from '../../data-access/teacher-panel.models';
 import { TeacherPanelService } from '../../data-access/teacher-panel.service';
 import {
-  STUDENT_COLUMNS,
-  STUDENT_PAGE_SIZE,
   describePanelFailure,
-  riskFilterOptions,
-  toRiskFilter,
+  riskFilterItems,
   toStudentRows,
 } from '../../data-access/teacher-panel.view';
 import { TeacherPanelCourseFormComponent } from '../../ui/course-form/course-form.component';
+import { TeacherPanelRiskFilterComponent } from '../../ui/risk-filter/risk-filter.component';
 import { TeacherPanelRiskSummaryComponent } from '../../ui/risk-summary/risk-summary.component';
+import { TeacherPanelStudentTableComponent } from '../../ui/student-table/student-table.component';
 
 /**
  * Smart page of the teacher panel (HU12). The course comes from the `courseId` route parameter
  * (`withComponentInputBinding`), so asking for another course reloads the panel without leaving
- * the page. It lists the students of the course most urgent first, filtered by risk level, and
- * shows how fresh the data behind them is. A professor outside the course gets a 403 and no data.
+ * the page. It lists the students of the course most urgent first, filtered by risk level, with
+ * their name and email taken from the users directory, and shows how fresh the data behind them
+ * is. A professor outside the course gets a 403 and no data.
  */
 @Component({
   selector: 'app-teacher-panel-page',
@@ -55,11 +52,11 @@ import { TeacherPanelRiskSummaryComponent } from '../../ui/risk-summary/risk-sum
     GenericCallout,
     GenericCard,
     GenericEmptyState,
-    GenericRadioGroup,
     GenericSpinner,
-    GenericTable,
     TeacherPanelCourseFormComponent,
+    TeacherPanelRiskFilterComponent,
     TeacherPanelRiskSummaryComponent,
+    TeacherPanelStudentTableComponent,
   ],
   templateUrl: './teacher-panel-page.component.html',
   styleUrl: './teacher-panel-page.component.css',
@@ -91,20 +88,40 @@ export class TeacherPanelPageComponent {
     return error ? describePanelFailure(error) : null;
   });
 
+  /**
+   * True once a course is asked for. It is a computed on purpose: it only changes when it flips,
+   * so moving from one course to another does not make the directory resource ask again.
+   */
+  private readonly hasCourse = computed(() => this.course() !== undefined);
+
+  /** Users directory, for the names and emails of the ids of the panel; read once a course is asked for. */
+  readonly directoryResource = this.teacherPanel.directoryResource(() => this.hasCourse());
+
+  /** Who each student is; empty while the directory loads or when it could not be read. */
+  readonly identities = computed(() =>
+    toIdentityMap(this.directoryResource.hasValue() ? (this.directoryResource.value() ?? []) : []),
+  );
+
+  /** True when the directory failed: the panel still works, but shows ids instead of names. */
+  readonly directoryUnavailable = computed(() => Boolean(this.directoryResource.error()));
+
   /** Risk filter; asking for another course starts again from everyone. */
   readonly filter = linkedSignal<string | undefined, RiskFilter>({
     source: () => this.course(),
     computation: () => 'ALL',
   });
 
-  readonly filterOptions = computed(() => {
+  readonly filterItems = computed(() => {
     const panel = this.panel();
-    return panel ? riskFilterOptions(panel) : [];
+    return panel ? riskFilterItems(panel) : [];
   });
 
   readonly rows = computed(() => {
     const students = this.panel()?.students ?? [];
-    return toStudentRows(filterStudents(sortStudentsByUrgency(students), this.filter()));
+    return toStudentRows(
+      filterStudents(sortStudentsByUrgency(students), this.filter()),
+      this.identities(),
+    );
   });
 
   readonly freshnessStats = computed(() => toFreshnessStats(this.panel()?.freshness ?? null));
@@ -127,28 +144,12 @@ export class TeacherPanelPageComponent {
       : '';
   });
 
-  readonly columns = STUDENT_COLUMNS;
-  readonly pageSize = STUDENT_PAGE_SIZE;
-
-  private readonly table = viewChild(GenericTable);
-
-  /**
-   * The kit table keeps its own page number and never resets it when its rows change. After a
-   * filter leaves fewer rows than the page the user was on, it would show an empty page with no
-   * pager to come back from, so every new filter or course goes back to the first page.
-   */
-  private readonly resetPageOnNewRows = effect(() => {
-    this.filter();
-    this.course();
-    this.table()?.go(1);
-  });
-
   onCourseSelected(courseId: string): void {
     void this.router.navigate(['/admin/reports/teacher', courseId]);
   }
 
-  onFilterChange(value: string | undefined): void {
-    this.filter.set(toRiskFilter(value));
+  onFilterChange(filter: RiskFilter): void {
+    this.filter.set(filter);
   }
 
   /** Reads the panel again: asking for the course already on screen does not navigate anywhere. */

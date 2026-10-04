@@ -101,4 +101,38 @@ describe('TeacherPanelService', () => {
     // THEN
     expect(httpService.capturedRequestFns[0]()).toBeUndefined();
   });
+
+  it('directoryResource_enabled_queriesTheUsersDirectory', () => {
+    // GIVEN
+    const enabled = signal(true);
+
+    // WHEN
+    service.directoryResource(enabled);
+
+    // THEN
+    expect(httpService.capturedRequestFns[0]()).toBe('/api/users');
+  });
+
+  it('directoryResource_disabled_doesNotCallTheBackend', () => {
+    // GIVEN
+    const enabled = signal(false);
+
+    // WHEN
+    service.directoryResource(enabled);
+
+    // THEN: no course yet, so there are no students to name
+    expect(httpService.capturedRequestFns[0]()).toBeUndefined();
+  });
+
+  it('directoryResource_switchedOn_startsQuerying', () => {
+    // GIVEN
+    const enabled = signal(false);
+    service.directoryResource(enabled);
+
+    // WHEN
+    enabled.set(true);
+
+    // THEN
+    expect(httpService.capturedRequestFns[0]()).toBe('/api/users');
+  });
 });

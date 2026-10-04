@@ -1,8 +1,10 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
+import { API } from '../../../../../core/config/api.config';
 import { HttpGenericService } from '../../../../../core/http';
 
+import { AdminUser } from '../../../data-access/admin-users.model';
 import { TeacherPanel, teacherPanelEndpoint } from './teacher-panel.models';
 
 /**
@@ -25,5 +27,16 @@ export class TeacherPanelService {
       const id = courseId()?.trim();
       return id ? teacherPanelEndpoint(id) : undefined;
     });
+  }
+
+  /**
+   * Users directory of T01, to put a name, an email and a legajo to the ids of the panel. One call
+   * for the whole directory, not one per student. Only an ADMIN or a GESTOR may read it, so for
+   * anyone else it fails and the panel falls back to showing ids.
+   *
+   * @param enabled reactive switch; while false nothing is requested
+   */
+  directoryResource(enabled: () => boolean): HttpResourceRef<AdminUser[] | undefined> {
+    return this.httpService.resource<AdminUser[]>(() => (enabled() ? API.users : undefined));
   }
 }

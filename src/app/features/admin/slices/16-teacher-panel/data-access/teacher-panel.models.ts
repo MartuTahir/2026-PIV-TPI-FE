@@ -1,3 +1,4 @@
+import { AdminUser } from '../../../data-access/admin-users.model';
 import {
   DataFreshness,
   RiskLevel,
@@ -11,12 +12,58 @@ export const teacherPanelEndpoint = (courseId: string): string =>
   `/backoffice/reports/courses/${encodeURIComponent(courseId)}/teacher`;
 
 /**
+ * Fields the panel is meant to carry once the lives of T08 and the XP of T10 reach the Backoffice
+ * read model. The backend does not send them yet (it only counts how many times lives ran out),
+ * so every one is optional: the screen shows a column only when some student has its value.
+ * The names are a proposal to agree with the backend owners, not an existing contract.
+ */
+export interface StudentExtras {
+  /** Lives the student has left, out of `livesMax`. */
+  livesRemaining?: number | null;
+  /** Lives a student starts with (PAR-12). */
+  livesMax?: number | null;
+  /** XP the student has accumulated. */
+  xp?: number | null;
+  /** Level the student has reached. */
+  level?: number | null;
+}
+
+/** A student of the panel, with the extras the backend may add. */
+export type PanelStudent = StudentActivitySummary & StudentExtras;
+
+/**
  * Panel as the backend really answers: `freshness` is declared on the DTO but the service does
  * not fill it yet, so it can arrive null even though the shared contract types it as present.
  */
-export type TeacherPanel = Omit<TeacherPanelResponse, 'freshness'> & {
+export type TeacherPanel = Omit<TeacherPanelResponse, 'freshness' | 'students'> & {
+  students: PanelStudent[];
   freshness: DataFreshness | null;
 };
+
+/** Who a student is, as the users directory (T01) knows them. The panel only carries an id. */
+export interface StudentIdentity {
+  name: string;
+  email: string;
+  legajo: string | null;
+}
+
+/**
+ * Indexes the users directory by account id, which is what the panel calls `studentId`. Whether
+ * the two ids always match is a contract with T01 that is not written down; a student missing
+ * from the map is shown by id.
+ */
+export function toIdentityMap(users: readonly AdminUser[]): Map<string, StudentIdentity> {
+  return new Map(
+    users.map(user => [
+      user.id,
+      {
+        name: `${user.firstNames} ${user.lastNames}`.trim(),
+        email: user.email,
+        legajo: user.legajo ?? null,
+      },
+    ]),
+  );
+}
 
 /** Risk filter of the panel: every student, or only one level. */
 export type RiskFilter = 'ALL' | RiskLevel;
@@ -63,10 +110,10 @@ export function describeRiskFactors(raw: string | null): string[] {
  * Students of the chosen level, or all of them. A student whose risk is not computed yet
  * (null) only shows up under "all".
  */
-export function filterStudents(
-  students: readonly StudentActivitySummary[],
+export function filterStudents<T extends StudentActivitySummary>(
+  students: readonly T[],
   filter: RiskFilter,
-): StudentActivitySummary[] {
+): T[] {
   return filter === 'ALL'
     ? [...students]
     : students.filter(student => student.riskLevel === filter);
@@ -89,9 +136,9 @@ const activityTime = (student: StudentActivitySummary): number => {
  * Most urgent first: by severity, and within a level the student who has been inactive the
  * longest (someone who never acted comes first). It does not mutate the given list.
  */
-export function sortStudentsByUrgency(
-  students: readonly StudentActivitySummary[],
-): StudentActivitySummary[] {
+export function sortStudentsByUrgency<T extends StudentActivitySummary>(
+  students: readonly T[],
+): T[] {
   return [...students].sort(
     (a, b) =>
       severityOf(a.riskLevel) - severityOf(b.riskLevel) || activityTime(a) - activityTime(b),

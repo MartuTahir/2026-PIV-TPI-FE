@@ -1,17 +1,17 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 
-import { GenericTable } from '@2026-p4-fe/ui';
 import { vi } from 'vitest';
 
+import { AdminUser } from '../../../../data-access/admin-users.model';
 import { StudentActivitySummary } from '../../../../data-access/reports.models';
 import { TeacherPanel } from '../../data-access/teacher-panel.models';
 import { TeacherPanelPageComponent } from './teacher-panel-page.component';
 
 const PANEL_URL = '/api/backoffice/reports/courses/CURS-1/teacher';
+const USERS_URL = '/api/users';
 
 const student = (overrides: Partial<StudentActivitySummary>): StudentActivitySummary => ({
   courseId: 'CURS-1',
@@ -27,6 +27,22 @@ const student = (overrides: Partial<StudentActivitySummary>): StudentActivitySum
   previousRiskLevel: null,
   ...overrides,
 });
+
+const account = (id: string, firstNames: string, lastNames: string): AdminUser => ({
+  id,
+  firstNames,
+  lastNames,
+  email: `${id}@alumnos.frc.utn.edu.ar`,
+  role: 'STUDENT',
+  accountStatus: 'ACTIVE',
+  legajo: `L-${id}`,
+});
+
+const USERS: AdminUser[] = [
+  account('green-01', 'Gabriela', 'Verde'),
+  account('red-0001', 'Rosa', 'Rojo'),
+  account('yellow01', 'Yago', 'Amarillo'),
+];
 
 const panel = (overrides: Partial<TeacherPanel> = {}): TeacherPanel => ({
   courseId: 'CURS-1',
@@ -85,21 +101,49 @@ describe('TeacherPanelPageComponent', () => {
     fixture.detectChanges();
   }
 
-  async function answer(body: TeacherPanel): Promise<void> {
+  /** Answers the users directory: with the accounts, or with an error status. */
+  function answerDirectory(users: AdminUser[] | number = USERS): void {
+    const request = http.expectOne(USERS_URL);
+    if (typeof users === 'number') {
+      request.flush({ message: 'denied' }, { status: users, statusText: 'x' });
+    } else {
+      request.flush(users);
+    }
+  }
+
+  async function answer(body: TeacherPanel, users: AdminUser[] | number = USERS): Promise<void> {
     http.expectOne(PANEL_URL).flush(body);
+    answerDirectory(users);
     await settle();
   }
 
   async function fail(status: number): Promise<void> {
     http.expectOne(PANEL_URL).flush({ message: 'denied by rule X' }, { status, statusText: 'x' });
+    answerDirectory();
     await settle();
   }
 
-  /** Student ids shown in the table, in order. */
-  function listedStudents(): string[] {
-    return Array.from(element().querySelectorAll('generic-table tbody tr')).map(
-      row => row.querySelector('td')?.textContent?.trim() ?? '',
+  /** Names shown in the table, in order. */
+  function listedNames(): string[] {
+    return Array.from(
+      element().querySelectorAll('app-teacher-panel-student-table tbody .name'),
+    ).map(name => name.textContent?.trim() ?? '');
+  }
+
+  const columnHeaders = (): string[] =>
+    Array.from(element().querySelectorAll('app-teacher-panel-student-table thead th')).map(
+      th => th.textContent?.trim() ?? '',
     );
+
+  /** Opens the filter menu and picks the item whose text contains `text`. */
+  function pickFilter(text: string): void {
+    element().querySelector<HTMLElement>('app-teacher-panel-risk-filter button.trigger')?.click();
+    fixture.detectChanges();
+    const item = Array.from(element().querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+      candidate => candidate.textContent?.includes(text),
+    );
+    item?.click();
+    fixture.detectChanges();
   }
 
   it('should ask for a course and request nothing when the route has none', async () => {
@@ -117,15 +161,59 @@ describe('TeacherPanelPageComponent', () => {
     expect(element().textContent).toContain('Panel cargado. Mostrando 3 de 3 alumnos.');
   });
 
-  it('should list the students most urgent first with the risk in words', async () => {
+  it('should list the students most urgent first with their name and email, not their id', async () => {
     openCourse();
 
     await answer(panel());
 
-    expect(listedStudents()).toEqual(['red-0001', 'yellow01', 'green-01']);
-    expect(element().textContent).toContain('🔴 Riesgo alto');
-    expect(element().textContent).toContain('Más de 10 días sin actividad');
-    expect(element().textContent).toContain('Empeoró');
+    expect(listedNames()).toEqual(['Rosa Rojo', 'Yago Amarillo', 'Gabriela Verde']);
+    const text = element().textContent ?? '';
+    expect(text).toContain('red-0001@alumnos.frc.utn.edu.ar');
+    expect(text).toContain('L-red-0001');
+    expect(text).toContain('Riesgo alto');
+    expect(text).toContain('Más de 10 días sin actividad');
+    expect(text).toContain('Empeoró');
+  });
+
+  it('should show the id of a student the directory does not know', async () => {
+    openCourse();
+
+    await answer(panel(), [account('green-01', 'Gabriela', 'Verde')]);
+
+    const text = element().textContent ?? '';
+    expect(text).toContain('Alumno sin datos de cuenta');
+    expect(text).toContain('red-0001');
+  });
+
+  it('should keep working with ids and say so when the directory cannot be read', async () => {
+    openCourse();
+
+    await answer(panel(), 403);
+
+    expect(element().textContent).toContain('No se pudo leer el directorio de usuarios');
+    expect(listedNames()).toEqual([
+      'Alumno sin datos de cuenta',
+      'Alumno sin datos de cuenta',
+      'Alumno sin datos de cuenta',
+    ]);
+    expect(element().querySelectorAll('app-teacher-panel-student-table tbody tr').length).toBe(3);
+  });
+
+  it('should not warn about the directory when it was read', async () => {
+    openCourse();
+
+    await answer(panel());
+
+    expect(element().textContent).not.toContain('No se pudo leer el directorio de usuarios');
+  });
+
+  it('should ask for the directory once, not once per student', async () => {
+    openCourse();
+
+    await answer(panel());
+
+    // answerDirectory used expectOne: a second request would have made verify() fail
+    expect(listedNames().length).toBe(3);
   });
 
   it('should show the counts of every level and the approval rate', async () => {
@@ -200,14 +288,16 @@ describe('TeacherPanelPageComponent', () => {
     );
   });
 
-  it('should keep only the students of the chosen risk level', async () => {
+  it('should keep only the students of the level picked in the filter menu', async () => {
     openCourse();
     await answer(panel());
 
-    fixture.componentInstance.onFilterChange('YELLOW');
-    await settle();
+    pickFilter('Riesgo medio');
 
-    expect(listedStudents()).toEqual(['yellow01']);
+    expect(listedNames()).toEqual(['Yago Amarillo']);
+    expect(
+      element().querySelector('app-teacher-panel-risk-filter button.trigger')?.textContent,
+    ).toContain('Riesgo medio');
   });
 
   it('should say no student has the level when the filter leaves nobody', async () => {
@@ -219,30 +309,38 @@ describe('TeacherPanelPageComponent', () => {
       }),
     );
 
-    fixture.componentInstance.onFilterChange('RED');
-    await settle();
+    pickFilter('Riesgo alto');
 
     expect(element().textContent).toContain('Ningún alumno con ese nivel de riesgo');
-    expect(listedStudents()).toEqual([]);
+    expect(listedNames()).toEqual([]);
   });
 
-  it('should go back to every student when the filter value is unknown', async () => {
+  it('should go back to every student when the first item of the menu is picked', async () => {
     openCourse();
     await answer(panel());
-    fixture.componentInstance.onFilterChange('RED');
+    pickFilter('Riesgo alto');
+
+    pickFilter('Todos');
+
+    expect(listedNames().length).toBe(3);
+  });
+
+  it('should announce how many students the filter leaves', async () => {
+    openCourse();
+    await answer(panel());
+
+    pickFilter('Riesgo alto');
     await settle();
 
-    fixture.componentInstance.onFilterChange(undefined);
-    await settle();
-
-    expect(listedStudents().length).toBe(3);
+    expect(element().querySelector('p.visually-hidden[aria-live="polite"]')?.textContent).toContain(
+      'Mostrando 1 de 3 alumnos.',
+    );
   });
 
   it('should start again from every student when another course is requested', async () => {
     openCourse();
     await answer(panel());
-    fixture.componentInstance.onFilterChange('RED');
-    await settle();
+    pickFilter('Riesgo alto');
 
     fixture.componentRef.setInput('courseId', 'CURS-2');
     fixture.detectChanges();
@@ -253,13 +351,74 @@ describe('TeacherPanelPageComponent', () => {
       .flush(panel({ courseId: 'CURS-2' }));
   });
 
+  it('should show lives and XP columns only when the backend sends them', async () => {
+    openCourse();
+    await answer(panel());
+    expect(columnHeaders()).not.toContain('Vidas restantes');
+    expect(columnHeaders()).not.toContain('XP acumulado');
+  });
+
+  it('should show the lives, XP and level when the backend sends them', async () => {
+    openCourse();
+
+    await answer(
+      panel({
+        students: [
+          {
+            ...student({ studentId: 'red-0001', riskLevel: 'RED' }),
+            livesRemaining: 1,
+            livesMax: 3,
+            xp: 2400,
+            level: 2,
+          },
+        ],
+        riskDistribution: { RED: 1 },
+      }),
+    );
+
+    expect(columnHeaders()).toContain('Vidas restantes');
+    expect(columnHeaders()).toContain('XP acumulado');
+    expect(element().textContent).toContain('2.400 XP');
+    expect(element().querySelectorAll('[role="meter"] generic-icon').length).toBe(3);
+  });
+
+  it('should go back to the first page of the table when the filter leaves fewer rows', async () => {
+    // GIVEN: 25 students on a table of ten per page, and the user looking at page 3
+    const many = Array.from({ length: 25 }, (_, index) =>
+      student({ studentId: `green-${String(index).padStart(2, '0')}`, riskLevel: 'GREEN' }),
+    );
+    openCourse();
+    await answer(
+      panel({
+        students: [...many, student({ studentId: 'red-0001', riskLevel: 'RED' })],
+        riskDistribution: { RED: 1, GREEN: 25 },
+      }),
+    );
+    const next = Array.from(element().querySelectorAll<HTMLElement>('.pager generic-button')).find(
+      button => button.textContent?.includes('Siguiente'),
+    );
+    next?.click();
+    fixture.detectChanges();
+    next?.click();
+    fixture.detectChanges();
+    expect(element().querySelector('.page-status')?.textContent).toContain('Página 3 de 3');
+
+    // WHEN: the filter leaves a single row
+    pickFilter('Riesgo alto');
+
+    // THEN: without the reset the table would be on a page that no longer exists, and empty
+    expect(element().querySelector('.page-status')?.textContent).toContain('Página 1 de 1');
+    expect(listedNames()).toEqual(['Rosa Rojo']);
+  });
+
   it('should say the course has no students instead of an empty table', async () => {
     openCourse();
 
     await answer(panel({ students: [], riskDistribution: {} }));
 
     expect(element().textContent).toContain('Sin alumnos con datos');
-    expect(element().querySelector('generic-table')).toBeNull();
+    expect(element().querySelector('app-teacher-panel-student-table')).toBeNull();
+    expect(element().querySelector('app-teacher-panel-risk-filter')).toBeNull();
   });
 
   it('should show a plain message and no data on a 403', async () => {
@@ -270,8 +429,9 @@ describe('TeacherPanelPageComponent', () => {
     const text = element().textContent ?? '';
     expect(text).toContain('Sin acceso a este curso');
     expect(text).not.toContain('denied by rule X');
-    expect(element().querySelector('generic-table')).toBeNull();
+    expect(element().querySelector('app-teacher-panel-student-table')).toBeNull();
     expect(element().querySelector('app-teacher-panel-risk-summary')).toBeNull();
+    expect(element().querySelector('app-teacher-panel-risk-filter')).toBeNull();
     expect(element().querySelector('app-freshness-header-badge')).toBeNull();
     expect(element().querySelector('generic-callout generic-button')).toBeNull();
   });
@@ -292,8 +452,9 @@ describe('TeacherPanelPageComponent', () => {
     element().querySelector<HTMLElement>('generic-callout generic-button')?.click();
     fixture.detectChanges();
 
-    await answer(panel());
-    expect(listedStudents().length).toBe(3);
+    http.expectOne(PANEL_URL).flush(panel());
+    await settle();
+    expect(listedNames().length).toBe(3);
   });
 
   it('should announce the failure to screen readers', async () => {
@@ -306,34 +467,6 @@ describe('TeacherPanelPageComponent', () => {
     );
   });
 
-  it('should announce how many students the filter leaves', async () => {
-    openCourse();
-    await answer(panel());
-
-    fixture.componentInstance.onFilterChange('RED');
-    await settle();
-
-    expect(element().querySelector('[aria-live="polite"]')?.textContent).toContain(
-      'Mostrando 1 de 3 alumnos.',
-    );
-  });
-
-  it('should show the whole student id so students with a shared prefix can be told apart', async () => {
-    openCourse();
-
-    await answer(
-      panel({
-        students: [
-          student({ studentId: 'student-0000000001', riskLevel: 'RED' }),
-          student({ studentId: 'student-0000000002', riskLevel: 'RED' }),
-        ],
-        riskDistribution: { RED: 2 },
-      }),
-    );
-
-    expect(listedStudents()).toEqual(['student-0000000001', 'student-0000000002']);
-  });
-
   it('should treat a course made of spaces as no course and request nothing', async () => {
     fixture.componentRef.setInput('courseId', '   ');
     await settle();
@@ -342,45 +475,19 @@ describe('TeacherPanelPageComponent', () => {
     http.expectNone(() => true);
   });
 
-  it('should read the panel again when the user asks to refresh', async () => {
+  it('should read the panel again, and only the panel, when the user asks to refresh', async () => {
     openCourse();
     await answer(panel());
 
-    const refresh = Array.from(
-      element().querySelectorAll<HTMLElement>('.header-actions generic-button'),
-    )[0];
-    refresh.click();
+    const refresh = element().querySelector<HTMLElement>('.header-actions generic-button');
+    refresh?.click();
     fixture.detectChanges();
 
-    await answer(panel({ students: [student({ studentId: 'only-one', riskLevel: 'RED' })] }));
-    expect(listedStudents()).toEqual(['only-one']);
-  });
-
-  it('should go back to the first table page when the filter leaves fewer rows than that page', async () => {
-    // GIVEN: 30 students on a table of 25 per page, and the user looking at page 2
-    const many = Array.from({ length: 30 }, (_, index) =>
-      student({ studentId: `green-${String(index).padStart(2, '0')}`, riskLevel: 'GREEN' }),
-    );
-    openCourse();
-    await answer(
-      panel({
-        students: [...many, student({ studentId: 'red-0001', riskLevel: 'RED' })],
-        riskDistribution: { RED: 1, GREEN: 30 },
-      }),
-    );
-    const table = fixture.debugElement.query(By.directive(GenericTable))
-      .componentInstance as GenericTable;
-    table.go(2);
+    http
+      .expectOne(PANEL_URL)
+      .flush(panel({ students: [student({ studentId: 'red-0001', riskLevel: 'RED' })] }));
     await settle();
-    expect(table.page()).toBe(2);
-
-    // WHEN: the filter leaves a single row
-    fixture.componentInstance.onFilterChange('RED');
-    await settle();
-
-    // THEN: without the reset the table would be on a page that no longer exists, and empty
-    expect(table.page()).toBe(1);
-    expect(listedStudents()).toEqual(['red-0001']);
+    expect(listedNames()).toEqual(['Rosa Rojo']);
   });
 
   it('should navigate to the panel of the course the user asks for', () => {

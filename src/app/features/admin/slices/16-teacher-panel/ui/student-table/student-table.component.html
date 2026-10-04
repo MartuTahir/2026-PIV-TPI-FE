@@ -1,0 +1,97 @@
+<div class="table-scroll" role="region" aria-label="Alumnos del curso" tabindex="0">
+  <table>
+    <caption class="visually-hidden">Alumnos del curso, del más urgente al menos urgente</caption>
+    <thead>
+      <tr>
+        <th scope="col">Legajo</th>
+        <th scope="col">Alumno</th>
+        <th scope="col">Desafíos aprobados</th>
+        @if (showLives()) {
+          <th scope="col">Vidas restantes</th>
+        }
+        @if (showXp()) {
+          <th scope="col">XP acumulado</th>
+        }
+        <th scope="col">Última actividad</th>
+        <th scope="col">Estado académico</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of pageRows(); track row.studentId) {
+        <tr>
+          <td class="legajo">{{ row.legajo }}</td>
+          <th scope="row">
+            <div class="student">
+              <generic-avatar [name]="row.name" size="sm" />
+              <span class="identity">
+                <span class="name">{{ row.name }}</span>
+                <span class="email">{{ row.email }}</span>
+              </span>
+            </div>
+          </th>
+          <td class="challenges">
+            <generic-progress
+              size="sm"
+              [value]="row.passed"
+              [max]="row.progressMax"
+              [tone]="row.progressTone"
+              [label]="row.passed + '/' + row.attempts"
+              [showPercent]="true"
+            />
+          </td>
+          @if (showLives()) {
+            <td class="lives">
+              @if (row.livesRemaining !== null && row.livesMax !== null) {
+                <generic-progress
+                  size="sm"
+                  [hearts]="true"
+                  [value]="row.livesRemaining"
+                  [max]="row.livesMax"
+                  [showValue]="true"
+                />
+              } @else {
+                <span class="empty">—</span>
+              }
+            </td>
+          }
+          @if (showXp()) {
+            <td class="xp">
+              @if (row.xpText !== null) {
+                <span class="xp-value">{{ row.xpText }}</span>
+                @if (row.level !== null) {
+                  <generic-level-badge size="sm" [level]="row.level" />
+                }
+              } @else {
+                <span class="empty">—</span>
+              }
+            </td>
+          }
+          <td class="activity">{{ row.lastActivity }}</td>
+          <td class="status">
+            <generic-badge size="sm" [tone]="row.riskTone">{{ row.riskWords }}</generic-badge>
+            @if (row.trend) {
+              <span class="detail">{{ row.trend }}</span>
+            }
+            @if (row.factors) {
+              <span class="detail">{{ row.factors }}</span>
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+<nav class="pager" aria-label="Páginas de alumnos">
+  <span class="page-status" aria-live="polite">
+    {{ summary() }} · Página {{ window().page }} de {{ window().pageCount }}
+  </span>
+  <span class="pager-buttons">
+    <generic-button variant="ghost" size="sm" [disabled]="!hasPrevious()" (click)="previous()">
+      Anterior
+    </generic-button>
+    <generic-button variant="ghost" size="sm" [disabled]="!hasNext()" (click)="next()">
+      Siguiente
+    </generic-button>
+  </span>
+</nav>
