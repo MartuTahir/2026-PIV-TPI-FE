@@ -1,0 +1,188 @@
+<div class="participants-page">
+  <header class="page-header">
+    <div class="title-group">
+      <h1 class="page-title">Participantes de la Cohorte</h1>
+      <p class="page-subtitle">
+        Consulta la nómina unificada de alumnos y equipo docente, filtra por rol o busca por nombre
+        y email.
+      </p>
+    </div>
+  </header>
+
+  <section class="toolbar-section" aria-label="Filtros de búsqueda">
+    <div class="search-box">
+      <label for="participant-search" class="sr-only">Buscar por nombre o email</label>
+      <input
+        id="participant-search"
+        type="search"
+        class="search-input"
+        placeholder="Buscar por nombre o correo electrónico..."
+        [value]="searchTerm()"
+        (input)="onSearchInput($event)"
+      />
+    </div>
+
+    <div class="filter-controls">
+      <label for="role-filter" class="filter-label">
+        <span class="label-text">Rol:</span>
+        <select
+          id="role-filter"
+          class="filter-select"
+          [value]="roleFilter()"
+          (change)="onRoleFilterChange($event)"
+        >
+          <option value="">Todos los roles</option>
+          <option value="STUDENT">Estudiantes</option>
+          <option value="PROFESSOR">Profesores Titulares/Adjuntos</option>
+          <option value="PROFESSOR_READ_ONLY">Profesores Observadores</option>
+          <option value="GESTOR">Gestores</option>
+        </select>
+      </label>
+
+      <button
+        type="button"
+        class="refresh-btn"
+        (click)="refresh()"
+        title="Actualizar nómina"
+        aria-label="Actualizar nómina de participantes"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+          <path d="M16 21h5v-5" />
+        </svg>
+      </button>
+    </div>
+  </section>
+
+  @if (actionError()) {
+    <div class="alert-banner" role="alert">
+      <span>{{ actionError() }}</span>
+      <button type="button" class="close-alert-btn" (click)="dismissActionError()">✕</button>
+    </div>
+  }
+
+  @if (isLoading()) {
+    <div class="loading-state">
+      <generic-spinner label="Cargando nómina de participantes..." size="md" />
+    </div>
+  } @else if (hasError()) {
+    <generic-empty-state
+      title="No se pudieron cargar los participantes"
+      description="Ocurrió un error al consultar el servidor. Por favor, verifica tu conexión e intenta nuevamente."
+    />
+  } @else {
+    <app-cohort-participants-table
+      [participants]="participants()"
+      [page]="page()"
+      [totalPages]="totalPages()"
+      [total]="totalElements()"
+      [canEdit]="true"
+      (pageChange)="onPageChange($event)"
+      (editRole)="openRoleModal($event)"
+      (editGroup)="openGroupModal($event)"
+    />
+  }
+
+  @if (editingRoleParticipant()) {
+    <generic-modal
+      [open]="true"
+      title="Cambiar Rol de Participante"
+      [subtitle]="getParticipantSubtitle(editingRoleParticipant()!)"
+      size="md"
+      [dismissable]="!isSubmitting()"
+      (closed)="closeRoleModal()"
+    >
+      <div class="modal-body-form">
+        <p class="modal-desc">
+          Selecciona el nuevo rol para
+          <strong>
+            {{ editingRoleParticipant()!.fullName ?? editingRoleParticipant()!.email }}
+          </strong>
+          dentro de esta cohorte:
+        </p>
+
+        <label for="new-role-select" class="form-field-label">
+          Nuevo Rol:
+          <select
+            id="new-role-select"
+            class="form-select"
+            [value]="selectedNewRole()"
+            (change)="onNewRoleChange($event)"
+          >
+            <option value="STUDENT">Estudiante</option>
+            <option value="PROFESSOR">Profesor Titular/Adjunto</option>
+            <option value="PROFESSOR_READ_ONLY">Profesor Observador (Solo Lectura)</option>
+            <option value="GESTOR">Gestor</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="modal-footer-actions" footer>
+        <generic-button variant="ghost" [disabled]="isSubmitting()" (click)="closeRoleModal()">
+          Cancelar
+        </generic-button>
+        <generic-button variant="cyan" [disabled]="isSubmitting()" (click)="saveRoleChange()">
+          Guardar Cambios
+        </generic-button>
+      </div>
+    </generic-modal>
+  }
+
+  @if (editingGroupParticipant()) {
+    <generic-modal
+      [open]="true"
+      title="Asignar o Modificar Grupo"
+      [subtitle]="getParticipantSubtitle(editingGroupParticipant()!)"
+      size="md"
+      [dismissable]="!isSubmitting()"
+      (closed)="closeGroupModal()"
+    >
+      <div class="modal-body-form">
+        <p class="modal-desc">
+          Gestiona el grupo de trabajo para
+          <strong>
+            {{ editingGroupParticipant()!.fullName ?? editingGroupParticipant()!.email }}
+          </strong>
+          :
+        </p>
+
+        <label for="group-id-input" class="form-field-label">
+          Identificador del Grupo (UUID):
+          <input
+            id="group-id-input"
+            type="text"
+            class="form-input"
+            placeholder="Ej: 3fa85f64-5717-4562-b3fc-2c963f66afa6"
+            [value]="newGroupId()"
+            (input)="onGroupIdInput($event)"
+          />
+          <span class="field-hint">
+            Deja este campo vacío para desasignar al participante de su grupo actual.
+          </span>
+        </label>
+      </div>
+
+      <div class="modal-footer-actions" footer>
+        <generic-button variant="ghost" [disabled]="isSubmitting()" (click)="closeGroupModal()">
+          Cancelar
+        </generic-button>
+        <generic-button variant="cyan" [disabled]="isSubmitting()" (click)="saveGroupAssignment()">
+          Guardar Cambios
+        </generic-button>
+      </div>
+    </generic-modal>
+  }
+</div>
