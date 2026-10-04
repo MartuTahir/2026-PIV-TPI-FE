@@ -41,6 +41,17 @@ export const COURSES_ROUTES: Routes = [
           ),
       },
       {
+        path: 'participants',
+        loadComponent: () =>
+          import('./pages/cohort-participants-page/cohort-participants-page.component').then(
+            m => m.CohortParticipantsPageComponent,
+          ),
+        data: {
+          title: 'Participantes',
+          description: 'Nómina completa de alumnos y equipo docente de la cohorte.',
+        },
+      },
+      {
         path: 'roster',
         loadComponent: () =>
           import('./pages/cohort-roster-page/cohort-roster-page.component').then(

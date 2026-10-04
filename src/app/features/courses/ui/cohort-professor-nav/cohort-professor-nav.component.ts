@@ -125,7 +125,8 @@ export class CohortProfessorNavComponent {
 
   readonly navTabs: NavTab[] = [
     { id: 'general', label: 'General', path: 'general', icon: 'folder', exact: true },
-    { id: 'roster', label: 'Padrón y Solicitudes', path: 'roster', icon: 'user' },
+    { id: 'participants', label: 'Participantes', path: 'participants', icon: 'user' },
+    { id: 'roster', label: 'Padrón y Solicitudes', path: 'roster', icon: 'scroll' },
     { id: 'attendance', label: 'Asistencias', path: 'attendance', icon: 'check' },
     { id: 'grades', label: 'Calificaciones', path: 'grades', icon: 'star' },
     { id: 'settings', label: 'Configuración', path: 'settings', icon: 'lock' },
