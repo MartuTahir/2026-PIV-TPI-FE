@@ -56,6 +56,8 @@ const PROGRESS: BackendStudentProgress = {
   nodes: [
     { nodeId: 'n-1', status: 'completed' },
     { nodeId: 'n-2', status: 'enabled' },
+    { nodeId: 'n-3', status: 'locked', blockReason: 'prerequisite_pending' },
+    { nodeId: 'n-4', status: 'locked', blockReason: 'something_new' },
   ],
 };
 
@@ -371,6 +373,8 @@ describe('HttpRoadmapAdapter', () => {
       nodes: [
         { nodeId: 'n-1', status: 'completed' },
         { nodeId: 'n-2', status: 'enabled' },
+        { nodeId: 'n-3', status: 'locked', blockReason: 'prerequisite_pending' },
+        { nodeId: 'n-4', status: 'locked', blockReason: 'unknown' },
       ],
     });
   });

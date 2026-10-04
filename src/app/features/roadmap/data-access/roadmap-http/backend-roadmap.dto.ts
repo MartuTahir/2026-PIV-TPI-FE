@@ -119,6 +119,13 @@ export type BackendNodeStatus = 'locked' | 'enabled' | 'completed';
 export interface BackendNodeProgressView {
   nodeId: string;
   status: BackendNodeStatus;
+  /**
+   * Why a `locked` node is not enabled (T-14.1): `not_enrolled`, `course_archived`,
+   * `content_not_read`, `prerequisite_pending`, `no_lives` or `node_unavailable`. Null or omitted for
+   * enabled/completed nodes. Typed as `string` on purpose: the backend may add reasons (HU-44/45)
+   * before the front knows them.
+   */
+  blockReason?: string | null;
 }
 
 /** Response of `GET /courses/{courseId}/students/{studentId}/progress`. */

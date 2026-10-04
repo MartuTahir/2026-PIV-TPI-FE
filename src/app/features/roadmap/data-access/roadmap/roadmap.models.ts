@@ -177,9 +177,24 @@ export interface Connection {
   nodeDestinationId: string;
 }
 
+/**
+ * Why a node is not enabled for the student (HU-14). Mirror of the backend's `NodeBlockReason`;
+ * `unknown` stands for any value the front does not know yet (e.g. the future "other group" one).
+ */
+export type NodeBlockReason =
+  | 'not_enrolled'
+  | 'course_archived'
+  | 'content_not_read'
+  | 'prerequisite_pending'
+  | 'no_lives'
+  | 'node_unavailable'
+  | 'unknown';
+
 export interface NodeProgress {
   nodeId: string;
   status: NodeStatus;
+  /** Only meaningful when `status` is 'locked'; absent otherwise or when the backend omits it. */
+  blockReason?: NodeBlockReason;
 }
 
 export interface Progress {
