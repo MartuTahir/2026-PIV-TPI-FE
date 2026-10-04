@@ -69,6 +69,7 @@ import {
   isUnitLocked,
   loadUnitContent,
   readingSummaryOf,
+  unitNodeEntriesOf,
 } from '../../data-access/roadmap/unit-content';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
@@ -196,6 +197,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly unitNodes = computed(() =>
     this.unitContent.hasValue() ? this.unitContent.value().nodes : [],
   );
+  /** HU-14: every node of the unit (not only content) with the student's status and block reason. */
+  protected readonly unitEntries = computed(() => {
+    const section = this.store.sectionById(this.activeUnitId());
+    return section ? unitNodeEntriesOf(section, this.store.progress(), this.unitNodes()) : [];
+  });
   protected readonly unitLocked = computed(() => isUnitLocked(this.unitNodes()));
   protected readonly readingSummary = computed(() => readingSummaryOf(this.unitNodes()));
 

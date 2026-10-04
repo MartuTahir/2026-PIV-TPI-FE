@@ -1,7 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { SectionResponse } from '../../data-access/section.models';
+import {
+  DEFAULT_SECTION_SETTINGS_RESPONSE,
+  SectionResponse,
+} from '../../data-access/section.models';
 import { SectionDeleteConfirmModalComponent } from './section-delete-confirm-modal.component';
 
 const SECTION: SectionResponse = {
@@ -13,6 +16,7 @@ const SECTION: SectionResponse = {
   isVisible: false,
   isActive: true,
   activeActivityCount: 5,
+  settings: DEFAULT_SECTION_SETTINGS_RESPONSE,
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
 };
