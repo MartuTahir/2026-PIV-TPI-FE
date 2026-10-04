@@ -9,7 +9,7 @@ describe('LlmModelSwitchModalComponent', () => {
 
   const targetModel: LlmModel = {
     id: 'model-new',
-    providerName: 'anthropic',
+    provider: 'anthropic',
     modelName: 'claude-sonnet',
     modelVersion: '2026-06',
     function: 'EVALUATOR',
@@ -20,7 +20,7 @@ describe('LlmModelSwitchModalComponent', () => {
 
   const currentModel: LlmModel = {
     id: 'model-active',
-    providerName: 'openai',
+    provider: 'openai',
     modelName: 'gpt-4o-mini',
     modelVersion: '2024-07-18',
     function: 'EVALUATOR',
@@ -83,6 +83,18 @@ describe('LlmModelSwitchModalComponent', () => {
     cancelButton!.click();
 
     expect(cancelled).toBe(true);
+  });
+
+  it('disables both actions and shows progress while the switch is submitting', () => {
+    fixture.componentRef.setInput('submitting', true);
+    fixture.detectChanges();
+
+    const actions = buttons().filter(button =>
+      ['Cancelar', 'Activando...'].some(label => (button.textContent ?? '').includes(label)),
+    );
+    expect(actions.length).toBe(2);
+    expect(actions.every(button => button.disabled)).toBe(true);
+    expect(host().textContent).not.toContain('Activar y conmutar');
   });
 
   function host(): HTMLElement {
