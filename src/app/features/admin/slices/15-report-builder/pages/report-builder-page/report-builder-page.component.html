@@ -29,8 +29,12 @@
         [running]="running()"
         [saving]="saving()"
         [preset]="formPreset()"
+        [templates]="templates()"
+        [templatesUnavailable]="templatesUnavailable()"
         (configSubmitted)="onConfigSubmitted($event)"
         (templateSaveRequested)="onTemplateSaveRequested($event)"
+        (templateSelected)="onTemplateApplied($event)"
+        (templatesReloadRequested)="templatesResource.reload()"
       />
     }
   </generic-card>
@@ -51,26 +55,6 @@
       </p>
     </generic-callout>
   }
-
-  <generic-card padding="md">
-    <h3 class="section-title">Mis plantillas</h3>
-    @if (templatesResource.isLoading()) {
-      <generic-spinner label="Cargando tus plantillas..." />
-    } @else if (templatesResource.error()) {
-      <generic-callout tone="red" title="">
-        <p><strong>No se pudieron cargar tus plantillas.</strong></p>
-        <generic-button variant="ghost" size="sm" (click)="templatesResource.reload()">
-          Reintentar
-        </generic-button>
-      </generic-callout>
-    } @else {
-      <app-report-templates
-        [templates]="templates()"
-        (templateApplied)="onTemplateApplied($event)"
-        (templateRunRequested)="onTemplateRunRequested($event)"
-      />
-    }
-  </generic-card>
 
   @if (runError()) {
     <generic-callout tone="red" title="">

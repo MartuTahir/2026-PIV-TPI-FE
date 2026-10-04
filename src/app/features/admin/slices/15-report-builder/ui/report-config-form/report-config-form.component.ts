@@ -8,12 +8,19 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericCheckbox } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericCheckbox,
+  GenericModal,
+  GenericTabs,
+} from '@2026-p4-fe/ui';
 
 import {
   ReportConfig,
   ReportDimension,
   ReportMetric,
+  ReportTemplate,
   RiskLevel,
 } from '../../../../data-access/reports.models';
 import {
@@ -22,6 +29,7 @@ import {
   RISK_LEVEL_LABELS,
   TEMPLATE_NAME_REQUIRED_MESSAGE,
   TemplateSaveRequest,
+  sortTemplates,
 } from '../../data-access/report-builder.models';
 import {
   REPORT_CONFIG_ERROR_MESSAGES,
@@ -32,6 +40,9 @@ import {
 /** Message shown when a non-ADMIN leaves the course empty (only ADMIN reads the whole platform). */
 export const COURSE_REQUIRED_MESSAGE = 'Indicá el curso del reporte.';
 
+/** Sections of the definition; only the active one is shown, to keep the form short. */
+export type FilterTab = 'metrics' | 'groupBy' | 'risk';
+
 const DIMENSIONS: ReportDimension[] = ['WEEK', 'CHALLENGE', 'RISK_LEVEL', 'COURSE'];
 const RISK_LEVELS: RiskLevel[] = ['RED', 'YELLOW', 'GREEN'];
 
@@ -41,18 +52,27 @@ interface Choice<T extends string> {
   label: string;
 }
 
+/** Shape of GenericTabs items; the UI kit does not export its type. */
+interface FilterTabItem {
+  id: FilterTab;
+  label: string;
+}
+
 /**
- * Presentational form of the report builder (15-T8). It keeps the choices in
- * signals, emits a validated ReportConfig when the user runs the report and a
- * save request when they keep it as a template; it never calls the backend.
- * Each field follows `preset`, so loading a template refills the form.
- * Text and date fields are native inputs with a `<label for>`: the UI kit's
- * GenericInput draws a label that is not associated with its input, so those
- * fields had no accessible name (WCAG 1.3.1 / 4.1.2).
+ * Presentational form of the report builder (15-T8). The scope (template,
+ * course and period) sits in one row and the long lists (metrics, grouping,
+ * risk filter) share a tab strip, so the form stays short; a summary line
+ * shows every choice at once. It emits a validated ReportConfig to run, a save
+ * request from the "save as template" dialog and the template picked to load;
+ * it never calls the backend. Each field follows `preset`, so loading a
+ * template refills the form.
+ * Text, date and select fields are native controls with a `<label for>`: the
+ * UI kit's GenericInput draws a label that is not associated with its input
+ * (WCAG 1.3.1 / 4.1.2).
  */
 @Component({
   selector: 'app-report-config-form',
-  imports: [GenericButton, GenericCallout, GenericCheckbox],
+  imports: [GenericButton, GenericCallout, GenericCheckbox, GenericModal, GenericTabs],
   templateUrl: './report-config-form.component.html',
   styleUrl: './report-config-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -73,11 +93,23 @@ export class ReportConfigFormComponent {
   /** Definition to load into the form (a template); a new object refills every field. */
   readonly preset = input<ReportConfig | null>(null);
 
+  /** Templates owned by the caller, offered in the template picker. */
+  readonly templates = input<ReportTemplate[]>([]);
+
+  /** True when the templates could not be loaded. */
+  readonly templatesUnavailable = input(false);
+
   /** Emitted with a valid definition when the user runs the report. */
   readonly configSubmitted = output<ReportConfig>();
 
   /** Emitted with a valid definition and a name when the user saves it as a template. */
   readonly templateSaveRequested = output<TemplateSaveRequest>();
+
+  /** Emitted with the template the user picked, to load it into the form. */
+  readonly templateSelected = output<ReportTemplate>();
+
+  /** Emitted when the user retries loading the templates. */
+  readonly templatesReloadRequested = output<void>();
 
   readonly courseId = linkedSignal(() => this.preset()?.courseId ?? '');
   readonly selectedMetrics = linkedSignal<ReportMetric[]>(() => [
@@ -95,6 +127,9 @@ export class ReportConfigFormComponent {
     return false;
   });
 
+  readonly activeTab = signal<FilterTab>('metrics');
+
+  readonly saveDialogOpen = signal(false);
   readonly templateName = signal('');
   readonly templateFavorite = signal(false);
   readonly saveAttempted = signal(false);
@@ -102,6 +137,8 @@ export class ReportConfigFormComponent {
   readonly templateNameError = computed(() =>
     this.saveAttempted() && this.templateName().trim() === '' ? TEMPLATE_NAME_REQUIRED_MESSAGE : '',
   );
+
+  readonly sortedTemplates = computed(() => sortTemplates(this.templates()));
 
   readonly metricChoices = computed<Choice<ReportMetric>[]>(() =>
     this.metrics().map(metric => ({ value: metric, label: METRIC_LABELS[metric] })),
@@ -116,6 +153,38 @@ export class ReportConfigFormComponent {
     value: level,
     label: RISK_LEVEL_LABELS[level],
   }));
+
+  /** Tab labels carry how much is chosen in each section, so nothing is hidden by surprise. */
+  readonly tabs = computed<FilterTabItem[]>(() => [
+    { id: 'metrics', label: `Métricas · ${this.selectedMetrics().length}` },
+    { id: 'groupBy', label: `Agrupar por · ${this.groupBy().length || 'ninguna'}` },
+    { id: 'risk', label: `Riesgo · ${this.riskLevels().length || 'todos'}` },
+  ]);
+
+  /** Accessible name of the visible tab panel: the label of the active tab. */
+  readonly activeTabLabel = computed(
+    () => this.tabs().find(tab => tab.id === this.activeTab())?.label ?? '',
+  );
+
+  /** Every choice in one line, also read by screen readers (aria-live). */
+  readonly summary = computed(() => {
+    const metrics = this.selectedMetrics().length;
+    const parts = [
+      metrics === 1 ? '1 métrica' : `${metrics} métricas`,
+      this.groupBy().length
+        ? `por ${this.groupBy()
+            .map(dimension => DIMENSION_LABELS[dimension].toLowerCase())
+            .join(' y ')}`
+        : 'sin agrupar',
+      this.riskLevels().length
+        ? this.riskLevels()
+            .map(level => RISK_LEVEL_LABELS[level].toLowerCase())
+            .join(', ')
+        : 'todos los niveles de riesgo',
+      this.config().courseId ?? 'toda la plataforma',
+    ];
+    return parts.join(' · ');
+  });
 
   /** Definition as the backend receives it; an empty course means the whole platform. */
   readonly config = computed<ReportConfig>(() => ({
@@ -151,9 +220,15 @@ export class ReportConfigFormComponent {
     () => this.attempted() && this.configErrors().includes('RISK_LEVEL_REQUIRED'),
   );
 
-  /** Value of the input that fired the event. */
+  /** Value of the control that fired the event. */
   readValue(event: Event): string {
-    return (event.target as HTMLInputElement).value;
+    return (event.target as HTMLInputElement | HTMLSelectElement).value;
+  }
+
+  selectTab(tab: { id: string }): void {
+    if (tab.id === 'metrics' || tab.id === 'groupBy' || tab.id === 'risk') {
+      this.activeTab.set(tab.id);
+    }
   }
 
   toggleMetric(metric: ReportMetric, checked: boolean): void {
@@ -168,12 +243,43 @@ export class ReportConfigFormComponent {
     this.riskLevels.update(current => toggle(current, level, checked));
   }
 
+  /**
+   * Loads the picked template and puts the picker back on its prompt, so it
+   * never claims the form still matches a template after the user edits it.
+   */
+  pickTemplate(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const template = this.sortedTemplates().find(
+      candidate => String(candidate.id) === select.value,
+    );
+    select.value = '';
+    if (template) {
+      this.templateSelected.emit(template);
+    }
+  }
+
   submit(): void {
     this.attempted.set(true);
-    if (this.running() || this.errors().length > 0) {
+    if (this.running() || this.showErrors()) {
       return;
     }
     this.configSubmitted.emit(this.config());
+  }
+
+  /** Opens the save dialog only for a definition that could also be run. */
+  openSaveDialog(): void {
+    this.attempted.set(true);
+    if (this.showErrors()) {
+      return;
+    }
+    this.templateName.set('');
+    this.templateFavorite.set(false);
+    this.saveAttempted.set(false);
+    this.saveDialogOpen.set(true);
+  }
+
+  closeSaveDialog(): void {
+    this.saveDialogOpen.set(false);
   }
 
   /** Saves the current definition: it must be runnable and have a name. */
@@ -192,6 +298,17 @@ export class ReportConfigFormComponent {
     this.templateName.set('');
     this.templateFavorite.set(false);
     this.saveAttempted.set(false);
+    this.saveDialogOpen.set(false);
+  }
+
+  /** True when the definition breaks a rule; jumps to the tab the first broken rule is about. */
+  private showErrors(): boolean {
+    if (this.selectedMetrics().length === 0) {
+      this.activeTab.set('metrics');
+    } else if (this.configErrors().includes('RISK_LEVEL_REQUIRED')) {
+      this.activeTab.set('groupBy');
+    }
+    return this.errors().length > 0;
   }
 }
 

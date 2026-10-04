@@ -13,7 +13,6 @@ import {
   newTemplate,
   rowsLabel,
   sortTemplates,
-  templateRunRequest,
 } from './report-builder.models';
 
 const CONFIG: ReportConfig = {
@@ -32,14 +31,6 @@ describe('report-builder.models', () => {
 
     // THEN: template xor config, first page, default size
     expect(request).toEqual({ templateId: null, config: CONFIG, page: 0, size: DEFAULT_PAGE_SIZE });
-  });
-
-  it('templateRunRequest_withPage_runsTheTemplateWithoutConfig', () => {
-    // GIVEN / WHEN
-    const request = templateRunRequest(7, 3, 20);
-
-    // THEN
-    expect(request).toEqual({ templateId: 7, config: null, page: 3, size: 20 });
   });
 
   it('pageSizeBounds_mirrorTheBackend', () => {

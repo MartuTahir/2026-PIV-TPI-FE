@@ -306,26 +306,15 @@ describe('ReportBuilderPageComponent', () => {
     favorite: true,
   };
 
-  it('render_templatesLoading_showsTheSpinnerInTheTemplatesCard', async () => {
-    // GIVEN
-    await render(true);
-
-    // WHEN
-    service.templates.isLoading.set(true);
-    fixture.detectChanges();
-
-    // THEN
-    expect((fixture.nativeElement as HTMLElement).querySelector('app-report-templates')).toBeNull();
-    expect(text()).toContain('Mis plantillas');
-  });
-
-  it('render_templatesFailed_offersARetry', async () => {
+  it('render_templatesFailed_offersARetryInTheForm', async () => {
     // GIVEN
     await render(true);
     service.templates.error.set(new Error('down'));
     fixture.detectChanges();
     const retry = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'),
+      (fixture.nativeElement as HTMLElement).querySelectorAll(
+        'app-report-config-form generic-button',
+      ),
     ).find(button => button.textContent?.includes('Reintentar')) as HTMLElement;
 
     // WHEN
@@ -350,33 +339,9 @@ describe('ReportBuilderPageComponent', () => {
     expect(component.formPreset()).not.toBe(first);
   });
 
-  it('onTemplateRunRequested_savedTemplate_runsItByIdWithoutConfig', async () => {
-    // GIVEN
+  it('onTemplateApplied_thenSubmit_runsTheEditedDefinitionInline', async () => {
+    // GIVEN: a template is loaded into the form
     await render(true);
-
-    // WHEN
-    component.onTemplateRunRequested(TEMPLATE);
-
-    // THEN
-    expect(service.runRequestFn?.()).toEqual({ templateId: 7, config: null, page: 0, size: 50 });
-  });
-
-  it('onPageRequested_afterATemplateRun_keepsTheTemplateId', async () => {
-    // GIVEN
-    await render(true);
-    component.onTemplateRunRequested(TEMPLATE);
-
-    // WHEN
-    component.onPageRequested(2);
-
-    // THEN: the next page is still the template's, with no inline config
-    expect(service.runRequestFn?.()).toEqual({ templateId: 7, config: null, page: 2, size: 50 });
-  });
-
-  it('onTemplateApplied_thenSubmit_runsInlineNotByTemplate', async () => {
-    // GIVEN: a template that already ran by id is then loaded into the form
-    await render(true);
-    component.onTemplateRunRequested(TEMPLATE);
     component.onTemplateApplied(TEMPLATE);
     fixture.detectChanges();
     const form = fixture.debugElement.query(By.directive(ReportConfigFormComponent))
@@ -393,17 +358,6 @@ describe('ReportBuilderPageComponent', () => {
       page: 0,
       size: 50,
     });
-  });
-
-  it('onTemplateRunRequested_templateWithoutId_runsNothing', async () => {
-    // GIVEN
-    await render(true);
-
-    // WHEN
-    component.onTemplateRunRequested({ ...TEMPLATE, id: null });
-
-    // THEN
-    expect(service.runRequestFn?.()).toBeUndefined();
   });
 
   it('onTemplateSaveRequested_backendSaves_confirmsAndReloadsTheList', async () => {
@@ -644,47 +598,47 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
   const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => element().textContent ?? '';
 
-  it('templateRun_realHttp_postsTemplateIdWithoutConfig', async () => {
+  it('run_realHttp_postsTheDefinitionWithoutTemplateId', async () => {
     // GIVEN
     await render();
 
     // WHEN
-    component.onTemplateRunRequested(SAVED_TEMPLATE);
+    component.onConfigSubmitted(CONFIG);
     await settle();
 
     // THEN
     const run = http.expectOne(RUN_URL);
     expect(run.request.method).toBe('POST');
-    expect(run.request.body).toEqual({ templateId: 7, config: null, page: 0, size: 50 });
+    expect(run.request.body).toEqual({ templateId: null, config: CONFIG, page: 0, size: 50 });
     run.flush(RESPONSE);
     await settle();
     expect(element().querySelector('app-report-results')).not.toBeNull();
   });
 
-  it('run_templateNotFound_showsThe404Message', async () => {
-    // GIVEN: the template was deleted, or belongs to someone else
+  it('run_notFound_showsThe404Message', async () => {
+    // GIVEN: the course was deleted, or belongs to someone else
     await render();
-    component.onTemplateRunRequested(SAVED_TEMPLATE);
+    component.onConfigSubmitted(CONFIG);
     await settle();
 
     // WHEN
     http
       .expectOne(RUN_URL)
       .flush(
-        { status: 404, error: 'Not Found', message: 'Report template 7 not found' },
+        { status: 404, error: 'Not Found', message: 'Course CURS-2W2 not found' },
         { status: 404, statusText: 'Not Found' },
       );
     await settle();
 
     // THEN
-    expect(text()).toContain('Report template 7 not found');
+    expect(text()).toContain('Course CURS-2W2 not found');
     expect(element().querySelector('app-report-results')).toBeNull();
   });
 
-  it('onPageRequested_afterATemplateRun_keepsTheTemplateId', async () => {
-    // GIVEN: a template run with more than one page
+  it('onPageRequested_realHttp_keepsTheDefinitionAndAsksTheNextPage', async () => {
+    // GIVEN: a run with more than one page
     await render();
-    component.onTemplateRunRequested(SAVED_TEMPLATE);
+    component.onConfigSubmitted(CONFIG);
     await settle();
     http.expectOne(RUN_URL).flush({ ...RESPONSE, totalElements: 120 });
     await settle();
@@ -695,7 +649,7 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
 
     // THEN
     const nextPage = http.expectOne(RUN_URL);
-    expect(nextPage.request.body).toEqual({ templateId: 7, config: null, page: 1, size: 50 });
+    expect(nextPage.request.body).toEqual({ templateId: null, config: CONFIG, page: 1, size: 50 });
     nextPage.flush({ ...RESPONSE, page: 1, totalElements: 120 });
     await settle();
     expect(text()).toContain('Página 2 de 3');
@@ -779,7 +733,7 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     reload.flush([SAVED_TEMPLATE]);
     await settle();
     expect(text()).toContain('Plantilla «Aprobación semanal» guardada.');
-    expect(element().querySelector('app-report-templates')?.textContent).toContain(
+    expect(element().querySelector('#report-template')?.textContent).toContain(
       'Aprobación semanal',
     );
   });
@@ -805,7 +759,7 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     // THEN: the error is visible and the list is not asked for again
     expect(component.saving()).toBe(false);
     expect(text()).toContain('Access denied: insufficient permissions');
-    expect(text()).not.toContain('guardada');
+    expect(text()).not.toContain('Plantilla «');
     http.expectNone(TEMPLATES_URL);
   });
 });

@@ -14,11 +14,6 @@
   color: var(--tpi-text-secondary);
 }
 
-.section-title {
-  margin: 0 0 1rem;
-  font-size: 1.125rem;
-}
-
 /* Read by screen readers, invisible on screen. */
 .visually-hidden {
   position: absolute;

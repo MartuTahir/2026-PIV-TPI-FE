@@ -29,12 +29,10 @@ import {
   configRunRequest,
   newTemplate,
   rowsLabel,
-  templateRunRequest,
 } from '../../data-access/report-builder.models';
 import { ReportBuilderService } from '../../data-access/report-builder.service';
 import { ReportConfigFormComponent } from '../../ui/report-config-form/report-config-form.component';
 import { ReportResultsComponent } from '../../ui/report-results/report-results.component';
-import { ReportTemplatesComponent } from '../../ui/report-templates/report-templates.component';
 
 /** Shown when the run fails and the backend sent no ErrorApi message. */
 export const RUN_FAILED_MESSAGE = 'No se pudo generar el reporte.';
@@ -45,8 +43,8 @@ export const SAVE_FAILED_MESSAGE = 'No se pudo guardar la plantilla.';
 /**
  * Smart page of the dynamic report builder (US-15 phase 2, 15-T8). It loads
  * the metrics catalog and the caller's templates, turns the form's definition
- * (or a template) into a run request, pages the result through the backend
- * and saves definitions as templates.
+ * into a run request, pages the result through the backend, loads a template
+ * into the form and saves definitions as templates.
  */
 @Component({
   selector: 'app-report-builder-page',
@@ -58,7 +56,6 @@ export const SAVE_FAILED_MESSAGE = 'No se pudo guardar la plantilla.';
     GenericSpinner,
     ReportConfigFormComponent,
     ReportResultsComponent,
-    ReportTemplatesComponent,
   ],
   templateUrl: './report-builder-page.component.html',
   styleUrl: './report-builder-page.component.css',
@@ -118,6 +115,9 @@ export class ReportBuilderPageComponent {
     this.templatesResource.hasValue() ? this.templatesResource.value() : [],
   );
 
+  /** True when the templates could not be loaded; the form offers a retry. */
+  readonly templatesUnavailable = computed(() => Boolean(this.templatesResource.error()));
+
   /** Definition loaded from a template into the form; a new object refills it. */
   readonly formPreset = signal<ReportConfig | null>(null);
 
@@ -136,12 +136,6 @@ export class ReportBuilderPageComponent {
   onTemplateApplied(template: ReportTemplate): void {
     // A copy, so applying the same template twice still refills the form.
     this.formPreset.set({ ...template.config });
-  }
-
-  onTemplateRunRequested(template: ReportTemplate): void {
-    if (template.id !== null) {
-      this.runRequest.set(templateRunRequest(template.id));
-    }
   }
 
   onTemplateSaveRequested(request: TemplateSaveRequest): void {

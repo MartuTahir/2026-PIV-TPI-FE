@@ -41,16 +41,87 @@ describe('ReportConfigFormComponent', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
-  it('render_withCatalog_offersOneCheckboxPerMetricDimensionAndRiskLevel', () => {
-    // GIVEN / WHEN
-    const checkboxes = (fixture.nativeElement as HTMLElement).querySelectorAll(
-      '.choice-grid generic-checkbox',
-    );
+  it('render_tabs_showOnlyTheActiveSectionChoices', () => {
+    // GIVEN
+    const count = (): number => {
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelectorAll(
+        '.choice-grid generic-checkbox',
+      ).length;
+    };
 
-    // THEN: 2 catalog metrics + 4 dimensions + 3 risk levels
-    expect(checkboxes.length).toBe(9);
+    // WHEN / THEN: 2 catalog metrics, then 4 dimensions, then 3 risk levels, never all at once
+    expect(count()).toBe(2);
     expect(renderedText()).toContain('Tasa de aprobación');
+    component.selectTab({ id: 'groupBy' });
+    expect(count()).toBe(4);
     expect(renderedText()).not.toContain('Docente');
+    component.selectTab({ id: 'risk' });
+    expect(count()).toBe(3);
+  });
+
+  it('selectTab_unknownId_keepsTheActiveTab', () => {
+    // GIVEN / WHEN
+    component.selectTab({ id: 'teacher' });
+
+    // THEN
+    expect(component.activeTab()).toBe('metrics');
+  });
+
+  it('tabs_choices_showHowMuchIsSelectedInEachSection', () => {
+    // GIVEN
+    component.toggleMetric('APPROVAL_RATE', true);
+    component.toggleDimension('WEEK', true);
+
+    // WHEN
+    const labels = component.tabs().map(tab => tab.label);
+
+    // THEN
+    expect(labels).toEqual(['Métricas · 1', 'Agrupar por · 1', 'Riesgo · todos']);
+  });
+
+  it('summary_nothingChosen_describesTheDefaults', () => {
+    // GIVEN / WHEN / THEN
+    expect(component.summary()).toBe(
+      '0 métricas · sin agrupar · todos los niveles de riesgo · toda la plataforma',
+    );
+  });
+
+  it('submit_withoutMetricsFromAnotherTab_jumpsToTheMetricsTab', () => {
+    // GIVEN
+    component.selectTab({ id: 'risk' });
+
+    // WHEN
+    component.submit();
+
+    // THEN
+    expect(component.activeTab()).toBe('metrics');
+    expect(emitted).toEqual([]);
+  });
+
+  it('openSaveDialog_invalidDefinition_keepsItClosed', () => {
+    // GIVEN: nothing chosen yet
+
+    // WHEN
+    component.openSaveDialog();
+
+    // THEN
+    expect(component.saveDialogOpen()).toBe(false);
+    expect(component.visibleErrors().length).toBeGreaterThan(0);
+  });
+
+  it('saveAsTemplate_valid_closesTheDialog', () => {
+    // GIVEN
+    fillValidDefinition();
+    component.openSaveDialog();
+    component.templateName.set('Mi plantilla');
+
+    // WHEN
+    component.saveAsTemplate();
+
+    // THEN
+    expect(saveRequests.length).toBe(1);
+    expect(component.saveDialogOpen()).toBe(false);
   });
 
   it('render_beforeTheFirstAttempt_showsNoErrors', () => {
@@ -240,7 +311,8 @@ describe('ReportConfigFormComponent', () => {
     component.submit();
     fixture.detectChanges();
 
-    // THEN: the message is announced and tied to the group it is about
+    // THEN: the message is announced, the form shows the group it is about and ties them
+    expect(component.activeTab()).toBe('groupBy');
     const element = fixture.nativeElement as HTMLElement;
     expect(emitted).toEqual([]);
     expect(component.visibleErrors()).toEqual([REPORT_CONFIG_ERROR_MESSAGES.RISK_LEVEL_REQUIRED]);
@@ -258,6 +330,7 @@ describe('ReportConfigFormComponent', () => {
     fillValidDefinition();
     component.toggleMetric('RISK_DISTRIBUTION', true);
     component.toggleDimension('RISK_LEVEL', true);
+    component.selectTab({ id: 'groupBy' });
 
     // WHEN
     component.submit();
@@ -361,18 +434,18 @@ describe('ReportConfigFormComponent', () => {
     expect(saveRequests).toEqual([]);
   });
 
-  it('render_textAndDateFields_haveAnAssociatedLabel', () => {
+  it('render_scopeFields_haveAnAssociatedLabel', () => {
     // GIVEN / WHEN
-    const inputs = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
-        'input.field-control',
+    const controls = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement | HTMLSelectElement>(
+        '.field-control',
       ),
     );
 
     // THEN: WCAG 1.3.1 / 4.1.2, every field is named by its <label for>
     expect(
-      inputs.map(input => [...(input.labels ?? [])].map(label => label.textContent?.trim())),
-    ).toEqual([['Curso'], ['Desde'], ['Hasta'], ['Nombre de la plantilla']]);
+      controls.map(control => [...(control.labels ?? [])].map(label => label.textContent?.trim())),
+    ).toEqual([['Plantilla guardada'], ['Curso'], ['Desde'], ['Hasta']]);
   });
 
   it('typing_inTheDateField_updatesThePeriod', () => {
@@ -391,8 +464,10 @@ describe('ReportConfigFormComponent', () => {
   });
 
   it('saveAsTemplate_withoutName_marksTheFieldInvalidAndDescribesIt', () => {
-    // GIVEN
+    // GIVEN: the name field only exists inside the open dialog
     fillValidDefinition();
+    component.openSaveDialog();
+    fixture.detectChanges();
 
     // WHEN
     component.saveAsTemplate();

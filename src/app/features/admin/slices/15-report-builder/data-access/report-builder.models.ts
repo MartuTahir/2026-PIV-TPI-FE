@@ -83,21 +83,6 @@ export function configRunRequest(
   return { templateId: null, config, page, size };
 }
 
-/**
- * Builds the request that runs a saved template, with no inline config.
- *
- * @param templateId identifier of a template owned by the caller
- * @param page zero-based page to read
- * @param size rows per page, between MIN_PAGE_SIZE and MAX_PAGE_SIZE
- */
-export function templateRunRequest(
-  templateId: number,
-  page = 0,
-  size = DEFAULT_PAGE_SIZE,
-): ReportRunRequest {
-  return { templateId, config: null, page, size };
-}
-
 /** What the form asks to save: the current definition under a name. */
 export interface TemplateSaveRequest {
   name: string;
