@@ -244,4 +244,29 @@ describe('AttemptPageComponent', () => {
     expect(page.result()?.grade).toBe(100);
     expect(page.result()?.items.length).toBe(2);
   });
+
+  it('shows the points and the grade in the scale of the content (HU71, CA5)', () => {
+    service.view.mockReturnValue(of({ ...view, gradeScale: 10 }));
+    service.result.mockReturnValue(
+      of({
+        ...open,
+        status: 'GRADED',
+        submitted: true,
+        correction: 'INMEDIATA',
+        grade: 87.55,
+        items: [{ itemVersionId: 7, pointsObtained: 87.55, pointsPossible: 100 }],
+        gradeScale: 10,
+      }),
+    );
+    render();
+    fixture.detectChanges();
+
+    expect(pageText()).toContain('10,00 pts');
+    expect(pageText()).toContain('Tu nota: 8,76 / 10');
+    expect(
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.result-row .points')
+        ?.textContent?.trim(),
+    ).toBe('8,76 / 10,00 pts');
+  });
 });

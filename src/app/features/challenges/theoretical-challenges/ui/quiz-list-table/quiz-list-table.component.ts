@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { GenericCard, GenericTable, GenericTableColumn, GenericTableRow } from '@2026-p4-fe/ui';
 
 import { ContentSummary } from '../../data-access/content-catalog.models';
+import { formatInScale, gradeScaleLabel, gradeScaleOf } from '../../data-access/grade-scale';
 
 /** User-facing label of each correction mode (CI-73). */
 const CORRECTION_LABELS: Record<ContentSummary['correccion'], string> = {
@@ -14,7 +15,8 @@ const CORRECTION_LABELS: Record<ContentSummary['correccion'], string> = {
 interface QuizRow extends GenericTableRow {
   contentId: string;
   correction: string;
-  totalPoints: number;
+  totalPoints: string;
+  gradeScale: string;
   itemCount: number;
   createdAt: string;
 }
@@ -39,18 +41,23 @@ export const formatQuizDate = (iso: string): string => {
 };
 
 /**
- * Maps composed contents to table rows.
+ * Maps composed contents to table rows, with the total in the scale the
+ * professor chose: 10,00 on a scale of 10, although it is stored on 100 (HU71).
  * @param items the contents to show
  * @returns one row per content
  */
 export const toQuizRows = (items: readonly ContentSummary[]): QuizRow[] =>
-  items.map(item => ({
-    contentId: item.contenidoId,
-    correction: CORRECTION_LABELS[item.correccion] ?? item.correccion,
-    totalPoints: item.puntajeTotal,
-    itemCount: item.itemCount,
-    createdAt: formatQuizDate(item.createdAt),
-  }));
+  items.map(item => {
+    const scale = gradeScaleOf(item.gradeScale);
+    return {
+      contentId: item.contenidoId,
+      correction: CORRECTION_LABELS[item.correccion] ?? item.correccion,
+      totalPoints: formatInScale(item.puntajeTotal, scale),
+      gradeScale: gradeScaleLabel(scale),
+      itemCount: item.itemCount,
+      createdAt: formatQuizDate(item.createdAt),
+    };
+  });
 
 /**
  * Table of "Mis cuestionarios". Presentational: it receives the contents
@@ -83,6 +90,7 @@ export class QuizListTableComponent {
   readonly columns: GenericTableColumn[] = [
     { key: 'correction', header: 'Correccion', sortable: true, width: '140px' },
     { key: 'totalPoints', header: 'Puntaje', sortable: true, align: 'right', width: '100px' },
+    { key: 'gradeScale', header: 'Escala', sortable: true, width: '100px' },
     { key: 'itemCount', header: 'Preguntas', sortable: true, align: 'right', width: '110px' },
     { key: 'createdAt', header: 'Creado', sortable: true, width: '180px' },
   ];

@@ -135,4 +135,25 @@ describe('TheoryQuestionAnswerComponent', () => {
 
     expect(emitted).toBe(false);
   });
+
+  describe('points in the scale of the content (HU71)', () => {
+    const badges = (fixture: ComponentFixture<TheoryQuestionAnswerComponent>): string[] =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('generic-badge')).map(
+        badge => badge.textContent?.trim() ?? '',
+      );
+
+    it('shows the points on 100 with two decimals by default', () => {
+      const { fixture } = render({ points: 33.33 });
+
+      expect(badges(fixture)).toContain('33,33 pts');
+    });
+
+    it('shows the points divided by 10 on a scale of 10', () => {
+      const { fixture } = render({ points: 33.33 });
+      fixture.componentRef.setInput('gradeScale', 10);
+      fixture.detectChanges();
+
+      expect(badges(fixture)).toContain('3,33 pts');
+    });
+  });
 });

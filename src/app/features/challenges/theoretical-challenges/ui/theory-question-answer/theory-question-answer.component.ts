@@ -15,6 +15,7 @@ import {
   GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
+import { DEFAULT_GRADE_SCALE, GradeScale, formatInScale } from '../../data-access/grade-scale';
 import { THEORY_ITEM_TYPE_LABELS, TheoryItemType } from '../../data-access/theory-bank.models';
 import {
   MatchingPayload,
@@ -68,7 +69,7 @@ const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
             {{ typeLabel() }}
           </generic-badge>
           <generic-badge tone="gold" appearance="outline" size="sm">
-            {{ points() }} pts
+            {{ pointsLabel() }} pts
           </generic-badge>
         </div>
       </header>
@@ -279,8 +280,11 @@ export class TheoryQuestionAnswerComponent {
   /** The question data, without correction key. */
   readonly payload = input.required<unknown>();
 
-  /** How much the question is worth. */
+  /** How much the question is worth, on 100. */
   readonly points = input.required<number>();
+
+  /** The scale of the content, to show the points in it (HU71). */
+  readonly gradeScale = input<GradeScale>(DEFAULT_GRADE_SCALE);
 
   /** True once the attempt was submitted: the answer can no longer change. */
   readonly disabled = input(false);
@@ -295,6 +299,9 @@ export class TheoryQuestionAnswerComponent {
   protected readonly typeLabel = computed(
     () => THEORY_ITEM_TYPE_LABELS[this.type() as TheoryItemType] ?? this.type(),
   );
+
+  /** The points in the scale of the content, e.g. "2,50" for 25 on a scale of 10. */
+  protected readonly pointsLabel = computed(() => formatInScale(this.points(), this.gradeScale()));
 
   /** `MULTIPLE_CHOICE` options, identified by their index. */
   protected readonly choiceOptions = computed<GenericChoiceOption[]>(() =>

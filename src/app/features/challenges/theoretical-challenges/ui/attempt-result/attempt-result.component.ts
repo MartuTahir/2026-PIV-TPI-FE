@@ -3,6 +3,12 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { GenericCallout, GenericCalloutTone, GenericCard } from '@2026-p4-fe/ui';
 
 import {
+  DEFAULT_GRADE_SCALE,
+  GradeScale,
+  formatInScale,
+  gradeScaleOf,
+} from '../../data-access/grade-scale';
+import {
   AttemptResult,
   AttemptResultItem,
   AttemptResultStatus,
@@ -69,13 +75,6 @@ const STATUS_NOTICES: Readonly<Partial<Record<AttemptResultStatus, StatusNotice>
 };
 
 /**
- * Formats points or a grade the Argentine way, with two decimals: 85.5 -> "85,50".
- * @param value the amount, which may be negative
- * @returns the formatted amount
- */
-export const formatPoints = (value: number): string => value.toFixed(2).replace('.', ',');
-
-/**
  * Classifies what the student got in a question.
  * @param item the points obtained and possible
  * @returns the outcome
@@ -93,13 +92,15 @@ export const outcomeOf = (item: AttemptResultItem): QuestionOutcome => {
 /**
  * Builds the detail per question in the order the student saw the questions.
  * A graded question missing from the view is still listed, after the others.
- * @param items     the graded questions
+ * @param items     the graded questions, with their points on 100
  * @param questions the questions of the student view
+ * @param scale     the scale the points show in (HU71)
  * @returns one row per graded question
  */
 export const toResultRows = (
   items: readonly AttemptResultItem[],
   questions: readonly StudentQuestion[],
+  scale: GradeScale = DEFAULT_GRADE_SCALE,
 ): ResultRow[] => {
   const byVersion = new Map(items.map(item => [item.itemVersionId, item]));
   const ordered = [
@@ -119,7 +120,7 @@ export const toResultRows = (
       outcome,
       outcomeLabel: OUTCOME_LABELS[outcome],
       icon: OUTCOME_ICONS[outcome],
-      pointsLabel: `${formatPoints(item.pointsObtained)} / ${formatPoints(item.pointsPossible)}`,
+      pointsLabel: `${formatInScale(item.pointsObtained, scale)} / ${formatInScale(item.pointsPossible, scale)}`,
     };
   });
 };
@@ -143,7 +144,7 @@ export const toResultRows = (
         <p class="grade">
           Tu nota:
           <strong>{{ gradeLabel() }}</strong>
-          / 100
+          / {{ scale() }}
         </p>
         @if (rows().length > 0) {
           <p class="summary">
@@ -243,11 +244,14 @@ export class AttemptResultComponent {
   /** The notice of a state without a grade, or null when there is none to show. */
   readonly notice = computed(() => STATUS_NOTICES[this.result().status] ?? null);
 
-  /** The grade with two decimals, e.g. "75,00". */
-  readonly gradeLabel = computed(() => formatPoints(this.result().grade ?? 0));
+  /** The scale of the content: the grade and the points arrive on 100 (HU71). */
+  readonly scale = computed(() => gradeScaleOf(this.result().gradeScale));
+
+  /** The grade in the scale, with two decimals, e.g. "75,00" or "7,50". */
+  readonly gradeLabel = computed(() => formatInScale(this.result().grade ?? 0, this.scale()));
 
   /** The detail per question, in the order the student saw them. */
-  readonly rows = computed(() => toResultRows(this.result().items, this.questions()));
+  readonly rows = computed(() => toResultRows(this.result().items, this.questions(), this.scale()));
 
   /** How many questions got every point. */
   readonly correctCount = computed(
