@@ -1,9 +1,6 @@
 <div class="table-container" role="region" aria-label="Nómina de participantes">
   @if (participants().length === 0) {
-    <generic-empty-state
-      title="No hay participantes"
-      description="No hay participantes registrados en esta cohorte."
-    />
+    <generic-empty-state [title]="emptyTitle()" [description]="emptyDescription()" />
   } @else {
     <div class="table-wrapper">
       <table class="participants-table">

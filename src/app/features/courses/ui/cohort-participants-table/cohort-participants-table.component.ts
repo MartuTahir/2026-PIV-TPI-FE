@@ -38,6 +38,12 @@ export class CohortParticipantsTableComponent {
   /** Total count of items matching the query. */
   readonly total = input<number>(0);
 
+  /** Empty state title when no participants match. */
+  readonly emptyTitle = input<string>('No hay participantes');
+
+  /** Empty state description when no participants match. */
+  readonly emptyDescription = input<string>('No hay participantes registrados en esta cohorte.');
+
   /** Emitted when the user requests changing a participant's role. */
   readonly editRole = output<CohortParticipant>();
 
