@@ -2,7 +2,7 @@ import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, Subject, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { it, vi } from 'vitest';
 
 import {
   DEFAULT_MASKED_SECRET,
@@ -295,7 +295,7 @@ describe('LlmModelsPageComponent', () => {
 
       expect(resource.reloadCalls).toBe(1);
       expect(component.successMessage()).toContain('model-x');
-      expect(component.form.value.credentialId).toBeNull();
+      expect(component.form.value.credentialId).toBe('');
     });
 
     it('ignores a second submit while the first one is in flight and disables the button', () => {
@@ -470,6 +470,275 @@ describe('LlmModelsPageComponent', () => {
       expect(component.retireTarget()).toBeNull();
       expect(component.retiringModelId()).toBeNull();
       expect(resource.reloadCalls).toBe(0);
+    });
+  });
+
+  describe('connected screen through the DOM (05-T7)', () => {
+    beforeEach(async () => {
+      await setup();
+    });
+
+    function filterSelect(): HTMLSelectElement {
+      const select = host().querySelector<HTMLSelectElement>('.filter select');
+      if (!select) {
+        throw new Error('No filter select');
+      }
+      return select;
+    }
+
+    function fill(selector: string, value: string): void {
+      const control = host().querySelector<HTMLInputElement | HTMLSelectElement>(selector);
+      if (!control) {
+        throw new Error(`No control ${selector}`);
+      }
+      control.value = value;
+      control.dispatchEvent(new Event(control instanceof HTMLSelectElement ? 'change' : 'input'));
+      fixture.detectChanges();
+    }
+
+    function chooseFilter(value: string): void {
+      const select = filterSelect();
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    }
+
+    it('filters the cards with the function select and goes back to every model with Todas', () => {
+      chooseFilter('EVALUATOR');
+
+      expect(host().querySelectorAll('.model-card').length).toBe(1);
+      expect(cardOf('gpt-3.5')).toBeDefined();
+
+      chooseFilter('');
+
+      expect(host().querySelectorAll('.model-card').length).toBe(CATALOG.length);
+    });
+
+    it('shows the empty state when the filter leaves no model', () => {
+      chooseFilter('MODERATOR');
+
+      expect(host().querySelector('.models-list')).toBeNull();
+      expect(host().textContent).toContain('Ningún modelo LLM coincide con el filtro actual.');
+    });
+
+    it('enables Activar only for APPROVED and RESERVE models', () => {
+      expect(button('Activar', cardOf('claude-sonnet'))?.disabled).toBe(false);
+      expect(button('Activar', cardOf('gemini-pro'))?.disabled).toBe(false);
+      expect(button('Activar', cardOf('gpt-4o-mini'))?.disabled).toBe(true);
+      expect(button('Activar', cardOf('gpt-3.5'))?.disabled).toBe(true);
+    });
+
+    it('never offers to activate a model pending review or rejected', () => {
+      const pending: LlmModel = { ...model('m-2'), id: 'm-p', status: 'PENDING_REVIEW' };
+      const rejected: LlmModel = { ...model('m-2'), id: 'm-r', status: 'REJECTED' };
+
+      expect(component.canActivate(pending)).toBe(false);
+      expect(component.canActivate(rejected)).toBe(false);
+    });
+
+    it('still lets a model pending review or rejected be retired', () => {
+      const pending: LlmModel = { ...model('m-2'), id: 'm-p', status: 'PENDING_REVIEW' };
+      const rejected: LlmModel = { ...model('m-2'), id: 'm-r', status: 'REJECTED' };
+
+      expect(component.canRetire(pending)).toBe(true);
+      expect(component.canRetire(rejected)).toBe(true);
+    });
+
+    it('opens the switch modal from the card with the model it replaces', () => {
+      button('Activar', cardOf('gemini-pro'))?.click();
+      fixture.detectChanges();
+
+      const switchModal = host().querySelector('app-llm-model-switch-modal');
+      expect(switchModal).not.toBeNull();
+      expect(switchModal?.querySelector('.model-box:not(.model-box--new)')?.textContent).toContain(
+        'gpt-4o-mini',
+      );
+      expect(switchModal?.querySelector('.model-box--new')?.textContent).toContain('gemini-pro');
+    });
+
+    it('closes the switch modal from its Cancelar button without calling the backend', () => {
+      button('Activar', cardOf('claude-sonnet'))?.click();
+      fixture.detectChanges();
+
+      const switchModal = host().querySelector('app-llm-model-switch-modal');
+      if (!switchModal) {
+        throw new Error('The switch modal did not open');
+      }
+
+      button('Cancelar', switchModal)?.click();
+      fixture.detectChanges();
+
+      expect(host().querySelector('app-llm-model-switch-modal')).toBeNull();
+      expect(activateMock).not.toHaveBeenCalled();
+    });
+
+    it('switches from the modal confirm button', () => {
+      button('Activar', cardOf('claude-sonnet'))?.click();
+      fixture.detectChanges();
+
+      button('Activar y conmutar')?.click();
+
+      expect(activateMock).toHaveBeenCalledWith('m-2');
+    });
+
+    it('has no current model to replace when the function has no ACTIVE model', () => {
+      expect(component.currentActiveModel(model('m-4'))).toBeNull();
+    });
+
+    it('retires from the confirmation modal button', () => {
+      button('Retirar', cardOf('gemini-pro'))?.click();
+      fixture.detectChanges();
+
+      expect(host().textContent).toContain('¿Retirar el modelo');
+      button('Confirmar retiro')?.click();
+
+      expect(retireMock).toHaveBeenCalledWith('m-3');
+    });
+
+    it('renders the success banner', () => {
+      component.successMessage.set('Modelo gemini-pro retirado.');
+      fixture.detectChanges();
+
+      expect(host().textContent).toContain('Operación exitosa');
+      expect(host().textContent).toContain('Modelo gemini-pro retirado.');
+    });
+
+    it('renders the error banner', () => {
+      component.errorMessage.set('Model in use');
+      fixture.detectChanges();
+
+      expect(host().textContent).toContain('No se pudo completar la operación');
+      expect(host().textContent).toContain('Model in use');
+    });
+
+    it('removes both banners from the DOM when the next action starts', () => {
+      component.successMessage.set('Modelo claude-sonnet activado.');
+      component.errorMessage.set('Old error');
+      fixture.detectChanges();
+
+      button('Retirar', cardOf('gemini-pro'))?.click();
+      fixture.detectChanges();
+
+      expect(host().textContent).not.toContain('Operación exitosa');
+      expect(host().textContent).not.toContain('No se pudo completar la operación');
+    });
+
+    it('disables Registrar modelo while the form is invalid', () => {
+      component.form.setValue({ ...VALID_FORM, credentialId: '' });
+      fixture.detectChanges();
+
+      expect(button('Registrar modelo')?.disabled).toBe(true);
+
+      component.form.setValue(VALID_FORM);
+      fixture.detectChanges();
+
+      expect(button('Registrar modelo')?.disabled).toBe(false);
+    });
+
+    it.each([
+      ['without a credential', { credentialId: '' }],
+      ['with a temperature above 2', { temperature: 2.1 }],
+      ['with a negative temperature', { temperature: -0.1 }],
+      ['with zero max tokens', { maxTokens: 0 }],
+      ['without a model name', { modelName: '' }],
+      ['without a model version', { modelVersion: '' }],
+    ])('rejects the form %s without calling the backend', (_case, override) => {
+      component.form.setValue({ ...VALID_FORM, ...override });
+
+      component.submit();
+
+      expect(createMock).not.toHaveBeenCalled();
+      expect(component.errorMessage()).toContain(`1 a ${MAX_TOKENS_PER_CALL}`);
+    });
+
+    it.each([
+      ['the minimum temperature', { temperature: 0 }],
+      ['the maximum temperature', { temperature: 2 }],
+      ['the minimum max tokens', { maxTokens: 1 }],
+    ])('accepts exactly %s', (_case, override) => {
+      const values = { ...VALID_FORM, ...override };
+      component.form.setValue(values);
+
+      component.submit();
+
+      expect(createMock).toHaveBeenCalledWith(values);
+    });
+
+    it('accepts exactly the backend limit of max tokens', () => {
+      component.form.setValue({ ...VALID_FORM, maxTokens: MAX_TOKENS_PER_CALL });
+
+      component.submit();
+
+      expect(createMock).toHaveBeenCalledWith({ ...VALID_FORM, maxTokens: MAX_TOKENS_PER_CALL });
+    });
+
+    it('resets the form to its defaults after a registration', () => {
+      component.form.setValue(VALID_FORM);
+      component.submit();
+
+      createSubject.next({ ...model('m-2'), id: 'm-9', modelName: 'model-x' });
+
+      expect(component.form.getRawValue()).toEqual({
+        credentialId: '',
+        modelName: '',
+        modelVersion: '',
+        function: 'EVALUATOR',
+        temperature: 0.2,
+        maxTokens: 800,
+      });
+    });
+
+    it('registers through the real controls and the submit button, then shows the success banner', () => {
+      fill('select[formcontrolname="credentialId"]', VALID_FORM.credentialId);
+      fill('input[formcontrolname="modelName"]', VALID_FORM.modelName);
+      fill('input[formcontrolname="modelVersion"]', VALID_FORM.modelVersion);
+      fill('select[formcontrolname="function"]', VALID_FORM.function);
+      fill('input[formcontrolname="temperature"]', String(VALID_FORM.temperature));
+      fill('input[formcontrolname="maxTokens"]', String(VALID_FORM.maxTokens));
+
+      button('Registrar modelo')?.click();
+      expect(createMock).toHaveBeenCalledWith(VALID_FORM);
+
+      createSubject.next({ ...model('m-2'), id: 'm-9', modelName: 'model-x' });
+      fixture.detectChanges();
+
+      expect(host().textContent).toContain('Operación exitosa');
+      expect(host().textContent).toContain('Modelo model-x registrado');
+    });
+
+    it('shows the credential placeholder again after a registration', () => {
+      component.form.setValue(VALID_FORM);
+      fixture.detectChanges();
+      component.submit();
+
+      createSubject.next({ ...model('m-2'), id: 'm-9', modelName: 'model-x' });
+      fixture.detectChanges();
+
+      const select = host().querySelector<HTMLSelectElement>(
+        'select[formcontrolname="credentialId"]',
+      );
+      expect(select?.selectedIndex).toBe(0);
+    });
+
+    it('shows the message of a plain error and a generic one for anything else', () => {
+      component.form.setValue(VALID_FORM);
+      component.submit();
+      createSubject.error(new Error('Servicio de LLM caído'));
+
+      expect(component.errorMessage()).toBe('Servicio de LLM caído');
+
+      createSubject = new Subject<LlmModel>();
+      createMock.mockImplementation(() => createSubject.asObservable());
+      component.submit();
+      createSubject.error('boom');
+
+      expect(component.errorMessage()).toBe('Ocurrió un error inesperado.');
+    });
+
+    it('reloads the catalog on demand', () => {
+      component.reloadModels();
+
+      expect(resource.reloadCalls).toBe(1);
     });
   });
 });
