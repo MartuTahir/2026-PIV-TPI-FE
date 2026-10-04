@@ -1,10 +1,16 @@
 import { formatDate } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 
-import { ArcadeTone, GenericMenuItem } from '@2026-p4-fe/ui';
+import {
+  ArcadeTone,
+  GenericMenuItem,
+  GenericTableAction,
+  GenericTableColumn,
+  GenericTableRow,
+} from '@2026-p4-fe/ui';
 
 import { RiskLevel } from '../../../data-access/reports.models';
-import { RISK_LEVEL_LABELS } from '../../15-report-builder/data-access/report-builder.models';
+import { RISK_LEVEL_LABELS } from '../../../data-access/risk-labels';
 
 import {
   PanelStudent,
@@ -14,9 +20,7 @@ import {
   RiskFilter,
   RiskTrend,
   StudentIdentity,
-  TeacherPanel,
   TrendFilter,
-  countAtLevel,
   countTrends,
   describeRiskFactors,
   riskTrendOf,
@@ -163,6 +167,8 @@ export interface StudentRowView {
   /** False when the users directory does not know the account: the id is then all there is. */
   hasAccount: boolean;
   legajo: string;
+  /** Risk with its semaphore, e.g. "🔴 Riesgo alto". */
+  riskLabel: string;
   riskWords: string;
   riskTone: ArcadeTone;
   progressTone: ProgressTone;
@@ -217,6 +223,7 @@ export function toStudentRows(
       email: identity?.email ?? student.studentId,
       hasAccount: identity !== undefined,
       legajo: identity?.legajo ?? NO_LEGAJO_LABEL,
+      riskLabel: riskText(student.riskLevel),
       riskWords: riskWords(student.riskLevel),
       riskTone: student.riskLevel ? (RISK_TONES[student.riskLevel] ?? 'neutral') : 'neutral',
       progressTone: student.riskLevel ? (PROGRESS_TONES[student.riskLevel] ?? 'cyan') : 'cyan',
@@ -243,22 +250,21 @@ export function toStudentRows(
 
 /**
  * Items of the risk filter menu: everyone first, then each level from the most severe, every one
- * with how many students it holds.
+ * with how many of the given students it holds. Pass the students the other filter lets through,
+ * so the numbers match what the table would show if the item were picked.
  */
-export function riskFilterItems(
-  panel: Pick<TeacherPanel, 'riskDistribution' | 'students'>,
-): GenericMenuItem[] {
-  const all: GenericMenuItem = { id: 'ALL', label: `Todos (${panel.students.length})` };
+export function riskFilterItems(students: readonly PanelStudent[]): GenericMenuItem[] {
+  const all: GenericMenuItem = { id: 'ALL', label: `Todos (${students.length})` };
   const levels = RISK_LEVELS_BY_SEVERITY.map(level => ({
     id: level,
-    label: `${riskText(level)} (${countAtLevel(panel, level)})`,
+    label: `${riskText(level)} (${students.filter(student => student.riskLevel === level).length})`,
   }));
   return [all, ...levels];
 }
 
 /**
  * Items of the evolution filter menu: everyone first, then each way a risk can move, every one with
- * how many students moved that way.
+ * how many of the given students moved that way (the ones the risk filter lets through).
  */
 export function trendFilterItems(students: readonly PanelStudent[]): GenericMenuItem[] {
   const counts = countTrends(students);
@@ -302,6 +308,45 @@ export function pageWindow(page: number, pageSize: number, total: number): PageW
   const from = total === 0 ? 0 : (current - 1) * pageSize + 1;
   const to = Math.min(current * pageSize, total);
   return { page: current, from, to, pageCount };
+}
+
+/** Columns of the student table. Every cell is plain text, which is all the kit table prints. */
+export const STUDENT_TABLE_COLUMNS: GenericTableColumn[] = [
+  { key: 'legajo', header: 'Legajo' },
+  { key: 'student', header: 'Alumno' },
+  { key: 'challenges', header: 'Desafíos' },
+  { key: 'evolution', header: 'Evolución' },
+  { key: 'lastActivity', header: 'Última actividad' },
+  { key: 'status', header: 'Estado académico' },
+];
+
+/** Id of the row action that opens the detail of a student. */
+export const DETAIL_ACTION = 'detail';
+
+/** Row actions of the student table. */
+export const STUDENT_TABLE_ACTIONS: GenericTableAction[] = [
+  { id: DETAIL_ACTION, label: 'Detalle' },
+];
+
+/**
+ * Rows of the kit table, in the order given. The id travels in the row so the Detail action can say
+ * which student it was asked for; the rest is text: who, challenges passed and failed, how the risk
+ * moved, last activity, and the status with its reasons.
+ */
+export function toTableRows(rows: readonly StudentRowView[]): GenericTableRow[] {
+  return rows.map(row => {
+    const evolution = row.evolution;
+    const moved = evolution.from ? `${evolution.from} → ${evolution.to}` : evolution.to;
+    return {
+      id: row.studentId,
+      legajo: row.legajo,
+      student: `${row.name} · ${row.email}`,
+      challenges: `${row.passed}/${row.attempts} · ${row.passedText} · ${row.failedText}`,
+      evolution: `${evolution.symbol} ${evolution.words} (${moved})`,
+      lastActivity: row.lastActivity,
+      status: row.factors ? `${row.riskLabel} — ${row.factors}` : row.riskLabel,
+    };
+  });
 }
 
 /** What the screen says when the panel cannot be shown. */

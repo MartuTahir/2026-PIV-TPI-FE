@@ -9,6 +9,7 @@ const student = (overrides: Partial<StudentRowView> = {}): StudentRowView => ({
   email: 'ana@alumnos.frc.utn.edu.ar',
   hasAccount: true,
   legajo: '100001',
+  riskLabel: '🔴 Riesgo alto',
   riskWords: 'Riesgo alto',
   riskTone: 'red',
   progressTone: 'red',

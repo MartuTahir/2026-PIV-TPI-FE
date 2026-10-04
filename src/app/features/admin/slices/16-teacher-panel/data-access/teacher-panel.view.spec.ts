@@ -2,10 +2,11 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 import { RiskLevel } from '../../../data-access/reports.models';
 
-import { PanelStudent, StudentIdentity, TeacherPanel } from './teacher-panel.models';
+import { PanelStudent, StudentIdentity } from './teacher-panel.models';
 import {
   NO_ACTIVITY_LABEL,
   NO_LEGAJO_LABEL,
+  StudentRowView,
   RISK_NOT_COMPUTED_LABEL,
   RISK_NOT_COMPUTED_WORDS,
   UNKNOWN_STUDENT_NAME,
@@ -16,8 +17,12 @@ import {
   riskFilterItems,
   riskText,
   riskWords,
+  DETAIL_ACTION,
+  STUDENT_TABLE_ACTIONS,
+  STUDENT_TABLE_COLUMNS,
   toRiskFilter,
   toStudentRows,
+  toTableRows,
   toTrendFilter,
   trendFilterItems,
   xpText,
@@ -196,6 +201,7 @@ describe('toStudentRows', () => {
     const [row] = toStudentRows([student()], identities());
 
     // THEN
+    expect(row.riskLabel).toBe('🔴 Riesgo alto');
     expect(row.riskWords).toBe('Riesgo alto');
     expect(row.riskTone).toBe('red');
     expect(row.progressTone).toBe('red');
@@ -409,30 +415,138 @@ describe('toStudentRows', () => {
 });
 
 describe('riskFilterItems', () => {
-  const panel: Pick<TeacherPanel, 'riskDistribution' | 'students'> = {
-    riskDistribution: { RED: 2, GREEN: 5 },
-    students: Array.from({ length: 8 }, () => student()),
-  };
+  const students = [
+    student({ studentId: 'a', riskLevel: 'RED' }),
+    student({ studentId: 'b', riskLevel: 'RED' }),
+    ...Array.from({ length: 5 }, (_, index) =>
+      student({ studentId: `g${index}`, riskLevel: 'GREEN' }),
+    ),
+    student({ studentId: 'n', riskLevel: null }),
+  ];
 
-  it('riskFilterItems_panel_listsEveryoneFirstThenTheLevelsBySeverity', () => {
+  it('riskFilterItems_students_listsEveryoneFirstThenTheLevelsBySeverity', () => {
     // GIVEN / WHEN
-    const items = riskFilterItems(panel);
+    const items = riskFilterItems(students);
 
     // THEN
     expect(items.map(item => item.id)).toEqual(['ALL', 'RED', 'YELLOW', 'GREEN']);
   });
 
-  it('riskFilterItems_panel_showsHowManyStudentsEachItemHolds', () => {
+  it('riskFilterItems_students_countsTheGivenStudentsAtEachLevel', () => {
     // GIVEN / WHEN
-    const items = riskFilterItems(panel);
+    const items = riskFilterItems(students);
 
-    // THEN: the level nobody is in counts as zero
+    // THEN: a level nobody is in counts as zero, and a student without risk is only in "all"
     expect(items.map(item => item.label)).toEqual([
       'Todos (8)',
       '🔴 Riesgo alto (2)',
       '🟡 Riesgo medio (0)',
       '🟢 Riesgo bajo (5)',
     ]);
+  });
+
+  it('riskFilterItems_onlyTheStudentsAnotherFilterLetsThrough_countsOnlyThose', () => {
+    // GIVEN: the evolution filter already left two students
+    const left = students.slice(0, 2);
+
+    // WHEN
+    const items = riskFilterItems(left);
+
+    // THEN: the menu matches what the table would show if the item were picked
+    expect(items.map(item => item.label)).toEqual([
+      'Todos (2)',
+      '🔴 Riesgo alto (2)',
+      '🟡 Riesgo medio (0)',
+      '🟢 Riesgo bajo (0)',
+    ]);
+  });
+
+  it('riskFilterItems_noStudents_countsEverythingAsZero', () => {
+    // GIVEN / WHEN
+    const items = riskFilterItems([]);
+
+    // THEN
+    expect(items.map(item => item.label)[0]).toBe('Todos (0)');
+  });
+});
+
+describe('toTableRows', () => {
+  const rowOf = (overrides: Partial<PanelStudent> = {}): StudentRowView[] =>
+    toStudentRows([student(overrides)], identities([['stu-1', identity()]]));
+
+  it('toTableRows_student_hasOneTextCellPerColumnPlusTheId', () => {
+    // GIVEN / WHEN
+    const [row] = toTableRows(rowOf());
+
+    // THEN
+    expect(Object.keys(row)).toEqual(['id', ...STUDENT_TABLE_COLUMNS.map(column => column.key)]);
+    expect(row['id']).toBe('stu-1');
+  });
+
+  it('toTableRows_student_putsNameAndEmailInOneCell', () => {
+    // GIVEN / WHEN
+    const [row] = toTableRows(rowOf());
+
+    // THEN
+    expect(row['student']).toBe('Ana Pérez · ana@alumnos.frc.utn.edu.ar');
+    expect(row['legajo']).toBe('100001');
+  });
+
+  it('toTableRows_student_saysHowManyChallengesWerePassedAndFailed', () => {
+    // GIVEN / WHEN
+    const [row] = toTableRows(rowOf({ attempts: 10, passed: 4, failed: 6 }));
+
+    // THEN
+    expect(row['challenges']).toBe('4/10 · 4 aprobados · 6 fallidos');
+  });
+
+  it('toTableRows_riskThatMoved_saysFromWhereToWhere', () => {
+    // GIVEN / WHEN
+    const [row] = toTableRows(rowOf());
+
+    // THEN
+    expect(row['evolution']).toBe('▼ Empeoró (🟡 Riesgo medio → 🔴 Riesgo alto)');
+  });
+
+  it('toTableRows_firstMeasurement_showsOnlyTheCurrentRisk', () => {
+    // GIVEN / WHEN
+    const [row] = toTableRows(rowOf({ previousRiskLevel: null }));
+
+    // THEN
+    expect(row['evolution']).toBe('• Primera medición (🔴 Riesgo alto)');
+  });
+
+  it('toTableRows_statusWithReasons_putsTheReasonsAfterTheRisk', () => {
+    // GIVEN / WHEN
+    const [row] = toTableRows(rowOf());
+
+    // THEN
+    expect(row['status']).toBe(
+      '🔴 Riesgo alto — Más del 60 % de intentos fallidos • Se quedó sin vidas',
+    );
+  });
+
+  it('toTableRows_statusWithoutReasons_isJustTheRisk', () => {
+    // GIVEN / WHEN
+    const [row] = toTableRows(rowOf({ riskFactors: null }));
+
+    // THEN
+    expect(row['status']).toBe('🔴 Riesgo alto');
+  });
+
+  it('toTableRows_noRows_returnsNoRows', () => {
+    // GIVEN / WHEN / THEN
+    expect(toTableRows([])).toEqual([]);
+  });
+
+  it('studentTableActions_oneDetailAction_withTheIdThePageListensFor', () => {
+    // GIVEN / WHEN / THEN
+    expect(STUDENT_TABLE_ACTIONS).toEqual([{ id: DETAIL_ACTION, label: 'Detalle' }]);
+  });
+
+  it('studentTableColumns_everyColumn_isPlainTextAndNotSortable', () => {
+    // GIVEN / WHEN / THEN: the order is the urgency, sorting by text would break it
+    expect(STUDENT_TABLE_COLUMNS.some(column => column.sortable)).toBe(false);
   });
 });
 

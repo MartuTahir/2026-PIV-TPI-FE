@@ -2,9 +2,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
+  viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -15,6 +17,9 @@ import {
   GenericCard,
   GenericEmptyState,
   GenericSpinner,
+  GenericTable,
+  GenericTableAction,
+  GenericTableRow,
 } from '@2026-p4-fe/ui';
 
 import { FreshnessHeaderBadgeComponent } from '../../../06-ingestion-monitor/ui/freshness-header-badge/freshness-header-badge.component';
@@ -30,10 +35,15 @@ import {
 } from '../../data-access/teacher-panel.models';
 import { TeacherPanelService } from '../../data-access/teacher-panel.service';
 import {
+  DETAIL_ACTION,
+  STUDENT_PAGE_SIZE,
+  STUDENT_TABLE_ACTIONS,
+  STUDENT_TABLE_COLUMNS,
   describePanelFailure,
   riskFilterItems,
   toRiskFilter,
   toStudentRows,
+  toTableRows,
   toTrendFilter,
   trendFilterItems,
 } from '../../data-access/teacher-panel.view';
@@ -41,7 +51,6 @@ import { TeacherPanelCourseFormComponent } from '../../ui/course-form/course-for
 import { TeacherPanelFilterMenuComponent } from '../../ui/filter-menu/filter-menu.component';
 import { TeacherPanelRiskSummaryComponent } from '../../ui/risk-summary/risk-summary.component';
 import { TeacherPanelStudentDetailComponent } from '../../ui/student-detail/student-detail.component';
-import { TeacherPanelStudentTableComponent } from '../../ui/student-table/student-table.component';
 
 /**
  * Smart page of the teacher panel (HU12). The course comes from the `courseId` route parameter
@@ -60,11 +69,11 @@ import { TeacherPanelStudentTableComponent } from '../../ui/student-table/studen
     GenericCard,
     GenericEmptyState,
     GenericSpinner,
+    GenericTable,
     TeacherPanelCourseFormComponent,
     TeacherPanelFilterMenuComponent,
     TeacherPanelRiskSummaryComponent,
     TeacherPanelStudentDetailComponent,
-    TeacherPanelStudentTableComponent,
   ],
   templateUrl: './teacher-panel-page.component.html',
   styleUrl: './teacher-panel-page.component.css',
@@ -125,12 +134,19 @@ export class TeacherPanelPageComponent {
     computation: () => 'ALL',
   });
 
-  readonly filterItems = computed(() => {
-    const panel = this.panel();
-    return panel ? riskFilterItems(panel) : [];
-  });
+  private readonly students = computed(() => this.panel()?.students ?? []);
 
-  readonly trendItems = computed(() => trendFilterItems(this.panel()?.students ?? []));
+  /**
+   * Each menu counts the students the OTHER filter lets through, so when both are in use the numbers
+   * on the menus match what the table would show if that item were picked.
+   */
+  readonly filterItems = computed(() =>
+    riskFilterItems(filterByTrend(this.students(), this.trendFilter())),
+  );
+
+  readonly trendItems = computed(() =>
+    trendFilterItems(filterStudents(this.students(), this.filter())),
+  );
 
   /** How many students got worse and better, for the cards of the summary. */
   readonly trendCounts = computed(() => countTrends(this.panel()?.students ?? []));
@@ -150,6 +166,33 @@ export class TeacherPanelPageComponent {
     computation: () => null,
   });
 
+  /** Rows of the kit table. */
+  readonly tableRows = computed(() => toTableRows(this.rows()));
+
+  readonly columns = STUDENT_TABLE_COLUMNS;
+  readonly actions = STUDENT_TABLE_ACTIONS;
+  readonly pageSize = STUDENT_PAGE_SIZE;
+
+  private readonly table = viewChild(GenericTable);
+
+  /**
+   * The kit table keeps its own page number and never resets it when its rows change. After a new
+   * filter or course it would show a page that no longer exists, empty, with no pager to come back
+   * from. It starts again at the first page only for those, never because the rows were rebuilt (a
+   * refresh, or the names arriving after the panel), which would throw the user off their page.
+   */
+  private readonly resetPageOnNewFilter = effect(() => {
+    this.filter();
+    this.trendFilter();
+    this.course();
+    this.table()?.go(1);
+  });
+
+  /** True while the panel is read again with the previous one still on screen. */
+  readonly refreshing = computed(
+    () => this.panelResource.isLoading() && this.panel() !== undefined,
+  );
+
   /** The student of the open detail, built from the whole panel so a filter does not close it. */
   readonly selectedRow = computed(() => {
     const id = this.selectedStudentId();
@@ -168,6 +211,9 @@ export class TeacherPanelPageComponent {
    * failure is not repeated here: its message already has role="alert".
    */
   readonly status = computed(() => {
+    if (this.refreshing()) {
+      return 'Actualizando el panel.';
+    }
     if (this.panelResource.isLoading()) {
       return 'Cargando el panel del curso.';
     }
@@ -179,6 +225,12 @@ export class TeacherPanelPageComponent {
 
   onCourseSelected(courseId: string): void {
     void this.router.navigate(['/admin/reports/teacher', courseId]);
+  }
+
+  onTableAction(event: { row: GenericTableRow; action: GenericTableAction }): void {
+    if (event.action.id === DETAIL_ACTION) {
+      this.openDetail(String(event.row['id']));
+    }
   }
 
   onRiskFilterChange(id: string): void {

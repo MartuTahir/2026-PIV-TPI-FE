@@ -8,7 +8,7 @@ import {
   approvalRateLabel,
   countAtLevel,
 } from '../../data-access/teacher-panel.models';
-import { riskText } from '../../data-access/teacher-panel.view';
+import { RISK_SEMAPHORE, riskWords } from '../../data-access/teacher-panel.view';
 
 const LEVEL_TONES: Readonly<Record<RiskLevel, ArcadeTone>> = {
   RED: 'red',
@@ -19,7 +19,9 @@ const LEVEL_TONES: Readonly<Record<RiskLevel, ArcadeTone>> = {
 /** Card of one risk level: its words (with the semaphore) and how many students are in it. */
 interface LevelCard {
   level: RiskLevel;
-  text: string;
+  /** Semaphore of the level; decoration, the words say it. */
+  semaphore: string;
+  words: string;
   count: number;
   tone: ArcadeTone;
 }
@@ -55,7 +57,8 @@ export class TeacherPanelRiskSummaryComponent {
   readonly levels = computed<LevelCard[]>(() =>
     RISK_LEVELS_BY_SEVERITY.map(level => ({
       level,
-      text: riskText(level),
+      semaphore: RISK_SEMAPHORE[level],
+      words: riskWords(level),
       count: countAtLevel({ riskDistribution: this.distribution() }, level),
       tone: LEVEL_TONES[level],
     })),

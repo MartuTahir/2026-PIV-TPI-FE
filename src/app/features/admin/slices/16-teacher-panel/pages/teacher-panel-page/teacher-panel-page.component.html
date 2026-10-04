@@ -3,8 +3,7 @@
     <div>
       <h2>Panel docente</h2>
       <p class="context">
-        Los alumnos del curso con su nivel de riesgo, para saber a quién acompañar primero. Solo ves
-        los datos del curso que te corresponde.
+        Los alumnos del curso con su nivel de riesgo, para saber a quién acompañar primero.
       </p>
     </div>
     @if (panel()) {
@@ -16,7 +15,9 @@
                nothing true about a report whose backend simply did not report freshness. -->
           <generic-badge tone="neutral">Frescura no informada</generic-badge>
         }
-        <generic-button variant="ghost" size="sm" (click)="refresh()">Actualizar</generic-button>
+        <generic-button variant="ghost" size="sm" [disabled]="refreshing()" (click)="refresh()">
+          {{ refreshing() ? 'Actualizando...' : 'Actualizar' }}
+        </generic-button>
       </div>
     }
   </header>
@@ -33,7 +34,7 @@
       title="Elegí un curso"
       description="Indicá el identificador del curso para ver el panel de sus alumnos."
     />
-  } @else if (panelResource.isLoading()) {
+  } @else if (panelResource.isLoading() && !panel()) {
     <generic-spinner label="Cargando el panel del curso..." />
   } @else if (failure(); as problem) {
     <!-- Red callouts use an empty kit title: its default "Error" fails WCAG AA contrast on the
@@ -98,7 +99,14 @@
           description="Elegí otras opciones o volvé a ver a todos los alumnos."
         />
       } @else {
-        <app-teacher-panel-student-table [rows]="rows()" (detailRequested)="openDetail($event)" />
+        <generic-table
+          [columns]="columns"
+          [rows]="tableRows()"
+          [actions]="actions"
+          [pageSize]="pageSize"
+          [searchable]="false"
+          (actionClick)="onTableAction($event)"
+        />
       }
     }
   }

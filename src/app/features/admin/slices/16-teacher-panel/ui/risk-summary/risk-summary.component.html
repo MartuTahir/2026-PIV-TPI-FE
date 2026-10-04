@@ -8,7 +8,10 @@
   @for (card of levels(); track card.level) {
     <li>
       <generic-card [tone]="card.tone" padding="md">
-        <p class="label">{{ card.text }}</p>
+        <p class="label">
+          <span aria-hidden="true">{{ card.semaphore }}</span>
+          {{ card.words }}
+        </p>
         <p class="value">{{ card.count }}</p>
       </generic-card>
     </li>

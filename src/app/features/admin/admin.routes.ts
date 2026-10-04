@@ -163,12 +163,12 @@ export const ADMIN_ROUTES: Routes = [
             m => m.ReadContractsPageComponent,
           ),
       },
-      // 16-teacher-panel (HU12). The backend serves ADMIN and PROFESSOR (own course), but /admin
-      // only lets ADMIN and GESTOR in, so until reports get their own module this keeps the GESTOR
-      // out. `reports/teacher` has no course yet: the page asks for it, then goes to the next path.
+      // 16-teacher-panel (HU12). Its own capability, `viewTeacherPanel`: the backend serves ADMIN and
+      // PROFESSOR (own course), but /admin only lets ADMIN and GESTOR in, so for now it is ADMIN only.
+      // `reports/teacher` has no course yet: the page asks for it, then goes to the next path.
       {
         path: 'reports/teacher',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('viewTeacherPanel')],
         loadComponent: () =>
           import('./slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component').then(
             m => m.TeacherPanelPageComponent,
@@ -176,7 +176,7 @@ export const ADMIN_ROUTES: Routes = [
       },
       {
         path: 'reports/teacher/:courseId',
-        canMatch: [permissionGuard('editGlobalConfig')],
+        canMatch: [permissionGuard('viewTeacherPanel')],
         loadComponent: () =>
           import('./slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component').then(
             m => m.TeacherPanelPageComponent,

@@ -125,9 +125,9 @@ describe('TeacherPanelPageComponent', () => {
 
   /** Names shown in the table, in order. */
   function listedNames(): string[] {
-    return Array.from(
-      element().querySelectorAll('app-teacher-panel-student-table tbody .name'),
-    ).map(name => name.textContent?.trim() ?? '');
+    return Array.from(element().querySelectorAll('generic-table tbody tr td:nth-child(2)')).map(
+      cell => (cell.textContent ?? '').split(' · ')[0].trim(),
+    );
   }
 
   /** Opens the menu called `menu` ("Riesgo" or "Evolución") and picks the item whose text contains `text`. */
@@ -151,7 +151,7 @@ describe('TeacherPanelPageComponent', () => {
 
   /** Clicks the Detail button of the student listed at `position` (0-based). */
   function openDetailOf(position: number): void {
-    const buttons = element().querySelectorAll<HTMLElement>('tbody .actions generic-button');
+    const buttons = element().querySelectorAll<HTMLElement>('tbody button.action');
     buttons[position].click();
     fixture.detectChanges();
   }
@@ -208,7 +208,7 @@ describe('TeacherPanelPageComponent', () => {
       'Alumno sin datos de cuenta',
       'Alumno sin datos de cuenta',
     ]);
-    expect(element().querySelectorAll('app-teacher-panel-student-table tbody tr').length).toBe(3);
+    expect(element().querySelectorAll('generic-table tbody tr').length).toBe(3);
   });
 
   it('should not warn about the directory when it was read', async () => {
@@ -379,10 +379,8 @@ describe('TeacherPanelPageComponent', () => {
       }),
     );
 
-    expect(element().querySelector('app-teacher-panel-student-table')?.textContent).not.toContain(
-      '2.400 XP',
-    );
-    expect(element().querySelector('app-teacher-panel-student-table [role="meter"]')).toBeNull();
+    expect(element().querySelector('generic-table')?.textContent).not.toContain('2.400 XP');
+    expect(element().querySelector('generic-table [role="meter"]')).toBeNull();
   });
 
   it('should open the detail of a student with the lives, XP and level the backend sent', async () => {
@@ -512,7 +510,7 @@ describe('TeacherPanelPageComponent', () => {
 
     await answer(panel());
 
-    const text = element().querySelector('app-teacher-panel-student-table')?.textContent ?? '';
+    const text = element().querySelector('generic-table')?.textContent ?? '';
     expect(text).toContain('Empeoró');
     expect(text).toContain('Primera medición');
   });
@@ -531,6 +529,16 @@ describe('TeacherPanelPageComponent', () => {
       .flush(panel({ courseId: 'CURS-2' }));
   });
 
+  /** Moves the kit table to the next page, as the user would. */
+  function nextPage(): void {
+    const buttons = element().querySelectorAll<HTMLButtonElement>('generic-table .pager button');
+    buttons[1].click();
+    fixture.detectChanges();
+  }
+
+  const pageStatus = (): string =>
+    element().querySelector('generic-table .pager span')?.textContent?.trim() ?? '';
+
   it('should go back to the first page of the table when the filter leaves fewer rows', async () => {
     // GIVEN: 25 students on a table of ten per page, and the user looking at page 3
     const many = Array.from({ length: 25 }, (_, index) =>
@@ -543,21 +551,110 @@ describe('TeacherPanelPageComponent', () => {
         riskDistribution: { RED: 1, GREEN: 25 },
       }),
     );
-    const next = Array.from(element().querySelectorAll<HTMLElement>('.pager generic-button')).find(
-      button => button.textContent?.includes('Siguiente'),
-    );
-    next?.click();
-    fixture.detectChanges();
-    next?.click();
-    fixture.detectChanges();
-    expect(element().querySelector('.page-status')?.textContent).toContain('Página 3 de 3');
+    nextPage();
+    nextPage();
+    expect(pageStatus()).toBe('3 / 3');
 
     // WHEN: the filter leaves a single row
     pickFilter('Riesgo alto');
 
     // THEN: without the reset the table would be on a page that no longer exists, and empty
-    expect(element().querySelector('.page-status')?.textContent).toContain('Página 1 de 1');
     expect(listedNames()).toEqual(['Rosa Rojo']);
+  });
+
+  it('should keep the page the user is on when the names arrive after the panel', async () => {
+    // GIVEN: the panel is on screen and the user went to page 2 while the directory still loads
+    const many = Array.from({ length: 25 }, (_, index) =>
+      student({ studentId: `green-${String(index).padStart(2, '0')}`, riskLevel: 'GREEN' }),
+    );
+    openCourse();
+    http.expectOne(PANEL_URL).flush(panel({ students: many, riskDistribution: { GREEN: 25 } }));
+    await new Promise(resolve => setTimeout(resolve));
+    fixture.detectChanges();
+    nextPage();
+    expect(pageStatus()).toBe('2 / 3');
+
+    // WHEN: the directory answers, which rebuilds every row with a name
+    answerDirectory([account('green-00', 'Gabriela', 'Verde')]);
+    await new Promise(resolve => setTimeout(resolve));
+    fixture.detectChanges();
+
+    // THEN: the user stays where they were
+    expect(pageStatus()).toBe('2 / 3');
+  });
+
+  it('should keep showing the panel while it is read again', async () => {
+    openCourse();
+    await answer(panel());
+
+    element().querySelector<HTMLElement>('.header-actions generic-button')?.click();
+    fixture.detectChanges();
+
+    expect(element().querySelector('generic-table')).not.toBeNull();
+    expect(element().querySelector('app-teacher-panel-risk-summary')).not.toBeNull();
+    expect(element().querySelector('generic-spinner')).toBeNull();
+    http.expectOne(PANEL_URL).flush(panel());
+    await settle();
+  });
+
+  it('should say it is refreshing and not allow a second refresh meanwhile', async () => {
+    openCourse();
+    await answer(panel());
+
+    const refresh = element().querySelector<HTMLElement>('.header-actions generic-button');
+    refresh?.click();
+    fixture.detectChanges();
+
+    expect(refresh?.textContent).toContain('Actualizando...');
+    expect(refresh?.querySelector('button')?.disabled).toBe(true);
+    expect(element().querySelector('p.visually-hidden[aria-live="polite"]')?.textContent).toContain(
+      'Actualizando el panel.',
+    );
+    http.expectOne(PANEL_URL).flush(panel());
+    await settle();
+    expect(refresh?.textContent).toContain('Actualizar');
+  });
+
+  it('should keep the open detail while the panel is read again', async () => {
+    openCourse();
+    await answer(panel());
+    openDetailOf(0);
+
+    element().querySelector<HTMLElement>('.header-actions generic-button')?.click();
+    fixture.detectChanges();
+
+    expect(dialog()?.getAttribute('aria-label')).toBe('Rosa Rojo');
+    http.expectOne(PANEL_URL).flush(panel());
+    await settle();
+  });
+
+  it('should count in each filter menu the students the other filter lets through', async () => {
+    // GIVEN: three students, only the red one got worse
+    openCourse();
+    await answer(panel());
+
+    // WHEN: the evolution filter keeps those who got worse
+    pickFilter('Empeoraron', 'Evolución');
+
+    // THEN: the risk menu counts only that student, like the table shows
+    expect(filterMenus()[0]).toBe('Riesgo: Todos (1)');
+    element().querySelector<HTMLElement>('app-teacher-panel-filter-menu button.trigger')?.click();
+    fixture.detectChanges();
+    const labels = Array.from(element().querySelectorAll('[role="menuitem"]')).map(item =>
+      item.textContent?.trim(),
+    );
+    expect(labels).toEqual([
+      '✓ Todos (1)',
+      '🔴 Riesgo alto (1)',
+      '🟡 Riesgo medio (0)',
+      '🟢 Riesgo bajo (0)',
+    ]);
+  });
+
+  it('should not claim the user only sees their own course while only an ADMIN gets in', async () => {
+    await settle();
+
+    expect(element().textContent).not.toContain('Solo ves los datos');
   });
 
   it('should say the course has no students instead of an empty table', async () => {
@@ -566,7 +663,7 @@ describe('TeacherPanelPageComponent', () => {
     await answer(panel({ students: [], riskDistribution: {} }));
 
     expect(element().textContent).toContain('Sin alumnos con datos');
-    expect(element().querySelector('app-teacher-panel-student-table')).toBeNull();
+    expect(element().querySelector('generic-table')).toBeNull();
     expect(element().querySelector('app-teacher-panel-filter-menu')).toBeNull();
   });
 
@@ -578,7 +675,7 @@ describe('TeacherPanelPageComponent', () => {
     const text = element().textContent ?? '';
     expect(text).toContain('Sin acceso a este curso');
     expect(text).not.toContain('denied by rule X');
-    expect(element().querySelector('app-teacher-panel-student-table')).toBeNull();
+    expect(element().querySelector('generic-table')).toBeNull();
     expect(element().querySelector('app-teacher-panel-risk-summary')).toBeNull();
     expect(element().querySelector('app-teacher-panel-filter-menu')).toBeNull();
     expect(element().querySelector('app-freshness-header-badge')).toBeNull();
