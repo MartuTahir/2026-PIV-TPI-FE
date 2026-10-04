@@ -13,19 +13,38 @@ const evidenceDirectory = path.join(repositoryRoot, 'docs', 'performance', 'evid
 const generatedRoot = path.join(evidenceDirectory, 'generated');
 const analysisJsonPath = path.join(evidenceDirectory, 'corpus-analysis.json');
 const analysisMarkdownPath = path.join(evidenceDirectory, 'classification-proposal.md');
-const runReportJsonPath = path.join(evidenceDirectory, 'run-report.json');
-const runReportMarkdownPath = path.join(evidenceDirectory, 'run-report.md');
 const loaderPagePath = path.join(evidenceDirectory, 'loader-check.html');
 const manifestPath = path.join(generatedRoot, 'run-manifest.json');
 const gltfTransformConfigPath = path.join(scriptDirectory, 'gltf-transform.config.mjs');
+const correctiveEvidenceDirectory = path.join(
+  repositoryRoot,
+  'docs',
+  'performance',
+  'evidence',
+  't-08-3-1',
+);
+const runReportJsonPath = path.join(correctiveEvidenceDirectory, 'run-report.json');
+const runReportMarkdownPath = path.join(correctiveEvidenceDirectory, 'run-report.md');
+const sampleReportPath = path.join(correctiveEvidenceDirectory, 'sample-report.json');
 
 const expectedModelCount = 115;
+const correctiveSampleModels = [
+  'src/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.glb',
+  'src/assets/roadmap/world-3d/Assets/Space/Nodes/earth-dec.glb',
+  'src/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/snowman.glb',
+];
 const gltfTransformVersion = '4.5.1';
 const threeVersion = '0.186.0';
 const reportFormatterVersion = '3.9.8';
 const thresholds = {
   textureDominatedPercent: 50,
   minimumEstimatedSavingsPercent: 10,
+};
+const boundsTolerance = {
+  // POSITION uses 14 bits (maximum quantization step about 1 / 16383). A 0.01% relative
+  // tolerance is slightly larger than one step while still rejecting visible scale collapse.
+  relative: 1e-4,
+  absolute: 1e-5,
 };
 const quantizeArguments = [
   '--pattern',
@@ -48,6 +67,7 @@ const toolConfiguration = {
   loader: { package: 'three', version: threeVersion },
   command: 'quantize-conservative',
   config: toRepositoryPath(gltfTransformConfigPath),
+  moduleIntegration: 'ESM @gltf-transform/functions entry colocated with the pinned CLI',
   arguments: quantizeArguments,
   cleanup: 'dispose only original accessors replaced and orphaned by quantization',
   explicitlyExcluded: [
@@ -65,7 +85,7 @@ const toolConfiguration = {
   ],
   reportFormatter: `prettier@${reportFormatterVersion}`,
 };
-const configurationSha256 = hashJson({ thresholds, toolConfiguration });
+const configurationSha256 = hashJson({ thresholds, boundsTolerance, toolConfiguration });
 
 const componentReaders = new Map([
   [5120, { bytes: 1, read: (buffer, offset) => buffer.readInt8(offset) }],
@@ -208,6 +228,146 @@ function readAccessor(document, accessorIndex) {
     }
   }
   return values;
+}
+
+function normalizedComponent(value, componentType, normalized) {
+  if (!normalized || componentType === 5126) return value;
+  if (componentType === 5120) return Math.max(value / 127, -1);
+  if (componentType === 5121) return value / 255;
+  if (componentType === 5122) return Math.max(value / 32767, -1);
+  if (componentType === 5123) return value / 65535;
+  return value;
+}
+
+function readAccessorElements(document, accessorIndex) {
+  const accessor = document.json.accessors?.[accessorIndex];
+  if (!accessor) throw new Error(`missing accessor ${accessorIndex}`);
+  const components = typeComponents.get(accessor.type);
+  if (!components) throw new Error(`unsupported accessor ${accessorIndex}`);
+  const values = readAccessor(document, accessorIndex).map(value =>
+    normalizedComponent(value, accessor.componentType, accessor.normalized === true),
+  );
+  return Array.from({ length: accessor.count }, (_, element) =>
+    values.slice(element * components, (element + 1) * components),
+  );
+}
+
+function identityMatrix() {
+  return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+}
+
+function multiplyMatrices(left, right) {
+  const result = Array(16).fill(0);
+  for (let column = 0; column < 4; column += 1) {
+    for (let row = 0; row < 4; row += 1) {
+      for (let index = 0; index < 4; index += 1) {
+        result[column * 4 + row] += left[index * 4 + row] * right[column * 4 + index];
+      }
+    }
+  }
+  return result;
+}
+
+function nodeMatrix(node) {
+  if (node.matrix) return [...node.matrix];
+  const [x, y, z, w] = node.rotation ?? [0, 0, 0, 1];
+  const [scaleX, scaleY, scaleZ] = node.scale ?? [1, 1, 1];
+  const [translateX, translateY, translateZ] = node.translation ?? [0, 0, 0];
+  const x2 = x + x;
+  const y2 = y + y;
+  const z2 = z + z;
+  const xx = x * x2;
+  const xy = x * y2;
+  const xz = x * z2;
+  const yy = y * y2;
+  const yz = y * z2;
+  const zz = z * z2;
+  const wx = w * x2;
+  const wy = w * y2;
+  const wz = w * z2;
+  return [
+    (1 - (yy + zz)) * scaleX,
+    (xy + wz) * scaleX,
+    (xz - wy) * scaleX,
+    0,
+    (xy - wz) * scaleY,
+    (1 - (xx + zz)) * scaleY,
+    (yz + wx) * scaleY,
+    0,
+    (xz + wy) * scaleZ,
+    (yz - wx) * scaleZ,
+    (1 - (xx + yy)) * scaleZ,
+    0,
+    translateX,
+    translateY,
+    translateZ,
+    1,
+  ];
+}
+
+function transformPoint(matrix, point) {
+  const [x, y, z] = point;
+  const transformedW = matrix[3] * x + matrix[7] * y + matrix[11] * z + matrix[15];
+  const divisor = transformedW === 0 ? 1 : transformedW;
+  return [
+    (matrix[0] * x + matrix[4] * y + matrix[8] * z + matrix[12]) / divisor,
+    (matrix[1] * x + matrix[5] * y + matrix[9] * z + matrix[13]) / divisor,
+    (matrix[2] * x + matrix[6] * y + matrix[10] * z + matrix[14]) / divisor,
+  ];
+}
+
+function compactNumber(value) {
+  return Number(value.toPrecision(12));
+}
+
+function calculateSceneBounds(document) {
+  const { json } = document;
+  const minimum = [Infinity, Infinity, Infinity];
+  const maximum = [-Infinity, -Infinity, -Infinity];
+  let positionCount = 0;
+  const defaultScene = json.scenes?.[json.scene ?? 0];
+  const childNodes = new Set((json.nodes ?? []).flatMap(node => node.children ?? []));
+  const roots =
+    defaultScene?.nodes ??
+    (json.nodes ?? []).map((_, index) => index).filter(index => !childNodes.has(index));
+
+  function visit(nodeIndex, parentMatrix, ancestors) {
+    if (ancestors.has(nodeIndex)) throw new Error(`node cycle detected at ${nodeIndex}`);
+    const node = json.nodes?.[nodeIndex];
+    if (!node) throw new Error(`missing node ${nodeIndex}`);
+    const worldMatrix = multiplyMatrices(parentMatrix, nodeMatrix(node));
+    const mesh = node.mesh === undefined ? null : json.meshes?.[node.mesh];
+    for (const primitive of mesh?.primitives ?? []) {
+      const accessorIndex = primitive.attributes?.POSITION;
+      if (accessorIndex === undefined) throw new Error('mesh primitive is missing POSITION');
+      for (const position of readAccessorElements(document, accessorIndex)) {
+        const transformed = transformPoint(worldMatrix, position);
+        for (let axis = 0; axis < 3; axis += 1) {
+          minimum[axis] = Math.min(minimum[axis], transformed[axis]);
+          maximum[axis] = Math.max(maximum[axis], transformed[axis]);
+        }
+        positionCount += 1;
+      }
+    }
+    const nextAncestors = new Set(ancestors).add(nodeIndex);
+    for (const childIndex of node.children ?? []) {
+      visit(childIndex, worldMatrix, nextAncestors);
+    }
+  }
+
+  for (const root of roots) visit(root, identityMatrix(), new Set());
+  if (positionCount === 0) throw new Error('scene has no POSITION values for bounds validation');
+  const size = maximum.map((value, axis) => value - minimum[axis]);
+  const center = maximum.map((value, axis) => (value + minimum[axis]) / 2);
+  return {
+    minimum: minimum.map(compactNumber),
+    maximum: maximum.map(compactNumber),
+    center: center.map(compactNumber),
+    size: size.map(compactNumber),
+    effectiveScale: compactNumber(Math.hypot(...size)),
+    maxExtent: compactNumber(Math.max(...size)),
+    positionCount,
+  };
 }
 
 function accessorPackedBytes(json, accessorIndex) {
@@ -378,6 +538,7 @@ function summarize(document, fileBuffer, images) {
   const estimatedSavingsBytes = Math.max(0, quantizablePackedBytes - estimatedQuantizedPackedBytes);
   const skins = json.skins ?? [];
   const animations = animationSummary(document);
+  const bounds = calculateSceneBounds(document);
 
   return {
     fileBytes: fileBuffer.length,
@@ -415,6 +576,7 @@ function summarize(document, fileBuffer, images) {
     hasVertexColors,
     hasMorphTargets,
     sparseAccessors: (json.accessors ?? []).filter(accessor => accessor.sparse).length,
+    bounds,
     quantizableSemantics: [...quantizableSemantics].sort(),
     attributeComponentTypes: Object.fromEntries(
       [...attributeComponentTypes.entries()]
@@ -850,7 +1012,40 @@ async function validateWithOfficialValidator(outputPath) {
   return counts;
 }
 
+function compareBounds(original, output) {
+  const referenceScale = Math.max(original.effectiveScale, output.effectiveScale, 1);
+  const componentTolerance = Math.max(
+    boundsTolerance.absolute,
+    referenceScale * boundsTolerance.relative,
+  );
+  const centerDelta = original.center.map((value, axis) =>
+    compactNumber(Math.abs(value - output.center[axis])),
+  );
+  const sizeDelta = original.size.map((value, axis) =>
+    compactNumber(Math.abs(value - output.size[axis])),
+  );
+  const effectiveScaleDelta = compactNumber(
+    Math.abs(original.effectiveScale - output.effectiveScale),
+  );
+  const maxExtentDelta = compactNumber(Math.abs(original.maxExtent - output.maxExtent));
+  return {
+    tolerance: {
+      relative: boundsTolerance.relative,
+      absolute: boundsTolerance.absolute,
+      component: compactNumber(componentTolerance),
+    },
+    original,
+    output,
+    delta: { center: centerDelta, size: sizeDelta, effectiveScaleDelta, maxExtentDelta },
+    centerPreserved: centerDelta.every(delta => delta <= componentTolerance),
+    sizePreserved: sizeDelta.every(delta => delta <= componentTolerance),
+    effectiveScalePreserved:
+      effectiveScaleDelta <= componentTolerance && maxExtentDelta <= componentTolerance,
+  };
+}
+
 function compareStructuralSummaries(original, output) {
+  const bounds = compareBounds(original.bounds, output.bounds);
   const checks = {
     verticesEqual: original.vertices === output.vertices,
     trianglesEqual: original.triangles === output.triangles,
@@ -880,12 +1075,15 @@ function compareStructuralSummaries(original, output) {
       ),
     weightValuesPreserved: original.signatures.weightsSha256 === output.signatures.weightsSha256,
     quantizationExtensionRequired: output.extensionsRequired.includes('KHR_mesh_quantization'),
+    boundsCenterPreserved: bounds.centerPreserved,
+    boundsSizePreserved: bounds.sizePreserved,
+    effectiveScalePreserved: bounds.effectiveScalePreserved,
   };
   const failed = Object.entries(checks)
     .filter(([, passed]) => !passed)
     .map(([name]) => name);
   if (failed.length > 0) throw new Error(`Structural validation failed: ${failed.join(', ')}`);
-  return checks;
+  return { ...checks, bounds };
 }
 
 function chromeCandidates() {
@@ -1213,7 +1411,7 @@ function buildRunMarkdown(report) {
     model.reductionPercent === null ? '\u2014' : `${model.reductionPercent.toFixed(2)}%`,
     model.status,
   ]);
-  return `# T-08.3 optimization run report
+  return `# T-08.3.1 corrected optimization run report
 
 ## Summary
 
@@ -1234,13 +1432,13 @@ ${markdownTable(
 `;
 }
 
-async function runApprovedCandidates(analysis) {
+async function processCandidates(analysis, candidates) {
   await verifyToolVersion();
   await verifyLoaderEnvironment();
   const manifest = await loadManifest();
   const processed = [];
   const loaderPairs = [];
-  for (const model of analysis.models.filter(item => item.action === 'quantize')) {
+  for (const model of candidates) {
     try {
       const generated = await generateOrReuseOutput(model, manifest);
       const validation = await inspectOutput(model, generated.outputPath, generated.outputBuffer);
@@ -1259,6 +1457,56 @@ async function runApprovedCandidates(analysis) {
   }
   const loaderResults = await validateWithGltfLoader(loaderPairs);
   await verifyOriginalsUnchanged(analysis);
+  return { processed, loaderResults };
+}
+
+async function runCorrectiveSample(analysis) {
+  const modelByPath = new Map(analysis.models.map(model => [model.model, model]));
+  const candidates = correctiveSampleModels.map(modelPath => {
+    const model = modelByPath.get(modelPath);
+    if (!model) throw new Error(`Corrective sample model is missing: ${modelPath}`);
+    if (model.action !== 'quantize') {
+      throw new Error(`Corrective sample model is not classified quantize: ${modelPath}`);
+    }
+    return model;
+  });
+  const { processed, loaderResults } = await processCandidates(analysis, candidates);
+  const models = processed.map(({ model, generated, validation }) => {
+    const reductionBytes = model.fileBytes - validation.output.fileBytes;
+    return {
+      model: model.model,
+      originalBytes: model.fileBytes,
+      output: toRepositoryPath(generated.outputPath),
+      outputBytes: validation.output.fileBytes,
+      reductionBytes,
+      reductionPercent: (reductionBytes / model.fileBytes) * 100,
+      validator: validation.validator,
+      structuralChecks: validation.comparison,
+      loader: loaderResults.get(model.model),
+      status: 'passed',
+    };
+  });
+  const report = {
+    generatedAt: new Date().toISOString(),
+    configurationSha256,
+    boundsTolerance,
+    toolConfiguration,
+    summary: {
+      requested: correctiveSampleModels.length,
+      passed: models.length,
+      failed: 0,
+      originalsUnchanged: true,
+    },
+    models,
+  };
+  await writeAtomic(sampleReportPath, `${JSON.stringify(report, null, 2)}\n`);
+  await formatGeneratedReports([sampleReportPath]);
+  return report;
+}
+
+async function runApprovedCandidates(analysis) {
+  const candidates = analysis.models.filter(item => item.action === 'quantize');
+  const { processed, loaderResults } = await processCandidates(analysis, candidates);
 
   const processedByModel = new Map(processed.map(item => [item.model.model, item]));
   const models = analysis.models.map(model => {
@@ -1340,15 +1588,17 @@ function printHelp() {
   console.log(`Usage:
   node scripts/3d/optimize-glb-corpus.mjs analyze
   node scripts/3d/optimize-glb-corpus.mjs dry-run
+  node scripts/3d/optimize-glb-corpus.mjs sample --confirm-run
   node scripts/3d/optimize-glb-corpus.mjs run --confirm-run
 
 analyze  Writes compact JSON and Markdown analysis reports. Does not generate GLB files.
 dry-run Prints the exact action planned for every discovered GLB. Writes nothing.
+sample   Quantizes and validates only the three T-08.3.1 corrective sample models.
 run      Quantizes approved candidates and validates outputs. Requires --confirm-run.`);
 }
 
 const [mode, ...flags] = process.argv.slice(2);
-if (!['analyze', 'dry-run', 'run'].includes(mode)) {
+if (!['analyze', 'dry-run', 'sample', 'run'].includes(mode)) {
   printHelp();
   process.exitCode = mode ? 1 : 0;
 } else {
@@ -1367,7 +1617,12 @@ if (!['analyze', 'dry-run', 'run'].includes(mode)) {
     if (!flags.includes('--confirm-run')) {
       throw new Error('Refusing to run without the explicit --confirm-run flag');
     }
-    const report = await runApprovedCandidates(analysis);
-    console.log(`Run completed: ${JSON.stringify(report.summary)}`);
+    if (mode === 'sample') {
+      const report = await runCorrectiveSample(analysis);
+      console.log(`Corrective sample completed: ${JSON.stringify(report.summary)}`);
+    } else {
+      const report = await runApprovedCandidates(analysis);
+      console.log(`Run completed: ${JSON.stringify(report.summary)}`);
+    }
   }
 }

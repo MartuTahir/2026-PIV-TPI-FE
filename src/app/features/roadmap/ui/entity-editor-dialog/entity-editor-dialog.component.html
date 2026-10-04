@@ -1,0 +1,165 @@
+<generic-modal [open]="true" size="md" tone="cyan" [title]="heading()" (closed)="cancelled.emit()">
+  <label class="field">
+    Título
+    <input
+      [value]="title()"
+      (input)="title.set(inputValue($event))"
+      placeholder="Nombre o título..."
+      class="field-input"
+    />
+  </label>
+
+  <label class="field">
+    Descripción
+    <textarea
+      [value]="description()"
+      (input)="description.set(inputValue($event))"
+      rows="2"
+      placeholder="Descripción u objetivos..."
+      class="field-input"
+    ></textarea>
+  </label>
+
+  @if (kind() === 'section') {
+    <div class="field-grid">
+      <label class="field">
+        Color
+        <div class="color-row">
+          <input
+            type="color"
+            [value]="color()"
+            (input)="color.set(inputValue($event))"
+            class="color-input"
+          />
+          <span class="color-value">{{ color() }}</span>
+        </div>
+      </label>
+
+      <label class="field">
+        Bioma (Mundo 3D)
+        <select [value]="biome()" (change)="biome.set(inputBiome($event))" class="field-input">
+          <option value="meadow">🌿 Pradera</option>
+          <option value="desert">🏜️ Desierto</option>
+          <option value="snow">❄️ Nieve</option>
+          <option value="lava">🌋 Lava</option>
+        </select>
+      </label>
+    </div>
+  }
+
+  @if (kind() === 'attachment') {
+    <div class="field-grid">
+      <label class="field">
+        Tipo
+        <select [value]="type()" (change)="type.set(inputType($event))" class="field-input">
+          @for (t of types; track t) {
+            <option [value]="t">{{ iconOf(t) }} {{ typeLabel[t] }}</option>
+          }
+        </select>
+      </label>
+      <label class="field">
+        URL del recurso
+        <input
+          [value]="url()"
+          (input)="url.set(inputValue($event))"
+          placeholder="https://…"
+          class="field-input"
+        />
+      </label>
+    </div>
+  }
+
+  @if (kind() === 'node') {
+    <div class="field-grid">
+      <label class="field">
+        Tipo de nodo
+        <select
+          [value]="nodeType()"
+          (change)="nodeType.set(inputNodeType($event))"
+          class="field-input"
+        >
+          @for (t of nodeTypes; track t) {
+            <option [value]="t">{{ nodeTypeLabel[t] }}</option>
+          }
+        </select>
+      </label>
+      @if (nodeType() === 'theory') {
+        <label class="field">
+          URL del recurso
+          <input
+            [value]="url()"
+            (input)="url.set(inputValue($event))"
+            placeholder="https://…"
+            class="field-input"
+          />
+        </label>
+        <div class="field-full">
+          <generic-checkbox
+            label="Lectura obligatoria"
+            [checked]="isMandatory()"
+            (checkedChange)="isMandatory.set($event)"
+          />
+        </div>
+      }
+      @if (isChallengeType()) {
+        <label class="field">
+          ID del desafío (Motor)
+          <input
+            [value]="challengeId()"
+            (input)="challengeId.set(inputValue($event))"
+            placeholder="uuid del desafío…"
+            class="field-input"
+          />
+        </label>
+        <div class="field field-full">
+          Ícono
+          <div class="icon-options">
+            @for (code of iconKeys; track code) {
+              <button
+                type="button"
+                class="icon-option"
+                [class.icon-option-on]="iconKey() === code"
+                [attr.aria-pressed]="iconKey() === code"
+                [attr.title]="iconKeyLabel[code]"
+                (click)="iconKey.set(code)"
+              >
+                <app-icon-3d [iconKey]="code" [size]="60" />
+              </button>
+            }
+          </div>
+        </div>
+      }
+      @if (isPolicyType()) {
+        <label class="field field-full">
+          Política de vidas
+          <select
+            [value]="livesPolicy()"
+            (change)="livesPolicy.set(inputLivesPolicy($event))"
+            class="field-input"
+          >
+            @for (p of livesPolicies; track p) {
+              <option [value]="p">{{ livesPolicyLabel[p] }}</option>
+            }
+          </select>
+        </label>
+      }
+      @if (!isNew()) {
+        <div class="field-full">
+          <generic-checkbox
+            label="Disponible"
+            [checked]="available()"
+            (checkedChange)="available.set($event)"
+          />
+        </div>
+      }
+      @if (retriesFromMotor() !== null) {
+        <p class="field-hint">Reintentos (Motor): {{ retriesFromMotor() }} · solo lectura</p>
+      }
+    </div>
+  }
+
+  <div footer class="dialog-actions">
+    <generic-button variant="ghost" size="sm" (click)="cancelled.emit()">Cancelar</generic-button>
+    <generic-button size="sm" [disabled]="!title().trim()" (click)="save()">Guardar</generic-button>
+  </div>
+</generic-modal>

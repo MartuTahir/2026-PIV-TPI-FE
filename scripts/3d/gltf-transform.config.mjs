@@ -1,10 +1,16 @@
 import { createRequire } from 'node:module';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 // Resolve the transform from the pinned CLI installation invoking this config. This keeps the
 // project dependency manifests untouched while ensuring that CLI and transform versions match.
+// createRequire() selects the CommonJS export by default, but the CLI Document uses the ESM core
+// classes. Import the colocated ESM entry explicitly so instanceof checks inside quantize() use the
+// same Node class identity and apply the required POSITION compensation transforms.
 const cliRequire = createRequire(process.argv[1]);
-const functionsUrl = pathToFileURL(cliRequire.resolve('@gltf-transform/functions')).href;
+const functionsCommonJsEntry = cliRequire.resolve('@gltf-transform/functions');
+const functionsEsmEntry = path.join(path.dirname(functionsCommonJsEntry), 'index.js');
+const functionsUrl = pathToFileURL(functionsEsmEntry).href;
 const { quantize } = await import(functionsUrl);
 
 export default {
