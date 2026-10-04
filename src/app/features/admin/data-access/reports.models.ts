@@ -49,6 +49,19 @@ export type ReportMetric =
   | 'DROPOUT_RATE'
   | 'LATE_SUBMISSIONS';
 
+/** Whether a metric of the catalog can be used in a report today (backend MetricAvailability). */
+export type MetricAvailability = 'AVAILABLE' | 'AWAITING_CONTRACT' | 'NOT_PROVIDED';
+
+/** Entry of the metric catalog, as GET /reports/metrics answers it (ReportMetricInfoDto). */
+export interface ReportMetricInfo {
+  metric: ReportMetric;
+  /** Theme that supplies the data, e.g. "T03" ("T12" is this Backoffice). */
+  sourceTeam: string;
+  availability: MetricAvailability;
+  /** Caveat the user should know, or null. */
+  note: string | null;
+}
+
 /** Definition of a dynamic report; the metrics are also the result columns. */
 export interface ReportConfig {
   /** Null for the whole platform (ADMIN only). */

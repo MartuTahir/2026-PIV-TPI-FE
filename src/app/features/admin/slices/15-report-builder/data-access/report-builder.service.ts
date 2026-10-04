@@ -5,7 +5,7 @@ import { Observable } from 'rxjs';
 import { HttpGenericService } from '../../../../../core/http';
 
 import {
-  ReportMetric,
+  ReportMetricInfo,
   ReportRunRequest,
   ReportRunResponse,
   ReportTemplate,
@@ -26,9 +26,9 @@ import {
 export class ReportBuilderService {
   private readonly httpService = inject(HttpGenericService);
 
-  /** Metrics of the closed catalog the caller may request. */
-  metricsResource(): HttpResourceRef<ReportMetric[] | undefined> {
-    return this.httpService.resource<ReportMetric[]>(() => REPORT_METRICS_ENDPOINT);
+  /** Metric catalog: every metric with its source and whether it can be used today. */
+  metricsResource(): HttpResourceRef<ReportMetricInfo[] | undefined> {
+    return this.httpService.resource<ReportMetricInfo[]>(() => REPORT_METRICS_ENDPOINT);
   }
 
   /** Templates owned by the caller; the backend never returns someone else's. */
