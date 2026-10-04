@@ -169,11 +169,14 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: loadPlaceholder,
         data: { sectionTitle: 'Panel docente' },
       },
-      // Placeholder; the CSAT KPIs dashboard (HU13) will replace this line
+      // 15-kpi-dashboard (HU13, ADMIN-only platform view)
       {
         path: 'reports/kpis',
-        loadComponent: loadPlaceholder,
-        data: { sectionTitle: 'KPIs de satisfacción' },
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/15-kpi-dashboard/pages/kpi-dashboard-page/kpi-dashboard-page.component').then(
+            m => m.KpiDashboardPageComponent,
+          ),
       },
       // 15-report-builder (US-15 phase 2). The backend serves ADMIN and PROFESSOR, but /admin only
       // lets ADMIN and GESTOR in, so until reports get their own module this keeps the GESTOR out.

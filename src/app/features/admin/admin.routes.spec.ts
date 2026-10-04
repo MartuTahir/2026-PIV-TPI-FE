@@ -21,6 +21,7 @@ import { ParameterCatalogPageComponent } from './slices/01-parameters-catalog/pa
 import { ParameterHistoryPageComponent } from './slices/04-parameter-history/pages/parameter-history-page/parameter-history-page.component';
 import { AdminDashboardHomeComponent } from './slices/07-admin-dashboard-shell/admin-dashboard-home.component';
 import { AdminAccountsPageComponent } from './slices/03-admin-accounts/pages/admin-accounts-page/admin-accounts-page.component';
+import { KpiDashboardPageComponent } from './slices/15-kpi-dashboard/pages/kpi-dashboard-page/kpi-dashboard-page.component';
 import { ReportBuilderPageComponent } from './slices/15-report-builder/pages/report-builder-page/report-builder-page.component';
 
 const BACKOFFICE_SHELL_ROUTE: Route | undefined = ADMIN_ROUTES.find(
@@ -38,6 +39,7 @@ const REAL_ROUTE_PATHS = [
   'ingestion',
   'audit',
   'contracts',
+  'reports/kpis',
   'reports/builder',
 ];
 
@@ -45,7 +47,6 @@ const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
   ['llm/golden-set/cases', 'Casos del golden set'],
   ['llm/golden-set/runs', 'Corridas del golden set'],
   ['reports/teacher/:courseId', 'Panel docente'],
-  ['reports/kpis', 'KPIs de satisfacción'],
   ['alerts', 'Alertas'],
 ];
 
@@ -123,6 +124,7 @@ describe('ADMIN_ROUTES', () => {
     ['', AdminDashboardHomeComponent],
     ['parameters', ParameterCatalogPageComponent],
     ['parameters/:key/history', ParameterHistoryPageComponent],
+    ['reports/kpis', KpiDashboardPageComponent],
     ['reports/builder', ReportBuilderPageComponent],
   ];
 
@@ -179,6 +181,7 @@ describe('ADMIN_ROUTES', () => {
       'llm/models',
       'llm/golden-set/cases',
       'llm/golden-set/runs',
+      'reports/kpis',
       'ingestion',
       'contracts',
     ];
