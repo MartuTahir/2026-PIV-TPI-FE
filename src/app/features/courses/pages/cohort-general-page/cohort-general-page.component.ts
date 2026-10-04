@@ -370,9 +370,6 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     }
   `,
   styles: `
-    :host {
-      display: block;
-    }
     .general-page-container {
       display: flex;
       flex-direction: column;
@@ -385,19 +382,8 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       border-radius: 12px;
     }
     .course-banner {
-      position: relative;
-      overflow: hidden;
       padding: 1.5rem;
-    }
-    .course-banner::before {
-      content: '';
-      position: absolute;
-      inset: 0 auto 0 0;
-      width: 5px;
-      background: linear-gradient(
-        var(--accent-secondary-fill),
-        var(--accent-primary-fill, #f14bc0)
-      );
+      border-left: 5px solid var(--accent-secondary-fill);
     }
     .banner-title-row,
     .workspace-header,
@@ -426,9 +412,6 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     .banner-subtitle {
       margin: 0.75rem 0 0;
       color: var(--text-muted);
-    }
-    .sections-workspace {
-      overflow: visible;
     }
     .workspace-header {
       justify-content: space-between;
@@ -467,7 +450,6 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     }
     .empty-sections h4 {
       margin: 0;
-      color: var(--text-primary);
     }
     .sr-only {
       position: absolute;
@@ -518,14 +500,6 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       border-radius: 9px;
       background: var(--bg-app);
       overflow: visible;
-      transition:
-        border-color 150ms ease,
-        transform 150ms ease;
-    }
-    .section-card:hover {
-      z-index: 1;
-      border-color: color-mix(in srgb, var(--section-accent) 65%, var(--border-subtle));
-      transform: translateY(-1px);
     }
     .section-card:focus-within {
       z-index: 10;
@@ -542,7 +516,6 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       padding-block: 0.8rem;
     }
     .section-disclosure {
-      display: block;
       min-width: 0;
     }
     .section-summary {
@@ -561,18 +534,13 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       outline: 2px solid var(--section-accent);
       outline-offset: -3px;
     }
-    .section-summary-copy,
-    .section-body {
-      min-width: 0;
-    }
     .section-summary-copy {
-      display: block;
+      min-width: 0;
     }
     .section-chevron {
       color: var(--text-muted);
       font-size: 1.25rem;
       line-height: 1;
-      transition: transform 150ms ease;
     }
     .section-disclosure[open] .section-chevron {
       transform: rotate(180deg);
@@ -607,14 +575,6 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     }
     .section-content {
       margin: 0;
-    }
-    .rich-content :first-child {
-      margin-top: 0;
-    }
-    .rich-content :last-child {
-      margin-bottom: 0;
-    }
-    .section-content {
       color: var(--text-primary);
     }
     .section-content.plain-text {
@@ -624,10 +584,6 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       margin-top: 0.75rem;
       color: var(--text-muted);
       font-size: 0.73rem;
-    }
-    .section-meta span + span::before {
-      content: '•';
-      margin-right: 0.75rem;
     }
     .section-menu-slot {
       position: absolute;
