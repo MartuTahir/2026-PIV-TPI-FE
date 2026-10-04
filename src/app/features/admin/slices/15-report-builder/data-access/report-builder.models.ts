@@ -8,7 +8,6 @@ import {
   ReportMetric,
   ReportRunRequest,
   ReportTemplate,
-  RiskLevel,
 } from '../../../data-access/reports.models';
 
 /** Catalog of the metrics a report can compute (15-T1). */
@@ -60,12 +59,8 @@ export const DIMENSION_LABELS: Record<ReportDimension, string> = {
   COURSE: 'Curso',
 };
 
-/** UI label of every risk level, as the teacher panel words them. */
-export const RISK_LEVEL_LABELS: Record<RiskLevel, string> = {
-  GREEN: 'Riesgo bajo',
-  YELLOW: 'Riesgo medio',
-  RED: 'Riesgo alto',
-};
+/** UI label of every risk level; it lives with the shared report contracts. */
+export { RISK_LEVEL_LABELS } from '../../../data-access/risk-labels';
 
 /**
  * Builds the request that runs an inline config. The backend accepts either a
