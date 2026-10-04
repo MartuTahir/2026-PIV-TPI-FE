@@ -1,3 +1,5 @@
+import { GradeScale } from './grade-scale';
+
 /**
  * One question of the student's attempt, without its correction key
  * (`StudentContentResponse.Question`). `type` stays a plain string: the
@@ -31,6 +33,8 @@ export interface StudentContent {
   contenidoId: string;
   questions: StudentQuestion[];
   draft: StudentDraft | null;
+  /** HU71: the scale points and grades show in; absent means 100 (`gradeScaleOf`). */
+  gradeScale?: GradeScale;
 }
 
 /** Body of `PUT /attempts/{attemptId}/draft` (`SaveDraftRequest`). */
@@ -81,4 +85,6 @@ export interface AttemptResult {
   grade: number | null;
   submittedAt: string | null;
   items: AttemptResultItem[];
+  /** HU71: the scale points and grades show in; absent means 100 (`gradeScaleOf`). */
+  gradeScale?: GradeScale;
 }
