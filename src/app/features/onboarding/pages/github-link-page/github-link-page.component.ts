@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { GenericButton, GenericTitle } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { GitLinkProvider, GitLinkService } from '../../data-access/git-link.service';
 import { LinkedProvidersComponent } from '../../../profile/ui/linked-providers/linked-providers.component';
 
@@ -42,6 +43,7 @@ type Phase = 'tour' | 'link';
 export class GithubLinkPageComponent {
   private readonly authService = inject(AuthService);
   private readonly gitLinks = inject(GitLinkService);
+  private readonly tokenStore = inject(TokenStoreService);
   private readonly router = inject(Router);
 
   protected readonly steps = TOUR_STEPS;
@@ -89,8 +91,18 @@ export class GithubLinkPageComponent {
     this.errorMessage.set(null);
     this.authService.patchOnboarding({ tourOk: true }).subscribe({
       next: () => {
-        this.loading.set(false);
-        this.phase.set('link');
+        this.authService.refresh().subscribe({
+          next: () => {
+            this.loading.set(false);
+            // Both providers off: the tour alone already closed onboarding.
+            if (this.tokenStore.onboardingPending()) this.phase.set('link');
+            else this.enter();
+          },
+          error: () => {
+            this.loading.set(false);
+            this.phase.set('link');
+          },
+        });
       },
       error: (error: unknown) => {
         this.loading.set(false);

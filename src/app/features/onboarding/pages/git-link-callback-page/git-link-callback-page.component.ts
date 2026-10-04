@@ -5,6 +5,13 @@ import { GitLinkProvider, GitLinkService } from '../../data-access/git-link.serv
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
+/** The interceptor already sent the person to /login. Do not override that. */
+const SESSION_ENDED = new Set<string>([
+  'session-closed',
+  'session-superseded',
+  'not-authenticated',
+]);
+
 @Component({
   selector: 'app-git-link-callback-page',
   standalone: true,
@@ -84,6 +91,7 @@ export class GitLinkCallbackPageComponent {
         void this.router.navigateByUrl('/profile');
       },
       error: (error: unknown) => {
+        if (error instanceof ApiError && error.slug && SESSION_ENDED.has(error.slug)) return;
         if (error instanceof ApiError) {
           this.fail(
             error.slug && this.copy()[error.slug]
