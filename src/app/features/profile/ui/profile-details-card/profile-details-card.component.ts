@@ -1,12 +1,15 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  afterRenderEffect,
   computed,
   effect,
   inject,
   input,
   output,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
@@ -14,8 +17,6 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
-  GenericInput,
-  GenericSelect,
   GenericSwitch,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -50,8 +51,6 @@ function textOrNotSet(value: string | null): string {
     GenericButton,
     GenericCallout,
     GenericCard,
-    GenericInput,
-    GenericSelect,
     GenericSwitch,
     GenericTitle,
   ],
@@ -70,6 +69,9 @@ export class ProfileDetailsCardComponent {
   readonly editRequested = output<void>();
   readonly cancelled = output<void>();
   readonly saved = output<UpdateProfileDetailsRequest>();
+
+  private readonly countrySelect = viewChild<ElementRef<HTMLSelectElement>>('countrySelect');
+  private readonly cityInput = viewChild<ElementRef<HTMLInputElement>>('cityInput');
 
   protected readonly countries = countryOptions();
   protected readonly timeZones = computed(() => timeZoneOptions(this.details().timeZone));
@@ -107,6 +109,14 @@ export class ProfileDetailsCardComponent {
         emailVisibleToCourse: details.emailVisibleToCourse,
       });
     });
+
+    // Disabling the fieldset while saving drops focus to <body>; after a failed save,
+    // return it to the form (after render, once the fields are enabled again).
+    afterRenderEffect(() => {
+      if (this.editing() && !this.saving() && this.errorMessage()) {
+        this.countrySelect()?.nativeElement.focus();
+      }
+    });
   }
 
   protected cityError(): string {
@@ -114,7 +124,12 @@ export class ProfileDetailsCardComponent {
   }
 
   protected submit(): void {
-    if (this.saving() || this.cityError()) return;
+    if (this.saving()) return;
+    if (this.cityError()) {
+      // Focus lands on the field, so the screen reader reads its linked error.
+      this.cityInput()?.nativeElement.focus();
+      return;
+    }
     const body = buildProfileDetailsUpdate(this.details(), this.form.getRawValue());
     if (body === null) {
       this.cancelled.emit();

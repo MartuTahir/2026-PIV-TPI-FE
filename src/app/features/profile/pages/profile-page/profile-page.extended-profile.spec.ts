@@ -257,10 +257,10 @@ describe('ProfilePageComponent (extended profile)', () => {
 
       submit(root);
 
-      const selects = Array.from(root.querySelectorAll('generic-select'));
-      expect(selects.length).toBe(2);
-      for (const select of selects) {
-        expect(select.querySelector('select, button')?.hasAttribute('disabled')).toBe(true);
+      const fields = Array.from(root.querySelectorAll('form select, form input'));
+      expect(fields.length).toBe(3);
+      for (const field of fields) {
+        expect(field.matches(':disabled')).toBe(true);
       }
       expect(root.querySelector('form')).toBeTruthy();
 

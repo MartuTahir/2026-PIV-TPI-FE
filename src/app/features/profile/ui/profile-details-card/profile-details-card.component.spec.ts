@@ -110,7 +110,7 @@ describe('ProfileDetailsCardComponent', () => {
       let cancelled = false;
       fixture.componentInstance.saved.subscribe(body => saved.push(body));
       fixture.componentInstance.cancelled.subscribe(() => (cancelled = true));
-      typeInto(root, 'generic-input input', 'Rosario');
+      typeInto(root, '#profile-city', 'Rosario');
 
       const nativeButton = buttonByText(root, 'Cancelar').querySelector('button');
       expect(nativeButton?.getAttribute('type')).toBe('button');
@@ -153,7 +153,7 @@ describe('ProfileDetailsCardComponent', () => {
       const emitted: UpdateProfileDetailsRequest[] = [];
       fixture.componentInstance.saved.subscribe(body => emitted.push(body));
 
-      typeInto(root, 'generic-input input', '<script>alert(1)</script>');
+      typeInto(root, '#profile-city', '<script>alert(1)</script>');
       root.querySelector('form')?.dispatchEvent(new Event('submit'));
       fixture.detectChanges();
 
@@ -164,7 +164,7 @@ describe('ProfileDetailsCardComponent', () => {
     it('has no description field: that belongs to task #4489', () => {
       const root = setUp(FILLED, true);
 
-      expect(root.querySelector('generic-textarea')).toBeFalsy();
+      expect(root.querySelector('textarea')).toBeFalsy();
       expect(root.textContent).not.toContain('Descripción');
     });
 
@@ -177,11 +177,12 @@ describe('ProfileDetailsCardComponent', () => {
       fixture.detectChanges();
 
       const selects = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll('generic-select'),
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLSelectElement>('select'),
       );
       expect(selects.length).toBe(2);
       for (const select of selects) {
-        expect(select.querySelector('select, button')?.hasAttribute('disabled')).toBe(true);
+        // Locked through the parent <fieldset disabled>, so check the state, not the attribute.
+        expect(select.matches(':disabled')).toBe(true);
       }
     });
 
@@ -199,6 +200,86 @@ describe('ProfileDetailsCardComponent', () => {
       expect((fixture.nativeElement as HTMLElement).textContent).toContain(
         'No pudimos guardar los cambios. Probá de nuevo.',
       );
+    });
+
+    it('associates a visible label with every field', () => {
+      const root = setUp(FILLED, true);
+
+      const labelOf = (id: string): string | undefined =>
+        root.querySelector(`label[for="${id}"]`)?.textContent?.trim();
+      expect(labelOf('profile-country')).toBe('País');
+      expect(labelOf('profile-city')).toBe('Ciudad');
+      expect(labelOf('profile-time-zone')).toBe('Zona horaria');
+      expect(root.querySelector('#profile-country')?.tagName).toBe('SELECT');
+      expect(root.querySelector('#profile-city')?.tagName).toBe('INPUT');
+      expect(root.querySelector('#profile-time-zone')?.tagName).toBe('SELECT');
+    });
+
+    it('marks a valid city as valid, with no description pointing at an error', () => {
+      const root = setUp(FILLED, true);
+      const city = root.querySelector('#profile-city');
+
+      expect(city?.hasAttribute('aria-invalid')).toBe(false);
+      expect(city?.hasAttribute('aria-describedby')).toBe(false);
+    });
+
+    it('ties the city error to its field so screen readers read it', () => {
+      const root = setUp(FILLED, true);
+
+      typeInto(root, '#profile-city', '<b>Córdoba</b>');
+
+      const city = root.querySelector('#profile-city');
+      expect(city?.getAttribute('aria-invalid')).toBe('true');
+      const errorId = city?.getAttribute('aria-describedby');
+      expect(errorId).toBeTruthy();
+      expect(root.querySelector(`#${errorId}`)?.textContent?.trim()).toBe(
+        'No se permite código HTML.',
+      );
+    });
+
+    it('announces the city error as soon as it appears', () => {
+      const root = setUp(FILLED, true);
+
+      typeInto(root, '#profile-city', '<b>Córdoba</b>');
+
+      expect(root.querySelector('#profile-city-error')?.getAttribute('role')).toBe('alert');
+    });
+
+    it('brings focus back to the form when the save fails, since disabling it dropped focus', () => {
+      const root = setUp(FILLED, true);
+      document.body.appendChild(root);
+      fixture.componentRef.setInput('saving', true);
+      fixture.detectChanges();
+
+      fixture.componentRef.setInput('saving', false);
+      fixture.componentRef.setInput('errorMessage', 'No pudimos guardar los cambios.');
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(root.querySelector('#profile-country'));
+      root.remove();
+    });
+
+    it('moves focus to the invalid city when the submit is blocked', () => {
+      const root = setUp(FILLED, true);
+      document.body.appendChild(root);
+
+      typeInto(root, '#profile-city', '<b>Córdoba</b>');
+      root.querySelector('form')?.dispatchEvent(new Event('submit'));
+
+      expect(document.activeElement).toBe(root.querySelector('#profile-city'));
+      root.remove();
+    });
+
+    it('announces the save error as an alert', () => {
+      TestBed.configureTestingModule({ imports: [ProfileDetailsCardComponent] });
+      fixture = TestBed.createComponent(ProfileDetailsCardComponent);
+      fixture.componentRef.setInput('details', FILLED);
+      fixture.componentRef.setInput('editing', true);
+      fixture.componentRef.setInput('errorMessage', 'Ese país no existe.');
+      fixture.detectChanges();
+
+      const alert = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
+      expect(alert?.textContent).toContain('Ese país no existe.');
     });
 
     it('starts from the stored values every time the edit opens', () => {
