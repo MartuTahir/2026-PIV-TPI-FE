@@ -98,6 +98,20 @@ describe('OrderStatusStreamService', () => {
     expect(source.isClosed).toBe(true);
   });
 
+  it('converts the snake_case keys of the payload to camelCase', () => {
+    watch('ord-1');
+
+    source.emit({
+      step: 4,
+      status: 'CONFIRMED',
+      message: 'PURCHASE_COMPLETED_SUCCESSFULLY',
+      inventory_item_id: 'inv-8812',
+    });
+
+    expect(received[0]?.inventoryItemId).toBe('inv-8812');
+    expect('inventory_item_id' in (received[0] ?? {})).toBe(false);
+  });
+
   it('completes when the order FAILED (e.g. insufficient funds)', () => {
     watch('ord-1');
 

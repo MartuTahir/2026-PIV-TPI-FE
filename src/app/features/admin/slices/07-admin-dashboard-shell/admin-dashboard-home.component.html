@@ -32,38 +32,60 @@
       <generic-spinner size="lg" label="Actualizando métricas del Backoffice..."></generic-spinner>
     </div>
   } @else {
-    <!-- KPI grid -->
-    <div class="bento-kpi-grid">
-      @for (kpi of kpis(); track kpi.id) {
-        <generic-card [tone]="kpi.tone" padding="md">
-          <div class="kpi-card-content">
-            <div class="kpi-header">
-              <span class="kpi-title">{{ kpi.title }}</span>
-              <generic-icon [name]="kpi.icon"></generic-icon>
+    @if (canManageConfig) {
+      <!-- KPI grid -->
+      <div class="bento-kpi-grid">
+        @for (kpi of kpis(); track kpi.id) {
+          <generic-card [tone]="kpi.tone" padding="md">
+            <div class="kpi-card-content">
+              <div class="kpi-header">
+                <span class="kpi-title">{{ kpi.title }}</span>
+                <generic-icon [name]="kpi.icon"></generic-icon>
+              </div>
+              <div class="kpi-value">{{ kpi.value }}</div>
+              @if (kpi.changeLabel) {
+                <div class="kpi-sub">{{ kpi.changeLabel }}</div>
+              }
             </div>
-            <div class="kpi-value">{{ kpi.value }}</div>
-            @if (kpi.changeLabel) {
-              <div class="kpi-sub">{{ kpi.changeLabel }}</div>
-            }
-          </div>
-        </generic-card>
-      }
-    </div>
+          </generic-card>
+        }
+      </div>
 
-    <!-- One-click export tools (Slice 07) -->
-    <div class="export-section">
-      <app-export-tools
-        [loading]="loading()"
-        [parametersCount]="exportableParameters().length"
-        (exportRequested)="onExport($event)"
-      />
-    </div>
+      <!-- One-click export tools (Slice 07) -->
+      <div class="export-section">
+        <app-export-tools
+          [loading]="loading()"
+          [parametersCount]="exportableParameters().length"
+          (exportRequested)="onExport($event)"
+        />
+      </div>
 
-    <!-- Module shortcuts -->
+      <!-- Asynchronous CSV export of the reports (HU09 · 09-T2) -->
+      <div class="export-section">
+        <app-report-export-panel
+          [jobs]="reportExports.jobs()"
+          [submitting]="reportExports.submitting()"
+          [downloadingJobId]="reportExports.downloadingJobId()"
+          [error]="reportExports.error()"
+          (exportRequested)="reportExports.request($event)"
+          (downloadRequested)="reportExports.download($event)"
+        />
+      </div>
+    } @else {
+      <!-- Governance is ADMIN-only: other roles only get their own modules (05-N2) -->
+      <div class="role-notice">
+        <generic-callout tone="cyan" title="Accesos según tu rol">
+          Los parámetros globales, la auditoría y los monitores son exclusivos de ADMIN. Debajo
+          están los módulos que podés usar.
+        </generic-callout>
+      </div>
+    }
+
+    <!-- Module shortcuts, filtered by the capability each route requires (05-N2) -->
     <div class="modules-section">
       <h2 class="section-title">Módulos del Sistema</h2>
       <div class="modules-grid">
-        @for (card of navCards(); track card.route) {
+        @for (card of visibleNavCards(); track card.route) {
           <generic-card [tone]="card.tone" padding="md" class="module-card">
             <div class="module-card-body">
               <div class="module-card-header">
@@ -81,6 +103,8 @@
               </div>
             </div>
           </generic-card>
+        } @empty {
+          <p class="modules-empty">Tu rol no tiene módulos del Backoffice disponibles.</p>
         }
       </div>
     </div>

@@ -81,6 +81,15 @@
   width: 100%;
 }
 
+.role-notice {
+  width: 100%;
+}
+
+.modules-empty {
+  margin: 0;
+  color: var(--tpi-text-muted, #94a3b8);
+}
+
 .modules-section {
   display: flex;
   flex-direction: column;

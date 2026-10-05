@@ -1,0 +1,43 @@
+<ul class="summary" aria-label="Resumen del curso">
+  <li>
+    <generic-card padding="md">
+      <p class="label">Alumnos</p>
+      <p class="value">{{ total() }}</p>
+    </generic-card>
+  </li>
+  @for (card of levels(); track card.level) {
+    <li>
+      <generic-card [tone]="card.tone" padding="md">
+        <p class="label">
+          <span aria-hidden="true">{{ card.semaphore }}</span>
+          {{ card.words }}
+        </p>
+        <p class="value">{{ card.count }}</p>
+      </generic-card>
+    </li>
+  }
+  <li>
+    <generic-card tone="cyan" padding="md">
+      <p class="label">Tasa de aprobación</p>
+      <p class="value">{{ approvalText() }}</p>
+    </generic-card>
+  </li>
+  <li>
+    <generic-card tone="red" padding="md">
+      <p class="label">
+        <span aria-hidden="true">▼</span>
+        Empeoraron
+      </p>
+      <p class="value">{{ worsened() }}</p>
+    </generic-card>
+  </li>
+  <li>
+    <generic-card tone="green" padding="md">
+      <p class="label">
+        <span aria-hidden="true">▲</span>
+        Mejoraron
+      </p>
+      <p class="value">{{ improved() }}</p>
+    </generic-card>
+  </li>
+</ul>

@@ -1,0 +1,62 @@
+import { CohortRole, CourseCohortItem } from '../../courses/data-access/course-cohort.models';
+import {
+  CATALOG_MANAGE_BLOCK_LABELS,
+  catalogManageEligibility,
+  formatCohortPeriod,
+} from './catalog-manage-eligibility';
+
+function cohort(
+  overrides: Partial<Pick<CourseCohortItem, 'status' | 'professorRole'>>,
+): Pick<CourseCohortItem, 'status' | 'professorRole'> {
+  return { status: 'ACTIVE', professorRole: CohortRole.Professor, ...overrides };
+}
+
+describe('catalogManageEligibility', () => {
+  it('allows an active cohort taught by the professor', () => {
+    expect(catalogManageEligibility(cohort({}))).toEqual({ canManage: true });
+  });
+  it('allows a draft cohort so its catalog can be prepared before it opens', () => {
+    expect(catalogManageEligibility(cohort({ status: 'DRAFT' }))).toEqual({ canManage: true });
+  });
+  it('allows a cohort where the professor is the manager', () => {
+    expect(catalogManageEligibility(cohort({ professorRole: CohortRole.Manager }))).toEqual({
+      canManage: true,
+    });
+  });
+  it('blocks an archived cohort', () => {
+    expect(catalogManageEligibility(cohort({ status: 'ARCHIVED' }))).toEqual({
+      canManage: false,
+      reason: 'ARCHIVED',
+    });
+  });
+  it('blocks a cohort where the professor is read-only', () => {
+    expect(
+      catalogManageEligibility(cohort({ professorRole: CohortRole.ReadOnlyProfessor })),
+    ).toEqual({ canManage: false, reason: 'READ_ONLY' });
+  });
+  it('reports ARCHIVED when the cohort is both archived and read-only', () => {
+    expect(
+      catalogManageEligibility(
+        cohort({ status: 'ARCHIVED', professorRole: CohortRole.ReadOnlyProfessor }),
+      ),
+    ).toEqual({ canManage: false, reason: 'ARCHIVED' });
+  });
+  it('exposes the Spanish label shown for each block reason', () => {
+    expect(CATALOG_MANAGE_BLOCK_LABELS).toEqual({
+      ARCHIVED: 'Archivado',
+      READ_ONLY: 'Solo lectura',
+    });
+  });
+});
+
+describe('formatCohortPeriod', () => {
+  it('formats ISO dates as DD/MM/YYYY without shifting the day', () => {
+    expect(formatCohortPeriod('2026-03-01', '2026-07-31')).toBe('01/03/2026 — 31/07/2026');
+  });
+  it('shows a placeholder for a missing side', () => {
+    expect(formatCohortPeriod('2026-03-01', '')).toBe('01/03/2026 — —');
+  });
+  it('collapses to a single placeholder when both dates are missing', () => {
+    expect(formatCohortPeriod('', '')).toBe('—');
+  });
+});

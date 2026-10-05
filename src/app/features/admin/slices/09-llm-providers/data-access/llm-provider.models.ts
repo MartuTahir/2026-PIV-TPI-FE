@@ -1,10 +1,40 @@
 /**
+ * Raw provider DTO received from the backend.
+ */
+export interface RawProviderDto {
+  key?: string;
+  providerKey?: string;
+  name?: string;
+  displayName?: string;
+  description?: string;
+  status?: string;
+}
+
+/**
  * Summary of an LLM provider supported by the platform.
  */
 export interface ProviderSummary {
   key: string;
   name: string;
-  description: string;
+  description?: string;
+  providerKey?: string;
+  displayName?: string;
+  status?: string;
+}
+
+/**
+ * Raw credential DTO received from the backend.
+ */
+export interface RawCredentialDto {
+  id?: string;
+  credentialId?: string;
+  providerKey?: string;
+  displayName?: string;
+  active?: boolean;
+  status?: string;
+  maskedSecret?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 /**
@@ -19,6 +49,8 @@ export interface ProviderCredentialSummary {
   maskedSecret: string;
   createdAt?: string;
   updatedAt?: string;
+  credentialId?: string;
+  status?: string;
 }
 
 /**
@@ -28,6 +60,20 @@ export interface CreateProviderCredentialRequest {
   providerKey: string;
   displayName: string;
   apiKey: string;
+  configuration?: Record<string, string>;
+  secrets?: Record<string, string>;
+}
+
+/**
+ * Raw discovered model DTO received from the backend.
+ */
+export interface RawDiscoveredModelDto {
+  modelId?: string;
+  displayName?: string;
+  name?: string;
+  contextWindow?: number;
+  maxOutputTokens?: number;
+  description?: string;
 }
 
 /**
@@ -38,6 +84,8 @@ export interface DiscoveredModel {
   displayName: string;
   contextWindow?: number;
   maxOutputTokens?: number;
+  name?: string;
+  description?: string;
 }
 
 /**
@@ -45,6 +93,19 @@ export interface DiscoveredModel {
  */
 export interface TestModelRequest {
   modelId: string;
+  slot?: number;
+}
+
+/**
+ * Raw test model response DTO received from the backend.
+ */
+export interface RawTestModelResponseDto {
+  modelId?: string;
+  status?: string;
+  success?: boolean;
+  latencyMs?: number;
+  errorMessage?: string;
+  message?: string;
 }
 
 /**
@@ -55,4 +116,78 @@ export interface TestModelResponse {
   status: string;
   latencyMs: number;
   errorMessage?: string;
+  success?: boolean;
+  message?: string;
+}
+
+/**
+ * Default constant mask for secrets (never derived from plaintext).
+ */
+export const DEFAULT_MASKED_SECRET = '••••••••';
+
+/**
+ * Converts a backend or mock provider item into a typed ProviderSummary.
+ */
+export function toProviderSummary(dto: RawProviderDto): ProviderSummary {
+  const key = dto.providerKey ?? dto.key ?? '';
+  const name = dto.displayName ?? dto.name ?? key;
+  return {
+    key,
+    name,
+    description: dto.description ?? dto.status ?? '',
+    providerKey: key,
+    displayName: name,
+    status: dto.status ?? 'ACTIVE',
+  };
+}
+
+/**
+ * Converts a backend or mock credential DTO into a typed ProviderCredentialSummary.
+ */
+export function toProviderCredentialSummary(dto: RawCredentialDto): ProviderCredentialSummary {
+  const id = dto.id ?? dto.credentialId ?? '';
+  const active = dto.active !== undefined ? Boolean(dto.active) : dto.status === 'ACTIVE';
+  const maskedSecret = dto.maskedSecret ?? DEFAULT_MASKED_SECRET;
+  return {
+    id,
+    credentialId: id,
+    providerKey: dto.providerKey ?? '',
+    displayName: dto.displayName ?? '',
+    active,
+    status: dto.status ?? (active ? 'ACTIVE' : 'DISABLED'),
+    maskedSecret,
+    createdAt: dto.createdAt,
+    updatedAt: dto.updatedAt ?? dto.createdAt,
+  };
+}
+
+/**
+ * Converts a backend or mock discovered model DTO into a typed DiscoveredModel.
+ */
+export function toDiscoveredModel(dto: RawDiscoveredModelDto): DiscoveredModel {
+  const modelId = dto.modelId ?? '';
+  const displayName = dto.displayName ?? dto.name ?? modelId;
+  return {
+    modelId,
+    displayName,
+    name: displayName,
+    contextWindow: dto.contextWindow,
+    maxOutputTokens: dto.maxOutputTokens,
+    description: dto.description,
+  };
+}
+
+/**
+ * Converts a backend or mock connectivity test response into a typed TestModelResponse.
+ */
+export function toTestModelResponse(dto: RawTestModelResponseDto): TestModelResponse {
+  const isOk = dto.success !== undefined ? Boolean(dto.success) : dto.status === 'OK';
+  return {
+    modelId: dto.modelId ?? '',
+    status: isOk ? 'OK' : 'ERROR',
+    success: isOk,
+    latencyMs: Number(dto.latencyMs ?? 0),
+    errorMessage: isOk ? undefined : (dto.errorMessage ?? dto.message ?? 'Error de conectividad'),
+    message: dto.message,
+  };
 }

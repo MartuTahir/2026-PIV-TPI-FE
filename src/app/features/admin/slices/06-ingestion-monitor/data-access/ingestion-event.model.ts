@@ -1,9 +1,9 @@
-/** Maximum number of recent events requested from `GET /reports/ingestion/events`. */
+/** Maximum number of recent events requested from `GET /backoffice/reports/ingestion/events`. */
 export const INGESTION_EVENTS_LIMIT = 50;
 
 /**
  * Ingestion counters and freshness (HU10) of a single source team, as
- * returned by `GET /reports/health/freshness` (backed by `IngestionStatsQuery`).
+ * returned by `GET /backoffice/reports/health/freshness` (backed by `IngestionStatsQuery`).
  *
  * `stale` is computed by the backend at read time:
  * `now - lastEventAt > thresholdMinutes` (PAR-23, 15 minutes by default).
@@ -23,7 +23,7 @@ export interface SourceIngestionStats {
 
 /**
  * A single event persisted in the append-only `reporting.ingested_event`
- * table, as returned by `GET /reports/ingestion/events`.
+ * table, as returned by `GET /backoffice/reports/ingestion/events`.
  */
 export interface IngestedEvent {
   eventId: string;

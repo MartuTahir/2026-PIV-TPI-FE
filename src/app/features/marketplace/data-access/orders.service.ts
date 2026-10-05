@@ -1,9 +1,7 @@
-import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, timeout } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
-import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 import { CreateOrderRequest, CreateOrderResponse } from './orders.models';
 
 /**
@@ -13,9 +11,6 @@ import { CreateOrderRequest, CreateOrderResponse } from './orders.models';
  * callers must retry it with the same idempotency key.
  */
 export const PURCHASE_REQUEST_TIMEOUT_MS = 30_000;
-
-/** Options to pass through the case-converter interceptor unchanged: tpi-market is already camelCase. */
-const MARKET_REQUEST_OPTIONS = { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) };
 
 /**
  * Purchase commands against tpi-market (US-138). The order is accepted
@@ -35,7 +30,6 @@ export class OrdersService {
       .post<CreateOrderResponse, Omit<CreateOrderRequest, 'courseId'>>(
         `/api/market/courses/${encodeURIComponent(courseId)}/orders`,
         { offerId, idempotencyKey },
-        MARKET_REQUEST_OPTIONS,
       )
       .pipe(timeout(PURCHASE_REQUEST_TIMEOUT_MS));
   }

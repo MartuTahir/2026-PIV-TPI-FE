@@ -5,7 +5,7 @@ import {
   ProblemDetails,
   problemTypeSlug,
 } from '../../../core/models/problem-details.model';
-import { marketErrorMessage, marketProblemOf } from './market-api-error';
+import { isMarketForbidden, marketErrorMessage, marketProblemOf } from './market-api-error';
 
 /** Builds the ApiError that authInterceptor throws for a tpi-market problem+json response. */
 function apiError(
@@ -68,6 +68,43 @@ describe('marketProblemOf', () => {
     expect(marketProblemOf(new Error('boom'))).toBeUndefined();
     expect(marketProblemOf(null)).toBeUndefined();
     expect(marketProblemOf('boom')).toBeUndefined();
+  });
+});
+
+describe('isMarketForbidden', () => {
+  it('is true for an ApiError with the access-denied slug', () => {
+    expect(isMarketForbidden(apiError('access-denied', 403, 'No autorizado'))).toBe(true);
+  });
+
+  it('is false for a 403 ApiError with slug pending-account (not an access-denied response)', () => {
+    expect(isMarketForbidden(apiError('pending-account', 403, 'No autorizado'))).toBe(false);
+  });
+
+  it('is false for a 403 ApiError with slug password-change-required', () => {
+    expect(isMarketForbidden(apiError('password-change-required', 403, 'No autorizado'))).toBe(
+      false,
+    );
+  });
+
+  it('is false for a 403 ApiError with slug onboarding-pending', () => {
+    expect(isMarketForbidden(apiError('onboarding-pending', 403, 'No autorizado'))).toBe(false);
+  });
+
+  it('is true for an HttpErrorResponse with status 403 (no slug to narrow on)', () => {
+    expect(isMarketForbidden(new HttpErrorResponse({ status: 403 }))).toBe(true);
+  });
+
+  it('is false for a 400 ApiError', () => {
+    expect(isMarketForbidden(apiError('validation-error', 400, 'Campos inválidos'))).toBe(false);
+  });
+
+  it('is false for a 500 HttpErrorResponse', () => {
+    expect(isMarketForbidden(new HttpErrorResponse({ status: 500 }))).toBe(false);
+  });
+
+  it('is false when there is no HTTP information', () => {
+    expect(isMarketForbidden(undefined)).toBe(false);
+    expect(isMarketForbidden(new Error('boom'))).toBe(false);
   });
 });
 

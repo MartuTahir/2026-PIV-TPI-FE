@@ -1,23 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { MeResponse, Role } from '../models/auth.model';
+import { Role } from '../models/auth.model';
+import { meWithRole } from '../../testing/me-with-role.testing';
 import { ALL_CAPABILITIES, Capability, PermissionsService } from './permissions.service';
 import { TokenStoreService } from './token-store.service';
-
-function meWithRole(role: Role): MeResponse {
-  return {
-    id: 'u-1',
-    firstNames: 'Test',
-    lastNames: 'User',
-    email: 'test@frc.utn.edu.ar',
-    role,
-    accountStatus: 'ACTIVE',
-    mustChangePassword: false,
-    firstLogin: false,
-    guidedTourCompleted: true,
-    emailVerified: true,
-  };
-}
 
 /**
  * Uses the REAL TokenStoreService rather than a stub: hasAnyRole() is the
@@ -35,10 +21,17 @@ function permissionsFor(role: Role): PermissionsService {
  * the whole point of naming capabilities instead of spreading role checks.
  */
 const EXPECTED: Record<Role, Capability[]> = {
-  STUDENT: [],
-  PROFESSOR: ['requestWhitelist', 'authorChallenges'],
-  GESTOR: ['manageUsers', 'manageWhitelist'],
-  ADMIN: ['manageUsers', 'createUsers', 'manageWhitelist', 'editGlobalConfig'],
+  STUDENT: ['viewOwnInventory'],
+  PROFESSOR: ['requestWhitelist', 'authorChallenges', 'manageCourseCatalog', 'editCourseCatalog'],
+  GESTOR: ['manageUsers', 'manageWhitelist', 'editCourseCatalog'],
+  ADMIN: [
+    'manageUsers',
+    'createUsers',
+    'manageWhitelist',
+    'editGlobalConfig',
+    'editCourseCatalog',
+    'viewTeacherPanel',
+  ],
 };
 
 describe('PermissionsService · capability table', () => {

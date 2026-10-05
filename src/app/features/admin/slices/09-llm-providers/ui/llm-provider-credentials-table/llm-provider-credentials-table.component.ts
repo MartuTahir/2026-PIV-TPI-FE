@@ -28,6 +28,11 @@ export class LlmProviderCredentialsTableComponent {
   readonly selectedCredentialId = input<string | null>(null);
 
   /**
+   * Whether an action is in progress, preventing duplicate clicks.
+   */
+  readonly busy = input<boolean>(false);
+
+  /**
    * Emitted when user clicks to discover models for a credential.
    */
   readonly discoverModels = output<string>();
@@ -38,10 +43,16 @@ export class LlmProviderCredentialsTableComponent {
   readonly disableCredential = output<string>();
 
   onDiscover(credentialId: string): void {
+    if (this.busy()) {
+      return;
+    }
     this.discoverModels.emit(credentialId);
   }
 
   onDisable(credentialId: string): void {
+    if (this.busy()) {
+      return;
+    }
     this.disableCredential.emit(credentialId);
   }
 }

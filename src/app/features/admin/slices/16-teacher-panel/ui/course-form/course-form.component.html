@@ -1,0 +1,10 @@
+<form class="course-form" (submit)="submit($event)" novalidate>
+  <generic-input
+    label="Curso"
+    placeholder="Identificador del curso"
+    [value]="draft()"
+    [error]="error()"
+    (valueChange)="draft.set($event)"
+  />
+  <generic-button type="submit" variant="cyan" size="md">Ver panel</generic-button>
+</form>

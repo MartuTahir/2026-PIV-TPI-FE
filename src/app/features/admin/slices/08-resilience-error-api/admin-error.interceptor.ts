@@ -30,8 +30,8 @@ const NOTIFIED_METHODS: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', '
  * that no Backoffice service injects, and the interceptor would never run.
  *
  * Filter Contract:
- * Only failed mutations (POST/PUT/PATCH/DELETE) whose URL starts with `/api/administration` or
- * `/api/reports` (the two prefixes owned by the Backoffice microservice) raise a notification.
+ * Only failed mutations (POST/PUT/PATCH/DELETE) whose URL starts with `/api/backoffice`
+ * (the prefix owned by the Backoffice microservice) raise a notification.
  * All other HTTP traffic — reads, and the other 11 teams' endpoints — is forwarded untouched.
  *
  * Error Contract:
