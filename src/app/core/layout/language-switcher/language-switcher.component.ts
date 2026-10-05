@@ -1,22 +1,21 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
 import { GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
 
-import { LoggerService } from '../../logger/logger.service';
+import { I18nPort, isSupportedLang } from '../../i18n';
 
-/**
- * Language switcher shown in the navbar `[account]` slot.
- *
- * Placeholder: it only tracks the selection locally. It is wired to the i18n
- * layer once the translation port exists.
- */
+/** Language switcher shown in the navbar `[account]` slot. */
 @Component({
   selector: 'app-language-switcher',
   standalone: true,
   imports: [GenericSelect],
   template: `
     <div class="language-switcher" role="group" aria-label="Idioma">
-      <generic-select [options]="options" [value]="selected()" (valueChange)="onChange($event)" />
+      <generic-select
+        [options]="options()"
+        [value]="i18n.lang()"
+        (valueChange)="onChange($event)"
+      />
     </div>
   `,
   styles: [
@@ -29,19 +28,16 @@ import { LoggerService } from '../../logger/logger.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LanguageSwitcherComponent {
-  private readonly logger = inject(LoggerService);
+  protected readonly i18n = inject(I18nPort);
 
-  /** Languages offered by the switcher. */
-  readonly options: GenericSelectOption[] = [
-    { value: 'es', label: 'ES' },
-    { value: 'en', label: 'EN' },
-  ];
-
-  /** Currently selected language code (placeholder state). */
-  readonly selected = signal<string>('es');
+  /** One option per available language, labelled with its uppercase code. */
+  readonly options = computed<GenericSelectOption[]>(() =>
+    this.i18n.availableLangs.map(lang => ({ value: lang, label: lang.toUpperCase() })),
+  );
 
   protected onChange(value: string): void {
-    this.selected.set(value);
-    this.logger.debug('Language selected (placeholder, not applied yet)', { value });
+    if (isSupportedLang(value)) {
+      void this.i18n.setLang(value);
+    }
   }
 }

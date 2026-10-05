@@ -1,5 +1,7 @@
+import { DOCUMENT } from '@angular/common';
 import {
   EnvironmentProviders,
+  effect,
   inject,
   isDevMode,
   makeEnvironmentProviders,
@@ -8,8 +10,9 @@ import {
 
 import { provideTransloco } from '@jsverse/transloco';
 
-import { DEFAULT_LANG, SUPPORTED_LANGS } from './i18n.models';
+import { DEFAULT_LANG, HTML_LANG, SUPPORTED_LANGS } from './i18n.models';
 import { I18nPort } from './i18n.port';
+import { readStoredLang, storeLang } from './lang-preference';
 import { TranslocoHttpLoader } from './transloco-http.loader';
 import { TranslocoI18nAdapter } from './transloco-i18n.adapter';
 
@@ -31,7 +34,21 @@ export function provideI18n(): EnvironmentProviders {
       loader: TranslocoHttpLoader,
     }),
     { provide: I18nPort, useClass: TranslocoI18nAdapter },
-    // Preloads the default dictionary before the first render.
-    provideAppInitializer(() => inject(I18nPort).setLang(DEFAULT_LANG)),
+    // Restores the saved language (default otherwise) before the first render,
+    // then keeps <html lang> in sync and remembers later user choices.
+    provideAppInitializer(() => {
+      const i18n = inject(I18nPort);
+      const document = inject(DOCUMENT);
+      let firstRun = true;
+
+      effect(() => {
+        const lang = i18n.lang();
+        document.documentElement.lang = HTML_LANG[lang];
+        if (!firstRun) storeLang(lang);
+        firstRun = false;
+      });
+
+      return i18n.setLang(readStoredLang() ?? DEFAULT_LANG);
+    }),
   ]);
 }

@@ -1,41 +1,46 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { I18nPort } from '../../i18n';
+import { provideFakeI18n } from '../../i18n/i18n-testing';
 import { LanguageSwitcherComponent } from './language-switcher.component';
 
 describe('LanguageSwitcherComponent', () => {
   let fixture: ComponentFixture<LanguageSwitcherComponent>;
-  let component: LanguageSwitcherComponent;
-
-  beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [LanguageSwitcherComponent] });
-    fixture = TestBed.createComponent(LanguageSwitcherComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-  });
+  let i18n: I18nPort;
 
   function getSelect(): HTMLSelectElement {
     return (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>('select')!;
   }
 
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [LanguageSwitcherComponent],
+      providers: [provideFakeI18n()],
+    });
+    fixture = TestBed.createComponent(LanguageSwitcherComponent);
+    i18n = TestBed.inject(I18nPort);
+    fixture.detectChanges();
+  });
+
   afterEach(() => {
     TestBed.resetTestingModule();
   });
 
-  it('renders ES and EN options with ES selected by default', () => {
-    const select = getSelect();
-    const labels = Array.from(select.options).map(option => option.textContent?.trim());
+  it('renders one option per available language with the active one selected', () => {
+    const labels = Array.from(getSelect().options).map(option => option.textContent?.trim());
 
     expect(labels).toEqual(['ES', 'EN']);
-    expect(component.selected()).toBe('es');
+    expect(getSelect().value).toBe('es');
   });
 
-  it('updates the selection when the user picks another language', () => {
-    const select = getSelect();
-    select.value = 'en';
-    select.dispatchEvent(new Event('change'));
+  it('changes the application language when the user picks another one', async () => {
+    getSelect().value = 'en';
+    getSelect().dispatchEvent(new Event('change'));
+    await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(component.selected()).toBe('en');
+    expect(i18n.lang()).toBe('en');
+    expect(getSelect().value).toBe('en');
   });
 });

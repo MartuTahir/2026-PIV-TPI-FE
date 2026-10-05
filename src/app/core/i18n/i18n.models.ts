@@ -14,3 +14,9 @@ export type I18nParams = Record<string, string | number>;
 export function isSupportedLang(value: unknown): value is LangCode {
   return typeof value === 'string' && (SUPPORTED_LANGS as readonly string[]).includes(value);
 }
+
+/** Value for `<html lang>` per supported language. */
+export const HTML_LANG: Record<LangCode, string> = {
+  es: 'es-AR',
+  en: 'en',
+};

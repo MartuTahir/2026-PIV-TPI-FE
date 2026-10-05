@@ -5,6 +5,7 @@ import { NavbarComponent } from './navbar.component';
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
 import { Role } from '../../models/auth.model';
+import { provideFakeI18n } from '../../i18n/i18n-testing';
 
 function stubStore(roles: Role[] = []): {
   roles: () => Role[];
@@ -31,6 +32,7 @@ describe('NavbarComponent', () => {
       imports: [NavbarComponent],
       providers: [
         provideRouter([]),
+        provideFakeI18n(),
         PermissionsService,
         { provide: TokenStoreService, useValue: stubStore(roles) },
       ],
