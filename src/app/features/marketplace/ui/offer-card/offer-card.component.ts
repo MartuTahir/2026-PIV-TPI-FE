@@ -55,6 +55,7 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
               [view]="view()"
               [role]="variant()"
               [administration]="administration()"
+              [courseClosed]="courseClosed()"
               (edit)="edit.emit(offer().id)"
               (details)="showDetails()"
               (purchase)="purchase.emit($event)"
@@ -71,6 +72,7 @@ const ITEM_TONES: Readonly<Record<MarketplaceOffer['itemType'], ArcadeTone>> = {
               [view]="view()"
               [role]="variant()"
               [administration]="administration()"
+              [courseClosed]="courseClosed()"
               (edit)="edit.emit(offer().id)"
               (back)="hideDetails()"
               (purchase)="purchase.emit($event)"
@@ -89,6 +91,8 @@ export class OfferCardComponent {
   /** Selects controls without changing the shared artwork or animation. */
   readonly variant = input<OfferCardRole>('student');
   readonly administration = input<OfferCardAdministration>();
+  /** True when Courses archived the course: the card keeps showing, but cannot buy nor edit. */
+  readonly courseClosed = input(false);
   readonly edit = output<number>();
   protected readonly isFlipped = signal(false);
   private readonly injector = inject(Injector);
