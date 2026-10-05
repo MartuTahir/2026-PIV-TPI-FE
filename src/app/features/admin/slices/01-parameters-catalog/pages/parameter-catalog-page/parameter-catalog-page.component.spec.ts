@@ -274,7 +274,9 @@ describe('ParameterCatalogPageComponent', () => {
     fixture.detectChanges();
 
     expect(modal()?.parameter()).toEqual({ key: 'PAR-01', value: 10, version: 1 });
-    expect(element().querySelector('textarea')?.value).toBe('10');
+    expect(
+      element().querySelector<HTMLInputElement>('input[aria-label="Nuevo valor numérico"]')?.value,
+    ).toBe('10');
   });
 
   it('should open the modal for an enabled parameter that was previously external', async () => {

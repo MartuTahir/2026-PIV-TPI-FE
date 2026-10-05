@@ -14,17 +14,14 @@ import {
   ownValue,
   PARAMETER_VALUE_DISPLAY,
 } from '../../../01-parameters-catalog/data-access/parameter-value-labels';
+import { orderKeys } from '../../../01-parameters-catalog/data-access/parameter-value-view';
 import { ParameterValueComponent } from '../../../01-parameters-catalog/ui/parameter-value/parameter-value.component';
 import {
   ParameterToEdit,
   REASON_MIN_LENGTH,
   UpdateParameterPayload,
 } from '../../data-access/parameter-mutation.models';
-import {
-  formatParameterValueInput,
-  parseParameterValueInput,
-  validateParameterValue,
-} from '../../data-access/parameter-value.validator';
+import { validateParameterValue } from '../../data-access/parameter-value.validator';
 
 const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
   { value: 'mensual', label: 'Mensual' },
@@ -37,9 +34,10 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
 /**
  * Edit form for a single global parameter (HU01 CA1/CA2/CA4, Slice 2).
  *
- * Shows the current parameter value formatted nicely with Spanish labels and units,
- * friendly form controls (select/number/grid inputs) for editing the new value,
- * and an expandable advanced JSON mode for direct raw input.
+ * Shows the current parameter value formatted nicely with Spanish labels and units
+ * and friendly form controls (select/number/grid inputs) for editing the new value.
+ * The admin never sees or types JSON: the draft is kept as a typed value (number,
+ * text or flat object of numbers) and goes to the backend exactly as such.
  */
 @Component({
   selector: 'app-parameter-edit-modal',
@@ -108,7 +106,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                       [id]="'field-' + field.key"
                       type="number"
                       class="field-input"
-                      [value]="field.value"
+                      [value]="field.value ?? ''"
                       [disabled]="submitting()"
                       (input)="onObjectPropertyChange(field.key, $event)"
                     />
@@ -157,22 +155,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
           }
         </div>
 
-        <!-- Advanced JSON editor (keeps textarea[0] for backward compat & direct JSON edits) -->
-        <details class="advanced-json-details">
-          <summary class="advanced-summary">Modo avanzado (JSON directo)</summary>
-          <div class="json-editor-wrap">
-            <generic-textarea
-              label="Editor JSON"
-              placeholder='Ej: 5, "mensual" o un objeto JSON'
-              [rows]="4"
-              [error]="valueError()"
-              [disabled]="submitting()"
-              [(value)]="rawValue"
-            />
-          </div>
-        </details>
-
-        <!-- Reason field (textarea[1]) -->
+        <!-- Reason of the change -->
         <generic-textarea
           label="Motivo del cambio"
           placeholder="Explicá por qué se modifica este parámetro"
@@ -326,30 +309,6 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       margin-top: 0.25rem;
     }
 
-    .advanced-json-details {
-      border: 1px solid var(--border-subtle, #3a3b3e);
-      border-radius: var(--radius-control, 4px);
-      padding: 0.4rem 0.65rem;
-      background: color-mix(in srgb, var(--bg-surface-alt, #18191b) 50%, transparent);
-    }
-
-    .advanced-summary {
-      cursor: pointer;
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--accent-secondary, #6a92a3);
-      font-family: var(--font-arcade), sans-serif;
-      user-select: none;
-    }
-
-    .advanced-summary:hover {
-      color: var(--text-primary, #e4e2dc);
-    }
-
-    .json-editor-wrap {
-      margin-top: 0.5rem;
-    }
-
     .actions {
       display: flex;
       justify-content: flex-end;
@@ -381,14 +340,15 @@ export class ParameterEditModalComponent {
   // The form state is linked to the parameter: when the container reuses this
   // instance for another parameter, the value is preloaded again and the
   // reason and submit attempt start over instead of leaking from the last one.
-  /** Raw JSON text of the new value, preloaded with the current one. */
-  readonly rawValue = linkedSignal(() => formatParameterValueInput(this.parameter().value));
+  /**
+   * New value being edited, preloaded with the current one. A blank number field
+   * is `undefined`, so it is reported as missing instead of being sent as `""`.
+   */
+  readonly draftValue = linkedSignal<unknown>(() => this.parameter().value);
   /** Reason for the change. */
   readonly reason = linkedSignal({ source: this.parameter, computation: () => '' });
   /** Becomes true after the first submit attempt, so errors only show then. */
   readonly hasSubmitted = linkedSignal({ source: this.parameter, computation: () => false });
-
-  private readonly parsedValue = computed(() => parseParameterValueInput(this.rawValue()));
 
   readonly parameterDisplay = computed(() => {
     const key = this.parameter().key;
@@ -401,95 +361,66 @@ export class ParameterEditModalComponent {
   readonly isPar15 = computed(() => this.parameter().key === 'PAR-15');
   readonly par15Options = PAR_15_OPTIONS;
 
-  readonly isNumericScalar = computed(() => {
-    const parsed = this.parsedValue();
-    return !parsed.error && typeof parsed.value === 'number';
-  });
+  // The kind of control follows the type of the current value, not of the draft,
+  // so clearing a field never swaps the control under the admin's cursor.
+  readonly isNumericScalar = computed(() => typeof this.parameter().value === 'number');
+  readonly isStringScalar = computed(() => typeof this.parameter().value === 'string');
+  readonly isObjectRecord = computed(() => isRecord(this.parameter().value));
 
   readonly numericScalarValue = computed(() => {
-    const parsed = this.parsedValue();
-    return !parsed.error && typeof parsed.value === 'number' ? parsed.value : '';
-  });
-
-  readonly isStringScalar = computed(() => {
-    const parsed = this.parsedValue();
-    return !parsed.error && typeof parsed.value === 'string';
+    const draft = this.draftValue();
+    return typeof draft === 'number' ? draft : '';
   });
 
   readonly stringScalarValue = computed(() => {
-    const parsed = this.parsedValue();
-    return !parsed.error && typeof parsed.value === 'string' ? parsed.value : '';
+    const draft = this.draftValue();
+    return typeof draft === 'string' ? draft : '';
   });
 
-  readonly isObjectRecord = computed(() => {
-    const parsed = this.parsedValue();
-    return (
-      !parsed.error &&
-      typeof parsed.value === 'object' &&
-      parsed.value !== null &&
-      !Array.isArray(parsed.value)
-    );
-  });
-
+  /** Fields of an object parameter, in the order of its label dictionary (jsonb reorders keys). */
   readonly objectFields = computed(() => {
-    const parsed = this.parsedValue();
-    if (
-      parsed.error ||
-      typeof parsed.value !== 'object' ||
-      parsed.value === null ||
-      Array.isArray(parsed.value)
-    ) {
+    const draft = this.draftValue();
+    if (!isRecord(draft)) {
       return [];
     }
-    const rec = parsed.value as Record<string, unknown>;
     const display = this.parameterDisplay();
     const entryLabels = display.entryLabels ?? {};
-    return Object.keys(rec).map(key => ({
+    return orderKeys(Object.keys(draft), display).map(key => ({
       key,
       label: ownValue(entryLabels, key) ?? humanizeEntryKey(key),
-      value: rec[key],
+      value: draft[key],
     }));
   });
 
   onNumericChange(event: Event): void {
-    const inputEl = event.target as HTMLInputElement;
-    const val = inputEl.value.trim();
-    if (val === '') {
-      this.rawValue.set('');
-    } else {
-      const num = Number(val);
-      this.rawValue.set(Number.isNaN(num) ? val : String(num));
-    }
+    this.draftValue.set(readNumber(event));
   }
 
   onSelectChange(event: Event): void {
-    const selectEl = event.target as HTMLSelectElement;
-    this.rawValue.set(JSON.stringify(selectEl.value));
+    this.draftValue.set((event.target as HTMLSelectElement).value);
   }
 
   onStringChange(event: Event): void {
-    const inputEl = event.target as HTMLInputElement;
-    this.rawValue.set(JSON.stringify(inputEl.value));
+    this.draftValue.set((event.target as HTMLInputElement).value);
   }
 
   onObjectPropertyChange(key: string, event: Event): void {
-    const inputEl = event.target as HTMLInputElement;
-    const rawVal = inputEl.value.trim();
-    const parsed = this.parsedValue();
-    if (!parsed.error && typeof parsed.value === 'object' && parsed.value !== null) {
-      const currentObj = parsed.value as Record<string, unknown>;
-      const numVal = Number(rawVal);
-      const updatedValue = rawVal === '' ? '' : Number.isNaN(numVal) ? rawVal : numVal;
-      const next = { ...currentObj, [key]: updatedValue };
-      this.rawValue.set(JSON.stringify(next, null, 2));
+    const draft = this.draftValue();
+    if (isRecord(draft)) {
+      this.draftValue.set({ ...draft, [key]: readNumber(event) });
     }
   }
 
   readonly valueError = computed(() => {
     if (!this.hasSubmitted()) return '';
-    const parsed = this.parsedValue();
-    if (parsed.error) return parsed.error;
-    return validateParameterValue(this.parameter().key, parsed.value);
+    const draft = this.draftValue();
+    if (draft === undefined || draft === null || draft === '') {
+      return 'El valor es obligatorio.';
+    }
+    if (isRecord(draft) && Object.values(draft).some(entry => !isFiniteNumber(entry))) {
+      return 'Completá todos los campos con un número.';
+    }
+    return validateParameterValue(this.parameter().key, draft);
   });
 
   readonly reasonError = computed(() => {
@@ -508,10 +439,27 @@ export class ParameterEditModalComponent {
     this.hasSubmitted.set(true);
     if (this.valueError() || this.reasonError()) return;
 
-    const parsed = this.parsedValue();
     this.confirmed.emit({
-      value: parsed.value,
+      value: this.draftValue(),
       reason: this.reason().trim(),
     });
   }
+}
+
+/** Reads a number input: a blank or unreadable field is `undefined`, never `""`. */
+function readNumber(event: Event): number | undefined {
+  const text = (event.target as HTMLInputElement).value.trim();
+  if (text === '') {
+    return undefined;
+  }
+  const parsed = Number(text);
+  return Number.isNaN(parsed) ? undefined : parsed;
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
