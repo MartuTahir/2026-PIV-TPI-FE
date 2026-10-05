@@ -1,4 +1,4 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -36,6 +36,22 @@ function job(overrides: Partial<ReportExportJob> = {}): ReportExportJob {
   };
 }
 
+/** The job as the backend sends it (ExportJobResponseDto, snake_case). */
+function wire(state: ReportExportJob): Record<string, unknown> {
+  return {
+    job_id: state.jobId,
+    status: state.status,
+    export_type: state.exportType,
+    format: state.format,
+    course_id: state.courseId,
+    download_url: state.downloadUrl,
+    expires_at: state.expiresAt,
+    created_at: state.createdAt,
+    completed_at: state.completedAt,
+    error_message: state.errorMessage,
+  };
+}
+
 describe('ReportExportService', () => {
   let service: ReportExportService;
   let httpTesting: HttpTestingController;
@@ -58,7 +74,7 @@ describe('ReportExportService', () => {
   });
 
   describe('request', () => {
-    it('posts the report as CSV with the trimmed course, skipping case conversion', () => {
+    it('posts the report as CSV in snake_case with the trimmed course', () => {
       let accepted: ReportExportJob | undefined;
       service
         .request({ exportType: 'TEACHER_PANEL', courseId: '  CURS-2W2  ' })
@@ -66,33 +82,61 @@ describe('ReportExportService', () => {
 
       const req = httpTesting.expectOne(URL);
       expect(req.request.method).toBe('POST');
+      expect(req.request.context.get(SKIP_CASE_CONVERSION)).toBe(false);
       expect(req.request.body).toEqual({
-        exportType: 'TEACHER_PANEL',
+        export_type: 'TEACHER_PANEL',
         format: 'CSV',
-        courseId: 'CURS-2W2',
+        course_id: 'CURS-2W2',
       });
-      expect(req.request.context.get(SKIP_CASE_CONVERSION)).toBe(true);
-      req.flush(job({ exportType: 'TEACHER_PANEL' }), { status: 202, statusText: 'Accepted' });
+      req.flush(wire(job({ exportType: 'TEACHER_PANEL' })), {
+        status: 202,
+        statusText: 'Accepted',
+      });
 
-      expect(accepted?.jobId).toBe('job-1');
+      expect(accepted).toEqual(job({ exportType: 'TEACHER_PANEL' }));
     });
 
     it('leaves the course out when it is blank, so the platform is exported', () => {
       service.request({ exportType: 'DYNAMIC_METRICS', courseId: '   ' }).subscribe();
 
       const req = httpTesting.expectOne(URL);
-      expect(req.request.body).toEqual({ exportType: 'DYNAMIC_METRICS', format: 'CSV' });
-      req.flush(job({ exportType: 'DYNAMIC_METRICS', courseId: null }));
+      expect(req.request.body).toEqual({ export_type: 'DYNAMIC_METRICS', format: 'CSV' });
+      req.flush(wire(job({ exportType: 'DYNAMIC_METRICS', courseId: null })));
+    });
+
+    it('reads the validation error of the backend', () => {
+      let message: string | undefined;
+      service.request({ exportType: 'TEACHER_PANEL', courseId: 'CURS-2W2' }).subscribe({
+        error: (error: HttpErrorResponse) =>
+          (message = (error.error as { message?: string } | null)?.message),
+      });
+
+      httpTesting
+        .expectOne(URL)
+        .flush(
+          { status: 400, error: 'Bad Request', message: 'export_type is mandatory' },
+          { status: 400, statusText: 'Bad Request' },
+        );
+
+      expect(message).toBe('export_type is mandatory');
     });
   });
 
-  it('reads the state of a job, encoding its id', () => {
-    service.status('job 1/x').subscribe();
+  it('reads the state of a job in camelCase, encoding its id', () => {
+    let state: ReportExportJob | undefined;
+    const completed = job({
+      status: 'COMPLETED',
+      downloadUrl: '/reports/exports/job-1/download',
+      expiresAt: '2026-10-05T12:00:00Z',
+      completedAt: '2026-10-04T12:01:00Z',
+    });
+    service.status('job 1/x').subscribe(read => (state = read));
 
     const req = httpTesting.expectOne(`${URL}/job%201%2Fx`);
     expect(req.request.method).toBe('GET');
-    expect(req.request.context.get(SKIP_CASE_CONVERSION)).toBe(true);
-    req.flush(job());
+    req.flush(wire(completed));
+
+    expect(state).toEqual(completed);
   });
 
   it('downloads the CSV as a blob', () => {
@@ -121,11 +165,11 @@ describe('ReportExportService', () => {
       });
 
       vi.advanceTimersByTime(0);
-      httpTesting.expectOne(`${URL}/job-1`).flush(job({ status: 'PENDING' }));
+      httpTesting.expectOne(`${URL}/job-1`).flush(wire(job({ status: 'PENDING' })));
       vi.advanceTimersByTime(EXPORT_POLL_INTERVAL_MS);
-      httpTesting.expectOne(`${URL}/job-1`).flush(job({ status: 'PROCESSING' }));
+      httpTesting.expectOne(`${URL}/job-1`).flush(wire(job({ status: 'PROCESSING' })));
       vi.advanceTimersByTime(EXPORT_POLL_INTERVAL_MS);
-      httpTesting.expectOne(`${URL}/job-1`).flush(job({ status: 'COMPLETED' }));
+      httpTesting.expectOne(`${URL}/job-1`).flush(wire(job({ status: 'COMPLETED' })));
       vi.advanceTimersByTime(EXPORT_POLL_INTERVAL_MS * 3);
 
       expect(states).toEqual(['PENDING', 'PROCESSING', 'COMPLETED']);
@@ -140,7 +184,7 @@ describe('ReportExportService', () => {
       vi.advanceTimersByTime(0);
       httpTesting
         .expectOne(`${URL}/job-1`)
-        .flush(job({ status: 'FAILED', errorMessage: 'No hay datos del curso' }));
+        .flush(wire(job({ status: 'FAILED', errorMessage: 'No hay datos del curso' })));
       vi.advanceTimersByTime(EXPORT_POLL_INTERVAL_MS * 2);
 
       expect(last?.status).toBe('FAILED');
@@ -153,10 +197,14 @@ describe('ReportExportService', () => {
 
       for (let elapsed = 0; elapsed < EXPORT_POLL_TIMEOUT_MS; elapsed += EXPORT_POLL_INTERVAL_MS) {
         vi.advanceTimersByTime(elapsed === 0 ? 0 : EXPORT_POLL_INTERVAL_MS);
-        httpTesting.match(`${URL}/job-1`).forEach(req => req.flush(job({ status: 'PROCESSING' })));
+        httpTesting
+          .match(`${URL}/job-1`)
+          .forEach(req => req.flush(wire(job({ status: 'PROCESSING' }))));
       }
       vi.advanceTimersByTime(EXPORT_POLL_INTERVAL_MS);
-      httpTesting.match(`${URL}/job-1`).forEach(req => req.flush(job({ status: 'PROCESSING' })));
+      httpTesting
+        .match(`${URL}/job-1`)
+        .forEach(req => req.flush(wire(job({ status: 'PROCESSING' }))));
 
       expect(failure?.message).toBe(EXPORT_STILL_RUNNING_MESSAGE);
     });
