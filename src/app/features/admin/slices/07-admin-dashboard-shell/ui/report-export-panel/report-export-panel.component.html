@@ -1,8 +1,38 @@
 <generic-card padding="md" class="report-export-card">
   <h2 class="panel-title">Exportar reportes</h2>
   <p class="panel-description">
-    El CSV se genera en el servidor. Cuando esté listo vas a poder descargarlo durante 24 horas.
+    El archivo se genera en el servidor. Cuando esté listo te avisamos acá y vas a poder descargarlo
+    durante 24 horas.
   </p>
+
+  @if (readyJob(); as ready) {
+    <!-- Live region: the notice appears while the admin may be looking elsewhere (#299). -->
+    <div class="ready-notice" role="status" aria-live="polite">
+      <generic-callout tone="green" title="Tu archivo está listo">
+        <p>
+          {{ reportLabel(ready) }} · {{ ready.courseId ?? 'Toda la plataforma' }} ({{
+            ready.format
+          }})
+          @if (ready.expiresAt) {
+            · disponible hasta el {{ ready.expiresAt | date: 'dd/MM HH:mm' }}
+          }
+        </p>
+        <div class="ready-actions">
+          <generic-button
+            variant="green"
+            size="sm"
+            [disabled]="downloadingJobId() !== null"
+            (click)="download(ready)"
+          >
+            {{ downloadingJobId() === ready.jobId ? 'Descargando...' : 'Descargar ahora' }}
+          </generic-button>
+          <generic-button variant="ghost" size="sm" (click)="readyDismissed.emit()">
+            Cerrar aviso
+          </generic-button>
+        </div>
+      </generic-callout>
+    </div>
+  }
 
   <form class="export-form" (submit)="$event.preventDefault(); submit()">
     <label class="field">
@@ -29,8 +59,37 @@
       }
     </label>
 
+    <fieldset class="field format-field" aria-describedby="format-hint">
+      <legend>Formato</legend>
+      <div class="format-options">
+        @for (option of formats; track option.format) {
+          <label class="format-option" [class.unavailable]="!option.available">
+            <input
+              type="radio"
+              name="export-format"
+              [value]="option.format"
+              [checked]="selectedFormat() === option.format"
+              [disabled]="!option.available"
+              (change)="selectedFormat.set(option.format)"
+            />
+            {{ option.label }}
+          </label>
+        }
+      </div>
+      <small id="format-hint" class="format-hint">
+        PDF todavía no: el servidor por ahora solo genera CSV.
+      </small>
+    </fieldset>
+
     <generic-button type="submit" variant="cyan" size="md" [disabled]="submitting()">
-      {{ submitting() ? 'Generando...' : 'Generar CSV' }}
+      <span class="submit-content">
+        @if (submitting()) {
+          <generic-spinner size="sm" label="Generando el archivo" />
+          Generando...
+        } @else {
+          Generar {{ selectedFormat() }}
+        }
+      </span>
     </generic-button>
   </form>
 

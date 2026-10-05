@@ -1,10 +1,18 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
-import { GenericBadge, GenericButton, GenericCallout, GenericCard } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 import {
+  REPORT_EXPORT_FORMATS,
   REPORT_EXPORT_OPTIONS,
+  ReportExportFormat,
   ReportExportJob,
   ReportExportRequest,
   ReportExportStatus,
@@ -26,14 +34,16 @@ const STATUS_VIEW: Record<ReportExportStatus, { label: string; tone: StatusTone 
 };
 
 /**
- * Requests asynchronous CSV exports of the reports (HU09, 09-T2) and lists the
- * ones asked for in this session with their state. Presentational: the host
- * page sends the requests and downloads the files.
+ * Requests asynchronous exports of the reports (HU09, 09-T2) and lists the
+ * ones asked for in this session with their state. It offers the format (#299;
+ * only CSV until the backend generates PDF), shows a spinner while a request is
+ * sent and a notice with the download link when an export becomes ready.
+ * Presentational: the host page sends the requests and downloads the files.
  */
 @Component({
   selector: 'app-report-export-panel',
   standalone: true,
-  imports: [DatePipe, GenericBadge, GenericButton, GenericCallout, GenericCard],
+  imports: [DatePipe, GenericBadge, GenericButton, GenericCallout, GenericCard, GenericSpinner],
   templateUrl: './report-export-panel.component.html',
   styleUrl: './report-export-panel.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,6 +60,18 @@ export class ReportExportPanelComponent {
 
   /** Last error of a request or a download. */
   readonly error = input<string | null>(null);
+
+  /** Export that just became ready, shown as a notice with its download link (#299). */
+  readonly readyJob = input<ReportExportJob | null>(null);
+
+  /** Emits when the admin closes the ready notice. */
+  readonly readyDismissed = output<void>();
+
+  /** Formats offered; the ones the backend does not generate yet are disabled. */
+  readonly formats = REPORT_EXPORT_FORMATS;
+
+  /** Format selected in the form. */
+  readonly selectedFormat = signal<ReportExportFormat>('CSV');
 
   /** Emits the export the admin asked for. */
   readonly exportRequested = output<ReportExportRequest>();
@@ -96,6 +118,7 @@ export class ReportExportPanelComponent {
     }
     this.exportRequested.emit({
       exportType: this.selectedType(),
+      format: this.selectedFormat(),
       ...(courseId ? { courseId } : {}),
     });
   }

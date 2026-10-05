@@ -9,13 +9,33 @@ export type ReportExportType = 'COHORT_SUMMARY' | 'TEACHER_PANEL' | 'DYNAMIC_MET
 export type ReportExportStatus = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED' | 'EXPIRED';
 
 /**
+ * File format of an export (HU09, ExportFormat). The backend only generates CSV so far.
+ */
+export type ReportExportFormat = 'CSV' | 'PDF';
+
+/**
+ * A format offered in the panel; one the backend does not generate yet is shown disabled.
+ */
+export interface ReportExportFormatOption {
+  format: ReportExportFormat;
+  label: string;
+  available: boolean;
+}
+
+/** Formats of the panel, the available ones first. */
+export const REPORT_EXPORT_FORMATS: readonly ReportExportFormatOption[] = [
+  { format: 'CSV', label: 'CSV', available: true },
+  { format: 'PDF', label: 'PDF', available: false },
+];
+
+/**
  * Export job as the Backoffice returns it (ExportJobResponseDto).
  */
 export interface ReportExportJob {
   jobId: string;
   status: ReportExportStatus;
   exportType: ReportExportType;
-  format: 'CSV';
+  format: ReportExportFormat;
   courseId: string | null;
   downloadUrl: string | null;
   expiresAt: string | null;
@@ -30,6 +50,8 @@ export interface ReportExportJob {
 export interface ReportExportRequest {
   exportType: ReportExportType;
   courseId?: string;
+  /** CSV when absent. */
+  format?: ReportExportFormat;
 }
 
 /**
@@ -94,5 +116,5 @@ export function reportExportFileName(job: ReportExportJob): string {
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/\s+/g, '-');
-  return `${report}-${job.courseId ?? 'plataforma'}.csv`;
+  return `${report}-${job.courseId ?? 'plataforma'}.${job.format.toLowerCase()}`;
 }

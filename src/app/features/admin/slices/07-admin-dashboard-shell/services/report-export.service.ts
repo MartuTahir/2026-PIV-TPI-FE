@@ -5,6 +5,7 @@ import { HttpGenericService } from '../../../../../core/http';
 
 import {
   isTerminalExportStatus,
+  ReportExportFormat,
   ReportExportJob,
   ReportExportRequest,
 } from './report-export.models';
@@ -34,14 +35,18 @@ export class ReportExportService {
   /**
    * Asks the backend for an export; it answers 202 with the job PENDING.
    *
-   * @param request report type and, when it needs one, the course
+   * @param request report type, format (CSV when absent) and, when it needs one, the course
    * @returns the accepted job
    */
   request(request: ReportExportRequest): Observable<ReportExportJob> {
     const courseId = request.courseId?.trim();
-    return this.http.post<ReportExportJob, ReportExportRequest & { format: 'CSV' }>(
+    return this.http.post<ReportExportJob, ReportExportRequest & { format: ReportExportFormat }>(
       REPORT_EXPORTS_ENDPOINT,
-      { exportType: request.exportType, format: 'CSV', ...(courseId ? { courseId } : {}) },
+      {
+        exportType: request.exportType,
+        format: request.format ?? 'CSV',
+        ...(courseId ? { courseId } : {}),
+      },
     );
   }
 

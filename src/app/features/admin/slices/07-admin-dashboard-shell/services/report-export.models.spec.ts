@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   isTerminalExportStatus,
+  REPORT_EXPORT_FORMATS,
   ReportExportJob,
   reportExportFileName,
   reportExportLabel,
@@ -50,5 +51,16 @@ describe('report-export.models', () => {
     expect(reportExportFileName(job({ exportType: 'DYNAMIC_METRICS', courseId: null }))).toBe(
       'metricas-dinamicas-plataforma.csv',
     );
+  });
+
+  it('takes the file extension from the format (#299)', () => {
+    expect(reportExportFileName(job({ format: 'PDF' }))).toBe('resumen-de-cohorte-CURS-2W2.pdf');
+  });
+
+  it('offers CSV as the only available format until the backend generates PDF (#299)', () => {
+    expect(
+      REPORT_EXPORT_FORMATS.filter(option => option.available).map(option => option.format),
+    ).toEqual(['CSV']);
+    expect(REPORT_EXPORT_FORMATS.map(option => option.format)).toEqual(['CSV', 'PDF']);
   });
 });

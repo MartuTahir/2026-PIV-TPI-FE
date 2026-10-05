@@ -2,8 +2,15 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { ToastService } from '../../../../../core/services/toast.service';
+
 import { ExportService } from './export.service';
-import { ReportExportJob, ReportExportRequest, reportExportFileName } from './report-export.models';
+import {
+  ReportExportJob,
+  ReportExportRequest,
+  reportExportFileName,
+  reportExportLabel,
+} from './report-export.models';
 import { ReportExportService } from './report-export.service';
 
 /**
@@ -16,7 +23,14 @@ import { ReportExportService } from './report-export.service';
 export class ReportExportTracker {
   private readonly api = inject(ReportExportService);
   private readonly files = inject(ExportService);
+  private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+
+  /**
+   * Last export that became ready, until it is downloaded or dismissed. The panel shows it as a
+   * notice with its download link (#299), so the admin learns it is ready without watching the list.
+   */
+  readonly readyJob = signal<ReportExportJob | null>(null);
 
   /** Requested exports, newest first. */
   readonly jobs = signal<ReportExportJob[]>([]);
@@ -76,11 +90,17 @@ export class ReportExportTracker {
         next: blob => {
           this.downloadingJobId.set(null);
           this.files.saveBlob(blob, reportExportFileName(job));
+          if (this.readyJob()?.jobId === job.jobId) {
+            this.readyJob.set(null);
+          }
         },
         error: error => {
           this.downloadingJobId.set(null);
           if (error instanceof HttpErrorResponse && error.status === 410) {
             this.replace({ ...job, status: 'EXPIRED' });
+            if (this.readyJob()?.jobId === job.jobId) {
+              this.readyJob.set(null);
+            }
             return;
           }
           this.error.set(this.messageOf(error));
@@ -98,7 +118,13 @@ export class ReportExportTracker {
       .track(jobId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: job => this.replace(job),
+        next: job => {
+          const previous = this.jobs().find(current => current.jobId === job.jobId);
+          this.replace(job);
+          if (previous?.status !== job.status) {
+            this.announce(job);
+          }
+        },
         error: error => {
           const current = this.jobs().find(job => job.jobId === jobId);
           if (current) {
@@ -106,6 +132,26 @@ export class ReportExportTracker {
           }
         },
       });
+  }
+
+  /** Hides the ready notice without downloading. */
+  dismissReady(): void {
+    this.readyJob.set(null);
+  }
+
+  /**
+   * Tells the admin that an export ended: a ready one also stays as a notice with its link.
+   *
+   * @param job the job that just changed state
+   */
+  private announce(job: ReportExportJob): void {
+    const name = `${reportExportLabel(job.exportType)} (${job.courseId ?? 'toda la plataforma'})`;
+    if (job.status === 'COMPLETED') {
+      this.readyJob.set(job);
+      this.toast.success(`Tu ${job.format} está listo`, name);
+    } else if (job.status === 'FAILED') {
+      this.toast.error(`No se pudo generar el ${job.format}`, job.errorMessage ?? name);
+    }
   }
 
   private replace(updated: ReportExportJob): void {
