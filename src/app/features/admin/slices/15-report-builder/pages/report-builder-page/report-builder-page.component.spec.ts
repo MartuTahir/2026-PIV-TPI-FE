@@ -665,7 +665,7 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     expect(text()).toContain('Página 2 de 3');
   });
 
-  it('run_withCaseConverterInterceptor_keepsCamelCaseKeys', async () => {
+  it('run_withCaseConverterInterceptor_sendsSnakeCaseKeys', async () => {
     // GIVEN: the app's global interceptor, which turns bodies into snake_case
     await render([caseConverterInterceptor]);
     const config: ReportConfig = {
@@ -678,24 +678,23 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     component.onConfigSubmitted(config);
     await settle();
 
-    // THEN: the Backoffice is camelCase end to end
+    // THEN: the Backoffice wire is snake_case (BE #115); enum values keep their case
     const run = http.expectOne(RUN_URL);
     const sent = JSON.stringify(run.request.body);
-    expect(run.request.body).toEqual({ templateId: null, config, page: 0, size: 50 });
-    expect(sent).toContain('"templateId"');
-    expect(sent).toContain('"courseId"');
-    expect(sent).toContain('"groupBy"');
-    expect(sent).toContain('"riskLevels"');
-    expect(sent).not.toContain('course_id');
-    expect(sent).not.toContain('group_by');
-    expect(sent).not.toContain('risk_levels');
-    expect(sent).not.toContain('template_id');
+    expect(sent).toContain('"template_id"');
+    expect(sent).toContain('"course_id"');
+    expect(sent).toContain('"group_by":["RISK_LEVEL"]');
+    expect(sent).toContain('"risk_levels":["RED"]');
+    expect(sent).not.toContain('templateId');
+    expect(sent).not.toContain('courseId');
+    expect(sent).not.toContain('groupBy');
+    expect(sent).not.toContain('riskLevels');
     run.flush(RESPONSE);
     await settle();
     expect(element().querySelector('app-report-results')).not.toBeNull();
   });
 
-  it('saveTemplate_withCaseConverterInterceptor_keepsCamelCaseKeys', async () => {
+  it('saveTemplate_withCaseConverterInterceptor_sendsSnakeCaseKeys', async () => {
     // GIVEN
     await render([caseConverterInterceptor]);
 
@@ -711,9 +710,10 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
       request => request.method === 'POST' && request.url === TEMPLATES_URL,
     );
     const sent = JSON.stringify(save.request.body);
-    expect(sent).toContain('"courseId"');
-    expect(sent).toContain('"riskLevels"');
-    expect(sent).not.toContain('course_id');
+    expect(sent).toContain('"course_id"');
+    expect(sent).toContain('"risk_levels"');
+    expect(sent).not.toContain('courseId');
+    expect(sent).not.toContain('riskLevels');
     save.flush(SAVED_TEMPLATE, { status: 201, statusText: 'Created' });
     await settle();
     http.expectOne(TEMPLATES_URL).flush([SAVED_TEMPLATE]);
