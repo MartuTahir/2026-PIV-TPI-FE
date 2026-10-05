@@ -192,6 +192,14 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     expect(component.purchaseViewFor(OFFER).disabled).toBe(true);
   });
 
+  it('does not request an order for a closed course', () => {
+    courseClosed.set(true);
+
+    component.purchase(OFFER);
+
+    expect(TestBed.inject(OrdersService).createOrder).not.toHaveBeenCalled();
+  });
+
   it('shows no closed notice while the course is open', () => {
     mockValue.set([OFFER]);
     fixture.detectChanges();

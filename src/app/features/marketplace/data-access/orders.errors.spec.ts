@@ -104,6 +104,15 @@ describe('purchaseErrorMessage', () => {
     expect(message).not.toContain("'7'");
   });
 
+  it('explains that the course is over without echoing the backend detail', () => {
+    const message = purchaseErrorMessage(
+      apiError('course-closed', 403, "El curso 'course-1' está cerrado: no admite compras."),
+    );
+
+    expect(message).toBe(PURCHASE_ERROR_MESSAGES.COURSE_CLOSED);
+    expect(message).not.toContain('course-1');
+  });
+
   it('uses the generic message for an idempotency key conflict and validation errors', () => {
     expect(purchaseErrorMessage(apiError('idempotency-key-conflict', 409, 'Clave usada.'))).toBe(
       PURCHASE_ERROR_MESSAGES.GENERIC,

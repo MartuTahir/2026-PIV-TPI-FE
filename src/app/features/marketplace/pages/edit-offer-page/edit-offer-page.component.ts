@@ -22,7 +22,11 @@ import {
   mapApiError,
   mapOffer,
 } from '../../data-access/catalog-manage.service';
-import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
+import {
+  isCourseClosedError,
+  isMarketForbidden,
+  marketErrorMessage,
+} from '../../data-access/market-api-error';
 import {
   CatalogOfferPublishRequest,
   CatalogOfferUpdateRequest,
@@ -67,7 +71,7 @@ import {
           </generic-button>
         </header>
 
-        @if (courseClosed()) {
+        @if (closed()) {
           <app-course-closed-notice audience="professor" />
         } @else if (catalog.isLoading()) {
           <generic-spinner label="Cargando oferta..." />
@@ -178,11 +182,17 @@ export class EditOfferPageComponent {
   /** Route params bound via `withComponentInputBinding`. */
   readonly courseId = input.required<string>();
 
+  readonly offerId = input.required<string>();
+
   private readonly context = inject(CourseMarketContextService);
 
   /** Courses archived the course: its catalog is read-only, so the form is not offered. */
-  readonly courseClosed = this.context.courseClosed(() => this.courseId());
-  readonly offerId = input.required<string>();
+  private readonly courseClosed = this.context.courseClosed(() => this.courseId());
+
+  /** Set when tpi-market itself rejects the request as `course-closed` (the cohort said open). */
+  private readonly closedByServer = signal(false);
+
+  readonly closed = computed(() => this.courseClosed() || this.closedByServer());
 
   readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
 
@@ -218,6 +228,7 @@ export class EditOfferPageComponent {
       this.courseId();
       this.offerId();
       this.submitForbidden.set(false);
+      this.closedByServer.set(false);
     });
   }
 
@@ -260,7 +271,9 @@ export class EditOfferPageComponent {
         this.isSubmitting.set(false);
       },
       error: (error: unknown) => {
-        if (isMarketForbidden(error)) {
+        if (isCourseClosedError(error)) {
+          this.closedByServer.set(true);
+        } else if (isMarketForbidden(error)) {
           this.submitForbidden.set(true);
         } else {
           this.errorDetail.set(marketErrorMessage(error, 'No pudimos guardar los cambios.'));

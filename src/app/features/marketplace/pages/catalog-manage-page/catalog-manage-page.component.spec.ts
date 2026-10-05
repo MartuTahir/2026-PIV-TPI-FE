@@ -177,6 +177,17 @@ describe('CatalogManagePageComponent', () => {
     expect(element().querySelectorAll('app-offer-card').length).toBe(3);
   });
 
+  it('does not navigate to publish or edit when the course is closed', async () => {
+    courseClosed.set(true);
+    await renderOffers();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+
+    fixture.componentInstance.goToPublish();
+    fixture.componentInstance.editOffer(101);
+
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it('shows no closed notice and keeps publishing enabled while the course is open', async () => {
     await renderOffers();
 

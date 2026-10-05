@@ -13,6 +13,8 @@ import { PermissionsService } from '../../../core/services/permissions.service';
 import { cohortDisplayName } from '../../courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../courses/data-access/courses.service';
 
+import { isCohortClosed } from './catalog-manage-eligibility';
+
 /** What the market hub knows about a course, from its cohort. */
 interface CourseContext {
   readonly name: string;
@@ -82,7 +84,7 @@ export class CourseMarketContextService {
     this.contexts.set(courseId, context);
     this.courses.getCohortById(courseId).subscribe({
       next: cohort =>
-        context.set({ name: cohortDisplayName(cohort), closed: cohort.status === 'ARCHIVED' }),
+        context.set({ name: cohortDisplayName(cohort), closed: isCohortClosed(cohort) }),
       error: () => this.contexts.delete(courseId),
     });
     return context;

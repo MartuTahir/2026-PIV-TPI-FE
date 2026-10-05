@@ -118,6 +118,19 @@ describe('EditOfferPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('app-offer-form')).toBeNull();
   });
 
+  it('shows the closed notice, not the raw detail, when tpi-market answers course-closed', () => {
+    service.updateResult = throwError(() =>
+      apiError('course-closed', 403, 'El curso 3f2a-uuid está cerrado: no admite cambios.'),
+    );
+
+    submit();
+
+    expect(text()).toContain('Curso cerrado');
+    expect(text()).not.toContain('3f2a-uuid');
+    expect(fixture.componentInstance.forbidden()).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-offer-form')).toBeNull();
+  });
+
   it('shows the problem detail and marks the invalid fields on a 400 from tpi-market', () => {
     service.updateResult = throwError(() =>
       apiError('validation-error', 400, 'La solicitud contiene campos inválidos.', [
