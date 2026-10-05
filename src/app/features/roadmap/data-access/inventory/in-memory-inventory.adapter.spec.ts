@@ -2,6 +2,7 @@ import { firstValueFrom } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 
 import { InMemoryInventoryAdapter } from './in-memory-inventory.adapter';
+import type { InventoryView } from './inventory.models';
 import { MAX_LIVES } from '../mocks/inventory.seed';
 
 const COURSE = 'course-1';
@@ -10,7 +11,7 @@ function make(): InMemoryInventoryAdapter {
   return new InMemoryInventoryAdapter();
 }
 
-function read(adapter: InMemoryInventoryAdapter) {
+function read(adapter: InMemoryInventoryAdapter): Promise<InventoryView> {
   return firstValueFrom(adapter.getInventory(COURSE));
 }
 

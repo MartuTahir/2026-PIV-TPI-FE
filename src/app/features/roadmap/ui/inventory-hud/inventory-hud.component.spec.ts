@@ -31,7 +31,7 @@ describe('InventoryHudComponent', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
-  function sel(fixture: ComponentFixture<InventoryHudComponent>, selector: string) {
+  function sel(fixture: ComponentFixture<InventoryHudComponent>, selector: string): Element | null {
     return (fixture.nativeElement as HTMLElement).querySelector(selector);
   }
 
