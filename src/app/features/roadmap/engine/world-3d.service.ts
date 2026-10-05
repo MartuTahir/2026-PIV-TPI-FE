@@ -15,6 +15,7 @@ import {
   type ModulePlaced,
   type WorldLayout,
 } from '../domain/world-gen/world-gen';
+import { buildIconObject } from '../ui/icon-3d/icon-3d-geometries';
 
 interface VolcanoState {
   x: number;
@@ -171,6 +172,9 @@ export class World3dService {
   private frontier: FogFrontier | null = null;
   private floaters: { s: THREE.Sprite; y: number; p: number }[] = [];
   private spinners: THREE.Object3D[] = [];
+  // Challenge icon above each tower (HU-43, T-43.4): real 3D geometry (buildIconObject), not a
+  // flat sprite — bobs and spins slowly so a small shape still reads as 3D from any angle.
+  private iconFloaters: { obj: THREE.Object3D; baseY: number; phase: number }[] = [];
   private clouds: THREE.Group[] = [];
   private tumbleweeds: THREE.Group[] = [];
   private snow: THREE.Points | null = null;
@@ -859,6 +863,16 @@ export class World3dService {
         this.colliders.push({ x, z, r: this.sx * 0.42 });
         if (!m.moduleId.startsWith('__market')) this.groupAdd(m.moduleId, g);
       }
+      if (m.iconKey) {
+        const topY = new THREE.Box3().setFromObject(g).max.y;
+        const icon = buildIconObject(m.iconKey);
+        icon.scale.setScalar(0.5);
+        const iy = topY + 0.5;
+        icon.position.set(x, iy, z);
+        this.scene.add(icon);
+        this.groupAdd(m.moduleId, icon);
+        this.iconFloaters.push({ obj: icon, baseY: iy, phase: Math.random() * 6 });
+      }
       if (m.moduleId.startsWith('__market')) {
         const topY = new THREE.Box3().setFromObject(g).max.y;
         const my = topY + 0.35;
@@ -1357,6 +1371,10 @@ export class World3dService {
       }
       for (const f of this.spinners) {
         f.rotation.z += dt * 0.8;
+      }
+      for (const fl of this.iconFloaters) {
+        fl.obj.position.y = fl.baseY + Math.sin(t * 2 + fl.phase) * 0.15;
+        fl.obj.rotation.y += dt * 0.7;
       }
 
       // Confetti
@@ -2594,6 +2612,7 @@ export class World3dService {
     this.clickCleanups = [];
     this.spinners = [];
     this.floaters = [];
+    this.iconFloaters = [];
     this.fogWall = [];
     this.groups.clear();
     this.colliders = [];

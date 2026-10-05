@@ -62,6 +62,28 @@ export function defaultDescription(type: NodeType): string {
   }
 }
 
+// Icon the student's journey views show when the teacher did not pick one for the node
+// (HU-43, T-43.4, CA4) — one per NodeType, picked for thematic fit with the icon shapes in
+// icon-3d-geometries.ts. Keep in sync with the mirrored switch in
+// assets/roadmap/world-3d/index.html (buildRoadmapIconMesh/defaultIconKeyOf), which can't
+// import this module since it runs as a separate static app, not part of the Angular bundle.
+export function defaultIconKeyOf(type: NodeType): IconKey {
+  switch (type) {
+    case 'theory':
+      return 'generic_book';
+    case 'theoretical-challenge':
+      return 'generic_gem';
+    case 'practical-challenge':
+      return 'generic_sword';
+    case 'boss':
+      return 'generic_skull';
+    case 'milestone':
+      return 'generic_medal';
+    default:
+      return 'generic_star';
+  }
+}
+
 export interface Activity {
   id: string;
   name: string;

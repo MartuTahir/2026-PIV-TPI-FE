@@ -26,7 +26,13 @@ import { ChallengesService } from '../../../challenges/data-access/challenges.se
 import { AvatarService } from '../../data-access/avatar/avatar.service';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
-import { defaultDescription, XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
+import {
+  defaultDescription,
+  defaultIconKeyOf,
+  IconKey,
+  NodeType,
+  XP_BY_DIFFICULTY,
+} from '../../data-access/roadmap/roadmap.models';
 import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../../data-access/mocks/seed';
 import { toEmbedUrl } from '../../domain/resource-embed.util';
 import { ActivityModalStylesComponent } from '../../ui/activity-modal-styles/activity-modal-styles.component';
@@ -34,6 +40,7 @@ import { VerticalWorldArtComponent } from '../../ui/vertical-world-art/vertical-
 import { worldPalette } from '../../ui/vertical-world-art/vertical-world-palette';
 import { VerticalWorldNodesComponent } from '../../ui/vertical-world-nodes/vertical-world-nodes.component';
 import { AvatarSpriteComponent } from '../../ui/avatar-sprite/avatar-sprite.component';
+import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import {
   BIOME_TO_WORLD_THEME,
   GeneratedWorld,
@@ -69,6 +76,7 @@ interface ConfettiPiece {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AvatarSpriteComponent,
+    Icon3dComponent,
     RouterLink,
     UpperCasePipe,
     VerticalWorldArtComponent,
@@ -438,6 +446,11 @@ interface ConfettiPiece {
 
                     <!-- Node SVG sprite -->
                     <div [innerHTML]="nodeSvg(c)" class="full"></div>
+
+                    <!-- Challenge icon, chosen by the teacher or the type's default (HU-43, T-43.4) -->
+                    <div class="node-icon">
+                      <app-icon-3d [iconKey]="nodeIcon(c)" [size]="28" />
+                    </div>
 
                     <!-- Number plate or check -->
                     <div class="node-sign">
@@ -844,6 +857,7 @@ export class SectionMapPageComponent {
           : defaultDescription(act?.type ?? 'practical-challenge'),
         resourceUrl: act?.resourceUrl,
         resourceType: act?.resourceType,
+        iconKey: act?.iconKey,
         x: 50,
         y: 50,
       };
@@ -1113,6 +1127,11 @@ export class SectionMapPageComponent {
     return this.sanitizer.bypassSecurityTrustHtml(
       nodeArt(this.theme(), c, status, this.world().mainCount),
     );
+  }
+
+  /** Icon the teacher chose for the node, or its type's default (HU-43, T-43.4, CA4). */
+  protected nodeIcon(c: VerticalChallenge): IconKey {
+    return c.iconKey ?? defaultIconKeyOf(c.type as NodeType);
   }
 
   // Interaction and Walking

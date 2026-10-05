@@ -1,4 +1,4 @@
-import { NodeStatus } from '../../data-access/roadmap/roadmap.models';
+import { IconKey, NodeStatus } from '../../data-access/roadmap/roadmap.models';
 
 export type WorldTheme = 'desert' | 'jungle' | 'castle' | 'snow' | 'nether' | 'space';
 
@@ -41,6 +41,8 @@ export interface VerticalChallenge {
   // Only for 'theory' nodes: external link to the material and its type (see resource-embed.util.ts).
   resourceUrl?: string;
   resourceType?: 'pdf' | 'video' | 'ppt';
+  // Icon the teacher chose for the node (HU-43); absent uses the default for `type` (T-43.4, CA4).
+  iconKey?: IconKey;
   x: number; // percentage 0-100
   y: number; // percentage 0-100
   branchFrom?: [number, number];
