@@ -111,7 +111,7 @@ describe('ManualCorrectionPageComponent', () => {
     expect(html).not.toContain('alumno-secreto-42');
     expect(html).not.toContain('Ada Lovelace');
     expect(html).not.toContain('intento-99');
-    expect(text(fixture)).toContain('No se muestra quien las escribio');
+    expect(text(fixture)).toContain('No se muestra quién las escribió');
   });
 
   it('shows an empty state when there is nothing to grade', () => {
@@ -119,7 +119,7 @@ describe('ManualCorrectionPageComponent', () => {
 
     const fixture = render();
 
-    expect(text(fixture)).toContain('No tenes respuestas para corregir');
+    expect(text(fixture)).toContain('No tenés respuestas para corregir');
   });
 
   it('HU36 CA2: settles the typed grade and reloads the queue', () => {
@@ -134,7 +134,7 @@ describe('ManualCorrectionPageComponent', () => {
 
     expect(service.settle).toHaveBeenCalledWith('corr-1', 17.5);
     expect(service.reload).toHaveBeenCalled();
-    expect(text(fixture)).toContain('la nota del desafio ya quedo calculada');
+    expect(text(fixture)).toContain('la nota del desafío ya quedó calculada');
   });
 
   it('HU36 CA2: says the challenge grade waits while other open answers remain', () => {
@@ -147,7 +147,7 @@ describe('ManualCorrectionPageComponent', () => {
     typeGrade(fixture, '10');
     clickSettle(fixture);
 
-    expect(text(fixture)).toContain('la nota del desafio se calcula con la ultima');
+    expect(text(fixture)).toContain('la nota del desafío se calcula con la última');
   });
 
   it('HU71: with scale 10 shows the maximum in that scale and sends the grade out of 100', () => {
@@ -157,11 +157,25 @@ describe('ManualCorrectionPageComponent', () => {
     );
 
     const fixture = render();
-    expect(text(fixture)).toContain('Vale 2.5 / 10');
-    typeGrade(fixture, '2.25');
+    expect(text(fixture)).toContain('Vale 2,50 / 10');
+    typeGrade(fixture, '2,25');
     clickSettle(fixture);
 
     expect(service.settle).toHaveBeenCalledWith('corr-1', 22.5);
+  });
+
+  it('HU71: with scale 10 a 33,34-point question tops at 3,33, the same maximum the card shows', () => {
+    pendingValue.set([answer({ points: 33.34, gradeScale: 10 })]);
+    service.settle.mockReturnValue(
+      of({ correctionId: 'corr-1', pointsObtained: 33.3, challengeGraded: true }),
+    );
+
+    const fixture = render();
+    expect(text(fixture)).toContain('Vale 3,33 / 10');
+    typeGrade(fixture, '3,33');
+    clickSettle(fixture);
+
+    expect(service.settle).toHaveBeenCalledWith('corr-1', 33.3);
   });
 
   it('rejects an out-of-range grade on screen and sends nothing', () => {
@@ -172,7 +186,7 @@ describe('ManualCorrectionPageComponent', () => {
     clickSettle(fixture);
 
     expect(service.settle).not.toHaveBeenCalled();
-    expect(text(fixture)).toContain('La nota tiene que estar entre 0 y 25.');
+    expect(text(fixture)).toContain('La nota tiene que estar entre 0 y 25,00.');
   });
 
   it("HU36 CA3: a 403 for someone else's content shows the service message and reloads", () => {
@@ -191,7 +205,7 @@ describe('ManualCorrectionPageComponent', () => {
     typeGrade(fixture, '10');
     clickSettle(fixture);
 
-    expect(text(fixture)).toContain('Esa respuesta ya no esta en tu cola');
+    expect(text(fixture)).toContain('Esa respuesta ya no está en tu cola');
     expect(text(fixture)).toContain('la correccion es de un contenido ajeno');
     expect(service.reload).toHaveBeenCalled();
   });
@@ -225,10 +239,10 @@ describe('gradeError', () => {
   });
 
   it('rejects empty, negative, non numeric, above the maximum and more than 2 decimals', () => {
-    expect(gradeError(' ', answer())).toBe('Escribi la nota.');
+    expect(gradeError(' ', answer())).toBe('Escribí la nota.');
     expect(gradeError('-1', answer())).toContain('entre 0 y 25');
     expect(gradeError('abc', answer())).toContain('entre 0 y 25');
     expect(gradeError('25.01', answer())).toContain('entre 0 y 25');
-    expect(gradeError('1.234', answer())).toBe('Usa hasta 2 decimales.');
+    expect(gradeError('1.234', answer())).toBe('Usá hasta 2 decimales.');
   });
 });

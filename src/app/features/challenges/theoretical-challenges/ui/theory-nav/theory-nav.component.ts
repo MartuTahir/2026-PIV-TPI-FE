@@ -15,7 +15,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
       </a>
       <a routerLink="/challenges/theoretical/bank" routerLinkActive="active">Banco de preguntas</a>
       <a routerLink="/challenges/theoretical/corrections" routerLinkActive="active">
-        Correccion pendiente
+        Corrección pendiente
       </a>
     </nav>
   `,

@@ -20,7 +20,7 @@ describe('TheoryNavComponent', () => {
     });
   });
 
-  it('renders Mis cuestionarios, Banco de preguntas and Correccion pendiente (HU36), in that order', () => {
+  it('renders Mis cuestionarios, Banco de preguntas and Corrección pendiente (HU36), in that order', () => {
     const { fixture } = render();
     const root = fixture.nativeElement as HTMLElement;
     const links = root.querySelectorAll('a');
@@ -32,7 +32,7 @@ describe('TheoryNavComponent', () => {
     expect(links[1]?.textContent?.trim()).toBe('Banco de preguntas');
     expect(links[1]?.getAttribute('href')).toBe('/challenges/theoretical/bank');
 
-    expect(links[2]?.textContent?.trim()).toBe('Correccion pendiente');
+    expect(links[2]?.textContent?.trim()).toBe('Corrección pendiente');
     expect(links[2]?.getAttribute('href')).toBe('/challenges/theoretical/corrections');
   });
 });

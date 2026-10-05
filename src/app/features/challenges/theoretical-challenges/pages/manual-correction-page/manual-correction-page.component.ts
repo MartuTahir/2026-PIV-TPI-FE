@@ -13,12 +13,14 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { PendingCorrection } from '../../data-access/manual-correction.models';
 import {
-  ManualCorrectionService,
-  toGradeScale,
-  toServiceScale,
-} from '../../data-access/manual-correction.service';
+  formatCents,
+  formatInScale,
+  toScaleCents,
+  toStoredCents,
+} from '../../data-access/grade-scale';
+import { PendingCorrection } from '../../data-access/manual-correction.models';
+import { ManualCorrectionService } from '../../data-access/manual-correction.service';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 
 /** The two decimals the service keeps for every score (CI-69). */
@@ -28,7 +30,16 @@ const MAX_DECIMALS = 2;
 const STALE_STATUSES = new Set([403, 404, 409]);
 
 /**
- * Validates a grade typed in the content's scale.
+ * Reads a grade typed in the content's scale, with "," or "." as decimal separator.
+ * @param typed what the professor typed
+ * @returns the grade in cents of the scale, e.g. 225 for "2,25"
+ */
+const typedCents = (typed: string): number =>
+  Math.round(Number(typed.trim().replace(',', '.')) * 100);
+
+/**
+ * Validates a grade typed in the content's scale. It compares in cents, like
+ * the rest of the slice, so the maximum is the same one the card shows.
  * @param typed what the professor typed
  * @param item the answer being graded
  * @returns the error message, or null when the grade can be sent
@@ -36,15 +47,15 @@ const STALE_STATUSES = new Set([403, 404, 409]);
 export const gradeError = (typed: string, item: PendingCorrection): string | null => {
   const text = typed.trim().replace(',', '.');
   if (!text) {
-    return 'Escribi la nota.';
+    return 'Escribí la nota.';
   }
-  const value = Number(text);
-  const max = toGradeScale(item.points, item.gradeScale);
-  if (!Number.isFinite(value) || value < 0 || value > max) {
-    return `La nota tiene que estar entre 0 y ${max}.`;
+  const cents = typedCents(text);
+  const maxCents = toScaleCents(item.points, item.gradeScale);
+  if (!Number.isFinite(cents) || cents < 0 || cents > maxCents) {
+    return `La nota tiene que estar entre 0 y ${formatCents(maxCents)}.`;
   }
   const decimals = text.includes('.') ? text.split('.')[1].length : 0;
-  return decimals > MAX_DECIMALS ? 'Usa hasta 2 decimales.' : null;
+  return decimals > MAX_DECIMALS ? 'Usá hasta 2 decimales.' : null;
 };
 
 /**
@@ -71,10 +82,10 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
       <app-theory-nav />
       <header class="page-header">
         <div>
-          <generic-title [level]="2">Correccion pendiente</generic-title>
+          <generic-title [level]="2">Corrección pendiente</generic-title>
           <generic-subtitle>
-            Las respuestas abiertas de tus cuestionarios, de la mas vieja a la mas nueva. No se
-            muestra quien las escribio.
+            Las respuestas abiertas de tus cuestionarios, de la más vieja a la más nueva. No se
+            muestra quién las escribió.
           </generic-subtitle>
         </div>
         @if (total() > 0) {
@@ -88,7 +99,7 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
         </generic-callout>
       }
       @if (stale(); as message) {
-        <generic-callout tone="gold" title="Esa respuesta ya no esta en tu cola">
+        <generic-callout tone="gold" title="Esa respuesta ya no está en tu cola">
           <p>{{ message }}</p>
         </generic-callout>
       }
@@ -97,8 +108,8 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
         <generic-spinner label="Buscando respuestas pendientes..." />
       } @else if (pending.error()) {
         <generic-empty-state
-          title="No pudimos traer tu cola de correccion"
-          description="Proba de nuevo en unos segundos."
+          title="No pudimos traer tu cola de corrección"
+          description="Probá de nuevo en unos segundos."
         >
           <generic-button action variant="ghost" (click)="service.reload()">
             Reintentar
@@ -106,8 +117,8 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
         </generic-empty-state>
       } @else if (items().length === 0) {
         <generic-empty-state
-          title="No tenes respuestas para corregir"
-          description="Cuando un alumno entregue un cuestionario con preguntas abiertas, sus respuestas aparecen aca."
+          title="No tenés respuestas para corregir"
+          description="Cuando un alumno entregue un cuestionario con preguntas abiertas, sus respuestas aparecen acá."
         />
       } @else {
         <ol class="queue">
@@ -130,7 +141,7 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
                   }
                   @if (item.rubric) {
                     <p class="rubric">
-                      <strong>Rubrica:</strong>
+                      <strong>Rúbrica:</strong>
                       {{ item.rubric }}
                     </p>
                   }
@@ -292,10 +303,10 @@ export class ManualCorrectionPageComponent {
   /**
    * The answer's maximum grade in the content's scale.
    * @param item the answer
-   * @returns the maximum, e.g. 2.5 for a 25-point question with scale 10
+   * @returns the maximum, e.g. "2,50" for a 25-point question with scale 10
    */
-  protected maxOf(item: PendingCorrection): number {
-    return toGradeScale(item.points, item.gradeScale);
+  protected maxOf(item: PendingCorrection): string {
+    return formatInScale(item.points, item.gradeScale);
   }
 
   /**
@@ -319,7 +330,7 @@ export class ManualCorrectionPageComponent {
       this.setError(item.correctionId, invalid);
       return;
     }
-    const points = toServiceScale(Number(typed.trim().replace(',', '.')), item.gradeScale);
+    const points = toStoredCents(typedCents(typed), item.gradeScale) / 100;
     this.submitting.set(item.correctionId);
     this.notice.set(null);
     this.stale.set(null);
@@ -329,8 +340,8 @@ export class ManualCorrectionPageComponent {
         this.typed.update(({ [item.correctionId]: _sent, ...rest }) => rest);
         this.notice.set(
           settled.challengeGraded
-            ? 'Era la ultima respuesta abierta de esa entrega: la nota del desafio ya quedo calculada.'
-            : 'Quedan otras respuestas abiertas de esa entrega; la nota del desafio se calcula con la ultima.',
+            ? 'Era la última respuesta abierta de esa entrega: la nota del desafío ya quedó calculada.'
+            : 'Quedan otras respuestas abiertas de esa entrega; la nota del desafío se calcula con la última.',
         );
         this.service.reload();
       },

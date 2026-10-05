@@ -1,3 +1,5 @@
+import { GradeScale } from './grade-scale';
+
 /**
  * An open answer waiting for the professor's grade (HU36 CA1). It never carries
  * who the student is nor which attempt it came from (HU56): the answer is only
@@ -13,7 +15,7 @@ export interface PendingCorrection {
   readonly points: number;
   readonly answer: string | null;
   /** HU71: the scale the professor reads and enters grades in, 10 or 100. */
-  readonly gradeScale: number;
+  readonly gradeScale: GradeScale;
 }
 
 /** How many answers wait for a grade in one content (HU36 extra). */
