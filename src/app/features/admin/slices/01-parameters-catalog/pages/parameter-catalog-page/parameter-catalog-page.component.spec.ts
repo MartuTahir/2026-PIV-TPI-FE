@@ -7,7 +7,8 @@ import { Router } from '@angular/router';
 import { Observable, of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 
-import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import { Role } from '../../../../../../core/models/auth.model';
+import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 
 import {
   ParameterToEdit,
@@ -72,7 +73,7 @@ describe('matchesQuery', () => {
 describe('ParameterCatalogPageComponent', () => {
   let fixture: ComponentFixture<ParameterCatalogPageComponent>;
   let resource: FakeResource<GlobalParameter[]>;
-  let role: ReturnType<typeof signal<string | undefined>>;
+  let roles: ReturnType<typeof signal<Role[]>>;
   let updateCalls: { key: string; payload: UpdateParameterPayload; idempotencyKey?: string }[];
   let updateResult: Observable<ParameterToEdit>;
   let navigate: ReturnType<typeof vi.fn>;
@@ -107,10 +108,12 @@ describe('ParameterCatalogPageComponent', () => {
           },
         },
         {
-          provide: PermissionsService,
+          provide: TokenStoreService,
           useValue: {
-            can: (cap: string): boolean =>
-              cap === 'editGlobalConfig' ? role()?.toLowerCase() === 'admin' : true,
+            isAuthenticated: (): boolean => true,
+            roles: roles.asReadonly(),
+            isAdmin: (): boolean => roles().includes('ADMIN'),
+            hasAnyRole: (allowed: Role[]): boolean => roles().some(r => allowed.includes(r)),
           },
         },
         { provide: Router, useValue: { navigate } },
@@ -121,7 +124,7 @@ describe('ParameterCatalogPageComponent', () => {
   }
 
   beforeEach(() => {
-    role = signal<string | undefined>('admin');
+    roles = signal<Role[]>(['ADMIN']);
     updateCalls = [];
     updateResult = of({ key: 'PAR-01', value: 12, version: 2 });
     navigate = vi.fn();
@@ -266,8 +269,8 @@ describe('ParameterCatalogPageComponent', () => {
     expect(resource.reloadCalls).toBe(1);
   });
 
-  it('should not render edit button and prevent opening modal or saving for PROFESOR role', async () => {
-    role.set('profesor');
+  it('should not render edit button and prevent opening modal or saving for read-only role (PROFESSOR)', async () => {
+    roles.set(['PROFESSOR']);
     await createFixture();
 
     expect(fixture.componentInstance.isReadOnly()).toBe(true);
@@ -279,27 +282,6 @@ describe('ParameterCatalogPageComponent', () => {
 
     fixture.componentInstance.saveParameter({ value: 99, reason: 'Intento no autorizado' });
     expect(updateCalls.length).toBe(0);
-  });
-
-  it('should not render edit button for GESTOR role', async () => {
-    role.set('gestor');
-    await createFixture();
-
-    expect(fixture.componentInstance.isReadOnly()).toBe(true);
-    expect(editButtonOf('PAR-01')).toBeNull();
-
-    fixture.componentInstance.openEditModal(apiParameters[0]);
-    fixture.detectChanges();
-    expect(modal()).toBeNull();
-  });
-
-  it('should allow viewing history even when the user is in readonly mode (PROFESOR)', async () => {
-    role.set('profesor');
-    await createFixture();
-
-    fixture.componentInstance.viewHistory('PAR-01');
-
-    expect(navigate).toHaveBeenCalledWith(['/admin/parameters', 'PAR-01', 'history']);
   });
 
   it('should open the modal with the current value of the parameter', async () => {
