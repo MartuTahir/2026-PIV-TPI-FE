@@ -1,9 +1,7 @@
-import { HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { merge, Observable, switchMap, takeWhile, throwError, timer } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
-import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import {
   isTerminalExportStatus,
@@ -26,8 +24,8 @@ export const EXPORT_STILL_RUNNING_MESSAGE =
 
 /**
  * Data access of the asynchronous report exports (HU09, 09-T2): requests an
- * export, follows it until it ends and downloads the CSV. The Backoffice is
- * camelCase end to end, so requests skip the case converter.
+ * export, follows it until it ends and downloads the CSV. The endpoint speaks
+ * snake_case: the global case converter translates the bodies.
  */
 @Injectable({ providedIn: 'root' })
 export class ReportExportService {
@@ -44,7 +42,6 @@ export class ReportExportService {
     return this.http.post<ReportExportJob, ReportExportRequest & { format: 'CSV' }>(
       REPORT_EXPORTS_ENDPOINT,
       { exportType: request.exportType, format: 'CSV', ...(courseId ? { courseId } : {}) },
-      { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) },
     );
   }
 
@@ -55,9 +52,7 @@ export class ReportExportService {
    * @returns the job
    */
   status(jobId: string): Observable<ReportExportJob> {
-    return this.http.get<ReportExportJob>(this.jobUrl(jobId), {
-      context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
-    });
+    return this.http.get<ReportExportJob>(this.jobUrl(jobId));
   }
 
   // Emits every state read and completes with the first terminal one
@@ -86,9 +81,7 @@ export class ReportExportService {
    * @returns the file content
    */
   download(jobId: string): Observable<Blob> {
-    return this.http.getBlob(`${this.jobUrl(jobId)}/download`, {
-      context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
-    });
+    return this.http.getBlob(`${this.jobUrl(jobId)}/download`);
   }
 
   private jobUrl(jobId: string): string {
