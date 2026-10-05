@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable, throwError } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 
+import type { ApiResponse } from '../../../../core/models/api-response.model';
 import { InventoryDataPort } from './inventory-data.port';
 import type { InventoryItemView, InventoryView } from './inventory.models';
 
@@ -36,13 +37,7 @@ export class InventoryApiError extends Error {
   }
 }
 
-/** `ApiResponse<T>` envelope used elsewhere in the app; the inventory endpoint answers bare. */
-interface ApiResponse<T> {
-  data: T;
-  success: boolean;
-  timestamp: string;
-}
-
+/** `ApiResponse<T>` envelope shared with the other HTTP adapters (see `http-roadmap.adapter.ts`). */
 function isApiResponse(value: unknown): value is ApiResponse<unknown> {
   if (typeof value !== 'object' || value === null) return false;
   const obj = value as Record<string, unknown>;
@@ -61,8 +56,10 @@ function extractProblem(error: unknown): Problem | null {
 /**
  * Read-only adapter for the Accounting inventory (HU-40, T-40.3).
  *
- * Single call: `GET /api/roadmap/courses/{courseId}/inventory`. The backend answers
- * the record bare, so the mapping is a defensive copy rather than a reshape.
+ * Single call: `GET /api/roadmap/courses/{courseId}/inventory`. `ApiEnvelopeAdvice`
+ * wraps the record in the standard `{ data, message, success, timestamp }` envelope,
+ * the same one every other backend endpoint answers with, so the adapter unwraps
+ * `data` first (the same way `HttpRoadmapAdapter` does).
  */
 @Injectable()
 export class HttpInventoryAdapter extends InventoryDataPort {

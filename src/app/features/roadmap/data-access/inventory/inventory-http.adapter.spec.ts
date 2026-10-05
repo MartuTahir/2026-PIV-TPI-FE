@@ -3,7 +3,21 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { HttpInventoryAdapter, InventoryApiError } from './inventory-http.adapter';
-import type { InventoryView } from './inventory.models';
+import type { InventoryItemView, InventoryView } from './inventory.models';
+
+function item(): InventoryItemView {
+  return {
+    itemInstanceId: '11111111-1111-1111-1111-111111111111',
+    catalogItemId: 'SHIELD-001',
+    itemName: 'Escudo x2',
+    itemType: 'SHIELD',
+    itemEffect: 'Reduce el daño del desafío',
+    applicableChallengeScope: 'ALL',
+    status: 'EQUIPPED',
+    maxCharges: 2,
+    remainingUses: 2,
+  };
+}
 
 function view(): InventoryView {
   return {
@@ -46,6 +60,25 @@ describe('HttpInventoryAdapter', () => {
     expect(result?.studentId).toBe('s1');
     expect(result?.courseId).toBe('c1');
     expect(result?.items).toEqual([]);
+  });
+
+  it('unwraps the ApiResponse envelope the backend actually sends', () => {
+    const payload = {
+      data: { ...view(), items: [item()] },
+      message: null,
+      success: true,
+      timestamp: '2026-09-26T12:00:00Z',
+    };
+    let result: InventoryView | undefined;
+    adapter.getInventory('c1').subscribe(v => (result = v));
+    const req = httpMock.expectOne('/api/roadmap/courses/c1/inventory');
+    req.flush(payload);
+    expect(result?.studentId).toBe('s1');
+    expect(result?.courseId).toBe('c1');
+    expect(result?.currentLives).toBe(3);
+    expect(result?.items.length).toBe(1);
+    expect(result?.items[0]?.catalogItemId).toBe('SHIELD-001');
+    expect(result?.items[0]?.status).toBe('EQUIPPED');
   });
 
   it('maps stale/notice/retrievedAt', () => {

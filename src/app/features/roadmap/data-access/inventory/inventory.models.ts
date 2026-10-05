@@ -2,10 +2,12 @@
  * Inventory of the Roadmap module (HU-40, T-40.3).
  *
  * Mirrors `InventoryView` / `InventoryItemView` from Accounting (BE T-35.1):
- *   GET /api/roadmap/courses/{courseId}/inventory  ->  InventoryView (bare)
+ *   GET /api/roadmap/courses/{courseId}/inventory
+ *     -> `{ data: InventoryView, message, success, timestamp }`
  *
  * Notes:
- * - Backend returns the record bare (no ApiResponse envelope). FE models match that.
+ * - The record arrives inside the standard `ApiResponse` envelope (`ApiEnvelopeAdvice`),
+ *   like every other backend endpoint; the HTTP adapter unwraps `data`.
  * - `status` is free-form string; FE uses tolerant union to preserve unknown values.
  */
 
