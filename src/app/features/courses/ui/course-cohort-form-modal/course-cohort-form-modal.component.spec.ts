@@ -165,6 +165,7 @@ describe('CourseCohortFormModalComponent', () => {
         classroom: 'Aula 304',
         maxStudents: 45,
         enrollmentDeadline: '2027-04-15',
+        visibility: 'PRIVATE',
       },
     });
   });
