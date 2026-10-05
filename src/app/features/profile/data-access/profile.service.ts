@@ -1,4 +1,4 @@
-import { HttpContext } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, from, map, switchMap } from 'rxjs';
 
@@ -10,6 +10,7 @@ import {
   CreateWhitelistRequest,
   WhitelistRequest,
 } from '../../admin/data-access/admin-users.model';
+import { ProfileDetails, UpdateProfileDetailsRequest } from './profile-details.models';
 
 /** users-service is camelCase-native (Java records, no snake_case Jackson strategy). */
 const USERS_REQUEST_OPTIONS = { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) };
@@ -39,6 +40,27 @@ export class ProfileService {
    */
   me(): Observable<MeResponse> {
     return this.httpService.get<MeResponse>(API.me);
+  }
+
+  /**
+   * The caller's extended profile as a resource: it loads on creation, exposes
+   * loading and error state, and `set()` swaps in the answer of a save.
+   * Fields never set come back `null`, never a 404.
+   */
+  profileDetailsResource(): HttpResourceRef<ProfileDetails | undefined> {
+    return this.httpService.resource<ProfileDetails>(() => ({
+      url: API.profileDetails,
+      context: USERS_REQUEST_OPTIONS.context,
+    }));
+  }
+
+  /** Partial update of the caller's extended profile; answers the profile after the change. */
+  updateProfileDetails(body: UpdateProfileDetailsRequest): Observable<ProfileDetails> {
+    return this.httpService.patch<ProfileDetails, UpdateProfileDetailsRequest>(
+      API.profileDetails,
+      body,
+      USERS_REQUEST_OPTIONS,
+    );
   }
 
   /** Another user's public profile: first name, last name, GitHub handle, avatar. */

@@ -40,6 +40,7 @@ import { OfferPurchaseComponent } from '../../ui/offer-purchase/offer-purchase.c
 import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { DevGodModePanelComponent } from '../dev-god-mode-panel/dev-god-mode-panel.component';
 
 /**
  * Purchase flow of the storefront. Only one purchase runs at a time: from the
@@ -123,6 +124,7 @@ export function normalizeCatalogSearch(value: string): string {
     OfferPurchaseComponent,
     CourseMarketHeaderComponent,
     CourseClosedNoticeComponent,
+    DevGodModePanelComponent,
   ],
   template: `
     <section class="market-shell">
@@ -267,6 +269,8 @@ export function normalizeCatalogSearch(value: string): string {
         />
       }
     </app-offer-detail-modal>
+
+    <app-dev-god-mode-panel [courseId]="courseId()" />
   `,
   styleUrl: './catalog-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

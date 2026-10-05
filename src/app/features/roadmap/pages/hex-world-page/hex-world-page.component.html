@@ -28,7 +28,6 @@
       }
       <strong class="hex-name">{{ biomeEmoji() }} {{ title() }}</strong>
       <span class="hex-pill hex-pill-green">⭐ {{ visitedIds().length }}/{{ total() }}</span>
-      <span class="hex-pill hex-pill-gold">🪙 {{ coins() }}</span>
       @if (readingProgressLabel(); as label) {
         <span
           class="hex-pill hex-pill-violet"
@@ -157,7 +156,9 @@
       </aside>
     } @else if (challenge()) {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
-        <p class="hud-icon">🗼</p>
+        <p class="hud-icon">
+          <app-icon-3d [iconKey]="towerIcon(challenge()!.moduleId)" [size]="40" />
+        </p>
         <h2 class="hud-title title-font">Desafío: {{ challenge()!.title }}</h2>
         @if (question(); as q) {
           <p class="hud-question">{{ q.text }}</p>
@@ -225,7 +226,13 @@
       </aside>
     } @else if (nearTower()) {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
-        <p class="hud-icon">{{ towerPassed(nearTower()!.moduleId) ? '✅' : '🗼' }}</p>
+        <p class="hud-icon">
+          @if (towerPassed(nearTower()!.moduleId)) {
+            ✅
+          } @else {
+            <app-icon-3d [iconKey]="towerIcon(nearTower()!.moduleId)" [size]="40" />
+          }
+        </p>
         <h2 class="hud-title title-font">{{ nearTower()!.title }}</h2>
         @if (!towerPassed(nearTower()!.moduleId)) {
           @if (canChallenge(nearTower()!.moduleId)) {
@@ -260,12 +267,8 @@
           </generic-button>
         }
       </aside>
-    } @else if (nearMarket() && !inShop()) {
-      <app-shop-banner (enter)="openShop()" />
-    }
-
-    @if (inShop()) {
-      <app-dungeon-shop-modal [(coins)]="coins" [(owned)]="owned" (closed)="closeShop()" />
+    } @else if (nearMarket()) {
+      <app-market-access (openMarket)="goToMarket()" />
     }
 
     @if (loading()) {

@@ -1,4 +1,5 @@
 import type { Biome, AttachmentType, Section } from './world-types';
+import type { IconKey } from '../../data-access/roadmap/roadmap.models';
 export type { Biome } from './world-types';
 
 // ponytail: absent = meadow (old worlds not yet migrated)
@@ -50,6 +51,8 @@ export interface ModulePlaced extends Placed {
   sectionId: string;
   moduleId: string;
   title: string;
+  /** Icon of the challenge node (HU-43, T-43.4); absent for the market/flag synthetic modules. */
+  iconKey?: IconKey;
 }
 export interface AttachmentMarker extends Placed {
   sectionId: string;
@@ -235,6 +238,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       sectionId: u.id,
       moduleId: m.id,
       title: m.title,
+      iconKey: m.iconKey,
     });
 
     // Attachments: organic tentacles toward clearings in the landscape

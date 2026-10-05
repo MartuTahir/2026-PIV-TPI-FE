@@ -12,7 +12,7 @@ const mockVersion: ChallengeVersion = {
   mandatory: true,
   retries: 2,
   approvalThreshold: 80,
-  changedFields: ['approvalThreshold'],
+  changedFields: ['APPROVAL_THRESHOLD'],
   createdBy: 'author-1',
   createdAt: '2026-09-27T00:00:00Z',
 };

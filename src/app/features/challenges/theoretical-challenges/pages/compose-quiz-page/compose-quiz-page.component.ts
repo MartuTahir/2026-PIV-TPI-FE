@@ -39,11 +39,24 @@ import { HttpGenericService } from '../../../../../core/http';
 import { ComposeQuestionRequest } from '../../data-access/content-catalog.models';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import {
+  DEFAULT_GRADE_SCALE,
+  GRADE_SCALES,
+  GradeScale,
+  convertScaleCents,
+  formatCents,
+  fullScoreCents,
+  gradeScaleLabel,
+  gradeScaleOf,
+  toScaleCents,
+  toStoredCents,
+} from '../../data-access/grade-scale';
+import {
   BANK_PAGE_SIZE,
   BankPage,
   FieldErrors,
   THEORY_ITEM_TYPE_LABELS,
   THEORY_ITEM_TYPES,
+  TheoryItemBase,
   TheoryItemSummary,
   TheoryItemType,
   isTheoryItemType,
@@ -61,7 +74,8 @@ import {
 interface BankSelection {
   kind: 'bank';
   key: string;
-  item: TheoryItemSummary;
+  /** A listed question or one just created from a draft: only their common fields are used. */
+  item: TheoryItemBase;
   pointsInput: string;
 }
 
@@ -98,9 +112,6 @@ export const MAX_DRAFTS_PER_ADD = 20;
 /** An engine challenge id: the UUID the engine sends in the authoring redirect (HU64). */
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The puntaje every content must add up to exactly (CI-69). */
-const FULL_SCORE_CENTS = 10000;
-
 /**
  * Parses a points input (accepting "," or "." as the decimal separator) into
  * cents, so the live sum never drifts from floating-point rounding.
@@ -112,12 +123,42 @@ const toCents = (raw: string): number => {
   return Number.isFinite(parsed) ? Math.round(parsed * 100) : 0;
 };
 
+/** The i18n key the service answers when the points do not add up to 100,00 (HU49). */
+const TOTAL_MISMATCH_KEY = 'content.points.total-mismatch';
+
 /**
- * Formats cents back as an Argentine-style decimal string.
- * @param cents the amount in cents
- * @returns the amount formatted with a comma, e.g. "100,00"
+ * Reads the 422 the service answers when the points do not add up to 100,00
+ * (HU49): `puntaje: content.points.total-mismatch; suma: 90.00`. The sum comes
+ * from the service, so the message says how far the saved points really are
+ * from the full score, even if the live sum on screen said otherwise.
+ *
+ * The sum comes on 100 and the message speaks in the scale the professor loads
+ * the points in (HU71): 90.00 on a scale of 10 reads 9,00 of 10,00. It divides
+ * exactly, because on that scale every point was sent multiplied by 10.
+ * @param error the error of the compose request
+ * @param scale the scale the professor loads the points in
+ * @returns the message for the professor, or null when it is another error
  */
-const formatCents = (cents: number): string => (cents / 100).toFixed(2).replace('.', ',');
+const totalMismatchMessage = (error: unknown, scale: GradeScale): string | null => {
+  const { fieldErrors } = parseBackendError(error);
+  if (fieldErrors['puntaje'] !== TOTAL_MISMATCH_KEY) {
+    return null;
+  }
+  const fullScore = fullScoreCents(scale);
+  const sum = fieldErrors['suma'];
+  if (sum === undefined) {
+    return `Los puntajes tienen que sumar exactamente ${formatCents(fullScore)}.`;
+  }
+  const cents = toScaleCents(toCents(sum) / 100, scale);
+  const gap =
+    cents < fullScore
+      ? `faltan ${formatCents(fullScore - cents)}`
+      : `sobran ${formatCents(cents - fullScore)}`;
+  return (
+    `Los puntajes suman ${formatCents(cents)} y tienen que sumar exactamente ` +
+    `${formatCents(fullScore)}: ${gap}.`
+  );
+};
 
 /**
  * A number with up to 3 whole digits and 2 decimals, with "," or "."
@@ -175,7 +216,8 @@ const isDraftSaveError = (value: unknown): value is DraftSaveError =>
 /**
  * "Armar cuestionario" (HU60 CA2): the professor builds the content from new
  * questions or from the bank, orders them and assigns points that must add up
- * to exactly 100,00. New questions are added empty, one or several of a type
+ * to exactly the full score of the scale chosen: 10,00 or 100,00 (HU71), sent
+ * always on 100. New questions are added empty, one or several of a type
  * at a time, and filled in right in the content; saving creates them in the
  * bank first and then composes the content. The bank comes one page at a
  * time and can be filtered by type (HU58); the chosen questions survive
@@ -206,7 +248,7 @@ const isDraftSaveError = (value: unknown): value is DraftSaveError =>
         <generic-title [level]="2">Armar cuestionario</generic-title>
         <generic-subtitle>
           Agregá preguntas nuevas o de tu banco, ordenalas y reparti el puntaje hasta llegar a
-          100,00.
+          {{ fullScoreLabel() }}.
         </generic-subtitle>
       </header>
 
@@ -219,7 +261,7 @@ const isDraftSaveError = (value: unknown): value is DraftSaveError =>
                 ← Volver
               </generic-button>
             </div>
-            <div class="bank-filter">
+            <div class="narrow-field">
               <generic-select
                 label="Tipo de pregunta"
                 [options]="typeOptions"
@@ -323,9 +365,17 @@ const isDraftSaveError = (value: unknown): value is DraftSaveError =>
 
         <generic-card padding="md">
           <h3>Tu cuestionario</h3>
+          <div class="narrow-field">
+            <generic-select
+              label="Escala de nota"
+              [options]="gradeScaleOptions"
+              [value]="gradeScaleValue()"
+              (valueChange)="onGradeScaleChange($event)"
+            />
+          </div>
           <p class="hint">
-            Los puntajes tienen que sumar 100,00. Para que una pregunta reste al errarla, activá su
-            penalización al editarla.
+            Los puntajes tienen que sumar {{ fullScoreLabel() }}. Para que una pregunta reste al
+            errarla, activá su penalización al editarla.
           </p>
           @if (selected().length === 0) {
             <p class="hint">Agregá una pregunta personalizada o de tu banco para empezar.</p>
@@ -466,7 +516,7 @@ const isDraftSaveError = (value: unknown): value is DraftSaveError =>
           <footer class="compose-footer">
             <div class="sum-row">
               <generic-badge [tone]="sumTone()" appearance="solid">
-                Suma: {{ sumLabel() }} / 100,00
+                Suma: {{ sumLabel() }} / {{ fullScoreLabel() }}
               </generic-badge>
               <generic-button
                 variant="ghost"
@@ -569,7 +619,7 @@ const isDraftSaveError = (value: unknown): value is DraftSaveError =>
         width: 8rem;
       }
 
-      .bank-filter {
+      .narrow-field {
         max-width: 18rem;
         margin-bottom: 0.75rem;
       }
@@ -756,6 +806,24 @@ export class ComposeQuizPageComponent {
     ...THEORY_ITEM_TYPES.map(type => ({ value: type, label: THEORY_ITEM_TYPE_LABELS[type] })),
   ];
 
+  /** The scale the professor loads the points in (HU71); they are sent on 100. */
+  readonly gradeScale = signal<GradeScale>(DEFAULT_GRADE_SCALE);
+
+  /** Options of the scale selector, "0 a 100" first. */
+  readonly gradeScaleOptions: GenericSelectOption[] = GRADE_SCALES.map(scale => ({
+    value: String(scale),
+    label: gradeScaleLabel(scale),
+  }));
+
+  /** Value shown by the scale selector. */
+  readonly gradeScaleValue = computed(() => String(this.gradeScale()));
+
+  /** What the points have to add up to, in cents of the scale: 1000 or 10000. */
+  readonly fullScore = computed(() => fullScoreCents(this.gradeScale()));
+
+  /** {@link fullScore} for the professor, e.g. "10,00". */
+  readonly fullScoreLabel = computed(() => formatCents(this.fullScore()));
+
   /** Value shown by the type filter. */
   readonly selectedTypeValue = computed(() => this.bankType() ?? ALL_TYPES);
 
@@ -865,7 +933,7 @@ export class ComposeQuizPageComponent {
     ),
   );
 
-  /** The live sum of the chosen points, in cents to avoid floating-point drift. */
+  /** The live sum of the chosen points, in cents of the scale to avoid floating-point drift. */
   readonly totalCents = computed(() =>
     this.selected().reduce((sum, selection) => sum + toCents(selection.pointsInput), 0),
   );
@@ -874,7 +942,7 @@ export class ComposeQuizPageComponent {
   readonly sumLabel = computed(() => formatCents(this.totalCents()));
 
   /** Badge tone: green once the sum is exact, gold while it still needs adjusting. */
-  readonly sumTone = computed(() => (this.totalCents() === FULL_SCORE_CENTS ? 'green' : 'gold'));
+  readonly sumTone = computed(() => (this.totalCents() === this.fullScore() ? 'green' : 'gold'));
 
   /** One-based positions of the questions whose points have each kind of problem. */
   readonly pointsProblems = computed(() => {
@@ -926,11 +994,12 @@ export class ComposeQuizPageComponent {
         'pregunta reste al errarla, activá su penalización.'
       );
     }
-    if (this.totalCents() < FULL_SCORE_CENTS) {
-      return `Faltan ${formatCents(FULL_SCORE_CENTS - this.totalCents())} puntos para llegar a 100,00.`;
+    const fullScore = this.fullScore();
+    if (this.totalCents() < fullScore) {
+      return `Faltan ${formatCents(fullScore - this.totalCents())} puntos para llegar a ${this.fullScoreLabel()}.`;
     }
-    if (this.totalCents() > FULL_SCORE_CENTS) {
-      return `El puntaje supera el total por ${formatCents(this.totalCents() - FULL_SCORE_CENTS)} puntos (debe ser exactamente 100,00).`;
+    if (this.totalCents() > fullScore) {
+      return `El puntaje supera el total por ${formatCents(this.totalCents() - fullScore)} puntos (debe ser exactamente ${this.fullScoreLabel()}).`;
     }
     return null;
   });
@@ -1042,21 +1111,51 @@ export class ComposeQuizPageComponent {
   }
 
   /**
-   * Splits the 100,00 evenly among every question of the content, the first
-   * ones taking the leftover cents: three questions get 33,34, 33,33 and 33,33.
+   * Splits the full score evenly among every question of the content, the first
+   * ones taking the leftover cents: three questions get 33,34, 33,33 and 33,33,
+   * or 3,34, 3,33 and 3,33 on a scale of 10.
    */
   splitPointsEvenly(): void {
     const count = this.selected().length;
     if (count === 0) {
       return;
     }
-    const base = Math.floor(FULL_SCORE_CENTS / count);
-    const remainder = FULL_SCORE_CENTS - base * count;
+    const fullScore = this.fullScore();
+    const base = Math.floor(fullScore / count);
+    const remainder = fullScore - base * count;
     this.selected.update(list =>
       list.map((selection, index) => ({
         ...selection,
         pointsInput: formatCents(base + (index < remainder ? 1 : 0)),
       })),
+    );
+  }
+
+  /**
+   * Changes the scale before saving and moves the points already typed to it,
+   * so the sum still closes: 50 + 50 on 100 become 5 + 5 on 10 (HU71). Going
+   * down may lose a decimal (33,33 becomes 3,33); the live sum then shows the
+   * gap. Points left empty or not valid stay as typed.
+   * @param value the selected option value
+   */
+  onGradeScaleChange(value: string): void {
+    const previous = this.gradeScale();
+    const next = gradeScaleOf(Number(value));
+    if (next === previous) {
+      return;
+    }
+    this.gradeScale.set(next);
+    this.selected.update(list =>
+      list.map(selection =>
+        POINTS_PATTERN.test(selection.pointsInput.trim())
+          ? {
+              ...selection,
+              pointsInput: formatCents(
+                convertScaleCents(toCents(selection.pointsInput), previous, next),
+              ),
+            }
+          : selection,
+      ),
     );
   }
 
@@ -1194,7 +1293,7 @@ export class ComposeQuizPageComponent {
           ),
         ),
         toArray(),
-        switchMap(() => this.contentCatalog.compose(id, this.composeRequest())),
+        switchMap(() => this.contentCatalog.compose(id, this.composeRequest(), this.gradeScale())),
       )
       .subscribe({
         next: () => {
@@ -1209,7 +1308,8 @@ export class ComposeQuizPageComponent {
             return;
           }
           this.submitError.set(
-            ((error as HttpErrorResponse).error as { message?: string } | null)?.message ??
+            totalMismatchMessage(error, this.gradeScale()) ??
+              ((error as HttpErrorResponse).error as { message?: string } | null)?.message ??
               'No se pudo guardar el cuestionario.',
           );
         },
@@ -1220,7 +1320,7 @@ export class ComposeQuizPageComponent {
     return this.draftForms().find(form => form.key() === key);
   }
 
-  /** The content request, once every question is a bank version. */
+  /** The content request, once every question is a bank version, with the points on 100. */
   private composeRequest(): ComposeQuestionRequest[] {
     return this.selected().flatMap((selection, index) =>
       selection.kind === 'bank'
@@ -1228,7 +1328,7 @@ export class ComposeQuizPageComponent {
             {
               itemVersionId: selection.item.itemVersionId,
               orden: index + 1,
-              puntaje: toCents(selection.pointsInput) / 100,
+              puntaje: toStoredCents(toCents(selection.pointsInput), this.gradeScale()) / 100,
             },
           ]
         : [],
@@ -1236,7 +1336,7 @@ export class ComposeQuizPageComponent {
   }
 
   /** Turns a new question the bank just saved into a bank question of the content. */
-  private replaceDraft(key: string, item: TheoryItemSummary): void {
+  private replaceDraft(key: string, item: TheoryItemBase): void {
     this.selected.update(list =>
       list.map(selection =>
         selection.key === key
@@ -1251,7 +1351,11 @@ export class ComposeQuizPageComponent {
     );
   }
 
-  /** Opens the new question the bank rejected, with its errors next to each field. */
+  /**
+   * Opens the new question the bank rejected, with its errors next to each field.
+   * The form has no field for the type, so a type error (a deferred type, HU13)
+   * goes in the message itself instead of pointing at fields that are fine.
+   */
   private showDraftError({ draftKey, error }: DraftSaveError): void {
     const parsed = parseBackendError(error);
     const position = this.selected().findIndex(selection => selection.key === draftKey) + 1;
@@ -1259,7 +1363,7 @@ export class ComposeQuizPageComponent {
     this.expandedDrafts.update(open => new Set([...open, draftKey]));
     this.submitError.set(
       `No se pudo guardar la pregunta ${position} en tu banco: ` +
-        (parsed.generalError ?? 'revisá los campos marcados.'),
+        (parsed.generalError ?? parsed.fieldErrors['type'] ?? 'revisá los campos marcados.'),
     );
   }
 

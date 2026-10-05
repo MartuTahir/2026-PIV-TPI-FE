@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -30,7 +31,8 @@ import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-f
 
 /**
  * Question Editor Page component for creating, editing, and logically deleting
- * theoretical questions across the 4 supported types (HU59, Tasks #3021, #3022, #3023; HU70, Task #3472).
+ * theoretical questions across the supported types (HU59, Tasks #3021, #3022, #3023; HU70, Task #3472;
+ * HU13, Task #4904 for the open answer).
  */
 @Component({
   selector: 'app-question-editor-page',
@@ -85,6 +87,7 @@ export class QuestionEditorPageComponent implements OnInit {
     { value: 'TRUE_FALSE', label: 'Verdadero / Falso' },
     { value: 'MATCHING', label: 'Emparejar' },
     { value: 'ORDERING', label: 'Ordenar' },
+    { value: 'OPEN_ANSWER', label: 'Respuesta abierta' },
   ];
 
   ngOnInit(): void {
@@ -106,8 +109,12 @@ export class QuestionEditorPageComponent implements OnInit {
         this.isLoading.set(false);
       },
       error: err => {
-        const parsed = parseBackendError(err);
-        this.generalError.set(parsed.generalError ?? 'No se pudo cargar la pregunta');
+        if (err instanceof HttpErrorResponse && (err.status === 403 || err.status === 404)) {
+          this.generalError.set('La pregunta no existe o no es tuya.');
+        } else {
+          const parsed = parseBackendError(err);
+          this.generalError.set(parsed.generalError ?? 'No se pudo cargar la pregunta');
+        }
         this.isLoading.set(false);
       },
     });

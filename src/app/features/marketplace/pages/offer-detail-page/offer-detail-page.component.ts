@@ -7,6 +7,7 @@ import { OfferDetailService } from '../../data-access/offer-detail.service';
 import { OfferDetailComponent } from '../../ui/offer-detail/offer-detail.component';
 import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { DevGodModePanelComponent } from '../dev-god-mode-panel/dev-god-mode-panel.component';
 
 /** Why the offer cannot be shown. */
 type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
@@ -27,6 +28,7 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
     GenericCallout,
     GenericButton,
     CourseMarketHeaderComponent,
+    DevGodModePanelComponent,
   ],
   template: `
     @if (courseId(); as id) {
@@ -67,6 +69,7 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
         }
       }
     }
+    <app-dev-god-mode-panel [courseId]="courseId()" />
   `,
   styles: [
     `
