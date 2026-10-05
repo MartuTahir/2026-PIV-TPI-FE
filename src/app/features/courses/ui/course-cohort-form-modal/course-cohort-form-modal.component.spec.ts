@@ -1,7 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { CourseBaseResponse } from '../../data-access/course-base.models';
-import { CreateCourseCohortRequest } from '../../data-access/course-cohort.models';
+import {
+  CloneCourseCohortRequest,
+  CourseCohortItem,
+  CreateCourseCohortRequest,
+} from '../../data-access/course-cohort.models';
 import {
   CourseCohortFormModalComponent,
   ProfessorOption,
@@ -22,6 +26,17 @@ const MOCK_COURSE_BASES: CourseBaseResponse[] = [
   },
 ];
 
+const MOCK_EXISTING_COHORTS: CourseCohortItem[] = [
+  {
+    id: 'cohort-1',
+    courseBaseName: 'Programación IV',
+    status: 'ACTIVE',
+    startDate: '2026-03-01',
+    endDate: '2026-07-01',
+    professorRole: 'GESTOR',
+  },
+];
+
 const MOCK_PROFESSORS: ProfessorOption[] = [
   { id: 'prof-1', name: 'Prof. Casamayor', email: 'casamayor@utn.edu.ar' },
   { id: 'prof-2', name: 'Prof. Martín González', email: 'mgonzalez@utn.edu.ar' },
@@ -38,6 +53,7 @@ describe('CourseCohortFormModalComponent', () => {
     fixture = TestBed.createComponent(CourseCohortFormModalComponent);
     fixture.componentRef.setInput('courseBases', MOCK_COURSE_BASES);
     fixture.componentRef.setInput('professors', MOCK_PROFESSORS);
+    fixture.componentRef.setInput('existingCohorts', MOCK_EXISTING_COHORTS);
     fixture.detectChanges();
     component = fixture.componentInstance;
   });
@@ -186,5 +202,59 @@ describe('CourseCohortFormModalComponent', () => {
 
     component.onCancelOrBack();
     expect(component.currentStep()).toBe(0);
+  });
+
+  it('handles clone mode with 2 visible options (ALL and CUSTOM) and submits clone payload with tags and visibility', () => {
+    let clonePayload: { originCohortId: string; payload: CloneCourseCohortRequest } | undefined;
+    component.cloneSubmitted.subscribe(value => (clonePayload = value));
+
+    component.setCreationMode('CLONE');
+    component.selectOriginCohort(MOCK_EXISTING_COHORTS[0]);
+    component.cohortName.set('2026 - Programación IV Comisión B');
+
+    expect(component.settingsInheritanceMode()).toBe('ALL');
+    expect(component.inheritSettings()).toBe(true);
+
+    // Switch to CUSTOM visible option
+    component.setSettingsInheritanceMode('CUSTOM');
+    expect(component.settingsInheritanceMode()).toBe('CUSTOM');
+    expect(component.inheritSettings()).toBe(false);
+
+    // Customize settings including tags and visibility
+    component.setSettingInheritance('tags', true);
+    component.setSettingInheritance('visibility', false);
+    component.setSettingInheritance('color', true);
+
+    expect(component.inheritTags()).toBe(true);
+    expect(component.inheritVisibility()).toBe(false);
+    expect(component.inheritColor()).toBe(true);
+
+    component.nextStep();
+    expect(component.currentStep()).toBe(1);
+
+    component.startDate.set('2027-04-01');
+    component.endDate.set('2027-07-31');
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(clonePayload).toEqual({
+      originCohortId: 'cohort-1',
+      payload: {
+        startDate: '2027-04-01',
+        endDate: '2027-07-31',
+        name: '2026 - Programación IV Comisión B',
+        inheritSettings: false,
+        inheritModality: false,
+        inheritSchedule: false,
+        inheritCapacity: false,
+        inheritDescription: false,
+        inheritColor: true,
+        inheritTags: true,
+        inheritVisibility: false,
+        inheritProfessors: true,
+        inheritSections: true,
+        inheritRestrictions: true,
+      },
+    });
   });
 });
