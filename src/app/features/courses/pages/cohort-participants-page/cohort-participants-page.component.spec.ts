@@ -35,12 +35,24 @@ class MockCohortParticipantsService {
         lastConnectionDatetime: '2026-03-15T12:00:00Z',
         enrolledDatetime: '2026-03-01T08:00:00Z',
       },
+      {
+        id: 'part-2',
+        userId: 'u-2',
+        fullName: 'Mario Santos',
+        email: 'santos@utn.edu.ar',
+        role: 'PROFESSOR',
+        status: 'ACTIVE',
+        groupId: null,
+        groupName: null,
+        lastConnectionDatetime: null,
+        enrolledDatetime: '2026-03-05T10:00:00Z',
+      },
     ],
     page: 0,
     size: 10,
     pageSize: 10,
-    total: 1,
-    totalElements: 1,
+    total: 2,
+    totalElements: 2,
     totalPages: 1,
   });
 
@@ -249,7 +261,7 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.effectiveCohortId()).toBe('cohort-100');
   });
 
-  it('unifies students and assigned cohort professors with user metadata', () => {
+  it('displays students and professors from participants endpoint', () => {
     const element = fixture.nativeElement as HTMLElement;
     const text = element.textContent ?? '';
 
@@ -257,14 +269,14 @@ describe('CohortParticipantsPageComponent', () => {
     expect(text).toContain('Román Riquelme');
     expect(text).toContain('roman@utn.edu.ar');
 
-    // Professor synthesized and enriched from coursesService + user directory
+    // Professor from participants API
     expect(text).toContain('Mario Santos');
     expect(text).toContain('santos@utn.edu.ar');
 
     expect(component.combinedParticipants().length).toBe(2);
   });
 
-  it('renders professors even when API participants list is completely empty', () => {
+  it('handles empty participants list gracefully', () => {
     participantsService.mockData.set({
       content: [],
       page: 0,
@@ -277,47 +289,7 @@ describe('CohortParticipantsPageComponent', () => {
     fixture.detectChanges();
 
     const participants = component.combinedParticipants();
-    expect(participants.length).toBe(1);
-    expect(participants[0].fullName).toBe('Mario Santos');
-    expect(participants[0].role).toBe('PROFESSOR');
-  });
-
-  it('unifies roster students and professors when API participants endpoint is unavailable or empty', () => {
-    participantsService.mockData.set({
-      content: [],
-      page: 0,
-      size: 10,
-      pageSize: 10,
-      total: 0,
-      totalElements: 0,
-      totalPages: 0,
-    });
-    coursesService.mockRosterData.set({
-      content: [
-        {
-          studentNumber: '556677',
-          firstName: 'Clara',
-          lastName: 'Oswald',
-          institutionalEmail: 'clara@alumnos.utn.edu.ar',
-        },
-      ],
-      page: 0,
-      size: 20,
-      totalElements: 1,
-      totalPages: 1,
-    });
-    fixture.detectChanges();
-
-    const participants = component.combinedParticipants();
-    expect(participants.length).toBe(2);
-    const student = participants.find(p => p.role === 'STUDENT');
-    const professor = participants.find(p => p.role === 'PROFESSOR');
-
-    expect(student).toBeDefined();
-    expect(student?.fullName).toBe('Clara Oswald');
-    expect(student?.studentNumber).toBe('556677');
-    expect(professor).toBeDefined();
-    expect(professor?.fullName).toBe('Mario Santos');
+    expect(participants.length).toBe(0);
   });
 
   it('updates searchTerm and resets page on search input', () => {
@@ -444,18 +416,18 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.editingRoleParticipant()).toBeNull();
   });
 
-  it('updates professor role via inviteProfessor when participant is a cohort professor', () => {
+  it('updates participant role via changeParticipantRole', () => {
     const professor = component.combinedParticipants().find(p => p.role === 'PROFESSOR')!;
     component.openRoleModal(professor);
     component.selectedNewRole.set('PROFESSOR_READ_ONLY');
 
     component.saveRoleChange();
 
-    expect(coursesService.lastInviteProfessorCall).toEqual({
+    expect(participantsService.lastRoleCall).toEqual({
       cohortId: 'cohort-100',
+      participantId: 'part-2',
       req: {
-        professorId: 'prof-1',
-        rol: 'PROFESSOR_READ_ONLY',
+        newRole: 'PROFESSOR_READ_ONLY',
       },
     });
     expect(toastService.lastMessage).toContain('Rol actualizado correctamente');

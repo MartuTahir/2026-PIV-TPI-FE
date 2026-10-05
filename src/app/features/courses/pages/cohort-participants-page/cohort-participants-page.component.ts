@@ -1,7 +1,7 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { Observable, finalize } from 'rxjs';
+import { finalize } from 'rxjs';
 
 import {
   GenericButton,
@@ -19,7 +19,6 @@ import {
   CohortParticipantRole,
 } from '../../data-access/cohort-participant.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
-import { CoursesService } from '../../data-access/courses.service';
 import { CohortParticipantsTableComponent } from '../../ui/cohort-participants-table/cohort-participants-table.component';
 
 /** Sorting options for cohort participants. */
@@ -44,7 +43,7 @@ function safeResourceContent<T>(resource: HttpResourceRef<{ content?: T[] } | un
  * Smart container page for cohort participants management.
  * Coordinates reactive data queries, live search, hierarchical role/group filtering,
  * last connection sorting, pagination, and role/group assignment modal workflows.
- * Unifies students with cohort professors to ensure complete staff visibility.
+ * Consumes exclusively the official participants endpoint (GET /participants).
  */
 @Component({
   selector: 'app-cohort-participants-page',
@@ -65,7 +64,6 @@ export class CohortParticipantsPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly contextFacade = inject(CohortContextFacade);
   private readonly participantsService = inject(CohortParticipantsService);
-  private readonly coursesService = inject(CoursesService);
   private readonly toast = inject(ToastService);
 
   /** Route parameter input if bound by the router. */
@@ -151,22 +149,13 @@ export class CohortParticipantsPageComponent {
   /** Action error banner text. */
   readonly actionError = signal<string>('');
 
-  /**
-   * Cached map of user profiles from /users to enrich synthesized
-   * or incomplete participant profiles with full names and emails.
-   */
-  readonly userDirectory = signal<
-    Map<string, { id: string; name: string; email?: string; role?: string }>
-  >(new Map());
-
-  /** Local overrides to ensure immediate UI reactivity and resilience against missing backend endpoints. */
+  /** Local overrides to ensure immediate UI reactivity upon role or group updates. */
   readonly localRoleOverrides = signal<Map<string, CohortParticipantRole>>(new Map());
   readonly localGroupOverrides = signal<Map<string, string | null>>(new Map());
 
   /**
    * Declarative query resource using Angular 22 httpResource for cohort participants.
-   * Loads up to 100 participants per cohort so client-side group/role filtering,
-   * sorting and synthesis remain fast and reactive.
+   * Loads participants directly from GET /course/course-cohorts/{cohortId}/participants.
    */
   readonly participantsResource = this.participantsService.getCohortParticipantsResource(
     () => this.effectiveCohortId(),
@@ -177,73 +166,14 @@ export class CohortParticipantsPageComponent {
   );
 
   /**
-   * Declarative query resource listing professors assigned to the cohort
-   * via GET /course/course-cohorts/{cohortId}/professors.
-   */
-  readonly cohortProfessorsResource = this.coursesService.listCourseCohortProfessors(() =>
-    this.effectiveCohortId(),
-  );
-
-  /**
-   * Declarative query resource fetching official cohort roster students
-   * via GET /course/course-cohorts/{cohortId}/students.
-   */
-  readonly cohortRosterResource = this.coursesService.getCohortRosterResource(
-    () => this.effectiveCohortId(),
-    () => '',
-    () => 0,
-    () => 100,
-  );
-
-  /**
-   * Declarative query resource fetching cohort student enrollments
-   * via GET /course/course-cohorts/{cohortId}/enrollments.
-   */
-  readonly cohortEnrollmentsResource = this.coursesService.getCohortEnrollmentsResource(() =>
-    this.effectiveCohortId(),
-  );
-
-  constructor() {
-    this.loadUserDirectory();
-  }
-
-  /**
-   * Loads user directory metadata to enrich professors and students.
-   */
-  loadUserDirectory(): void {
-    this.coursesService.getProfessors().subscribe({
-      next: users => {
-        const map = new Map<string, { id: string; name: string; email?: string; role?: string }>();
-        for (const u of users) {
-          map.set(u.id, u);
-        }
-        this.userDirectory.set(map);
-      },
-      error: () => {
-        // Fallback: directory remains empty map without throwing
-      },
-    });
-  }
-
-  /**
-   * Combined participants list merging API participants with cohort professors,
-   * roster students, enrolled students and cohort owner.
-   * De-duplicated, enriched with user directory data and local overrides.
+   * Participants list from the official participants endpoint, with optimistic local overrides applied.
    */
   readonly combinedParticipants = computed<CohortParticipant[]>(() => {
-    const apiParticipants = safeResourceContent(this.participantsResource);
-    const professorsFromRoster = safeResourceContent(this.cohortProfessorsResource);
-    const rosterStudents = safeResourceContent(this.cohortRosterResource);
-    const enrollments = safeResourceContent(this.cohortEnrollmentsResource);
-    const cohortDetail = this.contextFacade.cohort();
-    const userDir = this.userDirectory();
+    const raw = safeResourceContent(this.participantsResource);
     const roleOverrides = this.localRoleOverrides();
     const groupOverrides = this.localGroupOverrides();
 
-    const result: CohortParticipant[] = [];
-    const seenUserIds = new Set<string>();
-
-    const applyOverrides = (p: CohortParticipant): CohortParticipant => {
+    return raw.map(p => {
       const overrideRole =
         roleOverrides.get(p.id) ?? (p.userId ? roleOverrides.get(p.userId) : undefined);
       const overrideGroup =
@@ -254,153 +184,7 @@ export class CohortParticipantsPageComponent {
         groupName: overrideGroup !== undefined ? overrideGroup : p.groupName,
         groupId: overrideGroup !== undefined ? overrideGroup : p.groupId,
       };
-    };
-
-    // 1. Process API participants (if participants endpoint is available)
-    for (const p of apiParticipants) {
-      const uid = p.userId ? p.userId : p.id;
-      seenUserIds.add(uid);
-      if (p.studentNumber) {
-        seenUserIds.add(p.studentNumber);
-      }
-
-      const userInfo = userDir.get(uid);
-      const enriched: CohortParticipant = {
-        ...p,
-        fullName: p.fullName ?? userInfo?.name,
-        email: p.email.length > 0 ? p.email : (userInfo?.email ?? ''),
-      };
-      result.push(applyOverrides(enriched));
-    }
-
-    // 2. Add roster students (from GET /students)
-    for (const st of rosterStudents) {
-      const studentKey = st.studentNumber || st.institutionalEmail;
-      if (seenUserIds.has(studentKey)) {
-        continue;
-      }
-      seenUserIds.add(studentKey);
-      if (st.institutionalEmail) {
-        seenUserIds.add(st.institutionalEmail);
-      }
-      const fullName = [st.firstName, st.lastName].filter(Boolean).join(' ').trim();
-      result.push(
-        applyOverrides({
-          id: `student-${st.studentNumber || st.institutionalEmail}`,
-          userId: st.studentNumber || st.institutionalEmail,
-          fullName: fullName.length > 0 ? fullName : `Estudiante ${st.studentNumber}`,
-          firstName: st.firstName,
-          lastName: st.lastName,
-          email: st.institutionalEmail,
-          role: 'STUDENT',
-          status: 'ACTIVE',
-          groupId: null,
-          groupName: null,
-          lastConnectionDatetime: null,
-          enrolledDatetime: null,
-          studentNumber: st.studentNumber,
-        }),
-      );
-    }
-
-    // 3. Add enrollments (from GET /enrollments)
-    for (const en of enrollments) {
-      if (
-        seenUserIds.has(en.studentId) ||
-        (en.studentNumber && seenUserIds.has(en.studentNumber))
-      ) {
-        continue;
-      }
-      seenUserIds.add(en.studentId);
-      if (en.studentNumber) {
-        seenUserIds.add(en.studentNumber);
-      }
-      const userInfo = userDir.get(en.studentId);
-      result.push(
-        applyOverrides({
-          id: en.id,
-          userId: en.studentId,
-          fullName:
-            userInfo?.name ?? (en.studentNumber ? `Estudiante ${en.studentNumber}` : 'Estudiante'),
-          email: userInfo?.email ?? 'alumno@utn.edu.ar',
-          role: 'STUDENT',
-          status: en.status === 'VALIDATED' ? 'ACTIVE' : en.status,
-          groupId: null,
-          groupName: null,
-          lastConnectionDatetime: null,
-          enrolledDatetime: en.createdAt ?? null,
-          studentNumber: en.studentNumber,
-        }),
-      );
-    }
-
-    // 4. Add cohort professors from roster resource (GET /professors)
-    for (const prof of professorsFromRoster) {
-      if (seenUserIds.has(prof.professorId)) {
-        continue;
-      }
-      seenUserIds.add(prof.professorId);
-      const userInfo = userDir.get(prof.professorId);
-      const role: CohortParticipantRole =
-        prof.rol === 'GESTOR'
-          ? 'GESTOR'
-          : prof.rol === 'PROFESSOR_READ_ONLY'
-            ? 'PROFESSOR_READ_ONLY'
-            : 'PROFESSOR';
-
-      result.push(
-        applyOverrides({
-          id: prof.id ? prof.id : `prof-${prof.professorId}`,
-          userId: prof.professorId,
-          fullName: userInfo?.name ?? 'Profesor de la Cohorte',
-          firstName: userInfo?.name ? userInfo.name.split(' ')[0] : undefined,
-          lastName: userInfo?.name ? userInfo.name.split(' ').slice(1).join(' ') : undefined,
-          email:
-            userInfo?.email ??
-            (prof.professorId.includes('@') ? prof.professorId : 'profesor@utn.edu.ar'),
-          role,
-          status: prof.activo === false ? 'INACTIVE' : 'ACTIVE',
-          groupId: null,
-          groupName: null,
-          lastConnectionDatetime: null,
-          enrolledDatetime: prof.createdAt ?? cohortDetail?.createdAt ?? null,
-          studentNumber: undefined,
-        }),
-      );
-    }
-
-    // 5. Add cohort owner/creator professor if present on cohortDetail and not seen
-    if (cohortDetail?.professorId && !seenUserIds.has(cohortDetail.professorId)) {
-      const profId = cohortDetail.professorId;
-      seenUserIds.add(profId);
-      const userInfo = userDir.get(profId);
-      const role: CohortParticipantRole =
-        cohortDetail.professorRole === 'GESTOR'
-          ? 'GESTOR'
-          : cohortDetail.professorRole === 'PROFESSOR_READ_ONLY'
-            ? 'PROFESSOR_READ_ONLY'
-            : 'PROFESSOR';
-
-      result.push(
-        applyOverrides({
-          id: `cohort-prof-${profId}`,
-          userId: profId,
-          fullName: userInfo?.name ?? 'Profesor Titular',
-          firstName: userInfo?.name ? userInfo.name.split(' ')[0] : undefined,
-          lastName: userInfo?.name ? userInfo.name.split(' ').slice(1).join(' ') : undefined,
-          email: userInfo?.email ?? (profId.includes('@') ? profId : 'profesor@utn.edu.ar'),
-          role,
-          status: 'ACTIVE',
-          groupId: null,
-          groupName: null,
-          lastConnectionDatetime: null,
-          enrolledDatetime: cohortDetail.createdAt ?? null,
-          studentNumber: undefined,
-        }),
-      );
-    }
-
-    return result;
+    });
   });
 
   /**
@@ -527,21 +311,11 @@ export class CohortParticipantsPageComponent {
   });
 
   /** Loading state indicator. */
-  readonly isLoading = computed<boolean>(
-    () =>
-      (this.cohortProfessorsResource.isLoading() ||
-        this.cohortRosterResource.isLoading() ||
-        this.cohortEnrollmentsResource.isLoading()) &&
-      this.combinedParticipants().length === 0,
-  );
+  readonly isLoading = computed<boolean>(() => this.participantsResource.isLoading());
 
-  /** Error state flag (only if all queries error and no participants can be synthesized). */
+  /** Error state flag (only if query failed and no participants are present). */
   readonly hasError = computed<boolean>(
-    () =>
-      this.cohortProfessorsResource.status?.() === 'error' &&
-      this.cohortRosterResource.status?.() === 'error' &&
-      this.cohortEnrollmentsResource.status?.() === 'error' &&
-      this.combinedParticipants().length === 0,
+    () => !!this.participantsResource.error() && this.combinedParticipants().length === 0,
   );
 
   onSearchInput(event: Event): void {
@@ -660,40 +434,20 @@ export class CohortParticipantsPageComponent {
       return next;
     });
 
-    const isProfessor =
-      participant.role === 'PROFESSOR' ||
-      participant.role === 'PROFESSOR_READ_ONLY' ||
-      participant.id.startsWith('cohort-prof-') ||
-      participant.id.startsWith('prof-');
-
-    const targetId = isProfessor && participant.userId ? participant.userId : participant.id;
-
-    const roleObservable: Observable<unknown> =
-      isProfessor &&
-      participant.userId &&
-      (newRole === 'PROFESSOR' || newRole === 'PROFESSOR_READ_ONLY')
-        ? this.coursesService.inviteProfessor(cohortId, {
-            professorId: participant.userId,
-            rol: newRole,
-          })
-        : this.participantsService.changeParticipantRole(cohortId, targetId, {
-            newRole,
-          });
-
-    roleObservable.pipe(finalize(() => this.isSubmitting.set(false))).subscribe({
-      next: () => {
-        this.closeRoleModal();
-        this.participantsResource.reload();
-        this.cohortProfessorsResource.reload();
-        this.cohortRosterResource.reload();
-        this.cohortEnrollmentsResource.reload();
-        this.toast.show('Rol actualizado correctamente', { tone: 'green' });
-      },
-      error: (err: unknown) => {
-        const message = err instanceof Error ? err.message : 'No se pudo actualizar el rol.';
-        this.actionError.set(message);
-      },
-    });
+    this.participantsService
+      .changeParticipantRole(cohortId, participant.id, { newRole })
+      .pipe(finalize(() => this.isSubmitting.set(false)))
+      .subscribe({
+        next: () => {
+          this.closeRoleModal();
+          this.participantsResource.reload();
+          this.toast.show('Rol actualizado correctamente', { tone: 'green' });
+        },
+        error: (err: unknown) => {
+          const message = err instanceof Error ? err.message : 'No se pudo actualizar el rol.';
+          this.actionError.set(message);
+        },
+      });
   }
 
   openGroupModal(participant: CohortParticipant): void {
@@ -747,9 +501,6 @@ export class CohortParticipantsPageComponent {
         next: () => {
           this.closeGroupModal();
           this.participantsResource.reload();
-          this.cohortProfessorsResource.reload();
-          this.cohortRosterResource.reload();
-          this.cohortEnrollmentsResource.reload();
           this.toast.show('Grupo actualizado correctamente', { tone: 'green' });
         },
         error: (err: unknown) => {
