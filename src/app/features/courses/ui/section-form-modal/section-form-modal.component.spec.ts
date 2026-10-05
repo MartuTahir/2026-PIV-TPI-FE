@@ -1,6 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { SectionResponse } from '../../data-access/section.models';
+import {
+  DEFAULT_SECTION_SETTINGS_RESPONSE,
+  SectionResponse,
+} from '../../data-access/section.models';
 import { SectionFormModalComponent, SectionFormValue } from './section-form-modal.component';
 
 describe('SectionFormModalComponent', () => {
@@ -68,6 +71,7 @@ describe('SectionFormModalComponent', () => {
       isVisible: true,
       isActive: true,
       activeActivityCount: 0,
+      settings: DEFAULT_SECTION_SETTINGS_RESPONSE,
       createdAt: '2026-01-01T00:00:00Z',
       updatedAt: '2026-01-01T00:00:00Z',
     };

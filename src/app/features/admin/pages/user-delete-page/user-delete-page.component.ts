@@ -121,7 +121,7 @@ export class UserDeletePageComponent {
           } else if (error instanceof ApiError && error.slug === 'last-admin') {
             this.errorMessage.set('No se puede eliminar al último administrador.');
           } else if (error instanceof ApiError) {
-            this.errorMessage.set(error.problem.detail);
+            this.errorMessage.set(error.message);
           } else {
             this.errorMessage.set('No pudimos eliminar el usuario. Probá de nuevo.');
           }

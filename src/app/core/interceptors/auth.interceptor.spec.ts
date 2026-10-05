@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SILENT_AUTH_CHECK, authInterceptor } from './auth.interceptor';
 import { AuthService } from '../auth/auth.service';
 import { ToastService } from '../services/toast.service';
-import { ApiError } from '../models/problem-details.model';
+import { ApiError, ERROR_MESSAGES } from '../models/problem-details.model';
 
 describe('authInterceptor', () => {
   let httpClient: HttpClient;
@@ -110,6 +110,40 @@ describe('authInterceptor', () => {
     });
   });
 
+  describe('toast messages', () => {
+    it('shows the backend detail for a type outside the agreed list', () => {
+      httpClient.get('/api/data').subscribe({ error: () => undefined });
+
+      httpTestingController.expectOne('/api/data').flush(
+        {
+          type: 'https://api.example.com/errors/brand-new-error',
+          status: 500,
+          title: 'Brand New',
+          detail: 'Something odd happened',
+        },
+        { status: 500, statusText: 'Server Error' },
+      );
+
+      expect(toastSpy.error).toHaveBeenCalledWith('Something odd happened');
+    });
+
+    it('does not toast types the component shows inline', () => {
+      httpClient.get('/api/data').subscribe({ error: () => undefined });
+
+      httpTestingController.expectOne('/api/data').flush(
+        {
+          type: 'https://api.example.com/errors/duplicate-email',
+          status: 409,
+          title: 'Conflict',
+          detail: 'duplicate key',
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+
+      expect(toastSpy.error).not.toHaveBeenCalled();
+    });
+  });
+
   describe('503 service-unavailable retry', () => {
     it('retries and succeeds when the retry request succeeds', async () => {
       let result: unknown;
@@ -171,7 +205,7 @@ describe('authInterceptor', () => {
         { status: 503, statusText: 'Service Unavailable' },
       );
 
-      expect(toastSpy.error).toHaveBeenCalledWith('Servicio no disponible', 'Still down');
+      expect(toastSpy.error).toHaveBeenCalledWith(ERROR_MESSAGES['service-unavailable']);
       expect(errorResponse).toBeInstanceOf(ApiError);
       expect((errorResponse as ApiError).slug).toBe('service-unavailable');
       httpTestingController.expectNone('/api/data');

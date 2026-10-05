@@ -29,7 +29,7 @@ export interface DeleteUserRequest {
   usernameConfirmation: string;
 }
 
-export type WhitelistRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type WhitelistRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPIRED';
 
 export interface WhitelistRequest {
   id: string;
@@ -40,6 +40,7 @@ export interface WhitelistRequest {
   rejectionReason?: string;
   createdAt?: string;
   reviewedAt?: string;
+  expiresAt?: string;
 }
 
 export interface CreateWhitelistRequest {

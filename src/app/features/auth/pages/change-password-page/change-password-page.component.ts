@@ -151,7 +151,7 @@ export class ChangePasswordPageComponent {
           } else if (error.slug === 'validation') {
             this.errorMessage.set('La nueva contraseña no cumple la política requerida.');
           } else {
-            this.errorMessage.set(error.problem.detail);
+            this.errorMessage.set(error.message);
           }
         } else {
           this.errorMessage.set('No pudimos cambiar la contraseña. Probá de nuevo.');

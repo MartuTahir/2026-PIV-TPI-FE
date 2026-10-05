@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, map, of, throwError } from 'rxjs';
 import { RoadmapDataPort } from './roadmap-data.port';
+import { blockReasonOf } from '../../domain/unlock-rules';
 import {
   Activity,
   Student,
@@ -394,11 +395,28 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
 
   private readonly subjectProgress = new BehaviorSubject<Progress>(this.loadProgress('stu-01'));
 
-  getProgress(studentId: string, _courseCohortId: string): Observable<Progress> {
+  getProgress(studentId: string, courseCohortId: string): Observable<Progress> {
     if (studentId === 'stu-01') {
-      return this.subjectProgress.asObservable();
+      return this.subjectProgress.pipe(map(p => this.withBlockReasons(courseCohortId, p)));
     }
-    return of(structuredClone(this.loadProgress(studentId)));
+    return of(this.withBlockReasons(courseCohortId, structuredClone(this.loadProgress(studentId))));
+  }
+
+  /**
+   * Adds the HU-14 `blockReason` to every locked node, like the backend does on the fly. It is not
+   * persisted: it depends on the roadmap's current rules, so it is derived on each read.
+   */
+  private withBlockReasons(courseCohortId: string, progress: Progress): Progress {
+    const roadmap = this.roadmapOf(courseCohortId);
+    if (!roadmap) return progress;
+    const nodes = progress.nodes.map(node => {
+      if (node.status !== 'locked') return node;
+      const section = roadmap.sections.find(s => s.activities.some(a => a.id === node.nodeId));
+      const activity = section?.activities.find(a => a.id === node.nodeId);
+      if (!section || !activity) return node;
+      return { ...node, blockReason: blockReasonOf(roadmap, section, activity, progress) };
+    });
+    return { ...progress, nodes };
   }
 
   registerProgress(

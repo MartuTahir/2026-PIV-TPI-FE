@@ -117,6 +117,38 @@ describe('OfferCardComponent', () => {
     expect(editedId).toBe(offer.id);
   });
 
+  it('shows an expired professor offer as expired with its deadline, even if still flagged active', () => {
+    fixture.componentRef.setInput('variant', 'professor');
+    fixture.componentRef.setInput('offer', offer);
+    fixture.componentRef.setInput('administration', {
+      active: true,
+      unitsSold: 0,
+      publicationExpiresAt: '2020-01-02T12:05:00',
+    });
+    fixture.detectChanges();
+
+    expect(host.querySelector('.offer-face-front')?.textContent).toContain('Vencida');
+    const back = host.querySelector('.offer-face-back')?.textContent ?? '';
+    expect(back).toContain('Venció el');
+    expect(back).toContain('02/01/2020');
+  });
+
+  it('shows when a still-running publication ends', () => {
+    fixture.componentRef.setInput('variant', 'professor');
+    fixture.componentRef.setInput('offer', offer);
+    fixture.componentRef.setInput('administration', {
+      active: true,
+      unitsSold: 0,
+      publicationExpiresAt: '2999-12-31T12:00:00',
+    });
+    fixture.detectChanges();
+
+    expect(host.querySelector('.offer-face-front')?.textContent).toContain('Activa');
+    const back = host.querySelector('.offer-face-back')?.textContent ?? '';
+    expect(back).toContain('Publicada hasta');
+    expect(back).toContain('31/12/2999');
+  });
+
   it('shows administration on the reverse and emits the same edit id from both faces', () => {
     fixture.componentRef.setInput('variant', 'professor');
     fixture.componentRef.setInput('offer', offer);

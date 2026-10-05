@@ -1,10 +1,8 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { HttpContext } from '@angular/common/http';
 
 import { Observable, catchError, map, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
-import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
 
 import {
   AttemptDetail,
@@ -33,16 +31,6 @@ import {
  * routes it to the service.
  */
 export const PRACTICAL_CHALLENGE_API_PATH = '/practical-challenge';
-
-/**
- * The tpi-practical-challenge backend is camelCase end-to-end, so every call
- * skips the shared case-converter interceptor (see #18). Requests still go
- * through `HttpGenericService`, so the auth interceptor and its session
- * redirects, gate handling and 503 retry apply to writes too.
- */
-export const SKIP_CASE_CONVERSION_OPTIONS = {
-  context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
-};
 
 /**
  * Branch of the student repository that holds the original files generated from
@@ -346,7 +334,7 @@ export class PracticalChallengesService {
     }
     const path = tutorSessionEndpoint(intentoId);
     return this.httpService
-      .get<TutorSessionResponse>(path, SKIP_CASE_CONVERSION_OPTIONS)
+      .get<TutorSessionResponse>(path)
       .pipe(catchError(error => throwError(() => this.toWriteError(error, `GET ${path}`))));
   }
 
@@ -384,14 +372,15 @@ export class PracticalChallengesService {
     return this.writeJson<T>(endpointFor(intentoId), request);
   }
 
-  // The tpi-practical-challenge backend is camelCase end-to-end, so writes
-  // skip the case-converter interceptor (see #18) while still going through
-  // HttpGenericService, so the auth interceptor applies. Failures are
+  // The practical-challenge backend travels snake_case on the wire (org
+  // convention), so every call goes through the shared case-converter
+  // interceptor: this code keeps camelCase. Requests still go through
+  // `HttpGenericService`, so the auth interceptor applies too. Failures are
   // normalized back to a WorkspaceWriteError so callers keep branching on
   // 409/429/400.
   private writeJson<T>(path: string, body: unknown): Observable<T> {
     const operation = `POST ${path}`;
-    return this.httpService.post<T>(path, body, SKIP_CASE_CONVERSION_OPTIONS).pipe(
+    return this.httpService.post<T>(path, body).pipe(
       catchError(error => throwError(() => this.toWriteError(error, operation))),
       map(value => {
         if (value === null || value === undefined) {

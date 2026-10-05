@@ -129,7 +129,7 @@ export class LoginPageComponent {
           } else if (error.slug === 'validation') {
             this.errorMessage.set('Revisá el email y la contraseña ingresados.');
           } else {
-            this.errorMessage.set(error.problem.detail);
+            this.errorMessage.set(error.message);
           }
         } else {
           this.errorMessage.set('No pudimos conectar con el servidor. Probá de nuevo.');
