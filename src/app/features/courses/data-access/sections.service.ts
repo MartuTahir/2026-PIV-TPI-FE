@@ -1,9 +1,8 @@
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { EMPTY, Observable, expand, reduce } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
-import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 
 import {
   CreateSectionRequest,
@@ -16,14 +15,6 @@ import {
   SectionSettingsResponse,
   UpdateSectionRequest,
 } from './section.models';
-
-/**
- * Options that bypass the snake_case interceptor, since the tpi-course contract
- * is already camelCase end-to-end.
- */
-function skipCaseConversion(): { context: HttpContext } {
-  return { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) };
-}
 
 /**
  * Data-access service for cohort sections (US #2197 — [G01]).
@@ -108,7 +99,6 @@ export class SectionsService {
     return this.httpService.post<SectionResponse, CreateSectionRequest>(
       `/course/course-cohorts/${courseCohortId}/sections`,
       payload,
-      skipCaseConversion(),
     );
   }
 
@@ -125,7 +115,6 @@ export class SectionsService {
     return this.httpService.put<SectionResponse, UpdateSectionRequest>(
       `/course/course-sections/${courseSectionId}`,
       payload,
-      skipCaseConversion(),
     );
   }
 
@@ -139,7 +128,6 @@ export class SectionsService {
       `/course/course-sections/${courseSectionId}/settings`,
       payload,
       {
-        ...skipCaseConversion(),
         headers: { 'Content-Type': 'application/json', 'If-Match': `"${revision}"` },
       },
     );
@@ -155,7 +143,6 @@ export class SectionsService {
       `/course/course-sections/${courseSectionId}/settings`,
       payload,
       {
-        ...skipCaseConversion(),
         headers: { 'Content-Type': 'application/json', 'If-Match': `"${revision}"` },
       },
     );
@@ -207,7 +194,6 @@ export class SectionsService {
     return this.httpService.put<SectionPageResponse, ReorderSectionsRequest>(
       `/course/course-cohorts/${courseCohortId}/sections/order`,
       payload,
-      skipCaseConversion(),
     );
   }
 }

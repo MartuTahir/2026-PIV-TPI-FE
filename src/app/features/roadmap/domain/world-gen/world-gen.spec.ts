@@ -18,8 +18,9 @@ const section = (over: Partial<Section> = {}): Section => ({
         { id: 'x1', title: 'A1', type: 'video' },
         { id: 'x2', title: 'A2', type: 'document' },
       ],
+      iconKey: 'generic_sword',
     },
-    { id: 'm2', title: 'M2', description: '', order: 1, attachments: [] },
+    { id: 'm2', title: 'M2', description: '', order: 1, attachments: [], iconKey: 'generic_gem' },
   ],
   ...over,
 });

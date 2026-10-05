@@ -4,13 +4,20 @@ import { signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
+import { AuthService } from '../../../../core/auth/auth.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { CourseCohortPageResponse } from '../../../courses/data-access/course-cohort.models';
+import { CoursesService } from '../../../courses/data-access/courses.service';
+import { DesafioPublishService } from '../../data-access/desafio-publish.service';
 import { ChallengesService } from '../../data-access/challenges.service';
 import {
   Challenge,
   ChallengeResponse,
+  ChallengeStatus,
   ChallengeVersion,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
+import { PublishDesafioRequest, PublishDesafioResponse } from '../../types/desafio-publish.model';
 import { ChallengeDetailPageComponent } from './challenge-detail-page.component';
 
 const mockUpdatedChallenge: Challenge = {
@@ -53,8 +60,16 @@ class ChallengesServiceStub {
   shouldFailUpdate = false;
   updateError: unknown = { status: 400, error: { detail: 'Error al actualizar desafío.' } };
 
+  readonly itemsValue = signal<ChallengeResponse | undefined>({
+    content: [{ ...mockUpdatedChallenge, id: 'test-challenge-id', status: 'DRAFT' }],
+    page: 0,
+    size: 20,
+    totalElements: 1,
+    totalPages: 1,
+  });
+
   readonly items = {
-    value: signal<ChallengeResponse | undefined>(undefined),
+    value: this.itemsValue,
     isLoading: signal(false),
     error: signal<unknown>(null),
     reload: () => {
@@ -83,6 +98,114 @@ class ChallengesServiceStub {
     }
     return of({ ...mockUpdatedChallenge, id, ...payload, currentVersion: payload.baseVersion + 1 });
   }
+
+  updateStatusCalls = 0;
+  lastUpdateStatusId: string | undefined;
+  lastUpdateStatus: ChallengeStatus | undefined;
+  shouldFailUpdateStatus = false;
+  updateStatusError: unknown = {
+    status: 500,
+    error: { detail: 'No se pudo actualizar el estado.' },
+  };
+
+  updateChallengeStatus(id: string, status: ChallengeStatus): Observable<Challenge> {
+    this.updateStatusCalls += 1;
+    this.lastUpdateStatusId = id;
+    this.lastUpdateStatus = status;
+
+    if (this.shouldFailUpdateStatus) {
+      return throwError(() => this.updateStatusError);
+    }
+    return of({ ...mockUpdatedChallenge, id, status });
+  }
+}
+
+class CoursesServiceStub {
+  readonly myCohorts = signal<CourseCohortPageResponse | undefined>({
+    content: [
+      {
+        id: 'cohort-1',
+        courseBaseName: 'Curso de Prueba',
+        status: 'ACTIVE',
+        startDate: '2026-01-01',
+        endDate: '2026-12-31',
+        professorRole: 'PROFESSOR',
+      },
+    ],
+    page: 0,
+    size: 10,
+    totalElements: 1,
+    totalPages: 1,
+  });
+
+  getMyCohortsResource(): HttpResourceRef<CourseCohortPageResponse | undefined> {
+    return {
+      value: this.myCohorts,
+      isLoading: signal(false),
+      error: signal<unknown>(null),
+      reload: () => undefined,
+    } as unknown as HttpResourceRef<CourseCohortPageResponse | undefined>;
+  }
+}
+
+class DesafioPublishServiceStub {
+  studentIdsToReturn: string[] = ['student-1', 'student-2'];
+  getStudentIdsCalls = 0;
+  lastCohortIdForStudents: string | undefined;
+  shouldFailGetStudentIds = false;
+  getStudentIdsError: unknown = { status: 500, error: { detail: 'Error al obtener alumnos.' } };
+
+  publishCalls = 0;
+  lastPublishDesafioId: string | undefined;
+  lastPublishRequest: PublishDesafioRequest | undefined;
+  publishResponse: PublishDesafioResponse = { eventId: 'event-1', notifiedCount: 2 };
+  shouldFailPublish = false;
+  publishError: unknown = new ApiError(
+    {
+      type: 'https://api.example.com/errors/validation',
+      title: 'Solicitud inválida',
+      status: 400,
+      detail: 'No se pudo publicar el desafío.',
+      instance: '/api/docente/desafios/test-challenge-id/publish',
+      requestId: 'req-1',
+    },
+    'validation',
+  );
+
+  getValidatedActiveStudentIds(cohortId: string): Observable<string[]> {
+    this.getStudentIdsCalls += 1;
+    this.lastCohortIdForStudents = cohortId;
+    if (this.shouldFailGetStudentIds) {
+      return throwError(() => this.getStudentIdsError);
+    }
+    return of(this.studentIdsToReturn);
+  }
+
+  publish(desafioId: string, request: PublishDesafioRequest): Observable<PublishDesafioResponse> {
+    this.publishCalls += 1;
+    this.lastPublishDesafioId = desafioId;
+    this.lastPublishRequest = request;
+    if (this.shouldFailPublish) {
+      return throwError(() => this.publishError);
+    }
+    return of(this.publishResponse);
+  }
+}
+
+class AuthServiceStub {
+  readonly currentUser = signal<{
+    id: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    role: string;
+  } | null>({
+    id: 'docente-1',
+    email: 'docente@test.com',
+    firstName: 'Doc',
+    lastName: 'Ente',
+    role: 'teacher',
+  });
 }
 
 class RouterStub {
@@ -98,16 +221,25 @@ describe('ChallengeDetailPageComponent', () => {
   let fixture: ComponentFixture<ChallengeDetailPageComponent>;
   let serviceStub: ChallengesServiceStub;
   let routerStub: RouterStub;
+  let coursesServiceStub: CoursesServiceStub;
+  let desafioPublishServiceStub: DesafioPublishServiceStub;
+  let authServiceStub: AuthServiceStub;
 
   beforeEach(async () => {
     serviceStub = new ChallengesServiceStub();
     routerStub = new RouterStub();
+    coursesServiceStub = new CoursesServiceStub();
+    desafioPublishServiceStub = new DesafioPublishServiceStub();
+    authServiceStub = new AuthServiceStub();
 
     await TestBed.configureTestingModule({
       imports: [ChallengeDetailPageComponent],
       providers: [
         { provide: ChallengesService, useValue: serviceStub },
         { provide: Router, useValue: routerStub },
+        { provide: CoursesService, useValue: coursesServiceStub },
+        { provide: DesafioPublishService, useValue: desafioPublishServiceStub },
+        { provide: AuthService, useValue: authServiceStub },
       ],
     }).compileComponents();
 
@@ -240,5 +372,106 @@ describe('ChallengeDetailPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('form')).toBeNull();
     component.onSubmit();
     expect(serviceStub.updateCalls).toBe(0);
+  });
+
+  describe('Publicar desafío', () => {
+    function setValidPublishInputs(): void {
+      component.selectedCohortId.set('cohort-1');
+      component.dueDate.set('2026-10-05T10:00');
+    }
+
+    it('renders the publish section only when the challenge status is DRAFT', () => {
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('.publish-section')).not.toBeNull();
+
+      serviceStub.itemsValue.set({
+        content: [{ ...mockUpdatedChallenge, id: 'test-challenge-id', status: 'PUBLISHED' }],
+        page: 0,
+        size: 20,
+        totalElements: 1,
+        totalPages: 1,
+      });
+      fixture.detectChanges();
+
+      expect(root.querySelector('.publish-section')).toBeNull();
+    });
+
+    it('gates canPublish() on cohort selection and due date', () => {
+      expect(component.canPublish()).toBe(false);
+
+      component.selectedCohortId.set('cohort-1');
+      expect(component.canPublish()).toBe(false);
+
+      component.dueDate.set('2026-10-05T10:00');
+      expect(component.canPublish()).toBe(true);
+    });
+
+    it('blocks publish and shows an inline message when the cohort has zero validated students, without calling publish', () => {
+      setValidPublishInputs();
+      desafioPublishServiceStub.studentIdsToReturn = [];
+
+      component.onPublishChallenge();
+
+      expect(desafioPublishServiceStub.getStudentIdsCalls).toBe(1);
+      expect(desafioPublishServiceStub.publishCalls).toBe(0);
+      expect(serviceStub.updateStatusCalls).toBe(0);
+      expect(component.publishError()).toBe(
+        'La comisión elegida no tiene alumnos validados para notificar.',
+      );
+      expect(component.publishing()).toBe(false);
+    });
+
+    it('publishes successfully: calls publish() then updateChallengeStatus(id, PUBLISHED) and shows notifiedCount', () => {
+      setValidPublishInputs();
+      desafioPublishServiceStub.publishResponse = { eventId: 'event-9', notifiedCount: 2 };
+
+      component.onPublishChallenge();
+
+      expect(desafioPublishServiceStub.publishCalls).toBe(1);
+      expect(desafioPublishServiceStub.lastPublishDesafioId).toBe('test-challenge-id');
+      expect(desafioPublishServiceStub.lastPublishRequest).toEqual({
+        docenteId: 'docente-1',
+        comisionId: 'cohort-1',
+        title: 'Desafío de Algoritmos',
+        dueDate: new Date('2026-10-05T10:00').toISOString(),
+        studentUserIds: ['student-1', 'student-2'],
+      });
+
+      expect(serviceStub.updateStatusCalls).toBe(1);
+      expect(serviceStub.lastUpdateStatusId).toBe('test-challenge-id');
+      expect(serviceStub.lastUpdateStatus).toBe('PUBLISHED');
+
+      expect(component.publishSuccessMessage()).toContain('2');
+      expect(component.publishing()).toBe(false);
+      expect(component.publishError()).toBeNull();
+    });
+
+    it("sends the staged message's sanitizedText, never composedBody, as customNotificationText", () => {
+      setValidPublishInputs();
+      component.stagedMessage.set({
+        title: 'Desafío de Algoritmos',
+        dueDate: '2026-10-05T10:00',
+        customText: '<b>Dale</b> para adelante',
+        sanitizedText: 'Dale para adelante',
+        composedBody: 'Desafío de Algoritmos — Dale para adelante (Vence: 05/10/2026 10:00)',
+      });
+
+      component.onPublishChallenge();
+
+      expect(desafioPublishServiceStub.lastPublishRequest?.customNotificationText).toBe(
+        'Dale para adelante',
+      );
+    });
+
+    it("surfaces the failing publish call's ApiError.problem.detail inline, without flipping the challenge status", () => {
+      setValidPublishInputs();
+      desafioPublishServiceStub.shouldFailPublish = true;
+
+      component.onPublishChallenge();
+
+      expect(component.publishError()).toBe('No se pudo publicar el desafío.');
+      expect(serviceStub.updateStatusCalls).toBe(0);
+      expect(component.publishing()).toBe(false);
+    });
   });
 });

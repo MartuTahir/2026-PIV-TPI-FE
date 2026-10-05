@@ -44,6 +44,29 @@
   color: var(--nd-fg);
 }
 
+/* Challenge icon badge: chosen by the teacher, or the node type's default (HU-43, T-43.4). */
+.map-node .node-icon {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  z-index: 10;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--ns-bd);
+  border-radius: 50%;
+  background: var(--ns-bg);
+  box-shadow: 2px 2px rgb(0 0 0 / 25%);
+  pointer-events: none;
+}
+
+.map-node.locked .node-icon {
+  opacity: 0.55;
+  filter: grayscale(0.6);
+}
+
 .node-invitation {
   position: absolute;
   bottom: 105%;

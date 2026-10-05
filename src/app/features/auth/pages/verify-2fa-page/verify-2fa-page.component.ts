@@ -139,7 +139,7 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
               `Demasiados intentos. Esperá ${error.problem.retryAfterSeconds ?? 60} segundos y volvé a iniciar sesión.`,
             );
           } else {
-            this.errorMessage.set(error.problem.detail);
+            this.errorMessage.set(error.message);
           }
         } else {
           this.errorMessage.set('No pudimos verificar el código. Probá de nuevo.');

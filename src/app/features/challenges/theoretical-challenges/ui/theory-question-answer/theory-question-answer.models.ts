@@ -20,6 +20,12 @@ export interface ShortAnswerResponse {
   answer: string;
 }
 
+/**
+ * `OPEN_ANSWER` (HU13): the free text, in the same shape as `SHORT_ANSWER`.
+ * No corrector reads it: a professor grades it later.
+ */
+export type OpenAnswerResponse = ShortAnswerResponse;
+
 /** `ORDERING`: every element, in the order the student chose. */
 export interface OrderingResponse {
   order: string[];
@@ -51,6 +57,7 @@ export const ANSWERABLE_TYPES = [
   'MATCHING',
   'RANDOM_MATCHING',
   'MISSING_WORD',
+  'OPEN_ANSWER',
 ] as const;
 
 /**

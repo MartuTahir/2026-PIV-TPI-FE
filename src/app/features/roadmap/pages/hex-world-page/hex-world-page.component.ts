@@ -20,11 +20,13 @@ import { SyncChannelService } from '../../data-access/roadmap/sync-channel.servi
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { DEMO_STUDENT_ID } from '../../data-access/mocks/seed';
-import type {
-  Activity,
-  NodeDetail,
-  Roadmap,
-  UnlockedNodeDetail,
+import {
+  defaultIconKeyOf,
+  type Activity,
+  type IconKey,
+  type NodeDetail,
+  type Roadmap,
+  type UnlockedNodeDetail,
 } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
@@ -50,22 +52,18 @@ import { ToastService } from '../../../../core/services/toast.service';
 const LOREM =
   'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.';
 
-interface ShopItem {
-  id: string;
-  emoji: string;
-  name: string;
-  price: number;
-  desc: string;
-}
+/** G09 Market screen, lazily loaded under `marketplace` in app.routes.ts. */
+const MARKET_ROUTE = '/marketplace';
 
-import { DungeonShopModalComponent } from '../../ui/dungeon-shop-modal/dungeon-shop-modal.component';
-import { ShopBannerComponent } from '../../ui/dungeon-shop-modal/shop-banner.component';
+import { MarketAccessComponent } from '../../ui/market-access/market-access.component';
 import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
+import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import { UnitNodeListComponent } from '../../ui/unit-node-list/unit-node-list.component';
 import {
   isUnitLocked,
   loadUnitContent,
   readingSummaryOf,
+  unitNodeEntriesOf,
 } from '../../data-access/roadmap/unit-content';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
@@ -75,14 +73,14 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
   standalone: true,
   imports: [
     RouterLink,
-    DungeonShopModalComponent,
-    ShopBannerComponent,
+    MarketAccessComponent,
     GenericButton,
     GenericSpinner,
     GenericCallout,
     GenericEmptyState,
     NodeDetailComponent,
     UnitNodeListComponent,
+    Icon3dComponent,
   ],
   providers: [World3dService],
   templateUrl: './hex-world-page.component.html',
@@ -115,27 +113,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly near = signal<AttachmentMarker | null>(null);
   readonly nearTower = signal<ModulePlaced | null>(null);
   readonly nearMarket = signal<ModulePlaced | null>(null);
-  readonly inShop = signal(false);
-  readonly coins = signal(100);
-  readonly owned = signal<string[]>([]);
-  shop: ShopItem[] = [
-    {
-      id: 'espada',
-      emoji: '🗡️',
-      name: 'Espada de madera',
-      price: 30,
-      desc: 'Para practicar desafíos',
-    },
-    { id: 'escudo', emoji: '🛡️', name: 'Escudo', price: 25, desc: 'Protección mock' },
-    { id: 'pocion', emoji: '🧪', name: 'Poción', price: 15, desc: 'Sabe a fresa (demo)' },
-    {
-      id: 'map',
-      emoji: '🗺️',
-      name: 'Mapa del tesoro',
-      price: 50,
-      desc: 'No lleva a ningún lado (demo)',
-    },
-  ];
   readonly reading = signal<AttachmentMarker | null>(null);
 
   /**
@@ -192,6 +169,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly unitNodes = computed(() =>
     this.unitContent.hasValue() ? this.unitContent.value().nodes : [],
   );
+  /** HU-14: every node of the unit (not only content) with the student's status and block reason. */
+  protected readonly unitEntries = computed(() => {
+    const section = this.store.sectionById(this.activeUnitId());
+    return section ? unitNodeEntriesOf(section, this.store.progress(), this.unitNodes()) : [];
+  });
   protected readonly unitLocked = computed(() => isUnitLocked(this.unitNodes()));
   protected readonly readingSummary = computed(() => readingSummaryOf(this.unitNodes()));
 
@@ -405,12 +387,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     } else if (
       (e.key === 'e' || e.key === 'E' || e.key === 'Enter') &&
       this.nearMarket() &&
-      !this.inShop() &&
       !this.reading() &&
       !this.challenge()
     ) {
       e.preventDefault();
-      this.openShop();
+      this.goToMarket();
     }
   }
 
@@ -442,6 +423,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (found) return found;
     }
     return undefined;
+  }
+
+  /** Icon the teacher chose for the tower's node, or its type's default (HU-43, T-43.4, CA4). */
+  towerIcon(moduleId: string): IconKey {
+    const activity = this.activityOf(moduleId);
+    return activity?.iconKey ?? defaultIconKeyOf(activity?.type ?? 'theoretical-challenge');
   }
 
   private moduleComplete(moduleId: string): boolean {
@@ -621,24 +608,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.world3d.startCelebration();
   }
 
-  buy(id: string): void {
-    const item = this.shop.find(x => x.id === id);
-    if (!item || this.owned().includes(id) || this.coins() < item.price) return;
-    this.coins.set(this.coins() - item.price);
-    this.owned.set([...this.owned(), id]);
-    this.audio.playCoin();
-    this.showToast(`🛒 ¡${item.name} comprado! (demo)`);
-  }
-
-  openShop(): void {
+  /**
+   * T-40.4: the hexagonal world does not sell items. It hands the student over to
+   * the real Market screen (G09), which owns the catalog, the balance and the
+   * orders. The local coin balance and the locally owned list are gone, together
+   * with the simulated purchase that contradicted the Accounting ownership.
+   */
+  goToMarket(): void {
     this.audio.playClick();
-    this.world3d.startReading();
-    this.inShop.set(true);
-  }
-
-  closeShop(): void {
-    this.inShop.set(false);
     this.world3d.finishReading();
+    void this.router.navigate([MARKET_ROUTE]);
   }
 
   private handleDeletedSection(): void {

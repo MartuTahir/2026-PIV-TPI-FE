@@ -11,7 +11,9 @@ import {
   IconKey,
   LivesPolicy,
   NewActivity,
+  NodeBlockReason,
   NodeDetail,
+  NodeProgress,
   NodeRules,
   NodeType,
   PrerequisiteMode,
@@ -235,8 +237,29 @@ export function backendProgressToProgress(dto: BackendStudentProgress): Progress
     courseCohortId: dto.courseId,
     xpTotal: dto.xpTotal,
     currentLives: dto.currentLives,
-    nodes: dto.nodes.map(node => ({ nodeId: node.nodeId, status: node.status })),
+    nodes: dto.nodes.map((node): NodeProgress => {
+      const blockReason =
+        node.status === 'locked' ? toNodeBlockReason(node.blockReason) : undefined;
+      return blockReason
+        ? { nodeId: node.nodeId, status: node.status, blockReason }
+        : { nodeId: node.nodeId, status: node.status };
+    }),
   };
+}
+
+const KNOWN_BLOCK_REASONS: ReadonlySet<string> = new Set<NodeBlockReason>([
+  'not_enrolled',
+  'course_archived',
+  'content_not_read',
+  'prerequisite_pending',
+  'no_lives',
+  'node_unavailable',
+]);
+
+/** Backend block reason -> front one: absent stays absent, an unrecognized value becomes `unknown`. */
+export function toNodeBlockReason(raw: string | null | undefined): NodeBlockReason | undefined {
+  if (raw === null || raw === undefined) return undefined;
+  return KNOWN_BLOCK_REASONS.has(raw) ? (raw as NodeBlockReason) : 'unknown';
 }
 
 /**

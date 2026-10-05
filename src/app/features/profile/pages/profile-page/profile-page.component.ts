@@ -14,9 +14,12 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { MeResponse } from '../../../../core/models/auth.model';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { UpdateProfileDetailsRequest } from '../../data-access/profile-details.models';
 import { ProfileService } from '../../data-access/profile.service';
 import { LinkedProvidersComponent } from '../../ui/linked-providers/linked-providers.component';
+import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profile-details-card.component';
 
 const ROLE_LABEL: Record<string, string> = {
   STUDENT: 'Estudiante',
@@ -35,6 +38,19 @@ const STATUS_LABEL: Record<string, string> = {
 const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 
+const DETAILS_ERROR_COPY: Record<string, string> = {
+  validation: 'Revisá los datos: algún campo no es válido.',
+};
+
+/** Local date and time, or `null` when the value is missing or unparsable. */
+function formatDateTime(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? null
+    : date.toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
 /** Profile of the signed-in account. */
 @Component({
   selector: 'app-profile-page',
@@ -49,6 +65,7 @@ const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
     GenericAvatar,
     GenericModal,
     LinkedProvidersComponent,
+    ProfileDetailsCardComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',
@@ -64,6 +81,22 @@ export class ProfilePageComponent {
   protected readonly logoutConfirmOpen = signal(false);
   protected readonly avatarUploading = signal(false);
   protected readonly avatarError = signal<string | null>(null);
+
+  /** The extended profile. A failed load leaves it without a value: its cards are then left out. */
+  private readonly detailsResource = this.profileService.profileDetailsResource();
+  protected readonly profileDetails = computed(() =>
+    this.detailsResource.hasValue() ? this.detailsResource.value() : null,
+  );
+  protected readonly editingDetails = signal(false);
+  protected readonly savingDetails = signal(false);
+  protected readonly detailsError = signal<string | null>(null);
+
+  protected readonly firstAccess = computed(() =>
+    formatDateTime(this.profileDetails()?.firstAccessAt),
+  );
+  protected readonly lastAccess = computed(() =>
+    formatDateTime(this.profileDetails()?.lastAccessAt),
+  );
 
   protected readonly details = computed(() => {
     const me = this.me();
@@ -135,6 +168,37 @@ export class ProfilePageComponent {
       error: () => {
         this.avatarUploading.set(false);
         this.avatarError.set(errorCopy);
+      },
+    });
+  }
+
+  protected startEditingDetails(): void {
+    this.detailsError.set(null);
+    this.editingDetails.set(true);
+  }
+
+  protected cancelEditingDetails(): void {
+    if (this.savingDetails()) return;
+    this.editingDetails.set(false);
+  }
+
+  protected saveDetails(body: UpdateProfileDetailsRequest): void {
+    if (this.savingDetails()) return;
+    this.savingDetails.set(true);
+    this.detailsError.set(null);
+    this.profileService.updateProfileDetails(body).subscribe({
+      next: details => {
+        this.detailsResource.set(details);
+        this.savingDetails.set(false);
+        this.editingDetails.set(false);
+      },
+      error: (error: unknown) => {
+        this.savingDetails.set(false);
+        this.detailsError.set(
+          error instanceof ApiError && error.slug && DETAILS_ERROR_COPY[error.slug]
+            ? DETAILS_ERROR_COPY[error.slug]
+            : 'No pudimos guardar los cambios. Probá de nuevo.',
+        );
       },
     });
   }
