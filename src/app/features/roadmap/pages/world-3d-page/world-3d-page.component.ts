@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  HostListener,
   OnDestroy,
   OnInit,
   computed,
@@ -10,6 +11,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, ActivatedRoute } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
@@ -27,6 +29,9 @@ import { toEmbedUrl } from '../../domain/resource-embed.util';
 import { TutorialCardComponent } from '../../ui/tutorial-card/tutorial-card.component';
 import { isTutorialScene, TutorialState } from '../../data-access/tutorial/tutorial-state';
 import { RoleSwitchComponent } from '../../ui/role-switch/role-switch.component';
+import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
+import { inventoryErrorCopyOf } from '../../ui/inventory-hud/inventory-error-copy';
+import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.component';
 import {
   BIOME_TO_WORLD_THEME,
   GeneratedWorld,
@@ -36,7 +41,7 @@ import {
   WorldTheme,
 } from '../../domain/vertical-world/vertical-world.engine';
 
-import { GenericButton, GenericCallout, GenericModal } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericModal, GenericSpinner } from '@2026-p4-fe/ui';
 import { ActivityModalStylesComponent } from '../../ui/activity-modal-styles/activity-modal-styles.component';
 
 /**
@@ -111,6 +116,8 @@ function isMessageOpenMaterials(data: unknown): data is { type: 'openMaterials' 
     GenericButton,
     GenericModal,
     GenericCallout,
+    GenericSpinner,
+    InventoryHudComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -118,7 +125,51 @@ function isMessageOpenMaterials(data: unknown): data is { type: 'openMaterials' 
     <div class="world-3d">
       <div class="role-actions">
         <app-role-switch />
+        <!-- T-40.3: the inventory is a panel next to the bar, so it never covers the world.
+             Only a real student session sees it, for the same reason as in the hex world:
+             for any other role the endpoint answers 403 and "not enrolled" would be a lie. -->
+        @if (isStudentSession()) {
+          <generic-button
+            #inventoryToggle
+            variant="ghost"
+            size="sm"
+            class="inventory-toggle"
+            [attr.aria-expanded]="inventoryOpen()"
+            [attr.aria-controls]="'inventory-panel'"
+            (click)="inventoryOpen.set(!inventoryOpen())"
+            title="Mostrar u ocultar tu inventario"
+          >
+            🎒 Inventario
+            @if (inventoryView()?.stale) {
+              <span class="inventory-stale-mark">· desactualizado</span>
+            }
+          </generic-button>
+        }
       </div>
+
+      @if (isStudentSession() && inventoryOpen()) {
+        <aside
+          #inventoryPanel
+          id="inventory-panel"
+          class="inventory-panel"
+          aria-label="Tu inventario"
+        >
+          @if (inventory.isLoading()) {
+            <generic-spinner size="sm" label="Cargando inventario" />
+          } @else if (inventoryError(); as copy) {
+            <generic-callout [tone]="copy.retryable ? 'red' : 'gold'" [title]="copy.title">
+              <p>{{ copy.body }}</p>
+            </generic-callout>
+            @if (copy.retryable) {
+              <generic-button variant="cyan" size="sm" (click)="inventory.reload()">
+                Reintentar
+              </generic-button>
+            }
+          } @else if (inventoryView(); as view) {
+            <app-inventory-hud [view]="view" (refresh)="inventory.reload()" />
+          }
+        </aside>
+      }
       <iframe
         #frame
         title="Mundo 3D"
@@ -443,6 +494,35 @@ function isMessageOpenMaterials(data: unknown): data is { type: 'openMaterials' 
       display: flex;
       gap: 0.4rem;
     }
+
+    /* T-40.3: the inventory takes the bar's own row and opens below it, over the dark city
+       frame rather than over any of the hex world's panels. */
+    .inventory-panel {
+      position: absolute;
+      top: 3.2rem;
+      left: 0.6rem;
+      z-index: 20;
+      width: min(20rem, calc(100vw - 1.2rem));
+      max-height: calc(100vh - 4.4rem);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      padding: 0.75rem;
+      border-radius: var(--radius-control);
+      background: rgb(12 16 24 / 92%);
+      border: var(--border-width) solid var(--accent-cyan-fill);
+    }
+    .inventory-panel p {
+      margin: 0;
+      font-size: 0.875rem;
+    }
+
+    /* Text, not only a colour: the bar marks that the reading is out of date. */
+    .inventory-stale-mark {
+      font-size: 0.625rem;
+      color: var(--accent-gold-fill);
+    }
     .tutorial-dock {
       position: absolute;
       left: 20px;
@@ -562,9 +642,50 @@ export class World3dPageComponent implements OnInit, OnDestroy {
   private readonly store = inject(RoadmapStore);
   private readonly challengesService = inject(ChallengesService);
   private readonly auth = inject(AuthService);
+  private readonly inventoryPort = inject(InventoryDataPort);
   protected readonly openingAttempt = signal(false);
   protected readonly attemptError = signal<string | null>(null);
   private readonly frame = viewChild<ElementRef<HTMLIFrameElement>>('frame');
+
+  /**
+   * T-40.3: the student's lives and items inside the 3D city, read once when the page knows
+   * its course and re-read only when the student asks for it.
+   *
+   * `auth.roles()` is the role of the session itself, not `this.roles.role()`, which follows
+   * the teacher preview: a teacher previewing the student view still must not call an
+   * endpoint that answers 403 for them.
+   */
+  protected readonly isStudentSession = computed(() => this.auth.roles() === 'student');
+
+  protected readonly inventory = rxResource({
+    params: () => {
+      const courseId = this.store.courseCohortId();
+      return this.isStudentSession() && courseId ? { courseId } : undefined;
+    },
+    stream: ({ params }) => this.inventoryPort.getInventory(params.courseId),
+  });
+
+  /** Copy for the failure the HUD shows; the world keeps running either way. */
+  protected readonly inventoryError = computed(() => {
+    const error: unknown = this.inventory.error();
+    return error === undefined ? undefined : inventoryErrorCopyOf(error);
+  });
+
+  /**
+   * Reading of the resource, or `undefined` while it failed. `value()` throws when the
+   * resource is in error state, so every template read goes through here instead.
+   */
+  protected readonly inventoryView = computed(() =>
+    this.inventory.error() ? undefined : this.inventory.value(),
+  );
+
+  /** The panel is closed on entry so the world is not covered. */
+  protected readonly inventoryOpen = signal(false);
+
+  /** Refs used to move the focus back to the toggle without ever pulling it into the world. */
+  protected readonly inventoryPanel = viewChild<ElementRef<HTMLElement>>('inventoryPanel');
+  // `read` is required: a template ref on a component host resolves to the instance, not the node.
+  protected readonly inventoryToggle = viewChild('inventoryToggle', { read: ElementRef });
   protected readonly tutorial = new TutorialState(
     ((): Storage | undefined => {
       try {
@@ -608,6 +729,36 @@ export class World3dPageComponent implements OnInit, OnDestroy {
   }
   protected focusWorld(): void {
     this.frame()?.nativeElement.contentWindow?.focus();
+  }
+
+  /**
+   * Escape closes the inventory panel. The key only reaches this listener while the focus is
+   * in the page itself, never while it is inside the iframe, so it takes nothing away from
+   * the 3D world.
+   */
+  @HostListener('document:keydown', ['$event'])
+  protected onKeyDown(e: KeyboardEvent): void {
+    if (e.key !== 'Escape' || !this.inventoryOpen()) return;
+    this.closeInventory();
+    e.preventDefault();
+  }
+
+  /** Closes the inventory panel, returning the focus to its button only if the panel had it. */
+  protected closeInventory(): void {
+    const hadFocus = this.inventoryPanel()?.nativeElement.contains(document.activeElement) ?? false;
+    this.inventoryOpen.set(false);
+    if (hadFocus) this.focusInventoryToggle();
+  }
+
+  /**
+   * The toggle is a `generic-button`, so the element that can actually take the focus is the
+   * native button it wraps. The world keeps the focus in every other case.
+   */
+  private focusInventoryToggle(): void {
+    const host = this.inventoryToggle()?.nativeElement as HTMLElement | undefined;
+    if (!host) return;
+    if (host.tagName === 'BUTTON') host.focus();
+    else host.querySelector('button')?.focus();
   }
   protected skipTutorial(): void {
     this.tutorial.skip();
