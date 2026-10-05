@@ -5,7 +5,7 @@ import { InMemoryBadgesAdapter } from './data-access/badges/in-memory-badges.ada
 import { BankDataPort } from './data-access/bank/bank-data.port';
 import { InMemoryBankAdapter } from './data-access/bank/in-memory-bank.adapter';
 import { InventoryDataPort } from './data-access/inventory/inventory-data.port';
-import { InMemoryInventoryAdapter } from './data-access/inventory/in-memory-inventory.adapter';
+import { HttpInventoryAdapter } from './data-access/inventory/inventory-http.adapter';
 import { HttpRoadmapAdapter } from './data-access/roadmap-http/http-roadmap.adapter';
 import { RoadmapDataPort } from './data-access/roadmap/roadmap-data.port';
 import { RoadmapStore } from './data-access/roadmap/roadmap.store';
@@ -19,7 +19,7 @@ import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
  * gateway contract fix (PR #35) and the legacy Educa model removal (PR #36) already
  * landed, so this is wired against `tpi-roadmap`'s actual `/api/roadmap` contract.
  * Badges and Bank stay on their in-memory adapters — swap their `useClass` the same
- * way once those backends exist.
+ * way once those backends exist. Inventory already reads from the real endpoint.
  *
  * `RoadmapStore` is listed here on purpose: it depends on the ports,
  * so it must be instantiated by this route injector and not by the root one.
@@ -29,10 +29,10 @@ export const ROADMAP_PROVIDERS: Provider[] = [
   ...RANKING_PROVIDERS,
   // No catalog endpoint yet (only the earned-badges one is planned in 06-contrato-api.md).
   { provide: BadgesDataPort, useClass: InMemoryBadgesAdapter },
-  // Inventory (HU-35, T-35.4): lives + owned items, proxied from Accounting. Stays
-  // in-memory because T-35.1 is not merged yet and T-35.2 (the equip command) is
-  // frozen, so there is no endpoint to talk to. Swap the same way once both land.
-  { provide: InventoryDataPort, useClass: InMemoryInventoryAdapter },
+  // Inventory (HU-40, T-40.3): read-only view of the Accounting inventory through
+  // GET /api/roadmap/courses/{courseId}/inventory. Roadmap never equips or unequips,
+  // so there is nothing else to wire.
+  { provide: InventoryDataPort, useClass: HttpInventoryAdapter },
   // Bank (Topic 08): coins, XP and lives as the source of truth. Mock with a 30s cache and
   // degradation to unavailable if the "service" fails.
   { provide: BankDataPort, useClass: InMemoryBankAdapter },
