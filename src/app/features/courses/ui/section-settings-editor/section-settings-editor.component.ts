@@ -43,7 +43,7 @@ export interface TinyMceEditorConfig {
   menubar: string;
   plugins: string[];
   toolbar: string;
-  toolbar_mode?: string;
+  toolbar_mode?: 'floating' | 'sliding' | 'scrolling' | 'wrap';
   browser_spellcheck?: boolean;
   contextmenu?: string;
   link_default_target?: string;
