@@ -5,6 +5,7 @@ import { COURSES_ROUTES } from './courses.routes';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { AccessDeniedPageComponent } from './pages/access-denied-page/access-denied-page.component';
+import { CohortParticipantsPageComponent } from './pages/cohort-participants-page/cohort-participants-page.component';
 import { CohortRosterPageComponent } from './pages/cohort-roster-page/cohort-roster-page.component';
 import { CohortSettingsPageComponent } from './pages/cohort-settings-page/cohort-settings-page.component';
 import { CohortSubmodulePageComponent } from './pages/cohort-submodule-page/cohort-submodule-page.component';
@@ -27,7 +28,14 @@ describe('COURSES_ROUTES', () => {
   it('nests every cohort section under the guarded cohort route', () => {
     const childPaths = (routeAt(':cohortId').children ?? []).map(child => child.path);
 
-    for (const section of ['general', 'roster', 'import', 'pending-requests', 'settings']) {
+    for (const section of [
+      'general',
+      'participants',
+      'roster',
+      'import',
+      'pending-requests',
+      'settings',
+    ]) {
       expect(childPaths).toContain(section);
     }
   });
@@ -41,6 +49,19 @@ describe('COURSES_ROUTES', () => {
     const paths = COURSES_ROUTES.map(route => route.path);
 
     expect(paths.indexOf('access-denied')).toBeLessThan(paths.indexOf(':cohortId'));
+  });
+
+  it('lazy loads the participants page for the participants section', async () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const participants = children.find(child => child.path === 'participants');
+    if (!participants?.loadComponent) {
+      throw new Error('participants is not lazy loaded');
+    }
+
+    expect((await participants.loadComponent()) as Type<unknown>).toBe(
+      CohortParticipantsPageComponent,
+    );
+    expect(participants.data?.['title']).toBe('Participantes');
   });
 
   it('lazy loads the submodule page for the generic cohort sections', async () => {

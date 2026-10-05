@@ -1,10 +1,11 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
-import { ToastService } from '@2026-p4-fe/ui';
+import { GenericEmptyState, ToastService } from '@2026-p4-fe/ui';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -14,10 +15,6 @@ import {
   CohortParticipantPageResponse,
 } from '../../data-access/cohort-participant.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
-import { CoursesService } from '../../data-access/courses.service';
-import { EnrollmentPageResponse } from '../../data-access/enrollment.models';
-import { CourseCohortProfessorPageResponse } from '../../data-access/professor-assignment.models';
-import { CohortRosterPageResponse } from '../../data-access/roster.models';
 import { CohortParticipantsPageComponent } from './cohort-participants-page.component';
 
 class MockCohortParticipantsService {
@@ -99,102 +96,6 @@ class MockCohortParticipantsService {
   }
 }
 
-class MockCoursesService {
-  readonly mockProfessorsData = signal<CourseCohortProfessorPageResponse>({
-    content: [
-      {
-        id: 'ccp-1',
-        courseCohortId: 'cohort-100',
-        professorId: 'prof-1',
-        rol: 'PROFESSOR',
-        activo: true,
-        createdAt: '2026-03-05T10:00:00Z',
-      },
-    ],
-    page: 0,
-    size: 20,
-    totalElements: 1,
-    totalPages: 1,
-  });
-
-  readonly loading = signal(false);
-  readonly error = signal<unknown>(null);
-  reloaded = false;
-
-  listCourseCohortProfessors(): HttpResourceRef<CourseCohortProfessorPageResponse | undefined> {
-    return {
-      value: this.mockProfessorsData,
-      isLoading: this.loading,
-      error: this.error,
-      status: () => (this.loading() ? 'loading' : 'resolved'),
-      reload: () => {
-        this.reloaded = true;
-        return true;
-      },
-    } as unknown as HttpResourceRef<CourseCohortProfessorPageResponse | undefined>;
-  }
-
-  readonly mockRosterData = signal<CohortRosterPageResponse>({
-    content: [],
-    page: 0,
-    size: 20,
-    totalElements: 0,
-    totalPages: 0,
-  });
-
-  getCohortRosterResource(): HttpResourceRef<CohortRosterPageResponse | undefined> {
-    return {
-      value: this.mockRosterData,
-      isLoading: signal(false),
-      error: signal(null),
-      status: () => 'resolved',
-      reload: () => true,
-    } as unknown as HttpResourceRef<CohortRosterPageResponse | undefined>;
-  }
-
-  readonly mockEnrollmentsData = signal<EnrollmentPageResponse>({
-    content: [],
-    page: 0,
-    size: 20,
-    totalElements: 0,
-    totalPages: 0,
-  });
-
-  getCohortEnrollmentsResource(): HttpResourceRef<EnrollmentPageResponse | undefined> {
-    return {
-      value: this.mockEnrollmentsData,
-      isLoading: signal(false),
-      error: signal(null),
-      status: () => 'resolved',
-      reload: () => true,
-    } as unknown as HttpResourceRef<EnrollmentPageResponse | undefined>;
-  }
-
-  getProfessors(): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
-    return of([
-      {
-        id: 'prof-1',
-        name: 'Mario Santos',
-        email: 'santos@utn.edu.ar',
-        role: 'teacher',
-      },
-    ]);
-  }
-
-  lastInviteProfessorCall: { cohortId: string; req: unknown } | null = null;
-  inviteProfessor(cohortId: string, req: unknown): Observable<unknown> {
-    this.lastInviteProfessorCall = { cohortId, req };
-    return of({
-      id: 'ccp-1',
-      courseCohortId: cohortId,
-      professorId: 'prof-1',
-      rol: 'PROFESSOR',
-      activo: true,
-      createdAt: '2026-03-05T10:00:00Z',
-    });
-  }
-}
-
 class MockToastService {
   lastMessage = '';
   show(message: string): string {
@@ -207,19 +108,16 @@ describe('CohortParticipantsPageComponent', () => {
   let fixture: ComponentFixture<CohortParticipantsPageComponent>;
   let component: CohortParticipantsPageComponent;
   let participantsService: MockCohortParticipantsService;
-  let coursesService: MockCoursesService;
   let toastService: MockToastService;
 
   beforeEach(async () => {
     participantsService = new MockCohortParticipantsService();
-    coursesService = new MockCoursesService();
     toastService = new MockToastService();
 
     await TestBed.configureTestingModule({
       imports: [CohortParticipantsPageComponent],
       providers: [
         { provide: CohortParticipantsService, useValue: participantsService },
-        { provide: CoursesService, useValue: coursesService },
         { provide: ToastService, useValue: toastService },
         {
           provide: ActivatedRoute,
@@ -500,5 +398,91 @@ describe('CohortParticipantsPageComponent', () => {
     });
     expect(toastService.lastMessage).toContain('Grupo actualizado correctamente');
     expect(component.editingGroupParticipant()).toBeNull();
+  });
+
+  it('renders GenericSpinner when participantsResource is loading (CA-4)', () => {
+    participantsService.loading.set(true);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const spinner = compiled.querySelector('generic-spinner');
+    expect(spinner).not.toBeNull();
+    expect(spinner?.getAttribute('label')).toContain('Cargando nómina de participantes...');
+  });
+
+  it('renders GenericEmptyState when participants query fails (CA-4)', () => {
+    participantsService.mockData.set({
+      content: [],
+      page: 0,
+      size: 10,
+      pageSize: 10,
+      total: 0,
+      totalElements: 0,
+      totalPages: 0,
+    });
+    participantsService.error.set(new Error('Network failure'));
+    fixture.detectChanges();
+
+    const emptyState = fixture.debugElement.query(By.directive(GenericEmptyState));
+    expect(emptyState).not.toBeNull();
+    const element = emptyState.nativeElement as HTMLElement;
+    expect(element.textContent).toContain('No se pudieron cargar los participantes');
+  });
+
+  it('displays GenericEmptyState indicating no registered participants for empty cohort (BDD Escenario 3)', () => {
+    participantsService.mockData.set({
+      content: [],
+      page: 0,
+      size: 10,
+      pageSize: 10,
+      total: 0,
+      totalElements: 0,
+      totalPages: 0,
+    });
+    fixture.detectChanges();
+
+    const emptyState = fixture.debugElement.query(By.directive(GenericEmptyState));
+    expect(emptyState).not.toBeNull();
+    const element = emptyState.nativeElement as HTMLElement;
+    expect(element.textContent).toContain('No hay participantes');
+    expect(element.textContent).toContain('No hay participantes registrados en esta cohorte.');
+  });
+
+  it('updates active page and paginates participants reactively on onPageChange (CA-2 / CA-3)', () => {
+    const items: CohortParticipant[] = Array.from({ length: 15 }, (_, i) => ({
+      id: `part-${i}`,
+      userId: `u-${i}`,
+      fullName: `Participante ${i}`,
+      email: `part${i}@utn.edu.ar`,
+      role: 'STUDENT',
+      status: 'VALIDATED',
+      groupId: null,
+      groupName: null,
+      lastConnectionDatetime: null,
+      enrolledDatetime: '2026-03-01T08:00:00Z',
+    }));
+
+    participantsService.mockData.set({
+      content: items,
+      page: 0,
+      size: 15,
+      pageSize: 15,
+      total: 15,
+      totalElements: 15,
+      totalPages: 2,
+    });
+    fixture.detectChanges();
+
+    expect(component.totalPages()).toBe(2);
+    expect(component.page()).toBe(0);
+    expect(component.paginatedParticipants().length).toBe(10);
+    expect(component.paginatedParticipants()[0].fullName).toBe('Participante 0');
+
+    component.onPageChange(1);
+    fixture.detectChanges();
+
+    expect(component.page()).toBe(1);
+    expect(component.paginatedParticipants().length).toBe(5);
+    expect(component.paginatedParticipants()[0].fullName).toBe('Participante 10');
   });
 });
