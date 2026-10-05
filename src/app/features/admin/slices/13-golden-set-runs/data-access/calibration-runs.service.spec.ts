@@ -1,18 +1,21 @@
-import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { EMPTY, Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
+import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { CALIBRATION_RUNS_ENDPOINT, CalibrationRunsService } from './calibration-runs.service';
 
 interface PostCall {
   url: string;
   body: unknown;
+  options?: { context?: HttpContext };
 }
 
 interface GetCall {
   url: string;
+  options?: { context?: HttpContext };
 }
 
 class HttpGenericServiceStub {
@@ -27,13 +30,13 @@ class HttpGenericServiceStub {
     return {} as HttpResourceRef<T | undefined>;
   }
 
-  post<T, B>(url: string, body: B): Observable<T> {
-    this.postCalls.push({ url, body });
+  post<T, B>(url: string, body: B, options?: { context?: HttpContext }): Observable<T> {
+    this.postCalls.push({ url, body, options });
     return EMPTY;
   }
 
-  get<T>(url: string): Observable<T> {
-    this.getCalls.push({ url });
+  get<T>(url: string, options?: { context?: HttpContext }): Observable<T> {
+    this.getCalls.push({ url, options });
     return EMPTY;
   }
 }
@@ -50,24 +53,29 @@ describe('CalibrationRunsService', () => {
     service = TestBed.inject(CalibrationRunsService);
   });
 
-  it('queries the runs through the Backoffice facade endpoint', () => {
+  it('queries the runs through the facade endpoint, skipping the case converter', () => {
     service.runsResource();
 
-    expect(httpService.capturedRequestFns[0]()).toBe(CALIBRATION_RUNS_ENDPOINT);
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+
+    expect(request.url).toBe(CALIBRATION_RUNS_ENDPOINT);
     expect(CALIBRATION_RUNS_ENDPOINT).toBe('/backoffice/llm/golden-set/runs');
+    expect(request.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
   });
 
-  it('starts a run with POST and no body, because T07 selects the target', () => {
+  it('starts a run with POST, no body and no case conversion', () => {
     service.startRun().subscribe();
 
     expect(httpService.postCalls[0].url).toBe(CALIBRATION_RUNS_ENDPOINT);
     expect(httpService.postCalls[0].body).toBeUndefined();
+    expect(httpService.postCalls[0].options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
   });
 
-  it('loads one run detail by id', () => {
+  it('loads one run detail by id, skipping the case converter', () => {
     service.getRun('run-9').subscribe();
 
     expect(httpService.getCalls[0].url).toBe('/backoffice/llm/golden-set/runs/run-9');
+    expect(httpService.getCalls[0].options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
   });
 
   it('encodes the run id in the detail URL', () => {
