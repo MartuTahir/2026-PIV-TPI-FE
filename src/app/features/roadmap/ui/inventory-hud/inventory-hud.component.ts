@@ -8,7 +8,7 @@ import { InventoryItemCardComponent } from '../inventory-item-card/inventory-ite
 import { LivesComponent } from '../lives/lives.component';
 
 /**
- * Inventory HUD (T-35.4): the student's lives and owned items, with the equip action.
+ * Inventory HUD (T-40.3): the student's lives and owned items, read-only.
  *
  * Presentational: it receives a whole {@link InventoryView} and only reports
  * intents. Loading and error states belong to the container page, which owns the
@@ -58,19 +58,13 @@ import { LivesComponent } from '../lives/lives.component';
     @if (view().items.length === 0) {
       <generic-empty-state
         title="Todavía no tenés ítems"
-        description="Los ítems se consiguen completando desafíos y se equipan desde acá."
+        description="Los ítems se consiguen completando desafíos."
       />
     } @else {
       <ul class="items">
         @for (item of view().items; track item.itemInstanceId) {
           <li>
-            <app-inventory-item-card
-              [item]="item"
-              [freeLives]="view().freeLives"
-              [busy]="busyItemId() === item.itemInstanceId"
-              (equip)="equip.emit($event)"
-              (unequip)="unequip.emit($event)"
-            />
+            <app-inventory-item-card [item]="item" />
           </li>
         }
       </ul>
@@ -128,13 +122,9 @@ import { LivesComponent } from '../lives/lives.component';
 })
 export class InventoryHudComponent {
   readonly view = input.required<InventoryView>();
-  /** Instance id of the command in flight, so only its card shows a pending label. */
-  readonly busyItemId = input<string | null>(null);
 
   /** Re-read the inventory, offered inside the stale notice. */
   readonly refresh = output<void>();
-  readonly equip = output<string>();
-  readonly unequip = output<string>();
 
   protected readonly maxLives = MAX_LIVES;
 }

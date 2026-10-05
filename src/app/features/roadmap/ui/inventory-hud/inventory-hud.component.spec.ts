@@ -1,16 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { DebugElement } from '@angular/core';
 
 import { InventoryHudComponent } from './inventory-hud.component';
 import { InventoryItemCardComponent } from '../inventory-item-card/inventory-item-card.component';
 import { LivesComponent } from '../lives/lives.component';
-import {
-  INVENTORY_SEED_IDS,
-  MAX_LIVES,
-  inventorySeed,
-} from '../../data-access/mocks/inventory.seed';
+import { MAX_LIVES, inventorySeed } from '../../data-access/mocks/inventory.seed';
 import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../../data-access/mocks/seed';
 import type { InventoryView } from '../../data-access/inventory/inventory.models';
 
@@ -56,25 +51,6 @@ describe('InventoryHudComponent', () => {
     return debug.componentInstance as LivesComponent;
   }
 
-  // Reading a card's inputs goes through `cardsOf`; firing one of its outputs still
-  // needs the `DebugElement`, because that is what owns the template binding.
-  function cardDebugOf(
-    fixture: ComponentFixture<InventoryHudComponent>,
-    itemInstanceId: string,
-  ): DebugElement {
-    const debug = fixture.debugElement
-      .queryAll(By.directive(InventoryItemCardComponent))
-      .find(
-        c =>
-          (c.componentInstance as InventoryItemCardComponent).item().itemInstanceId ===
-          itemInstanceId,
-      );
-    if (!debug) {
-      throw new Error(`no card was rendered for ${itemInstanceId}`);
-    }
-    return debug;
-  }
-
   it('shows the current lives, never the reserved ones', () => {
     const fixture = render(view({ currentLives: 2, reservedLives: 1, freeLives: 1 }));
     // `app-lives` receives currentLives only.
@@ -90,35 +66,6 @@ describe('InventoryHudComponent', () => {
     const fixture = render(v);
     const cards = cardsOf(fixture);
     expect(cards).toHaveLength(v.items.length);
-  });
-
-  it('passes the free lives down so each card can decide on its own', () => {
-    const fixture = render(view({ freeLives: 2 }));
-    const card = cardsOf(fixture).find(
-      c => c.item().itemInstanceId === INVENTORY_SEED_IDS.extraLife,
-    );
-    expect(card?.freeLives()).toBe(2);
-  });
-
-  it('re-emits the equip id coming from a card', () => {
-    const fixture = render(view());
-    const emitted: string[] = [];
-    fixture.componentInstance.equip.subscribe(id => emitted.push(id));
-    cardDebugOf(fixture, INVENTORY_SEED_IDS.extraLife).triggerEventHandler(
-      'equip',
-      INVENTORY_SEED_IDS.extraLife,
-    );
-    expect(emitted).toEqual([INVENTORY_SEED_IDS.extraLife]);
-  });
-
-  it('marks only the busy item as busy', () => {
-    const fixture = render(view());
-    fixture.componentRef.setInput('busyItemId', INVENTORY_SEED_IDS.extraLife);
-    fixture.detectChanges();
-    const busy = cardsOf(fixture)
-      .filter(c => c.busy())
-      .map(c => c.item().itemInstanceId);
-    expect(busy).toEqual([INVENTORY_SEED_IDS.extraLife]);
   });
 
   it('shows no empty state when there are items', () => {
@@ -167,5 +114,14 @@ describe('InventoryHudComponent', () => {
     ).find(b => b.textContent?.includes('volver a intentar'));
     button?.click();
     expect(refreshed).toBe(1);
+  });
+
+  it('offers no equip or unequip control: the HUD is read-only', () => {
+    const fixture = render(view());
+    const buttons = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+    ).map(b => b.textContent ?? '');
+    expect(buttons.some(b => b.includes('equipar'))).toBe(false);
+    expect(buttons.some(b => b.includes('desequipar'))).toBe(false);
   });
 });
