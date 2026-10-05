@@ -8,10 +8,10 @@
           <tr>
             <th scope="col" class="name-col">Nombre Completo</th>
             <th scope="col" class="email-col">Email</th>
-            <th scope="col" class="connection-col">Última Conexión</th>
             <th scope="col" class="role-col">Rol</th>
             <th scope="col" class="group-col">Grupo</th>
             <th scope="col" class="status-col">Estado</th>
+            <th scope="col" class="connection-col">Última Conexión</th>
             @if (canEdit()) {
               <th scope="col" class="actions-col">Acciones</th>
             }
@@ -25,11 +25,6 @@
               </td>
               <td class="email-cell">
                 <span class="email-text">{{ participant.email }}</span>
-              </td>
-              <td class="connection-cell">
-                <span class="connection-time">
-                  {{ formatTime(participant.lastConnectionDatetime) }}
-                </span>
               </td>
               <td class="role-cell">
                 @if (activeEditId() === participant.id) {
@@ -181,6 +176,11 @@
                 <generic-badge [tone]="getStatusTone(participant.status)">
                   {{ getStatusLabel(participant.status) }}
                 </generic-badge>
+              </td>
+              <td class="connection-cell">
+                <span class="connection-time">
+                  {{ formatTime(participant.lastConnectionDatetime) }}
+                </span>
               </td>
               @if (canEdit()) {
                 <td class="actions-cell">

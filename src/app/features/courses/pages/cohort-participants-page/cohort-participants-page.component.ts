@@ -121,7 +121,7 @@ export class CohortParticipantsPageComponent {
     ).trim();
   });
 
-  /** Live search query term (matches name, email, or legajo/studentNumber). */
+  /** Live search query term (matches name or email). */
   readonly searchTerm = signal<string>('');
 
   /** Participant role filter ('', 'STUDENT', 'PROFESSOR', etc.). */

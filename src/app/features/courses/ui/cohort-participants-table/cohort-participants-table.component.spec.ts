@@ -76,6 +76,31 @@ describe('CohortParticipantsTableComponent', () => {
     expect(rows.length).toBe(3);
   });
 
+  it('renders table columns in expected order without id, userId or legajo columns', () => {
+    fixture.componentRef.setInput('participants', mockParticipants);
+    fixture.componentRef.setInput('canEdit', true);
+    fixture.detectChanges();
+
+    const headers = Array.from(element.querySelectorAll('thead th')).map(
+      th => th.textContent?.trim() ?? '',
+    );
+    expect(headers).toEqual([
+      'Nombre Completo',
+      'Email',
+      'Rol',
+      'Grupo',
+      'Estado',
+      'Última Conexión',
+      'Acciones',
+    ]);
+
+    const tableText = element.querySelector('table')?.textContent ?? '';
+    expect(tableText).not.toContain('Legajo');
+    expect(tableText).not.toContain('89100'); // studentNumber should not be displayed
+    expect(tableText).not.toContain('u-1'); // userId should not be displayed
+    expect(tableText).not.toContain('p-1'); // internal id should not be displayed
+  });
+
   it('renders participant names, emails and connection times', () => {
     fixture.componentRef.setInput('participants', mockParticipants);
     fixture.detectChanges();
