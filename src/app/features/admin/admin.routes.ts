@@ -154,15 +154,6 @@ export const ADMIN_ROUTES: Routes = [
             m => m.IngestionMonitorPageComponent,
           ),
       },
-      // 14-read-contracts (ADMIN-only, as /backoffice/reports/contracts)
-      {
-        path: 'contracts',
-        canMatch: [permissionGuard('editGlobalConfig')],
-        loadComponent: () =>
-          import('./slices/14-read-contracts/pages/read-contracts-page/read-contracts-page.component').then(
-            m => m.ReadContractsPageComponent,
-          ),
-      },
       // 16-teacher-panel (HU12). Its own capability, `viewTeacherPanel`: the backend serves ADMIN and
       // PROFESSOR (own course), but /admin only lets ADMIN and GESTOR in, so for now it is ADMIN only.
       // `reports/teacher` has no course yet: the page asks for it, then goes to the next path.

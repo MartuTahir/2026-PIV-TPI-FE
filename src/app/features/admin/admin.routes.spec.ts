@@ -39,7 +39,6 @@ const REAL_ROUTE_PATHS = [
   'llm/models',
   'ingestion',
   'audit',
-  'contracts',
   'reports/kpis',
   'reports/builder',
   'reports/teacher',
@@ -187,7 +186,6 @@ describe('ADMIN_ROUTES', () => {
       'llm/golden-set/runs',
       'reports/kpis',
       'ingestion',
-      'contracts',
     ];
 
     /** Only the slice of TokenStoreService that permissionGuard and PermissionsService read. */

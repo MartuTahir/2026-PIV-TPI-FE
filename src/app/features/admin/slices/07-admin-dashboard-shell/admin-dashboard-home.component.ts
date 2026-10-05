@@ -232,7 +232,7 @@ export class AdminDashboardHomeComponent {
       route: '/admin/llm/providers',
       icon: 'link',
       tone: 'magenta',
-      badgeText: 'LLM',
+      badgeText: 'HU04',
       capability: 'editGlobalConfig',
     },
     {
@@ -241,16 +241,7 @@ export class AdminDashboardHomeComponent {
       route: '/admin/llm/models',
       icon: 'chat',
       tone: 'magenta',
-      badgeText: 'LLM',
-      capability: 'editGlobalConfig',
-    },
-    {
-      title: 'Contratos de Lectura',
-      description: 'Estado del contrato de cada tema fuente y frescura de su ingesta.',
-      route: '/admin/contracts',
-      icon: 'scroll',
-      tone: 'gold',
-      badgeText: 'Reportes',
+      badgeText: 'HU05',
       capability: 'editGlobalConfig',
     },
     {

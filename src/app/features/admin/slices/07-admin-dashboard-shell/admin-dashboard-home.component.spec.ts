@@ -236,7 +236,6 @@ describe('AdminDashboardHomeComponent', () => {
       '/admin/reports/builder',
       '/admin/llm/providers',
       '/admin/llm/models',
-      '/admin/contracts',
       '/admin/users',
       '/admin/whitelist',
     ]);
@@ -261,7 +260,6 @@ describe('AdminDashboardHomeComponent', () => {
       'Constructor de Reportes',
       'Proveedores LLM',
       'Modelos LLM',
-      'Contratos de Lectura',
       'Usuarios',
       'Whitelist',
     ]);
