@@ -100,21 +100,6 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
           <div>
             <span class="eyebrow">Aula virtual</span>
             <h2>{{ courseBaseName() }}</h2>
-            @if (isGestor() && cohortId()) {
-              <generic-button
-                variant="cyan"
-                size="sm"
-                [disabled]="isSubmitting()"
-                (click)="openAssignModal()"
-              >
-                Asignar profesores
-              </generic-button>
-            }
-            @if (cohortId()) {
-              <generic-button variant="gold" size="sm" (click)="openMarketplace()">
-                Gestionar vitrina
-              </generic-button>
-            }
           </div>
           <generic-badge [tone]="canWrite() ? 'green' : 'neutral'" appearance="solid" size="sm">
             {{ roleLabel() }}
@@ -127,6 +112,11 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
               (click)="openAssignModal()"
             >
               Asignar profesores
+            </generic-button>
+          }
+          @if (cohortId()) {
+            <generic-button variant="gold" size="sm" (click)="openMarketplace()">
+              Gestionar vitrina
             </generic-button>
           }
         </div>

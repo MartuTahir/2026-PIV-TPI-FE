@@ -12,6 +12,7 @@ import {
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { UpdateCohortConfigurationRequest } from './cohort-settings.models';
 import {
+  CloneCourseCohortRequest,
   CohortStatus,
   CourseCohortPageResponse,
   CourseCohortResponse,
@@ -79,6 +80,18 @@ export class CoursesService {
     return this.httpService.post<CourseCohortResponse, string>(
       '/course/course-cohorts',
       JSON.stringify(cleanPayload),
+      { headers: { 'Content-Type': 'application/json' } },
+    );
+  }
+
+  /** Clones an existing Course Cohort in the courses microservice. */
+  cloneCourseCohort(
+    originCohortId: string,
+    payload: CloneCourseCohortRequest,
+  ): Observable<CourseCohortResponse> {
+    return this.httpService.post<CourseCohortResponse, string>(
+      `/course/course-cohorts/${originCohortId}/clone`,
+      JSON.stringify(payload),
       { headers: { 'Content-Type': 'application/json' } },
     );
   }

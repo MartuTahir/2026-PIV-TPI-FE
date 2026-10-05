@@ -107,13 +107,14 @@ describe('CoursesService', () => {
       .createCourseBase({
         institutionId: 'inst-1',
         name: 'Programación IV',
-        description: 'Materia avanzada de desarrollo',
+        shortDescription: 'Materia avanzada',
+        longDescription: 'Materia avanzada de desarrollo',
       })
       .subscribe();
 
     expect(httpService.postEndpoint).toBe('/course/course-base');
     expect(httpService.postBody).toBe(
-      '{"institutionId":"inst-1","name":"Programación IV","description":"Materia avanzada de desarrollo"}',
+      '{"institutionId":"inst-1","name":"Programación IV","shortDescription":"Materia avanzada","longDescription":"Materia avanzada de desarrollo"}',
     );
     expect(httpService.postOptions).toEqual({ headers: { 'Content-Type': 'application/json' } });
   });
