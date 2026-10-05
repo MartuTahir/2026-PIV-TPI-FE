@@ -353,8 +353,12 @@ export class CohortParticipantsPageComponent {
     this.isSortMenuOpen.set(false);
   }
 
-  selectSort(option: SortOption): void {
-    this.sortBy.set(option);
+  selectSort(option: string): void {
+    if (option === 'NEWEST_CONNECTION' || option === 'OLDEST_CONNECTION') {
+      this.sortBy.set(option);
+    } else {
+      this.sortBy.set('DEFAULT');
+    }
     this.page.set(0);
     this.closeSortMenu();
   }
