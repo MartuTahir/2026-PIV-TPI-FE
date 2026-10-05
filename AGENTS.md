@@ -82,6 +82,11 @@ Whenever an AI agent works on this project (scaffolding features, generating doc
     - Do NOT create custom buttons, badges, spinners, modals, cards, or tables inside features.
     - **Mandatory**: Always consume institutional components from [`@2026-p4-fe/ui`](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT), importing the `Generic*` classes (`GenericButton`, `GenericBadge`, `GenericSpinner`, `GenericModal`, `GenericCard`, `GenericEmptyState`, ...) from its single package entry point — there are no secondary entry points.
     - There is no dedicated confirmation-modal or error-state component: build a confirmation flow with `GenericModal`/inline markup plus two `GenericButton`s, and reuse `GenericEmptyState` for error placeholders (see `user-delete-page` and `users-list-page` for the pattern).
+12. **FORBIDDEN: Importing the translation library directly**:
+    - Never import `@jsverse/transloco` outside `src/app/core/i18n/` (enforced by ESLint `no-restricted-imports`).
+    - In templates use the `t` pipe (`{{ 'navbar.items.dashboard' | t }}`); in code inject `I18nPort`. Both come from `core/i18n`. Swapping the library only touches the adapter and `provideI18n()`.
+    - Dictionaries live in `src/assets/i18n/{es,en}.json` with English, nested, camelCase keys per domain (`navbar.items.aiTutor`). Every key must exist in both files (enforced by `dictionaries.spec.ts`).
+    - Specs for components that use `I18nPort` or the `t` pipe provide `provideFakeI18n()` from `core/i18n/i18n-testing`.
 
 ---
 
