@@ -1,4 +1,5 @@
-import { buildParameterValueView, ParameterValueView } from './parameter-value-view';
+import { PARAMETER_VALUE_DISPLAY } from './parameter-value-labels';
+import { buildParameterValueView, orderKeys, ParameterValueView } from './parameter-value-view';
 
 /** Texts of an `entries` view as "label text", in display order. */
 function entryTexts(view: ParameterValueView): string[] {
@@ -175,5 +176,23 @@ describe('buildParameterValueView', () => {
 
       expect(view.kind).toBe('raw');
     });
+  });
+});
+
+describe('orderKeys', () => {
+  it('should put the known keys in dictionary order, whatever order jsonb returned them', () => {
+    const ordered = orderKeys(['easy', 'hard', 'medium'], PARAMETER_VALUE_DISPLAY['PAR-01']);
+
+    expect(ordered).toEqual(['easy', 'medium', 'hard']);
+  });
+
+  it('should keep the incoming order when the parameter has no label dictionary', () => {
+    expect(orderKeys(['b', 'a'], {})).toEqual(['b', 'a']);
+  });
+
+  it('should send unknown keys after the known ones', () => {
+    const ordered = orderKeys(['extra', 'hard', 'easy'], PARAMETER_VALUE_DISPLAY['PAR-01']);
+
+    expect(ordered).toEqual(['easy', 'hard', 'extra']);
   });
 });

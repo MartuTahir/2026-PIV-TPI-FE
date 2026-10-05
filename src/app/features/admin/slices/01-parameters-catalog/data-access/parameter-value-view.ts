@@ -69,8 +69,11 @@ function buildEntries(
   }));
 }
 
-/** Known keys first, in dictionary order; unknown ones keep the order they came in. */
-function orderKeys(keys: string[], display: ParameterValueDisplay): string[] {
+/**
+ * Known keys first, in dictionary order; unknown ones keep the order they came in.
+ * Shared by the value view and the edit modal so both list an object parameter the same way.
+ */
+export function orderKeys(keys: string[], display: ParameterValueDisplay): string[] {
   const dictionaryOrder = display.entryLabels ? Object.keys(display.entryLabels) : [];
   if (dictionaryOrder.length === 0) {
     return keys;
