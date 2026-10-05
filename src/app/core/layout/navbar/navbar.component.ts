@@ -11,6 +11,7 @@ import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
 import { GenericNavbar, GenericNavItem } from '@2026-p4-fe/ui';
 import { PermissionsService } from '../../services/permissions.service';
+import { LanguageSwitcherComponent } from '../language-switcher/language-switcher.component';
 
 /**
  * Main application navbar. Integrates the arcade neon `GenericNavbar` from `@2026-p4-fe/ui`,
@@ -20,14 +21,16 @@ import { PermissionsService } from '../../services/permissions.service';
 @Component({
   selector: 'app-navbar',
   standalone: true,
-  imports: [GenericNavbar],
+  imports: [GenericNavbar, LanguageSwitcherComponent],
   template: `
     <generic-navbar
       brandLabel="TPI 2026"
       [items]="items()"
       [activeId]="activeId()"
       (itemClick)="onItemClick($event)"
-    />
+    >
+      <app-language-switcher account />
+    </generic-navbar>
   `,
   styles: [
     `
