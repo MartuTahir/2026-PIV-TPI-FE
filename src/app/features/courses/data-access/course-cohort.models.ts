@@ -82,9 +82,16 @@ export interface CreateCourseCohortRequest {
 export interface CloneCourseCohortRequest {
   startDate: string;
   endDate: string;
-  name?: string;
+  name: string;
   settings?: Record<string, unknown>;
   inheritSettings?: boolean;
+  inheritModality?: boolean;
+  inheritSchedule?: boolean;
+  inheritCapacity?: boolean;
+  inheritDescription?: boolean;
+  inheritColor?: boolean;
+  inheritTags?: boolean;
+  inheritVisibility?: boolean;
   inheritProfessors?: boolean;
   inheritSections?: boolean;
   inheritActivities?: boolean;
