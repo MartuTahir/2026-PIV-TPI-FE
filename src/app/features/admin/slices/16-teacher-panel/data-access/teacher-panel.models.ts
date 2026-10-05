@@ -1,0 +1,212 @@
+import { AdminUser } from '../../../data-access/admin-users.model';
+import {
+  DataFreshness,
+  RiskLevel,
+  StudentActivitySummary,
+  TeacherPanelResponse,
+} from '../../../data-access/reports.models';
+import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
+
+/** Endpoint of the teacher panel of one course (HU12); the id goes encoded into the path. */
+export const teacherPanelEndpoint = (courseId: string): string =>
+  `/backoffice/reports/courses/${encodeURIComponent(courseId)}/teacher`;
+
+/**
+ * Panel as the backend really answers: `freshness` is declared on the DTO but the service does
+ * not fill it yet, so it can arrive null even though the shared contract types it as present.
+ */
+export type TeacherPanel = Omit<TeacherPanelResponse, 'freshness'> & {
+  freshness: DataFreshness | null;
+};
+
+/** Who a student is, as the users directory (T01) knows them. The panel only carries an id. */
+export interface StudentIdentity {
+  name: string;
+  email: string;
+  legajo: string | null;
+}
+
+/**
+ * Indexes the users directory by account id, which is what the panel calls `studentId`. Whether
+ * the two ids always match is a contract with T01 that is not written down; a student missing
+ * from the map is shown by id.
+ */
+export function toIdentityMap(users: readonly AdminUser[]): Map<string, StudentIdentity> {
+  return new Map(
+    users.map(user => [
+      user.id,
+      {
+        name: `${user.firstNames} ${user.lastNames}`.trim(),
+        email: user.email,
+        legajo: user.legajo ?? null,
+      },
+    ]),
+  );
+}
+
+/** Risk filter of the panel: every student, or only one level. */
+export type RiskFilter = 'ALL' | RiskLevel;
+
+/** How the risk of a student moved since the previous computation. */
+export type RiskTrend = 'WORSENED' | 'IMPROVED' | 'SAME' | 'UNKNOWN';
+
+/** Evolution filter of the panel: every student, or only those whose risk moved a given way. */
+export type TrendFilter = 'ALL' | RiskTrend;
+
+/** Every way a risk can move, in the order the evolution filter lists them. */
+export const RISK_TRENDS: readonly RiskTrend[] = ['WORSENED', 'IMPROVED', 'SAME', 'UNKNOWN'];
+
+/** Levels from the most to the least severe, which is the order the panel lists them in. */
+export const RISK_LEVELS_BY_SEVERITY: readonly RiskLevel[] = ['RED', 'YELLOW', 'GREEN'];
+
+/** Spanish text of every risk factor the backend classifier emits (AcademicRiskClassifier). */
+export const RISK_FACTOR_LABELS: Readonly<Record<string, string>> = {
+  INACTIVITY_GT_10_DAYS: 'Más de 10 días sin actividad',
+  INACTIVITY_5_TO_10_DAYS: 'Entre 5 y 10 días sin actividad',
+  FAILURE_RATE_GT_60: 'Más del 60 % de intentos fallidos',
+  FAILURE_RATE_40_TO_60: 'Entre 40 % y 60 % de intentos fallidos',
+  APPROVAL_RATE_GE_70: 'Aprobación del 70 % o más',
+  INSUFFICIENT_SAMPLE: 'Pocos intentos para evaluar',
+  LIVES_EXHAUSTED: 'Se quedó sin vidas',
+  MODERATE_PERFORMANCE_GAP: 'Rendimiento algo por debajo del esperado',
+};
+
+/** Shown in place of a rate the backend could not compute (a course without attempts). */
+export const NO_DATA_LABEL = 'Sin datos';
+
+/**
+ * Turns the comma separated risk factors of a student into readable texts. A code the panel does
+ * not know yet is shown as it arrives, so a new backend factor never disappears from the screen.
+ *
+ * @param raw factors as the backend stores them, e.g. "INACTIVITY_GT_10_DAYS,LIVES_EXHAUSTED"
+ */
+export function describeRiskFactors(raw: string | null): string[] {
+  if (!raw) {
+    return [];
+  }
+  return raw
+    .split(',')
+    .map(code => code.trim())
+    .filter(code => code !== '')
+    .map(code => RISK_FACTOR_LABELS[code] ?? code);
+}
+
+/**
+ * Students of the chosen level, or all of them. A student whose risk is not computed yet
+ * (null) only shows up under "all".
+ */
+export function filterStudents<T extends StudentActivitySummary>(
+  students: readonly T[],
+  filter: RiskFilter,
+): T[] {
+  return filter === 'ALL'
+    ? [...students]
+    : students.filter(student => student.riskLevel === filter);
+}
+
+/** Position of a level from the most severe; a student without risk goes after all of them. */
+const severityOf = (level: RiskLevel | null): number =>
+  level ? RISK_LEVELS_BY_SEVERITY.indexOf(level) : RISK_LEVELS_BY_SEVERITY.length;
+
+/**
+ * Instant of the last activity as a number. Someone who never acted, or whose instant cannot be
+ * read, counts as the oldest possible. It is finite on purpose: two infinities would subtract to NaN.
+ */
+const activityTime = (student: StudentActivitySummary): number => {
+  const time = student.lastActivityAt ? Date.parse(student.lastActivityAt) : Number.NaN;
+  return Number.isNaN(time) ? Number.MIN_SAFE_INTEGER : time;
+};
+
+/**
+ * Most urgent first: by severity, and within a level the student who has been inactive the
+ * longest (someone who never acted comes first). It does not mutate the given list.
+ */
+export function sortStudentsByUrgency<T extends StudentActivitySummary>(
+  students: readonly T[],
+): T[] {
+  return [...students].sort(
+    (a, b) =>
+      severityOf(a.riskLevel) - severityOf(b.riskLevel) || activityTime(a) - activityTime(b),
+  );
+}
+
+/** Students of a level according to the backend aggregate; a level nobody has counts as 0. */
+export function countAtLevel(
+  panel: Pick<TeacherPanel, 'riskDistribution'>,
+  level: RiskLevel,
+): number {
+  return panel.riskDistribution[level] ?? 0;
+}
+
+/**
+ * Compares the current risk with the previous one. UNKNOWN when either is missing, which is the
+ * case of a student whose risk was computed only once.
+ */
+export function riskTrendOf(student: StudentActivitySummary): RiskTrend {
+  if (!student.riskLevel || !student.previousRiskLevel) {
+    return 'UNKNOWN';
+  }
+  const change = severityOf(student.previousRiskLevel) - severityOf(student.riskLevel);
+  if (change === 0) {
+    return 'SAME';
+  }
+  // The index counts from RED, so a smaller one now means the student got worse.
+  return change > 0 ? 'WORSENED' : 'IMPROVED';
+}
+
+/** Text of a risk trend, always spelled out so it never relies on an arrow or a color. */
+export const RISK_TREND_LABELS: Readonly<Record<RiskTrend, string>> = {
+  WORSENED: 'Empeoró',
+  IMPROVED: 'Mejoró',
+  SAME: 'Sin cambios',
+  UNKNOWN: 'Primera medición',
+};
+
+/** Students whose risk moved the given way; everyone for "ALL". */
+export function filterByTrend<T extends StudentActivitySummary>(
+  students: readonly T[],
+  filter: TrendFilter,
+): T[] {
+  return filter === 'ALL' ? [...students] : students.filter(s => riskTrendOf(s) === filter);
+}
+
+/** How many students moved each way; a way nobody moved counts as 0. */
+export function countTrends(
+  students: readonly StudentActivitySummary[],
+): Record<RiskTrend, number> {
+  const counts: Record<RiskTrend, number> = { WORSENED: 0, IMPROVED: 0, SAME: 0, UNKNOWN: 0 };
+  for (const student of students) {
+    counts[riskTrendOf(student)] += 1;
+  }
+  return counts;
+}
+
+/** Approval rate of the course as a percentage with at most two decimals, or "Sin datos". */
+export function approvalRateLabel(rate: number | null): string {
+  if (rate === null) {
+    return NO_DATA_LABEL;
+  }
+  return `${new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(rate)} %`;
+}
+
+/**
+ * Adapts the freshness of a report to what the shared freshness badge reads (HU10). Only the
+ * staleness matters to the badge, so a source that never published counts as stale and the
+ * ingestion counters, which a report does not carry, are left at zero. Null freshness gives an
+ * empty list, which the badge shows as "no freshness data".
+ */
+export function toFreshnessStats(freshness: DataFreshness | null): SourceIngestionStats[] {
+  if (!freshness) {
+    return [];
+  }
+  return freshness.sources.map(source => ({
+    sourceTeam: source.sourceTeam,
+    lastEventAt: source.lastEventAt,
+    eventsProcessed: 0,
+    duplicatesDiscarded: 0,
+    deadLettered: 0,
+    stale: source.status !== 'FRESH',
+    minutesSinceLastEvent: source.minutesSinceLastEvent,
+    thresholdMinutes: freshness.thresholdMinutes,
+  }));
+}

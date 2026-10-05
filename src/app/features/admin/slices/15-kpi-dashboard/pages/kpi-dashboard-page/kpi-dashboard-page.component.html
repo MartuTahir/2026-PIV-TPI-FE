@@ -1,0 +1,75 @@
+<section class="kpi-dashboard-page">
+  <header class="page-header">
+    <h2>KPIs de satisfacción</h2>
+    <p class="page-subtitle">Métricas CSAT consolidadas y agregadas por curso.</p>
+  </header>
+
+  <generic-callout tone="cyan" title="Anonimato protegido">
+    <p>Los resultados se muestran agregados por curso; nunca se publica quién respondió.</p>
+  </generic-callout>
+
+  @if (isLoading() && !kpi()) {
+    <generic-spinner size="lg" label="Cargando KPIs..." />
+  } @else if (loadError()) {
+    <generic-callout tone="red" title="Error al cargar KPIs">
+      <p>No se pudieron obtener las métricas de satisfacción.</p>
+      <div class="retry-action">
+        <generic-button variant="ghost" size="sm" (click)="reload()">Reintentar</generic-button>
+      </div>
+    </generic-callout>
+  } @else {
+    @if (insufficientSample()) {
+      <generic-callout tone="red" title="Muestra insuficiente">
+        <p>Las respuestas no alcanzan el umbral mínimo (PAR-18): no se muestran los porcentajes.</p>
+      </generic-callout>
+    }
+
+    @if (availableAfterCourseClose()) {
+      <generic-callout tone="gold" title="Disponible al cierre del curso">
+        <p>Los porcentajes se habilitan recién cuando el curso cierra.</p>
+      </generic-callout>
+    }
+
+    @if (kpi(); as kpi) {
+      <div class="kpi-cards">
+        <app-kpi-stat-card
+          label="Satisfacción (4-5)"
+          [value]="formatPercent(kpi.satisfiedPct)"
+          hint="Sobre respuestas emitidas"
+        />
+        <app-kpi-stat-card
+          label="Detractores (1-2)"
+          [value]="formatPercent(kpi.detractorPct)"
+          hint="Sobre respuestas emitidas"
+        />
+        <app-kpi-stat-card
+          label="Respuestas"
+          [value]="kpi.responses.toString()"
+          hint="Sin abstención"
+        />
+        <app-kpi-stat-card
+          label="Abstenciones"
+          [value]="formatCount(kpi.abstentions)"
+          hint="Se informan aparte"
+        />
+      </div>
+
+      <div class="kpi-distribution">
+        <h3>Distribución por estrellas</h3>
+        <dl class="star-distribution">
+          @for (star of stars; track star) {
+            <div class="star-row">
+              <dt>{{ star }} {{ star === '1' ? 'estrella' : 'estrellas' }}</dt>
+              <dd>{{ kpi.distribution?.[star] ?? 0 }}</dd>
+            </div>
+          }
+        </dl>
+      </div>
+    } @else {
+      <generic-empty-state
+        title="Sin KPIs"
+        description="Todavía no hay métricas de satisfacción para mostrar."
+      />
+    }
+  }
+</section>

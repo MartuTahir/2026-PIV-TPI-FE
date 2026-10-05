@@ -1,0 +1,110 @@
+import {
+  humanizeEntryKey,
+  ownValue,
+  PARAMETER_VALUE_DISPLAY,
+  ParameterValueDisplay,
+} from './parameter-value-labels';
+
+/** Locale used to format numbers, so 10000 reads as "10.000". */
+const NUMBER_LOCALE = 'es-AR';
+
+/** Shown in place of a value that is missing. */
+const EMPTY_TEXT = '—';
+
+type Primitive = string | number | boolean | null;
+
+/** One labelled value of an object parameter, ready to render. */
+export interface ParameterValueEntry {
+  readonly key: string;
+  readonly label: string;
+  readonly text: string;
+}
+
+/**
+ * What the admin sees for the value of a parameter: nothing, a single value,
+ * a list of labelled values, or the raw JSON when the shape is not a flat
+ * object (arrays and nested objects).
+ */
+export type ParameterValueView =
+  | { readonly kind: 'empty' }
+  | { readonly kind: 'scalar'; readonly text: string }
+  | { readonly kind: 'entries'; readonly entries: readonly ParameterValueEntry[] }
+  | { readonly kind: 'raw'; readonly json: string };
+
+/**
+ * Builds the readable view of a parameter value. The database stores objects as
+ * jsonb, which reorders their keys, so the labelled entries follow the order of
+ * the parameter's label dictionary instead of the order they arrive in.
+ *
+ * @param parameterKey key of the parameter, e.g. "PAR-01"; `null` when unknown
+ * @param value the value as the backend sends it
+ */
+export function buildParameterValueView(
+  parameterKey: string | null,
+  value: unknown,
+): ParameterValueView {
+  if (value === null || value === undefined) {
+    return { kind: 'empty' };
+  }
+  const display: ParameterValueDisplay =
+    (parameterKey ? ownValue(PARAMETER_VALUE_DISPLAY, parameterKey) : undefined) ?? {};
+
+  if (isPrimitive(value)) {
+    return { kind: 'scalar', text: formatPrimitive(value, display) };
+  }
+  if (isFlatRecord(value)) {
+    return { kind: 'entries', entries: buildEntries(value, display) };
+  }
+  return { kind: 'raw', json: JSON.stringify(value, null, 2) };
+}
+
+function buildEntries(
+  record: Readonly<Record<string, Primitive>>,
+  display: ParameterValueDisplay,
+): ParameterValueEntry[] {
+  return orderKeys(Object.keys(record), display).map(key => ({
+    key,
+    label: (display.entryLabels && ownValue(display.entryLabels, key)) ?? humanizeEntryKey(key),
+    text: formatPrimitive(record[key], display),
+  }));
+}
+
+/** Known keys first, in dictionary order; unknown ones keep the order they came in. */
+function orderKeys(keys: string[], display: ParameterValueDisplay): string[] {
+  const dictionaryOrder = display.entryLabels ? Object.keys(display.entryLabels) : [];
+  if (dictionaryOrder.length === 0) {
+    return keys;
+  }
+  const rank = (key: string): number => {
+    const position = dictionaryOrder.indexOf(key);
+    return position === -1 ? dictionaryOrder.length : position;
+  };
+  return [...keys].sort((a, b) => rank(a) - rank(b));
+}
+
+function formatPrimitive(value: Primitive, display: ParameterValueDisplay): string {
+  if (value === null) {
+    return EMPTY_TEXT;
+  }
+  if (typeof value === 'boolean') {
+    return value ? 'Sí' : 'No';
+  }
+  if (typeof value === 'string') {
+    return value;
+  }
+  const number = `${display.prefix ?? ''}${value.toLocaleString(NUMBER_LOCALE)}`;
+  return display.unit ? `${number} ${display.unit}` : number;
+}
+
+function isPrimitive(value: unknown): value is string | number | boolean {
+  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
+}
+
+/** An object with at least one property whose values are all primitives or null. */
+function isFlatRecord(value: unknown): value is Record<string, Primitive> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const values = Object.values(value);
+  return values.length > 0 && values.every(entry => entry === null || isPrimitive(entry));
+}

@@ -6,7 +6,7 @@ import { HttpGenericService } from '../../../../../core/http';
 import { GlobalParameter } from './global-parameter.model';
 
 /** Endpoint of the parameters registry owned by the Backoffice (HU01). */
-export const PARAMETERS_ENDPOINT = '/administration/parameters';
+export const PARAMETERS_ENDPOINT = '/backoffice/parameters';
 
 /**
  * Data-access service for the global parameters catalog (Slice 01, HU01).

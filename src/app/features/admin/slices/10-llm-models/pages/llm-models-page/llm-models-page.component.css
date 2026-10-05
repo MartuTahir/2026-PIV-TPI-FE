@@ -102,3 +102,21 @@
   display: flex;
   gap: 0.5rem;
 }
+
+.field-hint {
+  color: var(--tpi-text-secondary, #4b5563);
+}
+
+.retry-action {
+  margin-top: 0.5rem;
+}
+
+.confirm-content {
+  margin: 0;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}

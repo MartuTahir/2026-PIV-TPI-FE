@@ -3,6 +3,7 @@ import { Injectable, InjectionToken, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
+import { snakeToCamel, transformKeys } from '../../../core/utils/case-converter.util';
 import { OrderStatusEvent, isFinalOrderStatus, isOrderStatusEvent } from './order-status.models';
 
 /** Opens the SSE connection. Provided as a token so tests can replace it. */
@@ -79,9 +80,13 @@ export class OrderStatusStreamService {
     });
   }
 
+  /**
+   * `EventSource` bypasses the HttpClient interceptors, so the snake_case keys tpi-market
+   * sends are converted to camelCase here, the same way `caseConverterInterceptor` does.
+   */
   private parse(data: string): OrderStatusEvent | null {
     try {
-      const value: unknown = JSON.parse(data);
+      const value = transformKeys(JSON.parse(data), snakeToCamel);
       return isOrderStatusEvent(value) ? value : null;
     } catch {
       return null;

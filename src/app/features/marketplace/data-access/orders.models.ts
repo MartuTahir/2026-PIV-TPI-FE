@@ -9,7 +9,8 @@ export interface CreateOrderRequest {
 
 /**
  * `202 Accepted` body of `POST /api/market/courses/{courseId}/orders`.
- * tpi-market returns it camelCase and NOT wrapped in `ApiResponse`.
+ * tpi-market sends it snake_case (the case-converter interceptor delivers camelCase keys)
+ * and NOT wrapped in `ApiResponse`.
  */
 export interface CreateOrderResponse {
   readonly orderId: string;

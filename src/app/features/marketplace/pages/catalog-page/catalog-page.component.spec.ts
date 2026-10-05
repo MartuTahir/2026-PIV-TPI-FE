@@ -7,18 +7,27 @@ import { Observable, Subject, TimeoutError, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LoggerService } from '../../../../core/logger/logger.service';
+import { Role } from '../../../../core/models/auth.model';
 import {
   ApiError,
   ProblemDetails,
   problemTypeSlug,
 } from '../../../../core/models/problem-details.model';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { meWithRole } from '../../../../testing/me-with-role.testing';
+import { elementOf } from '../../../../testing/dom.testing';
 
+import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
 import { PURCHASE_ERROR_MESSAGES } from '../../data-access/orders.errors';
 import { CreateOrderRequest, CreateOrderResponse } from '../../data-access/orders.models';
 import { OrdersService } from '../../data-access/orders.service';
-import { CatalogPageComponent, catalogErrorMessage } from './catalog-page.component';
+import {
+  CatalogPageComponent,
+  catalogErrorMessage,
+  normalizeCatalogSearch,
+} from './catalog-page.component';
 
 /** Builds the ApiError that authInterceptor throws for a problem+json response. */
 function apiError(slug: string, status: number, detail = 'detail'): ApiError {
@@ -46,6 +55,15 @@ const OFFER: MarketplaceOffer = {
   status: 'ACTIVE',
 };
 
+/** Cohort context double: the hub header shows this course name. */
+const courseMarketContextStub: Pick<
+  CourseMarketContextService,
+  'courseName' | 'canSeeOwnInventory'
+> = {
+  courseName: () => signal<string | null>('Comisión 3K1'),
+  canSeeOwnInventory: signal(true),
+};
+
 describe('catalogErrorMessage', () => {
   it('explains a role that cannot open the student storefront', () => {
     expect(catalogErrorMessage(apiError('access-denied', 403))).toContain(
@@ -63,6 +81,17 @@ describe('catalogErrorMessage', () => {
     expect(catalogErrorMessage(new Error('network'))).toBe(
       'No pudimos abrir la vitrina. Volvé a intentarlo.',
     );
+  });
+});
+
+describe('normalizeCatalogSearch', () => {
+  it('preserves the Spanish ñ while ignoring vowel accents', () => {
+    expect(normalizeCatalogSearch('NIÑO ÉPICO')).toBe('niño epico');
+    expect(normalizeCatalogSearch('niño')).not.toBe(normalizeCatalogSearch('nino'));
+  });
+
+  it('ignores case, surrounding whitespace and Spanish accents', () => {
+    expect(normalizeCatalogSearch('  ÍTEM ÉPICO  ')).toBe('item epico');
   });
 });
 
@@ -87,7 +116,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
   };
 
   function element(): HTMLElement {
-    return fixture.nativeElement as HTMLElement;
+    return elementOf(fixture);
   }
 
   beforeEach(async () => {
@@ -105,12 +134,69 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
           useValue: fakeMarketplaceService,
         },
         { provide: OrdersService, useValue: { createOrder: vi.fn() } },
+        { provide: CourseMarketContextService, useValue: courseMarketContextStub },
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CatalogPageComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
+  });
+
+  it('shows the course market header with the course name and its sections', () => {
+    mockValue.set([OFFER]);
+    fixture.detectChanges();
+
+    const header = element().querySelector('app-course-market-header');
+    expect(header?.textContent).toContain('Comisión 3K1');
+    expect(header?.textContent).toContain('Cambiar curso');
+    const hrefs = Array.from(header?.querySelectorAll<HTMLAnchorElement>('nav a') ?? []).map(a =>
+      a.getAttribute('href'),
+    );
+    expect(hrefs).toEqual([
+      '/marketplace/course/COURSE_PROG4_2026',
+      '/marketplace/course/COURSE_PROG4_2026/auctions',
+      '/marketplace/course/COURSE_PROG4_2026/goals',
+      '/marketplace/course/COURSE_PROG4_2026/inventory',
+    ]);
+  });
+
+  it('filters rendered offers by name, ignoring accents and case', () => {
+    mockValue.set([OFFER, { ...OFFER, id: 2, name: 'Vida épica', itemType: 'LIFE' }]);
+    fixture.detectChanges();
+    const search = element().querySelector<HTMLInputElement>('generic-input input');
+    expect(search?.labels?.[0]?.textContent).toContain('Buscar ítems');
+    if (!search) throw new Error('Search input not found');
+    search.value = 'ÉPICA';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(component.filteredOffers().map(offer => offer.name)).toEqual(['Vida épica']);
+    expect(element().querySelectorAll('app-offer-card')).toHaveLength(1);
+  });
+
+  it('distinguishes a search with no results and clears it through the UI', () => {
+    mockValue.set([OFFER]);
+    component.searchQuery.set('missing');
+    fixture.detectChanges();
+    expect(element().textContent).toContain('No encontramos ítems con esa búsqueda');
+    element().querySelector<HTMLButtonElement>('.search-clear button')?.click();
+    fixture.detectChanges();
+    expect(component.searchQuery()).toBe('');
+    expect(element().querySelectorAll('app-offer-card')).toHaveLength(1);
+  });
+
+  it('shows the category empty state when there is no search query', () => {
+    mockValue.set([]);
+    fixture.detectChanges();
+    expect(element().textContent).toContain('No hay recompensas en esta categoría');
+    expect(element().textContent).not.toContain('No encontramos ítems con esa búsqueda');
+  });
+
+  it('resets the search when changing course', () => {
+    component.searchQuery.set('shield');
+    fixture.componentRef.setInput('courseId', 'course-2');
+    fixture.detectChanges();
+    expect(component.searchQuery()).toBe('');
   });
 
   it('should display offers when query succeeds and student is enrolled (CA1)', () => {
@@ -212,7 +298,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     mockValue.set([OFFER]);
     fixture.detectChanges();
 
-    component.openDetails(OFFER);
+    component.openPurchaseDialog(OFFER);
     fixture.detectChanges();
     expect(element().querySelector('[role="dialog"]')?.textContent).toContain('Escudo protector');
 
@@ -222,13 +308,75 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     expect(element().querySelector('[role="dialog"]')).toBeNull();
   });
 
-  it('points a student without a selected course to their courses', () => {
+  it('points a user without a selected course back to the course picker', () => {
     fixture.componentRef.setInput('courseId', undefined);
     fixture.detectChanges();
 
     expect(element().textContent).toContain('Elegí un curso para abrir su vitrina');
-    const cta = element().querySelector('generic-button[routerLink="/roadmap/student"]');
-    expect(cta?.textContent).toContain('Ver mis cursos');
+    const cta = element().querySelector('generic-button[routerLink="/marketplace"]');
+    expect(cta?.textContent).toContain('Elegir curso');
+  });
+});
+
+describe('CatalogPageComponent · without a course (unreachable through routing)', () => {
+  let fixture: ComponentFixture<CatalogPageComponent>;
+
+  const mockValue = signal<MarketplaceOffer[] | undefined>(undefined);
+  const mockIsLoading = signal(false);
+  const mockError = signal<unknown>(undefined);
+  const catalogSpy = vi.fn();
+
+  const fakeResource = {
+    value: mockValue.asReadonly(),
+    isLoading: mockIsLoading.asReadonly(),
+    error: mockError.asReadonly(),
+    reload: vi.fn(),
+  };
+
+  const fakeMarketplaceService = {
+    catalog: (): typeof fakeResource => {
+      catalogSpy();
+      return fakeResource;
+    },
+  };
+
+  function element(): HTMLElement {
+    return elementOf(fixture);
+  }
+
+  async function renderAs(role: Role): Promise<void> {
+    mockValue.set(undefined);
+    mockIsLoading.set(false);
+    mockError.set(undefined);
+    catalogSpy.mockReset();
+
+    await TestBed.configureTestingModule({
+      imports: [CatalogPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: MarketplaceService, useValue: fakeMarketplaceService },
+        { provide: OrdersService, useValue: { createOrder: vi.fn() } },
+        { provide: CourseMarketContextService, useValue: courseMarketContextStub },
+      ],
+    }).compileComponents();
+
+    TestBed.inject(TokenStoreService).setFromMe(meWithRole(role));
+
+    fixture = TestBed.createComponent(CatalogPageComponent);
+    fixture.componentRef.setInput('courseId', undefined);
+    fixture.detectChanges();
+  }
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('without a course, only points back to the course picker and loads no catalog', async () => {
+    await renderAs('STUDENT');
+
+    const cta = element().querySelector('generic-button[routerLink="/marketplace"]');
+    expect(cta?.textContent).toContain('Elegir curso');
+    expect(element().querySelector('app-course-market-header')).toBeNull();
+    // The storefront resource stays idle without a course id.
+    expect(catalogSpy).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -326,6 +474,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
         provideRouter([]),
         { provide: MarketplaceService, useClass: MarketplaceServiceStub },
         { provide: OrdersService, useValue: orders },
+        { provide: CourseMarketContextService, useValue: courseMarketContextStub },
         { provide: LoggerService, useValue: logger },
       ],
     }).compileComponents();
@@ -352,11 +501,6 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
 
   function clickCardPurchase(name: string): void {
     card(name).querySelector<HTMLButtonElement>('app-purchase-button button')?.click();
-    fixture.detectChanges();
-  }
-
-  function clickCardDetails(name: string): void {
-    card(name).querySelector<HTMLButtonElement>('.detail-action button')?.click();
     fixture.detectChanges();
   }
 
@@ -562,7 +706,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     clickCardPurchase('Escudo Rúnico');
     confirm();
 
-    clickCardDetails('Vida Extra');
+    clickCardPurchase('Vida Extra');
     expect(confirmButton()?.disabled).toBe(true);
 
     pendingShield.error(
@@ -578,7 +722,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(dialog()?.querySelector('generic-callout')).toBeNull();
     expect(confirmButton()?.disabled).toBe(false);
 
-    clickCardDetails('Escudo Rúnico');
+    clickCardPurchase('Escudo Rúnico');
 
     expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
       PURCHASE_ERROR_MESSAGES.OUT_OF_STOCK,
@@ -590,7 +734,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     clickCardPurchase('Escudo Rúnico');
     confirm();
 
-    clickCardDetails('Escudo Rúnico');
+    clickCardPurchase('Escudo Rúnico');
 
     expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
       PURCHASE_ERROR_MESSAGES.OFFER_GONE,
@@ -604,7 +748,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
 
     fixture.componentRef.setInput('courseId', 'course-2');
     fixture.detectChanges();
-    clickCardDetails('Escudo Rúnico');
+    clickCardPurchase('Escudo Rúnico');
 
     expect(dialog()?.querySelector('generic-callout')).toBeNull();
     expect(confirmButton()?.disabled).toBe(false);
@@ -618,7 +762,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
 
     fixture.componentRef.setInput('courseId', 'course-2');
     fixture.detectChanges();
-    clickCardDetails('Escudo Rúnico');
+    clickCardPurchase('Escudo Rúnico');
     expect(confirmButton()?.disabled).toBe(false);
 
     pendingShield.error(apiError('catalog-offer-not-found', 404));
@@ -707,16 +851,26 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     clickCardPurchase('Escudo Rúnico');
     confirm();
 
-    clickCardDetails('Vida Extra');
+    clickCardPurchase('Vida Extra');
 
     expect(dialog()?.textContent).toContain('Vida Extra');
     expect(dialog()?.querySelector('generic-callout')).toBeNull();
   });
 
-  it('disables the confirmation for an unavailable offer', () => {
-    clickCardDetails('Impulso Agotado');
+  it('shows sold-out details from the UI without allowing a purchase dialog', () => {
+    const soldOutCard = card('Impulso Agotado');
+    soldOutCard.querySelector<HTMLButtonElement>('.detail-action button')?.click();
+    fixture.detectChanges();
 
-    expect(confirmButton()?.disabled).toBe(true);
+    expect(soldOutCard.querySelector('.flip-shell')?.classList.contains('is-flipped')).toBe(true);
+    const button = soldOutCard.querySelector<HTMLButtonElement>(
+      '.offer-face-back app-purchase-button button',
+    );
+    expect(button?.disabled).toBe(true);
+    button?.click();
+    fixture.detectChanges();
+    expect(dialog()).toBeNull();
+    expect(orders.createOrder).not.toHaveBeenCalled();
   });
 
   it('blocks confirming another offer while a purchase is in flight', () => {
@@ -724,7 +878,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     clickCardPurchase('Escudo Rúnico');
     confirm();
 
-    clickCardDetails('Vida Extra');
+    clickCardPurchase('Vida Extra');
 
     expect(confirmButton()?.disabled).toBe(true);
     expect(dialog()?.querySelector('generic-spinner')).toBeNull();

@@ -1,0 +1,25 @@
+:host {
+  display: block;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.label {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--tpi-text-secondary);
+}
+
+.value {
+  margin: 0.25rem 0 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--tpi-text);
+}

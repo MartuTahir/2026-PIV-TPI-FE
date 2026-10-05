@@ -5,14 +5,22 @@ import { provideRouter } from '@angular/router';
 
 import { expect, vi } from 'vitest';
 
+import { Role } from '../../../../core/models/auth.model';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+
 import {
   EXTERNAL_PARAMETERS,
   GlobalParameter,
 } from '../01-parameters-catalog/data-access/global-parameter.model';
 import { ParametersService } from '../01-parameters-catalog/data-access/parameters.service';
+import { Observable, Subject } from 'rxjs';
+
 import { AdminDashboardHomeComponent } from './admin-dashboard-home.component';
 import { ExportService } from './services/export.service';
+import { ReportExportJob } from './services/report-export.models';
+import { ReportExportService } from './services/report-export.service';
 import { ExportToolsComponent } from './ui/export-tools/export-tools.component';
+import { ReportExportPanelComponent } from './ui/report-export-panel/report-export-panel.component';
 
 interface FakeResource<T> {
   value: () => T | undefined;
@@ -31,16 +39,27 @@ const parameters: GlobalParameter[] = [
 describe('AdminDashboardHomeComponent', () => {
   let fixture: ComponentFixture<AdminDashboardHomeComponent>;
   let resource: FakeResource<GlobalParameter[]>;
+  let resourceRequests: number;
   let exportService: {
     exportToJson: ReturnType<typeof vi.fn>;
     exportToCsv: ReturnType<typeof vi.fn>;
   };
+  let reportRequests: Subject<ReportExportJob>;
+  let reportExportApi: {
+    request: ReturnType<typeof vi.fn>;
+    track: ReturnType<typeof vi.fn>;
+    download: ReturnType<typeof vi.fn>;
+  };
 
-  async function createFixture(state: {
-    value?: GlobalParameter[];
-    isLoading?: boolean;
-    error?: unknown;
-  }): Promise<void> {
+  async function createFixture(
+    state: {
+      value?: GlobalParameter[];
+      isLoading?: boolean;
+      error?: unknown;
+    },
+    roles: Role[] = ['ADMIN'],
+  ): Promise<void> {
+    resourceRequests = 0;
     resource = {
       value: (): GlobalParameter[] | undefined => state.value,
       isLoading: (): boolean => state.isLoading ?? false,
@@ -52,6 +71,12 @@ describe('AdminDashboardHomeComponent', () => {
       reloadCalls: 0,
     };
     exportService = { exportToJson: vi.fn(), exportToCsv: vi.fn() };
+    reportRequests = new Subject<ReportExportJob>();
+    reportExportApi = {
+      request: vi.fn((): Observable<ReportExportJob> => reportRequests.asObservable()),
+      track: vi.fn((): Observable<ReportExportJob> => new Subject<ReportExportJob>()),
+      download: vi.fn(),
+    };
     await TestBed.configureTestingModule({
       imports: [AdminDashboardHomeComponent],
       providers: [
@@ -59,11 +84,22 @@ describe('AdminDashboardHomeComponent', () => {
         {
           provide: ParametersService,
           useValue: {
-            parametersResource: (): HttpResourceRef<GlobalParameter[] | undefined> =>
-              resource as unknown as HttpResourceRef<GlobalParameter[] | undefined>,
+            parametersResource: (): HttpResourceRef<GlobalParameter[] | undefined> => {
+              resourceRequests++;
+              return resource as unknown as HttpResourceRef<GlobalParameter[] | undefined>;
+            },
           },
         },
         { provide: ExportService, useValue: exportService },
+        { provide: ReportExportService, useValue: reportExportApi },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            roles: (): Role[] => roles,
+            isAdmin: (): boolean => roles.includes('ADMIN'),
+            hasAnyRole: (allowed: Role[]): boolean => roles.some(role => allowed.includes(role)),
+          },
+        },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(AdminDashboardHomeComponent);
@@ -78,6 +114,51 @@ describe('AdminDashboardHomeComponent', () => {
     return fixture.debugElement.query(By.directive(ExportToolsComponent))
       .componentInstance as ExportToolsComponent;
   }
+
+  function reportExportPanel(): ReportExportPanelComponent | undefined {
+    return fixture.debugElement.query(By.directive(ReportExportPanelComponent))
+      ?.componentInstance as ReportExportPanelComponent | undefined;
+  }
+
+  it('should send the report export asked in the panel and list the accepted job (09-T2)', async () => {
+    await createFixture({ value: parameters });
+
+    reportExportPanel()?.exportRequested.emit({
+      exportType: 'COHORT_SUMMARY',
+      courseId: 'CURS-2W2',
+    });
+    reportRequests.next({
+      jobId: 'job-1',
+      status: 'PENDING',
+      exportType: 'COHORT_SUMMARY',
+      format: 'CSV',
+      courseId: 'CURS-2W2',
+      downloadUrl: null,
+      expiresAt: null,
+      createdAt: null,
+      completedAt: null,
+      errorMessage: null,
+    });
+    fixture.detectChanges();
+
+    expect(reportExportApi.request).toHaveBeenCalledWith({
+      exportType: 'COHORT_SUMMARY',
+      courseId: 'CURS-2W2',
+    });
+    expect(reportExportApi.track).toHaveBeenCalledWith('job-1');
+    expect(
+      reportExportPanel()
+        ?.jobs()
+        .map(job => job.jobId),
+    ).toEqual(['job-1']);
+    expect(element().textContent).toContain('Pendiente');
+  });
+
+  it('should not offer the report exports to a non-ADMIN role (05-N2)', async () => {
+    await createFixture({ value: parameters }, ['GESTOR']);
+
+    expect(reportExportPanel()).toBeUndefined();
+  });
 
   it('should derive every KPI from the parameters registry', async () => {
     await createFixture({ value: parameters });
@@ -150,7 +231,56 @@ describe('AdminDashboardHomeComponent', () => {
       '/admin/admins',
       '/admin/audit',
       '/admin/ingestion',
+      '/admin/users',
+      '/admin/whitelist',
     ]);
+  });
+
+  function renderedModuleTitles(): string[] {
+    return Array.from(element().querySelectorAll('.module-title')).map(
+      title => title.textContent?.trim() ?? '',
+    );
+  }
+
+  it('should offer every module and the governance block to an ADMIN (05-N2)', async () => {
+    await createFixture({ value: parameters });
+
+    expect(renderedModuleTitles()).toEqual([
+      'Parámetros Globales',
+      'Gestión de Administradores',
+      'Log de Auditoría',
+      'Monitor de Ingesta',
+      'Usuarios',
+      'Whitelist',
+    ]);
+    expect(element().querySelector('.bento-kpi-grid')).not.toBeNull();
+    expect(element().querySelector('.role-notice')).toBeNull();
+  });
+
+  it('should hide the ADMIN-only modules and governance block from a GESTOR (05-N2)', async () => {
+    await createFixture({ value: parameters }, ['GESTOR']);
+
+    expect(renderedModuleTitles()).toEqual(['Usuarios', 'Whitelist']);
+    expect(element().querySelector('.bento-kpi-grid')).toBeNull();
+    expect(element().querySelector('app-export-tools')).toBeNull();
+    expect(element().querySelector('.role-notice')?.textContent).toContain('exclusivos de ADMIN');
+  });
+
+  it('should not request the ADMIN-only registry for a GESTOR, so no 403 is shown (05-N2)', async () => {
+    await createFixture({ error: new Error('403') }, ['GESTOR']);
+
+    expect(resourceRequests).toBe(0);
+    expect(fixture.componentInstance.loading()).toBe(false);
+    expect(element().textContent).not.toContain('No se pudieron cargar los datos del Backoffice.');
+  });
+
+  it('should say so when the role has no Backoffice module (05-N2)', async () => {
+    await createFixture({ value: parameters }, ['PROFESSOR']);
+
+    expect(renderedModuleTitles()).toEqual([]);
+    expect(element().querySelector('.modules-empty')?.textContent).toContain(
+      'Tu rol no tiene módulos del Backoffice disponibles.',
+    );
   });
 
   it('should show a spinner while the data loads', async () => {
