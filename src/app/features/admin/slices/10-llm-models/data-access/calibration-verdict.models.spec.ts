@@ -35,8 +35,13 @@ describe('calibration verdict models (#284)', () => {
       ['FAILED', 'OUT_OF_TOLERANCE'],
       ['QUEUED', 'IN_PROGRESS'],
       ['RUNNING', 'IN_PROGRESS'],
+      ['CANCELLED', 'NOT_CALIBRATED'],
     ])('maps a %s run to %s', (state, verdict) => {
       expect(verdictOf(run({ state }))).toBe(verdict);
+    });
+
+    it('never reads a state llm-service adds later as a calibration in progress', () => {
+      expect(verdictOf(run({ state: 'PAUSED' as CalibrationRunState }))).toBe('NOT_CALIBRATED');
     });
 
     it('takes the verdict from llm-service even when the numbers look inside PAR-14', () => {
@@ -80,7 +85,16 @@ describe('calibration verdict models (#284)', () => {
       expect(measures.map(measure => measure.label)).toEqual(['Error promedio']);
     });
 
-    it.each<CalibrationRunState>(['QUEUED', 'RUNNING'])(
+    it('leaves out a measure absent from the JSON instead of printing NaN', () => {
+      const { maeFinal: _absent, ...withoutMae } = run({ state: 'FAILED' });
+
+      const measures = measuresOf(withoutMae, TOLERANCE);
+
+      expect(measures.map(measure => measure.label)).toEqual(['Peor caso']);
+      expect(measures.some(measure => measure.value.includes('NaN'))).toBe(false);
+    });
+
+    it.each<CalibrationRunState>(['QUEUED', 'RUNNING', 'CANCELLED'])(
       'shows no measures while the run is %s',
       state => {
         expect(measuresOf(run({ state }), TOLERANCE)).toEqual([]);
@@ -108,6 +122,14 @@ describe('calibration verdict models (#284)', () => {
 
       expect(view.label).toBe('Dentro de tolerancia');
       expect(view.tone).toBe('green');
+    });
+
+    it('words a cancelled run as not calibrated, never as calibrating', () => {
+      const view = toVerdictView(run({ state: 'CANCELLED', maeFinal: null }), TOLERANCE);
+
+      expect(view.label).toBe('Sin calibrar');
+      expect(view.tone).toBe('neutral');
+      expect(view.measures).toEqual([]);
     });
 
     it('words an evaluator without calibration in a neutral tone and without measures', () => {

@@ -8,8 +8,8 @@
  * the backend: the screen gets these values from the page once that endpoint lands.
  */
 
-/** State of a calibration run in llm-service. */
-export type CalibrationRunState = 'QUEUED' | 'RUNNING' | 'PASSED' | 'FAILED';
+/** State of a calibration run in llm-service (`CalibrationRun.state` of the T07 OpenAPI). */
+export type CalibrationRunState = 'QUEUED' | 'RUNNING' | 'PASSED' | 'FAILED' | 'CANCELLED';
 
 /** PAR-14: the largest mean error and the largest error of a single case, in 0-100 points. */
 export interface CalibrationTolerance {
@@ -21,10 +21,10 @@ export interface CalibrationTolerance {
 export interface CalibrationRunSummary {
   runId: string;
   state: CalibrationRunState;
-  /** Mean absolute error against the Golden Set; null until the run ends. */
-  maeFinal: number | null;
-  /** Largest error of a single Golden Set case; null until the run ends. */
-  maxIndividualError: number | null;
+  /** Mean absolute error against the Golden Set; null or absent until the run ends (optional in T07). */
+  maeFinal?: number | null;
+  /** Largest error of a single Golden Set case; null or absent until the run ends (optional in T07). */
+  maxIndividualError?: number | null;
   /** ISO instant the run ended; null while it runs. */
   finishedAt: string | null;
 }
@@ -102,8 +102,14 @@ export function verdictOf(run: CalibrationRunSummary | null): CalibrationVerdict
       return 'WITHIN_TOLERANCE';
     case 'FAILED':
       return 'OUT_OF_TOLERANCE';
-    default:
+    case 'QUEUED':
+    case 'RUNNING':
       return 'IN_PROGRESS';
+    // A cancelled run never reached a verdict, and a state llm-service adds later must not
+    // read as a calibration in progress.
+    case 'CANCELLED':
+    default:
+      return 'NOT_CALIBRATED';
   }
 }
 
@@ -119,7 +125,8 @@ export function measuresOf(
     return [];
   }
   const measures: CalibrationMeasureView[] = [];
-  if (run.maeFinal !== null) {
+  // `!= null` also leaves out a measure absent from the JSON, which would print "NaN puntos".
+  if (run.maeFinal != null) {
     measures.push({
       label: 'Error promedio',
       value: pointsText(run.maeFinal),
@@ -127,7 +134,7 @@ export function measuresOf(
       exceeded: run.maeFinal > tolerance.average,
     });
   }
-  if (run.maxIndividualError !== null) {
+  if (run.maxIndividualError != null) {
     measures.push({
       label: 'Peor caso',
       value: pointsText(run.maxIndividualError),
