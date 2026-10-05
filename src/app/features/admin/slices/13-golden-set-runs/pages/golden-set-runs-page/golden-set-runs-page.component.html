@@ -2,8 +2,8 @@
   <header class="page-header">
     <h2>Corridas de calibración</h2>
     <p class="page-subtitle">
-      Crear una corrida sobre el golden set y ver el veredicto con los errores que calcula la
-      fachada del Backoffice.
+      Iniciar una calibración institucional y ver las corridas con sus errores por dimensión. T07
+      ejecuta la calibración; el Backoffice solo muestra lo que T07 responde.
     </p>
   </header>
 
@@ -14,170 +14,100 @@
   }
 
   @if (successMessage(); as message) {
-    <generic-callout tone="green" title="Corrida creada">
+    <generic-callout tone="green" title="Calibración">
       <p>{{ message }}</p>
     </generic-callout>
   }
 
-  <form class="create-form" (ngSubmit)="create()" novalidate>
-    <h3>Nueva corrida</h3>
-
-    @if (models.error()) {
-      <generic-callout tone="red" title="No se pudo cargar el catálogo de modelos">
-        <p>Revisá la conexión con el Backoffice e intentá de nuevo.</p>
-      </generic-callout>
-    } @else {
-      <generic-select
-        label="Modelo a calibrar"
-        placeholder="Seleccionar modelo..."
-        [options]="modelOptions()"
-        [value]="selectedModelId()"
-        (valueChange)="selectedModelId.set($event)"
-      />
-    }
-
-    @if (cases.isLoading()) {
-      <generic-spinner />
-    } @else if (cases.error()) {
-      <generic-callout tone="red" title="No se pudieron cargar los casos del golden set">
-        <p>Revisá la conexión con el Backoffice e intentá de nuevo.</p>
-      </generic-callout>
-    } @else if (caseRows().length === 0) {
-      <generic-callout tone="gold" title="Sin casos en el golden set">
-        <p>
-          Cargá los casos del golden set con su puntaje de referencia antes de correr una
-          calibración.
-        </p>
-      </generic-callout>
-    } @else {
-      <div class="scores-block">
-        <h4>Puntaje del modelo por caso</h4>
-        @for (caseItem of caseRows(); track caseItem.id) {
-          <label class="score-row">
-            <span class="case-input">{{ caseItem.input }}</span>
-            <span class="case-reference">
-              Referencia: {{ formatScore(caseItem.referenceScore) }}
-            </span>
-            <input
-              class="score-input"
-              type="number"
-              step="0.1"
-              min="0"
-              max="100"
-              placeholder="Puntaje"
-              [value]="scoreEntries()[caseItem.id] ?? ''"
-              (input)="setScore(caseItem.id, $event)"
-            />
-          </label>
-        }
-      </div>
-
-      <div class="import-block">
-        <h4>… o importá los puntajes desde JSON</h4>
-        <textarea
-          class="json-import"
-          rows="3"
-          placeholder='{"<caseId>": 5}'
-          [value]="jsonImport()"
-          (input)="onJsonImport($event)"
-        ></textarea>
-        <generic-button
-          type="button"
-          variant="ghost"
-          size="sm"
-          [disabled]="jsonImport().trim() === ''"
-          (click)="applyJsonImport()"
-        >
-          Aplicar JSON
-        </generic-button>
-      </div>
-
-      <generic-button
-        type="submit"
-        [disabled]="!selectedModelId() || !allCasesScored() || isSubmitting()"
-      >
-        {{ isSubmitting() ? 'Creando corrida…' : 'Crear corrida' }}
-      </generic-button>
-    }
-  </form>
+  <section class="start-block">
+    <generic-button (click)="startCalibration()" [disabled]="isStarting()">
+      {{ isStarting() ? 'Iniciando…' : 'Iniciar calibración' }}
+    </generic-button>
+    <p class="start-hint">T07 elige el modelo objetivo y ejecuta la calibración.</p>
+  </section>
 
   <h3>Corridas</h3>
   @if (runs.isLoading()) {
     <generic-spinner />
-  } @else if (runs.error()) {
-    <generic-empty-state
-      title="No se pudieron cargar las corridas"
-      description="Revisá la conexión con el Backoffice e intentá de nuevo."
-    />
-  } @else if ((runs.value() ?? []).length === 0) {
+  } @else if (loadError(); as message) {
+    <generic-callout tone="red" title="No se pudieron cargar las corridas">
+      <p>{{ message }}</p>
+    </generic-callout>
+    <generic-button variant="ghost" size="sm" (click)="reloadRuns()">Reintentar</generic-button>
+  } @else if (runRows().length === 0) {
     <generic-empty-state
       title="Sin corridas"
       description="Todavía no se registró ninguna corrida de calibración."
     />
   } @else {
-    <div class="runs-list">
-      @for (run of runs.value() ?? []; track run.id) {
-        <article class="run-card">
-          <div class="run-head">
-            <app-calibration-verdict-badge [verdict]="run.verdict" />
-            <span class="run-model">{{ run.modelName }} {{ run.modelVersion }}</span>
-          </div>
-          <dl class="run-metrics">
-            <div>
-              <dt>MAE final</dt>
-              <dd>{{ formatScore(run.maeFinal) }}</dd>
-            </div>
-            <div>
-              <dt>Error máx. individual</dt>
-              <dd>{{ formatScore(run.maxIndividualError) }}</dd>
-            </div>
-            <div>
-              <dt>Tolerancia usada</dt>
-              <dd>{{ formatScore(run.toleranceUsed) }}</dd>
-            </div>
-            <div>
-              <dt>Fecha</dt>
-              <dd>{{ formatRunDate(run.createdAt) }}</dd>
-            </div>
-          </dl>
-          <generic-button
-            class="detail-button"
-            type="button"
-            variant="ghost"
-            size="sm"
-            (click)="showDetail(run)"
-          >
-            Ver detalle
-          </generic-button>
-        </article>
-      }
-    </div>
+    <table class="runs-table">
+      <thead>
+        <tr>
+          <th>Estado</th>
+          <th>MAE</th>
+          <th>Fecha</th>
+          <th>Id</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (run of runRows(); track run) {
+          <tr>
+            <td><app-calibration-verdict-badge [verdict]="verdictOf(run)" /></td>
+            <td>{{ maeOf(run) }}</td>
+            <td>{{ dateOf(run) }}</td>
+            <td class="run-id">{{ idOf(run) }}</td>
+            <td>
+              <generic-button variant="ghost" size="sm" (click)="showDetail(run)">
+                Ver detalle
+              </generic-button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
   }
 
   @if (selectedRun(); as run) {
     <section class="run-detail">
       <h3>Detalle de la corrida</h3>
-      <app-calibration-verdict-badge [verdict]="run.verdict" />
-      <table class="detail-table">
-        <thead>
-          <tr>
-            <th>Entrada</th>
-            <th>Referencia</th>
-            <th>Modelo</th>
-            <th>Error</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (result of run.results; track result.goldenSetCaseId) {
+      <app-calibration-verdict-badge [verdict]="verdictOf(run)" />
+
+      @if (selectedDimensionErrors().length > 0) {
+        <h4>Errores por dimensión</h4>
+        <table class="detail-table">
+          <thead>
             <tr>
-              <td>{{ result.caseInput }}</td>
-              <td>{{ formatScore(result.referenceScore) }}</td>
-              <td>{{ formatScore(result.modelScore) }}</td>
-              <td>{{ formatScore(result.absoluteError) }}</td>
+              <th>Dimensión</th>
+              <th>Error</th>
             </tr>
-          }
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            @for (error of selectedDimensionErrors(); track error.dimension) {
+              <tr>
+                <td>{{ error.dimension }}</td>
+                <td>{{ formatValue(error.value) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <p class="detail-empty">T07 no envió errores por dimensión para esta corrida.</p>
+      }
+
+      @if (selectedOtherFields().length > 0) {
+        <h4>Otros campos</h4>
+        <table class="detail-table">
+          <tbody>
+            @for (field of selectedOtherFields(); track field.key) {
+              <tr>
+                <td class="field-key">{{ field.key }}</td>
+                <td>{{ field.value }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
     </section>
   }
 </section>

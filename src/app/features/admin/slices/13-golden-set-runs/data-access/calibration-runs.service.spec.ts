@@ -1,21 +1,14 @@
-import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { EMPTY, Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
-import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
 
-import { CreateCalibrationRunRequest } from './calibration-run.models';
-import {
-  CALIBRATION_RUNS_ENDPOINT,
-  CalibrationRunsService,
-  GOLDEN_SET_CASES_ENDPOINT,
-} from './calibration-runs.service';
+import { CALIBRATION_RUNS_ENDPOINT, CalibrationRunsService } from './calibration-runs.service';
 
 interface PostCall {
   url: string;
   body: unknown;
-  options?: { context?: HttpContext };
 }
 
 interface GetCall {
@@ -34,8 +27,8 @@ class HttpGenericServiceStub {
     return {} as HttpResourceRef<T | undefined>;
   }
 
-  post<T, B>(url: string, body: B, options?: { context?: HttpContext }): Observable<T> {
-    this.postCalls.push({ url, body, options });
+  post<T, B>(url: string, body: B): Observable<T> {
+    this.postCalls.push({ url, body });
     return EMPTY;
   }
 
@@ -64,27 +57,14 @@ describe('CalibrationRunsService', () => {
     expect(CALIBRATION_RUNS_ENDPOINT).toBe('/backoffice/llm/golden-set/runs');
   });
 
-  it('queries the golden set cases for the run form', () => {
-    service.goldenSetCasesResource();
-
-    expect(httpService.capturedRequestFns[0]()).toBe(GOLDEN_SET_CASES_ENDPOINT);
-    expect(GOLDEN_SET_CASES_ENDPOINT).toBe('/backoffice/llm/golden-set/cases');
-  });
-
-  it('creates a run through POST with the model and its scores, skipping case conversion', () => {
-    const request: CreateCalibrationRunRequest = {
-      modelId: 'model-001',
-      scores: [{ goldenSetCaseId: 'case-1', modelScore: 5 }],
-    };
-
-    service.create(request).subscribe();
+  it('starts a run with POST and no body, because T07 selects the target', () => {
+    service.startRun().subscribe();
 
     expect(httpService.postCalls[0].url).toBe(CALIBRATION_RUNS_ENDPOINT);
-    expect(httpService.postCalls[0].body).toBe(request);
-    expect(httpService.postCalls[0].options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(httpService.postCalls[0].body).toBeUndefined();
   });
 
-  it('loads one run detail with its per-case results', () => {
+  it('loads one run detail by id', () => {
     service.getRun('run-9').subscribe();
 
     expect(httpService.getCalls[0].url).toBe('/backoffice/llm/golden-set/runs/run-9');

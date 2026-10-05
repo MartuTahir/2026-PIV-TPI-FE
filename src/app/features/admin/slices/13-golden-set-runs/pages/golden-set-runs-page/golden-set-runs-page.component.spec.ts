@@ -3,9 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { vi } from 'vitest';
 
-import { LlmModel } from '../../../10-llm-models/data-access/llm-model.models';
-import { LlmModelsService } from '../../../10-llm-models/data-access/llm-models.service';
-import { CalibrationRun, GoldenSetCase } from '../../data-access/calibration-run.models';
+import { CalibrationRun } from '../../data-access/calibration-run.models';
 import { CalibrationRunsService } from '../../data-access/calibration-runs.service';
 import { GoldenSetRunsPageComponent } from './golden-set-runs-page.component';
 
@@ -38,70 +36,24 @@ function stubResource<T>(state: ResourceState<T>): FakeResource<T> {
 }
 
 const RUNS: CalibrationRun[] = [
-  {
-    id: 'run-1',
-    modelId: 'm-1',
-    modelName: 'gpt-4o-mini',
-    modelVersion: '2024-07-18',
-    maeFinal: 2.1,
-    maxIndividualError: 4.3,
-    toleranceUsed: 5,
-    verdict: 'APPROVED',
-    createdAt: '2026-10-04T12:00:00Z',
-    results: [],
-  },
-  {
-    id: 'run-2',
-    modelId: 'm-2',
-    modelName: 'claude-sonnet',
-    modelVersion: '2026-06',
-    maeFinal: 5.8,
-    maxIndividualError: 9.2,
-    toleranceUsed: 5,
-    verdict: 'DISAPPROVE',
-    createdAt: '2026-10-04T13:30:00Z',
-    results: [],
-  },
-];
-
-const CASES: GoldenSetCase[] = [
-  { id: 'case-1', input: 'Caso 1', referenceScore: 5 },
-  { id: 'case-2', input: 'Caso 2', referenceScore: 8 },
-];
-
-const MODELS: LlmModel[] = [
-  {
-    id: 'm-1',
-    provider: 'openai',
-    modelName: 'gpt-4o-mini',
-    modelVersion: '2024-07-18',
-    function: 'EVALUATOR',
-    temperature: 0.2,
-    maxTokens: 800,
-    status: 'ACTIVE',
-  },
+  { id: 'run-1', state: 'PASSED', mae: 2.1, createdAt: '2026-10-04T12:00:00Z' },
+  { id: 'run-2', state: 'FAILED', mae: 5.8, createdAt: '2026-10-04T13:30:00Z' },
 ];
 
 interface SetupResult {
   fixture: ComponentFixture<GoldenSetRunsPageComponent>;
   component: GoldenSetRunsPageComponent;
-  createMock: ReturnType<typeof vi.fn>;
-  createSubject: Subject<CalibrationRun>;
+  startMock: ReturnType<typeof vi.fn>;
+  startSubject: Subject<unknown>;
   getRunMock: ReturnType<typeof vi.fn>;
-  runsResource: FakeResource<CalibrationRun[]>;
+  runsResource: FakeResource<unknown>;
 }
 
-function setup(overrides?: {
-  runs?: ResourceState<CalibrationRun[]>;
-  cases?: ResourceState<GoldenSetCase[]>;
-  models?: ResourceState<LlmModel[]>;
-}): SetupResult {
-  const createSubject = new Subject<CalibrationRun>();
-  const createMock = vi.fn(() => createSubject.asObservable());
-  const getRunMock = vi.fn(() => new Subject<CalibrationRun>().asObservable());
-  const runsResource = stubResource<CalibrationRun[]>(overrides?.runs ?? { value: RUNS });
-  const casesResource = stubResource<GoldenSetCase[]>(overrides?.cases ?? { value: CASES });
-  const modelsResource = stubResource<LlmModel[]>(overrides?.models ?? { value: MODELS });
+function setup(overrides?: { runs?: ResourceState<unknown> }): SetupResult {
+  const startSubject = new Subject<unknown>();
+  const startMock = vi.fn(() => startSubject.asObservable());
+  const getRunMock = vi.fn(() => new Subject<unknown>().asObservable());
+  const runsResource = stubResource<unknown>(overrides?.runs ?? { value: RUNS });
 
   TestBed.configureTestingModule({
     imports: [GoldenSetRunsPageComponent],
@@ -109,17 +61,9 @@ function setup(overrides?: {
       {
         provide: CalibrationRunsService,
         useValue: {
-          runsResource: () => runsResource as unknown as HttpResourceRef<CalibrationRun[]>,
-          goldenSetCasesResource: () =>
-            casesResource as unknown as HttpResourceRef<GoldenSetCase[]>,
-          create: createMock,
+          runsResource: () => runsResource as unknown as HttpResourceRef<unknown>,
+          startRun: startMock,
           getRun: getRunMock,
-        },
-      },
-      {
-        provide: LlmModelsService,
-        useValue: {
-          modelsResource: () => modelsResource as unknown as HttpResourceRef<LlmModel[]>,
         },
       },
     ],
@@ -129,222 +73,114 @@ function setup(overrides?: {
   const component = fixture.componentInstance;
   fixture.detectChanges();
 
-  return { fixture, component, createMock, createSubject, getRunMock, runsResource };
-}
-
-function inputEvent(value: string): Event {
-  return { target: { value } } as unknown as Event;
+  return { fixture, component, startMock, startSubject, getRunMock, runsResource };
 }
 
 function host(fixture: ComponentFixture<GoldenSetRunsPageComponent>): HTMLElement {
   return fixture.nativeElement as HTMLElement;
 }
 
+function startButton(fixture: ComponentFixture<GoldenSetRunsPageComponent>): HTMLButtonElement {
+  return Array.from(host(fixture).querySelectorAll('button')).find(button =>
+    button.textContent?.includes('Iniciar calibración'),
+  )!;
+}
+
 describe('GoldenSetRunsPageComponent', () => {
-  it('renders the calibration runs with their verdict badges', () => {
+  it('renders one row per run', () => {
     const { fixture } = setup();
 
-    expect(host(fixture).querySelectorAll('.run-card').length).toBe(RUNS.length);
+    expect(host(fixture).querySelectorAll('.runs-table tbody tr').length).toBe(RUNS.length);
     expect(host(fixture).textContent).toContain('Aprobado');
     expect(host(fixture).textContent).toContain('Desaprobado');
   });
 
-  it('shows the empty state when no run exists', () => {
+  it('shows the spinner while the runs load', () => {
+    const { fixture } = setup({ runs: { isLoading: true } });
+
+    expect(host(fixture).querySelector('generic-spinner')).not.toBeNull();
+    expect(host(fixture).querySelector('.runs-table')).toBeNull();
+  });
+
+  it('shows a retry that reloads the runs when the query fails', () => {
+    const { fixture, runsResource } = setup({
+      runs: { error: new HttpErrorResponse({ status: 500 }) },
+    });
+
+    expect(host(fixture).textContent).toContain('No se pudieron cargar las corridas');
+    const retry = Array.from(host(fixture).querySelectorAll('button')).find(button =>
+      button.textContent?.includes('Reintentar'),
+    );
+    retry!.click();
+
+    expect(runsResource.reloadCalls).toBe(1);
+  });
+
+  it('shows the empty state when there are no runs', () => {
     const { fixture } = setup({ runs: { value: [] } });
 
     expect(host(fixture).textContent).toContain('Sin corridas');
-    expect(host(fixture).querySelectorAll('.run-card').length).toBe(0);
+    expect(host(fixture).querySelectorAll('.runs-table').length).toBe(0);
   });
 
-  it('shows an error callout when the runs fail to load', () => {
-    const { fixture } = setup({ runs: { error: new Error('down') } });
+  it('starts a calibration from the button and reloads on success', () => {
+    const { fixture, component, startMock, startSubject, runsResource } = setup();
 
-    expect(host(fixture).textContent).toContain('No se pudieron cargar las corridas');
-  });
+    startButton(fixture).click();
+    expect(startMock).toHaveBeenCalledTimes(1);
 
-  it('shows an error callout when the golden set cases fail to load', () => {
-    const { fixture } = setup({ cases: { error: new Error('down') } });
-
-    expect(host(fixture).textContent).toContain('No se pudieron cargar los casos del golden set');
-  });
-
-  it('shows an error callout when the model catalog fails to load', () => {
-    const { fixture } = setup({ models: { error: new Error('down') } });
-
-    expect(host(fixture).textContent).toContain('No se pudo cargar el catálogo de modelos');
-  });
-
-  it('renders one score input per golden set case in the form', () => {
-    const { fixture } = setup();
-
-    expect(host(fixture).querySelectorAll('.score-row').length).toBe(CASES.length);
-  });
-
-  it('creates the run when the form is submitted through its submit button', () => {
-    const { fixture, component, createMock } = setup();
-
-    component.selectedModelId.set('m-1');
-    component.setScore('case-1', inputEvent('4'));
-    component.setScore('case-2', inputEvent('8.5'));
-    fixture.detectChanges();
-
-    const form = host(fixture).querySelector('form.create-form')!;
-    form.dispatchEvent(new Event('submit'));
-
-    expect(createMock).toHaveBeenCalledWith({
-      modelId: 'm-1',
-      scores: [
-        { goldenSetCaseId: 'case-1', modelScore: 4 },
-        { goldenSetCaseId: 'case-2', modelScore: 8.5 },
-      ],
-    });
-  });
-
-  it('creates a run with the model and every case score, then reloads', () => {
-    const { fixture, component, createMock, createSubject, runsResource } = setup();
-
-    component.selectedModelId.set('m-1');
-    component.setScore('case-1', inputEvent('4'));
-    component.setScore('case-2', inputEvent('8.5'));
-    fixture.detectChanges();
-
-    component.create();
-
-    expect(createMock).toHaveBeenCalledWith({
-      modelId: 'm-1',
-      scores: [
-        { goldenSetCaseId: 'case-1', modelScore: 4 },
-        { goldenSetCaseId: 'case-2', modelScore: 8.5 },
-      ],
-    });
-    createSubject.next(RUNS[0]);
+    startSubject.next({});
     fixture.detectChanges();
 
     expect(runsResource.reloadCalls).toBe(1);
-    expect(component.successMessage()).toContain('Corrida');
-    expect(component.selectedModelId()).toBe('');
-    expect(component.scoreEntries()).toEqual({});
+    expect(component.successMessage()).toContain('Calibración iniciada');
+    expect(component.isStarting()).toBe(false);
   });
 
-  it('rejects creating without a selected model', () => {
-    const { fixture, component, createMock } = setup();
+  it('tells the ADMIN when T07 is unavailable (503) on start', () => {
+    const { component, startSubject } = setup();
 
-    component.create();
-    fixture.detectChanges();
+    component.startCalibration();
+    startSubject.error(new HttpErrorResponse({ status: 503 }));
 
-    expect(createMock).not.toHaveBeenCalled();
-    expect(component.errorMessage()).toContain('modelo');
-    expect(host(fixture).textContent).toContain('Seleccioná un modelo');
+    expect(component.errorMessage()).toContain('no está disponible');
   });
 
-  it('rejects creating while any case score is missing', () => {
-    const { component, createMock } = setup();
+  it('tells the ADMIN when T07 rejected the credentials (502) on start', () => {
+    const { component, startSubject } = setup();
 
-    component.selectedModelId.set('m-1');
-    component.setScore('case-1', inputEvent('4'));
+    component.startCalibration();
+    startSubject.error(new HttpErrorResponse({ status: 502 }));
 
-    component.create();
-
-    expect(createMock).not.toHaveBeenCalled();
-    expect(component.errorMessage()).toContain('todos los casos');
+    expect(component.errorMessage()).toContain('rechazó las credenciales');
   });
 
-  it('rejects creating with a score outside the allowed range', () => {
-    const { component, createMock } = setup();
-
-    component.selectedModelId.set('m-1');
-    component.setScore('case-1', inputEvent('150'));
-    component.setScore('case-2', inputEvent('8'));
-
-    component.create();
-
-    expect(createMock).not.toHaveBeenCalled();
-    expect(component.errorMessage()).toContain('entre 0 y 100');
-  });
-
-  it('shows the backend problem detail when the create request fails', () => {
-    const { component, createSubject } = setup();
-
-    component.selectedModelId.set('m-1');
-    component.setScore('case-1', inputEvent('4'));
-    component.setScore('case-2', inputEvent('8'));
-
-    component.create();
-    createSubject.error(
-      new HttpErrorResponse({ status: 422, error: { message: 'Falta el puntaje del caso 2' } }),
-    );
-
-    expect(component.errorMessage()).toBe('Falta el puntaje del caso 2');
-    expect(component.isSubmitting()).toBe(false);
-  });
-
-  it('falls back to the status when the create error has no body', () => {
-    const { component, createSubject } = setup();
-
-    component.selectedModelId.set('m-1');
-    component.setScore('case-1', inputEvent('4'));
-    component.setScore('case-2', inputEvent('8'));
-
-    component.create();
-    createSubject.error(new HttpErrorResponse({ status: 503, error: null }));
-
-    expect(component.errorMessage()).toBe('La solicitud falló (503).');
-  });
-
-  it('loads and renders the per-case detail of a run', () => {
+  it('loads and renders the per-dimension errors of a run', () => {
     const { fixture, component, getRunMock } = setup();
-    const detailSubject = new Subject<CalibrationRun>();
-
+    const detailSubject = new Subject<unknown>();
     getRunMock.mockReturnValueOnce(detailSubject.asObservable());
 
     component.showDetail(RUNS[0]);
     expect(getRunMock).toHaveBeenCalledWith('run-1');
 
     detailSubject.next({
-      ...RUNS[0],
-      results: [
-        {
-          goldenSetCaseId: 'case-1',
-          caseInput: 'Caso 1',
-          referenceScore: 5,
-          modelScore: 4,
-          absoluteError: 1,
-        },
-      ],
+      id: 'run-1',
+      state: 'PASSED',
+      errors_by_dimension: { claridad: 0.5, profundidad: 0.2 },
     });
     fixture.detectChanges();
 
     expect(host(fixture).querySelector('.run-detail')).not.toBeNull();
-    expect(host(fixture).querySelectorAll('.detail-table tbody tr').length).toBe(1);
+    expect(host(fixture).querySelectorAll('.run-detail .detail-table tbody tr').length).toBe(2);
+    expect(host(fixture).textContent).toContain('claridad');
   });
 
-  it('applies a JSON import of scores over the form', () => {
-    const { component } = setup();
+  it('refuses to open the detail of a run without an id', () => {
+    const { component, getRunMock } = setup();
 
-    component.jsonImport.set('{"case-1": 3, "case-2": 9}');
-    component.applyJsonImport();
+    component.showDetail({});
 
-    expect(component.scoreEntries()).toEqual({ 'case-1': 3, 'case-2': 9 });
-    expect(component.errorMessage()).toBeNull();
-  });
-
-  it('ignores and reports JSON scores for cases outside the golden set', () => {
-    const { component } = setup();
-
-    component.jsonImport.set('{"case-1": 3, "unknown": 5}');
-    component.applyJsonImport();
-
-    expect(component.scoreEntries()).toEqual({ 'case-1': 3 });
-    expect(component.errorMessage()).toContain('1');
-  });
-
-  it('rejects an invalid JSON import', () => {
-    const { component } = setup();
-
-    component.jsonImport.set('not json');
-    component.applyJsonImport();
-
-    expect(component.scoreEntries()).toEqual({});
-    expect(component.errorMessage()).toContain('JSON');
+    expect(getRunMock).not.toHaveBeenCalled();
+    expect(component.errorMessage()).toContain('identificador');
   });
 });

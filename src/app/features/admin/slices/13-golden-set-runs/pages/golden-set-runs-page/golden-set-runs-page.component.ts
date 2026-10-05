@@ -10,23 +10,19 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
+
+import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
 import {
-  GenericButton,
-  GenericCallout,
-  GenericEmptyState,
-  GenericSelect,
-  GenericSelectOption,
-  GenericSpinner,
-} from '@2026-p4-fe/ui';
-
-import { LlmModelsService } from '../../../10-llm-models/data-access/llm-models.service';
-import {
-  CalibrationCaseScore,
   CalibrationRun,
-  CreateCalibrationRunRequest,
-  GoldenSetCase,
+  DimensionError,
+  readDimensionErrors,
+  readRunDate,
+  readRunId,
+  readRunMae,
+  readRunVerdict,
+  readScalarFields,
+  toCalibrationRuns,
 } from '../../data-access/calibration-run.models';
 import { CalibrationRunsService } from '../../data-access/calibration-runs.service';
 import { CalibrationVerdictBadgeComponent } from '../../ui/calibration-verdict-badge/calibration-verdict-badge.component';
@@ -34,27 +30,40 @@ import { CalibrationVerdictBadgeComponent } from '../../ui/calibration-verdict-b
 /** Local-time format of the run dates, readable and unambiguous in Spanish UI. */
 const RUN_DATE_FORMAT = 'dd/MM/yyyy HH:mm';
 
-/** Score format: one to two decimals, so a MAE of 4.96 is not shown as the 5 tolerance. */
+/** Score format: one to two decimals. */
 const SCORE_FORMAT = '1.0-2';
 
-/** Inclusive bounds a model score may take. */
-const MIN_SCORE = 0;
-const MAX_SCORE = 100;
+/** Run fields already rendered in the card, hidden from the generic detail list. */
+const RENDERED_RUN_KEYS = [
+  'id',
+  'runId',
+  'run_id',
+  'state',
+  'verdict',
+  'status',
+  'mae',
+  'maeFinal',
+  'mae_final',
+  'errorsByDimension',
+  'errors_by_dimension',
+  'errors',
+  'createdAt',
+  'created_at',
+];
 
 /**
- * Golden set runs page (S13, HU06): the ADMIN creates a calibration run over
- * the golden set cases and sees the verdict, the errors computed by the
- * Backoffice facade and the per-case detail.
+ * Golden set runs page (S13, HU06): the ADMIN starts an institutional
+ * calibration and sees the runs and their per-dimension errors. T07 owns the
+ * calibration; the Backoffice only forwards its answer, so the fields shown may
+ * vary while the T07 schema is open.
  */
 @Component({
   selector: 'app-golden-set-runs-page',
   standalone: true,
   imports: [
-    FormsModule,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
-    GenericSelect,
     GenericSpinner,
     CalibrationVerdictBadgeComponent,
   ],
@@ -64,187 +73,101 @@ const MAX_SCORE = 100;
 })
 export class GoldenSetRunsPageComponent {
   private readonly service = inject(CalibrationRunsService);
-  private readonly modelsService = inject(LlmModelsService);
   private readonly locale = inject(LOCALE_ID);
   private readonly destroyRef = inject(DestroyRef);
 
   /** Sequence of the last detail request, to drop out-of-order responses. */
   private detailRequestId = 0;
 
-  /** Reactive query of the calibration runs, newest first. */
+  /** Reactive query of the calibration runs (raw free object). */
   readonly runs = this.service.runsResource();
 
-  /** Reactive query of the golden set cases scored by the run form. */
-  readonly cases = this.service.goldenSetCasesResource();
+  /** Normalized run rows for the table. */
+  readonly runRows = computed<CalibrationRun[]>(() => toCalibrationRuns(this.runs.value()));
 
-  /** Reactive query of the deployed evaluator models, the run candidates. */
-  readonly models = this.modelsService.modelsResource();
+  /** Mapped error of the runs query, when it failed. */
+  readonly loadError = computed<string | null>(() => {
+    const error = this.runs.error();
+    return error ? this.messageOf(error) : null;
+  });
 
-  /** Id of the candidate model selected in the run form. */
-  readonly selectedModelId = signal('');
-
-  /** Model score entered per golden set case, keyed by case id. */
-  readonly scoreEntries = signal<Record<string, number>>({});
-
-  /** JSON text to import scores from, `{"caseId": score}`. */
-  readonly jsonImport = signal('');
-
-  /** Run selected for the per-case detail. */
+  /** Run selected for the per-dimension detail. */
   readonly selectedRun = signal<CalibrationRun | null>(null);
 
   /** Last operation error, shown as a callout. */
   readonly errorMessage = signal<string | null>(null);
 
-  /** Confirmation shown after a successful creation. */
+  /** Confirmation shown after starting a run. */
   readonly successMessage = signal<string | null>(null);
 
-  /** Whether a creation request is in flight. */
-  readonly isSubmitting = signal(false);
+  /** Whether a start request is in flight. */
+  readonly isStarting = signal(false);
 
-  /** Candidate model options for the run form. */
-  readonly modelOptions = computed<GenericSelectOption[]>(() =>
-    (this.models.value() ?? []).map(model => ({
-      value: model.id,
-      label: `${model.modelName} ${model.modelVersion}`,
-    })),
-  );
+  /** Per-dimension errors of the selected run. */
+  readonly selectedDimensionErrors = computed<DimensionError[]>(() => {
+    const run = this.selectedRun();
+    return run ? readDimensionErrors(run) : [];
+  });
 
-  /** Golden set cases, empty while loading. */
-  readonly caseRows = computed<GoldenSetCase[]>(() => this.cases.value() ?? []);
-
-  /** Whether every case has a score, so the run can be created. */
-  readonly allCasesScored = computed<boolean>(
-    () =>
-      this.caseRows().length > 0 &&
-      this.caseRows().every(caseItem => this.scoreEntries()[caseItem.id] !== undefined),
-  );
+  /** Scalar fields of the selected run not already shown in the card. */
+  readonly selectedOtherFields = computed<{ key: string; value: string }[]>(() => {
+    const run = this.selectedRun();
+    return run ? readScalarFields(run, RENDERED_RUN_KEYS) : [];
+  });
 
   /**
-   * Updates the score of a golden set case from the form input.
-   *
-   * @param caseId the case id.
-   * @param event the input event carrying the raw value.
+   * Starts an institutional calibration. No fields: T07 chooses the target model.
    */
-  setScore(caseId: string, event: Event): void {
-    const value = (event.target as HTMLInputElement).value;
-    this.scoreEntries.update(entries => {
-      const parsed = Number(value);
-      const next = { ...entries };
-      if (value.trim() === '') {
-        delete next[caseId];
-      } else if (Number.isFinite(parsed)) {
-        next[caseId] = parsed;
-      }
-      return next;
-    });
-  }
-
-  /**
-   * Keeps the imported JSON text in sync with the textarea.
-   *
-   * @param event the input event carrying the text.
-   */
-  onJsonImport(event: Event): void {
-    this.jsonImport.set((event.target as HTMLTextAreaElement).value);
-  }
-
-  /**
-   * Applies the imported JSON scores, `{"caseId": score}`, over the form.
-   * Scores for cases that are not in the golden set are ignored and counted.
-   */
-  applyJsonImport(): void {
-    const raw = this.jsonImport().trim();
-    if (!raw) {
-      this.errorMessage.set('Pegá el JSON con los puntajes por caso antes de aplicar.');
-      return;
-    }
-    let imported: Record<string, unknown>;
-    try {
-      imported = JSON.parse(raw) as Record<string, unknown>;
-    } catch {
-      this.errorMessage.set('El JSON no es válido: se espera {"<caseId>": <puntaje>}.');
-      return;
-    }
-    const knownIds = new Set(this.caseRows().map(caseItem => caseItem.id));
-    const next = { ...this.scoreEntries() };
-    let ignored = 0;
-    for (const [caseId, score] of Object.entries(imported)) {
-      if (typeof score === 'number' && Number.isFinite(score) && knownIds.has(caseId)) {
-        next[caseId] = score;
-      } else {
-        ignored++;
-      }
-    }
-    this.scoreEntries.set(next);
-    this.errorMessage.set(
-      ignored > 0 ? `Se ignoraron ${ignored} caso(s) que no pertenecen al golden set.` : null,
-    );
-  }
-
-  /**
-   * Creates a calibration run for the selected model and the entered scores.
-   */
-  create(): void {
+  startCalibration(): void {
     this.errorMessage.set(null);
     this.successMessage.set(null);
-    const modelId = this.selectedModelId();
-    if (!modelId) {
-      this.errorMessage.set('Seleccioná un modelo para calibrar.');
-      return;
-    }
-    const scores: CalibrationCaseScore[] = [];
-    for (const caseItem of this.caseRows()) {
-      const modelScore = this.scoreEntries()[caseItem.id];
-      if (modelScore === undefined) {
-        this.errorMessage.set('Completá el puntaje del modelo en todos los casos del golden set.');
-        return;
-      }
-      if (modelScore < MIN_SCORE || modelScore > MAX_SCORE) {
-        this.errorMessage.set(`Cada puntaje debe estar entre ${MIN_SCORE} y ${MAX_SCORE}.`);
-        return;
-      }
-      scores.push({ goldenSetCaseId: caseItem.id, modelScore });
-    }
-    this.isSubmitting.set(true);
-    const request: CreateCalibrationRunRequest = { modelId, scores };
+    this.isStarting.set(true);
     this.service
-      .create(request)
+      .startRun()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: run => {
-          this.isSubmitting.set(false);
+        next: () => {
+          this.isStarting.set(false);
           this.runs.reload();
-          this.successMessage.set(
-            `Corrida ${run.modelName} ${run.modelVersion}: MAE ${this.formatScore(run.maeFinal)} · ${run.verdict}.`,
-          );
-          this.selectedModelId.set('');
-          this.scoreEntries.set({});
-          this.jsonImport.set('');
+          this.successMessage.set('Calibración iniciada. T07 la está ejecutando.');
         },
         error: error => {
-          this.isSubmitting.set(false);
+          this.isStarting.set(false);
           this.errorMessage.set(this.messageOf(error));
         },
       });
   }
 
   /**
-   * Loads the per-case detail of a run. A newer call wins: responses that
+   * Reloads the runs list after a transient failure.
+   */
+  reloadRuns(): void {
+    this.errorMessage.set(null);
+    this.runs.reload();
+  }
+
+  /**
+   * Loads the per-dimension detail of a run. A newer call wins: responses that
    * arrive after a later click are dropped.
    *
    * @param run the run to inspect.
    */
   showDetail(run: CalibrationRun): void {
+    const runId = readRunId(run);
+    if (!runId) {
+      this.errorMessage.set('La corrida no trae identificador; no se puede ver el detalle.');
+      return;
+    }
     const requestId = ++this.detailRequestId;
     this.errorMessage.set(null);
     this.selectedRun.set(null);
     this.service
-      .getRun(run.id)
+      .getRun(runId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: detail => {
           if (requestId === this.detailRequestId) {
-            this.selectedRun.set(detail);
+            this.selectedRun.set(detail as CalibrationRun);
           }
         },
         error: error => {
@@ -256,34 +179,75 @@ export class GoldenSetRunsPageComponent {
   }
 
   /**
-   * Formats a run date in local time.
+   * Verdict to render for a run, with a stable fallback for the open schema.
    *
-   * @param iso the ISO-8601 instant.
+   * @param run the run.
+   * @returns the verdict, or a Spanish fallback.
+   */
+  verdictOf(run: CalibrationRun): string {
+    return readRunVerdict(run) ?? 'Sin estado';
+  }
+
+  /**
+   * Id of a run, for tracking and display.
+   *
+   * @param run the run.
+   * @returns the id, or a dash when it is absent.
+   */
+  idOf(run: CalibrationRun): string {
+    return readRunId(run) ?? '—';
+  }
+
+  /**
+   * Formats the MAE of a run, or a dash when T07 does not send it.
+   *
+   * @param run the run.
+   * @returns the formatted MAE.
+   */
+  maeOf(run: CalibrationRun): string {
+    const mae = readRunMae(run);
+    return mae === undefined ? '—' : formatNumber(mae, this.locale, SCORE_FORMAT);
+  }
+
+  /**
+   * Formats a run date in local time, or a dash when T07 does not send it.
+   *
+   * @param run the run.
    * @returns the formatted date.
    */
-  formatRunDate(iso: string): string {
-    return formatDate(iso, RUN_DATE_FORMAT, this.locale);
+  dateOf(run: CalibrationRun): string {
+    const iso = readRunDate(run);
+    return iso ? formatDate(iso, RUN_DATE_FORMAT, this.locale) : '—';
   }
 
   /**
-   * Formats a score with one to two decimals.
+   * Formats an unknown per-dimension error value.
    *
-   * @param score the score.
-   * @returns the score text.
+   * @param value the value.
+   * @returns the value as text.
    */
-  formatScore(score: number): string {
-    return formatNumber(score, this.locale, SCORE_FORMAT);
+  formatValue(value: unknown): string {
+    return typeof value === 'number'
+      ? formatNumber(value, this.locale, SCORE_FORMAT)
+      : String(value);
   }
 
   /**
-   * Extracts a readable message from an unknown error, preferring the
-   * backend problem+json `detail` or `message` over a generic text.
+   * Extracts a readable message from an unknown error, mapping the facade's
+   * upstream states (503 T07 down, 502 T07 rejected the credentials) to clear
+   * Spanish messages.
    *
    * @param error the thrown value.
    * @returns the message.
    */
   private messageOf(error: unknown): string {
     if (error instanceof HttpErrorResponse) {
+      if (error.status === 503) {
+        return 'El servicio de evaluación (T07) no está disponible. Reintentá en unos minutos.';
+      }
+      if (error.status === 502) {
+        return 'T07 rechazó las credenciales del Backoffice; avisá al equipo.';
+      }
       const body = error.error as { message?: string; detail?: string } | null;
       return body?.detail ?? body?.message ?? `La solicitud falló (${error.status}).`;
     }
