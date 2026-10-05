@@ -245,6 +245,15 @@ export class AdminDashboardHomeComponent {
       capability: 'editGlobalConfig',
     },
     {
+      title: 'Calibración Institucional',
+      description: 'Perfil de golden set y rúbrica que T07 usa para calibrar los modelos.',
+      route: '/admin/llm/golden-set/profile',
+      icon: 'check',
+      tone: 'magenta',
+      badgeText: 'HU06',
+      capability: 'editGlobalConfig',
+    },
+    {
       title: 'Usuarios',
       description: 'Altas, cambios de rol y bajas de cuentas de la plataforma.',
       route: '/admin/users',
