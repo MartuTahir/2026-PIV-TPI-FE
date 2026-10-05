@@ -89,7 +89,7 @@ export interface ProfessorOption {
         @if (currentStep() === 0) {
           <div class="step-content">
             @if (!initialCohort() && existingCohorts().length > 0) {
-              <div class="creation-mode-toggle">
+              <div class="grid-2">
                 <button
                   type="button"
                   class="pill-btn"
@@ -110,11 +110,11 @@ export interface ProfessorOption {
             }
             @if (creationMode() === 'CLONE') {
               <!-- Searchable Dropdown de Cohorte Origen -->
-              <div class="searchable-dropdown-wrapper">
+              <div class="search-box">
                 <label class="field-label" for="origin-search-input">
                   Cohorte de Origen a Clonar *
                 </label>
-                <div class="search-input-box">
+                <div class="search-inner">
                   <input
                     id="origin-search-input"
                     class="arcade-search-input"
@@ -184,18 +184,18 @@ export interface ProfessorOption {
               </div>
 
               <!-- Opciones de Herencia / Clonación -->
-              <div class="clone-options-box">
+              <div class="card-box clone">
                 <h4 class="clone-options-title">¿Qué querés copiar de la cohorte origen?</h4>
 
-                <div class="inheritance-panel">
+                <div class="card-box">
                   <div class="inheritance-panel-heading">
                     <span class="field-label">Configuraciones</span>
                     <span class="inheritance-help">Elegí todas o personalizá la selección.</span>
                   </div>
-                  <div class="inheritance-mode-options" aria-label="Configuraciones a heredar">
+                  <div class="grid-2" aria-label="Configuraciones a heredar">
                     <button
                       type="button"
-                      class="inheritance-mode-option"
+                      class="pill-btn lg"
                       [class.selected]="settingsInheritanceMode() === 'ALL'"
                       [attr.aria-pressed]="settingsInheritanceMode() === 'ALL'"
                       [disabled]="submitting()"
@@ -205,7 +205,7 @@ export interface ProfessorOption {
                     </button>
                     <button
                       type="button"
-                      class="inheritance-mode-option"
+                      class="pill-btn lg"
                       [class.selected]="settingsInheritanceMode() === 'CUSTOM'"
                       [attr.aria-pressed]="settingsInheritanceMode() === 'CUSTOM'"
                       [disabled]="submitting()"
@@ -282,12 +282,12 @@ export interface ProfessorOption {
                   }
                 </div>
 
-                <div class="inheritance-panel">
+                <div class="card-box">
                   <div class="inheritance-panel-heading">
                     <span class="field-label">Otros elementos</span>
                     <span class="inheritance-help">Contenido y personas relacionadas.</span>
                   </div>
-                  <div class="checkbox-grid">
+                  <div class="grid-2">
                     <label class="checkbox-label">
                       <input
                         type="checkbox"
@@ -317,9 +317,9 @@ export interface ProfessorOption {
               </div>
             } @else {
               <!-- Searchable Dropdown de Curso Base -->
-              <div class="searchable-dropdown-wrapper">
+              <div class="search-box">
                 <label class="field-label" for="course-search-input">Curso Base *</label>
-                <div class="search-input-box">
+                <div class="search-inner">
                   <input
                     id="course-search-input"
                     class="arcade-search-input"
@@ -420,13 +420,13 @@ export interface ProfessorOption {
               />
 
               <!-- Searchable Dropdown de Profesores (Multi-Docente) -->
-              <div class="professors-section">
-                <div class="section-top">
+              <div class="grid-gap">
+                <div class="flex-between">
                   <label class="field-label" for="prof-search-input">Cuerpo Docente Asignado</label>
                   @if (canAddSelf()) {
                     <button
                       type="button"
-                      class="quick-add-btn"
+                      class="cyan-btn"
                       [disabled]="submitting()"
                       (click)="addSelfAsProfessor()"
                     >
@@ -449,7 +449,7 @@ export interface ProfessorOption {
                         </generic-badge>
                         <button
                           type="button"
-                          class="chip-remove"
+                          class="cyan-btn"
                           aria-label="Quitar profesor"
                           [disabled]="submitting()"
                           (click)="removeProfessor(prof.id)"
@@ -462,8 +462,8 @@ export interface ProfessorOption {
                 </div>
 
                 <!-- Input buscador de profesores -->
-                <div class="searchable-dropdown-wrapper">
-                  <div class="search-input-box">
+                <div class="search-box">
+                  <div class="search-inner">
                     <input
                       id="prof-search-input"
                       class="arcade-search-input"
@@ -557,7 +557,7 @@ export interface ProfessorOption {
                 </div>
               </div>
 
-              <div class="modality-section">
+              <div class="grid-gap">
                 <span class="field-label" id="cohort-modality-label">Modalidad de cursada</span>
                 <div
                   class="modality-pills"
@@ -653,22 +653,22 @@ export interface ProfessorOption {
                     }
                   </div>
                 </div>
-                <div class="summary-card">
+                <div class="card-box">
                   <h3 class="summary-title">Resumen de la cohorte clonada</h3>
-                  <div class="summary-grid">
-                    <div class="summary-item">
+                  <div class="grid-gap">
+                    <div class="flex-between summary-row">
                       <span class="summary-key">Nombre:</span>
                       <span class="summary-val">{{ cohortName() }}</span>
                     </div>
-                    <div class="summary-item">
+                    <div class="flex-between summary-row">
                       <span class="summary-key">Hereda de:</span>
                       <span class="summary-val">{{ selectedOriginCohortName() }}</span>
                     </div>
-                    <div class="summary-item">
+                    <div class="flex-between summary-row">
                       <span class="summary-key">Curso base:</span>
                       <span class="summary-val">{{ inheritedCourseBaseName() }}</span>
                     </div>
-                    <div class="summary-item">
+                    <div class="flex-between summary-row">
                       <span class="summary-key">Hereda:</span>
                       <span class="summary-val">{{ inheritedItemsSummary() }}</span>
                     </div>
@@ -732,39 +732,39 @@ export interface ProfessorOption {
             </div>
 
             <!-- Resumen de cohorte a crear -->
-            <div class="summary-card">
+            <div class="card-box">
               <h3 class="summary-title">Resumen de la Cohorte</h3>
-              <div class="summary-grid">
+              <div class="grid-gap">
                 @if (creationMode() === 'CLONE') {
-                  <div class="summary-item">
+                  <div class="flex-between summary-row">
                     <span class="summary-key">Modo:</span>
                     <span class="summary-val" style="color: var(--color-cyan)">
                       Clonada desde {{ selectedOriginCohortName() }}
                     </span>
                   </div>
                   @if (cohortName().trim()) {
-                    <div class="summary-item">
+                    <div class="flex-between summary-row">
                       <span class="summary-key">Comisión:</span>
                       <span class="summary-val">{{ cohortName() }}</span>
                     </div>
                   }
-                  <div class="summary-item">
+                  <div class="flex-between summary-row">
                     <span class="summary-key">Hereda:</span>
                     <span class="summary-val">{{ inheritedItemsSummary() }}</span>
                   </div>
                 }
-                <div class="summary-item">
+                <div class="flex-between summary-row">
                   <span class="summary-key">Curso Base:</span>
                   <span class="summary-val">{{ selectedCourseName() || 'No seleccionado' }}</span>
                 </div>
                 @if (displayName().trim()) {
-                  <div class="summary-item">
+                  <div class="flex-between summary-row">
                     <span class="summary-key">Comisión / Nombre:</span>
                     <span class="summary-val">{{ displayName() }}</span>
                   </div>
                 }
                 @if (creationMode() !== 'CLONE' || !inheritProfessors()) {
-                  <div class="summary-item">
+                  <div class="flex-between summary-row">
                     <span class="summary-key">Docentes:</span>
                     <span class="summary-val">
                       @if (assignedProfessors().length === 0) {
@@ -775,11 +775,11 @@ export interface ProfessorOption {
                     </span>
                   </div>
                 }
-                <div class="summary-item">
+                <div class="flex-between summary-row">
                   <span class="summary-key">Período:</span>
                   <span class="summary-val">{{ startDate() }} al {{ endDate() }}</span>
                 </div>
-                <div class="summary-item">
+                <div class="flex-between summary-row">
                   <span class="summary-key">Modalidad:</span>
                   <span class="summary-val">
                     {{ modalityLabel() }}
@@ -789,19 +789,19 @@ export interface ProfessorOption {
                   </span>
                 </div>
                 @if (classroom().trim()) {
-                  <div class="summary-item">
+                  <div class="flex-between summary-row">
                     <span class="summary-key">Aula / Enlace:</span>
                     <span class="summary-val">{{ classroom() }}</span>
                   </div>
                 }
                 @if (maxStudents().trim()) {
-                  <div class="summary-item">
+                  <div class="flex-between summary-row">
                     <span class="summary-key">Cupo:</span>
                     <span class="summary-val">{{ maxStudents() }} alumnos</span>
                   </div>
                 }
                 @if (enrollmentStartDate().trim() || enrollmentDeadline().trim()) {
-                  <div class="summary-item">
+                  <div class="flex-between summary-row">
                     <span class="summary-key">Inscripción:</span>
                     <span class="summary-val">
                       {{ enrollmentStartDate() || 'Inicio' }} a
@@ -810,7 +810,7 @@ export interface ProfessorOption {
                   </div>
                 }
                 @if (visibility()) {
-                  <div class="summary-item">
+                  <div class="flex-between summary-row">
                     <span class="summary-key">Visibilidad:</span>
                     <span class="summary-val">
                       {{ visibility() === 'PUBLIC' ? 'Pública' : 'Privada' }}
@@ -818,13 +818,13 @@ export interface ProfessorOption {
                   </div>
                 }
                 @if (tags().trim()) {
-                  <div class="summary-item">
+                  <div class="flex-between summary-row">
                     <span class="summary-key">Tags:</span>
                     <span class="summary-val">{{ tags() }}</span>
                   </div>
                 }
                 @if (color()) {
-                  <div class="summary-item">
+                  <div class="flex-between summary-row">
                     <span class="summary-key">Color:</span>
                     <span class="summary-val" [style.color]="color()">{{ color() }}</span>
                   </div>
@@ -878,130 +878,83 @@ export interface ProfessorOption {
       display: block;
     }
     .stepper-header {
-      padding-bottom: 0.75rem;
       margin-bottom: 0.75rem;
+      padding-bottom: 0.75rem;
       border-bottom: 1px solid var(--border-subtle);
     }
     .modal-form,
     .step-content,
-    .professors-section,
-    .modality-section,
-    .summary-card,
-    .summary-grid {
+    .grid-gap {
       display: grid;
       gap: 0.75rem;
     }
     .step-content {
       min-height: 17rem;
     }
-    .creation-mode-toggle,
-    .grid-2,
-    .checkbox-grid {
+    .grid-2 {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 0.5rem;
-    }
-    .inheritance-group,
-    .inheritance-panel,
-    .inheritance-options {
-      display: grid;
-      gap: 0.35rem;
-    }
-    .inheritance-panel {
-      padding: 0.75rem;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
-      border-radius: 4px;
-    }
-    .inheritance-panel-heading {
-      display: grid;
-      gap: 0.2rem;
-      margin-bottom: 0.25rem;
-    }
-    .inheritance-mode-options {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.5rem;
-    }
-    .inheritance-mode-option {
-      min-height: 2.75rem;
-      padding: 0.65rem 0.75rem;
-      color: var(--text-primary);
-      font: inherit;
-      font-weight: 600;
-      text-align: center;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
-      border-radius: 4px;
-      cursor: pointer;
-    }
-    .inheritance-mode-option.selected {
-      border-color: var(--accent-primary);
-      box-shadow: 0 0 0 1px var(--accent-primary);
-      color: var(--accent-primary);
-    }
-    .inheritance-mode-option:disabled {
-      cursor: not-allowed;
-      opacity: 0.65;
-    }
-    .inheritance-options {
-      padding-top: 0.5rem;
-    }
-    .inheritance-help,
-    .inheritance-subtitle {
-      color: var(--text-muted);
-      font-size: 0.75rem;
-    }
-    .inheritance-subtitle {
-      color: var(--text-primary);
-      font-weight: 600;
-    }
-    @media (max-width: 640px) {
-      .inheritance-mode-options {
-        grid-template-columns: 1fr;
-      }
-    }
-    .clone-options-box {
-      background: rgba(0, 229, 255, 0.05);
-      border: 1px solid var(--border-subtle);
-      border-radius: 6px;
-      padding: 0.75rem;
-      display: grid;
-      gap: 0.5rem;
-    }
-    .clone-options-title {
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--color-cyan);
-      margin: 0;
-    }
-    .checkbox-label {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      font-size: 0.825rem;
-      cursor: pointer;
-    }
-    .checkbox-label input {
-      accent-color: var(--color-cyan);
     }
     .modality-pills {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 0.5rem;
     }
-    .field-label {
-      display: block;
-      font-size: 0.85rem;
-      font-weight: 600;
-      margin-bottom: 0.25rem;
-      font-family: var(--font-arcade), sans-serif;
+    .card-box {
+      padding: 0.75rem;
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      background: var(--bg-surface);
+      display: grid;
+      gap: 0.35rem;
     }
-    .searchable-dropdown-wrapper,
-    .search-input-box {
+    .card-box.clone {
+      background: rgba(0, 229, 255, 0.05);
+      border-radius: 6px;
+      gap: 0.5rem;
+    }
+    .inheritance-panel-heading {
+      display: grid;
+      gap: 0.2rem;
+      margin-bottom: 0.25rem;
+    }
+    .inheritance-options {
+      display: grid;
+      gap: 0.35rem;
+      padding-top: 0.5rem;
+    }
+    .pill-btn {
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      background: var(--bg-surface);
+      color: var(--text-muted);
+      font: inherit;
+      cursor: pointer;
+      text-align: center;
+    }
+    .pill-btn.active,
+    .pill-btn.selected {
+      border-color: var(--color-cyan);
+      background: rgba(0, 229, 255, 0.15);
+      color: var(--color-cyan);
+      font-weight: 600;
+    }
+    .pill-btn.lg {
+      min-height: 2.75rem;
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+    .pill-btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+    .search-box,
+    .search-inner {
       position: relative;
     }
-    .search-input-box {
+    .search-inner {
       display: flex;
       align-items: center;
     }
@@ -1022,7 +975,7 @@ export interface ProfessorOption {
       position: absolute;
       right: 0.75rem;
       background: none;
-      border: none;
+      border: 0;
       font-size: 0.7rem;
       color: var(--text-muted);
       cursor: pointer;
@@ -1058,54 +1011,30 @@ export interface ProfessorOption {
     .dropdown-menu-item.selected {
       background: rgba(0, 229, 255, 0.12);
     }
-    .item-sub,
-    .add-tag,
-    .chip-remove,
-    .error-msg {
-      font-size: 0.75rem;
-    }
-    .item-sub,
-    .no-prof-hint,
-    .summary-key {
-      color: var(--text-muted);
-    }
-    .add-tag,
-    .quick-add-btn,
-    .chip-remove,
-    .pill-btn.active {
-      color: var(--color-cyan);
-      font-weight: 600;
-    }
     .dropdown-empty {
       padding: 0.75rem;
       font-size: 0.85rem;
       color: var(--text-muted);
       text-align: center;
     }
-    .section-top,
-    .modal-actions,
-    .summary-item {
+    .flex-between {
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
     }
-    .quick-add-btn,
-    .chip-remove {
-      background: none;
-      border: none;
-      padding: 0;
-      cursor: pointer;
-      font-size: 0.8rem;
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 0.75rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--border-subtle);
     }
     .assigned-chips-container {
       display: flex;
       flex-wrap: wrap;
       gap: 0.5rem;
       align-items: center;
-    }
-    .no-prof-hint {
-      font-size: 0.8rem;
-      font-style: italic;
     }
     .prof-chip {
       display: inline-flex;
@@ -1116,19 +1045,24 @@ export interface ProfessorOption {
       border-radius: 4px;
       padding: 0.15rem 0.4rem;
     }
-    .pill-btn {
-      padding: 0.5rem;
-      border: 1px solid var(--border-subtle);
-      border-radius: 4px;
-      background: var(--bg-surface);
-      color: var(--text-muted);
-      font-size: 0.85rem;
+    .cyan-btn {
+      background: none;
+      border: 0;
+      padding: 0;
       cursor: pointer;
-      text-align: center;
+      font-size: 0.8rem;
+      color: var(--color-cyan);
+      font-weight: 600;
     }
-    .pill-btn.active {
-      border-color: var(--color-cyan);
-      background: rgba(0, 229, 255, 0.15);
+    .checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.825rem;
+      cursor: pointer;
+    }
+    .checkbox-label input {
+      accent-color: var(--color-cyan);
     }
     .color-select-row {
       display: flex;
@@ -1143,40 +1077,62 @@ export interface ProfessorOption {
       border: 1px solid var(--border-subtle);
       margin-bottom: 0.25rem;
     }
-    .summary-card {
-      border: 1px solid var(--border-subtle);
-      border-radius: 4px;
-      padding: 0.75rem;
-      background: var(--bg-surface);
-    }
     .summary-title {
       margin: 0;
-      font-size: 0.95rem;
+      font:
+        0.95rem var(--font-arcade),
+        sans-serif;
       color: var(--color-gold);
-      font-family: var(--font-arcade), sans-serif;
     }
-    .summary-item {
+    .summary-row {
       font-size: 0.85rem;
+    }
+    .summary-key,
+    .inheritance-help,
+    .item-sub,
+    .no-prof-hint {
+      color: var(--text-muted);
+      font-size: 0.75rem;
     }
     .summary-val {
       color: var(--text-primary);
       font-weight: 600;
       text-align: right;
     }
-    .error-msg {
-      color: var(--color-red);
+    .field-label {
+      display: block;
+      font:
+        600 0.85rem var(--font-arcade),
+        sans-serif;
+      margin-bottom: 0.25rem;
     }
-    .modal-actions {
-      justify-content: flex-end;
-      gap: 0.75rem;
-      padding-top: 0.75rem;
-      border-top: 1px solid var(--border-subtle);
+    .clone-options-title {
+      margin: 0;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--color-cyan);
+    }
+    .inheritance-subtitle {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .add-tag {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--color-cyan);
+    }
+    .no-prof-hint {
+      font-size: 0.8rem;
+      font-style: italic;
+    }
+    .error-msg {
+      font-size: 0.75rem;
+      color: var(--color-red);
     }
     @media (max-width: 36rem) {
       .grid-2,
-      .modality-pills,
-      .creation-mode-toggle,
-      .checkbox-grid {
+      .modality-pills {
         grid-template-columns: 1fr;
       }
     }
