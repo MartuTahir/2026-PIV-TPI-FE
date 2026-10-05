@@ -56,6 +56,26 @@ describe('courses wire contract (snake_case)', () => {
     req.flush({});
   });
 
+  it('sends the cohort clone body as snake_case', () => {
+    TestBed.inject(CoursesService)
+      .cloneCourseCohort('origin-1', {
+        startDate: '2026-08-01',
+        endDate: '2026-12-01',
+        name: 'Comisión Clonada',
+        inheritSections: true,
+      })
+      .subscribe();
+
+    const req = controller.expectOne('/api/course/course-cohorts/origin-1/clone');
+    expect(req.request.body).toEqual({
+      start_date: '2026-08-01',
+      end_date: '2026-12-01',
+      name: 'Comisión Clonada',
+      inherit_sections: true,
+    });
+    req.flush({});
+  });
+
   it('sends the professor invitation body as snake_case', () => {
     TestBed.inject(CoursesService)
       .inviteProfessor('cohort-1', { professorId: 'prof-001', rol: 'PROFESSOR_READ_ONLY' })

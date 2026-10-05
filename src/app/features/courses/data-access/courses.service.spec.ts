@@ -107,7 +107,8 @@ describe('CoursesService', () => {
       .createCourseBase({
         institutionId: 'inst-1',
         name: 'Programación IV',
-        description: 'Materia avanzada de desarrollo',
+        shortDescription: 'Materia avanzada',
+        longDescription: 'Materia avanzada de desarrollo',
       })
       .subscribe();
 
@@ -115,7 +116,8 @@ describe('CoursesService', () => {
     expect(httpService.postBody).toEqual({
       institutionId: 'inst-1',
       name: 'Programación IV',
-      description: 'Materia avanzada de desarrollo',
+      shortDescription: 'Materia avanzada',
+      longDescription: 'Materia avanzada de desarrollo',
     });
     expect(httpService.postOptions).toBeUndefined();
   });
