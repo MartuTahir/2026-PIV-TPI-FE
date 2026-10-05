@@ -1,16 +1,19 @@
 import { inject } from '@angular/core';
 import { Routes, Router, UrlTree } from '@angular/router';
 
-import { AuthService } from '../../../core/auth/auth.service';
+import { Role } from '../../../core/models/auth.model';
+import { TokenStoreService } from '../../../core/services/token-store.service';
 
+/**
+ * Lets in only the given platform role. It reads the session claims
+ * (`PROFESSOR`, `STUDENT`), not `AuthService.roles()`, which holds the legacy
+ * names (`teacher`, `student`) and never matches.
+ */
 export const localRoleGuard =
-  (requiredRole: string): (() => true | UrlTree) =>
-  () => {
-    const auth = inject(AuthService);
-    const role = auth.roles();
-    const hasRole = Array.isArray(role) ? role.includes(requiredRole) : role === requiredRole;
-    return hasRole || inject(Router).createUrlTree(['/dashboard']);
-  };
+  (requiredRole: Role): (() => true | UrlTree) =>
+  () =>
+    inject(TokenStoreService).hasAnyRole([requiredRole]) ||
+    inject(Router).createUrlTree(['/dashboard']);
 
 /**
  * Routes for the theoretical challenges (Tema 04) slice, mounted by the
@@ -53,8 +56,8 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
+    // Angular rejects a guard next to redirectTo; the authoring route guards it.
     path: 'quizzes/new',
-    canActivate: [localRoleGuard('PROFESSOR')],
     pathMatch: 'full',
     redirectTo: 'authoring/00000000-0000-0000-0000-000000000001',
   },
