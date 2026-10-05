@@ -1,0 +1,186 @@
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
+import { vi } from 'vitest';
+
+import { CalibrationRun } from '../../data-access/calibration-run.models';
+import { CalibrationRunsService } from '../../data-access/calibration-runs.service';
+import { GoldenSetRunsPageComponent } from './golden-set-runs-page.component';
+
+interface ResourceState<T> {
+  value?: T;
+  isLoading?: boolean;
+  error?: unknown;
+}
+
+interface FakeResource<T> {
+  value: () => T | undefined;
+  isLoading: () => boolean;
+  error: () => unknown;
+  reload: () => boolean;
+  reloadCalls: number;
+}
+
+function stubResource<T>(state: ResourceState<T>): FakeResource<T> {
+  const fake: FakeResource<T> = {
+    value: () => state.value,
+    isLoading: () => state.isLoading ?? false,
+    error: () => state.error,
+    reload: () => {
+      fake.reloadCalls++;
+      return true;
+    },
+    reloadCalls: 0,
+  };
+  return fake;
+}
+
+const RUNS: CalibrationRun[] = [
+  { id: 'run-1', state: 'PASSED', mae: 2.1, createdAt: '2026-10-04T12:00:00Z' },
+  { id: 'run-2', state: 'FAILED', mae: 5.8, createdAt: '2026-10-04T13:30:00Z' },
+];
+
+interface SetupResult {
+  fixture: ComponentFixture<GoldenSetRunsPageComponent>;
+  component: GoldenSetRunsPageComponent;
+  startMock: ReturnType<typeof vi.fn>;
+  startSubject: Subject<unknown>;
+  getRunMock: ReturnType<typeof vi.fn>;
+  runsResource: FakeResource<unknown>;
+}
+
+function setup(overrides?: { runs?: ResourceState<unknown> }): SetupResult {
+  const startSubject = new Subject<unknown>();
+  const startMock = vi.fn(() => startSubject.asObservable());
+  const getRunMock = vi.fn(() => new Subject<unknown>().asObservable());
+  const runsResource = stubResource<unknown>(overrides?.runs ?? { value: RUNS });
+
+  TestBed.configureTestingModule({
+    imports: [GoldenSetRunsPageComponent],
+    providers: [
+      {
+        provide: CalibrationRunsService,
+        useValue: {
+          runsResource: () => runsResource as unknown as HttpResourceRef<unknown>,
+          startRun: startMock,
+          getRun: getRunMock,
+        },
+      },
+    ],
+  });
+
+  const fixture = TestBed.createComponent(GoldenSetRunsPageComponent);
+  const component = fixture.componentInstance;
+  fixture.detectChanges();
+
+  return { fixture, component, startMock, startSubject, getRunMock, runsResource };
+}
+
+function host(fixture: ComponentFixture<GoldenSetRunsPageComponent>): HTMLElement {
+  return fixture.nativeElement as HTMLElement;
+}
+
+function startButton(fixture: ComponentFixture<GoldenSetRunsPageComponent>): HTMLButtonElement {
+  return Array.from(host(fixture).querySelectorAll('button')).find(button =>
+    button.textContent?.includes('Iniciar calibración'),
+  )!;
+}
+
+describe('GoldenSetRunsPageComponent', () => {
+  it('renders one row per run', () => {
+    const { fixture } = setup();
+
+    expect(host(fixture).querySelectorAll('.runs-table tbody tr').length).toBe(RUNS.length);
+    expect(host(fixture).textContent).toContain('Aprobado');
+    expect(host(fixture).textContent).toContain('Desaprobado');
+  });
+
+  it('shows the spinner while the runs load', () => {
+    const { fixture } = setup({ runs: { isLoading: true } });
+
+    expect(host(fixture).querySelector('generic-spinner')).not.toBeNull();
+    expect(host(fixture).querySelector('.runs-table')).toBeNull();
+  });
+
+  it('shows a retry that reloads the runs when the query fails', () => {
+    const { fixture, runsResource } = setup({
+      runs: { error: new HttpErrorResponse({ status: 500 }) },
+    });
+
+    expect(host(fixture).textContent).toContain('No se pudieron cargar las corridas');
+    const retry = Array.from(host(fixture).querySelectorAll('button')).find(button =>
+      button.textContent?.includes('Reintentar'),
+    );
+    retry!.click();
+
+    expect(runsResource.reloadCalls).toBe(1);
+  });
+
+  it('shows the empty state when there are no runs', () => {
+    const { fixture } = setup({ runs: { value: [] } });
+
+    expect(host(fixture).textContent).toContain('Sin corridas');
+    expect(host(fixture).querySelectorAll('.runs-table').length).toBe(0);
+  });
+
+  it('starts a calibration from the button and reloads on success', () => {
+    const { fixture, component, startMock, startSubject, runsResource } = setup();
+
+    startButton(fixture).click();
+    expect(startMock).toHaveBeenCalledTimes(1);
+
+    startSubject.next({});
+    fixture.detectChanges();
+
+    expect(runsResource.reloadCalls).toBe(1);
+    expect(component.successMessage()).toContain('Calibración iniciada');
+    expect(component.isStarting()).toBe(false);
+  });
+
+  it('tells the ADMIN when T07 is unavailable (503) on start', () => {
+    const { component, startSubject } = setup();
+
+    component.startCalibration();
+    startSubject.error(new HttpErrorResponse({ status: 503 }));
+
+    expect(component.errorMessage()).toContain('no está disponible');
+  });
+
+  it('tells the ADMIN when T07 rejected the credentials (502) on start', () => {
+    const { component, startSubject } = setup();
+
+    component.startCalibration();
+    startSubject.error(new HttpErrorResponse({ status: 502 }));
+
+    expect(component.errorMessage()).toContain('rechazó las credenciales');
+  });
+
+  it('loads and renders the per-dimension errors of a run', () => {
+    const { fixture, component, getRunMock } = setup();
+    const detailSubject = new Subject<unknown>();
+    getRunMock.mockReturnValueOnce(detailSubject.asObservable());
+
+    component.showDetail(RUNS[0]);
+    expect(getRunMock).toHaveBeenCalledWith('run-1');
+
+    detailSubject.next({
+      id: 'run-1',
+      state: 'PASSED',
+      errors_by_dimension: { claridad: 0.5, profundidad: 0.2 },
+    });
+    fixture.detectChanges();
+
+    expect(host(fixture).querySelector('.run-detail')).not.toBeNull();
+    expect(host(fixture).querySelectorAll('.run-detail .detail-table tbody tr').length).toBe(2);
+    expect(host(fixture).textContent).toContain('claridad');
+  });
+
+  it('refuses to open the detail of a run without an id', () => {
+    const { component, getRunMock } = setup();
+
+    component.showDetail({});
+
+    expect(getRunMock).not.toHaveBeenCalled();
+    expect(component.errorMessage()).toContain('identificador');
+  });
+});

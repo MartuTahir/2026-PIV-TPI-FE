@@ -1,0 +1,259 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { formatDate, formatNumber } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  LOCALE_ID,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+
+import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+
+import {
+  CalibrationRun,
+  DimensionError,
+  readDimensionErrors,
+  readRunDate,
+  readRunId,
+  readRunMae,
+  readRunVerdict,
+  readScalarFields,
+  toCalibrationRuns,
+} from '../../data-access/calibration-run.models';
+import { CalibrationRunsService } from '../../data-access/calibration-runs.service';
+import { CalibrationVerdictBadgeComponent } from '../../ui/calibration-verdict-badge/calibration-verdict-badge.component';
+
+/** Local-time format of the run dates, readable and unambiguous in Spanish UI. */
+const RUN_DATE_FORMAT = 'dd/MM/yyyy HH:mm';
+
+/** Score format: one to two decimals. */
+const SCORE_FORMAT = '1.0-2';
+
+/** Run fields already rendered in the card, hidden from the generic detail list. */
+const RENDERED_RUN_KEYS = [
+  'id',
+  'runId',
+  'run_id',
+  'state',
+  'verdict',
+  'status',
+  'mae',
+  'maeFinal',
+  'mae_final',
+  'errorsByDimension',
+  'errors_by_dimension',
+  'errors',
+  'createdAt',
+  'created_at',
+];
+
+/**
+ * Golden set runs page (S13, HU06): the ADMIN starts an institutional
+ * calibration and sees the runs and their per-dimension errors. T07 owns the
+ * calibration; the Backoffice only forwards its answer, so the fields shown may
+ * vary while the T07 schema is open.
+ */
+@Component({
+  selector: 'app-golden-set-runs-page',
+  standalone: true,
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericEmptyState,
+    GenericSpinner,
+    CalibrationVerdictBadgeComponent,
+  ],
+  templateUrl: './golden-set-runs-page.component.html',
+  styleUrl: './golden-set-runs-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class GoldenSetRunsPageComponent {
+  private readonly service = inject(CalibrationRunsService);
+  private readonly locale = inject(LOCALE_ID);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Sequence of the last detail request, to drop out-of-order responses. */
+  private detailRequestId = 0;
+
+  /** Reactive query of the calibration runs (raw free object). */
+  readonly runs = this.service.runsResource();
+
+  /** Normalized run rows for the table. */
+  readonly runRows = computed<CalibrationRun[]>(() => toCalibrationRuns(this.runs.value()));
+
+  /** Mapped error of the runs query, when it failed. */
+  readonly loadError = computed<string | null>(() => {
+    const error = this.runs.error();
+    return error ? this.messageOf(error) : null;
+  });
+
+  /** Run selected for the per-dimension detail. */
+  readonly selectedRun = signal<CalibrationRun | null>(null);
+
+  /** Last operation error, shown as a callout. */
+  readonly errorMessage = signal<string | null>(null);
+
+  /** Confirmation shown after starting a run. */
+  readonly successMessage = signal<string | null>(null);
+
+  /** Whether a start request is in flight. */
+  readonly isStarting = signal(false);
+
+  /** Per-dimension errors of the selected run. */
+  readonly selectedDimensionErrors = computed<DimensionError[]>(() => {
+    const run = this.selectedRun();
+    return run ? readDimensionErrors(run) : [];
+  });
+
+  /** Scalar fields of the selected run not already shown in the card. */
+  readonly selectedOtherFields = computed<{ key: string; value: string }[]>(() => {
+    const run = this.selectedRun();
+    return run ? readScalarFields(run, RENDERED_RUN_KEYS) : [];
+  });
+
+  /**
+   * Starts an institutional calibration. No fields: T07 chooses the target model.
+   */
+  startCalibration(): void {
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    this.isStarting.set(true);
+    this.service
+      .startRun()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isStarting.set(false);
+          this.runs.reload();
+          this.successMessage.set('Calibración iniciada. T07 la está ejecutando.');
+        },
+        error: error => {
+          this.isStarting.set(false);
+          this.errorMessage.set(this.messageOf(error));
+        },
+      });
+  }
+
+  /**
+   * Reloads the runs list after a transient failure.
+   */
+  reloadRuns(): void {
+    this.errorMessage.set(null);
+    this.runs.reload();
+  }
+
+  /**
+   * Loads the per-dimension detail of a run. A newer call wins: responses that
+   * arrive after a later click are dropped.
+   *
+   * @param run the run to inspect.
+   */
+  showDetail(run: CalibrationRun): void {
+    const runId = readRunId(run);
+    if (!runId) {
+      this.errorMessage.set('La corrida no trae identificador; no se puede ver el detalle.');
+      return;
+    }
+    const requestId = ++this.detailRequestId;
+    this.errorMessage.set(null);
+    this.selectedRun.set(null);
+    this.service
+      .getRun(runId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: detail => {
+          if (requestId === this.detailRequestId) {
+            this.selectedRun.set(detail as CalibrationRun);
+          }
+        },
+        error: error => {
+          if (requestId === this.detailRequestId) {
+            this.errorMessage.set(this.messageOf(error));
+          }
+        },
+      });
+  }
+
+  /**
+   * Verdict to render for a run, with a stable fallback for the open schema.
+   *
+   * @param run the run.
+   * @returns the verdict, or a Spanish fallback.
+   */
+  verdictOf(run: CalibrationRun): string {
+    return readRunVerdict(run) ?? 'Sin estado';
+  }
+
+  /**
+   * Id of a run, for tracking and display.
+   *
+   * @param run the run.
+   * @returns the id, or a dash when it is absent.
+   */
+  idOf(run: CalibrationRun): string {
+    return readRunId(run) ?? '—';
+  }
+
+  /**
+   * Formats the MAE of a run, or a dash when T07 does not send it.
+   *
+   * @param run the run.
+   * @returns the formatted MAE.
+   */
+  maeOf(run: CalibrationRun): string {
+    const mae = readRunMae(run);
+    return mae === undefined ? '—' : formatNumber(mae, this.locale, SCORE_FORMAT);
+  }
+
+  /**
+   * Formats a run date in local time, or a dash when T07 does not send it.
+   *
+   * @param run the run.
+   * @returns the formatted date.
+   */
+  dateOf(run: CalibrationRun): string {
+    const iso = readRunDate(run);
+    return iso ? formatDate(iso, RUN_DATE_FORMAT, this.locale) : '—';
+  }
+
+  /**
+   * Formats an unknown per-dimension error value.
+   *
+   * @param value the value.
+   * @returns the value as text.
+   */
+  formatValue(value: unknown): string {
+    return typeof value === 'number'
+      ? formatNumber(value, this.locale, SCORE_FORMAT)
+      : String(value);
+  }
+
+  /**
+   * Extracts a readable message from an unknown error, mapping the facade's
+   * upstream states (503 T07 down, 502 T07 rejected the credentials) to clear
+   * Spanish messages.
+   *
+   * @param error the thrown value.
+   * @returns the message.
+   */
+  private messageOf(error: unknown): string {
+    if (error instanceof HttpErrorResponse) {
+      if (error.status === 503) {
+        return 'El servicio de evaluación (T07) no está disponible. Reintentá en unos minutos.';
+      }
+      if (error.status === 502) {
+        return 'T07 rechazó las credenciales del Backoffice; avisá al equipo.';
+      }
+      const body = error.error as { message?: string; detail?: string } | null;
+      return body?.detail ?? body?.message ?? `La solicitud falló (${error.status}).`;
+    }
+    if (error instanceof Error) {
+      return error.message;
+    }
+    return 'La solicitud falló.';
+  }
+}

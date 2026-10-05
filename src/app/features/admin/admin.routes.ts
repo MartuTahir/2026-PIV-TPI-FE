@@ -138,11 +138,14 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: loadPlaceholder,
         data: { sectionTitle: 'Casos del golden set' },
       },
-      // Placeholder, ADMIN-only; golden set evaluation runs will live in 13-golden-set-runs
+      // 13-golden-set-runs (ADMIN-only)
       {
         path: 'llm/golden-set/runs',
         canMatch: [permissionGuard('editGlobalConfig')],
-        loadComponent: loadPlaceholder,
+        loadComponent: () =>
+          import('./slices/13-golden-set-runs/pages/golden-set-runs-page/golden-set-runs-page.component').then(
+            m => m.GoldenSetRunsPageComponent,
+          ),
         data: { sectionTitle: 'Corridas del golden set' },
       },
       // 06-ingestion-monitor (ADMIN-only, as /backoffice/reports/health and /ingestion)

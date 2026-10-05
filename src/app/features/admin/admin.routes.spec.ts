@@ -21,6 +21,7 @@ import { ParameterCatalogPageComponent } from './slices/01-parameters-catalog/pa
 import { ParameterHistoryPageComponent } from './slices/04-parameter-history/pages/parameter-history-page/parameter-history-page.component';
 import { AdminDashboardHomeComponent } from './slices/07-admin-dashboard-shell/admin-dashboard-home.component';
 import { AdminAccountsPageComponent } from './slices/03-admin-accounts/pages/admin-accounts-page/admin-accounts-page.component';
+import { GoldenSetRunsPageComponent } from './slices/13-golden-set-runs/pages/golden-set-runs-page/golden-set-runs-page.component';
 import { KpiDashboardPageComponent } from './slices/15-kpi-dashboard/pages/kpi-dashboard-page/kpi-dashboard-page.component';
 import { ReportBuilderPageComponent } from './slices/15-report-builder/pages/report-builder-page/report-builder-page.component';
 import { TeacherPanelPageComponent } from './slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component';
@@ -37,6 +38,7 @@ const REAL_ROUTE_PATHS = [
   'admins',
   'llm/providers',
   'llm/models',
+  'llm/golden-set/runs',
   'ingestion',
   'audit',
   'reports/kpis',
@@ -47,7 +49,6 @@ const REAL_ROUTE_PATHS = [
 
 const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
   ['llm/golden-set/cases', 'Casos del golden set'],
-  ['llm/golden-set/runs', 'Corridas del golden set'],
   ['alerts', 'Alertas'],
 ];
 
@@ -125,6 +126,7 @@ describe('ADMIN_ROUTES', () => {
     ['', AdminDashboardHomeComponent],
     ['parameters', ParameterCatalogPageComponent],
     ['parameters/:key/history', ParameterHistoryPageComponent],
+    ['llm/golden-set/runs', GoldenSetRunsPageComponent],
     ['reports/kpis', KpiDashboardPageComponent],
     ['reports/builder', ReportBuilderPageComponent],
     ['reports/teacher', TeacherPanelPageComponent],
