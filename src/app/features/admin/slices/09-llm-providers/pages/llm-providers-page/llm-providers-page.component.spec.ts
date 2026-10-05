@@ -156,6 +156,10 @@ describe('LlmProvidersPageComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
     const renderedText = element.textContent ?? '';
     expect(renderedText).not.toContain(rawSecret);
+
+    // A password input keeps its value out of textContent, so check the field and the state too
+    expect(element.querySelector<HTMLInputElement>('#apiKeyInput')?.value).toBe('');
+    expect(JSON.stringify(service.credentials())).not.toContain(rawSecret);
   });
 
   it('clears apiKey control when credential registration fails', () => {
@@ -805,6 +809,220 @@ describe('LlmProvidersPageComponent', () => {
       expect(component.pendingDisableCredential()).toBeNull();
       expect(component.errorMessage()).toBe('La credencial está en uso por el modelo activo.');
       expect(service.credentials().find(c => c.id === 'cred-001')?.active).toBe(true);
+    });
+  });
+
+  // Every flow below goes through the template bindings, so removing one of them fails a test.
+  describe('connected screen through the DOM', () => {
+    const RAW_SECRET = 'sk-dom-secret-key-87654321';
+
+    function host(): HTMLElement {
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    function button(label: string, scope: ParentNode = host()): HTMLButtonElement {
+      const found = Array.from(
+        scope.querySelectorAll<HTMLButtonElement>('generic-button button'),
+      ).find(candidate => (candidate.textContent ?? '').includes(label));
+      if (!found) {
+        throw new Error(`No button "${label}"`);
+      }
+      return found;
+    }
+
+    function fill(selector: string, value: string): void {
+      const control = host().querySelector<HTMLInputElement | HTMLSelectElement>(selector);
+      if (!control) {
+        throw new Error(`No control ${selector}`);
+      }
+      control.value = value;
+      control.dispatchEvent(new Event(control instanceof HTMLSelectElement ? 'change' : 'input'));
+      fixture.detectChanges();
+    }
+
+    function rowOf(displayName: string): HTMLTableRowElement {
+      const row = Array.from(host().querySelectorAll<HTMLTableRowElement>('tbody tr')).find(
+        candidate => (candidate.textContent ?? '').includes(displayName),
+      );
+      if (!row) {
+        throw new Error(`No row for ${displayName}`);
+      }
+      return row;
+    }
+
+    function modal(): HTMLElement | null {
+      return host().querySelector('generic-modal [role="dialog"]');
+    }
+
+    function apiKeyInput(): HTMLInputElement | null {
+      return host().querySelector<HTMLInputElement>('#apiKeyInput');
+    }
+
+    function fillCredentialForm(): void {
+      fill('#providerSelect', 'google');
+      fill('#displayNameInput', 'Google Production API');
+      fill('#apiKeyInput', RAW_SECRET);
+    }
+
+    function discoverFromRow(displayName: string, credentialId: string): void {
+      button('Descubrir modelos', rowOf(displayName)).click();
+      fixture.detectChanges();
+      httpTesting
+        .expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/' + credentialId + '/discover-models')
+        .flush([{ modelId: 'gpt-4o', name: 'GPT-4o (Omni)', contextWindow: 128000 }]);
+      fixture.detectChanges();
+    }
+
+    it('registers through the real inputs and Guardar Credencial, then clears the API key field', () => {
+      flushInitialRequests();
+
+      fillCredentialForm();
+      button('Guardar Credencial').click();
+      fixture.detectChanges();
+
+      const req = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({
+        providerKey: 'google',
+        displayName: 'Google Production API',
+        configuration: {},
+        secrets: { apiKey: RAW_SECRET },
+      });
+      req.flush({
+        credentialId: 'cred-003',
+        providerKey: 'google',
+        displayName: 'Google Production API',
+        status: 'ACTIVE',
+        createdAt: '2026-10-04T21:00:00Z',
+      });
+      fixture.detectChanges();
+
+      expect(host().textContent).toContain('Operación Exitosa');
+      expect(rowOf('Google Production API').textContent).toContain(DEFAULT_MASKED_SECRET);
+      expect(apiKeyInput()?.value).toBe('');
+      expect(host().textContent).not.toContain(RAW_SECRET);
+      expect(JSON.stringify(service.credentials())).not.toContain(RAW_SECRET);
+    });
+
+    it('clears the API key field when the registration submitted from the form fails', () => {
+      flushInitialRequests();
+
+      fillCredentialForm();
+      button('Guardar Credencial').click();
+      fixture.detectChanges();
+
+      httpTesting
+        .expectOne('/api' + LLM_CREDENTIALS_ENDPOINT)
+        .flush({ detail: 'Credencial inválida' }, { status: 400, statusText: 'Bad Request' });
+      fixture.detectChanges();
+
+      expect(host().textContent).toContain('Credencial inválida');
+      expect(apiKeyInput()?.value).toBe('');
+      expect(JSON.stringify(service.credentials())).not.toContain(RAW_SECRET);
+    });
+
+    it('discovers the models of a credential from the Descubrir modelos button of its row', () => {
+      flushInitialRequests();
+
+      discoverFromRow('Anthropic Staging', 'cred-002');
+
+      expect(host().textContent).toContain('Modelos Disponibles en el Proveedor');
+      expect(host().textContent).toContain('Credencial: Anthropic Staging');
+      expect(host().textContent).toContain('GPT-4o (Omni)');
+      expect(rowOf('Anthropic Staging').classList.contains('selected')).toBe(true);
+    });
+
+    it('tests a model from its Probar Conectividad button and renders the result', () => {
+      flushInitialRequests();
+      discoverFromRow('OpenAI Production', 'cred-001');
+
+      button('Probar Conectividad').click();
+      fixture.detectChanges();
+
+      const req = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-001/test-model');
+      expect(req.request.body).toEqual({ modelId: 'gpt-4o' });
+      req.flush({ modelId: 'gpt-4o', success: true, latencyMs: 72, message: 'OK' });
+      fixture.detectChanges();
+
+      const result = host().querySelector('.test-result-box');
+      expect(result?.textContent).toContain('ESTADO: OK');
+      expect(result?.textContent).toContain('72 ms');
+    });
+
+    it('disables a credential from its row through the modal and shows it as Deshabilitada', () => {
+      flushInitialRequests();
+
+      button('Deshabilitar', rowOf('OpenAI Production')).click();
+      fixture.detectChanges();
+
+      const dialog = modal();
+      if (!dialog) {
+        throw new Error('The disable modal did not open');
+      }
+      expect(dialog.textContent).toContain('OpenAI Production');
+
+      button('Confirmar deshabilitación', dialog).click();
+      fixture.detectChanges();
+
+      const req = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-001');
+      expect(req.request.method).toBe('DELETE');
+      req.flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+
+      expect(modal()).toBeNull();
+      const row = rowOf('OpenAI Production');
+      expect(row.textContent).toContain('Deshabilitada');
+      expect(row.textContent).not.toContain('Deshabilitar');
+    });
+
+    it('locks the table and the modal while the credential is being disabled', () => {
+      flushInitialRequests();
+
+      button('Deshabilitar', rowOf('OpenAI Production')).click();
+      fixture.detectChanges();
+      button('Confirmar deshabilitación', modal() ?? host()).click();
+      fixture.detectChanges();
+
+      const dialog = modal();
+      if (!dialog) {
+        throw new Error('The disable modal closed while disabling');
+      }
+      expect(button('Deshabilitando...', dialog).disabled).toBe(true);
+      expect(button('Cancelar', dialog).disabled).toBe(true);
+      expect(dialog.querySelector('button.x')).toBeNull();
+      expect(button('Descubrir modelos', rowOf('Anthropic Staging')).disabled).toBe(true);
+      expect(button('Deshabilitar', rowOf('Anthropic Staging')).disabled).toBe(true);
+
+      httpTesting
+        .expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-001')
+        .flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+
+      expect(button('Descubrir modelos', rowOf('Anthropic Staging')).disabled).toBe(false);
+    });
+
+    it('closes the modal from its close button without calling the backend', () => {
+      flushInitialRequests();
+
+      button('Deshabilitar', rowOf('OpenAI Production')).click();
+      fixture.detectChanges();
+
+      const close = modal()?.querySelector<HTMLButtonElement>('button.x');
+      if (!close) {
+        throw new Error('The disable modal has no close button');
+      }
+      close.click();
+      fixture.detectChanges();
+
+      expect(modal()).toBeNull();
+      httpTesting.expectNone('/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-001');
+      expect(rowOf('OpenAI Production').textContent).toContain('Activa');
+
+      // The kit hides the dialog by itself; only a cancelled request lets it open again
+      button('Deshabilitar', rowOf('OpenAI Production')).click();
+      fixture.detectChanges();
+
+      expect(modal()?.textContent).toContain('OpenAI Production');
     });
   });
 });
