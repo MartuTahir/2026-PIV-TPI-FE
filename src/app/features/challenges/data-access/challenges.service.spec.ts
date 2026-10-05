@@ -329,7 +329,9 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
     expect(completed).toBe(true);
   });
 
-  it('handles problem+json error responses and preserves error details', () => {
+  // The shared caseConverterInterceptor only converts successful response bodies:
+  // problem+json error bodies keep the engine's snake_case wire keys untouched.
+  it('keeps snake_case problem+json error bodies untouched', () => {
     let failure: HttpErrorResponse | undefined;
 
     service
@@ -353,11 +355,32 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
         title: 'Bad Request',
         status: 400,
         detail: 'Invalid challenge data',
+        request_id: 'req-999',
+        violations: [
+          {
+            field: 'approval_threshold',
+            message: 'approval_threshold must be greater than or equal to 60',
+            rejected_value: '50',
+          },
+        ],
       },
       { status: 400, statusText: 'Bad Request' },
     );
 
     expect(failure?.status).toBe(400);
-    expect((failure?.error as { detail?: string }).detail).toBe('Invalid challenge data');
+    expect(failure?.error).toEqual({
+      type: 'https://tpi.utn.frc/errors/validation-error',
+      title: 'Bad Request',
+      status: 400,
+      detail: 'Invalid challenge data',
+      request_id: 'req-999',
+      violations: [
+        {
+          field: 'approval_threshold',
+          message: 'approval_threshold must be greater than or equal to 60',
+          rejected_value: '50',
+        },
+      ],
+    });
   });
 });
