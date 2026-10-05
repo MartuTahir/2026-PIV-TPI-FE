@@ -12,11 +12,14 @@
             <th scope="col" class="role-col">Rol</th>
             <th scope="col" class="group-col">Grupo</th>
             <th scope="col" class="status-col">Estado</th>
+            @if (canEdit()) {
+              <th scope="col" class="actions-col">Acciones</th>
+            }
           </tr>
         </thead>
         <tbody>
           @for (participant of participants(); track participant.id) {
-            <tr class="participant-row">
+            <tr class="participant-row" [class.editing-row]="activeEditId() === participant.id">
               <td class="name-cell">
                 <span class="user-fullname">{{ getDisplayName(participant) }}</span>
               </td>
@@ -29,76 +32,186 @@
                 </span>
               </td>
               <td class="role-cell">
-                <div class="interactive-cell">
-                  <generic-badge [tone]="getRoleTone(participant.role)">
-                    {{ getRoleLabel(participant.role) }}
-                  </generic-badge>
-                  @if (canEdit()) {
+                @if (activeEditId() === participant.id) {
+                  <div class="inline-dropdown-container">
                     <button
                       type="button"
-                      class="edit-action-btn"
-                      [attr.aria-label]="'Cambiar rol de ' + getDisplayName(participant)"
-                      title="Cambiar rol"
-                      (click)="onEditRoleClick(participant)"
+                      class="editable-trigger-btn role-trigger"
+                      [class.open]="isDropdownOpen('role', participant.id)"
+                      (click)="toggleDropdown('role', participant.id)"
+                      [attr.aria-label]="'Seleccionar rol de ' + getDisplayName(participant)"
+                      aria-haspopup="menu"
+                      [attr.aria-expanded]="isDropdownOpen('role', participant.id)"
                     >
+                      <generic-badge [tone]="getRoleTone(participant.role)">
+                        {{ getRoleLabel(participant.role) }}
+                      </generic-badge>
                       <svg
+                        class="dropdown-chevron"
+                        [class.rotated]="isDropdownOpen('role', participant.id)"
                         xmlns="http://www.w3.org/2000/svg"
                         viewBox="0 0 24 24"
-                        width="14"
-                        height="14"
+                        width="12"
+                        height="12"
                         fill="none"
                         stroke="currentColor"
-                        stroke-width="2"
+                        stroke-width="2.5"
                         stroke-linecap="round"
                         stroke-linejoin="round"
                         aria-hidden="true"
                       >
-                        <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                        <path d="m15 5 4 4" />
+                        <path d="m6 9 6 6 6-6" />
                       </svg>
                     </button>
-                  }
-                </div>
+
+                    @if (isDropdownOpen('role', participant.id)) {
+                      <div
+                        class="dropdown-backdrop"
+                        (click)="closeDropdown()"
+                        tabindex="-1"
+                        aria-hidden="true"
+                      ></div>
+                      <div class="inline-dropdown-menu" role="menu">
+                        @for (opt of availableRoles; track opt.value) {
+                          <button
+                            type="button"
+                            class="dropdown-menu-item"
+                            role="menuitem"
+                            [class.active]="participant.role === opt.value"
+                            (click)="onSelectRole(participant, opt.value)"
+                          >
+                            <span>{{ opt.label }}</span>
+                            @if (participant.role === opt.value) {
+                              <span class="check-icon">✓</span>
+                            }
+                          </button>
+                        }
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  <generic-badge [tone]="getRoleTone(participant.role)">
+                    {{ getRoleLabel(participant.role) }}
+                  </generic-badge>
+                }
               </td>
               <td class="group-cell">
-                <div class="interactive-cell">
+                @if (activeEditId() === participant.id) {
+                  <div class="inline-dropdown-container">
+                    <button
+                      type="button"
+                      class="editable-trigger-btn group-trigger"
+                      [class.open]="isDropdownOpen('group', participant.id)"
+                      (click)="toggleDropdown('group', participant.id)"
+                      [attr.aria-label]="'Seleccionar grupo de ' + getDisplayName(participant)"
+                      aria-haspopup="menu"
+                      [attr.aria-expanded]="isDropdownOpen('group', participant.id)"
+                    >
+                      @if (participant.groupName) {
+                        <span class="group-tag">{{ participant.groupName }}</span>
+                      } @else {
+                        <span class="group-tag no-group-tag">Sin grupo</span>
+                      }
+                      <svg
+                        class="dropdown-chevron"
+                        [class.rotated]="isDropdownOpen('group', participant.id)"
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        width="12"
+                        height="12"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="m6 9 6 6 6-6" />
+                      </svg>
+                    </button>
+
+                    @if (isDropdownOpen('group', participant.id)) {
+                      <div
+                        class="dropdown-backdrop"
+                        (click)="closeDropdown()"
+                        tabindex="-1"
+                        aria-hidden="true"
+                      ></div>
+                      <div class="inline-dropdown-menu" role="menu">
+                        <button
+                          type="button"
+                          class="dropdown-menu-item"
+                          role="menuitem"
+                          [class.active]="!participant.groupId && !participant.groupName"
+                          (click)="onSelectGroup(participant, null)"
+                        >
+                          <span>Sin grupo asignado</span>
+                          @if (!participant.groupId && !participant.groupName) {
+                            <span class="check-icon">✓</span>
+                          }
+                        </button>
+                        @for (grp of availableGroups(); track grp) {
+                          <button
+                            type="button"
+                            class="dropdown-menu-item"
+                            role="menuitem"
+                            [class.active]="
+                              participant.groupName === grp || participant.groupId === grp
+                            "
+                            (click)="onSelectGroup(participant, grp)"
+                          >
+                            <span>{{ grp }}</span>
+                            @if (participant.groupName === grp || participant.groupId === grp) {
+                              <span class="check-icon">✓</span>
+                            }
+                          </button>
+                        }
+                      </div>
+                    }
+                  </div>
+                } @else {
                   @if (participant.groupName) {
                     <span class="group-tag">{{ participant.groupName }}</span>
                   } @else {
                     <span class="no-group">—</span>
                   }
-                  @if (canEdit()) {
-                    <button
-                      type="button"
-                      class="edit-action-btn"
-                      [attr.aria-label]="'Editar grupo de ' + getDisplayName(participant)"
-                      title="Asignar o cambiar grupo"
-                      (click)="onEditGroupClick(participant)"
-                    >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        width="14"
-                        height="14"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                        <path d="m15 5 4 4" />
-                      </svg>
-                    </button>
-                  }
-                </div>
+                }
               </td>
               <td class="status-cell">
                 <generic-badge [tone]="getStatusTone(participant.status)">
                   {{ getStatusLabel(participant.status) }}
                 </generic-badge>
               </td>
+              @if (canEdit()) {
+                <td class="actions-cell">
+                  <button
+                    type="button"
+                    class="edit-action-btn edit-row-btn"
+                    [class.active]="activeEditId() === participant.id"
+                    [attr.aria-label]="'Editar ' + getDisplayName(participant)"
+                    [title]="
+                      activeEditId() === participant.id ? 'Cerrar edición' : 'Editar participante'
+                    "
+                    (click)="toggleEditRow(participant)"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      width="15"
+                      height="15"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                      <path d="m15 5 4 4" />
+                    </svg>
+                  </button>
+                </td>
+              }
             </tr>
           }
         </tbody>

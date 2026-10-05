@@ -352,6 +352,7 @@
   } @else {
     <app-cohort-participants-table
       [participants]="paginatedParticipants()"
+      [availableGroups]="availableGroups()"
       [page]="page()"
       [totalPages]="totalPages()"
       [total]="totalElements()"
@@ -363,6 +364,8 @@
           : 'No hay participantes registrados en esta cohorte.'
       "
       (pageChange)="onPageChange($event)"
+      (changeRole)="onDirectRoleChange($event)"
+      (changeGroup)="onDirectGroupChange($event)"
       (editRole)="openRoleModal($event)"
       (editGroup)="openGroupModal($event)"
     />

@@ -104,47 +104,134 @@ describe('CohortParticipantsTableComponent', () => {
     expect(text).toContain('Pendiente');
   });
 
-  it('emits editRole when clicking edit role button', () => {
+  it('renders a single edit pencil button per row in the actions column when canEdit is true', () => {
     fixture.componentRef.setInput('participants', mockParticipants);
     fixture.componentRef.setInput('canEdit', true);
     fixture.detectChanges();
 
-    let emitted: CohortParticipant | undefined;
-    component.editRole.subscribe(p => (emitted = p));
-
-    const editRoleButtons = element.querySelectorAll<HTMLButtonElement>(
-      '.role-cell .edit-action-btn',
+    const editRowButtons = element.querySelectorAll<HTMLButtonElement>(
+      '.actions-cell .edit-action-btn',
     );
-    expect(editRoleButtons.length).toBe(3);
+    expect(editRowButtons.length).toBe(3);
 
-    editRoleButtons[0].click();
-    expect(emitted).toEqual(mockParticipants[0]);
+    // Ensure no pencil buttons exist in the role or group cells
+    const rolePencils = element.querySelectorAll('.role-cell .edit-action-btn');
+    const groupPencils = element.querySelectorAll('.group-cell .edit-action-btn');
+    expect(rolePencils.length).toBe(0);
+    expect(groupPencils.length).toBe(0);
   });
 
-  it('emits editGroup when clicking edit group button', () => {
+  it('clicking the row pencil enters edit mode and enables role and group dropdown triggers', () => {
+    fixture.componentRef.setInput('participants', mockParticipants);
+    fixture.componentRef.setInput('availableGroups', ['Comisión 2K1', 'Comisión 2K2']);
+    fixture.componentRef.setInput('canEdit', true);
+    fixture.detectChanges();
+
+    const editRowButtons = element.querySelectorAll<HTMLButtonElement>(
+      '.actions-cell .edit-action-btn',
+    );
+    editRowButtons[0].click();
+    fixture.detectChanges();
+
+    expect(component.activeEditId()).toBe(mockParticipants[0].id);
+
+    const roleTrigger = element.querySelector<HTMLButtonElement>(
+      '.role-cell .editable-trigger-btn',
+    );
+    const groupTrigger = element.querySelector<HTMLButtonElement>(
+      '.group-cell .editable-trigger-btn',
+    );
+    expect(roleTrigger).not.toBeNull();
+    expect(groupTrigger).not.toBeNull();
+  });
+
+  it('opens role dropdown upon clicking role and emits changeRole when selecting an option', () => {
     fixture.componentRef.setInput('participants', mockParticipants);
     fixture.componentRef.setInput('canEdit', true);
     fixture.detectChanges();
 
-    let emitted: CohortParticipant | undefined;
-    component.editGroup.subscribe(p => (emitted = p));
+    let emittedRoleChange: { participant: CohortParticipant; newRole: string } | undefined;
+    component.changeRole.subscribe(e => (emittedRoleChange = e));
 
-    const editGroupButtons = element.querySelectorAll<HTMLButtonElement>(
-      '.group-cell .edit-action-btn',
+    // 1. Click pencil on row 0
+    const editRowButtons = element.querySelectorAll<HTMLButtonElement>(
+      '.actions-cell .edit-action-btn',
     );
-    expect(editGroupButtons.length).toBe(3);
+    editRowButtons[0].click();
+    fixture.detectChanges();
 
-    editGroupButtons[1].click();
-    expect(emitted).toEqual(mockParticipants[1]);
+    // 2. Click role trigger
+    const roleTrigger = element.querySelector<HTMLButtonElement>(
+      '.role-cell .editable-trigger-btn',
+    );
+    roleTrigger?.click();
+    fixture.detectChanges();
+
+    // 3. Dropdown is displayed with roles
+    const roleMenuItems = element.querySelectorAll<HTMLButtonElement>(
+      '.role-cell .dropdown-menu-item',
+    );
+    expect(roleMenuItems.length).toBe(4);
+
+    // 4. Select "Estudiante"
+    roleMenuItems[0].click();
+    fixture.detectChanges();
+
+    expect(emittedRoleChange).toEqual({
+      participant: mockParticipants[0],
+      newRole: 'STUDENT',
+    });
+    expect(component.openDropdownType()).toBeNull();
   });
 
-  it('hides edit buttons when canEdit is false', () => {
+  it('opens group dropdown upon clicking group and emits changeGroup when selecting an option', () => {
+    fixture.componentRef.setInput('participants', mockParticipants);
+    fixture.componentRef.setInput('availableGroups', ['Comisión 2K1', 'Comisión 2K2']);
+    fixture.componentRef.setInput('canEdit', true);
+    fixture.detectChanges();
+
+    let emittedGroupChange:
+      { participant: CohortParticipant; newGroupId: string | null } | undefined;
+    component.changeGroup.subscribe(e => (emittedGroupChange = e));
+
+    // 1. Click pencil on row 1
+    const editRowButtons = element.querySelectorAll<HTMLButtonElement>(
+      '.actions-cell .edit-action-btn',
+    );
+    editRowButtons[1].click();
+    fixture.detectChanges();
+
+    // 2. Click group trigger
+    const groupTrigger = element.querySelector<HTMLButtonElement>(
+      '.group-cell .editable-trigger-btn',
+    );
+    groupTrigger?.click();
+    fixture.detectChanges();
+
+    // 3. Dropdown has "Sin grupo asignado" + 2 available groups
+    const groupMenuItems = element.querySelectorAll<HTMLButtonElement>(
+      '.group-cell .dropdown-menu-item',
+    );
+    expect(groupMenuItems.length).toBe(3);
+
+    // 4. Select "Sin grupo asignado"
+    groupMenuItems[0].click();
+    fixture.detectChanges();
+
+    expect(emittedGroupChange).toEqual({
+      participant: mockParticipants[1],
+      newGroupId: null,
+    });
+  });
+
+  it('hides edit buttons and actions column when canEdit is false', () => {
     fixture.componentRef.setInput('participants', mockParticipants);
     fixture.componentRef.setInput('canEdit', false);
     fixture.detectChanges();
 
     const editButtons = element.querySelectorAll('.edit-action-btn');
     expect(editButtons.length).toBe(0);
+    expect(element.querySelector('.actions-col')).toBeNull();
   });
 
   it('renders pagination and emits pageChange', () => {

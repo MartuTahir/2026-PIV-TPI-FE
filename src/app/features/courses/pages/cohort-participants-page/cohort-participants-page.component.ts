@@ -609,6 +609,97 @@ export class CohortParticipantsPageComponent {
       });
   }
 
+  onDirectRoleChange(event: {
+    participant: CohortParticipant;
+    newRole: CohortParticipantRole;
+  }): void {
+    const { participant, newRole } = event;
+    const cohortId = this.effectiveCohortId();
+    if (!participant || !cohortId) {
+      return;
+    }
+
+    this.actionError.set('');
+    const targetKey = participant.id;
+    const userKey = participant.userId;
+
+    this.localRoleOverrides.update(map => {
+      const next = new Map(map);
+      next.set(targetKey, newRole);
+      if (userKey) {
+        next.set(userKey, newRole);
+      }
+      return next;
+    });
+
+    this.participantsService
+      .changeParticipantRole(cohortId, participant.id, { newRole })
+      .subscribe({
+        next: () => {
+          this.participantsResource.reload();
+          this.toast.show('Rol actualizado correctamente', { tone: 'green' });
+        },
+        error: (err: unknown) => {
+          this.localRoleOverrides.update(map => {
+            const next = new Map(map);
+            next.delete(targetKey);
+            if (userKey) {
+              next.delete(userKey);
+            }
+            return next;
+          });
+          const message = err instanceof Error ? err.message : 'No se pudo actualizar el rol.';
+          this.actionError.set(message);
+        },
+      });
+  }
+
+  onDirectGroupChange(event: { participant: CohortParticipant; newGroupId: string | null }): void {
+    const { participant, newGroupId } = event;
+    const cohortId = this.effectiveCohortId();
+    if (!participant || !cohortId) {
+      return;
+    }
+
+    this.actionError.set('');
+    const targetKey = participant.id;
+    const userKey = participant.userId;
+    const targetGroup = newGroupId?.trim() ?? '';
+    const storedGroup = targetGroup.length > 0 ? targetGroup : null;
+
+    this.localGroupOverrides.update(map => {
+      const next = new Map(map);
+      next.set(targetKey, storedGroup);
+      if (userKey) {
+        next.set(userKey, storedGroup);
+      }
+      return next;
+    });
+
+    this.participantsService
+      .assignParticipantGroup(cohortId, participant.id, {
+        cohortGroupId: targetGroup,
+      })
+      .subscribe({
+        next: () => {
+          this.participantsResource.reload();
+          this.toast.show('Grupo actualizado correctamente', { tone: 'green' });
+        },
+        error: (err: unknown) => {
+          this.localGroupOverrides.update(map => {
+            const next = new Map(map);
+            next.delete(targetKey);
+            if (userKey) {
+              next.delete(userKey);
+            }
+            return next;
+          });
+          const message = err instanceof Error ? err.message : 'No se pudo actualizar el grupo.';
+          this.actionError.set(message);
+        },
+      });
+  }
+
   dismissActionError(): void {
     this.actionError.set('');
   }

@@ -81,6 +81,17 @@
   color: var(--tpi-text-secondary, var(--text-muted, #6b7280));
 }
 
+.actions-col,
+.actions-cell {
+  text-align: center;
+  width: 70px;
+  white-space: nowrap;
+}
+
+.participant-row.editing-row {
+  background-color: rgb(0 229 255 / 4%);
+}
+
 .edit-action-btn {
   display: inline-flex;
   align-items: center;
@@ -106,9 +117,113 @@
   border-color: rgb(0 229 255 / 25%);
 }
 
+.edit-action-btn.active {
+  color: var(--tpi-primary, #00e5ff);
+  background: rgb(0 229 255 / 20%);
+  border-color: rgb(0 229 255 / 40%);
+}
+
 .edit-action-btn:focus-visible {
   outline: 2px solid var(--tpi-primary, #00e5ff);
   outline-offset: 1px;
+}
+
+.inline-dropdown-container {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.editable-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: rgb(255 255 255 / 5%);
+  border: 1px dashed var(--tpi-primary, #00e5ff);
+  border-radius: 4px;
+  padding: 0.2rem 0.45rem;
+  cursor: pointer;
+  color: inherit;
+  transition: all 0.15s ease;
+}
+
+.editable-trigger-btn:hover,
+.editable-trigger-btn.open {
+  background: rgb(0 229 255 / 12%);
+  border-style: solid;
+}
+
+.editable-trigger-btn:focus-visible {
+  outline: 2px solid var(--tpi-primary, #00e5ff);
+  outline-offset: 1px;
+}
+
+.no-group-tag {
+  color: var(--tpi-text-secondary, #9ca3af);
+  font-style: italic;
+}
+
+.dropdown-chevron {
+  color: var(--tpi-primary, #00e5ff);
+  transition: transform 0.15s ease;
+  flex-shrink: 0;
+}
+
+.dropdown-chevron.rotated {
+  transform: rotate(180deg);
+}
+
+.dropdown-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.inline-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 200px;
+  background: var(--tpi-surface, #1e2024);
+  border: 1px solid var(--tpi-border, #333);
+  border-radius: 6px;
+  box-shadow: 0 10px 25px rgb(0 0 0 / 50%);
+  padding: 0.35rem;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.dropdown-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border-radius: 4px;
+  background: transparent;
+  border: none;
+  color: var(--tpi-text, #fff);
+  font-size: 0.8125rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.dropdown-menu-item:hover {
+  background: rgb(255 255 255 / 8%);
+}
+
+.dropdown-menu-item.active {
+  color: var(--tpi-primary, #00e5ff);
+  font-weight: 600;
+  background: rgb(0 229 255 / 10%);
+}
+
+.check-icon {
+  color: var(--tpi-primary, #00e5ff);
+  font-weight: bold;
 }
 
 .table-pagination {

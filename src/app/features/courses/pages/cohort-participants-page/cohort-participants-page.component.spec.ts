@@ -630,4 +630,38 @@ describe('CohortParticipantsPageComponent', () => {
 
     expect(component.effectiveCohortId()).toBe('7926fe83-ab14-40b7-b146-63724c7f1586');
   });
+
+  it('updates participant role directly via onDirectRoleChange', () => {
+    const participant = component.combinedParticipants()[0];
+
+    component.onDirectRoleChange({
+      participant,
+      newRole: 'PROFESSOR',
+    });
+
+    expect(participantsService.lastRoleCall).toEqual({
+      cohortId: 'cohort-100',
+      participantId: 'part-1',
+      req: { newRole: 'PROFESSOR' },
+    });
+    expect(toastService.lastMessage).toContain('Rol actualizado correctamente');
+    expect(participantsService.reloaded).toBe(true);
+  });
+
+  it('updates participant group directly via onDirectGroupChange', () => {
+    const participant = component.combinedParticipants()[0];
+
+    component.onDirectGroupChange({
+      participant,
+      newGroupId: 'Grupo Gamma',
+    });
+
+    expect(participantsService.lastGroupCall).toEqual({
+      cohortId: 'cohort-100',
+      participantId: 'part-1',
+      req: { cohortGroupId: 'Grupo Gamma' },
+    });
+    expect(toastService.lastMessage).toContain('Grupo actualizado correctamente');
+    expect(participantsService.reloaded).toBe(true);
+  });
 });
