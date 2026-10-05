@@ -73,7 +73,7 @@
 
 .search-input:focus {
   outline: none;
-  border-color: var(--tpi-primary, #00e5ff);
+  border-color: var(--color-cyan, var(--accent-secondary-fill, #00e5ff));
 }
 
 .toolbar-actions {
@@ -83,31 +83,7 @@
   flex-wrap: wrap;
 }
 
-/* Ordenar por (Última conexión) */
-.sort-control {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 200px;
-}
-
-.sort-label {
-  font-size: 0.815rem;
-  font-weight: 500;
-  color: var(--tpi-text-secondary, var(--text-muted, #9ca3af));
-  white-space: nowrap;
-}
-
-.sort-control generic-select {
-  flex: 1;
-}
-
-.sort-control ::ng-deep .control {
-  padding: 0.42rem 2rem 0.42rem 0.75rem;
-  font-size: 0.825rem;
-}
-
-/* Menú desplegable de Filtrado */
+/* Menú desplegable de Filtrado y Ordenamiento */
 .filter-dropdown-container {
   position: relative;
   display: inline-block;
@@ -132,7 +108,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--tpi-primary, #00e5ff);
+  background: var(--color-cyan, var(--accent-secondary-fill, #00e5ff));
   color: #0b101b;
   font-size: 0.68rem;
   font-weight: 700;
@@ -155,7 +131,7 @@
   top: calc(100% + 6px);
   right: 0;
   z-index: 50;
-  min-width: 260px;
+  min-width: 200px;
   max-width: 320px;
   background: var(--tpi-surface, var(--bg-surface, #1e2024));
   border: 1px solid var(--tpi-border, var(--border-subtle, #333));
@@ -203,8 +179,8 @@
   font-size: 0.7rem;
   padding: 0.15rem 0.45rem;
   border-radius: 9999px;
-  background: rgb(0 229 255 / 15%);
-  color: var(--tpi-primary, #00e5ff);
+  background: color-mix(in srgb, var(--accent-secondary-fill, #00e5ff) 15%, transparent);
+  color: var(--color-cyan, var(--accent-secondary-fill, #00e5ff));
   font-weight: 600;
 }
 
@@ -242,19 +218,21 @@
   transition: all 0.12s ease;
 }
 
-.submenu-item:hover {
-  background: rgb(255 255 255 / 5%);
-  color: var(--tpi-text, #fff);
+.submenu-item:hover,
+.submenu-item:focus-visible {
+  outline: none;
+  background: color-mix(in srgb, var(--accent-secondary-fill, #00e5ff) 12%, transparent);
+  color: var(--color-cyan, var(--accent-secondary-fill, #00e5ff));
 }
 
 .submenu-item.active {
-  color: var(--tpi-primary, #00e5ff);
+  color: var(--color-cyan, var(--accent-secondary-fill, #00e5ff));
   font-weight: 600;
-  background: rgb(0 229 255 / 8%);
+  background: color-mix(in srgb, var(--accent-secondary-fill, #00e5ff) 16%, transparent);
 }
 
 .check-icon {
-  color: var(--tpi-primary, #00e5ff);
+  color: var(--color-cyan, var(--accent-secondary-fill, #00e5ff));
   font-weight: 700;
   font-size: 0.85rem;
 }
@@ -275,7 +253,7 @@
   background: none;
   border: none;
   font-size: 0.775rem;
-  color: var(--tpi-primary, #00e5ff);
+  color: var(--color-cyan, var(--accent-secondary-fill, #00e5ff));
   cursor: pointer;
   padding: 0.2rem 0.4rem;
 }
@@ -367,7 +345,7 @@
 .form-select:focus,
 .form-input:focus {
   outline: none;
-  border-color: var(--tpi-primary, #00e5ff);
+  border-color: var(--color-cyan, var(--accent-secondary-fill, #00e5ff));
 }
 
 .field-hint {

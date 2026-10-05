@@ -116,6 +116,9 @@ export class CohortParticipantsPageComponent {
   /** Whether the dropdown filter menu popover is currently open. */
   readonly isFilterMenuOpen = signal<boolean>(false);
 
+  /** Whether the dropdown sort menu popover is currently open. */
+  readonly isSortMenuOpen = signal<boolean>(false);
+
   /** Currently expanded accordion section within the filter menu ('role' | 'group' | null). */
   readonly expandedSection = signal<'role' | 'group' | null>('role');
 
@@ -325,11 +328,35 @@ export class CohortParticipantsPageComponent {
   }
 
   toggleFilterMenu(): void {
-    this.isFilterMenuOpen.update(open => !open);
+    if (this.isFilterMenuOpen()) {
+      this.isFilterMenuOpen.set(false);
+    } else {
+      this.isSortMenuOpen.set(false);
+      this.isFilterMenuOpen.set(true);
+    }
   }
 
   closeFilterMenu(): void {
     this.isFilterMenuOpen.set(false);
+  }
+
+  toggleSortMenu(): void {
+    if (this.isSortMenuOpen()) {
+      this.isSortMenuOpen.set(false);
+    } else {
+      this.isFilterMenuOpen.set(false);
+      this.isSortMenuOpen.set(true);
+    }
+  }
+
+  closeSortMenu(): void {
+    this.isSortMenuOpen.set(false);
+  }
+
+  selectSort(option: SortOption): void {
+    this.sortBy.set(option);
+    this.page.set(0);
+    this.closeSortMenu();
   }
 
   toggleSection(section: 'role' | 'group'): void {
@@ -348,12 +375,11 @@ export class CohortParticipantsPageComponent {
 
   onSortChange(value: string | Event): void {
     if (typeof value === 'string') {
-      this.sortBy.set(value as SortOption);
+      this.selectSort(value);
     } else {
       const target = value.target as HTMLSelectElement;
-      this.sortBy.set(target.value as SortOption);
+      this.selectSort(target.value);
     }
-    this.page.set(0);
   }
 
   clearAllFilters(): void {

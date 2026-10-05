@@ -24,15 +24,78 @@
       </div>
 
       <div class="toolbar-actions">
-        <!-- Ordenar por (Última conexión) -->
-        <div class="sort-control">
-          <label for="sort-select" class="sort-label">Ordenar por:</label>
-          <generic-select
-            id="sort-select"
-            [options]="sortOptions"
-            [value]="sortBy()"
-            (valueChange)="onSortChange($event)"
-          />
+        <!-- Botón Ordenar por con menú desplegable -->
+        <div class="filter-dropdown-container">
+          <generic-button
+            [variant]="sortBy() !== 'DEFAULT' ? 'cyan' : 'ghost'"
+            size="sm"
+            (click)="toggleSortMenu()"
+            [attr.aria-expanded]="isSortMenuOpen()"
+            aria-label="Abrir opciones de ordenamiento"
+          >
+            <span class="filter-btn-content">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                width="15"
+                height="15"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m3 16 4 4 4-4" />
+                <path d="M7 20V4" />
+                <path d="m21 8-4-4-4 4" />
+                <path d="M17 4v16" />
+              </svg>
+              Ordenar por
+              <svg
+                class="chevron-icon"
+                [class.rotated]="isSortMenuOpen()"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                width="13"
+                height="13"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </span>
+          </generic-button>
+
+          @if (isSortMenuOpen()) {
+            <div
+              class="menu-backdrop"
+              (click)="closeSortMenu()"
+              tabindex="-1"
+              aria-hidden="true"
+            ></div>
+            <div class="filter-menu-popover" role="menu">
+              <div class="filter-submenu">
+                @for (opt of sortOptions; track opt.value) {
+                  <button
+                    type="button"
+                    class="submenu-item"
+                    [class.active]="sortBy() === opt.value"
+                    (click)="selectSort(opt.value)"
+                  >
+                    {{ opt.label }}
+                    @if (sortBy() === opt.value) {
+                      <span class="check-icon">✓</span>
+                    }
+                  </button>
+                }
+              </div>
+            </div>
+          }
         </div>
 
         <!-- Botón Filtrar con menú desplegable -->

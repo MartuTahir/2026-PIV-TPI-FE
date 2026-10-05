@@ -386,6 +386,33 @@ describe('CohortParticipantsPageComponent', () => {
     expect(sorted[0].fullName).toBe('Román Riquelme');
   });
 
+  it('toggles sort menu popover and selects sort option', () => {
+    expect(component.isSortMenuOpen()).toBe(false);
+    component.toggleSortMenu();
+    expect(component.isSortMenuOpen()).toBe(true);
+
+    // Opening filter menu closes sort menu
+    component.toggleFilterMenu();
+    expect(component.isFilterMenuOpen()).toBe(true);
+    expect(component.isSortMenuOpen()).toBe(false);
+
+    // Opening sort menu closes filter menu
+    component.toggleSortMenu();
+    expect(component.isSortMenuOpen()).toBe(true);
+    expect(component.isFilterMenuOpen()).toBe(false);
+
+    // Selecting a sort option sets sortBy and closes sort menu
+    component.selectSort('NEWEST_CONNECTION');
+    expect(component.sortBy()).toBe('NEWEST_CONNECTION');
+    expect(component.isSortMenuOpen()).toBe(false);
+
+    // Toggling sort menu again and closing
+    component.toggleSortMenu();
+    expect(component.isSortMenuOpen()).toBe(true);
+    component.closeSortMenu();
+    expect(component.isSortMenuOpen()).toBe(false);
+  });
+
   it('opens and closes role change modal', () => {
     const participant = component.combinedParticipants()[0];
     component.openRoleModal(participant);
