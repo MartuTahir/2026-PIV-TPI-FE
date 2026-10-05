@@ -1,108 +1,47 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Observable, of } from 'rxjs';
 
-import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
-import { Challenge, CreateChallengeRequest } from '../types/challenge-response';
+import { HttpGenericService } from '../../../core/http';
+import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
+import {
+  Challenge,
+  ChallengeResponse,
+  ChallengeVersion,
+  CreateChallengeRequest,
+  StartAttemptRequest,
+  StartAttemptResponse,
+  UpdateChallengeRequest,
+} from '../types/challenge-response';
 import { ChallengesService } from './challenges.service';
 
-const mockChallenge: Challenge = {
-  id: 'chal-001',
-  authorId: 'author-001',
-  type: 'PRACTICAL',
-  status: 'DRAFT',
-  incomplete: false,
-  currentVersion: 1,
-  title: 'Test Challenge',
-  description: 'A test challenge description',
-  difficulty: 'MEDIUM',
-  mandatory: true,
-  retries: 2,
-  approvalThreshold: 70,
-  createdAt: '2026-09-27T12:00:00Z',
-};
-
-class HttpGenericServiceStub {
-  patchEndpoint = '';
-  patchBody: unknown;
-  patchOptions: RequestOptions | undefined;
-
-  postEndpoint = '';
-  postBody: unknown;
-  postOptions: RequestOptions | undefined;
-
-  getEndpoint = '';
-  getOptions: RequestOptions | undefined;
-
-  resource<T>(_urlOrRequestFn: () => unknown): HttpResourceRef<T | undefined> {
-    return {} as HttpResourceRef<T | undefined>;
-  }
-
-  get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
-    this.getEndpoint = endpoint;
-    this.getOptions = options;
-    return of(mockChallenge as unknown as T);
-  }
-
-  post<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
-    this.postEndpoint = endpoint;
-    this.postBody = body;
-    this.postOptions = options;
-    return of(mockChallenge as unknown as T);
-  }
-
-  patch<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
-    this.patchEndpoint = endpoint;
-    this.patchBody = body;
-    this.patchOptions = options;
-    return of({ ...mockChallenge, status: 'ARCHIVED' } as unknown as T);
-  }
-
-  delete<T>(_endpoint: string, _options?: RequestOptions): Observable<T> {
-    return of(undefined as unknown as T);
-  }
-}
-
-describe('ChallengesService', () => {
+describe('ChallengesService · wire format through caseConverterInterceptor', () => {
   let service: ChallengesService;
-  let httpStub: HttpGenericServiceStub;
+  let httpTesting: HttpTestingController;
 
   beforeEach(() => {
-    httpStub = new HttpGenericServiceStub();
-
     TestBed.configureTestingModule({
-      providers: [ChallengesService, { provide: HttpGenericService, useValue: httpStub }],
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        HttpGenericService,
+        ChallengesService,
+      ],
     });
 
     service = TestBed.inject(ChallengesService);
+    httpTesting = TestBed.inject(HttpTestingController);
   });
 
-  it('updates challenge status to ARCHIVED via PATCH /engine-challenge/challenges/{id}/estado', () => {
+  afterEach(() => {
+    httpTesting.verify();
+  });
+
+  it('sends createChallenge in snake_case and reads the snake_case response in camelCase', () => {
     let result: Challenge | undefined;
-
-    service.updateChallengeStatus('chal-001', 'ARCHIVED').subscribe(res => {
-      result = res;
-    });
-
-    expect(httpStub.patchEndpoint).toBe('/engine-challenge/challenges/chal-001/estado');
-    expect(httpStub.patchBody).toEqual({ status: 'ARCHIVED' });
-    expect(result?.status).toBe('ARCHIVED');
-  });
-
-  it('opens a student attempt through Motor', () => {
-    const payload = { courseId: 'course-1', nodeId: 'node-1', attemptType: 'NORMAL' as const };
-
-    service.startAttempt('challenge-1', payload).subscribe();
-
-    expect(httpStub.postEndpoint).toBe('/engine-challenge/challenges/challenge-1/intentos');
-    expect(httpStub.postBody).toEqual(payload);
-    expect(httpStub.postOptions?.context).toBeDefined();
-  });
-
-  it('creates challenge via POST /engine-challenge/challenges', () => {
     const payload: CreateChallengeRequest = {
-      title: 'New',
-      description: 'Desc',
+      title: 'Desafío de Algoritmos',
+      description: 'Resolver ejercicios de ordenamiento',
       type: 'PRACTICAL',
       difficulty: 'MEDIUM',
       mandatory: true,
@@ -110,15 +49,323 @@ describe('ChallengesService', () => {
       approvalThreshold: 70,
     };
 
-    service.createChallenge(payload).subscribe();
+    service.createChallenge(payload).subscribe(res => (result = res));
 
-    expect(httpStub.postEndpoint).toBe('/engine-challenge/challenges');
-    expect(httpStub.postBody).toEqual(payload);
+    const req = httpTesting.expectOne('/api/engine-challenge/challenges');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({
+      title: 'Desafío de Algoritmos',
+      description: 'Resolver ejercicios de ordenamiento',
+      type: 'PRACTICAL',
+      difficulty: 'MEDIUM',
+      mandatory: true,
+      retries: 2,
+      approval_threshold: 70,
+    });
+
+    req.flush({
+      id: 'chal-001',
+      author_id: 'author-001',
+      type: 'PRACTICAL',
+      status: 'DRAFT',
+      incomplete: false,
+      current_version: 1,
+      title: 'Desafío de Algoritmos',
+      description: 'Resolver ejercicios de ordenamiento',
+      difficulty: 'MEDIUM',
+      mandatory: true,
+      retries: 2,
+      approval_threshold: 70,
+      created_at: '2026-09-27T12:00:00Z',
+    });
+
+    expect(result).toEqual({
+      id: 'chal-001',
+      authorId: 'author-001',
+      type: 'PRACTICAL',
+      status: 'DRAFT',
+      incomplete: false,
+      currentVersion: 1,
+      title: 'Desafío de Algoritmos',
+      description: 'Resolver ejercicios de ordenamiento',
+      difficulty: 'MEDIUM',
+      mandatory: true,
+      retries: 2,
+      approvalThreshold: 70,
+      createdAt: '2026-09-27T12:00:00Z',
+    });
   });
 
-  it('retrieves challenge versions via GET /engine-challenge/challenges/{id}/versiones', () => {
-    service.getChallengeVersions('chal-001').subscribe();
+  it('sends startAttempt in snake_case and parses snake_case response in camelCase', () => {
+    let result: StartAttemptResponse | undefined;
+    const payload: StartAttemptRequest = {
+      courseId: 'course-1',
+      nodeId: 'node-1',
+      attemptType: 'NORMAL',
+    };
 
-    expect(httpStub.getEndpoint).toBe('/engine-challenge/challenges/chal-001/versiones');
+    service.startAttempt('chal-001', payload).subscribe(res => (result = res));
+
+    const req = httpTesting.expectOne('/api/engine-challenge/challenges/chal-001/intentos');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({
+      course_id: 'course-1',
+      node_id: 'node-1',
+      attempt_type: 'NORMAL',
+    });
+
+    req.flush({
+      attempt_id: 'att-999',
+      challenge_id: 'chal-001',
+      status: 'IN_PROGRESS',
+    });
+
+    expect(result).toEqual({
+      attemptId: 'att-999',
+      challengeId: 'chal-001',
+      status: 'IN_PROGRESS',
+    });
+  });
+
+  it('sends updateChallenge in snake_case and receives updated challenge in camelCase', () => {
+    let result: Challenge | undefined;
+    const payload: UpdateChallengeRequest = {
+      title: 'Updated Challenge',
+      description: 'Updated Desc',
+      difficulty: 'ADVANCED',
+      mandatory: false,
+      retries: 3,
+      approvalThreshold: 85,
+      baseVersion: 1,
+    };
+
+    service.updateChallenge('chal-001', payload).subscribe(res => (result = res));
+
+    const req = httpTesting.expectOne('/api/engine-challenge/challenges/chal-001');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({
+      title: 'Updated Challenge',
+      description: 'Updated Desc',
+      difficulty: 'ADVANCED',
+      mandatory: false,
+      retries: 3,
+      approval_threshold: 85,
+      base_version: 1,
+    });
+
+    req.flush({
+      id: 'chal-001',
+      author_id: 'author-001',
+      type: 'PRACTICAL',
+      status: 'DRAFT',
+      incomplete: false,
+      current_version: 2,
+      title: 'Updated Challenge',
+      description: 'Updated Desc',
+      difficulty: 'ADVANCED',
+      mandatory: false,
+      retries: 3,
+      approval_threshold: 85,
+      created_at: '2026-09-27T12:00:00Z',
+    });
+
+    expect(result?.currentVersion).toBe(2);
+    expect(result?.approvalThreshold).toBe(85);
+    expect(result?.authorId).toBe('author-001');
+  });
+
+  it('updates challenge status to ARCHIVED via PATCH /engine-challenge/challenges/{id}/estado', () => {
+    let result: Challenge | undefined;
+
+    service.updateChallengeStatus('chal-001', 'ARCHIVED').subscribe(res => (result = res));
+
+    const req = httpTesting.expectOne('/api/engine-challenge/challenges/chal-001/estado');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ status: 'ARCHIVED' });
+
+    req.flush({
+      id: 'chal-001',
+      author_id: 'author-001',
+      type: 'PRACTICAL',
+      status: 'ARCHIVED',
+      incomplete: false,
+      current_version: 1,
+      title: 'Test Challenge',
+      description: 'Desc',
+      difficulty: 'MEDIUM',
+      mandatory: true,
+      retries: 2,
+      approval_threshold: 70,
+      created_at: '2026-09-27T12:00:00Z',
+    });
+
+    expect(result?.status).toBe('ARCHIVED');
+    expect(result?.authorId).toBe('author-001');
+  });
+
+  it('retrieves challenge versions in camelCase from snake_case wire response', () => {
+    let result: ChallengeVersion[] | undefined;
+
+    service.getChallengeVersions('chal-001').subscribe(res => (result = res));
+
+    const req = httpTesting.expectOne('/api/engine-challenge/challenges/chal-001/versiones');
+    expect(req.request.method).toBe('GET');
+
+    req.flush([
+      {
+        id: 'ver-001',
+        version_number: 1,
+        title: 'Initial Title',
+        description: 'Initial Desc',
+        difficulty: 'BASIC',
+        mandatory: true,
+        retries: 1,
+        approval_threshold: 60,
+        content_reference: 'ref-001',
+        changed_fields: ['title'],
+        created_by: 'author-001',
+        created_at: '2026-09-27T12:00:00Z',
+      },
+    ]);
+
+    expect(result).toEqual([
+      {
+        id: 'ver-001',
+        versionNumber: 1,
+        title: 'Initial Title',
+        description: 'Initial Desc',
+        difficulty: 'BASIC',
+        mandatory: true,
+        retries: 1,
+        approvalThreshold: 60,
+        contentReference: 'ref-001',
+        changedFields: ['title'],
+        createdBy: 'author-001',
+        createdAt: '2026-09-27T12:00:00Z',
+      },
+    ]);
+  });
+
+  it('retrieves a single challenge by UUID and converts snake_case response to camelCase', () => {
+    let result: Challenge | undefined;
+
+    service.getChallengeById('chal-001').subscribe(res => (result = res));
+
+    const req = httpTesting.expectOne('/api/engine-challenge/challenges/chal-001');
+    expect(req.request.method).toBe('GET');
+
+    req.flush({
+      id: 'chal-001',
+      author_id: 'author-001',
+      type: 'PRACTICAL',
+      status: 'PUBLISHED',
+      incomplete: false,
+      current_version: 1,
+      title: 'Single Challenge',
+      description: 'Desc',
+      difficulty: 'BASIC',
+      mandatory: true,
+      retries: 2,
+      approval_threshold: 70,
+      created_at: '2026-09-27T12:00:00Z',
+    });
+
+    expect(result?.authorId).toBe('author-001');
+    expect(result?.approvalThreshold).toBe(70);
+    expect(result?.currentVersion).toBe(1);
+  });
+
+  it('retrieves paginated challenges and converts pagination and content to camelCase', () => {
+    let result: ChallengeResponse | undefined;
+
+    service
+      .getOwnChallenges({ page: 0, size: 5, status: 'PUBLISHED' })
+      .subscribe(res => (result = res));
+
+    const req = httpTesting.expectOne(
+      '/api/engine-challenge/challenges?page=0&size=5&status=PUBLISHED',
+    );
+    expect(req.request.method).toBe('GET');
+
+    req.flush({
+      content: [
+        {
+          id: 'chal-001',
+          author_id: 'author-001',
+          type: 'PRACTICAL',
+          status: 'PUBLISHED',
+          incomplete: false,
+          current_version: 1,
+          title: 'Paginated Challenge',
+          description: 'Desc',
+          difficulty: 'BASIC',
+          mandatory: true,
+          retries: 2,
+          approval_threshold: 70,
+          created_at: '2026-09-27T12:00:00Z',
+        },
+      ],
+      page: 0,
+      size: 5,
+      total_elements: 1,
+      total_pages: 1,
+    });
+
+    expect(result?.totalElements).toBe(1);
+    expect(result?.totalPages).toBe(1);
+    expect(result?.content[0].authorId).toBe('author-001');
+    expect(result?.content[0].approvalThreshold).toBe(70);
+  });
+
+  it('deletes challenge via DELETE /engine-challenge/challenges/{id}', () => {
+    let completed = false;
+
+    service.deleteChallenge('chal-001').subscribe(() => (completed = true));
+
+    const req = httpTesting.expectOne('/api/engine-challenge/challenges/chal-001');
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null);
+
+    expect(completed).toBe(true);
+  });
+
+  it('converts snake_case problem+json error bodies into camelCase', () => {
+    let failure: HttpErrorResponse | undefined;
+
+    service
+      .createChallenge({
+        title: 'Fail',
+        description: 'Desc',
+        type: 'PRACTICAL',
+        difficulty: 'BASIC',
+        mandatory: true,
+        retries: 1,
+        approvalThreshold: 50,
+      })
+      .subscribe({
+        error: (err: HttpErrorResponse) => (failure = err),
+      });
+
+    const req = httpTesting.expectOne('/api/engine-challenge/challenges');
+    req.flush(
+      {
+        type: 'https://tpi.utn.frc/errors/validation-error',
+        title: 'Bad Request',
+        status: 400,
+        detail: 'Invalid challenge data',
+        request_id: 'req-999',
+        field_errors: [{ field: 'approval_threshold', message: 'must be >= 60' }],
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
+
+    expect(failure?.error).toEqual({
+      type: 'https://tpi.utn.frc/errors/validation-error',
+      title: 'Bad Request',
+      status: 400,
+      detail: 'Invalid challenge data',
+      requestId: 'req-999',
+      fieldErrors: [{ field: 'approval_threshold', message: 'must be >= 60' }],
+    });
   });
 });

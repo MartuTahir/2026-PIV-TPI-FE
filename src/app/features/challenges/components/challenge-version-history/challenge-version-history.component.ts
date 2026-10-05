@@ -27,7 +27,11 @@ const FIELD_LABELS: Record<string, string> = {
   mandatory: 'Obligatoriedad',
   retries: 'Reintentos',
   approvalThreshold: 'Umbral',
+  approval_threshold: 'Umbral',
   contentReference: 'Contenido',
+  content_reference: 'Contenido',
+  baseVersion: 'Versión base',
+  base_version: 'Versión base',
 };
 
 /**

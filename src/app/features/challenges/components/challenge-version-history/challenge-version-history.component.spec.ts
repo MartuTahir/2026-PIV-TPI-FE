@@ -68,4 +68,15 @@ describe('ChallengeVersionHistoryComponent', () => {
     component.toggle('version-1');
     expect(component.isExpanded('version-1')).toBe(false);
   });
+
+  it('maps both camelCase and snake_case field keys to Spanish labels', () => {
+    const component = fixture.componentInstance;
+    expect(component.fieldLabel('approvalThreshold')).toBe('Umbral');
+    expect(component.fieldLabel('approval_threshold')).toBe('Umbral');
+    expect(component.fieldLabel('contentReference')).toBe('Contenido');
+    expect(component.fieldLabel('content_reference')).toBe('Contenido');
+    expect(component.fieldLabel('baseVersion')).toBe('Versión base');
+    expect(component.fieldLabel('base_version')).toBe('Versión base');
+    expect(component.fieldLabel('custom_unknown_field')).toBe('custom_unknown_field');
+  });
 });
