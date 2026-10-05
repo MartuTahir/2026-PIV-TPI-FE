@@ -2,15 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 
 import { GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
 
-import { I18nPort, isSupportedLang } from '../../i18n';
+import { I18nPort, TPipe, isSupportedLang } from '../../i18n';
 
 /** Language switcher shown in the navbar `[account]` slot. */
 @Component({
   selector: 'app-language-switcher',
   standalone: true,
-  imports: [GenericSelect],
+  imports: [GenericSelect, TPipe],
   template: `
-    <div class="language-switcher" role="group" aria-label="Idioma">
+    <div class="language-switcher" role="group" [attr.aria-label]="'navbar.language' | t">
       <generic-select
         [options]="options()"
         [value]="i18n.lang()"

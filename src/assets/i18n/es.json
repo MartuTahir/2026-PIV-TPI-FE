@@ -1,5 +1,20 @@
 {
-  "common": {
-    "ping": "Transloco funciona"
+  "navbar": {
+    "language": "Idioma",
+    "items": {
+      "dashboard": "Inicio",
+      "courses": "Cursos",
+      "challenges": "Desafíos",
+      "aiTutor": "Tutor IA",
+      "accounting": "Inventario",
+      "marketplace": "Mercado",
+      "roadmap": "Roadmap",
+      "ranking": "Ranking",
+      "chat": "Chat",
+      "notifications": "Notificaciones",
+      "surveys": "Encuestas",
+      "admin": "Administración",
+      "profile": "Perfil"
+    }
   }
 }

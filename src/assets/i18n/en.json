@@ -1,5 +1,20 @@
 {
-  "common": {
-    "ping": "Transloco works"
+  "navbar": {
+    "language": "Language",
+    "items": {
+      "dashboard": "Dashboard",
+      "courses": "Courses",
+      "challenges": "Challenges",
+      "aiTutor": "AI Tutor",
+      "accounting": "Inventory",
+      "marketplace": "Marketplace",
+      "roadmap": "Roadmap",
+      "ranking": "Ranking",
+      "chat": "Chat",
+      "notifications": "Notifications",
+      "surveys": "Surveys",
+      "admin": "Admin",
+      "profile": "Profile"
+    }
   }
 }

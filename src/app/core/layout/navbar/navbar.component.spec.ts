@@ -27,12 +27,12 @@ describe('NavbarComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  function setup(roles: Role[]): void {
+  function setup(roles: Role[], dictionary: Record<string, string> = {}): void {
     TestBed.configureTestingModule({
       imports: [NavbarComponent],
       providers: [
         provideRouter([]),
-        provideFakeI18n(),
+        provideFakeI18n(dictionary),
         PermissionsService,
         { provide: TokenStoreService, useValue: stubStore(roles) },
       ],
@@ -58,5 +58,13 @@ describe('NavbarComponent', () => {
     setup(['GESTOR']);
     const ids = component.items().map(item => item.id);
     expect(ids).toContain('/admin');
+  });
+
+  it('takes the item labels from the i18n layer', () => {
+    setup(['STUDENT'], { 'navbar.items.dashboard': 'Inicio', 'navbar.items.profile': 'Perfil' });
+    const labels = component.items().map(item => item.label);
+    expect(labels).toContain('Inicio');
+    expect(labels).toContain('Perfil');
+    expect(labels).toContain('navbar.items.courses');
   });
 });
