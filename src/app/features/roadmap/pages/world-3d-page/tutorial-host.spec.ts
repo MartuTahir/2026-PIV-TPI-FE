@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { World3dPageComponent } from './world-3d-page.component';
 import { provideSessionRole } from '../../data-access/session/roadmap-role.testing';
+import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
 
 describe('Secure first steps bridge', () => {
   beforeEach(() => {
@@ -36,6 +37,7 @@ describe('Secure first steps bridge', () => {
       providers: [
         provideRouter([]),
         provideSessionRole(role),
+        { provide: InventoryDataPort, useValue: { getInventory: vi.fn() } },
         {
           provide: RoadmapStore,
           useValue: {

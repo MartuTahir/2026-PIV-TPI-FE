@@ -9,6 +9,7 @@ import { Progress, Section } from '../../data-access/roadmap/roadmap.models';
 import { World3dPageComponent } from './world-3d-page.component';
 import { VerticalChallenge } from '../../domain/vertical-world/vertical-world.engine';
 import { provideSessionRole } from '../../data-access/session/roadmap-role.testing';
+import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
 
 /** Members the page keeps `private`/`protected`, seen from the test. */
 interface HostInternals {
@@ -71,6 +72,7 @@ describe('Confirmed progress celebrations', () => {
       providers: [
         provideRouter([]),
         provideSessionRole('student'),
+        { provide: InventoryDataPort, useValue: { getInventory: vi.fn() } },
         {
           provide: RoadmapStore,
           useValue: {
