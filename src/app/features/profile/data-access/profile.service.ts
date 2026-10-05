@@ -1,6 +1,6 @@
-import { HttpContext } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, from, map, switchMap } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { API } from '../../../core/config/api.config';
@@ -14,6 +14,12 @@ import { ProfileDetails, UpdateProfileDetailsRequest } from './profile-details.m
 
 /** users-service is camelCase-native (Java records, no snake_case Jackson strategy). */
 const USERS_REQUEST_OPTIONS = { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) };
+
+export interface AvatarUploadUrl {
+  url: string;
+  key: string;
+  expiresAt: string;
+}
 
 /**
  * Data-access for the Profile feature.
@@ -36,9 +42,16 @@ export class ProfileService {
     return this.httpService.get<MeResponse>(API.me);
   }
 
-  /** The caller's extended profile; fields never set come back `null`, never a 404. */
-  getProfileDetails(): Observable<ProfileDetails> {
-    return this.httpService.get<ProfileDetails>(API.profileDetails, USERS_REQUEST_OPTIONS);
+  /**
+   * The caller's extended profile as a resource: it loads on creation, exposes
+   * loading and error state, and `set()` swaps in the answer of a save.
+   * Fields never set come back `null`, never a 404.
+   */
+  profileDetailsResource(): HttpResourceRef<ProfileDetails | undefined> {
+    return this.httpService.resource<ProfileDetails>(() => ({
+      url: API.profileDetails,
+      context: USERS_REQUEST_OPTIONS.context,
+    }));
   }
 
   /** Partial update of the caller's extended profile; answers the profile after the change. */
@@ -68,6 +81,54 @@ export class ProfileService {
       API.whitelistRequests,
       body,
       USERS_REQUEST_OPTIONS,
+    );
+  }
+
+  /** Step 1: ask users-service for a presigned PUT url. */
+  requestAvatarUpload(file: File): Observable<AvatarUploadUrl> {
+    return this.httpService.post<AvatarUploadUrl>(
+      API.avatarUploadUrl,
+      { contentType: file.type, size: file.size },
+      USERS_REQUEST_OPTIONS,
+    );
+  }
+
+  /**
+   * Step 2: PUT the bytes straight to object storage.
+   *
+   * Native `fetch` on purpose: the target is another origin and must carry no
+   * cookies, interceptors or Authorization header (storage rejects a request
+   * with two signatures). Content-Type must match the one signed in step 1.
+   */
+  uploadAvatarBytes(url: string, file: File): Observable<void> {
+    return from(
+      fetch(url, {
+        method: 'PUT',
+        body: file,
+        headers: { 'Content-Type': file.type },
+        credentials: 'omit',
+      }),
+    ).pipe(
+      map(res => {
+        if (!res.ok) throw new Error(`Avatar upload failed with status ${res.status}`);
+      }),
+    );
+  }
+
+  /** Step 3: tell users-service the object is uploaded. */
+  confirmAvatar(key: string): Observable<MeResponse> {
+    return this.httpService.put<MeResponse>(API.avatar, { key }, USERS_REQUEST_OPTIONS);
+  }
+
+  deleteAvatar(): Observable<void> {
+    return this.httpService.delete<void>(API.avatar, USERS_REQUEST_OPTIONS);
+  }
+
+  /** Request url, PUT bytes, confirm; emits the updated profile. */
+  uploadAvatar(file: File): Observable<MeResponse> {
+    return this.requestAvatarUpload(file).pipe(
+      switchMap(({ url, key }) => this.uploadAvatarBytes(url, file).pipe(map(() => key))),
+      switchMap(key => this.confirmAvatar(key)),
     );
   }
 }

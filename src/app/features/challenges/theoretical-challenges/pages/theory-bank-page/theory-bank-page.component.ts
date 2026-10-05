@@ -100,7 +100,8 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
         <div>
           <generic-title [level]="2">Banco de preguntas</generic-title>
           <generic-subtitle>
-            Las preguntas que cargaste. Editar una crea una versión nueva sin tocar las anteriores.
+            Las preguntas que cargaste. Editar una crea una versión nueva sin tocar las anteriores
+            ni los cuestionarios que ya la usan: cada cuestionario guarda su propia copia.
           </generic-subtitle>
         </div>
         <div class="bank-header-actions">

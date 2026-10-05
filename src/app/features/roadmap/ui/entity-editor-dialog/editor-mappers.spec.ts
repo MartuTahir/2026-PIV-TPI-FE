@@ -35,6 +35,35 @@ describe('newNodeFromEditor', () => {
     const dto = newNodeFromEditor(result({ nodeType: 'practical-challenge', isMandatory: false }));
     expect(dto.isMandatory).toBe(true);
   });
+
+  it('reads the lives policy from the dialog for a challenge node (T-41.3)', () => {
+    const dto = newNodeFromEditor(
+      result({ nodeType: 'practical-challenge', livesPolicy: 'RECOVERY' }),
+    );
+    expect(dto.livesPolicy).toBe('RECOVERY');
+  });
+
+  it('drops the lives policy for non-challenge nodes (backend only accepts STANDARD there)', () => {
+    const dto = newNodeFromEditor(result({ nodeType: 'theory', livesPolicy: 'RECOVERY' }));
+    expect(dto.livesPolicy).toBeUndefined();
+  });
+
+  it('creates nodes as available unless the dialog says otherwise (T-41.3)', () => {
+    expect(newNodeFromEditor(result({})).available).toBe(true);
+    expect(newNodeFromEditor(result({ available: false })).available).toBe(false);
+  });
+
+  it('reads the icon from the dialog for a challenge node (HU-43, T-43.3)', () => {
+    const dto = newNodeFromEditor(
+      result({ nodeType: 'practical-challenge', iconKey: 'generic_sword' }),
+    );
+    expect(dto.iconKey).toBe('generic_sword');
+  });
+
+  it('drops the icon for non-challenge nodes (HU-43)', () => {
+    const dto = newNodeFromEditor(result({ nodeType: 'theory', iconKey: 'generic_sword' }));
+    expect(dto.iconKey).toBeUndefined();
+  });
 });
 
 describe('editedNodeFromEditor', () => {
@@ -57,5 +86,53 @@ describe('editedNodeFromEditor', () => {
     const current = activity({ type: 'boss', isMandatory: true });
     const dto = editedNodeFromEditor(result({ nodeType: 'boss', isMandatory: false }), current);
     expect(dto.isMandatory).toBe(true);
+  });
+
+  it('updates the lives policy from the dialog for a challenge node (T-41.3)', () => {
+    const current = activity({ type: 'practical-challenge', livesPolicy: 'STANDARD' });
+    const dto = editedNodeFromEditor(
+      result({ nodeType: 'practical-challenge', livesPolicy: 'RECOVERY' }),
+      current,
+    );
+    expect(dto.livesPolicy).toBe('RECOVERY');
+  });
+
+  it('keeps the current lives policy when the dialog does not say (T-41.3)', () => {
+    const current = activity({ type: 'practical-challenge', livesPolicy: 'RECOVERY' });
+    const dto = editedNodeFromEditor(
+      result({ nodeType: 'practical-challenge', livesPolicy: undefined }),
+      current,
+    );
+    expect(dto.livesPolicy).toBe('RECOVERY');
+  });
+
+  it('resets the lives policy to STANDARD when the node stops being a challenge (T-41.3)', () => {
+    const current = activity({ type: 'practical-challenge', livesPolicy: 'RECOVERY' });
+    const dto = editedNodeFromEditor(result({ nodeType: 'theory' }), current);
+    expect(dto.livesPolicy).toBe('STANDARD');
+  });
+
+  it('updates availability from the dialog, keeping the current value when absent (T-41.3)', () => {
+    const current = activity({ available: true });
+    expect(editedNodeFromEditor(result({ available: false }), current).available).toBe(false);
+    expect(editedNodeFromEditor(result({ available: undefined }), current).available).toBe(true);
+  });
+
+  it('updates the icon from the dialog, keeping the current one when absent (HU-43)', () => {
+    const current = activity({ type: 'practical-challenge', iconKey: 'generic_star' });
+    expect(
+      editedNodeFromEditor(
+        result({ nodeType: 'practical-challenge', iconKey: 'generic_gem' }),
+        current,
+      ).iconKey,
+    ).toBe('generic_gem');
+    expect(editedNodeFromEditor(result({ nodeType: 'practical-challenge' }), current).iconKey).toBe(
+      'generic_star',
+    );
+  });
+
+  it('drops the icon when the node stops being a challenge (HU-43)', () => {
+    const current = activity({ type: 'practical-challenge', iconKey: 'generic_star' });
+    expect(editedNodeFromEditor(result({ nodeType: 'theory' }), current).iconKey).toBeUndefined();
   });
 });

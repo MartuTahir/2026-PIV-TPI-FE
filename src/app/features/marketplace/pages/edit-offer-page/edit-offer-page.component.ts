@@ -51,10 +51,12 @@ import {
     } @else {
       <section class="edit-offer-page">
         <header class="page-header">
-          <div>
+          <div class="header-titles">
+            <span class="header-eyebrow">Gestión de Vitrina</span>
             <h2>Editar oferta</h2>
             <p>
-              La plantilla, el tipo de ítem y la mecánica no se pueden cambiar después de publicar.
+              Actualizá la información, disponibilidad y precio. La plantilla y mecánica del ítem
+              quedan fijadas para proteger la coherencia de las compras.
             </p>
           </div>
           <generic-button variant="ghost" size="sm" (click)="goBack()">
@@ -114,6 +116,7 @@ import {
       :host {
         display: block;
         padding: 1.5rem;
+        font-family: var(--font-arcade), sans-serif;
       }
 
       .edit-offer-page {
@@ -127,6 +130,36 @@ import {
         align-items: flex-start;
         flex-wrap: wrap;
         gap: 1rem;
+        padding-bottom: 1.25rem;
+        border-bottom: 1px solid var(--border-subtle);
+      }
+
+      .header-titles {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+      }
+
+      .header-eyebrow {
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--accent-secondary);
+      }
+
+      .page-header h2 {
+        margin: 0;
+        font-family: var(--font-retro), sans-serif;
+        font-size: 1.5rem;
+        color: var(--text-primary);
+      }
+
+      .page-header p {
+        margin: 0;
+        font-size: 0.875rem;
+        color: var(--text-muted);
+        max-width: 48rem;
       }
     `,
   ],

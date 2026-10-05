@@ -175,6 +175,42 @@ describe('ProfileDetailsCardComponent', () => {
       expect(emitted.length).toBe(1);
     });
 
+    it('does not cut the description at 250 raw characters (the limit counts normalized text)', () => {
+      const root = setUp(FILLED, true);
+
+      typeInto(root, 'generic-textarea textarea', `${'a'.repeat(240)}${' '.repeat(40)}b`);
+
+      const textarea = root.querySelector('generic-textarea textarea');
+      expect(textarea?.hasAttribute('maxlength')).toBe(false);
+      expect((textarea as HTMLTextAreaElement).value.length).toBe(281);
+      expect(root.textContent).not.toContain('Máximo 250 caracteres.');
+    });
+
+    it('counts the description after normalizing whitespace', () => {
+      const root = setUp(FILLED, true);
+
+      typeInto(root, 'generic-textarea textarea', `  ${'a'.repeat(240)}${' '.repeat(40)}b  `);
+
+      expect(root.querySelector('.counter')?.textContent?.trim()).toBe('242/250');
+    });
+
+    it('locks the selects while the save is in flight', () => {
+      TestBed.configureTestingModule({ imports: [ProfileDetailsCardComponent] });
+      fixture = TestBed.createComponent(ProfileDetailsCardComponent);
+      fixture.componentRef.setInput('details', FILLED);
+      fixture.componentRef.setInput('editing', true);
+      fixture.componentRef.setInput('saving', true);
+      fixture.detectChanges();
+
+      const selects = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('generic-select'),
+      );
+      expect(selects.length).toBe(2);
+      for (const select of selects) {
+        expect(select.querySelector('select, button')?.hasAttribute('disabled')).toBe(true);
+      }
+    });
+
     it('shows the error the page gives it', () => {
       TestBed.configureTestingModule({ imports: [ProfileDetailsCardComponent] });
       fixture = TestBed.createComponent(ProfileDetailsCardComponent);

@@ -12,6 +12,7 @@ import {
   Progress,
   Roadmap,
   Section,
+  SectionReadingProgress,
 } from './roadmap.models';
 
 /**
@@ -69,6 +70,16 @@ export abstract class RoadmapDataPort {
     direction: 'up' | 'down',
   ): Observable<void>;
 
+  /**
+   * Marks a node available or not (T-41.3) — mirrors PATCH /nodes/{nodeId}/availability.
+   * Visible but not startable while false.
+   */
+  abstract updateAvailability(
+    courseCohortId: string,
+    nodeId: string,
+    available: boolean,
+  ): Observable<Activity>;
+
   /** Relocates a node in the graphic editor (posicion_x/posicion_y, 05 §5/§6). */
   abstract moveNode(
     courseCohortId: string,
@@ -111,6 +122,12 @@ export abstract class RoadmapDataPort {
   abstract removeCourse(courseCohortId: string): Observable<void>;
 
   abstract getProgress(studentId: string, courseCohortId: string): Observable<Progress>;
+
+  abstract getSectionReadingProgress(
+    studentId: string,
+    courseCohortId: string,
+    sectionId: string,
+  ): Observable<SectionReadingProgress>;
   abstract registerProgress(
     studentId: string,
     courseCohortId: string,

@@ -189,6 +189,21 @@ describe('RoadmapStore', () => {
     expect(store.roadmap()).toEqual(before);
   });
 
+  it('updateAvailability saves the flag, reloads and calls onOk (T-41.3)', () => {
+    store.open(COURSE_SEED_ID);
+    const target = store.sections().flatMap(s => s.activities.map(a => a.id))[0];
+    const onOk = vi.fn();
+
+    store.updateAvailability(target, false, onOk);
+
+    expect(onOk).toHaveBeenCalledOnce();
+    const node = store
+      .sections()
+      .flatMap(s => s.activities)
+      .find(x => x.id === target);
+    expect(node?.available).toBe(false);
+  });
+
   it('completedNodeIds() keeps only the nodes the backend reports as completed', () => {
     vi.spyOn(port, 'getProgress').mockReturnValue(
       of({

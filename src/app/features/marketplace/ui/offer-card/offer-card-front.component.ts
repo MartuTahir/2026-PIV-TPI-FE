@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { GenericBadge, GenericButton, GenericCoinCounter, GenericIcon } from '@2026-p4-fe/ui';
 
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
+import { publicationStatusView } from '../../data-access/offer-publication';
 import { PurchaseButtonComponent } from '../purchase-button/purchase-button.component';
 import { OfferCardAdministration, OfferCardRole, OfferCardView } from './offer-card-view';
 
@@ -21,14 +22,14 @@ import { OfferCardAdministration, OfferCardRole, OfferCardView } from './offer-c
         <generic-badge [tone]="view().tone" appearance="solid" size="sm">
           {{ view().category }}
         </generic-badge>
-        @if (administration(); as admin) {
+        @if (publicationStatus(); as status) {
           <generic-badge
             class="administrative-status"
-            [tone]="admin.active ? 'green' : 'red'"
+            [tone]="status.tone"
             appearance="outline"
             size="sm"
           >
-            {{ admin.active ? 'Activa' : 'Inactiva' }}
+            {{ status.label }}
           </generic-badge>
         }
         <span class="stock" [class.stock-empty]="!view().available">
@@ -85,4 +86,9 @@ export class OfferCardFrontComponent {
   readonly administration = input<OfferCardAdministration>();
   readonly edit = output<void>();
   readonly details = output<void>();
+
+  protected readonly publicationStatus = computed(() => {
+    const admin = this.administration();
+    return admin ? publicationStatusView(admin) : undefined;
+  });
 }

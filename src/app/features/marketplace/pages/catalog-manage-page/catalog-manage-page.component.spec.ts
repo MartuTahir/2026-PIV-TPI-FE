@@ -108,6 +108,28 @@ describe('CatalogManagePageComponent', () => {
       active: false,
       configuration: { livesGranted: 1, effectSummary: 'Agrega una vida.' },
     },
+    {
+      // tpi-market keeps `active = true` once the publication deadline passes.
+      id: 103,
+      courseId: 'C1',
+      templateId: 'boost-xp',
+      itemType: 'BOOST_XP',
+      name: 'Potenciador de temporada',
+      description: 'Solo durante el parcial.',
+      coinPrice: 200,
+      totalStock: null,
+      availableStock: null,
+      unitsSold: 1,
+      limitedStock: false,
+      active: true,
+      publicationExpiresAt: '2020-01-01T00:00:00',
+      configuration: {
+        multiplier: 1.5,
+        boostMode: 'PER_EXAM',
+        attempts: 1,
+        effectSummary: 'Multiplica la XP de un examen.',
+      },
+    },
   ];
 
   async function renderOffers(): Promise<void> {
@@ -119,13 +141,45 @@ describe('CatalogManagePageComponent', () => {
 
   it('renders shared management cards without visible ids or purchase buttons', async () => {
     await renderOffers();
-    expect(element().querySelectorAll('app-offer-card').length).toBe(2);
+    expect(element().querySelectorAll('app-offer-card').length).toBe(3);
     expect(element().querySelector('app-purchase-button')).toBeNull();
     expect(text()).not.toContain('#101');
     expect(text()).not.toContain('#102');
-    expect(text()).toContain('Todas (2)');
+    expect(text()).toContain('Todas (3)');
     expect(text()).toContain('Activas (1)');
     expect(text()).toContain('Inactivas (1)');
+    expect(text()).toContain('Vencidas (1)');
+  });
+
+  it('counts an expired offer as expired, not active, even though tpi-market still flags it active', async () => {
+    await renderOffers();
+    const page = fixture.componentInstance;
+
+    expect(page.activeOffersCount()).toBe(1);
+    page.statusFilter.set('EXPIRED');
+    fixture.detectChanges();
+    expect(page.displayedOffers().map(offer => offer.id)).toEqual([103]);
+    expect(text()).toContain('Vencida');
+  });
+
+  it('turns an offer expired when its deadline passes while the page is open', async () => {
+    await renderAs('PROFESSOR');
+    http
+      .expectOne(CATALOG_URL)
+      .flush([{ ...managementOffers[0], publicationExpiresAt: '2026-10-04T15:00:00' }]);
+    await fixture.whenStable();
+    const page = fixture.componentInstance;
+    const stateOf101 = (): string | undefined =>
+      page.offerCards().find(item => item.id === 101)?.administration.publicationState;
+
+    page.now.set(new Date(Date.UTC(2026, 9, 4, 14, 59, 59)));
+    expect(stateOf101()).toBe('ACTIVE');
+    expect(page.activeOffersCount()).toBe(1);
+
+    page.now.set(new Date(Date.UTC(2026, 9, 4, 15, 0, 0)));
+    expect(stateOf101()).toBe('EXPIRED');
+    expect(page.activeOffersCount()).toBe(0);
+    expect(page.countByStatus('EXPIRED')).toBe(1);
   });
 
   it('combines category, status and case-insensitive description search', async () => {
@@ -144,8 +198,8 @@ describe('CatalogManagePageComponent', () => {
     page.statusFilter.set('ALL');
     page.searchQuery.set('');
     fixture.detectChanges();
-    expect(element().querySelectorAll('app-offer-card').length).toBe(2);
-    expect(page.totalUnitsSold()).toBe(8);
+    expect(element().querySelectorAll('app-offer-card').length).toBe(3);
+    expect(page.totalUnitsSold()).toBe(9);
   });
 
   it('keeps keyboard navigation of the original family tabs', async () => {

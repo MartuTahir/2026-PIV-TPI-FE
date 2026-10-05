@@ -1,3 +1,4 @@
+import { HttpContext } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 
@@ -12,6 +13,14 @@ class HttpGenericServiceStub {
   get<T>(endpoint: string, _options?: RequestOptions): Observable<T> {
     this.getEndpoint = endpoint;
     return of({ id: 'u-1' } as T);
+  }
+
+  /** The request function the service handed to `resource()`, evaluated on demand. */
+  resourceRequest: () => unknown = () => undefined;
+
+  resource(request: () => unknown): object {
+    this.resourceRequest = request;
+    return {};
   }
 
   patchEndpoint = '';
@@ -46,10 +55,12 @@ describe('ProfileService', () => {
     expect(response?.id).toBe('u-1');
   });
 
-  it('reads the extended profile from /me/profile-details', () => {
-    service.getProfileDetails().subscribe();
+  it('reads the extended profile as a resource on /me/profile-details, without snake_case conversion', () => {
+    service.profileDetailsResource();
 
-    expect(httpService.getEndpoint).toBe('/api/users/me/profile-details');
+    const request = httpService.resourceRequest() as { url: string; context: HttpContext };
+    expect(request.url).toBe('/api/users/me/profile-details');
+    expect(request.context.get(SKIP_CASE_CONVERSION)).toBe(true);
   });
 
   it('patches only the given fields, without snake_case conversion', () => {

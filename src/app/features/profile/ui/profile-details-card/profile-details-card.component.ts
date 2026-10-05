@@ -124,6 +124,11 @@ export class ProfileDetailsCardComponent {
     return this.textError(this.form.controls.description.value, DESCRIPTION_MAX_LENGTH);
   }
 
+  /** Length the backend will count: after trimming and collapsing whitespace. */
+  protected descriptionLength(): number {
+    return normalizeText(this.form.controls.description.value).length;
+  }
+
   protected submit(): void {
     if (this.saving() || this.cityError() || this.descriptionError()) return;
     const body = buildProfileDetailsUpdate(this.details(), this.form.getRawValue());

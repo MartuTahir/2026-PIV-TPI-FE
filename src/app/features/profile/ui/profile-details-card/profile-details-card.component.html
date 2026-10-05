@@ -12,6 +12,7 @@
         [options]="countries"
         [value]="form.controls.country.value"
         (valueChange)="form.controls.country.setValue($event)"
+        [disabled]="saving()"
       />
       <generic-input
         label="Ciudad"
@@ -26,17 +27,18 @@
         [options]="timeZones()"
         [value]="form.controls.timeZone.value"
         (valueChange)="form.controls.timeZone.setValue($event)"
+        [disabled]="saving()"
       />
+      <!-- No native maxlength: the limit counts the text after whitespace normalization. -->
       <generic-textarea
         label="Descripción breve"
         [rows]="3"
-        [maxLength]="descriptionMaxLength"
-        [showCount]="true"
         [value]="form.controls.description.value"
         (valueChange)="form.controls.description.setValue($event)"
         [error]="descriptionError()"
         [disabled]="saving()"
       />
+      <p class="counter" aria-live="polite">{{ descriptionLength() }}/{{ descriptionMaxLength }}</p>
       <generic-switch
         label="Mostrar mi email a los integrantes del curso"
         [checked]="form.controls.emailVisibleToCourse.value"

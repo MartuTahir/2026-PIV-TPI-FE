@@ -29,7 +29,7 @@ export interface DeleteUserRequest {
   usernameConfirmation: string;
 }
 
-export type WhitelistRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type WhitelistRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPIRED';
 
 export interface WhitelistRequest {
   id: string;
@@ -40,6 +40,7 @@ export interface WhitelistRequest {
   rejectionReason?: string;
   createdAt?: string;
   reviewedAt?: string;
+  expiresAt?: string;
 }
 
 export interface CreateWhitelistRequest {
@@ -62,6 +63,15 @@ export interface WhitelistEntry {
   email: string;
   role: WhitelistableRole;
   createdAt?: string;
+}
+
+/** One server-side page of active whitelist entries. */
+export interface WhitelistPageResponse {
+  content: WhitelistEntry[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
 }
 
 /** Matches the backend `ResolveWhitelistRequest` record. */

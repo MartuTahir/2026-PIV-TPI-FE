@@ -7,7 +7,45 @@
     <!-- Hero / Header Card -->
     <generic-card tone="cyan" padding="md" class="profile-hero-card">
       <div class="hero-content">
-        <generic-avatar [name]="me.firstNames + ' ' + me.lastNames" size="xl" ring="cyan" />
+        <div class="avatar-block">
+          <generic-avatar
+            [name]="me.firstNames + ' ' + me.lastNames"
+            [src]="me.avatarUrl ?? undefined"
+            size="xl"
+            ring="cyan"
+          />
+          <input
+            #avatarInput
+            class="avatar-input"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            aria-label="Elegir foto de perfil"
+            (change)="onAvatarSelected($event)"
+          />
+          <div class="avatar-actions">
+            <generic-button
+              variant="ghost"
+              size="sm"
+              (click)="avatarInput.click()"
+              [disabled]="avatarUploading()"
+            >
+              {{ avatarUploading() ? 'Subiendo…' : 'Cambiar foto' }}
+            </generic-button>
+            @if (me.avatarUrl) {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                (click)="removeAvatar()"
+                [disabled]="avatarUploading()"
+              >
+                Quitar foto
+              </generic-button>
+            }
+          </div>
+          @if (avatarError()) {
+            <div class="alert alert-danger" role="alert">{{ avatarError() }}</div>
+          }
+        </div>
         <div class="hero-identity">
           <generic-title [level]="1">{{ me.firstNames }} {{ me.lastNames }}</generic-title>
           <p class="hero-email">{{ me.email }}</p>
@@ -47,9 +85,9 @@
       </generic-card>
 
       <!-- Section 1b: Extended profile (editable). Left out when it failed to load. -->
-      @if (profileDetails(); as details) {
+      @if (profileDetails(); as extended) {
         <app-profile-details-card
-          [details]="details"
+          [details]="extended"
           [editing]="editingDetails()"
           [saving]="savingDetails()"
           [errorMessage]="detailsError()"
@@ -81,83 +119,7 @@
         </generic-card>
       }
 
-      <!-- Section 2: Integrations (GitHub) -->
-      <generic-card tone="default" padding="md" class="profile-card">
-        <header class="card-header">
-          <generic-title [level]="3">Integración con GitHub</generic-title>
-          <p class="card-subtitle">
-            Permite vincular tu cuenta para entregas y repositorios de cátedra.
-          </p>
-        </header>
-
-        <div class="git-status-row">
-          <div class="git-info">
-            <span class="git-icon" aria-hidden="true">🐙</span>
-            <div>
-              <p class="git-handle">
-                @if (me.githubUsername) {
-                  <strong>&#64;{{ me.githubUsername }}</strong>
-                  @if (linkedAt()) {
-                    <span class="muted">· vinculado el {{ linkedAt() }}</span>
-                  }
-                } @else {
-                  <span class="muted">Sin cuenta vinculada</span>
-                }
-              </p>
-            </div>
-          </div>
-
-          <div class="git-action">
-            @if (me.githubUsername) {
-              @if (!confirmingUnlink()) {
-                <generic-button
-                  variant="ghost"
-                  size="md"
-                  (click)="confirmingUnlink.set(true)"
-                  [disabled]="busy()"
-                >
-                  Desvincular
-                </generic-button>
-              }
-            } @else {
-              <generic-button variant="cyan" size="md" (click)="linkGithub()" [disabled]="busy()">
-                {{ busy() ? 'Vinculando…' : 'Vincular GitHub' }}
-              </generic-button>
-            }
-          </div>
-        </div>
-
-        @if (confirmingUnlink()) {
-          <div class="confirm-card">
-            <p>
-              ¿Desvincular &#64;{{ me.githubUsername }}? Vas a poder vincular otra cuenta después.
-              Las entregas que dependan de esta cuenta pueden dejar de asociarse.
-            </p>
-            <div class="confirm-actions">
-              <generic-button
-                variant="ghost"
-                size="sm"
-                (click)="confirmingUnlink.set(false)"
-                [disabled]="busy()"
-              >
-                Cancelar
-              </generic-button>
-              <generic-button
-                variant="magenta"
-                size="sm"
-                (click)="unlinkGithub()"
-                [disabled]="busy()"
-              >
-                {{ busy() ? 'Desvinculando…' : 'Confirmar desvinculación' }}
-              </generic-button>
-            </div>
-          </div>
-        }
-
-        @if (gitError()) {
-          <div class="alert alert-danger">{{ gitError() }}</div>
-        }
-      </generic-card>
+      <app-linked-providers />
 
       <!-- Section 3: Whitelist & Cátedra Actions (Conditional by role/capabilities) -->
       @if (permissions.can('requestWhitelist')) {
@@ -211,11 +173,23 @@
             Cambiar contraseña
           </generic-button>
 
-          <generic-button variant="magenta" size="md" (click)="logout()">
+          <generic-button variant="magenta" size="md" (click)="requestLogout()">
             Cerrar sesión
           </generic-button>
         </div>
       </generic-card>
+
+      <generic-modal [(open)]="logoutConfirmOpen" title="¿Cerrar sesión?" tone="magenta" size="sm">
+        <p>¿Estás seguro que querés cerrar sesión?</p>
+        <div footer class="confirm-actions">
+          <generic-button variant="ghost" size="sm" (click)="cancelLogout()">
+            Cancelar
+          </generic-button>
+          <generic-button variant="magenta" size="sm" (click)="confirmLogout()">
+            Cerrar sesión
+          </generic-button>
+        </div>
+      </generic-modal>
     </div>
   } @else {
     <generic-card tone="red" padding="md" class="error-card">
