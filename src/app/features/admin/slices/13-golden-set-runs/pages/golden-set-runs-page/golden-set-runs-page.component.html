@@ -1,0 +1,173 @@
+<section class="golden-set-runs-page">
+  <header class="page-header">
+    <h2>Corridas de calibración</h2>
+    <p class="page-subtitle">
+      Crear una corrida sobre el golden set y ver el veredicto con los errores que calcula la
+      fachada del Backoffice.
+    </p>
+  </header>
+
+  @if (errorMessage(); as message) {
+    <generic-callout tone="red" title="No se pudo completar la operación">
+      <p>{{ message }}</p>
+    </generic-callout>
+  }
+
+  @if (successMessage(); as message) {
+    <generic-callout tone="green" title="Corrida creada">
+      <p>{{ message }}</p>
+    </generic-callout>
+  }
+
+  <form class="create-form" (ngSubmit)="create()" novalidate>
+    <h3>Nueva corrida</h3>
+
+    <generic-select
+      label="Modelo a calibrar"
+      placeholder="Seleccionar modelo..."
+      [options]="modelOptions()"
+      [value]="selectedModelId()"
+      (valueChange)="selectedModelId.set($event)"
+    />
+
+    @if (cases.isLoading()) {
+      <generic-spinner />
+    } @else if (caseRows().length === 0) {
+      <generic-callout tone="gold" title="Sin casos en el golden set">
+        <p>
+          Cargá los casos del golden set con su puntaje de referencia antes de correr una
+          calibración.
+        </p>
+      </generic-callout>
+    } @else {
+      <div class="scores-block">
+        <h4>Puntaje del modelo por caso</h4>
+        @for (caseItem of caseRows(); track caseItem.id) {
+          <label class="score-row">
+            <span class="case-input">{{ caseItem.input }}</span>
+            <span class="case-reference">
+              Referencia: {{ formatScore(caseItem.referenceScore) }}
+            </span>
+            <input
+              class="score-input"
+              type="number"
+              step="0.1"
+              min="0"
+              max="100"
+              placeholder="Puntaje"
+              [value]="scoreEntries()[caseItem.id] ?? ''"
+              (input)="setScore(caseItem.id, $event)"
+            />
+          </label>
+        }
+      </div>
+
+      <div class="import-block">
+        <h4>… o importá los puntajes desde JSON</h4>
+        <textarea
+          class="json-import"
+          rows="3"
+          placeholder='{"<caseId>": 5}'
+          [value]="jsonImport()"
+          (input)="onJsonImport($event)"
+        ></textarea>
+        <generic-button
+          type="button"
+          variant="ghost"
+          size="sm"
+          [disabled]="jsonImport().trim() === ''"
+          (click)="applyJsonImport()"
+        >
+          Aplicar JSON
+        </generic-button>
+      </div>
+
+      <generic-button
+        type="submit"
+        [disabled]="!selectedModelId() || !allCasesScored() || isSubmitting()"
+      >
+        {{ isSubmitting() ? 'Creando corrida…' : 'Crear corrida' }}
+      </generic-button>
+    }
+  </form>
+
+  <h3>Corridas</h3>
+  @if (runs.isLoading()) {
+    <generic-spinner />
+  } @else if (runs.error()) {
+    <generic-empty-state
+      title="No se pudieron cargar las corridas"
+      description="Revisá la conexión con el Backoffice e intentá de nuevo."
+    />
+  } @else if ((runs.value() ?? []).length === 0) {
+    <generic-empty-state
+      title="Sin corridas"
+      description="Todavía no se registró ninguna corrida de calibración."
+    />
+  } @else {
+    <div class="runs-list">
+      @for (run of runs.value() ?? []; track run.id) {
+        <article class="run-card">
+          <div class="run-head">
+            <app-calibration-verdict-badge [verdict]="run.verdict" />
+            <span class="run-model">{{ run.modelName }} {{ run.modelVersion }}</span>
+          </div>
+          <dl class="run-metrics">
+            <div>
+              <dt>MAE final</dt>
+              <dd>{{ formatScore(run.maeFinal) }}</dd>
+            </div>
+            <div>
+              <dt>Error máx. individual</dt>
+              <dd>{{ formatScore(run.maxIndividualError) }}</dd>
+            </div>
+            <div>
+              <dt>Tolerancia usada</dt>
+              <dd>{{ formatScore(run.toleranceUsed) }}</dd>
+            </div>
+            <div>
+              <dt>Fecha</dt>
+              <dd>{{ formatRunDate(run.createdAt) }}</dd>
+            </div>
+          </dl>
+          <generic-button
+            class="detail-button"
+            type="button"
+            variant="ghost"
+            size="sm"
+            (click)="showDetail(run)"
+          >
+            Ver detalle
+          </generic-button>
+        </article>
+      }
+    </div>
+  }
+
+  @if (selectedRun(); as run) {
+    <section class="run-detail">
+      <h3>Detalle de la corrida</h3>
+      <app-calibration-verdict-badge [verdict]="run.verdict" />
+      <table class="detail-table">
+        <thead>
+          <tr>
+            <th>Entrada</th>
+            <th>Referencia</th>
+            <th>Modelo</th>
+            <th>Error</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (result of run.results; track result.goldenSetCaseId) {
+            <tr>
+              <td>{{ result.caseInput }}</td>
+              <td>{{ formatScore(result.referenceScore) }}</td>
+              <td>{{ formatScore(result.modelScore) }}</td>
+              <td>{{ formatScore(result.absoluteError) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+</section>
