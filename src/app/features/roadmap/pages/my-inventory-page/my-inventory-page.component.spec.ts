@@ -1,3 +1,4 @@
+import { DebugElement } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
@@ -6,6 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { MyInventoryPageComponent } from './my-inventory-page.component';
 import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
+import { InventoryApiError } from '../../data-access/inventory/inventory-error';
 import type { InventoryView } from '../../data-access/inventory/inventory.models';
 import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.component';
 import { inventorySeed } from '../../data-access/mocks/inventory.seed';
@@ -49,11 +51,14 @@ describe('MyInventoryPageComponent', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
-  function sel(fixture: ComponentFixture<MyInventoryPageComponent>, selector: string) {
+  function sel(
+    fixture: ComponentFixture<MyInventoryPageComponent>,
+    selector: string,
+  ): Element | null {
     return (fixture.nativeElement as HTMLElement).querySelector(selector);
   }
 
-  function hudOf(fixture: ComponentFixture<MyInventoryPageComponent>) {
+  function hudOf(fixture: ComponentFixture<MyInventoryPageComponent>): DebugElement {
     return fixture.debugElement.query(By.directive(InventoryHudComponent));
   }
 
@@ -78,21 +83,46 @@ describe('MyInventoryPageComponent', () => {
     expect(sel(fixture, 'app-inventory-hud')).toBeNull();
   });
 
-  it('shows an error callout with a retry when the port fails', () => {
+  function retryOf(
+    fixture: ComponentFixture<MyInventoryPageComponent>,
+  ): HTMLButtonElement | undefined {
+    return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(b =>
+      b.textContent?.includes('Reintentar'),
+    );
+  }
+
+  it('offers no retry on 403 because retrying cannot enrol the student', () => {
+    port.inventory = throwError(() => new InventoryApiError('no inscripto', 403, 'not-enrolled'));
+    const fixture = render();
+    expect(text(fixture)).toContain('No estás inscripto en este curso');
+    expect(text(fixture)).not.toContain('Reintentar');
+    expect(retryOf(fixture)).toBeUndefined();
+  });
+
+  it('offers a retry on 503 because there is no previous reading yet', () => {
+    port.inventory = throwError(() => new InventoryApiError('sin inventario', 503, 'unavailable'));
+    const fixture = render();
+    expect(text(fixture)).toContain('Inventario no disponible');
+    expect(retryOf(fixture)).toBeDefined();
+  });
+
+  it('falls back to the generic message and a retry on an unknown failure', () => {
     port.inventory = throwError(() => new Error('boom'));
     const fixture = render();
-    expect(sel(fixture, 'generic-callout')).not.toBeNull();
     expect(text(fixture)).toContain('No se pudo cargar el inventario');
-    expect(text(fixture)).toContain('Reintentar');
+    expect(retryOf(fixture)).toBeDefined();
+  });
+
+  it('does not mistake the 403 message for a retryable one', () => {
+    port.inventory = throwError(() => new InventoryApiError('no inscripto', 403, 'not-enrolled'));
+    const fixture = render();
+    expect(text(fixture)).not.toContain('Probá de nuevo');
   });
 
   it('re-reads the inventory when retry is pressed', () => {
-    port.inventory = throwError(() => new Error('boom'));
+    port.inventory = throwError(() => new InventoryApiError('sin inventario', 503, 'unavailable'));
     const fixture = render();
-    const retry = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
-    ).find(b => b.textContent?.includes('Reintentar'));
-    retry?.click();
+    retryOf(fixture)?.click();
     fixture.detectChanges();
     expect(port.reads).toBeGreaterThan(1);
   });

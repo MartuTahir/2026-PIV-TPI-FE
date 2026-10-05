@@ -97,7 +97,7 @@ describe('HttpInventoryAdapter', () => {
     expect(result?.retrievedAt).toBe('2026-09-26T12:00:00Z');
   });
 
-  it('throws InventoryApiError for 403 student.not-enrolled', () => {
+  it('classifies 403 as not-enrolled even though the backend sends type=about:blank', () => {
     let error: InventoryApiError | undefined;
     adapter.getInventory('c1').subscribe({
       error: (e: unknown) => {
@@ -105,19 +105,21 @@ describe('HttpInventoryAdapter', () => {
       },
     });
     const req = httpMock.expectOne('/api/roadmap/courses/c1/inventory');
+    // ProblemDetail.forStatus() leaves `type` at about:blank, exactly like the backend.
     const problem = {
-      type: 'https://tpi.utn.frc/errors/student.not-enrolled',
-      title: 'Student not enrolled',
+      type: 'about:blank',
+      title: 'Forbidden',
       status: 403,
       detail: 'Student not enrolled in course',
     };
     req.flush(problem, { status: 403, statusText: 'Forbidden' });
-    expect(error).toBeDefined();
+    expect(error).toBeInstanceOf(InventoryApiError);
     expect(error?.status).toBe(403);
-    expect(error?.code).toBe('student.not-enrolled');
+    expect(error?.kind).toBe('not-enrolled');
+    expect(error?.message).toBe('Student not enrolled in course');
   });
 
-  it('throws InventoryApiError for 503 inventory.items-unavailable', () => {
+  it('classifies 503 as unavailable even though the backend sends type=about:blank', () => {
     let error: InventoryApiError | undefined;
     adapter.getInventory('c1').subscribe({
       error: (e: unknown) => {
@@ -126,15 +128,46 @@ describe('HttpInventoryAdapter', () => {
     });
     const req = httpMock.expectOne('/api/roadmap/courses/c1/inventory');
     const problem = {
-      type: 'https://tpi.utn.frc/errors/inventory.items-unavailable',
-      title: 'Inventory unavailable',
+      type: 'about:blank',
+      title: 'Service Unavailable',
       status: 503,
-      detail: 'Accounting did not answer',
+      detail: 'El proveedor de inventario no respondió',
     };
     req.flush(problem, { status: 503, statusText: 'Service Unavailable' });
-    expect(error).toBeDefined();
+    expect(error).toBeInstanceOf(InventoryApiError);
     expect(error?.status).toBe(503);
-    expect(error?.code).toBe('inventory.items-unavailable');
+    expect(error?.kind).toBe('unavailable');
+    expect(error?.message).toBe('El proveedor de inventario no respondió');
+  });
+
+  it('falls back to unknown for any other status', () => {
+    let error: InventoryApiError | undefined;
+    adapter.getInventory('c1').subscribe({
+      error: (e: unknown) => {
+        error = e as InventoryApiError;
+      },
+    });
+    const req = httpMock.expectOne('/api/roadmap/courses/c1/inventory');
+    req.flush(
+      { type: 'about:blank', title: 'Bad Request', status: 400, detail: 'courseId inválido' },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    expect(error?.status).toBe(400);
+    expect(error?.kind).toBe('unknown');
+  });
+
+  it('falls back to unknown for a transport failure with status 0', () => {
+    let error: InventoryApiError | undefined;
+    adapter.getInventory('c1').subscribe({
+      error: (e: unknown) => {
+        error = e as InventoryApiError;
+      },
+    });
+    const req = httpMock.expectOne('/api/roadmap/courses/c1/inventory');
+    req.error(new ProgressEvent('error'));
+    expect(error).toBeInstanceOf(InventoryApiError);
+    expect(error?.status).toBe(0);
+    expect(error?.kind).toBe('unknown');
   });
 
   it('only makes GET requests', () => {

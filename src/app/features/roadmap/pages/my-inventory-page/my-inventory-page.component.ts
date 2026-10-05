@@ -4,9 +4,33 @@ import { RouterLink } from '@angular/router';
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
+import {
+  InventoryApiError,
+  type InventoryErrorKind,
+} from '../../data-access/inventory/inventory-error';
 import type { InventoryView } from '../../data-access/inventory/inventory.models';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.component';
+
+/** Title and body of each failure kind, plus whether a retry is worth offering. */
+const ERROR_COPY: Record<InventoryErrorKind, { title: string; body: string; retryable: boolean }> =
+  {
+    'not-enrolled': {
+      title: 'No estás inscripto en este curso',
+      body: 'Por eso no hay inventario para mostrar. Si creés que es un error, avisale al profesor del curso.',
+      retryable: false,
+    },
+    unavailable: {
+      title: 'Inventario no disponible',
+      body: 'El servicio de inventario no está respondiendo en este momento. Probá de nuevo en unos minutos.',
+      retryable: true,
+    },
+    unknown: {
+      title: 'No se pudo cargar el inventario',
+      body: 'Volvé a intentar. Si el problema sigue, recargá la página.',
+      retryable: true,
+    },
+  };
 
 /**
  * Student inventory screen (T-40.3, HU-40). Container: owns the port call and
@@ -30,10 +54,12 @@ import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.comp
 
     @if (loading()) {
       <generic-spinner label="Cargando inventario..." />
-    } @else if (failed()) {
-      <generic-callout tone="red" title="Error">
-        <p>No se pudo cargar el inventario.</p>
-        <generic-button variant="ghost" size="sm" (click)="load()">Reintentar</generic-button>
+    } @else if (errorCopy(); as copy) {
+      <generic-callout [tone]="copy.retryable ? 'red' : 'gold'" [title]="copy.title">
+        <p>{{ copy.body }}</p>
+        @if (copy.retryable) {
+          <generic-button variant="ghost" size="sm" (click)="load()">Reintentar</generic-button>
+        }
       </generic-callout>
     } @else if (view(); as v) {
       <app-inventory-hud [view]="v" (refresh)="load()" />
@@ -61,10 +87,13 @@ export class MyInventoryPageComponent {
   private readonly data = inject(InventoryDataPort);
 
   private readonly _view = signal<InventoryView | undefined>(undefined);
-  private readonly _failed = signal(false);
+  private readonly _errorKind = signal<InventoryErrorKind | undefined>(undefined);
 
-  protected readonly loading = computed(() => this._view() === undefined && !this._failed());
-  protected readonly failed = computed(() => this._failed());
+  protected readonly loading = computed(() => this._view() === undefined && !this._errorKind());
+  protected readonly errorCopy = computed(() => {
+    const kind = this._errorKind();
+    return kind ? ERROR_COPY[kind] : undefined;
+  });
   protected readonly view = computed(() => this._view());
 
   constructor() {
@@ -72,12 +101,12 @@ export class MyInventoryPageComponent {
   }
 
   protected load(): void {
-    this._failed.set(false);
+    this._errorKind.set(undefined);
     this.data.getInventory(COURSE_SEED_ID).subscribe({
       next: view => this._view.set(view),
-      error: () => {
+      error: (error: unknown) => {
         this._view.set(undefined);
-        this._failed.set(true);
+        this._errorKind.set(error instanceof InventoryApiError ? error.kind : 'unknown');
       },
     });
   }

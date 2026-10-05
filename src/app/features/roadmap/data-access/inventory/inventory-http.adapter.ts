@@ -5,7 +5,11 @@ import { catchError, map } from 'rxjs/operators';
 
 import type { ApiResponse } from '../../../../core/models/api-response.model';
 import { InventoryDataPort } from './inventory-data.port';
+import { InventoryApiError, inventoryErrorKindFor } from './inventory-error';
 import type { InventoryItemView, InventoryView } from './inventory.models';
+
+// Re-exported so the adapter's consumers keep a single import site for its failures.
+export { InventoryApiError, type InventoryErrorKind } from './inventory-error';
 
 /** Problem/error details returned by the backend (RFC 9457-like). */
 interface Problem {
@@ -15,27 +19,14 @@ interface Problem {
   detail?: string | null;
 }
 
-/** Extracts the error code from the `type` URI, e.g. `https://tpi.utn.frc/errors/student.not-enrolled`. */
-function extractCodeFromType(type: string | undefined): string | null {
-  if (!type) return null;
-  const marker = '/errors/';
-  const at = type.indexOf(marker);
-  if (at < 0) return null;
-  const code = type.slice(at + marker.length).trim();
-  return code.length > 0 ? code : null;
-}
-
-/** Thrown when the inventory endpoint answers with an error. Carries status and code. */
-export class InventoryApiError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-    readonly code: string | null,
-  ) {
-    super(message);
-    this.name = 'InventoryApiError';
-  }
-}
+/**
+ * Classifies a failure by HTTP status alone.
+ *
+ * The backend builds its ProblemDetail with `ProblemDetail.forStatus(...)`, which leaves
+ * `type` at `about:blank`; only the message resolver would have produced
+ * `error.<code>`. So the `type` URI carries no code and cannot be parsed for one.
+ * The status is the only stable signal the FE can rely on.
+ */
 
 /** `ApiResponse<T>` envelope shared with the other HTTP adapters (see `http-roadmap.adapter.ts`). */
 function isApiResponse(value: unknown): value is ApiResponse<unknown> {
@@ -106,9 +97,10 @@ function mapToInventoryView(body: unknown, courseId: string): InventoryView {
 function toInventoryApiError(error: unknown): Observable<never> {
   if (error instanceof HttpErrorResponse) {
     const problem = extractProblem(error.error);
-    const code = extractCodeFromType(problem?.type);
     const message = problem?.detail ?? problem?.title ?? error.message;
-    return throwError(() => new InventoryApiError(message, error.status, code));
+    return throwError(
+      () => new InventoryApiError(message, error.status, inventoryErrorKindFor(error.status)),
+    );
   }
-  return throwError(() => error);
+  return throwError(() => new InventoryApiError('Unknown inventory failure', 0, 'unknown'));
 }
