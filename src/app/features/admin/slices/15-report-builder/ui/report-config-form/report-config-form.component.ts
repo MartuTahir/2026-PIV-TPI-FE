@@ -20,6 +20,7 @@ import {
   ReportConfig,
   ReportDimension,
   ReportMetric,
+  ReportMetricInfo,
   ReportTemplate,
   RiskLevel,
 } from '../../../../data-access/reports.models';
@@ -50,6 +51,28 @@ const RISK_LEVELS: RiskLevel[] = ['RED', 'YELLOW', 'GREEN'];
 interface Choice<T extends string> {
   value: T;
   label: string;
+  /** True when the option cannot be picked today. */
+  disabled?: boolean;
+  /** Why it cannot be picked, shown under the label. */
+  description?: string;
+}
+
+/**
+ * Why a metric of the catalog cannot be used yet; the backend note wins when it sends one.
+ *
+ * @param info catalog entry
+ * @returns the reason, or an empty string for an available metric
+ */
+export function metricUnavailableReason(info: ReportMetricInfo): string {
+  if (info.availability === 'AVAILABLE') {
+    return '';
+  }
+  if (info.note) {
+    return info.note;
+  }
+  return info.availability === 'AWAITING_CONTRACT'
+    ? `Espera el contrato con ${info.sourceTeam}.`
+    : 'La fuente no provee este dato.';
 }
 
 /** Shape of GenericTabs items; the UI kit does not export its type. */
@@ -78,8 +101,8 @@ interface FilterTabItem {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReportConfigFormComponent {
-  /** Metrics the backend offers (GET /reports/metrics). */
-  readonly metrics = input.required<ReportMetric[]>();
+  /** Metric catalog the backend offers (GET /reports/metrics), with each metric availability. */
+  readonly metrics = input.required<ReportMetricInfo[]>();
 
   /** True for a non-ADMIN: the platform scope (no course) is ADMIN only. */
   readonly requiresCourse = input(false);
@@ -141,7 +164,13 @@ export class ReportConfigFormComponent {
   readonly sortedTemplates = computed(() => sortTemplates(this.templates()));
 
   readonly metricChoices = computed<Choice<ReportMetric>[]>(() =>
-    this.metrics().map(metric => ({ value: metric, label: METRIC_LABELS[metric] })),
+    this.metrics().map(info => ({
+      value: info.metric,
+      // An unknown metric shows its code instead of an empty checkbox.
+      label: METRIC_LABELS[info.metric] ?? info.metric,
+      disabled: info.availability !== 'AVAILABLE',
+      description: metricUnavailableReason(info),
+    })),
   );
 
   readonly dimensionChoices: Choice<ReportDimension>[] = DIMENSIONS.map(dimension => ({
@@ -232,6 +261,10 @@ export class ReportConfigFormComponent {
   }
 
   toggleMetric(metric: ReportMetric, checked: boolean): void {
+    const info = this.metrics().find(entry => entry.metric === metric);
+    if (checked && info?.availability !== 'AVAILABLE') {
+      return;
+    }
     this.selectedMetrics.update(current => toggle(current, metric, checked));
   }
 

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { ReportConfig, ReportMetric } from '../../../../data-access/reports.models';
+import { ReportConfig, ReportMetricInfo } from '../../../../data-access/reports.models';
 import {
   TEMPLATE_NAME_REQUIRED_MESSAGE,
   TemplateSaveRequest,
@@ -8,7 +8,11 @@ import {
 import { REPORT_CONFIG_ERROR_MESSAGES } from '../../data-access/report-config.validation';
 import { COURSE_REQUIRED_MESSAGE, ReportConfigFormComponent } from './report-config-form.component';
 
-const CATALOG: ReportMetric[] = ['ACTIVE_STUDENTS', 'APPROVAL_RATE'];
+const CATALOG: ReportMetricInfo[] = [
+  { metric: 'ACTIVE_STUDENTS', sourceTeam: 'T03', availability: 'AVAILABLE', note: null },
+  { metric: 'APPROVAL_RATE', sourceTeam: 'T03', availability: 'AVAILABLE', note: null },
+  { metric: 'RISK_DISTRIBUTION', sourceTeam: 'T12', availability: 'AVAILABLE', note: null },
+];
 
 describe('ReportConfigFormComponent', () => {
   let fixture: ComponentFixture<ReportConfigFormComponent>;
@@ -50,8 +54,8 @@ describe('ReportConfigFormComponent', () => {
       ).length;
     };
 
-    // WHEN / THEN: 2 catalog metrics, then 4 dimensions, then 3 risk levels, never all at once
-    expect(count()).toBe(2);
+    // WHEN / THEN: one per catalog metric, then 4 dimensions, then 3 risk levels, never all at once
+    expect(count()).toBe(CATALOG.length);
     expect(renderedText()).toContain('Tasa de aprobación');
     component.selectTab({ id: 'groupBy' });
     expect(count()).toBe(4);
@@ -478,5 +482,67 @@ describe('ReportConfigFormComponent', () => {
     expect(name?.getAttribute('aria-invalid')).toBe('true');
     expect(name?.getAttribute('aria-describedby')).toBe('report-template-name-error');
     expect(renderedText()).toContain(TEMPLATE_NAME_REQUIRED_MESSAGE);
+  });
+
+  describe('metric catalog', () => {
+    const AWAITING: ReportMetricInfo = {
+      metric: 'CSAT_SATISFIED_PCT',
+      sourceTeam: 'T02',
+      availability: 'AWAITING_CONTRACT',
+      note: null,
+    };
+
+    function metricCheckbox(label: string): HTMLElement {
+      const box = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-checkbox'),
+      ).find(candidate => (candidate.textContent ?? '').includes(label));
+      if (!box) {
+        throw new Error(`No metric checkbox "${label}"`);
+      }
+      return box;
+    }
+
+    it('shows the label of every metric of the catalog', () => {
+      expect(metricCheckbox('Alumnos activos')).toBeTruthy();
+      expect(metricCheckbox('Tasa de aprobación')).toBeTruthy();
+    });
+
+    it('disables a metric that is not available yet and says why', () => {
+      fixture.componentRef.setInput('metrics', [...CATALOG, AWAITING]);
+      fixture.detectChanges();
+
+      const box = metricCheckbox('CSAT: % satisfechos');
+      expect(box.querySelector<HTMLInputElement>('input')?.disabled).toBe(true);
+      expect(box.textContent).toContain('Espera el contrato con T02.');
+    });
+
+    it('prefers the note of the backend as the reason', () => {
+      fixture.componentRef.setInput('metrics', [
+        { ...AWAITING, availability: 'NOT_PROVIDED', note: 'T02 no publica encuestas.' },
+      ]);
+      fixture.detectChanges();
+
+      expect(metricCheckbox('CSAT: % satisfechos').textContent).toContain(
+        'T02 no publica encuestas.',
+      );
+    });
+
+    it('never selects a metric that is not available', () => {
+      fixture.componentRef.setInput('metrics', [...CATALOG, AWAITING]);
+      fixture.detectChanges();
+
+      component.toggleMetric('CSAT_SATISFIED_PCT', true);
+
+      expect(component.selectedMetrics()).not.toContain('CSAT_SATISFIED_PCT');
+    });
+
+    it('shows the code of a metric this screen has no label for', () => {
+      fixture.componentRef.setInput('metrics', [
+        { metric: 'NEW_METRIC', sourceTeam: 'T12', availability: 'AVAILABLE', note: null },
+      ]);
+      fixture.detectChanges();
+
+      expect(metricCheckbox('NEW_METRIC')).toBeTruthy();
+    });
   });
 });

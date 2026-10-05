@@ -19,7 +19,7 @@ import {
 
 import {
   ReportConfig,
-  ReportMetric,
+  ReportMetricInfo,
   ReportRunRequest,
   ReportRunResponse,
   ReportTemplate,
@@ -59,7 +59,9 @@ function fakeResource<T>(value?: T): FakeResource<T> {
 }
 
 class ReportBuilderServiceStub {
-  readonly metrics = fakeResource<ReportMetric[]>(['APPROVAL_RATE']);
+  readonly metrics = fakeResource<ReportMetricInfo[]>([
+    { metric: 'APPROVAL_RATE', sourceTeam: 'T03', availability: 'AVAILABLE', note: null },
+  ]);
   readonly run = fakeResource<ReportRunResponse>();
   readonly templates = fakeResource<ReportTemplate[]>([]);
   runRequestFn: (() => ReportRunRequest | undefined) | undefined;
@@ -76,8 +78,8 @@ class ReportBuilderServiceStub {
     return this.saveResult;
   }
 
-  metricsResource(): HttpResourceRef<ReportMetric[] | undefined> {
-    return this.metrics as unknown as HttpResourceRef<ReportMetric[] | undefined>;
+  metricsResource(): HttpResourceRef<ReportMetricInfo[] | undefined> {
+    return this.metrics as unknown as HttpResourceRef<ReportMetricInfo[] | undefined>;
   }
 
   runResource(
@@ -452,7 +454,11 @@ describe('ReportBuilderPageComponent with real resources', () => {
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     TestBed.tick();
-    http.expectOne('/api/backoffice/reports/metrics').flush(['APPROVAL_RATE']);
+    http
+      .expectOne('/api/backoffice/reports/metrics')
+      .flush([
+        { metric: 'APPROVAL_RATE', sourceTeam: 'T03', availability: 'AVAILABLE', note: null },
+      ]);
     http.expectOne('/api/backoffice/reports/templates').flush([]);
     await flushMicrotasks();
     TestBed.tick();
@@ -588,7 +594,11 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     TestBed.tick();
-    http.expectOne('/api/backoffice/reports/metrics').flush(['APPROVAL_RATE']);
+    http
+      .expectOne('/api/backoffice/reports/metrics')
+      .flush([
+        { metric: 'APPROVAL_RATE', sourceTeam: 'T03', availability: 'AVAILABLE', note: null },
+      ]);
     http.expectOne(TEMPLATES_URL).flush([]);
     await settle();
   }

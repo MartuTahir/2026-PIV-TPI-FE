@@ -87,6 +87,8 @@
               @for (choice of metricChoices(); track choice.value) {
                 <generic-checkbox
                   [label]="choice.label"
+                  [description]="choice.description ?? ''"
+                  [disabled]="choice.disabled ?? false"
                   [checked]="selectedMetrics().includes(choice.value)"
                   (checkedChange)="toggleMetric(choice.value, $event)"
                 />
