@@ -56,6 +56,9 @@ const LOREM =
 const MARKET_ROUTE = '/marketplace';
 
 import { MarketAccessComponent } from '../../ui/market-access/market-access.component';
+import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
+import { inventoryErrorCopyOf } from '../../ui/inventory-hud/inventory-error-copy';
+import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.component';
 import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import { UnitNodeListComponent } from '../../ui/unit-node-list/unit-node-list.component';
@@ -81,6 +84,7 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
     NodeDetailComponent,
     UnitNodeListComponent,
     Icon3dComponent,
+    InventoryHudComponent,
   ],
   providers: [World3dService],
   templateUrl: './hex-world-page.component.html',
@@ -89,6 +93,7 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
 export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private store = inject(RoadmapStore);
   private port = inject(RoadmapDataPort);
+  private inventoryPort = inject(InventoryDataPort);
   private visits = inject(VisitService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -165,6 +170,43 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         : undefined,
     stream: ({ params }) => loadUnitContent(this.port, params.courseCohortId, params.sectionId),
   });
+
+  /**
+   * T-40.3: the student's lives and items inside the hexagonal world, read once when the
+   * page knows its course and re-read only when the student asks for it.
+   *
+   * `auth.roles()` is the role of the session itself, not `RoadmapRoleService.role()`,
+   * which follows the teacher preview: a teacher previewing the student view still must not
+   * call an endpoint that answers 403 for them and would then read as "not enrolled".
+   */
+  protected readonly isStudentSession = computed(() => this.auth.roles() === 'student');
+
+  protected readonly inventory = rxResource({
+    params: () => (this.isStudentSession() && this.aid() ? { courseId: this.aid() } : undefined),
+    stream: ({ params }) => this.inventoryPort.getInventory(params.courseId),
+  });
+
+  /** Copy for the failure the HUD shows; the world keeps running either way. */
+  protected readonly inventoryError = computed(() => {
+    const error: unknown = this.inventory.error();
+    return error === undefined ? undefined : inventoryErrorCopyOf(error);
+  });
+
+  /**
+   * Reading of the resource, or `undefined` while it failed. `value()` throws when the
+   * resource is in error state, so every template read goes through here instead.
+   */
+  protected readonly inventoryView = computed(() =>
+    this.inventory.error() ? undefined : this.inventory.value(),
+  );
+
+  /** The panel is closed on entry so the world is not covered. */
+  protected readonly inventoryOpen = signal(false);
+
+  /** Refs used to move the focus back to the toggle without ever pulling it into the world. */
+  protected readonly inventoryPanel = viewChild<ElementRef<HTMLElement>>('inventoryPanel');
+  // `read` is required: a template ref on a component host resolves to the instance, not the node.
+  protected readonly inventoryToggle = viewChild('inventoryToggle', { read: ElementRef });
 
   private readonly unitNodes = computed(() =>
     this.unitContent.hasValue() ? this.unitContent.value().nodes : [],
@@ -380,6 +422,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected onKeyDown(e: KeyboardEvent): void {
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if (e.key === 'Escape') {
+      if (this.inventoryOpen()) {
+        this.closeInventory();
+        e.preventDefault();
+      }
+      return;
+    }
     if (e.key === 'v' || e.key === 'V') {
       this.toggleView();
     } else if (e.key === 'x' || e.key === 'X') {
@@ -388,11 +437,33 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       (e.key === 'e' || e.key === 'E' || e.key === 'Enter') &&
       this.nearMarket() &&
       !this.reading() &&
-      !this.challenge()
+      !this.challenge() &&
+      // Enter already activates the focused button on its own, so honouring it here too
+      // would navigate to the Market twice. Only this key is skipped: V and X have no
+      // native meaning on a button and must keep working while it holds the focus.
+      !(e.key === 'Enter' && tag === 'BUTTON')
     ) {
       e.preventDefault();
       this.goToMarket();
     }
+  }
+
+  /** Closes the inventory panel, returning the focus to its button only if the panel had it. */
+  protected closeInventory(): void {
+    const hadFocus = this.inventoryPanel()?.nativeElement.contains(document.activeElement) ?? false;
+    this.inventoryOpen.set(false);
+    if (hadFocus) this.focusInventoryToggle();
+  }
+
+  /**
+   * The toggle is a `generic-button`, so the element that can actually take the focus is the
+   * native button it wraps. The world keeps the focus in every other case.
+   */
+  private focusInventoryToggle(): void {
+    const host = this.inventoryToggle()?.nativeElement as HTMLElement | undefined;
+    if (!host) return;
+    if (host.tagName === 'BUTTON') host.focus();
+    else host.querySelector('button')?.focus();
   }
 
   towerIds(): string[] {

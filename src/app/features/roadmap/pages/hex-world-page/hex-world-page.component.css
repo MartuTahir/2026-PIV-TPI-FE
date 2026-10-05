@@ -107,6 +107,28 @@
   overflow-y: auto;
 }
 
+/* T-40.3: the inventory takes the right-hand slot of the contextual panels. It never covers
+   the world: it is a side panel with its own scroll, like the node list on the left. */
+.hud-panel-inventory {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-height: calc(100% - 8rem);
+  overflow-y: auto;
+  z-index: 25;
+}
+
+.hud-panel-inventory p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+/* Text, not only a colour: the bar marks that the reading is out of date. */
+.inventory-stale-mark {
+  font-size: 0.625rem;
+  color: var(--accent-gold-fill);
+}
+
 .hud-title {
   margin-top: 0.25rem;
   font-weight: 700;
