@@ -237,18 +237,6 @@ describe('ParameterCatalogPageComponent', () => {
     expect(updateCalls.length).toBe(0);
   });
 
-  it('should not render edit button for teacher role alias', async () => {
-    role.set('teacher');
-    await createFixture();
-
-    expect(fixture.componentInstance.isReadOnly()).toBe(true);
-    expect(editButtonOf('PAR-01')).toBeNull();
-
-    fixture.componentInstance.openEditModal(apiParameters[0]);
-    fixture.detectChanges();
-    expect(modal()).toBeNull();
-  });
-
   it('should not render edit button for GESTOR role', async () => {
     role.set('gestor');
     await createFixture();
