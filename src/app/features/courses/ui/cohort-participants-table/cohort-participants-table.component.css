@@ -55,17 +55,6 @@
   color: var(--tpi-text-secondary, var(--text-muted, #9ca3af));
 }
 
-.student-number {
-  font-family: monospace;
-  font-weight: 600;
-  color: var(--tpi-primary, #00e5ff);
-}
-
-.separator {
-  margin: 0 0.25rem;
-  opacity: 0.5;
-}
-
 .connection-time {
   color: var(--tpi-text-secondary, var(--text-muted, #9ca3af));
   font-size: 0.8125rem;

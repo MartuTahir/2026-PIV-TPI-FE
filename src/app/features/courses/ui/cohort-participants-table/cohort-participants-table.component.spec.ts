@@ -76,7 +76,7 @@ describe('CohortParticipantsTableComponent', () => {
     expect(rows.length).toBe(3);
   });
 
-  it('renders participant names, emails, student numbers and connection times', () => {
+  it('renders participant names, emails and connection times', () => {
     fixture.componentRef.setInput('participants', mockParticipants);
     fixture.detectChanges();
 
@@ -84,7 +84,6 @@ describe('CohortParticipantsTableComponent', () => {
     expect(text).toContain('Martín Palermo');
     expect(text).toContain('palermo@utn.edu.ar');
     expect(text).toContain('Juan Riquelme');
-    expect(text).toContain('89100');
     expect(text).toContain('riquelme@utn.edu.ar');
     expect(text).toContain('Comisión 2K1');
     expect(text).toContain('Hace 5 minutos');

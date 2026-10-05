@@ -7,7 +7,7 @@
         <thead>
           <tr>
             <th scope="col" class="name-col">Nombre Completo</th>
-            <th scope="col" class="email-col">Legajo / Email</th>
+            <th scope="col" class="email-col">Email</th>
             <th scope="col" class="connection-col">Última Conexión</th>
             <th scope="col" class="role-col">Rol</th>
             <th scope="col" class="group-col">Grupo</th>
@@ -21,10 +21,6 @@
                 <span class="user-fullname">{{ getDisplayName(participant) }}</span>
               </td>
               <td class="email-cell">
-                @if (participant.studentNumber) {
-                  <span class="student-number">{{ participant.studentNumber }}</span>
-                  <span class="separator">/</span>
-                }
                 <span class="email-text">{{ participant.email }}</span>
               </td>
               <td class="connection-cell">
