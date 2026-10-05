@@ -71,3 +71,39 @@ Desde PowerShell:
 ```powershell
 $env:GATEWAY_URL="http://tpi-plataforma.tail767776.ts.net:8080"; npx ng serve --port 4200 --proxy-config proxy.conf.backoffice-gateway.cjs
 ```
+
+---
+
+## 🧪 Probar contra una variante de un backend
+
+Una **variante** es tu propia versión de un micro, levantada al lado de la estable. Sin header ni cookie, todo va a la estable.
+
+**Requisitos:** el API Gateway con variantes habilitadas y tu nombre en `GATEWAY_VARIANTS_HINTS` (lo agrega quien gestiona el Gateway). `users-service` no admite variantes en esta versión. El nombre (hint) son de 1 a 5 identificadores separados por coma, cada uno con minúsculas, números y guiones internos, hasta 24 caracteres (`ramiro`, `ramiro,martina`).
+
+**Lo más simple: front local con la skill `levantar-variante`** (repo `tpi-system-compose`). Te propone el nombre ("Tu variante se llama X"), levanta tu micro y deja tu front local mandando solo tu variante: sin cookie, sin consola y sin editar `proxy.conf.json`. Si ya tenés el front local levantado, alcanza con `.tpi/platform/front-variant.sh <carpeta-del-front-local> on` (y `off` para sacarla). Para sumar otro micro a tu camino, su dueño lo levanta con el mismo nombre.
+
+**Front servido por el borde de la plataforma** (el del servidor, o uno local sin la skill): activá la variante por cookie desde la consola del navegador, en una página del mismo origen, una línea por vez:
+
+```js
+const h = { 'X-Tpi-Variant-Set': '1' };
+await fetch('/api/__variant/tu-hint', { method: 'POST', headers: h }); // activa (cookie por 1 hora)
+console.log(await (await fetch('/api/__variant/status')).text()); // muestra el hint activo
+await fetch('/api/__variant/clear', { headers: h }); // lo saca
+```
+
+Un link, un formulario o un `GET` no activan la variante, a propósito: el header `X-Tpi-Variant-Set` es la protección.
+
+**Con `npm run dev`, sin la skill:** el header `X-Tpi-Variant` lo aplica el Gateway, así que la request tiene que pasar por él. La regla `/api` de `proxy.conf.json` es el fallback y casi todos los prefijos tienen una regla propia que va directo a un micro local. Se usa **la primera regla que matchea** tu ruta (por ejemplo `/api/course/enrollments` gana sobre `/api/course`): apuntá esa regla al Gateway y agregale el header (cambio local, no se commitea), o borrala para que caiga en `/api`:
+
+```json
+"/api/course": {
+  "target": "http://localhost:8080",
+  "headers": { "X-Tpi-Variant": "tu-hint" }
+}
+```
+
+Reiniciá el dev server. Ojo: `/api/users` está declarada dos veces en `proxy.conf.json` y vale la última.
+
+**Perfil Backoffice** (`proxy.conf.backoffice-gateway.cjs`, `GATEWAY_URL=...`): manda `/api/users`, `/api/administration`, `/api/reports` y `/api/backoffice` al Gateway. Agregá el header en `toGateway()` (cambio local) y reiniciá. De esas, hoy solo `/api/backoffice` es una ruta con variantes: `/api/users` está excluida y `/api/administration` y `/api/reports` no son rutas del Gateway.
+
+**Cómo saber que funcionó:** la respuesta trae `X-Tpi-Served-By: <instancia>`, la tuya cuando el nombre coincide.
