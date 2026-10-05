@@ -142,7 +142,11 @@ describe('ParameterCatalogPageComponent', () => {
     const row = Array.from(element().querySelectorAll('.param-row')).find(
       candidate => candidate.querySelector('.param-key-tag')?.textContent?.trim() === key,
     );
-    return row?.querySelector<HTMLElement>('generic-button') ?? null;
+    return (
+      Array.from(row?.querySelectorAll<HTMLElement>('generic-button') ?? []).find(btn =>
+        btn.textContent?.includes('Editar'),
+      ) ?? null
+    );
   }
 
   function modal(): ParameterEditModalComponent | null {
@@ -218,38 +222,40 @@ describe('ParameterCatalogPageComponent', () => {
     expect(resource.reloadCalls).toBe(1);
   });
 
-  it('should keep the edit button disabled and prevent opening modal for PROFESOR role', async () => {
+  it('should not render edit button and prevent opening modal or saving for PROFESOR role', async () => {
     role.set('profesor');
     await createFixture();
 
-    const editBtn = editButtonOf('PAR-01');
-    const innerBtn = editBtn?.querySelector('button');
     expect(fixture.componentInstance.isReadOnly()).toBe(true);
-    expect(innerBtn?.disabled).toBe(true);
-    expect(editBtn?.getAttribute('aria-disabled')).toBe('true');
-    expect(editBtn?.getAttribute('title')).toBe('Solo ADMIN puede editar parámetros');
+    expect(editButtonOf('PAR-01')).toBeNull();
 
-    editBtn?.click();
     fixture.componentInstance.openEditModal(apiParameters[0]);
     fixture.detectChanges();
     expect(modal()).toBeNull();
+
+    fixture.componentInstance.saveParameter({ value: 99, reason: 'Intento no autorizado' });
+    expect(updateCalls.length).toBe(0);
   });
 
-  it('should keep the edit button disabled for teacher role alias', async () => {
+  it('should not render edit button for teacher role alias', async () => {
     role.set('teacher');
     await createFixture();
 
     expect(fixture.componentInstance.isReadOnly()).toBe(true);
+    expect(editButtonOf('PAR-01')).toBeNull();
+
     fixture.componentInstance.openEditModal(apiParameters[0]);
     fixture.detectChanges();
     expect(modal()).toBeNull();
   });
 
-  it('should keep the edit button disabled for GESTOR role', async () => {
+  it('should not render edit button for GESTOR role', async () => {
     role.set('gestor');
     await createFixture();
 
     expect(fixture.componentInstance.isReadOnly()).toBe(true);
+    expect(editButtonOf('PAR-01')).toBeNull();
+
     fixture.componentInstance.openEditModal(apiParameters[0]);
     fixture.detectChanges();
     expect(modal()).toBeNull();

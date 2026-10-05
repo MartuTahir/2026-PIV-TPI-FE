@@ -127,6 +127,9 @@ export class ParameterCatalogPageComponent {
   }
 
   saveParameter(payload: UpdateParameterPayload): void {
+    if (this.isReadOnly()) {
+      return;
+    }
     const param = this.selectedParamForEdit();
     if (!param) {
       return;

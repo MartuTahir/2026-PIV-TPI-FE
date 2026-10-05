@@ -219,21 +219,17 @@
                 <div class="action-buttons">
                   <!-- Edit button (ADMIN only, registry parameters only) -->
                   @if (param.status !== 'EXTERNAL' && param.status !== 'SUSPENDED') {
-                    <generic-button
-                      variant="cyan"
-                      size="sm"
-                      [disabled]="isReadOnly()"
-                      [attr.aria-disabled]="isReadOnly()"
-                      (click)="openEditModal(param)"
-                      [title]="
-                        isReadOnly()
-                          ? 'Solo ADMIN puede editar parámetros'
-                          : 'Modificar valor del parámetro'
-                      "
-                    >
-                      <generic-icon name="scroll" [size]="14"></generic-icon>
-                      Editar
-                    </generic-button>
+                    @if (!isReadOnly()) {
+                      <generic-button
+                        variant="cyan"
+                        size="sm"
+                        (click)="openEditModal(param)"
+                        title="Modificar valor del parámetro"
+                      >
+                        <generic-icon name="scroll" [size]="14"></generic-icon>
+                        Editar
+                      </generic-button>
+                    }
 
                     <generic-button
                       variant="ghost"
