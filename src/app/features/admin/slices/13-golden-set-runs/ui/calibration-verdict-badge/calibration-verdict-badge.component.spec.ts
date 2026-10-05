@@ -39,4 +39,28 @@ describe('CalibrationVerdictBadgeComponent', () => {
     expect(component.tone()).toBe('gold');
     expect(component.label()).toBe('En proceso');
   });
+
+  it('maps the T07 PASSED verdict to the green tone', () => {
+    fixture.componentRef.setInput('verdict', 'PASSED');
+    fixture.detectChanges();
+
+    expect(component.tone()).toBe('green');
+    expect(component.label()).toBe('Aprobado');
+  });
+
+  it('maps the T07 FAILED verdict to the red tone', () => {
+    fixture.componentRef.setInput('verdict', 'FAILED');
+    fixture.detectChanges();
+
+    expect(component.tone()).toBe('red');
+    expect(component.label()).toBe('Desaprobado');
+  });
+
+  it('falls back to the raw value with a neutral tone for an unknown verdict', () => {
+    fixture.componentRef.setInput('verdict', 'SOMETHING_ELSE');
+    fixture.detectChanges();
+
+    expect(component.tone()).toBe('neutral');
+    expect(component.label()).toBe('SOMETHING_ELSE');
+  });
 });

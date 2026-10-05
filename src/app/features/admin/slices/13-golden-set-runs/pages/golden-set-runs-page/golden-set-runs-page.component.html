@@ -22,16 +22,26 @@
   <form class="create-form" (ngSubmit)="create()" novalidate>
     <h3>Nueva corrida</h3>
 
-    <generic-select
-      label="Modelo a calibrar"
-      placeholder="Seleccionar modelo..."
-      [options]="modelOptions()"
-      [value]="selectedModelId()"
-      (valueChange)="selectedModelId.set($event)"
-    />
+    @if (models.error()) {
+      <generic-callout tone="red" title="No se pudo cargar el catálogo de modelos">
+        <p>Revisá la conexión con el Backoffice e intentá de nuevo.</p>
+      </generic-callout>
+    } @else {
+      <generic-select
+        label="Modelo a calibrar"
+        placeholder="Seleccionar modelo..."
+        [options]="modelOptions()"
+        [value]="selectedModelId()"
+        (valueChange)="selectedModelId.set($event)"
+      />
+    }
 
     @if (cases.isLoading()) {
       <generic-spinner />
+    } @else if (cases.error()) {
+      <generic-callout tone="red" title="No se pudieron cargar los casos del golden set">
+        <p>Revisá la conexión con el Backoffice e intentá de nuevo.</p>
+      </generic-callout>
     } @else if (caseRows().length === 0) {
       <generic-callout tone="gold" title="Sin casos en el golden set">
         <p>
