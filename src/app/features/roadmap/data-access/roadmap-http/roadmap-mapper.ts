@@ -8,9 +8,12 @@
 import {
   Activity,
   Connection,
+  IconKey,
   LivesPolicy,
   NewActivity,
+  NodeBlockReason,
   NodeDetail,
+  NodeProgress,
   NodeRules,
   NodeType,
   PrerequisiteMode,
@@ -20,6 +23,7 @@ import {
   prerequisiteModeOf,
 } from '../roadmap/roadmap.models';
 import {
+  BackendIconKey,
   BackendNodeDetail,
   BackendNodePatch,
   BackendNodeRequest,
@@ -60,6 +64,38 @@ export function backendNodeTypeToFront(type: BackendNodeType): NodeType {
   return BACKEND_TO_FRONT_TYPE[type];
 }
 
+const FRONT_TO_BACKEND_ICON_KEY: Record<IconKey, BackendIconKey> = {
+  generic_star: 'GENERIC_STAR',
+  generic_gem: 'GENERIC_GEM',
+  generic_sword: 'GENERIC_SWORD',
+  generic_book: 'GENERIC_BOOK',
+  generic_lightning: 'GENERIC_LIGHTNING',
+  generic_medal: 'GENERIC_MEDAL',
+  generic_key: 'GENERIC_KEY',
+  generic_skull: 'GENERIC_SKULL',
+};
+
+const BACKEND_TO_FRONT_ICON_KEY: Record<BackendIconKey, IconKey> = {
+  GENERIC_STAR: 'generic_star',
+  GENERIC_GEM: 'generic_gem',
+  GENERIC_SWORD: 'generic_sword',
+  GENERIC_BOOK: 'generic_book',
+  GENERIC_LIGHTNING: 'generic_lightning',
+  GENERIC_MEDAL: 'generic_medal',
+  GENERIC_KEY: 'generic_key',
+  GENERIC_SKULL: 'generic_skull',
+};
+
+/** Front icon key -> backend icon key (HU-43). */
+export function frontIconKeyToBackend(iconKey: IconKey): BackendIconKey {
+  return FRONT_TO_BACKEND_ICON_KEY[iconKey];
+}
+
+/** Backend icon key -> front icon key (HU-43); absent stays absent (CA4, default by type). */
+export function backendIconKeyToFront(iconKey: BackendIconKey | undefined): IconKey | undefined {
+  return iconKey ? BACKEND_TO_FRONT_ICON_KEY[iconKey] : undefined;
+}
+
 /**
  * Backend node -> front activity. Fields the backend does not own (D4:
  * description, difficulty, allowedRetries, resourceUrl/Type, positionX/Y)
@@ -78,6 +114,7 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     prerequisiteMode: node.prerequisiteMode ?? 'AND',
     livesPolicy: node.livesPolicy,
     available: node.available ?? true,
+    iconKey: backendIconKeyToFront(node.iconKey),
   };
 }
 
@@ -139,6 +176,7 @@ export function toBackendNodeBody(dto: NewActivity, sortOrder: number): BackendN
     challengeId: dto.challengeId,
   };
   if (dto.livesPolicy !== undefined) body.livesPolicy = dto.livesPolicy;
+  if (dto.iconKey !== undefined) body.iconKey = frontIconKeyToBackend(dto.iconKey);
   return body;
 }
 
@@ -150,6 +188,7 @@ export function toBackendNodePatchBody(changes: {
   challengeId?: string;
   mandatory?: boolean;
   livesPolicy?: LivesPolicy;
+  iconKey?: IconKey;
 }): BackendNodePatch {
   const body: BackendNodePatch = {};
   if (changes.type !== undefined) body.type = frontNodeTypeToBackend(changes.type);
@@ -158,6 +197,7 @@ export function toBackendNodePatchBody(changes: {
   if (changes.challengeId !== undefined) body.challengeId = changes.challengeId;
   if (changes.mandatory !== undefined) body.mandatory = changes.mandatory;
   if (changes.livesPolicy !== undefined) body.livesPolicy = changes.livesPolicy;
+  if (changes.iconKey !== undefined) body.iconKey = frontIconKeyToBackend(changes.iconKey);
   return body;
 }
 
@@ -197,8 +237,29 @@ export function backendProgressToProgress(dto: BackendStudentProgress): Progress
     courseCohortId: dto.courseId,
     xpTotal: dto.xpTotal,
     currentLives: dto.currentLives,
-    nodes: dto.nodes.map(node => ({ nodeId: node.nodeId, status: node.status })),
+    nodes: dto.nodes.map((node): NodeProgress => {
+      const blockReason =
+        node.status === 'locked' ? toNodeBlockReason(node.blockReason) : undefined;
+      return blockReason
+        ? { nodeId: node.nodeId, status: node.status, blockReason }
+        : { nodeId: node.nodeId, status: node.status };
+    }),
   };
+}
+
+const KNOWN_BLOCK_REASONS: ReadonlySet<string> = new Set<NodeBlockReason>([
+  'not_enrolled',
+  'course_archived',
+  'content_not_read',
+  'prerequisite_pending',
+  'no_lives',
+  'node_unavailable',
+]);
+
+/** Backend block reason -> front one: absent stays absent, an unrecognized value becomes `unknown`. */
+export function toNodeBlockReason(raw: string | null | undefined): NodeBlockReason | undefined {
+  if (raw === null || raw === undefined) return undefined;
+  return KNOWN_BLOCK_REASONS.has(raw) ? (raw as NodeBlockReason) : 'unknown';
 }
 
 /**

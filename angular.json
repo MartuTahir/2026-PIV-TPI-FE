@@ -39,6 +39,11 @@
                 "input": "src/assets",
                 "output": "/assets"
               },
+              {
+                "glob": "**/*",
+                "input": "node_modules/tinymce",
+                "output": "/tinymce"
+              },
               "src/favicon.ico"
             ],
             "styles": ["src/styles.css"],

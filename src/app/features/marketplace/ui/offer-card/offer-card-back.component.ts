@@ -1,8 +1,12 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { GenericBadge, GenericButton, GenericCoinCounter, GenericIcon } from '@2026-p4-fe/ui';
 
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
+import {
+  formatPublicationExpiry,
+  publicationStatusView,
+} from '../../data-access/offer-publication';
 import { PurchaseButtonComponent } from '../purchase-button/purchase-button.component';
 import { OfferCardAdministration, OfferCardRole, OfferCardView } from './offer-card-view';
 
@@ -43,8 +47,16 @@ import { OfferCardAdministration, OfferCardRole, OfferCardView } from './offer-c
       @if (administration(); as admin) {
         <span>
           <small>Estado</small>
-          <strong>{{ admin.active ? 'Activa' : 'Inactiva' }}</strong>
+          <strong>{{ publicationStatus()?.label }}</strong>
         </span>
+        @if (publicationExpiry(); as expiry) {
+          <span>
+            <small>
+              {{ publicationStatus()?.state === 'EXPIRED' ? 'Venció el' : 'Publicada hasta' }}
+            </small>
+            <strong>{{ expiry }}</strong>
+          </span>
+        }
         <span>
           <small>Vendidas</small>
           <strong>{{ admin.unitsSold }}</strong>
@@ -95,4 +107,12 @@ export class OfferCardBackComponent {
   readonly administration = input<OfferCardAdministration>();
   readonly edit = output<void>();
   readonly back = output<void>();
+
+  protected readonly publicationStatus = computed(() => {
+    const admin = this.administration();
+    return admin ? publicationStatusView(admin) : undefined;
+  });
+  protected readonly publicationExpiry = computed(() =>
+    formatPublicationExpiry(this.administration()?.publicationExpiresAt),
+  );
 }

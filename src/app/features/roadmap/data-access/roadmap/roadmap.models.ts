@@ -17,6 +17,19 @@ export type NodeType =
 // Lives policy of a challenge node (mirror of the backend's LivesPolicy, T-15.4).
 export type LivesPolicy = 'STANDARD' | 'RECOVERY' | 'LLM';
 
+// Closed catalog of icons a challenge can show (HU-43, P-15): same keys as GENERIC_ICONS
+// (ui/badge-icons/generic-icons.ts) — kept as plain strings here so this data-access layer
+// does not depend on that UI registry; roadmap-mapper.ts maps to/from the backend's IconKey.
+export type IconKey =
+  | 'generic_star'
+  | 'generic_gem'
+  | 'generic_sword'
+  | 'generic_book'
+  | 'generic_lightning'
+  | 'generic_medal'
+  | 'generic_key'
+  | 'generic_skull';
+
 // Type of external resource the teacher uploads for a 'theory' node — the project has no
 // file-upload backend, so the "content" is always a link (YouTube,
 // Google Drive, OneDrive, etc.), never a file of its own.
@@ -75,6 +88,8 @@ export interface Activity {
   livesPolicy?: LivesPolicy;
   // Visible but not startable when false (backend T-01.4). Absent means available.
   available?: boolean;
+  // Icon chosen by the teacher (HU-43); absent means the map's default icon by node type.
+  iconKey?: IconKey;
 }
 
 /** Mirror of the backend's PrerequisiteMode: all prerequisites (AND) or any one of them (OR). */
@@ -123,6 +138,8 @@ export interface NewActivity {
   livesPolicy?: LivesPolicy;
   // Visible but not startable when false (T-41.3, backend T-01.4). Absent means keep/available.
   available?: boolean;
+  // Icon chosen by the teacher (HU-43, T-43.3). Absent means keep/default.
+  iconKey?: IconKey;
 }
 
 export interface Section {
@@ -160,9 +177,24 @@ export interface Connection {
   nodeDestinationId: string;
 }
 
+/**
+ * Why a node is not enabled for the student (HU-14). Mirror of the backend's `NodeBlockReason`;
+ * `unknown` stands for any value the front does not know yet (e.g. the future "other group" one).
+ */
+export type NodeBlockReason =
+  | 'not_enrolled'
+  | 'course_archived'
+  | 'content_not_read'
+  | 'prerequisite_pending'
+  | 'no_lives'
+  | 'node_unavailable'
+  | 'unknown';
+
 export interface NodeProgress {
   nodeId: string;
   status: NodeStatus;
+  /** Only meaningful when `status` is 'locked'; absent otherwise or when the backend omits it. */
+  blockReason?: NodeBlockReason;
 }
 
 export interface Progress {

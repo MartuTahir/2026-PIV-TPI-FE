@@ -14,6 +14,17 @@ export type BackendNodeType =
 /** Lives policy as the backend names it (T-15.4, T-41.1). */
 export type BackendLivesPolicy = 'STANDARD' | 'RECOVERY' | 'LLM';
 
+/** Icon catalog as the backend names it (HU-43, IconKey enum, SCREAMING_SNAKE_CASE). */
+export type BackendIconKey =
+  | 'GENERIC_STAR'
+  | 'GENERIC_GEM'
+  | 'GENERIC_SWORD'
+  | 'GENERIC_BOOK'
+  | 'GENERIC_LIGHTNING'
+  | 'GENERIC_MEDAL'
+  | 'GENERIC_KEY'
+  | 'GENERIC_SKULL';
+
 /** Single node as returned by the backend (flat `NodeResponse` with unwrapped `NodeRequest`). */
 export interface BackendNodeResponse {
   id: string;
@@ -27,6 +38,8 @@ export interface BackendNodeResponse {
   prerequisiteNodeIds?: string[];
   /** Visible but not startable when false (T-01.4). Absent means available. */
   available?: boolean;
+  /** Icon chosen by the teacher (HU-43); absent means the front's default by node type. */
+  iconKey?: BackendIconKey;
 }
 
 /** Single section as returned by the backend (only what the backend owns). */
@@ -63,6 +76,7 @@ export interface BackendNodeRequest {
   challengeId?: string;
   mandatory: boolean;
   livesPolicy?: BackendLivesPolicy;
+  iconKey?: BackendIconKey;
 }
 
 /** Body for `PATCH /nodes/{nodeId}` (T-41.1): partial, absent fields are preserved. */
@@ -73,6 +87,7 @@ export interface BackendNodePatch {
   challengeId?: string;
   mandatory?: boolean;
   livesPolicy?: BackendLivesPolicy;
+  iconKey?: BackendIconKey;
 }
 
 /** Body for `PATCH /nodes/{nodeId}/availability` (T-41.3). */
@@ -104,6 +119,13 @@ export type BackendNodeStatus = 'locked' | 'enabled' | 'completed';
 export interface BackendNodeProgressView {
   nodeId: string;
   status: BackendNodeStatus;
+  /**
+   * Why a `locked` node is not enabled (T-14.1): `not_enrolled`, `course_archived`,
+   * `content_not_read`, `prerequisite_pending`, `no_lives` or `node_unavailable`. Null or omitted for
+   * enabled/completed nodes. Typed as `string` on purpose: the backend may add reasons (HU-44/45)
+   * before the front knows them.
+   */
+  blockReason?: string | null;
 }
 
 /** Response of `GET /courses/{courseId}/students/{studentId}/progress`. */

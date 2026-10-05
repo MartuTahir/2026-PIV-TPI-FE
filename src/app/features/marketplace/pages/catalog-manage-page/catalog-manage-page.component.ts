@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 
 import {
@@ -16,11 +24,15 @@ import {
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage.service';
+import { CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
 import { toProfessorCardOffer } from '../../ui/offer-card/professor-offer-card.mapper';
 import { OfferCardComponent } from '../../ui/offer-card/offer-card.component';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
+import { OfferPublicationState, publicationState } from '../../data-access/offer-publication';
 
-type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
+type StatusFilter = 'ALL' | OfferPublicationState;
+
+const CLOCK_TICK_MS = 30_000;
 
 /**
  * Professor-facing course catalog management dashboard.
@@ -129,6 +141,13 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
             >
               Inactivas ({{ countByStatus('INACTIVE') }})
             </generic-button>
+            <generic-button
+              [variant]="statusFilter() === 'EXPIRED' ? 'cyan' : 'ghost'"
+              size="sm"
+              (click)="statusFilter.set('EXPIRED')"
+            >
+              Vencidas ({{ countByStatus('EXPIRED') }})
+            </generic-button>
           </div>
         </div>
 
@@ -151,11 +170,11 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
           />
         } @else {
           <div class="offers-grid">
-            @for (offer of displayedOffers(); track offer.id) {
+            @for (item of offerCards(); track item.id) {
               <app-offer-card
                 variant="professor"
-                [offer]="cardOffer(offer)"
-                [administration]="offer"
+                [offer]="item.card"
+                [administration]="item.administration"
                 (edit)="editOffer($event)"
               />
             }
@@ -195,7 +214,20 @@ export class CatalogManagePageComponent {
     return marketErrorMessage(error, 'No pudimos cargar el catálogo del curso.');
   });
 
-  readonly cardOffer = toProfessorCardOffer;
+  /**
+   * Clock the publication states are resolved against. It ticks so an offer
+   * whose deadline passes while the page is open turns "Vencida" without a reload.
+   */
+  readonly now = signal(new Date());
+
+  constructor() {
+    const timer = setInterval(() => this.now.set(new Date()), CLOCK_TICK_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  private stateOf(offer: CourseCatalogManageOffer): OfferPublicationState {
+    return publicationState(offer, this.now());
+  }
 
   readonly categoryTabs: GenericTabItem[] = [
     { id: 'all', label: 'Todas', icon: 'chest' },
@@ -209,7 +241,10 @@ export class CatalogManagePageComponent {
   readonly searchQuery = signal<string>('');
   readonly statusFilter = signal<StatusFilter>('ALL');
 
-  readonly activeOffersCount = computed(() => this.offers().filter(o => o.active).length);
+  /** Expired offers keep `active = true` in tpi-market, so they are not counted as active. */
+  readonly activeOffersCount = computed(
+    () => this.offers().filter(o => this.stateOf(o) === 'ACTIVE').length,
+  );
 
   readonly totalUnitsSold = computed(() =>
     this.offers().reduce((sum, offer) => sum + (offer.unitsSold || 0), 0),
@@ -227,10 +262,8 @@ export class CatalogManagePageComponent {
     let items = this.filteredByCategoryOffers();
 
     const status = this.statusFilter();
-    if (status === 'ACTIVE') {
-      items = items.filter(o => o.active);
-    } else if (status === 'INACTIVE') {
-      items = items.filter(o => !o.active);
+    if (status !== 'ALL') {
+      items = items.filter(o => this.stateOf(o) === status);
     }
 
     // Search only visible fields: templateId is an internal detail, not shown in the UI.
@@ -246,6 +279,15 @@ export class CatalogManagePageComponent {
     return items;
   });
 
+  /** Card inputs built once per offer and clock tick, so the cards keep stable inputs. */
+  readonly offerCards = computed(() =>
+    this.displayedOffers().map(offer => ({
+      id: offer.id,
+      card: toProfessorCardOffer(offer),
+      administration: { ...offer, publicationState: this.stateOf(offer) },
+    })),
+  );
+
   goToPublish(): void {
     void this.router.navigate(['/marketplace/manage', this.courseId(), 'publish']);
   }
@@ -254,8 +296,7 @@ export class CatalogManagePageComponent {
     void this.router.navigate(['/marketplace/manage', this.courseId(), 'edit', offerId]);
   }
 
-  countByStatus(status: 'ACTIVE' | 'INACTIVE'): number {
-    const items = this.filteredByCategoryOffers();
-    return items.filter(o => (status === 'ACTIVE' ? o.active : !o.active)).length;
+  countByStatus(status: OfferPublicationState): number {
+    return this.filteredByCategoryOffers().filter(o => this.stateOf(o) === status).length;
   }
 }
