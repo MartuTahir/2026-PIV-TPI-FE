@@ -1,0 +1,124 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { caseConverterInterceptor } from '../interceptors/case-converter.interceptor';
+import { MeResponse } from '../models/auth.model';
+import { AuthService } from './auth.service';
+
+describe('AuthService (users-service wire contract)', () => {
+  let service: AuthService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    service = TestBed.inject(AuthService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('sends the login credentials and reads challenge_id as camelCase', () => {
+    let challengeId: string | undefined;
+    service
+      .login({ email: 'ana@utn.edu.ar', password: 'secret' })
+      .subscribe(value => (challengeId = value.challengeId));
+
+    const req = http.expectOne('/api/users/public/auth/login');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ email: 'ana@utn.edu.ar', password: 'secret' });
+    req.flush({ challenge_id: 'ch-1', message: 'Enter the code' });
+
+    expect(challengeId).toBe('ch-1');
+  });
+
+  it('sends the 2FA challenge in snake_case', () => {
+    service
+      .verify2fa({ challengeId: 'ch-1', code: '123456' })
+      .subscribe({ error: () => undefined });
+
+    const req = http.expectOne('/api/users/public/auth/2fa/verify');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ challenge_id: 'ch-1', code: '123456' });
+    req.flush({}, { status: 500, statusText: 'Server Error' });
+  });
+
+  it('sends the student registration in snake_case', () => {
+    service
+      .registerStudent({
+        firstNames: 'Ana',
+        lastNames: 'Paz',
+        legajo: '12345',
+        email: 'ana@utn.edu.ar',
+        password: 'secret',
+        invitationCode: 'INV-1',
+        termsVersion: 'v1',
+      })
+      .subscribe();
+
+    const req = http.expectOne('/api/users/public/registration/student');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({
+      first_names: 'Ana',
+      last_names: 'Paz',
+      legajo: '12345',
+      email: 'ana@utn.edu.ar',
+      password: 'secret',
+      invitation_code: 'INV-1',
+      terms_version: 'v1',
+    });
+    req.flush(null);
+  });
+
+  it('sends the password change in snake_case', () => {
+    service.changePassword({ currentPassword: 'old', newPassword: 'new' }).subscribe();
+
+    const req = http.expectOne('/api/users/auth/password/change');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ current_password: 'old', new_password: 'new' });
+    req.flush(null);
+  });
+
+  it('sends the onboarding tour flag as tour_ok', () => {
+    service.patchOnboarding({ tourOk: true }).subscribe();
+
+    const req = http.expectOne('/api/users/me/onboarding');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ tour_ok: true });
+    req.flush(null);
+  });
+
+  it('reads the session profile from snake_case', () => {
+    let me: MeResponse | undefined;
+    service.me().subscribe(value => (me = value));
+
+    const req = http.expectOne('/api/users/me');
+    expect(req.request.method).toBe('GET');
+    req.flush({
+      id: 'u-1',
+      first_names: 'Ana',
+      last_names: 'Paz',
+      email: 'ana@utn.edu.ar',
+      role: 'STUDENT',
+      account_status: 'ACTIVE',
+      must_change_password: false,
+      first_login: false,
+      guided_tour_completed: true,
+      email_verified: true,
+    });
+
+    expect(me?.firstNames).toBe('Ana');
+    expect(me?.lastNames).toBe('Paz');
+    expect(me?.accountStatus).toBe('ACTIVE');
+    expect(me?.mustChangePassword).toBe(false);
+    expect(me?.guidedTourCompleted).toBe(true);
+  });
+});
