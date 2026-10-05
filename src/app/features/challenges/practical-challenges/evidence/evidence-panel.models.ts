@@ -1,0 +1,102 @@
+/**
+ * Wire models of the teacher evidence panel, mirroring CON-502 field by field.
+ *
+ * The practical-challenge backend travels snake_case on the wire, so these
+ * camelCase interfaces are converted by the shared case-converter interceptor
+ * (see `practical-challenges.wire.spec.ts`). Dates stay strings: they arrive as
+ * JSON and `Intl` formats them.
+ */
+
+/** CON-500. CORROBORATED only ever exists at read time; it is never stored. */
+export type ConfidenceLabel = 'ATTESTED' | 'CORROBORATED' | 'CLIENT_REPORTED';
+
+/** CON-109. Computed at read time per day. */
+export type AnchorStatus = 'VERIFIED' | 'MISMATCH' | 'UNANCHORED';
+
+/** CON-108. A missing range is never a break. */
+export type GapKind = 'SEQ_GAP' | 'HEARTBEAT_GAP';
+
+/** CON-108. Reconciled is information, not a flag. */
+export type GapStatus = 'RECONCILED' | 'UNEXPLAINED';
+
+/** CON-501 lists nine codes, but an unknown code must render verbatim. */
+export type KnownFlagCode =
+  | 'CHAIN_BREAK'
+  | 'UNEXPLAINED_GAP'
+  | 'PUSH_WITHOUT_TELEMETRY'
+  | 'PASTE_BURST_VS_AI'
+  | 'CLOCK_SKEW'
+  | 'UNEXPLAINED_DIFF_LINES'
+  | 'IMAGE_DIGEST_MISMATCH'
+  | 'DEVICE_CHANGED'
+  | 'EGRESS_BLOCKED';
+
+/**
+ * The known codes plus any future string. The `(string & {})` member keeps
+ * autocompletion of the nine while accepting an unknown code (same pattern as
+ * `AccountStatus` in `auth.model.ts`).
+ */
+export type FlagCode = KnownFlagCode | (string & {});
+
+/** The summary of an attempt (CON-502). */
+export interface EvidenceSummary {
+  readonly attemptId: string;
+  readonly sessions: readonly EvidenceSession[];
+  readonly chainVerdict: string;
+  readonly gaps: readonly EvidenceGap[];
+  readonly flags: readonly EvidenceFlag[];
+  readonly confidenceCounts: Readonly<Record<ConfidenceLabel, number>>;
+  readonly anchors: readonly EvidenceAnchor[];
+}
+
+/** One session of the summary. */
+export interface EvidenceSession {
+  readonly sessionId: string;
+  readonly state: string;
+  readonly startedAt: string;
+  readonly endedAt: string | null;
+  readonly chainVerdict: string;
+}
+
+/** A gap of the timeline (CON-108). */
+export interface EvidenceGap {
+  readonly kind: GapKind;
+  readonly from: number;
+  readonly to: number;
+  readonly status: GapStatus;
+}
+
+/** A flag (CON-501). */
+export interface EvidenceFlag {
+  readonly code: FlagCode;
+  readonly severity: string;
+  readonly evidenceEventIds: readonly string[];
+  readonly detail: unknown;
+}
+
+/** A per-day anchor status. */
+export interface EvidenceAnchor {
+  readonly day: string;
+  readonly status: AnchorStatus;
+}
+
+/** One timeline item (CON-502). */
+export interface TimelineItem {
+  readonly eventId: string;
+  readonly sessionId: string;
+  readonly type: string;
+  readonly serverTs: string;
+  readonly clientTs: string;
+  readonly confidence: ConfidenceLabel;
+  readonly source: string;
+  readonly summary: string;
+  readonly payloadAvailable: boolean;
+  readonly payloadErased: boolean;
+  readonly flagCodes: readonly FlagCode[];
+}
+
+/** A page of the timeline. */
+export interface TimelinePage {
+  readonly items: readonly TimelineItem[];
+  readonly nextCursor: string | null;
+}

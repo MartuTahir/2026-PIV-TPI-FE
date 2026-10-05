@@ -26,6 +26,8 @@ const RULES = {
   editGlobalConfig: ['ADMIN'],
   /** The own item inventory of a course (Accounting `/me/items` answers STUDENT only). */
   viewOwnInventory: ['STUDENT'],
+  /** Evidence review of an attempt: summary, timeline and flags (CON-200, DSH-001). */
+  viewAttemptEvidence: ['PROFESSOR', 'GESTOR', 'ADMIN'],
 } satisfies Record<string, Role[]>;
 
 export type Capability = keyof typeof RULES;
