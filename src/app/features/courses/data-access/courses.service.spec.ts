@@ -102,7 +102,7 @@ describe('CoursesService', () => {
     });
   });
 
-  it('serializes the Course Base payload to preserve camelCase backend fields', () => {
+  it('sends the Course Base payload as an object for the interceptor to convert', () => {
     service
       .createCourseBase({
         institutionId: 'inst-1',
@@ -112,10 +112,12 @@ describe('CoursesService', () => {
       .subscribe();
 
     expect(httpService.postEndpoint).toBe('/course/course-base');
-    expect(httpService.postBody).toBe(
-      '{"institutionId":"inst-1","name":"Programación IV","description":"Materia avanzada de desarrollo"}',
-    );
-    expect(httpService.postOptions).toEqual({ headers: { 'Content-Type': 'application/json' } });
+    expect(httpService.postBody).toEqual({
+      institutionId: 'inst-1',
+      name: 'Programación IV',
+      description: 'Materia avanzada de desarrollo',
+    });
+    expect(httpService.postOptions).toBeUndefined();
   });
 
   it('queries active course bases by institution', () => {
@@ -124,7 +126,7 @@ describe('CoursesService', () => {
     expect(httpService.getEndpoint).toBe('/course/course-base/institution/inst-1');
   });
 
-  it('serializes the Course Cohort payload to preserve camelCase backend fields', () => {
+  it('sends the Course Cohort payload as an object for the interceptor to convert', () => {
     service
       .createCourseCohort({
         courseBaseId: 'course-1',
@@ -135,10 +137,13 @@ describe('CoursesService', () => {
       .subscribe();
 
     expect(httpService.postEndpoint).toBe('/course/course-cohorts');
-    expect(httpService.postBody).toBe(
-      '{"courseBaseId":"course-1","startDate":"2026-04-01","endDate":"2026-07-31","professorId":"prof-1"}',
-    );
-    expect(httpService.postOptions).toEqual({ headers: { 'Content-Type': 'application/json' } });
+    expect(httpService.postBody).toEqual({
+      courseBaseId: 'course-1',
+      startDate: '2026-04-01',
+      endDate: '2026-07-31',
+      professorId: 'prof-1',
+    });
+    expect(httpService.postOptions).toBeUndefined();
   });
 
   it('posts to regenerate invitation code endpoint', () => {
@@ -168,7 +173,7 @@ describe('CoursesService', () => {
     expect(professors?.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('serializes the professor invitation payload to preserve camelCase backend fields', () => {
+  it('sends the professor invitation payload as an object for the interceptor to convert', () => {
     let response: CourseCohortProfessorItem | undefined;
     service
       .inviteProfessor('cohort-1', {
@@ -178,8 +183,8 @@ describe('CoursesService', () => {
       .subscribe(value => (response = value));
 
     expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-1/professors');
-    expect(httpService.postBody).toBe('{"professorId":"prof-001","rol":"PROFESSOR_READ_ONLY"}');
-    expect(httpService.postOptions).toEqual({ headers: { 'Content-Type': 'application/json' } });
+    expect(httpService.postBody).toEqual({ professorId: 'prof-001', rol: 'PROFESSOR_READ_ONLY' });
+    expect(httpService.postOptions).toBeUndefined();
     expect(response?.id).toBe('course-1');
   });
 
@@ -329,7 +334,7 @@ describe('CoursesService', () => {
     expect(result?.settings).toEqual({ displayName: 'Comisión Noche' });
   });
 
-  it('sends only the changed configuration fields as camelCase JSON in a PATCH', () => {
+  it('sends only the changed configuration fields as an object in a PATCH', () => {
     let result: CourseCohortDetail | undefined;
     service
       .updateCohortConfiguration('cohort-1', {
@@ -339,10 +344,11 @@ describe('CoursesService', () => {
       .subscribe(c => (result = c));
 
     expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-1');
-    expect(httpService.patchBody).toBe(
-      '{"endDate":"2026-08-15","settings":{"displayName":"Comisión 1","color":"","maxStudents":null}}',
-    );
-    expect(httpService.patchOptions).toEqual({ headers: { 'Content-Type': 'application/json' } });
+    expect(httpService.patchBody).toEqual({
+      endDate: '2026-08-15',
+      settings: { displayName: 'Comisión 1', color: '', maxStudents: null },
+    });
+    expect(httpService.patchOptions).toBeUndefined();
     expect(result?.settings).toEqual({ displayName: 'Comisión 1' });
   });
 
