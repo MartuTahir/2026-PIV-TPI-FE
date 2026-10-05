@@ -13,7 +13,7 @@ const mockVersions: ChallengeVersion[] = [
     mandatory: false,
     retries: 1,
     approvalThreshold: 90,
-    changedFields: ['approvalThreshold', 'title'],
+    changedFields: ['APPROVAL_THRESHOLD', 'TITLE'],
     createdBy: 'author-123456789',
     createdAt: '2026-09-28T00:00:00Z',
   },
@@ -69,14 +69,15 @@ describe('ChallengeVersionHistoryComponent', () => {
     expect(component.isExpanded('version-1')).toBe(false);
   });
 
-  it('maps both camelCase and snake_case field keys to Spanish labels', () => {
+  it('maps the seven backend enum keys to Spanish labels', () => {
     const component = fixture.componentInstance;
-    expect(component.fieldLabel('approvalThreshold')).toBe('Umbral');
-    expect(component.fieldLabel('approval_threshold')).toBe('Umbral');
-    expect(component.fieldLabel('contentReference')).toBe('Contenido');
-    expect(component.fieldLabel('content_reference')).toBe('Contenido');
-    expect(component.fieldLabel('baseVersion')).toBe('Versión base');
-    expect(component.fieldLabel('base_version')).toBe('Versión base');
-    expect(component.fieldLabel('custom_unknown_field')).toBe('custom_unknown_field');
+    expect(component.fieldLabel('TITLE')).toBe('Título');
+    expect(component.fieldLabel('DESCRIPTION')).toBe('Descripción');
+    expect(component.fieldLabel('DIFFICULTY')).toBe('Dificultad');
+    expect(component.fieldLabel('MANDATORY')).toBe('Obligatoriedad');
+    expect(component.fieldLabel('RETRIES')).toBe('Reintentos');
+    expect(component.fieldLabel('APPROVAL_THRESHOLD')).toBe('Umbral');
+    expect(component.fieldLabel('CONTENT_REFERENCE')).toBe('Contenido');
+    expect(component.fieldLabel('UNKNOWN_ENUM')).toBe('UNKNOWN_ENUM');
   });
 });

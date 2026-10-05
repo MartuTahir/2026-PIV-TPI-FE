@@ -18,20 +18,16 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
-import { ChallengeVersion } from '../../types/challenge-response';
+import { ChallengeFieldChange, ChallengeVersion } from '../../types/challenge-response';
 
-const FIELD_LABELS: Record<string, string> = {
-  title: 'Título',
-  description: 'Descripción',
-  difficulty: 'Dificultad',
-  mandatory: 'Obligatoriedad',
-  retries: 'Reintentos',
-  approvalThreshold: 'Umbral',
-  approval_threshold: 'Umbral',
-  contentReference: 'Contenido',
-  content_reference: 'Contenido',
-  baseVersion: 'Versión base',
-  base_version: 'Versión base',
+const FIELD_LABELS: Record<ChallengeFieldChange, string> = {
+  TITLE: 'Título',
+  DESCRIPTION: 'Descripción',
+  DIFFICULTY: 'Dificultad',
+  MANDATORY: 'Obligatoriedad',
+  RETRIES: 'Reintentos',
+  APPROVAL_THRESHOLD: 'Umbral',
+  CONTENT_REFERENCE: 'Contenido',
 };
 
 /**
@@ -110,7 +106,7 @@ export class ChallengeVersionHistoryComponent {
    * Maps technical field keys to Spanish labels for changedFields chips.
    */
   fieldLabel(field: string): string {
-    return FIELD_LABELS[field] ?? field;
+    return FIELD_LABELS[field as ChallengeFieldChange] ?? field;
   }
 
   /**
