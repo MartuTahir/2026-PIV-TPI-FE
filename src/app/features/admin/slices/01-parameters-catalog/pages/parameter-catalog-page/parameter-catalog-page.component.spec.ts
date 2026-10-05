@@ -7,7 +7,7 @@ import { Router } from '@angular/router';
 import { Observable, of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 
-import { AuthService } from '../../../../../../core/auth/auth.service';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
 import {
   ParameterToEdit,
@@ -106,7 +106,13 @@ describe('ParameterCatalogPageComponent', () => {
             },
           },
         },
-        { provide: AuthService, useValue: { roles: role } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (cap: string): boolean =>
+              cap === 'editGlobalConfig' ? role()?.toLowerCase() === 'admin' : true,
+          },
+        },
         { provide: Router, useValue: { navigate } },
       ],
     }).compileComponents();
