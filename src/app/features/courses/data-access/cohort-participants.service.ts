@@ -29,10 +29,10 @@ export class CohortParticipantsService {
    */
   getCohortParticipantsResource(
     cohortId: () => string | null | undefined,
-    search: () => string,
-    role: () => string,
-    page: () => number,
-    size: () => number,
+    search: () => string = () => '',
+    role: () => string = () => '',
+    page: () => number = () => 0,
+    size: () => number = () => 100,
   ): HttpResourceRef<CohortParticipantPageResponse | undefined> {
     return this.httpService.resource<CohortParticipantPageResponse>(() => {
       const id = cohortId();

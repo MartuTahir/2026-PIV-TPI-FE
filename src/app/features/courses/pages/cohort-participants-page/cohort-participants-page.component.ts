@@ -1,7 +1,9 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
-import { finalize } from 'rxjs';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
+
+import { finalize, of } from 'rxjs';
 
 import {
   GenericButton,
@@ -25,15 +27,35 @@ import { CohortParticipantsTableComponent } from '../../ui/cohort-participants-t
 export type SortOption = 'DEFAULT' | 'NEWEST_CONNECTION' | 'OLDEST_CONNECTION';
 
 /** Safely extracts content array from an HttpResourceRef without throwing on error status. */
-function safeResourceContent<T>(resource: HttpResourceRef<{ content?: T[] } | undefined>): T[] {
+function safeResourceContent<T>(
+  resource: HttpResourceRef<{ content?: T[]; data?: T[] | { content?: T[] } } | T[] | undefined>,
+): T[] {
   try {
     if (resource.status?.() === 'error') {
       return [];
     }
-    if (typeof resource.hasValue === 'function' && !resource.hasValue()) {
+    const val = resource.value();
+    if (!val) {
       return [];
     }
-    return resource.value()?.content ?? [];
+    if (Array.isArray(val)) {
+      return val;
+    }
+    if ('content' in val && Array.isArray(val.content)) {
+      return val.content;
+    }
+    const raw = val as unknown as Record<string, unknown>;
+    if (Array.isArray(raw['data'])) {
+      return raw['data'] as T[];
+    }
+    if (
+      raw['data'] &&
+      typeof raw['data'] === 'object' &&
+      Array.isArray((raw['data'] as Record<string, unknown>)['content'])
+    ) {
+      return (raw['data'] as Record<string, unknown>)['content'] as T[];
+    }
+    return [];
   } catch {
     return [];
   }
@@ -66,24 +88,37 @@ export class CohortParticipantsPageComponent {
   private readonly participantsService = inject(CohortParticipantsService);
   private readonly toast = inject(ToastService);
 
+  private readonly selfParamMap = toSignal(this.route.paramMap);
+  private readonly parentParamMap = toSignal(
+    this.route.parent ? this.route.parent.paramMap : of(convertToParamMap({})),
+  );
+
   /** Route parameter input if bound by the router. */
   readonly cohortId = input<string>();
 
   /** Effective cohort ID resolved from input, facade or route param hierarchy. */
   readonly effectiveCohortId = computed<string>(() => {
     const fromInput = this.cohortId();
-    if (fromInput) {
-      return fromInput;
+    if (fromInput?.trim()) {
+      return fromInput.trim();
     }
     const fromFacade = this.contextFacade.cohort()?.id;
-    if (fromFacade) {
-      return fromFacade;
+    if (fromFacade?.trim()) {
+      return fromFacade.trim();
+    }
+    const fromSelf = this.selfParamMap()?.get('cohortId');
+    if (fromSelf?.trim()) {
+      return fromSelf.trim();
+    }
+    const fromParent = this.parentParamMap()?.get('cohortId');
+    if (fromParent?.trim()) {
+      return fromParent.trim();
     }
     return (
       this.route.snapshot.paramMap.get('cohortId') ??
       this.route.parent?.snapshot.paramMap.get('cohortId') ??
       ''
-    );
+    ).trim();
   });
 
   /** Live search query term (matches name, email, or legajo/studentNumber). */
@@ -160,12 +195,8 @@ export class CohortParticipantsPageComponent {
    * Declarative query resource using Angular 22 httpResource for cohort participants.
    * Loads participants directly from GET /course/course-cohorts/{cohortId}/participants.
    */
-  readonly participantsResource = this.participantsService.getCohortParticipantsResource(
-    () => this.effectiveCohortId(),
-    () => this.searchTerm(),
-    () => this.roleFilter(),
-    () => 0,
-    () => 100,
+  readonly participantsResource = this.participantsService.getCohortParticipantsResource(() =>
+    this.effectiveCohortId(),
   );
 
   /**
@@ -317,9 +348,47 @@ export class CohortParticipantsPageComponent {
   readonly isLoading = computed<boolean>(() => this.participantsResource.isLoading());
 
   /** Error state flag (only if query failed and no participants are present). */
-  readonly hasError = computed<boolean>(
-    () => !!this.participantsResource.error() && this.combinedParticipants().length === 0,
-  );
+  readonly hasError = computed<boolean>(() => {
+    const status = this.participantsResource.status?.();
+    const error = this.participantsResource.error?.();
+    return (status === 'error' || !!error) && this.combinedParticipants().length === 0;
+  });
+
+  /** Differentiated user-facing error title. */
+  readonly errorTitle = computed<string>(() => {
+    const err = this.participantsResource.error();
+    if (err && typeof err === 'object') {
+      const status = (err as { status?: number }).status;
+      if (status === 401 || status === 403) {
+        return 'Acceso no autorizado';
+      }
+      if (status === 404) {
+        return 'Cohorte no encontrada';
+      }
+    }
+    return 'No se pudieron cargar los participantes';
+  });
+
+  /** Differentiated user-facing error message. */
+  readonly errorMessage = computed<string>(() => {
+    const err = this.participantsResource.error();
+    if (err && typeof err === 'object') {
+      const status = (err as { status?: number }).status;
+      if (status === 401) {
+        return 'Tu sesión expiró o no estás autenticado. Por favor, iniciá sesión nuevamente.';
+      }
+      if (status === 403) {
+        return 'No tenés permisos para ver la nómina de participantes de esta cohorte.';
+      }
+      if (status === 404) {
+        return 'La cohorte solicitada no existe o fue dada de baja.';
+      }
+      if ('message' in err && typeof (err as { message?: unknown }).message === 'string') {
+        return (err as { message: string }).message;
+      }
+    }
+    return 'Ocurrió un error al consultar el servidor. Por favor, verificá tu conexión e intentá nuevamente.';
+  });
 
   onSearchInput(event: Event): void {
     const target = event.target as HTMLInputElement;

@@ -348,10 +348,7 @@
       <generic-spinner label="Cargando nómina de participantes..." size="md" />
     </div>
   } @else if (hasError()) {
-    <generic-empty-state
-      title="No se pudieron cargar los participantes"
-      description="Ocurrió un error al consultar el servidor. Por favor, verifica tu conexión e intenta nuevamente."
-    />
+    <generic-empty-state [title]="errorTitle()" [description]="errorMessage()" />
   } @else {
     <app-cohort-participants-table
       [participants]="paginatedParticipants()"

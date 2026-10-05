@@ -2,7 +2,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
 import { GenericEmptyState, ToastService } from '@2026-p4-fe/ui';
@@ -62,7 +62,7 @@ class MockCohortParticipantsService {
       value: this.mockData,
       isLoading: this.loading,
       error: this.error,
-      status: () => (this.loading() ? 'loading' : 'resolved'),
+      status: () => (this.loading() ? 'loading' : this.error() ? 'error' : 'resolved'),
       reload: () => {
         this.reloaded = true;
         return true;
@@ -122,11 +122,13 @@ describe('CohortParticipantsPageComponent', () => {
         {
           provide: ActivatedRoute,
           useValue: {
+            paramMap: of(convertToParamMap({ cohortId: 'cohort-100' })),
             snapshot: {
-              paramMap: { get: (): string => 'cohort-100' },
+              paramMap: convertToParamMap({ cohortId: 'cohort-100' }),
             },
             parent: {
-              snapshot: { paramMap: { get: (): string => 'cohort-100' } },
+              paramMap: of(convertToParamMap({ cohortId: 'cohort-100' })),
+              snapshot: { paramMap: convertToParamMap({ cohortId: 'cohort-100' }) },
             },
           },
         },
@@ -484,5 +486,148 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.page()).toBe(1);
     expect(component.paginatedParticipants().length).toBe(5);
     expect(component.paginatedParticipants()[0].fullName).toBe('Participante 10');
+  });
+
+  it('renders a cohort response with 5 participants (3 students, 1 professor, 1 observer) in the table (Handoff cohorte 7926fe83)', () => {
+    const fiveParticipants: CohortParticipant[] = [
+      {
+        id: 'std-1',
+        userId: 'usr-1',
+        firstName: 'Juan',
+        lastName: 'Pérez',
+        fullName: 'Juan Pérez',
+        email: 'juan.perez@utn.edu.ar',
+        role: 'STUDENT',
+        status: 'VALIDATED',
+        groupId: 'grp-alpha',
+        groupName: 'Grupo Alpha',
+        lastConnectionDatetime: '2026-03-20T10:00:00Z',
+        enrolledDatetime: '2026-03-01T08:00:00Z',
+      },
+      {
+        id: 'std-2',
+        userId: 'usr-2',
+        firstName: 'María',
+        lastName: 'Gómez',
+        fullName: 'María Gómez',
+        email: 'maria.gomez@utn.edu.ar',
+        role: 'STUDENT',
+        status: 'VALIDATED',
+        groupId: 'grp-beta',
+        groupName: 'Grupo Beta',
+        lastConnectionDatetime: '2026-03-21T15:30:00Z',
+        enrolledDatetime: '2026-03-02T09:00:00Z',
+      },
+      {
+        id: 'std-3',
+        userId: 'usr-3',
+        firstName: 'Carlos',
+        lastName: 'López',
+        fullName: 'Carlos López',
+        email: 'carlos.lopez@utn.edu.ar',
+        role: 'STUDENT',
+        status: 'VALIDATED',
+        groupId: null,
+        groupName: null,
+        lastConnectionDatetime: null,
+        enrolledDatetime: '2026-03-03T11:00:00Z',
+      },
+      {
+        id: 'prof-1',
+        userId: 'usr-4',
+        firstName: 'Alberto',
+        lastName: 'Profesor',
+        fullName: 'Alberto Profesor',
+        email: 'alberto.profesor@utn.edu.ar',
+        role: 'PROFESSOR',
+        status: 'ACTIVE',
+        groupId: null,
+        groupName: null,
+        lastConnectionDatetime: '2026-03-22T08:00:00Z',
+        enrolledDatetime: '2026-02-15T08:00:00Z',
+      },
+      {
+        id: 'prof-2',
+        userId: 'usr-5',
+        firstName: 'Lucía',
+        lastName: 'Observadora',
+        fullName: 'Lucía Observadora',
+        email: 'lucia.obs@utn.edu.ar',
+        role: 'PROFESSOR_READ_ONLY',
+        status: 'ACTIVE',
+        groupId: null,
+        groupName: null,
+        lastConnectionDatetime: '2026-03-22T09:00:00Z',
+        enrolledDatetime: '2026-02-16T08:00:00Z',
+      },
+    ];
+
+    participantsService.mockData.set({
+      content: fiveParticipants,
+      page: 0,
+      size: 100,
+      pageSize: 100,
+      total: 5,
+      totalElements: 5,
+      totalPages: 1,
+    });
+    fixture.detectChanges();
+
+    expect(component.combinedParticipants().length).toBe(5);
+    expect(component.filteredParticipants().length).toBe(5);
+    expect(component.paginatedParticipants().length).toBe(5);
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const rows = compiled.querySelectorAll('.participant-row');
+    expect(rows.length).toBe(5);
+    expect(compiled.textContent).toContain('Juan Pérez');
+    expect(compiled.textContent).toContain('María Gómez');
+    expect(compiled.textContent).toContain('Carlos López');
+    expect(compiled.textContent).toContain('Alberto Profesor');
+    expect(compiled.textContent).toContain('Lucía Observadora');
+  });
+
+  it('differentiates an authentication error (401) from an empty cohort response', () => {
+    // 1. Authentication failure (401 Unauthorized)
+    participantsService.mockData.set({
+      content: [],
+      page: 0,
+      size: 10,
+      pageSize: 10,
+      total: 0,
+      totalElements: 0,
+      totalPages: 0,
+    });
+    participantsService.error.set({ status: 401, message: 'Unauthorized' });
+    fixture.detectChanges();
+
+    expect(component.hasError()).toBe(true);
+    expect(component.errorTitle()).toBe('Acceso no autorizado');
+    expect(component.errorMessage()).toContain('Tu sesión expiró o no estás autenticado');
+
+    let emptyState = fixture.debugElement.query(By.directive(GenericEmptyState));
+    expect(emptyState).not.toBeNull();
+    const errorEl = emptyState.nativeElement as HTMLElement;
+    expect(errorEl.textContent).toContain('Acceso no autorizado');
+
+    // 2. Clear error -> legitimate empty cohort response (200 with 0 elements)
+    participantsService.error.set(null);
+    fixture.detectChanges();
+
+    expect(component.hasError()).toBe(false);
+    emptyState = fixture.debugElement.query(By.directive(GenericEmptyState));
+    expect(emptyState).not.toBeNull();
+    const emptyEl = emptyState.nativeElement as HTMLElement;
+    expect(emptyEl.textContent).toContain('No hay participantes');
+    expect(emptyEl.textContent).toContain('No hay participantes registrados en esta cohorte.');
+  });
+
+  it('reevaluates effectiveCohortId when cohortId input or facade resolves asynchronously', () => {
+    expect(component.effectiveCohortId()).toBe('cohort-100');
+
+    fixture.componentRef.setInput('cohortId', '7926fe83-ab14-40b7-b146-63724c7f1586');
+    fixture.detectChanges();
+
+    expect(component.effectiveCohortId()).toBe('7926fe83-ab14-40b7-b146-63724c7f1586');
   });
 });
