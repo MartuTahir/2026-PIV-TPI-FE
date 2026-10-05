@@ -12,6 +12,7 @@ export interface ProblemDetails {
 /** The stable discriminator suffix of `type` (after the last `/`). */
 export type ErrorTypeSlug =
   | 'validation'
+  | 'whitelist-request-expired'
   | 'invalid-code'
   | 'invalid-link'
   | 'not-authenticated'
