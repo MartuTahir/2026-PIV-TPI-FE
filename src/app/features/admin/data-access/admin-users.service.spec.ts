@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { API } from '../../../core/config/api.config';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
+  AdminUser,
   WhitelistEntry,
   WhitelistPageResponse,
   WhitelistRequest,
@@ -52,6 +53,28 @@ describe('AdminUsersService (wire contract)', () => {
     controller.expectOne(r => r.method === 'POST').flush({ id: 'u-1', first_names: 'Ana' });
 
     expect(firstNames).toBe('Ana');
+  });
+
+  it('reads the admin directory from snake_case', () => {
+    let users: AdminUser[] | undefined;
+    service.listUsers().subscribe(value => (users = value));
+
+    const req = controller.expectOne(r => r.method === 'GET' && r.url === API.users);
+    req.flush([
+      {
+        id: 'u-1',
+        first_names: 'Ana',
+        last_names: 'Paz',
+        email: 'ana@utn.edu.ar',
+        role: 'ADMIN',
+        account_status: 'ACTIVE',
+        created_at: '2026-01-01T00:00:00Z',
+      },
+    ]);
+
+    expect(users?.[0].firstNames).toBe('Ana');
+    expect(users?.[0].accountStatus).toBe('ACTIVE');
+    expect(users?.[0].createdAt).toBe('2026-01-01T00:00:00Z');
   });
 
   it('sends the delete confirmation body in snake_case', () => {
