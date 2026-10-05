@@ -10,27 +10,8 @@ import {
 } from '../../data-access/inventory/inventory-error';
 import type { InventoryView } from '../../data-access/inventory/inventory.models';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
+import { INVENTORY_ERROR_COPY } from '../../ui/inventory-hud/inventory-error-copy';
 import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.component';
-
-/** Title and body of each failure kind, plus whether a retry is worth offering. */
-const ERROR_COPY: Record<InventoryErrorKind, { title: string; body: string; retryable: boolean }> =
-  {
-    'not-enrolled': {
-      title: 'No estás inscripto en este curso',
-      body: 'Por eso no hay inventario para mostrar. Si creés que es un error, avisale al profesor del curso.',
-      retryable: false,
-    },
-    unavailable: {
-      title: 'Inventario no disponible',
-      body: 'El servicio de inventario no está respondiendo en este momento. Probá de nuevo en unos minutos.',
-      retryable: true,
-    },
-    unknown: {
-      title: 'No se pudo cargar el inventario',
-      body: 'Volvé a intentar. Si el problema sigue, recargá la página.',
-      retryable: true,
-    },
-  };
 
 /**
  * Student inventory screen (T-40.3, HU-40). Container: owns the port call and
@@ -90,11 +71,11 @@ export class MyInventoryPageComponent {
   private readonly _errorKind = signal<InventoryErrorKind | undefined>(undefined);
 
   protected readonly loading = computed(() => this._view() === undefined && !this._errorKind());
+  protected readonly view = computed(() => this._view());
   protected readonly errorCopy = computed(() => {
     const kind = this._errorKind();
-    return kind ? ERROR_COPY[kind] : undefined;
+    return kind ? INVENTORY_ERROR_COPY[kind] : undefined;
   });
-  protected readonly view = computed(() => this._view());
 
   constructor() {
     this.load();
