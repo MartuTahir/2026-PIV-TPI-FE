@@ -104,6 +104,22 @@ describe('ProfileDetailsCardComponent', () => {
       expect(root.textContent).toContain('Cancelar');
     });
 
+    it('discards the edits when Cancelar is pressed: its native button must not submit the form', () => {
+      const root = setUp(FILLED, true);
+      const saved: UpdateProfileDetailsRequest[] = [];
+      let cancelled = false;
+      fixture.componentInstance.saved.subscribe(body => saved.push(body));
+      fixture.componentInstance.cancelled.subscribe(() => (cancelled = true));
+      typeInto(root, 'generic-input input', 'Rosario');
+
+      const nativeButton = buttonByText(root, 'Cancelar').querySelector('button');
+      expect(nativeButton?.getAttribute('type')).toBe('button');
+      nativeButton?.click();
+
+      expect(cancelled).toBe(true);
+      expect(saved).toEqual([]);
+    });
+
     it('closes without a request when nothing changed', () => {
       setUp(FILLED, true);
       const emitted: UpdateProfileDetailsRequest[] = [];

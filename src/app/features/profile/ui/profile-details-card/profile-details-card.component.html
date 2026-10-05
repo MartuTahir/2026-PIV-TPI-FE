@@ -43,7 +43,13 @@
       }
 
       <div class="actions">
-        <generic-button variant="ghost" size="md" [disabled]="saving()" (click)="cancelled.emit()">
+        <generic-button
+          type="button"
+          variant="ghost"
+          size="md"
+          [disabled]="saving()"
+          (click)="cancelled.emit()"
+        >
           Cancelar
         </generic-button>
         <generic-button type="submit" variant="cyan" size="md" [disabled]="saving()">
