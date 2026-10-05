@@ -111,6 +111,8 @@ describe('ProfilePageComponent (extended profile)', () => {
     expect(text).toContain('Datos del perfil');
     expect(text).toContain('Córdoba');
     expect(text).toContain('Argentina');
+    // The description is part of the answer but not shown yet (task #4489).
+    expect(text).not.toContain('Estudiante de la TUP');
     expect(text).toContain('Actividad de la cuenta');
     expect(text).toContain('Último acceso');
     expect(text).toContain('Primer acceso');

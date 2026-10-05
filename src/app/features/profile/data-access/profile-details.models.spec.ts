@@ -20,7 +20,6 @@ const UNCHANGED: ProfileDetailsFormValue = {
   country: 'AR',
   city: 'Córdoba',
   timeZone: 'America/Argentina/Cordoba',
-  description: 'Estudiante de la TUP',
   emailVisibleToCourse: false,
 };
 
@@ -64,10 +63,10 @@ describe('profile details models', () => {
       expect(body).toEqual({ country: 'UY', emailVisibleToCourse: true });
     });
 
-    it('sends a blank string to clear city and description', () => {
-      const body = buildProfileDetailsUpdate(CURRENT, { ...UNCHANGED, city: '', description: ' ' });
+    it('sends a blank string to clear the city', () => {
+      const body = buildProfileDetailsUpdate(CURRENT, { ...UNCHANGED, city: ' ' });
 
-      expect(body).toEqual({ city: '', description: '' });
+      expect(body).toEqual({ city: '' });
     });
 
     it('never sends an empty country or time zone (they cannot be cleared)', () => {
@@ -83,7 +82,6 @@ describe('profile details models', () => {
         ...UNCHANGED,
         country: 'AR',
         city: 'Rosario',
-        description: '',
       });
 
       expect(body).toEqual({ country: 'AR', city: 'Rosario' });

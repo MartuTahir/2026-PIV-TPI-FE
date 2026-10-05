@@ -17,13 +17,11 @@ import {
   GenericInput,
   GenericSelect,
   GenericSwitch,
-  GenericTextarea,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import {
   CITY_MAX_LENGTH,
-  DESCRIPTION_MAX_LENGTH,
   ProfileDetails,
   UpdateProfileDetailsRequest,
   buildProfileDetailsUpdate,
@@ -55,7 +53,6 @@ function textOrNotSet(value: string | null): string {
     GenericInput,
     GenericSelect,
     GenericSwitch,
-    GenericTextarea,
     GenericTitle,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -74,7 +71,6 @@ export class ProfileDetailsCardComponent {
   readonly cancelled = output<void>();
   readonly saved = output<UpdateProfileDetailsRequest>();
 
-  protected readonly descriptionMaxLength = DESCRIPTION_MAX_LENGTH;
   protected readonly countries = countryOptions();
   protected readonly timeZones = computed(() => timeZoneOptions(this.details().timeZone));
 
@@ -82,7 +78,6 @@ export class ProfileDetailsCardComponent {
     country: '',
     city: '',
     timeZone: '',
-    description: '',
     emailVisibleToCourse: false,
   });
 
@@ -93,7 +88,6 @@ export class ProfileDetailsCardComponent {
       { label: 'País', value: country?.label ?? details.country ?? NOT_SET },
       { label: 'Ciudad', value: textOrNotSet(details.city) },
       { label: 'Zona horaria', value: details.timeZone?.replace(/_/g, ' ') ?? NOT_SET },
-      { label: 'Descripción', value: textOrNotSet(details.description) },
       {
         label: 'Email visible para el curso',
         value: details.emailVisibleToCourse ? 'Sí' : 'No',
@@ -110,7 +104,6 @@ export class ProfileDetailsCardComponent {
         country: details.country ?? '',
         city: details.city ?? '',
         timeZone: details.timeZone ?? '',
-        description: details.description ?? '',
         emailVisibleToCourse: details.emailVisibleToCourse,
       });
     });
@@ -120,17 +113,8 @@ export class ProfileDetailsCardComponent {
     return this.textError(this.form.controls.city.value, CITY_MAX_LENGTH);
   }
 
-  protected descriptionError(): string {
-    return this.textError(this.form.controls.description.value, DESCRIPTION_MAX_LENGTH);
-  }
-
-  /** Length the backend will count: after trimming and collapsing whitespace. */
-  protected descriptionLength(): number {
-    return normalizeText(this.form.controls.description.value).length;
-  }
-
   protected submit(): void {
-    if (this.saving() || this.cityError() || this.descriptionError()) return;
+    if (this.saving() || this.cityError()) return;
     const body = buildProfileDetailsUpdate(this.details(), this.form.getRawValue());
     if (body === null) {
       this.cancelled.emit();

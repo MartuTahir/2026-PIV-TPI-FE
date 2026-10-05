@@ -64,7 +64,9 @@ describe('ProfileDetailsCardComponent', () => {
       expect(text).toContain('Argentina');
       expect(text).toContain('Córdoba');
       expect(text).toContain('America/Argentina/Cordoba');
-      expect(text).toContain('Estudiante de la TUP');
+      // The description is part of the answer but not shown yet (task #4489).
+      expect(text).not.toContain('Estudiante de la TUP');
+      expect(text).not.toContain('Descripción');
       expect(text).toContain('Email visible para el curso');
     });
 
@@ -72,13 +74,7 @@ describe('ProfileDetailsCardComponent', () => {
       const root = setUp(NEVER_SET);
 
       const rows = Array.from(root.querySelectorAll('dd')).map(dd => dd.textContent?.trim());
-      expect(rows).toEqual([
-        'Sin especificar',
-        'Sin especificar',
-        'Sin especificar',
-        'Sin especificar',
-        'No',
-      ]);
+      expect(rows).toEqual(['Sin especificar', 'Sin especificar', 'Sin especificar', 'No']);
     });
 
     it('treats a blank city (cleared by the user) as not specified', () => {
@@ -149,49 +145,11 @@ describe('ProfileDetailsCardComponent', () => {
       expect(emitted).toEqual([]);
     });
 
-    it('blocks the submit when the description is longer than 250 once normalized', () => {
-      const root = setUp(FILLED, true);
-      const emitted: UpdateProfileDetailsRequest[] = [];
-      fixture.componentInstance.saved.subscribe(body => emitted.push(body));
-
-      typeInto(root, 'generic-textarea textarea', 'a'.repeat(251));
-      root.querySelector('form')?.dispatchEvent(new Event('submit'));
-      fixture.detectChanges();
-
-      expect(root.textContent).toContain('Máximo 250 caracteres.');
-      expect(emitted).toEqual([]);
-    });
-
-    it('accepts a description that only fits after collapsing whitespace', () => {
-      const root = setUp(FILLED, true);
-      const emitted: UpdateProfileDetailsRequest[] = [];
-      fixture.componentInstance.saved.subscribe(body => emitted.push(body));
-      const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
-
-      form.controls.description.setValue(`${'a'.repeat(240)}${' '.repeat(40)}b`);
-      fixture.detectChanges();
-      root.querySelector('form')?.dispatchEvent(new Event('submit'));
-
-      expect(emitted.length).toBe(1);
-    });
-
-    it('does not cut the description at 250 raw characters (the limit counts normalized text)', () => {
+    it('has no description field: that belongs to task #4489', () => {
       const root = setUp(FILLED, true);
 
-      typeInto(root, 'generic-textarea textarea', `${'a'.repeat(240)}${' '.repeat(40)}b`);
-
-      const textarea = root.querySelector('generic-textarea textarea');
-      expect(textarea?.hasAttribute('maxlength')).toBe(false);
-      expect((textarea as HTMLTextAreaElement).value.length).toBe(281);
-      expect(root.textContent).not.toContain('Máximo 250 caracteres.');
-    });
-
-    it('counts the description after normalizing whitespace', () => {
-      const root = setUp(FILLED, true);
-
-      typeInto(root, 'generic-textarea textarea', `  ${'a'.repeat(240)}${' '.repeat(40)}b  `);
-
-      expect(root.querySelector('.counter')?.textContent?.trim()).toBe('242/250');
+      expect(root.querySelector('generic-textarea')).toBeFalsy();
+      expect(root.textContent).not.toContain('Descripción');
     });
 
     it('locks the selects while the save is in flight', () => {
@@ -246,7 +204,6 @@ describe('ProfileDetailsCardComponent', () => {
 interface FormShape {
   controls: {
     city: { value: string; setValue(value: string): void };
-    description: { value: string; setValue(value: string): void };
     emailVisibleToCourse: { value: boolean; setValue(value: boolean): void };
   };
 }
