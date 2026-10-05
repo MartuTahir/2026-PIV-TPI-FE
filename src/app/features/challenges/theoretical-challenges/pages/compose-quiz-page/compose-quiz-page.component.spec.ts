@@ -221,7 +221,7 @@ describe('ComposeQuizPageComponent', () => {
 
     expect(catalogCompose).toHaveBeenCalledWith(
       CHALLENGE,
-      [{ itemVersionId: 10, orden: 1, puntaje: 100 }],
+      [{ itemVersionId: 10, order: 1, points: 100 }],
       100,
     );
     expect(catalogReload).toHaveBeenCalled();
@@ -289,7 +289,7 @@ describe('ComposeQuizPageComponent', () => {
               status: 422,
               error: {
                 status: 422,
-                message: `puntaje: content.points.total-mismatch; suma: ${sum}`,
+                message: `points: content.points.total-mismatch; sum: ${sum}`,
               },
             }),
         ),
@@ -537,9 +537,9 @@ describe('ComposeQuizPageComponent', () => {
       expect(catalogCompose).toHaveBeenCalledWith(
         CHALLENGE,
         [
-          { itemVersionId: 101, orden: 1, puntaje: 30 },
-          { itemVersionId: 10, orden: 2, puntaje: 30 },
-          { itemVersionId: 102, orden: 3, puntaje: 40 },
+          { itemVersionId: 101, order: 1, points: 30 },
+          { itemVersionId: 10, order: 2, points: 30 },
+          { itemVersionId: 102, order: 3, points: 40 },
         ],
         100,
       );
@@ -734,8 +734,8 @@ describe('ComposeQuizPageComponent', () => {
       expect(catalogCompose).toHaveBeenCalledWith(
         CHALLENGE,
         [
-          { itemVersionId: 10, orden: 1, puntaje: 33.3 },
-          { itemVersionId: 20, orden: 2, puntaje: 66.7 },
+          { itemVersionId: 10, order: 1, points: 33.3 },
+          { itemVersionId: 20, order: 2, points: 66.7 },
         ],
         10,
       );
@@ -809,7 +809,7 @@ describe('ComposeQuizPageComponent', () => {
               status: 422,
               error: {
                 status: 422,
-                message: 'puntaje: content.points.total-mismatch; suma: 90.00',
+                message: 'points: content.points.total-mismatch; sum: 90.00',
               },
             }),
         ),

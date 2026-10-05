@@ -10,7 +10,7 @@ import { ComposedContent } from './content-catalog.models';
 import { ContentCatalogService } from './content-catalog.service';
 import { AttemptResult, DraftSaved, StudentContent } from './student-attempt.models';
 import { StudentAttemptService } from './student-attempt.service';
-import { TheoryItem } from './theory-bank.models';
+import { parseBackendError, TheoryItem } from './theory-bank.models';
 import { TheoryBankService } from './theory-bank.service';
 
 /**
@@ -41,9 +41,9 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     controller.expectOne('/api/theoretical-challenge/contents?page=0&size=20').flush({
       items: [
         {
-          contenido_id: 'c-1',
-          puntaje_total: 100,
-          correccion: 'DIFERIDA',
+          content_id: 'c-1',
+          total_points: 100,
+          correction: 'DEFERRED',
           item_count: 3,
           created_at: '2026-10-04T12:00:00Z',
           grade_scale: 10,
@@ -59,9 +59,9 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     expect(catalog.page.value()).toEqual({
       items: [
         {
-          contenidoId: 'c-1',
-          puntajeTotal: 100,
-          correccion: 'DIFERIDA',
+          contentId: 'c-1',
+          totalPoints: 100,
+          correction: 'DEFERRED',
           itemCount: 3,
           createdAt: '2026-10-04T12:00:00Z',
           gradeScale: 10,
@@ -77,7 +77,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
   it('composes a content in snake_case and reads ComposedContentResponse as camelCase', () => {
     let composed: ComposedContent | undefined;
     TestBed.inject(ContentCatalogService)
-      .compose('9f1c', [{ itemVersionId: 7, orden: 1, puntaje: 100 }], 10)
+      .compose('9f1c', [{ itemVersionId: 7, order: 1, points: 100 }], 10)
       .subscribe(content => (composed = content));
 
     const req = controller.expectOne(
@@ -85,20 +85,20 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     );
     expect(req.request.body).toEqual({
       challenge_id: '9f1c',
-      items: [{ item_version_id: 7, orden: 1, puntaje: 100 }],
+      items: [{ item_version_id: 7, order: 1, points: 100 }],
       grade_scale: 10,
     });
     req.flush({
-      contenido_id: 'c-1',
-      puntaje_total: 100,
-      correccion: 'INMEDIATA',
+      content_id: 'c-1',
+      total_points: 100,
+      correction: 'IMMEDIATE',
       grade_scale: 10,
     });
 
     expect(composed).toEqual({
-      contenidoId: 'c-1',
-      puntajeTotal: 100,
-      correccion: 'INMEDIATA',
+      contentId: 'c-1',
+      totalPoints: 100,
+      correction: 'IMMEDIATE',
       gradeScale: 10,
     });
   });
@@ -110,7 +110,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
       .subscribe(content => (view = content));
 
     controller.expectOne('/api/theoretical-challenge/attempts/a-1/student-view').flush({
-      contenido_id: 'c-1',
+      content_id: 'c-1',
       grade_scale: 100,
       questions: [
         {
@@ -127,7 +127,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
       },
     });
 
-    expect(view?.contenidoId).toBe('c-1');
+    expect(view?.contentId).toBe('c-1');
     expect(view?.gradeScale).toBe(100);
     expect(view?.questions[0].itemVersionId).toBe(7);
     expect(view?.questions[0].payload).toEqual({ options: ['3', '4'], multipleAnswers: false });
@@ -166,7 +166,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
       attempt_id: 'a-1',
       status: 'GRADED',
       submitted: true,
-      correction: 'INMEDIATA',
+      correction: 'IMMEDIATE',
       grade: 75,
       submitted_at: '2026-10-04T12:05:00Z',
       items: [{ item_version_id: 7, points_obtained: 75, points_possible: 100 }],
@@ -177,7 +177,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
       attemptId: 'a-1',
       status: 'GRADED',
       submitted: true,
-      correction: 'INMEDIATA',
+      correction: 'IMMEDIATE',
       grade: 75,
       submittedAt: '2026-10-04T12:05:00Z',
       items: [{ itemVersionId: 7, pointsObtained: 75, pointsPossible: 100 }],
@@ -254,5 +254,53 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
 
     expect(error?.status).toBe(404);
     expect((error?.error as { message?: string }).message).toBe('El intento no existe');
+  });
+
+  // The interceptor converts keys, not text: the field names inside `message`
+  // are matched by hand, so these pin the exact text the backend builds.
+  it('reads the HU49 422 by the snake_case field names FullScoreRule writes', () => {
+    let error: unknown;
+    TestBed.inject(ContentCatalogService)
+      .compose('9f1c', [{ itemVersionId: 7, order: 1, points: 90 }])
+      .subscribe({ error: (e: unknown) => (error = e) });
+
+    controller.expectOne('/api/theoretical-challenge/contents').flush(
+      {
+        status: 422,
+        error: 'Unprocessable Entity',
+        message: 'points: content.points.total-mismatch; sum: 90.00',
+      },
+      { status: 422, statusText: 'Unprocessable Entity' },
+    );
+
+    const { fieldErrors } = parseBackendError(error);
+    expect(fieldErrors['points']).toBe('content.points.total-mismatch');
+    expect(fieldErrors['sum']).toBe('90.00');
+  });
+
+  it('marks the bank form field the validator names in snake_case', () => {
+    let error: unknown;
+    TestBed.inject(TheoryBankService)
+      .createItem({
+        statement: '¿2 + 2?',
+        itemType: 'MULTIPLE_CHOICE',
+        payload: { options: ['3', '4'] },
+      })
+      .subscribe({ error: (e: unknown) => (error = e) });
+
+    controller.expectOne('/api/theoretical-challenge/items').flush(
+      {
+        status: 400,
+        error: 'Bad Request',
+        message: 'criterion.correct_index: item.criterion.multipleChoice.correctIndexRequired',
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
+
+    const { fieldErrors } = parseBackendError(error);
+    expect(Object.keys(fieldErrors)).toEqual(['criterion.correct_index']);
+    expect(fieldErrors['criterion.correct_index']).not.toBe(
+      'item.criterion.multipleChoice.correctIndexRequired',
+    );
   });
 });
