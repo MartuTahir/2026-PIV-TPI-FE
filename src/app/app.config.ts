@@ -2,7 +2,6 @@ import {
   ApplicationConfig,
   ErrorHandler,
   inject,
-  isDevMode,
   provideAppInitializer,
   provideZonelessChangeDetection,
 } from '@angular/core';
@@ -10,7 +9,6 @@ import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 
-import { provideTransloco } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 
 import { ThemeService } from '@2026-p4-fe/ui';
@@ -21,7 +19,7 @@ import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from './core/interceptors/case-converter.interceptor';
 import { GlobalErrorHandler } from './core/error-handling/global-error-handler';
 import { AuthService } from './core/auth/auth.service';
-import { TranslocoHttpLoader } from './core/i18n/transloco-http.loader';
+import { provideI18n } from './core/i18n';
 import { SkinService } from './core/services/skin.service';
 
 import { adminErrorInterceptor } from './features/admin';
@@ -43,16 +41,7 @@ export const appConfig: ApplicationConfig = {
       ]),
     ),
     provideAnimationsAsync(),
-    provideTransloco({
-      config: {
-        availableLangs: ['es', 'en'],
-        defaultLang: 'es',
-        fallbackLang: 'es',
-        reRenderOnLangChange: true,
-        prodMode: !isDevMode(),
-      },
-      loader: TranslocoHttpLoader,
-    }),
+    provideI18n(),
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
     provideAppInitializer(() => firstValueFrom(inject(AuthService).restoreSession())),
     // Forces the ui-kit's ThemeService to instantiate (and apply its default
