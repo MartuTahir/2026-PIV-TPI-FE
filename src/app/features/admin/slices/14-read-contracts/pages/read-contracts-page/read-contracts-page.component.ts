@@ -31,8 +31,8 @@ export interface ReadContractsSummary {
       <header>
         <h2>Contratos de lectura</h2>
         <p class="context">
-          Qué datos recibe el Backoffice de cada tema, por qué mecanismo, en qué estado está el
-          acuerdo y si los datos llegan al día según PAR-23.
+          Qué datos recibe la consola de administración de cada tema, por qué mecanismo, en qué
+          estado está el acuerdo y si los datos llegan al día según PAR-23.
         </p>
       </header>
 

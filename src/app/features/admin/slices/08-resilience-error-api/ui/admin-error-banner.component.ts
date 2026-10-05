@@ -24,7 +24,7 @@ const TONE_BY_TYPE: Readonly<Record<AdminNotification['type'], GenericCalloutTon
       class="admin-error-banner"
       aria-live="polite"
       role="region"
-      aria-label="Administrative Notifications"
+      aria-label="Notificaciones administrativas"
     >
       @for (item of notifications(); track item.id) {
         <generic-callout [tone]="toneByType[item.type]" [title]="item.title">
@@ -36,9 +36,9 @@ const TONE_BY_TYPE: Readonly<Record<AdminNotification['type'], GenericCalloutTon
               type="button"
               class="banner-dismiss"
               (click)="dismissed.emit(item.id)"
-              [attr.aria-label]="'Dismiss ' + item.title"
+              [attr.aria-label]="'Descartar ' + item.title"
             >
-              Dismiss
+              Descartar
             </generic-button>
           </div>
         </generic-callout>

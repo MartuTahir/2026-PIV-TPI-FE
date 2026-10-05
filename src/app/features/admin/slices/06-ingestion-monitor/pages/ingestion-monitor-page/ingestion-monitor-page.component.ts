@@ -36,8 +36,8 @@ const ALL_SOURCES_OPTION: GenericSelectOption = { value: '', label: 'Todos los t
       <header>
         <h2>Monitor de Ingesta</h2>
         <p class="context">
-          Eventos consumidos por el Backoffice con deduplicación por eventId, derivación a Dead
-          Letter Topic y frescura por tema según PAR-23.
+          Eventos consumidos por la consola de administración con deduplicación por eventId,
+          derivación a Dead Letter Topic y frescura por tema según PAR-23.
         </p>
       </header>
 

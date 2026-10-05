@@ -4,7 +4,7 @@
     <div class="header-main">
       <div class="header-badge-row">
         <generic-badge tone="cyan">Tema 12</generic-badge>
-        <generic-badge tone="gold">Backoffice Console</generic-badge>
+        <generic-badge tone="gold">Consola de administración</generic-badge>
       </div>
       <h1 class="dashboard-title">Panel de Control & Gobernanza</h1>
       <p class="dashboard-subtitle">
@@ -29,7 +29,10 @@
   <!-- Loading feedback (FE-5a) -->
   @if (loading()) {
     <div class="loading-state">
-      <generic-spinner size="lg" label="Actualizando métricas del Backoffice..."></generic-spinner>
+      <generic-spinner
+        size="lg"
+        label="Actualizando métricas de la consola de administración..."
+      ></generic-spinner>
     </div>
   } @else {
     <!-- KPI grid -->

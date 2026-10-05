@@ -52,22 +52,22 @@ export class NavbarComponent {
   /** One link per feature with neon arcade icons matching the design system. */
   readonly items = computed<GenericNavItem[]>(() => {
     const list: GenericNavItem[] = [
-      { id: '/dashboard', label: 'Dashboard', icon: 'star' },
-      { id: '/courses', label: 'Courses', icon: 'scroll' },
-      { id: '/challenges', label: 'Challenges', icon: 'fire' },
-      { id: '/ai-tutor', label: 'AI Tutor', icon: 'quiz' },
-      { id: '/accounting', label: 'Accounting', icon: 'coin' },
-      { id: '/marketplace', label: 'Marketplace', icon: 'chest' },
+      { id: '/dashboard', label: 'Inicio', icon: 'star' },
+      { id: '/courses', label: 'Cursos', icon: 'scroll' },
+      { id: '/challenges', label: 'Desafíos', icon: 'fire' },
+      { id: '/ai-tutor', label: 'Tutor IA', icon: 'quiz' },
+      { id: '/accounting', label: 'Inventario', icon: 'coin' },
+      { id: '/marketplace', label: 'Mercado', icon: 'chest' },
       { id: '/roadmap', label: 'Roadmap', icon: 'scroll' },
       { id: '/ranking', label: 'Ranking', icon: 'trophy' },
       { id: '/chat', label: 'Chat', icon: 'chat' },
-      { id: '/notifications', label: 'Notifications', icon: 'bell' },
-      { id: '/surveys', label: 'Surveys', icon: 'quiz' },
+      { id: '/notifications', label: 'Notificaciones', icon: 'bell' },
+      { id: '/surveys', label: 'Encuestas', icon: 'quiz' },
     ];
     if (this.permissions.can('manageUsers')) {
-      list.push({ id: '/admin', label: 'Admin', icon: 'lock' });
+      list.push({ id: '/admin', label: 'Administración', icon: 'lock' });
     }
-    list.push({ id: '/profile', label: 'Profile', icon: 'user' });
+    list.push({ id: '/profile', label: 'Perfil', icon: 'user' });
     return list;
   });
 

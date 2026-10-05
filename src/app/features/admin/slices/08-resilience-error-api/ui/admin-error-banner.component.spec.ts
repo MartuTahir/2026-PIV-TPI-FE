@@ -89,6 +89,6 @@ describe('AdminErrorBannerComponent', () => {
     dismissButtons[1]?.click();
 
     expect(emittedIds).toEqual(['n-second']);
-    expect(dismissButtons[1]?.getAttribute('aria-label')).toBe('Dismiss Conflict');
+    expect(dismissButtons[1]?.getAttribute('aria-label')).toBe('Descartar Conflict');
   });
 });

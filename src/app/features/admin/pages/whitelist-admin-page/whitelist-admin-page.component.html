@@ -1,10 +1,10 @@
 <div class="page">
-  <generic-title [level]="1">Whitelist</generic-title>
+  <generic-title [level]="1">Lista blanca</generic-title>
   <p class="lead">Gestioná los emails habilitados y resolvé los pedidos de habilitación.</p>
 
   <generic-card tone="cyan" padding="sm" class="direct-card">
     <generic-title [level]="2">Habilitar email directo</generic-title>
-    <p class="lead">Agregá un email docente a la whitelist sin esperar su solicitud.</p>
+    <p class="lead">Agregá un email docente a la lista blanca sin esperar su solicitud.</p>
     <div class="direct-form">
       <generic-input
         label="Email a habilitar"
@@ -38,7 +38,7 @@
     <div class="loading"><generic-spinner size="sm" /></div>
   } @else if (entries() === null) {
     <generic-card tone="red" padding="sm" class="empty-card">
-      No pudimos cargar la whitelist.
+      No pudimos cargar la lista blanca.
     </generic-card>
   } @else {
     @if (entries()!.length === 0) {
@@ -62,7 +62,7 @@
                 <tr>
                   <td class="primary break">{{ entry.email }}</td>
                   <td>
-                    <generic-badge tone="cyan">{{ entry.role }}</generic-badge>
+                    <generic-badge tone="cyan">{{ entry.role | roleLabel }}</generic-badge>
                   </td>
                   <td class="muted">
                     @if (entry.createdAt) {
@@ -91,7 +91,7 @@
     <div class="loading loading-lg"><generic-spinner size="md" /></div>
   } @else if (requests() === null) {
     <generic-card tone="red" padding="md" class="empty-card">
-      No pudimos cargar las solicitudes de whitelist. Revisá que el servicio esté activo.
+      No pudimos cargar las solicitudes de lista blanca. Revisá que el servicio esté activo.
     </generic-card>
   } @else {
     <generic-title [level]="2">Pendientes</generic-title>

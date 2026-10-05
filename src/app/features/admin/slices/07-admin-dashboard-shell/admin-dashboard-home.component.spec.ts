@@ -163,7 +163,9 @@ describe('AdminDashboardHomeComponent', () => {
   it('should show the error and reload on retry (FE-5a)', async () => {
     await createFixture({ error: new Error('boom') });
 
-    expect(element().textContent).toContain('No se pudieron cargar los datos del Backoffice.');
+    expect(element().textContent).toContain(
+      'No se pudieron cargar los datos de la consola de administración.',
+    );
     element().querySelector<HTMLElement>('.feedback-alert generic-button')?.click();
 
     expect(resource.reloadCalls).toBe(1);

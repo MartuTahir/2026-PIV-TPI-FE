@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { catchError, of } from 'rxjs';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import {
   ReviewWhitelistRequest,
   WhitelistableRole,
@@ -31,6 +32,7 @@ const ROLE_OPTIONS: GenericSelectOption[] = [
   standalone: true,
   imports: [
     CommonModule,
+    RoleLabelPipe,
     GenericSpinner,
     GenericBadge,
     GenericButton,
@@ -82,7 +84,7 @@ export class WhitelistAdminPageComponent {
       next: () => {
         this.adding.set(false);
         this.directEmail.set('');
-        this.toast.success('Email habilitado en la whitelist');
+        this.toast.success('Email habilitado en la lista blanca');
         this.loadEntries();
       },
       error: () => {
@@ -98,7 +100,7 @@ export class WhitelistAdminPageComponent {
     this.adminService.removeWhitelistEntry(entry.id).subscribe({
       next: () => {
         this.removingId.set(null);
-        this.toast.success('Email quitado de la whitelist');
+        this.toast.success('Email quitado de la lista blanca');
         this.loadEntries();
       },
       error: () => {

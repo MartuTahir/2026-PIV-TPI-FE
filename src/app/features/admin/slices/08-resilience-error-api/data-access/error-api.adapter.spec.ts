@@ -82,8 +82,8 @@ describe('ErrorApi Adapter', () => {
 
       const result = toErrorApi(networkError);
       expect(result.status).toBe(0);
-      expect(result.error).toBe('Network Error');
-      expect(result.message).toContain('Unable to connect to the administration server');
+      expect(result.error).toBe('Error de red');
+      expect(result.message).toContain('No pudimos conectarnos con el servidor de administración');
       expect(result.timestamp).toBeDefined();
     });
 
@@ -150,7 +150,7 @@ describe('ErrorApi Adapter', () => {
 
       const htmlResult = toErrorApi('<html><head><title>Error</title></head></html>');
       expect(htmlResult.status).toBe(500);
-      expect(htmlResult.message).toBe('Unexpected HTML error response received.');
+      expect(htmlResult.message).toBe('Se recibió una respuesta de error HTML inesperada.');
     });
 
     it('preserves plain text error messages with angle brackets without classifying them as HTML', () => {
@@ -210,7 +210,7 @@ describe('ErrorApi Adapter', () => {
 
       const result = toErrorApi(parseError);
       expect(result.message).not.toContain('http://localhost');
-      expect(result.message).toBe('An unexpected server error occurred.');
+      expect(result.message).toBe('Ocurrió un error inesperado del servidor.');
     });
 
     it('sanitizes internal Angular diagnostic URLs from fallback error.message', () => {
@@ -231,8 +231,8 @@ describe('ErrorApi Adapter', () => {
     it('handles unexpected unknown types as fallback', () => {
       const fallbackResult = toErrorApi({ random: 12345 });
       expect(fallbackResult.status).toBe(500);
-      expect(fallbackResult.error).toBe('Unknown Error');
-      expect(fallbackResult.message).toContain('unexpected error occurred');
+      expect(fallbackResult.error).toBe('Error desconocido');
+      expect(fallbackResult.message).toContain('Ocurrió un error inesperado');
     });
 
     it('adapts an ApiError raised by the Gateway (service-unavailable, application/problem+json) into an ErrorApi', () => {

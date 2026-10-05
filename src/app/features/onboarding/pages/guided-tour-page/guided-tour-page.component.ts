@@ -11,16 +11,18 @@ import { GenericButton } from '@2026-p4-fe/ui';
   imports: [GenericButton],
   template: `
     <div class="tour-container">
-      <h2>Welcome to the Platform!</h2>
-      <p>Let's take a quick look around so you know where everything is.</p>
+      <h2>¡Bienvenido/a a la plataforma!</h2>
+      <p>Hagamos un recorrido rápido para que sepas dónde está todo.</p>
 
       <div class="tour-card">
-        <h3>Dashboard</h3>
-        <p>This is where you will see your upcoming assignments and grades.</p>
+        <h3>Inicio</h3>
+        <p>Acá vas a ver tus próximas entregas y tus calificaciones.</p>
       </div>
 
       <div class="actions">
-        <generic-button variant="cyan" size="md" (click)="finishTour()">Finish Tour</generic-button>
+        <generic-button variant="cyan" size="md" (click)="finishTour()">
+          Finalizar recorrido
+        </generic-button>
       </div>
     </div>
   `,

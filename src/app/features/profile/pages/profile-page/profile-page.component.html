@@ -128,7 +128,7 @@
       @if (permissions.can('requestWhitelist')) {
         <generic-card tone="gold" padding="md" class="profile-card">
           <header class="card-header">
-            <generic-title [level]="3">Solicitud de Whitelist</generic-title>
+            <generic-title [level]="3">Solicitud de lista blanca</generic-title>
             <p class="card-subtitle">
               Como docente, podés solicitar la habilitación de cuentas para colegas o ayudantes de
               cátedra antes de su registro.
@@ -136,7 +136,7 @@
           </header>
           <div class="action-row">
             <generic-button variant="gold" size="md" routerLink="/profile/whitelist-request">
-              Solicitar Whitelist
+              Solicitar lista blanca
             </generic-button>
           </div>
         </generic-card>
@@ -145,7 +145,7 @@
       @if (permissions.can('manageWhitelist')) {
         <generic-card tone="cyan" padding="md" class="profile-card">
           <header class="card-header">
-            <generic-title [level]="3">Administración de Whitelist</generic-title>
+            <generic-title [level]="3">Administración de lista blanca</generic-title>
             <p class="card-subtitle">
               Panel central de administración para aprobar solicitudes pendientes, revisar la lista
               y habilitar correos directamente.
@@ -153,7 +153,7 @@
           </header>
           <div class="action-row">
             <generic-button variant="cyan" size="md" routerLink="/admin/whitelist">
-              Gestionar Whitelist
+              Gestionar lista blanca
             </generic-button>
           </div>
         </generic-card>

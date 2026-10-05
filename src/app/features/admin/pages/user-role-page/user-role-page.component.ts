@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { Role } from '../../../../core/models/auth.model';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -10,7 +11,7 @@ import { GenericButton, GenericCard, GenericTitle } from '@2026-p4-fe/ui';
 @Component({
   selector: 'app-user-role-page',
   standalone: true,
-  imports: [RouterLink, GenericCard, GenericButton, GenericTitle],
+  imports: [RouterLink, RoleLabelPipe, GenericCard, GenericButton, GenericTitle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './user-role-page.component.html',
   styleUrl: './user-role-page.component.css',

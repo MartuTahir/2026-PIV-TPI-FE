@@ -83,7 +83,9 @@ export class AdminDashboardHomeComponent {
 
   /** Friendly error shown when the registry cannot be read (FE-5a / ErrorApi). */
   readonly errorMessage = computed(() =>
-    this.parametersResource.error() ? 'No se pudieron cargar los datos del Backoffice.' : null,
+    this.parametersResource.error()
+      ? 'No se pudieron cargar los datos de la consola de administración.'
+      : null,
   );
 
   /** Parameters of the registry, flattened for the JSON and CSV export. */
@@ -102,7 +104,7 @@ export class AdminDashboardHomeComponent {
     return [
       {
         id: 'kpi-params',
-        title: 'Parámetros del Backoffice',
+        title: 'Parámetros de la consola de administración',
         value: registry.length,
         changeLabel: 'Registro PAR-01..24',
         tone: 'cyan',
