@@ -231,6 +231,11 @@ describe('AdminDashboardHomeComponent', () => {
       '/admin/admins',
       '/admin/audit',
       '/admin/ingestion',
+      '/admin/reports/teacher',
+      '/admin/reports/kpis',
+      '/admin/reports/builder',
+      '/admin/llm/providers',
+      '/admin/llm/models',
       '/admin/users',
       '/admin/whitelist',
     ]);
@@ -250,6 +255,11 @@ describe('AdminDashboardHomeComponent', () => {
       'Gestión de Administradores',
       'Log de Auditoría',
       'Monitor de Ingesta',
+      'Panel Docente',
+      'KPIs de Encuestas',
+      'Constructor de Reportes',
+      'Proveedores LLM',
+      'Modelos LLM',
       'Usuarios',
       'Whitelist',
     ]);
