@@ -64,7 +64,9 @@
                   <span class="diff-label">
                     Valor Anterior (v{{ entry.version > 1 ? entry.version - 1 : 1 }})
                   </span>
-                  <pre class="code-box">{{ formatValue(entry.previousValue) }}</pre>
+                  <div class="value-box">
+                    <app-parameter-value [value]="entry.previousValue" [parameterKey]="key()" />
+                  </div>
                 </div>
 
                 <div class="diff-arrow">
@@ -73,7 +75,9 @@
 
                 <div class="diff-col current">
                   <span class="diff-label">Nuevo Valor Vigente (v{{ entry.version }})</span>
-                  <pre class="code-box highlight">{{ formatValue(entry.value) }}</pre>
+                  <div class="value-box highlight">
+                    <app-parameter-value [value]="entry.value" [parameterKey]="key()" />
+                  </div>
                 </div>
               </div>
             </generic-card>
