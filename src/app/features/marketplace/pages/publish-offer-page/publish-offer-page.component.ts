@@ -14,6 +14,8 @@ import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { OfferFormComponent } from '../../ui/offer-form/offer-form.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
+import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
+import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
   ApiFieldErrors,
   CatalogManageService,
@@ -39,6 +41,7 @@ import {
     GenericSpinner,
     OfferFormComponent,
     ManageForbiddenStateComponent,
+    CourseClosedNoticeComponent,
   ],
   template: `
     @if (forbidden()) {
@@ -72,7 +75,9 @@ import {
           </generic-callout>
         }
 
-        @if (templates.isLoading()) {
+        @if (courseClosed()) {
+          <app-course-closed-notice audience="professor" />
+        } @else if (templates.isLoading()) {
           <generic-spinner label="Cargando plantillas..." />
         } @else if (templatesError(); as message) {
           <generic-callout tone="red" title="No pudimos cargar las plantillas">
@@ -122,6 +127,11 @@ export class PublishOfferPageComponent {
 
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
   readonly courseId = input.required<string>();
+
+  private readonly context = inject(CourseMarketContextService);
+
+  /** Courses archived the course: its catalog is read-only, so the form is not offered. */
+  readonly courseClosed = this.context.courseClosed(() => this.courseId());
 
   readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
 

@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
@@ -9,6 +10,7 @@ import { Role } from '../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
+import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { CatalogManagePageComponent } from './catalog-manage-page.component';
 
 const CATALOG_URL = '/api/market/courses/C1/catalog/manage';
@@ -16,6 +18,9 @@ const CATALOG_URL = '/api/market/courses/C1/catalog/manage';
 describe('CatalogManagePageComponent', () => {
   let fixture: ComponentFixture<CatalogManagePageComponent>;
   let http: HttpTestingController;
+  const courseClosed = signal(false);
+
+  beforeEach(() => courseClosed.set(false));
 
   function element(): HTMLElement {
     return elementOf(fixture);
@@ -28,7 +33,12 @@ describe('CatalogManagePageComponent', () => {
   async function renderAs(role: Role): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [CatalogManagePageComponent],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        courseMarketContextDouble(courseClosed),
+      ],
     }).compileComponents();
 
     TestBed.inject(TokenStoreService).setFromMe(meWithRole(role));
@@ -149,6 +159,31 @@ describe('CatalogManagePageComponent', () => {
     expect(text()).toContain('Activas (1)');
     expect(text()).toContain('Inactivas (1)');
     expect(text()).toContain('Vencidas (1)');
+  });
+
+  it('shows the closed notice and disables publishing and editing when the course is closed', async () => {
+    courseClosed.set(true);
+    await renderOffers();
+
+    expect(text()).toContain('Curso cerrado');
+    expect(text()).toContain('no se pueden publicar ni editar ofertas');
+    expect(
+      element().querySelector<HTMLButtonElement>('.publish-offer-action button')?.disabled,
+    ).toBe(true);
+    const editButtons = element().querySelectorAll<HTMLButtonElement>('.edit-action button');
+    expect(editButtons.length).toBeGreaterThan(0);
+    editButtons.forEach(button => expect(button.disabled).toBe(true));
+    // The history stays visible, read-only.
+    expect(element().querySelectorAll('app-offer-card').length).toBe(3);
+  });
+
+  it('shows no closed notice and keeps publishing enabled while the course is open', async () => {
+    await renderOffers();
+
+    expect(text()).not.toContain('Curso cerrado');
+    expect(
+      element().querySelector<HTMLButtonElement>('.publish-offer-action button')?.disabled,
+    ).toBe(false);
   });
 
   it('counts an expired offer as expired, not active, even though tpi-market still flags it active', async () => {

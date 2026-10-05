@@ -12,6 +12,7 @@ import {
   problemTypeSlug,
 } from '../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { textOf } from '../../../../testing/dom.testing';
 import { CatalogManageService } from '../../data-access/catalog-manage.service';
@@ -75,12 +76,18 @@ class CatalogManageServiceStub {
 describe('EditOfferPageComponent', () => {
   let fixture: ComponentFixture<EditOfferPageComponent>;
   let service: CatalogManageServiceStub;
+  const courseClosed = signal(false);
 
   beforeEach(async () => {
+    courseClosed.set(false);
     service = new CatalogManageServiceStub();
     await TestBed.configureTestingModule({
       imports: [EditOfferPageComponent],
-      providers: [provideRouter([]), { provide: CatalogManageService, useValue: service }],
+      providers: [
+        provideRouter([]),
+        { provide: CatalogManageService, useValue: service },
+        courseMarketContextDouble(courseClosed),
+      ],
     }).compileComponents();
 
     TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
@@ -99,6 +106,17 @@ describe('EditOfferPageComponent', () => {
   function text(): string {
     return textOf(fixture);
   }
+
+  it('replaces the form with the closed notice when Courses archived the course', () => {
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-offer-form')).not.toBeNull();
+
+    courseClosed.set(true);
+    fixture.detectChanges();
+
+    expect(text()).toContain('Curso cerrado');
+    expect(text()).toContain('no se pueden publicar ni editar ofertas');
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-offer-form')).toBeNull();
+  });
 
   it('shows the problem detail and marks the invalid fields on a 400 from tpi-market', () => {
     service.updateResult = throwError(() =>
@@ -155,7 +173,12 @@ describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext
   async function renderAs(role: Role): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [EditOfferPageComponent],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        courseMarketContextDouble(),
+      ],
     }).compileComponents();
 
     TestBed.inject(TokenStoreService).setFromMe(meWithRole(role));
