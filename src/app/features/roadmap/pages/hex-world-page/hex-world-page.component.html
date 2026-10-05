@@ -28,7 +28,6 @@
       }
       <strong class="hex-name">{{ biomeEmoji() }} {{ title() }}</strong>
       <span class="hex-pill hex-pill-green">⭐ {{ visitedIds().length }}/{{ total() }}</span>
-      <span class="hex-pill hex-pill-gold">🪙 {{ coins() }}</span>
       @if (readingProgressLabel(); as label) {
         <span
           class="hex-pill hex-pill-violet"
@@ -260,12 +259,8 @@
           </generic-button>
         }
       </aside>
-    } @else if (nearMarket() && !inShop()) {
-      <app-shop-banner (enter)="openShop()" />
-    }
-
-    @if (inShop()) {
-      <app-dungeon-shop-modal [(coins)]="coins" [(owned)]="owned" (closed)="closeShop()" />
+    } @else if (nearMarket()) {
+      <app-market-access (openMarket)="goToMarket()" />
     }
 
     @if (loading()) {
