@@ -128,7 +128,7 @@ const TOTAL_MISMATCH_KEY = 'content.points.total-mismatch';
 
 /**
  * Reads the 422 the service answers when the points do not add up to 100,00
- * (HU49): `puntaje: content.points.total-mismatch; suma: 90.00`. The sum comes
+ * (HU49): `points: content.points.total-mismatch; sum: 90.00`. The sum comes
  * from the service, so the message says how far the saved points really are
  * from the full score, even if the live sum on screen said otherwise.
  *
@@ -141,11 +141,11 @@ const TOTAL_MISMATCH_KEY = 'content.points.total-mismatch';
  */
 const totalMismatchMessage = (error: unknown, scale: GradeScale): string | null => {
   const { fieldErrors } = parseBackendError(error);
-  if (fieldErrors['puntaje'] !== TOTAL_MISMATCH_KEY) {
+  if (fieldErrors['points'] !== TOTAL_MISMATCH_KEY) {
     return null;
   }
   const fullScore = fullScoreCents(scale);
-  const sum = fieldErrors['suma'];
+  const sum = fieldErrors['sum'];
   if (sum === undefined) {
     return `Los puntajes tienen que sumar exactamente ${formatCents(fullScore)}.`;
   }
@@ -1327,8 +1327,8 @@ export class ComposeQuizPageComponent {
         ? [
             {
               itemVersionId: selection.item.itemVersionId,
-              orden: index + 1,
-              puntaje: toStoredCents(toCents(selection.pointsInput), this.gradeScale()) / 100,
+              order: index + 1,
+              points: toStoredCents(toCents(selection.pointsInput), this.gradeScale()) / 100,
             },
           ]
         : [],

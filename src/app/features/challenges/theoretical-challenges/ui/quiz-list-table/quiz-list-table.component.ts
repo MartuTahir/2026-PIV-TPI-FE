@@ -6,9 +6,9 @@ import { ContentSummary } from '../../data-access/content-catalog.models';
 import { formatInScale, gradeScaleLabel, gradeScaleOf } from '../../data-access/grade-scale';
 
 /** User-facing label of each correction mode (CI-73). */
-const CORRECTION_LABELS: Record<ContentSummary['correccion'], string> = {
-  INMEDIATA: 'Inmediata',
-  DIFERIDA: 'Diferida',
+const CORRECTION_LABELS: Record<ContentSummary['correction'], string> = {
+  IMMEDIATE: 'Inmediata',
+  DEFERRED: 'Diferida',
 };
 
 /** A row of the quiz table; keeps `contentId` for navigation, hidden from the columns. */
@@ -50,9 +50,9 @@ export const toQuizRows = (items: readonly ContentSummary[]): QuizRow[] =>
   items.map(item => {
     const scale = gradeScaleOf(item.gradeScale);
     return {
-      contentId: item.contenidoId,
-      correction: CORRECTION_LABELS[item.correccion] ?? item.correccion,
-      totalPoints: formatInScale(item.puntajeTotal, scale),
+      contentId: item.contentId,
+      correction: CORRECTION_LABELS[item.correction] ?? item.correction,
+      totalPoints: formatInScale(item.totalPoints, scale),
       gradeScale: gradeScaleLabel(scale),
       itemCount: item.itemCount,
       createdAt: formatQuizDate(item.createdAt),
@@ -83,7 +83,7 @@ export class QuizListTableComponent {
   /** Contents to show. */
   readonly items = input.required<readonly ContentSummary[]>();
 
-  /** Emits the `contenidoId` of the row the professor opened. */
+  /** Emits the `contentId` of the row the professor opened. */
   readonly openContent = output<string>();
 
   /** Columns of the quiz table. */

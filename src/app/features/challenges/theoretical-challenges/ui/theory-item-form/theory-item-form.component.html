@@ -43,13 +43,13 @@
     />
 
     @if (
-      getFieldError('criterion.correctValue') ||
+      getFieldError('criterion.correct_value') ||
       getFieldError('criterion.scoring.floor') ||
       getFieldError('criterion')
     ) {
       <div class="field-error-banner">
         {{
-          getFieldError('criterion.correctValue') ||
+          getFieldError('criterion.correct_value') ||
             getFieldError('criterion.scoring.floor') ||
             getFieldError('criterion')
         }}
@@ -186,16 +186,16 @@
 
       @if (
         getFieldError('criterion.weights') ||
-        getFieldError('criterion.correctIndexes') ||
-        getFieldError('criterion.correctIndex') ||
+        getFieldError('criterion.correct_indexes') ||
+        getFieldError('criterion.correct_index') ||
         getFieldError('criterion.scoring.floor') ||
         getFieldError('criterion')
       ) {
         <div class="field-error-banner">
           {{
             getFieldError('criterion.weights') ||
-              getFieldError('criterion.correctIndexes') ||
-              getFieldError('criterion.correctIndex') ||
+              getFieldError('criterion.correct_indexes') ||
+              getFieldError('criterion.correct_index') ||
               getFieldError('criterion.scoring.floor') ||
               getFieldError('criterion')
           }}

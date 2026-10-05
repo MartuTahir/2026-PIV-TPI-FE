@@ -485,7 +485,7 @@ describe('QuestionEditorPageComponent', () => {
       updateItem.mockReturnValue(
         throwError(() =>
           badRequest(
-            'criterion.correctIndex: item.criterion.multipleChoice.correctIndexOutOfRange',
+            'criterion.correct_index: item.criterion.multipleChoice.correctIndexOutOfRange',
           ),
         ),
       );
