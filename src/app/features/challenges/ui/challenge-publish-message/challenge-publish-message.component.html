@@ -1,0 +1,35 @@
+<div class="challenge-publish-message">
+  <generic-card tone="default" padding="md">
+    <div class="field-group">
+      <generic-textarea
+        label="Mensaje personalizado (opcional)"
+        placeholder="Escribí un mensaje personalizado para tus alumnos..."
+        [(value)]="customText"
+        [maxLength]="maxLength"
+        [showCount]="true"
+        [rows]="4"
+        (focusin)="onFieldFocus()"
+      />
+    </div>
+
+    @if (sanitizedText()) {
+      <div class="callout-group">
+        <generic-callout tone="cyan" title="Texto sanitizado">
+          <p>{{ sanitizedText() }}</p>
+        </generic-callout>
+      </div>
+    }
+
+    <div class="callout-group">
+      <generic-callout tone="green" title="Vista previa de la notificación">
+        <p>{{ composedBody() }}</p>
+      </generic-callout>
+    </div>
+
+    <div class="actions">
+      <generic-button type="button" variant="cyan" size="sm" (click)="onConfirm()">
+        Confirmar mensaje
+      </generic-button>
+    </div>
+  </generic-card>
+</div>

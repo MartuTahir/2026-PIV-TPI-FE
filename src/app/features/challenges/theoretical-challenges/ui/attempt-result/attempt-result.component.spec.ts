@@ -8,12 +8,7 @@ import {
   StudentQuestion,
 } from '../../data-access/student-attempt.models';
 
-import {
-  AttemptResultComponent,
-  formatPoints,
-  outcomeOf,
-  toResultRows,
-} from './attempt-result.component';
+import { AttemptResultComponent, outcomeOf, toResultRows } from './attempt-result.component';
 
 describe('AttemptResultComponent', () => {
   let fixture: ComponentFixture<AttemptResultComponent>;
@@ -97,6 +92,30 @@ describe('AttemptResultComponent', () => {
   });
 
   describe('graded attempt (CA2, Escenario 1)', () => {
+    it('shows partial scores and switches to the final grade after manual correction (HU33)', () => {
+      const host = render(
+        result('UNDER_REVIEW', {
+          correction: 'DIFERIDA',
+          items: [
+            { itemVersionId: 10, pointsObtained: 25, pointsPossible: 25 },
+            { itemVersionId: 20, pointsObtained: null, pointsPossible: 25 },
+          ],
+        }),
+      );
+
+      expect(text(host)).toContain('En corrección');
+      expect(text(host)).toContain('Corrección parcial');
+      expect(text(host)).toContain('Pendiente de corrección');
+      expect(text(host)).not.toContain('Incorrecta');
+      expect(host.querySelector('.grade')).toBeNull();
+      expect(host.querySelector('.summary')).toBeNull();
+
+      fixture.componentRef.setInput('result', GRADED);
+      fixture.detectChanges();
+      expect(text(host)).toContain('Tu nota: 75,00 / 100');
+      expect(text(host)).not.toContain('En corrección');
+    });
+
     it('shows the grade with two decimals', () => {
       expect(text(render(GRADED))).toContain('Tu nota: 75,00 / 100');
     });
@@ -128,12 +147,44 @@ describe('AttemptResultComponent', () => {
     });
   });
 
-  describe('helpers', () => {
-    it('formats points with a comma and two decimals, also when negative', () => {
-      expect(formatPoints(85.5)).toBe('85,50');
-      expect(formatPoints(-5)).toBe('-5,00');
+  describe('grade scale of 10 (HU71, CA5)', () => {
+    it('shows the grade and the points divided by 10', () => {
+      const host = render({ ...GRADED, gradeScale: 10 });
+
+      expect(text(host)).toContain('Tu nota: 7,50 / 10');
+      expect(
+        Array.from(host.querySelectorAll('.result-row .points')).map(points =>
+          points.textContent?.trim(),
+        ),
+      ).toEqual(['2,50 / 2,50 pts', '2,50 / 2,50 pts', '2,50 / 2,50 pts', '0,00 / 2,50 pts']);
     });
 
+    it('rounds 87,55 up to 8,76 (escenario 3)', () => {
+      expect(text(render({ ...GRADED, grade: 87.55, gradeScale: 10 }))).toContain(
+        'Tu nota: 8,76 / 10',
+      );
+    });
+
+    it('shows a zero grade as 0,00 (D16)', () => {
+      expect(text(render({ ...GRADED, grade: 0, gradeScale: 10 }))).toContain('Tu nota: 0,00 / 10');
+    });
+
+    it('stays on 100 when the result carries no scale (CA3)', () => {
+      expect(text(render({ ...GRADED, gradeScale: undefined }))).toContain('Tu nota: 75,00 / 100');
+    });
+
+    it('shows a penalty divided by 10, with its sign', () => {
+      const [row] = toResultRows(
+        [{ itemVersionId: 10, pointsObtained: -5, pointsPossible: 25 }],
+        QUESTIONS,
+        10,
+      );
+
+      expect(row.pointsLabel).toBe('-0,50 / 2,50');
+    });
+  });
+
+  describe('helpers', () => {
     it('classifies full, partial, zero and penalized points', () => {
       expect(outcomeOf({ itemVersionId: 1, pointsObtained: 10, pointsPossible: 10 })).toBe(
         'correct',

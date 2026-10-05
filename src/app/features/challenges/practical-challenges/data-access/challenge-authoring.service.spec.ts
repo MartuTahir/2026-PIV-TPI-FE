@@ -4,7 +4,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http';
-import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 
 import {
@@ -114,7 +113,8 @@ describe('ChallengeAuthoringService', () => {
       expect(imported.id).toBe('challenge-1');
       expect(lastPost?.path).toBe('/practical-challenge/challenges');
       expect(lastPost?.body).toEqual({ challengeId: 'challenge-1', courseId: 'course-1' });
-      expect(lastPost?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+      // No opt-out: the shared case-converter interceptor converts this body to the snake wire.
+      expect(lastPost?.options).toBeUndefined();
     });
 
     it('patches the statement of the selected challenge', async () => {
@@ -126,7 +126,8 @@ describe('ChallengeAuthoringService', () => {
 
       expect(lastPatch?.path).toBe('/practical-challenge/challenges/challenge-1');
       expect(lastPatch?.body).toEqual({ statement: 'Edited' });
-      expect(lastPatch?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+      // No opt-out: the interceptor converts this body to the snake wire.
+      expect(lastPatch?.options).toBeUndefined();
     });
 
     it('posts the files and the deleted paths to the template sync endpoint', async () => {

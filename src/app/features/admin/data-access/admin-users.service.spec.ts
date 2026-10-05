@@ -4,7 +4,11 @@ import { TestBed } from '@angular/core/testing';
 
 import { API } from '../../../core/config/api.config';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
-import { WhitelistEntry, WhitelistPageResponse } from './admin-users.model';
+import {
+  WhitelistEntry,
+  WhitelistPageResponse,
+  WhitelistRequest,
+} from './admin-users.model';
 import { AdminUsersService } from './admin-users.service';
 
 describe('AdminUsersService (wire contract)', () => {
@@ -181,4 +185,62 @@ describe('AdminUsersService whitelist pagination', () => {
       totalPages: 3,
     });
   });
+});
+
+describe('AdminUsersService · whitelist request contract', () => {
+  let service: AdminUsersService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    service = TestBed.inject(AdminUsersService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('reads EXPIRED status and expires_at from the request list as camelCase', () => {
+    let response: WhitelistRequest[] | undefined;
+    service.listWhitelistRequests().subscribe(value => (response = value));
+    const request = http.expectOne('/api/users/whitelist/requests');
+    expect(request.request.method).toBe('GET');
+    request.flush([
+      {
+        id: 'request-1',
+        email: 'person@utn.edu.ar',
+        status: 'EXPIRED',
+        created_at: '2030-01-01T00:00:00Z',
+        expires_at: '2030-01-08T00:00:00Z',
+      },
+    ]);
+    expect(response).toEqual([
+      {
+        id: 'request-1',
+        email: 'person@utn.edu.ar',
+        status: 'EXPIRED',
+        createdAt: '2030-01-01T00:00:00Z',
+        expiresAt: '2030-01-08T00:00:00Z',
+      },
+    ]);
+    expect(response?.[0].expiresAt).toBe('2030-01-08T00:00:00Z');
+  });
+
+  for (const body of [{ approve: true }, { approve: false, rejectionReason: 'No corresponde' }]) {
+    it(`sends the whitelist review in snake_case for approve=${body.approve}`, () => {
+      service.reviewWhitelistRequest('request-1', body).subscribe();
+      const request = http.expectOne('/api/users/whitelist/requests/request-1');
+      expect(request.request.method).toBe('PATCH');
+      expect(request.request.body).toEqual(
+        'rejectionReason' in body
+          ? { approve: body.approve, rejection_reason: body.rejectionReason }
+          : { approve: body.approve },
+      );
+      request.flush(null);
+    });
+  }
 });

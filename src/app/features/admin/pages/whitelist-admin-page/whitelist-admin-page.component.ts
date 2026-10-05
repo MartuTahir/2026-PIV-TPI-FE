@@ -60,6 +60,13 @@ function whitelistProblem(
   };
 }
 
+const STATUS_LABELS: Record<WhitelistRequest['status'], string> = {
+  PENDING: 'Pendiente',
+  APPROVED: 'Aprobada',
+  REJECTED: 'Rechazada',
+  EXPIRED: 'Vencida',
+};
+
 @Component({
   selector: 'app-whitelist-admin-page',
   standalone: true,
@@ -84,6 +91,8 @@ export class WhitelistAdminPageComponent {
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   private entriesRequest?: Subscription;
+  /** A deadline rejection is authoritative even before the scheduler updates stored status. */
+  private readonly confirmedExpiredIds = new Set<string>();
 
   protected readonly requests = signal<WhitelistRequest[] | null | undefined>(undefined);
   protected readonly processingId = signal<string | null>(null);
@@ -229,7 +238,7 @@ export class WhitelistAdminPageComponent {
   }
 
   protected statusLabel(status: WhitelistRequest['status']): string {
-    return status === 'APPROVED' ? 'Aprobada' : status === 'REJECTED' ? 'Rechazada' : 'Pendiente';
+    return STATUS_LABELS[status];
   }
 
   protected approve(request: WhitelistRequest): void {
@@ -246,7 +255,7 @@ export class WhitelistAdminPageComponent {
   }
 
   private review(request: WhitelistRequest, body: ReviewWhitelistRequest): void {
-    if (this.processingId()) return;
+    if (this.processingId() || request.status !== 'PENDING') return;
     this.processingId.set(request.id);
     this.adminService
       .reviewWhitelistRequest(request.id, body)
@@ -275,8 +284,15 @@ export class WhitelistAdminPageComponent {
             this.loadEntries(false, true);
           }
         },
-        error: () => {
+        error: (error: unknown) => {
           this.processingId.set(null);
+          if (error instanceof ApiError && error.slug === 'whitelist-request-expired') {
+            this.confirmedExpiredIds.add(request.id);
+            this.setRejectionReason(request.id, '');
+            this.toast.error('La solicitud venció y ya no puede aprobarse ni rechazarse.');
+            this.load();
+            return;
+          }
           this.toast.error('No pudimos actualizar la solicitud');
         },
       });
@@ -296,6 +312,14 @@ export class WhitelistAdminPageComponent {
         catchError(() => of(null)),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe(list => this.requests.set(list));
+      .subscribe(list =>
+        this.requests.set(
+          list?.map(request =>
+            request.status === 'PENDING' && this.confirmedExpiredIds.has(request.id)
+              ? { ...request, status: 'EXPIRED' }
+              : request,
+          ) ?? null,
+        ),
+      );
   }
 }

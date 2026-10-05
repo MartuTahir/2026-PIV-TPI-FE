@@ -141,7 +141,7 @@ export class RegisterPageComponent {
               'Revisá los datos ingresados: alguno no cumple el formato esperado.',
             );
           } else {
-            this.errorMessage.set(error.problem.detail);
+            this.errorMessage.set(error.message);
           }
         } else {
           this.errorMessage.set('No pudimos completar el registro. Probá de nuevo.');
