@@ -9,8 +9,13 @@ import {
 
 describe('inventory.models', () => {
   describe('status typing', () => {
-    it('recognises exactly the known statuses', () => {
-      expect([...KNOWN_INVENTORY_STATUSES]).toEqual(['AVAILABLE', 'CONSUMED']);
+    it('recognises exactly the four states of the Accounting ItemStatus machine', () => {
+      expect([...KNOWN_INVENTORY_STATUSES]).toEqual([
+        'AVAILABLE',
+        'EQUIPPED',
+        'RESERVED',
+        'CONSUMED',
+      ]);
       for (const s of KNOWN_INVENTORY_STATUSES) {
         expect(isKnownInventoryStatus(s)).toBe(true);
       }
@@ -22,11 +27,23 @@ describe('inventory.models', () => {
       expect(isKnownInventoryStatus('')).toBe(false);
     });
 
-    it('labels known statuses in Spanish and echoes unknown ones verbatim', () => {
-      expect(inventoryStatusLabel('AVAILABLE')).toBe(INVENTORY_STATUS_LABEL.AVAILABLE);
-      expect(inventoryStatusLabel('AVAILABLE')).toBe('disponible');
-      expect(inventoryStatusLabel('CONSUMED')).toBe('consumido');
+    it.each([
+      ['AVAILABLE', 'disponible'],
+      ['EQUIPPED', 'equipado'],
+      ['RESERVED', 'reservado'],
+      ['CONSUMED', 'consumido'],
+    ])('labels %s as "%s"', (status, label) => {
+      expect(inventoryStatusLabel(status)).toBe(label);
+    });
+
+    it('echoes unknown statuses verbatim', () => {
       expect(inventoryStatusLabel('LEGACY_UNKNOWN')).toBe('LEGACY_UNKNOWN');
+    });
+
+    it('covers every known status in the label map', () => {
+      expect(Object.keys(INVENTORY_STATUS_LABEL).sort()).toEqual(
+        [...KNOWN_INVENTORY_STATUSES].sort(),
+      );
     });
   });
 });

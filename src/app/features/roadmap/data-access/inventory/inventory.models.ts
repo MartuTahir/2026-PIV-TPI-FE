@@ -11,8 +11,11 @@
  * - `status` is free-form string; FE uses tolerant union to preserve unknown values.
  */
 
-/** Statuses the UI knows how to label. Anything else is rendered as-is (see {@link InventoryStatus}). */
-export const KNOWN_INVENTORY_STATUSES = ['AVAILABLE', 'CONSUMED'] as const;
+/**
+ * The four states of Accounting's `ItemStatus` state machine:
+ * `AVAILABLE -> EQUIPPED -> RESERVED`, with `CONSUMED` as the terminal state.
+ */
+export const KNOWN_INVENTORY_STATUSES = ['AVAILABLE', 'EQUIPPED', 'RESERVED', 'CONSUMED'] as const;
 
 export type KnownInventoryStatus = (typeof KNOWN_INVENTORY_STATUSES)[number];
 
@@ -31,6 +34,8 @@ export function isKnownInventoryStatus(status: InventoryStatus): status is Known
 /** Spanish label per known status; unknown values fall back to the raw string. */
 export const INVENTORY_STATUS_LABEL: Record<KnownInventoryStatus, string> = {
   AVAILABLE: 'disponible',
+  EQUIPPED: 'equipado',
+  RESERVED: 'reservado',
   CONSUMED: 'consumido',
 };
 

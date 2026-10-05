@@ -49,8 +49,14 @@ describe('InventoryItemCardComponent', () => {
     expect(t).toContain('2 / 3');
   });
 
-  it('labels a known status in Spanish', () => {
-    expect(text(render(item({ status: 'CONSUMED' })))).toContain('consumido');
+  it.each([
+    ['AVAILABLE', 'disponible'],
+    ['EQUIPPED', 'equipado'],
+    ['RESERVED', 'reservado'],
+    ['CONSUMED', 'consumido'],
+  ])('labels the %s status in Spanish as "%s"', (status, label) => {
+    const t = text(render(item({ status })));
+    expect(t).toContain(label);
   });
 
   it('renders an unknown status verbatim instead of failing', () => {

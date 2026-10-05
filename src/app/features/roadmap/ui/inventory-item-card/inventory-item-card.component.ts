@@ -10,6 +10,8 @@ import type { InventoryItemView } from '../../data-access/inventory/inventory.mo
 
 const STATUS_TONE: Record<string, ArcadeTone> = {
   AVAILABLE: 'cyan',
+  EQUIPPED: 'green',
+  RESERVED: 'gold',
   CONSUMED: 'neutral',
 };
 
@@ -32,6 +34,10 @@ const STATUS_TONE: Record<string, ArcadeTone> = {
     <p class="effect">{{ item().itemEffect }}</p>
 
     <dl class="meta">
+      <div class="meta-row">
+        <dt class="ui-font">Estado</dt>
+        <dd class="ui-font">{{ statusLabel() }}</dd>
+      </div>
       <div class="meta-row">
         <dt class="ui-font">Tipo</dt>
         <dd class="ui-font">{{ item().itemType }}</dd>
