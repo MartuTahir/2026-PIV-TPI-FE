@@ -112,4 +112,55 @@ describe('TeacherPanelFilterMenuComponent', () => {
 
     expect(trigger().textContent).toContain('Riesgo: Todos');
   });
+
+  // --- Cases the specs above do not reach ---
+
+  it('should follow the counts when the options change', () => {
+    fixture.componentRef.setInput('selected', 'RED');
+    fixture.detectChanges();
+
+    fixture.componentRef.setInput('options', [
+      { id: 'ALL', label: 'Todos (5)' },
+      { id: 'RED', label: 'Riesgo alto (1)' },
+    ]);
+    fixture.detectChanges();
+
+    expect(trigger().textContent).toContain('Riesgo: Riesgo alto (1)');
+    openMenu();
+    expect(menuItems().map(item => item.textContent?.trim())).toEqual([
+      'Todos (5)',
+      '✓ Riesgo alto (1)',
+    ]);
+  });
+
+  it('should mark nothing and name everyone when the choice is not one of the options', () => {
+    fixture.componentRef.setInput('selected', 'WORSENED');
+    fixture.detectChanges();
+
+    openMenu();
+
+    expect(trigger().textContent?.trim()).toBe('Riesgo: Todos');
+    expect(menuItems().filter(item => item.textContent?.includes('✓'))).toEqual([]);
+    expect(menuItems().length).toBe(4);
+  });
+
+  it('should leave the choice to its parent: picking an item does not move the mark by itself', () => {
+    openMenu();
+
+    menuItems()[1].click();
+    fixture.detectChanges();
+
+    expect(chosen).toEqual(['RED']);
+    expect(trigger().textContent).toContain('Riesgo: Todos (32)');
+    openMenu();
+    const marked = menuItems().filter(item => item.textContent?.includes('✓'));
+    expect(marked.map(item => item.textContent?.trim())).toEqual(['✓ Todos (32)']);
+  });
+
+  it('should keep the mark out of the button, which already names the choice', () => {
+    fixture.componentRef.setInput('selected', 'GREEN');
+    fixture.detectChanges();
+
+    expect(trigger().textContent).not.toContain('✓');
+  });
 });

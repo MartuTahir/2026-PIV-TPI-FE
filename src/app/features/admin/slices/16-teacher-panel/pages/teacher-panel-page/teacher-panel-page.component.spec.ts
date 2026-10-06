@@ -707,4 +707,368 @@ describe('TeacherPanelPageComponent', () => {
     // THEN
     expect(navigate).toHaveBeenCalledWith(['/admin/reports/teacher', 'CURS-9']);
   });
+
+  // --- HU12 states, course scope and semaphore cases the specs above do not reach ---
+
+  const PANEL_2_URL = '/api/backoffice/reports/courses/CURS-2/teacher';
+
+  const liveStatus = (): string =>
+    element().querySelector('p.visually-hidden[aria-live="polite"]')?.textContent?.trim() ?? '';
+
+  /** Every card of the summary as one line of text: its label and its value. */
+  const summaryCards = (): string[] =>
+    Array.from(element().querySelectorAll('app-teacher-panel-risk-summary li')).map(item => {
+      const label = (item.querySelector('.label')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+      return `${label} ${item.querySelector('.value')?.textContent?.trim()}`;
+    });
+
+  /** Academic status shown in the table, in order. */
+  const listedStatuses = (): string[] =>
+    Array.from(element().querySelectorAll('generic-table tbody tr td:nth-child(4)')).map(cell =>
+      (cell.textContent ?? '').trim(),
+    );
+
+  const retryButton = (): HTMLElement | null =>
+    element().querySelector<HTMLElement>('generic-callout generic-button');
+
+  function clickRefresh(): void {
+    element().querySelector<HTMLElement>('.header-actions generic-button')?.click();
+    fixture.detectChanges();
+  }
+
+  /** The real field of the course form. */
+  function courseField(): HTMLInputElement {
+    const input = element().querySelector<HTMLInputElement>('app-teacher-panel-course-form input');
+    if (!input) {
+      throw new Error('The course field was not rendered');
+    }
+    return input;
+  }
+
+  function submitCourse(value: string): void {
+    const input = courseField();
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    element()
+      .querySelector<HTMLButtonElement>('app-teacher-panel-course-form generic-button button')
+      ?.click();
+    fixture.detectChanges();
+  }
+
+  it('should show a spinner and announce the loading while the panel is first read', async () => {
+    // GIVEN / WHEN: the request is out and nothing answered yet
+    openCourse();
+
+    // THEN
+    expect(element().querySelector('generic-spinner')).not.toBeNull();
+    expect(liveStatus()).toBe('Cargando el panel del curso.');
+    expect(element().textContent).not.toContain('Elegí un curso');
+    expect(element().querySelector('.header-actions')).toBeNull();
+    expect(element().querySelector('app-teacher-panel-risk-summary')).toBeNull();
+    expect(element().querySelector('generic-table')).toBeNull();
+
+    await answer(panel());
+    expect(element().querySelector('generic-spinner')).toBeNull();
+  });
+
+  it('should offer neither the freshness nor a refresh while there is no course', async () => {
+    await settle();
+
+    expect(element().querySelector('.header-actions')).toBeNull();
+    expect(liveStatus()).toBe('');
+  });
+
+  it('should say the identifier is invalid on a 400', async () => {
+    openCourse();
+
+    await fail(400);
+
+    expect(element().querySelector('[role="alert"]')?.textContent).toContain(
+      'Identificador de curso inválido',
+    );
+    expect(element().textContent).not.toContain('denied by rule X');
+  });
+
+  for (const status of [400, 404]) {
+    it(`should not offer a retry on a ${status}, which would answer the same again`, async () => {
+      openCourse();
+
+      await fail(status);
+
+      expect(element().querySelector('[role="alert"]')).not.toBeNull();
+      expect(retryButton()).toBeNull();
+      expect(element().querySelector('.header-actions')).toBeNull();
+    });
+  }
+
+  it('should offer a retry when the request never got an answer', async () => {
+    openCourse();
+
+    http.expectOne(PANEL_URL).error(new ProgressEvent('error'));
+    answerDirectory();
+    await settle();
+
+    expect(element().querySelector('[role="alert"]')?.textContent).toContain(
+      'No se pudo cargar el panel',
+    );
+    expect(retryButton()).not.toBeNull();
+  });
+
+  it('should keep the failure and the retry on screen when the retry fails too', async () => {
+    openCourse();
+    await fail(500);
+
+    retryButton()?.click();
+    fixture.detectChanges();
+    http.expectOne(PANEL_URL).flush({ message: 'still down' }, { status: 503, statusText: 'x' });
+    await settle();
+
+    expect(element().querySelector('[role="alert"]')?.textContent).toContain(
+      'No se pudo cargar el panel',
+    );
+    expect(retryButton()).not.toBeNull();
+    expect(element().querySelector('generic-table')).toBeNull();
+  });
+
+  it('should leave the failure to the alert and not repeat it in the polite region', async () => {
+    openCourse();
+
+    await fail(500);
+
+    const alert = element().querySelector('[role="alert"]');
+    expect(alert?.querySelector('strong')?.textContent).toBe('No se pudo cargar el panel.');
+    expect(alert?.textContent).toContain('Podés intentar de nuevo.');
+    expect(liveStatus()).toBe('');
+  });
+
+  it('should show the failure and a retry when reading the panel again fails', async () => {
+    // GIVEN: a panel on screen
+    openCourse();
+    await answer(panel());
+
+    // WHEN: the refresh is answered with an error
+    clickRefresh();
+    http.expectOne(PANEL_URL).flush({ message: 'down' }, { status: 500, statusText: 'x' });
+    await settle();
+
+    // THEN
+    expect(element().querySelector('[role="alert"]')?.textContent).toContain(
+      'No se pudo cargar el panel',
+    );
+    expect(retryButton()).not.toBeNull();
+  });
+
+  it('should take the previous course off the screen as soon as another one is requested', async () => {
+    // GIVEN: the panel of CURS-1
+    openCourse();
+    await answer(panel());
+
+    // WHEN: another course is asked for and has not answered yet
+    openCourse('CURS-2');
+
+    // THEN: no student of CURS-1 is shown under the name of CURS-2
+    expect(listedNames()).toEqual([]);
+    expect(element().querySelector('app-teacher-panel-risk-summary')).toBeNull();
+    expect(element().querySelector('generic-spinner')).not.toBeNull();
+    http.expectOne(PANEL_2_URL).flush(panel({ courseId: 'CURS-2' }));
+    await settle();
+  });
+
+  it('should show no data of the previous course when the next one answers 403', async () => {
+    // GIVEN: a professor looking at their own course
+    openCourse();
+    await answer(panel());
+
+    // WHEN: they ask for a course that is not theirs
+    openCourse('CURS-2');
+    http.expectOne(PANEL_2_URL).flush({ message: 'denied' }, { status: 403, statusText: 'x' });
+    await settle();
+
+    // THEN
+    const text = element().textContent ?? '';
+    expect(text).toContain('Sin acceso a este curso');
+    expect(text).not.toContain('Rosa Rojo');
+    expect(text).not.toContain('red-0001');
+    expect(element().querySelector('generic-table')).toBeNull();
+    expect(element().querySelector('app-teacher-panel-risk-summary')).toBeNull();
+    expect(element().querySelector('app-teacher-panel-filter-menu')).toBeNull();
+  });
+
+  it('should show the students of the new course without asking for the directory again', async () => {
+    openCourse();
+    await answer(panel());
+
+    openCourse('CURS-2');
+    http.expectOne(PANEL_2_URL).flush(
+      panel({
+        courseId: 'CURS-2',
+        students: [student({ courseId: 'CURS-2', studentId: 'yellow01', riskLevel: 'YELLOW' })],
+        riskDistribution: { YELLOW: 1 },
+      }),
+    );
+    await settle();
+
+    expect(listedNames()).toEqual(['Yago Amarillo']);
+    expect(liveStatus()).toBe('Panel cargado. Mostrando 1 de 1 alumnos.');
+    http.expectNone(USERS_URL);
+  });
+
+  it('should warn that the data is out of date when a source is behind', async () => {
+    openCourse();
+
+    await answer(
+      panel({
+        freshness: {
+          asOf: '2026-10-04T10:00:00Z',
+          stale: true,
+          thresholdMinutes: 15,
+          sources: [
+            {
+              sourceTeam: 'T03',
+              status: 'FRESH',
+              lastEventAt: '2026-10-04T10:00:00Z',
+              minutesSinceLastEvent: 2,
+            },
+            {
+              sourceTeam: 'T05',
+              status: 'STALE',
+              lastEventAt: '2026-10-04T09:18:00Z',
+              minutesSinceLastEvent: 42,
+            },
+          ],
+        },
+      }),
+    );
+
+    expect(element().querySelector('app-freshness-header-badge')?.textContent).toContain(
+      'Datos desactualizados',
+    );
+  });
+
+  it('should show in the summary the counts of the backend aggregate and the students listed', async () => {
+    openCourse();
+
+    await answer(panel({ riskDistribution: { RED: 7, YELLOW: 2 } }));
+
+    expect(summaryCards().slice(0, 4)).toEqual([
+      'Alumnos 3',
+      '🔴 Riesgo alto 7',
+      '🟡 Riesgo medio 2',
+      '🟢 Riesgo bajo 0',
+    ]);
+  });
+
+  it('should list a student without a computed risk last, and only under everyone', async () => {
+    // GIVEN: one student whose risk the backend has not computed yet
+    openCourse();
+    await answer(
+      panel({
+        students: [
+          student({ studentId: 'green-01', riskLevel: null }),
+          student({ studentId: 'yellow01', riskLevel: 'YELLOW' }),
+          student({ studentId: 'red-0001', riskLevel: 'RED' }),
+        ],
+        riskDistribution: { RED: 1, YELLOW: 1 },
+      }),
+    );
+
+    // THEN: last in the urgency order, and named in words
+    expect(listedNames()).toEqual(['Rosa Rojo', 'Yago Amarillo', 'Gabriela Verde']);
+    expect(listedStatuses()).toEqual(['Riesgo alto', 'Riesgo medio', 'Sin calcular']);
+    expect(filterMenus()[0]).toBe('Riesgo: Todos (3)');
+
+    // WHEN / THEN: no level of the filter lists that student
+    pickFilter('Riesgo alto');
+    expect(listedNames()).toEqual(['Rosa Rojo']);
+    pickFilter('Riesgo medio');
+    expect(listedNames()).toEqual(['Yago Amarillo']);
+    pickFilter('Riesgo bajo');
+    expect(listedNames()).toEqual([]);
+  });
+
+  it('should keep only the students measured for the first time when that evolution is picked', async () => {
+    openCourse();
+    await answer(panel());
+
+    pickFilter('Primera medición', 'Evolución');
+    await settle();
+
+    expect(listedNames()).toEqual(['Yago Amarillo', 'Gabriela Verde']);
+    expect(liveStatus()).toBe('Panel cargado. Mostrando 2 de 3 alumnos.');
+  });
+
+  it('should announce that nobody is shown when the filters leave no student', async () => {
+    openCourse();
+    await answer(panel());
+
+    pickFilter('Mejoraron', 'Evolución');
+    await settle();
+
+    expect(element().textContent).toContain('Ningún alumno con esos filtros');
+    expect(liveStatus()).toBe('Panel cargado. Mostrando 0 de 3 alumnos.');
+    expect(filterMenus().length).toBe(2);
+  });
+
+  it('should announce every student, not only the page on screen', async () => {
+    const eleven = Array.from({ length: 11 }, (_, index) =>
+      student({ studentId: `green-${String(index).padStart(2, '0')}`, riskLevel: 'GREEN' }),
+    );
+    openCourse();
+
+    await answer(panel({ students: eleven, riskDistribution: { GREEN: 11 } }));
+
+    expect(pageStatus()).toBe('1 / 2');
+    expect(liveStatus()).toBe('Panel cargado. Mostrando 11 de 11 alumnos.');
+  });
+
+  it('should close the detail when the panel read again no longer has that student', async () => {
+    // GIVEN: the detail of the red student is open
+    openCourse();
+    await answer(panel());
+    openDetailOf(0);
+
+    // WHEN: the refreshed panel comes without them
+    clickRefresh();
+    http
+      .expectOne(PANEL_URL)
+      .flush(
+        panel({ students: [student({ studentId: 'green-01' })], riskDistribution: { GREEN: 1 } }),
+      );
+    await settle();
+
+    // THEN
+    expect(dialog()).toBeNull();
+  });
+
+  it('should open no detail for a table action other than Detail', async () => {
+    openCourse();
+    await answer(panel());
+
+    fixture.componentInstance.onTableAction({
+      row: { id: 'red-0001' },
+      action: { id: 'another-action', label: 'Another' },
+    });
+    fixture.detectChanges();
+
+    expect(dialog()).toBeNull();
+  });
+
+  it('should show the course of the route, trimmed, in the course field', async () => {
+    fixture.componentRef.setInput('courseId', '  CURS-1  ');
+    fixture.detectChanges();
+
+    await answer(panel());
+
+    expect(courseField().value).toBe('CURS-1');
+  });
+
+  it('should navigate to the course typed in the form, without its spaces', async () => {
+    await settle();
+
+    submitCourse('  CURS-9 ');
+
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(['/admin/reports/teacher', 'CURS-9']);
+  });
 });
