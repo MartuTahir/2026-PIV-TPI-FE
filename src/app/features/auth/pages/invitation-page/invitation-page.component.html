@@ -1,0 +1,49 @@
+<app-auth-shell title="Te invitaron a una cohorte" [maxWidth]="520">
+  @switch (status()) {
+    @case ('ready') {
+      <div class="notice">
+        <div class="notice-icon">🎓</div>
+        @if (peek(); as invitation) {
+          <p>
+            <strong>{{ invitation.courseName }}</strong>
+          </p>
+          <p>{{ kindCopy() }}</p>
+          <p class="hint">Invitación para {{ invitation.email }}</p>
+        }
+      </div>
+      <generic-button variant="cyan" size="lg" class="submit" (click)="continueToNextStep()">
+        {{ continueLabel() }}
+      </generic-button>
+      <generic-button variant="ghost" size="lg" class="submit" (click)="goLogin()">
+        Ya tengo una cuenta activa
+      </generic-button>
+    }
+    @case ('error') {
+      <div class="notice">
+        <div class="notice-icon">⚠️</div>
+        <p class="notice-error">{{ errorMessage() }}</p>
+      </div>
+      <generic-button variant="ghost" size="lg" class="submit" (click)="goLogin()">
+        Ir al inicio de sesión
+      </generic-button>
+    }
+    @default {
+      <div class="notice">
+        <div class="notice-icon">📨</div>
+        <p>
+          Recibiste una invitación para matricularte en una cohorte. Presioná el botón para verla;
+          no se consume nada al consultarla.
+        </p>
+      </div>
+      <generic-button
+        variant="cyan"
+        size="lg"
+        class="submit"
+        [disabled]="status() === 'loading'"
+        (click)="accept()"
+      >
+        {{ status() === 'loading' ? 'Revisando…' : 'Continuar con mi invitación' }}
+      </generic-button>
+    }
+  }
+</app-auth-shell>

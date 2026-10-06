@@ -84,6 +84,19 @@ export const AUTH_ROUTES: Routes = [
         m => m.ResetPasswordPageComponent,
       ),
   },
+  {
+    // Invitation magic link: `{FRONT_URL}/invitation#token=...`. The token
+    // travels in the FRAGMENT, so nginx, the gateway and access logs never see
+    // it; the page wipes it with history.replaceState as soon as it reads it.
+    // Like `activate` and `reset` it has no guard: a session in the browser
+    // (own or someone else's on a shared machine) would build a redirect URL
+    // without the fragment and the token would never reach the page.
+    path: 'invitation',
+    loadComponent: () =>
+      import('./pages/invitation-page/invitation-page.component').then(
+        m => m.InvitationPageComponent,
+      ),
+  },
 
   // ── Session required, gates skipped ────────────────────────────
   {

@@ -33,6 +33,14 @@ export const API = {
   activate: `${API_BASE}/api/users/public/registration/activate`,
   resendActivation: `${API_BASE}/api/users/public/registration/resend-activation`,
   terms: `${API_BASE}/api/users/public/legal/terms`,
+  // Public cohort invitation flow. The invitation token travels in the URL
+  // fragment (`/invitation#token=...`), never as a query parameter.
+  invitationPeek: `${API_BASE}/api/users/public/invitations/peek`,
+  invitationAvatarUpload: `${API_BASE}/api/users/public/invitations/avatar-upload`,
+  invitationRegister: `${API_BASE}/api/users/public/invitations/register`,
+  invitationVerifyOtp: `${API_BASE}/api/users/public/invitations/verify-otp`,
+  invitationResendOtp: `${API_BASE}/api/users/public/invitations/resend-otp`,
+  invitationRedeem: `${API_BASE}/api/users/public/invitations/redeem`,
   me: `${API_BASE}/api/users/me`,
   onboarding: `${API_BASE}/api/users/me/onboarding`,
   // Own extended profile (country, city, time zone, bio, e-mail visibility, access times).

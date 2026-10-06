@@ -30,6 +30,10 @@ export type ErrorTypeSlug =
   | 'last-admin'
   | 'invalid-transition'
   | 'too-many-attempts'
+  | 'duplicate-legajo'
+  | 'invalid-invitation'
+  | 'invitation-locked'
+  | 'course-unavailable'
   | 'service-unavailable'
   | 'provider-not-supported'
   | 'invalid-link-state'
@@ -68,6 +72,12 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'last-admin': 'Tiene que quedar al menos un administrador.',
   'invalid-transition': 'Ese cambio no está permitido en el estado actual.',
   'too-many-attempts': 'Demasiados intentos. Esperá un momento y probá de nuevo.',
+  'duplicate-legajo': 'Ya existe una cuenta con ese legajo. Revisá el número ingresado.',
+  'invalid-invitation': 'La invitación no es válida o ya venció. Pedí un enlace nuevo.',
+  'invitation-locked':
+    'Se agotaron los intentos. Pedí una invitación nueva para volver a intentar.',
+  'course-unavailable':
+    'El servicio de cursos no está disponible. Esperá un momento y volvé a intentar: no se consume ningún intento.',
   'service-unavailable':
     'El servicio no está disponible en este momento. Probá de nuevo en unos minutos.',
   'provider-not-supported': 'Ese proveedor no está soportado.',
