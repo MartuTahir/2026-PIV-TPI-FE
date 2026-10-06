@@ -6,6 +6,7 @@ import { EvidenceFlag, EvidenceSummary } from '../../evidence-panel.models';
 import { ALL_CONFIDENCE_LABELS, normalizeConfidenceCounts } from '../../evidence-panel.state';
 import { ConfidenceLabelComponent } from '../confidence-label/confidence-label.component';
 import { EvidenceFlagsPanelComponent } from '../evidence-flags-panel/evidence-flags-panel.component';
+import { EvidenceGapBlockComponent } from '../evidence-gap-block/evidence-gap-block.component';
 
 /** Institutional tone of an anchor status. */
 const ANCHOR_TONES: Readonly<Record<string, 'green' | 'red' | 'neutral'>> = {
@@ -21,7 +22,12 @@ const ANCHOR_TONES: Readonly<Record<string, 'green' | 'red' | 'neutral'>> = {
  */
 @Component({
   selector: 'app-evidence-summary-header',
-  imports: [GenericBadge, ConfidenceLabelComponent, EvidenceFlagsPanelComponent],
+  imports: [
+    GenericBadge,
+    ConfidenceLabelComponent,
+    EvidenceFlagsPanelComponent,
+    EvidenceGapBlockComponent,
+  ],
   template: `
     <section class="summary" aria-label="Resumen de evidencia">
       <div class="summary__block">
@@ -84,6 +90,21 @@ const ANCHOR_TONES: Readonly<Record<string, 'green' | 'red' | 'neutral'>> = {
           (flagClicked)="flagClicked.emit($event)"
         />
       </div>
+
+      <div class="summary__block">
+        <h3 class="summary__title">Huecos</h3>
+        @if (summary().gaps.length === 0) {
+          <p class="summary__empty">Este intento no tiene huecos registrados.</p>
+        } @else {
+          <ul class="summary__gaps">
+            @for (gap of summary().gaps; track gap.kind + gap.from + gap.to) {
+              <li>
+                <app-evidence-gap-block [gap]="gap" />
+              </li>
+            }
+          </ul>
+        }
+      </div>
     </section>
   `,
   styles: `
@@ -116,6 +137,14 @@ const ANCHOR_TONES: Readonly<Record<string, 'green' | 'red' | 'neutral'>> = {
     }
     .summary__count {
       font-weight: 600;
+    }
+    .summary__gaps {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.375rem;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
