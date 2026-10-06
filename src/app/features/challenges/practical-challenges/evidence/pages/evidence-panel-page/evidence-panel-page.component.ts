@@ -6,6 +6,7 @@ import {
   inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
@@ -74,7 +75,12 @@ import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-t
           [items]="items()"
           [typeFilter]="typeFilter()"
           [confidenceFilter]="confidenceFilter()"
+          [loading]="loading()"
+          [hasMore]="hasMore()"
+          [pageFailed]="pageFailed()"
           (filtersChanged)="onFiltersChanged($event)"
+          (loadMore)="loadNextPage()"
+          (retryPage)="loadNextPage()"
         />
       }
     }
@@ -94,14 +100,30 @@ export class EvidencePanelPageComponent {
   readonly typeFilter = signal<string | null>(null);
   readonly confidenceFilter = signal<ConfidenceLabel | null>(null);
 
-  private cursor: string | null = null;
+  /** Whether a timeline page is in flight; drives the "Cargando más" affordance. */
+  readonly loading = signal(false);
+
+  /** Whether the timeline has more pages to fetch (the last cursor was not null). */
+  readonly hasMore = signal(false);
+
+  /** Whether the last page request failed; drives the retry affordance. */
+  readonly pageFailed = signal(false);
 
   /**
-   * Whether the timeline is already fully loaded. It stops the load effect from
-   * re-requesting pages once the backend returned a null cursor, so a `ready`
-   * attempt with no events does not loop.
+   * The cursor of the next page. `null` before the first page and after the last
+   * one, so it cannot tell "not started" from "finished"; {@link exhausted} does.
    */
-  private loaded = false;
+  private cursor: string | null = null;
+
+  /** Whether the backend returned a null cursor: the timeline is complete. */
+  private exhausted = false;
+
+  /**
+   * Generation of the current query (attempt + filters). A response whose
+   * generation no longer matches is discarded, so a slow page from a previous
+   * filter never pollutes the new one.
+   */
+  private generation = 0;
 
   /**
    * The panel state, resolved from the summary resource. The resource value is
@@ -142,11 +164,13 @@ export class EvidencePanelPageComponent {
     effect(() => {
       this.service.select(this.intentoId());
     });
-    // Load the first page once the summary is ready, guarded by the cursor: a
-    // `ready` attempt with no events must NOT re-trigger the load forever.
+    // Load the first page once the summary is ready. `untracked` keeps the load
+    // out of the effect's dependency set, so the signals it writes (loading,
+    // cursor, items) never re-trigger it; a `ready` attempt with no events thus
+    // loads exactly one page and stops.
     effect(() => {
-      if (this.state() === 'ready' && this.cursor === null && !this.loaded) {
-        this.loadNextPage();
+      if (this.state() === 'ready') {
+        untracked(() => this.loadFirstPage());
       }
     });
   }
@@ -155,9 +179,7 @@ export class EvidencePanelPageComponent {
    * Reloads the summary and resets the timeline.
    */
   reload(): void {
-    this.items.set([]);
-    this.cursor = null;
-    this.loaded = false;
+    this.resetTimeline();
     this.service.reload();
   }
 
@@ -169,22 +191,25 @@ export class EvidencePanelPageComponent {
   onFiltersChanged(filters: { type: string | null; confidence: ConfidenceLabel | null }): void {
     this.typeFilter.set(filters.type);
     this.confidenceFilter.set(filters.confidence);
-    this.items.set([]);
-    this.cursor = null;
-    this.loaded = false;
-    this.loadNextPage();
+    this.resetTimeline();
+    this.loadFirstPage();
   }
 
   /**
-   * Loads the next page of the timeline and appends it. A page is only requested
-   * while a cursor is available, so a finished timeline stops asking the backend.
+   * Loads the next page of the timeline and appends it.
+   *
+   * Safe to call from the scroll handler, the "Cargar más" button and the retry
+   * action: it ignores the call while a page is in flight, once the timeline is
+   * exhausted, and after a failed page (until the caller retries).
    */
   loadNextPage(): void {
     const id = this.intentoId();
-    if (!id || this.loaded) {
+    if (!id || this.loading() || this.exhausted) {
       return;
     }
-    this.loaded = true;
+    const generation = this.generation;
+    this.loading.set(true);
+    this.pageFailed.set(false);
     this.service
       .readTimelinePage(id, {
         cursor: this.cursor,
@@ -192,13 +217,49 @@ export class EvidencePanelPageComponent {
         type: this.typeFilter(),
         confidence: this.confidenceFilter(),
       })
-      .subscribe(page => {
-        this.items.update(current => [...current, ...page.items]);
-        // Only a null cursor ends the scroll: a short page is not the end (CON-500 read-time filter).
-        this.cursor = page.nextCursor;
-        // A page without a next cursor means the timeline is complete; further
-        // loads are only possible after a filter change or a reload resets it.
-        this.loaded = this.cursor === null;
+      .subscribe({
+        next: page => {
+          if (generation !== this.generation) {
+            return; // A newer query replaced this one; drop the stale page.
+          }
+          this.items.update(current => [...current, ...page.items]);
+          // Only a null cursor ends the scroll: a short page is not the end (CON-500 read-time filter).
+          this.cursor = page.nextCursor;
+          this.exhausted = this.cursor === null;
+          this.hasMore.set(!this.exhausted);
+          this.loading.set(false);
+        },
+        error: () => {
+          if (generation !== this.generation) {
+            return;
+          }
+          // Keep the items already loaded and offer a retry, instead of blanking
+          // the timeline or looping on the failure.
+          this.loading.set(false);
+          this.pageFailed.set(true);
+        },
       });
+  }
+
+  /**
+   * Resets the timeline state and starts a new query generation, so any page still
+   * in flight for the previous query is discarded on arrival.
+   */
+  private resetTimeline(): void {
+    this.generation++;
+    this.items.set([]);
+    this.cursor = null;
+    this.exhausted = false;
+    this.loading.set(false);
+    this.hasMore.set(false);
+    this.pageFailed.set(false);
+  }
+
+  /** Loads the first page of the current query, unless it is already started. */
+  private loadFirstPage(): void {
+    if (this.exhausted || this.loading() || this.items().length > 0) {
+      return;
+    }
+    this.loadNextPage();
   }
 }

@@ -1,6 +1,8 @@
 import { ScrollingModule } from '@angular/cdk/scrolling';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
+import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
+
 import { ConfidenceLabel, TimelineItem } from '../../evidence-panel.models';
 import { ConfidenceLabelComponent } from '../confidence-label/confidence-label.component';
 
@@ -37,13 +39,27 @@ export const TIMELINE_CONFIDENCE_FILTERS: readonly ConfidenceLabel[] = [
 const ROW_HEIGHT_PX = 72;
 
 /**
- * Virtualised, keyboard-navigable timeline (DSH-003, DSH-009, DSH-010). It renders
- * only the visible window, so a 20.000-event session stays responsive, and it
- * filters by type and confidence without downloading the whole history.
+ * How many rows before the end the next page is requested. It gives the request
+ * time to land before the user reaches the last loaded row, so the scroll does
+ * not stall, while avoiding a request on every scroll tick.
+ */
+const PREFETCH_THRESHOLD_ROWS = 10;
+
+/**
+ * Virtualised, keyboard-navigable timeline (DSH-003, DSH-009, DSH-010, #6578). It
+ * renders only the visible window, so a 20.000-event session stays responsive,
+ * loads pages as the user approaches the end without dropping or duplicating
+ * items, and keeps the focus and the active filters while it appends.
  */
 @Component({
   selector: 'app-evidence-timeline',
-  imports: [ScrollingModule, ConfidenceLabelComponent],
+  imports: [
+    ScrollingModule,
+    ConfidenceLabelComponent,
+    GenericButton,
+    GenericCallout,
+    GenericSpinner,
+  ],
   template: `
     <div class="timeline__filters">
       <label>
@@ -65,11 +81,15 @@ const ROW_HEIGHT_PX = 72;
         </select>
       </label>
       <span class="timeline__count" role="status" aria-live="polite">
-        Mostrando {{ items().length }} eventos cargados
+        {{ loadedMessage() }}
       </span>
     </div>
 
-    <cdk-virtual-scroll-viewport [itemSize]="rowHeight" class="timeline__viewport">
+    <cdk-virtual-scroll-viewport
+      [itemSize]="rowHeight"
+      class="timeline__viewport"
+      (scrolledIndexChange)="onScrolledIndex($event)"
+    >
       <article
         *cdkVirtualFor="let row of rows(); trackBy: trackRow"
         class="timeline__row"
@@ -92,6 +112,25 @@ const ROW_HEIGHT_PX = 72;
         </div>
       </article>
     </cdk-virtual-scroll-viewport>
+
+    <div class="timeline__pager">
+      @if (pageFailed()) {
+        <generic-callout tone="red" title="No se pudo cargar más">
+          Se perdió la conexión al pedir más eventos. Podés reintentar sin perder lo ya cargado.
+        </generic-callout>
+        <generic-button variant="ghost" size="sm" (click)="retryPage.emit()">
+          Reintentar
+        </generic-button>
+      } @else if (loading()) {
+        <generic-spinner size="sm" label="Cargando más eventos" />
+      } @else if (hasMore()) {
+        <generic-button variant="ghost" size="sm" (click)="loadMore.emit()">
+          Cargar más eventos
+        </generic-button>
+      } @else if (items().length > 0) {
+        <p class="timeline__end" role="status">No hay más eventos para mostrar.</p>
+      }
+    </div>
   `,
   styles: `
     .timeline__filters {
@@ -140,6 +179,19 @@ const ROW_HEIGHT_PX = 72;
       font-size: 0.75rem;
       color: var(--tpi-text-secondary, #4b5563);
     }
+    .timeline__pager {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      justify-content: center;
+      margin-top: 0.5rem;
+      min-height: 2rem;
+    }
+    .timeline__end {
+      margin: 0;
+      color: var(--tpi-text-secondary, #4b5563);
+      font-size: 0.8125rem;
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -153,8 +205,23 @@ export class EvidenceTimelineComponent {
   /** The active confidence filter. */
   readonly confidenceFilter = input<ConfidenceLabel | null>(null);
 
+  /** Whether a page is in flight. */
+  readonly loading = input(false);
+
+  /** Whether there are more pages to fetch. */
+  readonly hasMore = input(false);
+
+  /** Whether the last page request failed. */
+  readonly pageFailed = input(false);
+
   /** Emitted when a filter changes; the container resets the cursor. */
   readonly filtersChanged = output<{ type: string | null; confidence: ConfidenceLabel | null }>();
+
+  /** Emitted when the user asks for the next page (scroll or button). */
+  readonly loadMore = output<void>();
+
+  /** Emitted when the user retries a failed page. */
+  readonly retryPage = output<void>();
 
   /** The type families offered as filters. */
   readonly typeFilters = TIMELINE_TYPE_FILTERS;
@@ -167,6 +234,17 @@ export class EvidenceTimelineComponent {
 
   /** The rows to render, one per item. */
   readonly rows = computed<TimelineRow[]>(() => this.items().map(item => ({ kind: 'item', item })));
+
+  /** The loaded-count message, distinct while a page is loading or when finished. */
+  readonly loadedMessage = computed(() => {
+    const count = this.items().length;
+    if (this.loading()) {
+      return `Cargando más eventos (${count} cargados)`;
+    }
+    return this.hasMore()
+      ? `Mostrando ${count} eventos cargados`
+      : `${count} eventos cargados, historia completa`;
+  });
 
   /**
    * Tracks a row by its event id, never by index: with 20.000 items, index
@@ -193,6 +271,19 @@ export class EvidenceTimelineComponent {
    */
   hasClockSkew(item: TimelineItem): boolean {
     return item.flagCodes.includes('CLOCK_SKEW');
+  }
+
+  /**
+   * Requests the next page when the visible window approaches the end. The
+   * container ignores the call while a page is in flight or the timeline is
+   * exhausted, so repeated scroll events are harmless.
+   * @param index the first visible row index
+   */
+  onScrolledIndex(index: number): void {
+    const remaining = this.items().length - index;
+    if (this.hasMore() && !this.loading() && remaining <= PREFETCH_THRESHOLD_ROWS) {
+      this.loadMore.emit();
+    }
   }
 
   /**
