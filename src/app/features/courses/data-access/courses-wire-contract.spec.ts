@@ -147,4 +147,22 @@ describe('courses wire contract (snake_case)', () => {
     controller.expectOne('/api/course/course-base').flush({ institution_id: 'inst-1' });
     expect(result?.institutionId).toBe('inst-1');
   });
+
+  it('sends the invitation resend body as snake_case', () => {
+    TestBed.inject(CoursesService)
+      .resendInvitations('cohort-1', ['entry-1', 'entry-2'])
+      .subscribe();
+
+    const req = controller.expectOne('/api/course/course-cohorts/cohort-1/invitations/resend');
+    expect(req.request.body).toEqual({ roster_entry_ids: ['entry-1', 'entry-2'] });
+    req.flush({ resent: 2, rejected: [] });
+  });
+
+  it('sends the bulk invitation body as snake_case', () => {
+    TestBed.inject(CoursesService).sendPendingInvitations('cohort-1').subscribe();
+
+    const req = controller.expectOne('/api/course/course-cohorts/cohort-1/invitations/send');
+    expect(req.request.body).toEqual({});
+    req.flush({ invited: 3 });
+  });
 });

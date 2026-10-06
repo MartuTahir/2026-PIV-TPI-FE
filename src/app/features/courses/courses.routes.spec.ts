@@ -5,6 +5,7 @@ import { COURSES_ROUTES } from './courses.routes';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { AccessDeniedPageComponent } from './pages/access-denied-page/access-denied-page.component';
+import { CohortInvitationsPageComponent } from './pages/cohort-invitations-page/cohort-invitations-page.component';
 import { CohortRosterPageComponent } from './pages/cohort-roster-page/cohort-roster-page.component';
 import { CohortSettingsPageComponent } from './pages/cohort-settings-page/cohort-settings-page.component';
 import { CohortSubmodulePageComponent } from './pages/cohort-submodule-page/cohort-submodule-page.component';
@@ -28,7 +29,14 @@ describe('COURSES_ROUTES', () => {
   it('nests every cohort section under the guarded cohort route', () => {
     const childPaths = (routeAt(':cohortId').children ?? []).map(child => child.path);
 
-    for (const section of ['general', 'roster', 'import', 'pending-requests', 'settings']) {
+    for (const section of [
+      'general',
+      'roster',
+      'import',
+      'invitations',
+      'pending-requests',
+      'settings',
+    ]) {
       expect(childPaths).toContain(section);
     }
   });
@@ -91,6 +99,18 @@ describe('COURSES_ROUTES', () => {
     }
 
     expect((await importRoute.loadComponent()) as Type<unknown>).toBe(CsvImportPageComponent);
+  });
+
+  it('lazy loads the invitations panel for the invitations section', async () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const invitations = children.find(child => child.path === 'invitations');
+    if (!invitations?.loadComponent) {
+      throw new Error('invitations is not lazy loaded');
+    }
+
+    expect((await invitations.loadComponent()) as Type<unknown>).toBe(
+      CohortInvitationsPageComponent,
+    );
   });
 
   it('lazy loads the pending requests page for the pending-requests section', async () => {

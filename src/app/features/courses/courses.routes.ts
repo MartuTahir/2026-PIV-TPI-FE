@@ -64,6 +64,17 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
+        path: 'invitations',
+        loadComponent: () =>
+          import('./pages/cohort-invitations-page/cohort-invitations-page.component').then(
+            m => m.CohortInvitationsPageComponent,
+          ),
+        data: {
+          title: 'Invitaciones',
+          description: 'Estado, reenvío y exportación de las invitaciones de la cohorte.',
+        },
+      },
+      {
         path: 'pending-requests',
         loadComponent: () =>
           import('./pages/pending-requests-page/pending-requests-page.component').then(

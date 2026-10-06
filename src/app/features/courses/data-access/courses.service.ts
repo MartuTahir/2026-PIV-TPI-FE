@@ -31,6 +31,13 @@ import {
   COHORT_ROSTER_EXPORT_ENDPOINT,
   CohortRosterPageResponse,
 } from './roster.models';
+import {
+  InvitationRosterPageResponse,
+  InvitationStatus,
+  InvitationSummary,
+  ResendInvitationsResponse,
+  SendInvitationsResponse,
+} from './cohort-invitations.models';
 
 /**
  * Example data-access service for the Courses feature.
@@ -387,6 +394,88 @@ export class CoursesService {
     return this.httpService.patch<CourseCohortDetail, UpdateCohortConfigurationRequest>(
       `/course/course-cohorts/${courseCohortId}`,
       payload,
+    );
+  }
+
+  /**
+   * Declarative query resource for the roster annotated with the invitation
+   * state, optionally filtered by `invitationStatus` (the students endpoint).
+   */
+  getCohortInvitationRosterResource(
+    cohortId: () => string | null | undefined,
+    search: () => string,
+    page: () => number,
+    size: () => number,
+    status: () => InvitationStatus | 'ALL' | null | undefined,
+  ): HttpResourceRef<InvitationRosterPageResponse | undefined> {
+    return this.httpService.resource<InvitationRosterPageResponse>(() => {
+      const id = cohortId();
+      if (!id) {
+        return '';
+      }
+      const params = new URLSearchParams();
+      params.set('page', page().toString());
+      params.set('size', size().toString());
+      const query = search().trim();
+      if (query) {
+        params.set('search', query);
+      }
+      const invitationStatus = status();
+      if (invitationStatus && invitationStatus !== 'ALL') {
+        params.set('invitationStatus', invitationStatus);
+      }
+      return `${COHORT_ROSTER_ENDPOINT.replace('{cohortId}', encodeURIComponent(id))}?${params.toString()}`;
+    });
+  }
+
+  /** Counters of every invitation status for one cohort. */
+  getInvitationSummaryResource(
+    cohortId: () => string | null | undefined,
+  ): HttpResourceRef<InvitationSummary | undefined> {
+    return this.httpService.resource<InvitationSummary>(() => {
+      const id = cohortId();
+      return id ? `/course/course-cohorts/${encodeURIComponent(id)}/invitations/summary` : '';
+    });
+  }
+
+  /** Asks Courses to invite every entry nobody invited yet. */
+  sendPendingInvitations(cohortId: string): Observable<SendInvitationsResponse> {
+    return this.httpService.post<SendInvitationsResponse, Record<string, never>>(
+      `/course/course-cohorts/${encodeURIComponent(cohortId)}/invitations/send`,
+      {},
+    );
+  }
+
+  /** Invites the given entries again, rotating their links. */
+  resendInvitations(
+    cohortId: string,
+    rosterEntryIds: string[],
+  ): Observable<ResendInvitationsResponse> {
+    return this.httpService.post<ResendInvitationsResponse, { rosterEntryIds: string[] }>(
+      `/course/course-cohorts/${encodeURIComponent(cohortId)}/invitations/resend`,
+      { rosterEntryIds },
+    );
+  }
+
+  /**
+   * Downloads the "did not reach the student" report as a CSV. Until
+   * Notificaciones reports real bounces, FAILED and BOUNCED mean "not
+   * delivered".
+   */
+  exportInvitationReportCsv(
+    cohortId: string,
+    statuses: readonly InvitationStatus[] = ['FAILED', 'BOUNCED'],
+  ): Observable<Blob> {
+    if (!cohortId) {
+      return throwError(() => new Error('Falta el identificador de la cohorte.'));
+    }
+    const params = new URLSearchParams();
+    if (statuses.length > 0) {
+      params.set('status', statuses.join(','));
+    }
+    const query = params.toString();
+    return this.httpService.getBlob(
+      `/course/course-cohorts/${encodeURIComponent(cohortId)}/invitations/report/csv${query ? `?${query}` : ''}`,
     );
   }
 }
