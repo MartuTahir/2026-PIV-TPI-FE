@@ -4,10 +4,12 @@ import { ActivatedRoute } from '@angular/router';
 
 import { catchError, of, switchMap } from 'rxjs';
 
+import { AuthService } from '../../../../core/auth/auth.service';
+import { CURRENT_STUDENT_ID } from '../../data-access/mocks/ranking.seed';
 import { RankingRow, RankingAnonRow } from '../../data-access/ranking.models';
 import { inRiskRegularity, isCandidatePromotion } from '../../domain/ranking.rules';
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
-import { BadgeCatalog, GrantedBadge } from '../../../roadmap/data-access/badges/badges.models';
+import { StudentBadge } from '../../../roadmap/data-access/badges/badges.models';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { AvatarSpriteComponent } from '../../../roadmap/ui/avatar-sprite/avatar-sprite.component';
 import { BADGE_ICONS, type BadgeIcon } from '../../../roadmap/ui/badge-icons/badge-icons';
@@ -117,10 +119,11 @@ function isIdentified(f: DetailRow): f is RankingRow {
               >
                 @for (i of earnedBadges(); track i.badgeId) {
                   <app-pixel-icon
-                    [grid]="icon(i).grid"
-                    [colors]="icon(i).colors"
+                    [grid]="icon(i.code).grid"
+                    [colors]="icon(i.code).colors"
                     [size]="18"
-                    [attr.title]="i.name"
+                    [attr.title]="badgeTitle(i)"
+                    [attr.aria-label]="badgeTitle(i)"
                   />
                 } @empty {
                   <span class="dim-50 tabular" style="font-size:0.7rem">—</span>
@@ -342,6 +345,7 @@ export class RankingDetailComponent {
   readonly total = input<number>(0);
 
   private readonly badgesData = inject(BadgesDataPort);
+  private readonly auth = inject(AuthService);
 
   protected readonly identified = computed(() => {
     const f = this.row();
@@ -354,38 +358,46 @@ export class RankingDetailComponent {
   private readonly courseCohortId = computed(() => {
     return (
       this.route?.snapshot.paramMap.get('id') ??
+      this.route?.snapshot.paramMap.get('courseId') ??
       this.route?.snapshot.queryParamMap.get('courseId') ??
       this.store?.courseCohortId() ??
       ''
     );
   });
 
-  private readonly catalogBadges = toSignal(
-    toObservable(this.courseCohortId).pipe(
-      switchMap(courseId =>
-        courseId
-          ? this.badgesData.getCatalog(courseId).pipe(catchError(() => of([] as BadgeCatalog[])))
-          : of([] as BadgeCatalog[]),
+  private readonly badgesQuery = computed(() => {
+    const courseId = this.courseCohortId();
+    const f = this.identified();
+    if (!courseId || !f) {
+      return null;
+    }
+    // ponytail: ranking rows are mock ids until the ranking HTTP adapter exists
+    const studentId =
+      f.studentId === CURRENT_STUDENT_ID
+        ? (this.auth.currentUser()?.id ?? f.studentId)
+        : f.studentId;
+    return { courseId, studentId };
+  });
+
+  private readonly studentBadges = toSignal(
+    toObservable(this.badgesQuery).pipe(
+      switchMap(query =>
+        query
+          ? this.badgesData
+              .getStudentBadges(query.courseId, query.studentId)
+              .pipe(
+                catchError(() =>
+                  of({ earned: [] as StudentBadge[], pending: [] as StudentBadge[] }),
+                ),
+              )
+          : of({ earned: [] as StudentBadge[], pending: [] as StudentBadge[] }),
       ),
     ),
-    { initialValue: [] as BadgeCatalog[] },
-  );
-  // toObservable instead of reading this.identified() here directly: an input.required() has no
-  // bound value yet during the component's construction (NG0951) — toObservable
-  // defers the first read until later, when the input is already set.
-  private readonly granted = toSignal(
-    toObservable(this.identified).pipe(
-      switchMap(f =>
-        f ? this.badgesData.getEarnedByStudent(f.studentId) : of([] as GrantedBadge[]),
-      ),
-    ),
-    { initialValue: [] as GrantedBadge[] },
+    { initialValue: { earned: [] as StudentBadge[], pending: [] as StudentBadge[] } },
   );
 
-  protected readonly earnedBadges = computed(() => {
-    const ids = new Set(this.granted().map(o => o.badgeId));
-    return this.catalogBadges().filter(i => ids.has(i.badgeId));
-  });
+  protected readonly earnedBadges = computed(() => this.studentBadges().earned);
+  protected readonly pendingBadges = computed(() => this.studentBadges().pending);
 
   protected readonly xpPct = computed(() => {
     const xp = this.row().xpTotal;
@@ -405,8 +417,25 @@ export class RankingDetailComponent {
     return String(n).padStart(2, '0');
   }
 
-  protected icon(i: BadgeCatalog): BadgeIcon {
-    const code = i.code;
+  protected formatDate(isoDate?: string): string {
+    if (!isoDate) return '';
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate);
+    if (match) {
+      return `${match[3]}/${match[2]}/${match[1]}`;
+    }
+    const parsed = new Date(isoDate);
+    if (Number.isNaN(parsed.getTime())) return '';
+    const day = String(parsed.getUTCDate()).padStart(2, '0');
+    const month = String(parsed.getUTCMonth() + 1).padStart(2, '0');
+    return `${day}/${month}/${parsed.getUTCFullYear()}`;
+  }
+
+  protected badgeTitle(badge: StudentBadge): string {
+    const date = this.formatDate(badge.grantedIn);
+    return date ? `${badge.name} — ${date}` : badge.name;
+  }
+
+  protected icon(code: string): BadgeIcon {
     return (
       BADGE_ICONS[code] ??
       GENERIC_ICONS[code] ??

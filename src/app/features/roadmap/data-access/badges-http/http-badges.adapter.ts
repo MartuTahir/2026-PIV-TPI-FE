@@ -1,15 +1,18 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
-import { Observable, catchError, map, of, throwError } from 'rxjs';
+import { Observable, catchError, map, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { ApiResponse } from '../../../../core/models/api-response.model';
-import { earnedBadgesSeed } from '../mocks/badges.seed';
 import { BadgesDataPort } from '../badges/badges-data.port';
-import type { BadgeCatalog, GrantedBadge, NewBadge } from '../badges/badges.models';
-import type { BackendBadgeResponse } from './backend-badges.dto';
-import { backendBadgeToBadgeCatalog, toBackendBadgeRequest } from './badges-mapper';
+import type { BadgeCatalog, NewBadge, StudentBadges } from '../badges/badges.models';
+import type { BackendBadgeResponse, BackendStudentBadges } from './backend-badges.dto';
+import {
+  backendBadgeToBadgeCatalog,
+  backendStudentBadgeToStudentBadge,
+  toBackendBadgeRequest,
+} from './badges-mapper';
 
 /**
  * Roadmap microservice route prefix under `environment.apiUrl`.
@@ -93,9 +96,21 @@ export class HttpBadgesAdapter extends BadgesDataPort {
       );
   }
 
-  override getEarnedByStudent(studentId: string): Observable<GrantedBadge[]> {
-    // ponytail: T-22.2 replaces this with the real endpoint
-    return of(earnedBadgesSeed(studentId));
+  override getStudentBadges(courseCohortId: string, studentId: string): Observable<StudentBadges> {
+    return this.http
+      .get<ApiResponse<BackendStudentBadges>>(
+        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/students/${studentId}/badges`,
+      )
+      .pipe(
+        map((response: ApiResponse<BackendStudentBadges>) => {
+          const data = response.data;
+          return {
+            earned: (data?.earned ?? []).map(backendStudentBadgeToStudentBadge),
+            pending: (data?.pending ?? []).map(backendStudentBadgeToStudentBadge),
+          };
+        }),
+        this.fail('getStudentBadges'),
+      );
   }
 
   override create(courseCohortId: string, dto: NewBadge): Observable<BadgeCatalog> {

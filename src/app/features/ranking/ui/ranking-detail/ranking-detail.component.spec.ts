@@ -8,17 +8,17 @@ import { vi } from 'vitest';
 import { RankingRow } from '../../data-access/ranking.models';
 import { avatarConfigMock } from '../../data-access/mocks/ranking.seed';
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
-import { BadgeCatalog, GrantedBadge } from '../../../roadmap/data-access/badges/badges.models';
+import { StudentBadge, StudentBadges } from '../../../roadmap/data-access/badges/badges.models';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { RankingDetailComponent } from './ranking-detail.component';
 
 interface RankingDetailInternals {
-  earnedBadges: () => BadgeCatalog[];
+  earnedBadges: () => StudentBadge[];
 }
 
 interface BadgesDataPortMock {
   getCatalog: ReturnType<typeof vi.fn>;
-  getEarnedByStudent: ReturnType<typeof vi.fn>;
+  getStudentBadges: ReturnType<typeof vi.fn>;
   create: ReturnType<typeof vi.fn>;
 }
 
@@ -47,25 +47,25 @@ describe('RankingDetailComponent', () => {
     mandatoryPassedPct: 100,
   };
 
-  const MOCK_CATALOG: BadgeCatalog[] = [
-    {
-      badgeId: 'b-1',
-      code: 'GENERIC_STAR',
-      name: 'Super Star',
-      description: 'First star',
-      type: 'CROSS_CUTTING',
-      origin: 'SYSTEM',
-      pendingIcon: false,
-    },
-  ];
-
-  const MOCK_GRANTED: GrantedBadge[] = [{ badgeId: 'b-1', grantedIn: '2026-10-01' }];
+  const MOCK_STUDENT_BADGES: StudentBadges = {
+    earned: [
+      {
+        badgeId: 'b-1',
+        code: 'GENERIC_STAR',
+        name: 'Super Star',
+        description: 'First star',
+        type: 'CROSS_CUTTING',
+        grantedIn: '2026-10-01',
+      },
+    ],
+    pending: [],
+  };
 
   beforeEach(async () => {
     badgesDataMock = {
-      getCatalog: vi.fn(() => of(MOCK_CATALOG)),
-      getEarnedByStudent: vi.fn(() => of(MOCK_GRANTED)),
-      create: vi.fn(() => of(MOCK_CATALOG[0])),
+      getCatalog: vi.fn(() => of([])),
+      getStudentBadges: vi.fn(() => of(MOCK_STUDENT_BADGES)),
+      create: vi.fn(),
     };
 
     const storeMock = {
@@ -96,9 +96,8 @@ describe('RankingDetailComponent', () => {
     fixture.detectChanges();
   });
 
-  it('renders student detail HUD and fetches catalog using courseCohortId', () => {
-    expect(badgesDataMock.getCatalog).toHaveBeenCalledWith(COHORT_ID);
-    expect(badgesDataMock.getEarnedByStudent).toHaveBeenCalledWith('student-1');
+  it('renders student detail HUD and fetches badges using courseCohortId and studentId', () => {
+    expect(badgesDataMock.getStudentBadges).toHaveBeenCalledWith(COHORT_ID, 'student-1');
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Ana García');
@@ -108,8 +107,8 @@ describe('RankingDetailComponent', () => {
     expect(comp.earnedBadges()[0].badgeId).toBe('b-1');
   });
 
-  it('gracefully degrades to empty catalog without throwing when getCatalog fails (e.g. 403)', () => {
-    badgesDataMock.getCatalog = vi.fn(() => throwError(() => new Error('403 Forbidden')));
+  it('gracefully degrades to empty badges without throwing when getStudentBadges fails (e.g. 403)', () => {
+    badgesDataMock.getStudentBadges = vi.fn(() => throwError(() => new Error('403 Forbidden')));
 
     const newFixture = TestBed.createComponent(RankingDetailComponent);
     newFixture.componentRef.setInput('row', MOCK_ROW);

@@ -1,8 +1,14 @@
 import { Injectable } from '@angular/core';
 import { delay, Observable, of } from 'rxjs';
 import { BadgesDataPort } from './badges-data.port';
-import { BadgeCatalog, GrantedBadge, NewBadge, describeBadge } from './badges.models';
-import { catalogBadgesSeed, earnedBadgesSeed } from '../mocks/badges.seed';
+import {
+  BadgeCatalog,
+  NewBadge,
+  StudentBadge,
+  StudentBadges,
+  describeBadge,
+} from './badges.models';
+import { catalogBadgesSeed } from '../mocks/badges.seed';
 import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
 
 /**
@@ -17,8 +23,19 @@ export class InMemoryBadgesAdapter extends BadgesDataPort {
     return of(structuredClone(this.catalog)).pipe(delay(300));
   }
 
-  getEarnedByStudent(studentId: string): Observable<GrantedBadge[]> {
-    return of(earnedBadgesSeed(studentId)).pipe(delay(300));
+  getStudentBadges(_courseCohortId: string, _studentId: string): Observable<StudentBadges> {
+    const pending: StudentBadge[] = this.catalog.map(b => ({
+      badgeId: b.badgeId,
+      code: b.code,
+      name: b.name,
+      description: b.description,
+      type: b.type,
+      criterion: b.criterion,
+      valueCriterion: b.valueCriterion,
+      nodeId: b.nodeId,
+      grantedIn: undefined,
+    }));
+    return of({ earned: [], pending }).pipe(delay(300));
   }
 
   create(_courseCohortId: string, dto: NewBadge): Observable<BadgeCatalog> {

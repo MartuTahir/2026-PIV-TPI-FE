@@ -1,5 +1,5 @@
 import { Observable } from 'rxjs';
-import { BadgeCatalog, GrantedBadge, NewBadge } from './badges.models';
+import { BadgeCatalog, NewBadge, StudentBadges } from './badges.models';
 
 /**
  * Single data gateway for the badge catalog — same pattern as {@link RoadmapDataPort}.
@@ -11,8 +11,8 @@ import { BadgeCatalog, GrantedBadge, NewBadge } from './badges.models';
 export abstract class BadgesDataPort {
   /** GET /api/roadmap/courses/{courseId}/badges — SYSTEM + TEACHER badges */
   abstract getCatalog(courseCohortId: string): Observable<BadgeCatalog[]>;
-  /** GET /api/roadmap/courses/{courseId}/students/{studentId}/badges (delegated to seed until T-22.2). */
-  abstract getEarnedByStudent(studentId: string): Observable<GrantedBadge[]>;
+  /** GET /api/roadmap/courses/{courseId}/students/{studentId}/badges — student's earned and pending badges. */
+  abstract getStudentBadges(courseCohortId: string, studentId: string): Observable<StudentBadges>;
   /** POST /api/roadmap/courses/{courseId}/badges — PROFESOR / ADMIN only. */
   abstract create(courseCohortId: string, dto: NewBadge): Observable<BadgeCatalog>;
 }

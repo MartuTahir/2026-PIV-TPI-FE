@@ -28,3 +28,24 @@ export interface BackendBadgeResponse {
   nodeId?: string | null;
   iconCode: string;
 }
+
+/**
+ * Backend response DTO for a student's badge (HU-22, T-22.1: GET /courses/{courseId}/students/{studentId}/badges).
+ * Properties in camelCase after caseConverterInterceptor.
+ */
+export interface BackendStudentBadge {
+  badgeId: string;
+  name: string;
+  description: string;
+  iconCode: string;
+  type: BadgeType;
+  criterion?: BadgeCriterion | null;
+  criterionValue?: number | null;
+  nodeId?: string | null;
+  awardedAt?: string | null;
+}
+
+export interface BackendStudentBadges {
+  earned: BackendStudentBadge[];
+  pending: BackendStudentBadge[];
+}
