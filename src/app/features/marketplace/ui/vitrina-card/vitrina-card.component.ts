@@ -259,7 +259,8 @@ interface CourseProgress {
     @media (min-width: 821px) {
       .vit-card.is-list {
         display: grid;
-        grid-template-columns: minmax(0, 1.3fr) minmax(17rem, 1.4fr) minmax(10rem, 0.9fr) auto;
+        /* Fixed CTA track: an auto one changes width per label and misaligns the columns across rows. */
+        grid-template-columns: minmax(0, 1.3fr) minmax(17rem, 1.4fr) minmax(10rem, 0.9fr) 11.5rem;
         grid-template-areas: 'head stock prog cta' 'period stock prog cta';
         align-items: center;
         column-gap: 1.75rem;
@@ -297,6 +298,7 @@ interface CourseProgress {
 
       .is-list .vit-cta {
         grid-area: cta;
+        justify-self: end;
         margin: 0;
       }
     }
