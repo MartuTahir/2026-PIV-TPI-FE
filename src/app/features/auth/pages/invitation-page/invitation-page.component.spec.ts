@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
@@ -125,6 +126,23 @@ describe('InvitationPageComponent', () => {
 
     expect(host.textContent).toContain('Tu registro quedó a medias');
     expect(buttonByText(host, 'Verificar mi email')).toBeDefined();
+  });
+
+  it('shows the RESUME copy and goes straight to redeem for a PENDING_COURSE account', () => {
+    const { fixture, host } = setup('#token=abc123');
+    service.peekResult = of(peekResponse('RESUME', 'REDEEM'));
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    buttonByText(host, 'Continuar con mi invitación')?.click();
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Tu registro quedó a medias');
+    expect(buttonByText(host, 'Ingresar a la cohorte')).toBeDefined();
+
+    buttonByText(host, 'Ingresar a la cohorte')?.click();
+
+    expect(navigateSpy).toHaveBeenCalledWith('/invitation/redeem');
   });
 
   it('shows an expired invitation without dead buttons', () => {
