@@ -7,7 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import { Observable, catchError, of, switchMap } from 'rxjs';
 
@@ -86,7 +86,6 @@ function formatDateTime(value: string | null | undefined): string | null {
   selector: 'app-profile-page',
   standalone: true,
   imports: [
-    RouterLink,
     GenericBadge,
     GenericBreadcrumb,
     GenericButton,
@@ -350,6 +349,11 @@ export class ProfilePageComponent {
         );
       },
     });
+  }
+
+  /** Navigates to an in-app route from a button, which renders no link of its own. */
+  protected navigate(url: string): void {
+    void this.router.navigateByUrl(url);
   }
 
   /** Opens the terms in a modal, loading their text the first time. */
