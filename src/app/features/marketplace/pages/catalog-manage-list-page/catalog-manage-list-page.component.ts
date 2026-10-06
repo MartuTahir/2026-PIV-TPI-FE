@@ -241,6 +241,18 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
       font-size: clamp(1.5rem, 3.5vw, 2.25rem);
     }
 
+    /* Mock page heading: the kit's h1 tokens instead of a fluid size. */
+    .page-header:not(.student-header) h1 {
+      font-size: var(--fs-h1-px);
+      line-height: 1.55;
+      letter-spacing: 0.02em;
+    }
+
+    :host-context([data-appearance='sober']) .page-header:not(.student-header) h1 {
+      font-size: var(--fs-h1);
+      line-height: 1.15;
+    }
+
     .page-subtitle {
       margin: 0;
       color: var(--text-muted);
