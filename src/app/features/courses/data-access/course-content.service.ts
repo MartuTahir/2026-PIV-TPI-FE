@@ -1,8 +1,9 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, from, map, of, switchMap, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 
 import {
   CourseContent,
@@ -14,6 +15,13 @@ import {
 } from './course-content.models';
 
 /**
+ * tpi-course speaks snake_case and so does this layer: the models keep the names of
+ * the contract (`file_name`, `external_url`...), so nothing here must be translated by
+ * the case converter interceptor.
+ */
+const SNAKE_CASE_WIRE = { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) };
+
+/**
  * Data-access service for the academic content of a cohort (tpi-course).
  *
  * Wraps the endpoints:
@@ -23,8 +31,8 @@ import {
  * - GET    /course/course-contents/{courseContentId}/download-url
  * - DELETE /course/course-contents/{courseContentId}
  *
- * Bodies travel as snake_case through the case converter interceptor, like the
- * other courses services. A file never goes through the backend: it is uploaded
+ * Bodies, answers and query parameters use the snake_case names of the contract, as
+ * is. A file never goes through the backend: it is uploaded
  * straight to the object storage with a signed URL, in three steps (ask for the
  * URL, PUT the bytes, confirm).
  */
@@ -51,7 +59,10 @@ export class CourseContentService {
       }
       const sectionId = courseSectionId();
       const query = sectionId ? `?course_section_id=${encodeURIComponent(sectionId)}` : '';
-      return `/course/course-cohorts/${cohortId}/contents${query}`;
+      return {
+        url: `/course/course-cohorts/${cohortId}/contents${query}`,
+        context: SNAKE_CASE_WIRE.context,
+      };
     });
   }
 
@@ -69,6 +80,7 @@ export class CourseContentService {
     return this.httpService.post<CourseContentCreated, CreateCourseContentRequest>(
       `/course/course-cohorts/${courseCohortId}/contents`,
       payload,
+      SNAKE_CASE_WIRE,
     );
   }
 
@@ -109,6 +121,7 @@ export class CourseContentService {
     return this.httpService.post<CourseContent, null>(
       `/course/course-contents/${courseContentId}/confirm`,
       null,
+      SNAKE_CASE_WIRE,
     );
   }
 
@@ -132,8 +145,8 @@ export class CourseContentService {
     return this.create(courseCohortId, {
       type: draft.type,
       title: draft.title,
-      externalUrl: draft.url,
-      ...(courseSectionId ? { courseSectionId } : {}),
+      external_url: draft.url,
+      ...(courseSectionId ? { course_section_id: courseSectionId } : {}),
     }).pipe(map(created => created.content));
   }
 
@@ -147,6 +160,7 @@ export class CourseContentService {
     const disposition = inline ? 'inline' : 'attachment';
     return this.httpService.get<CourseContentDownload>(
       `/course/course-contents/${courseContentId}/download-url?disposition=${disposition}`,
+      SNAKE_CASE_WIRE,
     );
   }
 
@@ -157,7 +171,10 @@ export class CourseContentService {
    * @param courseContentId Identifier of the content.
    */
   deleteContent(courseContentId: string): Observable<void> {
-    return this.httpService.delete<void>(`/course/course-contents/${courseContentId}`);
+    return this.httpService.delete<void>(
+      `/course/course-contents/${courseContentId}`,
+      SNAKE_CASE_WIRE,
+    );
   }
 
   private publishFile(
@@ -173,17 +190,17 @@ export class CourseContentService {
     return this.create(courseCohortId, {
       type: 'FILE',
       title: draft.title,
-      fileName: file.name,
-      contentType,
+      file_name: file.name,
+      content_type: contentType,
       size: file.size,
-      ...(courseSectionId ? { courseSectionId } : {}),
+      ...(courseSectionId ? { course_section_id: courseSectionId } : {}),
     }).pipe(
       switchMap(created => {
         const upload = created.upload;
         if (!upload) {
           return throwError(() => new Error('The backend did not return an upload URL.'));
         }
-        return this.uploadBytes(upload.uploadUrl, file, upload.contentType).pipe(
+        return this.uploadBytes(upload.upload_url, file, upload.content_type).pipe(
           catchError((error: unknown) => this.discardAndFail(created.content.id, error)),
           switchMap(() => this.confirm(created.content.id)),
         );

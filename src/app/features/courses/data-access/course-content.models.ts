@@ -15,44 +15,44 @@ export type CourseContentStatus = 'PENDING' | 'READY';
 /** Content as returned by GET /course-cohorts/{id}/contents. */
 export interface CourseContent {
   id: string;
-  courseCohortId: string;
+  course_cohort_id: string;
   /** Null when the content belongs to the cohort itself. */
-  courseSectionId: string | null;
+  course_section_id: string | null;
   type: CourseContentType;
   title: string;
   /** Only for LINK and VIDEO_EXTERNAL. */
-  externalUrl: string | null;
+  external_url: string | null;
   /** Only for FILE. */
-  fileName: string | null;
+  file_name: string | null;
   /** Only for FILE. */
-  contentType: string | null;
+  content_type: string | null;
   /** Only for FILE, in bytes. */
   size: number | null;
   status: CourseContentStatus;
-  createdDatetime: string;
+  created_datetime: string;
 }
 
 /** Payload of POST /course-cohorts/{id}/contents. */
 export interface CreateCourseContentRequest {
   type: CourseContentType;
   title: string;
-  courseSectionId?: string;
+  course_section_id?: string;
   /** Required for LINK and VIDEO_EXTERNAL. */
-  externalUrl?: string;
+  external_url?: string;
   /** Required for FILE. */
-  fileName?: string;
+  file_name?: string;
   /** Required for FILE. */
-  contentType?: string;
+  content_type?: string;
   /** Required for FILE, in bytes. */
   size?: number;
 }
 
 /** Where and how the browser uploads the bytes of a file. */
 export interface CourseContentUpload {
-  uploadUrl: string;
+  upload_url: string;
   /** The exact Content-Type the PUT must send: it is part of the signature. */
-  contentType: string;
-  expiresAt: string;
+  content_type: string;
+  expires_at: string;
 }
 
 /** Answer of the publish endpoint; `upload` is only present for a FILE. */
@@ -64,7 +64,7 @@ export interface CourseContentCreated {
 /** Short-lived signed URL to read a file. */
 export interface CourseContentDownload {
   url: string;
-  expiresAt: string;
+  expires_at: string;
 }
 
 /** What the publish form hands over: the file or the address, not both. */
@@ -113,9 +113,9 @@ export const CONTENT_FILE_ACCEPT = FILE_TYPES.flatMap(type =>
 ).join(',');
 
 /** Lower-case extension of a file name, or an empty string when it has none. */
-export function extensionOf(fileName: string): string {
-  const dot = fileName.lastIndexOf('.');
-  return dot < 0 || dot === fileName.length - 1 ? '' : fileName.slice(dot + 1).toLowerCase();
+export function extensionOf(file_name: string): string {
+  const dot = file_name.lastIndexOf('.');
+  return dot < 0 || dot === file_name.length - 1 ? '' : file_name.slice(dot + 1).toLowerCase();
 }
 
 /**
@@ -124,8 +124,8 @@ export function extensionOf(fileName: string): string {
  * Windows report a CSV as `application/vnd.ms-excel`, which the backend rejects,
  * and the same value must be declared, signed and sent in the upload.
  */
-export function mimeTypeFor(fileName: string): string | null {
-  const extension = extensionOf(fileName);
+export function mimeTypeFor(file_name: string): string | null {
+  const extension = extensionOf(file_name);
   return FILE_TYPES.find(type => type.extensions.includes(extension))?.mime ?? null;
 }
 
@@ -201,7 +201,7 @@ export function contentIconName(item: CourseContent): 'pdf' | 'video' | 'link' |
     case 'LINK':
       return 'link';
     case 'FILE':
-      return item.contentType === 'application/pdf' ? 'pdf' : 'folder';
+      return item.content_type === 'application/pdf' ? 'pdf' : 'folder';
   }
 }
 

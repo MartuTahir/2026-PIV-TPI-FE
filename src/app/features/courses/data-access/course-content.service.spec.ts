@@ -1,8 +1,9 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
+import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 import { CourseContent, CourseContentCreated } from './course-content.models';
 import { CourseContentService } from './course-content.service';
 
@@ -15,44 +16,49 @@ interface Capture {
 function content(overrides: Partial<CourseContent> = {}): CourseContent {
   return {
     id: 'k1',
-    courseCohortId: 'c1',
-    courseSectionId: null,
+    course_cohort_id: 'c1',
+    course_section_id: null,
     type: 'FILE',
     title: 'Informe',
-    externalUrl: null,
-    fileName: 'informe.pdf',
-    contentType: 'application/pdf',
+    external_url: null,
+    file_name: 'informe.pdf',
+    content_type: 'application/pdf',
     size: 1000,
     status: 'PENDING',
-    createdDatetime: '2026-01-01T00:00:00Z',
+    created_datetime: '2026-01-01T00:00:00Z',
     ...overrides,
   };
 }
 
 class HttpGenericServiceStub {
-  resourceEndpoint: string | undefined = '';
+  resourceRequest: string | HttpResourceRequest | undefined;
   posts: Capture[] = [];
   gets: string[] = [];
+  getOptions: (RequestOptions | undefined)[] = [];
   deletes: string[] = [];
+  deleteOptions: (RequestOptions | undefined)[] = [];
   createResponse: Observable<CourseContentCreated> = of({
     content: content(),
     upload: {
-      uploadUrl: 'https://s3.example.com/signed',
-      contentType: 'application/pdf',
-      expiresAt: '2026-01-01T00:05:00Z',
+      upload_url: 'https://s3.example.com/signed',
+      content_type: 'application/pdf',
+      expires_at: '2026-01-01T00:05:00Z',
     },
   });
   confirmResponse: Observable<CourseContent> = of(content({ status: 'READY' }));
   deleteResponse: Observable<void> = of(undefined);
 
-  resource<T>(urlFn: () => string | undefined): HttpResourceRef<T | undefined> {
-    this.resourceEndpoint = urlFn();
+  resource<T>(
+    urlFn: () => string | HttpResourceRequest | undefined,
+  ): HttpResourceRef<T | undefined> {
+    this.resourceRequest = urlFn();
     return {} as HttpResourceRef<T | undefined>;
   }
 
-  get<T>(endpoint: string): Observable<T> {
+  get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.gets.push(endpoint);
-    return of({ url: 'https://s3.example.com/read', expiresAt: '2026-01-01T00:30:00Z' } as T);
+    this.getOptions.push(options);
+    return of({ url: 'https://s3.example.com/read', expires_at: '2026-01-01T00:30:00Z' } as T);
   }
 
   post<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
@@ -62,8 +68,9 @@ class HttpGenericServiceStub {
     ) as Observable<T>;
   }
 
-  delete<T>(endpoint: string): Observable<T> {
+  delete<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.deletes.push(endpoint);
+    this.deleteOptions.push(options);
     return this.deleteResponse as Observable<T>;
   }
 }
@@ -80,6 +87,14 @@ async function failureOf(source: Observable<unknown>): Promise<unknown> {
     return error;
   }
   return undefined;
+}
+
+function urlOf(request: string | HttpResourceRequest | undefined): string | undefined {
+  return typeof request === 'object' ? request.url : request;
+}
+
+function skipsCaseConversion(options: RequestOptions | undefined): boolean {
+  return options?.context?.get(SKIP_CASE_CONVERSION) === true;
 }
 
 describe('CourseContentService', () => {
@@ -113,7 +128,7 @@ describe('CourseContentService', () => {
     it('lists the cohort own content by default', () => {
       service.listContents(() => 'c1');
 
-      expect(http.resourceEndpoint).toBe('/course/course-cohorts/c1/contents');
+      expect(urlOf(http.resourceRequest)).toBe('/course/course-cohorts/c1/contents');
     });
 
     it('lists the content of a section with the course_section_id query', () => {
@@ -122,13 +137,15 @@ describe('CourseContentService', () => {
         () => 's1',
       );
 
-      expect(http.resourceEndpoint).toBe('/course/course-cohorts/c1/contents?course_section_id=s1');
+      expect(urlOf(http.resourceRequest)).toBe(
+        '/course/course-cohorts/c1/contents?course_section_id=s1',
+      );
     });
 
     it('is paused while there is no cohort id', () => {
       service.listContents(() => undefined);
 
-      expect(http.resourceEndpoint).toBeUndefined();
+      expect(http.resourceRequest).toBeUndefined();
     });
   });
 
@@ -146,7 +163,7 @@ describe('CourseContentService', () => {
       expect(http.posts[0].body).toEqual({
         type: 'LINK',
         title: 'Guía',
-        externalUrl: 'https://example.com/guia',
+        external_url: 'https://example.com/guia',
       });
       expect(fetchCalls.length).toBe(0);
     });
@@ -165,8 +182,8 @@ describe('CourseContentService', () => {
       expect(http.posts[0].body).toEqual({
         type: 'VIDEO_EXTERNAL',
         title: 'Clase 1',
-        externalUrl: 'https://youtu.be/abc123',
-        courseSectionId: 's1',
+        external_url: 'https://youtu.be/abc123',
+        course_section_id: 's1',
       });
     });
   });
@@ -183,8 +200,8 @@ describe('CourseContentService', () => {
       expect(http.posts[0].body).toEqual({
         type: 'FILE',
         title: 'Informe',
-        fileName: 'informe.pdf',
-        contentType: 'application/pdf',
+        file_name: 'informe.pdf',
+        content_type: 'application/pdf',
         size: file.size,
       });
       expect(fetchCalls.length).toBe(1);
@@ -201,13 +218,17 @@ describe('CourseContentService', () => {
     it('declares the type from the extension, not from what the browser reports', async () => {
       const csv = new File(['a,b'], 'notas.csv', { type: 'application/vnd.ms-excel' });
       http.createResponse = of({
-        content: content({ fileName: 'notas.csv' }),
-        upload: { uploadUrl: 'https://s3.example.com/s', contentType: 'text/csv', expiresAt: 'x' },
+        content: content({ file_name: 'notas.csv' }),
+        upload: {
+          upload_url: 'https://s3.example.com/s',
+          content_type: 'text/csv',
+          expires_at: 'x',
+        },
       });
 
       await firstValueFrom(service.publish('c1', { type: 'FILE', title: 'Notas', file: csv }));
 
-      expect((http.posts[0].body as { contentType: string }).contentType).toBe('text/csv');
+      expect((http.posts[0].body as { content_type: string }).content_type).toBe('text/csv');
       expect(fetchCalls[0].init.headers).toEqual({ 'Content-Type': 'text/csv' });
     });
 
@@ -220,7 +241,7 @@ describe('CourseContentService', () => {
         ),
       );
 
-      expect((http.posts[0].body as { courseSectionId: string }).courseSectionId).toBe('s1');
+      expect((http.posts[0].body as { course_section_id: string }).course_section_id).toBe('s1');
     });
 
     it('deletes the pending record and does not confirm when the upload is refused', async () => {
@@ -265,6 +286,44 @@ describe('CourseContentService', () => {
 
       expect(error).toBeInstanceOf(Error);
       expect(fetchCalls.length).toBe(0);
+    });
+  });
+
+  describe('snake_case contract', () => {
+    it('asks the interceptor not to translate the list request', () => {
+      service.listContents(() => 'c1');
+
+      expect((http.resourceRequest as HttpResourceRequest).context?.get(SKIP_CASE_CONVERSION)).toBe(
+        true,
+      );
+    });
+
+    it('asks the interceptor not to translate publish, confirm, read or delete', async () => {
+      await firstValueFrom(
+        service.publish('c1', { type: 'FILE', title: 'Informe', file: new File(['x'], 'a.pdf') }),
+      );
+      await firstValueFrom(service.getDownloadUrl('k1', true));
+      await firstValueFrom(service.deleteContent('k1'));
+
+      expect(http.posts.length).toBe(2);
+      expect(http.posts.every(post => skipsCaseConversion(post.options))).toBe(true);
+      expect(skipsCaseConversion(http.getOptions[0])).toBe(true);
+      expect(skipsCaseConversion(http.deleteOptions[0])).toBe(true);
+    });
+
+    it('keeps the names of the contract in what it sends', async () => {
+      await firstValueFrom(
+        service.publish(
+          'c1',
+          { type: 'FILE', title: 'Informe', file: new File(['x'], 'a.pdf') },
+          's1',
+        ),
+      );
+
+      const body = http.posts[0].body as Record<string, unknown>;
+      expect(Object.keys(body).sort()).toEqual(
+        ['content_type', 'course_section_id', 'file_name', 'size', 'title', 'type'].sort(),
+      );
     });
   });
 
