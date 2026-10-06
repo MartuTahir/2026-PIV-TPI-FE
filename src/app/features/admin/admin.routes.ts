@@ -138,6 +138,16 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: loadPlaceholder,
         data: { sectionTitle: 'Casos del golden set' },
       },
+      // 12-golden-set-profile (ADMIN-only, read only; T07 owns the institutional profile)
+      {
+        path: 'llm/golden-set/profile',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/12-golden-set-profile/pages/golden-set-profile-page/golden-set-profile-page.component').then(
+            m => m.GoldenSetProfilePageComponent,
+          ),
+        data: { sectionTitle: 'Perfil de calibración' },
+      },
       // 13-golden-set-runs (ADMIN-only)
       {
         path: 'llm/golden-set/runs',
