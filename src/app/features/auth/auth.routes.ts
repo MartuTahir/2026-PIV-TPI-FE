@@ -114,6 +114,13 @@ export const AUTH_ROUTES: Routes = [
         m => m.InvitationVerifyPageComponent,
       ),
   },
+  {
+    path: 'invitation/redeem',
+    loadComponent: () =>
+      import('./pages/invitation-redeem-page/invitation-redeem-page.component').then(
+        m => m.InvitationRedeemPageComponent,
+      ),
+  },
 
   // ── Session required, gates skipped ────────────────────────────
   {
