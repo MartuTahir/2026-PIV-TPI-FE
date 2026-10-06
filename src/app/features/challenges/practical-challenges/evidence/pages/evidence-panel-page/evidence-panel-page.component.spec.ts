@@ -1,7 +1,5 @@
-import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { EvidencePanelService } from '../../evidence-panel.service';
@@ -13,14 +11,6 @@ import { EvidencePanelPageComponent } from './evidence-panel-page.component';
  * and the first timeline page must be requested exactly once.
  */
 describe('EvidencePanelPageComponent', () => {
-  const summaryResource = {
-    hasValue: signal(false),
-    value: signal<unknown>(undefined),
-    error: signal<unknown>(undefined),
-    isLoading: signal(false),
-    reload: vi.fn(),
-  };
-
   const summary = {
     attemptId: 'intento-1',
     sessions: [
@@ -40,15 +30,14 @@ describe('EvidencePanelPageComponent', () => {
   };
 
   const serviceStub = {
-    summary: {
-      hasValue: (): boolean => summaryResource.hasValue(),
-      value: (): unknown => summaryResource.value(),
-      error: (): unknown => summaryResource.error(),
-      reload: summaryResource.reload,
-    },
+    summaryValue: undefined as unknown,
+    summaryError: undefined as unknown,
     select: vi.fn(),
     reload: vi.fn(),
-    readTimelinePage: vi.fn(() => of({ items: [], nextCursor: null })),
+    setTimelineQuery: vi.fn(),
+    clearTimelineQuery: vi.fn(),
+    timelinePageValue: undefined as unknown,
+    timelinePageError: undefined as unknown,
   };
 
   let fixture: ComponentFixture<EvidencePanelPageComponent>;
@@ -57,9 +46,8 @@ describe('EvidencePanelPageComponent', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    summaryResource.hasValue.set(false);
-    summaryResource.value.set(undefined);
-    summaryResource.error.set(undefined);
+    serviceStub.summaryValue = undefined;
+    serviceStub.summaryError = undefined;
     TestBed.configureTestingModule({
       imports: [EvidencePanelPageComponent],
       providers: [{ provide: EvidencePanelService, useValue: serviceStub }],
@@ -69,40 +57,36 @@ describe('EvidencePanelPageComponent', () => {
   });
 
   it('reaches ready and loads the timeline from the summary alone', () => {
-    summaryResource.hasValue.set(true);
-    summaryResource.value.set(summary);
+    serviceStub.summaryValue = { data: summary, success: true, timestamp: '' };
 
     fixture.detectChanges();
 
     // Regression for the deadlock: the state is ready and a page was requested
     // without any timeline item existing beforehand.
-    expect(serviceStub.readTimelinePage).toHaveBeenCalledTimes(1);
+    expect(serviceStub.setTimelineQuery).toHaveBeenCalledTimes(1);
     expect(nativeText()).toContain('Estado de la cadena');
   });
 
   it('does not loop when the attempt is ready but has no events', () => {
-    summaryResource.hasValue.set(true);
-    summaryResource.value.set(summary);
+    serviceStub.summaryValue = { data: summary, success: true, timestamp: '' };
 
     fixture.detectChanges();
 
     // A ready attempt whose first page is empty must request exactly one page.
-    expect(serviceStub.readTimelinePage).toHaveBeenCalledTimes(1);
+    expect(serviceStub.setTimelineQuery).toHaveBeenCalledTimes(1);
   });
 
   it('shows the forbidden state without reading the resource value', () => {
-    summaryResource.hasValue.set(false);
-    summaryResource.error.set({ status: 403, type: 'access-denied' });
+    serviceStub.summaryError = { status: 403, type: 'access-denied' };
 
     fixture.detectChanges();
 
     expect(nativeText()).toContain('No tenés acceso');
-    expect(serviceStub.readTimelinePage).not.toHaveBeenCalled();
+    expect(serviceStub.setTimelineQuery).not.toHaveBeenCalled();
   });
 
   it('shows the disabled state for a retryable assessment-disabled error', () => {
-    summaryResource.hasValue.set(false);
-    summaryResource.error.set({ status: 503, type: 'assessment-disabled' });
+    serviceStub.summaryError = { status: 503, type: 'assessment-disabled' };
 
     fixture.detectChanges();
 
@@ -111,8 +95,7 @@ describe('EvidencePanelPageComponent', () => {
   });
 
   it('shows the empty state when the attempt has no sessions', () => {
-    summaryResource.hasValue.set(true);
-    summaryResource.value.set({ ...summary, sessions: [] });
+    serviceStub.summaryValue = { data: { ...summary, sessions: [] }, success: true, timestamp: '' };
 
     fixture.detectChanges();
 

@@ -86,7 +86,7 @@ export interface TimelineItem {
   readonly sessionId: string;
   readonly type: string;
   readonly serverTs: string;
-  readonly clientTs: string;
+  readonly clientTs: string | null;
   readonly confidence: ConfidenceLabel;
   readonly source: string;
   readonly summary: string;

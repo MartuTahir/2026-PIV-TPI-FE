@@ -1,8 +1,8 @@
 import { Injectable, inject, signal } from '@angular/core';
-
-import { Observable } from 'rxjs';
+import { HttpResourceRef } from '@angular/common/http';
 
 import { HttpGenericService } from '../../../../core/http';
+import { ApiResponse } from '../../../../core/models/api-response.model';
 
 import { PRACTICAL_CHALLENGE_API_PATH } from '../data-access/practical-challenges.service';
 import { ConfidenceLabel, EvidenceSummary, TimelinePage } from './evidence-panel.models';
@@ -47,10 +47,64 @@ export class EvidencePanelService {
    * The summary resource of the selected attempt, disabled while no attempt is
    * selected. It follows the repo pattern: created once, reloaded on demand.
    */
-  readonly summary = this.http.resource<EvidenceSummary>(() => {
-    const id = this.attemptId();
-    return id ? { url: evidenceSummaryEndpoint(id) } : undefined;
-  });
+  private readonly summaryResource: HttpResourceRef<ApiResponse<EvidenceSummary> | undefined> =
+    this.http.resource<ApiResponse<EvidenceSummary>>(() => {
+      const id = this.attemptId();
+      return id ? { url: evidenceSummaryEndpoint(id) } : undefined;
+    });
+
+  /**
+   * The current summary value, or undefined when not loaded.
+   */
+  get summaryValue(): ApiResponse<EvidenceSummary> | undefined {
+    return this.summaryResource.value();
+  }
+
+  /**
+   * The summary error, if any.
+   */
+  get summaryError(): unknown {
+    return this.summaryResource.error();
+  }
+
+  /**
+   * The current timeline query. Changing this signal re-fetches the timeline
+   * page automatically via `httpResource`.
+   */
+  private readonly timelineQuery = signal<EvidenceTimelineQuery | undefined>(undefined);
+
+  /**
+   * The timeline page resource. It re-fetches when `timelineQuery` changes.
+   */
+  private readonly timelinePageResource: HttpResourceRef<ApiResponse<TimelinePage> | undefined> =
+    this.http.resource<ApiResponse<TimelinePage>>(() => {
+      const query = this.timelineQuery();
+      if (!query) {
+        return undefined;
+      }
+      const id = this.attemptId();
+      if (!id) {
+        return undefined;
+      }
+      return {
+        url: evidenceTimelineEndpoint(id),
+        params: timelineParams(query),
+      };
+    });
+
+  /**
+   * The current timeline page value, or undefined when not loaded.
+   */
+  get timelinePageValue(): ApiResponse<TimelinePage> | undefined {
+    return this.timelinePageResource.value();
+  }
+
+  /**
+   * The timeline page error, if any.
+   */
+  get timelinePageError(): unknown {
+    return this.timelinePageResource.error();
+  }
 
   /**
    * Selects the attempt whose evidence is read.
@@ -64,19 +118,22 @@ export class EvidencePanelService {
    * Reloads the summary, used by the retry action.
    */
   reload(): void {
-    this.summary.reload();
+    this.summaryResource.reload();
   }
 
   /**
-   * Reads one page of the timeline.
-   * @param attemptId the attempt
+   * Sets the timeline query. Changing this signal re-fetches the timeline page.
    * @param query cursor, limit and filters
-   * @returns the page
    */
-  readTimelinePage(attemptId: string, query: EvidenceTimelineQuery): Observable<TimelinePage> {
-    return this.http.get<TimelinePage>(evidenceTimelineEndpoint(attemptId), {
-      params: timelineParams(query),
-    });
+  setTimelineQuery(query: EvidenceTimelineQuery): void {
+    this.timelineQuery.set(query);
+  }
+
+  /**
+   * Clears the timeline query, stopping any pending fetch.
+   */
+  clearTimelineQuery(): void {
+    this.timelineQuery.set(undefined);
   }
 }
 

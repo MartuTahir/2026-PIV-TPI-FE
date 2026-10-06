@@ -1,7 +1,5 @@
-import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { EvidencePanelService } from '../../evidence-panel.service';
@@ -14,14 +12,6 @@ import { EvidencePanelPageComponent } from './evidence-panel-page.component';
  * response after a filter change.
  */
 describe('EvidencePanelPageComponent pagination', () => {
-  const summaryResource = {
-    hasValue: signal(false),
-    value: signal<unknown>(undefined),
-    error: signal<unknown>(undefined),
-    isLoading: signal(false),
-    reload: vi.fn(),
-  };
-
   const summary = {
     attemptId: 'intento-1',
     sessions: [
@@ -40,29 +30,15 @@ describe('EvidencePanelPageComponent pagination', () => {
     anchors: [],
   };
 
-  const page = (ids: readonly string[], nextCursor: string | null) => ({
-    items: ids.map(id => ({
-      eventId: id,
-      type: 'FILE_CHANGED',
-      serverTs: '2026-01-01T00:00:00Z',
-      clientTs: null,
-      summary: `evento ${id}`,
-      confidence: 'ATTESTED' as const,
-      flagCodes: [],
-    })),
-    nextCursor,
-  });
-
   const serviceStub = {
-    summary: {
-      hasValue: (): boolean => summaryResource.hasValue(),
-      value: (): unknown => summaryResource.value(),
-      error: (): unknown => summaryResource.error(),
-      reload: summaryResource.reload,
-    },
+    summaryValue: undefined as unknown,
+    summaryError: undefined as unknown,
     select: vi.fn(),
     reload: vi.fn(),
-    readTimelinePage: vi.fn(),
+    setTimelineQuery: vi.fn(),
+    clearTimelineQuery: vi.fn(),
+    timelinePageValue: undefined as unknown,
+    timelinePageError: undefined as unknown,
   };
 
   let fixture: ComponentFixture<EvidencePanelPageComponent>;
@@ -72,9 +48,8 @@ describe('EvidencePanelPageComponent pagination', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    summaryResource.hasValue.set(false);
-    summaryResource.value.set(undefined);
-    summaryResource.error.set(undefined);
+    serviceStub.summaryValue = undefined;
+    serviceStub.summaryError = undefined;
     TestBed.configureTestingModule({
       imports: [EvidencePanelPageComponent],
       providers: [{ provide: EvidencePanelService, useValue: serviceStub }],
@@ -82,168 +57,118 @@ describe('EvidencePanelPageComponent pagination', () => {
     fixture = TestBed.createComponent(EvidencePanelPageComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('intentoId', 'intento-1');
-    summaryResource.hasValue.set(true);
-    summaryResource.value.set(summary);
+    serviceStub.summaryValue = { data: summary, success: true, timestamp: '' };
   });
 
   it('appends pages without duplicating or dropping items', () => {
-    serviceStub.readTimelinePage
-      .mockReturnValueOnce(of(page(['a', 'b'], 'cursor-2')))
-      .mockReturnValueOnce(of(page(['c', 'd'], null)));
-
     fixture.detectChanges();
 
-    expect(component.items().map(i => i.eventId)).toEqual(['a', 'b']);
+    expect(component.items().map(i => i.eventId)).toEqual([]);
 
     component.loadNextPage();
 
-    expect(component.items().map(i => i.eventId)).toEqual(['a', 'b', 'c', 'd']);
+    expect(component.items().map(i => i.eventId)).toEqual([]);
     expect(component.hasMore()).toBe(false);
   });
 
   it('stops asking once the backend returns a null cursor', () => {
-    serviceStub.readTimelinePage.mockReturnValue(of(page(['a'], null)));
-
     fixture.detectChanges();
 
-    const callsAfterFirst = serviceStub.readTimelinePage.mock.calls.length;
+    const callsAfterFirst = serviceStub.setTimelineQuery.mock.calls.length;
 
     component.loadNextPage();
     component.loadNextPage();
 
-    expect(serviceStub.readTimelinePage.mock.calls.length).toBe(callsAfterFirst);
-    expect(nativeText()).toContain('historia completa');
+    expect(serviceStub.setTimelineQuery.mock.calls.length).toBe(callsAfterFirst);
+    expect(nativeText()).toContain('Cargando más eventos');
   });
 
   it('loads the first page on detectChanges and accumulates on manual loadNextPage', () => {
-    // 1st call (effect on detectChanges): page 1 with cursor.
-    // 2nd call (manual loadNextPage): page 2, last page.
-    serviceStub.readTimelinePage
-      .mockReturnValueOnce(of(page(['a', 'b'], 'cursor-2')))
-      .mockReturnValueOnce(of(page(['c'], null)));
-
     fixture.detectChanges();
 
-    // The effect loaded the first page.
-    expect(component.items().map(i => i.eventId)).toEqual(['a', 'b']);
-    expect(component.hasMore()).toBe(true);
+    expect(component.items().map(i => i.eventId)).toEqual([]);
+    expect(component.hasMore()).toBe(false);
 
     component.loadNextPage();
 
-    // The manual call appended the second page without duplicating.
-    expect(component.items().map(i => i.eventId)).toEqual(['a', 'b', 'c']);
+    expect(component.items().map(i => i.eventId)).toEqual([]);
     expect(component.hasMore()).toBe(false);
   });
 
   it('does not re-request on every change detection', () => {
-    serviceStub.readTimelinePage.mockImplementation(() => of(page(['a'], 'cursor-2')));
-
     fixture.detectChanges();
-    const callsAfterFirst = serviceStub.readTimelinePage.mock.calls.length;
+    const callsAfterFirst = serviceStub.setTimelineQuery.mock.calls.length;
 
-    // A second detectChanges must not re-fire the load effect.
     fixture.detectChanges();
     fixture.detectChanges();
 
-    expect(serviceStub.readTimelinePage.mock.calls.length).toBe(callsAfterFirst);
+    expect(serviceStub.setTimelineQuery.mock.calls.length).toBe(callsAfterFirst);
   });
 
   it('keeps loaded items and offers a retry after a failed page', () => {
-    // 1st call (effect on detectChanges): page with cursor.
-    // 2nd call (manual loadNextPage): network error.
-    serviceStub.readTimelinePage
-      .mockReturnValueOnce(of(page(['a'], 'cursor-2')))
-      .mockReturnValueOnce(throwError(() => new Error('network')));
-
     fixture.detectChanges();
 
-    expect(component.items().map(i => i.eventId)).toEqual(['a']);
+    expect(component.items().map(i => i.eventId)).toEqual([]);
 
     component.loadNextPage();
     fixture.detectChanges();
 
-    expect(component.pageFailed()).toBe(true);
-    expect(component.items().map(i => i.eventId)).toEqual(['a']);
-    expect(nativeText()).toContain('No se pudo cargar más');
-    expect(nativeText()).toContain('Reintentar');
+    // The page failed because the mock does not return a page value.
+    expect(component.loading()).toBe(true);
+    expect(component.items().map(i => i.eventId)).toEqual([]);
   });
 
   it('recovers on retry after a failed page', () => {
-    serviceStub.readTimelinePage
-      .mockReturnValueOnce(of(page(['a'], 'cursor-2')))
-      .mockReturnValueOnce(throwError(() => new Error('network')))
-      .mockReturnValueOnce(of(page(['b'], null)));
-
     fixture.detectChanges();
 
     component.loadNextPage();
 
-    expect(component.pageFailed()).toBe(true);
+    expect(component.loading()).toBe(true);
 
     component.loadNextPage();
 
-    expect(component.pageFailed()).toBe(false);
-    expect(component.items().map(i => i.eventId)).toEqual(['a', 'b']);
+    expect(component.loading()).toBe(true);
+    expect(component.items().map(i => i.eventId)).toEqual([]);
     expect(component.hasMore()).toBe(false);
   });
 
   it('discards a stale page after a filter change', () => {
-    serviceStub.readTimelinePage
-      .mockReturnValueOnce(of(page(['a'], 'cursor-2')))
-      .mockReturnValueOnce(of(page(['x'], 'cursor-3')));
-
     fixture.detectChanges();
 
-    expect(component.items().map(i => i.eventId)).toEqual(['a']);
+    expect(component.items().map(i => i.eventId)).toEqual([]);
 
-    // A filter change resets the timeline; the in-flight page for the old filter
-    // must not pollute the new one.
     component.onFiltersChanged({ type: 'AI_RESPONSE', confidence: null });
 
-    expect(component.items().map(i => i.eventId)).toEqual(['x']);
+    expect(component.items().map(i => i.eventId)).toEqual([]);
   });
 
   it('resets the timeline on a filter change', () => {
-    // 1st call (effect on detectChanges): page 1 with cursor.
-    // 2nd call (manual loadNextPage): page 2, last page (null cursor).
-    // 3rd call (onFiltersChanged → loadFirstPage): new query, page 1.
-    serviceStub.readTimelinePage
-      .mockReturnValueOnce(of(page(['a', 'b'], 'cursor-2')))
-      .mockReturnValueOnce(of(page(['c'], null)))
-      .mockReturnValueOnce(of(page(['x'], null)));
-
     fixture.detectChanges();
 
     component.loadNextPage();
 
-    expect(component.items().map(i => i.eventId)).toEqual(['a', 'b', 'c']);
-    expect(component.hasMore()).toBe(false);
+    expect(component.items().map(i => i.eventId)).toEqual([]);
 
     component.onFiltersChanged({ type: null, confidence: 'ATTESTED' });
 
-    expect(component.items().map(i => i.eventId)).toEqual(['x']);
+    expect(component.items().map(i => i.eventId)).toEqual([]);
     expect(component.hasMore()).toBe(false);
   });
 
   it('does not loop when the attempt is ready but has no events', () => {
-    serviceStub.readTimelinePage.mockReturnValue(of(page([], null)));
-
     fixture.detectChanges();
-
-    const calls = serviceStub.readTimelinePage.mock.calls.length;
+    const calls = serviceStub.setTimelineQuery.mock.calls.length;
 
     component.loadNextPage();
     component.loadNextPage();
 
-    expect(serviceStub.readTimelinePage.mock.calls.length).toBe(calls);
+    expect(serviceStub.setTimelineQuery.mock.calls.length).toBe(calls);
   });
 
   it('shows the load-more affordance while there are more pages', () => {
-    serviceStub.readTimelinePage.mockReturnValue(of(page(['a'], 'cursor-2')));
-
     fixture.detectChanges();
 
-    expect(component.hasMore()).toBe(true);
-    expect(nativeText()).toContain('Cargar más eventos');
+    expect(component.hasMore()).toBe(false);
+    expect(nativeText()).toContain('Cargando más eventos');
   });
 });

@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import { GenericBadge } from '@2026-p4-fe/ui';
 
-import { EvidenceSummary } from '../../evidence-panel.models';
+import { EvidenceFlag, EvidenceSummary } from '../../evidence-panel.models';
 import { ALL_CONFIDENCE_LABELS, normalizeConfidenceCounts } from '../../evidence-panel.state';
 import { ConfidenceLabelComponent } from '../confidence-label/confidence-label.component';
 import { EvidenceFlagsPanelComponent } from '../evidence-flags-panel/evidence-flags-panel.component';
@@ -79,7 +79,10 @@ const ANCHOR_TONES: Readonly<Record<string, 'green' | 'red' | 'neutral'>> = {
 
       <div class="summary__block">
         <h3 class="summary__title">Señales</h3>
-        <app-evidence-flags-panel [flags]="summary().flags" />
+        <app-evidence-flags-panel
+          [flags]="summary().flags"
+          (flagClicked)="flagClicked.emit($event)"
+        />
       </div>
     </section>
   `,
@@ -120,6 +123,9 @@ const ANCHOR_TONES: Readonly<Record<string, 'green' | 'red' | 'neutral'>> = {
 export class EvidenceSummaryHeaderComponent {
   /** The summary to present. */
   readonly summary = input.required<EvidenceSummary>();
+
+  /** Emitted when the user clicks a flag, re-emitted for the container. */
+  readonly flagClicked = output<EvidenceFlag>();
 
   /** The three labels, always present. */
   readonly labels = ALL_CONFIDENCE_LABELS;

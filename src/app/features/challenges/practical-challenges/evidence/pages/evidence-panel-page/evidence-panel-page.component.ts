@@ -7,11 +7,12 @@ import {
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
-import { ConfidenceLabel, TimelineItem } from '../../evidence-panel.models';
+import { ConfidenceLabel, EvidenceFlag, TimelineItem } from '../../evidence-panel.models';
 import { EvidencePanelService, EVIDENCE_DEFAULT_LIMIT } from '../../evidence-panel.service';
 import { resolveEvidencePanelState } from '../../evidence-panel.state';
 import { EvidenceSummaryHeaderComponent } from '../../ui/evidence-summary-header/evidence-summary-header.component';
@@ -69,7 +70,7 @@ import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-t
       }
       @case ('ready') {
         @if (summary(); as data) {
-          <app-evidence-summary-header [summary]="data" />
+          <app-evidence-summary-header [summary]="data" (flagClicked)="onFlagClicked($event)" />
         }
         <app-evidence-timeline
           [items]="items()"
@@ -78,6 +79,7 @@ import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-t
           [loading]="loading()"
           [hasMore]="hasMore()"
           [pageFailed]="pageFailed()"
+          [highlightEventId]="highlightEventId()"
           (filtersChanged)="onFiltersChanged($event)"
           (loadMore)="loadNextPage()"
           (retryPage)="loadNextPage()"
@@ -92,6 +94,9 @@ export class EvidencePanelPageComponent {
   readonly intentoId = input<string | undefined>(undefined);
 
   private readonly service = inject(EvidencePanelService);
+
+  /** The timeline child, used to scroll to a specific event. */
+  private readonly timeline = viewChild(EvidenceTimelineComponent);
 
   /** The accumulated timeline items. */
   readonly items = signal<readonly TimelineItem[]>([]);
@@ -108,6 +113,9 @@ export class EvidencePanelPageComponent {
 
   /** Whether the last page request failed; drives the retry affordance. */
   readonly pageFailed = signal(false);
+
+  /** The event id to highlight and scroll to, set when a flag is clicked. */
+  readonly highlightEventId = signal<string | null>(null);
 
   /**
    * The cursor of the next page. `null` before the first page and after the last
@@ -131,27 +139,25 @@ export class EvidencePanelPageComponent {
    * `attempt-workspace-page.ts`), which would break the error states themselves.
    */
   readonly state = computed(() => {
-    const resource = this.service.summary;
+    const hasValue = this.service.summaryValue !== undefined;
     return resolveEvidencePanelState({
       attemptIdPresent: Boolean(this.intentoId()),
-      summaryStatus: resource.hasValue() ? 200 : this.errorStatus(),
+      summaryStatus: hasValue ? 200 : this.errorStatus(),
       hasSessions: this.sessionCount() > 0,
       errorType: this.errorType(),
     });
   });
 
   /** The current summary value, or undefined when the resource has no value. */
-  readonly summary = computed(() =>
-    this.service.summary.hasValue() ? this.service.summary.value() : undefined,
-  );
+  readonly summary = computed(() => this.service.summaryValue?.data);
 
   private readonly errorStatus = computed(() => {
-    const error = this.service.summary.error() as { status?: number } | undefined;
+    const error = this.service.summaryError as { status?: number } | undefined;
     return error?.status;
   });
 
   private readonly errorType = computed(() => {
-    const error = this.service.summary.error() as { type?: string } | undefined;
+    const error = this.service.summaryError as { type?: string } | undefined;
     return error?.type;
   });
 
@@ -172,6 +178,20 @@ export class EvidencePanelPageComponent {
       if (this.state() === 'ready') {
         untracked(() => this.loadFirstPage());
       }
+    });
+    // Watch for timeline page responses. When a page arrives, append its items
+    // and update the cursor. This effect runs in the constructor's injection
+    // context, so it is safe to call `effect()` here.
+    effect(() => {
+      const page = this.service.timelinePageValue;
+      if (!page || !this.loading()) {
+        return;
+      }
+      this.items.update(current => [...current, ...page.data.items]);
+      this.cursor = page.data.nextCursor;
+      this.exhausted = this.cursor === null;
+      this.hasMore.set(!this.exhausted);
+      this.loading.set(false);
     });
   }
 
@@ -207,38 +227,14 @@ export class EvidencePanelPageComponent {
     if (!id || this.loading() || this.exhausted) {
       return;
     }
-    const generation = this.generation;
     this.loading.set(true);
     this.pageFailed.set(false);
-    this.service
-      .readTimelinePage(id, {
-        cursor: this.cursor,
-        limit: EVIDENCE_DEFAULT_LIMIT,
-        type: this.typeFilter(),
-        confidence: this.confidenceFilter(),
-      })
-      .subscribe({
-        next: page => {
-          if (generation !== this.generation) {
-            return; // A newer query replaced this one; drop the stale page.
-          }
-          this.items.update(current => [...current, ...page.items]);
-          // Only a null cursor ends the scroll: a short page is not the end (CON-500 read-time filter).
-          this.cursor = page.nextCursor;
-          this.exhausted = this.cursor === null;
-          this.hasMore.set(!this.exhausted);
-          this.loading.set(false);
-        },
-        error: () => {
-          if (generation !== this.generation) {
-            return;
-          }
-          // Keep the items already loaded and offer a retry, instead of blanking
-          // the timeline or looping on the failure.
-          this.loading.set(false);
-          this.pageFailed.set(true);
-        },
-      });
+    this.service.setTimelineQuery({
+      cursor: this.cursor,
+      limit: EVIDENCE_DEFAULT_LIMIT,
+      type: this.typeFilter(),
+      confidence: this.confidenceFilter(),
+    });
   }
 
   /**
@@ -261,5 +257,66 @@ export class EvidencePanelPageComponent {
       return;
     }
     this.loadNextPage();
+  }
+
+  /**
+   * Handles a flag click: scrolls the timeline to the first evidence event of
+   * the flag. If the event is not yet loaded, pages are fetched until it is
+   * found or the timeline is exhausted.
+   * @param flag the flag that was clicked
+   */
+  onFlagClicked(flag: EvidenceFlag): void {
+    const targetEventId = flag.evidenceEventIds[0];
+    if (!targetEventId) {
+      return;
+    }
+    this.highlightEventId.set(targetEventId);
+    this.scrollToEvent(targetEventId);
+  }
+
+  /**
+   * Scrolls to the event with the given id. If the event is not in the loaded
+   * items, pages are fetched until it is found or the timeline is exhausted.
+   * @param eventId the event id to scroll to
+   */
+  private scrollToEvent(eventId: string): void {
+    const index = this.items().findIndex(item => item.eventId === eventId);
+    if (index !== -1) {
+      this.timeline()?.scrollToEvent(eventId);
+      return;
+    }
+    // The event is not loaded yet; fetch pages until found or exhausted.
+    this.fetchUntilEvent(eventId, 0);
+  }
+
+  /**
+   * Fetches pages until the target event is found or the timeline is exhausted.
+   * A page limit prevents infinite loops if the event does not exist.
+   * @param eventId the event id to find
+   * @param pagesFetched the number of pages already fetched in this search
+   */
+  private fetchUntilEvent(eventId: string, pagesFetched: number): void {
+    const MAX_PAGES = 100;
+    if (pagesFetched >= MAX_PAGES || this.exhausted || this.loading()) {
+      return;
+    }
+    this.loading.set(true);
+    this.service.setTimelineQuery({
+      cursor: this.cursor,
+      limit: EVIDENCE_DEFAULT_LIMIT,
+      type: this.typeFilter(),
+      confidence: this.confidenceFilter(),
+    });
+    // The constructor's effect watches for the page response. When it arrives,
+    // we check if the target event is in it. If not, we fetch the next page.
+    const page = this.service.timelinePageValue;
+    if (page) {
+      const found = page.data.items.some(item => item.eventId === eventId);
+      if (found) {
+        this.timeline()?.scrollToEvent(eventId);
+      } else if (!this.exhausted) {
+        this.fetchUntilEvent(eventId, pagesFetched + 1);
+      }
+    }
   }
 }

@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericEmptyState } from '@2026-p4-fe/ui';
+import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
 import { EvidenceFlag } from '../../evidence-panel.models';
 
@@ -23,7 +23,7 @@ const FLAG_LABELS: Readonly<Record<string, string>> = {
  */
 @Component({
   selector: 'app-evidence-flags-panel',
-  imports: [GenericEmptyState],
+  imports: [GenericButton, GenericEmptyState],
   template: `
     <section class="flags" aria-label="Señales para revisar">
       <p class="flags__notice" role="note">
@@ -38,9 +38,16 @@ const FLAG_LABELS: Readonly<Record<string, string>> = {
         <ul class="flags__list">
           @for (flag of flags(); track flag.code + flag.severity) {
             <li class="flags__item">
-              <span class="flags__code">{{ flag.code }}</span>
-              <span class="flags__text">{{ label(flag.code) }}</span>
-              <span class="flags__severity">{{ flag.severity }}</span>
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [attr.aria-label]="'Ver evidencia de ' + label(flag.code)"
+                (click)="onFlagClick(flag)"
+              >
+                <span class="flags__code">{{ flag.code }}</span>
+                <span class="flags__text">{{ label(flag.code) }}</span>
+                <span class="flags__severity">{{ flag.severity }}</span>
+              </generic-button>
             </li>
           }
         </ul>
@@ -63,11 +70,6 @@ const FLAG_LABELS: Readonly<Record<string, string>> = {
     }
     .flags__item {
       display: flex;
-      gap: 0.5rem;
-      align-items: baseline;
-      border: 1px solid var(--tpi-border, #e5e7eb);
-      border-radius: var(--tpi-radius-md, 0.375rem);
-      padding: 0.375rem 0.5rem;
     }
     .flags__code {
       font-family: var(--tpi-font-mono, monospace);
@@ -85,6 +87,9 @@ export class EvidenceFlagsPanelComponent {
   /** The flags to present. */
   readonly flags = input.required<readonly EvidenceFlag[]>();
 
+  /** Emitted when the user clicks a flag, so the container can scroll to the evidence. */
+  readonly flagClicked = output<EvidenceFlag>();
+
   /**
    * The human text of a flag code, or the code verbatim when it is unknown
    * (CON-501).
@@ -93,5 +98,13 @@ export class EvidenceFlagsPanelComponent {
    */
   label(code: string): string {
     return FLAG_LABELS[code] ?? code;
+  }
+
+  /**
+   * Emits the clicked flag.
+   * @param flag the flag that was clicked
+   */
+  onFlagClick(flag: EvidenceFlag): void {
+    this.flagClicked.emit(flag);
   }
 }

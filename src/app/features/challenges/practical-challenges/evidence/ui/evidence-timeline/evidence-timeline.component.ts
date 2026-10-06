@@ -1,5 +1,12 @@
-import { ScrollingModule } from '@angular/cdk/scrolling';
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrolling';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -86,6 +93,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
     </div>
 
     <cdk-virtual-scroll-viewport
+      #viewport
       [itemSize]="rowHeight"
       class="timeline__viewport"
       (scrolledIndexChange)="onScrolledIndex($event)"
@@ -214,6 +222,9 @@ export class EvidenceTimelineComponent {
   /** Whether the last page request failed. */
   readonly pageFailed = input(false);
 
+  /** The event id to highlight and scroll to, set by the container when a flag is clicked. */
+  readonly highlightEventId = input<string | null>(null);
+
   /** Emitted when a filter changes; the container resets the cursor. */
   readonly filtersChanged = output<{ type: string | null; confidence: ConfidenceLabel | null }>();
 
@@ -273,6 +284,9 @@ export class EvidenceTimelineComponent {
     return item.flagCodes.includes('CLOCK_SKEW');
   }
 
+  /** The virtual scroll viewport, used to scroll to a specific event. */
+  readonly viewport = viewChild<CdkVirtualScrollViewport>('viewport');
+
   /**
    * Requests the next page when the visible window approaches the end. The
    * container ignores the call while a page is in flight or the timeline is
@@ -284,6 +298,19 @@ export class EvidenceTimelineComponent {
     if (this.hasMore() && !this.loading() && remaining <= PREFETCH_THRESHOLD_ROWS) {
       this.loadMore.emit();
     }
+  }
+
+  /**
+   * Scrolls to and highlights the event with the given id. If the event is not
+   * in the loaded items (e.g. on a later page), the scroll is skipped silently.
+   * @param eventId the event id to scroll to
+   */
+  scrollToEvent(eventId: string): void {
+    const index = this.items().findIndex(item => item.eventId === eventId);
+    if (index === -1) {
+      return;
+    }
+    this.viewport()?.scrollToIndex(index, 'smooth');
   }
 
   /**
