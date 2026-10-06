@@ -664,6 +664,23 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     }
   });
 
+  it('keeps the dialog open and exposes problem details and validated field errors', () => {
+    const error = apiError(
+      'catalog-offer-out-of-stock',
+      409,
+      'Stock changed; choose another offer.',
+    );
+    Object.assign(error.problem, {
+      errors: [{ field: 'offerId', message: 'Offer unavailable' }, null],
+    });
+    failWith(error);
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+    expect(dialog()?.textContent).toContain('Stock changed; choose another offer.');
+    expect(dialog()?.textContent).toContain('offerId: Offer unavailable');
+    expect(dialog()?.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
   it('ignores the old request when navigating A to B to A during another purchase', () => {
     const oldRequest = new Subject<CreateOrderResponse>();
     const newRequest = new Subject<CreateOrderResponse>();
@@ -764,7 +781,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
       PURCHASE_ERROR_MESSAGES.OUT_OF_STOCK,
     );
-    expect(dialog()?.textContent).not.toContain("id '7'");
+    expect(dialog()?.textContent).toContain("id '7'");
 
     confirm();
 
@@ -786,7 +803,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
       PURCHASE_ERROR_MESSAGES.OFFER_INACTIVE,
     );
-    expect(dialog()?.textContent).not.toContain("id '7'");
+    expect(dialog()?.textContent).toContain("id '7'");
   });
 
   it('shows the generic message, logs it and uses a new key after an unexpected error', () => {

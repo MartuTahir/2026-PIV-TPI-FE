@@ -36,6 +36,7 @@ import { CreateOrderResponse } from '../../data-access/orders.models';
 import { OrderTrackingService } from '../../data-access/order-tracking.service';
 import { isFinalOrderStatus, OrderStatus } from '../../data-access/order-status.models';
 import { OrderStatusComponent } from '../../ui/order-status/order-status.component';
+import { marketProblemOf } from '../../data-access/market-api-error';
 import { PurchaseIntentRegistry } from '../../data-access/purchase-intent';
 import { OrdersService } from '../../data-access/orders.service';
 import { CourseEnrollmentNoticeComponent } from '../../ui/course-enrollment-notice';
@@ -60,6 +61,7 @@ export type PurchaseState =
       readonly status: 'failed';
       readonly offerId: number;
       readonly message: string;
+      readonly problem?: ReturnType<typeof marketProblemOf>;
     }
   | {
       readonly status: 'accepted';
@@ -281,13 +283,28 @@ export function normalizeCatalogSearch(value: string): string {
 
     <app-offer-detail-modal [offer]="selectedOffer()" [(open)]="isDetailOpen">
       @if (selectedPurchase(); as selected) {
-        <app-offer-purchase
-          footer
-          [processing]="selected.view.processing"
-          [disabled]="selected.view.disabled"
-          [errorMessage]="selected.view.errorMessage"
-          (purchase)="purchase(selected.offer)"
-        />
+        <div footer>
+          <app-offer-purchase
+            [processing]="selected.view.processing"
+            [disabled]="selected.view.disabled"
+            [errorMessage]="selected.view.errorMessage"
+            (purchase)="purchase(selected.offer)"
+          />
+          @if (purchaseProblem(); as problem) {
+            <div class="purchase-problem" role="alert">
+              @if (problem.detail) {
+                <p>{{ problem.detail }}</p>
+              }
+              @if (problem.errors.length) {
+                <ul aria-label="Errores de validación">
+                  @for (error of problem.errors; track $index) {
+                    <li>{{ error.field }}: {{ error.message }}</li>
+                  }
+                </ul>
+              }
+            </div>
+          }
+        </div>
       }
     </app-offer-detail-modal>
 
@@ -364,9 +381,15 @@ export class CatalogPageComponent {
   private readonly isPurchaseRunning = computed(() => isRunning(this.purchaseState()));
   /**
    * Offer open in the modal with its purchase view, or `null`. Derived here so the
-   * modal's `@if` keeps `<app-offer-purchase footer>` as its only root node, which
+   * modal's `@if` keeps the `[footer]` wrapper as its only root node, which
    * content projection into the `[footer]` slot requires (NG8011).
    */
+  readonly purchaseProblem = computed(() => {
+    const state = this.purchaseState();
+    return state.status === 'failed' && state.offerId === this.selectedOffer()?.id
+      ? state.problem
+      : undefined;
+  });
   readonly selectedPurchase = computed(() => {
     const offer = this.selectedOffer();
     return offer ? { offer, view: this.purchaseViewFor(offer) } : null;
@@ -473,6 +496,7 @@ export class CatalogPageComponent {
             status: 'failed',
             offerId: offer.id,
             message: purchaseErrorMessage(error),
+            problem: marketProblemOf(error),
           });
         },
       });
