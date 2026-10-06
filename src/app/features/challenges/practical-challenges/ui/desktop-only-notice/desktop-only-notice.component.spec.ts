@@ -26,6 +26,6 @@ describe('DesktopOnlyNoticeComponent', () => {
 
   it('renders a device icon marked as decorative', () => {
     const icon = (fixture.nativeElement as HTMLElement).querySelector('svg') as SVGElement | null;
-    expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    expect(icon?.closest('[aria-hidden="true"]')).not.toBeNull();
   });
 });

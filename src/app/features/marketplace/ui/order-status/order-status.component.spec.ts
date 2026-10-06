@@ -74,8 +74,8 @@ describe('OrderStatusComponent', () => {
     expect(host.querySelector('generic-badge')?.textContent).toContain('En proceso');
     expect(host.querySelector('generic-callout')?.textContent).toContain('Compra en proceso');
     expect(text()).toContain('Tu compra está en proceso…');
-    expect(badgeTone()).toBe('cyan');
-    expect(calloutTone()).toBe('cyan');
+    expect(badgeTone()).toBe('primary');
+    expect(calloutTone()).toBe('info');
     expect(spinner()).not.toBeNull();
   });
 
@@ -85,8 +85,8 @@ describe('OrderStatusComponent', () => {
     expect(host.querySelector('generic-badge')?.textContent).toContain('Confirmada');
     expect(text()).toContain('¡Compra confirmada!');
     expect(text()).toContain('El ítem ya está en tu inventario.');
-    expect(badgeTone()).toBe('green');
-    expect(calloutTone()).toBe('green');
+    expect(badgeTone()).toBe('success');
+    expect(calloutTone()).toBe('success');
     expect(spinner()).toBeNull();
   });
 
@@ -96,8 +96,8 @@ describe('OrderStatusComponent', () => {
     expect(host.querySelector('generic-badge')?.textContent).toContain('Rechazada');
     expect(text()).toContain('La compra fue rechazada');
     expect(text()).toContain('No te alcanzan las monedas. No se te cobró nada.');
-    expect(badgeTone()).toBe('red');
-    expect(calloutTone()).toBe('red');
+    expect(badgeTone()).toBe('danger');
+    expect(calloutTone()).toBe('danger');
     expect(spinner()).toBeNull();
   });
 
@@ -106,7 +106,7 @@ describe('OrderStatusComponent', () => {
 
     expect(text()).toContain('La compra fue rechazada');
     expect(text()).toContain('No se pudo entregar el ítem. Te devolvimos las monedas.');
-    expect(calloutTone()).toBe('red');
+    expect(calloutTone()).toBe('danger');
   });
 
   it('falls back to a generic explanation for an unknown reason without leaking backend codes', () => {
@@ -116,7 +116,7 @@ describe('OrderStatusComponent', () => {
     expect(text()).toContain(GENERIC_FAILURE_DETAIL);
     expect(text()).not.toContain('SOMETHING_NEW');
     expect(text()).not.toContain('PURCHASE_REJECTED_BY_BANK');
-    expect(calloutTone()).toBe('red');
+    expect(calloutTone()).toBe('danger');
   });
 
   it('falls back to a generic explanation when the rejection has no reason', () => {
@@ -184,13 +184,9 @@ describe('OrderStatusComponent', () => {
     it('announces the callout without repeating the badge label', () => {
       show(failed('INSUFFICIENT_FUNDS'));
 
-      const region = liveRegion();
-      const announced = Array.from(region?.querySelectorAll('*') ?? [])
-        .filter(element => element.closest('[aria-hidden="true"]') !== null)
-        .reduce(
-          (visibleText, hidden) => visibleText.replace(hidden.textContent ?? '', ''),
-          region?.textContent ?? '',
-        );
+      const exposed = liveRegion()?.cloneNode(true) as HTMLElement | undefined;
+      exposed?.querySelectorAll('[aria-hidden="true"]').forEach(hidden => hidden.remove());
+      const announced = exposed?.textContent ?? '';
 
       expect(host.querySelector('generic-badge')?.closest('[aria-hidden="true"]')).not.toBeNull();
       expect(announced).not.toContain('Rechazada');

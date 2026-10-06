@@ -1,61 +1,66 @@
-<main class="auth-page">
-  <section class="auth-card" aria-labelledby="login-title">
-    <header class="auth-header">
-      <generic-title id="login-title" [level]="1">Bienvenido de nuevo</generic-title>
-      <p>Ingresá tus credenciales para continuar</p>
-    </header>
+<app-auth-card-head titleId="login-title" [title]="'auth.login.title' | t">
+  {{ 'auth.login.subtitle' | t }}
+</app-auth-card-head>
 
-    @if (banner()) {
-      <div class="alert alert--warning" role="status">{{ banner() }}</div>
-    }
+@if (banner(); as reasonKey) {
+  <generic-callout tone="warning">{{ reasonKey | t }}</generic-callout>
+}
 
-    <form [formGroup]="form" (ngSubmit)="submit()" class="auth-form" novalidate>
-      <generic-input
-        label="Email"
-        type="email"
-        placeholder="nombre@dominio.edu"
-        [value]="form.controls.email.value"
-        (valueChange)="form.controls.email.setValue($event)"
-        (focusout)="form.controls.email.markAsTouched()"
-        [error]="
-          form.controls.email.invalid && form.controls.email.touched
-            ? 'Ingresá un email válido.'
-            : ''
-        "
-      />
+<form
+  class="step"
+  [formGroup]="form"
+  (ngSubmit)="submit()"
+  aria-labelledby="login-title"
+  novalidate
+>
+  <generic-input
+    type="email"
+    [label]="'auth.login.email' | t"
+    [placeholder]="'auth.login.emailPlaceholder' | t"
+    [required]="true"
+    [value]="form.controls.email.value"
+    (valueChange)="form.controls.email.setValue($event)"
+    (focusout)="form.controls.email.markAsTouched()"
+    [error]="
+      form.controls.email.invalid && form.controls.email.touched
+        ? ('auth.login.errors.emailInvalid' | t)
+        : ''
+    "
+  />
 
-      <generic-input
-        label="Contraseña"
-        type="password"
-        [value]="form.controls.password.value"
-        (valueChange)="form.controls.password.setValue($event)"
-        (focusout)="form.controls.password.markAsTouched()"
-        [error]="
-          form.controls.password.invalid && form.controls.password.touched
-            ? 'La contraseña es obligatoria.'
-            : ''
-        "
-      />
+  <generic-input
+    type="password"
+    [label]="'auth.login.password' | t"
+    [required]="true"
+    [value]="form.controls.password.value"
+    (valueChange)="form.controls.password.setValue($event)"
+    (focusout)="form.controls.password.markAsTouched()"
+    [error]="
+      form.controls.password.invalid && form.controls.password.touched
+        ? ('auth.login.errors.passwordRequired' | t)
+        : ''
+    "
+  />
 
-      <a routerLink="/forgot-password" class="actions-link">¿Olvidaste tu contraseña?</a>
-
-      @if (errorMessage()) {
-        <div class="alert alert--danger" role="alert">
-          {{ errorMessage() }}
-          @if (retryAfter()) {
-            <strong>Reintentá en {{ retryAfter() }} segundos.</strong>
-          }
-        </div>
+  @if (errorKey(); as key) {
+    <generic-callout tone="danger">
+      {{ key === 'detail' ? errorDetail() : (key | t) }}
+      @if (retryAfter(); as seconds) {
+        <strong>{{ 'auth.login.errors.retryIn' | t: { seconds: seconds } }}</strong>
       }
+    </generic-callout>
+  }
 
-      <generic-button type="submit" variant="cyan" [disabled]="loading()">
-        {{ loading() ? 'Ingresando...' : 'Continuar' }}
-      </generic-button>
-    </form>
+  <div class="links">
+    <a class="link" routerLink="/forgot-password">{{ 'auth.login.forgot' | t }}</a>
+  </div>
 
-    <footer class="auth-footer">
-      ¿No tenés cuenta?
-      <a routerLink="/register">Registrate</a>
-    </footer>
-  </section>
-</main>
+  <generic-button type="submit" variant="primary" [block]="true" [disabled]="loading()">
+    {{ (loading() ? 'auth.login.submitting' : 'auth.login.submit') | t }}
+  </generic-button>
+</form>
+
+<p class="foot">
+  {{ 'auth.login.noAccount' | t }}
+  <a class="link" routerLink="/register">{{ 'auth.login.register' | t }}</a>
+</p>

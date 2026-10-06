@@ -1,221 +1,100 @@
-.profile-container {
-  max-width: 48rem;
-  margin: 0 auto;
-  padding: 2.5rem 1rem 4rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
+:host {
+  display: block;
 }
 
 .loading {
-  display: flex;
-  justify-content: center;
-  padding: 5rem 0;
-}
-
-/* Hero Card */
-.profile-hero-card {
-  position: relative;
-  overflow: hidden;
-}
-
-.hero-content {
-  display: flex;
-  align-items: center;
-  gap: 1.5rem;
-}
-
-@media (width <= 600px) {
-  .hero-content {
-    flex-direction: column;
-    text-align: center;
-  }
-}
-
-.hero-identity {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  min-width: 0;
-  flex: 1;
-}
-
-.hero-identity generic-title {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hero-email {
-  color: var(--tpi-text-secondary, #666);
-  font-size: 0.95rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hero-badges {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.25rem;
-}
-
-@media (width <= 600px) {
-  .hero-badges {
-    justify-content: center;
-  }
-}
-
-/* Sections Grid */
-.profile-sections-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.profile-card {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.card-header {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.card-subtitle {
-  color: var(--tpi-text-secondary, #666);
-  font-size: 0.875rem;
-}
-
-/* Details Grid */
-.details-grid {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 1rem;
-  font-size: 0.875rem;
-  background: color-mix(in srgb, var(--tpi-surface, #fff) 50%, var(--tpi-bg, #000));
-  padding: 1.25rem;
-  border-radius: 0.75rem;
-  border: 1px solid var(--tpi-border, #ddd);
+  place-items: center;
+  min-height: 40vh;
 }
 
-@media (width >= 520px) {
-  .details-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
+.profile {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
 }
 
-.detail-item dt {
-  color: var(--tpi-text-secondary, #888);
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-bottom: 0.25rem;
+.tabs {
+  display: block;
+  width: 100%;
+  max-width: 700px;
+  margin: 8px auto 4px;
 }
 
-.detail-item dd {
+.pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.row.end {
+  justify-content: flex-end;
+}
+
+/* Appearance: modes in a quiet box, as in the mock. */
+.modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px 20px;
+  max-width: 920px;
+  padding: 12px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-alt);
+}
+
+.mode {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.mode-label {
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.hint {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+/* Security: password and terms stacked on the left, sign out on the right. */
+.security-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.security-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.panel.danger h2 {
+  color: var(--urgent);
+}
+
+.note {
+  font-size: var(--fs-small);
+}
+
+.terms-version {
+  margin-bottom: 8px;
+  font-size: var(--fs-small);
   font-weight: 600;
-  color: var(--tpi-text, #fff);
-  overflow-wrap: anywhere;
+  color: var(--text-muted);
 }
 
-/* Git Status Row */
-.git-status-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 1rem;
-  padding: 0.875rem 1.25rem;
-  background: color-mix(in srgb, var(--tpi-surface, #fff) 50%, var(--tpi-bg, #000));
-  border: 1px solid var(--tpi-border, #ddd);
-  border-radius: 0.75rem;
-}
-
-.git-info {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.git-icon {
-  font-size: 1.5rem;
-}
-
-.git-handle {
-  font-size: 0.95rem;
-  color: var(--tpi-text, #fff);
-}
-
-.muted {
-  font-weight: 400;
-  color: var(--tpi-text-secondary, #888);
-}
-
-.confirm-card {
-  margin-top: 0.5rem;
-  padding: 0.875rem 1rem;
-  background: color-mix(in srgb, var(--tpi-warning, #f59e0b) 12%, transparent);
-  border: 1px solid var(--tpi-warning, #f59e0b);
-  border-radius: 0.5rem;
-  font-size: 0.875rem;
-}
-
-.confirm-card p {
-  margin-bottom: 0.75rem;
-  color: var(--tpi-text, #fff);
-}
-
-.confirm-actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.alert {
-  padding: 0.75rem 1rem;
-  border-radius: 0.5rem;
-  font-size: 0.875rem;
-}
-
-.alert-danger {
-  color: var(--tpi-danger, #b42318);
-  background: color-mix(in srgb, currentcolor 10%, transparent);
-  border: 1px solid var(--tpi-danger, #b42318);
-}
-
-/* Whitelist & Action Rows */
-.action-row {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  padding-top: 0.25rem;
-}
-
-/* Security Actions */
-.password-notice {
-  padding: 0.75rem 1rem;
-  border-radius: 0.5rem;
-  color: var(--tpi-warning, #f59e0b);
-  background: color-mix(in srgb, currentcolor 10%, transparent);
-  border: 1px solid var(--tpi-warning, #f59e0b);
-  font-size: 0.875rem;
-}
-
-.account-actions-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 1rem;
-  padding-top: 0.5rem;
-}
-
-.error-card {
-  text-align: center;
+.terms-text {
+  max-height: 60vh;
+  overflow-y: auto;
+  white-space: pre-line;
+  font-size: var(--fs-ui);
+  line-height: 1.6;
 }

@@ -38,6 +38,7 @@ import {
 } from '../models/auth.model';
 import { ApiError } from '../models/problem-details.model';
 import { TokenStoreService } from '../services/token-store.service';
+import { AppearanceService } from '@2026-p4-fe/ui';
 
 interface CurrentUser {
   id: string;
@@ -57,6 +58,7 @@ export class AuthService {
 
   private readonly http = inject(HttpClient);
   private readonly tokenStore = inject(TokenStoreService);
+  private readonly appearanceService = inject(AppearanceService);
 
   /** Compatibility signals consumed by monolith features pending migration. */
   readonly isAuthenticated = this.tokenStore.isAuthenticated;
@@ -248,6 +250,13 @@ export class AuthService {
       lastName: me.lastNames,
       role: legacyRole,
     });
+    if (
+      (me.role === 'PROFESSOR' || me.role === 'GESTOR' || me.role === 'ADMIN') &&
+      typeof localStorage !== 'undefined' &&
+      !localStorage.getItem('generic-ui-appearance')
+    ) {
+      this.appearanceService.set('sober');
+    }
   }
 
   terms(): Observable<TermsOfService> {

@@ -14,7 +14,189 @@
       "notifications": "Notificaciones",
       "surveys": "Encuestas",
       "admin": "Administración",
-      "profile": "Perfil"
+      "profile": "Perfil",
+      "economy": "Economía",
+      "community": "Comunidad",
+      "gamification": "Gamificación",
+      "backoffice": "Backoffice",
+      "access": "Accesos",
+      "users": "Usuarios"
+    },
+    "mainNav": "Navegación principal",
+    "secondaryNav": "Más secciones",
+    "home": "TUP, ir al inicio",
+    "skipToContent": "Saltar al contenido",
+    "account": {
+      "open": "Menú de cuenta de {{ name }}",
+      "profile": "Mi perfil",
+      "signOut": "Cerrar sesión"
+    },
+    "roles": {
+      "STUDENT": "Alumno",
+      "PROFESSOR": "Profesor",
+      "GESTOR": "Gestor",
+      "ADMIN": "Administrador"
     }
+  },
+  "auth": {
+    "stage": {
+      "appearance": "Apariencia",
+      "theme": "Tema",
+      "dark": "Oscuro",
+      "light": "Claro",
+      "style": "Estilo",
+      "arcade": "Arcade",
+      "fabio": "Fabio"
+    },
+    "login": {
+      "title": "Entrá a TPI 2026",
+      "subtitle": "Seguí con tu mail institucional.",
+      "email": "Mail institucional",
+      "emailPlaceholder": "nombre.apellido@frc.utn.edu.ar",
+      "password": "Contraseña",
+      "forgot": "Olvidé mi contraseña",
+      "submit": "Ingresar",
+      "submitting": "Ingresando…",
+      "noAccount": "¿No tenés cuenta?",
+      "register": "Registrate",
+      "errors": {
+        "emailInvalid": "Ingresá un mail válido.",
+        "passwordRequired": "Falta la contraseña.",
+        "invalidCredentials": "El mail o la contraseña no coinciden.",
+        "tooManyAttempts": "Demasiados intentos. Probá de nuevo en un rato.",
+        "retryIn": "Reintentá en {{ seconds }} segundos.",
+        "validation": "Revisá el mail y la contraseña que ingresaste.",
+        "network": "No pudimos conectar con el servidor. Probá de nuevo."
+      },
+      "reasons": {
+        "sessionSuperseded": "Iniciaste sesión desde otro dispositivo, así que cerramos esta sesión acá.",
+        "sessionClosed": "Tu sesión ya no existe. Iniciá sesión de nuevo.",
+        "notAuthenticated": "Necesitás iniciar sesión para continuar.",
+        "passwordChanged": "Tu contraseña se actualizó. Iniciá sesión con la nueva.",
+        "onboarded": "Completaste el onboarding. Iniciá sesión de nuevo para continuar."
+      }
+    },
+    "verify": {
+      "title": "Verificá tu identidad",
+      "subtitle": "Te mandamos un código de 6 dígitos a {{ email }}.",
+      "code": "Código de verificación",
+      "codeHint": "Son 6 números. Lo podés pegar directo.",
+      "expiresIn": "El código vence en",
+      "submit": "Confirmar código",
+      "submitting": "Verificando…",
+      "back": "Volver a ingresar",
+      "errors": {
+        "expired": "El código venció. Volvé a ingresar para pedir uno nuevo.",
+        "invalid": "Ese código no es el que te mandamos, o ya venció.",
+        "tooManyAttempts": "Demasiados intentos. Esperá {{ seconds }} segundos y volvé a ingresar.",
+        "network": "No pudimos verificar el código. Probá de nuevo."
+      },
+      "done": {
+        "title": "¡Hola de nuevo!",
+        "text": "Entrando a tu inicio."
+      }
+    }
+  },
+  "profile": {
+    "loading": "Cargando tu perfil…",
+    "identity": {
+      "verified": "Verificado",
+      "unverified": "Mail sin verificar",
+      "legajo": "Legajo",
+      "memberSince": "Miembro desde"
+    },
+    "status": {
+      "PENDING_EMAIL": "Mail pendiente de verificación",
+      "PENDING_COURSE": "Padrón pendiente de validación",
+      "ACTIVE": "Cuenta activa",
+      "DEACTIVATED": "Cuenta desactivada"
+    },
+    "tabs": {
+      "account": "Mi cuenta y cursada",
+      "appearance": "Apariencia y color",
+      "security": "Seguridad y sesión"
+    },
+    "student": {
+      "title": "Mis cursos activos",
+      "lead": "Tus cursos activos de este cuatrimestre. Entrá a cualquiera para ver tus unidades y desafíos.",
+      "loading": "Cargando tus cursos…",
+      "empty": "Todavía no estás inscripto en ningún curso activo.",
+      "errorTitle": "No pudimos traer tus cursos",
+      "errorDescription": "Probá de nuevo en unos segundos.",
+      "enter": "Entrar",
+      "columns": {
+        "course": "Curso",
+        "period": "Cursada"
+      }
+    },
+    "professor": {
+      "title": "Accesos para tu equipo",
+      "lead": "Pedí que habiliten el mail de colegas o ayudantes de cátedra antes de que se registren.",
+      "action": "Solicitar habilitación"
+    },
+    "admin": {
+      "title": "Accesos a la plataforma",
+      "lead": "Aprobá solicitudes pendientes y habilitá mails docentes sin esperar su pedido.",
+      "access": "Gestionar accesos",
+      "pendingOne": "solicitud pendiente",
+      "pendingMany": "solicitudes pendientes",
+      "noPending": "No hay solicitudes pendientes."
+    },
+    "github": {
+      "title": "GitHub y entregas",
+      "lead": "Vinculá tu cuenta para enviar trabajos prácticos y acceder a los repositorios de la cátedra.",
+      "linkedOn": "· vinculado el {{ date }}",
+      "notLinked": "Sin cuenta vinculada",
+      "link": "Vincular GitHub",
+      "linking": "Vinculando…",
+      "unlink": "Desvincular",
+      "confirm": "¿Desvincular @{{ handle }}? Vas a poder vincular otra cuenta después. Las entregas que dependan de esta cuenta pueden dejar de asociarse.",
+      "cancel": "Cancelar",
+      "confirmUnlink": "Confirmar desvinculación",
+      "unlinking": "Desvinculando…",
+      "errors": {
+        "notLinked": "No hay una cuenta de GitHub para desvincular.",
+        "notSupported": "GitHub no está disponible ahora.",
+        "unavailable": "GitHub no respondió. Probá de nuevo en unos minutos.",
+        "linkFailed": "No pudimos iniciar la vinculación. Probá de nuevo.",
+        "unlinkFailed": "No pudimos desvincular la cuenta. Probá de nuevo."
+      }
+    },
+    "appearance": {
+      "title": "Personalización y apariencia",
+      "lead": "Elegí los modos visuales de la plataforma. Se guardan en este navegador.",
+      "hint": "Arcade es el modo de juego; Fabio es el modo sobrio, pensado para la gestión docente.",
+      "style": "Estilo de experiencia",
+      "theme": "Tema visual"
+    },
+    "security": {
+      "title": "Seguridad de la cuenta",
+      "lead": "Gestioná la contraseña de tu cuenta institucional.",
+      "password": "Contraseña",
+      "changePassword": "Cambiar contraseña",
+      "mustChangeTitle": "Actualizá tu contraseña",
+      "mustChange": "Te pedimos actualizar tu contraseña para asegurar tu cuenta antes del próximo ingreso."
+    },
+    "terms": {
+      "title": "Términos y condiciones",
+      "lead": "Reglamento de convivencia académica y uso del campus virtual.",
+      "accepted": "Aceptados (versión {{ version }})",
+      "pending": "Todavía no los aceptaste.",
+      "read": "Leer términos",
+      "close": "Cerrar términos",
+      "version": "Versión {{ version }}",
+      "loading": "Cargando los términos…",
+      "loadError": "No pudimos cargar los términos. Probá de nuevo en unos segundos."
+    },
+    "signOut": {
+      "title": "Cerrar sesión",
+      "lead": "Cerrá tu sesión en este dispositivo cuando uses computadoras públicas o compartidas.",
+      "note": "Tu progreso y tus monedas quedan guardados en tu cuenta."
+    },
+    "error": {
+      "title": "No pudimos cargar tu perfil",
+      "description": "Probá recargando la página en unos segundos."
+    },
+    "breadcrumb": "Miga de pan"
   }
 }

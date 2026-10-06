@@ -15,6 +15,25 @@ import {
 const USERS_REQUEST_OPTIONS = { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) };
 
 /**
+ * Course (Tema 02) path with the enrollments of the signed-in student. Also read by
+ * Accounting; duplicated on purpose so each feature keeps its own data-access.
+ */
+const MY_ENROLLMENTS_ENDPOINT = '/course/enrollments/me';
+
+/** One active enrollment of the signed-in student (`GET /course/enrollments/me`). */
+export interface StudentEnrollment {
+  enrollmentId: string;
+  cohortId: string;
+  courseBaseName: string;
+  /** e.g. `ACTIVE`. */
+  cohortStatus: string;
+  /** ISO date (`yyyy-MM-dd`). */
+  startDate: string;
+  /** ISO date (`yyyy-MM-dd`). */
+  endDate: string;
+}
+
+/**
  * Data-access for the Profile feature.
  *
  * Migrated from `frontend-users` `core/services/profile.service.ts`.
@@ -54,5 +73,18 @@ export class ProfileService {
       body,
       USERS_REQUEST_OPTIONS,
     );
+  }
+
+  /**
+   * Whitelist requests, so the admin profile can count the pending ones.
+   * ADMIN/GESTOR only; same endpoint the admin slice reviews them with.
+   */
+  whitelistRequests(): Observable<WhitelistRequest[]> {
+    return this.httpService.get<WhitelistRequest[]>(API.whitelistRequests, USERS_REQUEST_OPTIONS);
+  }
+
+  /** Active enrollments of the signed-in student (STUDENT only). */
+  myEnrollments(): Observable<StudentEnrollment[]> {
+    return this.httpService.get<StudentEnrollment[]>(MY_ENROLLMENTS_ENDPOINT);
   }
 }

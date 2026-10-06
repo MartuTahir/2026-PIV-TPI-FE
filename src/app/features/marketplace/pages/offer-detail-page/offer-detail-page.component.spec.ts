@@ -1,6 +1,9 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { GenericCallout } from '@2026-p4-fe/ui';
 
 import {
   ApiError,
@@ -102,12 +105,10 @@ describe('OfferDetailPageComponent', () => {
     return host.querySelector('[role="alert"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   }
 
-  /** Tone of the callout inside the alert, read from the class the UI Kit puts on it. */
+  /** Tone of the callout inside the alert, as normalized by the UI Kit. */
   function calloutTone(): string | undefined {
-    const callout = host.querySelector('[role="alert"] .callout');
-    return Array.from(callout?.classList ?? [])
-      .find(name => name.startsWith('tone-'))
-      ?.replace('tone-', '');
+    const callout = fixture.debugElement.query(By.directive(GenericCallout));
+    return (callout?.componentInstance as GenericCallout | undefined)?.tone();
   }
 
   it('asks the service for the offer of the route parameter', () => {
@@ -175,15 +176,15 @@ describe('OfferDetailPageComponent', () => {
   it('uses the informative tone for an unavailable offer and the red one for real problems', () => {
     service.error.set(apiError('offer-not-available', 404));
     render();
-    expect(calloutTone()).toBe('cyan');
+    expect(calloutTone()).toBe('info');
 
     service.error.set(apiError('student-not-enrolled', 403));
     render();
-    expect(calloutTone()).toBe('red');
+    expect(calloutTone()).toBe('danger');
 
     service.error.set(apiError('unexpected-error', 500));
     render();
-    expect(calloutTone()).toBe('red');
+    expect(calloutTone()).toBe('danger');
   });
 
   it('also reads the status of a response that is not problem+json', () => {

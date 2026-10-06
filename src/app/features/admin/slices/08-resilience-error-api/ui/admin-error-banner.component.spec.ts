@@ -62,7 +62,12 @@ describe('AdminErrorBannerComponent', () => {
       .queryAll(By.directive(GenericCallout))
       .map(debugElement => debugElement.componentInstance as GenericCallout);
 
-    expect(callouts.map(callout => callout.tone())).toEqual(['red', 'gold', 'green', 'neutral']);
+    expect(callouts.map(callout => callout.tone())).toEqual([
+      'danger',
+      'warning',
+      'success',
+      'info',
+    ]);
     expect(callouts.map(callout => callout.title())).toEqual([
       'Conflict',
       'Warning',

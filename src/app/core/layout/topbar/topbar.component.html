@@ -1,0 +1,93 @@
+<header class="tpi-topbar topbar">
+  <a class="tpi-brand brand" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">TUP</a>
+
+  <div class="actions">
+    <a
+      class="tpi-icon-btn"
+      routerLink="/notifications"
+      [attr.aria-label]="'navbar.items.notifications' | t"
+    >
+      <svg class="tpi-icon" aria-hidden="true" focusable="false"><use href="#nav-bell" /></svg>
+    </a>
+
+    <div class="account" #account>
+      <button
+        #trigger
+        type="button"
+        class="me-chip"
+        aria-controls="account-menu"
+        [attr.aria-expanded]="menuOpen()"
+        [attr.aria-label]="'navbar.account.open' | t: { name: fullName() }"
+        (click)="toggleMenu()"
+      >
+        <span class="tpi-initials" aria-hidden="true">{{ initials() }}</span>
+        <span class="me-name" aria-hidden="true">
+          <span>{{ shortName() }}</span>
+          <span class="me-role">{{ roleKey() | t }}</span>
+        </span>
+        <svg class="tpi-icon chev" aria-hidden="true" focusable="false">
+          <use href="#nav-chevron" />
+        </svg>
+      </button>
+
+      @if (menuOpen()) {
+        <div class="menu" id="account-menu">
+          <div class="menu-head">
+            <span class="tpi-initials tpi-lg avatar" aria-hidden="true">{{ initials() }}</span>
+            <div class="menu-user">
+              <p class="menu-name">{{ fullName() }}</p>
+              <span class="role-chip">{{ roleKey() | t }}</span>
+            </div>
+          </div>
+
+          <ul class="menu-group" role="list">
+            <li>
+              <a class="menu-item" routerLink="/profile" (click)="closeMenu()">
+                <svg class="tpi-icon" aria-hidden="true" focusable="false">
+                  <use href="#nav-user" />
+                </svg>
+                {{ 'navbar.account.profile' | t }}
+              </a>
+            </li>
+          </ul>
+
+          <div class="prefs">
+            <div class="pref-row">
+              <span class="pref-label" aria-hidden="true">{{ 'auth.stage.style' | t }}</span>
+              <generic-segmented
+                size="sm"
+                [label]="'auth.stage.style' | t"
+                [options]="appearanceOptions()"
+                [value]="appearance()"
+                (valueChange)="setAppearance($event)"
+              />
+            </div>
+            <div class="pref-row">
+              <span class="pref-label" aria-hidden="true">{{ 'auth.stage.theme' | t }}</span>
+              <generic-segmented
+                size="sm"
+                [label]="'auth.stage.theme' | t"
+                [options]="themeOptions()"
+                [value]="theme()"
+                (valueChange)="setTheme($event)"
+              />
+            </div>
+            <div class="pref-row">
+              <span class="pref-label" aria-hidden="true">{{ 'navbar.language' | t }}</span>
+              <app-language-switcher />
+            </div>
+          </div>
+
+          <div class="menu-foot">
+            <button type="button" class="menu-item danger" (click)="onSignOut()">
+              <svg class="tpi-icon" aria-hidden="true" focusable="false">
+                <use href="#nav-logout" />
+              </svg>
+              {{ 'navbar.account.signOut' | t }}
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+</header>

@@ -73,9 +73,10 @@ export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView {
  * Shows the status of a Marketplace order in plain language (US-138).
  *
  * The polite live region is always rendered, even without an event, so screen
- * readers announce every status change. The badge and the spinner are hidden from
- * assistive technology: the callout title already states the status, and the
- * spinner's own `role="status"` would duplicate the announcement.
+ * readers announce every status change. The badge, the spinner and the callout are
+ * hidden from assistive technology, because each would duplicate the announcement
+ * (the callout and the spinner carry their own `role`). A visually hidden copy of the
+ * callout's title and detail is what the live region reads.
  *
  * Presentational component: the container feeds it the latest order status event.
  */
@@ -97,9 +98,12 @@ export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView {
             <generic-spinner size="sm" />
           }
         </div>
-        <generic-callout [tone]="v.tone" [title]="v.title">
+        <!-- TODO(ui-kit#28): drop the hidden copy and use [live]="false" once the callout
+             can opt out of its own role; today it would be a second live region. -->
+        <generic-callout [tone]="v.tone" [title]="v.title" aria-hidden="true">
           <p>{{ v.detail }}</p>
         </generic-callout>
+        <p class="tpi-sr-only">{{ v.title }}. {{ v.detail }}</p>
       }
     </div>
   `,
