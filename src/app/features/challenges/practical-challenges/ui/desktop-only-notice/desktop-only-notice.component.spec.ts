@@ -25,10 +25,16 @@ describe('DesktopOnlyNoticeComponent', () => {
     expect(content).not.toMatch(/Espacio de resolución|Guardar borrador|editor/i);
   });
 
+  const statusIcon = (): Element | null =>
+    (fixture.nativeElement as HTMLElement).querySelector('generic-status-icon svg');
+
+  it('renders the callout status icon', () => {
+    expect(statusIcon()).not.toBeNull();
+  });
+
   // @2026-p4-fe/ui 0.5.0: generic-status-icon renders its <svg> without aria-hidden.
   // Expected to fail until the kit fixes it; switch back to `it` once this starts failing.
-  it.fails('renders the callout status icon marked as decorative', () => {
-    const icon = (fixture.nativeElement as HTMLElement).querySelector('generic-status-icon svg');
-    expect(icon?.getAttribute('aria-hidden')).toBe('true');
+  it.fails('marks the callout status icon as decorative', () => {
+    expect(statusIcon()?.getAttribute('aria-hidden')).toBe('true');
   });
 });

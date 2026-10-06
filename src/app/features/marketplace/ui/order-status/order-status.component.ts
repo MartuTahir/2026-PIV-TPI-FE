@@ -120,7 +120,7 @@ export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView {
             <p>{{ v.detail }}</p>
           </generic-callout>
         </div>
-        <p class="visually-hidden">{{ v.title }} {{ v.detail }}</p>
+        <p class="visually-hidden">{{ v.title }}. {{ v.detail }}</p>
       }
     </div>
   `,
