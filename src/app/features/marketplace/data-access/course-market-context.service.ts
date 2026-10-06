@@ -10,6 +10,7 @@ import {
 
 import { PermissionsService } from '../../../core/services/permissions.service';
 
+import { CohortRole } from '../../courses/data-access/course-cohort.models';
 import { cohortDisplayName } from '../../courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../courses/data-access/courses.service';
 
@@ -19,6 +20,7 @@ import { isCohortClosed } from './catalog-manage-eligibility';
 interface CourseContext {
   readonly name: string;
   readonly closed: boolean;
+  readonly readOnlyProfessor: boolean;
 }
 
 /**
@@ -62,6 +64,15 @@ export class CourseMarketContextService {
     return this.fromContext(courseId, context => context?.closed ?? false);
   }
 
+  /**
+   * Whether the signed-in professor holds read-only access to the cohort of
+   * `courseId()`: they see its vitrina but cannot publish or edit. `false` while
+   * unknown, like `courseClosed`; the backend still rejects their writes.
+   */
+  professorReadOnly(courseId: () => string | undefined): Signal<boolean> {
+    return this.fromContext(courseId, context => context?.readOnlyProfessor ?? false);
+  }
+
   private fromContext<T>(
     courseId: () => string | undefined,
     pick: (context: CourseContext | null) => T,
@@ -84,7 +95,11 @@ export class CourseMarketContextService {
     this.contexts.set(courseId, context);
     this.courses.getCohortById(courseId).subscribe({
       next: cohort =>
-        context.set({ name: cohortDisplayName(cohort), closed: isCohortClosed(cohort) }),
+        context.set({
+          name: cohortDisplayName(cohort),
+          closed: isCohortClosed(cohort),
+          readOnlyProfessor: cohort.professorRole === CohortRole.ReadOnlyProfessor,
+        }),
       error: () => this.contexts.delete(courseId),
     });
     return context;

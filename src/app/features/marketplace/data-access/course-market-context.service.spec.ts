@@ -71,6 +71,21 @@ describe('CourseMarketContextService', () => {
     expect(name()).toBe('Programación III');
   });
 
+  it('is read-only only for a read-only professor, from the same lookup', () => {
+    getCohortById.mockReturnValue(of(cohort({ professorRole: 'PROFESSOR_READ_ONLY' })));
+
+    expect(service.professorReadOnly(() => 'c-1')()).toBe(true);
+    expect(service.courseClosed(() => 'c-1')()).toBe(false);
+    expect(getCohortById).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not read-only for a titular professor or while the role is unknown', () => {
+    getCohortById.mockReturnValue(of(cohort({ professorRole: 'PROFESSOR' })));
+
+    expect(service.professorReadOnly(() => 'c-1')()).toBe(false);
+    expect(service.professorReadOnly(() => undefined)()).toBe(false);
+  });
+
   it('is closed only for an archived course, from the same single lookup as the name', () => {
     getCohortById.mockReturnValue(of(cohort({ status: 'ARCHIVED' })));
 
