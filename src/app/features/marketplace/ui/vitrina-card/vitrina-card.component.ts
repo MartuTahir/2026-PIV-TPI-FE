@@ -1,44 +1,41 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericBadge, GenericButton, GenericIcon, GenericProgress } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericProgress } from '@2026-p4-fe/ui';
 
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import {
-  CATALOG_MANAGE_BLOCK_LABELS,
   catalogManageEligibility,
   formatCohortPeriod,
 } from '../../data-access/catalog-manage-eligibility';
 import {
   CohortCatalogSummaryState,
-  activeOffersLabel,
-  inactiveOffersLabel,
   lastUpdatedLabel,
 } from '../../data-access/catalog-summary.models';
 import { cohortTimeline } from '../../data-access/cohort-timeline';
+import { ROLE_LABELS } from '../cohort-manage-card';
 
 const STATUS_LABELS = { ACTIVE: 'Activa', DRAFT: 'Borrador', ARCHIVED: 'Archivada' } as const;
 
 interface CourseProgress {
   readonly percent: number;
   readonly text: string;
-  readonly tone: 'primary' | 'success';
 }
 
 /**
  * Presentational card of the professor's "Vitrinas" screen: one cohort with
- * its status, period, offers summary, course progress and the call to action
- * that leads to its catalog. The `list` view lays the same content out as a
- * compact row.
+ * its status, period and role, offers summary, course progress and the call
+ * to action that leads to its catalog. The `list` view lays the same content
+ * out as a compact row. Framed with the kit's `tpi-card tpi-studs` classes.
  */
 @Component({
   selector: 'app-vitrina-card',
   standalone: true,
-  imports: [RouterLink, GenericBadge, GenericButton, GenericIcon, GenericProgress],
+  imports: [RouterLink, GenericBadge, GenericButton, GenericProgress],
   template: `
     <article
-      class="vit-card"
+      class="vit-card tpi-card tpi-studs"
       [class.is-list]="view() === 'list'"
       [attr.aria-labelledby]="titleId()"
     >
@@ -50,36 +47,62 @@ interface CourseProgress {
             {{ displayName() }}
           }
         </h2>
-        <generic-badge
-          size="sm"
-          [tone]="cohort().status === 'ACTIVE' ? 'success' : 'neutral'"
-          [appearance]="cohort().status === 'ACTIVE' ? 'soft' : 'outline'"
-        >
-          {{ statusLabel() }}
-        </generic-badge>
+        <div class="vit-tags">
+          <generic-badge
+            size="sm"
+            [tone]="cohort().status === 'ACTIVE' ? 'success' : 'neutral'"
+            [appearance]="cohort().status === 'ACTIVE' ? 'soft' : 'outline'"
+          >
+            {{ statusLabel() }}
+          </generic-badge>
+          @if (!canManage()) {
+            <generic-badge size="sm" tone="neutral" appearance="outline">
+              <span class="vit-lock">
+                <svg class="vit-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect width="18" height="11" x="3" y="11" rx="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+                Solo lectura
+              </span>
+            </generic-badge>
+          }
+        </div>
       </div>
 
       <p class="vit-period">
-        <generic-icon name="clock" [size]="14" />
+        <svg class="vit-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <rect width="18" height="18" x="3" y="4" rx="2" />
+          <path d="M16 2v4" />
+          <path d="M8 2v4" />
+          <path d="M3 10h18" />
+        </svg>
         <span>{{ period() }}</span>
+        <span class="vit-role">{{ roleLabel() }}</span>
       </p>
 
       @if (summary() !== undefined) {
         <div class="vit-stock">
-          <generic-icon name="chest" [size]="14" />
-          @if (summary()) {
+          <svg class="vit-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+            <path d="M3 6h18" />
+            <path d="M16 10a4 4 0 0 1-8 0" />
+          </svg>
+          @if (summary(); as figures) {
             @if (hasOffers()) {
               <span>
-                <b>{{ activeLabel() }}</b>
-                @if (inactiveLabel(); as inactive) {
-                  · {{ inactive }}
+                <b>{{ figures.activeOffers }}</b>
+                {{ figures.activeOffers === 1 ? 'oferta activa' : 'ofertas activas' }}
+                @if (figures.inactiveOffers > 0) {
+                  ·
+                  <b>{{ figures.inactiveOffers }}</b>
+                  {{ figures.inactiveOffers === 1 ? 'pausada o vencida' : 'pausadas o vencidas' }}
                 }
               </span>
             } @else {
               <span>Todavía no publicaste ofertas</span>
             }
             @if (updatedLabel(); as updated) {
-              <span class="vit-muted">{{ updated }}</span>
+              <span class="vit-muted vit-updated">{{ updated }}</span>
             }
           } @else {
             <span aria-label="Resumen no disponible">—</span>
@@ -88,13 +111,12 @@ interface CourseProgress {
       }
 
       @if (progress(); as p) {
-        <div class="vit-progress">
+        <div class="vit-progress" role="group" aria-label="Avance de la cursada">
           <generic-progress
-            size="sm"
-            label="Avance de la cursada"
+            size="lg"
+            tone="gold"
             [value]="p.percent"
             [max]="100"
-            [tone]="p.tone"
             [showPercent]="true"
           />
           <span class="vit-muted vit-progress-text">{{ p.text }}</span>
@@ -109,10 +131,11 @@ interface CourseProgress {
             [routerLink]="['/marketplace/manage', cohort().id]"
           >
             {{ isEmpty() ? 'Armar vitrina' : 'Gestionar vitrina' }}
-            <span aria-hidden="true">→</span>
+            <svg class="vit-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" />
+            </svg>
           </generic-button>
-        } @else {
-          <span class="vit-muted">{{ blockLabel() }}</span>
         }
       </div>
     </article>
@@ -127,10 +150,17 @@ interface CourseProgress {
       flex-direction: column;
       gap: 0.75rem;
       height: 100%;
-      padding: 1.25rem;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-card);
+    }
+
+    .vit-icon {
+      flex: none;
+      width: 1rem;
+      height: 1rem;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
 
     .vit-head {
@@ -138,6 +168,20 @@ interface CourseProgress {
       justify-content: space-between;
       align-items: flex-start;
       gap: 0.75rem;
+    }
+
+    .vit-tags {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 0.375rem;
+      flex: none;
+    }
+
+    .vit-lock {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
     }
 
     .vit-name {
@@ -158,37 +202,46 @@ interface CourseProgress {
       text-underline-offset: 0.2em;
     }
 
-    .vit-period,
-    .vit-stock {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.25rem 0.5rem;
-      margin: 0;
-    }
-
     .vit-period {
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+      margin: 0;
       font-size: var(--fs-small);
       color: var(--text-muted);
     }
 
+    .vit-role {
+      margin-left: auto;
+      font-weight: 600;
+    }
+
     .vit-stock {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      align-items: start;
+      gap: 0.125rem 0.5rem;
       padding: 0.75rem 0;
       border-block: 1px solid var(--border-subtle);
       font-size: var(--fs-ui);
+    }
+
+    .vit-stock .vit-icon {
+      margin-top: 0.15rem;
+      color: var(--text-muted);
     }
 
     .vit-stock b {
       color: var(--text-primary);
     }
 
+    .vit-updated {
+      grid-column: 2;
+    }
+
     .vit-muted {
       font-size: var(--fs-small);
       color: var(--text-muted);
-    }
-
-    .vit-stock .vit-muted {
-      flex-basis: 100%;
     }
 
     .vit-progress {
@@ -206,16 +259,21 @@ interface CourseProgress {
     @media (min-width: 821px) {
       .vit-card.is-list {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 15rem 11rem 11rem;
+        grid-template-columns: minmax(0, 1.3fr) minmax(17rem, 1.4fr) minmax(10rem, 0.9fr) auto;
         grid-template-areas: 'head stock prog cta' 'period stock prog cta';
         align-items: center;
         column-gap: 1.75rem;
-        row-gap: 0.125rem;
+        row-gap: 0.25rem;
         padding: 0.875rem 1.25rem;
       }
 
       .is-list .vit-head {
         grid-area: head;
+        justify-content: flex-start;
+        flex-wrap: wrap;
+      }
+
+      .is-list .vit-tags {
         justify-content: flex-start;
       }
 
@@ -223,14 +281,14 @@ interface CourseProgress {
         grid-area: period;
       }
 
+      .is-list .vit-role {
+        margin-left: 0.75rem;
+      }
+
       .is-list .vit-stock {
         grid-area: stock;
         padding: 0;
         border: 0;
-      }
-
-      .is-list .vit-stock .vit-muted {
-        flex-basis: auto;
       }
 
       .is-list .vit-progress {
@@ -256,8 +314,9 @@ export class VitrinaCardComponent {
   readonly titleId = computed(() => `vitrina-title-${this.cohort().id}`);
   readonly displayName = computed(() => cohortDisplayName(this.cohort()));
   readonly statusLabel = computed(() => STATUS_LABELS[this.cohort().status] ?? STATUS_LABELS.DRAFT);
+  readonly roleLabel = computed(() => ROLE_LABELS[this.cohort().professorRole] ?? '');
   readonly period = computed(() =>
-    formatCohortPeriod(this.cohort().startDate, this.cohort().endDate),
+    formatCohortPeriod(this.cohort().startDate, this.cohort().endDate).replace(' — ', ' – '),
   );
 
   readonly hasOffers = computed(() => {
@@ -268,16 +327,9 @@ export class VitrinaCardComponent {
   /** Known to be empty: the summary arrived and holds no offers. */
   readonly isEmpty = computed(() => !!this.summary() && !this.hasOffers());
 
-  readonly activeLabel = computed(() => activeOffersLabel(this.summary()?.activeOffers ?? 0));
-  readonly inactiveLabel = computed(() => inactiveOffersLabel(this.summary()?.inactiveOffers ?? 0));
   readonly updatedLabel = computed(() => lastUpdatedLabel(this.summary()?.lastUpdatedAt ?? null));
 
-  private readonly eligibility = computed(() => catalogManageEligibility(this.cohort()));
-  readonly canManage = computed(() => this.eligibility().canManage);
-  readonly blockLabel = computed(() => {
-    const eligibility = this.eligibility();
-    return eligibility.canManage ? '' : CATALOG_MANAGE_BLOCK_LABELS[eligibility.reason];
-  });
+  readonly canManage = computed(() => catalogManageEligibility(this.cohort()).canManage);
 
   /**
    * How far the course has run. Status leads over the dates: a draft has not
@@ -285,7 +337,7 @@ export class VitrinaCardComponent {
    */
   readonly progress = computed<CourseProgress | null>(() => {
     const { status, startDate, endDate } = this.cohort();
-    const finished: CourseProgress = { percent: 100, text: 'Cursada terminada', tone: 'success' };
+    const finished: CourseProgress = { percent: 100, text: 'Cursada terminada' };
     if (status === 'ARCHIVED') {
       return finished;
     }
@@ -295,10 +347,10 @@ export class VitrinaCardComponent {
     }
     if (status === 'DRAFT' || timeline.phase === 'upcoming') {
       const [year, month, day] = startDate.split('-');
-      return { percent: 0, text: `Arranca el ${day}/${month}/${year}`, tone: 'primary' };
+      return { percent: 0, text: `Arranca el ${day}/${month}/${year}` };
     }
     return timeline.phase === 'finished'
       ? finished
-      : { percent: timeline.percent, text: timeline.label, tone: 'primary' };
+      : { percent: timeline.percent, text: timeline.label };
   });
 }

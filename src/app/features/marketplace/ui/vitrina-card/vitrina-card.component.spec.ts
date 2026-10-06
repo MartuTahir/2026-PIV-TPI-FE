@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
-import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericProgress } from '@2026-p4-fe/ui';
 import { vi } from 'vitest';
 
 import { CohortRole, CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
@@ -60,12 +60,38 @@ describe('VitrinaCardComponent', () => {
     ).toBe('success');
   });
 
-  it('shows the period and omits role and read-only hints', () => {
-    const el = render(cohort({ professorRole: CohortRole.Professor }));
+  it('shows the period with an en dash and the professor role', () => {
+    const el = render(cohort({ professorRole: CohortRole.Manager }));
 
-    expect(el.querySelector('.vit-period')?.textContent).toContain('01/03/2026');
+    expect(el.querySelector('.vit-period')?.textContent).toContain('01/03/2026 – 31/07/2026');
+    expect(el.querySelector('.vit-role')?.textContent?.trim()).toBe('Gestor');
     expect(el.textContent).not.toContain('Solo lectura');
-    expect(el.querySelector('.vit-role')).toBeNull();
+  });
+
+  it('has the kit studs frame and a gold, label-less progress bar', () => {
+    const el = render(cohort());
+    const bar = fixture.debugElement
+      .query(By.directive(GenericProgress))
+      .injector.get(GenericProgress);
+
+    expect(el.querySelector('.vit-card')?.classList).toContain('tpi-studs');
+    expect(bar.tone()).toBe('gold');
+    expect(el.querySelector('generic-progress')?.textContent).not.toContain('Avance de la cursada');
+  });
+
+  it('bolds only the numbers of the offers summary', () => {
+    const el = render(cohort(), {
+      courseId: 'c-1',
+      activeOffers: 6,
+      inactiveOffers: 1,
+      lastUpdatedAt: null,
+    });
+
+    expect(Array.from(el.querySelectorAll('.vit-stock b')).map(b => b.textContent)).toEqual([
+      '6',
+      '1',
+    ]);
+    expect(el.querySelector('.vit-stock')?.textContent).toContain('1 pausada o vencida');
   });
 
   it('invites to publish when the vitrina has no offers', () => {
@@ -128,12 +154,18 @@ describe('VitrinaCardComponent', () => {
     });
   });
 
-  it('shows the block label instead of the CTA for a cohort that cannot be managed', () => {
-    const el = render(cohort({ professorRole: CohortRole.ReadOnlyProfessor }));
+  it('marks a cohort that cannot be managed as read-only, without a CTA or link', () => {
+    for (const item of [
+      cohort({ professorRole: CohortRole.ReadOnlyProfessor }),
+      cohort({ status: 'ARCHIVED' }),
+    ]) {
+      const el = render(item);
 
-    expect(el.querySelector('.vit-name a')).toBeNull();
-    expect(el.querySelector('.vit-cta generic-button')).toBeNull();
-    expect(el.querySelector('.vit-cta')?.textContent).toContain('Solo lectura');
+      expect(el.querySelector('.vit-name a')).toBeNull();
+      expect(el.querySelector('.vit-cta generic-button')).toBeNull();
+      expect(el.querySelector('.vit-cta')?.textContent?.trim()).toBe('');
+      expect(el.querySelector('.vit-tags')?.textContent).toContain('Solo lectura');
+    }
   });
 
   it('marks the list layout', () => {

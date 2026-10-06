@@ -229,6 +229,11 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
       border-bottom: 1px solid var(--border-subtle);
     }
 
+    .page-header:not(.student-header) {
+      padding-bottom: 0;
+      border-bottom: 0;
+    }
+
     h1 {
       margin: 0;
       color: var(--text-primary);

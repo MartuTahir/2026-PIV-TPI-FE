@@ -42,7 +42,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
   ARCHIVED: { label: 'Archivada', tone: 'neutral', icon: 'folder' },
 };
 
-const ROLE_LABELS: Record<CohortProfessorRole, string> = {
+export const ROLE_LABELS: Record<CohortProfessorRole, string> = {
   [CohortRole.Manager]: 'Gestor',
   [CohortRole.Professor]: 'Profesor',
   [CohortRole.ReadOnlyProfessor]: 'Profesor · lectura',
