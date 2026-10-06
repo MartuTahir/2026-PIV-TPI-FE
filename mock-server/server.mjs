@@ -173,6 +173,213 @@ app.get('/api/users/public/legal/terms', (_req, res) => {
   res.status(200).json(db.terms);
 });
 
+// --- Public cohort invitations (development fixtures) --------------------
+// Three fixed magic-link tokens cover the three classifications. Open
+// http://localhost:4200/invitation#token=<token> while `npm run dev` and
+// `npm run mock:auth` are running.
+const INVITATION_TOKENS = new Map(
+  [
+    [
+      'invite-new',
+      {
+        kind: 'NEW',
+        email: 'nuevo.alumno@frc.utn.edu.ar',
+        courseName: 'Programación IV',
+        nextStep: 'REGISTER',
+      },
+    ],
+    [
+      'invite-existing',
+      {
+        kind: 'EXISTING',
+        email: 'alumno@frc.utn.edu.ar',
+        courseName: 'Programación IV',
+        nextStep: 'REDEEM',
+      },
+    ],
+    [
+      'invite-resume',
+      {
+        kind: 'RESUME',
+        email: 'retoma.alumno@frc.utn.edu.ar',
+        courseName: 'Programación IV',
+        nextStep: 'OTP',
+      },
+    ],
+  ].map(([token, invitation]) => [
+    token,
+    { ...invitation, consumed: false, locked: false, otp: null, codeAttempts: 0 },
+  ]),
+);
+const INVITATION_OTP_BYPASS = '000000';
+const INVITATION_COURSE_CODE = 'PIV-2026';
+const MAX_CODE_ATTEMPTS = 5;
+const DUPLICATE_LEGAJO = '9999';
+
+function invitationByToken(req, res) {
+  const token = req.body?.token;
+  const invitation = token ? INVITATION_TOKENS.get(token) : undefined;
+  if (!invitation || invitation.consumed || invitation.locked) {
+    sendProblem(res, 404, 'invalid-invitation', 'La invitación no es válida o ya venció.');
+    return null;
+  }
+  return invitation;
+}
+
+function generateInvitationOtp(invitation) {
+  invitation.otp = String(Math.floor(100000 + Math.random() * 900000));
+  console.log(
+    `🔐 invitation OTP for ${invitation.email}: ${invitation.otp} (bypass ${INVITATION_OTP_BYPASS})`,
+  );
+}
+
+// POST peek: reads the invitation without consuming the token.
+app.post('/api/users/public/invitations/peek', (req, res) => {
+  const invitation = invitationByToken(req, res);
+  if (!invitation) return;
+  res.status(200).json({
+    kind: invitation.kind,
+    email: invitation.email,
+    course_name: invitation.courseName,
+    next_step: invitation.nextStep,
+  });
+});
+
+// POST avatar-upload: answers a fake presigned url served by this same mock.
+app.post('/api/users/public/invitations/avatar-upload', (req, res) => {
+  const invitation = invitationByToken(req, res);
+  if (!invitation) return;
+  const { content_type: contentType, size } = req.body ?? {};
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(contentType)) {
+    sendProblem(res, 400, 'validation', 'El tipo de imagen no está permitido.');
+    return;
+  }
+  if (typeof size !== 'number' || size <= 0 || size > 5 * 1024 * 1024) {
+    sendProblem(res, 400, 'validation', 'La imagen supera el tamaño máximo de 5 MB.');
+    return;
+  }
+  const extension = contentType === 'image/jpeg' ? 'jpg' : contentType.split('/')[1];
+  const key = `pending/invitation/${randomUUID()}/${randomUUID()}.${extension}`;
+  res.status(200).json({
+    url: `http://localhost:${PORT}/mock-storage/${key}`,
+    key,
+    expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+  });
+});
+
+// PUT mock-storage: swallows the presigned upload bytes.
+app.put('/mock-storage/*splat', (req, res) => {
+  req.on('data', () => undefined);
+  req.on('end', () => res.status(200).end());
+});
+
+// POST register: OTP_SENT for a new account, READY_FOR_CODE when the account
+// already exists or only has to redeem the code.
+app.post('/api/users/public/invitations/register', (req, res) => {
+  const invitation = invitationByToken(req, res);
+  if (!invitation) return;
+  if (invitation.kind === 'EXISTING' || invitation.nextStep === 'REDEEM') {
+    res.status(200).json({ status: 'READY_FOR_CODE' });
+    return;
+  }
+  const {
+    first_names: firstNames,
+    last_names: lastNames,
+    legajo,
+    password,
+    terms_version: termsVersion,
+  } = req.body ?? {};
+  if (!firstNames || !lastNames || !legajo || !password || !termsVersion) {
+    sendProblem(res, 400, 'validation', 'Faltan datos obligatorios del registro.');
+    return;
+  }
+  if (String(legajo).trim() === DUPLICATE_LEGAJO) {
+    sendProblem(res, 409, 'duplicate-legajo', 'Ya existe una cuenta con ese legajo.');
+    return;
+  }
+  generateInvitationOtp(invitation);
+  res.status(200).json({ status: 'OTP_SENT' });
+});
+
+// POST verify-otp: the mailed code or the fixed bypass.
+app.post('/api/users/public/invitations/verify-otp', (req, res) => {
+  const invitation = invitationByToken(req, res);
+  if (!invitation) return;
+  const code = String(req.body?.code ?? '');
+  if (code === invitation.otp || code === INVITATION_OTP_BYPASS) {
+    invitation.otp = null;
+    res.status(200).json({ status: 'VERIFIED' });
+    return;
+  }
+  sendProblem(res, 400, 'invalid-code', 'El código de verificación es incorrecto o venció.');
+});
+
+// POST resend-otp: regenerates the code without resetting attempts.
+app.post('/api/users/public/invitations/resend-otp', (req, res) => {
+  const invitation = invitationByToken(req, res);
+  if (!invitation) return;
+  generateInvitationOtp(invitation);
+  res.status(200).json({ status: 'OTP_SENT' });
+});
+
+// POST redeem: PIV-2026 emits a real session for the mock user.
+app.post('/api/users/public/invitations/redeem', (req, res) => {
+  const token = req.body?.token;
+  const invitation = token ? INVITATION_TOKENS.get(token) : undefined;
+  if (!invitation || invitation.consumed) {
+    sendProblem(res, 404, 'invalid-invitation', 'La invitación no es válida o ya venció.');
+    return;
+  }
+  if (invitation.locked) {
+    sendProblem(res, 409, 'invitation-locked', 'Se agotaron los intentos para ingresar el código.');
+    return;
+  }
+  const code = String(req.body?.invitation_code ?? '').trim();
+  if (code !== INVITATION_COURSE_CODE) {
+    invitation.codeAttempts += 1;
+    if (invitation.codeAttempts >= MAX_CODE_ATTEMPTS) {
+      invitation.locked = true;
+      sendProblem(
+        res,
+        409,
+        'invitation-locked',
+        'Se agotaron los intentos para ingresar el código.',
+      );
+      return;
+    }
+    sendProblem(
+      res,
+      400,
+      'invalid-code',
+      `Código incorrecto. Quedan ${MAX_CODE_ATTEMPTS - invitation.codeAttempts} intentos.`,
+    );
+    return;
+  }
+
+  let user = db.users.find(candidate => candidate.email === invitation.email);
+  if (!user) {
+    user = {
+      id: randomUUID(),
+      email: invitation.email,
+      password: null,
+      first_names: 'Alumno',
+      last_names: 'Invitado',
+      role: 'STUDENT',
+      account_status: 'ACTIVE',
+      must_change_password: false,
+      first_login: true,
+      guided_tour_completed: false,
+      email_verified: true,
+      legajo: null,
+      created_at: new Date().toISOString(),
+    };
+    db.users.push(user);
+  }
+  invitation.consumed = true;
+  issueSession(res, user.id);
+  res.status(200).json({ expires_in: SESSION_TTL_SECONDS });
+});
+
 app.get('/api/users/profile/:id', (req, res) => {
   const user = db.users.find(u => u.id === req.params.id);
   if (!user) {
@@ -354,4 +561,11 @@ app.listen(PORT, () => {
   console.log('   admin@utn.edu.ar / admin123 · profesor@utn.edu.ar / profesor123');
   console.log('   gestor@utn.edu.ar / gestor123 · alumno@frc.utn.edu.ar / alumno123');
   console.log(`   2FA bypass code: ${BYPASS_2FA_CODE}`);
+  console.log('   Invitation links (front on :4200):');
+  console.log('     NEW      http://localhost:4200/invitation#token=invite-new');
+  console.log('     EXISTING http://localhost:4200/invitation#token=invite-existing');
+  console.log('     RESUME   http://localhost:4200/invitation#token=invite-resume');
+  console.log(
+    `   Invitation OTP bypass: ${INVITATION_OTP_BYPASS} · course code: ${INVITATION_COURSE_CODE} · duplicate legajo: ${DUPLICATE_LEGAJO}`,
+  );
 });
