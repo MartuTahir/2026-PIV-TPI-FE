@@ -32,9 +32,8 @@
             [attr.aria-invalid]="cityError() ? true : null"
             [attr.aria-describedby]="cityError() ? 'profile-city-error' : null"
           />
-          @if (cityError()) {
-            <span id="profile-city-error" class="error" role="alert">{{ cityError() }}</span>
-          }
+          <!-- Always rendered: screen readers announce text added to an existing alert region. -->
+          <span id="profile-city-error" class="error" role="alert">{{ cityError() }}</span>
         </div>
 
         <div class="field">

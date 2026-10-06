@@ -237,12 +237,30 @@ describe('ProfileDetailsCardComponent', () => {
       );
     });
 
-    it('announces the city error as soon as it appears', () => {
+    it('announces the city error through an alert region that exists before the error', () => {
       const root = setUp(FILLED, true);
+      // Screen readers only announce content changes inside an existing live region,
+      // not a new element that arrives already filled.
+      const region = root.querySelector('#profile-city-error');
+      expect(region?.getAttribute('role')).toBe('alert');
+      expect(region?.textContent?.trim()).toBe('');
 
       typeInto(root, '#profile-city', '<b>Córdoba</b>');
 
-      expect(root.querySelector('#profile-city-error')?.getAttribute('role')).toBe('alert');
+      expect(root.querySelector('#profile-city-error')).toBe(region);
+      expect(region?.textContent?.trim()).toBe('No se permite código HTML.');
+    });
+
+    it('keeps the save-error alert region in place and empty until there is an error', () => {
+      const root = setUp(FILLED, true);
+      const region = root.querySelector('[role="alert"]:not(#profile-city-error)');
+      expect(region?.textContent?.trim()).toBe('');
+
+      fixture.componentRef.setInput('errorMessage', 'Ese país no existe.');
+      fixture.detectChanges();
+
+      expect(root.querySelector('[role="alert"]:not(#profile-city-error)')).toBe(region);
+      expect(region?.textContent).toContain('Ese país no existe.');
     });
 
     it('brings focus back to the form when the save fails, since disabling it dropped focus', () => {
@@ -268,18 +286,6 @@ describe('ProfileDetailsCardComponent', () => {
 
       expect(document.activeElement).toBe(root.querySelector('#profile-city'));
       root.remove();
-    });
-
-    it('announces the save error as an alert', () => {
-      TestBed.configureTestingModule({ imports: [ProfileDetailsCardComponent] });
-      fixture = TestBed.createComponent(ProfileDetailsCardComponent);
-      fixture.componentRef.setInput('details', FILLED);
-      fixture.componentRef.setInput('editing', true);
-      fixture.componentRef.setInput('errorMessage', 'Ese país no existe.');
-      fixture.detectChanges();
-
-      const alert = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
-      expect(alert?.textContent).toContain('Ese país no existe.');
     });
 
     it('starts from the stored values every time the edit opens', () => {
