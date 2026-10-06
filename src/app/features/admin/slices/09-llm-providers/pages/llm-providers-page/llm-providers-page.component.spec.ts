@@ -883,17 +883,17 @@ describe('LlmProvidersPageComponent', () => {
       const req = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT);
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toEqual({
-        providerKey: 'google',
-        displayName: 'Google Production API',
+        provider_key: 'google',
+        display_name: 'Google Production API',
         configuration: {},
         secrets: { apiKey: RAW_SECRET },
       });
       req.flush({
-        credentialId: 'cred-003',
-        providerKey: 'google',
-        displayName: 'Google Production API',
+        credential_id: 'cred-003',
+        provider_key: 'google',
+        display_name: 'Google Production API',
         status: 'ACTIVE',
-        createdAt: '2026-10-04T21:00:00Z',
+        created_at: '2026-10-04T21:00:00Z',
       });
       fixture.detectChanges();
 
