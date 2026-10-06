@@ -197,6 +197,38 @@
       "title": "We couldn't load your profile",
       "description": "Try reloading the page in a few seconds."
     },
-    "breadcrumb": "Breadcrumb"
+    "breadcrumb": "Breadcrumb",
+    "photo": {
+      "change": "Change photo",
+      "uploading": "Uploading…",
+      "remove": "Remove photo",
+      "updated": "Your photo was updated.",
+      "removed": "Your photo was removed.",
+      "errors": {
+        "type": "Choose a JPG, PNG or WebP image.",
+        "size": "The image is larger than 5 MB. Choose a smaller one.",
+        "invalid": "The file is not a valid image. Try another one.",
+        "unavailable": "We could not save the photo right now. Try again later.",
+        "failed": "We could not upload the photo. Try again.",
+        "removeFailed": "We could not remove the photo. Try again."
+      }
+    },
+    "bio": {
+      "label": "Your description",
+      "placeholder": "Tell people who you are in a few words",
+      "hint": "Plain text, no HTML tags.",
+      "empty": "You have not written a description yet.",
+      "add": "Add description",
+      "edit": "Edit description",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "more": "Show more",
+      "less": "Show less",
+      "errors": {
+        "invalid": "Check the text: it cannot contain HTML tags or exceed 250 characters.",
+        "failed": "We could not save your description. Try again."
+      }
+    }
   }
 }

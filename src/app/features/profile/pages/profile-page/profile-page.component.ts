@@ -30,8 +30,17 @@ import { NAVIGATION_BY_ROLE, primaryRole } from '../../../../core/layout/navigat
 import { MeResponse, TermsOfService } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { GitLinkService } from '../../../onboarding/data-access/git-link.service';
-import { ProfileService, StudentEnrollment } from '../../data-access/profile.service';
+import {
+  AVATAR_CONTENT_TYPES,
+  AVATAR_MAX_BYTES,
+  PROFILE_DESCRIPTION_MAX_LENGTH,
+  ProfileDetails,
+  ProfileService,
+  StudentEnrollment,
+} from '../../data-access/profile.service';
+import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component';
 import { ProfileCoursesPanelComponent } from '../../ui/profile-courses-panel/profile-courses-panel.component';
 import { ProfileGithubPanelComponent } from '../../ui/profile-github-panel/profile-github-panel.component';
 import { ProfileIdentityComponent } from '../../ui/profile-identity/profile-identity.component';
@@ -41,6 +50,13 @@ const GIT_ERROR_KEYS: Record<string, string> = {
   'provider-not-linked': 'profile.github.errors.notLinked',
   'provider-not-supported': 'profile.github.errors.notSupported',
   'provider-unavailable': 'profile.github.errors.unavailable',
+};
+
+/** i18n keys of the photo errors the backend can explain. */
+const PHOTO_ERROR_KEYS: Record<string, string> = {
+  'invalid-avatar': 'profile.photo.errors.invalid',
+  'avatar-not-uploaded': 'profile.photo.errors.failed',
+  'storage-unavailable': 'profile.photo.errors.unavailable',
 };
 
 /**
@@ -66,6 +82,7 @@ const GIT_ERROR_KEYS: Record<string, string> = {
     TPipe,
     LanguageSwitcherComponent,
     ProfileIdentityComponent,
+    ProfileBioComponent,
     ProfileGithubPanelComponent,
     ProfileCoursesPanelComponent,
   ],
@@ -81,6 +98,7 @@ export class ProfilePageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly themeService = inject(ThemeService);
   private readonly appearanceService = inject(AppearanceService);
+  private readonly toast = inject(ToastService);
   readonly permissions = inject(PermissionsService);
 
   protected readonly me = signal<MeResponse | null | undefined>(undefined);
@@ -95,6 +113,17 @@ export class ProfilePageComponent {
   protected readonly enrollmentsLoading = signal(false);
   /** Pending whitelist requests for admins; `null` while unknown. */
   protected readonly pendingRequests = signal<number | null>(null);
+
+  /** Extended profile (bio): `undefined` until loaded, `null` if the request failed. */
+  protected readonly details = signal<ProfileDetails | null | undefined>(undefined);
+  protected readonly descriptionMaxLength = PROFILE_DESCRIPTION_MAX_LENGTH;
+  protected readonly bioEditing = signal(false);
+  protected readonly bioSaving = signal(false);
+  protected readonly bioError = signal<string | null>(null);
+
+  protected readonly photoAccept = AVATAR_CONTENT_TYPES.join(',');
+  protected readonly photoBusy = signal(false);
+  protected readonly photoError = signal<string | null>(null);
 
   protected readonly termsOpen = signal(false);
   /** Terms text: `undefined` until loaded, `null` if the request failed. */
@@ -141,6 +170,10 @@ export class ProfilePageComponent {
 
   constructor() {
     this.reload();
+    this.profileService
+      .profileDetails()
+      .pipe(catchError(() => of(null)))
+      .subscribe(details => this.details.set(details));
   }
 
   protected setTheme(theme: string): void {
@@ -204,6 +237,76 @@ export class ProfilePageComponent {
     void this.router.navigate(['/courses', cohortId]);
   }
 
+  /** Checks type and size before uploading, so the user gets the reason right away. */
+  protected changePhoto(file: File): void {
+    if (this.photoBusy()) return;
+    if (!AVATAR_CONTENT_TYPES.includes(file.type)) {
+      this.photoError.set(this.i18n.t('profile.photo.errors.type'));
+      return;
+    }
+    if (file.size > AVATAR_MAX_BYTES) {
+      this.photoError.set(this.i18n.t('profile.photo.errors.size'));
+      return;
+    }
+    this.photoBusy.set(true);
+    this.photoError.set(null);
+    this.profileService.uploadAvatar(file).subscribe({
+      next: me => {
+        this.me.set(me);
+        this.photoBusy.set(false);
+        this.toast.success(this.i18n.t('profile.photo.updated'));
+      },
+      error: (error: unknown) => {
+        this.photoBusy.set(false);
+        this.photoError.set(
+          this.errorMessage(error, PHOTO_ERROR_KEYS, 'profile.photo.errors.failed'),
+        );
+      },
+    });
+  }
+
+  protected removePhoto(): void {
+    if (this.photoBusy()) return;
+    this.photoBusy.set(true);
+    this.photoError.set(null);
+    this.profileService.removeAvatar().subscribe({
+      next: () => {
+        this.me.update(me => (me ? { ...me, avatarRef: null, avatarUrl: null } : me));
+        this.photoBusy.set(false);
+        this.toast.success(this.i18n.t('profile.photo.removed'));
+      },
+      error: (error: unknown) => {
+        this.photoBusy.set(false);
+        this.photoError.set(
+          this.errorMessage(error, PHOTO_ERROR_KEYS, 'profile.photo.errors.removeFailed'),
+        );
+      },
+    });
+  }
+
+  protected saveBio(description: string): void {
+    if (this.bioSaving()) return;
+    this.bioSaving.set(true);
+    this.bioError.set(null);
+    this.profileService.updateDescription(description).subscribe({
+      next: details => {
+        this.details.set(details);
+        this.bioSaving.set(false);
+        this.bioEditing.set(false);
+      },
+      error: (error: unknown) => {
+        this.bioSaving.set(false);
+        this.bioError.set(
+          this.errorMessage(
+            error,
+            { validation: 'profile.bio.errors.invalid' },
+            'profile.bio.errors.failed',
+          ),
+        );
+      },
+    });
+  }
+
   /** Opens the terms in a modal, loading their text the first time. */
   protected openTerms(): void {
     this.termsOpen.set(true);
@@ -215,12 +318,15 @@ export class ProfilePageComponent {
       .subscribe(terms => this.terms.set(terms));
   }
 
-  private gitErrorMessage(error: unknown, fallbackKey: string): string {
+  /** Translated message for a failed request: the key of its problem slug, or the fallback. */
+  private errorMessage(error: unknown, keys: Record<string, string>, fallbackKey: string): string {
     const key =
-      error instanceof ApiError && error.slug
-        ? (GIT_ERROR_KEYS[error.slug] ?? fallbackKey)
-        : fallbackKey;
+      error instanceof ApiError && error.slug ? (keys[error.slug] ?? fallbackKey) : fallbackKey;
     return this.i18n.t(key);
+  }
+
+  private gitErrorMessage(error: unknown, fallbackKey: string): string {
+    return this.errorMessage(error, GIT_ERROR_KEYS, fallbackKey);
   }
 
   /** Same start as onboarding; the callback sends back to /profile (§9.4). */

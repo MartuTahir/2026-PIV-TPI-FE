@@ -50,4 +50,8 @@ export const API = {
   gitLinkStart: (provider: string) => `${API_BASE}/api/users/me/git-links/${provider}/start`,
   gitLinkCallback: (provider: string) => `${API_BASE}/api/users/me/git-links/${provider}/callback`,
   gitLinkByProvider: (provider: string) => `${API_BASE}/api/users/me/git-links/${provider}`,
+  // Avatar: ask for a presigned upload URL, PUT the bytes there, then confirm with the key.
+  meAvatar: `${API_BASE}/api/users/me/avatar`,
+  meAvatarUploadUrl: `${API_BASE}/api/users/me/avatar/upload-url`,
+  meProfileDetails: `${API_BASE}/api/users/me/profile-details`,
 } as const;

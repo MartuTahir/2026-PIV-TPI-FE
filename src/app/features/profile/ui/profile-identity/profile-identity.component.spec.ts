@@ -38,6 +38,7 @@ describe('ProfileIdentityComponent', () => {
           'profile.identity.legajo': 'Legajo',
           'navbar.roles.STUDENT': 'Alumno',
           'navbar.roles.PROFESSOR': 'Profesor',
+          'profile.photo.remove': 'Quitar foto',
         }),
       ],
     });
@@ -68,5 +69,32 @@ describe('ProfileIdentityComponent', () => {
 
     expect(text()).toContain('Profesor');
     expect(text()).not.toContain('Legajo');
+  });
+
+  it('shows the photo and offers to remove it only when there is one', () => {
+    const removeButton = (): HTMLButtonElement | undefined =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(b =>
+        b.textContent?.includes('Quitar foto'),
+      );
+
+    render({ avatarUrl: null });
+    expect(removeButton()).toBeUndefined();
+
+    render({ avatarUrl: 'https://cdn.test/me.png' });
+    const img = (fixture.nativeElement as HTMLElement).querySelector('generic-avatar img');
+    expect(img?.getAttribute('src')).toBe('https://cdn.test/me.png');
+
+    let removed = 0;
+    fixture.componentInstance.photoRemove.subscribe(() => removed++);
+    removeButton()?.click();
+    expect(removed).toBe(1);
+  });
+
+  it('announces a photo error', () => {
+    fixture.componentRef.setInput('photoError', 'Elegí una imagen JPG, PNG o WebP.');
+    render({});
+
+    const alert = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain('Elegí una imagen JPG, PNG o WebP.');
   });
 });

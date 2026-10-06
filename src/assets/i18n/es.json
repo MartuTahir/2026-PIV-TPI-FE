@@ -197,6 +197,38 @@
       "title": "No pudimos cargar tu perfil",
       "description": "Probá recargando la página en unos segundos."
     },
-    "breadcrumb": "Miga de pan"
+    "breadcrumb": "Miga de pan",
+    "photo": {
+      "change": "Cambiar foto",
+      "uploading": "Subiendo…",
+      "remove": "Quitar foto",
+      "updated": "Actualizamos tu foto.",
+      "removed": "Quitamos tu foto.",
+      "errors": {
+        "type": "Elegí una imagen JPG, PNG o WebP.",
+        "size": "La imagen pesa más de 5 MB. Elegí una más liviana.",
+        "invalid": "El archivo no es una imagen válida. Probá con otra.",
+        "unavailable": "No pudimos guardar la foto ahora. Probá de nuevo en un rato.",
+        "failed": "No pudimos subir la foto. Probá de nuevo.",
+        "removeFailed": "No pudimos quitar la foto. Probá de nuevo."
+      }
+    },
+    "bio": {
+      "label": "Tu descripción",
+      "placeholder": "Contá en pocas palabras quién sos",
+      "hint": "Texto simple, sin etiquetas HTML.",
+      "empty": "Todavía no escribiste una descripción.",
+      "add": "Agregar descripción",
+      "edit": "Editar descripción",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "more": "Ver más",
+      "less": "Ver menos",
+      "errors": {
+        "invalid": "Revisá el texto: no puede tener etiquetas HTML ni pasar de 250 caracteres.",
+        "failed": "No pudimos guardar tu descripción. Probá de nuevo."
+      }
+    }
   }
 }

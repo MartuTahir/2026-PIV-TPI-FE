@@ -12,7 +12,25 @@
       (homeClick)="goHome()"
     />
 
-    <app-profile-identity [me]="me" />
+    <app-profile-identity
+      [me]="me"
+      [photoAccept]="photoAccept"
+      [photoBusy]="photoBusy()"
+      [photoError]="photoError()"
+      (photoSelected)="changePhoto($event)"
+      (photoRemove)="removePhoto()"
+    >
+      @if (details(); as details) {
+        <app-profile-bio
+          [description]="details.description"
+          [maxLength]="descriptionMaxLength"
+          [saving]="bioSaving()"
+          [error]="bioError()"
+          [(editing)]="bioEditing"
+          (save)="saveBio($event)"
+        />
+      }
+    </app-profile-identity>
 
     <generic-tabs class="tabs" [tabs]="tabs()" [(activeId)]="activeTab" />
 

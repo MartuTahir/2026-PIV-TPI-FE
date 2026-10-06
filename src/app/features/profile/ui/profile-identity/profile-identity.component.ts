@@ -1,6 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericAvatar, GenericBadge, GenericCard } from '@2026-p4-fe/ui';
+import {
+  GenericAvatar,
+  GenericBadge,
+  GenericButton,
+  GenericCard,
+  GenericImportButton,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { MeResponse } from '../../../../core/models/auth.model';
@@ -13,18 +19,43 @@ interface IdentityFact {
 
 /**
  * Identity card at the top of the profile: avatar, name, role, email and account state,
- * plus a strip of facts that depends on the role (students show their legajo).
+ * the bio projected by the container, and a strip of facts that depends on the role
+ * (students show their legajo). The photo can be changed or removed from its column.
  */
 @Component({
   selector: 'app-profile-identity',
   standalone: true,
-  imports: [GenericAvatar, GenericBadge, GenericCard, TPipe],
+  imports: [GenericAvatar, GenericBadge, GenericButton, GenericCard, GenericImportButton, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <generic-card padding="none">
       <section class="identity" aria-labelledby="profile-name">
-        <!-- TODO(ui-kit): the mock's avatar is 112px; GenericAvatar stops at xl (72px). -->
-        <generic-avatar class="photo" [name]="fullName()" size="xl" />
+        <div class="photo-col">
+          <!-- TODO(ui-kit): the mock's avatar is 112px; GenericAvatar stops at xl (72px). -->
+          <generic-avatar [name]="fullName()" [src]="me().avatarUrl ?? undefined" size="xl" />
+          <generic-import-button
+            variant="quiet"
+            size="sm"
+            [accept]="photoAccept()"
+            [disabled]="photoBusy()"
+            [label]="(photoBusy() ? 'profile.photo.uploading' : 'profile.photo.change') | t"
+            (filesSelected)="photoSelected.emit($event[0])"
+          />
+          @if (me().avatarUrl) {
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [destructive]="true"
+              [disabled]="photoBusy()"
+              (click)="photoRemove.emit()"
+            >
+              {{ 'profile.photo.remove' | t }}
+            </generic-button>
+          }
+          @if (photoError(); as message) {
+            <p class="photo-error" role="alert">{{ message }}</p>
+          }
+        </div>
 
         <div class="main">
           <div class="head">
@@ -55,6 +86,9 @@ interface IdentityFact {
             </generic-badge>
           </div>
 
+          <!-- Slot for the bio, between the header and the facts (as in the mock). -->
+          <ng-content />
+
           @if (facts().length) {
             <dl class="facts">
               @for (fact of facts(); track fact.labelKey) {
@@ -73,6 +107,16 @@ interface IdentityFact {
 })
 export class ProfileIdentityComponent {
   readonly me = input.required<MeResponse>();
+  /** `accept` of the photo picker, e.g. `image/jpeg,image/png`. */
+  readonly photoAccept = input('image/*');
+  /** True while a photo is being uploaded or removed. */
+  readonly photoBusy = input(false);
+  /** Message about the last failed photo change. */
+  readonly photoError = input<string | null>(null);
+
+  /** The image the user picked; the container validates and uploads it. */
+  readonly photoSelected = output<File>();
+  readonly photoRemove = output<void>();
 
   protected readonly fullName = computed(() => `${this.me().firstNames} ${this.me().lastNames}`);
   protected readonly isActive = computed(() => this.me().accountStatus === 'ACTIVE');

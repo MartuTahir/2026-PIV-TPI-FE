@@ -110,6 +110,8 @@ export interface MeResponse {
   guidedTourCompleted: boolean;
   githubUsername?: string;
   avatarRef?: string | null;
+  /** Readable URL of the profile photo, or null without one. */
+  avatarUrl?: string | null;
   emailVerified: boolean;
   createdAt?: string;
   termsAcceptedAt?: string;
