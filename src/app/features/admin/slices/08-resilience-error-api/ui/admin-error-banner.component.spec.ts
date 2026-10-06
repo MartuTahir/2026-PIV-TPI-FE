@@ -42,10 +42,10 @@ describe('AdminErrorBannerComponent', () => {
 
   it('maps every notification type to its GenericCallout tone', () => {
     expect(component.toneByType).toEqual({
-      error: 'red',
-      warning: 'gold',
-      success: 'green',
-      info: 'neutral',
+      error: 'danger',
+      warning: 'warning',
+      success: 'success',
+      info: 'info',
     });
   });
 
@@ -62,7 +62,12 @@ describe('AdminErrorBannerComponent', () => {
       .queryAll(By.directive(GenericCallout))
       .map(debugElement => debugElement.componentInstance as GenericCallout);
 
-    expect(callouts.map(callout => callout.tone())).toEqual(['red', 'gold', 'green', 'neutral']);
+    expect(callouts.map(callout => callout.tone())).toEqual([
+      'danger',
+      'warning',
+      'success',
+      'info',
+    ]);
     expect(callouts.map(callout => callout.title())).toEqual([
       'Conflict',
       'Warning',
