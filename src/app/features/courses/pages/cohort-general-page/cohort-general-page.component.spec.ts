@@ -218,7 +218,9 @@ describe('CohortGeneralPageComponent', () => {
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const button = compiled.querySelector<HTMLElement>('generic-button')!;
+    const button = Array.from(compiled.querySelectorAll<HTMLElement>('generic-button')).find(btn =>
+      btn.textContent?.includes('Asignar profesores'),
+    )!;
     button.click();
     fixture.detectChanges();
 

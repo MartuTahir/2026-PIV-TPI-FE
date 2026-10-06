@@ -44,7 +44,7 @@ describe('SectionRestrictionsService', () => {
     expect(requestFactory()).toBe('/course/course-sections/section-1/restrictions');
   });
 
-  it('sends the exact camelCase PUT contract as JSON', () => {
+  it('sends the restriction configuration as an object for the interceptor to convert', () => {
     const configuration: SectionRestrictionConfiguration = {
       operator: 'ANY',
       onUnmet: 'HIDDEN',
@@ -53,14 +53,13 @@ describe('SectionRestrictionsService', () => {
 
     service.replaceRestrictions('section-1', configuration);
 
-    expect(http.put).toHaveBeenCalledWith(
+    expect(http.put.mock.calls[0]).toEqual([
       '/course/course-sections/section-1/restrictions',
-      JSON.stringify(configuration),
-      { headers: { 'Content-Type': 'application/json' } },
-    );
+      configuration,
+    ]);
   });
 
-  it('preserves requiredSectionId in the completed-section condition', () => {
+  it('keeps requiredSectionId in the completed-section condition', () => {
     const configuration: SectionRestrictionConfiguration = {
       operator: 'ALL',
       onUnmet: 'LOCKED',
@@ -74,10 +73,9 @@ describe('SectionRestrictionsService', () => {
 
     service.replaceRestrictions('section-1', configuration);
 
-    expect(http.put).toHaveBeenCalledWith(
+    expect(http.put.mock.calls[0]).toEqual([
       '/course/course-sections/section-1/restrictions',
-      JSON.stringify(configuration),
-      { headers: { 'Content-Type': 'application/json' } },
-    );
+      configuration,
+    ]);
   });
 });

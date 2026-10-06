@@ -82,6 +82,15 @@ export interface UpdateChallengeStatusRequest {
   status: ChallengeStatus;
 }
 
+export type ChallengeFieldChange =
+  | 'TITLE'
+  | 'DESCRIPTION'
+  | 'DIFFICULTY'
+  | 'MANDATORY'
+  | 'RETRIES'
+  | 'APPROVAL_THRESHOLD'
+  | 'CONTENT_REFERENCE';
+
 /**
  * Historical version entry of a challenge returned by GET /challenges/{id}/versiones.
  */
@@ -95,7 +104,7 @@ export interface ChallengeVersion {
   retries: number;
   approvalThreshold: number;
   contentReference?: string | null;
-  changedFields: string[];
+  changedFields: ChallengeFieldChange[];
   createdBy: string;
   createdAt: string;
 }

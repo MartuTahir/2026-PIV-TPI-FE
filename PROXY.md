@@ -78,9 +78,9 @@ $env:GATEWAY_URL="http://tpi-plataforma.tail767776.ts.net:8080"; npx ng serve --
 
 Una **variante** es tu propia versión de un micro, levantada al lado de la estable. Sin header ni cookie, todo va a la estable.
 
-**Requisitos:** el API Gateway con variantes habilitadas y tu nombre en `GATEWAY_VARIANTS_HINTS` (lo agrega quien gestiona el Gateway). `users-service` no admite variantes en esta versión. El nombre (hint) son de 1 a 5 identificadores separados por coma, cada uno con minúsculas, números y guiones internos, hasta 24 caracteres (`ramiro`, `ramiro,martina`).
+**Requisitos:** el API Gateway con variantes habilitadas (`GATEWAY_VARIANTS_ENABLED=true` y `GATEWAY_VARIANTS_HINTS=*`, que lo pone quien gestiona el Gateway una sola vez; no hay que agregar a cada persona). `users-service` no admite variantes en esta versión. El nombre (hint) son de 1 a 5 identificadores separados por coma, cada uno con minúsculas, números y guiones internos, hasta 24 caracteres (`ramiro`, `ramiro,martina`).
 
-**Lo más simple: front local con la skill `levantar-variante`** (repo `tpi-system-compose`). Te propone el nombre ("Tu variante se llama X"), levanta tu micro y deja tu front local mandando solo tu variante: sin cookie, sin consola y sin editar `proxy.conf.json`. Si ya tenés el front local levantado, alcanza con `.tpi/platform/front-variant.sh <carpeta-del-front-local> on` (y `off` para sacarla). Para sumar otro micro a tu camino, su dueño lo levanta con el mismo nombre.
+**Lo más simple: la skill `levantar-segunda-instancia`** (repo `tpi-system-compose`), de cero hasta tu front local pegándole a tu versión del micro, pidiéndote las claves de Tailscale que hagan falta. Te propone el nombre ("Tu variante se llama X"), levanta tu micro y deja tu front local mandando solo tu variante: sin cookie, sin consola y sin editar `proxy.conf.json`. Si ya tenés el front local levantado, alcanza con `.tpi/platform/front-variant.sh <carpeta-del-front-local> on` (y `off` para sacarla). Para sumar otro micro a tu camino, su dueño lo levanta con el mismo nombre.
 
 **Front servido por el borde de la plataforma** (el del servidor, o uno local sin la skill): activá la variante por cookie desde la consola del navegador, en una página del mismo origen, una línea por vez:
 

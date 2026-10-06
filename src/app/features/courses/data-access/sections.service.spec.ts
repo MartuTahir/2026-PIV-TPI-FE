@@ -3,7 +3,6 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
-import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 import { SectionsService } from './sections.service';
 import {
   DEFAULT_SECTION_SETTINGS,
@@ -120,22 +119,22 @@ describe('SectionsService', () => {
     expect(http.resourceEndpoint).toBe('/course/course-sections/sec-9/settings');
   });
 
-  it('creates a section with an object body and the skip-case-conversion context', () => {
+  it('creates a section with an object body and no case-conversion bypass', () => {
     service.createSection('cohort-1', { title: 'Nueva', isVisible: false }).subscribe();
 
     expect(http.lastPost?.endpoint).toBe('/course/course-cohorts/cohort-1/sections');
     expect(http.lastPost?.body).toEqual({ title: 'Nueva', isVisible: false });
-    expect(http.lastPost?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(http.lastPost?.options?.context).toBeUndefined();
   });
 
-  it('updates a section with an object body and the skip-case-conversion context', () => {
+  it('updates a section with an object body and no case-conversion bypass', () => {
     service
       .updateSection('sec-1', { title: 'Editada', description: 'd', isVisible: true })
       .subscribe();
 
     expect(http.lastPut?.endpoint).toBe('/course/course-sections/sec-1');
     expect(http.lastPut?.body).toEqual({ title: 'Editada', description: 'd', isVisible: true });
-    expect(http.lastPut?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(http.lastPut?.options?.context).toBeUndefined();
   });
 
   it('replaces settings with the quoted If-Match revision', () => {
@@ -146,7 +145,7 @@ describe('SectionsService', () => {
       'Content-Type': 'application/json',
       'If-Match': '"4"',
     });
-    expect(http.lastPut?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(http.lastPut?.options?.context).toBeUndefined();
   });
 
   it('patches settings without sending a complete document', () => {
@@ -162,12 +161,12 @@ describe('SectionsService', () => {
     });
   });
 
-  it('reorders sections sending the complete ordered id set with the context token', () => {
+  it('reorders sections sending the complete ordered id set', () => {
     service.reorderSections('cohort-1', ['a', 'b', 'c']).subscribe();
 
     expect(http.lastPut?.endpoint).toBe('/course/course-cohorts/cohort-1/sections/order');
     expect(http.lastPut?.body).toEqual({ orderedSectionIds: ['a', 'b', 'c'] });
-    expect(http.lastPut?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(http.lastPut?.options?.context).toBeUndefined();
   });
 
   it('deletes (baja) a section by id', () => {

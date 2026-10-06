@@ -92,6 +92,27 @@ describe('OfferCardComponent', () => {
     expect(host.textContent).toContain('Agotado');
   });
 
+  it('disables purchase and says why when the course is closed, keeping the offer visible', () => {
+    fixture.componentRef.setInput('offer', offer);
+    fixture.componentRef.setInput('courseClosed', true);
+    fixture.detectChanges();
+
+    const button = host.querySelector<HTMLButtonElement>('app-purchase-button button');
+    expect(button?.disabled).toBe(true);
+    expect(button?.textContent).toContain('Curso cerrado');
+    expect(host.textContent).not.toContain('Agotado');
+  });
+
+  it('disables editing a professor offer when the course is closed', () => {
+    fixture.componentRef.setInput('variant', 'professor');
+    fixture.componentRef.setInput('offer', { ...offer, totalStock: 10 });
+    fixture.componentRef.setInput('administration', { active: true, unitsSold: 6 });
+    fixture.componentRef.setInput('courseClosed', true);
+    fixture.detectChanges();
+
+    expect(host.querySelector<HTMLButtonElement>('.edit-action button')?.disabled).toBe(true);
+  });
+
   it('uses the red family treatment for life offers', () => {
     fixture.componentRef.setInput('offer', { ...offer, itemType: 'LIFE' });
     fixture.detectChanges();

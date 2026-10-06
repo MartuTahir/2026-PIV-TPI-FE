@@ -1,3 +1,4 @@
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, from, map, switchMap } from 'rxjs';
 
@@ -8,6 +9,7 @@ import {
   CreateWhitelistRequest,
   WhitelistRequest,
 } from '../../admin/data-access/admin-users.model';
+import { ProfileDetails, UpdateProfileDetailsRequest } from './profile-details.models';
 
 /** Presigned upload target returned by users-service for an avatar PUT. */
 export interface AvatarUploadUrl {
@@ -35,6 +37,25 @@ export class ProfileService {
    */
   me(): Observable<MeResponse> {
     return this.httpService.get<MeResponse>(API.me);
+  }
+
+  /**
+   * The caller's extended profile as a resource: it loads on creation, exposes
+   * loading and error state, and `set()` swaps in the answer of a save.
+   * Fields never set come back `null`, never a 404.
+   */
+  profileDetailsResource(): HttpResourceRef<ProfileDetails | undefined> {
+    return this.httpService.resource<ProfileDetails>(() => ({
+      url: API.profileDetails,
+    }));
+  }
+
+  /** Partial update of the caller's extended profile; answers the profile after the change. */
+  updateProfileDetails(body: UpdateProfileDetailsRequest): Observable<ProfileDetails> {
+    return this.httpService.patch<ProfileDetails, UpdateProfileDetailsRequest>(
+      API.profileDetails,
+      body,
+    );
   }
 
   /** Another user's public profile: first name, last name, GitHub handle, avatar. */

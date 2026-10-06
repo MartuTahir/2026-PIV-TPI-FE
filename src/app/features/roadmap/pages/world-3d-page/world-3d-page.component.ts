@@ -16,6 +16,7 @@ import { RoadmapRoleService } from '../../data-access/session/roadmap-role.servi
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import {
   defaultDescription,
+  defaultIconKeyOf,
   Section,
   XP_BY_DIFFICULTY,
 } from '../../data-access/roadmap/roadmap.models';
@@ -757,6 +758,10 @@ export class World3dPageComponent implements OnInit, OnDestroy {
             difficulty: a.difficulty,
             description: a.description,
             completed: completed.has(a.id),
+            // Chosen icon, or the type's default (HU-43, T-43.4, CA4) — resolved here so the
+            // static 3D world (index.html) only needs to map iconKey -> shape, not duplicate
+            // the type -> default-icon rule.
+            iconKey: a.iconKey ?? defaultIconKeyOf(a.type),
           })),
         };
       });
