@@ -1,0 +1,471 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import {
+  ReportConfig,
+  ReportMetricInfo,
+  ReportTemplate,
+} from '../../../../data-access/reports.models';
+import { TemplateSaveRequest } from '../../data-access/report-builder.models';
+import { REPORT_CONFIG_ERROR_MESSAGES } from '../../data-access/report-config.validation';
+import { ReportConfigFormComponent } from './report-config-form.component';
+
+const CATALOG: ReportMetricInfo[] = [
+  { metric: 'ACTIVE_STUDENTS', sourceTeam: 'T03', availability: 'AVAILABLE', note: null },
+  { metric: 'APPROVAL_RATE', sourceTeam: 'T03', availability: 'AVAILABLE', note: null },
+  {
+    metric: 'CSAT_SATISFIED_PCT',
+    sourceTeam: 'T02',
+    availability: 'AWAITING_CONTRACT',
+    note: null,
+  },
+];
+
+const TEMPLATE: ReportTemplate = {
+  id: 7,
+  name: 'Aprobación semanal',
+  courseId: 'CURS-2W2',
+  config: {
+    courseId: 'CURS-2W2',
+    metrics: ['APPROVAL_RATE'],
+    groupBy: [],
+    riskLevels: [],
+    from: '2026-08-01',
+    to: '2026-08-31',
+  },
+  favorite: false,
+};
+
+const VALID_CONFIG: ReportConfig = {
+  courseId: 'CURS-2W2',
+  metrics: ['APPROVAL_RATE'],
+  groupBy: [],
+  riskLevels: [],
+  from: '2026-09-01',
+  to: '2026-09-30',
+};
+
+/**
+ * Keyboard use of the report builder form (HU16). Every spec drives the
+ * rendered DOM, never acts through a component method, and asserts the effect on this
+ * component. What the UI kit already guarantees (roving tabindex and arrow keys
+ * of GenericTabs, the Escape listener of GenericModal, the native `disabled` of
+ * GenericCheckbox) is the mechanism, not the subject under test.
+ *
+ * Limits of the runner (jsdom, synthetic events): there is no real Tab key, and
+ * a synthetic keydown triggers no native activation. So Enter is reproduced as
+ * the browser's implicit submission (see `pressEnter`), Space on a checkbox as
+ * the `click` it fires, and focus order as the DOM order of the tabbable
+ * elements.
+ */
+describe('ReportConfigFormComponent keyboard', () => {
+  let fixture: ComponentFixture<ReportConfigFormComponent>;
+  let component: ReportConfigFormComponent;
+  let element: HTMLElement;
+  let emitted: ReportConfig[];
+  let saveRequests: TemplateSaveRequest[];
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [ReportConfigFormComponent],
+    }).compileComponents();
+    fixture = TestBed.createComponent(ReportConfigFormComponent);
+    component = fixture.componentInstance;
+    element = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('metrics', CATALOG);
+    // With no templates the picker is disabled and would drop out of the focus order.
+    fixture.componentRef.setInput('templates', [TEMPLATE]);
+    emitted = [];
+    component.configSubmitted.subscribe(config => emitted.push(config));
+    saveRequests = [];
+    component.templateSaveRequested.subscribe(request => saveRequests.push(request));
+    fixture.detectChanges();
+  });
+
+  function query<T extends HTMLElement>(selector: string): T {
+    const found = element.querySelector<T>(selector);
+    if (!found) {
+      throw new Error(`No element "${selector}"`);
+    }
+    return found;
+  }
+
+  function typeInto(selector: string, value: string): void {
+    const field = query<HTMLInputElement>(selector);
+    field.value = value;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+  }
+
+  function checkboxInput(label: string): HTMLInputElement {
+    const box = Array.from(element.querySelectorAll<HTMLElement>('generic-checkbox')).find(
+      candidate => (candidate.textContent ?? '').includes(label),
+    );
+    const input = box?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    if (!input) {
+      throw new Error(`No checkbox "${label}"`);
+    }
+    return input;
+  }
+
+  /** Space on a focused checkbox: the browser fires `click`, which a disabled control ignores. */
+  function pressSpaceOn(input: HTMLInputElement): void {
+    input.click();
+    fixture.detectChanges();
+  }
+
+  function fillValidDefinition(): void {
+    pressSpaceOn(checkboxInput('Tasa de aprobación'));
+    typeInto('#report-course', 'CURS-2W2');
+    typeInto('#report-from', '2026-09-01');
+    typeInto('#report-to', '2026-09-30');
+  }
+
+  function pressKey(target: EventTarget, key: string): boolean {
+    const notCancelled = target.dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+    );
+    fixture.detectChanges();
+    return notCancelled;
+  }
+
+  /**
+   * Enter in a text field, as the browser's implicit submission (HTML spec
+   * 4.10.21.2): unless a handler cancels the keydown, the form's default button
+   * (its first submit button) is clicked, and a disabled one blocks the submit;
+   * a form without a submit button is submitted only when it has a single field
+   * that blocks implicit submission (text, date...), otherwise Enter does
+   * nothing. jsdom does not do this on a synthetic keydown, so the helper does.
+   */
+  function pressEnter(field: HTMLElement): void {
+    if (!pressKey(field, 'Enter')) {
+      return;
+    }
+    const form = field.closest('form');
+    const defaultButton = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
+    const blockingFields = form?.querySelectorAll(
+      'input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])',
+    );
+    if (defaultButton) {
+      defaultButton.click();
+    } else if (blockingFields?.length === 1) {
+      form?.requestSubmit();
+    }
+    fixture.detectChanges();
+  }
+
+  function activeTabButton(): HTMLElement {
+    return query<HTMLElement>('[role="tab"][aria-selected="true"]');
+  }
+
+  function panelChoices(): string[] {
+    return Array.from(element.querySelectorAll<HTMLElement>('.tab-panel generic-checkbox')).map(
+      box => (box.querySelector('.name')?.textContent ?? '').trim(),
+    );
+  }
+
+  /** A short name for a tabbable element, so the expected order reads like the screen. */
+  function describeControl(control: HTMLElement): string {
+    if (control.id) {
+      return `#${control.id}`;
+    }
+    if (control.getAttribute('role') === 'tab') {
+      return `tab:${(control.textContent ?? '').trim()}`;
+    }
+    if (control instanceof HTMLInputElement && control.type === 'checkbox') {
+      const name = control.closest('generic-checkbox')?.querySelector('.name')?.textContent;
+      return `checkbox:${(name ?? '').trim()}`;
+    }
+    return `button:${control.getAttribute('aria-label') ?? (control.textContent ?? '').trim()}`;
+  }
+
+  function controlsOf(root: HTMLElement): HTMLElement[] {
+    return Array.from(
+      root.querySelectorAll<HTMLElement>('input, select, textarea, button, [tabindex]'),
+    );
+  }
+
+  /** Tabbable elements in DOM order: the order Tab follows when no tabindex is positive. */
+  function tabOrder(root: HTMLElement): string[] {
+    return controlsOf(root)
+      .filter(control => !control.matches(':disabled') && control.tabIndex >= 0)
+      .map(describeControl);
+  }
+
+  describe('enter', () => {
+    it('render_form_hasGenerateReportAsItsOnlySubmitButton', () => {
+      // GIVEN / WHEN
+      const buttons = Array.from(query('form.report-config').querySelectorAll('button')).filter(
+        button => button.getAttribute('role') !== 'tab',
+      );
+
+      // THEN: implicit submission needs a submit button, and Enter must not open the save dialog
+      expect(
+        buttons.map(button => [button.getAttribute('type'), button.textContent?.trim()]),
+      ).toEqual([
+        ['button', 'Guardar como plantilla'],
+        ['submit', 'Generar reporte'],
+      ]);
+    });
+
+    it('enter_inAFieldOfAValidDefinition_submitsItThroughTheDefaultButton', () => {
+      // GIVEN
+      fillValidDefinition();
+
+      // WHEN
+      pressEnter(query('#report-course'));
+
+      // THEN
+      expect(emitted).toEqual([VALID_CONFIG]);
+      expect(element.querySelector('#report-config-errors')).toBeNull();
+    });
+
+    it('enter_inAFieldOfAnInvalidDefinition_emitsNothingAndShowsTheErrors', () => {
+      // GIVEN: a course but no metric nor period
+      typeInto('#report-course', 'CURS-2W2');
+
+      // WHEN
+      pressEnter(query('#report-course'));
+
+      // THEN
+      const errors = query('#report-config-errors');
+      expect(emitted).toEqual([]);
+      expect(errors.getAttribute('role')).toBe('alert');
+      expect(errors.textContent).toContain(REPORT_CONFIG_ERROR_MESSAGES.NO_METRICS);
+      expect(errors.textContent).toContain(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_MISSING);
+      expect(query<HTMLInputElement>('#report-course').value).toBe('CURS-2W2');
+    });
+
+    it('enter_whileAReportIsRunning_emitsNothingBecauseTheDefaultButtonIsDisabled', () => {
+      // GIVEN
+      fillValidDefinition();
+      fixture.componentRef.setInput('running', true);
+      fixture.detectChanges();
+
+      // WHEN
+      pressEnter(query('#report-to'));
+
+      // THEN
+      expect(query<HTMLButtonElement>('form.report-config button[type="submit"]').disabled).toBe(
+        true,
+      );
+      expect(emitted).toEqual([]);
+    });
+
+    it('enter_inTheTemplateNameField_submitsTheSaveFormAndSavesTheTemplate', () => {
+      // GIVEN: the save form has no submit button, so Enter submits it only as its single text field
+      fillValidDefinition();
+      query<HTMLButtonElement>('.actions button[type="button"]').click();
+      fixture.detectChanges();
+      typeInto('#report-template-name', 'Mi plantilla');
+      expect(query('form.save-form').querySelector('button')).toBeNull();
+
+      // WHEN
+      pressEnter(query('#report-template-name'));
+
+      // THEN
+      expect(saveRequests).toEqual([
+        { name: 'Mi plantilla', favorite: false, config: VALID_CONFIG },
+      ]);
+      expect(element.querySelector('generic-modal')).toBeNull();
+      expect(emitted).toEqual([]);
+    });
+  });
+
+  describe('tabs', () => {
+    it('arrowKeys_onTheTabStrip_showThePanelOfTheNewTab', () => {
+      // GIVEN: the metrics panel
+      expect(panelChoices()).toEqual([
+        'Alumnos activos',
+        'Tasa de aprobación',
+        'CSAT: % satisfechos',
+      ]);
+
+      // WHEN
+      pressKey(activeTabButton(), 'ArrowRight');
+
+      // THEN
+      expect(component.activeTab()).toBe('groupBy');
+      expect(panelChoices()).toEqual(['Semana', 'Desafío', 'Nivel de riesgo', 'Curso']);
+      expect(query('[role="tabpanel"]').getAttribute('aria-label')).toBe('Agrupar por · ninguna');
+
+      // WHEN
+      pressKey(activeTabButton(), 'ArrowRight');
+
+      // THEN
+      expect(component.activeTab()).toBe('risk');
+      expect(panelChoices().length).toBe(3);
+      expect(query('[role="tabpanel"]').getAttribute('aria-label')).toBe('Riesgo · todos');
+
+      // WHEN
+      pressKey(activeTabButton(), 'ArrowLeft');
+
+      // THEN
+      expect(component.activeTab()).toBe('groupBy');
+      expect(panelChoices()).toEqual(['Semana', 'Desafío', 'Nivel de riesgo', 'Curso']);
+    });
+
+    it('arrowKeys_afterChoosingInAPanel_keepTheChoicesOfTheOtherPanels', () => {
+      // GIVEN
+      pressSpaceOn(checkboxInput('Tasa de aprobación'));
+      pressKey(activeTabButton(), 'ArrowRight');
+      pressSpaceOn(checkboxInput('Semana'));
+
+      // WHEN
+      pressKey(activeTabButton(), 'ArrowLeft');
+
+      // THEN
+      expect(component.activeTab()).toBe('metrics');
+      expect(checkboxInput('Tasa de aprobación').checked).toBe(true);
+      expect(component.selectedMetrics()).toEqual(['APPROVAL_RATE']);
+      expect(component.groupBy()).toEqual(['WEEK']);
+    });
+  });
+
+  describe('unavailable metric', () => {
+    it('space_onAnUnavailableMetric_reachesADisabledControlAndSelectsNothing', () => {
+      // GIVEN
+      const unavailable = checkboxInput('CSAT: % satisfechos');
+
+      // WHEN: the activation Space fires on a disabled control
+      pressSpaceOn(unavailable);
+
+      // THEN
+      expect(unavailable.disabled).toBe(true);
+      expect(unavailable.checked).toBe(false);
+      expect(component.selectedMetrics()).toEqual([]);
+    });
+
+    it('space_onAnAvailableMetric_selectsIt', () => {
+      // GIVEN: the control case, the same activation does select an available metric
+      const available = checkboxInput('Tasa de aprobación');
+
+      // WHEN
+      pressSpaceOn(available);
+
+      // THEN
+      expect(available.disabled).toBe(false);
+      expect(component.selectedMetrics()).toEqual(['APPROVAL_RATE']);
+    });
+  });
+
+  describe('save dialog', () => {
+    it('escape_inTheSaveDialog_closesItWithoutSavingAndKeepsTheForm', () => {
+      // GIVEN: an open dialog with a name already typed
+      fillValidDefinition();
+      query<HTMLButtonElement>('.actions button[type="button"]').click();
+      fixture.detectChanges();
+      typeInto('#report-template-name', 'Mi plantilla');
+      expect(query('[role="dialog"]')).toBeTruthy();
+
+      // WHEN
+      pressKey(query('#report-template-name'), 'Escape');
+
+      // THEN
+      expect(component.saveDialogOpen()).toBe(false);
+      expect(element.querySelector('generic-modal')).toBeNull();
+      expect(saveRequests).toEqual([]);
+      expect(emitted).toEqual([]);
+      expect(component.config()).toEqual(VALID_CONFIG);
+      expect(query<HTMLInputElement>('#report-course').value).toBe('CURS-2W2');
+      expect(query<HTMLInputElement>('#report-from').value).toBe('2026-09-01');
+      expect(query<HTMLInputElement>('#report-to').value).toBe('2026-09-30');
+      expect(checkboxInput('Tasa de aprobación').checked).toBe(true);
+      expect(element.querySelector('#report-config-errors')).toBeNull();
+    });
+
+    it('escape_thenReopen_startsWithAnEmptyName', () => {
+      // GIVEN: a dialog dismissed with a name typed
+      fillValidDefinition();
+      query<HTMLButtonElement>('.actions button[type="button"]').click();
+      fixture.detectChanges();
+      typeInto('#report-template-name', 'Mi plantilla');
+      pressKey(query('#report-template-name'), 'Escape');
+
+      // WHEN
+      query<HTMLButtonElement>('.actions button[type="button"]').click();
+      fixture.detectChanges();
+
+      // THEN
+      expect(query<HTMLInputElement>('#report-template-name').value).toBe('');
+      expect(saveRequests).toEqual([]);
+    });
+  });
+
+  describe('focus order', () => {
+    it('focusOrder_form_isTheDomOrderOfItsTabbableControlsWithoutSkippingFields', () => {
+      // GIVEN / WHEN
+      const form = query('form.report-config');
+
+      // THEN: scope row, the active tab, its choices (the unavailable one is disabled), actions
+      expect(tabOrder(form)).toEqual([
+        '#report-template',
+        '#report-course',
+        '#report-from',
+        '#report-to',
+        'tab:Métricas · 0',
+        'checkbox:Alumnos activos',
+        'checkbox:Tasa de aprobación',
+        'button:Guardar como plantilla',
+        'button:Generar reporte',
+      ]);
+    });
+
+    it('focusOrder_form_hasNoPositiveTabindexAndRemovesNoFieldFromTheTabSequence', () => {
+      // GIVEN / WHEN: the tabs are left out, their tabindex belongs to the kit (roving tabindex)
+      const controls = controlsOf(query('form.report-config'));
+      const ours = controls.filter(control => control.getAttribute('role') !== 'tab');
+
+      // THEN
+      expect(controls.filter(control => control.tabIndex > 0)).toEqual([]);
+      expect(ours.filter(control => control.tabIndex < 0)).toEqual([]);
+    });
+
+    it('focusOrder_everyTabPanel_keepsItsChoicesBetweenTheTabAndTheActions', () => {
+      // GIVEN
+      const form = query('form.report-config');
+
+      // WHEN
+      pressKey(activeTabButton(), 'ArrowRight');
+      const groupByOrder = tabOrder(form);
+      pressKey(activeTabButton(), 'ArrowRight');
+      const riskOrder = tabOrder(form);
+
+      // THEN
+      expect(groupByOrder.slice(4)).toEqual([
+        'tab:Agrupar por · ninguna',
+        'checkbox:Semana',
+        'checkbox:Desafío',
+        'checkbox:Nivel de riesgo',
+        'checkbox:Curso',
+        'button:Guardar como plantilla',
+        'button:Generar reporte',
+      ]);
+      expect(riskOrder.slice(4, 5)).toEqual(['tab:Riesgo · todos']);
+      expect(riskOrder.slice(-2)).toEqual([
+        'button:Guardar como plantilla',
+        'button:Generar reporte',
+      ]);
+      expect(riskOrder.length).toBe(10);
+    });
+
+    it('focusOrder_saveDialog_isTheDomOrderOfItsControlsWithoutPositiveTabindex', () => {
+      // GIVEN
+      fillValidDefinition();
+      query<HTMLButtonElement>('.actions button[type="button"]').click();
+      fixture.detectChanges();
+
+      // WHEN
+      const dialog = query('[role="dialog"]');
+
+      // THEN
+      expect(tabOrder(dialog)).toEqual([
+        'button:Cerrar',
+        '#report-template-name',
+        'checkbox:Marcar como favorita',
+        'button:Cancelar',
+        'button:Guardar plantilla',
+      ]);
+      expect(controlsOf(dialog).filter(control => control.tabIndex !== 0)).toEqual([]);
+    });
+  });
+});
