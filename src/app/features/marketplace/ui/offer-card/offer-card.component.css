@@ -1,0 +1,68 @@
+:host {
+  --offer-accent: var(--accent-secondary);
+
+  display: grid;
+  min-width: 0;
+}
+
+:host([data-tone='magenta']) {
+  --offer-accent: var(--accent-primary);
+}
+
+:host([data-tone='gold']) {
+  --offer-accent: var(--accent-gold);
+}
+
+:host([data-tone='red']) {
+  --offer-accent: var(--accent-danger);
+}
+
+generic-card {
+  display: grid;
+  height: 100%;
+}
+
+.flip-shell {
+  height: 100%;
+  perspective: 75rem;
+}
+
+.flip-stage {
+  display: grid;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 500ms cubic-bezier(0.22, 0.75, 0.25, 1);
+}
+
+.flip-shell.is-flipped .flip-stage {
+  transform: rotateY(180deg);
+}
+
+.offer-face {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 18.5rem;
+  background: var(--bg-surface);
+  backface-visibility: hidden;
+}
+
+.offer-face[aria-hidden='true'] {
+  pointer-events: none;
+}
+
+.offer-face-back {
+  transform: rotateY(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-stage,
+  .flip-shell.is-flipped .flip-stage,
+  .offer-face-back {
+    transform: none;
+    transition: none;
+  }
+
+  .offer-face[aria-hidden='true'] {
+    visibility: hidden;
+  }
+}

@@ -12,11 +12,13 @@ import {
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { UpdateCohortConfigurationRequest } from './cohort-settings.models';
 import {
+  CloneCourseCohortRequest,
   CohortStatus,
   CourseCohortPageResponse,
   CourseCohortResponse,
   CreateCourseCohortRequest,
   MembershipRole,
+  MyCohortSummary,
 } from './course-cohort.models';
 import { EnrollmentPageResponse, EnrollmentResponse, EnrollmentStatus } from './enrollment.models';
 import {
@@ -55,11 +57,9 @@ export class CoursesService {
 
   /** Creates a Course Base in the courses microservice. */
   createCourseBase(payload: CreateCourseBaseRequest): Observable<CourseBaseResponse> {
-    // Note: serializing payload to JSON text bypasses snake_case conversion in caseConverterInterceptor until API contract agrees.
-    return this.httpService.post<CourseBaseResponse, string>(
+    return this.httpService.post<CourseBaseResponse, CreateCourseBaseRequest>(
       '/course/course-base',
-      JSON.stringify(payload),
-      { headers: { 'Content-Type': 'application/json' } },
+      payload,
     );
   }
 
@@ -75,10 +75,20 @@ export class CoursesService {
         : {}),
       ...(payload.settings ? { settings: payload.settings } : {}),
     };
-    return this.httpService.post<CourseCohortResponse, string>(
+    return this.httpService.post<CourseCohortResponse, CreateCourseCohortRequest>(
       '/course/course-cohorts',
-      JSON.stringify(cleanPayload),
-      { headers: { 'Content-Type': 'application/json' } },
+      cleanPayload,
+    );
+  }
+
+  /** Clones an existing Course Cohort in the courses microservice. */
+  cloneCourseCohort(
+    originCohortId: string,
+    payload: CloneCourseCohortRequest,
+  ): Observable<CourseCohortResponse> {
+    return this.httpService.post<CourseCohortResponse, CloneCourseCohortRequest>(
+      `/course/course-cohorts/${originCohortId}/clone`,
+      payload,
     );
   }
 
@@ -140,7 +150,24 @@ export class CoursesService {
   }
 
   /**
-   * Declarative query resource to fetch cohorts associated with the authenticated professor.
+   * Cohorts of the authenticated user, whatever their role: GET /course/course-cohorts/me
+   * answers students too (their enrolled cohorts), not only professors and managers.
+   * A student's cohorts come without `professorRole`, `settings` or `invitationCode`.
+   * Returns the first page, up to `size` cohorts, optionally filtered by `status`.
+   */
+  getMyCohorts(status?: CohortStatus, size = 100): Observable<MyCohortSummary[]> {
+    const params = new URLSearchParams({ page: '0', size: size.toString() });
+    if (status) {
+      params.set('status', status);
+    }
+    return this.httpService
+      .get<CourseCohortPageResponse>(`/course/course-cohorts/me?${params.toString()}`)
+      .pipe(map(page => page.content ?? []));
+  }
+
+  /**
+   * Declarative query resource to fetch the cohorts of the authenticated user
+   * (any role, see {@link getMyCohorts}).
    * Dynamically tracks signal reads for status, page, and size.
    */
   getMyCohortsResource(
@@ -296,11 +323,9 @@ export class CoursesService {
     courseCohortId: string,
     payload: InviteProfessorRequest,
   ): Observable<CourseCohortProfessorItem> {
-    // Note: serializing payload to JSON text bypasses snake_case conversion in caseConverterInterceptor.
-    return this.httpService.post<CourseCohortProfessorItem, string>(
+    return this.httpService.post<CourseCohortProfessorItem, InviteProfessorRequest>(
       `/course/course-cohorts/${courseCohortId}/professors`,
-      JSON.stringify(payload),
-      { headers: { 'Content-Type': 'application/json' } },
+      payload,
     );
   }
 
@@ -359,11 +384,9 @@ export class CoursesService {
     courseCohortId: string,
     payload: UpdateCohortConfigurationRequest,
   ): Observable<CourseCohortDetail> {
-    // Serialized to JSON text so the caseConverterInterceptor keeps the camelCase keys.
-    return this.httpService.patch<CourseCohortDetail, string>(
+    return this.httpService.patch<CourseCohortDetail, UpdateCohortConfigurationRequest>(
       `/course/course-cohorts/${courseCohortId}`,
-      JSON.stringify(payload),
-      { headers: { 'Content-Type': 'application/json' } },
+      payload,
     );
   }
 }

@@ -96,3 +96,13 @@
     </div>
   }
 </section>
+
+@if (activationTarget(); as target) {
+  <app-llm-model-switch-modal
+    [targetModel]="target"
+    [currentModel]="currentActiveModel(target)"
+    [requestError]="activationError()"
+    (confirmed)="confirmActivation()"
+    (cancelled)="cancelActivation()"
+  />
+}

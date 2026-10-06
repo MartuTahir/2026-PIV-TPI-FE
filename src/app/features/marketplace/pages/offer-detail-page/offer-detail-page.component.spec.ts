@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
 import { GenericCallout } from '@2026-p4-fe/ui';
+import { provideRouter } from '@angular/router';
 
 import {
   ApiError,
@@ -13,6 +14,12 @@ import {
 import { StorefrontOffer } from '../../data-access/offer-detail.models';
 import { OfferDetailService } from '../../data-access/offer-detail.service';
 import { OfferDetailPageComponent } from './offer-detail-page.component';
+import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+
+const contextStub: Pick<CourseMarketContextService, 'courseName' | 'canSeeOwnInventory'> = {
+  courseName: () => signal<string | null>('Programación IV'),
+  canSeeOwnInventory: signal(true),
+};
 
 const OFFER: StorefrontOffer = {
   id: 7,
@@ -65,7 +72,11 @@ describe('OfferDetailPageComponent', () => {
     service = new OfferDetailServiceStub();
     await TestBed.configureTestingModule({
       imports: [OfferDetailPageComponent],
-      providers: [{ provide: OfferDetailService, useValue: service }],
+      providers: [
+        provideRouter([]),
+        { provide: OfferDetailService, useValue: service },
+        { provide: CourseMarketContextService, useValue: contextStub },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(OfferDetailPageComponent);
@@ -110,6 +121,28 @@ describe('OfferDetailPageComponent', () => {
     const callout = fixture.debugElement.query(By.directive(GenericCallout));
     return (callout?.componentInstance as GenericCallout | undefined)?.tone();
   }
+
+  it('shows no hub header without a course', () => {
+    expect(host.querySelector('app-course-market-header')).toBeNull();
+  });
+
+  it('shows the hub header of the course the offer belongs to', () => {
+    fixture.componentRef.setInput('courseId', OFFER.courseId);
+    fixture.detectChanges();
+
+    expect(host.querySelector('app-course-market-header')?.textContent).toContain(
+      'Programación IV',
+    );
+  });
+
+  it('treats an offer from another course as unavailable', () => {
+    fixture.componentRef.setInput('courseId', 'COURSE_OTHER');
+    service.offer.set(OFFER);
+    render();
+
+    expect(alertText()).toContain('Esta oferta ya no está disponible.');
+    expect(host.querySelector('app-offer-detail')).toBeNull();
+  });
 
   it('asks the service for the offer of the route parameter', () => {
     expect(service.offerIdFn?.()).toBe('7');

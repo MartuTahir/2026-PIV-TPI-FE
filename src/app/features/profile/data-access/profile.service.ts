@@ -1,6 +1,6 @@
-import { HttpBackend, HttpClient, HttpContext } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map, switchMap } from 'rxjs';
+import { Observable, from, map, switchMap } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { API } from '../../../core/config/api.config';
@@ -10,9 +10,20 @@ import {
   CreateWhitelistRequest,
   WhitelistRequest,
 } from '../../admin/data-access/admin-users.model';
+import { ProfileDetails, UpdateProfileDetailsRequest } from './profile-details.models';
 
 /** users-service is camelCase-native (Java records, no snake_case Jackson strategy). */
 const USERS_REQUEST_OPTIONS = { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) };
+
+export interface AvatarUploadUrl {
+  url: string;
+  key: string;
+  expiresAt: string;
+}
+
+/** Image types and size users-service accepts for the avatar. */
+export const AVATAR_CONTENT_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
+export const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 
 /**
  * Course (Tema 02) path with the enrollments of the signed-in student. Also read by
@@ -33,32 +44,6 @@ export interface StudentEnrollment {
   endDate: string;
 }
 
-/** Extended profile of the signed-in user (`GET /api/users/me/profile-details`). */
-export interface ProfileDetails {
-  country: string | null;
-  city: string | null;
-  timeZone: string | null;
-  /** Free-text short bio, up to {@link PROFILE_DESCRIPTION_MAX_LENGTH} characters. */
-  description: string | null;
-  emailVisibleToCourse: boolean;
-  firstAccessAt: string | null;
-  lastAccessAt: string | null;
-}
-
-/** users-service rejects longer descriptions with a `validation` problem. */
-export const PROFILE_DESCRIPTION_MAX_LENGTH = 250;
-
-/** Image types and size users-service accepts for the avatar. */
-export const AVATAR_CONTENT_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
-export const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
-
-/** Presigned upload slot (`POST /api/users/me/avatar/upload-url`). */
-interface AvatarUploadSlot {
-  url: string;
-  key: string;
-  expiresAt: string;
-}
-
 /**
  * Data-access for the Profile feature.
  *
@@ -67,11 +52,6 @@ interface AvatarUploadSlot {
 @Injectable({ providedIn: 'root' })
 export class ProfileService {
   private readonly httpService = inject(HttpGenericService);
-  /**
-   * Bypasses every interceptor: the presigned storage URL lives outside the Gateway,
-   * must not carry the session cookies and expects the raw bytes untouched.
-   */
-  private readonly storageHttp = new HttpClient(inject(HttpBackend));
 
   /**
    * The signed-in user, read from the Gateway.
@@ -83,6 +63,27 @@ export class ProfileService {
    */
   me(): Observable<MeResponse> {
     return this.httpService.get<MeResponse>(API.me);
+  }
+
+  /**
+   * The caller's extended profile as a resource: it loads on creation, exposes
+   * loading and error state, and `set()` swaps in the answer of a save.
+   * Fields never set come back `null`, never a 404.
+   */
+  profileDetailsResource(): HttpResourceRef<ProfileDetails | undefined> {
+    return this.httpService.resource<ProfileDetails>(() => ({
+      url: API.profileDetails,
+      context: USERS_REQUEST_OPTIONS.context,
+    }));
+  }
+
+  /** Partial update of the caller's extended profile; answers the profile after the change. */
+  updateProfileDetails(body: UpdateProfileDetailsRequest): Observable<ProfileDetails> {
+    return this.httpService.patch<ProfileDetails, UpdateProfileDetailsRequest>(
+      API.profileDetails,
+      body,
+      USERS_REQUEST_OPTIONS,
+    );
   }
 
   /** Another user's public profile: first name, last name, GitHub handle, avatar. */
@@ -106,6 +107,46 @@ export class ProfileService {
     );
   }
 
+  /** Step 1: ask users-service for a presigned PUT url. */
+  requestAvatarUpload(file: File): Observable<AvatarUploadUrl> {
+    return this.httpService.post<AvatarUploadUrl>(
+      API.avatarUploadUrl,
+      { contentType: file.type, size: file.size },
+      USERS_REQUEST_OPTIONS,
+    );
+  }
+
+  /**
+   * Step 2: PUT the bytes straight to object storage.
+   *
+   * Native `fetch` on purpose: the target is another origin and must carry no
+   * cookies, interceptors or Authorization header (storage rejects a request
+   * with two signatures). Content-Type must match the one signed in step 1.
+   */
+  uploadAvatarBytes(url: string, file: File): Observable<void> {
+    return from(
+      fetch(url, {
+        method: 'PUT',
+        body: file,
+        headers: { 'Content-Type': file.type },
+        credentials: 'omit',
+      }),
+    ).pipe(
+      map(res => {
+        if (!res.ok) throw new Error(`Avatar upload failed with status ${res.status}`);
+      }),
+    );
+  }
+
+  /** Step 3: tell users-service the object is uploaded. */
+  confirmAvatar(key: string): Observable<MeResponse> {
+    return this.httpService.put<MeResponse>(API.avatar, { key }, USERS_REQUEST_OPTIONS);
+  }
+
+  deleteAvatar(): Observable<void> {
+    return this.httpService.delete<void>(API.avatar, USERS_REQUEST_OPTIONS);
+  }
+
   /**
    * Whitelist requests, so the admin profile can count the pending ones.
    * ADMIN/GESTOR only; same endpoint the admin slice reviews them with.
@@ -119,46 +160,11 @@ export class ProfileService {
     return this.httpService.get<StudentEnrollment[]>(MY_ENROLLMENTS_ENDPOINT);
   }
 
-  /** Extended profile; never 404, unset fields come back as `null`. */
-  profileDetails(): Observable<ProfileDetails> {
-    return this.httpService.get<ProfileDetails>(API.meProfileDetails, USERS_REQUEST_OPTIONS);
-  }
-
-  /** Saves the short bio; a blank value clears it. */
-  updateDescription(description: string): Observable<ProfileDetails> {
-    return this.httpService.patch<ProfileDetails>(
-      API.meProfileDetails,
-      { description },
-      USERS_REQUEST_OPTIONS,
-    );
-  }
-
-  /**
-   * Uploads a new profile photo in three steps: ask for a presigned URL, PUT the bytes
-   * there with the same Content-Type (it is part of the signature), then confirm the key.
-   * Emits the profile with the new `avatarUrl`.
-   */
+  /** Request url, PUT bytes, confirm; emits the updated profile. */
   uploadAvatar(file: File): Observable<MeResponse> {
-    return this.httpService
-      .post<AvatarUploadSlot>(
-        API.meAvatarUploadUrl,
-        { contentType: file.type, size: file.size },
-        USERS_REQUEST_OPTIONS,
-      )
-      .pipe(
-        switchMap(slot =>
-          this.storageHttp
-            .put(slot.url, file, { headers: { 'Content-Type': file.type } })
-            .pipe(map(() => slot.key)),
-        ),
-        switchMap(key =>
-          this.httpService.put<MeResponse>(API.meAvatar, { key }, USERS_REQUEST_OPTIONS),
-        ),
-      );
-  }
-
-  /** Removes the profile photo; idempotent. */
-  removeAvatar(): Observable<void> {
-    return this.httpService.delete<void>(API.meAvatar, USERS_REQUEST_OPTIONS);
+    return this.requestAvatarUpload(file).pipe(
+      switchMap(({ url, key }) => this.uploadAvatarBytes(url, file).pipe(map(() => key))),
+      switchMap(key => this.confirmAvatar(key)),
+    );
   }
 }

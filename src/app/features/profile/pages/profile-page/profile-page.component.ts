@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
-import { catchError, of } from 'rxjs';
+import { Observable, catchError, of, switchMap } from 'rxjs';
 
 import {
   AppearanceName,
@@ -31,26 +31,21 @@ import { MeResponse, TermsOfService } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { GitLinkService } from '../../../onboarding/data-access/git-link.service';
+import {
+  DESCRIPTION_MAX_LENGTH,
+  UpdateProfileDetailsRequest,
+} from '../../data-access/profile-details.models';
 import {
   AVATAR_CONTENT_TYPES,
   AVATAR_MAX_BYTES,
-  PROFILE_DESCRIPTION_MAX_LENGTH,
-  ProfileDetails,
   ProfileService,
   StudentEnrollment,
 } from '../../data-access/profile.service';
+import { LinkedProvidersComponent } from '../../ui/linked-providers/linked-providers.component';
 import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component';
 import { ProfileCoursesPanelComponent } from '../../ui/profile-courses-panel/profile-courses-panel.component';
-import { ProfileGithubPanelComponent } from '../../ui/profile-github-panel/profile-github-panel.component';
+import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profile-details-card.component';
 import { ProfileIdentityComponent } from '../../ui/profile-identity/profile-identity.component';
-
-/** i18n keys of the GitHub errors the backend can explain. */
-const GIT_ERROR_KEYS: Record<string, string> = {
-  'provider-not-linked': 'profile.github.errors.notLinked',
-  'provider-not-supported': 'profile.github.errors.notSupported',
-  'provider-unavailable': 'profile.github.errors.unavailable',
-};
 
 /** i18n keys of the photo errors the backend can explain. */
 const PHOTO_ERROR_KEYS: Record<string, string> = {
@@ -59,10 +54,25 @@ const PHOTO_ERROR_KEYS: Record<string, string> = {
   'storage-unavailable': 'profile.photo.errors.unavailable',
 };
 
+/** i18n keys of the extended profile errors the backend can explain. */
+const DETAILS_ERROR_KEYS: Record<string, string> = {
+  validation: 'profile.details.errors.invalid',
+};
+
+/** Local date and time, or `null` when the value is missing or unparsable. */
+function formatDateTime(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? null
+    : date.toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
 /**
  * Own profile, with one layout per role (student, professor, gestor/admin): identity
- * card, then tabs for the account (role shortcuts + GitHub, DEC-GL-15 §9.3), the
- * appearance and the security of the session.
+ * card with photo and bio, then tabs for the account (role shortcuts, extended profile,
+ * activity and linked providers, DEC-GL-15 §9.3), the appearance and the security of
+ * the session.
  */
 @Component({
   selector: 'app-profile-page',
@@ -81,10 +91,11 @@ const PHOTO_ERROR_KEYS: Record<string, string> = {
     GenericTabs,
     TPipe,
     LanguageSwitcherComponent,
-    ProfileIdentityComponent,
+    LinkedProvidersComponent,
     ProfileBioComponent,
-    ProfileGithubPanelComponent,
     ProfileCoursesPanelComponent,
+    ProfileDetailsCardComponent,
+    ProfileIdentityComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',
@@ -92,7 +103,6 @@ const PHOTO_ERROR_KEYS: Record<string, string> = {
 })
 export class ProfilePageComponent {
   private readonly profileService = inject(ProfileService);
-  private readonly gitLinks = inject(GitLinkService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
@@ -102,11 +112,6 @@ export class ProfilePageComponent {
   readonly permissions = inject(PermissionsService);
 
   protected readonly me = signal<MeResponse | null | undefined>(undefined);
-  protected readonly linkedAt = signal<string | null>(null);
-  /** Inline confirmation, not a flow: unlink asks for no password (§9.3). */
-  protected readonly confirmingUnlink = signal(false);
-  protected readonly busy = signal(false);
-  protected readonly gitError = signal<string | null>(null);
 
   /** Student enrollments: `undefined` until loaded, `null` if the request failed. */
   protected readonly enrollments = signal<StudentEnrollment[] | null | undefined>(undefined);
@@ -114,9 +119,23 @@ export class ProfilePageComponent {
   /** Pending whitelist requests for admins; `null` while unknown. */
   protected readonly pendingRequests = signal<number | null>(null);
 
-  /** Extended profile (bio): `undefined` until loaded, `null` if the request failed. */
-  protected readonly details = signal<ProfileDetails | null | undefined>(undefined);
-  protected readonly descriptionMaxLength = PROFILE_DESCRIPTION_MAX_LENGTH;
+  /** The extended profile. A failed load leaves it without a value: its parts are then left out. */
+  private readonly detailsResource = this.profileService.profileDetailsResource();
+  protected readonly profileDetails = computed(() =>
+    this.detailsResource.hasValue() ? this.detailsResource.value() : null,
+  );
+  protected readonly editingDetails = signal(false);
+  protected readonly savingDetails = signal(false);
+  protected readonly detailsError = signal<string | null>(null);
+
+  protected readonly firstAccess = computed(() =>
+    formatDateTime(this.profileDetails()?.firstAccessAt),
+  );
+  protected readonly lastAccess = computed(() =>
+    formatDateTime(this.profileDetails()?.lastAccessAt),
+  );
+
+  protected readonly descriptionMaxLength = DESCRIPTION_MAX_LENGTH;
   protected readonly bioEditing = signal(false);
   protected readonly bioSaving = signal(false);
   protected readonly bioError = signal<string | null>(null);
@@ -128,6 +147,7 @@ export class ProfilePageComponent {
   protected readonly termsOpen = signal(false);
   /** Terms text: `undefined` until loaded, `null` if the request failed. */
   protected readonly terms = signal<TermsOfService | null | undefined>(undefined);
+  protected readonly logoutConfirmOpen = signal(false);
 
   /** Active tab id: 'account', 'appearance' or 'security' (as in the redesign mock). */
   protected readonly activeTab = signal('account');
@@ -169,22 +189,6 @@ export class ProfilePageComponent {
   });
 
   constructor() {
-    this.reload();
-    this.profileService
-      .profileDetails()
-      .pipe(catchError(() => of(null)))
-      .subscribe(details => this.details.set(details));
-  }
-
-  protected setTheme(theme: string): void {
-    this.themeService.set(theme as ThemeName);
-  }
-
-  protected setAppearance(appearance: string): void {
-    this.appearanceService.set(appearance as AppearanceName);
-  }
-
-  private reload(): void {
     this.profileService
       .me()
       .pipe(catchError(() => of(null)))
@@ -203,16 +207,14 @@ export class ProfilePageComponent {
           ),
         );
     }
+  }
 
-    this.gitLinks
-      .list()
-      .pipe(catchError(() => of([])))
-      .subscribe(links => {
-        const github = links.find(l => l.provider === 'GITHUB');
-        this.linkedAt.set(
-          github?.linkedAt ? new Date(github.linkedAt).toLocaleDateString('es-AR') : null,
-        );
-      });
+  protected setTheme(theme: string): void {
+    this.themeService.set(theme as ThemeName);
+  }
+
+  protected setAppearance(appearance: string): void {
+    this.appearanceService.set(appearance as AppearanceName);
   }
 
   private loadEnrollments(): void {
@@ -237,7 +239,7 @@ export class ProfilePageComponent {
     void this.router.navigate(['/courses', cohortId]);
   }
 
-  /** Checks type and size before uploading, so the user gets the reason right away. */
+  /** Client-side checks are UX only, so the user gets the reason right away; users-service is the authority. */
   protected changePhoto(file: File): void {
     if (this.photoBusy()) return;
     if (!AVATAR_CONTENT_TYPES.includes(file.type)) {
@@ -248,38 +250,34 @@ export class ProfilePageComponent {
       this.photoError.set(this.i18n.t('profile.photo.errors.size'));
       return;
     }
-    this.photoBusy.set(true);
-    this.photoError.set(null);
-    this.profileService.uploadAvatar(file).subscribe({
-      next: me => {
-        this.me.set(me);
-        this.photoBusy.set(false);
-        this.toast.success(this.i18n.t('profile.photo.updated'));
-      },
-      error: (error: unknown) => {
-        this.photoBusy.set(false);
-        this.photoError.set(
-          this.errorMessage(error, PHOTO_ERROR_KEYS, 'profile.photo.errors.failed'),
-        );
-      },
-    });
+    this.runPhoto(
+      this.profileService.uploadAvatar(file),
+      'profile.photo.updated',
+      'profile.photo.errors.failed',
+    );
   }
 
   protected removePhoto(): void {
     if (this.photoBusy()) return;
+    this.runPhoto(
+      this.profileService.deleteAvatar().pipe(switchMap(() => this.profileService.me())),
+      'profile.photo.removed',
+      'profile.photo.errors.removeFailed',
+    );
+  }
+
+  private runPhoto(request: Observable<MeResponse>, doneKey: string, fallbackKey: string): void {
     this.photoBusy.set(true);
     this.photoError.set(null);
-    this.profileService.removeAvatar().subscribe({
-      next: () => {
-        this.me.update(me => (me ? { ...me, avatarRef: null, avatarUrl: null } : me));
+    request.subscribe({
+      next: me => {
         this.photoBusy.set(false);
-        this.toast.success(this.i18n.t('profile.photo.removed'));
+        this.me.set(me);
+        this.toast.success(this.i18n.t(doneKey));
       },
       error: (error: unknown) => {
         this.photoBusy.set(false);
-        this.photoError.set(
-          this.errorMessage(error, PHOTO_ERROR_KEYS, 'profile.photo.errors.removeFailed'),
-        );
+        this.photoError.set(this.errorMessage(error, PHOTO_ERROR_KEYS, fallbackKey));
       },
     });
   }
@@ -288,9 +286,9 @@ export class ProfilePageComponent {
     if (this.bioSaving()) return;
     this.bioSaving.set(true);
     this.bioError.set(null);
-    this.profileService.updateDescription(description).subscribe({
+    this.profileService.updateProfileDetails({ description }).subscribe({
       next: details => {
-        this.details.set(details);
+        this.detailsResource.set(details);
         this.bioSaving.set(false);
         this.bioEditing.set(false);
       },
@@ -302,6 +300,35 @@ export class ProfilePageComponent {
             { validation: 'profile.bio.errors.invalid' },
             'profile.bio.errors.failed',
           ),
+        );
+      },
+    });
+  }
+
+  protected startEditingDetails(): void {
+    this.detailsError.set(null);
+    this.editingDetails.set(true);
+  }
+
+  protected cancelEditingDetails(): void {
+    if (this.savingDetails()) return;
+    this.editingDetails.set(false);
+  }
+
+  protected saveDetails(body: UpdateProfileDetailsRequest): void {
+    if (this.savingDetails()) return;
+    this.savingDetails.set(true);
+    this.detailsError.set(null);
+    this.profileService.updateProfileDetails(body).subscribe({
+      next: details => {
+        this.detailsResource.set(details);
+        this.savingDetails.set(false);
+        this.editingDetails.set(false);
+      },
+      error: (error: unknown) => {
+        this.savingDetails.set(false);
+        this.detailsError.set(
+          this.errorMessage(error, DETAILS_ERROR_KEYS, 'profile.details.errors.failed'),
         );
       },
     });
@@ -325,47 +352,17 @@ export class ProfilePageComponent {
     return this.i18n.t(key);
   }
 
-  private gitErrorMessage(error: unknown, fallbackKey: string): string {
-    return this.errorMessage(error, GIT_ERROR_KEYS, fallbackKey);
+  protected requestLogout(): void {
+    this.logoutConfirmOpen.set(true);
   }
 
-  /** Same start as onboarding; the callback sends back to /profile (§9.4). */
-  protected linkGithub(): void {
-    if (this.busy()) return;
-    this.busy.set(true);
-    this.gitError.set(null);
-    this.gitLinks.start('GITHUB').subscribe({
-      next: res => {
-        this.gitLinks.rememberReturn('profile');
-        window.location.assign(res.authorizationUrl);
-      },
-      error: (error: unknown) => {
-        this.busy.set(false);
-        this.gitError.set(this.gitErrorMessage(error, 'profile.github.errors.linkFailed'));
-      },
-    });
+  protected cancelLogout(): void {
+    this.logoutConfirmOpen.set(false);
   }
 
-  protected unlinkGithub(): void {
-    if (this.busy()) return;
-    this.busy.set(true);
-    this.gitError.set(null);
-    this.gitLinks.unlink('GITHUB').subscribe({
-      next: () => {
-        this.busy.set(false);
-        this.confirmingUnlink.set(false);
-        this.reload();
-      },
-      error: (error: unknown) => {
-        this.busy.set(false);
-        this.confirmingUnlink.set(false);
-        this.gitError.set(this.gitErrorMessage(error, 'profile.github.errors.unlinkFailed'));
-      },
-    });
-  }
-
-  /** Triggers the logout process. */
-  logout(): void {
+  /** Closes the confirm dialog and ends the session. */
+  protected confirmLogout(): void {
+    this.logoutConfirmOpen.set(false);
     this.authService.logout().subscribe({
       next: () => void this.router.navigateByUrl('/login'),
       error: () => void this.router.navigateByUrl('/login'),

@@ -1,0 +1,44 @@
+<generic-card tone="cyan" padding="md" class="current-detail-host">
+  <div class="card-content">
+    <header class="card-header">
+      <div class="badges-group">
+        <generic-badge [tone]="difficultyTone()" appearance="solid">
+          {{ difficultyLabel() }}
+        </generic-badge>
+
+        @if (version().mandatory) {
+          <generic-badge tone="red" appearance="solid">Obligatorio</generic-badge>
+        } @else {
+          <generic-badge tone="neutral" appearance="outline">Optativo</generic-badge>
+        }
+
+        <generic-badge tone="cyan" appearance="outline">Vigente</generic-badge>
+      </div>
+
+      <span class="version-tag" title="Versión vigente">v{{ version().versionNumber }}</span>
+    </header>
+
+    <div class="card-body">
+      <h4 class="challenge-title">{{ version().title }}</h4>
+      <p class="challenge-description">{{ version().description }}</p>
+    </div>
+
+    <div class="card-meta">
+      <div class="meta-item" title="Límite de reintentos">
+        <generic-icon name="clock" [size]="14" />
+        <span>
+          Reintentos:
+          <strong>{{ version().retries }}</strong>
+        </span>
+      </div>
+
+      <div class="meta-item" title="Porcentaje mínimo requerido para aprobar">
+        <generic-icon name="trophy" [size]="14" />
+        <span>
+          Umbral:
+          <strong>{{ version().approvalThreshold }}%</strong>
+        </span>
+      </div>
+    </div>
+  </div>
+</generic-card>

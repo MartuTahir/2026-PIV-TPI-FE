@@ -34,7 +34,7 @@ describe('IngestionMonitorService', () => {
     service.freshnessResource();
 
     // THEN
-    expect(httpService.capturedRequestFns[0]()).toBe('/reports/health/freshness');
+    expect(httpService.capturedRequestFns[0]()).toBe('/backoffice/reports/health/freshness');
   });
 
   it('eventsResource_emptySourceTeam_requestsEverySourceWithLimit', () => {
@@ -43,7 +43,7 @@ describe('IngestionMonitorService', () => {
 
     // THEN
     expect(httpService.capturedRequestFns[0]()).toEqual({
-      url: '/reports/ingestion/events',
+      url: '/backoffice/reports/ingestion/events',
       params: { limit: 50 },
     });
   });
@@ -58,7 +58,7 @@ describe('IngestionMonitorService', () => {
 
     // THEN
     expect(httpService.capturedRequestFns[0]()).toEqual({
-      url: '/reports/ingestion/events',
+      url: '/backoffice/reports/ingestion/events',
       params: { limit: 50, sourceTeam: 'T03' },
     });
   });

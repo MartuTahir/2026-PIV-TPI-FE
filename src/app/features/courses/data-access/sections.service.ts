@@ -1,9 +1,8 @@
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { EMPTY, Observable, expand, reduce } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
-import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 
 import {
   CreateSectionRequest,
@@ -11,16 +10,11 @@ import {
   SECTIONS_PAGE_SIZE,
   SectionPageResponse,
   SectionResponse,
+  SectionSettingsPatchRequest,
+  SectionSettingsRequest,
+  SectionSettingsResponse,
   UpdateSectionRequest,
 } from './section.models';
-
-/**
- * Options that bypass the snake_case interceptor, since the tpi-course contract
- * is already camelCase end-to-end.
- */
-function skipCaseConversion(): { context: HttpContext } {
-  return { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) };
-}
 
 /**
  * Data-access service for cohort sections (US #2197 — [G01]).
@@ -81,6 +75,16 @@ export class SectionsService {
     });
   }
 
+  /** Retrieves the normalized settings and concurrency revision for one section. */
+  getSectionSettings(
+    courseSectionId: () => string | undefined,
+  ): HttpResourceRef<SectionSettingsResponse | undefined> {
+    return this.httpService.resource<SectionSettingsResponse>(() => {
+      const id = courseSectionId();
+      return id ? `/course/course-sections/${id}/settings` : undefined;
+    });
+  }
+
   /**
    * Creates a section within a cohort. The section is hidden by default and,
    * when no orderIndex is provided, appended at the end (resolved by the backend).
@@ -95,7 +99,6 @@ export class SectionsService {
     return this.httpService.post<SectionResponse, CreateSectionRequest>(
       `/course/course-cohorts/${courseCohortId}/sections`,
       payload,
-      skipCaseConversion(),
     );
   }
 
@@ -112,7 +115,36 @@ export class SectionsService {
     return this.httpService.put<SectionResponse, UpdateSectionRequest>(
       `/course/course-sections/${courseSectionId}`,
       payload,
-      skipCaseConversion(),
+    );
+  }
+
+  /** Replaces the complete section settings document using optimistic concurrency. */
+  replaceSectionSettings(
+    courseSectionId: string,
+    revision: number,
+    payload: SectionSettingsRequest,
+  ): Observable<SectionSettingsResponse> {
+    return this.httpService.put<SectionSettingsResponse, SectionSettingsRequest>(
+      `/course/course-sections/${courseSectionId}/settings`,
+      payload,
+      {
+        headers: { 'Content-Type': 'application/json', 'If-Match': `"${revision}"` },
+      },
+    );
+  }
+
+  /** Merges a partial settings document using optimistic concurrency. */
+  patchSectionSettings(
+    courseSectionId: string,
+    revision: number,
+    payload: SectionSettingsPatchRequest,
+  ): Observable<SectionSettingsResponse> {
+    return this.httpService.patch<SectionSettingsResponse, SectionSettingsPatchRequest>(
+      `/course/course-sections/${courseSectionId}/settings`,
+      payload,
+      {
+        headers: { 'Content-Type': 'application/json', 'If-Match': `"${revision}"` },
+      },
     );
   }
 
@@ -162,7 +194,6 @@ export class SectionsService {
     return this.httpService.put<SectionPageResponse, ReorderSectionsRequest>(
       `/course/course-cohorts/${courseCohortId}/sections/order`,
       payload,
-      skipCaseConversion(),
     );
   }
 }

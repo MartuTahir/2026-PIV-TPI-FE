@@ -20,7 +20,7 @@
       (photoSelected)="changePhoto($event)"
       (photoRemove)="removePhoto()"
     >
-      @if (details(); as details) {
+      @if (profileDetails(); as details) {
         <app-profile-bio
           [description]="details.description"
           [maxLength]="descriptionMaxLength"
@@ -91,16 +91,42 @@
             </generic-card>
           }
 
-          <app-profile-github-panel
-            [username]="me.githubUsername"
-            [linkedAt]="linkedAt()"
-            [busy]="busy()"
-            [confirming]="confirmingUnlink()"
-            [error]="gitError()"
-            (link)="linkGithub()"
-            (unlink)="unlinkGithub()"
-            (confirmingChange)="confirmingUnlink.set($event)"
-          />
+          <!-- Extended profile (editable); left out when it failed to load. -->
+          @if (profileDetails(); as extended) {
+            <app-profile-details-card
+              [details]="extended"
+              [editing]="editingDetails()"
+              [saving]="savingDetails()"
+              [errorMessage]="detailsError()"
+              (editRequested)="startEditingDetails()"
+              (cancelled)="cancelEditingDetails()"
+              (saved)="saveDetails($event)"
+            />
+          }
+
+          @if (firstAccess() || lastAccess()) {
+            <generic-card>
+              <section class="panel" aria-labelledby="profile-activity-title">
+                <h2 id="profile-activity-title">{{ 'profile.activity.title' | t }}</h2>
+                <dl class="activity">
+                  @if (lastAccess(); as last) {
+                    <div class="activity-item">
+                      <dt>{{ 'profile.activity.last' | t }}</dt>
+                      <dd>{{ last }}</dd>
+                    </div>
+                  }
+                  @if (firstAccess(); as first) {
+                    <div class="activity-item">
+                      <dt>{{ 'profile.activity.first' | t }}</dt>
+                      <dd>{{ first }}</dd>
+                    </div>
+                  }
+                </dl>
+              </section>
+            </generic-card>
+          }
+
+          <app-linked-providers />
         }
 
         @case ('appearance') {
@@ -192,7 +218,12 @@
                 <p class="lead">{{ 'profile.signOut.lead' | t }}</p>
                 <div class="row">
                   <span class="muted note">{{ 'profile.signOut.note' | t }}</span>
-                  <generic-button variant="ghost" size="sm" [destructive]="true" (click)="logout()">
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [destructive]="true"
+                    (click)="requestLogout()"
+                  >
                     {{ 'navbar.account.signOut' | t }}
                   </generic-button>
                 </div>
@@ -203,6 +234,22 @@
       }
     </section>
   </div>
+
+  <generic-modal
+    [(open)]="logoutConfirmOpen"
+    [title]="'profile.signOut.confirmTitle' | t"
+    size="sm"
+  >
+    <p>{{ 'profile.signOut.confirmText' | t }}</p>
+    <div footer class="confirm-actions">
+      <generic-button variant="ghost" size="sm" (click)="cancelLogout()">
+        {{ 'profile.signOut.cancel' | t }}
+      </generic-button>
+      <generic-button variant="danger" size="sm" (click)="confirmLogout()">
+        {{ 'navbar.account.signOut' | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
 
   <generic-modal
     [open]="termsOpen()"

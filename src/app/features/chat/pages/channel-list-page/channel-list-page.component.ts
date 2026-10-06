@@ -1,84 +1,102 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { JsonPipe } from '@angular/common';
+import { Router } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { ChatService } from '../../data-access/chat.service';
+import type { ChatRoom } from '../../data-access/chat.models';
 
+/** Lists chat rooms from `GET /api/chat/rooms`. */
 @Component({
   selector: 'app-channel-list-page',
   standalone: true,
-  imports: [JsonPipe, GenericEmptyState, GenericCallout, GenericButton, GenericSpinner],
+  imports: [GenericEmptyState, GenericCallout, GenericButton, GenericSpinner],
   template: `
-    <section class="placeholder-page">
-      <header>
-        <h2>Canales</h2>
-        <p>Datos de ejemplo. Reemplazar cuando exista el contrato real de la API.</p>
+    <section class="rooms">
+      <header class="rooms__header">
+        <h2 class="rooms__title">Chat</h2>
+        <p class="rooms__lead">
+          Salas disponibles. El historial de mensajes todavía no está en el backend.
+        </p>
       </header>
 
-      @if (itemsResource.isLoading()) {
-        <generic-spinner label="Cargando datos…" />
-      } @else if (itemsResource.error()) {
+      @if (roomsResource.isLoading()) {
+        <generic-spinner label="Cargando salas" />
+      } @else if (roomsResource.error()) {
         <generic-callout tone="red" title="Error">
-          <p>No pudimos cargar los datos de esta sección.</p>
-          <generic-button variant="ghost" size="sm" (click)="itemsResource.reload()">
+          <p>No se pudieron cargar las salas.</p>
+          <generic-button variant="ghost" size="sm" type="button" (click)="roomsResource.reload()">
             Reintentar
           </generic-button>
         </generic-callout>
-      } @else if ((itemsResource.value()?.length ?? 0) === 0) {
+      } @else if ((roomsResource.value()?.length ?? 0) === 0) {
         <generic-empty-state
-          title="No hay elementos para mostrar"
-          description="Esta pantalla es un andamiaje de ejemplo hasta que exista el endpoint real."
+          title="Sin salas"
+          description="Cuando el servicio de chat publique salas, van a aparecer acá."
         />
       } @else {
-        <!-- Placeholder rendering until the real models for this feature are defined. -->
-        <ul class="items-list">
-          @for (item of itemsResource.value() ?? []; track $index) {
+        <ul class="rooms__list">
+          @for (room of roomsResource.value() ?? []; track room.id) {
             <li>
-              <pre class="item-card">{{ item | json }}</pre>
+              <button type="button" class="rooms__item" (click)="open(room)">
+                <strong>{{ room.name }}</strong>
+              </button>
             </li>
           }
         </ul>
       }
     </section>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        padding: 1.5rem;
-      }
+  styles: `
+    :host {
+      display: block;
+      padding: 1.5rem;
+    }
 
-      .placeholder-page {
-        display: grid;
-        gap: 1rem;
-      }
+    .rooms {
+      display: grid;
+      gap: 1rem;
+      max-width: 40rem;
+    }
 
-      .context {
-        margin: 0;
-        color: var(--tpi-text-secondary, #4b5563);
-      }
+    .rooms__title,
+    .rooms__lead {
+      margin: 0;
+    }
 
-      .items-list {
-        display: grid;
-        gap: 1rem;
-        padding: 0;
-        list-style: none;
-      }
+    .rooms__lead {
+      color: var(--tpi-text-secondary, #4b5563);
+    }
 
-      .item-card {
-        margin: 0;
-        padding: 1rem;
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.375rem);
-        background: var(--tpi-surface, #ffffff);
-        overflow-x: auto;
-      }
-    `,
-  ],
+    .rooms__list {
+      display: grid;
+      gap: 0.75rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .rooms__item {
+      display: grid;
+      width: 100%;
+      padding: 1rem;
+      border: 1px solid var(--tpi-border, #e5e7eb);
+      border-radius: var(--radius-control, 0.375rem);
+      background: var(--tpi-surface, #fff);
+      color: var(--tpi-text, #1a1a2e);
+      text-align: left;
+      cursor: pointer;
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChannelListPageComponent {
-  private readonly service = inject(ChatService);
-  readonly itemsResource = this.service.items;
+  private readonly chat = inject(ChatService);
+  private readonly router = inject(Router);
+
+  readonly roomsResource = this.chat.rooms;
+
+  open(room: ChatRoom): void {
+    void this.router.navigate(['/chat', room.id]);
+  }
 }

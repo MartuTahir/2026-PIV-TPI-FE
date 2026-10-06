@@ -2,27 +2,33 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import type { NodeDetail } from '../../data-access/roadmap/roadmap.models';
+import type { NodeBlockReason } from '../../data-access/roadmap/roadmap.models';
+import type { UnitNodeEntry } from '../../data-access/roadmap/unit-content';
+import { NODE_BLOCK_REASON_LABEL } from '../labels';
 import { UnitNodeListComponent } from './unit-node-list.component';
 
 describe('UnitNodeListComponent', () => {
-  const read: NodeDetail = {
+  const read: UnitNodeEntry = {
     id: 'n-1',
-    status: 'unlocked',
-    title: 'Variables y tipos',
     type: 'theory',
+    status: 'completed',
+    title: 'Variables y tipos',
     isMandatory: true,
     readByMe: true,
   };
-  const pending: NodeDetail = {
+  const pending: UnitNodeEntry = {
     id: 'n-2',
-    status: 'unlocked',
-    title: 'Condicionales',
     type: 'theory',
+    status: 'enabled',
+    title: 'Condicionales',
     isMandatory: false,
     readByMe: false,
   };
-  const locked: NodeDetail = { id: 'n-3', status: 'locked' };
+  const locked = (
+    id: string,
+    blockReason?: NodeBlockReason,
+    type: UnitNodeEntry['type'] = 'theory',
+  ): UnitNodeEntry => ({ id, type, status: 'locked', isMandatory: true, blockReason });
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -31,7 +37,7 @@ describe('UnitNodeListComponent', () => {
     }).compileComponents();
   });
 
-  function render(nodes: NodeDetail[], selectedNodeId?: string): HTMLElement {
+  function render(nodes: UnitNodeEntry[], selectedNodeId?: string): HTMLElement {
     const fixture: ComponentFixture<UnitNodeListComponent> =
       TestBed.createComponent(UnitNodeListComponent);
     fixture.componentRef.setInput('nodes', nodes);
@@ -42,7 +48,7 @@ describe('UnitNodeListComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('writes title, type, obligation and status in text for visible nodes (CA1, CA3)', () => {
+  it('writes title, type, obligation and status in text for visible content nodes (HU-05)', () => {
     const text = render([read, pending]).textContent ?? '';
 
     expect(text).toContain('Variables y tipos');
@@ -54,8 +60,15 @@ describe('UnitNodeListComponent', () => {
     expect(text).toContain('Contenido');
   });
 
-  it('links every visible node to its chest in the unit world', () => {
-    const links = [...render([read, pending]).querySelectorAll('a')];
+  it('renders a semantic list with one item per node', () => {
+    const el = render([read, pending, locked('n-3', 'no_lives', 'practical-challenge')]);
+
+    expect(el.querySelector('ul')?.getAttribute('aria-label')).toBe('Nodos de la unidad');
+    expect(el.querySelectorAll('ul > li').length).toBe(3);
+  });
+
+  it('links every enabled or completed node to its chest in the unit world', () => {
+    const links = [...render([read, pending, locked('n-3', 'no_lives')]).querySelectorAll('a')];
 
     expect(links.map(a => a.getAttribute('href'))).toEqual([
       '/roadmap/play/course-1/u1?node=n-1',
@@ -63,12 +76,85 @@ describe('UnitNodeListComponent', () => {
     ]);
   });
 
-  it('only says that a locked node exists: no title and no link (CA2)', () => {
-    const el = render([locked]);
+  it('shows non-content nodes with their type and written status', () => {
+    const text =
+      render([
+        {
+          id: 'q-1',
+          type: 'theoretical-challenge',
+          status: 'enabled',
+          title: 'Quiz de la unidad',
+          isMandatory: true,
+        },
+        {
+          id: 'p-1',
+          type: 'practical-challenge',
+          status: 'completed',
+          title: 'Ejercicio',
+          isMandatory: false,
+        },
+      ]).textContent ?? '';
+
+    expect(text).toContain('Quiz de la unidad');
+    expect(text).toContain('Desafío teórico');
+    expect(text).toContain('Disponible');
+    expect(text).toContain('Ejercicio');
+    expect(text).toContain('Completado');
+    expect(text).not.toContain('Motivo');
+  });
+
+  it('only says that a locked content node exists: no title and no link, but its reason (HU-05 CA2)', () => {
+    const el = render([locked('n-3', 'prerequisite_pending')]);
 
     expect(el.textContent).toContain('Contenido 1 · bloqueado');
     expect(el.textContent).toContain('Bloqueado');
+    expect(el.textContent).toContain(NODE_BLOCK_REASON_LABEL.prerequisite_pending);
     expect(el.querySelector('a')).toBeNull();
+  });
+
+  const reasons: NodeBlockReason[] = [
+    'prerequisite_pending',
+    'content_not_read',
+    'no_lives',
+    'node_unavailable',
+    'course_archived',
+    'not_enrolled',
+  ];
+  for (const reason of reasons) {
+    it(`shows the text of the ${reason} reason on a locked node`, () => {
+      const el = render([locked('n-3', reason, 'theoretical-challenge')]);
+
+      expect(el.textContent).toContain(`Motivo: ${NODE_BLOCK_REASON_LABEL[reason]}`);
+    });
+  }
+
+  it('shows the generic reason for an unknown one', () => {
+    const el = render([locked('n-3', 'unknown')]);
+
+    expect(el.textContent).toContain('Motivo: No disponible por ahora');
+  });
+
+  it('never leaves a locked node without reason when blockReason is absent', () => {
+    const el = render([locked('n-3'), { ...locked('n-4'), blockReason: undefined }]);
+
+    expect(el.textContent?.match(/Motivo: No disponible por ahora/g)?.length).toBe(2);
+  });
+
+  it('shows no reason on enabled or completed nodes', () => {
+    expect(render([read, pending]).textContent).not.toContain('Motivo');
+  });
+
+  it('numbers the locked nodes of each type separately', () => {
+    const text =
+      render([
+        locked('a', 'no_lives', 'theoretical-challenge'),
+        locked('b', 'no_lives', 'theory'),
+        locked('c', 'no_lives', 'theoretical-challenge'),
+      ]).textContent ?? '';
+
+    expect(text).toContain('Desafío teórico 1 · bloqueado');
+    expect(text).toContain('Contenido 1 · bloqueado');
+    expect(text).toContain('Desafío teórico 2 · bloqueado');
   });
 
   it('marks the node whose chest the character is at', () => {

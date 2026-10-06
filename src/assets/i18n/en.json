@@ -191,7 +191,10 @@
     "signOut": {
       "title": "Sign out",
       "lead": "Sign out on this device when you use public or shared computers.",
-      "note": "Your progress and coins stay saved in your account."
+      "note": "Your progress and coins stay saved in your account.",
+      "confirmTitle": "Sign out?",
+      "confirmText": "Are you sure you want to sign out?",
+      "cancel": "Cancel"
     },
     "error": {
       "title": "We couldn't load your profile",
@@ -228,6 +231,17 @@
       "errors": {
         "invalid": "Check the text: it cannot contain HTML tags or exceed 250 characters.",
         "failed": "We could not save your description. Try again."
+      }
+    },
+    "activity": {
+      "title": "Account activity",
+      "last": "Last access",
+      "first": "First access"
+    },
+    "details": {
+      "errors": {
+        "invalid": "Check the data: a field is not valid.",
+        "failed": "We could not save the changes. Try again."
       }
     }
   }

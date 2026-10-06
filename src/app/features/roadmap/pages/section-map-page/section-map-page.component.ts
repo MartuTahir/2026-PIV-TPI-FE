@@ -12,15 +12,27 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { catchError, of } from 'rxjs';
-import { RouterLink } from '@angular/router';
 import { UpperCasePipe } from '@angular/common';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { DomSanitizer, SafeHtml, SafeResourceUrl } from '@angular/platform-browser';
+import { Router, RouterLink } from '@angular/router';
+
+import { catchError, of } from 'rxjs';
+
+import { GenericButton, GenericCallout, GenericEmptyState, GenericModal } from '@2026-p4-fe/ui';
+
+import { AuthService } from '../../../../core/auth/auth.service';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { AvatarService } from '../../data-access/avatar/avatar.service';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
-import { defaultDescription, XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
+import {
+  defaultDescription,
+  defaultIconKeyOf,
+  IconKey,
+  NodeType,
+  XP_BY_DIFFICULTY,
+} from '../../data-access/roadmap/roadmap.models';
 import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../../data-access/mocks/seed';
 import { toEmbedUrl } from '../../domain/resource-embed.util';
 import { ActivityModalStylesComponent } from '../../ui/activity-modal-styles/activity-modal-styles.component';
@@ -28,6 +40,7 @@ import { VerticalWorldArtComponent } from '../../ui/vertical-world-art/vertical-
 import { worldPalette } from '../../ui/vertical-world-art/vertical-world-palette';
 import { VerticalWorldNodesComponent } from '../../ui/vertical-world-nodes/vertical-world-nodes.component';
 import { AvatarSpriteComponent } from '../../ui/avatar-sprite/avatar-sprite.component';
+import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import {
   BIOME_TO_WORLD_THEME,
   GeneratedWorld,
@@ -42,8 +55,6 @@ import {
   WorldTheme,
 } from '../../domain/vertical-world/vertical-world.engine';
 import { DIFFICULTY_LABEL } from '../../ui/labels';
-
-import { GenericButton, GenericCallout, GenericEmptyState, GenericModal } from '@2026-p4-fe/ui';
 
 interface WalkPuff {
   id: number;
@@ -65,6 +76,7 @@ interface ConfettiPiece {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AvatarSpriteComponent,
+    Icon3dComponent,
     RouterLink,
     UpperCasePipe,
     VerticalWorldArtComponent,
@@ -435,6 +447,11 @@ interface ConfettiPiece {
                     <!-- Node SVG sprite -->
                     <div [innerHTML]="nodeSvg(c)" class="full"></div>
 
+                    <!-- Challenge icon, chosen by the teacher or the type's default (HU-43, T-43.4) -->
+                    <div class="node-icon">
+                      <app-icon-3d [iconKey]="nodeIcon(c)" [size]="28" />
+                    </div>
+
                     <!-- Number plate or check -->
                     <div class="node-sign">
                       @if (isCompleted(c)) {
@@ -501,14 +518,19 @@ interface ConfettiPiece {
                     </span>
                     <h3>{{ c.title }}</h3>
                     <p class="encounter-meta">{{ c.description }}</p>
+                    @if (attemptError()) {
+                      <generic-callout tone="red">{{ attemptError() }}</generic-callout>
+                    }
 
                     <button
                       type="button"
                       class="encounter-action"
-                      [disabled]="isLocked(c) || isWalking()"
+                      [disabled]="isLocked(c) || isWalking() || openingAttempt()"
                       (click)="onEncounterAction(c)"
                     >
-                      @if (isWalking()) {
+                      @if (openingAttempt()) {
+                        ABRIENDO DESAFÍO…
+                      } @else if (isWalking()) {
                         CAMINANDO…
                       } @else if (isWalkingNext(c) || needsWalkToOptional(c)) {
                         ▶ CAMINAR HASTA AQUÍ →
@@ -748,6 +770,9 @@ export class SectionMapPageComponent {
   private readonly data = inject(RoadmapDataPort);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly challengesService = inject(ChallengesService);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
 
   // A course with no progress yet (or, against the real backend, a student.not-enrolled 403
   // until Cursos/Tema 02 exists) must not crash this whole page.
@@ -815,6 +840,7 @@ export class SectionMapPageComponent {
       return {
         id: i + 1,
         activityId: act?.id,
+        challengeId: act?.challengeId,
         title: act?.name ?? `Desafío ${i + 1}`,
         type: act?.type ?? 'Práctico',
         difficulty: act?.difficulty ?? 'Inicial',
@@ -831,6 +857,7 @@ export class SectionMapPageComponent {
           : defaultDescription(act?.type ?? 'practical-challenge'),
         resourceUrl: act?.resourceUrl,
         resourceType: act?.resourceType,
+        iconKey: act?.iconKey,
         x: 50,
         y: 50,
       };
@@ -888,6 +915,8 @@ export class SectionMapPageComponent {
   // Positioning and interaction
   protected readonly sel = signal<VerticalChallenge | null>(null);
   protected readonly activeChallenge = signal<VerticalChallenge | null>(null);
+  protected readonly openingAttempt = signal(false);
+  protected readonly attemptError = signal<string | null>(null);
   protected readonly selectedAnswer = signal<number | null>(null);
   protected readonly isQuizResolved = signal<boolean>(false);
   protected readonly quizFeedback = signal<string | null>(null);
@@ -1100,6 +1129,11 @@ export class SectionMapPageComponent {
     );
   }
 
+  /** Icon the teacher chose for the node, or its type's default (HU-43, T-43.4, CA4). */
+  protected nodeIcon(c: VerticalChallenge): IconKey {
+    return c.iconKey ?? defaultIconKeyOf(c.type as NodeType);
+  }
+
   // Interaction and Walking
   /**
    * Tapping a node only opens its encounter card — the avatar never moves because of
@@ -1109,14 +1143,15 @@ export class SectionMapPageComponent {
    * "walk here", so there is no abrupt jump before it starts moving.
    */
   protected onNodeClick(c: VerticalChallenge): void {
-    if (this.isWalking()) return;
+    if (this.isWalking() || this.openingAttempt()) return;
+    this.attemptError.set(null);
     this.sel.set(c);
     this.scrollToPlayer();
   }
 
   /** Encounter card action: walk (if needed) or enter directly. */
   protected onEncounterAction(c: VerticalChallenge): void {
-    if (this.isLocked(c) || this.isWalking()) return;
+    if (this.isLocked(c) || this.isWalking() || this.openingAttempt()) return;
     if (this.isWalkingNext(c)) {
       this.walkToNext(c);
       return;
@@ -1342,11 +1377,53 @@ export class SectionMapPageComponent {
 
   // Challenges and Interactive Activity
   protected openActivity(c: VerticalChallenge): void {
+    if (c.type === 'practical-challenge' || c.type === 'theoretical-challenge') {
+      this.startChallengeAttempt(c);
+      return;
+    }
     this.sel.set(null);
     this.selectedAnswer.set(null);
     this.isQuizResolved.set(false);
     this.quizFeedback.set(null);
     this.activeChallenge.set(c);
+  }
+
+  private startChallengeAttempt(challenge: VerticalChallenge): void {
+    if (this.openingAttempt()) return;
+    const studentId = this.auth.currentUser()?.id;
+    const nodeId = challenge.activityId;
+    const challengeId = challenge.challengeId;
+    if (!studentId || !nodeId || !challengeId) {
+      this.sel.set(challenge);
+      this.attemptError.set('No se pudo identificar el desafío o la sesión del alumno.');
+      return;
+    }
+
+    this.openingAttempt.set(true);
+    this.attemptError.set(null);
+    this.sel.set(challenge);
+    this.challengesService
+      .startAttempt(challengeId, {
+        courseId: this.store.courseCohortId(),
+        nodeId,
+        attemptType: 'NORMAL',
+      })
+      .subscribe({
+        next: attempt => {
+          this.openingAttempt.set(false);
+          if (challenge.type === 'theoretical-challenge') {
+            void this.router.navigate(['/challenges/theoretical/attempts', attempt.attemptId]);
+          } else {
+            void this.router.navigate(['/challenges/practical/attempts', attempt.attemptId], {
+              queryParams: { desafioId: attempt.challengeId, alumnoId: studentId },
+            });
+          }
+        },
+        error: () => {
+          this.openingAttempt.set(false);
+          this.attemptError.set('No se pudo abrir el intento. Intentá nuevamente.');
+        },
+      });
   }
 
   protected closeActivity(): void {

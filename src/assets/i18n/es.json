@@ -191,7 +191,10 @@
     "signOut": {
       "title": "Cerrar sesión",
       "lead": "Cerrá tu sesión en este dispositivo cuando uses computadoras públicas o compartidas.",
-      "note": "Tu progreso y tus monedas quedan guardados en tu cuenta."
+      "note": "Tu progreso y tus monedas quedan guardados en tu cuenta.",
+      "confirmTitle": "¿Cerrar sesión?",
+      "confirmText": "¿Estás seguro que querés cerrar sesión?",
+      "cancel": "Cancelar"
     },
     "error": {
       "title": "No pudimos cargar tu perfil",
@@ -228,6 +231,17 @@
       "errors": {
         "invalid": "Revisá el texto: no puede tener etiquetas HTML ni pasar de 250 caracteres.",
         "failed": "No pudimos guardar tu descripción. Probá de nuevo."
+      }
+    },
+    "activity": {
+      "title": "Actividad de la cuenta",
+      "last": "Último acceso",
+      "first": "Primer acceso"
+    },
+    "details": {
+      "errors": {
+        "invalid": "Revisá los datos: algún campo no es válido.",
+        "failed": "No pudimos guardar los cambios. Probá de nuevo."
       }
     }
   }

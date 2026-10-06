@@ -1,14 +1,28 @@
-import { ChangeDetectionStrategy } from '@angular/core';
-import { Component, computed, inject } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, DestroyRef } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { catchError, forkJoin, map, of, switchMap, type Observable } from 'rxjs';
 
-import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCard,
+  GenericEmptyState,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
-import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { LoggerService } from '../../../../core/logger/logger.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
+
+import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import type { CourseOverview } from '../../data-access/roadmap/roadmap.models';
 import { BIOME_LABEL } from '../../ui/labels';
 import { RoleSwitchComponent } from '../../ui/role-switch/role-switch.component';
-import { CohortFacade } from '../../../courses/data-access/cohort.facade';
+import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+import { MyCohortSummary } from '../../../courses/data-access/course-cohort.models';
+import { CoursesService } from '../../../courses/data-access/courses.service';
 
 /**
  * Student entry point: My Courses (phase 4a of the move to nodes), the courses of the
@@ -26,6 +40,7 @@ import { CohortFacade } from '../../../courses/data-access/cohort.facade';
     GenericButton,
     GenericCard,
     GenericEmptyState,
+    GenericSpinner,
   ],
   template: `
     <div class="rm-page">
@@ -47,41 +62,63 @@ import { CohortFacade } from '../../../courses/data-access/cohort.facade';
       <h1 class="rm-heading title-font">🎓 Mis clases</h1>
       <p class="rm-lead">Elegí una clase para ver sus mundos y entrar a sus unidades.</p>
 
-      <div class="rm-list">
-        @for (c of store.courses(); track c.courseCohortId) {
-          <generic-card>
-            <div class="course-card">
-              <a class="course-link" [routerLink]="['/roadmap/play', c.courseCohortId]">
-                <div class="course-row">
-                  <span class="course-cover" aria-hidden="true">{{ coverEmoji(c) }}</span>
-                  <div class="course-info">
-                    <p class="course-name">{{ c.name }}</p>
-                    <p class="course-meta">{{ c.nodes }} {{ c.nodes === 1 ? 'nodo' : 'nodos' }}</p>
-                  </div>
-                  <generic-badge tone="cyan">
-                    {{ c.sections }} {{ c.sections === 1 ? 'unidad' : 'unidades' }}
-                  </generic-badge>
-                </div>
-              </a>
-              <generic-button
-                [routerLink]="['/marketplace/course', c.courseCohortId]"
-                variant="gold"
-                size="sm"
-              >
-                Abrir vitrina
-              </generic-button>
-            </div>
-          </generic-card>
-        } @empty {
+      <div class="rm-list" aria-live="polite">
+        @if (loadState() === 'loading') {
+          <div class="rm-state" aria-busy="true">
+            <generic-spinner label="Cargando tus clases..." />
+          </div>
+        } @else if (loadState() === 'error') {
           <generic-empty-state
-            title="Aún no hay clases disponibles"
-            description="Pedile a tu profesor que cree la primera 👆"
-          />
+            title="No pudimos cargar tus clases"
+            description="Hubo un problema al consultar tus cursos. Volvé a intentarlo en unos segundos."
+          >
+            <generic-button action variant="ghost" size="sm" (click)="load()">
+              Reintentar
+            </generic-button>
+          </generic-empty-state>
+        } @else {
+          @for (c of courses(); track c.courseCohortId) {
+            <generic-card>
+              <div class="course-card">
+                <a class="course-link" [routerLink]="['/roadmap/play', c.courseCohortId]">
+                  <div class="course-row">
+                    <span class="course-cover" aria-hidden="true">{{ coverEmoji(c) }}</span>
+                    <div class="course-info">
+                      <p class="course-name">{{ c.name }}</p>
+                      <p class="course-meta">
+                        {{ c.nodes }} {{ c.nodes === 1 ? 'nodo' : 'nodos' }}
+                      </p>
+                    </div>
+                    <generic-badge tone="cyan">
+                      {{ c.sections }} {{ c.sections === 1 ? 'unidad' : 'unidades' }}
+                    </generic-badge>
+                  </div>
+                </a>
+                <generic-button
+                  [routerLink]="['/marketplace/course', c.courseCohortId]"
+                  variant="gold"
+                  size="sm"
+                >
+                  Abrir vitrina
+                </generic-button>
+              </div>
+            </generic-card>
+          } @empty {
+            <generic-empty-state
+              title="Aún no hay clases disponibles"
+              description="Pedile a tu profesor que cree la primera 👆"
+            />
+          }
         }
       </div>
     </div>
   `,
   styles: `
+    .rm-state {
+      display: flex;
+      justify-content: center;
+      padding: 3rem 1rem;
+    }
     .course-link {
       display: block;
       flex: 1;
@@ -129,34 +166,80 @@ import { CohortFacade } from '../../../courses/data-access/cohort.facade';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MyCoursesPageComponent {
-  readonly store = inject(RoadmapStore);
-  readonly cohortFacade = inject(CohortFacade);
+  private readonly coursesService = inject(CoursesService);
+  private readonly port = inject(RoadmapDataPort);
+  private readonly logger = inject(LoggerService);
+  private readonly destroyRef = inject(DestroyRef);
 
   /**
-   * listCourses() del port de Roadmap siempre da 501 a propósito
-   * (courses.not-owned-by-roadmap: listar cursos no es responsabilidad de Roadmap).
-   * La lista real de cohortes viene de Cursos/Tema 02; se completa con el tamaño
-   * del roadmap (secciones/nodos/bioma) cuando Roadmap ya lo conoce.
+   * The roadmap port's listCourses() answers 501 on purpose (listing courses is not
+   * Roadmap's job). The student's courses come from Cursos (Tema 02):
+   * GET /course/course-cohorts/me returns the active cohorts of the authenticated user for
+   * every role, students included. Each course is completed with the real size of its
+   * roadmap (one getRoadmap call per course).
    */
-  readonly courses = computed<CourseOverview[]>(() => {
-    const known = new Map(this.store.courses().map(c => [c.courseCohortId, c]));
-    return this.cohortFacade.cohorts().map(
-      cohort =>
-        known.get(cohort.id) ?? {
-          courseCohortId: cohort.id,
-          name: cohort.courseBaseName,
-          sections: 0,
-          nodes: 0,
-        },
-    );
-  });
+  readonly courses = signal<CourseOverview[]>([]);
+
+  /** Whether the course list is loading, loaded, or failed to load. */
+  readonly loadState = signal<'loading' | 'ready' | 'error'>('loading');
 
   constructor() {
-    // Loaded on entering: the teacher writes to the same store, so each visit sees the last save.
-    this.store.loadCourses();
+    this.load();
+  }
+
+  /** (Re)loads the student's courses; a failure shows an error state, never "no courses". */
+  load(): void {
+    this.loadState.set('loading');
+    this.coursesService
+      .getMyCohorts('ACTIVE')
+      .pipe(
+        switchMap(cohorts =>
+          cohorts.length === 0 ? of([]) : forkJoin(cohorts.map(cohort => this.overviewOf(cohort))),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: courses => {
+          this.courses.set(courses);
+          this.loadState.set('ready');
+        },
+        error: (error: unknown) => {
+          this.logger.error('My courses: failed to load the student cohorts', {
+            status: httpStatusOf(error),
+            slug: error instanceof ApiError ? error.slug : undefined,
+            error,
+          });
+          this.courses.set([]);
+          this.loadState.set('error');
+        },
+      });
+  }
+
+  private overviewOf(cohort: MyCohortSummary): Observable<CourseOverview> {
+    const base = { courseCohortId: cohort.id, name: cohortDisplayName(cohort) };
+    return this.port.getRoadmap(cohort.id).pipe(
+      map(roadmap => ({
+        ...base,
+        sections: roadmap.sections.length,
+        nodes: roadmap.sections.reduce((n, s) => n + s.activities.length, 0),
+        firstBiome: roadmap.sections[0]?.biome,
+      })),
+      catchError(() => of({ ...base, sections: 0, nodes: 0 })),
+    );
   }
 
   protected coverEmoji(c: CourseOverview): string {
     return BIOME_LABEL[c.firstBiome ?? 'Forest'].icon;
   }
+}
+
+/**
+ * HTTP status of a failed request. The auth interceptor turns ProblemDetails
+ * errors into `ApiError`, which carries the status in `problem.status`.
+ */
+function httpStatusOf(error: unknown): number | undefined {
+  if (error instanceof ApiError) {
+    return error.problem.status;
+  }
+  return error instanceof HttpErrorResponse ? error.status : undefined;
 }

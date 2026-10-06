@@ -35,21 +35,21 @@ describe('caseConverterInterceptor', () => {
   it('bypasses the conversion for a request that sets SKIP_CASE_CONVERSION', () => {
     const context = new HttpContext().set(SKIP_CASE_CONVERSION, true);
     http
-      .post('/api/market/courses/c-1/catalog/manage', { coinPrice: 100 }, { context })
+      .post('/api/users/public/registration/student', { firstNames: 'Ana' }, { context })
       .subscribe();
 
-    const req = controller.expectOne('/api/market/courses/c-1/catalog/manage');
-    expect(req.request.body).toEqual({ coinPrice: 100 });
-    req.flush({ coinPrice: 100 });
+    const req = controller.expectOne('/api/users/public/registration/student');
+    expect(req.request.body).toEqual({ firstNames: 'Ana' });
+    req.flush({ firstNames: 'Ana' });
   });
 
   it('leaves a camelCase response body untouched when the request bypasses conversion', () => {
     const context = new HttpContext().set(SKIP_CASE_CONVERSION, true);
     let body: unknown;
-    http.get('/api/market/templates', { context }).subscribe(b => (body = b));
+    http.get('/api/users/me', { context }).subscribe(b => (body = b));
 
-    controller.expectOne('/api/market/templates').flush({ coinPrice: 400 });
-    expect(body).toEqual({ coinPrice: 400 });
+    controller.expectOne('/api/users/me').flush({ firstNames: 'Ana' });
+    expect(body).toEqual({ firstNames: 'Ana' });
   });
 
   it('still converts a response body to camelCase for a non-bypassed request', () => {

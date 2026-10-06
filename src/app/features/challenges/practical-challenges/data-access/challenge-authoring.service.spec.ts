@@ -4,10 +4,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http';
-import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 
-import { PracticalChallengeCreateRequest } from './challenge-authoring.models';
 import {
   ChallengeAuthoringService,
   ChallengeAuthoringWriteError,
@@ -16,7 +14,6 @@ import {
   templateFilesEndpoint,
   templateSyncEndpoint,
 } from './challenge-authoring.service';
-import { ChallengeType, Difficulty, ProgrammingLanguage } from './practical-challenges.models';
 import { WriteHttpResponseError } from './write-http-error';
 
 describe('ChallengeAuthoringService', () => {
@@ -61,16 +58,6 @@ describe('ChallengeAuthoringService', () => {
     },
   };
 
-  const createRequest: PracticalChallengeCreateRequest = {
-    challengeId: 'challenge-1',
-    title: 'Add two numbers',
-    statement: 'Read two numbers and print their sum.',
-    difficulty: Difficulty.Basic,
-    type: ChallengeType.AlgorithmsWithAutomaticTests,
-    language: ProgrammingLanguage.Java,
-    courseId: 'course-1',
-  };
-
   beforeEach(() => {
     resourceCallbacks.length = 0;
     postResult$ = of(undefined);
@@ -101,34 +88,33 @@ describe('ChallengeAuthoringService', () => {
   it('keeps the challenge-scoped resources disabled until a challenge is selected', () => {
     const service = TestBed.inject(ChallengeAuthoringService);
 
-    // The challenge listing is always enabled; the challenge-scoped reads are not.
-    expect(resourceCallbacks[0]()).toBe('/practical-challenge/challenges');
+    expect(resourceCallbacks[0]()).toBeUndefined();
     expect(resourceCallbacks[1]()).toBeUndefined();
     expect(resourceCallbacks[2]()).toBeUndefined();
-    expect(resourceCallbacks[3]()).toBeUndefined();
 
     service.select('challenge-1');
 
-    expect(resourceCallbacks[1]()).toBe('/practical-challenge/challenges/challenge-1');
-    expect(resourceCallbacks[2]()).toBe(
+    expect(resourceCallbacks[0]()).toBe('/practical-challenge/challenges/challenge-1');
+    expect(resourceCallbacks[1]()).toBe(
       '/practical-challenge/challenges/challenge-1/template/files',
     );
-    expect(resourceCallbacks[3]()).toBe(
+    expect(resourceCallbacks[2]()).toBe(
       '/practical-challenge/challenges/challenge-1/content/status',
     );
   });
 
   describe('mutations', () => {
-    it('posts the create request to the challenge collection endpoint', async () => {
+    it('posts the Motor hand-off to the challenge collection endpoint', async () => {
       const service = TestBed.inject(ChallengeAuthoringService);
       postResult$ = of({ id: 'challenge-1' });
 
-      const created = await firstValueFrom(service.create(createRequest));
+      const imported = await firstValueFrom(service.ensureFromMotor('challenge-1', 'course-1'));
 
-      expect(created.id).toBe('challenge-1');
+      expect(imported.id).toBe('challenge-1');
       expect(lastPost?.path).toBe('/practical-challenge/challenges');
-      expect(lastPost?.body).toEqual(createRequest);
-      expect(lastPost?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+      expect(lastPost?.body).toEqual({ challengeId: 'challenge-1', courseId: 'course-1' });
+      // No opt-out: the shared case-converter interceptor converts this body to the snake wire.
+      expect(lastPost?.options).toBeUndefined();
     });
 
     it('patches the statement of the selected challenge', async () => {
@@ -140,7 +126,8 @@ describe('ChallengeAuthoringService', () => {
 
       expect(lastPatch?.path).toBe('/practical-challenge/challenges/challenge-1');
       expect(lastPatch?.body).toEqual({ statement: 'Edited' });
-      expect(lastPatch?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+      // No opt-out: the interceptor converts this body to the snake wire.
+      expect(lastPatch?.options).toBeUndefined();
     });
 
     it('posts the files and the deleted paths to the template sync endpoint', async () => {
@@ -226,7 +213,7 @@ describe('ChallengeAuthoringService', () => {
       const service = TestBed.inject(ChallengeAuthoringService);
       postResult$ = of(null);
 
-      const error = await firstValueFrom(service.create(createRequest)).catch(
+      const error = await firstValueFrom(service.ensureFromMotor('challenge-1', 'course-1')).catch(
         (caught: unknown) => caught,
       );
 
@@ -241,7 +228,7 @@ describe('ChallengeAuthoringService', () => {
         () => new HttpErrorResponse({ status: 200, statusText: 'OK', url: '/challenges' }),
       );
 
-      const error = await firstValueFrom(service.create(createRequest)).catch(
+      const error = await firstValueFrom(service.ensureFromMotor('challenge-1', 'course-1')).catch(
         (caught: unknown) => caught,
       );
 

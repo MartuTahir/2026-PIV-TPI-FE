@@ -24,6 +24,9 @@ dist/
 .DS_Store
 Thumbs.db
 
+# Docker
+docker-compose.yml
+
 # Local AI tool outputs
 .impeccable/
 graphify-out/

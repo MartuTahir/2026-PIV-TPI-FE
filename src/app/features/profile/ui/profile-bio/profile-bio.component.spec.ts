@@ -93,7 +93,7 @@ describe('ProfileBioComponent', () => {
     expect(buttonWith('Ver más')).toBeUndefined();
 
     // jsdom has no layout: fake a paragraph taller than its two clamped lines.
-    const paragraph = host().querySelector('.bio-text') as HTMLElement;
+    const paragraph = host().querySelector<HTMLElement>('.bio-text')!;
     Object.defineProperty(paragraph, 'scrollHeight', { value: 96 });
     Object.defineProperty(paragraph, 'clientHeight', { value: 48 });
     window.dispatchEvent(new Event('resize'));

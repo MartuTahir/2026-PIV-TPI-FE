@@ -124,7 +124,7 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
               }),
             );
           } else {
-            this.errorMessage.set(error.problem.detail);
+            this.errorMessage.set(error.message);
           }
         } else {
           this.errorMessage.set(this.i18n.t('auth.verify.errors.network'));

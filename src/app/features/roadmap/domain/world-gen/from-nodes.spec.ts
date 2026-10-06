@@ -56,7 +56,21 @@ describe('worldSectionOf (nodes → towers and chests)', () => {
 
     expect(world.modules).toHaveLength(1);
     expect(world.modules[0]).toMatchObject({ id: 'u1-contenido', title: 'Contenido de la unidad' });
-    expect(world.modules[0].attachments.map(x => x.id)).toEqual(['a', 'b']);
+    // 'b' (milestone) gets no chest: see worldSectionOf.
+    expect(world.modules[0].attachments.map(x => x.id)).toEqual(['a']);
+  });
+
+  it('gives a milestone node (e.g. "Fundamentos") no chest at all', () => {
+    const world = worldSectionOf(
+      section([
+        node('intro', 'milestone'),
+        node('a', 'theory'),
+        node('d1', 'theoretical-challenge'),
+      ]),
+    );
+
+    expect(world.modules.map(m => m.id)).toEqual(['d1']);
+    expect(world.modules[0].attachments.map(x => x.id)).toEqual(['a']);
   });
 
   it('leaves an empty section without towers', () => {

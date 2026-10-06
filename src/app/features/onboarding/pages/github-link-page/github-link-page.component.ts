@@ -2,8 +2,10 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router } from '@angular/router';
 import { GenericButton, GenericTitle } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { GitLinkService } from '../../data-access/git-link.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { GitLinkProvider, GitLinkService } from '../../data-access/git-link.service';
+import { LinkedProvidersComponent } from '../../../profile/ui/linked-providers/linked-providers.component';
 
 interface TourStep {
   icon: string;
@@ -27,14 +29,13 @@ const TOUR_STEPS: TourStep[] = [
 type Phase = 'tour' | 'link';
 
 /**
- * Onboarding = tour + real OAuth link (DEC-GL-11). No text input: the GitHub
- * handle is never typed by hand. The tour PATCH alone does NOT open the gate
- * (DEC-GL-14) — the successful callback does.
+ * Onboarding = tour + at least one provider link (DEC-BB-12).
+ * The tour alone does not open the gate while a provider is available.
  */
 @Component({
   selector: 'app-github-link-page',
   standalone: true,
-  imports: [GenericButton, GenericTitle],
+  imports: [GenericButton, GenericTitle, LinkedProvidersComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './github-link-page.component.html',
   styleUrl: './github-link-page.component.css',
@@ -42,26 +43,37 @@ type Phase = 'tour' | 'link';
 export class GithubLinkPageComponent {
   private readonly authService = inject(AuthService);
   private readonly gitLinks = inject(GitLinkService);
+  private readonly tokenStore = inject(TokenStoreService);
   private readonly router = inject(Router);
 
   protected readonly steps = TOUR_STEPS;
+  /** Tour texts plus the provider step. */
+  protected readonly progressDots = [0, 1, 2];
   protected readonly stepIndex = signal(0);
   protected readonly phase = signal<Phase>('tour');
-  /** GitHub disabled backend-side (DEC-GL-05 escape): the tour alone lets in. */
-  protected readonly githubDisabled = signal(false);
+  /** Both providers answered provider-not-supported: the tour alone lets in. */
+  private readonly unavailableProviders = signal<GitLinkProvider[]>([]);
+  protected readonly providersUnavailable = signal(false);
 
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
+  private entering = false;
+  /** An error came back from the provider. Stay on the list so it can be read. */
+  private readonly showingNotice = this.gitLinks.hasNotice();
 
   constructor() {
-    // The callback closed the link but the refresh failed before navigating:
-    // GET /me already carries the mirror — do not show the button again.
-    this.authService.me().subscribe({
-      next: me => {
-        if (me.githubUsername) this.enter();
+    if (this.showingNotice) this.phase.set('link');
+    this.gitLinks.list().subscribe({
+      next: links => {
+        if (links.length > 0 && !this.showingNotice) this.enter();
       },
       error: () => void 0,
     });
+  }
+
+  /** Zero-based step shown in the dots. Linking is the last one. */
+  protected shownStep(): number {
+    return this.phase() === 'link' ? this.progressDots.length - 1 : this.stepIndex();
   }
 
   next(): void {
@@ -72,15 +84,25 @@ export class GithubLinkPageComponent {
     }
   }
 
-  /** Records the tour. Alone it never clears first_login while GitHub is on. */
+  /** Records the tour. Alone it never clears first_login while a provider is on. */
   private submitTour(): void {
     if (this.loading()) return;
     this.loading.set(true);
     this.errorMessage.set(null);
     this.authService.patchOnboarding({ tourOk: true }).subscribe({
       next: () => {
-        this.loading.set(false);
-        this.phase.set('link');
+        this.authService.refresh().subscribe({
+          next: () => {
+            this.loading.set(false);
+            // Both providers off: the tour alone already closed onboarding.
+            if (this.tokenStore.onboardingPending()) this.phase.set('link');
+            else this.enter();
+          },
+          error: () => {
+            this.loading.set(false);
+            this.phase.set('link');
+          },
+        });
       },
       error: (error: unknown) => {
         this.loading.set(false);
@@ -93,31 +115,18 @@ export class GithubLinkPageComponent {
     });
   }
 
-  /** Full redirect, not a popup: the HttpOnly session cookies survive it. */
-  linkGithub(): void {
-    if (this.loading()) return;
-    this.loading.set(true);
-    this.errorMessage.set(null);
-    this.gitLinks.start('GITHUB').subscribe({
-      next: res => {
-        this.gitLinks.rememberReturn('onboarding');
-        window.location.assign(res.authorizationUrl);
-      },
-      error: (error: unknown) => {
-        this.loading.set(false);
-        if (error instanceof ApiError && error.slug === 'provider-not-supported') {
-          this.githubDisabled.set(true);
-        } else if (error instanceof ApiError && error.slug === 'provider-already-linked') {
-          this.enter();
-        } else {
-          this.errorMessage.set('No pudimos iniciar la vinculación. Probá de nuevo.');
-        }
-      },
-    });
+  protected markUnavailable(provider: GitLinkProvider): void {
+    const next = this.unavailableProviders().includes(provider)
+      ? this.unavailableProviders()
+      : [...this.unavailableProviders(), provider];
+    this.unavailableProviders.set(next);
+    this.providersUnavailable.set(next.includes('GITHUB') && next.includes('BITBUCKET'));
   }
 
-  /** Escape hatch: with GitHub disabled the tour is enough to enter. */
+  /** With a link, or with both providers off, the tour is enough to enter. */
   enter(): void {
+    if (this.entering) return;
+    this.entering = true;
     this.authService.patchOnboardingClaims();
     this.authService.refresh().subscribe({
       next: () => void this.router.navigateByUrl('/dashboard'),

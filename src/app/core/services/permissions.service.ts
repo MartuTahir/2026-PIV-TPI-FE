@@ -18,10 +18,14 @@ import { TokenStoreService } from './token-store.service';
 const RULES = {
   requestWhitelist: ['PROFESSOR'],
   authorChallenges: ['PROFESSOR'],
+  manageCourseCatalog: ['PROFESSOR'],
+  editCourseCatalog: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   manageUsers: ['ADMIN', 'GESTOR'],
   createUsers: ['ADMIN'],
   manageWhitelist: ['ADMIN', 'GESTOR'],
   editGlobalConfig: ['ADMIN'],
+  /** The own item inventory of a course (Accounting `/me/items` answers STUDENT only). */
+  viewOwnInventory: ['STUDENT'],
 } satisfies Record<string, Role[]>;
 
 export type Capability = keyof typeof RULES;

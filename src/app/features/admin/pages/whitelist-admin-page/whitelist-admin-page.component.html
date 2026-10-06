@@ -24,6 +24,7 @@
       <generic-button
         variant="cyan"
         size="sm"
+        class="direct-submit"
         [disabled]="adding()"
         (click)="addDirect(directEmail())"
       >
@@ -39,6 +40,8 @@
   } @else if (entries() === null) {
     <generic-card tone="red" padding="sm" class="empty-card">
       No pudimos cargar la lista blanca.
+      <p>{{ entriesError() }}</p>
+      <generic-button variant="ghost" size="sm" (click)="retryEntries()">Reintentar</generic-button>
     </generic-card>
   } @else {
     @if (entries()!.length === 0) {
@@ -87,6 +90,33 @@
     }
   }
 
+  <nav class="pagination-bar" aria-label="Whitelist pagination">
+    <span class="pagination-info lead" role="status" aria-live="polite" aria-atomic="true">
+      @if (!entriesLoading() && entries() !== null && entries() !== undefined) {
+        Page {{ totalPages() === 0 ? 0 : page() + 1 }} of {{ totalPages() }} ·
+        {{ totalElements() }} records
+      }
+    </span>
+    <generic-button
+      variant="ghost"
+      size="sm"
+      [disabled]="!canPrevious()"
+      aria-label="Previous whitelist page"
+      (click)="previousPage()"
+    >
+      Previous
+    </generic-button>
+    <generic-button
+      variant="ghost"
+      size="sm"
+      [disabled]="!canNext()"
+      aria-label="Next whitelist page"
+      (click)="nextPage()"
+    >
+      Next
+    </generic-button>
+  </nav>
+
   @if (requests() === undefined) {
     <div class="loading loading-lg"><generic-spinner size="md" /></div>
   } @else if (requests() === null) {
@@ -103,6 +133,11 @@
               <p class="request-email break">{{ request.email }}</p>
               @if (request.createdAt) {
                 <p class="request-date">{{ request.createdAt | date: 'dd/MM/yyyy HH:mm' }}</p>
+              }
+              @if (request.expiresAt) {
+                <p class="request-date">
+                  Vence: {{ request.expiresAt | date: 'dd/MM/yyyy HH:mm' }}
+                </p>
               }
               @if (request.reason) {
                 <p class="request-reason">{{ request.reason }}</p>
@@ -140,18 +175,40 @@
     </div>
 
     @if (resolved().length) {
-      <generic-title [level]="2" class="resolved-title">Resueltas</generic-title>
+      <generic-title [level]="2" class="resolved-title">Finalizadas</generic-title>
       <div class="request-list request-list-tight">
         @for (request of resolved(); track request.id) {
-          <generic-card [tone]="request.status === 'APPROVED' ? 'green' : 'red'" padding="sm">
+          <generic-card
+            [tone]="
+              request.status === 'EXPIRED'
+                ? 'default'
+                : request.status === 'APPROVED'
+                  ? 'green'
+                  : 'red'
+            "
+            padding="sm"
+          >
             <div class="request-header">
               <div class="request-info">
                 <p class="request-email break">{{ request.email }}</p>
+                @if (request.status === 'EXPIRED' && request.expiresAt) {
+                  <p class="request-date">
+                    Venció: {{ request.expiresAt | date: 'dd/MM/yyyy HH:mm' }}
+                  </p>
+                }
                 @if (request.rejectionReason) {
                   <p class="request-reason">Motivo: {{ request.rejectionReason }}</p>
                 }
               </div>
-              <generic-badge [tone]="request.status === 'APPROVED' ? 'green' : 'red'">
+              <generic-badge
+                [tone]="
+                  request.status === 'EXPIRED'
+                    ? 'neutral'
+                    : request.status === 'APPROVED'
+                      ? 'green'
+                      : 'red'
+                "
+              >
                 {{ statusLabel(request.status) }}
               </generic-badge>
             </div>

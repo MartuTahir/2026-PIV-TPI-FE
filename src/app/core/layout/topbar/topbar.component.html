@@ -2,13 +2,7 @@
   <a class="tpi-brand brand" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">TUP</a>
 
   <div class="actions">
-    <a
-      class="tpi-icon-btn"
-      routerLink="/notifications"
-      [attr.aria-label]="'navbar.items.notifications' | t"
-    >
-      <svg class="tpi-icon" aria-hidden="true" focusable="false"><use href="#nav-bell" /></svg>
-    </a>
+    <app-notification-bell />
 
     <div class="account" #account>
       <button

@@ -110,7 +110,7 @@ export interface MeResponse {
   guidedTourCompleted: boolean;
   githubUsername?: string;
   avatarRef?: string | null;
-  /** Readable URL of the profile photo, or null without one. */
+  /** Presigned GET url (valid ~1h), or null when the user has no photo. */
   avatarUrl?: string | null;
   emailVerified: boolean;
   createdAt?: string;
@@ -130,6 +130,7 @@ export interface PublicProfile {
   lastNames: string;
   githubUsername?: string;
   avatarRef?: string | null;
+  avatarUrl?: string | null;
   email: string | null;
   legajo: string | null;
   accountStatus: AccountStatus | null;

@@ -1,14 +1,20 @@
-import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, throwError } from 'rxjs';
 
+import { Role } from '../../../../core/models/auth.model';
 import {
   ApiError,
   ProblemDetails,
   problemTypeSlug,
 } from '../../../../core/models/problem-details.model';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
+import { meWithRole } from '../../../../testing/me-with-role.testing';
+import { textOf } from '../../../../testing/dom.testing';
 import { CatalogManageService } from '../../data-access/catalog-manage.service';
 import { EditOfferPageComponent } from './edit-offer-page.component';
 
@@ -53,7 +59,7 @@ class CatalogManageServiceStub {
   readonly catalogError = signal<unknown>(undefined);
   updateResult: Observable<never> = throwError(() => new Error('not set'));
 
-  catalogResource(): HttpResourceRef<unknown[] | undefined> {
+  catalogResource(_courseId?: () => string | undefined): HttpResourceRef<unknown[] | undefined> {
     return {
       value: this.catalogValue,
       isLoading: signal(false),
@@ -69,20 +75,26 @@ class CatalogManageServiceStub {
 
 describe('EditOfferPageComponent', () => {
   let fixture: ComponentFixture<EditOfferPageComponent>;
-  let host: HTMLElement;
   let service: CatalogManageServiceStub;
+  const courseClosed = signal(false);
 
   beforeEach(async () => {
+    courseClosed.set(false);
     service = new CatalogManageServiceStub();
     await TestBed.configureTestingModule({
       imports: [EditOfferPageComponent],
-      providers: [provideRouter([]), { provide: CatalogManageService, useValue: service }],
+      providers: [
+        provideRouter([]),
+        { provide: CatalogManageService, useValue: service },
+        courseMarketContextDouble(courseClosed),
+      ],
     }).compileComponents();
+
+    TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
 
     fixture = TestBed.createComponent(EditOfferPageComponent);
     fixture.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
     fixture.componentRef.setInput('offerId', '7');
-    host = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
   });
 
@@ -92,8 +104,32 @@ describe('EditOfferPageComponent', () => {
   }
 
   function text(): string {
-    return host.textContent?.replace(/\s+/g, ' ') ?? '';
+    return textOf(fixture);
   }
+
+  it('replaces the form with the closed notice when Courses archived the course', () => {
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-offer-form')).not.toBeNull();
+
+    courseClosed.set(true);
+    fixture.detectChanges();
+
+    expect(text()).toContain('Curso cerrado');
+    expect(text()).toContain('no se pueden publicar ni editar ofertas');
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-offer-form')).toBeNull();
+  });
+
+  it('shows the closed notice, not the raw detail, when tpi-market answers course-closed', () => {
+    service.updateResult = throwError(() =>
+      apiError('course-closed', 403, 'El curso 3f2a-uuid está cerrado: no admite cambios.'),
+    );
+
+    submit();
+
+    expect(text()).toContain('Curso cerrado');
+    expect(text()).not.toContain('3f2a-uuid');
+    expect(fixture.componentInstance.forbidden()).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-offer-form')).toBeNull();
+  });
 
   it('shows the problem detail and marks the invalid fields on a 400 from tpi-market', () => {
     service.updateResult = throwError(() =>
@@ -125,12 +161,155 @@ describe('EditOfferPageComponent', () => {
   });
 
   it('shows the problem detail when the catalog cannot be loaded', () => {
+    // A 403 gets its own forbidden state instead (professor-catalog-entry ext. 1),
+    // so this exercises the generic callout with a different status.
     service.catalogError.set(
-      apiError('professor-not-assigned', 403, 'No estás asignado a este curso.'),
+      apiError('service-unavailable', 503, 'Mercado no está disponible en este momento.'),
     );
     fixture.detectChanges();
 
     expect(text()).toContain('No pudimos cargar la oferta');
-    expect(text()).toContain('No estás asignado a este curso.');
+    expect(text()).toContain('Mercado no está disponible en este momento.');
+  });
+});
+
+const CATALOG_URL = '/api/market/courses/C1/catalog/manage';
+
+describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext. 1)', () => {
+  let fixture: ComponentFixture<EditOfferPageComponent>;
+  let http: HttpTestingController;
+
+  function text(): string {
+    return textOf(fixture);
+  }
+
+  async function renderAs(role: Role): Promise<void> {
+    await TestBed.configureTestingModule({
+      imports: [EditOfferPageComponent],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        courseMarketContextDouble(),
+      ],
+    }).compileComponents();
+
+    TestBed.inject(TokenStoreService).setFromMe(meWithRole(role));
+    http = TestBed.inject(HttpTestingController);
+
+    fixture = TestBed.createComponent(EditOfferPageComponent);
+    fixture.componentRef.setInput('courseId', 'C1');
+    fixture.componentRef.setInput('offerId', '7');
+    fixture.detectChanges();
+  }
+
+  afterEach(() => {
+    try {
+      http.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('shows the forbidden state and makes no request for a STUDENT', async () => {
+    await renderAs('STUDENT');
+
+    expect(text()).toContain('No tenés permisos para gestionar esta vitrina');
+    http.expectNone(() => true);
+  });
+
+  it('shows the forbidden state instead of the generic callout when the catalog answers 403', async () => {
+    await renderAs('PROFESSOR');
+
+    http
+      .expectOne(CATALOG_URL)
+      .flush(
+        { status: 403, detail: 'No estás asignado a esta cohorte.' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(text()).toContain('No tenés permisos para gestionar esta vitrina');
+    expect(text()).not.toContain('No pudimos cargar la oferta');
+  });
+
+  it('loads the catalog for a GESTOR', async () => {
+    await renderAs('GESTOR');
+
+    http.expectOne(CATALOG_URL).flush([RAW_OFFER]);
+    fixture.detectChanges();
+
+    expect(text()).not.toContain('No tenés permisos para gestionar esta vitrina');
+  });
+
+  it('shows the forbidden state when the update submission answers 403', async () => {
+    await renderAs('PROFESSOR');
+
+    http.expectOne(CATALOG_URL).flush([RAW_OFFER]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.onSubmit({ customName: 'x', totalStock: 1 });
+    http
+      .expectOne(`${CATALOG_URL}/7`)
+      .flush(
+        { status: 403, detail: 'No estás asignado a esta cohorte.' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    fixture.detectChanges();
+
+    expect(text()).toContain('No tenés permisos para gestionar esta vitrina');
+    expect(text()).not.toContain('No pudimos guardar los cambios');
+  });
+
+  it('resets the forbidden state when the route navigates to a different offer', async () => {
+    await renderAs('PROFESSOR');
+
+    http.expectOne(CATALOG_URL).flush([RAW_OFFER]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.onSubmit({ customName: 'x', totalStock: 1 });
+    http
+      .expectOne(`${CATALOG_URL}/7`)
+      .flush(
+        { status: 403, detail: 'No estás asignado a esta cohorte.' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    fixture.detectChanges();
+
+    expect(text()).toContain('No tenés permisos para gestionar esta vitrina');
+
+    // The catalog resource is keyed only by `courseId()`, not `offerId()`, so no new
+    // request is made here — this navigation alone must reset the forbidden state.
+    fixture.componentRef.setInput('offerId', '9');
+    fixture.detectChanges();
+
+    expect(text()).not.toContain('No tenés permisos para gestionar esta vitrina');
+  });
+
+  it('resets the forbidden state when the route navigates to a different course', async () => {
+    await renderAs('PROFESSOR');
+
+    http.expectOne(CATALOG_URL).flush([RAW_OFFER]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.onSubmit({ customName: 'x', totalStock: 1 });
+    http
+      .expectOne(`${CATALOG_URL}/7`)
+      .flush(
+        { status: 403, detail: 'No estás asignado a esta cohorte.' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    fixture.detectChanges();
+
+    expect(text()).toContain('No tenés permisos para gestionar esta vitrina');
+
+    fixture.componentRef.setInput('courseId', 'c-2');
+    fixture.detectChanges();
+    http.expectOne('/api/market/courses/c-2/catalog/manage').flush([RAW_OFFER]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(text()).not.toContain('No tenés permisos para gestionar esta vitrina');
   });
 });

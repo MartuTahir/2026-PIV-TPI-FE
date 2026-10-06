@@ -1,16 +1,20 @@
 /** Payload accepted by the Course Base creation endpoint. */
 export interface CreateCourseBaseRequest {
   institutionId: string;
+  shortName?: string;
   name: string;
-  description?: string;
+  shortDescription?: string;
+  longDescription?: string;
 }
 
 /** Course Base returned by the courses microservice. */
 export interface CourseBaseResponse {
   id: string;
   institutionId: string;
+  shortName?: string;
   name: string;
-  description?: string;
+  shortDescription?: string;
+  longDescription?: string;
   createdAt: string;
 }
 

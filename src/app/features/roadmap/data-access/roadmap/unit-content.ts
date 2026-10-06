@@ -1,7 +1,15 @@
 import { forkJoin, map, of, switchMap, throwError, type Observable } from 'rxjs';
 
 import { RoadmapDataPort } from './roadmap-data.port';
-import type { NodeDetail, Section, UnlockedNodeDetail } from './roadmap.models';
+import type {
+  NodeBlockReason,
+  NodeDetail,
+  NodeStatus,
+  NodeType,
+  Progress,
+  Section,
+  UnlockedNodeDetail,
+} from './roadmap.models';
 
 /** Content nodes of a unit as the student sees them (HU-05, T-05.4). */
 export interface UnitContent {
@@ -71,4 +79,54 @@ export function readingSummaryOf(nodes: readonly NodeDetail[]): ReadingSummary {
     read: visible.filter(node => node.readByMe).length,
     available: visible.length,
   };
+}
+
+/**
+ * One node of the unit's list (HU-14), already merged from the roadmap, the student's progress and
+ * the content node detail. A locked node carries no `title` (HU-05 CA2) but always a `blockReason`.
+ */
+export interface UnitNodeEntry {
+  id: string;
+  type: NodeType;
+  status: NodeStatus;
+  /** Absent while the node is locked: a locked node never reveals its title. */
+  title?: string;
+  isMandatory: boolean;
+  /** Only for content nodes the student can see; absent reads as pending (HU-05 CA3). */
+  readByMe?: boolean;
+  /** Present when locked; `unknown` when the backend sent none, so the list never shows it blank. */
+  blockReason?: NodeBlockReason;
+}
+
+/**
+ * Merges every node of a unit, in the teacher's order, with the student's progress. A node with no
+ * progress row reads as locked; a content node is also locked when its detail says so (HU-05).
+ */
+export function unitNodeEntriesOf(
+  section: Section,
+  progress: Progress | undefined,
+  contentDetails: readonly NodeDetail[],
+): UnitNodeEntry[] {
+  const progressById = new Map((progress?.nodes ?? []).map(node => [node.nodeId, node]));
+  const detailById = new Map(contentDetails.map(detail => [detail.id, detail]));
+  return section.activities.map((activity): UnitNodeEntry => {
+    const nodeProgress = progressById.get(activity.id);
+    const detail = detailById.get(activity.id);
+    const locked = (nodeProgress?.status ?? 'locked') === 'locked' || detail?.status === 'locked';
+    const base = { id: activity.id, type: activity.type, isMandatory: activity.isMandatory };
+    if (locked) {
+      return {
+        ...base,
+        status: 'locked',
+        blockReason:
+          nodeProgress?.status === 'locked' ? (nodeProgress.blockReason ?? 'unknown') : 'unknown',
+      };
+    }
+    return {
+      ...base,
+      status: nodeProgress?.status ?? 'enabled',
+      title: detail?.status === 'unlocked' ? detail.title : activity.name,
+      readByMe: detail?.status === 'unlocked' ? detail.readByMe : undefined,
+    };
+  });
 }

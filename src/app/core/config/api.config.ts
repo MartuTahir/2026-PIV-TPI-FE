@@ -35,6 +35,10 @@ export const API = {
   terms: `${API_BASE}/api/users/public/legal/terms`,
   me: `${API_BASE}/api/users/me`,
   onboarding: `${API_BASE}/api/users/me/onboarding`,
+  // Own extended profile (country, city, time zone, bio, e-mail visibility, access times).
+  profileDetails: `${API_BASE}/api/users/me/profile-details`,
+  avatarUploadUrl: `${API_BASE}/api/users/me/avatar/upload-url`,
+  avatar: `${API_BASE}/api/users/me/avatar`,
   profile: (id: string) => `${API_BASE}/api/users/profile/${id}`,
   // GET /api/users is the ADMIN/GESTOR directory (active accounts, newest first).
   users: `${API_BASE}/api/users`,
@@ -50,8 +54,4 @@ export const API = {
   gitLinkStart: (provider: string) => `${API_BASE}/api/users/me/git-links/${provider}/start`,
   gitLinkCallback: (provider: string) => `${API_BASE}/api/users/me/git-links/${provider}/callback`,
   gitLinkByProvider: (provider: string) => `${API_BASE}/api/users/me/git-links/${provider}`,
-  // Avatar: ask for a presigned upload URL, PUT the bytes there, then confirm with the key.
-  meAvatar: `${API_BASE}/api/users/me/avatar`,
-  meAvatarUploadUrl: `${API_BASE}/api/users/me/avatar/upload-url`,
-  meProfileDetails: `${API_BASE}/api/users/me/profile-details`,
 } as const;

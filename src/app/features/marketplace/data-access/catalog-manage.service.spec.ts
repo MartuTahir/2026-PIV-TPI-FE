@@ -1,11 +1,15 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
 
+import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
   ApiError,
   ProblemDetails,
   problemTypeSlug,
 } from '../../../core/models/problem-details.model';
-import { mapApiError, mapOffer } from './catalog-manage.service';
+import { CourseCatalogManageOffer } from './catalog-manage.models';
+import { CatalogManageService, mapApiError, mapOffer } from './catalog-manage.service';
 
 describe('mapOffer', () => {
   const rawBase = {
@@ -56,6 +60,23 @@ describe('mapOffer', () => {
     const offer = mapOffer({ ...rawBase, description: null });
 
     expect(offer.customDescription).toBeUndefined();
+  });
+
+  it('keeps the publication deadline and the last update', () => {
+    const offer = mapOffer({
+      ...rawBase,
+      publicationExpiresAt: '2026-10-11T18:30:00',
+      updatedAt: '2026-10-04T10:00:00',
+    });
+
+    expect(offer.publicationExpiresAt).toBe('2026-10-11T18:30:00');
+    expect(offer.updatedAt).toBe('2026-10-04T10:00:00');
+  });
+
+  it('maps a null publication deadline to undefined (never expires)', () => {
+    expect(
+      mapOffer({ ...rawBase, publicationExpiresAt: null }).publicationExpiresAt,
+    ).toBeUndefined();
   });
 });
 
@@ -132,5 +153,117 @@ describe('mapApiError', () => {
 
     expect(fieldErrors).toEqual({});
     expect(detail).toBeUndefined();
+  });
+});
+
+describe('CatalogManageService · templatesResource', () => {
+  let service: CatalogManageService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(CatalogManageService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('stays idle and issues no request when disabled', () => {
+    TestBed.runInInjectionContext(() => service.templatesResource(() => false));
+
+    TestBed.tick();
+
+    http.expectNone(() => true);
+  });
+
+  it('fetches the templates when enabled (default)', () => {
+    TestBed.runInInjectionContext(() => service.templatesResource());
+
+    TestBed.tick();
+
+    http.expectOne('/api/market/templates').flush([]);
+  });
+});
+
+describe('CatalogManageService · wire format through caseConverterInterceptor', () => {
+  const CATALOG_URL = '/api/market/courses/C1/catalog/manage';
+  let service: CatalogManageService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    service = TestBed.inject(CatalogManageService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('sends snake_case keys and maps the snake_case response back to the FE model', () => {
+    let offer: CourseCatalogManageOffer | undefined;
+
+    service
+      .publish('C1', {
+        templateId: 'tpl-shield-base',
+        itemType: 'SHIELD',
+        customName: 'Escudo Rúnico',
+        coinPrice: 350,
+        configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+      })
+      .subscribe(created => (offer = created));
+    const request = http.expectOne(CATALOG_URL);
+
+    expect(request.request.body).toEqual({
+      template_id: 'tpl-shield-base',
+      item_type: 'SHIELD',
+      custom_name: 'Escudo Rúnico',
+      coin_price: 350,
+      configuration: { item_type: 'SHIELD', charges: 2, applicable_challenges: 'ALL' },
+    });
+
+    request.flush({
+      id: 7,
+      course_id: 'C1',
+      template_id: 'tpl-shield-base',
+      item_type: 'SHIELD',
+      name: 'Escudo Rúnico',
+      coin_price: 350,
+      units_sold: 0,
+      limited_stock: false,
+      active: true,
+      configuration: { charges: 2, applicable_challenges: 'ALL', effect_summary: 'Absorbs 2 hits' },
+    });
+
+    expect(offer?.id).toBe(7);
+    expect(offer?.courseId).toBe('C1');
+    expect(offer?.customName).toBe('Escudo Rúnico');
+    expect(offer?.coinPrice).toBe(350);
+    expect(offer?.unitsSold).toBe(0);
+    expect(offer?.effectSummary).toBe('Absorbs 2 hits');
+  });
+
+  it('leaves the camelCase problem+json error body untouched (requestId)', () => {
+    let failure: HttpErrorResponse | undefined;
+
+    service
+      .publish('C1', {
+        templateId: 'tpl-shield-base',
+        itemType: 'SHIELD',
+        customName: 'Escudo Rúnico',
+        coinPrice: 350,
+        configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+      })
+      .subscribe({ error: (error: HttpErrorResponse) => (failure = error) });
+    http
+      .expectOne(CATALOG_URL)
+      .flush({ requestId: 'req-1', detail: 'Invalid' }, { status: 400, statusText: 'Bad Request' });
+
+    expect((failure?.error as { requestId?: string }).requestId).toBe('req-1');
   });
 });

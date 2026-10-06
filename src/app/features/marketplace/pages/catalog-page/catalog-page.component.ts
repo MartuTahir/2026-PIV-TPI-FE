@@ -13,7 +13,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericEmptyState, GenericInput, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -37,6 +37,10 @@ import { CourseEnrollmentNoticeComponent } from '../../ui/course-enrollment-noti
 import { OfferCardComponent } from '../../ui/offer-card/offer-card.component';
 import { OfferDetailModalComponent } from '../../ui/offer-detail-modal/offer-detail-modal.component';
 import { OfferPurchaseComponent } from '../../ui/offer-purchase/offer-purchase.component';
+import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
+import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
+import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { DevGodModePanelComponent } from '../dev-god-mode-panel/dev-god-mode-panel.component';
 
 /**
  * Purchase flow of the storefront. Only one purchase runs at a time: from the
@@ -95,6 +99,16 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
   return linkedSignal({ source: courseId, computation: () => initial });
 }
 
+/** Normalizes catalog text for case- and accent-insensitive matching. */
+export function normalizeCatalogSearch(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/n\u0303/gi, match => (match.startsWith('N') ? 'Ñ' : 'ñ'))
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLocaleLowerCase('es-AR');
+}
+
 @Component({
   selector: 'app-catalog-page',
   standalone: true,
@@ -102,24 +116,61 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
     RouterLink,
     GenericButton,
     GenericEmptyState,
+    GenericInput,
     GenericSpinner,
     CourseEnrollmentNoticeComponent,
     OfferCardComponent,
     OfferDetailModalComponent,
     OfferPurchaseComponent,
+    CourseMarketHeaderComponent,
+    CourseClosedNoticeComponent,
+    DevGodModePanelComponent,
   ],
   template: `
     <section class="market-shell">
+      @if (courseId(); as id) {
+        <app-course-market-header
+          [courseId]="id"
+          [courseName]="courseName()"
+          [showInventory]="showInventory()"
+        />
+      }
       <header class="market-hero">
         <div>
-          <p class="kicker">VITRINA DEL CURSO</p>
+          <p class="kicker">Vitrina del curso</p>
           <h1>Equipate para tu próxima misión</h1>
           <p class="intro">
             Explorá recompensas, compará sus efectos y elegí cómo potenciar tu recorrido.
           </p>
+          <div class="catalog-search" role="search">
+            <!-- GenericInput renders the native input nested inside this label. -->
+            <!-- eslint-disable-next-line @angular-eslint/template/label-has-associated-control -->
+            <label class="search-field">
+              <span>Buscar ítems</span>
+              <generic-input
+                placeholder="Buscar por nombre…"
+                [value]="searchQuery()"
+                (valueChange)="searchQuery.set($event)"
+              />
+            </label>
+            @if (hasSearchQuery()) {
+              <generic-button
+                class="search-clear"
+                variant="ghost"
+                size="sm"
+                (click)="clearSearch()"
+              >
+                Limpiar búsqueda
+              </generic-button>
+            }
+          </div>
         </div>
         <div class="hero-mark" aria-hidden="true">◆</div>
       </header>
+
+      @if (courseClosed()) {
+        <app-course-closed-notice audience="student" />
+      }
 
       @if (actionEnrollmentNotice(); as notice) {
         <app-course-enrollment-notice
@@ -132,12 +183,13 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
       }
 
       @if (!courseId()) {
+        <!-- Unreachable through routing (the vitrina is always course/:courseId); kept as a safe fallback. -->
         <generic-empty-state
           title="Elegí un curso para abrir su vitrina"
-          description="Cada curso tiene su propia vitrina. Entrá a Mis cursos y elegí “Abrir vitrina”."
+          description="Cada curso tiene su propio mercado. Elegí uno para ver su vitrina."
         >
-          <generic-button action variant="gold" size="sm" routerLink="/roadmap/student">
-            Ver mis cursos
+          <generic-button action variant="gold" size="sm" routerLink="/marketplace">
+            Elegir curso
           </generic-button>
         </generic-empty-state>
       } @else {
@@ -145,7 +197,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
           @for (filter of filters; track filter.label) {
             <generic-button
               size="sm"
-              [variant]="selectedItemType() === filter.value ? 'gold' : 'ghost'"
+              [variant]="selectedItemType() === filter.value ? 'cyan' : 'ghost'"
               [attr.aria-pressed]="selectedItemType() === filter.value"
               (click)="selectFilter(filter.value)"
             >
@@ -174,23 +226,31 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
               </generic-button>
             </generic-empty-state>
           }
-        } @else if (offers().length === 0) {
+        } @else if (filteredOffers().length === 0) {
           <generic-empty-state
-            title="No hay recompensas en esta categoría"
-            description="Probá con otra categoría o volvé más tarde."
+            [title]="
+              hasSearchQuery()
+                ? 'No encontramos ítems con esa búsqueda'
+                : 'No hay recompensas en esta categoría'
+            "
+            [description]="
+              hasSearchQuery()
+                ? 'Probá con otro nombre o limpiá la búsqueda.'
+                : 'Probá con otra categoría o volvé más tarde.'
+            "
           />
         } @else {
           <div class="catalog-heading">
-            <p>{{ offers().length }} recompensas disponibles</p>
+            <p>{{ filteredOffers().length }} recompensas disponibles</p>
             <span>Los precios están expresados en monedas del curso.</span>
           </div>
 
           <div class="offer-grid" aria-live="polite">
-            @for (offer of offers(); track offer.id) {
+            @for (offer of filteredOffers(); track offer.id) {
               <app-offer-card
                 [offer]="offer"
-                (details)="openDetails($event)"
-                (purchase)="openDetails($event)"
+                [courseClosed]="courseClosed()"
+                (purchase)="openPurchaseDialog($event)"
               />
             }
           </div>
@@ -209,109 +269,10 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
         />
       }
     </app-offer-detail-modal>
+
+    <app-dev-god-mode-panel [courseId]="courseId()" />
   `,
-  styles: `
-    :host {
-      display: block;
-      min-height: 100%;
-      background: radial-gradient(circle at 85% 5%, rgb(255 198 70 / 9%), transparent 26%);
-    }
-
-    .market-shell {
-      display: grid;
-      gap: 1.5rem;
-      max-width: 74rem;
-      padding: 2rem;
-      margin: 0 auto;
-    }
-
-    .market-hero {
-      position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 1.75rem 2rem;
-      overflow: hidden;
-      border: 1px solid rgb(255 215 94 / 28%);
-      background: linear-gradient(120deg, #171321, #21172a 65%, #382520);
-      box-shadow: 0 16px 45px rgb(0 0 0 / 24%);
-    }
-
-    .market-hero::after {
-      position: absolute;
-      right: -3rem;
-      bottom: -5rem;
-      width: 13rem;
-      height: 13rem;
-      content: '';
-      border: 1px solid rgb(255 214 90 / 20%);
-      transform: rotate(45deg);
-    }
-
-    .kicker {
-      margin: 0 0 0.45rem;
-      color: #ffd65d;
-      font-size: 0.72rem;
-      font-weight: 800;
-      letter-spacing: 0.18em;
-    }
-
-    h1 {
-      margin: 0;
-      color: #fff5d4;
-      font-family: var(--font-retro);
-      font-size: 2.5rem;
-      line-height: 1.05;
-    }
-
-    .intro {
-      max-width: 42rem;
-      margin: 0.75rem 0 0;
-      color: #c5bed2;
-    }
-
-    .hero-mark {
-      z-index: 1;
-      color: #ffd65d;
-      font-size: 4rem;
-      filter: drop-shadow(0 0 18px rgb(255 197 61 / 55%));
-    }
-
-    .filters,
-    .catalog-heading {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-    }
-
-    .filters {
-      padding-bottom: 1rem;
-      border-bottom: 1px solid rgb(255 255 255 / 10%);
-    }
-
-    .catalog-heading {
-      justify-content: space-between;
-      color: #aeb4c5;
-    }
-
-    .catalog-heading p {
-      margin: 0;
-      color: #f7e5ac;
-      font-weight: 700;
-    }
-
-    .offer-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 1rem;
-    }
-
-    .state {
-      display: grid;
-      min-height: 14rem;
-      place-items: center;
-    }
-  `,
+  styleUrl: './catalog-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CatalogPageComponent {
@@ -327,9 +288,30 @@ export class CatalogPageComponent {
   private readonly retryKeys = new Map<string, string>();
 
   readonly courseId = input<string>();
+
+  /** Display name of the course in the hub header, or `null` while unknown. */
+  private readonly context = inject(CourseMarketContextService);
+
+  /** Display name of the course in the hub header, or `null` while unknown. */
+  readonly courseName = this.context.courseName(() => this.courseId());
+
+  /** Courses archived the course: the vitrina stays visible but nothing can be bought. */
+  readonly courseClosed = this.context.courseClosed(() => this.courseId());
+
+  readonly showInventory = this.context.canSeeOwnInventory;
   readonly selectedItemType = signal<MarketplaceItemType | undefined>(undefined);
+  readonly searchQuery = perCourseState(this.courseId, '');
   readonly catalog = this.marketplace.catalog(this.courseId, this.selectedItemType);
   readonly offers = computed(() => this.catalog.value() ?? []);
+  readonly normalizedSearchQuery = computed(() => normalizeCatalogSearch(this.searchQuery()));
+  readonly hasSearchQuery = computed(() => this.normalizedSearchQuery().length > 0);
+  readonly filteredOffers = computed(() => {
+    const query = this.normalizedSearchQuery();
+    if (!query) {
+      return this.offers();
+    }
+    return this.offers().filter(offer => normalizeCatalogSearch(offer.name).includes(query));
+  });
   readonly errorMessage = computed(() => catalogErrorMessage(this.catalog.error()));
 
   /** Parsed enrollment notice when the catalog query fails due to enrollment checks. */
@@ -368,7 +350,11 @@ export class CatalogPageComponent {
     this.selectedItemType.set(itemType);
   }
 
-  openDetails(offer: MarketplaceOffer): void {
+  clearSearch(): void {
+    this.searchQuery.set('');
+  }
+
+  openPurchaseDialog(offer: MarketplaceOffer): void {
     this.dismissFailureOfOtherOffer(offer);
     this.selectedOffer.set(offer);
     this.isDetailOpen.set(true);
@@ -381,14 +367,15 @@ export class CatalogPageComponent {
     const running = isRunning(state);
     return {
       processing: running && isThisOffer,
-      disabled: !isMarketplaceOfferAvailable(offer) || (running && !isThisOffer),
+      disabled:
+        this.courseClosed() || !isMarketplaceOfferAvailable(offer) || (running && !isThisOffer),
       errorMessage: state.status === 'failed' && isThisOffer ? state.message : null,
     };
   }
 
   /** Requests the order for `offer`, reusing the idempotency key only for a safe retry. */
   purchase(offer: MarketplaceOffer): void {
-    if (this.isPurchaseRunning()) {
+    if (this.isPurchaseRunning() || this.courseClosed()) {
       return;
     }
     const retryKey = `${offer.courseId}:${offer.id}`;

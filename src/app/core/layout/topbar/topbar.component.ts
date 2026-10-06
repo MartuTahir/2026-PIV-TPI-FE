@@ -22,6 +22,7 @@ import {
 
 import { I18nPort, TPipe } from '../../i18n';
 import { Role } from '../../models/auth.model';
+import { NotificationBellComponent } from '../../../features/notifications/ui/notification-bell/notification-bell.component';
 import { LanguageSwitcherComponent } from '../language-switcher/language-switcher.component';
 
 /** Who is signed in, as the topbar shows it. */
@@ -38,7 +39,13 @@ export interface TopbarUser {
 @Component({
   selector: 'app-topbar',
   standalone: true,
-  imports: [RouterLink, GenericSegmented, LanguageSwitcherComponent, TPipe],
+  imports: [
+    RouterLink,
+    GenericSegmented,
+    LanguageSwitcherComponent,
+    NotificationBellComponent,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './topbar.component.html',
   styleUrl: './topbar.component.css',

@@ -21,6 +21,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { gradeScaleOf } from '../../data-access/grade-scale';
 import {
   AttemptResult,
   DraftSaved,
@@ -106,6 +107,7 @@ const messageOf = (error: HttpErrorResponse, fallback: string): string =>
             [type]="question.type"
             [payload]="question.payload"
             [points]="question.points"
+            [gradeScale]="gradeScale()"
             [disabled]="!canAnswer()"
             [response]="answers()[question.itemVersionId]"
             (responseChange)="answer(question.itemVersionId, $event)"
@@ -199,6 +201,9 @@ export class AttemptPageComponent {
   readonly confirming = signal(false);
   readonly submitting = signal(false);
   readonly submitError = signal<string | null>(null);
+
+  /** The scale the student reads the points in (HU71); 100 until the view arrives. */
+  readonly gradeScale = computed(() => gradeScaleOf(this.view()?.gradeScale));
 
   /** True once the attempt is frozen. */
   readonly submitted = computed(() => this.result()?.submitted ?? false);

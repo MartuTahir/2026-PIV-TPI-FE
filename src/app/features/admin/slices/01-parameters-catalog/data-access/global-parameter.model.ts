@@ -2,7 +2,7 @@ export type ParameterStatus = 'CONFIRMED' | 'CANDIDATE' | 'EXTERNAL' | 'SUSPENDE
 export type ParameterCategory = 'ECONOMY' | 'EVALUATION' | 'SECURITY' | 'ACADEMIC' | 'OPERATIONS';
 
 /**
- * A global parameter as returned by `GET /api/administration/parameters`
+ * A global parameter as returned by `GET /api/backoffice/parameters`
  * (backend: ParameterResponseDto). Only `key`, `value` and `version` are
  * always present; the descriptive metadata may be missing.
  */

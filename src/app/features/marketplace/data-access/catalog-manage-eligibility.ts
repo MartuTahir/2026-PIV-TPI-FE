@@ -1,0 +1,63 @@
+import { CohortRole, CourseCohortItem } from '../../courses/data-access/course-cohort.models';
+
+/** Reason a cohort's catalog cannot be managed by the current professor. */
+export type CatalogManageBlock = 'ARCHIVED' | 'READ_ONLY';
+
+/**
+ * Whether the current professor may manage a cohort's catalog vitrina.
+ * ARCHIVED takes precedence over READ_ONLY when both apply.
+ */
+export type CatalogManageEligibility =
+  { readonly canManage: true } | { readonly canManage: false; readonly reason: CatalogManageBlock };
+
+/** Spanish label shown next to a blocked cohort card instead of the manage action. */
+export const CATALOG_MANAGE_BLOCK_LABELS: Record<CatalogManageBlock, string> = {
+  ARCHIVED: 'Archivado',
+  READ_ONLY: 'Solo lectura',
+};
+
+/** Whether Courses closed the cohort: its market is read-only. The single definition of "closed". */
+export function isCohortClosed(cohort: Pick<CourseCohortItem, 'status'>): boolean {
+  return cohort.status === 'ARCHIVED';
+}
+
+/**
+ * Pure eligibility rule: a cohort can be managed unless it is archived or the
+ * professor only holds read-only access. ARCHIVED is checked first, so an
+ * archived + read-only cohort reports ARCHIVED.
+ */
+export function catalogManageEligibility(
+  cohort: Pick<CourseCohortItem, 'status' | 'professorRole'>,
+): CatalogManageEligibility {
+  if (isCohortClosed(cohort)) {
+    return { canManage: false, reason: 'ARCHIVED' };
+  }
+  if (cohort.professorRole === CohortRole.ReadOnlyProfessor) {
+    return { canManage: false, reason: 'READ_ONLY' };
+  }
+  return { canManage: true };
+}
+
+/**
+ * Formats a cohort's start/end period as `DD/MM/YYYY — DD/MM/YYYY`. Uses a
+ * plain string split (no `Date`/`DatePipe`) because date-only ISO strings
+ * parse as UTC and would shift by a day in UTC-3.
+ */
+export function formatCohortPeriod(startDate: string, endDate: string): string {
+  const start = formatDate(startDate);
+  const end = formatDate(endDate);
+  if (start === '—' && end === '—') {
+    return '—';
+  }
+  return `${start} — ${end}`;
+}
+
+function formatDate(dateStr: string): string {
+  if (!dateStr) return '—';
+  const parts = dateStr.split('-');
+  if (parts.length === 3) {
+    const [year, month, day] = parts;
+    return `${day}/${month}/${year}`;
+  }
+  return dateStr;
+}

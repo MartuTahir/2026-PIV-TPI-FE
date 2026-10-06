@@ -122,7 +122,7 @@ export class LoginPageComponent {
             this.errorKey.set('auth.login.errors.validation');
             break;
           default:
-            this.errorDetail.set(error.problem.detail);
+            this.errorDetail.set(error.message);
             this.errorKey.set('detail');
         }
       },

@@ -8,21 +8,19 @@ import { GenericBadge, GenericCallout } from '@2026-p4-fe/ui';
 import { OrderStatusEvent } from '../../data-access/order-status.models';
 import { OrderStatusComponent, describeOrderStatus } from './order-status.component';
 
-const PROCESSING: OrderStatusEvent = {
-  step: 2,
-  status: 'PROCESSING',
-  message: 'FUNDS_HELD_SUCCESSFULLY',
-};
+const BASE_EVENT = {
+  orderId: '42',
+  courseId: 'COURSE_PROG4_2026',
+  offerId: 1,
+  createdAt: '2026-10-01T10:00:00',
+} as const;
 
-const CONFIRMED: OrderStatusEvent = {
-  step: 4,
-  status: 'CONFIRMED',
-  message: 'PURCHASE_COMPLETED_SUCCESSFULLY',
-  inventoryItemId: 'inv-8812',
-};
+const PROCESSING: OrderStatusEvent = { ...BASE_EVENT, status: 'HOLD_GRANTED' };
+
+const CONFIRMED: OrderStatusEvent = { ...BASE_EVENT, status: 'CONFIRMED' };
 
 function failed(reason?: string, message?: string): OrderStatusEvent {
-  return { step: 2, status: 'FAILED', reason, message };
+  return { ...BASE_EVENT, status: 'REJECTED_INSUFFICIENT_FUNDS', reason, message };
 }
 
 const GENERIC_FAILURE_DETAIL = 'No pudimos completar la compra. No se te cobró nada.';
@@ -126,13 +124,15 @@ describe('OrderStatusComponent', () => {
     expect(text()).not.toContain('PURCHASE_REJECTED_BY_BANK');
   });
 
-  it('never shows the backend message of a successful step', () => {
+  it('never shows the backend status code', () => {
     show(PROCESSING);
-    expect(text()).not.toContain('FUNDS_HELD_SUCCESSFULLY');
+    expect(text()).not.toContain('HOLD_GRANTED');
 
     show(CONFIRMED);
-    expect(text()).not.toContain('PURCHASE_COMPLETED_SUCCESSFULLY');
-    expect(text()).not.toContain('inv-8812');
+    expect(text()).not.toContain('CONFIRMED');
+
+    show(failed());
+    expect(text()).not.toContain('REJECTED_INSUFFICIENT_FUNDS');
   });
 
   it('keeps an empty live region while there is no order status', () => {
@@ -217,10 +217,32 @@ describe('describeOrderStatus', () => {
     );
   });
 
-  it('only marks PROCESSING as busy', () => {
-    expect(describeOrderStatus(PROCESSING).busy).toBe(true);
+  it('marks every in-progress status as busy', () => {
+    const inProgress = [
+      'PROCESSING',
+      'HOLD_REQUESTED',
+      'HOLD_GRANTED',
+      'ITEM_PROVISION_REQUESTED',
+      'ITEM_PROVISIONED',
+    ] as const;
+
+    for (const status of inProgress) {
+      expect(describeOrderStatus({ ...BASE_EVENT, status }).busy).toBe(true);
+    }
+  });
+
+  it('marks final statuses as not busy', () => {
     expect(describeOrderStatus(CONFIRMED).busy).toBe(false);
     expect(describeOrderStatus(failed()).busy).toBe(false);
+  });
+
+  it('treats cancelled and expired orders as rejected with the generic explanation', () => {
+    for (const status of ['CANCELLED', 'EXPIRED'] as const) {
+      const view = describeOrderStatus({ ...BASE_EVENT, status });
+
+      expect(view.tone).toBe('red');
+      expect(view.detail).toBe(GENERIC_FAILURE_DETAIL);
+    }
   });
 
   it('does not fall back to inherited object keys for unknown reasons', () => {

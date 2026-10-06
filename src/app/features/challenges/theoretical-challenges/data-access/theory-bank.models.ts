@@ -11,6 +11,7 @@ export const THEORY_ITEM_TYPES = [
   'NUMERIC',
   'MISSING_WORD',
   'RANDOM_MATCHING',
+  'OPEN_ANSWER',
 ] as const;
 
 /**
@@ -30,14 +31,14 @@ export const THEORY_ITEM_TYPE_LABELS: Readonly<Record<TheoryItemType, string>> =
   NUMERIC: 'Numérica',
   MISSING_WORD: 'Palabra faltante',
   RANDOM_MATCHING: 'Emparejamiento aleatorio',
+  OPEN_ANSWER: 'Respuesta abierta',
 };
 
 /**
- * A question of the professor's bank with its current version, as listed by
- * `GET /api/theoretical-challenge/items` (`ItemSummaryResponse`). The listing
- * never carries the payload nor the correction key (HU58).
+ * A question of the professor's bank with its current version: the fields
+ * that both the listing and the single-question endpoints return.
  */
-export interface TheoryItemSummary {
+export interface TheoryItemBase {
   itemId: number;
   itemVersionId: number;
   versionNumber: number;
@@ -49,13 +50,27 @@ export interface TheoryItemSummary {
 }
 
 /**
+ * A question of the professor's bank with its current version, as listed by
+ * `GET /api/theoretical-challenge/items` (`ItemSummaryResponse`). The listing
+ * never carries the payload nor the correction key (HU58).
+ */
+export interface TheoryItemSummary extends TheoryItemBase {
+  /**
+   * Number of quizzes that hold a copy of this question (HU50). Composing a
+   * quiz copies each question, so editing it in the bank does not change them.
+   */
+  usedInContents: number;
+}
+
+/**
  * A single question with its content, as returned by
  * `GET /api/theoretical-challenge/items/{itemId}` (`ItemResponseDto`), which
- * the editor reads.
+ * the editor reads. It does not carry the usage count, which only the listing
+ * computes.
  *
  * `payload` and `criterion` are free JSON whose shape depends on `type`.
  */
-export interface TheoryItem extends TheoryItemSummary {
+export interface TheoryItem extends TheoryItemBase {
   payload: unknown;
   criterion: unknown;
 }
@@ -176,6 +191,22 @@ export interface OrderingCriterion {
 }
 
 /**
+ * `OPEN_ANSWER` (HU13): the instructions the student reads. The statement
+ * travels apart, in `statement`, as in every other type.
+ */
+export interface OpenAnswerPayload {
+  instructions: string;
+}
+
+/**
+ * `OPEN_ANSWER` (HU13): the optional rubric. It guides the professor who
+ * grades the answer and never reaches the student.
+ */
+export interface OpenAnswerCriterion {
+  rubric?: string;
+}
+
+/**
  * Payload sent to create (POST) or update (PUT) an item in the bank.
  */
 export interface TheoryItemRequest {
@@ -183,7 +214,8 @@ export interface TheoryItemRequest {
   itemType: TheoryItemType;
   type?: TheoryItemType;
   payload: unknown;
-  criterion: unknown;
+  /** Required by every type but `OPEN_ANSWER`, whose rubric is optional (HU13). */
+  criterion?: unknown;
 }
 
 /**
@@ -203,11 +235,12 @@ export interface BackendErrorApi {
 
 /**
  * Spanish text of each validation key the theoretical-challenge service returns
- * for the four editable question types (`ItemRequestDto` and its payload validators).
+ * for the editable question types (`ItemRequestDto` and its payload validators).
  */
 export const ERROR_TRANSLATIONS: Readonly<Record<string, string>> = {
   'Statement must not be blank': 'El enunciado no puede estar vacío',
   'item.type.required': 'El tipo de pregunta es obligatorio',
+  'item.type.deferred': 'Este tipo de pregunta está diferido y todavía no se puede usar',
   'item.payload.required': 'La configuración del contenido es obligatoria',
   'item.criterion.required': 'El criterio de corrección es obligatorio',
   'item.payload.inconsistent': 'El contenido no corresponde al tipo de pregunta',
@@ -255,6 +288,9 @@ export const ERROR_TRANSLATIONS: Readonly<Record<string, string>> = {
   'item.criterion.ordering.unknownElement': 'El orden contiene un elemento que no existe',
   'item.criterion.ordering.duplicateElement': 'El orden repite un elemento',
   'item.criterion.ordering.missingElement': 'Al orden le falta un elemento',
+  'item.payload.openAnswer.instructionsRequired': 'Falta la consigna',
+  'item.criterion.openAnswer.mustBeObject': 'La rúbrica no es válida',
+  'item.criterion.openAnswer.rubricMustBeText': 'La rúbrica tiene que ser texto',
 };
 
 /**

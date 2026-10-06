@@ -1,0 +1,195 @@
+<section class="challenge-edit-page">
+  <header class="page-header">
+    <div class="header-titles">
+      <h2>Editar desafío</h2>
+      @if (resolvedChallenge()) {
+        <p class="challenge-subtitle">
+          Desafío:
+          <strong>{{ challengeTitle() }}</strong>
+          @if (baseVersion()) {
+            <span class="version-badge">(v{{ baseVersion() }})</span>
+          }
+        </p>
+      }
+    </div>
+  </header>
+
+  @if ((versionsResource.isLoading() || itemsResource.isLoading()) && !resolvedChallenge()) {
+    <generic-spinner label="Cargando datos del desafío..." />
+  } @else if (!resolvedChallenge()) {
+    <generic-empty-state
+      title="No se pudo cargar el desafío"
+      description="Verificá el identificador o intentá nuevamente."
+    />
+  } @else {
+    <form class="edit-challenge-form" (submit)="$event.preventDefault(); onSubmit()" novalidate>
+      @if (errorMessage()) {
+        <generic-callout tone="red" title="Error al guardar cambios">
+          <p>{{ errorMessage() }}</p>
+        </generic-callout>
+      }
+
+      @if (successMessage()) {
+        <generic-callout tone="green" title="Cambios guardados">
+          <p>{{ successMessage() }}</p>
+        </generic-callout>
+      }
+
+      <div class="form-group">
+        <generic-input
+          label="Título del desafío *"
+          placeholder="Ej. Introducción a Algoritmos"
+          [(value)]="title"
+          [error]="titleError()"
+          [disabled]="isSubmitting()"
+        />
+        <span class="field-hint">No vacío, máximo 100 caracteres.</span>
+      </div>
+
+      <div class="form-group">
+        <generic-textarea
+          label="Descripción (opcional)"
+          placeholder="Breve descripción o consigna inicial del desafío"
+          [(value)]="description"
+          [error]="descriptionError()"
+          [disabled]="isSubmitting()"
+          [rows]="3"
+          [maxLength]="100"
+          [showCount]="true"
+        />
+      </div>
+
+      <div class="form-row">
+        <div class="form-col">
+          <generic-select
+            label="Dificultad *"
+            [options]="difficultyOptions"
+            [(value)]="difficulty"
+            [disabled]="isSubmitting()"
+          />
+        </div>
+
+        <div class="form-col">
+          <generic-input
+            type="text"
+            label="Reintentos permitidos (0 a 3) *"
+            placeholder="2"
+            [(value)]="retries"
+            (keydown)="onRetriesKeydown($event)"
+            (paste)="onRetriesPaste($event)"
+            (input)="onRetriesInput($event)"
+            [error]="retriesError()"
+            [disabled]="isSubmitting()"
+          />
+        </div>
+
+        <div class="form-col">
+          <generic-input
+            type="text"
+            label="Porcentaje de aprobación (0 a 100) *"
+            placeholder="70"
+            [(value)]="approvalThreshold"
+            (keydown)="onApprovalThresholdKeydown($event)"
+            (paste)="onApprovalThresholdPaste($event)"
+            (input)="onApprovalThresholdInput($event)"
+            [error]="approvalThresholdError()"
+            [disabled]="isSubmitting()"
+          />
+        </div>
+      </div>
+
+      <div class="switch-row">
+        <generic-switch
+          label="Desafío obligatorio"
+          [checked]="mandatory()"
+          (checkedChange)="mandatory.set($event)"
+          [disabled]="isSubmitting()"
+        />
+        <span class="switch-hint">
+          Si está marcado, los alumnos deben completarlo para avanzar.
+        </span>
+      </div>
+
+      <div class="form-actions">
+        <generic-button
+          type="button"
+          variant="ghost"
+          size="md"
+          [disabled]="isSubmitting()"
+          (click)="goBack()"
+        >
+          Volver atrás
+        </generic-button>
+
+        <generic-button
+          type="button"
+          variant="cyan"
+          size="md"
+          [disabled]="isSubmitting()"
+          (click)="onSubmit()"
+        >
+          {{ isSubmitting() ? 'Guardando cambios...' : 'Realizar cambios' }}
+        </generic-button>
+      </div>
+    </form>
+
+    @if (showPublishSection()) {
+      <section class="publish-section">
+        <h3>Publicar desafío</h3>
+
+        @if (publishError()) {
+          <generic-callout tone="red" title="Error al publicar">
+            <p>{{ publishError() }}</p>
+          </generic-callout>
+        }
+
+        @if (publishSuccessMessage()) {
+          <generic-callout tone="green" title="Desafío publicado">
+            <p>{{ publishSuccessMessage() }}</p>
+          </generic-callout>
+        }
+
+        <div class="form-row">
+          <div class="form-col">
+            <generic-select
+              label="Comisión *"
+              placeholder="Elegí una comisión"
+              [options]="cohortOptions()"
+              [(value)]="selectedCohortId"
+              [disabled]="publishing()"
+            />
+          </div>
+
+          <div class="form-col">
+            <generic-input
+              type="datetime-local"
+              label="Fecha límite *"
+              [(value)]="dueDate"
+              [disabled]="publishing()"
+            />
+          </div>
+        </div>
+
+        @if (dueDate()) {
+          <app-challenge-publish-message
+            [title]="resolvedChallenge()!.title"
+            [dueDate]="dueDate()"
+            (confirmed)="stagedMessage.set($event)"
+          />
+        }
+
+        <div class="form-actions">
+          <generic-button
+            type="button"
+            variant="cyan"
+            size="md"
+            [disabled]="!canPublish()"
+            (click)="onPublishChallenge()"
+          >
+            {{ publishing() ? 'Publicando...' : 'Publicar desafío' }}
+          </generic-button>
+        </div>
+      </section>
+    }
+  }
+</section>
