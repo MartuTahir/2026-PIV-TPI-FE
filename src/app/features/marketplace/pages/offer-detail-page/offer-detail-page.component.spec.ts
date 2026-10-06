@@ -2,9 +2,9 @@ import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
 
 import { GenericCallout } from '@2026-p4-fe/ui';
-import { provideRouter } from '@angular/router';
 
 import {
   ApiError,
@@ -116,7 +116,7 @@ describe('OfferDetailPageComponent', () => {
     return host.querySelector('[role="alert"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   }
 
-  /** Tone of the callout inside the alert, as normalized by the UI Kit. */
+  /** Tone of the callout inside the alert, read from the class the UI Kit puts on it. */
   function calloutTone(): string | undefined {
     const callout = fixture.debugElement.query(By.directive(GenericCallout));
     return (callout?.componentInstance as GenericCallout | undefined)?.tone();

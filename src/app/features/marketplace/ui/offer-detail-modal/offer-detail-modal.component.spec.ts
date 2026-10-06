@@ -69,7 +69,7 @@ describe('OfferDetailModalComponent', () => {
 
     const action = host.querySelector('.projected-action');
     expect(action).not.toBeNull();
-    expect(action?.closest('footer.tpi-modal-foot')).not.toBeNull();
+    expect(action?.closest('[role="dialog"] footer')).not.toBeNull();
     expect(action?.closest('.tpi-modal-body')).toBeNull();
   });
 });

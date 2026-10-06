@@ -66,7 +66,7 @@ describe('OrderStatusComponent', () => {
     return host.querySelector('generic-spinner');
   }
 
-  it('shows a processing purchase with a cyan badge, callout and a spinner', () => {
+  it('shows a processing purchase with a primary badge, callout and a spinner', () => {
     show(PROCESSING);
 
     expect(host.querySelector('generic-badge')?.textContent).toContain('En proceso');
@@ -77,7 +77,7 @@ describe('OrderStatusComponent', () => {
     expect(spinner()).not.toBeNull();
   });
 
-  it('shows a confirmed purchase in green without a spinner', () => {
+  it('shows a confirmed purchase in success tone without a spinner', () => {
     show(CONFIRMED);
 
     expect(host.querySelector('generic-badge')?.textContent).toContain('Confirmada');
@@ -184,9 +184,14 @@ describe('OrderStatusComponent', () => {
     it('announces the callout without repeating the badge label', () => {
       show(failed('INSUFFICIENT_FUNDS'));
 
-      const exposed = liveRegion()?.cloneNode(true) as HTMLElement | undefined;
-      exposed?.querySelectorAll('[aria-hidden="true"]').forEach(hidden => hidden.remove());
-      const announced = exposed?.textContent ?? '';
+      const region = liveRegion();
+      const walker = document.createTreeWalker(region ?? host, NodeFilter.SHOW_TEXT);
+      let announced = '';
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.parentElement?.closest('[aria-hidden="true"]')) {
+          announced += node.textContent ?? '';
+        }
+      }
 
       expect(host.querySelector('generic-badge')?.closest('[aria-hidden="true"]')).not.toBeNull();
       expect(announced).not.toContain('Rechazada');
@@ -240,7 +245,7 @@ describe('describeOrderStatus', () => {
     for (const status of ['CANCELLED', 'EXPIRED'] as const) {
       const view = describeOrderStatus({ ...BASE_EVENT, status });
 
-      expect(view.tone).toBe('red');
+      expect(view.calloutTone).toBe('danger');
       expect(view.detail).toBe(GENERIC_FAILURE_DETAIL);
     }
   });

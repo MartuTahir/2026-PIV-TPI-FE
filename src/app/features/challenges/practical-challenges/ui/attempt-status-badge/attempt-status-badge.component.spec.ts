@@ -10,6 +10,8 @@ describe('AttemptStatusBadgeComponent', () => {
   let fixture: ComponentFixture<AttemptStatusBadgeComponent>;
 
   const nativeText = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+  const badge = (): GenericBadge =>
+    fixture.debugElement.query(By.directive(GenericBadge)).componentInstance as GenericBadge;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ imports: [AttemptStatusBadgeComponent] });
@@ -21,11 +23,9 @@ describe('AttemptStatusBadgeComponent', () => {
     fixture.detectChanges();
 
     expect(nativeText()).toContain('En curso');
-    const badge = fixture.debugElement.query(By.directive(GenericBadge))
-      .componentInstance as GenericBadge;
-    expect(badge.tone()).toBe('neutral');
-    expect(badge.appearance()).toBe('outline');
-    expect(badge.size()).toBe('sm');
+    expect(badge().tone()).toBe('neutral');
+    expect(badge().appearance()).toBe('outline');
+    expect(badge().size()).toBe('sm');
   });
 
   it('renders the submitted label', () => {
@@ -33,10 +33,8 @@ describe('AttemptStatusBadgeComponent', () => {
     fixture.detectChanges();
 
     expect(nativeText()).toContain('Entregado');
-    const badge = fixture.debugElement.query(By.directive(GenericBadge))
-      .componentInstance as GenericBadge;
-    expect(badge.tone()).toBe('success');
-    expect(badge.appearance()).toBe('outline');
-    expect(badge.size()).toBe('sm');
+    expect(badge().tone()).toBe('success');
+    expect(badge().appearance()).toBe('outline');
+    expect(badge().size()).toBe('sm');
   });
 });

@@ -44,7 +44,7 @@ describe('ArcadeSelectComponent', () => {
     fixture.detectChanges();
 
     expect(nativeSelect().value).toBe('PRACTICAL_ONLY');
-    expect(element().querySelector('generic-select .error')?.textContent).toContain(
+    expect(element().querySelector('generic-select .tpi-err')?.textContent).toContain(
       'Elegí dónde aplica.',
     );
   });

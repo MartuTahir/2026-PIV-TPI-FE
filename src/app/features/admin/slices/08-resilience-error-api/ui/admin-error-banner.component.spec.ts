@@ -42,10 +42,10 @@ describe('AdminErrorBannerComponent', () => {
 
   it('maps every notification type to its GenericCallout tone', () => {
     expect(component.toneByType).toEqual({
-      error: 'red',
-      warning: 'gold',
-      success: 'green',
-      info: 'neutral',
+      error: 'danger',
+      warning: 'warning',
+      success: 'success',
+      info: 'info',
     });
   });
 
