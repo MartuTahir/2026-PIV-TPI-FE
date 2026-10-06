@@ -81,7 +81,7 @@ describe('CatalogOfferComponent', () => {
       expect(text).toContain('Pausar');
     });
 
-    it('keeps the validity column empty when the offer does not expire', () => {
+    it('leaves the validity line out when the offer does not expire', () => {
       fixture = TestBed.createComponent(CatalogOfferComponent);
       fixture.componentRef.setInput(
         'offer',
@@ -90,9 +90,9 @@ describe('CatalogOfferComponent', () => {
       fixture.componentRef.setInput('view', 'list');
       fixture.detectChanges();
 
-      const cells = (fixture.nativeElement as HTMLElement).querySelectorAll('.row dd');
-      expect(cells.length).toBe(4);
-      expect(cells[3].textContent?.trim()).toBe('');
+      const row = fixture.nativeElement as HTMLElement;
+      expect(row.querySelectorAll('.row dd').length).toBe(3);
+      expect(row.querySelector('.row .validity')).toBeNull();
     });
   });
 

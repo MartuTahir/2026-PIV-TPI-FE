@@ -69,9 +69,11 @@ import { CatalogOfferView } from './catalog-offer-view';
             <generic-badge size="sm" appearance="soft" [tone]="offer().tone">
               {{ offer().typeLabel }}
             </generic-badge>
-            <span class="state" [class.is-on]="!offer().paused">{{ offer().statusLabel }}</span>
+            <span class="tpi-offer-state" [class.tpi-on]="!offer().paused">
+              {{ offer().statusLabel }}
+            </span>
           </div>
-          <h3 class="name">{{ offer().name }}</h3>
+          <h3 class="name tpi-offer-name">{{ offer().name }}</h3>
           @if (offer().effect) {
             <p class="effect">{{ offer().effect }}</p>
           }
@@ -92,10 +94,12 @@ import { CatalogOfferView } from './catalog-offer-view';
             <dt class="visually-hidden">Ventas</dt>
             <dd>{{ offer().sold }}</dd>
           </div>
-          <div>
-            <dt class="visually-hidden">Vigencia</dt>
-            <dd>{{ offer().validity }}</dd>
-          </div>
+          @if (offer().validity; as validity) {
+            <div class="validity">
+              <dt class="visually-hidden">Vigencia</dt>
+              <dd>{{ validity }}</dd>
+            </div>
+          }
         </dl>
         <div class="actions"><ng-container [ngTemplateOutlet]="actions" /></div>
       </article>
@@ -188,41 +192,9 @@ import { CatalogOfferView } from './catalog-offer-view';
       gap: 0.5rem;
     }
 
-    .state {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.375rem;
-      font-size: var(--fs-micro);
-      font-weight: 600;
-      color: var(--text-muted);
-    }
-
-    .state::before {
-      content: '';
-      width: 0.5rem;
-      height: 0.5rem;
-      border-radius: 50%;
-      background: var(--border-highlight);
-    }
-
-    .state.is-on {
-      color: var(--accent-success);
-    }
-
-    .state.is-on::before {
-      background: var(--accent-success-fill);
-    }
-
     .name,
     .effect {
       margin: 0;
-    }
-
-    .name {
-      font-size: var(--fs-h3);
-      font-weight: 700;
-      line-height: 1.3;
-      text-wrap: balance;
     }
 
     .effect {
@@ -232,7 +204,8 @@ import { CatalogOfferView } from './catalog-offer-view';
 
     .facts {
       display: grid;
-      grid-template-columns: 5rem 9.5rem 6.5rem 6.5rem;
+      /* Price, stock and sold on one line; the validity wraps under them, as in the mock. */
+      grid-template-columns: 5rem 9.5rem 6.5rem;
       align-items: center;
       gap: 0 1rem;
       margin: 0;
@@ -243,6 +216,11 @@ import { CatalogOfferView } from './catalog-offer-view';
     .facts dd {
       margin: 0;
       white-space: nowrap;
+    }
+
+    .facts .validity {
+      grid-column: 1 / -1;
+      margin-top: 0.25rem;
     }
 
     .facts .urgent {

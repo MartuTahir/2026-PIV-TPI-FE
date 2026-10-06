@@ -20,7 +20,6 @@ import {
   GenericSegmented,
   GenericSegmentedOption,
   GenericSpinner,
-  GenericStat,
   GenericTabItem,
   GenericTabs,
   GenericViewToggle,
@@ -106,7 +105,6 @@ function togglePayload(
     GenericSearchField,
     GenericSegmented,
     GenericSpinner,
-    GenericStat,
     GenericTabs,
     GenericViewToggle,
     CatalogOfferComponent,
@@ -176,22 +174,52 @@ function togglePayload(
             }
           </generic-empty-state>
         } @else {
-          <div class="stats">
-            <generic-stat label="Ofertas" icon="scroll" [value]="offers().length" />
-            <generic-stat
-              label="Activas"
-              icon="check"
-              tone="success"
-              [value]="activeOffersCount()"
-            />
-            <generic-stat label="Unidades vendidas" icon="user" [value]="totalUnitsSold()" />
-            <generic-stat
-              label="Monedas gastadas"
-              icon="coin"
-              tone="gold"
-              [value]="coinsSpentLabel()"
-            />
-          </div>
+          <!-- One kit stat strip with dividers, as in the mock: GenericStat frames each stat on its own. -->
+          <dl class="stats tpi-stat-strip">
+            <div>
+              <dt class="tpi-k">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+                  <path d="M3 6h18" />
+                  <path d="M16 10a4 4 0 0 1-8 0" />
+                </svg>
+                Ofertas
+              </dt>
+              <dd class="tpi-v tpi-num">{{ offers().length }}</dd>
+            </div>
+            <div>
+              <dt class="tpi-k">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+                Activas
+              </dt>
+              <dd class="tpi-v tpi-num">{{ activeOffersCount() }}</dd>
+            </div>
+            <div>
+              <dt class="tpi-k">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+                Unidades vendidas
+              </dt>
+              <dd class="tpi-v tpi-num">{{ totalUnitsSold() }}</dd>
+            </div>
+            <div>
+              <dt class="tpi-k">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v10" />
+                  <path
+                    d="M15 9.5c-.6-.9-1.7-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.3 0-2.4-.6-3-1.5"
+                  />
+                </svg>
+                Monedas gastadas
+              </dt>
+              <dd class="tpi-v tpi-num tpi-coin">{{ coinsSpentLabel() }}</dd>
+            </div>
+          </dl>
 
           <generic-tabs [tabs]="categoryTabs" [(activeId)]="selectedCategory" />
 

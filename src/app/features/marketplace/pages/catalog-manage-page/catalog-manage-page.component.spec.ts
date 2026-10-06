@@ -211,7 +211,7 @@ describe('CatalogManagePageComponent', () => {
     it('shows the total, the active offers, the units sold and the coins spent', async () => {
       await renderOffers();
 
-      const stats = Array.from(element().querySelectorAll('generic-stat')).map(stat =>
+      const stats = Array.from(element().querySelectorAll('dl.stats > div')).map(stat =>
         textOf(stat as HTMLElement),
       );
       expect(stats[0]).toContain('Ofertas');
@@ -350,7 +350,7 @@ describe('CatalogManagePageComponent', () => {
       expect(text()).toContain('Esta vitrina está vacía.');
       expect(text()).toContain('Tus alumnos todavía no tienen nada para comprar.');
       expect(element().querySelector('generic-empty-state generic-item-icon')).not.toBeNull();
-      expect(element().querySelector('generic-stat')).toBeNull();
+      expect(element().querySelector('dl.stats')).toBeNull();
       expect(element().querySelector('generic-tabs')).toBeNull();
       expect(element().querySelector('generic-search-field')).toBeNull();
 
