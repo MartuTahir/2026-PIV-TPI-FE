@@ -252,8 +252,13 @@ export class ProfilePageComponent {
     void this.router.navigateByUrl(NAVIGATION_BY_ROLE[role].primary[0]?.path ?? '/dashboard');
   }
 
+  /** Teaching roles manage the course under `/courses`; students open its 3D world in the roadmap. */
   protected openCourse(cohortId: string): void {
-    void this.router.navigate(['/courses', cohortId]);
+    const current = this.me()?.role;
+    const teaching = !!current && current !== 'STUDENT';
+    void this.router.navigate(
+      teaching ? ['/courses', cohortId] : ['/roadmap/student/course', cohortId],
+    );
   }
 
   /** Client-side checks are UX only, so the user gets the reason right away; users-service is the authority. */
@@ -297,6 +302,12 @@ export class ProfilePageComponent {
         this.photoError.set(this.errorMessage(error, PHOTO_ERROR_KEYS, fallbackKey));
       },
     });
+  }
+
+  /** Closing the editor (cancel or Escape) drops the last save error, so reopening starts clean. */
+  protected onBioEditingChange(editing: boolean): void {
+    this.bioEditing.set(editing);
+    if (!editing) this.bioError.set(null);
   }
 
   protected saveBio(description: string): void {

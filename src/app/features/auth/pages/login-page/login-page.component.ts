@@ -96,13 +96,15 @@ export class LoginPageComponent {
 
     this.authService.login({ email, password }).subscribe({
       next: challenge => {
-        this.loading.set(false);
+        // Stays loading until the code screen opens, so a second submit can't start another challenge.
         this.loginFlowState.set({
           challengeId: challenge.challengeId,
           email,
           returnUrl: safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl')),
         });
-        const goToCode = (): void => void this.router.navigateByUrl('/verify-code');
+        const goToCode = (): void => {
+          void this.router.navigateByUrl('/verify-code').finally(() => this.loading.set(false));
+        };
         if (this.stage) this.stage.turn(goToCode);
         else goToCode();
       },

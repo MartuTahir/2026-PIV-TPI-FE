@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TRANSLOCO_LOADER, Translation } from '@jsverse/transloco';
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { I18nPort } from './i18n.port';
@@ -10,7 +10,7 @@ import { provideI18n } from './provide-i18n';
 
 const DICTIONARIES: Record<string, Translation> = { es: { hi: 'Hola' }, en: { hi: 'Hello' } };
 
-async function setup(): Promise<I18nPort> {
+async function setup(failing: readonly string[] = []): Promise<I18nPort> {
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(),
@@ -18,7 +18,10 @@ async function setup(): Promise<I18nPort> {
       {
         provide: TRANSLOCO_LOADER,
         useValue: {
-          getTranslation: (lang: string): Observable<Translation> => of(DICTIONARIES[lang]),
+          getTranslation: (lang: string): Observable<Translation> =>
+            failing.includes(lang)
+              ? throwError(() => new Error(`404 ${lang}`))
+              : of(DICTIONARIES[lang]),
         },
       },
     ],
@@ -62,5 +65,11 @@ describe('provideI18n initializer', () => {
 
     expect(localStorage.getItem('tpi.lang')).toBe('en');
     expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('finishes booting when the saved dictionary fails to load, so the app never stays blank', async () => {
+    localStorage.setItem('tpi.lang', 'en');
+
+    await expect(setup(['en'])).resolves.toBeDefined();
   });
 });

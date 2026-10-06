@@ -26,7 +26,8 @@
           [maxLength]="descriptionMaxLength"
           [saving]="bioSaving()"
           [error]="bioError()"
-          [(editing)]="bioEditing"
+          [editing]="bioEditing()"
+          (editingChange)="onBioEditingChange($event)"
           (save)="saveBio($event)"
         />
       }

@@ -208,7 +208,9 @@ describe('AdminDashboardHomeComponent', () => {
 
     expect(resourceRequests).toBe(0);
     expect(fixture.componentInstance.loading()).toBe(false);
-    expect(element().textContent).not.toContain('No se pudieron cargar los datos del Backoffice.');
+    expect(element().textContent).not.toContain(
+      'No se pudieron cargar los datos de la consola de administración.',
+    );
   });
 
   it('should say so when the role has no Backoffice module (05-N2)', async () => {

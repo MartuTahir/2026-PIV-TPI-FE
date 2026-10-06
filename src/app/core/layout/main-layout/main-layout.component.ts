@@ -56,7 +56,7 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
       </div>
     </div>
 
-    <app-bottom-nav [items]="navigation().primary" />
+    <app-bottom-nav [items]="navigation().primary" [secondary]="navigation().secondary" />
   `,
   styles: [
     `
