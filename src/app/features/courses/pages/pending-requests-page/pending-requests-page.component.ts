@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { finalize } from 'rxjs';
+import { Observable, finalize } from 'rxjs';
 
 import {
   GenericBadge,
@@ -20,6 +20,12 @@ import {
   EnrollmentDecisionMode,
   EnrollmentDecisionModalComponent,
 } from '../../ui/enrollment-decision-modal/enrollment-decision-modal.component';
+
+const DECISION_SUCCESS_MESSAGES: Record<EnrollmentDecisionMode, string> = {
+  approve: 'La matrícula fue aprobada por excepción.',
+  reject: 'La matrícula fue rechazada.',
+  withdraw: 'La matrícula fue dada de baja.',
+};
 
 function backendErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiError) {
@@ -54,7 +60,7 @@ function backendErrorMessage(error: unknown, fallback: string): string {
         <p class="subtitle">
           Las pendientes son alumnos que se matricularon con el código de invitación pero no figuran
           en el padrón: requieren una decisión manual. Cambiá el filtro para ver las validadas y las
-          rechazadas.
+          rechazadas. Desde las validadas podés dar de baja una matrícula indicando el motivo.
         </p>
       </header>
 
@@ -132,6 +138,17 @@ function backendErrorMessage(error: unknown, fallback: string): string {
                       (click)="openDecision(request, 'approve')"
                     >
                       Aprobar
+                    </generic-button>
+                  </div>
+                }
+                @if (canWrite() && request.status === 'VALIDATED' && request.active) {
+                  <div class="request-actions">
+                    <generic-button
+                      variant="magenta"
+                      size="sm"
+                      (click)="openDecision(request, 'withdraw')"
+                    >
+                      Dar de baja
                     </generic-button>
                   </div>
                 }
@@ -331,18 +348,11 @@ export class PendingRequestsPageComponent {
 
     this.isSubmittingDecision.set(true);
     this.decisionRequestError.set('');
-    const decision$ =
-      mode === 'approve'
-        ? this.service.approveEnrollmentException(request.id, reason)
-        : this.service.rejectEnrollment(request.id, reason);
+    const decision$ = this.decisionRequest(mode, request.id, reason);
 
     decision$.pipe(finalize(() => this.isSubmittingDecision.set(false))).subscribe({
       next: () => {
-        this.decisionSuccessMessage.set(
-          mode === 'approve'
-            ? 'La matrícula fue aprobada por excepción.'
-            : 'La matrícula fue rechazada.',
-        );
+        this.decisionSuccessMessage.set(DECISION_SUCCESS_MESSAGES[mode]);
         this.activeRequest.set(null);
         this.decisionMode.set(null);
         this.reload();
@@ -353,5 +363,20 @@ export class PendingRequestsPageComponent {
         );
       },
     });
+  }
+
+  private decisionRequest(
+    mode: EnrollmentDecisionMode,
+    enrollmentId: string,
+    reason: string,
+  ): Observable<EnrollmentResponse> {
+    switch (mode) {
+      case 'approve':
+        return this.service.approveEnrollmentException(enrollmentId, reason);
+      case 'withdraw':
+        return this.service.withdrawEnrollment(enrollmentId, reason);
+      default:
+        return this.service.rejectEnrollment(enrollmentId, reason);
+    }
   }
 }
