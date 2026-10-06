@@ -1,15 +1,19 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { of, switchMap } from 'rxjs';
+import { ActivatedRoute } from '@angular/router';
+
+import { catchError, of, switchMap } from 'rxjs';
+
 import { RankingRow, RankingAnonRow } from '../../data-access/ranking.models';
+import { inRiskRegularity, isCandidatePromotion } from '../../domain/ranking.rules';
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
 import { BadgeCatalog, GrantedBadge } from '../../../roadmap/data-access/badges/badges.models';
-import { inRiskRegularity, isCandidatePromotion } from '../../domain/ranking.rules';
-import { PixelIconComponent } from '../../../roadmap/ui/pixel-icon/pixel-icon.component';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { AvatarSpriteComponent } from '../../../roadmap/ui/avatar-sprite/avatar-sprite.component';
 import { BADGE_ICONS, type BadgeIcon } from '../../../roadmap/ui/badge-icons/badge-icons';
-import { COURSE_SEED_ID } from '../../../roadmap/data-access/mocks/seed';
+import { GENERIC_ICONS } from '../../../roadmap/ui/badge-icons/generic-icons';
 import { LivesComponent } from '../../../roadmap/ui/lives/lives.component';
+import { PixelIconComponent } from '../../../roadmap/ui/pixel-icon/pixel-icon.component';
 import { StreakComponent } from '../../../roadmap/ui/streak/streak.component';
 
 type DetailRow = RankingRow | RankingAnonRow;
@@ -344,10 +348,28 @@ export class RankingDetailComponent {
     return isIdentified(f) ? f : null;
   });
   protected readonly anon = computed(() => this.row() as RankingAnonRow);
+  private readonly store = inject(RoadmapStore, { optional: true });
+  private readonly route = inject(ActivatedRoute, { optional: true });
 
-  private readonly catalogBadges = toSignal(this.badgesData.getCatalog(COURSE_SEED_ID), {
-    initialValue: [] as BadgeCatalog[],
+  private readonly courseCohortId = computed(() => {
+    return (
+      this.route?.snapshot.paramMap.get('id') ??
+      this.route?.snapshot.queryParamMap.get('courseId') ??
+      this.store?.courseCohortId() ??
+      ''
+    );
   });
+
+  private readonly catalogBadges = toSignal(
+    toObservable(this.courseCohortId).pipe(
+      switchMap(courseId =>
+        courseId
+          ? this.badgesData.getCatalog(courseId).pipe(catchError(() => of([] as BadgeCatalog[])))
+          : of([] as BadgeCatalog[]),
+      ),
+    ),
+    { initialValue: [] as BadgeCatalog[] },
+  );
   // toObservable instead of reading this.identified() here directly: an input.required() has no
   // bound value yet during the component's construction (NG0951) — toObservable
   // defers the first read until later, when the input is already set.
@@ -384,6 +406,12 @@ export class RankingDetailComponent {
   }
 
   protected icon(i: BadgeCatalog): BadgeIcon {
-    return BADGE_ICONS[i.code];
+    const code = i.code;
+    return (
+      BADGE_ICONS[code] ??
+      GENERIC_ICONS[code] ??
+      GENERIC_ICONS[code?.toLowerCase()] ??
+      BADGE_ICONS['badge_first_try']
+    );
   }
 }

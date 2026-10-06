@@ -1,0 +1,47 @@
+import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
+import type { BadgeCatalog, NewBadge } from '../badges/badges.models';
+import { describeBadge } from '../badges/badges.models';
+import type { BackendBadgeRequest, BackendBadgeResponse } from './backend-badges.dto';
+
+/**
+ * Maps a backend BadgeResponse to the front-facing BadgeCatalog interface.
+ */
+export function backendBadgeToBadgeCatalog(dto: BackendBadgeResponse): BadgeCatalog {
+  const genericIcon = GENERIC_ICONS[dto.iconCode] ?? GENERIC_ICONS[dto.iconCode?.toLowerCase()];
+
+  return {
+    badgeId: dto.id,
+    code: dto.iconCode,
+    name: dto.name,
+    description: dto.description,
+    type: dto.type,
+    origin: dto.origin,
+    pendingIcon: genericIcon?.needsRework ?? false,
+    criterion: dto.criterion ?? undefined,
+    valueCriterion: dto.criterionValue ?? undefined,
+    nodeId: dto.nodeId ?? undefined,
+  };
+}
+
+/**
+ * Maps a frontend NewBadge draft to the backend BadgeRequest DTO.
+ */
+export function toBackendBadgeRequest(dto: NewBadge): BackendBadgeRequest {
+  // BadgeRequest enforces `@NotNull BadgeCriterion criterion`.
+  // For PER_NODE badges, the UI does not prompt for a criterion because completion is defined
+  // by passing the specified node. In the backend's BadgeEvaluator.java, SPECIFIC_MANDATORY_NODE
+  // evaluates `checks.completedNode(studentId, badge.getNodeId())`, matching the exact completion
+  // behavior of PER_NODE while satisfying the @NotNull constraint.
+  const criterion =
+    dto.criterion ?? (dto.type === 'PER_NODE' ? 'SPECIFIC_MANDATORY_NODE' : 'MIN_XP');
+
+  return {
+    name: dto.name.trim(),
+    description: describeBadge(dto),
+    type: dto.type,
+    criterion,
+    criterionValue: dto.valueCriterion ?? null,
+    nodeId: dto.nodeId ?? null,
+    iconCode: dto.icon.toUpperCase(),
+  };
+}

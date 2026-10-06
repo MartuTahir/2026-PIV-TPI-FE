@@ -1,7 +1,11 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+
+import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
+
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
+import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
 import {
   CRITERION_LABEL,
   CRITERION_SPECIFIC_NODE,
@@ -12,16 +16,13 @@ import {
   BadgeType,
 } from '../../data-access/badges/badges.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
-import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
-import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
-import { RouterLink } from '@angular/router';
+import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import { BADGE_ICONS } from '../../ui/badge-icons/badge-icons';
 import type { BadgeIcon } from '../../ui/badge-icons/badge-icons';
 import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
 import type { GenericIcon } from '../../ui/badge-icons/generic-icons';
 import { BADGE_ORIGIN_LABEL } from '../../ui/labels';
-
-import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
+import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
 
 /**
  * Badge catalog (PROFESOR — the student sees the ones earned from their row in the
@@ -47,6 +48,12 @@ import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
         <form class="catalog-form" (submit)="create($event)">
           <div class="catalog-form-body">
             <h3 class="catalog-form-title ui-font">Nueva insignia</h3>
+
+            @if (errorMessage()) {
+              <div class="form-error ui-font" role="alert">
+                {{ errorMessage() }}
+              </div>
+            }
 
             <label class="field field-md">
               <span class="field-label ui-font">Nombre</span>
@@ -241,6 +248,14 @@ import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
     .catalog-form-title {
       font-size: 0.875rem;
     }
+    .form-error {
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--tpi-danger, #ef4444);
+      border-radius: 0.25rem;
+      background: rgba(239, 68, 68, 0.1);
+      color: var(--tpi-danger, #ef4444);
+      font-size: 0.8125rem;
+    }
     .field {
       display: flex;
       flex-direction: column;
@@ -365,6 +380,7 @@ export class BadgesCatalogPageComponent {
   protected readonly roles = inject(RoadmapRoleService);
   protected readonly store = inject(RoadmapStore);
   private readonly data = inject(BadgesDataPort);
+  private readonly route = inject(ActivatedRoute, { optional: true });
 
   private readonly _badges = signal<BadgeCatalog[] | undefined>(undefined);
   protected readonly loading = computed(() => this._badges() === undefined);
@@ -373,6 +389,7 @@ export class BadgesCatalogPageComponent {
   // ── creation ("＋ New badge") ──────────────────────────────
   protected readonly showForm = signal(false);
   protected readonly saving = signal(false);
+  protected readonly errorMessage = signal<string | null>(null);
   protected readonly name = signal('');
   protected readonly iconSel = signal<string | null>(null);
   protected readonly type = signal<BadgeType>('CROSS_CUTTING');
@@ -406,6 +423,14 @@ export class BadgesCatalogPageComponent {
     return !!this.nodeId();
   });
 
+  protected get courseCohortId(): string {
+    return (
+      this.route?.snapshot.paramMap.get('id') ??
+      this.route?.snapshot.queryParamMap.get('courseId') ??
+      this.store.courseCohortId()
+    );
+  }
+
   constructor() {
     this.load();
   }
@@ -424,10 +449,17 @@ export class BadgesCatalogPageComponent {
     };
 
     this.saving.set(true);
-    this.data.create(COURSE_SEED_ID, dto).subscribe(() => {
-      this.saving.set(false);
-      this.cancelForm();
-      this.load();
+    this.errorMessage.set(null);
+    this.data.create(this.courseCohortId, dto).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.cancelForm();
+        this.load();
+      },
+      error: (err: unknown) => {
+        this.saving.set(false);
+        this.errorMessage.set(this.formatErrorMessage(err));
+      },
     });
   }
 
@@ -436,16 +468,19 @@ export class BadgesCatalogPageComponent {
     this.criterion.set(null);
     this.valueCriterion.set(null);
     this.nodeId.set(null);
+    this.errorMessage.set(null);
   }
 
   protected changeCriterion(c: BadgeCriterion): void {
     this.criterion.set(c);
     this.valueCriterion.set(null);
     this.nodeId.set(null);
+    this.errorMessage.set(null);
   }
 
   protected cancelForm(): void {
     this.showForm.set(false);
+    this.errorMessage.set(null);
     this.name.set('');
     this.iconSel.set(null);
     this.type.set('CROSS_CUTTING');
@@ -463,7 +498,13 @@ export class BadgesCatalogPageComponent {
   }
 
   protected icon(i: BadgeCatalog): BadgeIcon | GenericIcon {
-    return BADGE_ICONS[i.code] ?? GENERIC_ICONS[i.code];
+    const code = i.code;
+    return (
+      BADGE_ICONS[code] ??
+      GENERIC_ICONS[code] ??
+      GENERIC_ICONS[code?.toLowerCase()] ??
+      GENERIC_ICONS['generic_star']
+    );
   }
 
   protected typeLabel(i: BadgeCatalog): string {
@@ -471,6 +512,28 @@ export class BadgesCatalogPageComponent {
   }
 
   private load(): void {
-    this.data.getCatalog(COURSE_SEED_ID).subscribe(list => this._badges.set(list));
+    this.data.getCatalog(this.courseCohortId).subscribe({
+      next: list => this._badges.set(list),
+      error: () => this._badges.set([]),
+    });
+  }
+
+  private formatErrorMessage(err: unknown): string {
+    if (err instanceof BadgesApiError) {
+      if (err.status === 409 || err.code === 'badge.duplicate-name') {
+        return 'Ya existe una insignia con este nombre en el curso.';
+      }
+      if (err.status === 403 || err.code === 'course.not-owner') {
+        return 'No tenés permisos de edición en este curso.';
+      }
+      if (err.status === 400) {
+        return 'Criterio, valor o ícono inválido.';
+      }
+      return err.message;
+    }
+    if (err instanceof Error && err.message) {
+      return err.message;
+    }
+    return 'No se pudo crear la insignia. Intentá nuevamente.';
   }
 }
