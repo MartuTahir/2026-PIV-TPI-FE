@@ -5,10 +5,10 @@ import {
   Signal,
   WritableSignal,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
-  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -32,6 +32,7 @@ import {
   shouldReuseIdempotencyKey,
 } from '../../data-access/orders.errors';
 import { CreateOrderResponse } from '../../data-access/orders.models';
+import { PurchaseIntentRegistry } from '../../data-access/purchase-intent';
 import { OrdersService } from '../../data-access/orders.service';
 import { CourseEnrollmentNoticeComponent } from '../../ui/course-enrollment-notice';
 import { OfferCardComponent } from '../../ui/offer-card/offer-card.component';
@@ -285,7 +286,8 @@ export class CatalogPageComponent {
    * Keys kept for a safe retry, one per course and offer: buying another offer, or
    * the same offer in another course, never overwrites nor reuses them.
    */
-  private readonly retryKeys = new Map<string, string>();
+  private readonly intents = new PurchaseIntentRegistry();
+  private activeRequest: symbol | null = null;
 
   readonly courseId = input<string>();
 
@@ -299,7 +301,10 @@ export class CatalogPageComponent {
   readonly courseClosed = this.context.courseClosed(() => this.courseId());
 
   readonly showInventory = this.context.canSeeOwnInventory;
-  readonly selectedItemType = signal<MarketplaceItemType | undefined>(undefined);
+  readonly selectedItemType = perCourseState<MarketplaceItemType | undefined>(
+    this.courseId,
+    undefined,
+  );
   readonly searchQuery = perCourseState(this.courseId, '');
   readonly catalog = this.marketplace.catalog(this.courseId, this.selectedItemType);
   readonly offers = computed(() => this.catalog.value() ?? []);
@@ -346,6 +351,13 @@ export class CatalogPageComponent {
     filter => filter.value === undefined || MARKETPLACE_ITEM_TYPES.includes(filter.value),
   );
 
+  constructor() {
+    effect(() => {
+      this.courseId();
+      this.activeRequest = null;
+    });
+  }
+
   selectFilter(itemType: MarketplaceItemType | undefined): void {
     this.selectedItemType.set(itemType);
   }
@@ -375,12 +387,18 @@ export class CatalogPageComponent {
 
   /** Requests the order for `offer`, reusing the idempotency key only for a safe retry. */
   purchase(offer: MarketplaceOffer): void {
-    if (this.isPurchaseRunning() || this.courseClosed()) {
+    if (
+      this.isPurchaseRunning() ||
+      this.courseClosed() ||
+      !isMarketplaceOfferAvailable(offer) ||
+      offer.courseId !== this.courseId()
+    ) {
       return;
     }
-    const retryKey = `${offer.courseId}:${offer.id}`;
-    const idempotencyKey = this.retryKeys.get(retryKey) ?? crypto.randomUUID();
-    this.retryKeys.set(retryKey, idempotencyKey);
+    const intentCourseId = this.courseId();
+    const requestToken = Symbol('purchase-request');
+    this.activeRequest = requestToken;
+    const idempotencyKey = this.intents.acquire(offer.courseId, offer.id);
     this.purchaseState.set({ status: 'processing', offerId: offer.id });
 
     this.orders
@@ -388,12 +406,14 @@ export class CatalogPageComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: order => {
-          this.forgetRetryKey(retryKey, idempotencyKey);
+          if (this.courseId() !== intentCourseId || this.activeRequest !== requestToken) return;
+          this.intents.release(offer.courseId, offer.id, idempotencyKey);
           // `accepted` keeps the purchase running (button processing, others blocked)
           // until the order reaches a final status; following it is task #992.
           this.settlePurchase(offer.id, { status: 'accepted', offerId: offer.id, order });
         },
         error: (error: unknown) => {
+          if (this.courseId() !== intentCourseId || this.activeRequest !== requestToken) return;
           this.logger.error('Marketplace purchase request failed', {
             offerId: offer.id,
             courseId: offer.courseId,
@@ -402,7 +422,7 @@ export class CatalogPageComponent {
             error,
           });
           if (!shouldReuseIdempotencyKey(error)) {
-            this.forgetRetryKey(retryKey, idempotencyKey);
+            this.intents.release(offer.courseId, offer.id, idempotencyKey);
           }
           this.settlePurchase(offer.id, {
             status: 'failed',
@@ -438,13 +458,6 @@ export class CatalogPageComponent {
     this.purchaseState.update(current =>
       current.status === 'processing' && current.offerId === offerId ? next : current,
     );
-  }
-
-  /** Drops the retry key of an offer, unless a newer attempt already replaced it. */
-  private forgetRetryKey(retryKey: string, idempotencyKey: string): void {
-    if (this.retryKeys.get(retryKey) === idempotencyKey) {
-      this.retryKeys.delete(retryKey);
-    }
   }
 }
 

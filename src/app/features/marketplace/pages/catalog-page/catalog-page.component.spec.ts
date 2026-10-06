@@ -616,6 +616,26 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(confirmButton()?.disabled).toBe(true);
   });
 
+  it('ignores the old request when navigating A to B to A during another purchase', () => {
+    const oldRequest = new Subject<CreateOrderResponse>();
+    const newRequest = new Subject<CreateOrderResponse>();
+    orders.createOrder.mockReturnValueOnce(oldRequest).mockReturnValueOnce(newRequest);
+    fixture.componentInstance.purchase(SHIELD);
+    fixture.componentRef.setInput('courseId', 'course-2');
+    fixture.detectChanges();
+    fixture.componentRef.setInput('courseId', 'course-1');
+    fixture.detectChanges();
+    fixture.componentInstance.purchase(SHIELD);
+    oldRequest.next({ ...ACCEPTED_ORDER, orderId: 'old-order' });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.purchaseState().status).toBe('processing');
+    newRequest.next({ ...ACCEPTED_ORDER, orderId: 'new-order' });
+    fixture.detectChanges();
+    const state = fixture.componentInstance.purchaseState();
+    expect(state.status).toBe('accepted');
+    if (state.status === 'accepted') expect(state.order.orderId).toBe('new-order');
+  });
+
   it('keeps the purchase processing after the order is accepted (202)', () => {
     clickCardPurchase('Escudo Rúnico');
     confirm();
@@ -812,6 +832,9 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     clickCardPurchase('Escudo Rúnico');
     confirm();
 
+    (TestBed.inject(MarketplaceService) as unknown as MarketplaceServiceStub).offers.update(
+      offers => offers?.map(offer => ({ ...offer, courseId: 'course-2' })),
+    );
     fixture.componentRef.setInput('courseId', 'course-2');
     fixture.detectChanges();
     failWith(networkFailure());
