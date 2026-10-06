@@ -12,7 +12,11 @@ export const CLASSROOM_MAX_LENGTH = 200;
 /** Highest student limit accepted by the backend for a cohort. */
 export const MAX_STUDENTS_LIMIT = 350;
 
-/** Hours an invitation link stays valid when the cohort configures none. */
+/**
+ * Hours an invitation link stays valid when the cohort configures none.
+ * 168 h is the default agreed in the shared contract: the Courses backend
+ * must resolve missing settings to this same value.
+ */
 export const DEFAULT_INVITATION_LINK_TTL_HOURS = 168;
 
 /** Lowest link lifetime a cohort may configure, per the Courses rules. */
