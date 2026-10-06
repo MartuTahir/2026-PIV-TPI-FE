@@ -1,0 +1,58 @@
+:host {
+  display: block;
+}
+
+.history-shell {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+  color: var(--tpi-text);
+}
+
+.kicker {
+  color: var(--tpi-primary);
+  font-weight: 700;
+}
+
+.orders {
+  display: grid;
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.orders li {
+  padding: 1.25rem;
+  border: 1px solid var(--tpi-border);
+  background: var(--tpi-surface);
+  border-radius: 8px;
+}
+
+.purchase-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+@media (width <= 40rem) {
+  .history-shell {
+    padding: 0.75rem;
+  }
+}
