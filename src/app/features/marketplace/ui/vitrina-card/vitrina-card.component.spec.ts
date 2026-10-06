@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { RouterLink, provideRouter } from '@angular/router';
 
 import { GenericBadge, GenericButton, GenericProgress } from '@2026-p4-fe/ui';
 import { vi } from 'vitest';
@@ -166,17 +166,24 @@ describe('VitrinaCardComponent', () => {
     });
   });
 
-  it('marks a cohort that cannot be managed as read-only, without a CTA or link', () => {
+  it('marks a cohort that cannot be managed as read-only and offers to view its vitrina', () => {
     for (const item of [
       cohort({ professorRole: CohortRole.ReadOnlyProfessor }),
       cohort({ status: 'ARCHIVED' }),
     ]) {
       const el = render(item);
+      const cta = el.querySelector('.vit-cta generic-button');
 
-      expect(el.querySelector('.vit-name a')).toBeNull();
-      expect(el.querySelector('.vit-cta generic-button')).toBeNull();
-      expect(el.querySelector('.vit-cta')?.textContent?.trim()).toBe('');
       expect(el.querySelector('.vit-tags')?.textContent).toContain('Solo lectura');
+      expect(cta?.textContent).toContain('Ver vitrina');
+      expect(cta?.textContent).not.toContain('Gestionar');
+      expect(buttonVariant()).toBe('ghost');
+      expect(cta?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+      const link = fixture.debugElement
+        .query(By.css('.vit-cta generic-button'))
+        .injector.get(RouterLink);
+      expect(link.urlTree?.toString()).toBe('/marketplace/manage/c-1');
+      expect(el.querySelector('.vit-name a')?.getAttribute('href')).toBe('/marketplace/manage/c-1');
     }
   });
 
