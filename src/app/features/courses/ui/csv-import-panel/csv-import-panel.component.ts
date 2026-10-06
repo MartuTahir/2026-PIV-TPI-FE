@@ -45,7 +45,9 @@ export function isInstitutionalEmail(value: string): boolean {
         Descargá la plantilla CSV, completala y subí el archivo para enviarlo al sistema. La
         plantilla nueva solo necesita la columna
         <code>institutional_email</code>
-        .
+        ; el backend también acepta la planilla anterior de cuatro columnas (
+        <code>student_number,institutional_email,first_name,last_name</code>
+        ) si ya la tenés completa.
       </p>
 
       <div class="controls" role="group" aria-labelledby="import-panel-title">

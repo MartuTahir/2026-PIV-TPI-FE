@@ -7,7 +7,11 @@ import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { CsvImportResult, CSV_TEMPLATE_FILE_NAME } from '../../data-access/csv-import.models';
+import {
+  buildRosterTemplateCsv,
+  CsvImportResult,
+  CSV_TEMPLATE_FILE_NAME,
+} from '../../data-access/csv-import.models';
 import { CsvImportService } from '../../data-access/csv-import.service';
 import { CsvImportPanelComponent } from '../../ui/csv-import-panel/csv-import-panel.component';
 import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-import-summary.component';
@@ -188,33 +192,14 @@ export class CsvImportPageComponent {
     return this.cohortId() ?? this.cohortFacade.cohort()?.id ?? '';
   }
 
+  /**
+   * Saves the one-column template built in the browser. The legacy
+   * four-column file from the backend keeps being accepted on upload.
+   */
   downloadTemplate(): void {
-    const id = this.effectiveCohortId;
-    if (!id) {
-      this.errorMessage.set('No se encontró el identificador de la cohorte.');
-      return;
-    }
-
     this.errorMessage.set('');
     this.successMessage.set('');
-    this.isBusy.set(true);
-
-    this.service
-      .downloadTemplate(id)
-      .pipe(finalize(() => this.isBusy.set(false)))
-      .subscribe({
-        next: blob =>
-          this.persistBlob(blob, id ? `plantilla-padron-${id}.csv` : CSV_TEMPLATE_FILE_NAME),
-        error: (error: unknown) => {
-          if (error instanceof ApiError) {
-            this.errorMessage.set(error.problem.detail || error.problem.title);
-          } else if (error instanceof Error) {
-            this.errorMessage.set(error.message || 'No se pudo descargar la plantilla.');
-          } else {
-            this.errorMessage.set('No se pudo descargar la plantilla.');
-          }
-        },
-      });
+    this.persistBlob(buildRosterTemplateCsv(), CSV_TEMPLATE_FILE_NAME);
   }
 
   submitRoster(file: File): void {

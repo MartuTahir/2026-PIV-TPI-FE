@@ -216,5 +216,13 @@ describe('CsvImportPanelComponent', () => {
       expect(text).toContain('Alta de un mail suelto');
       expect(text).toContain('institutional_email');
     });
+
+    it('describes the one-column template and the legacy four-column one', () => {
+      const text: string = (fixture.debugElement.nativeElement as HTMLElement).textContent ?? '';
+
+      expect(text).toContain('plantilla nueva solo necesita la columna');
+      expect(text).toContain('el backend también acepta la planilla anterior de cuatro columnas');
+      expect(text).toContain('student_number,institutional_email,first_name,last_name');
+    });
   });
 });

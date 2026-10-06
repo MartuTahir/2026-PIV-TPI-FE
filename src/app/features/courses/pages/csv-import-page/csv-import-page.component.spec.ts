@@ -41,7 +41,6 @@ class CohortContextFacadeStub {
 }
 
 class CsvImportServiceStub {
-  templateResponse: Observable<Blob> = of(new Blob(['nombre,email\n'], { type: 'text/csv' }));
   importResponse: Observable<CsvImportResult> = of({
     processedCount: 5,
     addedCount: 5,
@@ -51,9 +50,12 @@ class CsvImportServiceStub {
   });
   addEntryResponse: Observable<void> = of(undefined);
   addedEmails: string[] = [];
+  /** Canary: the page must not ask the backend for the template anymore. */
+  templateRequests = 0;
 
   downloadTemplate(_cohortId: string): Observable<Blob> {
-    return this.templateResponse;
+    this.templateRequests += 1;
+    return of(new Blob(['student_number,institutional_email,first_name,last_name\n']));
   }
 
   importRoster(_cohortId: string, _file: File): Observable<CsvImportResult> {
@@ -94,37 +96,24 @@ describe('CsvImportPageComponent', () => {
     component = fixture.componentInstance;
   });
 
-  it('downloads the template and saves it locally', () => {
+  it('offers the one-column template generated in the browser', async () => {
     component.downloadTemplate();
 
-    expect(saveSpy.mock.calls[0][0]).toBeInstanceOf(Blob);
-    expect(saveSpy.mock.calls[0][1]).toBe('plantilla-padron-cohort-123.csv');
+    expect(service.templateRequests).toBe(0);
+    const blob = saveSpy.mock.calls[0][0] as Blob;
+    expect(blob).toBeInstanceOf(Blob);
+    expect(await blob.text()).toBe('institutional_email\n');
+    expect(saveSpy.mock.calls[0][1]).toBe('plantilla-padron.csv');
     expect(component.isBusy()).toBe(false);
     expect(component.errorMessage()).toBe('');
   });
 
-  it('surfaces the backend error when the template download fails', () => {
-    service.templateResponse = throwError(() => new Error('Plantilla no disponible'));
+  it('offers the template without requiring a cohort identifier', async () => {
+    fixture.componentRef.setInput('cohortId', undefined);
 
     component.downloadTemplate();
 
-    expect(component.errorMessage()).toBe('Plantilla no disponible');
-    expect(component.isBusy()).toBe(false);
-  });
-
-  it('surfaces ApiError detail when the template download fails', () => {
-    service.templateResponse = throwError(
-      () =>
-        new ApiError(
-          problemDetail('No existe la plantilla para la cohorte solicitada.', 404),
-          'validation',
-        ),
-    );
-
-    component.downloadTemplate();
-
-    expect(component.errorMessage()).toBe('No existe la plantilla para la cohorte solicitada.');
-    expect(component.isBusy()).toBe(false);
+    expect(await (saveSpy.mock.calls[0][0] as Blob).text()).toBe('institutional_email\n');
   });
 
   it('reports the processed amount after a successful upload', () => {
@@ -207,7 +196,8 @@ describe('CsvImportPageComponent', () => {
     expect(panel).not.toBeNull();
 
     panel.triggerEventHandler('downloadTemplate', undefined);
-    expect(saveSpy.mock.calls[0][1]).toBe('plantilla-padron-cohort-123.csv');
+    expect(saveSpy.mock.calls[0][1]).toBe('plantilla-padron.csv');
+    expect(service.templateRequests).toBe(0);
 
     const file = new File(['nombre,email\n'], 'padron.csv', { type: 'text/csv' });
     panel.triggerEventHandler('uploadFile', file);

@@ -38,9 +38,6 @@ export interface RawStudentRosterUploadSummaryDto {
   }[];
 }
 
-/** Endpoint that streams the CSV roster template. */
-export const CSV_TEMPLATE_ENDPOINT = '/course/course-cohorts/{cohortId}/student-template';
-
 /** Endpoint that ingests the completed CSV roster file. */
 export const CSV_IMPORT_ENDPOINT = '/course/course-cohorts/{cohortId}/student-template';
 
@@ -50,6 +47,18 @@ export const ADD_ROSTER_ENTRY_ENDPOINT = '/course/course-cohorts/{cohortId}/stud
 /** Body of the single-email addition; the interceptor sends `institutional_email`. */
 export interface AddRosterEntryRequest {
   institutionalEmail: string;
+}
+
+/** Header of the one-column template the app offers; the backend also reads a header-only file. */
+export const CSV_TEMPLATE_HEADER = 'institutional_email';
+
+/**
+ * Builds the roster template offered for download: a single header row.
+ * The backend parser accepts it as-is and still reads the legacy four-column
+ * template, so a previously downloaded file keeps working.
+ */
+export function buildRosterTemplateCsv(): Blob {
+  return new Blob([`${CSV_TEMPLATE_HEADER}\n`], { type: 'text/csv;charset=utf-8' });
 }
 
 /** Accepted file extension for the roster template. */
