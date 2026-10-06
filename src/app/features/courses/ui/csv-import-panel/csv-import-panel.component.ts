@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericImportButton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericImportButton, GenericInput } from '@2026-p4-fe/ui';
 
 import {
   CSV_FILE_EXTENSION,
@@ -18,6 +18,11 @@ export function isWithinSizeLimit(file: File): boolean {
   return file.size <= CSV_MAX_SIZE_BYTES;
 }
 
+/** Basic shape check of an institutional email typed by hand. */
+export function isInstitutionalEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+}
+
 /**
  * Presentational panel that lets the user download the CSV roster template,
  * pick the completed CSV file and confirm its submission to the backend.
@@ -32,12 +37,15 @@ export function isWithinSizeLimit(file: File): boolean {
 @Component({
   selector: 'app-csv-import-panel',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericImportButton],
+  imports: [GenericButton, GenericCallout, GenericImportButton, GenericInput],
   template: `
     <section class="import-panel" aria-labelledby="import-panel-title">
       <h2 id="import-panel-title">Importar padrón de estudiantes</h2>
       <p class="intro" id="import-panel-intro">
-        Descargá la plantilla CSV, completala y subí el archivo para enviarlo al sistema.
+        Descargá la plantilla CSV, completala y subí el archivo para enviarlo al sistema. La
+        plantilla nueva solo necesita la columna
+        <code>institutional_email</code>
+        .
       </p>
 
       <div class="controls" role="group" aria-labelledby="import-panel-title">
@@ -66,6 +74,32 @@ export function isWithinSizeLimit(file: File): boolean {
           />
           <p class="hint">Solo archivos {{ CSV_FILE_EXTENSION }} (máximo 5 MB).</p>
         </div>
+      </div>
+
+      <div class="single-entry" role="group" aria-labelledby="single-email-label">
+        <span class="control-label" id="single-email-label">Alta de un mail suelto</span>
+        <div class="single-email-row">
+          <generic-input
+            label="Email institucional"
+            placeholder="alumno@frc.utn.edu.ar"
+            [value]="singleEmail()"
+            [error]="singleEmailError()"
+            [disabled]="submitting() || addingEmail()"
+            (valueChange)="onSingleEmailChange($event)"
+          />
+          <generic-button
+            type="button"
+            variant="cyan"
+            [disabled]="submitting() || addingEmail()"
+            (click)="submitSingleEmail()"
+          >
+            {{ addingEmail() ? 'Agregando...' : 'Agregar al padrón' }}
+          </generic-button>
+        </div>
+        <p class="hint">
+          Agrega una sola fila al padrón. Si la cohorte ya está activa, la invitación se envía
+          enseguida; en un borrador espera a la activación.
+        </p>
       </div>
 
       <div aria-live="polite" class="status-region">
@@ -173,6 +207,23 @@ export function isWithinSizeLimit(file: File): boolean {
       gap: 0.75rem;
     }
 
+    .single-entry {
+      display: grid;
+      gap: 0.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .single-email-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+    }
+
+    .single-email-row generic-input {
+      flex: 1;
+    }
+
     .staged {
       display: flex;
       align-items: center;
@@ -200,6 +251,12 @@ export function isWithinSizeLimit(file: File): boolean {
         align-items: flex-start;
       }
 
+      .single-email-row {
+        flex-direction: column;
+        align-items: stretch;
+        width: 100%;
+      }
+
       .staged {
         flex-direction: column;
         align-items: stretch;
@@ -211,6 +268,9 @@ export function isWithinSizeLimit(file: File): boolean {
 export class CsvImportPanelComponent {
   /** Whether a download or an upload is currently in flight. */
   readonly submitting = input(false);
+
+  /** Whether a single-email addition is currently in flight. */
+  readonly addingEmail = input(false);
 
   /** Backend error message shown after a failed import or download. */
   readonly errorMessage = input('');
@@ -224,11 +284,20 @@ export class CsvImportPanelComponent {
   /** Emitted with the confirmed CSV file that must be sent to the backend. */
   readonly uploadFile = output<File>();
 
+  /** Emitted with the email typed in the single-entry form. */
+  readonly addEmail = output<string>();
+
   /** File staged by the user and waiting for confirmation. */
   readonly selectedFile = signal<File | null>(null);
 
   /** Local validation error for the picked file. */
   readonly selectionError = signal('');
+
+  /** Email typed in the single-entry form. */
+  readonly singleEmail = signal('');
+
+  /** Local validation error of the single-entry form. */
+  readonly singleEmailError = signal('');
 
   /** Accesible constant used by the template hint. */
   readonly CSV_FILE_EXTENSION = CSV_FILE_EXTENSION;
@@ -266,5 +335,28 @@ export class CsvImportPanelComponent {
     const file = this.selectedFile();
     if (!file || this.submitting()) return;
     this.uploadFile.emit(file);
+  }
+
+  onSingleEmailChange(value: string): void {
+    this.singleEmail.set(value);
+    if (this.singleEmailError()) {
+      this.singleEmailError.set('');
+    }
+  }
+
+  /** Validates the typed email and asks the page to add it to the roster. */
+  submitSingleEmail(): void {
+    if (this.submitting() || this.addingEmail()) return;
+    const email = this.singleEmail().trim();
+    if (!email) {
+      this.singleEmailError.set('Ingresá el email institucional.');
+      return;
+    }
+    if (!isInstitutionalEmail(email)) {
+      this.singleEmailError.set('Ingresá un email válido.');
+      return;
+    }
+    this.singleEmailError.set('');
+    this.addEmail.emit(email);
   }
 }

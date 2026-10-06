@@ -13,6 +13,8 @@ const EMPTY_SETTINGS: CohortSettings = {
   maxStudents: null,
   tags: [],
   visibility: 'PRIVATE',
+  invitationLinkTtlHours: null,
+  registrationAlertDays: null,
 };
 
 describe('cohort settings helpers', () => {
@@ -31,6 +33,8 @@ describe('cohort settings helpers', () => {
         maxStudents: 40,
         tags: ['utn', 'p4'],
         visibility: 'PUBLIC',
+        invitationLinkTtlHours: 168,
+        registrationAlertDays: 7,
       }),
     ).toEqual({
       displayName: 'Comisión 1',
@@ -45,6 +49,8 @@ describe('cohort settings helpers', () => {
       maxStudents: 40,
       tags: ['utn', 'p4'],
       visibility: 'PUBLIC',
+      invitationLinkTtlHours: 168,
+      registrationAlertDays: 7,
     });
   });
 
@@ -55,6 +61,12 @@ describe('cohort settings helpers', () => {
     expect(readCohortSettings({ maxStudents: 0 })).toEqual(EMPTY_SETTINGS);
     expect(readCohortSettings(null)).toEqual(EMPTY_SETTINGS);
     expect(readCohortSettings(undefined)).toEqual(EMPTY_SETTINGS);
+  });
+
+  it('ignores malformed invitation rules so the backend default applies', () => {
+    expect(
+      readCohortSettings({ invitationLinkTtlHours: '168', registrationAlertDays: 7.5 }),
+    ).toEqual(EMPTY_SETTINGS);
   });
 
   it('shows the display name when configured and the course base name otherwise', () => {

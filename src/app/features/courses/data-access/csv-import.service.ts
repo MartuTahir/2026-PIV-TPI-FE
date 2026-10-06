@@ -6,6 +6,8 @@ import { ApiErrorResponse } from '../../../core/models';
 import { ApiError } from '../../../core/models/problem-details.model';
 import { HttpGenericService } from '../../../core/http';
 import {
+  ADD_ROSTER_ENTRY_ENDPOINT,
+  AddRosterEntryRequest,
   CsvImportResult,
   CSV_IMPORT_ENDPOINT,
   CSV_TEMPLATE_ENDPOINT,
@@ -100,5 +102,18 @@ export class CsvImportService {
       }),
       catchError(error => throwError(() => new Error(toHttpErrorMessage(error)))),
     );
+  }
+
+  /**
+   * Adds one email to the cohort roster, with the same permissions as the CSV
+   * upload. When the cohort is already ACTIVE, its invitation goes out at once.
+   */
+  addRosterEntry(cohortId: string, institutionalEmail: string): Observable<void> {
+    if (!cohortId) {
+      return throwError(() => new Error('Falta el identificador de la cohorte.'));
+    }
+    const endpoint = ADD_ROSTER_ENTRY_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId));
+    const body: AddRosterEntryRequest = { institutionalEmail };
+    return this.httpService.post<void, AddRosterEntryRequest>(endpoint, body);
   }
 }

@@ -49,6 +49,8 @@ class CsvImportServiceStub {
     rejectedCount: 0,
     errors: [],
   });
+  addEntryResponse: Observable<void> = of(undefined);
+  addedEmails: string[] = [];
 
   downloadTemplate(_cohortId: string): Observable<Blob> {
     return this.templateResponse;
@@ -56,6 +58,11 @@ class CsvImportServiceStub {
 
   importRoster(_cohortId: string, _file: File): Observable<CsvImportResult> {
     return this.importResponse;
+  }
+
+  addRosterEntry(_cohortId: string, email: string): Observable<void> {
+    this.addedEmails.push(email);
+    return this.addEntryResponse;
   }
 }
 
@@ -205,6 +212,65 @@ describe('CsvImportPageComponent', () => {
     const file = new File(['nombre,email\n'], 'padron.csv', { type: 'text/csv' });
     panel.triggerEventHandler('uploadFile', file);
     expect(component.successMessage()).toBe('Se procesaron 5 filas (5 agregadas).');
+  });
+
+  describe('single email entry', () => {
+    it('adds the email and reports where the invitation stands', () => {
+      component.addSingleEmail('ana@frc.utn.edu.ar');
+
+      expect(service.addedEmails).toEqual(['ana@frc.utn.edu.ar']);
+      expect(component.successMessage()).toContain('Se agregó ana@frc.utn.edu.ar al padrón');
+      expect(component.isAddingEmail()).toBe(false);
+    });
+
+    it('reports a duplicate roster email as such', () => {
+      service.addEntryResponse = throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'https://api.utn.edu.ar/problems/duplicate-roster-entry',
+              title: 'duplicate-roster-entry',
+              status: 409,
+              detail: 'Email already in the roster',
+              instance: '/course/course-cohorts/cohort-123/student-roster/entries',
+              requestId: 'req-409',
+            },
+            null,
+          ),
+      );
+
+      component.addSingleEmail('ana@frc.utn.edu.ar');
+
+      expect(component.errorMessage()).toBe('Ese mail ya está en el padrón de la cohorte.');
+      expect(component.isAddingEmail()).toBe(false);
+    });
+
+    it('surfaces the backend error when the addition fails', () => {
+      service.addEntryResponse = throwError(
+        () =>
+          new ApiError(problemDetail('El email no pertenece a la institución.', 400), 'validation'),
+      );
+
+      component.addSingleEmail('ana@externa.com');
+
+      expect(component.errorMessage()).toBe('El email no pertenece a la institución.');
+    });
+
+    it('blocks the addition when professor has read-only access', () => {
+      facadeStub.isReadOnly.set(true);
+
+      component.addSingleEmail('ana@frc.utn.edu.ar');
+
+      expect(component.errorMessage()).toContain('permisos');
+      expect(service.addedEmails).toEqual([]);
+    });
+
+    it('reacts to the panel addEmail event', () => {
+      const panel = fixture.debugElement.query(By.directive(CsvImportPanelComponent));
+      panel.triggerEventHandler('addEmail', 'ana@frc.utn.edu.ar');
+
+      expect(service.addedEmails).toEqual(['ana@frc.utn.edu.ar']);
+    });
   });
 
   it('hides the summary when closeSummary is called', () => {

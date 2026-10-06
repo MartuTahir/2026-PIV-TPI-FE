@@ -4,6 +4,7 @@ import { CSV_MAX_SIZE_BYTES } from '../../data-access/csv-import.models';
 import {
   CsvImportPanelComponent,
   isCsvFile,
+  isInstitutionalEmail,
   isWithinSizeLimit,
 } from './csv-import-panel.component';
 
@@ -23,6 +24,14 @@ describe('CsvImportPanel validators', () => {
     const tooBig = new File([new Uint8Array(CSV_MAX_SIZE_BYTES + 1)], 'big.csv');
     expect(isWithinSizeLimit(csvFile())).toBe(true);
     expect(isWithinSizeLimit(tooBig)).toBe(false);
+  });
+
+  it('isInstitutionalEmail accepts a basic address shape', () => {
+    expect(isInstitutionalEmail('ana@frc.utn.edu.ar')).toBe(true);
+    expect(isInstitutionalEmail('ana.perez+p4@frc.utn.edu.ar')).toBe(true);
+    expect(isInstitutionalEmail('ana')).toBe(false);
+    expect(isInstitutionalEmail('ana@frc')).toBe(false);
+    expect(isInstitutionalEmail('')).toBe(false);
   });
 });
 
@@ -156,5 +165,56 @@ describe('CsvImportPanelComponent', () => {
     const text: string = (fixture.debugElement.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Backend caído');
     expect(text).toContain('Se importaron 2 estudiantes');
+  });
+
+  describe('single email entry', () => {
+    it('emits the trimmed email when it is valid', () => {
+      let emitted: string | undefined;
+      component.addEmail.subscribe(email => (emitted = email));
+
+      component.onSingleEmailChange('  ana@frc.utn.edu.ar  ');
+      component.submitSingleEmail();
+
+      expect(emitted).toBe('ana@frc.utn.edu.ar');
+      expect(component.singleEmailError()).toBe('');
+    });
+
+    it('rejects an empty or malformed email without emitting', () => {
+      let emitted: string | undefined;
+      component.addEmail.subscribe(email => (emitted = email));
+
+      component.submitSingleEmail();
+      expect(component.singleEmailError()).toBe('Ingresá el email institucional.');
+
+      component.onSingleEmailChange('ana');
+      component.submitSingleEmail();
+      expect(component.singleEmailError()).toBe('Ingresá un email válido.');
+      expect(emitted).toBeUndefined();
+    });
+
+    it('clears the local error as soon as the user types again', () => {
+      component.submitSingleEmail();
+      component.onSingleEmailChange('a');
+
+      expect(component.singleEmailError()).toBe('');
+    });
+
+    it('does not emit while the addition or an upload is in flight', () => {
+      fixture.componentRef.setInput('addingEmail', true);
+      let emitted: string | undefined;
+      component.addEmail.subscribe(email => (emitted = email));
+
+      component.onSingleEmailChange('ana@frc.utn.edu.ar');
+      component.submitSingleEmail();
+
+      expect(emitted).toBeUndefined();
+    });
+
+    it('renders the single-entry form and its template hint', () => {
+      const text: string = (fixture.debugElement.nativeElement as HTMLElement).textContent ?? '';
+
+      expect(text).toContain('Alta de un mail suelto');
+      expect(text).toContain('institutional_email');
+    });
   });
 });

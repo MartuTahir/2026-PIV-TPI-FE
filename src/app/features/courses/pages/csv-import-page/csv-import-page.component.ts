@@ -51,10 +51,12 @@ import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-impor
 
       <app-csv-import-panel
         [submitting]="isBusy() || isReadOnly()"
+        [addingEmail]="isAddingEmail()"
         [errorMessage]="errorMessage()"
         [successMessage]="successMessage()"
         (downloadTemplate)="downloadTemplate()"
         (uploadFile)="submitRoster($event)"
+        (addEmail)="addSingleEmail($event)"
       />
 
       @if (importResult(); as result) {
@@ -167,6 +169,9 @@ export class CsvImportPageComponent {
   /** True while a download or an upload request is in flight. */
   readonly isBusy = signal(false);
 
+  /** True while the single-email addition request is in flight. */
+  readonly isAddingEmail = signal(false);
+
   /** Error message shown when the download or the import fails. */
   readonly errorMessage = signal('');
 
@@ -253,6 +258,47 @@ export class CsvImportPageComponent {
   /** Hides the import summary modal. */
   closeSummary(): void {
     this.isSummaryOpen.set(false);
+  }
+
+  /** Adds one email to the roster; an already present email is reported as duplicate. */
+  addSingleEmail(email: string): void {
+    const id = this.effectiveCohortId;
+    if (!id) {
+      this.errorMessage.set('No se encontró el identificador de la cohorte.');
+      return;
+    }
+    if (this.isReadOnly()) {
+      this.errorMessage.set('No tenés permisos de edición para agregar alumnos en esta cohorte.');
+      return;
+    }
+
+    this.errorMessage.set('');
+    this.successMessage.set('');
+    this.isAddingEmail.set(true);
+
+    this.service
+      .addRosterEntry(id, email)
+      .pipe(finalize(() => this.isAddingEmail.set(false)))
+      .subscribe({
+        next: () => {
+          this.successMessage.set(
+            `Se agregó ${email} al padrón. Si la cohorte está activa, la invitación sale enseguida.`,
+          );
+        },
+        error: (error: unknown) => {
+          if (error instanceof ApiError && error.problem.status === 409) {
+            this.errorMessage.set('Ese mail ya está en el padrón de la cohorte.');
+            return;
+          }
+          if (error instanceof ApiError) {
+            this.errorMessage.set(error.problem.detail || error.problem.title);
+          } else if (error instanceof Error) {
+            this.errorMessage.set(error.message || 'No se pudo agregar el mail al padrón.');
+          } else {
+            this.errorMessage.set('No se pudo agregar el mail al padrón.');
+          }
+        },
+      });
   }
 
   /** Closes the import window navigating back to the cohort roster or course list. */

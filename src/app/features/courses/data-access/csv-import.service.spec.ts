@@ -237,4 +237,25 @@ describe('CsvImportService', () => {
       });
     });
   });
+
+  describe('addRosterEntry', () => {
+    it('posts the email as an object for the interceptor to convert', () => {
+      service.addRosterEntry(cohortId, 'ana@frc.utn.edu.ar').subscribe();
+
+      expect(httpService.postEndpoint).toBe(
+        '/course/course-cohorts/cohort-123/student-roster/entries',
+      );
+      expect(httpService.postBody).toEqual({ institutionalEmail: 'ana@frc.utn.edu.ar' });
+      expect(httpService.postOptions).toBeUndefined();
+    });
+
+    it('rejects with error when cohortId is missing', () => {
+      let errorMessage = '';
+      service.addRosterEntry('', 'ana@frc.utn.edu.ar').subscribe({
+        error: (err: Error) => (errorMessage = err.message),
+      });
+
+      expect(errorMessage).toBe('Falta el identificador de la cohorte.');
+    });
+  });
 });

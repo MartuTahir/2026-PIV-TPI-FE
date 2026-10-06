@@ -44,6 +44,14 @@ export const CSV_TEMPLATE_ENDPOINT = '/course/course-cohorts/{cohortId}/student-
 /** Endpoint that ingests the completed CSV roster file. */
 export const CSV_IMPORT_ENDPOINT = '/course/course-cohorts/{cohortId}/student-template';
 
+/** Endpoint that adds a single email to the roster. */
+export const ADD_ROSTER_ENTRY_ENDPOINT = '/course/course-cohorts/{cohortId}/student-roster/entries';
+
+/** Body of the single-email addition; the interceptor sends `institutional_email`. */
+export interface AddRosterEntryRequest {
+  institutionalEmail: string;
+}
+
 /** Accepted file extension for the roster template. */
 export const CSV_FILE_EXTENSION = '.csv';
 

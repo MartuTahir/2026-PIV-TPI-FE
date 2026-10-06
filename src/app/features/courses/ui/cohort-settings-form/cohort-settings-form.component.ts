@@ -23,9 +23,15 @@ import {
   COHORT_MODALITY_OPTIONS,
   COHORT_VISIBILITY_OPTIONS,
   CohortSettings,
+  DEFAULT_INVITATION_LINK_TTL_HOURS,
+  DEFAULT_REGISTRATION_ALERT_DAYS,
   DESCRIPTION_MAX_LENGTH,
   DISPLAY_NAME_MAX_LENGTH,
+  MAX_INVITATION_LINK_TTL_HOURS,
+  MAX_REGISTRATION_ALERT_DAYS,
   MAX_STUDENTS_LIMIT,
+  MIN_INVITATION_LINK_TTL_HOURS,
+  MIN_REGISTRATION_ALERT_DAYS,
   UpdateCohortConfigurationRequest,
 } from '../../data-access/cohort-settings.models';
 import { CohortModality } from '../../data-access/course-cohort.models';
@@ -187,6 +193,36 @@ import { CohortModality } from '../../data-access/course-cohort.models';
         </p>
       </fieldset>
 
+      <fieldset class="group">
+        <legend>Invitaciones</legend>
+
+        <div class="two-columns">
+          <generic-input
+            label="Vigencia del link (horas)"
+            type="number"
+            [error]="invitationLinkTtlError()"
+            [disabled]="locked()"
+            [(value)]="invitationLinkTtlHours"
+          />
+          <generic-input
+            label="Días para avisar al profesor"
+            type="number"
+            [error]="registrationAlertDaysError()"
+            [disabled]="locked()"
+            [(value)]="registrationAlertDays"
+          />
+        </div>
+        <p class="hint">
+          El link de invitación vence a las
+          {{ invitationLinkTtlHours() || defaultInvitationLinkTtlHours }} horas (entre
+          {{ minInvitationLinkTtlHours }} y {{ maxInvitationLinkTtlHours }}; por defecto
+          {{ defaultInvitationLinkTtlHours }}). El aviso al profesor llega a los
+          {{ registrationAlertDays() || defaultRegistrationAlertDays }} días sin completar (entre
+          {{ minRegistrationAlertDays }} y {{ maxRegistrationAlertDays }}; por defecto
+          {{ defaultRegistrationAlertDays }}).
+        </p>
+      </fieldset>
+
       <div class="actions">
         <generic-button
           type="button"
@@ -290,6 +326,12 @@ export class CohortSettingsFormComponent {
 
   readonly descriptionMaxLength = DESCRIPTION_MAX_LENGTH;
   readonly maxStudentsLimit = MAX_STUDENTS_LIMIT;
+  readonly defaultInvitationLinkTtlHours = DEFAULT_INVITATION_LINK_TTL_HOURS;
+  readonly minInvitationLinkTtlHours = MIN_INVITATION_LINK_TTL_HOURS;
+  readonly maxInvitationLinkTtlHours = MAX_INVITATION_LINK_TTL_HOURS;
+  readonly defaultRegistrationAlertDays = DEFAULT_REGISTRATION_ALERT_DAYS;
+  readonly minRegistrationAlertDays = MIN_REGISTRATION_ALERT_DAYS;
+  readonly maxRegistrationAlertDays = MAX_REGISTRATION_ALERT_DAYS;
   readonly modalityOptions: GenericSelectOption[] = COHORT_MODALITY_OPTIONS;
   readonly visibilityOptions: GenericSelectOption[] = COHORT_VISIBILITY_OPTIONS;
 
@@ -309,6 +351,12 @@ export class CohortSettingsFormComponent {
   readonly enrollmentStartDate = linkedSignal(() => this.settings().enrollmentStartDate);
   readonly enrollmentDeadline = linkedSignal(() => this.settings().enrollmentDeadline);
   readonly maxStudents = linkedSignal(() => this.settings().maxStudents?.toString() ?? '');
+  readonly invitationLinkTtlHours = linkedSignal(() =>
+    String(this.settings().invitationLinkTtlHours ?? DEFAULT_INVITATION_LINK_TTL_HOURS),
+  );
+  readonly registrationAlertDays = linkedSignal(() =>
+    String(this.settings().registrationAlertDays ?? DEFAULT_REGISTRATION_ALERT_DAYS),
+  );
 
   readonly submitHint = signal('');
 
@@ -393,6 +441,36 @@ export class CohortSettingsFormComponent {
       : '';
   });
 
+  /** Typed TTL: null when empty, NaN when it is not a valid number. */
+  private readonly parsedInvitationLinkTtl = computed<number | null>(() =>
+    parseOptionalInteger(this.invitationLinkTtlHours()),
+  );
+
+  /** Typed alert delay: null when empty, NaN when it is not a valid number. */
+  private readonly parsedRegistrationAlertDays = computed<number | null>(() =>
+    parseOptionalInteger(this.registrationAlertDays()),
+  );
+
+  readonly invitationLinkTtlError = computed(() => {
+    const value = this.parsedInvitationLinkTtl();
+    if (value === null) return '';
+    return Number.isNaN(value) ||
+      value < MIN_INVITATION_LINK_TTL_HOURS ||
+      value > MAX_INVITATION_LINK_TTL_HOURS
+      ? `Ingresá un número entero entre ${MIN_INVITATION_LINK_TTL_HOURS} y ${MAX_INVITATION_LINK_TTL_HOURS}.`
+      : '';
+  });
+
+  readonly registrationAlertDaysError = computed(() => {
+    const value = this.parsedRegistrationAlertDays();
+    if (value === null) return '';
+    return Number.isNaN(value) ||
+      value < MIN_REGISTRATION_ALERT_DAYS ||
+      value > MAX_REGISTRATION_ALERT_DAYS
+      ? `Ingresá un número entero entre ${MIN_REGISTRATION_ALERT_DAYS} y ${MAX_REGISTRATION_ALERT_DAYS}.`
+      : '';
+  });
+
   private readonly parsedTags = computed<string[]>(() =>
     this.tags()
       .split(',')
@@ -414,6 +492,8 @@ export class CohortSettingsFormComponent {
     maxStudents: this.parsedMaxStudents(),
     tags: this.parsedTags(),
     visibility: this.visibility(),
+    invitationLinkTtlHours: this.parsedInvitationLinkTtl(),
+    registrationAlertDays: this.parsedRegistrationAlertDays(),
   }));
 
   /** Fields that differ from the saved configuration, ready to send to the backend. */
@@ -428,6 +508,17 @@ export class CohortSettingsFormComponent {
         const savedTags = saved.tags || [];
         if (JSON.stringify(currentTags) !== JSON.stringify(savedTags)) {
           settings['tags'] = currentTags.length === 0 ? null : currentTags;
+        }
+      } else if (key === 'invitationLinkTtlHours' || key === 'registrationAlertDays') {
+        // The form shows the product default when the cohort stores none, so
+        // an untouched field is compared against that default: saving other
+        // settings must not pin a value the professor never chose.
+        const fallback =
+          key === 'invitationLinkTtlHours'
+            ? DEFAULT_INVITATION_LINK_TTL_HOURS
+            : DEFAULT_REGISTRATION_ALERT_DAYS;
+        if (value !== (saved[key] ?? fallback)) {
+          settings[key] = value;
         }
       } else {
         // An emptied value is sent as null so the backend removes the key.
@@ -452,7 +543,9 @@ export class CohortSettingsFormComponent {
       this.timesError() ||
       this.classroomError() ||
       this.enrollmentDatesError() ||
-      this.maxStudentsError()
+      this.maxStudentsError() ||
+      this.invitationLinkTtlError() ||
+      this.registrationAlertDaysError()
     ) {
       this.submitHint.set('Revisá los campos marcados antes de guardar.');
       return;
@@ -481,6 +574,19 @@ export class CohortSettingsFormComponent {
     this.enrollmentStartDate.set(saved.enrollmentStartDate);
     this.enrollmentDeadline.set(saved.enrollmentDeadline);
     this.maxStudents.set(saved.maxStudents?.toString() ?? '');
+    this.invitationLinkTtlHours.set(
+      String(saved.invitationLinkTtlHours ?? DEFAULT_INVITATION_LINK_TTL_HOURS),
+    );
+    this.registrationAlertDays.set(
+      String(saved.registrationAlertDays ?? DEFAULT_REGISTRATION_ALERT_DAYS),
+    );
     this.submitHint.set('');
   }
+}
+
+/** Parses an optional integer typed in a text field: null when blank, NaN when malformed. */
+function parseOptionalInteger(value: string): number | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN;
 }
