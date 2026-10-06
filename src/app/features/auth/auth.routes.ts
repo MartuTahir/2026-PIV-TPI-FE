@@ -97,6 +97,16 @@ export const AUTH_ROUTES: Routes = [
         m => m.InvitationPageComponent,
       ),
   },
+  {
+    // Steps of the same magic link. They also have no guard, and each one
+    // sends the visitor back to /invitation when the in-memory flow state is
+    // empty (a reload on a step page loses the token by design).
+    path: 'invitation/register',
+    loadComponent: () =>
+      import('./pages/invitation-register-page/invitation-register-page.component').then(
+        m => m.InvitationRegisterPageComponent,
+      ),
+  },
 
   // ── Session required, gates skipped ────────────────────────────
   {

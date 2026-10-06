@@ -1,0 +1,162 @@
+<app-auth-shell
+  title="Creá tu cuenta"
+  [subtitle]="courseName() ? 'Invitación a ' + courseName() : 'Completá tus datos para sumarte'"
+  [maxWidth]="560"
+>
+  <form [formGroup]="form" (ngSubmit)="submit()" class="form" novalidate>
+    <div class="field">
+      <generic-input label="Email institucional" type="email" [value]="email()" [disabled]="true" />
+      <p class="hint">Es el email que recibió la invitación: no se puede cambiar.</p>
+    </div>
+
+    <div class="form-row">
+      <generic-input
+        label="Nombres"
+        [value]="form.controls.firstNames.value"
+        (valueChange)="form.controls.firstNames.setValue($event)"
+        (focusout)="form.controls.firstNames.markAsTouched()"
+        [error]="
+          form.controls.firstNames.invalid && form.controls.firstNames.touched
+            ? 'Ingresá tu nombre.'
+            : ''
+        "
+      />
+      <generic-input
+        label="Apellidos"
+        [value]="form.controls.lastNames.value"
+        (valueChange)="form.controls.lastNames.setValue($event)"
+        (focusout)="form.controls.lastNames.markAsTouched()"
+        [error]="
+          form.controls.lastNames.invalid && form.controls.lastNames.touched
+            ? 'Ingresá tu apellido.'
+            : ''
+        "
+      />
+    </div>
+
+    <generic-input
+      label="Legajo"
+      [value]="form.controls.legajo.value"
+      (valueChange)="form.controls.legajo.setValue($event)"
+      (focusout)="form.controls.legajo.markAsTouched()"
+      [error]="
+        form.controls.legajo.invalid && form.controls.legajo.touched ? 'Ingresá tu legajo.' : ''
+      "
+    />
+
+    <div class="field">
+      <generic-input
+        label="Contraseña"
+        type="password"
+        [value]="form.controls.password.value"
+        (valueChange)="form.controls.password.setValue($event)"
+        (focusout)="form.controls.password.markAsTouched()"
+        [error]="
+          form.controls.password.invalid && form.controls.password.touched
+            ? 'La contraseña no cumple los requisitos de abajo.'
+            : ''
+        "
+      />
+      <app-password-strength [password]="form.controls.password.value" />
+      <p class="hint">Mínimo 12 caracteres, con mayúscula, minúscula y número.</p>
+    </div>
+
+    <generic-input
+      label="Confirmar contraseña"
+      type="password"
+      [value]="form.controls.confirmPassword.value"
+      (valueChange)="form.controls.confirmPassword.setValue($event)"
+      (focusout)="form.controls.confirmPassword.markAsTouched()"
+      [error]="
+        form.errors?.['mismatch'] && form.controls.confirmPassword.touched
+          ? 'Las contraseñas no coinciden.'
+          : ''
+      "
+    />
+
+    <fieldset class="photo-field">
+      <legend>Foto de perfil (opcional)</legend>
+      <div class="photo-row">
+        <generic-avatar
+          [name]="form.controls.firstNames.value + ' ' + form.controls.lastNames.value"
+          [src]="photoPreview() ?? undefined"
+          size="lg"
+          ring="cyan"
+        />
+        <div class="photo-actions">
+          <input
+            #photoInput
+            class="photo-input"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            aria-label="Elegir foto de perfil"
+            (change)="onPhotoSelected($event)"
+          />
+          <generic-button
+            type="button"
+            variant="ghost"
+            size="sm"
+            [disabled]="uploadingPhoto()"
+            (click)="photoInput.click()"
+          >
+            {{ uploadingPhoto() ? 'Subiendo…' : 'Elegir foto' }}
+          </generic-button>
+          @if (avatarKey()) {
+            <generic-button type="button" variant="ghost" size="sm" (click)="removePhoto()">
+              Quitar
+            </generic-button>
+          }
+        </div>
+      </div>
+      <p class="hint">JPG, PNG o WebP, hasta 5 MB.</p>
+      @if (photoError()) {
+        <div class="alert alert-danger" role="alert">{{ photoError() }}</div>
+      }
+    </fieldset>
+
+    <generic-checkbox
+      label="Acepto los Términos y Condiciones"
+      [checked]="form.controls.acceptTerms.value"
+      (checkedChange)="form.controls.acceptTerms.setValue($event)"
+      (focusout)="form.controls.acceptTerms.markAsTouched()"
+      [error]="
+        form.controls.acceptTerms.invalid && form.controls.acceptTerms.touched
+          ? 'Tenés que aceptar los términos y condiciones.'
+          : ''
+      "
+    />
+    <button type="button" class="terms-link" (click)="showTerms.set(!showTerms())">
+      Ver términos
+      @if (terms(); as currentTerms) {
+        (versión {{ currentTerms.version }})
+      }
+    </button>
+    @if (showTerms()) {
+      <div class="terms-box">
+        @if (terms(); as currentTerms) {
+          <p class="terms-text">{{ currentTerms.texto }}</p>
+        } @else {
+          No pudimos cargar los términos. Recargá la página.
+        }
+      </div>
+    }
+
+    @if (errorMessage()) {
+      <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
+    }
+
+    <generic-button
+      type="submit"
+      variant="cyan"
+      size="lg"
+      class="submit"
+      [disabled]="loading() || uploadingPhoto()"
+    >
+      @if (loading()) {
+        <generic-spinner size="sm" label="Creando cuenta" />
+      } @else {
+        Crear mi cuenta
+      }
+    </generic-button>
+  </form>
+</app-auth-shell>
