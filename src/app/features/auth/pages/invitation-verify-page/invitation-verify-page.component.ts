@@ -9,112 +9,81 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { GenericButton, GenericInput, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericButton, GenericInput } from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import { invitationErrorMessage } from '../../data-access/invitation-errors';
 import { InvitationService } from '../../data-access/invitation.service';
+import { AuthShell } from '../../ui/auth-shell/auth-shell';
 
 /** Seconds the resend button stays locked after asking for a new code. */
 const RESEND_COOLDOWN_SECONDS = 30;
 
 /**
  * Email-code step of the invitation flow, tied to the invitation token
- * instead of a login challenge, with an explicit resend action.
+ * instead of a login challenge, with an explicit resend action. It reuses
+ * the shared auth shell so it stays visually in line with its neighbours.
  */
 @Component({
   selector: 'app-invitation-verify-page',
   standalone: true,
-  imports: [GenericButton, GenericInput, GenericTitle],
+  imports: [AuthShell, GenericButton, GenericInput],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <main class="auth-page">
-      <section class="auth-card" aria-labelledby="invitation-code-title">
-        <generic-title id="invitation-code-title" [level]="1">Revisá tu email</generic-title>
-        <p class="subtitle">
-          Te enviamos un código de seis dígitos
-          @if (email()) {
-            a
-            <strong>{{ email() }}</strong>
+    <app-auth-shell title="Revisá tu email" [subtitle]="subtitle()">
+      <generic-input
+        label="Código de verificación"
+        type="tel"
+        class="verification-code"
+        [value]="code()"
+        [disabled]="loading() || fatal()"
+        (valueChange)="updateCode($event)"
+      />
+
+      @if (resentMessage()) {
+        <p class="resent" role="status">{{ resentMessage() }}</p>
+      }
+
+      @if (errorMessage()) {
+        <div class="alert" role="alert">{{ errorMessage() }}</div>
+      }
+
+      <div class="actions">
+        <generic-button
+          type="button"
+          variant="cyan"
+          [disabled]="code().length !== 6 || loading() || fatal()"
+          (click)="submit()"
+        >
+          {{ loading() ? 'Verificando...' : 'Verificar código' }}
+        </generic-button>
+        <generic-button
+          type="button"
+          variant="ghost"
+          [disabled]="resending() || resendCooldown() > 0 || fatal()"
+          (click)="resend()"
+        >
+          @if (resending()) {
+            Reenviando...
+          } @else if (resendCooldown() > 0) {
+            Reenviar en {{ resendCooldown() }} s
+          } @else {
+            Reenviar código
           }
-        </p>
-
-        <generic-input
-          label="Código de verificación"
-          type="tel"
-          class="verification-code"
-          [value]="code()"
-          [disabled]="loading() || fatal()"
-          (valueChange)="updateCode($event)"
-        />
-
-        @if (resentMessage()) {
-          <p class="resent" role="status">{{ resentMessage() }}</p>
-        }
-
-        @if (errorMessage()) {
-          <div class="alert" role="alert">{{ errorMessage() }}</div>
-        }
-
-        <div class="actions">
-          <generic-button
-            type="button"
-            variant="cyan"
-            [disabled]="code().length !== 6 || loading() || fatal()"
-            (click)="submit()"
-          >
-            {{ loading() ? 'Verificando...' : 'Verificar código' }}
+        </generic-button>
+        @if (fatal()) {
+          <generic-button type="button" variant="ghost" (click)="backToLogin()">
+            Ir al inicio de sesión
           </generic-button>
-          <generic-button
-            type="button"
-            variant="ghost"
-            [disabled]="resending() || resendCooldown() > 0 || fatal()"
-            (click)="resend()"
-          >
-            @if (resending()) {
-              Reenviando...
-            } @else if (resendCooldown() > 0) {
-              Reenviar en {{ resendCooldown() }} s
-            } @else {
-              Reenviar código
-            }
-          </generic-button>
-          @if (fatal()) {
-            <generic-button type="button" variant="ghost" (click)="backToLogin()">
-              Ir al inicio de sesión
-            </generic-button>
-          }
-        </div>
-      </section>
-    </main>
+        }
+      </div>
+    </app-auth-shell>
   `,
   styles: `
-    .auth-page {
-      display: grid;
-      place-items: center;
-      min-height: 100vh;
-      padding: 2rem 1rem;
-      background: var(--tpi-bg, #fafafa);
-    }
-
-    .auth-card {
-      width: min(100%, 28rem);
-      padding: 2rem;
-      text-align: center;
-      border: 1px solid var(--tpi-border, #ddd);
-      border-radius: 1rem;
-      background: var(--tpi-surface, #fff);
-      box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 10%);
-    }
-
-    .subtitle,
-    .resent {
-      color: var(--tpi-text-secondary, #666);
-    }
-
     .resent {
       margin: 1rem 0 0;
+      color: var(--tpi-text-secondary, #666);
     }
 
     .verification-code {
@@ -147,6 +116,12 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
 
   protected readonly email = computed(() => this.flow.peek()?.email ?? '');
+  protected readonly subtitle = computed(() => {
+    const email = this.email();
+    return email
+      ? `Te enviamos un código de seis dígitos a ${email}`
+      : 'Te enviamos un código de seis dígitos';
+  });
   protected readonly code = signal('');
   protected readonly loading = signal(false);
   protected readonly resending = signal(false);
