@@ -120,4 +120,73 @@ describe('RankingDetailComponent', () => {
     const newComp = newFixture.componentInstance as unknown as RankingDetailInternals;
     expect(newComp.earnedBadges()).toEqual([]);
   });
+
+  it('displays GenericEmptyState when student has no earned badges', () => {
+    badgesDataMock.getStudentBadges = vi.fn(() => of({ earned: [], pending: [] }));
+
+    const newFixture = TestBed.createComponent(RankingDetailComponent);
+    newFixture.componentRef.setInput('row', MOCK_ROW);
+    newFixture.componentRef.setInput('total', 30);
+    newFixture.detectChanges();
+
+    const compiled = newFixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Todavía no ganaste insignias en este curso');
+    expect(compiled.querySelector('generic-empty-state')).toBeTruthy();
+  });
+
+  it('displays pending badges with dimmed icon and criterion text', () => {
+    badgesDataMock.getStudentBadges = vi.fn(() =>
+      of({
+        earned: [],
+        pending: [
+          {
+            badgeId: 'p-1',
+            code: 'GENERIC_STAR',
+            name: 'Hito de XP',
+            description: 'Primer hito',
+            type: 'CROSS_CUTTING',
+            criterion: 'MIN_XP',
+            valueCriterion: 500,
+          },
+        ],
+      }),
+    );
+
+    const newFixture = TestBed.createComponent(RankingDetailComponent);
+    newFixture.componentRef.setInput('row', MOCK_ROW);
+    newFixture.componentRef.setInput('total', 30);
+    newFixture.detectChanges();
+
+    const compiled = newFixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Hito de XP');
+    expect(compiled.textContent).toContain('XP mínimo acumulado: 500');
+    expect(compiled.querySelector('.rk-badge-icon--dimmed')).toBeTruthy();
+  });
+
+  it('displays earned badges with visible name and formatted date', () => {
+    badgesDataMock.getStudentBadges = vi.fn(() =>
+      of({
+        earned: [
+          {
+            badgeId: 'e-1',
+            code: 'GENERIC_STAR',
+            name: 'Super Estrella',
+            description: 'Desc',
+            type: 'CROSS_CUTTING',
+            grantedIn: '2026-10-01T00:00:00Z',
+          },
+        ],
+        pending: [],
+      }),
+    );
+
+    const newFixture = TestBed.createComponent(RankingDetailComponent);
+    newFixture.componentRef.setInput('row', MOCK_ROW);
+    newFixture.componentRef.setInput('total', 30);
+    newFixture.detectChanges();
+
+    const compiled = newFixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Super Estrella');
+    expect(compiled.textContent).toContain('01/10/2026');
+  });
 });
