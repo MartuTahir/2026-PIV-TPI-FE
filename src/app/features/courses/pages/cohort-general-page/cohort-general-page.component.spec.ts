@@ -164,7 +164,7 @@ describe('CohortGeneralPageComponent', () => {
     const card = compiled.querySelector('.section-card');
     const disclosure = card?.querySelector<HTMLDetailsElement>('.section-disclosure');
     const menuSlot = card?.querySelector('.section-menu-slot');
-    const menuTrigger = menuSlot?.querySelector<HTMLButtonElement>('.trigger');
+    const menuTrigger = menuSlot?.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]');
 
     expect(disclosure?.open).toBe(false);
     expect(menuSlot).toBeTruthy();

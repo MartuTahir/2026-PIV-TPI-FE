@@ -5,10 +5,10 @@ import { GenericButton, GenericCallout, type GenericCalloutTone } from '@2026-p4
 import { AdminNotification } from '../data-access/error-api.model';
 
 const TONE_BY_TYPE: Readonly<Record<AdminNotification['type'], GenericCalloutTone>> = {
-  error: 'red',
-  warning: 'gold',
-  success: 'green',
-  info: 'neutral',
+  error: 'danger',
+  warning: 'warning',
+  success: 'success',
+  info: 'info',
 };
 
 /**

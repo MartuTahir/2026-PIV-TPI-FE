@@ -257,8 +257,9 @@ describe('ProfilePageComponent (extended profile)', () => {
 
       submit(root);
 
+      // Country and time zone selects, city input and the generic-switch's native input.
       const fields = Array.from(root.querySelectorAll('form select, form input'));
-      expect(fields.length).toBe(3);
+      expect(fields.length).toBe(4);
       for (const field of fields) {
         expect(field.matches(':disabled')).toBe(true);
       }
