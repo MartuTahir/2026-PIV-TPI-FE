@@ -75,8 +75,8 @@ import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohor
     :host {
       display: block;
       min-height: 100vh;
-      background: var(--bg-app, #121316);
-      color: var(--text-primary, #fff);
+      background: var(--tpi-bg, #121316);
+      color: var(--tpi-text, #fff);
     }
 
     .cohort-layout-wrapper {

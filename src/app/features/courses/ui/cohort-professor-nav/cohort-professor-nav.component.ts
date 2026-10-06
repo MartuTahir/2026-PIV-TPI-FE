@@ -45,8 +45,8 @@ interface NavTab {
   styles: `
     :host {
       display: block;
-      background: var(--bg-surface, #1e2024);
-      border-bottom: 2px solid var(--border-subtle, #333);
+      background: var(--tpi-surface, #1e2024);
+      border-bottom: 2px solid var(--tpi-border, #333);
     }
 
     .cohort-nav {
@@ -84,7 +84,7 @@ interface NavTab {
       align-items: center;
       gap: 0.5rem;
       padding: 0.85rem 1rem;
-      color: var(--text-muted, #9ca3af);
+      color: var(--tpi-text-secondary, #9ca3af);
       text-decoration: none;
       font-size: 0.875rem;
       font-weight: 500;
@@ -97,19 +97,19 @@ interface NavTab {
     }
 
     .nav-link:hover {
-      color: var(--text-primary, #fff);
+      color: var(--tpi-text, #fff);
       border-bottom-color: var(--border-highlight, #555);
     }
 
     .nav-link:focus-visible {
-      outline: 2px solid var(--accent-primary, #00e5ff);
+      outline: 2px solid var(--tpi-primary, #00e5ff);
       outline-offset: 2px;
       border-radius: 4px;
     }
 
     .nav-link.active {
-      color: var(--color-cyan, var(--accent-secondary-fill, #00e5ff));
-      border-bottom-color: var(--color-cyan, var(--accent-secondary-fill, #00e5ff));
+      color: var(--tpi-secondary, #00e5ff);
+      border-bottom-color: var(--tpi-secondary, #00e5ff);
       font-weight: 600;
     }
 

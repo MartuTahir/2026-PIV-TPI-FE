@@ -125,18 +125,18 @@ interface VisibilityAction {
       gap: 0.75rem;
       height: 100%;
       padding: 1.25rem;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
+      background: var(--tpi-surface, #1e2024);
+      border: 1px solid var(--tpi-border, #333);
       border-radius: 12px;
     }
 
     .section-card:hover {
       transform: translateY(-2px);
-      border-color: var(--border-highlight);
+      border-color: var(--border-highlight, #555);
     }
 
     .section-card:focus-visible {
-      outline: 2px solid var(--accent-primary);
+      outline: 2px solid var(--tpi-primary, #00e5ff);
       outline-offset: 2px;
     }
 
@@ -146,7 +146,7 @@ interface VisibilityAction {
       justify-content: space-between;
       gap: 0.5rem;
       padding-bottom: 0.75rem;
-      border-bottom: 1px solid var(--border-subtle);
+      border-bottom: 1px solid var(--tpi-border, #333);
     }
 
     .header-main {
@@ -159,7 +159,7 @@ interface VisibilityAction {
     .order-index {
       font-family: var(--font-retro), monospace;
       font-size: 0.875rem;
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary, #9ca3af);
       font-weight: 700;
     }
 
@@ -186,11 +186,11 @@ interface VisibilityAction {
     .section-description {
       margin: 0;
       font-size: 0.9rem;
-      color: var(--text-primary);
+      color: var(--tpi-text, #fff);
     }
 
     .section-description.empty {
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary, #9ca3af);
       font-style: italic;
     }
 
@@ -205,11 +205,11 @@ interface VisibilityAction {
       align-items: center;
       gap: 0.35rem;
       padding: 0.35rem 0.65rem;
-      background: var(--bg-surface-alt);
-      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface-alt, #16181b);
+      border: 1px solid var(--tpi-border, #333);
       border-radius: 8px;
       font-size: 0.8125rem;
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary, #9ca3af);
     }
 
     .card-footer {
@@ -219,7 +219,7 @@ interface VisibilityAction {
       flex-wrap: wrap;
       gap: 0.5rem;
       padding-top: 0.75rem;
-      border-top: 1px solid var(--border-subtle);
+      border-top: 1px solid var(--tpi-border, #333);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

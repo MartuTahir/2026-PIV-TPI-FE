@@ -16,6 +16,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericDropdown,
+  GenericEmptyState,
   GenericIcon,
   GenericMenuItem,
   GenericSpinner,
@@ -85,6 +86,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     GenericButton,
     GenericCallout,
     GenericDropdown,
+    GenericEmptyState,
     GenericIcon,
     GenericSpinner,
     CohortStaffListComponent,
@@ -230,15 +232,16 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
             }
           </div>
         } @else if (sections().length === 0) {
-          <div class="empty-sections">
-            <h4>Todavía no hay secciones</h4>
-            <p>Creá la primera sección para organizar el contenido de esta cohorte.</p>
+          <generic-empty-state
+            title="Todavía no hay secciones"
+            description="Creá la primera sección para organizar el contenido de esta cohorte."
+          >
             @if (canWrite()) {
-              <generic-button variant="cyan" size="sm" (click)="openCreateSection()">
+              <generic-button action variant="cyan" size="sm" (click)="openCreateSection()">
                 Nueva sección
               </generic-button>
             }
-          </div>
+          </generic-empty-state>
         } @else {
           <div class="section-list">
             @for (section of sections(); track section.id; let position = $index) {
@@ -367,13 +370,13 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     }
     .course-banner,
     .sections-workspace {
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
+      background: var(--tpi-surface, #ffffff);
+      border: 1px solid var(--tpi-border, #c4b396);
       border-radius: 12px;
     }
     .course-banner {
       padding: 1.5rem;
-      border-left: 5px solid var(--accent-secondary-fill);
+      border-left: 5px solid var(--tpi-secondary, #141c1e);
     }
     .banner-title-row,
     .workspace-header,
@@ -386,14 +389,14 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     }
     .banner-title-row h2 {
       margin: 0.2rem 0 0;
-      color: var(--text-primary);
+      color: var(--tpi-text, #16130f);
       font-size: clamp(1.35rem, 3vw, 1.8rem);
     }
     .banner-title-row > generic-badge {
       margin-left: auto;
     }
     .eyebrow {
-      color: var(--accent-secondary);
+      color: var(--tpi-secondary, #141c1e);
       font-size: 0.72rem;
       font-weight: 700;
       letter-spacing: 0.12em;
@@ -401,13 +404,13 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     }
     .banner-subtitle {
       margin: 0.75rem 0 0;
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary, #3a342c);
     }
     .workspace-header {
       justify-content: space-between;
       padding: 1.15rem 1.25rem;
-      border-bottom: 1px solid var(--border-subtle);
-      background: var(--bg-surface-alt);
+      border-bottom: 1px solid var(--tpi-border, #c4b396);
+      background: var(--bg-surface-alt, #e2e8f0);
     }
     .workspace-actions {
       display: flex;
@@ -415,31 +418,24 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       gap: 0.5rem;
     }
     .workspace-message,
-    .reorder-panel,
-    .empty-sections {
+    .reorder-panel {
+      padding: 1rem 1.25rem;
+    }
+    .sections-workspace > generic-empty-state {
+      display: block;
       padding: 1rem 1.25rem;
     }
     .workspace-message p,
-    .reorder-panel p,
-    .empty-sections p {
+    .reorder-panel p {
       margin: 0;
     }
     .reorder-panel {
       display: grid;
       gap: 1rem;
     }
-    .reorder-panel > p,
-    .empty-sections p {
-      color: var(--text-muted);
+    .reorder-panel > p {
+      color: var(--tpi-text-secondary, #3a342c);
       font-size: 0.85rem;
-    }
-    .empty-sections {
-      display: grid;
-      justify-items: start;
-      gap: 0.65rem;
-    }
-    .empty-sections h4 {
-      margin: 0;
     }
     .sr-only {
       position: absolute;
@@ -454,12 +450,12 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     }
     .workspace-title h3 {
       margin: 0;
-      color: var(--text-primary);
+      color: var(--tpi-text, #16130f);
       font-size: 1.05rem;
     }
     .workspace-title p {
       margin: 0.2rem 0 0;
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary, #3a342c);
       font-size: 0.82rem;
     }
     .title-icon {
@@ -468,8 +464,8 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       width: 2.35rem;
       height: 2.35rem;
       border-radius: 8px;
-      color: var(--accent-secondary);
-      background: color-mix(in srgb, var(--accent-secondary) 14%, transparent);
+      color: var(--tpi-secondary, #141c1e);
+      background: color-mix(in srgb, var(--tpi-secondary, #141c1e) 14%, transparent);
     }
     .loading-state {
       display: grid;
@@ -485,10 +481,10 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     .section-card {
       --section-accent: #00e5ff;
       position: relative;
-      border: 1px solid var(--border-subtle);
+      border: 1px solid var(--tpi-border, #c4b396);
       border-left: 5px solid var(--section-accent);
       border-radius: 9px;
-      background: var(--bg-app);
+      background: var(--tpi-bg, #efe6d4);
       overflow: visible;
     }
     .section-card:focus-within {
@@ -497,8 +493,8 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     .section-card.banner {
       background: linear-gradient(
         100deg,
-        color-mix(in srgb, var(--section-accent) 10%, var(--bg-app)),
-        var(--bg-app)
+        color-mix(in srgb, var(--section-accent) 10%, var(--tpi-bg, #efe6d4)),
+        var(--tpi-bg, #efe6d4)
       );
     }
     .section-card.compact .section-summary,
@@ -528,7 +524,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       min-width: 0;
     }
     .section-chevron {
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary, #3a342c);
       font-size: 1.25rem;
       line-height: 1;
     }
@@ -537,7 +533,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     }
     .section-expanded {
       padding: 1rem 1.1rem 1.1rem;
-      border-top: 1px solid var(--border-subtle);
+      border-top: 1px solid var(--tpi-border, #c4b396);
     }
     .section-index {
       color: var(--section-accent);
@@ -550,13 +546,13 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       flex-wrap: wrap;
     }
     .section-title {
-      color: var(--text-primary);
+      color: var(--tpi-text, #16130f);
       font-size: 1rem;
       font-weight: 700;
     }
     .section-description,
     .section-content {
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary, #3a342c);
       line-height: 1.45;
     }
     .section-description {
@@ -565,14 +561,14 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     }
     .section-content {
       margin: 0;
-      color: var(--text-primary);
+      color: var(--tpi-text, #16130f);
     }
     .section-content.plain-text {
       white-space: pre-wrap;
     }
     .section-meta {
       margin-top: 0.75rem;
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary, #3a342c);
       font-size: 0.73rem;
     }
     .section-menu-slot {

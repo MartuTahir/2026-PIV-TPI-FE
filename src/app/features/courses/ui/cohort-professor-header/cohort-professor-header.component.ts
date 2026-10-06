@@ -152,10 +152,10 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
   styles: `
     :host {
       display: block;
-      background: var(--bg-surface, #1e2024);
-      border-bottom: 1px solid var(--border-subtle, #333);
+      background: var(--tpi-surface, #1e2024);
+      border-bottom: 1px solid var(--tpi-border, #333);
       padding: 1.25rem 1.5rem 1rem;
-      color: var(--text-primary, #fff);
+      color: var(--tpi-text, #fff);
     }
 
     .cohort-header {
@@ -203,7 +203,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       margin: 0;
       font-size: clamp(1.4rem, 2.5vw, 1.875rem);
       font-weight: 700;
-      color: var(--text-primary, #fff);
+      color: var(--tpi-text, #fff);
       letter-spacing: -0.01em;
     }
 
@@ -216,7 +216,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 
     .course-base-name {
       font-size: 0.875rem;
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary, #9ca3af);
     }
 
     .badges-row {
@@ -236,7 +236,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       align-items: center;
       gap: 0.5rem;
       font-size: 0.875rem;
-      color: var(--text-muted, #9ca3af);
+      color: var(--tpi-text-secondary, #9ca3af);
     }
 
     .date-chip {
@@ -262,7 +262,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       font-size: 0.75rem;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: var(--text-muted, #9ca3af);
+      color: var(--tpi-text-secondary, #9ca3af);
       font-weight: 600;
     }
 
@@ -276,14 +276,14 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       font-family: monospace;
       font-size: 1rem;
       font-weight: 700;
-      color: var(--color-cyan, var(--accent-secondary-fill, #00e5ff));
+      color: var(--tpi-secondary, #00e5ff);
       letter-spacing: 0.06em;
     }
 
     .invitation-error {
       margin: 0;
       font-size: 0.8rem;
-      color: var(--color-red, #ff6b6b);
+      color: var(--tpi-danger, #ff6b6b);
     }
 
     @media (max-width: 48rem) {
