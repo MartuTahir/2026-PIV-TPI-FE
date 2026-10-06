@@ -149,6 +149,18 @@ describe('VitrinaCardComponent', () => {
       ).toBe('Arranca el 01/03/2027');
     });
 
+    it('formats the start date when the backend sends a datetime', () => {
+      expect(
+        progressText(
+          cohort({
+            status: 'DRAFT',
+            startDate: '2027-03-01T00:00:00',
+            endDate: '2027-07-31T00:00:00',
+          }),
+        ),
+      ).toBe('Arranca el 01/03/2027');
+    });
+
     it('says the course is over for an archived cohort', () => {
       expect(progressText(cohort({ status: 'ARCHIVED' }))).toBe('Cursada terminada');
     });

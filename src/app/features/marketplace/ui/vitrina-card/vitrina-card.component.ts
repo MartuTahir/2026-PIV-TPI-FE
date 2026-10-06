@@ -14,7 +14,7 @@ import {
   lastUpdatedLabel,
 } from '../../data-access/catalog-summary.models';
 import { cohortTimeline } from '../../data-access/cohort-timeline';
-import { ROLE_LABELS } from '../cohort-manage-card';
+import { ROLE_LABELS } from '../../data-access/cohort-role-labels';
 
 const STATUS_LABELS = { ACTIVE: 'Activa', DRAFT: 'Borrador', ARCHIVED: 'Archivada' } as const;
 
@@ -105,7 +105,8 @@ interface CourseProgress {
               <span class="vit-muted vit-updated">{{ updated }}</span>
             }
           } @else {
-            <span aria-label="Resumen no disponible">—</span>
+            <span aria-hidden="true">—</span>
+            <span class="visually-hidden">Resumen no disponible</span>
           }
         </div>
       }
@@ -256,6 +257,18 @@ interface CourseProgress {
       margin-top: auto;
     }
 
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
     @media (min-width: 821px) {
       .vit-card.is-list {
         display: grid;
@@ -348,7 +361,8 @@ export class VitrinaCardComponent {
       return null;
     }
     if (status === 'DRAFT' || timeline.phase === 'upcoming') {
-      const [year, month, day] = startDate.split('-');
+      // cohortTimeline already validated the yyyy-mm-dd prefix; a datetime may follow it.
+      const [year, month, day] = startDate.slice(0, 10).split('-');
       return { percent: 0, text: `Arranca el ${day}/${month}/${year}` };
     }
     return timeline.phase === 'finished'
