@@ -12,7 +12,7 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
 
 import { ConfidenceLabel, TimelineItem } from '../../evidence-panel.models';
 import { EvidencePanelService, EVIDENCE_DEFAULT_LIMIT } from '../../evidence-panel.service';
-import { EvidencePanelInput, resolveEvidencePanelState } from '../../evidence-panel.state';
+import { resolveEvidencePanelState } from '../../evidence-panel.state';
 import { EvidenceSummaryHeaderComponent } from '../../ui/evidence-summary-header/evidence-summary-header.component';
 import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-timeline.component';
 
@@ -97,27 +97,55 @@ export class EvidencePanelPageComponent {
   private cursor: string | null = null;
 
   /**
-   * The panel state, resolved from the summary resource and the accumulated items.
+   * Whether the timeline is already fully loaded. It stops the load effect from
+   * re-requesting pages once the backend returned a null cursor, so a `ready`
+   * attempt with no events does not loop.
+   */
+  private loaded = false;
+
+  /**
+   * The panel state, resolved from the summary resource. The resource value is
+   * only read when it has one: reading `value()` in an error state throws (see
+   * `attempt-workspace-page.ts`), which would break the error states themselves.
    */
   readonly state = computed(() => {
     const resource = this.service.summary;
-    const error = resource.error() as { status?: number; type?: string } | undefined;
-    return resolveEvidencePanelState(this.panelInput(resource.hasValue(), resource.value(), error));
+    return resolveEvidencePanelState({
+      attemptIdPresent: Boolean(this.intentoId()),
+      summaryStatus: resource.hasValue() ? 200 : this.errorStatus(),
+      hasSessions: this.sessionCount() > 0,
+      errorType: this.errorType(),
+    });
   });
 
-  /** The current summary value, or undefined. */
+  /** The current summary value, or undefined when the resource has no value. */
   readonly summary = computed(() =>
     this.service.summary.hasValue() ? this.service.summary.value() : undefined,
   );
 
+  private readonly errorStatus = computed(() => {
+    const error = this.service.summary.error() as { status?: number } | undefined;
+    return error?.status;
+  });
+
+  private readonly errorType = computed(() => {
+    const error = this.service.summary.error() as { type?: string } | undefined;
+    return error?.type;
+  });
+
+  private readonly sessionCount = computed(() => {
+    const value = this.summary();
+    return value ? value.sessions.length : 0;
+  });
+
   constructor() {
     effect(() => {
-      const id = this.intentoId();
-      this.service.select(id);
+      this.service.select(this.intentoId());
     });
-    // Load the first page whenever the summary becomes ready for this attempt.
+    // Load the first page once the summary is ready, guarded by the cursor: a
+    // `ready` attempt with no events must NOT re-trigger the load forever.
     effect(() => {
-      if (this.state() === 'ready' && this.items().length === 0) {
+      if (this.state() === 'ready' && this.cursor === null && !this.loaded) {
         this.loadNextPage();
       }
     });
@@ -129,6 +157,7 @@ export class EvidencePanelPageComponent {
   reload(): void {
     this.items.set([]);
     this.cursor = null;
+    this.loaded = false;
     this.service.reload();
   }
 
@@ -142,17 +171,20 @@ export class EvidencePanelPageComponent {
     this.confidenceFilter.set(filters.confidence);
     this.items.set([]);
     this.cursor = null;
+    this.loaded = false;
     this.loadNextPage();
   }
 
   /**
-   * Loads the next page of the timeline and appends it.
+   * Loads the next page of the timeline and appends it. A page is only requested
+   * while a cursor is available, so a finished timeline stops asking the backend.
    */
   loadNextPage(): void {
     const id = this.intentoId();
-    if (!id) {
+    if (!id || this.loaded) {
       return;
     }
+    this.loaded = true;
     this.service
       .readTimelinePage(id, {
         cursor: this.cursor,
@@ -164,21 +196,9 @@ export class EvidencePanelPageComponent {
         this.items.update(current => [...current, ...page.items]);
         // Only a null cursor ends the scroll: a short page is not the end (CON-500 read-time filter).
         this.cursor = page.nextCursor;
+        // A page without a next cursor means the timeline is complete; further
+        // loads are only possible after a filter change or a reload resets it.
+        this.loaded = this.cursor === null;
       });
-  }
-
-  private panelInput(
-    hasValue: boolean,
-    data: { sessions?: readonly unknown[] } | undefined,
-    error: { status?: number; type?: string } | undefined,
-  ): EvidencePanelInput {
-    return {
-      attemptIdPresent: Boolean(this.intentoId()),
-      summaryStatus: hasValue ? 200 : error?.status,
-      summaryPresent: hasValue && Boolean(data),
-      hasSessions: (data?.sessions?.length ?? 0) > 0,
-      hasEvents: this.items().length > 0,
-      errorType: error?.type,
-    };
   }
 }

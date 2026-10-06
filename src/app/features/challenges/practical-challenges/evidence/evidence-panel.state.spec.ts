@@ -14,9 +14,7 @@ import {
 const validInput = (overrides: Partial<EvidencePanelInput> = {}): EvidencePanelInput => ({
   attemptIdPresent: true,
   summaryStatus: 200,
-  summaryPresent: true,
   hasSessions: true,
-  hasEvents: true,
   errorType: undefined,
   ...overrides,
 });
@@ -24,20 +22,20 @@ const validInput = (overrides: Partial<EvidencePanelInput> = {}): EvidencePanelI
 describe('Evidence panel state', () => {
   it('is loading while the summary has not arrived', () => {
     expect(resolveEvidencePanelState(validInput({ summaryStatus: undefined }))).toBe('loading');
-    expect(resolveEvidencePanelState(validInput({ summaryPresent: false }))).toBe('loading');
   });
 
   it('is not-found when the attempt id is missing', () => {
     expect(resolveEvidencePanelState(validInput({ attemptIdPresent: false }))).toBe('not-found');
   });
 
-  it('is ready with sessions and events', () => {
+  it('is ready with sessions, even before any event is loaded', () => {
+    // Regression: the state must NOT wait for timeline items. Items load only once
+    // the state is ready, so gating on them deadlocks the panel.
     expect(resolveEvidencePanelState(validInput())).toBe('ready');
   });
 
   it('is empty when the attempt has no sessions', () => {
     expect(resolveEvidencePanelState(validInput({ hasSessions: false }))).toBe('empty');
-    expect(resolveEvidencePanelState(validInput({ hasEvents: false }))).toBe('empty');
   });
 
   it('is forbidden on access-denied, by status or slug', () => {

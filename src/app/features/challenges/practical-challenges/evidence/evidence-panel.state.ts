@@ -18,10 +18,9 @@ export type EvidencePanelState =
  */
 export interface EvidencePanelInput {
   readonly attemptIdPresent: boolean;
+  /** HTTP status of the read; `undefined` means it is still in flight (no value, no error). */
   readonly summaryStatus: number | undefined;
-  readonly summaryPresent: boolean;
   readonly hasSessions: boolean;
-  readonly hasEvents: boolean;
   /** CON-600 slug of the failure, when there is one. Branch on this, never on the status. */
   readonly errorType: string | undefined;
 }
@@ -40,6 +39,11 @@ export const ATTEMPT_NOT_FOUND = 'attempt-not-found';
  *
  * Priority: no attempt id → loading → CON-600 error → empty → ready. A read is
  * branched on the CON-600 slug, never on the status or the text.
+ *
+ * The state becomes `ready` as soon as the summary proves the attempt has
+ * assessment sessions. It must NOT wait for timeline items: those load only once
+ * the state is `ready`, so gating on them would deadlock the panel. An attempt
+ * with sessions but no events is `ready` with an empty timeline, which is honest.
  * @param input current panel inputs
  * @returns the state the panel must present
  */
@@ -47,7 +51,10 @@ export const resolveEvidencePanelState = (input: EvidencePanelInput): EvidencePa
   if (!input.attemptIdPresent) {
     return 'not-found';
   }
-  if (input.summaryStatus === undefined || !input.summaryPresent) {
+  // Loading means the read is still in flight: no value and no error. A read that
+  // failed has a status, so it must fall through to its error state, never linger
+  // here.
+  if (input.summaryStatus === undefined) {
     return 'loading';
   }
   if (input.summaryStatus === 403 || input.errorType === ACCESS_DENIED) {
@@ -59,10 +66,10 @@ export const resolveEvidencePanelState = (input: EvidencePanelInput): EvidencePa
   if (input.summaryStatus === 404 || input.errorType === ATTEMPT_NOT_FOUND) {
     return 'not-found';
   }
-  if (input.summaryStatus >= 500 || input.summaryStatus >= 400) {
+  if (input.summaryStatus >= 400) {
     return 'error';
   }
-  if (!input.hasSessions || !input.hasEvents) {
+  if (!input.hasSessions) {
     return 'empty';
   }
   return 'ready';
