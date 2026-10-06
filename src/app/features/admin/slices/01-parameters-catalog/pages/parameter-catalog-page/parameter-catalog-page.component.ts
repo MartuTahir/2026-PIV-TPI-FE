@@ -12,7 +12,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
-import { AuthService } from '../../../../../../core/auth/auth.service';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
 import { generateIdempotencyKey } from '../../../02-parameter-mutation/data-access/idempotency-key';
 import {
@@ -54,7 +54,7 @@ export type CatalogTab = 'ALL' | 'CONFIRMED' | 'CANDIDATE' | 'EXTERNAL';
 export class ParameterCatalogPageComponent {
   private readonly parametersService = inject(ParametersService);
   private readonly mutationService = inject(ParameterMutationService);
-  private readonly authService = inject(AuthService);
+  private readonly permissions = inject(PermissionsService);
   private readonly router = inject(Router);
 
   readonly parametersResource = this.parametersService.parametersResource();
@@ -69,7 +69,7 @@ export class ParameterCatalogPageComponent {
   /** One Idempotency-Key per modal session, so a retry of the same change is a replay. */
   private idempotencyKey = '';
 
-  readonly isReadOnly = computed(() => this.authService.roles()?.toLowerCase() !== 'admin');
+  readonly isReadOnly = computed(() => !this.permissions.can('editGlobalConfig'));
 
   readonly errorMessage = computed(() =>
     this.parametersResource.error()
@@ -135,6 +135,9 @@ export class ParameterCatalogPageComponent {
   }
 
   saveParameter(payload: UpdateParameterPayload): void {
+    if (this.isReadOnly()) {
+      return;
+    }
     const param = this.selectedParamForEdit();
     if (!param) {
       return;

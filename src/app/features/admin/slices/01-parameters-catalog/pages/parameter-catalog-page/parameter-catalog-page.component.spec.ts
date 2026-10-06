@@ -7,7 +7,8 @@ import { Router } from '@angular/router';
 import { Observable, of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 
-import { AuthService } from '../../../../../../core/auth/auth.service';
+import { Role } from '../../../../../../core/models/auth.model';
+import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 
 import {
   ParameterToEdit,
@@ -72,7 +73,7 @@ describe('matchesQuery', () => {
 describe('ParameterCatalogPageComponent', () => {
   let fixture: ComponentFixture<ParameterCatalogPageComponent>;
   let resource: FakeResource<GlobalParameter[]>;
-  let role: ReturnType<typeof signal<string | undefined>>;
+  let roles: ReturnType<typeof signal<Role[]>>;
   let updateCalls: { key: string; payload: UpdateParameterPayload; idempotencyKey?: string }[];
   let updateResult: Observable<ParameterToEdit>;
   let navigate: ReturnType<typeof vi.fn>;
@@ -106,7 +107,15 @@ describe('ParameterCatalogPageComponent', () => {
             },
           },
         },
-        { provide: AuthService, useValue: { roles: role } },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            isAuthenticated: (): boolean => true,
+            roles: roles.asReadonly(),
+            isAdmin: (): boolean => roles().includes('ADMIN'),
+            hasAnyRole: (allowed: Role[]): boolean => roles().some(r => allowed.includes(r)),
+          },
+        },
         { provide: Router, useValue: { navigate } },
       ],
     }).compileComponents();
@@ -115,7 +124,7 @@ describe('ParameterCatalogPageComponent', () => {
   }
 
   beforeEach(() => {
-    role = signal<string | undefined>('admin');
+    roles = signal<Role[]>(['ADMIN']);
     updateCalls = [];
     updateResult = of({ key: 'PAR-01', value: 12, version: 2 });
     navigate = vi.fn();
@@ -136,7 +145,11 @@ describe('ParameterCatalogPageComponent', () => {
     const row = Array.from(element().querySelectorAll('.param-row')).find(
       candidate => candidate.querySelector('.param-key-tag')?.textContent?.trim() === key,
     );
-    return row?.querySelector<HTMLElement>('generic-button') ?? null;
+    return (
+      Array.from(row?.querySelectorAll<HTMLElement>('generic-button') ?? []).find(btn =>
+        btn.textContent?.includes('Editar'),
+      ) ?? null
+    );
   }
 
   function modal(): ParameterEditModalComponent | null {
@@ -256,15 +269,19 @@ describe('ParameterCatalogPageComponent', () => {
     expect(resource.reloadCalls).toBe(1);
   });
 
-  it('should keep the edit button disabled for a non-admin role', async () => {
-    role.set('profesor');
+  it('should not render edit button and prevent opening modal or saving for read-only role (PROFESSOR)', async () => {
+    roles.set(['PROFESSOR']);
     await createFixture();
+
+    expect(fixture.componentInstance.isReadOnly()).toBe(true);
+    expect(editButtonOf('PAR-01')).toBeNull();
 
     fixture.componentInstance.openEditModal(apiParameters[0]);
     fixture.detectChanges();
-
-    expect(fixture.componentInstance.isReadOnly()).toBe(true);
     expect(modal()).toBeNull();
+
+    fixture.componentInstance.saveParameter({ value: 99, reason: 'Intento no autorizado' });
+    expect(updateCalls.length).toBe(0);
   });
 
   it('should open the modal with the current value of the parameter', async () => {
