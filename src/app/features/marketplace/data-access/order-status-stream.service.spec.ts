@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
+import { take } from 'rxjs';
+
 import { EVENT_SOURCE_FACTORY, OrderStatusStreamService } from './order-status-stream.service';
 import { OrderStatusEvent } from './order-status.models';
 
@@ -82,6 +84,22 @@ describe('OrderStatusStreamService', () => {
       error: () => (hasFailed = true),
     });
   }
+
+  it('closes the source after the tracker consumes its first nonterminal snapshot', () => {
+    service
+      .watch('42')
+      .pipe(take(1))
+      .subscribe(event => received.push(event));
+    source.emit(frame('PROCESSING'));
+    expect(received.length).toBe(1);
+    expect(source.isClosed).toBe(true);
+  });
+
+  it('normalizes a numeric backend order id', () => {
+    watch('42');
+    source.emit(frame('CONFIRMED', { order_id: 42 }));
+    expect(received[0]?.orderId).toBe('42');
+  });
 
   it('opens the SSE stream of the given order through the API base URL', () => {
     watch('ord-88391a');
