@@ -1,7 +1,10 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { NOTIFICATION_EVENT_SOURCE_FACTORY } from '../../../features/notifications/data-access/services/notifications.service';
 import { provideFakeI18n } from '../../i18n/i18n-testing';
 import { TopbarComponent } from './topbar.component';
 
@@ -15,7 +18,21 @@ describe('TopbarComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [TopbarComponent],
-      providers: [provideRouter([]), provideFakeI18n({ 'navbar.roles.PROFESSOR': 'Profesor' })],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideFakeI18n({ 'navbar.roles.PROFESSOR': 'Profesor' }),
+        {
+          // The bell opens an SSE stream on creation; jsdom has no EventSource.
+          provide: NOTIFICATION_EVENT_SOURCE_FACTORY,
+          useValue: (): EventSource =>
+            ({
+              addEventListener: (): void => undefined,
+              close: (): void => undefined,
+            }) as unknown as EventSource,
+        },
+      ],
     });
     fixture = TestBed.createComponent(TopbarComponent);
     fixture.componentRef.setInput('user', {
