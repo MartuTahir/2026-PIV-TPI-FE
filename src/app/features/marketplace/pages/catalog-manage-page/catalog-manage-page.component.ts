@@ -5,193 +5,242 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   signal,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericEmptyState,
-  GenericInput,
+  GenericItemIcon,
+  GenericPagination,
+  GenericSearchField,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericSpinner,
-  GenericIcon,
+  GenericStat,
   GenericTabItem,
   GenericTabs,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage.service';
-import { CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
-import { toProfessorCardOffer } from '../../ui/offer-card/professor-offer-card.mapper';
-import { OfferCardComponent } from '../../ui/offer-card/offer-card.component';
+import {
+  CatalogOfferUpdateRequest,
+  CourseCatalogManageOffer,
+} from '../../data-access/catalog-manage.models';
+import { CatalogOfferComponent } from '../../ui/catalog-offer/catalog-offer.component';
+import { toCatalogOfferView } from '../../ui/catalog-offer/catalog-offer-view';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
 import { OfferPublicationState, publicationState } from '../../data-access/offer-publication';
 
-type StatusFilter = 'ALL' | OfferPublicationState;
-
 const CLOCK_TICK_MS = 30_000;
+const PAGE_SIZE = 6;
+
+const NO_PAGE_SIZE_CHOICES: number[] = [];
+
+const COIN_FORMAT = new Intl.NumberFormat('es-AR');
+
+const CATEGORY_TABS: GenericTabItem[] = [
+  { id: 'all', label: 'Todas' },
+  { id: 'SHIELD', label: 'Escudos' },
+  { id: 'BOOST_XP', label: 'Potenciadores de XP' },
+  { id: 'BOOST_COINS', label: 'Potenciadores de monedas' },
+  { id: 'LIFE', label: 'Vidas extra' },
+];
+
+/** Status filter values: `ALL` or a publication state. */
+const STATUS_LABELS: readonly { value: string; label: string }[] = [
+  { value: 'ALL', label: 'Todas' },
+  { value: 'ACTIVE', label: 'Activas' },
+  { value: 'INACTIVE', label: 'Pausadas' },
+  { value: 'EXPIRED', label: 'Vencidas' },
+];
+
+const SUBTITLE = 'Escudos, potenciadores y vidas que tus alumnos pueden comprar con sus monedas.';
+const READ_ONLY_SUBTITLE =
+  'Estás viendo la vitrina como profesor de solo lectura. Solo el titular puede publicar o editar ofertas.';
+const CLOSED_SUBTITLE = 'Estás viendo la vitrina de una cursada terminada, en solo lectura.';
+
+/** What the PATCH needs to flip `active` and leave everything else of the offer as it is. */
+function togglePayload(
+  offer: CourseCatalogManageOffer,
+  active: boolean,
+): CatalogOfferUpdateRequest {
+  return {
+    customName: offer.customName,
+    customDescription: offer.customDescription,
+    coinPrice: offer.coinPrice,
+    ...(offer.totalStock === undefined
+      ? { unlimitedStock: true }
+      : { totalStock: offer.totalStock }),
+    active,
+  };
+}
 
 /**
- * Professor-facing course catalog management dashboard.
- * Provides category tabs, quick statistics, status filtering, search,
- * and comprehensive cards for each course offer. `courseId` is bound
- * from the route (see `marketplace.routes.ts`), mirroring how the
- * courses feature reads its own `:courseId` param.
+ * Professor-facing catalog of one cohort: stats, type tabs, search and status
+ * filters, and the offers as cards or rows, six per page. Each offer can be
+ * paused or activated right from its card. `courseId` is bound from the route
+ * (see `marketplace.routes.ts`). A read-only professor or an archived cohort
+ * gets the same catalog without publishing, editing or toggling.
  */
 @Component({
   selector: 'app-catalog-manage-page',
   standalone: true,
   imports: [
-    GenericEmptyState,
-    GenericCallout,
+    RouterLink,
     GenericButton,
+    GenericCallout,
+    GenericEmptyState,
+    GenericItemIcon,
+    GenericPagination,
+    GenericSearchField,
+    GenericSegmented,
     GenericSpinner,
+    GenericStat,
     GenericTabs,
-    GenericBadge,
-    GenericIcon,
-    GenericInput,
-    ManageForbiddenStateComponent,
-    OfferCardComponent,
+    GenericViewToggle,
+    CatalogOfferComponent,
     CourseClosedNoticeComponent,
+    ManageForbiddenStateComponent,
   ],
   template: `
     @if (forbidden()) {
       <app-manage-forbidden-state />
     } @else {
-      <section class="marketplace-dashboard">
-        <!-- Catalog identity -->
-        <header class="dashboard-header">
-          <div class="header-titles">
-            <generic-badge tone="cyan" appearance="outline" size="sm">
-              GESTIÓN DEL MERCADO
-            </generic-badge>
-            <h2>Gestión del catálogo</h2>
-            <p class="subtitle">
-              Configurá los escudos, potenciadores y vidas que pueden comprar los alumnos del curso.
-            </p>
+      <section class="catalog">
+        <a class="back" routerLink="/marketplace">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m12 19-7-7 7-7" />
+            <path d="M19 12H5" />
+          </svg>
+          Vitrinas
+        </a>
+
+        <header class="page-head">
+          <div class="head-text">
+            <h1>{{ heading() }}</h1>
+            <p class="subtitle">{{ subtitle() }}</p>
           </div>
+          @if (!readOnly()) {
+            <div class="head-tools">
+              <generic-button variant="primary" (click)="goToPublish()">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 12h14" />
+                  <path d="M12 5v14" />
+                </svg>
+                Publicar oferta
+              </generic-button>
+            </div>
+          }
         </header>
 
         @if (courseClosed()) {
           <app-course-closed-notice audience="professor" />
         }
 
-        <div class="catalog-summary-row">
-          <dl class="catalog-summary" aria-label="Estadísticas del catálogo">
-            <div class="summary-item summary-offers">
-              <dt class="summary-label">Ofertas</dt>
-              <dd class="summary-value">
-                <generic-icon name="scroll" [size]="18" aria-hidden="true" />
-                <strong class="summary-count">{{ offers().length }}</strong>
-              </dd>
-            </div>
-            <div class="summary-item summary-active">
-              <dt class="summary-label">Activas</dt>
-              <dd class="summary-value">
-                <generic-icon name="check" [size]="18" aria-hidden="true" />
-                <strong class="summary-count">{{ activeOffersCount() }}</strong>
-              </dd>
-            </div>
-            <div class="summary-item summary-sold">
-              <dt class="summary-label">Unidades vendidas</dt>
-              <dd class="summary-value">
-                <generic-icon name="coin" [size]="18" aria-hidden="true" />
-                <strong class="summary-count">{{ totalUnitsSold() }}</strong>
-              </dd>
-            </div>
-          </dl>
-          <generic-button
-            class="publish-offer-action"
-            variant="green"
-            [disabled]="courseClosed()"
-            (click)="goToPublish()"
-          >
-            + Publicar oferta
-          </generic-button>
-        </div>
-
-        <!-- Category Tabs -->
-        <div class="tabs-wrapper">
-          <generic-tabs [tabs]="categoryTabs" [(activeId)]="selectedCategory" />
-        </div>
-
-        <!-- Controls & Search Bar -->
-        <div class="filter-toolbar">
-          <div class="search-box">
-            <generic-input
-              label=""
-              placeholder="Buscá por nombre o descripción..."
-              [value]="searchQuery()"
-              (valueChange)="searchQuery.set($event)"
-            />
-          </div>
-
-          <div class="status-pills">
-            <generic-button
-              [variant]="statusFilter() === 'ALL' ? 'cyan' : 'ghost'"
-              size="sm"
-              (click)="statusFilter.set('ALL')"
-            >
-              Todas ({{ filteredByCategoryOffers().length }})
-            </generic-button>
-            <generic-button
-              [variant]="statusFilter() === 'ACTIVE' ? 'cyan' : 'ghost'"
-              size="sm"
-              (click)="statusFilter.set('ACTIVE')"
-            >
-              Activas ({{ countByStatus('ACTIVE') }})
-            </generic-button>
-            <generic-button
-              [variant]="statusFilter() === 'INACTIVE' ? 'cyan' : 'ghost'"
-              size="sm"
-              (click)="statusFilter.set('INACTIVE')"
-            >
-              Inactivas ({{ countByStatus('INACTIVE') }})
-            </generic-button>
-            <generic-button
-              [variant]="statusFilter() === 'EXPIRED' ? 'cyan' : 'ghost'"
-              size="sm"
-              (click)="statusFilter.set('EXPIRED')"
-            >
-              Vencidas ({{ countByStatus('EXPIRED') }})
-            </generic-button>
-          </div>
-        </div>
-
-        <!-- Content Area -->
-        @if (catalog.isLoading()) {
+        @if (loadingFirstTime()) {
           <div class="loading-box">
             <generic-spinner label="Cargando ofertas..." />
           </div>
         } @else if (errorMessage(); as message) {
-          <generic-callout tone="red" title="No pudimos cargar el catálogo">
+          <generic-callout tone="danger" title="No pudimos cargar el catálogo">
             <p>{{ message }}</p>
             <generic-button variant="ghost" size="sm" (click)="catalog.reload()">
               Reintentar
             </generic-button>
           </generic-callout>
-        } @else if (displayedOffers().length === 0) {
+        } @else if (offers().length === 0) {
           <generic-empty-state
-            title="No hay ofertas"
-            description="Ninguna oferta coincide con la categoría y la búsqueda elegidas."
-          />
+            title="Esta vitrina está vacía."
+            description="Tus alumnos todavía no tienen nada para comprar."
+          >
+            <generic-item-icon icon kind="chest" [size]="56" />
+            @if (!readOnly()) {
+              <generic-button action variant="primary" size="sm" (click)="goToPublish()">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 12h14" />
+                  <path d="M12 5v14" />
+                </svg>
+                Publicar la primera oferta
+              </generic-button>
+            }
+          </generic-empty-state>
         } @else {
-          <div class="offers-grid">
-            @for (item of offerCards(); track item.id) {
-              <app-offer-card
-                variant="professor"
-                [offer]="item.card"
-                [administration]="item.administration"
-                [courseClosed]="courseClosed()"
+          <div class="stats">
+            <generic-stat label="Ofertas" icon="scroll" [value]="offers().length" />
+            <generic-stat
+              label="Activas"
+              icon="check"
+              tone="success"
+              [value]="activeOffersCount()"
+            />
+            <generic-stat label="Unidades vendidas" icon="user" [value]="totalUnitsSold()" />
+            <generic-stat
+              label="Monedas gastadas"
+              icon="coin"
+              tone="gold"
+              [value]="coinsSpentLabel()"
+            />
+          </div>
+
+          <generic-tabs [tabs]="categoryTabs" [(activeId)]="selectedCategory" />
+
+          <div class="tools">
+            <generic-search-field
+              class="search"
+              placeholder="Buscá por nombre o efecto"
+              [(value)]="searchQuery"
+            />
+            <generic-segmented
+              label="Estado de la oferta"
+              [options]="statusOptions()"
+              [(value)]="statusFilter"
+            />
+            <generic-view-toggle
+              class="view-toggle"
+              groupLabel="Vista de las ofertas"
+              [(mode)]="view"
+            />
+          </div>
+
+          <div class="offers" [attr.data-view]="view()" aria-live="polite">
+            @for (offer of pageOffers(); track offer.id) {
+              <app-catalog-offer
+                [offer]="offer"
+                [view]="view()"
+                [readOnly]="readOnly()"
+                [busy]="toggling().has(offer.id)"
+                (toggleActive)="toggleOffer($event)"
                 (edit)="editOffer($event)"
               />
+            } @empty {
+              <generic-empty-state title="Ninguna oferta coincide con esos filtros.">
+                <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
+                  Limpiar filtros
+                </generic-button>
+              </generic-empty-state>
             }
           </div>
+
+          @if (displayedOffers().length > pageSize) {
+            <generic-pagination
+              noun="ofertas"
+              [total]="displayedOffers().length"
+              [pageSize]="pageSize"
+              [pageSizeOptions]="noPageSizeChoices"
+              [(page)]="page"
+            />
+          }
         }
       </section>
     }
@@ -203,14 +252,31 @@ export class CatalogManagePageComponent {
   private readonly manageService = inject(CatalogManageService);
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
+  private readonly toast = inject(ToastService);
+  private readonly context = inject(CourseMarketContextService);
 
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
   readonly courseId = input.required<string>();
 
-  private readonly context = inject(CourseMarketContextService);
-
   /** Courses archived the course: the catalog stays visible but is read-only. */
   readonly courseClosed = this.context.courseClosed(() => this.courseId());
+
+  /** The professor holds read-only access to this cohort. */
+  private readonly professorReadOnly = this.context.professorReadOnly(() => this.courseId());
+
+  /** Nobody publishes, edits or toggles here: an archived cohort or a read-only professor. */
+  readonly readOnly = computed(() => this.courseClosed() || this.professorReadOnly());
+
+  private readonly courseName = this.context.courseName(() => this.courseId());
+
+  readonly heading = computed(() => this.courseName() ?? 'Catálogo');
+
+  readonly subtitle = computed(() => {
+    if (this.courseClosed()) {
+      return CLOSED_SUBTITLE;
+    }
+    return this.professorReadOnly() ? READ_ONLY_SUBTITLE : SUBTITLE;
+  });
 
   readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
 
@@ -225,6 +291,9 @@ export class CatalogManagePageComponent {
 
   /** Whole page renders the forbidden state instead of its content when true. */
   readonly forbidden = computed(() => !this.canEdit() || isMarketForbidden(this.catalog.error()));
+
+  /** Spinner only before the first answer: a reload keeps the page in place. */
+  readonly loadingFirstTime = computed(() => this.catalog.isLoading() && !this.catalog.hasValue());
 
   readonly errorMessage = computed(() => {
     const error = this.catalog.error();
@@ -247,17 +316,15 @@ export class CatalogManagePageComponent {
     return publicationState(offer, this.now());
   }
 
-  readonly categoryTabs: GenericTabItem[] = [
-    { id: 'all', label: 'Todas', icon: 'chest' },
-    { id: 'SHIELD', label: 'Escudos', icon: 'fire' },
-    { id: 'BOOST_XP', label: 'Potenciadores de XP', icon: 'star' },
-    { id: 'BOOST_COINS', label: 'Potenciadores de monedas', icon: 'coin' },
-    { id: 'LIFE', label: 'Vidas extra', icon: 'heart' },
-  ];
-  readonly selectedCategory = signal<string>('all');
+  readonly categoryTabs = CATEGORY_TABS;
+  readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;
+  readonly pageSize = PAGE_SIZE;
 
+  readonly selectedCategory = signal<string>('all');
   readonly searchQuery = signal<string>('');
-  readonly statusFilter = signal<StatusFilter>('ALL');
+  /** `ALL` or a publication state; a plain string because the segmented control binds one. */
+  readonly statusFilter = signal<string>('ALL');
+  readonly view = signal<ViewMode>('cards');
 
   /** Expired offers keep `active = true` in tpi-market, so they are not counted as active. */
   readonly activeOffersCount = computed(
@@ -268,59 +335,121 @@ export class CatalogManagePageComponent {
     this.offers().reduce((sum, offer) => sum + (offer.unitsSold || 0), 0),
   );
 
-  readonly filteredByCategoryOffers = computed(() => {
-    const cat = this.selectedCategory();
-    if (cat === 'all') {
-      return this.offers();
-    }
-    return this.offers().filter(offer => offer.itemType === cat);
+  /**
+   * Units sold at the offer's current price. An approximation: the backend does
+   * not send revenue, and a price edited after some sales skews it.
+   */
+  readonly coinsSpent = computed(() =>
+    this.offers().reduce((sum, offer) => sum + (offer.unitsSold || 0) * offer.coinPrice, 0),
+  );
+
+  readonly coinsSpentLabel = computed(() => COIN_FORMAT.format(this.coinsSpent()));
+
+  private readonly offersOfCategory = computed(() => {
+    const category = this.selectedCategory();
+    return category === 'all'
+      ? this.offers()
+      : this.offers().filter(offer => offer.itemType === category);
   });
 
-  readonly displayedOffers = computed(() => {
-    let items = this.filteredByCategoryOffers();
-
-    const status = this.statusFilter();
-    if (status !== 'ALL') {
-      items = items.filter(o => this.stateOf(o) === status);
-    }
-
-    // Search only visible fields: templateId is an internal detail, not shown in the UI.
-    const query = this.searchQuery().trim().toLowerCase();
-    if (query) {
-      items = items.filter(
-        o =>
-          o.customName.toLowerCase().includes(query) ||
-          (o.customDescription?.toLowerCase().includes(query) ?? false),
-      );
-    }
-
-    return items;
-  });
-
-  /** Card inputs built once per offer and clock tick, so the cards keep stable inputs. */
-  readonly offerCards = computed(() =>
-    this.displayedOffers().map(offer => ({
-      id: offer.id,
-      card: toProfessorCardOffer(offer),
-      administration: { ...offer, publicationState: this.stateOf(offer) },
+  /** Status filter with how many offers of the chosen type each one holds. */
+  readonly statusOptions = computed<GenericSegmentedOption[]>(() =>
+    STATUS_LABELS.map(({ value, label }) => ({
+      value,
+      label,
+      count:
+        value === 'ALL'
+          ? this.offersOfCategory().length
+          : this.offersOfCategory().filter(offer => this.stateOf(offer) === value).length,
     })),
   );
 
+  readonly displayedOffers = computed(() => {
+    const status = this.statusFilter();
+    const query = this.searchQuery().trim().toLowerCase();
+    return this.offersOfCategory().filter(
+      offer =>
+        (status === 'ALL' || this.stateOf(offer) === status) &&
+        (!query ||
+          [offer.customName, offer.customDescription, offer.effectSummary].some(field =>
+            field?.toLowerCase().includes(query),
+          )),
+    );
+  });
+
+  /** Current page; the first one again whenever the type, the status or the search changes. */
+  readonly page = linkedSignal({
+    source: () => `${this.selectedCategory()}|${this.statusFilter()}|${this.searchQuery()}`,
+    computation: () => 0,
+  });
+
+  readonly pageOffers = computed(() => {
+    const lastPage = Math.max(0, Math.ceil(this.displayedOffers().length / PAGE_SIZE) - 1);
+    const start = Math.min(this.page(), lastPage) * PAGE_SIZE;
+    return this.displayedOffers()
+      .slice(start, start + PAGE_SIZE)
+      .map(offer => toCatalogOfferView(offer, this.stateOf(offer)));
+  });
+
+  /** Offers whose pause/activate request is in flight. */
+  readonly toggling = signal<ReadonlySet<number>>(new Set());
+
   goToPublish(): void {
-    if (this.courseClosed()) {
+    if (this.readOnly()) {
       return;
     }
     void this.router.navigate(['/marketplace/manage', this.courseId(), 'publish']);
   }
 
   editOffer(offerId: number): void {
-    if (this.courseClosed()) {
+    if (this.readOnly()) {
       return;
     }
     void this.router.navigate(['/marketplace/manage', this.courseId(), 'edit', offerId]);
   }
 
-  countByStatus(status: OfferPublicationState): number {
-    return this.filteredByCategoryOffers().filter(o => this.stateOf(o) === status).length;
+  /** Pauses or activates an offer in place, then reloads the catalog and says what happened. */
+  toggleOffer(offerId: number): void {
+    const offer = this.offers().find(candidate => candidate.id === offerId);
+    if (!offer || this.readOnly() || this.toggling().has(offerId)) {
+      return;
+    }
+    const active = !offer.active;
+    this.setToggling(offerId, true);
+    this.manageService.update(this.courseId(), offerId, togglePayload(offer, active)).subscribe({
+      next: () => {
+        this.setToggling(offerId, false);
+        this.catalog.reload();
+        if (active) {
+          this.toast.success(`"${offer.customName}" vuelve a estar en la tienda.`);
+        } else {
+          this.toast.info(
+            `"${offer.customName}" se sacó de la tienda. Los que ya la compraron la conservan.`,
+          );
+        }
+      },
+      error: (error: unknown) => {
+        this.setToggling(offerId, false);
+        this.toast.error(marketErrorMessage(error, 'No pudimos actualizar la oferta.'));
+      },
+    });
+  }
+
+  clearFilters(): void {
+    this.selectedCategory.set('all');
+    this.statusFilter.set('ALL');
+    this.searchQuery.set('');
+  }
+
+  private setToggling(offerId: number, inFlight: boolean): void {
+    this.toggling.update(current => {
+      const next = new Set(current);
+      if (inFlight) {
+        next.add(offerId);
+      } else {
+        next.delete(offerId);
+      }
+      return next;
+    });
   }
 }
