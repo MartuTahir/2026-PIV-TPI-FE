@@ -272,3 +272,15 @@ describe('MARKETPLACE_ROUTES · course-scoped offers and inventory', () => {
     expect(router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path).toBe(path);
   });
 });
+
+describe('personal course purchase history route', () => {
+  it('keeps the selected course in the personal-history route', async () => {
+    const router = setup(['STUDENT']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/marketplace/course/course-1/orders');
+    expect(router.url).toBe('/marketplace/course/course-1/orders');
+    expect(router.routerState.snapshot.root.firstChild?.firstChild?.paramMap.get('courseId')).toBe(
+      'course-1',
+    );
+  });
+});

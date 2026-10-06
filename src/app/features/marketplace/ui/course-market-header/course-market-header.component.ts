@@ -5,7 +5,7 @@ import { GenericButton } from '@2026-p4-fe/ui';
 
 /** A section of the course market, under `/marketplace/course/:courseId`. */
 export interface CourseMarketSection {
-  readonly path: '' | 'auctions' | 'goals' | 'inventory';
+  readonly path: '' | 'auctions' | 'goals' | 'inventory' | 'orders';
   readonly label: string;
 }
 
@@ -14,6 +14,7 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
   { path: 'auctions', label: 'Subastas' },
   { path: 'goals', label: 'Metas colaborativas' },
   { path: 'inventory', label: 'Mi inventario' },
+  { path: 'orders', label: 'Mis compras' },
 ];
 
 /**
@@ -127,7 +128,10 @@ export class CourseMarketHeaderComponent {
   readonly sections = COURSE_MARKET_SECTIONS;
 
   readonly visibleSections = computed(() =>
-    this.sections.filter(section => section.path !== 'inventory' || this.showInventory()),
+    this.sections.filter(
+      section =>
+        (section.path !== 'inventory' && section.path !== 'orders') || this.showInventory(),
+    ),
   );
 
   readonly displayName = computed(() => {

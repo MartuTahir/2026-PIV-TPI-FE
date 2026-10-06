@@ -45,12 +45,14 @@ describe('CourseMarketHeaderComponent', () => {
       'Subastas',
       'Metas colaborativas',
       'Mi inventario',
+      'Mis compras',
     ]);
     expect(links.map(a => a.getAttribute('href'))).toEqual([
       '/marketplace/course/c-1',
       '/marketplace/course/c-1/auctions',
       '/marketplace/course/c-1/goals',
       '/marketplace/course/c-1/inventory',
+      '/marketplace/course/c-1/orders',
     ]);
   });
 
