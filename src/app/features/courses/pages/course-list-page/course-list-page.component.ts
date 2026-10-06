@@ -1,9 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
 
 import {
+  AppearanceService,
   GenericButton,
   GenericCallout,
   GenericEmptyState,
@@ -12,6 +13,7 @@ import {
   GenericTabs,
 } from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { CourseBaseResponse, CreateCourseBaseRequest } from '../../data-access/course-base.models';
 import {
   CloneCourseCohortRequest,
@@ -22,12 +24,14 @@ import {
 } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortFacade } from '../../data-access/cohort.facade';
+import { EXAMPLE_STUDENT_COURSES } from '../../data-access/student-courses.example';
 import { CohortCardComponent } from '../../ui/cohort-card/cohort-card.component';
 import { CourseBaseFormModalComponent } from '../../ui/course-base-form-modal/course-base-form-modal.component';
 import {
   CourseCohortFormModalComponent,
   ProfessorOption,
 } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
+import { StudentCoursesComponent } from '../../ui/student-courses/student-courses.component';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
@@ -38,9 +42,12 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
 }
 
 /**
- * Home page for professors ("Mis Cursos").
- * Displays cohort cards filtered by lifecycle state (DRAFT, ACTIVE, ARCHIVED),
- * with accessible keyboard navigation (Tab), screen reader aria-labels, and role-based actions.
+ * Home page "Mis Cursos".
+ *
+ * Role-aware: students see the redesigned snapshot (`screen-cursos-alumno`
+ * mock) while professors and managers keep the cohort lifecycle board with
+ * its creation flows. The snapshot becomes the mapped backend response once
+ * the student-courses contract exists.
  */
 @Component({
   selector: 'app-course-list-page',
@@ -49,6 +56,7 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
     CohortCardComponent,
     CourseBaseFormModalComponent,
     CourseCohortFormModalComponent,
+    StudentCoursesComponent,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -56,173 +64,183 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
     GenericTabs,
   ],
   template: `
-    <section class="course-page">
-      <header class="page-header">
-        <div class="page-titles">
-          <h1>Mis Cursos</h1>
-          <p class="page-subtitle">
-            Visualizá y gestioná las cohortes a las que estás asociado según tus permisos.
-          </p>
-        </div>
-        <div class="header-actions">
-          @if (isGestor()) {
-            <generic-button
-              variant="cyan"
-              [disabled]="isLoadingInstitution()"
-              (click)="openCreateModal()"
-            >
-              {{ isLoadingInstitution() ? 'Cargando...' : 'Crear curso base' }}
-            </generic-button>
-          }
-          <generic-button
-            variant="gold"
-            [disabled]="isLoadingCohortData()"
-            (click)="openCreateCohortModal()"
-          >
-            {{ isLoadingCohortData() ? 'Cargando...' : 'Crear cohorte' }}
-          </generic-button>
-        </div>
-      </header>
-
-      @if (institutionLookupError()) {
-        <generic-callout tone="red" title="No se pudo cargar la institución">
-          <p>{{ institutionLookupError() }}</p>
-        </generic-callout>
-      }
-
-      @if (cohortLookupError()) {
-        <generic-callout tone="red" title="No se pudieron cargar los cursos bases">
-          <p>{{ cohortLookupError() }}</p>
-        </generic-callout>
-      }
-
-      @if (createdCourseName()) {
-        <generic-callout tone="green" title="Curso base creado">
-          <p>“{{ createdCourseName() }}” se creó correctamente.</p>
-        </generic-callout>
-      }
-
-      @if (createdCohort(); as cohort) {
-        <generic-callout tone="green" title="Cohorte creada exitosamente">
-          <p>
-            Cohorte registrada desde
-            <strong>{{ cohort.startDate }}</strong>
-            hasta
-            <strong>{{ cohort.endDate }}</strong>
-            en estado
-            <strong>{{ cohort.status }}</strong>
-            .
-            @if (cohort.invitationCode) {
-              Código de invitación:
-              <code>{{ cohort.invitationCode }}</code>
-            }
-          </p>
-        </generic-callout>
-      }
-
-      @if (deletedCohortMessage()) {
-        <generic-callout tone="green" title="Borrador dado de baja">
-          <p>{{ deletedCohortMessage() }}</p>
-        </generic-callout>
-      }
-
-      <!-- Status Filter Tabs (WAI-ARIA accessible via Tab and Arrow keys) -->
-      <nav class="filter-tabs-nav" aria-label="Filtro de cohortes por estado">
-        <generic-tabs
-          [tabs]="tabs"
-          [activeId]="selectedTab()"
-          (activeIdChange)="onTabChange($event)"
+    @if (isStudentView()) {
+      <section class="course-page">
+        <app-student-courses
+          [courses]="studentCourses"
+          [enterLabel]="enterLabel()"
+          (opened)="openStudentCourse()"
         />
-      </nav>
-
-      <!-- Cohorts Grid & UI States -->
-      <main class="cohorts-section" aria-live="polite">
-        @if (isLoading()) {
-          <div class="state-container" aria-label="Cargando cohortes" aria-busy="true">
-            <generic-spinner label="Cargando tus cursos y cohortes..." />
-          </div>
-        } @else if (error()) {
-          <generic-callout tone="red" title="Error al cargar las cohortes">
-            <p>
-              No se pudieron obtener las cohortes asignadas. Verificá que el backend esté activo.
+      </section>
+    } @else {
+      <section class="course-page">
+        <header class="page-header">
+          <div class="page-titles">
+            <h1>Mis Cursos</h1>
+            <p class="page-subtitle">
+              Visualizá y gestioná las cohortes a las que estás asociado según tus permisos.
             </p>
-            <div class="retry-action">
-              <generic-button variant="ghost" size="sm" (click)="reloadCohorts()">
-                Reintentar
-              </generic-button>
-            </div>
-          </generic-callout>
-        } @else if (cohorts().length === 0) {
-          <generic-empty-state
-            title="No se encontraron cohortes"
-            [description]="emptyStateDescription()"
-          />
-        } @else {
-          <div class="cohorts-grid" role="region" aria-label="Listado de cohortes del profesor">
-            @for (cohort of cohorts(); track cohort.id) {
-              <app-cohort-card
-                [cohort]="cohort"
-                (viewCohort)="onViewCohort($event)"
-                (manageCohort)="onManageCohort($event)"
-                (cloneCohort)="onCloneCohort($event)"
-                (deleteCohort)="onDeleteCohort($event)"
-              />
-            }
           </div>
+          <div class="header-actions">
+            @if (isGestor()) {
+              <generic-button
+                variant="cyan"
+                [disabled]="isLoadingInstitution()"
+                (click)="openCreateModal()"
+              >
+                {{ isLoadingInstitution() ? 'Cargando...' : 'Crear curso base' }}
+              </generic-button>
+            }
+            <generic-button
+              variant="gold"
+              [disabled]="isLoadingCohortData()"
+              (click)="openCreateCohortModal()"
+            >
+              {{ isLoadingCohortData() ? 'Cargando...' : 'Crear cohorte' }}
+            </generic-button>
+          </div>
+        </header>
 
-          @if (totalPages() > 1) {
-            <nav class="pagination-bar" aria-label="Paginación de cohortes">
-              <span class="pagination-info">
-                Página {{ page() + 1 }} de {{ totalPages() }} ({{ totalElements() }} cohortes)
-              </span>
-              <div class="pagination-buttons">
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="page() === 0"
-                  aria-label="Página anterior"
-                  (click)="prevPage()"
-                >
-                  Anterior
-                </generic-button>
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="page() >= totalPages() - 1"
-                  aria-label="Página siguiente"
-                  (click)="nextPage()"
-                >
-                  Siguiente
+        @if (institutionLookupError()) {
+          <generic-callout tone="red" title="No se pudo cargar la institución">
+            <p>{{ institutionLookupError() }}</p>
+          </generic-callout>
+        }
+
+        @if (cohortLookupError()) {
+          <generic-callout tone="red" title="No se pudieron cargar los cursos bases">
+            <p>{{ cohortLookupError() }}</p>
+          </generic-callout>
+        }
+
+        @if (createdCourseName()) {
+          <generic-callout tone="green" title="Curso base creado">
+            <p>“{{ createdCourseName() }}” se creó correctamente.</p>
+          </generic-callout>
+        }
+
+        @if (createdCohort(); as cohort) {
+          <generic-callout tone="green" title="Cohorte creada exitosamente">
+            <p>
+              Cohorte registrada desde
+              <strong>{{ cohort.startDate }}</strong>
+              hasta
+              <strong>{{ cohort.endDate }}</strong>
+              en estado
+              <strong>{{ cohort.status }}</strong>
+              .
+              @if (cohort.invitationCode) {
+                Código de invitación:
+                <code>{{ cohort.invitationCode }}</code>
+              }
+            </p>
+          </generic-callout>
+        }
+
+        @if (deletedCohortMessage()) {
+          <generic-callout tone="green" title="Borrador dado de baja">
+            <p>{{ deletedCohortMessage() }}</p>
+          </generic-callout>
+        }
+
+        <!-- Status Filter Tabs (WAI-ARIA accessible via Tab and Arrow keys) -->
+        <nav class="filter-tabs-nav" aria-label="Filtro de cohortes por estado">
+          <generic-tabs
+            [tabs]="tabs"
+            [activeId]="selectedTab()"
+            (activeIdChange)="onTabChange($event)"
+          />
+        </nav>
+
+        <!-- Cohorts Grid & UI States -->
+        <main class="cohorts-section" aria-live="polite">
+          @if (isLoading()) {
+            <div class="state-container" aria-label="Cargando cohortes" aria-busy="true">
+              <generic-spinner label="Cargando tus cursos y cohortes..." />
+            </div>
+          } @else if (error()) {
+            <generic-callout tone="red" title="Error al cargar las cohortes">
+              <p>
+                No se pudieron obtener las cohortes asignadas. Verificá que el backend esté activo.
+              </p>
+              <div class="retry-action">
+                <generic-button variant="ghost" size="sm" (click)="reloadCohorts()">
+                  Reintentar
                 </generic-button>
               </div>
-            </nav>
+            </generic-callout>
+          } @else if (cohorts().length === 0) {
+            <generic-empty-state
+              title="No se encontraron cohortes"
+              [description]="emptyStateDescription()"
+            />
+          } @else {
+            <div class="cohorts-grid" role="region" aria-label="Listado de cohortes del profesor">
+              @for (cohort of cohorts(); track cohort.id) {
+                <app-cohort-card
+                  [cohort]="cohort"
+                  (viewCohort)="onViewCohort($event)"
+                  (manageCohort)="onManageCohort($event)"
+                  (cloneCohort)="onCloneCohort($event)"
+                  (deleteCohort)="onDeleteCohort($event)"
+                />
+              }
+            </div>
+
+            @if (totalPages() > 1) {
+              <nav class="pagination-bar" aria-label="Paginación de cohortes">
+                <span class="pagination-info">
+                  Página {{ page() + 1 }} de {{ totalPages() }} ({{ totalElements() }} cohortes)
+                </span>
+                <div class="pagination-buttons">
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="page() === 0"
+                    aria-label="Página anterior"
+                    (click)="prevPage()"
+                  >
+                    Anterior
+                  </generic-button>
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="page() >= totalPages() - 1"
+                    aria-label="Página siguiente"
+                    (click)="nextPage()"
+                  >
+                    Siguiente
+                  </generic-button>
+                </div>
+              </nav>
+            }
           }
-        }
-      </main>
-    </section>
+        </main>
+      </section>
 
-    @if (isCreateModalOpen()) {
-      <app-course-base-form-modal
-        [institutionId]="institutionId()!"
-        [submitting]="isSubmitting()"
-        [requestError]="requestError()"
-        (submitted)="createCourseBase($event)"
-        (cancelled)="closeCreateModal()"
-      />
-    }
+      @if (isCreateModalOpen()) {
+        <app-course-base-form-modal
+          [institutionId]="institutionId()!"
+          [submitting]="isSubmitting()"
+          [requestError]="requestError()"
+          (submitted)="createCourseBase($event)"
+          (cancelled)="closeCreateModal()"
+        />
+      }
 
-    @if (isCreateCohortModalOpen()) {
-      <app-course-cohort-form-modal
-        [courseBases]="availableCourseBases()"
-        [professors]="availableProfessors()"
-        [existingCohorts]="cohorts()"
-        [cloneOriginCohort]="selectedCohortToClone()"
-        [submitting]="isSubmittingCohort()"
-        [requestError]="cohortRequestError()"
-        (submitted)="createCourseCohort($event)"
-        (cloneSubmitted)="cloneCourseCohort($event)"
-        (cancelled)="closeCreateCohortModal()"
-      />
+      @if (isCreateCohortModalOpen()) {
+        <app-course-cohort-form-modal
+          [courseBases]="availableCourseBases()"
+          [professors]="availableProfessors()"
+          [existingCohorts]="cohorts()"
+          [cloneOriginCohort]="selectedCohortToClone()"
+          [submitting]="isSubmittingCohort()"
+          [requestError]="cohortRequestError()"
+          (submitted)="createCourseCohort($event)"
+          (cloneSubmitted)="cloneCourseCohort($event)"
+          (cancelled)="closeCreateCohortModal()"
+        />
+      }
     }
   `,
   styles: `
@@ -286,23 +304,8 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
       margin-bottom: 0.5rem;
     }
 
-    .filter-tabs-nav ::ng-deep .tablist {
-      scrollbar-width: none; /* Firefox */
-      -ms-overflow-style: none; /* IE/Edge */
-      border-bottom: 2px solid var(--border-subtle, #3a3b3e);
-    }
-
-    .filter-tabs-nav ::ng-deep .tablist::-webkit-scrollbar {
-      display: none; /* Chrome, Safari, Edge */
-    }
-
-    .filter-tabs-nav ::ng-deep .tab.active {
-      position: relative;
-      z-index: 2;
-      color: var(--color-cyan, var(--accent-secondary-fill, #00e5ff)) !important;
-      border-bottom: 3px solid var(--color-cyan, var(--accent-secondary-fill, #00e5ff)) !important;
-      margin-bottom: -2px !important;
-    }
+    /* The kit styles its own tabs since 0.5.0 (.tpi-tabs/.tpi-tab);
+       the old ::ng-deep overrides targeting .tablist/.tab are removed. */
 
     .cohorts-section {
       min-height: 16rem;
@@ -360,6 +363,24 @@ export class CourseListPageComponent {
   readonly facade = inject(CohortFacade);
   private readonly service = inject(CoursesService);
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
+  private readonly appearance = inject(AppearanceService);
+
+  /**
+   * Students see the redesigned snapshot variant; every other role keeps
+   * the professor lifecycle board below.
+   */
+  readonly isStudentView = computed(
+    () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
+  );
+
+  /** Snapshot rendered by the student variant until the backend contract lands. */
+  readonly studentCourses = EXAMPLE_STUDENT_COURSES;
+
+  /** Appearance wording of the card action (mock formal/gamer labels). */
+  readonly enterLabel = computed(() =>
+    this.appearance.appearance() === 'arcade' ? 'Entrar al Mundo' : 'Continuar cursada',
+  );
 
   readonly tabs: GenericTabItem[] = [
     { id: 'ACTIVE', label: 'Activas' },
@@ -413,6 +434,15 @@ export class CourseListPageComponent {
 
   reloadCohorts(): void {
     this.facade.reload();
+  }
+
+  /**
+   * Student card action. The snapshot carries mock codes instead of real
+   * cohort ids, so it lands on the courses home until the backend contract
+   * provides the deep link to `/courses/:cohortId`.
+   */
+  openStudentCourse(): void {
+    void this.router.navigate(['/courses']);
   }
 
   /** Navigates to the cohort detail overview page. */
