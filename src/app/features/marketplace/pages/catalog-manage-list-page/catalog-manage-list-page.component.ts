@@ -212,9 +212,18 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
       color: var(--text-primary);
     }
 
+    /* ponytail: the redesigned shell's main.content already pads the page like the mock;
+       drop this and the host padding once that shell lands in core. */
+    :host-context(main.content) {
+      padding: 0;
+    }
+
     .catalog-manage-page {
       display: grid;
       gap: 1.75rem;
+    }
+
+    .catalog-manage-page.student-mode {
       max-width: 78rem;
       margin: 0 auto;
     }
