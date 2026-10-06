@@ -523,6 +523,38 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(query('generic-callout').textContent).toContain('Internal failure');
     });
+
+    // HU48: the 409s name a field the form has no place for, so they must reach the banner.
+    const conflict = (message: string): HttpErrorResponse =>
+      new HttpErrorResponse({ status: 409, error: { status: 409, message } });
+
+    it('shows a reused option id 409 of an edit as a general message', () => {
+      updateItem.mockReturnValue(
+        throwError(() => conflict('payload.option_ids: item.edit.optionIdReused')),
+      );
+      const page = render('7');
+
+      submitForm();
+
+      expect(query('generic-callout').textContent).toContain(
+        'Una opción cambió a la vez su texto y si es correcta',
+      );
+      expect(page.fieldErrors()).toEqual({});
+      expect(pageText()).toContain('Versión activa: v1');
+    });
+
+    it('shows the immediate content 409 of an edit as a general message', () => {
+      updateItem.mockReturnValue(
+        throwError(() => conflict('type: item.edit.teacherReviewInImmediateContent')),
+      );
+      render('7');
+
+      submitForm();
+
+      expect(query('generic-callout').textContent).toContain(
+        'La pregunta está en un contenido de corrección inmediata',
+      );
+    });
   });
 
   describe('logical deletion (CA3)', () => {

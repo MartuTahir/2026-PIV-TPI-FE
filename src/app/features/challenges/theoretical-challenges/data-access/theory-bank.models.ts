@@ -291,6 +291,18 @@ export const ERROR_TRANSLATIONS: Readonly<Record<string, string>> = {
   'item.payload.openAnswer.instructionsRequired': 'Falta la consigna',
   'item.criterion.openAnswer.mustBeObject': 'La rúbrica no es válida',
   'item.criterion.openAnswer.rubricMustBeText': 'La rúbrica tiene que ser texto',
+  // HU48: what an edit cannot do, and the option ids the service keeps per option.
+  'item.edit.optionIdReused':
+    'Una opción cambió a la vez su texto y si es correcta: ya es otra opción. Creá una pregunta nueva',
+  'item.edit.teacherReviewInImmediateContent':
+    'La pregunta está en un contenido de corrección inmediata y no puede pasar a corregirla un profesor',
+  'item.payload.collidingKeys': 'El contenido trae el mismo dato dos veces',
+  'item.criterion.collidingKeys': 'El criterio de corrección trae el mismo dato dos veces',
+  'item.payload.optionIds.mustBeText': 'Los identificadores de las opciones tienen que ser texto',
+  'item.payload.optionIds.sizeMismatch': 'Tiene que haber un identificador por opción',
+  'item.payload.optionIds.blank': 'Hay una opción sin identificador',
+  'item.payload.optionIds.tooLong': 'Un identificador de opción es demasiado largo',
+  'item.payload.optionIds.duplicated': 'Hay identificadores de opción repetidos',
 };
 
 /**

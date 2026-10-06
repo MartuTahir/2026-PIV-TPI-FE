@@ -52,6 +52,15 @@ const BACKEND_KEYS_OF_EDITABLE_TYPES = [
   'item.criterion.openAnswer.mustBeObject',
   'item.criterion.openAnswer.rubricMustBeText',
   'item.type.deferred',
+  'item.edit.optionIdReused',
+  'item.edit.teacherReviewInImmediateContent',
+  'item.payload.collidingKeys',
+  'item.criterion.collidingKeys',
+  'item.payload.optionIds.mustBeText',
+  'item.payload.optionIds.sizeMismatch',
+  'item.payload.optionIds.blank',
+  'item.payload.optionIds.tooLong',
+  'item.payload.optionIds.duplicated',
 ];
 
 describe('ERROR_TRANSLATIONS', () => {
