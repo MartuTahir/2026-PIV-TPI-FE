@@ -24,6 +24,7 @@ import {
   MarketplaceItemType,
   MarketplaceOffer,
   isMarketplaceOfferAvailable,
+  isMarketplaceOfferPublished,
 } from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
 import {
@@ -32,6 +33,9 @@ import {
   shouldReuseIdempotencyKey,
 } from '../../data-access/orders.errors';
 import { CreateOrderResponse } from '../../data-access/orders.models';
+import { OrderTrackingService } from '../../data-access/order-tracking.service';
+import { isFinalOrderStatus, OrderStatus } from '../../data-access/order-status.models';
+import { OrderStatusComponent } from '../../ui/order-status/order-status.component';
 import { PurchaseIntentRegistry } from '../../data-access/purchase-intent';
 import { OrdersService } from '../../data-access/orders.service';
 import { CourseEnrollmentNoticeComponent } from '../../ui/course-enrollment-notice';
@@ -51,7 +55,12 @@ import { DevGodModePanelComponent } from '../dev-god-mode-panel/dev-god-mode-pan
 export type PurchaseState =
   | { readonly status: 'idle' }
   | { readonly status: 'processing'; readonly offerId: number }
-  | { readonly status: 'failed'; readonly offerId: number; readonly message: string }
+  | { readonly status: 'completed'; readonly offerId: number }
+  | {
+      readonly status: 'failed';
+      readonly offerId: number;
+      readonly message: string;
+    }
   | {
       readonly status: 'accepted';
       readonly offerId: number;
@@ -123,10 +132,12 @@ export function normalizeCatalogSearch(value: string): string {
     OfferCardComponent,
     OfferDetailModalComponent,
     OfferPurchaseComponent,
+    OrderStatusComponent,
     CourseMarketHeaderComponent,
     CourseClosedNoticeComponent,
     DevGodModePanelComponent,
   ],
+  providers: [OrderTrackingService],
   template: `
     <section class="market-shell">
       @if (courseId(); as id) {
@@ -169,6 +180,15 @@ export function normalizeCatalogSearch(value: string): string {
         <div class="hero-mark" aria-hidden="true">◆</div>
       </header>
 
+      <app-order-status [event]="tracking.event()" />
+      @if (tracking.interrupted()) {
+        <div role="status" aria-live="polite">
+          <p>No pudimos confirmar el resultado. Tu compra sigue registrada: no la repitas.</p>
+          <generic-button variant="ghost" size="sm" (click)="tracking.retry()">
+            Consultar estado
+          </generic-button>
+        </div>
+      }
       @if (courseClosed()) {
         <app-course-closed-notice audience="student" />
       }
@@ -279,6 +299,7 @@ export function normalizeCatalogSearch(value: string): string {
 export class CatalogPageComponent {
   private readonly marketplace = inject(MarketplaceService);
   private readonly orders = inject(OrdersService);
+  readonly tracking = inject(OrderTrackingService);
   private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -313,9 +334,12 @@ export class CatalogPageComponent {
   readonly filteredOffers = computed(() => {
     const query = this.normalizedSearchQuery();
     if (!query) {
-      return this.offers();
+      return this.offers().filter(offer => isMarketplaceOfferPublished(offer));
     }
-    return this.offers().filter(offer => normalizeCatalogSearch(offer.name).includes(query));
+    return this.offers().filter(
+      offer =>
+        isMarketplaceOfferPublished(offer) && normalizeCatalogSearch(offer.name).includes(query),
+    );
   });
   readonly errorMessage = computed(() => catalogErrorMessage(this.catalog.error()));
 
@@ -355,6 +379,22 @@ export class CatalogPageComponent {
     effect(() => {
       this.courseId();
       this.activeRequest = null;
+      this.tracking.reset();
+    });
+    effect(() => {
+      const event = this.tracking.event();
+      const state = this.purchaseState();
+      if (
+        event &&
+        state.status === 'accepted' &&
+        event.orderId === String(state.order.orderId) &&
+        event.courseId === this.courseId() &&
+        isFinalOrderStatus(event.status)
+      ) {
+        this.purchaseState.set({ status: 'completed', offerId: state.offerId });
+        this.isDetailOpen.set(false);
+        this.catalog.reload();
+      }
     });
   }
 
@@ -408,9 +448,14 @@ export class CatalogPageComponent {
         next: order => {
           if (this.courseId() !== intentCourseId || this.activeRequest !== requestToken) return;
           this.intents.release(offer.courseId, offer.id, idempotencyKey);
-          // `accepted` keeps the purchase running (button processing, others blocked)
-          // until the order reaches a final status; following it is task #992.
           this.settlePurchase(offer.id, { status: 'accepted', offerId: offer.id, order });
+          this.tracking.start({
+            orderId: String(order.orderId),
+            courseId: offer.courseId,
+            offerId: offer.id,
+            status: order.status as OrderStatus,
+            createdAt: order.createdAt,
+          });
         },
         error: (error: unknown) => {
           if (this.courseId() !== intentCourseId || this.activeRequest !== requestToken) return;

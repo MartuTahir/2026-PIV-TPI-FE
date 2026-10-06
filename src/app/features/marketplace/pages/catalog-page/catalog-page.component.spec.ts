@@ -22,6 +22,8 @@ import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
 import { PURCHASE_ERROR_MESSAGES } from '../../data-access/orders.errors';
 import { CreateOrderRequest, CreateOrderResponse } from '../../data-access/orders.models';
+import { OrderTrackingService } from '../../data-access/order-tracking.service';
+import { OrderStatusEvent } from '../../data-access/order-status.models';
 import { OrdersService } from '../../data-access/orders.service';
 import {
   CatalogPageComponent,
@@ -29,6 +31,13 @@ import {
   normalizeCatalogSearch,
 } from './catalog-page.component';
 
+const trackingStub = {
+  event: signal<OrderStatusEvent | null>(null),
+  interrupted: signal(false),
+  start: vi.fn((event: OrderStatusEvent) => trackingStub.event.set(event)),
+  retry: vi.fn(),
+  reset: vi.fn(() => trackingStub.event.set(null)),
+};
 /** Builds the ApiError that authInterceptor throws for a problem+json response. */
 function apiError(slug: string, status: number, detail = 'detail'): ApiError {
   const problem: ProblemDetails = {
@@ -139,7 +148,11 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
         { provide: OrdersService, useValue: { createOrder: vi.fn() } },
         { provide: CourseMarketContextService, useValue: courseMarketContextStub },
       ],
-    }).compileComponents();
+    })
+      .overrideComponent(CatalogPageComponent, {
+        set: { providers: [{ provide: OrderTrackingService, useValue: trackingStub }] },
+      })
+      .compileComponents();
 
     fixture = TestBed.createComponent(CatalogPageComponent);
     component = fixture.componentInstance;
@@ -392,7 +405,11 @@ describe('CatalogPageComponent · without a course (unreachable through routing)
         { provide: OrdersService, useValue: { createOrder: vi.fn() } },
         { provide: CourseMarketContextService, useValue: courseMarketContextStub },
       ],
-    }).compileComponents();
+    })
+      .overrideComponent(CatalogPageComponent, {
+        set: { providers: [{ provide: OrderTrackingService, useValue: trackingStub }] },
+      })
+      .compileComponents();
 
     TestBed.inject(TokenStoreService).setFromMe(meWithRole(role));
 
@@ -511,7 +528,11 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
         { provide: CourseMarketContextService, useValue: courseMarketContextStub },
         { provide: LoggerService, useValue: logger },
       ],
-    }).compileComponents();
+    })
+      .overrideComponent(CatalogPageComponent, {
+        set: { providers: [{ provide: OrderTrackingService, useValue: trackingStub }] },
+      })
+      .compileComponents();
 
     fixture = TestBed.createComponent(CatalogPageComponent);
     fixture.componentRef.setInput('courseId', 'course-1');
@@ -616,24 +637,52 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(confirmButton()?.disabled).toBe(true);
   });
 
+  it('releases the purchase lock after every terminal event without reloading the browser', () => {
+    for (const status of [
+      'CONFIRMED',
+      'REJECTED_INSUFFICIENT_FUNDS',
+      'CANCELLED',
+      'EXPIRED',
+    ] as const) {
+      clickCardPurchase('Escudo Rúnico');
+      confirm();
+      const component = fixture.componentInstance;
+      trackingStub.event.set({
+        orderId: 'order-1',
+        offerId: 7,
+        courseId: 'course-1',
+        status,
+        createdAt: '2026-10-06',
+      });
+      fixture.detectChanges();
+      expect(component.purchaseState().status).toBe('completed');
+      expect(component.purchaseViewFor(fixture.componentInstance.offers()[0]).processing).toBe(
+        false,
+      );
+      expect(component.isDetailOpen()).toBe(false);
+    }
+  });
+
   it('ignores the old request when navigating A to B to A during another purchase', () => {
     const oldRequest = new Subject<CreateOrderResponse>();
     const newRequest = new Subject<CreateOrderResponse>();
     orders.createOrder.mockReturnValueOnce(oldRequest).mockReturnValueOnce(newRequest);
-    fixture.componentInstance.purchase(SHIELD);
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
     fixture.componentRef.setInput('courseId', 'course-2');
     fixture.detectChanges();
     fixture.componentRef.setInput('courseId', 'course-1');
     fixture.detectChanges();
-    fixture.componentInstance.purchase(SHIELD);
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+    const starts = trackingStub.start.mock.calls.length;
     oldRequest.next({ ...ACCEPTED_ORDER, orderId: 'old-order' });
     fixture.detectChanges();
     expect(fixture.componentInstance.purchaseState().status).toBe('processing');
+    expect(trackingStub.start.mock.calls.length).toBe(starts);
     newRequest.next({ ...ACCEPTED_ORDER, orderId: 'new-order' });
     fixture.detectChanges();
-    const state = fixture.componentInstance.purchaseState();
-    expect(state.status).toBe('accepted');
-    if (state.status === 'accepted') expect(state.order.orderId).toBe('new-order');
+    expect(trackingStub.event()?.orderId).toBe('new-order');
   });
 
   it('keeps the purchase processing after the order is accepted (202)', () => {
@@ -722,7 +771,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(orders.createOrder.mock.calls[1]?.[0].idempotencyKey).toBe(KEY_2);
   });
 
-  it('explains an unpublished offer (409) without showing the backend detail', () => {
+  it('explains an unpublished offer (409) alongside the RFC problem detail', () => {
     failWith(
       apiError(
         'catalog-offer-inactive',

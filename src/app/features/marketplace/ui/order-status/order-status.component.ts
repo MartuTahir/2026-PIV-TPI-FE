@@ -66,13 +66,38 @@ function failureDetail(reason: string | undefined): string {
  * needs them, extract them to a `*.text.ts` file like `data-access/offer-effect.text.ts`.
  */
 export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView {
+  if (event.status === 'SETTLED_UNCREDITED') {
+    return {
+      tone: 'red',
+      label: 'Entrega pendiente',
+      title: 'Compra cobrada, entrega pendiente',
+      detail: 'Contactá al docente con el número de tu compra. No vuelvas a comprar el mismo ítem.',
+      busy: false,
+    };
+  }
   if (event.status === 'CONFIRMED') {
     return CONFIRMED_VIEW;
   }
   if (!isFinalOrderStatus(event.status)) {
     return PROCESSING_VIEW;
   }
-  return { ...FAILED_VIEW, detail: failureDetail(event.reason) };
+  const label =
+    event.status === 'CANCELLED'
+      ? 'Cancelada'
+      : event.status === 'EXPIRED'
+        ? 'Vencida'
+        : 'Rechazada';
+  return {
+    ...FAILED_VIEW,
+    label,
+    title:
+      event.status === 'CANCELLED'
+        ? 'Compra cancelada'
+        : event.status === 'EXPIRED'
+          ? 'Compra vencida'
+          : FAILED_VIEW.title,
+    detail: failureDetail(event.reason),
+  };
 }
 
 /**

@@ -254,3 +254,15 @@ describe('describeOrderStatus', () => {
     expect(describeOrderStatus(failed('__proto__')).detail).toBe(GENERIC_FAILURE_DETAIL);
   });
 });
+
+describe('additional backend terminal outcomes', () => {
+  it('distinguishes charged but uncredited settlement from successful inventory delivery', () => {
+    const view = describeOrderStatus({ ...BASE_EVENT, status: 'SETTLED_UNCREDITED' });
+    expect(view.busy).toBe(false);
+    expect(view.title).not.toBe('Compra confirmada');
+    expect(view.detail).not.toContain('El ítem ya está en tu inventario');
+  });
+  it('treats the generic backend REJECTED status as terminal', () => {
+    expect(describeOrderStatus({ ...BASE_EVENT, status: 'REJECTED' }).busy).toBe(false);
+  });
+});
