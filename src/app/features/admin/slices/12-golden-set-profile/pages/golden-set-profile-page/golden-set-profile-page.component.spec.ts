@@ -1,6 +1,9 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
+
+import { GenericCallout } from '@2026-p4-fe/ui';
 
 import { CalibrationProfileService } from '../../data-access/calibration-profile.service';
 import { GoldenSetProfilePageComponent } from './golden-set-profile-page.component';
@@ -71,6 +74,11 @@ function host(fixture: ComponentFixture<GoldenSetProfilePageComponent>): HTMLEle
   return fixture.nativeElement as HTMLElement;
 }
 
+function calloutOf(fixture: ComponentFixture<GoldenSetProfilePageComponent>): GenericCallout {
+  return fixture.debugElement.query(By.directive(GenericCallout))
+    .componentInstance as GenericCallout;
+}
+
 function retryButton(
   fixture: ComponentFixture<GoldenSetProfilePageComponent>,
 ): HTMLButtonElement | undefined {
@@ -104,15 +112,22 @@ describe('GoldenSetProfilePageComponent', () => {
     ]);
   });
 
-  it('shows a spinner and no profile while it loads', () => {
+  it('shows a spinner and no profile while it loads, and marks the section as busy', () => {
     const { fixture } = setup({ isLoading: true });
 
     expect(host(fixture).querySelector('generic-spinner')).not.toBeNull();
     expect(host(fixture).querySelector('dl')).toBeNull();
+    expect(host(fixture).querySelector('section')?.getAttribute('aria-busy')).toBe('true');
   });
 
-  it('says there is no profile yet when T07 has none (204)', () => {
-    const { fixture } = setup({ value: undefined });
+  it('does not mark the section as busy once it has loaded', () => {
+    const { fixture } = setup();
+
+    expect(host(fixture).querySelector('section')?.getAttribute('aria-busy')).toBe('false');
+  });
+
+  it('says there is no profile yet when T07 has none (204 arrives as null)', () => {
+    const { fixture } = setup({ value: null });
 
     expect(host(fixture).textContent).toContain('Sin perfil de calibración');
     expect(host(fixture).querySelector('dl')).toBeNull();
@@ -125,34 +140,70 @@ describe('GoldenSetProfilePageComponent', () => {
     expect(host(fixture).textContent).toContain('Sin perfil de calibración');
   });
 
-  it('tells the ADMIN that T07 is unavailable (503) and offers a retry', () => {
-    const { fixture, profileResource } = setup({
-      error: new HttpErrorResponse({ status: 503 }),
+  describe('when T07 is not active or does not answer (503)', () => {
+    const notConfigured = new HttpErrorResponse({
+      status: 503,
+      error: { message: 'The LLM service (T07) client is not configured' },
     });
 
-    expect(host(fixture).textContent).toContain(
-      'El servicio de evaluación (T07) no está disponible',
-    );
-    expect(host(fixture).querySelector('dl')).toBeNull();
-    retryButton(fixture)!.click();
-    expect(profileResource.reloadCalls).toBe(1);
+    it('is an expected state: an amber notice with the detail of the Backoffice, not a red failure', () => {
+      const { fixture } = setup({ error: notConfigured });
+
+      expect(calloutOf(fixture).tone()).toBe('gold');
+      expect(host(fixture).textContent).toContain(
+        'La integración con T07 no está activa o T07 no responde.',
+      );
+      expect(host(fixture).textContent).toContain('The LLM service (T07) client is not configured');
+      expect(host(fixture).textContent).not.toContain('Reintentá en unos minutos');
+      expect(host(fixture).querySelector('dl')).toBeNull();
+    });
+
+    it('offers the retry inside the notice, and it reloads the profile', () => {
+      const { fixture, profileResource } = setup({ error: notConfigured });
+
+      const inside = host(fixture).querySelector('generic-callout button');
+      expect(inside).not.toBeNull();
+      retryButton(fixture)!.click();
+
+      expect(profileResource.reloadCalls).toBe(1);
+    });
   });
 
-  it('tells the ADMIN that T07 rejected the Backoffice credentials (502)', () => {
-    const { fixture } = setup({ error: new HttpErrorResponse({ status: 502 }) });
-
-    expect(host(fixture).textContent).toContain('T07 rechazó las credenciales del Backoffice');
-  });
-
-  it('shows the message of the ErrorApi for any other failure', () => {
+  it('says a 502 is T07 refusing the Backoffice or answering something unexpected, in red', () => {
     const { fixture } = setup({
+      error: new HttpErrorResponse({
+        status: 502,
+        error: { message: 'T07 answered an unreadable profile' },
+      }),
+    });
+
+    expect(calloutOf(fixture).tone()).toBe('red');
+    expect(host(fixture).textContent).toContain(
+      'T07 rechazó al Backoffice o respondió algo inesperado.',
+    );
+    expect(host(fixture).textContent).not.toContain('credenciales');
+    expect(host(fixture).textContent).toContain('T07 answered an unreadable profile');
+  });
+
+  it('tells the ADMIN there is no connection to the Backoffice when the request got no answer', () => {
+    const { fixture } = setup({ error: new HttpErrorResponse({ status: 0 }) });
+
+    expect(host(fixture).textContent).toContain('No hay conexión con el Backoffice.');
+    expect(host(fixture).textContent).not.toContain('(0)');
+  });
+
+  it('shows the message of the ErrorApi for any other failure, with a retry', () => {
+    const { fixture, profileResource } = setup({
       error: new HttpErrorResponse({
         status: 500,
         error: { message: 'Algo falló en el servidor' },
       }),
     });
 
+    expect(calloutOf(fixture).tone()).toBe('red');
     expect(host(fixture).textContent).toContain('Algo falló en el servidor');
+    retryButton(fixture)!.click();
+    expect(profileResource.reloadCalls).toBe(1);
   });
 
   it('falls back to the status when the failure carries no message', () => {

@@ -1,4 +1,4 @@
-<section class="golden-set-profile-page">
+<section class="golden-set-profile-page" [attr.aria-busy]="profile.isLoading()">
   <header class="page-header">
     <h2>Perfil de calibración institucional</h2>
     <p class="page-subtitle">
@@ -9,11 +9,19 @@
 
   @if (profile.isLoading()) {
     <generic-spinner />
-  } @else if (loadError(); as message) {
-    <generic-callout tone="red" title="No se pudo cargar el perfil de calibración">
-      <p>{{ message }}</p>
+  } @else if (failure(); as problem) {
+    <generic-callout
+      [tone]="problem.expected ? 'gold' : 'red'"
+      [title]="
+        problem.expected ? 'T07 no disponible' : 'No se pudo cargar el perfil de calibración'
+      "
+    >
+      <p>{{ problem.message }}</p>
+      @if (problem.detail) {
+        <p class="notice-detail">{{ problem.detail }}</p>
+      }
+      <generic-button variant="ghost" size="sm" (click)="reload()">Reintentar</generic-button>
     </generic-callout>
-    <generic-button variant="ghost" size="sm" (click)="reload()">Reintentar</generic-button>
   } @else if (entries().length === 0) {
     <generic-empty-state
       title="Sin perfil de calibración"
