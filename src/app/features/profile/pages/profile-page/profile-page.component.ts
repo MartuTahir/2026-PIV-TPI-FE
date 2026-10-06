@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 
 import { Observable, catchError, of, switchMap } from 'rxjs';
@@ -102,6 +110,7 @@ function formatDateTime(value: string | null | undefined): string | null {
   styleUrls: ['./profile-page.component.css', '../../ui/profile-panel.css'],
 })
 export class ProfilePageComponent {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly profileService = inject(ProfileService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
@@ -191,7 +200,10 @@ export class ProfilePageComponent {
   constructor() {
     this.profileService
       .me()
-      .pipe(catchError(() => of(null)))
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe(me => {
         this.me.set(me);
         if (me?.role === 'STUDENT') this.loadEnrollments();
@@ -200,7 +212,10 @@ export class ProfilePageComponent {
     if (this.permissions.can('manageWhitelist')) {
       this.profileService
         .whitelistRequests()
-        .pipe(catchError(() => of(null)))
+        .pipe(
+          catchError(() => of(null)),
+          takeUntilDestroyed(this.destroyRef),
+        )
         .subscribe(requests =>
           this.pendingRequests.set(
             requests ? requests.filter(request => request.status === 'PENDING').length : null,
@@ -221,7 +236,10 @@ export class ProfilePageComponent {
     this.enrollmentsLoading.set(true);
     this.profileService
       .myEnrollments()
-      .pipe(catchError(() => of(null)))
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe(enrollments => {
         this.enrollments.set(enrollments);
         this.enrollmentsLoading.set(false);

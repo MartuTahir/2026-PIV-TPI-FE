@@ -12,6 +12,7 @@ import { vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { API } from '../../../../core/config/api.config';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { authInterceptor } from '../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -74,6 +75,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
         provideRouter([]),
+        provideSpanishI18n(),
         { provide: AuthService, useValue: {} },
         {
           provide: ToastService,

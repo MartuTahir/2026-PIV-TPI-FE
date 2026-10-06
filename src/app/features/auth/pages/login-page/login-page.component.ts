@@ -9,7 +9,8 @@ import {
   signal,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
 
@@ -55,6 +56,7 @@ export class LoginPageComponent {
   private readonly authService = inject(AuthService);
   private readonly loginFlowState = inject(LoginFlowState);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly stage = inject(AuthStageController, { optional: true });
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -69,8 +71,9 @@ export class LoginPageComponent {
   protected readonly errorKey = signal<string | null>(null);
   protected readonly errorDetail = signal('');
   protected readonly retryAfter = signal<number | null>(null);
+  private readonly queryParams = toSignal(this.route.queryParamMap);
   protected readonly banner = computed(() => {
-    const reason = new URLSearchParams(window.location.search).get('reason');
+    const reason = this.queryParams()?.get('reason');
     return reason ? (REASON_KEYS[reason] ?? null) : null;
   });
 
@@ -97,7 +100,7 @@ export class LoginPageComponent {
         this.loginFlowState.set({
           challengeId: challenge.challengeId,
           email,
-          returnUrl: safeReturnUrl(new URLSearchParams(window.location.search).get('returnUrl')),
+          returnUrl: safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl')),
         });
         const goToCode = (): void => void this.router.navigateByUrl('/verify-code');
         if (this.stage) this.stage.turn(goToCode);

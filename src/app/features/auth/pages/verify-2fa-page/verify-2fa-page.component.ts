@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   OnDestroy,
   OnInit,
@@ -78,11 +79,12 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
     clearTimeout(this.doneTimer);
   }
 
-  protected get formattedCountdown(): string {
-    const minutes = Math.floor(this.secondsLeft() / 60);
-    const seconds = this.secondsLeft() % 60;
+  protected readonly formattedCountdown = computed(() => {
+    const total = this.secondsLeft();
+    const minutes = Math.floor(total / 60);
+    const seconds = total % 60;
     return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-  }
+  });
 
   updateCode(value: string): void {
     const sanitizedCode = value.replace(/\D/g, '').slice(0, 6);

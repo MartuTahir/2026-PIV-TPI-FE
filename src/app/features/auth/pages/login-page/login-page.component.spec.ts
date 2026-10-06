@@ -1,0 +1,108 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { Observable, of } from 'rxjs';
+import { beforeEach, describe, expect, it, MockInstance, vi } from 'vitest';
+
+import { AuthService } from '../../../../core/auth/auth.service';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { LoginFlowState } from '../../../../core/services/login-flow-state.service';
+import { LoginPageComponent } from './login-page.component';
+
+describe('LoginPageComponent', () => {
+  let fixture: ComponentFixture<LoginPageComponent>;
+  let host: HTMLElement;
+  let navigate: MockInstance<Router['navigateByUrl']>;
+  let login: ReturnType<typeof vi.fn>;
+
+  function create(query: Record<string, string> = {}): void {
+    const queryParamMap = convertToParamMap(query);
+    login = vi.fn((): Observable<{ challengeId: string; message: string }> =>
+      of({ challengeId: 'c-1', message: 'sent' }),
+    );
+    TestBed.configureTestingModule({
+      imports: [LoginPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        { provide: AuthService, useValue: { login } },
+        {
+          provide: ActivatedRoute,
+          useValue: { queryParamMap: of(queryParamMap), snapshot: { queryParamMap } },
+        },
+      ],
+    });
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    fixture = TestBed.createComponent(LoginPageComponent);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+  }
+
+  function submit(): void {
+    (fixture.componentInstance as unknown as { submit(): void }).submit();
+    fixture.detectChanges();
+  }
+
+  function fill(email: string, password: string): void {
+    const inputs = host.querySelectorAll<HTMLInputElement>('input');
+    inputs[0].value = email;
+    inputs[0].dispatchEvent(new Event('input'));
+    inputs[1].value = password;
+    inputs[1].dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it('shows no banner without a reason', () => {
+    create();
+
+    expect(host.textContent).not.toContain('Iniciaste sesión desde otro dispositivo');
+  });
+
+  it('explains why the session ended when the route carries a known reason', () => {
+    create({ reason: 'session-superseded' });
+
+    expect(host.textContent).toContain('Iniciaste sesión desde otro dispositivo');
+  });
+
+  it('ignores an unknown reason', () => {
+    create({ reason: 'made-up' });
+
+    expect(host.textContent).not.toContain('made-up');
+    expect(host.querySelector('generic-callout')).toBeNull();
+  });
+
+  it('does not submit an invalid form', () => {
+    create();
+
+    submit();
+
+    expect(login).not.toHaveBeenCalled();
+  });
+
+  it('starts the second step with the credentials challenge and the safe return url', () => {
+    create({ returnUrl: '/courses' });
+    fill('ana@frc.utn.edu.ar', 'secret');
+
+    submit();
+
+    expect(login).toHaveBeenCalledWith({ email: 'ana@frc.utn.edu.ar', password: 'secret' });
+    expect(TestBed.inject(LoginFlowState).pending()).toEqual({
+      challengeId: 'c-1',
+      email: 'ana@frc.utn.edu.ar',
+      returnUrl: '/courses',
+    });
+    expect(navigate).toHaveBeenCalledWith('/verify-code');
+  });
+
+  it('drops a return url that points outside the app', () => {
+    create({ returnUrl: 'https://evil.example/phish' });
+    fill('ana@frc.utn.edu.ar', 'secret');
+
+    submit();
+
+    expect(TestBed.inject(LoginFlowState).pending()?.returnUrl ?? null).toBeNull();
+  });
+});
