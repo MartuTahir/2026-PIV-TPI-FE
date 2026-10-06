@@ -170,12 +170,10 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** Keeps the last six digits typed or pasted; the user submits explicitly. */
   updateCode(value: string): void {
     const sanitized = value.replace(/\D/g, '').slice(0, 6);
     this.code.set(sanitized);
-    if (sanitized.length === 6) {
-      this.submit();
-    }
   }
 
   submit(): void {

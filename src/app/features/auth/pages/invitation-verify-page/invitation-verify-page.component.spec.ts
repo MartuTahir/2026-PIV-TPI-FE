@@ -51,6 +51,7 @@ describe('InvitationVerifyPageComponent', () => {
     router: Router;
     component: {
       updateCode(value: string): void;
+      submit(): void;
       resend(): void;
     };
   } {
@@ -84,7 +85,24 @@ describe('InvitationVerifyPageComponent', () => {
     };
   }
 
-  it('shows the invited email and verifies the six digits', () => {
+  function buttonByText(host: HTMLElement, text: string): HTMLButtonElement | undefined {
+    return Array.from(host.querySelectorAll('button')).find(button =>
+      button.textContent?.includes(text),
+    );
+  }
+
+  /** Writes a value into the native input and lets the page sanitize it. */
+  function enterCode(
+    input: HTMLInputElement,
+    value: string,
+    fixture: ComponentFixture<InvitationVerifyPageComponent>,
+  ): void {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
+  it('shows the invited email and verifies the six digits on the explicit click', () => {
     const { fixture, host, router, component } = setup();
 
     expect(host.textContent).toContain('ana@frc.utn.edu.ar');
@@ -92,8 +110,34 @@ describe('InvitationVerifyPageComponent', () => {
     component.updateCode('12a34567');
     fixture.detectChanges();
 
+    expect(service.verifyCalls.length).toBe(0);
+
+    buttonByText(host, 'Verificar código')?.click();
+    fixture.detectChanges();
+
     expect(service.verifyCalls).toEqual([{ token: 'abc123', code: '123456' }]);
     expect(router.navigateByUrl).toHaveBeenCalledWith('/invitation/redeem');
+  });
+
+  it('waits for the explicit click after six digits are typed or pasted', () => {
+    const { fixture, host, router } = setup();
+    const input = host.querySelector('input');
+    expect(input).not.toBeNull();
+    if (!input) return;
+
+    enterCode(input, '12345', fixture);
+    expect(service.verifyCalls.length).toBe(0);
+
+    // Pasting the sixth digit completes the code through the same handler.
+    enterCode(input, '123456', fixture);
+
+    expect(service.verifyCalls.length).toBe(0);
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+
+    buttonByText(host, 'Verificar código')?.click();
+    fixture.detectChanges();
+
+    expect(service.verifyCalls).toEqual([{ token: 'abc123', code: '123456' }]);
   });
 
   it('does not verify before six digits are typed', () => {
@@ -109,6 +153,7 @@ describe('InvitationVerifyPageComponent', () => {
     service.verifyResult = throwError(() => apiError('invalid-code', 400));
 
     component.updateCode('123456');
+    component.submit();
     fixture.detectChanges();
 
     expect(host.textContent).toContain('El código es incorrecto o venció');
@@ -119,6 +164,7 @@ describe('InvitationVerifyPageComponent', () => {
     service.verifyResult = throwError(() => apiError('too-many-attempts', 429, 90));
 
     component.updateCode('123456');
+    component.submit();
     fixture.detectChanges();
 
     expect(host.textContent).toContain('Esperá 90 segundos');
@@ -129,6 +175,7 @@ describe('InvitationVerifyPageComponent', () => {
     service.verifyResult = throwError(() => apiError('invalid-invitation', 404));
 
     component.updateCode('123456');
+    component.submit();
     fixture.detectChanges();
 
     expect(host.textContent).toContain('La invitación no es válida');
