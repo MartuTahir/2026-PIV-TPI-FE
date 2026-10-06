@@ -1,84 +1,104 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { JsonPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericText, GenericTitle } from '@2026-p4-fe/ui';
 
-import { DashboardService } from '../../data-access/dashboard.service';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { EXAMPLE_RECENT_COURSES, EXAMPLE_TIMELINE } from '../../data-access/dashboard-home.example';
+import { HomeTimelineComponent } from '../../ui/home-timeline/home-timeline.component';
+import { RecentCoursesComponent } from '../../ui/recent-courses/recent-courses.component';
 
+/**
+ * Student home (`screen-dashboard-alumno` redesign mock).
+ *
+ * Container: greets the authenticated student, links to My Courses and
+ * Challenges, and passes the home snapshot down to the presentational
+ * sections. The snapshot is example data until the dashboard backend
+ * contract exists (see `dashboard-home.example.ts`).
+ */
 @Component({
   selector: 'app-dashboard-page',
   standalone: true,
-  imports: [JsonPipe, GenericEmptyState, GenericCallout, GenericButton, GenericSpinner],
+  imports: [
+    RouterLink,
+    GenericButton,
+    GenericText,
+    GenericTitle,
+    HomeTimelineComponent,
+    RecentCoursesComponent,
+  ],
   template: `
-    <section class="placeholder-page">
-      <header>
-        <h2>My Dashboard</h2>
-        <p>Dashboard placeholder data. Replace this example once the real API contract exists.</p>
+    <div class="home">
+      <header class="home-head">
+        <div class="home-titles">
+          <generic-title [level]="1">{{ greeting() }}</generic-title>
+          <generic-text [muted]="true">
+            Área personal · Resumen de cursada y actividades pendientes.
+          </generic-text>
+        </div>
+        <div class="home-actions">
+          <generic-button variant="ghost" size="sm" routerLink="/courses">
+            Ver Mis Cursos
+          </generic-button>
+          <generic-button variant="primary" size="sm" routerLink="/challenges">
+            Ir a Desafíos
+          </generic-button>
+        </div>
       </header>
 
-      @if (itemsResource.isLoading()) {
-        <generic-spinner label="Loading placeholder data..." />
-      } @else if (itemsResource.error()) {
-        <generic-callout tone="red" title="Error">
-          <p>Unable to load the placeholder example for this feature.</p>
-          <generic-button variant="ghost" size="sm" (click)="itemsResource.reload()">
-            Retry
-          </generic-button>
-        </generic-callout>
-      } @else if ((itemsResource.value()?.length ?? 0) === 0) {
-        <generic-empty-state
-          title="No placeholder items available"
-          description="This scaffold is only here to demonstrate HttpGenericService usage until the real endpoint exists."
-        />
-      } @else {
-        <!-- Placeholder rendering until the real models for this feature are defined. -->
-        <ul class="items-list">
-          @for (item of itemsResource.value() ?? []; track $index) {
-            <li>
-              <pre class="item-card">{{ item | json }}</pre>
-            </li>
-          }
-        </ul>
-      }
-    </section>
+      <app-recent-courses [courses]="recentCourses" (opened)="openCourses()" />
+
+      <app-home-timeline [activities]="timeline" />
+    </div>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        padding: 1.5rem;
-      }
+  styles: `
+    :host {
+      display: block;
+      padding: 1.5rem;
+    }
 
-      .placeholder-page {
-        display: grid;
-        gap: 1rem;
-      }
+    .home {
+      display: grid;
+      gap: 2rem;
+      max-width: 78rem;
+      margin: 0 auto;
+    }
 
-      .context {
-        margin: 0;
-        color: var(--tpi-text-secondary, #4b5563);
-      }
+    .home-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+    }
 
-      .items-list {
-        display: grid;
-        gap: 1rem;
-        padding: 0;
-        list-style: none;
-      }
+    .home-titles {
+      display: grid;
+      gap: 0.35rem;
+    }
 
-      .item-card {
-        margin: 0;
-        padding: 1rem;
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.375rem);
-        background: var(--tpi-surface, #ffffff);
-        overflow-x: auto;
-      }
-    `,
-  ],
+    .home-actions {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardPageComponent {
-  private readonly service = inject(DashboardService);
-  readonly itemsResource = this.service.items;
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
+  readonly recentCourses = EXAMPLE_RECENT_COURSES;
+  readonly timeline = EXAMPLE_TIMELINE;
+
+  readonly greeting = computed(() => {
+    const user = this.auth.currentUser();
+    if (!user) return '¡Bienvenido!';
+    return `¡Bienvenido, ${user.firstName} ${user.lastName}!`;
+  });
+
+  openCourses(): void {
+    void this.router.navigate(['/courses']);
+  }
 }
