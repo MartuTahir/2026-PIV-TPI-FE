@@ -22,7 +22,7 @@ const isConvertibleErrorPayload = (body: unknown): boolean =>
 
 /**
  * Per-request escape hatch for backends that are already camelCase end-to-end
- * (e.g. the marketplace service). Set it on a request's
+ * (e.g. the chat service). Set it on a request's
  * `context` to skip this interceptor instead of hardcoding a URL prefix here:
  *
  * ```ts
