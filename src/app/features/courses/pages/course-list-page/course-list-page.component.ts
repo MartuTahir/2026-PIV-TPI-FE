@@ -67,7 +67,7 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
         <div class="header-actions">
           @if (isGestor()) {
             <generic-button
-              variant="cyan"
+              variant="primary"
               [disabled]="isLoadingInstitution()"
               (click)="openCreateModal()"
             >
@@ -85,25 +85,25 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
       </header>
 
       @if (institutionLookupError()) {
-        <generic-callout tone="red" title="No se pudo cargar la institución">
+        <generic-callout tone="danger" title="No se pudo cargar la institución">
           <p>{{ institutionLookupError() }}</p>
         </generic-callout>
       }
 
       @if (cohortLookupError()) {
-        <generic-callout tone="red" title="No se pudieron cargar los cursos bases">
+        <generic-callout tone="danger" title="No se pudieron cargar los cursos bases">
           <p>{{ cohortLookupError() }}</p>
         </generic-callout>
       }
 
       @if (createdCourseName()) {
-        <generic-callout tone="green" title="Curso base creado">
+        <generic-callout tone="success" title="Curso base creado">
           <p>“{{ createdCourseName() }}” se creó correctamente.</p>
         </generic-callout>
       }
 
       @if (createdCohort(); as cohort) {
-        <generic-callout tone="green" title="Cohorte creada exitosamente">
+        <generic-callout tone="success" title="Cohorte creada exitosamente">
           <p>
             Cohorte registrada desde
             <strong>{{ cohort.startDate }}</strong>
@@ -121,7 +121,7 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
       }
 
       @if (deletedCohortMessage()) {
-        <generic-callout tone="green" title="Borrador dado de baja">
+        <generic-callout tone="success" title="Borrador dado de baja">
           <p>{{ deletedCohortMessage() }}</p>
         </generic-callout>
       }
@@ -142,7 +142,7 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
             <generic-spinner label="Cargando tus cursos y cohortes..." />
           </div>
         } @else if (error()) {
-          <generic-callout tone="red" title="Error al cargar las cohortes">
+          <generic-callout tone="danger" title="Error al cargar las cohortes">
             <p>
               No se pudieron obtener las cohortes asignadas. Verificá que el backend esté activo.
             </p>
@@ -247,7 +247,7 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
       justify-content: space-between;
       gap: 1.5rem;
       padding-bottom: 1.25rem;
-      border-bottom: 1px solid var(--border-subtle, #c4b396);
+      border-bottom: 1px solid var(--tpi-border);
     }
 
     .header-actions {
@@ -270,14 +270,14 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
     }
 
     h1 {
-      color: var(--text-primary, #16130f);
+      color: var(--tpi-text);
       font-family: var(--font-retro);
       font-size: clamp(1.5rem, 3.5vw, 2.25rem);
       letter-spacing: -0.02em;
     }
 
     .page-subtitle {
-      color: var(--text-muted, #3a342c);
+      color: var(--tpi-text-secondary);
       font-family: var(--font-arcade), sans-serif;
       font-size: 0.95rem;
     }
@@ -289,7 +289,7 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
     .filter-tabs-nav ::ng-deep .tablist {
       scrollbar-width: none; /* Firefox */
       -ms-overflow-style: none; /* IE/Edge */
-      border-bottom: 2px solid var(--border-subtle, #3a3b3e);
+      border-bottom: 2px solid var(--tpi-border);
     }
 
     .filter-tabs-nav ::ng-deep .tablist::-webkit-scrollbar {
@@ -299,8 +299,8 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
     .filter-tabs-nav ::ng-deep .tab.active {
       position: relative;
       z-index: 2;
-      color: var(--color-cyan, var(--accent-secondary-fill, #00e5ff)) !important;
-      border-bottom: 3px solid var(--color-cyan, var(--accent-secondary-fill, #00e5ff)) !important;
+      color: var(--tpi-primary) !important;
+      border-bottom: 3px solid var(--tpi-primary) !important;
       margin-bottom: -2px !important;
     }
 
@@ -332,9 +332,9 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
       justify-content: space-between;
       padding-top: 1.5rem;
       margin-top: 1.5rem;
-      border-top: 1px solid var(--border-subtle, #c4b396);
+      border-top: 1px solid var(--tpi-border);
       font-size: 0.875rem;
-      color: var(--text-muted, #3a342c);
+      color: var(--tpi-text-secondary);
     }
 
     .pagination-buttons {

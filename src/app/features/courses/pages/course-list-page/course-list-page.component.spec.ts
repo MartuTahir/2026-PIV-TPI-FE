@@ -309,7 +309,7 @@ describe('CourseListPageComponent', () => {
       coursesService.errorSignal.set(new Error('Network error'));
       fixture.detectChanges();
 
-      const errorCallout = compiled.querySelector('generic-callout[tone="red"]');
+      const errorCallout = compiled.querySelector('generic-callout[tone="danger"]');
       expect(errorCallout).toBeTruthy();
       expect(errorCallout?.textContent).toContain('Error al cargar las cohortes');
 
