@@ -1,23 +1,327 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
+import { map } from 'rxjs';
 
-import { RankingPanelComponent } from '../../ui/ranking-panel/ranking-panel.component';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericPagination,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
+
+import { COURSE_SEED_ID } from '../../../roadmap/data-access/mocks/seed';
+import { AvatarSpriteComponent } from '../../../roadmap/ui/avatar-sprite/avatar-sprite.component';
+import { RankingDataPort } from '../../data-access/ranking-data.port';
+import type { RankingAnonRow, RankingRow } from '../../data-access/ranking.models';
+import { inRiskRegularity, isCandidatePromotion } from '../../domain/ranking.rules';
+
+const PAGE_SIZE = 10;
+
+type Standing = 'promo' | 'regular' | 'risk';
+
+interface Line {
+  position: number;
+  label: string;
+  isMe: boolean;
+  avatar: RankingRow['avatar'];
+  percentile: number;
+  level: number;
+  xp: number;
+  standing: Standing;
+}
+
+const ZONE_LABEL: Record<Standing, string> = {
+  promo: 'Zona de promoción · P90 o más',
+  regular: 'Regulares',
+  risk: 'Zona de riesgo · obligatorios pendientes',
+};
+
+function standingOf(row: RankingRow | RankingAnonRow): Standing {
+  if (isCandidatePromotion(row)) return 'promo';
+  return inRiskRegularity(row) ? 'risk' : 'regular';
+}
 
 /**
- * Ranking of the cohort (student and staff views). This page mounts the ranking cabinet in the
- * flow of the page (the roadmap opens the same cabinet as a modal from the 3D world).
+ * Ranking of the cohort (student and staff views). The adapter already trims the view by role, so
+ * this page only lays it out: own-position card (students), zone-separated table and pager.
+ * The arcade cabinet (`RankingPanelComponent`) stays for the modal the roadmap opens.
  */
 @Component({
   selector: 'app-ranking-page',
-  imports: [RankingPanelComponent],
+  imports: [
+    AvatarSpriteComponent,
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericEmptyState,
+    GenericPagination,
+    GenericSpinner,
+  ],
   template: `
-    <app-ranking-panel [inline]="true" />
+    <section class="ranking-page">
+      <header class="page-head">
+        <h1>Ranking</h1>
+        <p>
+          Posición por XP dentro de la cohorte. La zona de riesgo depende de los obligatorios
+          pendientes, no solo del XP.
+        </p>
+      </header>
+
+      @if (loading()) {
+        <generic-spinner label="Cargando el ranking..." />
+      } @else if (!view()) {
+        <generic-empty-state
+          title="No pudimos traer el ranking"
+          description="Probá de nuevo en unos minutos."
+        />
+      } @else {
+        @if (me(); as m) {
+          <generic-callout
+            [tone]="m.standing === 'risk' ? 'danger' : m.standing === 'promo' ? 'success' : 'info'"
+            [title]="meTitle()"
+          >
+            <div class="me-card">
+              <span class="me-pos">
+                {{ m.position }}
+                <small>/ {{ total() }}</small>
+              </span>
+              <span>Percentil P{{ m.percentile }} · {{ m.xp }} XP · Nivel {{ m.level }}</span>
+              <generic-button variant="ghost" size="sm" (click)="goToMe()">
+                Ir a mi posición
+              </generic-button>
+            </div>
+          </generic-callout>
+        }
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="center">#</th>
+                <th>{{ staff() ? 'Alumno' : 'Estudiante' }}</th>
+                <th class="num">Percentil</th>
+                <th class="num">Nivel</th>
+                <th class="num">XP</th>
+                <th class="center">Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of pageRows(); track row.line.position) {
+                @if (row.zone) {
+                  <tr class="zone" [class]="row.line.standing">
+                    <td colspan="6">{{ row.zone }}</td>
+                  </tr>
+                }
+                <tr [class.me]="row.line.isMe">
+                  <td class="center num">{{ row.line.position }}</td>
+                  <td>
+                    <span class="who">
+                      <app-avatar-sprite [config]="row.line.avatar" [height]="32" />
+                      {{ row.line.label }}
+                    </span>
+                  </td>
+                  <td class="num">P{{ row.line.percentile }}</td>
+                  <td class="num">{{ row.line.level }}</td>
+                  <td class="num">{{ row.line.xp }}</td>
+                  <td class="center">
+                    @if (row.line.standing === 'promo') {
+                      <generic-badge tone="success" size="sm">Promoción</generic-badge>
+                    } @else if (row.line.standing === 'risk') {
+                      <generic-badge tone="danger" size="sm">Riesgo</generic-badge>
+                    } @else {
+                      <span class="muted">Regular</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <generic-pagination
+          [(page)]="page"
+          [total]="lines().length"
+          [pageSize]="pageSize"
+          [pageSizeOptions]="[]"
+          noun="posiciones"
+        />
+
+        <p class="foot">
+          Percentil: P92 significa que tu XP supera al 92% de la cohorte. Zona de promoción: P90 o
+          más.
+        </p>
+      }
+    </section>
   `,
   styles: `
     :host {
       display: block;
       padding: 1.5rem;
+      color: var(--tpi-text);
+    }
+    .ranking-page {
+      display: grid;
+      gap: 1.25rem;
+      max-width: 64rem;
+      margin: 0 auto;
+    }
+    .page-head p {
+      margin-top: 0.25rem;
+      color: var(--tpi-text-secondary);
+    }
+    .me-card {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1rem;
+    }
+    .me-pos {
+      font-size: 1.75rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .me-pos small {
+      font-size: 0.875rem;
+      color: var(--tpi-text-secondary);
+    }
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--tpi-border);
+      border-radius: 0.5rem;
+      background: var(--tpi-surface);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th,
+    td {
+      padding: 0.625rem 0.75rem;
+      text-align: left;
+      border-bottom: 1px solid var(--tpi-border);
+    }
+    th {
+      font-size: 0.75rem;
+      color: var(--tpi-text-secondary);
+    }
+    .center {
+      text-align: center;
+    }
+    .num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    th.center,
+    td.center {
+      text-align: center;
+    }
+    .who {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .muted {
+      color: var(--tpi-text-secondary);
+    }
+    tr.me td {
+      background: color-mix(in srgb, var(--tpi-primary) 12%, var(--tpi-surface));
+      font-weight: 700;
+    }
+    tr.zone td {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--tpi-text-secondary);
+      background: var(--tpi-bg);
+    }
+    tr.zone.promo td {
+      color: var(--tpi-success);
+    }
+    tr.zone.risk td {
+      color: var(--tpi-danger);
+    }
+    .foot {
+      font-size: 0.8125rem;
+      color: var(--tpi-text-secondary);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class RankingPageComponent {}
+export class RankingPageComponent {
+  private readonly data = inject(RankingDataPort);
+  private readonly route = inject(ActivatedRoute);
+
+  private readonly courseId = toSignal(
+    this.route.paramMap.pipe(map(p => p.get('courseId') ?? COURSE_SEED_ID)),
+    { initialValue: COURSE_SEED_ID },
+  );
+  protected readonly view = toSignal(this.data.getRanking(this.courseId()));
+  protected readonly loading = computed(() => this.view() === undefined);
+  protected readonly staff = computed(() => this.view()?.role === 'TEACHER');
+  protected readonly total = computed(() => this.view()?.totalEnrolled ?? 0);
+
+  protected readonly page = signal(0);
+  protected readonly pageSize = PAGE_SIZE;
+
+  protected readonly lines = computed<Line[]>(() => {
+    const v = this.view();
+    if (!v) return [];
+    if (v.role === 'TEACHER') {
+      return v.rows.map(r => this.toLine(r, `${r.name} ${r.lastName}`, false));
+    }
+    return v.list.map(r =>
+      'name' in r ? this.toLine(r, 'Vos', true) : this.toLine(r, r.pseudonym, false),
+    );
+  });
+
+  protected readonly me = computed(() => this.lines().find(l => l.isMe) ?? null);
+
+  protected readonly meTitle = computed(() => {
+    const m = this.me();
+    return m
+      ? m.standing === 'risk'
+        ? 'Estás en zona de riesgo'
+        : m.standing === 'promo'
+          ? 'Estás en zona de promoción'
+          : 'Tu posición en la cohorte'
+      : '';
+  });
+
+  /** Rows of the current page; `zone` is set on the first row of each run to draw its header. */
+  protected readonly pageRows = computed(() => {
+    const all = this.lines();
+    const start = this.page() * PAGE_SIZE;
+    let prev: Standing | null = null;
+    return all.slice(start, start + PAGE_SIZE).map(line => {
+      const zone = line.standing !== prev ? ZONE_LABEL[line.standing] : '';
+      prev = line.standing;
+      return { line, zone };
+    });
+  });
+
+  protected goToMe(): void {
+    const idx = this.lines().findIndex(l => l.isMe);
+    if (idx < 0) return;
+    this.page.set(Math.floor(idx / PAGE_SIZE));
+    queueMicrotask(() =>
+      document.querySelector('tr.me')?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
+    );
+  }
+
+  private toLine(r: RankingRow | RankingAnonRow, label: string, isMe: boolean): Line {
+    return {
+      position: r.position,
+      label,
+      isMe,
+      avatar: r.avatar,
+      percentile: r.percentile,
+      level: r.nodeLevel,
+      xp: r.xpTotal,
+      standing: standingOf(r),
+    };
+  }
+}
