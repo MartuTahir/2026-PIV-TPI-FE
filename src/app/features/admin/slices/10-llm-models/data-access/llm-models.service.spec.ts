@@ -1,63 +1,49 @@
-import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { EMPTY, Observable } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
-import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
-import { camelToSnake, transformKeys } from '../../../../../core/utils/case-converter.util';
+import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
-import { CreateLlmModelRequest } from './llm-model.models';
+import { CreateLlmModelRequest, LlmModel } from './llm-model.models';
 import { LLM_MODELS_ENDPOINT, LlmModelsService } from './llm-models.service';
 
-interface PostCall {
-  url: string;
-  body: unknown;
-  options?: { context?: HttpContext };
-}
-
-class HttpGenericServiceStub {
-  readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
-  readonly postCalls: PostCall[] = [];
-  readonly deleteCalls: { url: string; options?: { context?: HttpContext } }[] = [];
-
-  resource<T>(
-    urlOrRequestFn: () => string | HttpResourceRequest | undefined,
-  ): HttpResourceRef<T | undefined> {
-    this.capturedRequestFns.push(urlOrRequestFn);
-    return {} as HttpResourceRef<T | undefined>;
-  }
-
-  post<T, B>(url: string, body: B, options?: { context?: HttpContext }): Observable<T> {
-    this.postCalls.push({ url, body, options });
-    return EMPTY;
-  }
-
-  delete<T>(url: string, options?: { context?: HttpContext }): Observable<T> {
-    this.deleteCalls.push({ url, options });
-    return EMPTY;
-  }
-}
+const API = '/api' + LLM_MODELS_ENDPOINT;
 
 describe('LlmModelsService', () => {
-  let httpService: HttpGenericServiceStub;
   let service: LlmModelsService;
+  let httpTesting: HttpTestingController;
 
   beforeEach(() => {
-    httpService = new HttpGenericServiceStub();
     TestBed.configureTestingModule({
-      providers: [{ provide: HttpGenericService, useValue: httpService }],
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        HttpGenericService,
+        LlmModelsService,
+      ],
     });
+
     service = TestBed.inject(LlmModelsService);
+    httpTesting = TestBed.inject(HttpTestingController);
   });
 
-  it('queries the model catalog through HttpGenericService', () => {
-    service.modelsResource();
+  afterEach(() => httpTesting.verify());
 
-    expect(httpService.capturedRequestFns[0]()).toBe(LLM_MODELS_ENDPOINT);
-    expect(LLM_MODELS_ENDPOINT).toBe('/backoffice/llm/models');
+  it('modelsResource_queriesTheModelCatalog', () => {
+    // WHEN
+    TestBed.runInInjectionContext(() => service.modelsResource());
+    TestBed.tick();
+
+    // THEN
+    const req = httpTesting.expectOne(API);
+    expect(req.request.method).toBe('GET');
+    req.flush([]);
   });
 
-  it('creates a model through POST, letting the case converter send it in snake_case', () => {
+  it('create_sendsTheDeployBodyInSnakeCaseAndReadsTheModelBack', () => {
+    // GIVEN
     const request: CreateLlmModelRequest = {
       credentialId: 'credential-x',
       modelName: 'model-x',
@@ -66,16 +52,15 @@ describe('LlmModelsService', () => {
       temperature: 0.5,
       maxTokens: 500,
     };
+    let created: LlmModel | undefined;
 
-    service.create(request).subscribe();
+    // WHEN
+    service.create(request).subscribe(model => (created = model));
 
-    expect(httpService.postCalls[0].url).toBe(LLM_MODELS_ENDPOINT);
-    expect(httpService.postCalls[0].body).toBe(request);
-    expect(httpService.postCalls[0].options?.context?.get(SKIP_CASE_CONVERSION) ?? false).toBe(
-      false,
-    );
-    // The names the Backoffice DeployModelRequestDto reads since the snake_case wire (BE #115).
-    expect(transformKeys(request, camelToSnake)).toEqual({
+    // THEN: the wire carries the names DeployModelRequestDto reads (Backoffice #115)
+    const req = httpTesting.expectOne(API);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({
       credential_id: 'credential-x',
       model_name: 'model-x',
       model_version: 'v1',
@@ -83,29 +68,48 @@ describe('LlmModelsService', () => {
       temperature: 0.5,
       max_tokens: 500,
     });
+
+    // AND the snake_case response is read back in camelCase
+    req.flush({
+      id: 'm-1',
+      provider: 'openai',
+      model_name: 'model-x',
+      model_version: 'v1',
+      function: 'TUTOR',
+      temperature: 0.5,
+      max_tokens: 500,
+      status: 'ACTIVE',
+    });
+    expect(created?.modelName).toBe('model-x');
+    expect(created?.maxTokens).toBe(500);
   });
 
-  it('activates a model through POST to its activate endpoint, through the case converter', () => {
+  it('activate_postsToTheActivateEndpoint', () => {
+    // WHEN
     service.activate('m-1').subscribe();
 
-    expect(httpService.postCalls[0].url).toBe('/backoffice/llm/models/m-1/activate');
-    expect(httpService.postCalls[0].options?.context?.get(SKIP_CASE_CONVERSION) ?? false).toBe(
-      false,
-    );
+    // THEN
+    const req = httpTesting.expectOne(`${API}/m-1/activate`);
+    expect(req.request.method).toBe('POST');
+    req.flush(null);
   });
 
-  it('retires a model through DELETE, through the case converter', () => {
+  it('retire_deletesTheModel', () => {
+    // WHEN
     service.retire('m-1').subscribe();
 
-    expect(httpService.deleteCalls[0].url).toBe('/backoffice/llm/models/m-1');
-    expect(httpService.deleteCalls[0].options?.context?.get(SKIP_CASE_CONVERSION) ?? false).toBe(
-      false,
-    );
+    // THEN
+    const req = httpTesting.expectOne(`${API}/m-1`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null);
   });
 
-  it('encodes the model id in the URL', () => {
+  it('retire_encodesTheModelIdInTheUrl', () => {
+    // WHEN
     service.retire('m 1/x').subscribe();
 
-    expect(httpService.deleteCalls[0].url).toBe('/backoffice/llm/models/m%201%2Fx');
+    // THEN
+    const req = httpTesting.expectOne(`${API}/m%201%2Fx`);
+    req.flush(null);
   });
 });
