@@ -910,7 +910,7 @@ export interface ProfessorOption {
       gap: 0.35rem;
     }
     .card-box.clone {
-      background: rgba(0, 229, 255, 0.05);
+      background: color-mix(in srgb, var(--tpi-primary) 5%, transparent);
       border-radius: 6px;
       gap: 0.5rem;
     }
@@ -937,7 +937,7 @@ export interface ProfessorOption {
     .pill-btn.active,
     .pill-btn.selected {
       border-color: var(--tpi-primary);
-      background: rgba(0, 229, 255, 0.15);
+      background: color-mix(in srgb, var(--tpi-primary) 15%, transparent);
       color: var(--tpi-primary);
       font-weight: 600;
     }
@@ -1009,7 +1009,7 @@ export interface ProfessorOption {
     }
     .dropdown-menu-item:hover,
     .dropdown-menu-item.selected {
-      background: rgba(0, 229, 255, 0.12);
+      background: color-mix(in srgb, var(--tpi-primary) 12%, transparent);
     }
     .dropdown-empty {
       padding: 0.75rem;
@@ -1040,7 +1040,7 @@ export interface ProfessorOption {
       display: inline-flex;
       align-items: center;
       gap: 0.25rem;
-      background: rgba(0, 229, 255, 0.1);
+      background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
       border: 1px solid var(--tpi-primary);
       border-radius: 4px;
       padding: 0.15rem 0.4rem;
@@ -1082,7 +1082,7 @@ export interface ProfessorOption {
       font:
         0.95rem var(--font-arcade),
         sans-serif;
-      color: var(--tpi-warning);
+      color: var(--accent-gold);
     }
     .summary-row {
       font-size: 0.85rem;
