@@ -139,6 +139,11 @@ export class LlmProvidersService {
   readonly selectedCredentialId = signal<string | null>(null);
 
   /**
+   * Models already discovered, by credential id. The credentials table shows them as chips.
+   */
+  readonly modelsByCredential = signal<Record<string, DiscoveredModel[]>>({});
+
+  /**
    * Models discovered for the currently selected credential.
    */
   readonly discoveredModels = signal<DiscoveredModel[]>([]);
@@ -182,9 +187,26 @@ export class LlmProvidersService {
    * @param credentialId unique identifier of the credential
    */
   disableCredential(credentialId: string): void {
+    const target = this.credentials().find(c => c.id === credentialId);
+    if (target?.active && this.credentials().filter(c => c.active).length === 1) {
+      throw new Error('Es la única credencial activa: el Tutor IA se quedaría sin proveedor.');
+    }
     this.credentials.update(list =>
       list.map(c =>
         c.id === credentialId ? { ...c, active: false, updatedAt: new Date().toISOString() } : c,
+      ),
+    );
+  }
+
+  /**
+   * Enables a credential that was disabled.
+   *
+   * @param credentialId unique identifier of the credential
+   */
+  enableCredential(credentialId: string): void {
+    this.credentials.update(list =>
+      list.map(c =>
+        c.id === credentialId ? { ...c, active: true, updatedAt: new Date().toISOString() } : c,
       ),
     );
   }
@@ -207,6 +229,7 @@ export class LlmProvidersService {
 
     this.selectedCredentialId.set(credentialId);
     this.discoveredModels.set(models);
+    this.modelsByCredential.update(current => ({ ...current, [credentialId]: models }));
     return models;
   }
 

@@ -1,15 +1,21 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericCard,
   GenericIcon,
+  GenericSearchField,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericSpinner,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -24,6 +30,26 @@ import { ParameterEditModalComponent } from '../../../02-parameter-mutation/ui/p
 import { EXTERNAL_PARAMETERS, GlobalParameter } from '../../data-access/global-parameter.model';
 import { ParametersService } from '../../data-access/parameters.service';
 
+/** Rows per page of the catalog table. */
+const PAGE_SIZE = 8;
+
+const COLUMNS: GenericTableColumn[] = [
+  { key: 'key', header: 'Clave' },
+  { key: 'name', header: 'Parámetro' },
+  { key: 'status', header: 'Estado' },
+  { key: 'value', header: 'Valor vigente' },
+  { key: 'actions', header: 'Acciones' },
+];
+
+type StatusTone = 'success' | 'gold' | 'neutral' | 'danger';
+
+const STATUS_VIEW: Record<string, { label: string; tone: StatusTone }> = {
+  CONFIRMED: { label: 'Confirmado', tone: 'success' },
+  CANDIDATE: { label: 'Candidato', tone: 'gold' },
+  EXTERNAL: { label: 'Externo', tone: 'neutral' },
+  SUSPENDED: { label: 'Suspendido', tone: 'danger' },
+};
+
 /** Tab filter of the catalog. */
 export type CatalogTab = 'ALL' | 'CONFIRMED' | 'CANDIDATE' | 'EXTERNAL';
 
@@ -36,13 +62,16 @@ export type CatalogTab = 'ALL' | 'CONFIRMED' | 'CANDIDATE' | 'EXTERNAL';
   selector: 'app-parameter-catalog-page',
   standalone: true,
   imports: [
-    FormsModule,
-    GenericCard,
-    GenericButton,
     GenericBadge,
+    GenericButton,
     GenericCallout,
     GenericIcon,
+    GenericSearchField,
+    GenericSegmented,
     GenericSpinner,
+    GenericTable,
+    GenericTableCell,
+    GenericTitle,
     ParameterEditModalComponent,
   ],
   templateUrl: './parameter-catalog-page.component.html',
@@ -56,6 +85,9 @@ export class ParameterCatalogPageComponent {
   private readonly router = inject(Router);
 
   readonly parametersResource = this.parametersService.parametersResource();
+
+  readonly columns = COLUMNS;
+  readonly pageSize = PAGE_SIZE;
 
   readonly searchQuery = signal('');
   readonly selectedTab = signal<CatalogTab>('ALL');
@@ -105,6 +137,48 @@ export class ParameterCatalogPageComponent {
   readonly externalCount = computed(
     () => this.allParameters().filter(param => isExternal(param)).length,
   );
+
+  /** Rows of the table: the filtered parameters flattened for `generic-table`. */
+  readonly rows = computed<GenericTableRow[]>(() =>
+    this.filteredParameters().map(param => ({
+      key: param.key,
+      name: param.name ?? param.key,
+      description: param.description ?? '',
+      consumers: param.consumers?.join(', ') ?? '',
+      status: param.status,
+      value: this.formatValue(param.value),
+      external: isExternal(param),
+      owner: param.sourceTeam ?? '',
+    })),
+  );
+
+  readonly stateOptions = computed<GenericSegmentedOption[]>(() => [
+    { value: 'ALL', label: 'Todos', count: this.totalCount() },
+    { value: 'CONFIRMED', label: 'Confirmados', count: this.confirmedCount() },
+    { value: 'CANDIDATE', label: 'Candidatos', count: this.candidateCount() },
+    { value: 'EXTERNAL', label: 'Externos', count: this.externalCount() },
+  ]);
+
+  selectTab(value: string): void {
+    if (value === 'ALL' || value === 'CONFIRMED' || value === 'CANDIDATE' || value === 'EXTERNAL') {
+      this.selectedTab.set(value);
+    }
+  }
+
+  statusLabel(status: unknown): string {
+    return STATUS_VIEW[String(status)]?.label ?? String(status);
+  }
+
+  statusTone(status: unknown): StatusTone {
+    return STATUS_VIEW[String(status)]?.tone ?? 'neutral';
+  }
+
+  openEditByKey(key: unknown): void {
+    const param = this.allParameters().find(candidate => candidate.key === key);
+    if (param) {
+      this.openEditModal(param);
+    }
+  }
 
   loadCatalog(): void {
     this.parametersResource.reload();
