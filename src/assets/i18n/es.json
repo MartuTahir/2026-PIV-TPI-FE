@@ -1,4 +1,46 @@
 {
+  "challengeHistory": {
+    "noChanges": "Sin campos modificados informados.",
+    "yes": "Sí",
+    "no": "No",
+    "difficulties": { "BASIC": "Básico", "MEDIUM": "Intermedio", "ADVANCED": "Avanzado" },
+    "title": "Historial de versiones",
+    "catalog": "Catálogo de desafíos",
+    "breadcrumb": "Migas de navegación",
+    "back": "Volver al desafío",
+    "current": "Actual",
+    "detail": "Ver detalle",
+    "detailNamed": "Ver detalle de {{ version }}",
+    "detailNotice": "Detalle de cambios {{ version }}",
+    "loading": "Cargando historial de versiones…",
+    "error": "No pudimos cargar el historial de versiones.",
+    "retry": "Reintentar",
+    "empty": "Sin versiones registradas",
+    "emptyDescription": "Todavía no hay historial de versiones para este desafío.",
+    "missing": "Seleccioná un desafío",
+    "missingDescription": "Volvé al catálogo y elegí el desafío cuyo historial querés consultar.",
+    "initial": "Creación inicial del desafío.",
+    "updated": "Se modificaron: {{ fields }}.",
+    "unknownAuthor": "Responsable no informado",
+    "close": "Cerrar",
+    "types": { "PRACTICAL": "Práctico", "THEORETICAL": "Teórico" },
+    "columns": {
+      "version": "Versión",
+      "date": "Fecha",
+      "author": "Responsable",
+      "summary": "Cambio",
+      "action": "Acción"
+    },
+    "fields": {
+      "TITLE": "título",
+      "DESCRIPTION": "descripción",
+      "DIFFICULTY": "dificultad",
+      "MANDATORY": "obligatoriedad",
+      "RETRIES": "reintentos",
+      "APPROVAL_THRESHOLD": "umbral de aprobación",
+      "CONTENT_REFERENCE": "contenido"
+    }
+  },
   "navbar": {
     "language": "Idioma",
     "items": {
