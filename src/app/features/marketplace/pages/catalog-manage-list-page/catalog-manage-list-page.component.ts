@@ -321,8 +321,15 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
 
     /* The kit styles the selected tab through aria-selected; a link marks the current page instead. */
     .tpi-tab[aria-current='page'] {
-      color: var(--text-primary);
+      color: var(--accent-primary);
+      font-weight: 700;
       border-color: var(--accent-primary-fill);
+    }
+
+    .tpi-tabs {
+      justify-content: center;
+      /* The grid gap already separates it: 18px to the cards in total, as in the mock. */
+      margin-bottom: calc(1.125rem - 1.75rem);
     }
 
     .pagination-bar {

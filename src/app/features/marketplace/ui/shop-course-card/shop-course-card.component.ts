@@ -174,10 +174,11 @@ import { ShopReach } from '../../data-access/shop-reach';
       color: var(--accent-gold);
     }
 
-    .coin-unit {
-      font-size: var(--fs-small);
-      font-weight: 500;
-      color: var(--text-muted);
+    /* Sober keeps the UI font; the arcade look uses the pixel display font, as the mock does. */
+    :host-context(:root:not([data-appearance='sober'])) .wallet-line {
+      font-family: var(--font-display);
+      font-weight: 400;
+      font-size: var(--fs-h3-px);
     }
 
     .vit-cta {
@@ -214,7 +215,8 @@ import { ShopReach } from '../../data-access/shop-reach';
         flex-wrap: nowrap;
       }
 
-      .is-list .wallet-line {
+      .is-list .wallet-line,
+      :host-context(:root:not([data-appearance='sober'])) .is-list .wallet-line {
         font-size: var(--fs-ui);
       }
 
