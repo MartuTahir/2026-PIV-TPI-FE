@@ -1,7 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
-import { map } from 'rxjs';
+import { catchError, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 
 import {
   GenericBadge,
@@ -34,7 +42,7 @@ interface Line {
 }
 
 const ZONE_LABEL: Record<Standing, string> = {
-  promo: 'Zona de promoción · P90 o más',
+  promo: 'Candidatos a promoción',
   regular: 'Regulares',
   risk: 'Zona de riesgo · obligatorios pendientes',
 };
@@ -72,7 +80,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
 
       @if (loading()) {
         <generic-spinner label="Cargando el ranking..." />
-      } @else if (!view()) {
+      } @else if (view() === null) {
         <generic-empty-state
           title="No pudimos traer el ranking"
           description="Probá de nuevo en unos minutos."
@@ -150,8 +158,8 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
         />
 
         <p class="foot">
-          Percentil: P92 significa que tu XP supera al 92% de la cohorte. Zona de promoción: P90 o
-          más.
+          Percentil: P92 significa que tu XP supera al 92% de la cohorte. Candidatos a promoción:
+          P90, sin vidas perdidas y con el 100% de los obligatorios aprobados.
         </p>
       }
     </section>
@@ -255,11 +263,16 @@ export class RankingPageComponent {
   private readonly data = inject(RankingDataPort);
   private readonly route = inject(ActivatedRoute);
 
-  private readonly courseId = toSignal(
-    this.route.paramMap.pipe(map(p => p.get('courseId') ?? COURSE_SEED_ID)),
-    { initialValue: COURSE_SEED_ID },
+  private readonly injector = inject(Injector);
+
+  /** `undefined` while loading, `null` when the fetch failed. Refetches when `:courseId` changes. */
+  protected readonly view = toSignal(
+    this.route.paramMap.pipe(
+      map(p => p.get('courseId') ?? COURSE_SEED_ID),
+      distinctUntilChanged(),
+      switchMap(id => this.data.getRanking(id).pipe(catchError(() => of(null)))),
+    ),
   );
-  protected readonly view = toSignal(this.data.getRanking(this.courseId()));
   protected readonly loading = computed(() => this.view() === undefined);
   protected readonly staff = computed(() => this.view()?.role === 'TEACHER');
   protected readonly total = computed(() => this.view()?.totalEnrolled ?? 0);
@@ -306,10 +319,12 @@ export class RankingPageComponent {
   protected goToMe(): void {
     const idx = this.lines().findIndex(l => l.isMe);
     if (idx < 0) return;
-    this.page.set(Math.floor(idx / PAGE_SIZE));
-    queueMicrotask(() =>
-      document.querySelector('tr.me')?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
-    );
+    const scroll = (): void =>
+      document.querySelector('tr.me')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const target = Math.floor(idx / PAGE_SIZE);
+    if (this.page() === target) return scroll();
+    this.page.set(target);
+    afterNextRender(scroll, { injector: this.injector });
   }
 
   private toLine(r: RankingRow | RankingAnonRow, label: string, isMe: boolean): Line {

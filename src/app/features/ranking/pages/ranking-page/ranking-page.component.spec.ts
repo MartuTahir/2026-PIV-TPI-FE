@@ -29,14 +29,14 @@ function row(position: number, over: Partial<RankingRow> = {}): RankingRow {
   };
 }
 
-function create(view: StaffRankingView): HTMLElement {
+function create(view: StaffRankingView | null): HTMLElement {
   TestBed.configureTestingModule({
     imports: [RankingPageComponent],
     providers: [
       provideRouter([]),
       {
         provide: RankingDataPort,
-        useValue: { getRanking: (): Observable<StaffRankingView> => of(view) },
+        useValue: { getRanking: (): Observable<StaffRankingView | null> => of(view) },
       },
     ],
   });
@@ -52,7 +52,7 @@ describe('RankingPageComponent', () => {
     const text = el.textContent ?? '';
 
     expect(text).toContain('Ana N1');
-    expect(text).toContain('Zona de promoción');
+    expect(text).toContain('Candidatos a promoción');
     expect(text).toContain('Zona de riesgo');
     expect(el.querySelectorAll('tbody tr:not(.zone)').length).toBe(3);
   });
@@ -62,5 +62,11 @@ describe('RankingPageComponent', () => {
     const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 12 });
 
     expect(el.querySelectorAll('tbody tr:not(.zone)').length).toBe(10);
+  });
+
+  it('shows the error state when the fetch fails', () => {
+    const el = create(null);
+
+    expect(el.textContent).toContain('No pudimos traer el ranking');
   });
 });
