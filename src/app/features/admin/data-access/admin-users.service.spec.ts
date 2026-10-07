@@ -3,12 +3,157 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { API } from '../../../core/config/api.config';
+import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
-  caseConverterInterceptor,
-  SKIP_CASE_CONVERSION,
-} from '../../../core/interceptors/case-converter.interceptor';
-import { WhitelistEntry, WhitelistPageResponse, WhitelistRequest } from './admin-users.model';
+  AdminUser,
+  WhitelistEntry,
+  WhitelistPageResponse,
+  WhitelistRequest,
+} from './admin-users.model';
 import { AdminUsersService } from './admin-users.service';
+
+describe('AdminUsersService (wire contract)', () => {
+  let service: AdminUsersService;
+  let controller: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    service = TestBed.inject(AdminUsersService);
+    controller = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => controller.verify());
+
+  it('sends createUser in snake_case', () => {
+    service
+      .createUser({ firstNames: 'Ana', lastNames: 'Paz', email: 'a@utn.edu.ar', password: 'x' })
+      .subscribe();
+
+    const req = controller.expectOne(r => r.method === 'POST');
+    expect(req.request.body).toEqual({
+      first_names: 'Ana',
+      last_names: 'Paz',
+      email: 'a@utn.edu.ar',
+      password: 'x',
+    });
+    req.flush({ id: 'u-1', first_names: 'Ana', last_names: 'Paz', account_status: 'ACTIVE' });
+  });
+
+  it('reads a snake_case response as camelCase', () => {
+    let firstNames: string | undefined;
+    service
+      .createUser({ firstNames: 'Ana', lastNames: 'Paz', email: 'a@utn.edu.ar', password: 'x' })
+      .subscribe(user => (firstNames = user.firstNames));
+
+    controller.expectOne(r => r.method === 'POST').flush({ id: 'u-1', first_names: 'Ana' });
+
+    expect(firstNames).toBe('Ana');
+  });
+
+  it('reads the admin directory from snake_case', () => {
+    let users: AdminUser[] | undefined;
+    service.listUsers().subscribe(value => (users = value));
+
+    const req = controller.expectOne(r => r.method === 'GET' && r.url === API.users);
+    req.flush([
+      {
+        id: 'u-1',
+        first_names: 'Ana',
+        last_names: 'Paz',
+        email: 'ana@utn.edu.ar',
+        role: 'ADMIN',
+        account_status: 'ACTIVE',
+        created_at: '2026-01-01T00:00:00Z',
+      },
+    ]);
+
+    expect(users?.[0].firstNames).toBe('Ana');
+    expect(users?.[0].accountStatus).toBe('ACTIVE');
+    expect(users?.[0].createdAt).toBe('2026-01-01T00:00:00Z');
+  });
+
+  it('sends the delete confirmation body in snake_case', () => {
+    service
+      .deleteUser('u-1', { password: 'p', twoFactorCode: '123456', usernameConfirmation: 'ana' })
+      .subscribe();
+
+    const req = controller.expectOne(r => r.method === 'DELETE');
+    expect(req.request.body).toEqual({
+      password: 'p',
+      two_factor_code: '123456',
+      username_confirmation: 'ana',
+    });
+    req.flush(null);
+  });
+
+  it('sends the single role change in snake_case and reads the user back as camelCase', () => {
+    let accountStatus: string | undefined;
+    service
+      .changeRole('u-1', { role: 'PROFESSOR' })
+      .subscribe(user => (accountStatus = user.accountStatus));
+
+    const req = controller.expectOne(r => r.method === 'PATCH');
+    expect(req.request.url).toBe(API.userRole('u-1'));
+    expect(req.request.body).toEqual({ role: 'PROFESSOR' });
+    req.flush({ id: 'u-1', first_names: 'Ana', last_names: 'Paz', account_status: 'ACTIVE' });
+
+    expect(accountStatus).toBe('ACTIVE');
+  });
+
+  it('sends the self-service whitelist request in snake_case', () => {
+    service.createWhitelistRequest({ email: 'p@utn.edu.ar', reason: 'new professor' }).subscribe();
+
+    const req = controller.expectOne(r => r.method === 'POST' && r.url === API.whitelistRequests);
+    expect(req.request.body).toEqual({ email: 'p@utn.edu.ar', reason: 'new professor' });
+    req.flush({ id: 'w-1', email: 'p@utn.edu.ar', status: 'PENDING' });
+  });
+
+  it('sends the direct whitelist add in snake_case', () => {
+    service.addEmailToWhitelist({ email: 'p@utn.edu.ar', role: 'PROFESSOR' }).subscribe();
+
+    const req = controller.expectOne(r => r.method === 'POST' && r.url === API.whitelist);
+    expect(req.request.body).toEqual({ email: 'p@utn.edu.ar', role: 'PROFESSOR' });
+    req.flush({ id: 'w-1' });
+  });
+
+  it('reads a paginated whitelist response from snake_case', () => {
+    let page: WhitelistPageResponse | undefined;
+    service.listWhitelist(1, 5).subscribe(value => (page = value));
+
+    const req = controller.expectOne(r => r.method === 'GET' && r.url === API.whitelist);
+    expect(req.request.params.get('page')).toBe('1');
+    expect(req.request.params.get('size')).toBe('5');
+    req.flush({
+      content: [
+        { id: 'w-1', email: 'p@utn.edu.ar', role: 'PROFESSOR', created_at: '2026-09-30T12:00:00Z' },
+      ],
+      page: 1,
+      size: 5,
+      total_elements: 6,
+      total_pages: 2,
+    });
+
+    expect(page?.totalElements).toBe(6);
+    expect(page?.totalPages).toBe(2);
+    expect(page?.content[0].createdAt).toBe('2026-09-30T12:00:00Z');
+  });
+
+  it('sends the whitelist review in snake_case', () => {
+    service
+      .reviewWhitelistRequest('w-1', { approve: false, rejectionReason: 'duplicate' })
+      .subscribe();
+
+    const req = controller.expectOne(r => r.method === 'PATCH');
+    expect(req.request.url).toBe(API.whitelistRequestById('w-1'));
+    expect(req.request.body).toEqual({ approve: false, rejection_reason: 'duplicate' });
+    req.flush(null);
+  });
+});
 
 describe('AdminUsersService whitelist pagination', () => {
   let service: AdminUsersService;
@@ -82,8 +227,21 @@ describe('AdminUsersService · whitelist request contract', () => {
 
   afterEach(() => http.verify());
 
-  it('reads EXPIRED and expiresAt from the unchanged list endpoint', () => {
-    const rows: WhitelistRequest[] = [
+  it('reads EXPIRED status and expires_at from the request list as camelCase', () => {
+    let response: WhitelistRequest[] | undefined;
+    service.listWhitelistRequests().subscribe(value => (response = value));
+    const request = http.expectOne('/api/users/whitelist/requests');
+    expect(request.request.method).toBe('GET');
+    request.flush([
+      {
+        id: 'request-1',
+        email: 'person@utn.edu.ar',
+        status: 'EXPIRED',
+        created_at: '2030-01-01T00:00:00Z',
+        expires_at: '2030-01-08T00:00:00Z',
+      },
+    ]);
+    expect(response).toEqual([
       {
         id: 'request-1',
         email: 'person@utn.edu.ar',
@@ -91,33 +249,21 @@ describe('AdminUsersService · whitelist request contract', () => {
         createdAt: '2030-01-01T00:00:00Z',
         expiresAt: '2030-01-08T00:00:00Z',
       },
-    ];
-    let response: WhitelistRequest[] | undefined;
-    service.listWhitelistRequests().subscribe(value => (response = value));
-    const request = http.expectOne('/api/users/whitelist/requests');
-    expect(request.request.method).toBe('GET');
-    request.flush(rows);
-    expect(response).toEqual(rows);
+    ]);
     expect(response?.[0].expiresAt).toBe('2030-01-08T00:00:00Z');
   });
 
   for (const body of [{ approve: true }, { approve: false, rejectionReason: 'No corresponde' }]) {
-    it(`preserves the PATCH endpoint and camelCase body for approve=${body.approve}`, () => {
+    it(`sends the whitelist review in snake_case for approve=${body.approve}`, () => {
       service.reviewWhitelistRequest('request-1', body).subscribe();
       const request = http.expectOne('/api/users/whitelist/requests/request-1');
       expect(request.request.method).toBe('PATCH');
-      expect(request.request.body).toEqual(body);
-      expect(request.request.context.get(SKIP_CASE_CONVERSION)).toBe(true);
+      expect(request.request.body).toEqual(
+        'rejectionReason' in body
+          ? { approve: body.approve, rejection_reason: body.rejectionReason }
+          : { approve: body.approve },
+      );
       request.flush(null);
     });
   }
-
-  it('preserves the existing creation endpoint and payload', () => {
-    const body = { email: 'person@utn.edu.ar', reason: 'Nueva solicitud' };
-    service.createWhitelistRequest(body).subscribe();
-    const request = http.expectOne('/api/users/whitelist/requests');
-    expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual(body);
-    request.flush({ id: 'request-2' });
-  });
 });
