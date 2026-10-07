@@ -1,8 +1,56 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { EXAMPLE_TIMELINE } from '../../data-access/dashboard-home.example';
+import { TimelineActivity } from '../../data-access/dashboard-home.models';
 import { HomeTimelineComponent } from './home-timeline.component';
+
+/** Test-only fixture, transcribed from `TIMELINE_ACTIVITIES` in the redesign mock. */
+const ACTIVITIES: readonly TimelineActivity[] = [
+  {
+    id: 'act-1',
+    dateLabel: 'jueves, 24 de septiembre de 2026',
+    title: 'T1',
+    courseName: '2026 - Metodología de Sistemas II',
+    status: 'overdue',
+    statusLabel: 'Atrasados',
+    kind: 'Vencimiento de Tarea',
+    reward: 'Misión Crítica',
+    actionLabel: 'Resolver Misión',
+  },
+  {
+    id: 'act-2',
+    dateLabel: 'martes, 6 de octubre de 2026',
+    title: 'Sprint 1 - Retrospectiva',
+    courseName: '2026 - Metodología de Sistemas II',
+    status: 'open',
+    statusLabel: 'Abierto',
+    kind: 'Vencimiento de Tarea',
+    reward: '+15 Monedas TPI · +40 XP',
+    actionLabel: 'Resolver Misión',
+  },
+  {
+    id: 'act-3',
+    dateLabel: 'jueves, 15 de octubre de 2026',
+    title: 'TP1: Concurrencia y Sockets TCP',
+    courseName: '2026 - Programación IV',
+    status: 'urgent',
+    statusLabel: 'Próximo a vencer',
+    kind: 'Desafío Obligatorio de Código',
+    reward: '+30 Monedas TPI · +100 XP',
+    actionLabel: 'Subir Código',
+  },
+  {
+    id: 'act-4',
+    dateLabel: 'lunes, 19 de octubre de 2026',
+    title: 'Estimación y Poker Planning',
+    courseName: '2026 - Gestión de Desarrollo de Software',
+    status: 'open',
+    statusLabel: 'En curso',
+    kind: 'Cuestionario Práctico',
+    reward: '+10 Monedas TPI · +30 XP',
+    actionLabel: 'Resolver Quiz',
+  },
+];
 
 describe('HomeTimelineComponent', () => {
   let fixture: ComponentFixture<HomeTimelineComponent>;
@@ -23,7 +71,7 @@ describe('HomeTimelineComponent', () => {
       providers: [provideRouter([])],
     }).compileComponents();
     fixture = TestBed.createComponent(HomeTimelineComponent);
-    fixture.componentRef.setInput('activities', EXAMPLE_TIMELINE);
+    fixture.componentRef.setInput('activities', ACTIVITIES);
     fixture.detectChanges();
   });
 
@@ -76,5 +124,14 @@ describe('HomeTimelineComponent', () => {
     fixture.detectChanges();
 
     expect(visibleTitles().length).toBe(4);
+  });
+
+  it('hides the toolbar and shows the no-deadlines state without activities', () => {
+    fixture.componentRef.setInput('activities', []);
+    fixture.detectChanges();
+
+    expect(element().querySelector('.timeline-toolbar')).toBeNull();
+    expect(element().querySelector('.timeline-list')).toBeNull();
+    expect(element().textContent).toContain('Sin vencimientos');
   });
 });

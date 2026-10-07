@@ -1,4 +1,8 @@
-import { TimelineActivity, filterTimelineActivities } from './dashboard-home.models';
+import {
+  TimelineActivity,
+  filterTimelineActivities,
+  toRecentCourseCard,
+} from './dashboard-home.models';
 
 const MSI_COURSE = '2026 - Metodología de Sistemas II';
 const PROG_COURSE = '2026 - Programación IV';
@@ -62,5 +66,33 @@ describe('filterTimelineActivities', () => {
       'open-msi',
       'urgent-prog',
     ]);
+  });
+});
+
+describe('toRecentCourseCard', () => {
+  const cohort = {
+    id: 'cohort-1',
+    courseBaseName: 'Programación IV',
+    status: 'ACTIVE' as const,
+    startDate: '2026-03-02',
+    endDate: '2026-07-31',
+  };
+
+  it('maps the cohort id, name and date range', () => {
+    expect(toRecentCourseCard(cohort)).toEqual({
+      cohortId: 'cohort-1',
+      name: 'Programación IV',
+      period: 'mar 2026 – jul 2026',
+    });
+  });
+
+  it('prefers the display name from the cohort settings', () => {
+    const card = toRecentCourseCard({ ...cohort, settings: { displayName: 'Prog IV - Noche' } });
+    expect(card.name).toBe('Prog IV - Noche');
+  });
+
+  it('keeps the known date when the other one is missing or malformed', () => {
+    expect(toRecentCourseCard({ ...cohort, endDate: '' }).period).toBe('mar 2026');
+    expect(toRecentCourseCard({ ...cohort, startDate: 'n/a', endDate: '' }).period).toBe('');
   });
 });

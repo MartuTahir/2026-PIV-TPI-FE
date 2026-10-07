@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { RecentCourseCard } from '../../data-access/dashboard-home.models';
@@ -7,65 +8,76 @@ describe('RecentCoursesComponent', () => {
   let fixture: ComponentFixture<RecentCoursesComponent>;
 
   const courses: readonly RecentCourseCard[] = [
-    {
-      code: 'MSI',
-      fullName: '2026 - Metodología de Sistemas II',
-      teacher: 'Fabio',
-      period: '4to Cuatrimestre',
-      completedPct: 83,
-      pendingCount: 2,
-    },
-    {
-      code: 'GDS',
-      fullName: '2026 - Gestión de Desarrollo de Software',
-      teacher: 'Martín Rossi',
-      period: '4to Cuatrimestre',
-      completedPct: 45,
-      pendingCount: 0,
-    },
+    { cohortId: 'cohort-msi', name: 'Metodología de Sistemas II', period: 'mar 2026 – jul 2026' },
+    { cohortId: 'cohort-gds', name: 'Gestión de Desarrollo de Software', period: '' },
   ];
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
   }
 
+  function navButtons(): HTMLButtonElement[] {
+    return [...element().querySelectorAll<HTMLButtonElement>('.recent-nav button')];
+  }
+
+  async function render(list: readonly RecentCourseCard[]): Promise<void> {
+    fixture.componentRef.setInput('courses', list);
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({ imports: [RecentCoursesComponent] }).compileComponents();
     fixture = TestBed.createComponent(RecentCoursesComponent);
-    fixture.componentRef.setInput('courses', courses);
-    fixture.detectChanges();
   });
 
-  it('renders one card per course with its pending pill', () => {
-    const cards = element().querySelectorAll('.recent-card');
-    expect(cards.length).toBe(2);
-    expect(element().textContent).toContain('2026 - Metodología de Sistemas II');
-    expect(element().textContent).toContain('2 pendientes');
-    expect(element().textContent).toContain('Al día');
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
-  it('emits the course code when continuing', () => {
+  it('renders one card per course, with the period only when known', async () => {
+    await render(courses);
+
+    expect(element().querySelectorAll('.recent-card').length).toBe(2);
+    expect(element().textContent).toContain('Metodología de Sistemas II');
+    expect(element().querySelectorAll('.recent-period').length).toBe(1);
+  });
+
+  it('emits the cohort id of the clicked card', async () => {
+    await render(courses);
     const opened: string[] = [];
-    fixture.componentInstance.opened.subscribe(code => opened.push(code));
+    fixture.componentInstance.opened.subscribe(id => opened.push(id));
 
-    const buttons = element().querySelectorAll('.recent-foot generic-button');
-    expect(buttons.length).toBe(2);
+    const buttons = element().querySelectorAll<HTMLElement>('.recent-foot button');
+    buttons[1].click();
 
-    (buttons[0] as HTMLElement).click();
-
-    expect(opened).toEqual(['MSI']);
+    expect(opened).toEqual(['cohort-gds']);
   });
 
-  it('shows the empty state without courses', () => {
-    fixture.componentRef.setInput('courses', []);
-    fixture.detectChanges();
+  it('names the scroll buttons on the inner button for screen readers', async () => {
+    await render(courses);
+
+    expect(navButtons().map(button => button.getAttribute('aria-label'))).toEqual([
+      'Cursos anteriores',
+      'Cursos siguientes',
+    ]);
+  });
+
+  it('shows the empty state without courses', async () => {
+    await render([]);
 
     expect(element().querySelector('generic-empty-state')).not.toBeNull();
     expect(element().querySelector('.recent-track')).toBeNull();
   });
 
-  it('labels a single pending item in singular', () => {
-    expect(fixture.componentInstance.pendingLabel(1)).toBe('1 pendiente');
-    expect(fixture.componentInstance.pendingLabel(3)).toBe('3 pendientes');
+  it('enables "next" when courses arrive after the first render and overflow', async () => {
+    await render([]);
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(1200);
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600);
+
+    await render(courses);
+
+    expect(fixture.componentInstance.canGoPrev()).toBe(false);
+    expect(fixture.componentInstance.canGoNext()).toBe(true);
   });
 });

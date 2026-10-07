@@ -30,9 +30,9 @@ const STATUS_TONE: Record<TimelineStatus, Extract<Tone, 'danger' | 'gold' | 'neu
  * Deadline timeline of the student home.
  *
  * Presentational: owns only toolbar UI state (filter, sort, search) and
- * renders the matching activities (mock `student-timeline-list`). Deadline
- * actions navigate to the challenges list; deep links arrive with the real
- * backend contract.
+ * renders the matching activities (mock `student-timeline-list`). Without
+ * activities it shows only an empty state. Deadline actions navigate to the
+ * challenges list; deep links arrive with the real backend contract.
  */
 @Component({
   selector: 'app-home-timeline',
@@ -51,30 +51,37 @@ const STATUS_TONE: Record<TimelineStatus, Extract<Tone, 'danger' | 'gold' | 'neu
     <section class="timeline" aria-labelledby="timeline-heading">
       <div class="timeline-head">
         <generic-title [level]="2" id="timeline-heading">Línea de tiempo</generic-title>
-        <div class="timeline-toolbar">
-          <generic-select
-            label="Filtrar actividades"
-            [options]="filterOptions"
-            [value]="filter()"
-            (valueChange)="onFilterChange($event)"
-          />
-          <generic-select
-            label="Ordenar actividades"
-            [options]="sortOptions"
-            [value]="sort()"
-            (valueChange)="onSortChange($event)"
-          />
-          <generic-search-field
-            label="Buscar actividad"
-            placeholder="Buscar actividad o materia..."
-            clearLabel="Limpiar búsqueda"
-            size="sm"
-            [(value)]="search"
-          />
-        </div>
+        @if (activities().length > 0) {
+          <div class="timeline-toolbar">
+            <generic-select
+              label="Filtrar actividades"
+              [options]="filterOptions"
+              [value]="filter()"
+              (valueChange)="onFilterChange($event)"
+            />
+            <generic-select
+              label="Ordenar actividades"
+              [options]="sortOptions"
+              [value]="sort()"
+              (valueChange)="onSortChange($event)"
+            />
+            <generic-search-field
+              label="Buscar actividad"
+              placeholder="Buscar actividad o materia..."
+              clearLabel="Limpiar búsqueda"
+              size="sm"
+              [(value)]="search"
+            />
+          </div>
+        }
       </div>
 
-      @if (visible().length === 0) {
+      @if (activities().length === 0) {
+        <generic-empty-state
+          title="Sin vencimientos"
+          description="Tus entregas y fechas límite van a aparecer acá."
+        />
+      } @else if (visible().length === 0) {
         <generic-empty-state
           title="Sin actividades"
           description="No hay actividades que coincidan con el filtro actual."

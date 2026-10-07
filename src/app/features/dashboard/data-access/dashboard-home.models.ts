@@ -1,10 +1,12 @@
+import { cohortDisplayName } from '../../courses/data-access/cohort-settings.models';
+import { MyCohortSummary } from '../../courses/data-access/course-cohort.models';
+
 /**
  * View models for the student home (dashboard) redesign.
  *
- * These types describe exactly what the `screen-dashboard-alumno` mock
- * renders: recently accessed courses and the deadline timeline. They carry
- * no backend shape; once the real dashboard contract exists, map it onto
- * these models in the dashboard data-access layer.
+ * These types describe what the `screen-dashboard-alumno` mock renders: the
+ * course carousel and the deadline timeline. The carousel is mapped from
+ * GET /course/course-cohorts/me; the timeline has no backend contract yet.
  */
 
 /** Deadline filter of the student timeline (mock `timeline-filter-select`). */
@@ -16,20 +18,39 @@ export type TimelineSort = 'date' | 'course';
 /** Deadline state of a timeline activity. */
 export type TimelineStatus = 'overdue' | 'urgent' | 'open';
 
-/** Course card of the "recently accessed" carousel. */
+/** Course card of the home carousel, mapped from one of the user's cohorts. */
 export interface RecentCourseCard {
-  /** Stable course code (e.g. `MSI`). */
-  readonly code: string;
-  /** Full display name (e.g. `2026 - Metodología de Sistemas II`). */
-  readonly fullName: string;
-  /** Professor in charge. */
-  readonly teacher: string;
-  /** Term tag (e.g. `4to Cuatrimestre`). */
+  /** Course cohort id; the card links to its roadmap. */
+  readonly cohortId: string;
+  /** Display name (cohort override or course base name). */
+  readonly name: string;
+  /** Cohort dates (e.g. `mar 2026 – jul 2026`); empty when they are missing. */
   readonly period: string;
-  /** Completion percentage in `[0, 100]`. */
-  readonly completedPct: number;
-  /** Pending mandatory items; `0` renders the `Al día` pill. */
-  readonly pendingCount: number;
+}
+
+const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+/**
+ * `YYYY-MM-DD` (or a full ISO timestamp) as `mmm YYYY`. Reads the parts
+ * directly instead of going through `Date`, so the time zone never shifts the
+ * month. Returns `null` for anything else.
+ */
+function monthYear(isoDate: string | undefined): string | null {
+  const match = /^(\d{4})-(\d{2})/.exec(isoDate ?? '');
+  if (!match) return null;
+  const month = MONTHS[Number(match[2]) - 1];
+  return month ? `${month} ${match[1]}` : null;
+}
+
+/** Maps a cohort of GET /course/course-cohorts/me to its carousel card. */
+export function toRecentCourseCard(cohort: MyCohortSummary): RecentCourseCard {
+  const start = monthYear(cohort.startDate);
+  const end = monthYear(cohort.endDate);
+  return {
+    cohortId: cohort.id,
+    name: cohortDisplayName(cohort),
+    period: start && end ? `${start} – ${end}` : (start ?? end ?? ''),
+  };
 }
 
 /** Deadline entry of the student timeline. */
