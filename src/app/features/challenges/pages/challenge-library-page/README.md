@@ -12,15 +12,19 @@ download or client-side replacement of server pagination. Changing pages clears 
 The title filter is explicitly limited to the current page: the existing contract has no global
 title/author/topic search. Empty filtered pages retain the server pager.
 
-Author names, topics and clone counts are unavailable in `Challenge`; the corresponding table
-cells say unavailable, never zero or invented content. `authorId` is not presented as a name.
+Author names, topics and clone counts are unavailable in `Challenge`; those columns are omitted
+and a single notice explains the missing metadata. `authorId` is not presented as a name.
 Theoretical/Practical are the primary type labels. Preview renders only the selected list
 snapshot as escaped text, with no extra request to the identity-only challenge lookup or to
 ownership-restricted version history. It does not claim to show complete challenge materials.
 
-Cloning has no backend contract. The visible disabled GenericButton has no event handler,
-mutation service, request, success toast or feature flag. A visible coming-soon explanation
-also appears in its accessible name. No issue is created by this migration.
+Cloning has no backend contract. There is no repeated disabled action in the table; the preview
+contains a readable coming-soon explanation. No mutation service, request, success toast or
+feature flag is added.
+
+The table receives the current row count as its internal page size, so every server row is shown
+and its internal pager stays hidden. Only GenericPagination controls server requests. Breadcrumb
+events navigate only for the catalog item. GenericModal alone handles Escape.
 
 Loading, forbidden, other API errors, retry, empty pages and out-of-range page recovery are explicit.
 No synthetic data is included in application code. Test fixtures belong only to the spec;
@@ -30,10 +34,17 @@ any local QA server, logs and browser evidence stay outside versionable applicat
 
 Run `npm test -- --include="src/app/features/challenges/pages/challenge-library-page/*.spec.ts"`
 and `npm run verify`. Tests exercise the existing HTTP service and case conversion, server paging,
-page-only filtering, disabled cloning/no requests, preview/no requests, escaped content, errors,
+page-only filtering, unavailable cloning/no requests, preview/no requests, escaped content, errors,
 retry, empty states, taxonomy, routing and catalog return.
 
 UI uses 0.5.0 Generic components and existing tokens only. The preview has a CDK focus trap,
 Escape dismissal and automatic focus restoration; the table has a keyboard-scrollable region.
 Live regions announce loading and visible counts. The UI library, shell and catalog are unchanged.
 QA with external synthetic responses establishes browser behavior, not live backend compatibility.
+
+Review follow-up: the four typography/radius tokens are defined in UI 0.5.0 and resolve in the
+browser. Component text uses the secondary token directly, without redefining shared tokens.
+Removing those overrides exposes UI-kit light-theme contrast defects in breadcrumb links
+(4.34:1) and table headers (3.86:1). These need a separate UI-kit fix; they are not hidden with
+local token remapping. The theoretical badge passes automated contrast checks in light and dark.
+Manual NVDA and live-backend integration remain pending.

@@ -2,7 +2,7 @@
   <generic-breadcrumb
     [items]="breadcrumbs()"
     [navLabel]="'challengeLibrary.navigation' | t"
-    (itemClick)="backToCatalog()"
+    (itemClick)="onBreadcrumbClick($event)"
   />
   <header>
     <h1 id="library-heading" #heading tabindex="-1">{{ 'challengeLibrary.title' | t }}</h1>
@@ -10,11 +10,10 @@
   </header>
   <div class="data" [attr.aria-busy]="resource.isLoading()">
     <div class="toolbar">
-      <p id="library-search-label" class="search-label">{{ 'challengeLibrary.search' | t }}</p>
       <generic-search-field
         [(value)]="query"
         [label]="'challengeLibrary.search' | t"
-        [placeholder]="'challengeLibrary.searchPlaceholder' | t"
+        [placeholder]="'challengeLibrary.search' | t"
         [clearLabel]="'challengeLibrary.clearSearch' | t"
       />
       <p class="note">{{ 'challengeLibrary.searchScope' | t }}</p>
@@ -50,7 +49,7 @@
             [columns]="columns()"
             [rows]="tableRows()"
             [searchable]="false"
-            [pageSize]="pageSize"
+            [pageSize]="tableRows().length"
           >
             <ng-template genericTableCell="challenge" let-value>
               @let item = rowFor(value);
@@ -62,29 +61,9 @@
                 <span>{{ difficultyLabel(item) }}</span>
               </div>
             </ng-template>
-            <ng-template genericTableCell="author">
-              <span class="unavailable">{{ 'challengeLibrary.unavailable' | t }}</span>
-            </ng-template>
-            <ng-template genericTableCell="topics">
-              <span class="unavailable">{{ 'challengeLibrary.unavailable' | t }}</span>
-            </ng-template>
-            <ng-template genericTableCell="clones">
-              <span class="unavailable">{{ 'challengeLibrary.unavailable' | t }}</span>
-            </ng-template>
             <ng-template genericTableCell="actions" let-value>
               @let item = rowFor(value);
               <div class="row-actions">
-                <div class="clone-action">
-                  <generic-button
-                    variant="primary"
-                    size="sm"
-                    [disabled]="true"
-                    [ariaLabel]="'challengeLibrary.cloneUnavailable' | t"
-                  >
-                    {{ 'challengeLibrary.clone' | t }}
-                  </generic-button>
-                  <span class="note">{{ 'challengeLibrary.cloneSoon' | t }}</span>
-                </div>
                 <generic-button
                   variant="ghost"
                   size="sm"

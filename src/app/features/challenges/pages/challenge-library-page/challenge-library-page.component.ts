@@ -54,7 +54,6 @@ import { Challenge } from '../../types/challenge-response';
   templateUrl: './challenge-library-page.component.html',
   styleUrl: './challenge-library-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(document:keydown.escape)': 'closePreview()' },
 })
 export class ChallengeLibraryPageComponent {
   private readonly service = inject(ChallengesService);
@@ -87,7 +86,7 @@ export class ChallengeLibraryPageComponent {
   readonly rowMap = computed(() => new Map(this.rows().map(item => [item.id, item])));
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
-    return ['challenge', 'author', 'topics', 'clones', 'actions'].map(key => ({
+    return ['challenge', 'actions'].map(key => ({
       key,
       header: this.i18n.t('challengeLibrary.columns.' + key),
     }));
@@ -142,7 +141,7 @@ export class ChallengeLibraryPageComponent {
     this.page.set(page);
   }
 
-  backToCatalog(): void {
-    void this.router.navigate(['/challenges']);
+  onBreadcrumbClick(item: GenericBreadcrumbItem): void {
+    if (item.id === 'catalog') void this.router.navigate(['/challenges']);
   }
 }

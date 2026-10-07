@@ -5,9 +5,12 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { GenericBreadcrumb, GenericTable } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
@@ -175,19 +178,19 @@ describe('ChallengeLibraryPageComponent', () => {
   it('does not invent names, topics or clone counts', async () => {
     await respond();
     const text = root.textContent ?? '';
-    expect(text.match(/No disponible/g)).toHaveLength(3);
+    expect(text).not.toContain('No disponible');
+    expect(root.querySelectorAll('thead th')).toHaveLength(2);
+    expect(text).toContain('Los nombres de autores, temas y cantidades de clonaciones');
     expect(text).not.toContain('teacher-id');
   });
 
-  it('keeps cloning disabled with an explanation and no write request', async () => {
+  it('explains unavailable cloning only in the preview without repeated disabled actions', async () => {
     await respond();
-    const button = root.querySelector<HTMLButtonElement>(
-      'button[aria-label="Clonar — clonación próximamente"]',
-    )!;
-    expect(button.disabled).toBe(true);
-    expect(root.textContent).toContain('Clonación próximamente');
-    button.click();
+    expect(root.querySelector('generic-table button[disabled]')).toBeNull();
+    expect(root.textContent).not.toContain('Clonación próximamente');
+    component.openPreview(challenge);
     fixture.detectChanges();
+    expect(root.querySelector('[role="dialog"]')?.textContent).toContain('Clonación próximamente');
     http.expectNone(() => true);
   });
 
@@ -227,11 +230,53 @@ describe('ChallengeLibraryPageComponent', () => {
     expect(root.textContent).not.toContain('Cuestionario');
   });
 
-  it('returns to the catalog without changing its implementation', async () => {
+  it('navigates only for the catalog breadcrumb item', async () => {
     await respond();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    component.backToCatalog();
+    const breadcrumb = fixture.debugElement.query(By.directive(GenericBreadcrumb))
+      .componentInstance as GenericBreadcrumb;
+    breadcrumb.itemClick.emit({ id: 'library', label: 'Biblioteca' });
+    breadcrumb.itemClick.emit({ id: 'unknown', label: 'Unknown' });
+    expect(navigate).not.toHaveBeenCalled();
+    root.querySelector<HTMLElement>('[aria-current="page"]')!.click();
+    expect(navigate).not.toHaveBeenCalled();
+    breadcrumb.itemClick.emit({ id: 'catalog', label: 'Catálogo' });
+    expect(navigate).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith(['/challenges']);
+  });
+
+  it('renders every server row with no internal table pagination', async () => {
+    const content = Array.from({ length: 9 }, (_, index) => ({
+      ...challenge,
+      id: String(index),
+      title: 'Challenge ' + index,
+    }));
+    await respond(content, 0, 17);
+    const table = fixture.debugElement.query(By.directive(GenericTable))
+      .componentInstance as GenericTable;
+    expect(table.pageCount()).toBe(1);
+    expect(table.pageRows()).toHaveLength(9);
+    expect(root.querySelectorAll('tbody tr')).toHaveLength(9);
+    expect(root.querySelectorAll('generic-pagination')).toHaveLength(1);
+    expect(root.querySelector('generic-table generic-pagination')).toBeNull();
+    component.query.set('Challenge 8');
+    fixture.detectChanges();
+    expect(table.pageCount()).toBe(1);
+    expect(table.pageRows()).toHaveLength(1);
+    component.changePage(1);
+    fixture.detectChanges();
+    await respond([{ ...challenge, id: 'next-page' }], 1, 17);
+    expect(root.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(root.querySelectorAll('generic-pagination')).toHaveLength(1);
+  });
+
+  it('provides one search field name without a duplicate text label', async () => {
+    await respond();
+    expect(root.querySelectorAll('input[type="search"]')).toHaveLength(1);
+    expect(root.querySelector('input[type="search"]')?.getAttribute('aria-label')).toBe(
+      'Filtrar esta página por título',
+    );
+    expect(root.querySelector('#library-search-label')).toBeNull();
   });
 
   it('registers a guarded lazy route before the challenge-id matcher', async () => {

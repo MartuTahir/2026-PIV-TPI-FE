@@ -1,7 +1,4 @@
 :host {
-  --text-muted: var(--text-secondary);
-  --tpi-text-secondary: var(--text-secondary);
-
   display: block;
   min-width: 0;
 }
@@ -21,7 +18,7 @@ h1 {
 
 .intro {
   margin: 0.5rem 0 0;
-  color: var(--tpi-text-secondary);
+  color: var(--text-secondary);
 }
 
 .data {
@@ -38,23 +35,14 @@ h1 {
   padding: 1.25rem;
 }
 
-.search-label {
-  margin: 0;
-  font-weight: 600;
-}
-
 generic-search-field {
   display: block;
   max-width: 30rem;
 }
 
-.note,
-.unavailable {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
 .note {
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
   margin: 0;
 }
 
@@ -70,12 +58,11 @@ h1:focus-visible,
 
 generic-table {
   display: block;
-  min-width: 58rem;
+  min-width: 0;
 }
 
 .challenge-title {
   font-weight: 600;
-  min-width: 12rem;
   max-width: 24rem;
   overflow-wrap: anywhere;
 }
@@ -87,7 +74,7 @@ generic-table {
   gap: 0.5rem;
   margin-top: 0.5rem;
   font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
+  color: var(--text-secondary);
 }
 
 .type-label {
@@ -98,12 +85,6 @@ generic-table {
   display: flex;
   align-items: flex-start;
   gap: 0.75rem;
-}
-
-.clone-action {
-  display: grid;
-  gap: 0.5rem;
-  min-width: 9rem;
 }
 
 .feedback {
@@ -131,7 +112,7 @@ generic-table {
 }
 
 .preview dt {
-  color: var(--tpi-text-secondary);
+  color: var(--text-secondary);
   font-size: var(--fs-small);
 }
 
