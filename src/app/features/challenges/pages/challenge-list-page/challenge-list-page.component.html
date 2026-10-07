@@ -1,62 +1,119 @@
-<section class="placeholder-page">
-  <div class="page-title-row">
-    <h2>Catálogo de desafíos</h2>
-    <a routerLink="/challenges/theoretical">Desafíos teóricos</a>
-    <generic-button variant="cyan" size="md" (click)="openCreateModal()">
-      + Crear desafío
+<section class="catalog" [attr.aria-label]="'teacherCatalog.title' | t">
+  <header class="page-head">
+    <generic-title [level]="1">{{ 'teacherCatalog.title' | t }}</generic-title>
+    <p>{{ 'teacherCatalog.subtitle' | t }}</p>
+  </header>
+  <div class="catalog-topbar">
+    <generic-tabs
+      [tabs]="tabs()"
+      [activeId]="activeFilters().status"
+      (activeIdChange)="setStatus($event)"
+    />
+    <generic-button variant="primary" (click)="openCreateModal()">
+      {{ 'teacherCatalog.create' | t }}
     </generic-button>
   </div>
-
-  <header>
-    <app-challenge-filtering (filtersChange)="onFiltersChange($event)" />
-  </header>
-
-  @if (itemsResource.isLoading()) {
-    <generic-spinner label="Cargando desafíos..." />
-  } @else if (itemsResource.error()) {
-    <generic-callout tone="red" title="Error al cargar desafíos">
-      <p>Ocurrió un error al intentar consultar los desafíos con el servidor.</p>
-      <generic-button variant="ghost" size="sm" (click)="itemsResource.reload()">
-        Reintentar
-      </generic-button>
-    </generic-callout>
-  } @else if ((itemsResource.value()?.content?.length ?? 0) === 0) {
-    <generic-empty-state
-      title="No tenés desafíos creados"
-      description="Tu catálogo está vacío. Creá tu primer desafío para comenzar a diseñar consignas teóricas o prácticas para tus cursos."
+  <div class="toolbar">
+    <generic-search-field
+      [label]="'teacherCatalog.search' | t"
+      [placeholder]="'teacherCatalog.search' | t"
+      [clearLabel]="'teacherCatalog.clear' | t"
+      [value]="activeFilters().search"
+      (valueChange)="updateFilters({ search: $event })"
     />
-  } @else {
-    <section class="my-challenges-container">
-      <div class="section-header">
-        <h3>Mis Desafíos ({{ filteredChallenges().length }})</h3>
-        <span class="pagination-info">
-          Página {{ paginationInfo().page + 1 }} de {{ paginationInfo().totalPages }} ({{
-            paginationInfo().totalElements
-          }}
-          total)
-        </span>
-      </div>
-
+    <generic-select
+      [label]="'teacherCatalog.type' | t"
+      [options]="typeOptions()"
+      [value]="activeFilters().type"
+      (valueChange)="setType($event)"
+    />
+    <generic-select
+      [label]="'teacherCatalog.material' | t"
+      [options]="materialOptions()"
+      [(value)]="material"
+    />
+  </div>
+  <generic-disclosure [title]="'teacherCatalog.advanced' | t">
+    <div class="advanced">
+      <generic-select
+        [label]="'teacherCatalog.difficulty' | t"
+        [options]="difficultyOptions()"
+        [value]="activeFilters().difficulty"
+        (valueChange)="setDifficulty($event)"
+      />
+      <generic-switch
+        [label]="'teacherCatalog.mandatoryOnly' | t"
+        [checked]="activeFilters().mandatoryOnly"
+        (checkedChange)="updateFilters({ mandatoryOnly: $event })"
+      />
+      <generic-button variant="ghost" size="sm" (click)="resetFilters()">
+        {{ 'teacherCatalog.reset' | t }}
+      </generic-button>
+      <a routerLink="/challenges/theoretical">{{ 'teacherCatalog.theoreticalBank' | t }}</a>
+    </div>
+  </generic-disclosure>
+  <p class="page-hint">{{ 'teacherCatalog.pageHint' | t }}</p>
+  <div [attr.aria-busy]="itemsResource.isLoading()">
+    @if (itemsResource.isLoading()) {
+      <generic-spinner [label]="'teacherCatalog.loading' | t" />
+    } @else if (itemsResource.error()) {
+      <generic-callout tone="danger" [title]="'teacherCatalog.errorTitle' | t">
+        <p>{{ 'teacherCatalog.errorDescription' | t }}</p>
+        <generic-button variant="ghost" size="sm" (click)="itemsResource.reload()">
+          {{ 'teacherCatalog.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else {
+      <p class="result-count" aria-live="polite">
+        {{ 'teacherCatalog.results' | t: { count: filteredChallenges().length } }}
+      </p>
       @if (filteredChallenges().length === 0) {
         <generic-empty-state
-          title="No se encontraron desafíos"
-          description="No hay desafíos que coincidan con los filtros seleccionados. Probá modificando o limpiando los criterios de búsqueda."
+          [title]="
+            (hasActiveFilters() ? 'teacherCatalog.noResults' : 'teacherCatalog.emptyTitle') | t
+          "
+          [description]="
+            (hasActiveFilters()
+              ? 'teacherCatalog.noResultsDescription'
+              : 'teacherCatalog.emptyDescription'
+            ) | t
+          "
         />
       } @else {
-        <ul class="challenges-grid">
-          @for (item of filteredChallenges(); track item.id) {
-            <li>
-              <app-challenge-card
-                [challenge]="item"
-                (delete)="onChallengeDeleted()"
-                (history)="onHistoryRequested($event)"
-              />
-            </li>
-          }
-        </ul>
+        <app-teacher-catalog-table
+          [challenges]="filteredChallenges()"
+          (edit)="openDetail($event)"
+          (publish)="openDetail($event)"
+          (history)="onHistoryRequested($event)"
+          (remove)="openDelete($event)"
+          (content)="openContent($event)"
+        />
       }
-    </section>
-  }
-
+      @if (paginationInfo().totalElements > 0) {
+        <generic-pagination
+          [page]="paginationInfo().page"
+          (pageChange)="setPage($event)"
+          [pageSize]="itemsResource.value()?.size ?? activeFilters().size"
+          [pageSizeOptions]="[]"
+          [total]="paginationInfo().totalElements"
+          [noun]="'teacherCatalog.noun' | t"
+          [showingLabel]="'teacherCatalog.showing' | t"
+          [ofLabel]="'teacherCatalog.of' | t"
+          [navLabel]="'teacherCatalog.pagination' | t"
+          [previousLabel]="'teacherCatalog.previous' | t"
+          [nextLabel]="'teacherCatalog.next' | t"
+          [pageLabel]="'teacherCatalog.page' | t"
+        />
+      }
+    }
+  </div>
   <app-challenge-create-modal [(open)]="isCreateModalOpen" (created)="onChallengeCreated($event)" />
+  @if (selectedDeleteChallenge(); as item) {
+    <app-challenge-delete-modal
+      [(open)]="isDeleteModalOpen"
+      [challengeId]="item.id"
+      [challengeTitle]="item.title"
+      (deleted)="onChallengeDeleted()"
+    />
+  }
 </section>
