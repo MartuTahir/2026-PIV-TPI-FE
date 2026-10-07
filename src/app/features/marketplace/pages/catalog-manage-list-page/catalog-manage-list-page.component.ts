@@ -283,11 +283,14 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
     .vit-list {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+      /* Every row as tall as the tallest card, so cards with less content keep the same size. */
+      grid-auto-rows: 1fr;
       gap: 1rem;
     }
 
     .vit-list[data-view='list'] {
       grid-template-columns: 1fr;
+      grid-auto-rows: auto;
       gap: 0.5rem;
     }
 
