@@ -1,8 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { EXAMPLE_STUDENT_COURSES } from '../../data-access/student-courses.example';
+import { StudentCourse } from '../../data-access/student-courses.models';
 import { StudentCoursesComponent } from './student-courses.component';
+
+const COURSES: readonly StudentCourse[] = [
+  { id: 'c-1', name: 'Metodología de Sistemas II', period: '1/3/2026 – 30/6/2026', active: true },
+  { id: 'c-2', name: 'Programación IV', period: '1/3/2026 – 30/6/2026', active: true },
+  { id: 'c-3', name: 'Legislación', period: '1/3/2025 – 30/6/2025', active: false },
+];
 
 describe('StudentCoursesComponent', () => {
   let fixture: ComponentFixture<StudentCoursesComponent>;
@@ -21,7 +27,7 @@ describe('StudentCoursesComponent', () => {
       providers: [provideRouter([])],
     }).compileComponents();
     fixture = TestBed.createComponent(StudentCoursesComponent);
-    fixture.componentRef.setInput('courses', EXAMPLE_STUDENT_COURSES);
+    fixture.componentRef.setInput('courses', COURSES);
     fixture.componentRef.setInput('enterLabel', 'Continuar cursada');
     fixture.detectChanges();
   });
@@ -32,34 +38,41 @@ describe('StudentCoursesComponent', () => {
     expect(element().textContent).toContain('Ir a Desafíos');
   });
 
+  it('shows only the active courses by default', () => {
+    expect(visibleCount()).toBe(2);
+  });
+
   it('shows every course on the Todas tab', () => {
     fixture.componentInstance.onTabChange('all');
     fixture.detectChanges();
 
-    expect(element().querySelectorAll('app-student-course-card').length).toBe(5);
+    expect(visibleCount()).toBe(3);
   });
 
-  it('shows the empty state on the Historial tab of the snapshot', () => {
+  it('shows the previous courses on the Historial tab', () => {
     fixture.componentInstance.onTabChange('history');
+    fixture.detectChanges();
+
+    expect(visibleCount()).toBe(1);
+    expect(element().textContent).toContain('Legislación');
+  });
+
+  it('shows the empty state when there are no courses', () => {
+    fixture.componentRef.setInput('courses', []);
     fixture.detectChanges();
 
     expect(element().querySelector('generic-empty-state')).not.toBeNull();
   });
 
-  it('filters by pending and searches by teacher', () => {
+  it('searches by course name', () => {
     fixture.componentInstance.onTabChange('all');
-    fixture.componentInstance.onStatusChange('pending');
-    fixture.detectChanges();
-    expect(element().querySelectorAll('app-student-course-card').length).toBe(2);
-
-    fixture.componentInstance.onStatusChange('all');
-    fixture.componentInstance.search.set('g innis');
+    fixture.componentInstance.search.set('zzz');
     fixture.detectChanges();
     expect(visibleCount()).toBe(0);
 
-    fixture.componentInstance.search.set('Carlos Gómez');
+    fixture.componentInstance.search.set('programación');
     fixture.detectChanges();
-    expect(element().querySelectorAll('app-student-course-card').length).toBe(1);
+    expect(visibleCount()).toBe(1);
   });
 
   it('switches between grid and list layouts', () => {
@@ -72,22 +85,20 @@ describe('StudentCoursesComponent', () => {
     expect(element().querySelector('.courses-grid')).toBeNull();
   });
 
-  it('re-emits the opened course', () => {
+  it('re-emits the opened cohort id', () => {
     const opened: string[] = [];
-    fixture.componentInstance.opened.subscribe(code => opened.push(code));
+    fixture.componentInstance.opened.subscribe(id => opened.push(id));
 
-    const first = element().querySelector<HTMLElement>('app-student-course-card generic-button')!;
-    first.click();
+    element().querySelector<HTMLElement>('app-student-course-card generic-button')!.click();
 
-    expect(opened).toEqual(['MSI']);
+    expect(opened).toEqual(['c-1']);
   });
 
   it('ignores unknown toolbar values', () => {
     fixture.componentInstance.onTabChange('unknown');
-    fixture.componentInstance.onStatusChange('unknown');
     fixture.componentInstance.onSortChange('unknown');
     fixture.detectChanges();
 
-    expect(element().querySelectorAll('app-student-course-card').length).toBe(5);
+    expect(visibleCount()).toBe(2);
   });
 });

@@ -24,7 +24,7 @@ import {
 } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortFacade } from '../../data-access/cohort.facade';
-import { EXAMPLE_STUDENT_COURSES } from '../../data-access/student-courses.example';
+import { toStudentCourse } from '../../data-access/student-courses.models';
 import { CohortCardComponent } from '../../ui/cohort-card/cohort-card.component';
 import { CourseBaseFormModalComponent } from '../../ui/course-base-form-modal/course-base-form-modal.component';
 import {
@@ -41,13 +41,15 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
   return typeof body.message === 'string' ? body.message : fallback;
 }
 
+/** Upper bound of cohorts a student loads at once for the "Mis Cursos" list. */
+const STUDENT_COHORTS_PAGE_SIZE = 100;
+
 /**
  * Home page "Mis Cursos".
  *
- * Role-aware: students see the redesigned snapshot (`screen-cursos-alumno`
- * mock) while professors and managers keep the cohort lifecycle board with
- * its creation flows. The snapshot becomes the mapped backend response once
- * the student-courses contract exists.
+ * Role-aware: students see the redesigned list (`screen-cursos-alumno`
+ * mock) built from their own cohorts, while professors and managers keep the
+ * cohort lifecycle board with its creation flows.
  */
 @Component({
   selector: 'app-course-list-page',
@@ -66,11 +68,26 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
   template: `
     @if (isStudentView()) {
       <section class="course-page">
-        <app-student-courses
-          [courses]="studentCourses"
-          [enterLabel]="enterLabel()"
-          (opened)="openStudentCourse()"
-        />
+        @if (isLoading()) {
+          <div class="state-container" aria-label="Cargando cursos" aria-busy="true">
+            <generic-spinner label="Cargando tus cursos..." />
+          </div>
+        } @else if (error()) {
+          <generic-callout tone="red" title="Error al cargar tus cursos">
+            <p>No se pudieron obtener tus cursos. Verificá que el backend esté activo.</p>
+            <div class="retry-action">
+              <generic-button variant="ghost" size="sm" (click)="reloadCohorts()">
+                Reintentar
+              </generic-button>
+            </div>
+          </generic-callout>
+        } @else {
+          <app-student-courses
+            [courses]="studentCourses()"
+            [enterLabel]="enterLabel()"
+            (opened)="openStudentCourse($event)"
+          />
+        }
       </section>
     } @else {
       <section class="course-page">
@@ -367,15 +384,19 @@ export class CourseListPageComponent {
   private readonly appearance = inject(AppearanceService);
 
   /**
-   * Students see the redesigned snapshot variant; every other role keeps
-   * the professor lifecycle board below.
+   * Students see the redesigned variant; every other role keeps the
+   * professor lifecycle board below.
    */
   readonly isStudentView = computed(
     () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
   );
 
-  /** Snapshot rendered by the student variant until the backend contract lands. */
-  readonly studentCourses = EXAMPLE_STUDENT_COURSES;
+  /**
+   * Courses of the student variant: the cohorts of the authenticated user,
+   * from the same `/me` response the facade already loads. The gamified
+   * extras (progress, level, lives, pending) have no contract yet.
+   */
+  readonly studentCourses = computed(() => this.facade.cohorts().map(toStudentCourse));
 
   /** Appearance wording of the card action (mock formal/gamer labels). */
   readonly enterLabel = computed(() =>
@@ -388,6 +409,15 @@ export class CourseListPageComponent {
     { id: 'ARCHIVED', label: 'Archivadas' },
     { id: 'ALL', label: 'Todas' },
   ];
+
+  constructor() {
+    if (this.isStudentView()) {
+      // The student list tabs (En curso / Historial) filter client-side, so
+      // load every cohort in one page instead of the board's paginated view.
+      this.facade.pageSize.set(STUDENT_COHORTS_PAGE_SIZE);
+      this.facade.setTab('ALL');
+    }
+  }
 
   readonly selectedTab = this.facade.selectedTab;
   readonly page = this.facade.page;
@@ -436,13 +466,9 @@ export class CourseListPageComponent {
     this.facade.reload();
   }
 
-  /**
-   * Student card action. The snapshot carries mock codes instead of real
-   * cohort ids, so it lands on the courses home until the backend contract
-   * provides the deep link to `/courses/:cohortId`.
-   */
-  openStudentCourse(): void {
-    void this.router.navigate(['/courses']);
+  /** Student card action: opens the course world, whose `:id` is the cohort id. */
+  openStudentCourse(cohortId: string): void {
+    void this.router.navigate(['/roadmap/student/course', cohortId]);
   }
 
   /** Navigates to the cohort detail overview page. */

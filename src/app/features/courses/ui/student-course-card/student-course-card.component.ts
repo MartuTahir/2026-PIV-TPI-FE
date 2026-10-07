@@ -1,12 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import {
-  GenericBadge,
-  GenericButton,
-  GenericCard,
-  GenericProgress,
-  ViewMode,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCard, ViewMode } from '@2026-p4-fe/ui';
 
 import { StudentCourse } from '../../data-access/student-courses.models';
 
@@ -14,60 +8,30 @@ import { StudentCourse } from '../../data-access/student-courses.models';
  * Student course card of "Mis Cursos".
  *
  * Presentational: renders the grid card (`Tarjeta`) or the compact row
- * (`Filas`) from the mock. Emits the picked course code; navigation stays
- * in the container. The `enterLabel` carries the appearance wording
- * (`Continuar cursada` sobrio / `Entrar al Mundo` arcade).
+ * (`Filas`) from the mock. Emits the picked course cohort id; navigation
+ * stays in the container. The `enterLabel` carries the appearance wording
+ * (`Continuar cursada` sobrio / `Entrar al Mundo` arcade). The button is the
+ * only interactive element in both layouts.
  */
 @Component({
   selector: 'app-student-course-card',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericCard, GenericProgress],
+  imports: [GenericButton, GenericCard],
   template: `
     @if (view() === 'list') {
       <generic-card padding="md">
-        <article
-          class="row-card"
-          tabindex="0"
-          role="button"
-          [attr.aria-label]="'Abrir ' + course().name"
-          (click)="opened.emit(course().code)"
-          (keydown.enter)="opened.emit(course().code)"
-          (keydown.space)="opened.emit(course().code); $event.preventDefault()"
-        >
+        <article class="row-card">
           <div class="row-titles">
             <h3 class="row-name">{{ course().name }}</h3>
-            <span class="row-meta">{{ course().period }} · {{ course().teacher }}</span>
-          </div>
-          <div class="row-status">
-            @if (course().pendingCount > 0) {
-              <generic-badge tone="gold" size="sm">
-                {{ pendingLabel(course().pendingCount) }}
-              </generic-badge>
-            } @else {
-              <generic-badge tone="success" size="sm">Al día</generic-badge>
-            }
-          </div>
-          <div class="row-gamify">
-            <span class="row-level">NV {{ course().level }}</span>
-            <span class="row-lives">{{ course().lives }}/3 vidas</span>
-          </div>
-          <div class="row-progress">
-            <generic-progress
-              [value]="course().completedPct"
-              [max]="100"
-              tone="primary"
-              size="sm"
-              [label]="'Progreso en ' + course().fullName"
-              [showPercent]="true"
-            />
+            <span class="row-meta">{{ course().period }}</span>
           </div>
           <div class="row-action">
             <generic-button
               variant="primary"
               size="sm"
               type="button"
-              tabindex="-1"
-              (click)="opened.emit(course().code); $event.stopPropagation()"
+              [ariaLabel]="enterLabel() + ': ' + course().name"
+              (click)="opened.emit(course().id)"
             >
               {{ enterLabel() }}
             </generic-button>
@@ -77,37 +41,15 @@ import { StudentCourse } from '../../data-access/student-courses.models';
     } @else {
       <generic-card padding="md">
         <article class="grid-card">
-          <div class="grid-top">
-            <span class="grid-period">{{ course().period }}</span>
-            @if (course().pendingCount > 0) {
-              <generic-badge tone="gold" size="sm">
-                {{ pendingLabel(course().pendingCount) }}
-              </generic-badge>
-            } @else {
-              <generic-badge tone="success" size="sm">Al día</generic-badge>
-            }
-          </div>
-          <h3 class="grid-name" [title]="course().fullName">{{ course().fullName }}</h3>
-          <p class="grid-teacher">{{ course().teacher }}</p>
-          <div class="grid-stats">
-            <span class="pct-text">{{ course().completedPct }}% completado</span>
-            <span class="level-pill">NV {{ course().level }} · {{ course().lives }}/3 vidas</span>
-          </div>
-          <generic-progress
-            [value]="course().completedPct"
-            [max]="100"
-            tone="primary"
-            size="sm"
-            [label]="'Progreso en ' + course().fullName"
-            [showValue]="false"
-            [showPercent]="false"
-          />
+          <span class="grid-period">{{ course().period }}</span>
+          <h3 class="grid-name" [title]="course().name">{{ course().name }}</h3>
           <div class="grid-foot">
             <generic-button
               variant="primary"
               size="sm"
               type="button"
-              (click)="opened.emit(course().code)"
+              [ariaLabel]="enterLabel() + ': ' + course().name"
+              (click)="opened.emit(course().id)"
             >
               {{ enterLabel() }}
             </generic-button>
@@ -126,13 +68,6 @@ import { StudentCourse } from '../../data-access/student-courses.models';
       gap: 0.5rem;
     }
 
-    .grid-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-    }
-
     .grid-period {
       font-size: 0.75rem;
       color: var(--tpi-text-secondary);
@@ -148,29 +83,6 @@ import { StudentCourse } from '../../data-access/student-courses.models';
       -webkit-box-orient: vertical;
     }
 
-    .grid-teacher {
-      margin: 0;
-      font-size: 0.875rem;
-      color: var(--tpi-text-secondary);
-    }
-
-    .grid-stats {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      font-size: 0.875rem;
-    }
-
-    .pct-text {
-      font-weight: 600;
-    }
-
-    .level-pill {
-      font-size: 0.75rem;
-      color: var(--tpi-text-secondary);
-    }
-
     .grid-foot {
       display: flex;
       justify-content: flex-end;
@@ -179,10 +91,9 @@ import { StudentCourse } from '../../data-access/student-courses.models';
 
     .row-card {
       display: grid;
-      grid-template-columns: minmax(0, 2fr) auto auto minmax(8rem, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
       gap: 1rem;
-      cursor: pointer;
     }
 
     .row-name {
@@ -200,33 +111,6 @@ import { StudentCourse } from '../../data-access/student-courses.models';
       gap: 0.15rem;
       min-width: 0;
     }
-
-    .row-level {
-      font-size: 0.875rem;
-      font-weight: 600;
-    }
-
-    .row-lives {
-      font-size: 0.75rem;
-      color: var(--tpi-text-secondary);
-    }
-
-    .row-gamify {
-      display: grid;
-      gap: 0.15rem;
-      text-align: right;
-    }
-
-    @media (max-width: 48rem) {
-      .row-card {
-        grid-template-columns: minmax(0, 1fr) auto;
-      }
-
-      .row-gamify,
-      .row-progress {
-        display: none;
-      }
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -235,8 +119,4 @@ export class StudentCourseCardComponent {
   readonly view = input<ViewMode>('cards');
   readonly enterLabel = input.required<string>();
   readonly opened = output<string>();
-
-  pendingLabel(pendingCount: number): string {
-    return pendingCount === 1 ? '1 pendiente' : `${pendingCount} pendientes`;
-  }
 }

@@ -26,15 +26,13 @@ import {
 import {
   StudentCourse,
   StudentCourseSort,
-  StudentCourseStatus,
   StudentCourseTab,
   filterStudentCourses,
 } from '../../data-access/student-courses.models';
 import { StudentCourseCardComponent } from '../student-course-card/student-course-card.component';
 
 const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
-  active:
-    'Tus asignaturas activas en curso de la Tecnicatura Universitaria en Programación (4to Cuatrimestre).',
+  active: 'Tus asignaturas activas en curso de la Tecnicatura Universitaria en Programación.',
   history: 'Materias de cuatrimestres anteriores e historial académico en modo consulta.',
   all: 'Todas las asignaturas registradas en tu plan de la Tecnicatura Universitaria en Programación.',
 };
@@ -42,9 +40,9 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
 /**
  * Student "Mis Cursos" screen section.
  *
- * Presentational: owns only toolbar UI state (tab, pending filter, sort,
- * search, grid/list view) and renders the matching course cards
- * (`screen-cursos-alumno` mock). Emits the picked course code and uses the
+ * Presentational: owns only toolbar UI state (tab, sort, search, grid/list
+ * view) and renders the matching course cards (`screen-cursos-alumno`
+ * mock). Emits the picked course cohort id and uses the
  * router solely for breadcrumb navigation; anything else stays in the
  * container.
  */
@@ -98,12 +96,6 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
         [(value)]="search"
       />
       <generic-select
-        label="Filtrar por estado de entrega"
-        [options]="statusOptions"
-        [value]="status()"
-        (valueChange)="onStatusChange($event)"
-      />
-      <generic-select
         label="Ordenar cursos"
         [options]="sortOptions"
         [value]="sort()"
@@ -126,7 +118,7 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
       />
     } @else if (view() === 'list') {
       <div class="courses-rows" aria-live="polite">
-        @for (course of visible(); track course.code) {
+        @for (course of visible(); track course.id) {
           <app-student-course-card
             [course]="course"
             [view]="view()"
@@ -137,7 +129,7 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
       </div>
     } @else {
       <div class="courses-grid" aria-live="polite">
-        @for (course of visible(); track course.code) {
+        @for (course of visible(); track course.id) {
           <app-student-course-card
             [course]="course"
             [view]="view()"
@@ -200,22 +192,15 @@ export class StudentCoursesComponent {
   readonly opened = output<string>();
 
   readonly tab = signal<StudentCourseTab>('active');
-  readonly status = signal<StudentCourseStatus>('all');
   readonly sort = signal<StudentCourseSort>('recent');
   readonly search = signal('');
   readonly view = signal<ViewMode>('cards');
 
   readonly trail = [{ id: 'courses', label: 'Mis Cursos' }];
 
-  readonly statusOptions = [
-    { value: 'all', label: 'Todas las materias' },
-    { value: 'pending', label: 'Con desafíos pendientes' },
-  ];
-
   readonly sortOptions = [
     { value: 'recent', label: 'Ordenar por último acceso' },
     { value: 'name', label: 'Ordenar por nombre' },
-    { value: 'progress', label: 'Ordenar por progreso' },
   ];
 
   readonly tabs = computed<GenericTabItem[]>(() => {
@@ -234,7 +219,7 @@ export class StudentCoursesComponent {
   readonly subtitle = computed<string>(() => TAB_SUBTITLES[this.tab()]);
 
   readonly visible = computed(() =>
-    filterStudentCourses(this.courses(), this.tab(), this.status(), this.sort(), this.search()),
+    filterStudentCourses(this.courses(), this.tab(), this.sort(), this.search()),
   );
 
   onTabChange(value: string): void {
@@ -243,14 +228,8 @@ export class StudentCoursesComponent {
     }
   }
 
-  onStatusChange(value: string): void {
-    if (value === 'all' || value === 'pending') {
-      this.status.set(value);
-    }
-  }
-
   onSortChange(value: string): void {
-    if (value === 'recent' || value === 'name' || value === 'progress') {
+    if (value === 'recent' || value === 'name') {
       this.sort.set(value);
     }
   }

@@ -1,80 +1,71 @@
+import { MyCohortSummary } from './course-cohort.models';
+
 /**
  * View models for the student "Mis Cursos" redesign
  * (`screen-cursos-alumno` mock).
  *
- * These types describe exactly what the mock renders: cycle tabs, toolbar
- * state (search, pending filter, sort, grid/list view) and course cards.
- * They carry no backend shape; once the real student-courses contract
- * exists, map it onto these models in the courses data-access layer.
+ * Built from `GET /course/course-cohorts/me` (`MyCohortSummary`). The mock's
+ * gamified extras (progress, level, lives, pending challenges) have no backend
+ * contract yet, so they are not modelled: the cards simply leave them out.
  */
 
 /** Cycle tabs of the student courses screen. */
 export type StudentCourseTab = 'active' | 'history' | 'all';
 
-/** Pending filter of the toolbar. */
-export type StudentCourseStatus = 'all' | 'pending';
-
 /** Ordering of the toolbar. `recent` keeps the source order. */
-export type StudentCourseSort = 'recent' | 'name' | 'progress';
+export type StudentCourseSort = 'recent' | 'name';
 
 /** Student course card of the grid and list views. */
 export interface StudentCourse {
-  /** Stable course code (e.g. `MSI`). */
-  readonly code: string;
-  /** Short name (e.g. `MSI`). */
+  /** Course cohort id; the `:id` of `/roadmap/student/course/:id`. */
+  readonly id: string;
+  /** Display name of the course (the base course name). */
   readonly name: string;
-  /** Full display name (e.g. `2026 - Metodología de Sistemas II`). */
-  readonly fullName: string;
-  /** Professor in charge. */
-  readonly teacher: string;
-  /** Term tag (e.g. `4to Cuatrimestre`). */
+  /** Cohort period as a readable date range. */
   readonly period: string;
-  /** Completion percentage in `[0, 100]`. */
-  readonly completedPct: number;
-  /** Game level of the student in the course. */
-  readonly level: number;
-  /** Available lives out of 3. */
-  readonly lives: number;
-  /** Pending mandatory items; `0` renders the `Al día` pill. */
-  readonly pendingCount: number;
   /** In `En curso` when true, in `Historial` when false. */
   readonly active: boolean;
 }
 
+function formatDate(value: string): string {
+  const date = new Date(`${value}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('es-AR');
+}
+
+/** Maps a cohort of the authenticated student onto the card model. */
+export function toStudentCourse(cohort: MyCohortSummary): StudentCourse {
+  return {
+    id: cohort.id,
+    name: cohort.courseBaseName,
+    period: `${formatDate(cohort.startDate)} – ${formatDate(cohort.endDate)}`,
+    active: cohort.status === 'ACTIVE',
+  };
+}
+
 /**
- * Applies the toolbar state (tab, pending filter, sort, free-text search)
- * to a list of student courses. Pure function so it stays unit-testable
- * without a component fixture.
+ * Applies the toolbar state (tab, sort, free-text search) to a list of
+ * student courses. Pure function so it stays unit-testable without a
+ * component fixture.
  */
 export function filterStudentCourses(
   courses: readonly StudentCourse[],
   tab: StudentCourseTab,
-  status: StudentCourseStatus,
   sort: StudentCourseSort,
   query: string,
 ): StudentCourse[] {
   let visible = courses.filter(course => {
     if (tab === 'active' && !course.active) return false;
     if (tab === 'history' && course.active) return false;
-    if (status === 'pending' && course.pendingCount === 0) return false;
     return true;
   });
 
   const normalizedQuery = query.trim().toLowerCase();
   if (normalizedQuery.length > 0) {
-    visible = visible.filter(
-      course =>
-        course.fullName.toLowerCase().includes(normalizedQuery) ||
-        course.name.toLowerCase().includes(normalizedQuery) ||
-        course.teacher.toLowerCase().includes(normalizedQuery),
-    );
+    visible = visible.filter(course => course.name.toLowerCase().includes(normalizedQuery));
   }
 
   if (sort === 'name') {
     return [...visible].sort((left, right) => left.name.localeCompare(right.name));
-  }
-  if (sort === 'progress') {
-    return [...visible].sort((left, right) => right.completedPct - left.completedPct);
   }
   return [...visible];
 }

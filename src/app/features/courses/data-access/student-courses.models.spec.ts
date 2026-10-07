@@ -1,86 +1,83 @@
-import { StudentCourse, filterStudentCourses } from './student-courses.models';
+import { StudentCourse, filterStudentCourses, toStudentCourse } from './student-courses.models';
 
-function course(partial: Partial<StudentCourse> & { code: string }): StudentCourse {
+function course(partial: Partial<StudentCourse> & { id: string }): StudentCourse {
   return {
-    name: partial.code,
-    fullName: `2026 - ${partial.code}`,
-    teacher: 'Docente',
-    period: '4to Cuatrimestre',
-    completedPct: 0,
-    level: 1,
-    lives: 3,
-    pendingCount: 0,
+    name: partial.id,
+    period: '01/03/2026 – 30/06/2026',
     active: true,
     ...partial,
   };
 }
 
+describe('toStudentCourse', () => {
+  it('maps the cohort id, name, period and active status', () => {
+    expect(
+      toStudentCourse({
+        id: 'c-1',
+        courseBaseName: 'Programación IV',
+        status: 'ACTIVE',
+        startDate: '2026-03-01',
+        endDate: '2026-06-30',
+      }),
+    ).toEqual({
+      id: 'c-1',
+      name: 'Programación IV',
+      period: '1/3/2026 – 30/6/2026',
+      active: true,
+    });
+  });
+
+  it('treats non-active cohorts as history', () => {
+    const archived = toStudentCourse({
+      id: 'c-2',
+      courseBaseName: 'Legislación',
+      status: 'ARCHIVED',
+      startDate: '2025-03-01',
+      endDate: '2025-06-30',
+    });
+
+    expect(archived.active).toBe(false);
+  });
+
+  it('keeps an unparseable date as received', () => {
+    const mapped = toStudentCourse({
+      id: 'c-3',
+      courseBaseName: 'X',
+      status: 'ACTIVE',
+      startDate: 'sin fecha',
+      endDate: '2026-06-30',
+    });
+
+    expect(mapped.period).toBe('sin fecha – 30/6/2026');
+  });
+});
+
 describe('filterStudentCourses', () => {
   const courses: readonly StudentCourse[] = [
-    course({
-      code: 'MSI',
-      fullName: '2026 - Metodología de Sistemas II',
-      completedPct: 83,
-      pendingCount: 2,
-      active: true,
-    }),
-    course({
-      code: 'GDS',
-      fullName: '2026 - Gestión de Desarrollo de Software',
-      completedPct: 45,
-      pendingCount: 0,
-      active: true,
-    }),
-    course({
-      code: 'OLD',
-      fullName: '2025 - Curso Viejo',
-      completedPct: 100,
-      pendingCount: 0,
-      active: false,
-    }),
+    course({ id: 'b', name: 'Metodología de Sistemas II', active: true }),
+    course({ id: 'a', name: 'Gestión de Desarrollo de Software', active: true }),
+    course({ id: 'o', name: 'Curso Viejo', active: false }),
   ];
 
+  const ids = (list: StudentCourse[]) => list.map(item => item.id);
+
   it('keeps active courses on the En curso tab', () => {
-    expect(
-      filterStudentCourses(courses, 'active', 'all', 'recent', '').map(item => item.code),
-    ).toEqual(['MSI', 'GDS']);
+    expect(ids(filterStudentCourses(courses, 'active', 'recent', ''))).toEqual(['b', 'a']);
   });
 
   it('keeps inactive courses on the Historial tab', () => {
-    expect(
-      filterStudentCourses(courses, 'history', 'all', 'recent', '').map(item => item.code),
-    ).toEqual(['OLD']);
+    expect(ids(filterStudentCourses(courses, 'history', 'recent', ''))).toEqual(['o']);
   });
 
   it('keeps everything on the Todas tab', () => {
-    expect(
-      filterStudentCourses(courses, 'all', 'all', 'recent', '').map(item => item.code),
-    ).toEqual(['MSI', 'GDS', 'OLD']);
+    expect(ids(filterStudentCourses(courses, 'all', 'recent', ''))).toEqual(['b', 'a', 'o']);
   });
 
-  it('keeps only courses with pending items', () => {
-    expect(
-      filterStudentCourses(courses, 'all', 'pending', 'recent', '').map(item => item.code),
-    ).toEqual(['MSI']);
+  it('matches the query against the name', () => {
+    expect(ids(filterStudentCourses(courses, 'all', 'recent', '  metodología '))).toEqual(['b']);
   });
 
-  it('matches the query against name and teacher', () => {
-    expect(
-      filterStudentCourses(courses, 'all', 'all', 'recent', 'metodología').map(item => item.code),
-    ).toEqual(['MSI']);
-    expect(
-      filterStudentCourses(courses, 'all', 'all', 'recent', '  gds ').map(item => item.code),
-    ).toEqual(['GDS']);
-  });
-
-  it('sorts by name and by progress', () => {
-    expect(filterStudentCourses(courses, 'all', 'all', 'name', '').map(item => item.code)).toEqual([
-      'GDS',
-      'MSI',
-      'OLD',
-    ]);
-    expect(
-      filterStudentCourses(courses, 'all', 'all', 'progress', '').map(item => item.code),
-    ).toEqual(['OLD', 'MSI', 'GDS']);
+  it('sorts by name', () => {
+    expect(ids(filterStudentCourses(courses, 'all', 'name', ''))).toEqual(['o', 'a', 'b']);
   });
 });
