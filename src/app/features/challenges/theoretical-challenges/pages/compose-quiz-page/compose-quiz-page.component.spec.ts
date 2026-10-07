@@ -481,6 +481,55 @@ describe('ComposeQuizPageComponent', () => {
     expect(page.canLeave('/challenges/theoretical/quizzes')).toBe(true);
   });
 
+  it('keeps a draft the bank rejected and never creates the saved ones twice on retry', () => {
+    const secondDetail: TheoryItem = { ...firstDetail, itemId: 2, itemVersionId: 20 };
+    createItem
+      .mockReturnValueOnce(of(firstDetail))
+      .mockReturnValueOnce(
+        throwError(() => ({ error: { message: 'statement: El enunciado ya existe' } })),
+      );
+    start();
+    page.pendingDraftType.set('TRUE_FALSE');
+    page.quantityInput.set('2');
+    page.addDrafts();
+    fixture.detectChanges();
+    const forms = fixture.debugElement
+      .queryAll(By.directive(TheoryItemFormComponent))
+      .map(debug => debug.componentInstance as TheoryItemFormComponent);
+    forms[0].statement.set('HTTP is stateless');
+    forms[1].statement.set('TCP is connectionless');
+    page.splitPointsEvenly();
+    fixture.detectChanges();
+    const rejectedKey = page.selected()[1].key;
+
+    page.save();
+    fixture.detectChanges();
+
+    expect(createItem).toHaveBeenCalledTimes(2);
+    expect(compose).not.toHaveBeenCalled();
+    expect(page.submitting()).toBe(false);
+    expect(page.submitError()).toContain('No se pudo guardar la pregunta');
+    expect(page.draftErrors()).toEqual({ [rejectedKey]: { statement: 'El enunciado ya existe' } });
+    expect(page.isExpanded(rejectedKey)).toBe(true);
+    expect(page.selected().map(selection => selection.kind)).toEqual(['bank', 'draft']);
+
+    createItem.mockReturnValueOnce(of(secondDetail));
+    page.save();
+
+    expect(createItem).toHaveBeenCalledTimes(3);
+    expect(createItem.mock.calls.map(call => (call[0] as { statement: string }).statement)).toEqual(
+      ['HTTP is stateless', 'TCP is connectionless', 'TCP is connectionless'],
+    );
+    expect(compose).toHaveBeenCalledWith(
+      challengeId,
+      [
+        { itemVersionId: 10, orden: 1, puntaje: 50 },
+        { itemVersionId: 20, orden: 2, puntaje: 50 },
+      ],
+      100,
+    );
+  });
+
   it('clears in-progress composition when Angular reuses the page for another challenge', () => {
     start();
     page.addItem(firstQuestion);
