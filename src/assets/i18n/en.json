@@ -245,5 +245,109 @@
         "failed": "We could not save the changes. Try again."
       }
     }
+  },
+  "myQuiz": {
+    "back": "Challenge catalog",
+    "title": "My quiz",
+    "description": "Bring questions together, review how they look, and assign their scores.",
+    "information": {
+      "title": "Quiz information",
+      "description": "The available information follows the current theoretical-challenge contract.",
+      "type": "Type",
+      "theoretical": "Theoretical",
+      "scale": "Grade scale",
+      "scaleHint": "Scores must add up to this scale exactly."
+    },
+    "questions": {
+      "title": "Questions",
+      "description": "Add questions from your bank, order them, and distribute the score.",
+      "number": "Question",
+      "points": "Score",
+      "pointsPlaceholder": "0"
+    },
+    "empty": {
+      "title": "Your quiz is empty",
+      "description": "Create a question in the editor or add existing questions from your bank."
+    },
+    "actions": {
+      "addFromBank": "Add from bank",
+      "createQuestion": "Create question",
+      "edit": "Edit",
+      "remove": "Remove",
+      "moveQuestion": "Move question",
+      "distribute": "Distribute evenly",
+      "save": "Save quiz",
+      "saving": "Saving…",
+      "retry": "Retry"
+    },
+    "preview": {
+      "title": "Preview",
+      "summary": "How the student will see this question",
+      "loading": "Loading preview…",
+      "error": "We couldn't load the preview."
+    },
+    "score": {
+      "title": "Total score",
+      "progressLabel": "Score assigned to the quiz",
+      "complete": "The quiz is ready to save."
+    },
+    "bank": {
+      "title": "Add from bank",
+      "subtitle": "Search your real question bank and review questions before adding them.",
+      "close": "Close question bank",
+      "back": "Back to quiz",
+      "searchLabel": "Search questions",
+      "searchPlaceholder": "Search by statement",
+      "clearSearch": "Clear search",
+      "typeLabel": "Question type",
+      "allTypes": "All types",
+      "loading": "Loading question bank…",
+      "error": "We couldn't load the question bank.",
+      "emptyTitle": "Your bank is empty",
+      "emptyDescription": "Create a question to add it to your bank.",
+      "noResultsTitle": "No questions found",
+      "noResultsDescription": "Try another search or question type.",
+      "add": "Add",
+      "added": "Added",
+      "pagination": "Question bank pagination"
+    },
+    "modalities": {
+      "manual": "Manual grading",
+      "automatic": "Automatic grading",
+      "single": "One correct answer",
+      "multiple": "Multiple correct answers"
+    },
+    "types": {
+      "MULTIPLE_CHOICE": "Multiple choice",
+      "TRUE_FALSE": "True or false",
+      "MATCHING": "Matching",
+      "ORDERING": "Ordering",
+      "SHORT_ANSWER": "Short answer",
+      "NUMERIC": "Numeric",
+      "MISSING_WORD": "Missing word",
+      "RANDOM_MATCHING": "Random matching",
+      "OPEN_ANSWER": "Open answer"
+    },
+    "pointsErrors": {
+      "empty": "Required",
+      "invalid": "Invalid",
+      "notPositive": "Greater than 0"
+    },
+    "validation": {
+      "missingChallenge": "The challenge identifier assigned by the engine is missing.",
+      "noQuestions": "Add at least one question to compose the quiz.",
+      "missingPoints": "Questions {{positions}} are missing their scores.",
+      "invalidPoints": "Questions {{positions}} have invalid scores. Use up to 3 whole digits and 2 decimals.",
+      "positivePoints": "Questions {{positions}} must have a score greater than 0.",
+      "pointsMissing": "{{amount}} points are missing to reach {{total}}.",
+      "pointsOver": "The score exceeds the total by {{amount}} points; it must be exactly {{total}}."
+    },
+    "save": {
+      "errorTitle": "Couldn't save",
+      "genericError": "The quiz couldn't be saved.",
+      "totalMismatch": "Scores must add up to exactly {{total}}.",
+      "backendMissing": "Scores add up to {{sum}} of {{total}}: {{amount}} are missing.",
+      "backendOver": "Scores add up to {{sum}} of {{total}}: {{amount}} are over."
+    }
   }
 }

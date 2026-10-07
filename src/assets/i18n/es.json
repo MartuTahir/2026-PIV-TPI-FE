@@ -245,5 +245,109 @@
         "failed": "No pudimos guardar los cambios. Probá de nuevo."
       }
     }
+  },
+  "myQuiz": {
+    "back": "Catálogo de desafíos",
+    "title": "Mi cuestionario",
+    "description": "Reuní las preguntas, revisá cómo se ven y asigná el puntaje.",
+    "information": {
+      "title": "Información del cuestionario",
+      "description": "La información disponible corresponde al contrato actual de desafíos teóricos.",
+      "type": "Tipo",
+      "theoretical": "Teórico",
+      "scale": "Escala de nota",
+      "scaleHint": "Los puntajes deben completar exactamente esta escala."
+    },
+    "questions": {
+      "title": "Preguntas",
+      "description": "Agregá preguntas de tu banco, ordenalas y repartí el puntaje.",
+      "number": "Pregunta",
+      "points": "Puntaje",
+      "pointsPlaceholder": "0"
+    },
+    "empty": {
+      "title": "Tu cuestionario está vacío",
+      "description": "Creá una pregunta en el editor o agregá preguntas existentes desde tu banco."
+    },
+    "actions": {
+      "addFromBank": "Agregar del banco",
+      "createQuestion": "Crear pregunta",
+      "edit": "Editar",
+      "remove": "Quitar",
+      "moveQuestion": "Mover la pregunta",
+      "distribute": "Repartir equitativamente",
+      "save": "Guardar cuestionario",
+      "saving": "Guardando…",
+      "retry": "Reintentar"
+    },
+    "preview": {
+      "title": "Vista previa",
+      "summary": "Cómo verá esta pregunta el estudiante",
+      "loading": "Cargando vista previa…",
+      "error": "No pudimos cargar la vista previa."
+    },
+    "score": {
+      "title": "Puntaje total",
+      "progressLabel": "Puntaje asignado al cuestionario",
+      "complete": "El cuestionario está listo para guardar."
+    },
+    "bank": {
+      "title": "Agregar del banco",
+      "subtitle": "Buscá preguntas reales de tu banco y revisalas antes de agregarlas.",
+      "close": "Cerrar banco",
+      "back": "Volver al cuestionario",
+      "searchLabel": "Buscar preguntas",
+      "searchPlaceholder": "Buscar por enunciado",
+      "clearSearch": "Limpiar búsqueda",
+      "typeLabel": "Tipo de pregunta",
+      "allTypes": "Todos los tipos",
+      "loading": "Cargando banco de preguntas…",
+      "error": "No pudimos cargar el banco de preguntas.",
+      "emptyTitle": "Tu banco está vacío",
+      "emptyDescription": "Creá una pregunta para incorporarla a tu banco.",
+      "noResultsTitle": "No encontramos preguntas",
+      "noResultsDescription": "Probá con otra búsqueda o tipo de pregunta.",
+      "add": "Agregar",
+      "added": "Agregada",
+      "pagination": "Paginación del banco de preguntas"
+    },
+    "modalities": {
+      "manual": "Corrección manual",
+      "automatic": "Corrección automática",
+      "single": "Una respuesta correcta",
+      "multiple": "Varias respuestas correctas"
+    },
+    "types": {
+      "MULTIPLE_CHOICE": "Opción múltiple",
+      "TRUE_FALSE": "Verdadero o falso",
+      "MATCHING": "Emparejamiento",
+      "ORDERING": "Ordenamiento",
+      "SHORT_ANSWER": "Respuesta corta",
+      "NUMERIC": "Numérica",
+      "MISSING_WORD": "Palabra faltante",
+      "RANDOM_MATCHING": "Emparejamiento aleatorio",
+      "OPEN_ANSWER": "Respuesta abierta"
+    },
+    "pointsErrors": {
+      "empty": "Falta",
+      "invalid": "No válido",
+      "notPositive": "Mayor a 0"
+    },
+    "validation": {
+      "missingChallenge": "Falta el identificador del desafío asignado por el motor.",
+      "noQuestions": "Agregá al menos una pregunta para componer el cuestionario.",
+      "missingPoints": "Falta el puntaje de las preguntas {{positions}}.",
+      "invalidPoints": "El puntaje de las preguntas {{positions}} no es válido. Usá hasta 3 enteros y 2 decimales.",
+      "positivePoints": "El puntaje de las preguntas {{positions}} tiene que ser mayor a 0.",
+      "pointsMissing": "Faltan {{amount}} puntos para llegar a {{total}}.",
+      "pointsOver": "El puntaje supera el total por {{amount}} puntos; debe ser exactamente {{total}}."
+    },
+    "save": {
+      "errorTitle": "No se pudo guardar",
+      "genericError": "No se pudo guardar el cuestionario.",
+      "totalMismatch": "Los puntajes tienen que sumar exactamente {{total}}.",
+      "backendMissing": "Los puntajes suman {{sum}} de {{total}}: faltan {{amount}}.",
+      "backendOver": "Los puntajes suman {{sum}} de {{total}}: sobran {{amount}}."
+    }
   }
 }

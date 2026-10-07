@@ -1,0 +1,51 @@
+# Teacher My Quiz migration
+
+Visual reference: `#screen-cuestionario-nuevo-profesor`, `#quiz-bank-dialog`,
+`js/teacher-quiz.js`, and the untracked local `Panel de Cuestionario Neón
+Retro.png` in the `feature/desafios-docente` mock branch.
+
+Ownership was coordinated in frontend issue #270 with the historical G04 owners.
+The UI-kit edit/trash icon gap is tracked in UI-kit issue #51.
+
+## Real route and data
+
+The existing route remains `/challenges/theoretical/authoring/:challengeId`.
+No routes, backend contracts, DTOs, services, or endpoint paths were changed.
+
+The page continues to use:
+
+- the route's real Motor `challengeId`;
+- `GET /api/theoretical-challenge/items` for the paginated, searchable bank;
+- `GET /api/theoretical-challenge/items/{itemId}` for an on-demand preview;
+- `POST /api/theoretical-challenge/contents` through the existing
+  `ContentCatalogService.compose()` mutation;
+- the existing question editor routes for creating and editing bank questions.
+
+No mock bank, mock question, `localStorage`, synthetic identifier, or fallback
+challenge is included.
+
+## Differences and contract dependencies
+
+| Mock behavior                             | Angular behavior / dependency                                                                                                                                        |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Editable quiz title                       | Omitted. `ComposeContentRequest`, `ContentSummary`, and `ComposedContent` have no title field.                                                                       |
+| Cohort selector                           | Omitted as requested; it is not part of the theoretical-content contract.                                                                                            |
+| Save local draft                          | The existing API composes a content on save; the action is labeled **Guardar cuestionario**, not draft. A server draft lifecycle needs an approved backend contract. |
+| Resume/discard an in-progress quiz        | Omitted. There is no draft identifier, load endpoint, or discard mutation.                                                                                           |
+| Pending question stored in the local quiz | Omitted. **Crear pregunta** navigates to the existing real question editor; the question then belongs to the real bank.                                              |
+| Mock bank and local duplicate set         | Real server bank; already selected item versions remain visible with an **Agregada** state and disabled action.                                                      |
+| Inline mock preview                       | The page loads the real item detail only when its preview is opened.                                                                                                 |
+| Three mock question types                 | The UI renders every type already supported by the real bank and shared preview.                                                                                     |
+
+## Presentation
+
+The screen follows the mock's information, question-list, score, and bank-modal
+hierarchy while composing only UI-kit controls and tokens. Empty-state actions
+replace the header actions until the first question is selected, so there is
+never a duplicated action pair. Question rows keep a fixed score column,
+keyboard-operable ordering, edit/remove actions, and a read-only disclosure.
+
+The bank stays a `GenericModal` in this page. The page moves focus into it,
+traps keyboard focus while it is open, and restores focus to its trigger on
+close. Search, filters, loading, empty, error, pagination, preview, and duplicate
+states all use real data.
