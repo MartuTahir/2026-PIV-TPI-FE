@@ -39,7 +39,15 @@ describe('ProfilePageComponent logout confirmation', () => {
         provideRouter([{ path: 'login', component: LoginRouteStub }]),
         {
           provide: ProfileService,
-          useValue: { me: (): Observable<MeResponse> => of(me) },
+          useValue: {
+            me: (): Observable<MeResponse> => of(me),
+            // The extended profile is not under test here: a resource without a value.
+            profileDetailsResource: (): object => ({
+              hasValue: (): boolean => false,
+              value: (): undefined => undefined,
+              set: (): void => undefined,
+            }),
+          },
         },
         {
           provide: GitLinkService,

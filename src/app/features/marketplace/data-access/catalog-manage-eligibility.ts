@@ -16,6 +16,11 @@ export const CATALOG_MANAGE_BLOCK_LABELS: Record<CatalogManageBlock, string> = {
   READ_ONLY: 'Solo lectura',
 };
 
+/** Whether Courses closed the cohort: its market is read-only. The single definition of "closed". */
+export function isCohortClosed(cohort: Pick<CourseCohortItem, 'status'>): boolean {
+  return cohort.status === 'ARCHIVED';
+}
+
 /**
  * Pure eligibility rule: a cohort can be managed unless it is archived or the
  * professor only holds read-only access. ARCHIVED is checked first, so an
@@ -24,7 +29,7 @@ export const CATALOG_MANAGE_BLOCK_LABELS: Record<CatalogManageBlock, string> = {
 export function catalogManageEligibility(
   cohort: Pick<CourseCohortItem, 'status' | 'professorRole'>,
 ): CatalogManageEligibility {
-  if (cohort.status === 'ARCHIVED') {
+  if (isCohortClosed(cohort)) {
     return { canManage: false, reason: 'ARCHIVED' };
   }
   if (cohort.professorRole === CohortRole.ReadOnlyProfessor) {

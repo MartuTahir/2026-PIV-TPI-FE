@@ -84,6 +84,41 @@
         </dl>
       </generic-card>
 
+      <!-- Section 1b: Extended profile (editable). Left out when it failed to load. -->
+      @if (profileDetails(); as extended) {
+        <app-profile-details-card
+          [details]="extended"
+          [editing]="editingDetails()"
+          [saving]="savingDetails()"
+          [errorMessage]="detailsError()"
+          (editRequested)="startEditingDetails()"
+          (cancelled)="cancelEditingDetails()"
+          (saved)="saveDetails($event)"
+        />
+      }
+
+      @if (firstAccess() || lastAccess()) {
+        <generic-card tone="default" padding="md" class="profile-card">
+          <header class="card-header">
+            <generic-title [level]="3">Actividad de la cuenta</generic-title>
+          </header>
+          <dl class="details-grid">
+            @if (lastAccess(); as last) {
+              <div class="detail-item">
+                <dt>Último acceso</dt>
+                <dd>{{ last }}</dd>
+              </div>
+            }
+            @if (firstAccess(); as first) {
+              <div class="detail-item">
+                <dt>Primer acceso</dt>
+                <dd>{{ first }}</dd>
+              </div>
+            }
+          </dl>
+        </generic-card>
+      }
+
       <app-linked-providers />
 
       <!-- Section 3: Whitelist & Cátedra Actions (Conditional by role/capabilities) -->

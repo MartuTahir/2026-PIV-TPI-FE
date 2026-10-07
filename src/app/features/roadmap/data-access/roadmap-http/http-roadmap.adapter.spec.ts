@@ -72,9 +72,9 @@ const UNLOCKED_DETAIL: BackendNodeDetail = {
 
 class HttpGenericServiceStub {
   lastEndpoint = '';
-  lastBody: string | undefined;
+  lastBody: unknown;
   lastOptions: RequestOptions | undefined;
-  patchHandler: ((endpoint: string, body: string) => Observable<never>) | undefined;
+  patchHandler: ((endpoint: string, body: unknown) => Observable<never>) | undefined;
   nodeDetail: BackendNodeDetail = UNLOCKED_DETAIL;
 
   get<T>(endpoint: string): Observable<T> {
@@ -88,12 +88,12 @@ class HttpGenericServiceStub {
     return of(envelope() as T);
   }
 
-  post<T>(endpoint: string, body: string, options?: RequestOptions): Observable<T> {
+  post<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
     this.lastEndpoint = endpoint;
     this.lastBody = body;
     this.lastOptions = options;
     // POST /sections returns the created section itself, not the whole roadmap.
-    const parsed = JSON.parse(body) as { name: string; sortOrder: number };
+    const parsed = body as { name: string; sortOrder: number };
     const created: BackendSectionResponse = {
       id: 's-2',
       name: parsed.name,
@@ -103,7 +103,7 @@ class HttpGenericServiceStub {
     return of(wrap(created) as T);
   }
 
-  put<T>(endpoint: string, body: string, options?: RequestOptions): Observable<T> {
+  put<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
     this.lastEndpoint = endpoint;
     this.lastBody = body;
     this.lastOptions = options;
@@ -111,7 +111,7 @@ class HttpGenericServiceStub {
     return of(wrap(ROADMAP.sections[0]) as T);
   }
 
-  patch<T>(endpoint: string, body: string, options?: RequestOptions): Observable<T> {
+  patch<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
     this.lastEndpoint = endpoint;
     this.lastBody = body;
     this.lastOptions = options;
@@ -155,14 +155,13 @@ describe('HttpRoadmapAdapter', () => {
     expect(connectionId).toBe('n-1->n-2');
   });
 
-  it('creates sections with the next sort order starting at 1 and a serialized body', () => {
+  it('creates sections with the next sort order starting at 1 and a plain object body', () => {
     adapter
       .addSection('c-1', { name: 'Unit 2', xpThreshold: 100 })
       .subscribe(section => expect(section.order).toBe(2));
 
     expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/sections');
-    expect(httpService.lastBody).toBe('{"name":"Unit 2","sortOrder":2}');
-    expect(httpService.lastOptions).toEqual({ headers: { 'Content-Type': 'application/json' } });
+    expect(httpService.lastBody).toEqual({ name: 'Unit 2', sortOrder: 2 });
   });
 
   it('builds the roadmap from the template through POST /init-mvp', () => {
@@ -170,7 +169,7 @@ describe('HttpRoadmapAdapter', () => {
     adapter.initFromTemplate('c-1').subscribe(() => (done = true));
 
     expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/init-mvp');
-    expect(httpService.lastBody).toBe('{}');
+    expect(httpService.lastBody).toEqual({});
     expect(done).toBe(true);
   });
 
@@ -180,13 +179,13 @@ describe('HttpRoadmapAdapter', () => {
     });
 
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2/rules');
-    expect(httpService.lastBody).toBe('{"mode":"OR","prerequisiteNodeIds":["n-1"]}');
+    expect(httpService.lastBody).toEqual({ mode: 'OR', prerequisiteNodeIds: ['n-1'] });
   });
 
   it('updates availability through PATCH /nodes/{id}/availability (T-41.3)', () => {
-    httpService.patchHandler = (endpoint: string, body: string): Observable<never> => {
+    httpService.patchHandler = (endpoint: string, body: unknown): Observable<never> => {
       void endpoint;
-      const parsed = JSON.parse(body) as Record<string, unknown>;
+      const parsed = body as Record<string, unknown>;
       const updated = {
         id: 'n-2',
         type: 'EXAM',
@@ -204,14 +203,14 @@ describe('HttpRoadmapAdapter', () => {
     });
 
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2/availability');
-    expect(httpService.lastBody).toBe('{"available":false}');
+    expect(httpService.lastBody).toEqual({ available: false });
     expect(available).toBe(false);
   });
 
   it('updates an activity through PATCH /nodes/{id} preserving RECOVERY (T-41.1)', () => {
-    httpService.patchHandler = (endpoint: string, body: string): Observable<never> => {
+    httpService.patchHandler = (endpoint: string, body: unknown): Observable<never> => {
       void endpoint;
-      const parsed = JSON.parse(body) as Record<string, unknown>;
+      const parsed = body as Record<string, unknown>;
       const updated = {
         id: 'n-2',
         type: 'EXAM',
@@ -238,9 +237,10 @@ describe('HttpRoadmapAdapter', () => {
         livesPolicy = activity.livesPolicy;
       });
 
+    const body = httpService.lastBody as Record<string, unknown>;
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2');
-    expect(httpService.lastBody).toContain('"livesPolicy":"RECOVERY"');
-    expect(httpService.lastBody).not.toContain('lifeRecovery');
+    expect(body['livesPolicy']).toBe('RECOVERY');
+    expect(body['lifeRecovery']).toBeUndefined();
     expect(activityId).toBe('n-2');
     expect(livesPolicy).toBe('RECOVERY');
   });
@@ -249,8 +249,7 @@ describe('HttpRoadmapAdapter', () => {
     adapter.moveActivity('c-1', 's-1', 'n-2', 'up').subscribe();
 
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2');
-    expect(httpService.lastBody).toBe('{"sortOrder":1}');
-    expect(httpService.lastBody).not.toContain('lifeRecovery');
+    expect(httpService.lastBody).toEqual({ sortOrder: 1 });
   });
 
   it('rejects moving the first activity up without calling the backend', () => {
@@ -320,7 +319,7 @@ describe('HttpRoadmapAdapter', () => {
     });
 
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2/rules');
-    expect(httpService.lastBody).toBe('{"mode":"OR","prerequisiteNodeIds":[]}');
+    expect(httpService.lastBody).toEqual({ mode: 'OR', prerequisiteNodeIds: [] });
     expect(completed).toBe(true);
   });
 

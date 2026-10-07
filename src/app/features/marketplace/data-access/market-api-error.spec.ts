@@ -5,7 +5,12 @@ import {
   ProblemDetails,
   problemTypeSlug,
 } from '../../../core/models/problem-details.model';
-import { isMarketForbidden, marketErrorMessage, marketProblemOf } from './market-api-error';
+import {
+  isCourseClosedError,
+  isMarketForbidden,
+  marketErrorMessage,
+  marketProblemOf,
+} from './market-api-error';
 
 /** Builds the ApiError that authInterceptor throws for a tpi-market problem+json response. */
 function apiError(
@@ -68,6 +73,14 @@ describe('marketProblemOf', () => {
     expect(marketProblemOf(new Error('boom'))).toBeUndefined();
     expect(marketProblemOf(null)).toBeUndefined();
     expect(marketProblemOf('boom')).toBeUndefined();
+  });
+});
+
+describe('isCourseClosedError', () => {
+  it('is true only for an ApiError with the course-closed slug', () => {
+    expect(isCourseClosedError(apiError('course-closed', 403, 'Curso cerrado'))).toBe(true);
+    expect(isCourseClosedError(apiError('access-denied', 403, 'No autorizado'))).toBe(false);
+    expect(isCourseClosedError(new HttpErrorResponse({ status: 403 }))).toBe(false);
   });
 });
 

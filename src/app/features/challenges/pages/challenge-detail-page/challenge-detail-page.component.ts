@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { Router } from '@angular/router';
+import { EMPTY, map, switchMap } from 'rxjs';
 
 import {
   GenericButton,
@@ -15,13 +16,27 @@ import {
   GenericEmptyState,
   GenericInput,
   GenericSelect,
+  GenericSelectOption,
   GenericSpinner,
   GenericSwitch,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../core/auth/auth.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { CoursesService } from '../../../courses/data-access/courses.service';
 import { ChallengesService } from '../../data-access/challenges.service';
-import { ChallengeDifficulty, UpdateChallengeRequest } from '../../types/challenge-response';
+import { DesafioPublishService } from '../../data-access/desafio-publish.service';
+import {
+  ChallengeDifficulty,
+  ChallengeStatus,
+  UpdateChallengeRequest,
+} from '../../types/challenge-response';
+import { PublishDesafioRequest } from '../../types/desafio-publish.model';
+import {
+  ChallengePublishMessageComponent,
+  ChallengePublishMessagePayload,
+} from '../../ui/challenge-publish-message/challenge-publish-message.component';
 
 /**
  * Challenge detail and edition page.
@@ -31,6 +46,7 @@ import { ChallengeDifficulty, UpdateChallengeRequest } from '../../types/challen
   selector: 'app-challenge-detail-page',
   standalone: true,
   imports: [
+    ChallengePublishMessageComponent,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -47,6 +63,9 @@ import { ChallengeDifficulty, UpdateChallengeRequest } from '../../types/challen
 export class ChallengeDetailPageComponent {
   private readonly service = inject(ChallengesService);
   private readonly router = inject(Router);
+  private readonly coursesService = inject(CoursesService);
+  private readonly desafioPublishService = inject(DesafioPublishService);
+  private readonly auth = inject(AuthService);
 
   /** Route input parameter binding */
   readonly challengeId = input<string>();
@@ -88,9 +107,20 @@ export class ChallengeDetailPageComponent {
         retries: number;
         approvalThreshold: number;
         currentVersion: number;
+        /**
+         * Only ever sourced from the challenges list resource: the versions
+         * history endpoint doesn't carry a challenge's current status.
+         */
+        status?: ChallengeStatus;
       }
     | undefined
   >(() => {
+    const id = this.challengeId();
+    const statusFromList =
+      id && !this.itemsResource.error()
+        ? this.itemsResource.value()?.content?.find(c => c.id === id)?.status
+        : undefined;
+
     const latestVersion = this.versionsResource.error()
       ? undefined
       : this.versionsResource.value()?.[0];
@@ -103,10 +133,10 @@ export class ChallengeDetailPageComponent {
         retries: latestVersion.retries,
         approvalThreshold: latestVersion.approvalThreshold,
         currentVersion: latestVersion.versionNumber,
+        status: statusFromList,
       };
     }
 
-    const id = this.challengeId();
     if (id) {
       const fromList = this.itemsResource.error()
         ? undefined
@@ -120,12 +150,129 @@ export class ChallengeDetailPageComponent {
           retries: fromList.retries,
           approvalThreshold: fromList.approvalThreshold,
           currentVersion: fromList.currentVersion,
+          status: fromList.status,
         };
       }
     }
 
     return undefined;
   });
+
+  /* --- Publicar desafío (HU2/5, Tema 11) --- */
+
+  /** Cohorts owned by the authenticated docente, fed into the cohort select. */
+  private readonly myCohortsResource = this.coursesService.getMyCohortsResource();
+
+  /** Options for the cohort ("comisión") `GenericSelect`. */
+  readonly cohortOptions = computed<GenericSelectOption[]>(() =>
+    (this.myCohortsResource.value()?.content ?? []).map(cohort => ({
+      value: cohort.id,
+      label: cohort.courseBaseName,
+    })),
+  );
+
+  readonly selectedCohortId = signal('');
+  readonly dueDate = signal('');
+  readonly stagedMessage = signal<ChallengePublishMessagePayload | null>(null);
+
+  readonly publishing = signal(false);
+  readonly publishError = signal<string | null>(null);
+  readonly publishSuccessMessage = signal<string | null>(null);
+
+  /** Only shown for a still-unpublished challenge, to avoid accidental re-notification. */
+  readonly showPublishSection = computed(() => this.resolvedChallenge()?.status === 'DRAFT');
+
+  readonly canPublish = computed(
+    () => !!this.selectedCohortId() && !!this.dueDate() && !this.publishing(),
+  );
+
+  /**
+   * Publishes the challenge: pages through the chosen cohort's validated,
+   * active enrollments to build the student list, fires the notification with
+   * whatever message was staged (or the backend's own fallback), and on
+   * success flips the challenge's status to `PUBLISHED`.
+   */
+  onPublishChallenge(): void {
+    if (!this.canPublish()) {
+      return;
+    }
+    const challenge = this.resolvedChallenge();
+    const id = this.challengeId();
+    const currentUser = this.auth.currentUser();
+    if (!challenge || !id || !currentUser) {
+      this.publishError.set('No se pudo determinar el desafío o el docente autenticado.');
+      return;
+    }
+
+    const cohortId = this.selectedCohortId();
+    const dueDateIso = new Date(this.dueDate()).toISOString();
+    const sanitizedText = this.stagedMessage()?.sanitizedText;
+
+    this.publishing.set(true);
+    this.publishError.set(null);
+    this.publishSuccessMessage.set(null);
+
+    this.desafioPublishService
+      .getValidatedActiveStudentIds(cohortId)
+      .pipe(
+        switchMap(studentUserIds => {
+          if (studentUserIds.length === 0) {
+            this.publishError.set('La comisión elegida no tiene alumnos validados para notificar.');
+            return EMPTY;
+          }
+          const request: PublishDesafioRequest = {
+            docenteId: currentUser.id,
+            comisionId: cohortId,
+            title: challenge.title,
+            dueDate: dueDateIso,
+            ...(sanitizedText ? { customNotificationText: sanitizedText } : {}),
+            studentUserIds,
+          };
+          return this.desafioPublishService.publish(id, request);
+        }),
+        switchMap(publishResponse =>
+          this.service.updateChallengeStatus(id, 'PUBLISHED').pipe(map(() => publishResponse)),
+        ),
+      )
+      .subscribe({
+        next: publishResponse => {
+          this.publishing.set(false);
+          this.publishSuccessMessage.set(
+            `Desafío publicado correctamente. Se notificó a ${publishResponse.notifiedCount} alumno(s).`,
+          );
+          this.versionsResource.reload();
+          this.itemsResource.reload();
+        },
+        error: (err: unknown) => {
+          this.publishing.set(false);
+          this.publishError.set(this.extractPublishErrorDetail(err));
+        },
+        complete: () => {
+          this.publishing.set(false);
+        },
+      });
+  }
+
+  /** Extracts a user-facing message, matching the ApiError-aware pattern used across this app. */
+  private extractPublishErrorDetail(err: unknown): string {
+    const fallback = 'Ocurrió un error al intentar publicar el desafío.';
+    if (err instanceof ApiError) {
+      return err.problem.detail || fallback;
+    }
+    if (err && typeof err === 'object' && 'error' in err) {
+      const httpError = err as { error?: unknown };
+      if (httpError.error && typeof httpError.error === 'object') {
+        const body = httpError.error as Record<string, unknown>;
+        if (typeof body['detail'] === 'string') {
+          return body['detail'];
+        }
+        if (typeof body['message'] === 'string') {
+          return body['message'];
+        }
+      }
+    }
+    return fallback;
+  }
 
   /** Title of the challenge as saved in the backend (does not mutate while editing in the form) */
   readonly savedChallengeTitle = signal<string>('');

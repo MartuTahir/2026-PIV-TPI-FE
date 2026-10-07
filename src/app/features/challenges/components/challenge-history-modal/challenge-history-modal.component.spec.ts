@@ -32,7 +32,7 @@ const mockVersions: ChallengeVersion[] = [
     mandatory: true,
     retries: 2,
     approvalThreshold: 90,
-    changedFields: ['approvalThreshold', 'difficulty'],
+    changedFields: ['APPROVAL_THRESHOLD', 'DIFFICULTY'],
     createdBy: 'author-001',
     createdAt: '2026-09-28T00:00:00Z',
   },

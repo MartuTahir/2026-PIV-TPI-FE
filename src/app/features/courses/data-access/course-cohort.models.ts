@@ -78,6 +78,27 @@ export interface CreateCourseCohortRequest {
   settings?: Record<string, unknown>;
 }
 
+/** Payload accepted by the Course Cohort clone endpoint. */
+export interface CloneCourseCohortRequest {
+  startDate: string;
+  endDate: string;
+  name: string;
+  settings?: Record<string, unknown>;
+  inheritSettings?: boolean;
+  inheritModality?: boolean;
+  inheritSchedule?: boolean;
+  inheritCapacity?: boolean;
+  inheritDescription?: boolean;
+  inheritColor?: boolean;
+  inheritTags?: boolean;
+  inheritVisibility?: boolean;
+  inheritProfessors?: boolean;
+  inheritSections?: boolean;
+  inheritActivities?: boolean;
+  inheritRestrictions?: boolean;
+  professors?: { professorId: string; role?: CohortProfessorRole }[];
+}
+
 /** Course Cohort returned by the courses microservice. */
 export interface CourseCohortResponse {
   id: string;
