@@ -9,7 +9,17 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
-import { catchError, distinctUntilChanged, map, of, switchMap } from 'rxjs';
+import {
+  BehaviorSubject,
+  catchError,
+  combineLatest,
+  distinctUntilChanged,
+  map,
+  of,
+  startWith,
+  switchMap,
+  tap,
+} from 'rxjs';
 
 import {
   GenericBadge,
@@ -46,6 +56,8 @@ const ZONE_LABEL: Record<Standing, string> = {
   regular: 'Regulares',
   risk: 'Zona de riesgo · obligatorios pendientes',
 };
+
+const ZONE_ORDER: Standing[] = ['promo', 'regular', 'risk'];
 
 function standingOf(row: RankingRow | RankingAnonRow): Standing {
   if (isCandidatePromotion(row)) return 'promo';
@@ -84,7 +96,11 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
         <generic-empty-state
           title="No pudimos traer el ranking"
           description="Probá de nuevo en unos minutos."
-        />
+        >
+          <generic-button action variant="secondary" size="sm" (click)="retry()">
+            Reintentar
+          </generic-button>
+        </generic-empty-state>
       } @else {
         @if (me(); as m) {
           <generic-callout
@@ -136,7 +152,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
                   <td class="num">{{ row.line.xp }}</td>
                   <td class="center">
                     @if (row.line.standing === 'promo') {
-                      <generic-badge tone="success" size="sm">Promoción</generic-badge>
+                      <generic-badge tone="success" size="sm">Candidato</generic-badge>
                     } @else if (row.line.standing === 'risk') {
                       <generic-badge tone="danger" size="sm">Riesgo</generic-badge>
                     } @else {
@@ -265,30 +281,47 @@ export class RankingPageComponent {
 
   private readonly injector = inject(Injector);
 
-  /** `undefined` while loading, `null` when the fetch failed. Refetches when `:courseId` changes. */
+  private readonly reload = new BehaviorSubject(0);
+
+  protected readonly page = signal(0);
+  protected readonly pageSize = PAGE_SIZE;
+
+  /**
+   * `undefined` while loading, `null` when the fetch failed. Refetches (back to loading, first
+   * page) when `:courseId` changes or the user retries.
+   */
   protected readonly view = toSignal(
-    this.route.paramMap.pipe(
-      map(p => p.get('courseId') ?? COURSE_SEED_ID),
-      distinctUntilChanged(),
-      switchMap(id => this.data.getRanking(id).pipe(catchError(() => of(null)))),
+    combineLatest([
+      this.route.paramMap.pipe(
+        map(p => p.get('courseId') ?? COURSE_SEED_ID),
+        distinctUntilChanged(),
+      ),
+      this.reload,
+    ]).pipe(
+      tap(() => this.page.set(0)),
+      switchMap(([id]) =>
+        this.data.getRanking(id).pipe(
+          catchError(() => of(null)),
+          startWith(undefined),
+        ),
+      ),
     ),
   );
   protected readonly loading = computed(() => this.view() === undefined);
   protected readonly staff = computed(() => this.view()?.role === 'TEACHER');
   protected readonly total = computed(() => this.view()?.totalEnrolled ?? 0);
 
-  protected readonly page = signal(0);
-  protected readonly pageSize = PAGE_SIZE;
-
   protected readonly lines = computed<Line[]>(() => {
     const v = this.view();
     if (!v) return [];
-    if (v.role === 'TEACHER') {
-      return v.rows.map(r => this.toLine(r, `${r.name} ${r.lastName}`, false));
-    }
-    return v.list.map(r =>
-      'name' in r ? this.toLine(r, 'Vos', true) : this.toLine(r, r.pseudonym, false),
-    );
+    const all =
+      v.role === 'TEACHER'
+        ? v.rows.map(r => this.toLine(r, `${r.name} ${r.lastName}`, false))
+        : v.list.map(r =>
+            'name' in r ? this.toLine(r, 'Vos', true) : this.toLine(r, r.pseudonym, false),
+          );
+    // Group by zone so each header shows once; the sort is stable, so XP order holds inside a zone.
+    return all.sort((a, b) => ZONE_ORDER.indexOf(a.standing) - ZONE_ORDER.indexOf(b.standing));
   });
 
   protected readonly me = computed(() => this.lines().find(l => l.isMe) ?? null);
@@ -299,7 +332,7 @@ export class RankingPageComponent {
       ? m.standing === 'risk'
         ? 'Estás en zona de riesgo'
         : m.standing === 'promo'
-          ? 'Estás en zona de promoción'
+          ? 'Estás entre los candidatos a promoción'
           : 'Tu posición en la cohorte'
       : '';
   });
@@ -315,6 +348,10 @@ export class RankingPageComponent {
       return { line, zone };
     });
   });
+
+  protected retry(): void {
+    this.reload.next(this.reload.value + 1);
+  }
 
   protected goToMe(): void {
     const idx = this.lines().findIndex(l => l.isMe);
