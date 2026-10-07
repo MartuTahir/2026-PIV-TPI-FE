@@ -227,6 +227,15 @@ export class AdminDashboardHomeComponent {
       capability: 'editGlobalConfig',
     },
     {
+      title: 'Alertas y Umbrales',
+      description: 'Configuración de umbrales cuantitativos y monitoreo de alertas internas.',
+      route: '/admin/alerts',
+      icon: 'check',
+      tone: 'gold',
+      badgeText: 'HU14',
+      capability: 'editGlobalConfig',
+    },
+    {
       title: 'Proveedores LLM',
       description: 'Credenciales, descubrimiento de modelos y prueba de conectividad.',
       route: '/admin/llm/providers',

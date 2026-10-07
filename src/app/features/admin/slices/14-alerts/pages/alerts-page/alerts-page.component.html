@@ -1,0 +1,111 @@
+﻿<div class="alerts-page">
+  <div class="page-header">
+    <div class="header-titles">
+      <h1 class="page-title">Alertas y Umbrales de Monitoreo</h1>
+      <p class="page-description">
+        Configuración de umbrales cuantitativos y seguimiento de alertas automáticas (HU14).
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <generic-button
+        variant="ghost"
+        size="md"
+        [disabled]="isEvaluating() || isLoading()"
+        (clicked)="triggerEvaluation()"
+      >
+        @if (isEvaluating()) {
+          Evaluando...
+        } @else {
+          Ejecutar Evaluación
+        }
+      </generic-button>
+
+      <generic-button variant="cyan" size="md" (clicked)="openCreateModal()">
+        Nuevo Umbral
+      </generic-button>
+    </div>
+  </div>
+
+  @if (feedbackSuccess(); as success) {
+    <generic-callout variant="success">
+      {{ success }}
+    </generic-callout>
+  }
+
+  @if (feedbackError(); as error) {
+    <generic-callout variant="danger">
+      {{ error }}
+    </generic-callout>
+  }
+
+  <div class="tab-navigation">
+    <button
+      type="button"
+      class="tab-btn"
+      [class.active]="activeTab() === 'thresholds'"
+      (click)="activeTab.set('thresholds')"
+    >
+      Umbrales Configurados ({{ thresholds().length }})
+    </button>
+    <button
+      type="button"
+      class="tab-btn"
+      [class.active]="activeTab() === 'alerts'"
+      (click)="activeTab.set('alerts')"
+    >
+      Alertas Activas
+      @if (activeAlertsCount() > 0) {
+        <span class="active-badge">{{ activeAlertsCount() }}</span>
+      }
+    </button>
+  </div>
+
+  @if (isLoading()) {
+    <div class="loading-state">
+      <generic-spinner size="lg" />
+      <span>Cargando datos de alertas...</span>
+    </div>
+  } @else {
+    @if (activeTab() === 'thresholds') {
+      <app-alert-threshold-table
+        [thresholds]="thresholds()"
+        (edit)="openEditModal($event)"
+        (delete)="requestDeleteThreshold($event)"
+      />
+    } @else {
+      <app-active-alerts-list [alerts]="alerts()" (resolve)="resolveAlert($event)" />
+    }
+  }
+
+  <app-alert-threshold-modal
+    [isOpen]="isModalOpen()"
+    [initialThreshold]="selectedThreshold()"
+    (save)="saveThreshold($event)"
+    (modalClosed)="closeModal()"
+  />
+
+  <generic-modal
+    [open]="isDeleteModalOpen()"
+    title="Confirmar eliminación"
+    (closed)="cancelDeleteThreshold()"
+  >
+    <p class="delete-warning">
+      ¿Estás seguro de que deseás eliminar este umbral de alerta? Esta acción no se puede deshacer.
+    </p>
+
+    <div class="modal-footer" footer>
+      <generic-button variant="ghost" type="button" (clicked)="cancelDeleteThreshold()">
+        Cancelar
+      </generic-button>
+      <generic-button
+        variant="ghost"
+        type="button"
+        [disabled]="isMutating()"
+        (clicked)="confirmDeleteThreshold()"
+      >
+        Eliminar Umbral
+      </generic-button>
+    </div>
+  </generic-modal>
+</div>
