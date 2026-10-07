@@ -10,10 +10,8 @@ import {
 import { RouterLink } from '@angular/router';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericEmptyState,
-  GenericIcon,
   GenericSegmented,
   GenericSegmentedOption,
   GenericViewToggle,
@@ -28,15 +26,22 @@ import {
 } from '../../data-access/catalog-summary.models';
 import { CatalogSummaryService } from '../../data-access/catalog-summary.service';
 import { sortCohortsForPicker } from '../../data-access/cohort-picker-order';
-import { CohortCardMode, CohortManageCardComponent } from '../../ui/cohort-manage-card';
 import { CohortManageCardSkeletonComponent } from '../../ui/cohort-manage-card-skeleton';
 import { VitrinaCardComponent } from '../../ui/vitrina-card';
+import { ShopCourseItemComponent } from '../shop-course-item/shop-course-item.component';
+
+/** How the picker is used: managing a cohort's vitrina, or entering its market. */
+export type CohortCardMode = 'manage' | 'enter';
 
 const PAGE_SIZE = 10;
 
 export const DEFAULT_HEADING = 'Vitrinas';
 export const DEFAULT_SUBTITLE =
   'Lo que cada cohorte puede comprar con sus monedas. Elegí una para publicar o editar ofertas.';
+
+export const STUDENT_HEADING = 'Economía';
+export const STUDENT_SUBTITLE =
+  'Cada curso tiene su propia vitrina y sus propias monedas. Elegí dónde querés gastar.';
 
 const SCOPE_OPTIONS: GenericSegmentedOption[] = [
   { value: 'active', label: 'Activas' },
@@ -58,149 +63,176 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
   standalone: true,
   imports: [
     RouterLink,
-    CohortManageCardComponent,
     CohortManageCardSkeletonComponent,
-    GenericBadge,
     GenericButton,
     GenericEmptyState,
-    GenericIcon,
     GenericSegmented,
     GenericViewToggle,
+    ShopCourseItemComponent,
     VitrinaCardComponent,
   ],
   template: `
-    <section class="catalog-manage-page" [class.student-mode]="pickerMode() === 'enter'">
-      <header class="page-header" [class.student-header]="pickerMode() === 'enter'">
-        @if (pickerMode() === 'enter') {
-          <div class="market-hero-pill">
-            <generic-badge tone="gold" appearance="solid" size="sm">
-              <span class="badge-content">
-                <generic-icon name="chest" [size]="14" />
-                MERCADO DEL ALUMNO
-              </span>
-            </generic-badge>
-          </div>
-        }
+    <section class="catalog-manage-page">
+      <header class="page-header">
         <div class="head-text">
           <h1>{{ headingText() }}</h1>
           <p class="page-subtitle">{{ subtitleText() }}</p>
         </div>
-        @if (pickerMode() === 'manage') {
-          <div class="head-tools">
+        <div class="head-tools">
+          @if (pickerMode() === 'manage') {
             <generic-segmented
               label="Qué cohortes mostrar"
               [options]="scopeOptions"
               [(value)]="scope"
             />
-            <generic-view-toggle groupLabel="Vista de las cohortes" [(mode)]="view" />
-          </div>
-        }
+          }
+          <generic-view-toggle
+            [groupLabel]="'Vista de ' + (pickerMode() === 'manage' ? 'las cohortes' : 'los cursos')"
+            [(mode)]="view"
+          />
+        </div>
       </header>
 
-      <main class="cohorts-section" aria-live="polite">
-        @if (isLoading()) {
-          <div
-            class="cohorts-grid"
-            role="status"
-            [attr.aria-label]="'Cargando tus ' + noun()"
-            aria-busy="true"
-          >
-            @for (placeholder of skeletons; track placeholder) {
-              <app-cohort-manage-card-skeleton />
-            }
-          </div>
-        } @else if (error()) {
-          <generic-empty-state
-            [title]="'No pudimos cargar tus ' + noun()"
-            description="Revisá tu conexión e intentá de nuevo."
-          >
-            <generic-button action variant="ghost" size="sm" (click)="reload()">
-              Reintentar
-            </generic-button>
-          </generic-empty-state>
-        } @else if (cohorts().length === 0) {
-          @if (pickerMode() === 'enter') {
-            <generic-empty-state
-              title="No tenés cursos activos"
-              description="Cuando estés inscripto en un curso, vas a poder entrar a su mercado desde acá."
-            >
-              <generic-button action variant="gold" size="sm" routerLink="/roadmap/student">
-                Ir a mis clases
-              </generic-button>
-            </generic-empty-state>
-          } @else if (onlyActive()) {
-            <generic-empty-state
-              icon="chest"
-              title="No tenés cohortes activas"
-              description="Las cohortes en borrador o archivadas siguen disponibles en la lista completa."
-            >
-              <generic-button action variant="secondary" size="sm" (click)="scope.set('all')">
-                Ver todas las cohortes
-              </generic-button>
-            </generic-empty-state>
-          } @else {
-            <generic-empty-state
-              title="No tenés cohortes asociadas"
-              description="Todavía no tenés ninguna cohorte para gestionar."
-            >
-              <generic-button action variant="gold" size="sm" routerLink="/courses">
-                Ir a mis cursos
-              </generic-button>
-            </generic-empty-state>
-          }
-        } @else {
-          <div
-            [class]="pickerMode() === 'manage' ? 'vit-list' : 'cohorts-grid'"
-            [attr.data-view]="pickerMode() === 'manage' ? view() : null"
-            role="region"
-            [attr.aria-label]="
-              pickerMode() === 'enter'
-                ? 'Cursos para entrar al mercado'
-                : 'Cohortes disponibles para gestionar'
-            "
-          >
-            @for (cohort of cohorts(); track cohort.id) {
-              @if (pickerMode() === 'manage') {
-                <app-vitrina-card
-                  [cohort]="cohort"
-                  [view]="view()"
-                  [summary]="summaryFor(cohort.id)"
+      <!-- Section nav and cards sit 18px apart, as in the mock; the page grid gap is wider. -->
+      <div class="page-body">
+        @if (pickerMode() === 'enter') {
+          <nav class="tpi-tabs" aria-label="Secciones de Economía">
+            <a class="tpi-tab" routerLink="/accounting">
+              <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v10" />
+                <path
+                  d="M15 9.5c-.6-.9-1.7-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.3 0-2.4-.6-3-1.5"
                 />
-              } @else {
-                <app-cohort-manage-card [cohort]="cohort" mode="enter" />
-              }
-            }
-          </div>
-
-          @if (totalPages() > 1) {
-            <nav class="pagination-bar" [attr.aria-label]="'Paginación de ' + noun()">
-              <span class="pagination-info">
-                Página {{ page() + 1 }} de {{ totalPages() }} ({{ totalElements() }} {{ noun() }})
-              </span>
-              <div class="pagination-buttons">
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="page() === 0"
-                  aria-label="Página anterior"
-                  (click)="prevPage()"
-                >
-                  Anterior
-                </generic-button>
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="page() >= totalPages() - 1"
-                  aria-label="Página siguiente"
-                  (click)="nextPage()"
-                >
-                  Siguiente
-                </generic-button>
-              </div>
-            </nav>
-          }
+              </svg>
+              Billetera
+            </a>
+            <a class="tpi-tab" routerLink="/marketplace" aria-current="page">
+              <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+                <path d="M3 6h18" />
+                <path d="M16 10a4 4 0 0 1-8 0" />
+              </svg>
+              Mercado
+            </a>
+          </nav>
         }
-      </main>
+
+        @if (pickerMode() === 'enter') {
+          <!--
+            The section is not live in this mode: each card fills its reach on its own and
+            would be read card by card. This mounted region announces only the list outcome.
+          -->
+          <p class="visually-hidden" role="status">{{ statusMessage() }}</p>
+        }
+
+        <!-- Not a <main>: the app shell already provides the page's main landmark. -->
+        <div class="cohorts-section" [attr.aria-live]="pickerMode() === 'manage' ? 'polite' : null">
+          @if (isLoading()) {
+            <div
+              class="vit-list"
+              [attr.data-view]="view()"
+              role="status"
+              [attr.aria-label]="'Cargando tus ' + noun()"
+              aria-busy="true"
+            >
+              @for (placeholder of skeletons; track placeholder) {
+                <app-cohort-manage-card-skeleton />
+              }
+            </div>
+          } @else if (error()) {
+            <generic-empty-state
+              [title]="'No pudimos cargar tus ' + noun()"
+              description="Revisá tu conexión e intentá de nuevo."
+            >
+              <generic-button action variant="ghost" size="sm" (click)="reload()">
+                Reintentar
+              </generic-button>
+            </generic-empty-state>
+          } @else if (cohorts().length === 0) {
+            @if (pickerMode() === 'enter') {
+              <generic-empty-state
+                title="No tenés cursos activos"
+                description="Cuando estés inscripto en un curso, vas a poder entrar a su mercado desde acá."
+              >
+                <generic-button action variant="gold" size="sm" routerLink="/roadmap/student">
+                  Ir a mis clases
+                </generic-button>
+              </generic-empty-state>
+            } @else if (onlyActive()) {
+              <generic-empty-state
+                icon="chest"
+                title="No tenés cohortes activas"
+                description="Las cohortes en borrador o archivadas siguen disponibles en la lista completa."
+              >
+                <generic-button action variant="secondary" size="sm" (click)="scope.set('all')">
+                  Ver todas las cohortes
+                </generic-button>
+              </generic-empty-state>
+            } @else {
+              <generic-empty-state
+                title="No tenés cohortes asociadas"
+                description="Todavía no tenés ninguna cohorte para gestionar."
+              >
+                <generic-button action variant="gold" size="sm" routerLink="/courses">
+                  Ir a mis cursos
+                </generic-button>
+              </generic-empty-state>
+            }
+          } @else {
+            <div
+              class="vit-list"
+              [attr.data-view]="view()"
+              role="region"
+              [attr.aria-label]="
+                pickerMode() === 'enter'
+                  ? 'Cursos para entrar al mercado'
+                  : 'Cohortes disponibles para gestionar'
+              "
+            >
+              @for (cohort of cohorts(); track cohort.id) {
+                @if (pickerMode() === 'manage') {
+                  <app-vitrina-card
+                    [cohort]="cohort"
+                    [view]="view()"
+                    [summary]="summaryFor(cohort.id)"
+                  />
+                } @else {
+                  <app-shop-course-item [cohort]="cohort" [view]="view()" />
+                }
+              }
+            </div>
+
+            @if (totalPages() > 1) {
+              <nav class="pagination-bar" [attr.aria-label]="'Paginación de ' + noun()">
+                <span class="pagination-info">
+                  Página {{ page() + 1 }} de {{ totalPages() }} ({{ totalElements() }} {{ noun() }})
+                </span>
+                <div class="pagination-buttons">
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="page() === 0"
+                    aria-label="Página anterior"
+                    (click)="prevPage()"
+                  >
+                    Anterior
+                  </generic-button>
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="page() >= totalPages() - 1"
+                    aria-label="Página siguiente"
+                    (click)="nextPage()"
+                  >
+                    Siguiente
+                  </generic-button>
+                </div>
+              </nav>
+            }
+          }
+        </div>
+      </div>
     </section>
   `,
   styles: `
@@ -223,41 +255,25 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
       gap: 1.75rem;
     }
 
-    .catalog-manage-page.student-mode {
-      max-width: 78rem;
-      margin: 0 auto;
-    }
-
     .page-header {
       display: flex;
       flex-wrap: wrap;
       align-items: flex-end;
       justify-content: space-between;
       gap: 0.75rem 1.5rem;
-      padding-bottom: 1.25rem;
-      border-bottom: 1px solid var(--border-subtle);
-    }
-
-    .page-header:not(.student-header) {
-      padding-bottom: 0;
-      border-bottom: 0;
     }
 
     h1 {
       margin: 0;
       color: var(--text-primary);
       font-family: var(--font-retro);
-      font-size: clamp(1.5rem, 3.5vw, 2.25rem);
-    }
-
-    /* Mock page heading: the kit's h1 tokens instead of a fluid size. */
-    .page-header:not(.student-header) h1 {
+      /* Mock page heading: the kit's h1 tokens. */
       font-size: var(--fs-h1-px);
       line-height: 1.55;
       letter-spacing: 0.02em;
     }
 
-    :host-context([data-appearance='sober']) .page-header:not(.student-header) h1 {
+    :host-context([data-appearance='sober']) h1 {
       font-size: var(--fs-h1);
       line-height: 1.15;
     }
@@ -298,33 +314,44 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
       min-height: 16rem;
     }
 
-    .cohorts-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-      gap: 1.5rem;
-      align-items: stretch;
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
     }
 
-    .student-header {
-      border-bottom-color: color-mix(in srgb, var(--accent-gold) 30%, var(--border-subtle));
+    .tab-icon {
+      flex: none;
+      width: 1rem;
+      height: 1rem;
+      fill: none;
+      stroke: currentcolor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
 
-    .market-hero-pill {
-      margin-bottom: 0.25rem;
-    }
-
-    .badge-content {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-      font-size: 0.7rem;
+    /* The kit styles the selected tab through aria-selected; a link marks the current page instead. */
+    .tpi-tab[aria-current='page'] {
+      color: var(--accent-primary);
       font-weight: 700;
-      letter-spacing: 0.05em;
+      border-color: var(--accent-primary-fill);
     }
 
-    .student-mode .cohorts-grid {
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
-      gap: 1.75rem;
+    .page-body {
+      display: grid;
+      gap: 1.125rem;
+    }
+
+    .tpi-tabs {
+      justify-content: center;
+      margin-bottom: 0;
     }
 
     .pagination-bar {
@@ -437,6 +464,15 @@ export class CatalogManageListPageComponent {
   readonly totalPages = computed(() => this.cohortsResource.value()?.totalPages ?? 0);
   readonly isLoading = computed(() => this.cohortsResource.isLoading());
   readonly error = computed(() => this.cohortsResource.error());
+
+  /** Outcome of the list in enter mode, read by the mounted status region. */
+  readonly statusMessage = computed(() => {
+    if (this.isLoading()) return `Cargando tus ${this.noun()}`;
+    if (this.error()) return `No pudimos cargar tus ${this.noun()}`;
+    if (this.cohorts().length === 0) return 'No tenés cursos activos';
+    const total = this.totalElements();
+    return `${total} ${total === 1 ? 'curso' : 'cursos'}`;
+  });
 
   /**
    * Vitrina figures of the cohorts on the current page, in a single request.

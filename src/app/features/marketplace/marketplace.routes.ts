@@ -12,6 +12,8 @@ import {
   CatalogManageListPageComponent,
   DEFAULT_HEADING,
   DEFAULT_SUBTITLE,
+  STUDENT_HEADING,
+  STUDENT_SUBTITLE,
 } from './pages/catalog-manage-list-page/catalog-manage-list-page.component';
 import { CatalogManagePageComponent } from './pages/catalog-manage-page/catalog-manage-page.component';
 import { PublishOfferPageComponent } from './pages/publish-offer-page/publish-offer-page.component';
@@ -44,8 +46,8 @@ export const MARKETPLACE_ROUTES: Routes = [
     component: CatalogManageListPageComponent,
     data: {
       mode: 'enter',
-      heading: 'Mercado',
-      subtitle: 'Elegí un curso para entrar a su mercado: vitrina, subastas y metas colaborativas.',
+      heading: STUDENT_HEADING,
+      subtitle: STUDENT_SUBTITLE,
     },
   },
   { path: 'course/:courseId', component: CatalogPageComponent },
