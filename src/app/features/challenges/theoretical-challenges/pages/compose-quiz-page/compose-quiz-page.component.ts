@@ -112,8 +112,17 @@ interface DraftSaveError {
   error: unknown;
 }
 
+/**
+ * Where the professor asked to go while the composition is unsaved. `route` is
+ * a navigation started outside the page (sidebar, navbar, browser Back) that
+ * the route guard held back.
+ */
 type PendingNavigation =
-  { kind: 'back' } | { kind: 'create' } | { kind: 'edit'; itemId: number } | null;
+  | { kind: 'back' }
+  | { kind: 'create' }
+  | { kind: 'edit'; itemId: number }
+  | { kind: 'route'; url: string }
+  | null;
 
 type PreviewErrorMap = Readonly<Record<number, boolean>>;
 type PointsProblem = 'empty' | 'invalid' | 'notPositive' | null;
@@ -182,6 +191,8 @@ export class ComposeQuizPageComponent {
   private draftSequence = 0;
   /** The save in flight, kept so it can be cancelled when the composition is abandoned. */
   private saveSubscription: Subscription | undefined;
+  /** Set while a navigation the professor already confirmed (or a finished save) leaves the page. */
+  private leaveConfirmed = false;
 
   /** Engine challenge UUID bound by `/authoring/:challengeId`. */
   readonly challengeId = input<string>();
@@ -364,11 +375,21 @@ export class ComposeQuizPageComponent {
     const pending = this.pendingNavigation();
     this.pendingNavigation.set(null);
     if (!pending) return;
-    if (pending.kind === 'back') void this.router.navigate(['/challenges']);
-    if (pending.kind === 'create')
-      void this.router.navigate(['/challenges/theoretical/questions/new']);
-    if (pending.kind === 'edit')
-      void this.router.navigate(['/challenges/theoretical/questions', pending.itemId, 'edit']);
+    this.leaveWith(this.navigateTo(pending));
+  }
+
+  /**
+   * Asked by the route guard before any navigation leaves the page. An unsaved
+   * composition holds the navigation back and opens the same confirmation the
+   * page's own Back, Create and Edit actions use; confirming resumes it.
+   * @param targetUrl the URL the router was heading to
+   * @returns true when the page can be left right away
+   */
+  canLeave(targetUrl: string): boolean {
+    if (this.leaveConfirmed || this.selected().length === 0) return true;
+    this.bankModalOpen.set(false);
+    this.pendingNavigation.set({ kind: 'route', url: targetUrl });
+    return false;
   }
 
   cancelNavigation(): void {
@@ -609,7 +630,7 @@ export class ComposeQuizPageComponent {
           this.contentCatalog.reload();
           // Only the composition that was saved may take the professor to the list.
           if (this.challengeId()?.trim() !== id) return;
-          void this.router.navigate(['/challenges/theoretical/quizzes']);
+          this.leaveWith(this.router.navigate(['/challenges/theoretical/quizzes']));
         },
         error: (error: unknown) => {
           this.submitting.set(false);
@@ -680,6 +701,25 @@ export class ComposeQuizPageComponent {
     this.saveSubscription = undefined;
   }
 
+  private navigateTo(target: Exclude<PendingNavigation, null>): Promise<boolean> {
+    switch (target.kind) {
+      case 'back':
+        return this.router.navigate(['/challenges']);
+      case 'create':
+        return this.router.navigate(['/challenges/theoretical/questions/new']);
+      case 'edit':
+        return this.router.navigate(['/challenges/theoretical/questions', target.itemId, 'edit']);
+      case 'route':
+        return this.router.navigateByUrl(target.url);
+    }
+  }
+
+  /** Lets one navigation through the leave guard, whatever its outcome. */
+  private leaveWith(navigation: Promise<boolean>): void {
+    this.leaveConfirmed = true;
+    void navigation.finally(() => (this.leaveConfirmed = false));
+  }
+
   private resetComposition(): void {
     this.cancelSave();
     this.selected.set([]);
@@ -711,12 +751,8 @@ export class ComposeQuizPageComponent {
   }
 
   private requestNavigation(target: Exclude<PendingNavigation, null>): void {
-    if (this.selected().length > 0) {
-      this.pendingNavigation.set(target);
-      return;
-    }
     this.pendingNavigation.set(target);
-    this.confirmNavigation();
+    if (this.selected().length === 0) this.confirmNavigation();
   }
 
   private formOf(key: string): TheoryItemFormComponent | undefined {

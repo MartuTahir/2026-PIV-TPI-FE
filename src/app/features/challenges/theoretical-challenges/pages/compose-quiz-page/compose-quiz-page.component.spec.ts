@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter, Router, RouterStateSnapshot } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -16,6 +16,7 @@ import {
   TheoryItemSummary,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
+import { unsavedCompositionGuard } from '../../data-access/unsaved-composition.guard';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 import { ComposeQuizPageComponent } from './compose-quiz-page.component';
 
@@ -441,6 +442,43 @@ describe('ComposeQuizPageComponent', () => {
     expect(pendingCompose.observed).toBe(false);
     pendingCompose.next({ contenidoId: 'content-1', puntajeTotal: 100, correccion: 'INMEDIATA' });
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('holds back an outside navigation until the unsaved composition is confirmed', () => {
+    start();
+    const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const leaveTo = (url: string): unknown =>
+      TestBed.runInInjectionContext(() =>
+        unsavedCompositionGuard(page, null as never, null as never, { url } as RouterStateSnapshot),
+      );
+
+    expect(leaveTo('/dashboard')).toBe(true);
+
+    page.addItem(firstQuestion);
+    page.openBank();
+    expect(leaveTo('/dashboard')).toBe(false);
+    expect(page.pendingNavigation()).toEqual({ kind: 'route', url: '/dashboard' });
+    expect(page.bankModalOpen()).toBe(false);
+
+    page.cancelNavigation();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    expect(leaveTo('/dashboard')).toBe(false);
+
+    page.confirmNavigation();
+    expect(navigateByUrl).toHaveBeenCalledWith('/dashboard');
+    expect(leaveTo('/dashboard')).toBe(true);
+  });
+
+  it('lets the navigation of a finished save through the leave guard', () => {
+    start();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    page.addItem(firstQuestion);
+    page.setPoints(0, '100');
+
+    page.save();
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
+    expect(page.canLeave('/challenges/theoretical/quizzes')).toBe(true);
   });
 
   it('clears in-progress composition when Angular reuses the page for another challenge', () => {

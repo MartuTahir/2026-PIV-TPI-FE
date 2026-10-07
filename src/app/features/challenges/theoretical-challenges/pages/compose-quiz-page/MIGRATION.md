@@ -56,8 +56,11 @@ page and the existing content contract.
 Because no server draft contract exists, navigation to the separate Create/Edit
 editor cannot preserve the current composition. When the questionnaire contains
 questions, a confirmation dialog explicitly warns before the page's Back, Create,
-or Edit actions navigate away. The header back action uses Angular Router
-navigation instead of a native `href`.
+or Edit actions navigate away. The same dialog covers every other way out of the
+route (sidebar, navbar, browser Back) through `unsavedCompositionGuard`, a
+`canDeactivate` guard that asks the page and resumes the navigation once it is
+confirmed. The header back action uses Angular Router navigation instead of a
+native `href`.
 
 A save in flight is cancelled when the route is reused for another challenge or
 the page is left, and a finished save only navigates to the quiz list while the
