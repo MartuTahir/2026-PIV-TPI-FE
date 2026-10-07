@@ -26,7 +26,8 @@ interface CourseProgress {
 /**
  * Presentational card of the professor's "Vitrinas" screen: one cohort with
  * its status, period and role, offers summary, course progress and the call
- * to action that leads to its catalog. The `list` view lays the same content
+ * to action that leads to its catalog (read-only cohorts view it, they do not
+ * manage it). The `list` view lays the same content
  * out as a compact row. Framed with the kit's `tpi-card tpi-studs` classes.
  */
 @Component({
@@ -41,11 +42,7 @@ interface CourseProgress {
     >
       <div class="vit-head">
         <h2 class="vit-name" [id]="titleId()">
-          @if (canManage()) {
-            <a [routerLink]="['/marketplace/manage', cohort().id]">{{ displayName() }}</a>
-          } @else {
-            {{ displayName() }}
-          }
+          <a [routerLink]="['/marketplace/manage', cohort().id]">{{ displayName() }}</a>
         </h2>
         <div class="vit-tags">
           <generic-badge
@@ -136,6 +133,18 @@ interface CourseProgress {
               <path d="M5 12h14" />
               <path d="m12 5 7 7-7 7" />
             </svg>
+          </generic-button>
+        } @else {
+          <generic-button
+            size="sm"
+            variant="ghost"
+            [routerLink]="['/marketplace/manage', cohort().id]"
+          >
+            <svg class="vit-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+            Ver vitrina
           </generic-button>
         }
       </div>
