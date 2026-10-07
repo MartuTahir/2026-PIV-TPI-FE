@@ -73,7 +73,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             <generic-spinner label="Cargando tus cursos..." />
           </div>
         } @else if (error()) {
-          <generic-callout tone="red" title="Error al cargar tus cursos">
+          <generic-callout tone="danger" title="Error al cargar tus cursos">
             <p>No se pudieron obtener tus cursos. Verificá que el backend esté activo.</p>
             <div class="retry-action">
               <generic-button variant="ghost" size="sm" (click)="reloadCohorts()">
@@ -101,7 +101,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
           <div class="header-actions">
             @if (isGestor()) {
               <generic-button
-                variant="cyan"
+                variant="primary"
                 [disabled]="isLoadingInstitution()"
                 (click)="openCreateModal()"
               >
@@ -119,25 +119,25 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
         </header>
 
         @if (institutionLookupError()) {
-          <generic-callout tone="red" title="No se pudo cargar la institución">
+          <generic-callout tone="danger" title="No se pudo cargar la institución">
             <p>{{ institutionLookupError() }}</p>
           </generic-callout>
         }
 
         @if (cohortLookupError()) {
-          <generic-callout tone="red" title="No se pudieron cargar los cursos bases">
+          <generic-callout tone="danger" title="No se pudieron cargar los cursos bases">
             <p>{{ cohortLookupError() }}</p>
           </generic-callout>
         }
 
         @if (createdCourseName()) {
-          <generic-callout tone="green" title="Curso base creado">
+          <generic-callout tone="success" title="Curso base creado">
             <p>“{{ createdCourseName() }}” se creó correctamente.</p>
           </generic-callout>
         }
 
         @if (createdCohort(); as cohort) {
-          <generic-callout tone="green" title="Cohorte creada exitosamente">
+          <generic-callout tone="success" title="Cohorte creada exitosamente">
             <p>
               Cohorte registrada desde
               <strong>{{ cohort.startDate }}</strong>
@@ -155,7 +155,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
         }
 
         @if (deletedCohortMessage()) {
-          <generic-callout tone="green" title="Borrador dado de baja">
+          <generic-callout tone="success" title="Borrador dado de baja">
             <p>{{ deletedCohortMessage() }}</p>
           </generic-callout>
         }
@@ -176,7 +176,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
               <generic-spinner label="Cargando tus cursos y cohortes..." />
             </div>
           } @else if (error()) {
-            <generic-callout tone="red" title="Error al cargar las cohortes">
+            <generic-callout tone="danger" title="Error al cargar las cohortes">
               <p>
                 No se pudieron obtener las cohortes asignadas. Verificá que el backend esté activo.
               </p>
@@ -266,7 +266,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
       padding: 1.5rem;
       background-color: var(--bg-app);
       min-height: 100vh;
-      color: var(--text-primary);
+      color: var(--tpi-text);
     }
 
     .course-page {
@@ -282,7 +282,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
       justify-content: space-between;
       gap: 1.5rem;
       padding-bottom: 1.25rem;
-      border-bottom: 1px solid var(--border-subtle, #c4b396);
+      border-bottom: 1px solid var(--tpi-border);
     }
 
     .header-actions {
@@ -305,14 +305,14 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
     }
 
     h1 {
-      color: var(--text-primary, #16130f);
+      color: var(--tpi-text);
       font-family: var(--font-retro);
       font-size: clamp(1.5rem, 3.5vw, 2.25rem);
       letter-spacing: -0.02em;
     }
 
     .page-subtitle {
-      color: var(--text-muted, #3a342c);
+      color: var(--tpi-text-secondary);
       font-family: var(--font-arcade), sans-serif;
       font-size: 0.95rem;
     }
@@ -352,9 +352,9 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
       justify-content: space-between;
       padding-top: 1.5rem;
       margin-top: 1.5rem;
-      border-top: 1px solid var(--border-subtle, #c4b396);
+      border-top: 1px solid var(--tpi-border);
       font-size: 0.875rem;
-      color: var(--text-muted, #3a342c);
+      color: var(--tpi-text-secondary);
     }
 
     .pagination-buttons {
