@@ -851,6 +851,19 @@ describe('OfferFormComponent', () => {
       expect(buy?.classList).toContain('tpi-btn-primary');
     });
 
+    it('previews the card paused when the active switch is turned off', () => {
+      pickType('tpl-shield-base');
+      component.customName.set('Escudo');
+      component.customDescription.set('Protege');
+      fixture.detectChanges();
+      expect(host().querySelector('.offer-preview .tpi-is-paused')).toBeNull();
+
+      component.active.set(false);
+      fixture.detectChanges();
+
+      expect(host().querySelector('.offer-preview .tpi-is-paused')).not.toBeNull();
+    });
+
     it('emits the publish payload from the last step', () => {
       const payloads: unknown[] = [];
       component.formSubmit.subscribe(p => payloads.push(p));
@@ -945,6 +958,19 @@ describe('OfferFormComponent', () => {
         expect(host().querySelectorAll('input[type="radio"]').length).toBe(1);
         expect(radio?.checked).toBe(true);
         expect(radio?.disabled).toBe(true);
+      });
+
+      it('offers Cancelar, not a way back to the locked type, on the first reachable step', () => {
+        let cancelled = 0;
+        component.cancelled.subscribe(() => cancelled++);
+
+        expect(footerLabels()[0]).toBe('Cancelar');
+        expect(footerButtons()[0].querySelector('svg')).not.toBeNull();
+
+        click('Cancelar');
+
+        expect(cancelled).toBe(1);
+        expect(text()).toContain('Cómo la ven tus alumnos');
       });
 
       it('shows the edit action and previews the card with the offer stock', () => {

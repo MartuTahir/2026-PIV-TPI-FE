@@ -65,6 +65,7 @@ import {
           [cohortName]="courseName()"
           title="Editar oferta"
           [subtitle]="subtitle()"
+          [disabled]="isSubmitting()"
         />
 
         @if (errorDetail(); as message) {
@@ -79,6 +80,13 @@ import {
         } @else if (professorReadOnly()) {
           <generic-callout tone="info" title="Solo lectura">
             Sos profesor de solo lectura de esta cohorte: solo el titular puede editar ofertas.
+          </generic-callout>
+        } @else if (contextFailed()) {
+          <generic-callout tone="danger" title="No pudimos cargar la cohorte">
+            <p>Sin eso no sabemos si podés editar ofertas acá.</p>
+            <generic-button variant="ghost" size="sm" (click)="retryContext()">
+              Reintentar
+            </generic-button>
           </generic-callout>
         } @else if (catalog.isLoading() || !canMutate()) {
           <div class="loading-box">
@@ -161,6 +169,13 @@ export class EditOfferPageComponent {
   readonly canMutate = this.context.canMutate(() => this.courseId());
 
   readonly courseName = this.context.courseName(() => this.courseId());
+
+  /** The cohort lookup failed: without it nobody knows what may be changed here. */
+  readonly contextFailed = this.context.courseFailed(() => this.courseId());
+
+  retryContext(): void {
+    this.context.retryCourse(this.courseId());
+  }
 
   readonly subtitle = computed(
     () => `Los cambios se ven en la tienda de ${this.courseName() ?? 'la cohorte'} apenas guardás.`,

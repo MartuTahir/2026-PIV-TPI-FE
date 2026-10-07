@@ -73,4 +73,18 @@ describe('OfferPreviewComponent', () => {
       'Te cubre un fallo.',
     );
   });
+
+  it('draws the card paused when the offer is not going live', () => {
+    fixture.componentRef.setInput('offer', VIEW);
+    fixture.detectChanges();
+    const card = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('.tpi-offer-card');
+    expect(card()?.classList).not.toContain('tpi-is-paused');
+
+    fixture.componentRef.setInput('paused', true);
+    fixture.detectChanges();
+
+    expect(card()?.classList).toContain('tpi-is-paused');
+    expect(card()?.textContent).not.toContain('Pausada');
+  });
 });

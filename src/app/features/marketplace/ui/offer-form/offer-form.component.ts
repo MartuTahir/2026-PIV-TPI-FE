@@ -536,7 +536,11 @@ function cardOf(
         </div>
       </form>
 
-      <app-offer-preview [offer]="previewView()" [description]="customDescription().trim()" />
+      <app-offer-preview
+        [offer]="previewView()"
+        [paused]="!active()"
+        [description]="customDescription().trim()"
+      />
     </div>
   `,
   styles: [
@@ -757,9 +761,14 @@ export class OfferFormComponent {
       (this.activeStepId() === 'template' ? (this.serverErrors()['templateId'] ?? '') : ''),
   );
 
+  /** Editing opens past the type step, which cannot be changed: nothing to go back to before it. */
+  private readonly firstReachableIndex = computed(() => (this.isEdit() ? 1 : 0));
+
   readonly backLabel = computed(() => {
     const index = this.activeStepIndex();
-    return index === 0 ? 'Cancelar' : `Volver a ${STEPS[index - 1].label.toLowerCase()}`;
+    return index <= this.firstReachableIndex()
+      ? 'Cancelar'
+      : `Volver a ${STEPS[index - 1].label.toLowerCase()}`;
   });
 
   readonly nextLabel = computed(() => {
@@ -1313,7 +1322,7 @@ export class OfferFormComponent {
 
   onBack(): void {
     const index = this.activeStepIndex();
-    if (index === 0) {
+    if (index <= this.firstReachableIndex()) {
       this.cancelled.emit();
       return;
     }

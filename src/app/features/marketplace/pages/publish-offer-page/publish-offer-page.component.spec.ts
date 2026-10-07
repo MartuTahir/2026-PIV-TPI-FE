@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { Role } from '../../../../core/models/auth.model';
@@ -348,6 +348,8 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
   const closed = signal(false);
   const readOnly = signal(false);
   const resolved = signal(true);
+  const failed = signal(false);
+  let retried = 0;
   const name = signal<string | null>('Cohorte 2026');
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -357,6 +359,8 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
     closed.set(false);
     readOnly.set(false);
     resolved.set(true);
+    failed.set(false);
+    retried = 0;
     name.set('Cohorte 2026');
     service = new CatalogManageServiceStub();
     await TestBed.configureTestingModule({
@@ -364,7 +368,13 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
       providers: [
         provideRouter([]),
         { provide: CatalogManageService, useValue: service },
-        courseMarketContextDouble(closed, { name, readOnly, resolved }),
+        courseMarketContextDouble(closed, {
+          name,
+          readOnly,
+          resolved,
+          failed,
+          retry: () => retried++,
+        }),
       ],
     }).compileComponents();
     TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
@@ -438,6 +448,28 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
 
     fixture.componentInstance.onSubmit(PAYLOAD);
     expect(service.publishCalls).toBe(0);
+  });
+
+  describe('when the cohort lookup fails', () => {
+    beforeEach(() => {
+      resolved.set(false);
+      failed.set(true);
+      fixture.detectChanges();
+    });
+
+    it('says so instead of spinning forever, and offers no form', () => {
+      expect(text()).toContain('No pudimos cargar la cohorte');
+      expect(host().querySelector('generic-spinner')).toBeNull();
+      expect(host().querySelector('app-offer-form')).toBeNull();
+    });
+
+    it('asks the context again from Reintentar', () => {
+      Array.from(host().querySelectorAll('button'))
+        .find(b => b.textContent?.trim() === 'Reintentar')
+        ?.click();
+
+      expect(retried).toBe(1);
+    });
   });
 
   describe('publishing paused (the publish API has no `active`)', () => {
@@ -522,6 +554,50 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
 
       expect(service.updateCalls).toEqual([]);
       expect(router.navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('while a publication is in flight', () => {
+    const CREATED = { id: 9, customName: 'Escudo Rúnico', coinPrice: 350 };
+
+    it('turns the back link into inert text, so leaving cannot interrupt the pause', () => {
+      const pending = new Subject<unknown>();
+      service.publishResult = pending;
+
+      fixture.componentInstance.onSubmit(PAYLOAD);
+      fixture.detectChanges();
+
+      expect(host().querySelector('a.back')).toBeNull();
+      expect(host().querySelector('.back[aria-disabled="true"]')?.textContent).toContain(
+        'Cohorte 2026',
+      );
+
+      pending.next(CREATED);
+      pending.complete();
+      fixture.detectChanges();
+    });
+
+    it('ignores a second submit while the first one is pending', () => {
+      service.publishResult = new Subject<unknown>();
+
+      fixture.componentInstance.onSubmit(PAYLOAD);
+      fixture.componentInstance.onSubmit(PAYLOAD);
+
+      expect(service.publishCalls).toBe(1);
+    });
+
+    it('still pauses after a retry that follows a failed publication', () => {
+      service.publishResult = throwError(() => new HttpErrorResponse({ status: 504 }));
+      fixture.componentInstance.setPublishActive(false);
+      fixture.componentInstance.onSubmit(PAYLOAD);
+      expect(service.updateCalls).toEqual([]);
+
+      service.publishResult = of(CREATED);
+      fixture.componentInstance.retry();
+
+      expect(service.publishCalls).toBe(2);
+      expect(service.updateCalls.length).toBe(1);
+      expect((service.updateCalls[0][2] as { active: boolean }).active).toBe(false);
     });
   });
 });

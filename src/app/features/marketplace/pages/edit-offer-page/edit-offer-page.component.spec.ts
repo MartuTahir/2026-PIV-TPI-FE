@@ -326,6 +326,8 @@ describe('EditOfferPageComponent · redesigned editor shell', () => {
   const closed = signal(false);
   const readOnly = signal(false);
   const resolved = signal(true);
+  const failed = signal(false);
+  let retried = 0;
   const name = signal<string | null>('Cohorte 2026');
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -335,6 +337,8 @@ describe('EditOfferPageComponent · redesigned editor shell', () => {
     closed.set(false);
     readOnly.set(false);
     resolved.set(true);
+    failed.set(false);
+    retried = 0;
     name.set('Cohorte 2026');
     service = new CatalogManageServiceStub();
     await TestBed.configureTestingModule({
@@ -342,7 +346,13 @@ describe('EditOfferPageComponent · redesigned editor shell', () => {
       providers: [
         provideRouter([]),
         { provide: CatalogManageService, useValue: service },
-        courseMarketContextDouble(closed, { name, readOnly, resolved }),
+        courseMarketContextDouble(closed, {
+          name,
+          readOnly,
+          resolved,
+          failed,
+          retry: () => retried++,
+        }),
       ],
     }).compileComponents();
     TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
@@ -419,5 +429,27 @@ describe('EditOfferPageComponent · redesigned editor shell', () => {
 
     fixture.componentInstance.onSubmit({ customName: 'x' });
     expect(service.updateCalls).toBe(0);
+  });
+
+  describe('when the cohort lookup fails', () => {
+    beforeEach(() => {
+      resolved.set(false);
+      failed.set(true);
+      fixture.detectChanges();
+    });
+
+    it('says so instead of spinning forever, and offers no form', () => {
+      expect(text()).toContain('No pudimos cargar la cohorte');
+      expect(host().querySelector('generic-spinner')).toBeNull();
+      expect(host().querySelector('app-offer-form')).toBeNull();
+    });
+
+    it('asks the context again from Reintentar', () => {
+      Array.from(host().querySelectorAll('button'))
+        .find(b => b.textContent?.trim() === 'Reintentar')
+        ?.click();
+
+      expect(retried).toBe(1);
+    });
   });
 });

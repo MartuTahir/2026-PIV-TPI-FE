@@ -35,6 +35,7 @@ import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
           [price]="view.price"
           [facts]="facts()"
           [tone]="view.tone"
+          [paused]="paused()"
           priceTerm="Precio"
           factTerm="Dato"
         >
@@ -117,6 +118,8 @@ import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
 export class OfferPreviewComponent {
   readonly offer = input<CatalogOfferView | undefined>(undefined);
   readonly description = input('');
+  /** Not going live: the card is drawn dimmed, as a paused offer is. */
+  readonly paused = input(false);
 
   /** Stock and validity only: how many were sold is the professor's business. */
   protected readonly facts = computed<GenericOfferFact[]>(() => {

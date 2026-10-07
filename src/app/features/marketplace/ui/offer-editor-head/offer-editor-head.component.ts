@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
@@ -8,16 +9,26 @@ import { RouterLink } from '@angular/router';
 @Component({
   selector: 'app-offer-editor-head',
   standalone: true,
-  imports: [RouterLink],
+  imports: [NgTemplateOutlet, RouterLink],
   template: `
     <div class="head-block">
-      <a class="back" [routerLink]="['/marketplace/manage', courseId()]">
+      @if (disabled()) {
+        <!-- Not a link while a request is in flight: leaving now would cut it short. -->
+        <span class="back" aria-disabled="true">
+          <ng-container *ngTemplateOutlet="backContent" />
+        </span>
+      } @else {
+        <a class="back" [routerLink]="['/marketplace/manage', courseId()]">
+          <ng-container *ngTemplateOutlet="backContent" />
+        </a>
+      }
+      <ng-template #backContent>
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="m12 19-7-7 7-7" />
           <path d="M19 12H5" />
         </svg>
         {{ backLabel() }}
-      </a>
+      </ng-template>
       <header>
         <h1>{{ title() }}</h1>
         <p class="subtitle">{{ subtitle() }}</p>
@@ -57,7 +68,12 @@ import { RouterLink } from '@angular/router';
       color: var(--text-muted);
     }
 
-    .back:hover {
+    .back[aria-disabled='true'] {
+      opacity: 0.55;
+      cursor: default;
+    }
+
+    a.back:hover {
       color: var(--text-primary);
     }
 
@@ -89,6 +105,8 @@ export class OfferEditorHeadComponent {
   readonly cohortName = input<string | null>(null);
   readonly title = input.required<string>();
   readonly subtitle = input.required<string>();
+  /** A request is in flight: the link stays as text so the page cannot be left mid-way. */
+  readonly disabled = input(false);
 
   protected readonly backLabel = computed(() => this.cohortName() ?? 'Catálogo');
 }

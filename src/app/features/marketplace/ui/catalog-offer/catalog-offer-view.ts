@@ -8,7 +8,7 @@ import {
 import { OfferPublicationState } from '../../data-access/offer-publication';
 
 /** Singular label of each item type, as the mock names it on the card badge. */
-export const TYPE_LABELS: Record<ItemType, string> = {
+const TYPE_LABELS: Record<ItemType, string> = {
   SHIELD: 'Escudo',
   BOOST_XP: 'Potenciador de XP',
   BOOST_COINS: 'Potenciador de monedas',

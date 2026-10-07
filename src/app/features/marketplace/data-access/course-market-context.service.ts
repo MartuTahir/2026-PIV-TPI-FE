@@ -40,6 +40,12 @@ export class CourseMarketContextService {
   /** Whether the hub offers the own-inventory section (students only). */
   readonly canSeeOwnInventory = computed(() => this.permissions.can('viewOwnInventory'));
 
+  /** Courses whose lookup failed and has not been retried or answered since. */
+  private readonly failures = signal<ReadonlySet<string>>(new Set());
+
+  /** Bumped by `retryCourse`, so every derived signal looks the course up again. */
+  private readonly retries = signal(0);
+
   private readonly contexts = new Map<string, WritableSignal<CourseContext | null>>();
 
   /**
@@ -86,11 +92,36 @@ export class CourseMarketContextService {
     );
   }
 
+  /**
+   * Whether the lookup of the course of `courseId()` failed, so the market cannot tell
+   * what the user may do there. `canMutate` stays false meanwhile: show the failure and
+   * offer `retryCourse` instead of waiting for an answer that is not coming.
+   */
+  courseFailed(courseId: () => string | undefined): Signal<boolean> {
+    const context = this.fromContext(courseId, current => current);
+    return computed(() => {
+      context(); // asks for the lookup, so a failure can come out of it
+      const id = courseId();
+      return id !== undefined && this.failures().has(id);
+    });
+  }
+
+  /** Asks for the course's cohort again after a failed lookup. */
+  retryCourse(courseId: string): void {
+    this.failures.update(current => {
+      const next = new Set(current);
+      next.delete(courseId);
+      return next;
+    });
+    this.retries.update(count => count + 1);
+  }
+
   private fromContext<T>(
     courseId: () => string | undefined,
     pick: (context: CourseContext | null) => T,
   ): Signal<T> {
     return computed(() => {
+      this.retries();
       const id = courseId();
       if (id === undefined || id === '') {
         return pick(null);
@@ -107,14 +138,34 @@ export class CourseMarketContextService {
     const context = signal<CourseContext | null>(null);
     this.contexts.set(courseId, context);
     this.courses.getCohortById(courseId).subscribe({
-      next: cohort =>
+      next: cohort => {
+        this.setFailed(courseId, false);
         context.set({
           name: cohortDisplayName(cohort),
           closed: isCohortClosed(cohort),
           readOnlyProfessor: cohort.professorRole === CohortRole.ReadOnlyProfessor,
-        }),
-      error: () => this.contexts.delete(courseId),
+        });
+      },
+      error: () => {
+        this.contexts.delete(courseId);
+        this.setFailed(courseId, true);
+      },
     });
     return context;
+  }
+
+  private setFailed(courseId: string, failed: boolean): void {
+    this.failures.update(current => {
+      if (current.has(courseId) === failed) {
+        return current;
+      }
+      const next = new Set(current);
+      if (failed) {
+        next.add(courseId);
+      } else {
+        next.delete(courseId);
+      }
+      return next;
+    });
   }
 }

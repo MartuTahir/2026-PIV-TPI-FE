@@ -23,6 +23,7 @@ import {
   CatalogManageService,
   mapApiError,
 } from '../../data-access/catalog-manage.service';
+import { togglePayload } from '../../data-access/catalog-manage-update';
 import {
   isCourseClosedError,
   isMarketForbidden,
@@ -62,6 +63,7 @@ import {
           [cohortName]="courseName()"
           title="Publicar oferta"
           [subtitle]="subtitle()"
+          [disabled]="isSubmitting()"
         />
 
         @if (errorDetail(); as message) {
@@ -76,6 +78,13 @@ import {
         } @else if (professorReadOnly()) {
           <generic-callout tone="info" title="Solo lectura">
             Sos profesor de solo lectura de esta cohorte: solo el titular puede publicar ofertas.
+          </generic-callout>
+        } @else if (contextFailed()) {
+          <generic-callout tone="danger" title="No pudimos cargar la cohorte">
+            <p>Sin eso no sabemos si podés publicar ofertas acá.</p>
+            <generic-button variant="ghost" size="sm" (click)="retryContext()">
+              Reintentar
+            </generic-button>
           </generic-callout>
         } @else if (!canMutate() || templates.isLoading()) {
           <div class="loading-box">
@@ -152,6 +161,13 @@ export class PublishOfferPageComponent {
   readonly canMutate = this.context.canMutate(() => this.courseId());
 
   readonly courseName = this.context.courseName(() => this.courseId());
+
+  /** The cohort lookup failed: without it nobody knows what may be changed here. */
+  readonly contextFailed = this.context.courseFailed(() => this.courseId());
+
+  retryContext(): void {
+    this.context.retryCourse(this.courseId());
+  }
 
   readonly subtitle = computed(
     () => `Sumá una oferta nueva a la vitrina de ${this.courseName() ?? 'la cohorte'}.`,
@@ -239,15 +255,8 @@ export class PublishOfferPageComponent {
    * staying on the form would invite publishing a duplicate.
    */
   private pause(offer: CourseCatalogManageOffer): void {
-    const { customName, customDescription, coinPrice, totalStock } = offer;
-    const body: CatalogOfferUpdateRequest = {
-      customName,
-      customDescription,
-      coinPrice,
-      ...(totalStock === undefined ? { unlimitedStock: true } : { totalStock }),
-      active: false,
-    };
-    this.manageService.update(this.courseId(), offer.id, body).subscribe({
+    const { customName } = offer;
+    this.manageService.update(this.courseId(), offer.id, togglePayload(offer, false)).subscribe({
       next: () => {
         this.isSubmitting.set(false);
         this.toast.success(

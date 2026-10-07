@@ -141,4 +141,38 @@ describe('CourseMarketContextService', () => {
     expect(service.courseName(() => 'c-1')()).toBe('Programación IV');
     expect(getCohortById).toHaveBeenCalledTimes(2);
   });
+
+  describe('failed lookups', () => {
+    it('reports a failed lookup, and not a pending or answered one', () => {
+      const response = new Subject<CourseCohortDetail>();
+      getCohortById.mockReturnValue(response);
+      const failed = service.courseFailed(() => 'c-1');
+
+      expect(failed()).toBe(false);
+      response.error(new Error('down'));
+
+      expect(failed()).toBe(true);
+      expect(service.canMutate(() => 'c-1')()).toBe(false);
+      expect(service.courseFailed(() => undefined)()).toBe(false);
+    });
+
+    it('asks again on retry and clears the failure once the lookup answers', () => {
+      const first = new Subject<CourseCohortDetail>();
+      getCohortById.mockReturnValueOnce(first);
+      getCohortById.mockReturnValueOnce(of(cohort({ professorRole: 'PROFESSOR' })));
+      const failed = service.courseFailed(() => 'c-1');
+      const canMutate = service.canMutate(() => 'c-1');
+
+      expect(canMutate()).toBe(false);
+      expect(failed()).toBe(false);
+      first.error(new Error('down'));
+      expect(failed()).toBe(true);
+
+      service.retryCourse('c-1');
+
+      expect(canMutate()).toBe(true);
+      expect(getCohortById).toHaveBeenCalledTimes(2);
+      expect(failed()).toBe(false);
+    });
+  });
 });
