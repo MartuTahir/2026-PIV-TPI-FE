@@ -144,7 +144,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
               hasta
               <strong>{{ cohort.endDate }}</strong>
               en estado
-              <strong>{{ cohort.status }}</strong>
+              <strong>{{ statusLabel(cohort.status) }}</strong>
               .
               @if (cohort.invitationCode) {
                 Código de invitación:
@@ -402,6 +402,15 @@ export class CourseListPageComponent {
   readonly enterLabel = computed(() =>
     this.appearance.appearance() === 'arcade' ? 'Entrar al Mundo' : 'Continuar cursada',
   );
+
+  statusLabel(status: string): string {
+    const labels: Record<string, string> = {
+      ACTIVE: 'Activa',
+      DRAFT: 'Borrador',
+      ARCHIVED: 'Archivada',
+    };
+    return labels[status] ?? status;
+  }
 
   readonly tabs: GenericTabItem[] = [
     { id: 'ACTIVE', label: 'Activas' },

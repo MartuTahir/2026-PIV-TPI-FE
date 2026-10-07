@@ -12,6 +12,7 @@ import { vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { API } from '../../../../core/config/api.config';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { authInterceptor } from '../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -74,6 +75,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
         provideRouter([]),
+        provideSpanishI18n(),
         { provide: AuthService, useValue: {} },
         {
           provide: ToastService,
@@ -281,10 +283,10 @@ describe('WhitelistAdminPageComponent pagination', () => {
       { status: 400, statusText: 'Bad Request' },
     );
     fixture.detectChanges();
-    expect(compiled.textContent).toContain('No pudimos cargar la whitelist.');
+    expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
     expect(button('Previous').disabled).toBe(true);
     expect(button('Next').disabled).toBe(true);
-    click('Retry');
+    click('Reintentar');
     loadPage(0);
     expect(button('Next').disabled).toBe(false);
   });
@@ -294,7 +296,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     click('Next');
     expectPage(1).flush(null, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
-    click('Retry');
+    click('Reintentar');
     loadPage(0);
     expect(compiled.querySelector('.pagination-info')?.textContent).toContain('Page 1 of 3');
     click('Next');
@@ -311,7 +313,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     expect(compiled.querySelector('.pagination-info')?.textContent).toContain('Page 1 of 2');
     expect(compiled.querySelector('.pagination-info')?.textContent).toContain('19 records');
     expect(information).toEqual(['The whitelist changed. Reloading the first page.']);
-    expect(compiled.textContent).not.toContain('No pudimos cargar la whitelist.');
+    expect(compiled.textContent).not.toContain('No pudimos cargar la lista blanca.');
     expect(compiled.textContent).not.toContain(outOfRangeProblem.detail);
     expect(button('Previous').disabled).toBe(true);
     http.expectNone(request => request.url === API.whitelist);
@@ -328,7 +330,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     );
     loadPage(0, 19);
     expect(compiled.querySelector('.pagination-info')?.textContent).toContain('Page 1 of 2');
-    expect(compiled.textContent).not.toContain('No pudimos cargar la whitelist.');
+    expect(compiled.textContent).not.toContain('No pudimos cargar la lista blanca.');
     expect(information.length).toBe(1);
     http.expectNone(request => request.url === API.whitelist);
   });
@@ -337,7 +339,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     expectPage(0).flush(outOfRangeProblem, { status: 400, statusText: 'Bad Request' });
     fixture.detectChanges();
     http.expectNone(request => request.url === API.whitelist);
-    expect(compiled.textContent).toContain('No pudimos cargar la whitelist.');
+    expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
     expect(compiled.textContent).toContain(outOfRangeProblem.detail);
     expect(information).toEqual([]);
     expect(button('Previous').disabled).toBe(true);
@@ -362,10 +364,10 @@ describe('WhitelistAdminPageComponent pagination', () => {
     expectPage(0).flush(outOfRangeProblem, { status: 400, statusText: 'Bad Request' });
     fixture.detectChanges();
     http.expectNone(request => request.url === API.whitelist);
-    expect(compiled.textContent).toContain('No pudimos cargar la whitelist.');
+    expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
     expect(compiled.textContent).toContain(outOfRangeProblem.detail);
     expect(information.length).toBe(1);
-    click('Retry');
+    click('Reintentar');
     loadPage(0);
   });
 
@@ -378,7 +380,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     );
     fixture.detectChanges();
     http.expectNone(request => request.url === API.whitelist);
-    expect(compiled.textContent).toContain('No pudimos cargar la whitelist.');
+    expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
     expect(compiled.textContent).toContain(outOfRangeProblem.detail);
     expect(information).toEqual([]);
     expect(button('Next').disabled).toBe(true);

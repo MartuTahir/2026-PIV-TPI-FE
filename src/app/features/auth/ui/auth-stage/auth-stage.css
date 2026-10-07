@@ -1,0 +1,152 @@
+:host {
+  display: block;
+}
+
+.stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: start center;
+  padding: 72px 16px 56px;
+  background: color-mix(in srgb, var(--accent-primary-fill) 7%, var(--bg-app));
+}
+
+/* Arcade: a perspective grid floor. Fabio: a quiet dot pattern. */
+.stage::before {
+  content: '';
+  position: absolute;
+  inset: auto -20% 0;
+  z-index: -1;
+  height: 46%;
+  pointer-events: none;
+  background-image:
+    linear-gradient(
+      color-mix(in srgb, var(--accent-primary-fill) 24%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--accent-primary-fill) 24%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 52px 52px;
+  transform: perspective(420px) rotateX(62deg);
+  transform-origin: bottom center;
+  mask-image: linear-gradient(to top, #000 8%, transparent 85%);
+}
+
+:host-context([data-appearance='sober']) .stage::before {
+  inset: 0;
+  height: auto;
+  transform: none;
+  background-size: 22px 22px;
+  opacity: 0.55;
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--text-muted) 38%, transparent) 1px,
+    transparent 1.2px
+  );
+  mask-image: radial-gradient(ellipse at 50% 30%, #000 20%, transparent 75%);
+}
+
+.prefs {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.wrap {
+  position: relative;
+  width: min(440px, 100%);
+  margin-top: clamp(0px, 3vh, 28px);
+}
+
+/* The card and the hanging mascot spin a full turn together between steps. */
+.rig {
+  position: relative;
+  padding-top: 118px;
+}
+
+.rig.spin {
+  animation: rig-spin 1.15s cubic-bezier(0.45, 0, 0.25, 1) both;
+}
+
+.rig.spin .card > * {
+  animation: card-content-hide 1.15s steps(1, end) both;
+}
+
+@keyframes rig-spin {
+  from {
+    transform: perspective(1100px) rotateY(0);
+  }
+
+  to {
+    transform: perspective(1100px) rotateY(360deg);
+  }
+}
+
+@keyframes card-content-hide {
+  0% {
+    opacity: 1;
+  }
+
+  25% {
+    opacity: 0;
+  }
+
+  75% {
+    opacity: 1;
+  }
+}
+
+.card {
+  position: relative;
+  z-index: 1;
+  display: block;
+  padding: 26px 28px 24px;
+  background: var(--bg-surface);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card, 0 12px 32px -12px rgb(0 0 0 / 35%));
+}
+
+:host-context([data-appearance='sober']) .card {
+  box-shadow:
+    0 18px 40px -20px rgb(15 23 42 / 35%),
+    0 1px 3px rgb(15 23 42 / 8%);
+}
+
+@media (width <= 640px) {
+  .stage {
+    padding-top: 84px;
+  }
+
+  .prefs {
+    left: 12px;
+    justify-content: center;
+  }
+}
+
+@media (width <= 520px) {
+  .stage {
+    padding: 84px 10px 40px;
+  }
+
+  .card {
+    padding: 22px 18px 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rig.spin,
+  .rig.spin .card > * {
+    animation: none;
+  }
+}
