@@ -5,8 +5,7 @@ import {
   CdkDropList,
   moveItemInArray,
 } from '@angular/cdk/drag-drop';
-import { DOCUMENT } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
+import { A11yModule } from '@angular/cdk/a11y';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -15,7 +14,6 @@ import {
   DestroyRef,
   effect,
   ElementRef,
-  HostListener,
   inject,
   Injector,
   input,
@@ -25,9 +23,9 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
+import { catchError, concatMap, from, switchMap, tap, throwError, toArray } from 'rxjs';
 
 import {
-  GenericBackLink,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -64,8 +62,10 @@ import {
 import {
   BANK_PAGE_SIZE,
   BankPage,
+  FieldErrors,
   MultipleChoicePayload,
   TheoryItem,
+  TheoryItemBase,
   TheoryItemSummary,
   TheoryItemType,
   isTheoryItemType,
@@ -74,13 +74,36 @@ import {
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
 import { BankPagerComponent } from '../../ui/bank-pager/bank-pager.component';
 import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
+import {
+  TheoryItemFormComponent,
+  isEditableTheoryItemType,
+  joinPositions,
+} from '../../ui/theory-item-form/theory-item-form.component';
 
 /** A real bank question selected for the new content. */
-export interface QuizSelection {
+interface BankSelection {
+  kind: 'bank';
   key: string;
-  item: TheoryItemSummary;
+  item: TheoryItemBase;
   pointsInput: string;
 }
+
+interface DraftSelection {
+  kind: 'draft';
+  key: string;
+  type: TheoryItemType;
+  pointsInput: string;
+}
+
+export type QuizSelection = BankSelection | DraftSelection;
+
+interface DraftSaveError {
+  draftKey: string;
+  error: unknown;
+}
+
+type PendingNavigation =
+  { kind: 'back' } | { kind: 'create' } | { kind: 'edit'; itemId: number } | null;
 
 type PreviewErrorMap = Readonly<Record<number, boolean>>;
 type PointsProblem = 'empty' | 'invalid' | 'notPositive' | null;
@@ -89,6 +112,10 @@ const ALL_TYPES = 'ALL';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const POINTS_PATTERN = /^-?\d{1,3}([.,]\d{1,2})?$/;
 const TOTAL_MISMATCH_KEY = 'content.points.total-mismatch';
+export const MAX_DRAFTS_PER_ADD = 20;
+
+const isDraftSaveError = (value: unknown): value is DraftSaveError =>
+  typeof value === 'object' && value !== null && 'draftKey' in value;
 
 const toCents = (raw: string): number => {
   const parsed = Number(raw.replace(',', '.'));
@@ -105,10 +132,10 @@ const pointsProblem = (raw: string): PointsProblem => {
 @Component({
   selector: 'app-compose-quiz-page',
   imports: [
+    A11yModule,
     CdkDrag,
     CdkDragHandle,
     CdkDropList,
-    GenericBackLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -126,6 +153,7 @@ const pointsProblem = (raw: string): PointsProblem => {
     TPipe,
     BankPagerComponent,
     TheoryQuestionViewComponent,
+    TheoryItemFormComponent,
   ],
   templateUrl: './compose-quiz-page.component.html',
   styleUrl: './compose-quiz-page.component.css',
@@ -140,14 +168,19 @@ export class ComposeQuizPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly title = inject(Title);
   private readonly i18n = inject(I18nPort);
-  private readonly document = inject(DOCUMENT);
-  private bankTrigger: HTMLElement | null = null;
-  private bankWasOpen = false;
   private previousChallengeId: string | undefined;
+  private draftSequence = 0;
 
   /** Engine challenge UUID bound by `/authoring/:challengeId`. */
   readonly challengeId = input<string>();
   readonly selected = signal<QuizSelection[]>([]);
+  readonly inlineCreatorOpen = signal(false);
+  readonly pendingDraftType = signal<TheoryItemType | ''>('');
+  readonly draftTypeReset = signal(0);
+  readonly quantityInput = signal('1');
+  readonly expandedDrafts = signal<ReadonlySet<string>>(new Set());
+  readonly draftErrors = signal<Readonly<Record<string, FieldErrors>>>({});
+  readonly pendingNavigation = signal<PendingNavigation>(null);
   readonly bankModalOpen = signal(false);
   readonly bankType = signal<TheoryItemType | undefined>(undefined);
   readonly bankPage = signal(0);
@@ -161,6 +194,30 @@ export class ComposeQuizPageComponent {
   readonly openPreviews = signal<ReadonlySet<number>>(new Set());
 
   private readonly dragHandles = viewChildren('dragHandle', { read: ElementRef });
+  private readonly draftForms = viewChildren(TheoryItemFormComponent);
+
+  readonly draftTypeOptions: GenericSelectOption[] = (
+    [
+      'MULTIPLE_CHOICE',
+      'TRUE_FALSE',
+      'MATCHING',
+      'ORDERING',
+      'OPEN_ANSWER',
+    ] satisfies TheoryItemType[]
+  )
+    .filter(isEditableTheoryItemType)
+    .map(type => ({ value: type, label: this.typeLabel(type) }));
+
+  readonly quantity = computed(() => {
+    const raw = this.quantityInput().trim();
+    const parsed = Number(raw);
+    return /^\d+$/.test(raw) && parsed >= 1 && parsed <= MAX_DRAFTS_PER_ADD ? parsed : null;
+  });
+  readonly quantityError = computed(() =>
+    this.quantity() === null
+      ? this.i18n.t('myQuiz.inline.quantityError', { max: MAX_DRAFTS_PER_ADD })
+      : '',
+  );
 
   readonly bank = this.httpService.resource<BankPage<TheoryItemSummary>>(() =>
     bankPageRequest({
@@ -185,7 +242,7 @@ export class ComposeQuizPageComponent {
   readonly totalLabel = computed(() => formatCents(this.totalCents()));
   readonly progressTone = computed(() => {
     if (this.totalCents() === this.fullScore()) return 'success' as const;
-    return this.totalCents() > this.fullScore() ? ('danger' as const) : ('gold' as const);
+    return this.totalCents() > this.fullScore() ? ('danger' as const) : ('secondary' as const);
   });
 
   readonly gradeScaleOptions: GenericSelectOption[] = GRADE_SCALES.map(scale => ({
@@ -216,6 +273,11 @@ export class ComposeQuizPageComponent {
     const id = this.challengeId()?.trim();
     if (!id || !UUID_PATTERN.test(id)) return this.i18n.t('myQuiz.validation.missingChallenge');
     if (this.selected().length === 0) return this.i18n.t('myQuiz.validation.noQuestions');
+    const incomplete = this.selected().flatMap((selection, index) =>
+      selection.kind === 'draft' && !this.isDraftComplete(selection.key) ? [index + 1] : [],
+    );
+    if (incomplete.length)
+      return this.i18n.t('myQuiz.inline.incomplete', { positions: joinPositions(incomplete) });
     const problems = this.selected().reduce(
       (found, selection, index) => {
         const problem = pointsProblem(selection.pointsInput);
@@ -266,25 +328,9 @@ export class ComposeQuizPageComponent {
       this.previousChallengeId = id;
       this.resetComposition();
     });
-    effect(() => {
-      const open = this.bankModalOpen();
-      if (open && !this.bankWasOpen) {
-        afterNextRender(() => this.focusBankModal(), { injector: this.injector });
-      } else if (!open && this.bankWasOpen) {
-        afterNextRender(
-          () => {
-            this.bankTrigger?.focus();
-            this.bankTrigger = null;
-          },
-          { injector: this.injector },
-        );
-      }
-      this.bankWasOpen = open;
-    });
   }
 
   openBank(): void {
-    this.bankTrigger = this.document.activeElement as HTMLElement | null;
     this.bankModalOpen.set(true);
   }
 
@@ -292,32 +338,76 @@ export class ComposeQuizPageComponent {
     this.bankModalOpen.set(false);
   }
 
-  @HostListener('document:keydown', ['$event'])
-  onDocumentKeydown(event: KeyboardEvent): void {
-    if (!this.bankModalOpen() || event.key !== 'Tab') return;
-    const focusable = this.bankFocusableElements();
-    if (!focusable.length) return;
-    const active = this.document.activeElement;
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (!this.bankDialog()?.contains(active)) {
-      event.preventDefault();
-      first.focus();
-    } else if (event.shiftKey && active === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first.focus();
-    }
+  requestBack(): void {
+    this.requestNavigation({ kind: 'back' });
   }
 
   createQuestion(): void {
-    void this.router.navigate(['/challenges/theoretical/questions/new']);
+    this.requestNavigation({ kind: 'create' });
   }
 
-  editQuestion(item: TheoryItemSummary): void {
-    void this.router.navigate(['/challenges/theoretical/questions', item.itemId, 'edit']);
+  editQuestion(item: TheoryItemBase): void {
+    this.requestNavigation({ kind: 'edit', itemId: item.itemId });
+  }
+
+  confirmNavigation(): void {
+    const pending = this.pendingNavigation();
+    this.pendingNavigation.set(null);
+    if (!pending) return;
+    if (pending.kind === 'back') void this.router.navigate(['/challenges']);
+    if (pending.kind === 'create')
+      void this.router.navigate(['/challenges/theoretical/questions/new']);
+    if (pending.kind === 'edit')
+      void this.router.navigate(['/challenges/theoretical/questions', pending.itemId, 'edit']);
+  }
+
+  cancelNavigation(): void {
+    this.pendingNavigation.set(null);
+  }
+
+  toggleInlineCreator(): void {
+    this.inlineCreatorOpen.update(open => !open);
+  }
+
+  addDrafts(): void {
+    const type = this.pendingDraftType();
+    const count = this.quantity();
+    if (type === '' || count === null || !isEditableTheoryItemType(type)) return;
+    const drafts: DraftSelection[] = Array.from({ length: count }, () => ({
+      kind: 'draft',
+      key: `draft-${++this.draftSequence}`,
+      type,
+      pointsInput: '',
+    }));
+    this.selected.update(list => [...list, ...drafts]);
+    if (count === 1) this.expandedDrafts.update(open => new Set([...open, drafts[0].key]));
+    this.pendingDraftType.set('');
+    this.quantityInput.set('1');
+    this.draftTypeReset.update(value => value + 1);
+  }
+
+  toggleDraftEditor(key: string): void {
+    this.expandedDrafts.update(open => {
+      const next = new Set(open);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  }
+
+  isExpanded(key: string): boolean {
+    return this.expandedDrafts().has(key);
+  }
+
+  draftStatement(key: string): string {
+    return this.formOf(key)?.statement().trim() ?? '';
+  }
+
+  draftProblems(key: string): string[] {
+    return this.formOf(key)?.problems() ?? [];
+  }
+
+  isDraftComplete(key: string): boolean {
+    return this.formOf(key)?.isComplete() ?? false;
   }
 
   onSearchChange(value: string): void {
@@ -335,14 +425,16 @@ export class ComposeQuizPageComponent {
   }
 
   isSelected(itemVersionId: number): boolean {
-    return this.selected().some(selection => selection.item.itemVersionId === itemVersionId);
+    return this.selected().some(
+      selection => selection.kind === 'bank' && selection.item.itemVersionId === itemVersionId,
+    );
   }
 
   addItem(item: TheoryItemSummary): void {
     if (this.isSelected(item.itemVersionId)) return;
     this.selected.update(list => [
       ...list,
-      { key: `bank-${item.itemVersionId}`, item, pointsInput: '' },
+      { kind: 'bank', key: `bank-${item.itemVersionId}`, item, pointsInput: '' },
     ]);
   }
 
@@ -416,7 +508,7 @@ export class ComposeQuizPageComponent {
     );
   }
 
-  onPreviewChange(item: TheoryItemSummary, open: boolean): void {
+  onPreviewChange(item: TheoryItemBase, open: boolean): void {
     this.openPreviews.update(values => {
       const next = new Set(values);
       if (open) next.add(item.itemVersionId);
@@ -442,7 +534,7 @@ export class ComposeQuizPageComponent {
     return this.previewErrors()[itemVersionId] ?? false;
   }
 
-  modalityLabel(item: TheoryItemSummary): string {
+  modalityLabel(item: TheoryItemBase): string {
     this.i18n.lang();
     if (item.type === 'OPEN_ANSWER') return this.i18n.t('myQuiz.modalities.manual');
     const detail = this.previewOf(item.itemVersionId);
@@ -469,26 +561,60 @@ export class ComposeQuizPageComponent {
   save(): void {
     const id = this.challengeId()?.trim();
     if (!this.canSave() || !id) return;
+    const selections = this.selected().map(selection => ({ ...selection }));
+    const gradeScale = this.gradeScale();
+    const drafts = selections.flatMap(selection => {
+      const form = selection.kind === 'draft' ? this.formOf(selection.key) : undefined;
+      return form ? [{ key: selection.key, request: form.buildRequest() }] : [];
+    });
     this.submitting.set(true);
     this.submitError.set(null);
-    this.contentCatalog.compose(id, this.composeRequest(), this.gradeScale()).subscribe({
-      next: () => {
-        this.submitting.set(false);
-        this.contentCatalog.reload();
-        void this.router.navigate(['/challenges/theoretical/quizzes']);
-      },
-      error: (error: unknown) => {
-        this.submitting.set(false);
-        this.submitError.set(
-          this.totalMismatchMessage(error) ??
-            ((error as HttpErrorResponse).error as { message?: string } | null)?.message ??
-            this.i18n.t('myQuiz.save.genericError'),
-        );
-      },
-    });
+    this.draftErrors.set({});
+    from(drafts)
+      .pipe(
+        concatMap(draft =>
+          this.bankService.createItem(draft.request).pipe(
+            tap(item => this.replaceDraft(draft.key, item)),
+            catchError((error: unknown) =>
+              throwError((): DraftSaveError => ({ draftKey: draft.key, error })),
+            ),
+          ),
+        ),
+        toArray(),
+        switchMap(createdItems => {
+          const createdByDraft = new Map(
+            drafts.map((draft, index) => [draft.key, createdItems[index]]),
+          );
+          return this.contentCatalog.compose(
+            id,
+            this.composeRequest(selections, gradeScale, createdByDraft),
+            gradeScale,
+          );
+        }),
+      )
+      .subscribe({
+        next: () => {
+          this.submitting.set(false);
+          this.contentCatalog.reload();
+          void this.router.navigate(['/challenges/theoretical/quizzes']);
+        },
+        error: (error: unknown) => {
+          this.submitting.set(false);
+          if (isDraftSaveError(error)) {
+            this.showDraftError(error);
+            return;
+          }
+          const parsed = parseBackendError(error);
+          this.submitError.set(
+            this.totalMismatchMessage(error) ??
+              parsed.generalError ??
+              this.i18n.t('myQuiz.save.genericError'),
+          );
+        },
+      });
   }
 
-  private loadPreview(item: TheoryItemSummary): void {
+  private loadPreview(item: TheoryItemBase): void {
     const id = item.itemVersionId;
     if (this.previewItems().has(id) || this.previewLoading().has(id)) return;
     this.previewLoading.update(values => new Set([...values, id]));
@@ -516,32 +642,23 @@ export class ComposeQuizPageComponent {
       });
   }
 
-  private composeRequest(): ComposeQuestionRequest[] {
-    return this.selected().map((selection, index) => ({
-      itemVersionId: selection.item.itemVersionId,
-      orden: index + 1,
-      puntaje: toStoredCents(toCents(selection.pointsInput), this.gradeScale()) / 100,
-    }));
-  }
-
-  private bankDialog(): HTMLElement | null {
-    return this.document.querySelector<HTMLElement>('generic-modal [role="dialog"]');
-  }
-
-  private bankFocusableElements(): HTMLElement[] {
-    const dialog = this.bankDialog();
-    if (!dialog) return [];
-    return Array.from(
-      dialog.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      ),
-    ).filter(element => element.tabIndex >= 0 && element.getClientRects().length > 0);
-  }
-
-  private focusBankModal(): void {
-    const dialog = this.bankDialog();
-    const target = this.bankFocusableElements()[0] ?? dialog;
-    target?.focus();
+  private composeRequest(
+    selections: QuizSelection[],
+    gradeScale: GradeScale,
+    createdByDraft: ReadonlyMap<string, TheoryItemBase>,
+  ): ComposeQuestionRequest[] {
+    return selections.flatMap((selection, index) => {
+      const item = selection.kind === 'bank' ? selection.item : createdByDraft.get(selection.key);
+      return item
+        ? [
+            {
+              itemVersionId: item.itemVersionId,
+              orden: index + 1,
+              puntaje: toStoredCents(toCents(selection.pointsInput), gradeScale) / 100,
+            },
+          ]
+        : [];
+    });
   }
 
   private resetComposition(): void {
@@ -554,6 +671,9 @@ export class ComposeQuizPageComponent {
     this.previewLoading.set(new Set());
     this.previewErrors.set({});
     this.openPreviews.set(new Set());
+    this.expandedDrafts.set(new Set());
+    this.draftErrors.set({});
+    this.pendingNavigation.set(null);
   }
 
   private totalMismatchMessage(error: unknown): string | null {
@@ -567,6 +687,50 @@ export class ComposeQuizPageComponent {
     return this.i18n.t(
       cents < this.fullScore() ? 'myQuiz.save.backendMissing' : 'myQuiz.save.backendOver',
       { sum: formatCents(cents), total: this.fullScoreLabel(), amount },
+    );
+  }
+
+  private requestNavigation(target: Exclude<PendingNavigation, null>): void {
+    if (this.selected().length > 0) {
+      this.pendingNavigation.set(target);
+      return;
+    }
+    this.pendingNavigation.set(target);
+    this.confirmNavigation();
+  }
+
+  private formOf(key: string): TheoryItemFormComponent | undefined {
+    return this.draftForms().find(form => form.key() === key);
+  }
+
+  private replaceDraft(key: string, item: TheoryItemBase): void {
+    this.selected.update(list =>
+      list.map(selection =>
+        selection.key === key
+          ? {
+              kind: 'bank',
+              key: `bank-${item.itemVersionId}`,
+              item,
+              pointsInput: selection.pointsInput,
+            }
+          : selection,
+      ),
+    );
+  }
+
+  private showDraftError({ draftKey, error }: DraftSaveError): void {
+    const parsed = parseBackendError(error);
+    const position = this.selected().findIndex(selection => selection.key === draftKey) + 1;
+    this.draftErrors.set({ [draftKey]: parsed.fieldErrors });
+    this.expandedDrafts.update(open => new Set([...open, draftKey]));
+    this.submitError.set(
+      this.i18n.t('myQuiz.inline.saveError', {
+        position,
+        reason:
+          parsed.generalError ??
+          parsed.fieldErrors['type'] ??
+          this.i18n.t('myQuiz.inline.reviewFields'),
+      }),
     );
   }
 }

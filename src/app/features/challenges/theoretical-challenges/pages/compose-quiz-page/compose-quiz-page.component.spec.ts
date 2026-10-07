@@ -2,8 +2,9 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
-import { of } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -11,6 +12,7 @@ import { caseConverterInterceptor } from '../../../../../core/interceptors/case-
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import { TheoryItem, TheoryItemSummary } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
+import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 import { ComposeQuizPageComponent } from './compose-quiz-page.component';
 
 const challengeId = '11111111-1111-4111-8111-111111111111';
@@ -51,6 +53,7 @@ describe('ComposeQuizPageComponent', () => {
   let compose: ReturnType<typeof vi.fn>;
   let reload: ReturnType<typeof vi.fn>;
   let getItem: ReturnType<typeof vi.fn>;
+  let createItem: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     compose = vi
@@ -60,6 +63,7 @@ describe('ComposeQuizPageComponent', () => {
       );
     reload = vi.fn();
     getItem = vi.fn().mockReturnValue(of(firstDetail));
+    createItem = vi.fn().mockReturnValue(of(firstDetail));
     await TestBed.configureTestingModule({
       imports: [ComposeQuizPageComponent],
       providers: [
@@ -70,7 +74,7 @@ describe('ComposeQuizPageComponent', () => {
         provideHttpClientTesting(),
         provideSpanishI18n(),
         { provide: ContentCatalogService, useValue: { compose, reload } },
-        { provide: TheoryBankService, useValue: { getItem } },
+        { provide: TheoryBankService, useValue: { getItem, createItem } },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -108,7 +112,7 @@ describe('ComposeQuizPageComponent', () => {
   it('shows one action pair in the empty state and no mock title or cohort field', () => {
     start();
     expect(element.textContent).toContain('Tu cuestionario está vacío');
-    expect(element.textContent?.match(/Crear pregunta/g)?.length).toBe(1);
+    expect(element.textContent?.match(/Crear en el cuestionario/g)?.length).toBe(1);
     expect(element.textContent?.match(/Agregar del banco/g)?.length).toBe(1);
     expect(element.textContent).not.toContain('Cohorte');
     expect(element.querySelector('generic-input[label="Título del cuestionario"]')).toBeNull();
@@ -165,12 +169,12 @@ describe('ComposeQuizPageComponent', () => {
     page.openBank();
     fixture.detectChanges();
     TestBed.tick();
-    const dialog = element.querySelector<HTMLElement>('[role="dialog"]');
-    expect(dialog?.contains(document.activeElement)).toBe(true);
+    expect(element.querySelectorAll('.cdk-focus-trap-anchor').length).toBe(2);
 
     page.closeBank();
     fixture.detectChanges();
     TestBed.tick();
+    expect(page.bankModalOpen()).toBe(false);
     expect(document.activeElement).toBe(trigger);
   });
 
@@ -179,7 +183,11 @@ describe('ComposeQuizPageComponent', () => {
     page.addItem(firstQuestion);
     page.addItem(firstQuestion);
     fixture.detectChanges();
-    expect(page.selected().map(selection => selection.item.itemVersionId)).toEqual([10]);
+    expect(
+      page
+        .selected()
+        .flatMap(selection => (selection.kind === 'bank' ? [selection.item.itemVersionId] : [])),
+    ).toEqual([10]);
     expect(page.isSelected(10)).toBe(true);
     expect(element.textContent).toContain(firstQuestion.statement);
     expect(element.textContent?.match(/Crear pregunta/g)?.length).toBe(1);
@@ -200,6 +208,7 @@ describe('ComposeQuizPageComponent', () => {
 
   it('distributes points exactly and composes through the existing contract', () => {
     start();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     page.addItem(firstQuestion);
     page.addItem(secondQuestion);
     page.splitPointsEvenly();
@@ -215,6 +224,124 @@ describe('ComposeQuizPageComponent', () => {
       100,
     );
     expect(reload).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
+  });
+
+  it('creates an inline question in the bank before composing the quiz', () => {
+    start();
+    page.pendingDraftType.set('TRUE_FALSE');
+    page.addDrafts();
+    fixture.detectChanges();
+    const form = fixture.debugElement.query(By.directive(TheoryItemFormComponent))
+      .componentInstance as TheoryItemFormComponent;
+    form.statement.set('HTTP is stateless');
+    page.setPoints(0, '100');
+    fixture.detectChanges();
+
+    page.save();
+
+    expect(createItem).toHaveBeenCalledWith({
+      statement: 'HTTP is stateless',
+      itemType: 'TRUE_FALSE',
+      type: 'TRUE_FALSE',
+      payload: {},
+      criterion: { correctValue: true },
+    });
+    expect(compose).toHaveBeenCalledWith(
+      challengeId,
+      [{ itemVersionId: 10, orden: 1, puntaje: 100 }],
+      100,
+    );
+  });
+
+  it('composes the validated snapshot if controls change while an inline save is pending', () => {
+    const pendingCreate = new Subject<TheoryItem>();
+    createItem.mockReturnValue(pendingCreate);
+    start();
+    page.pendingDraftType.set('TRUE_FALSE');
+    page.addDrafts();
+    fixture.detectChanges();
+    const form = fixture.debugElement.query(By.directive(TheoryItemFormComponent))
+      .componentInstance as TheoryItemFormComponent;
+    form.statement.set('HTTP is stateless');
+    page.setPoints(0, '100');
+
+    page.save();
+    page.setPoints(0, '50');
+    page.onGradeScaleChange('10');
+    pendingCreate.next(firstDetail);
+    pendingCreate.complete();
+
+    expect(compose).toHaveBeenCalledWith(
+      challengeId,
+      [{ itemVersionId: 10, orden: 1, puntaje: 100 }],
+      100,
+    );
+  });
+
+  it('reorders questions by keyboard and drag', () => {
+    start();
+    page.addItem(firstQuestion);
+    page.addItem(secondQuestion);
+    page.moveWithKeyboard(new KeyboardEvent('keydown', { key: 'ArrowDown' }), 0, 1);
+    expect(page.selected().map(selection => selection.key)).toEqual(['bank-20', 'bank-10']);
+
+    page.dropQuestion({ previousIndex: 1, currentIndex: 0 } as never);
+    expect(page.selected().map(selection => selection.key)).toEqual(['bank-10', 'bank-20']);
+  });
+
+  it('confirms before leaving a composition for create or edit', () => {
+    start();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    page.addItem(firstQuestion);
+
+    page.createQuestion();
+    expect(page.pendingNavigation()).toEqual({ kind: 'create' });
+    expect(navigate).not.toHaveBeenCalled();
+    page.cancelNavigation();
+
+    page.editQuestion(firstQuestion);
+    expect(page.pendingNavigation()).toEqual({ kind: 'edit', itemId: 1 });
+    page.confirmNavigation();
+    expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/questions', 1, 'edit']);
+  });
+
+  it('shows a safe generic message when saving fails with an unknown error', () => {
+    start();
+    page.addItem(firstQuestion);
+    page.setPoints(0, '100');
+    compose.mockReturnValue(throwError(() => null));
+
+    page.save();
+
+    expect(page.submitError()).toBe('Ocurrió un error inesperado al procesar la solicitud');
+  });
+
+  it('explains a backend total mismatch', () => {
+    start();
+    page.addItem(firstQuestion);
+    page.setPoints(0, '100');
+    compose.mockReturnValue(
+      throwError(() => ({
+        error: { message: 'puntaje: content.points.total-mismatch;suma: 90.00' },
+      })),
+    );
+
+    page.save();
+
+    expect(page.submitError()).toContain('faltan');
+  });
+
+  it('shows a preview error without removing the selected question', () => {
+    start();
+    getItem.mockReturnValue(throwError(() => new Error('offline')));
+    page.addItem(firstQuestion);
+    page.onPreviewChange(firstQuestion, true);
+    fixture.detectChanges();
+
+    expect(page.previewHasError(10)).toBe(true);
+    expect(element.textContent).toContain('No pudimos cargar la vista previa');
+    expect(page.selected().length).toBe(1);
   });
 
   it('changes the grade scale without changing the stored scoring contract', () => {

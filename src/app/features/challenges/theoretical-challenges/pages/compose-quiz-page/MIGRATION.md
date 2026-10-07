@@ -17,25 +17,27 @@ The page continues to use:
 - the route's real Motor `challengeId`;
 - `GET /api/theoretical-challenge/items` for the paginated, searchable bank;
 - `GET /api/theoretical-challenge/items/{itemId}` for an on-demand preview;
+- `POST /api/theoretical-challenge/items` for each inline question when the
+  questionnaire is saved;
 - `POST /api/theoretical-challenge/contents` through the existing
   `ContentCatalogService.compose()` mutation;
 - the existing question editor routes for creating and editing bank questions.
 
-No mock bank, mock question, `localStorage`, synthetic identifier, or fallback
-challenge is included.
+No mock bank, mock question, `localStorage`, synthetic backend/domain identifier,
+or fallback challenge is included. Ephemeral UI keys exist only in component memory.
 
 ## Differences and contract dependencies
 
-| Mock behavior                             | Angular behavior / dependency                                                                                                                                        |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Editable quiz title                       | Omitted. `ComposeContentRequest`, `ContentSummary`, and `ComposedContent` have no title field.                                                                       |
-| Cohort selector                           | Omitted as requested; it is not part of the theoretical-content contract.                                                                                            |
-| Save local draft                          | The existing API composes a content on save; the action is labeled **Guardar cuestionario**, not draft. A server draft lifecycle needs an approved backend contract. |
-| Resume/discard an in-progress quiz        | Omitted. There is no draft identifier, load endpoint, or discard mutation.                                                                                           |
-| Pending question stored in the local quiz | Omitted. **Crear pregunta** navigates to the existing real question editor; the question then belongs to the real bank.                                              |
-| Mock bank and local duplicate set         | Real server bank; already selected item versions remain visible with an **Agregada** state and disabled action.                                                      |
-| Inline mock preview                       | The page loads the real item detail only when its preview is opened.                                                                                                 |
-| Three mock question types                 | The UI renders every type already supported by the real bank and shared preview.                                                                                     |
+| Mock behavior                             | Angular behavior / dependency                                                                                                                                               |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Editable quiz title                       | Omitted. `ComposeContentRequest`, `ContentSummary`, and `ComposedContent` have no title field.                                                                              |
+| Cohort selector                           | Omitted as requested; it is not part of the theoretical-content contract.                                                                                                   |
+| Save local draft                          | The existing API composes a content on save; the action is labeled **Guardar cuestionario**, not draft. A server draft lifecycle needs an approved backend contract.        |
+| Resume/discard an in-progress quiz        | Omitted. There is no draft identifier, load endpoint, or discard mutation.                                                                                                  |
+| Pending question stored in the local quiz | Preserved in component memory. On save, each complete inline question is created through the real bank API before the content is composed. No persistent draft is invented. |
+| Mock bank and local duplicate set         | Real server bank; already selected item versions remain visible with an **Agregada** state and disabled action.                                                             |
+| Inline mock preview                       | The page loads the real item detail only when its preview is opened.                                                                                                        |
+| Three mock question types                 | The UI renders every type already supported by the real bank and shared preview.                                                                                            |
 
 ## Presentation
 
@@ -45,7 +47,14 @@ replace the header actions until the first question is selected, so there is
 never a duplicated action pair. Question rows keep a fixed score column,
 keyboard-operable ordering, edit/remove actions, and a read-only disclosure.
 
-The bank stays a `GenericModal` in this page. The page moves focus into it,
-traps keyboard focus while it is open, and restores focus to its trigger on
-close. Search, filters, loading, empty, error, pagination, preview, and duplicate
-states all use real data.
+The bank stays a `GenericModal` in this page and uses the CDK focus trap. Search,
+filters, loading, empty, error, pagination, preview, and duplicate states all use
+real data. Inline questions reuse `TheoryItemFormComponent` for their existing
+validation and request construction; scoring remains owned by this composition
+page and the existing content contract.
+
+Because no server draft contract exists, navigation to the separate Create/Edit
+editor cannot preserve the current composition. When the questionnaire contains
+questions, a confirmation dialog explicitly warns before the page's Back, Create,
+or Edit actions navigate away. The header back action uses Angular Router
+navigation instead of a native `href`.

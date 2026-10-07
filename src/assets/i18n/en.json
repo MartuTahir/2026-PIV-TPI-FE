@@ -271,14 +271,39 @@
     },
     "actions": {
       "addFromBank": "Add from bank",
+      "createInline": "Create in this quiz",
       "createQuestion": "Create question",
       "edit": "Edit",
+      "close": "Close editor",
       "remove": "Remove",
       "moveQuestion": "Move question",
       "distribute": "Distribute evenly",
       "save": "Save quiz",
       "saving": "Saving…",
       "retry": "Retry"
+    },
+    "inline": {
+      "title": "Create questions in this quiz",
+      "description": "They will be saved to your bank when you save the quiz.",
+      "type": "Question type",
+      "typePlaceholder": "Choose a type",
+      "quantity": "Quantity",
+      "quantityError": "Enter a whole number between 1 and {{max}}.",
+      "add": "Add to complete",
+      "untitled": "New question without a statement",
+      "complete": "Complete",
+      "incompleteBadge": "Incomplete",
+      "incomplete": "Complete questions {{positions}} before saving.",
+      "problems": "Question fields still required",
+      "saveError": "Question {{position}} could not be saved to your bank: {{reason}}",
+      "reviewFields": "review the marked fields."
+    },
+    "leave": {
+      "title": "Leave without saving the quiz?",
+      "description": "The selection, order, and scores will be lost.",
+      "warning": "This composition has not been saved yet.",
+      "stay": "Keep editing",
+      "confirm": "Leave without saving"
     },
     "preview": {
       "title": "Preview",

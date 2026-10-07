@@ -17,6 +17,16 @@
   gap: 0.5rem;
 }
 
+:host ::ng-deep .back-button .tpi-linkbtn,
+:host ::ng-deep app-theory-item-form .section-legend {
+  color: var(--tpi-text-secondary);
+}
+
+:host ::ng-deep .inline-toggle .tpi-btn-primary {
+  border-color: color-mix(in srgb, var(--tpi-primary) 72%, black);
+  background: color-mix(in srgb, var(--tpi-primary) 72%, black);
+}
+
 .page-description,
 .quiz-information p,
 .questions-header p {
@@ -75,7 +85,8 @@
 
 .question-actions,
 .empty-actions,
-.score-actions {
+.score-actions,
+.leave-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
@@ -86,11 +97,32 @@
   padding: 2.5rem 1rem;
   border: 1px dashed var(--tpi-border);
   border-radius: var(--tpi-radius-lg);
-  background: var(--tpi-surface-subtle);
+  background: var(--tpi-surface);
 }
 
 .empty-frame generic-icon {
-  color: var(--tpi-secondary);
+  color: var(--tpi-primary);
+}
+
+.inline-creator {
+  display: grid;
+  grid-template-columns: minmax(14rem, 1fr) minmax(12rem, 18rem) minmax(7rem, 9rem) auto;
+  gap: 1rem;
+  align-items: end;
+  padding: 1rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-lg);
+  background: var(--tpi-surface);
+}
+
+.inline-creator h3,
+.inline-creator p {
+  margin: 0;
+}
+
+.inline-creator p {
+  margin-top: 0.35rem;
+  color: var(--tpi-text-secondary);
 }
 
 .question-list,
@@ -108,7 +140,7 @@
   padding: 1rem;
   border: 1px solid var(--tpi-border);
   border-radius: var(--tpi-radius-lg);
-  background: var(--tpi-surface-alt);
+  background: var(--tpi-surface);
 }
 
 .question-row {
@@ -125,7 +157,7 @@
   aspect-ratio: 1;
   border: 1px solid var(--tpi-border);
   border-radius: var(--tpi-radius-md);
-  background: var(--tpi-surface-accent);
+  background: var(--tpi-bg);
   color: var(--tpi-primary);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -165,8 +197,8 @@
 .drag-handle {
   display: grid;
   gap: 0.2rem;
-  min-width: 2rem;
-  min-height: 2rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
   padding: 0.5rem;
   cursor: grab;
   border-radius: var(--tpi-radius-sm);
@@ -182,7 +214,7 @@
 }
 
 .drag-handle:focus-visible {
-  outline: 2px solid var(--tpi-focus);
+  outline: 2px solid var(--tpi-primary);
   outline-offset: 2px;
 }
 
@@ -194,7 +226,17 @@
 
 .question-card.cdk-drag-preview {
   border-color: var(--tpi-primary);
-  background: var(--tpi-surface-card);
+  background: var(--tpi-surface);
+}
+
+.draft-problems {
+  grid-column: 2 / -1;
+  margin: 0.75rem 0 0;
+  color: var(--tpi-warning);
+}
+
+.draft-editor {
+  margin-top: 1rem;
 }
 
 .question-card.cdk-drag-placeholder {
@@ -290,7 +332,8 @@ app-bank-pager {
   }
 
   .information-fields,
-  .bank-tools {
+  .bank-tools,
+  .inline-creator {
     grid-template-columns: 1fr;
   }
 

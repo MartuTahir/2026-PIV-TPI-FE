@@ -271,14 +271,39 @@
     },
     "actions": {
       "addFromBank": "Agregar del banco",
+      "createInline": "Crear en el cuestionario",
       "createQuestion": "Crear pregunta",
       "edit": "Editar",
+      "close": "Cerrar editor",
       "remove": "Quitar",
       "moveQuestion": "Mover la pregunta",
       "distribute": "Repartir equitativamente",
       "save": "Guardar cuestionario",
       "saving": "Guardando…",
       "retry": "Reintentar"
+    },
+    "inline": {
+      "title": "Crear preguntas en este cuestionario",
+      "description": "Se guardarán en tu banco cuando guardes el cuestionario.",
+      "type": "Tipo de pregunta",
+      "typePlaceholder": "Elegí un tipo",
+      "quantity": "Cantidad",
+      "quantityError": "Ingresá un número entero entre 1 y {{max}}.",
+      "add": "Agregar para completar",
+      "untitled": "Nueva pregunta sin enunciado",
+      "complete": "Completa",
+      "incompleteBadge": "Sin completar",
+      "incomplete": "Completá las preguntas {{positions}} antes de guardar.",
+      "problems": "Datos pendientes de la pregunta",
+      "saveError": "No se pudo guardar la pregunta {{position}} en tu banco: {{reason}}",
+      "reviewFields": "revisá los campos marcados."
+    },
+    "leave": {
+      "title": "¿Salir sin guardar el cuestionario?",
+      "description": "La selección, el orden y los puntajes se perderán.",
+      "warning": "Esta composición todavía no fue guardada.",
+      "stay": "Seguir editando",
+      "confirm": "Salir sin guardar"
     },
     "preview": {
       "title": "Vista previa",
