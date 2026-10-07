@@ -38,6 +38,7 @@ import { CatalogOfferView } from './catalog-offer-view';
             variant="ghost"
             size="sm"
             [disabled]="busy()"
+            [ariaLabel]="toggleLabel()"
             (click)="toggleActive.emit(offer().id)"
           >
             {{ offer().state === 'ACTIVE' ? 'Pausar' : 'Activar' }}
@@ -47,6 +48,7 @@ import { CatalogOfferView } from './catalog-offer-view';
           variant="secondary"
           size="sm"
           [disabled]="busy()"
+          [ariaLabel]="'Editar ' + offer().name"
           (click)="edit.emit(offer().id)"
         >
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -303,5 +305,9 @@ export class CatalogOfferComponent {
 
   protected readonly artSize = computed(() => (this.view() === 'list' ? 32 : 44));
   protected readonly toneClass = computed(() => `tone-${this.offer().tone}`);
+  /** Starts with the visible label, then names the offer so every card's button is distinct. */
+  protected readonly toggleLabel = computed(
+    () => `${this.offer().state === 'ACTIVE' ? 'Pausar' : 'Activar'} ${this.offer().name}`,
+  );
   protected readonly canToggle = computed(() => this.offer().state !== 'EXPIRED');
 }

@@ -126,6 +126,23 @@ describe('CatalogOfferComponent', () => {
         expect(root.textContent).toContain('Vencida');
       });
 
+      it('names every action after its offer, so identical labels stay tellable apart', () => {
+        const root = render('ACTIVE', { view });
+        const names = Array.from(root.querySelectorAll('button')).map(candidate =>
+          candidate.getAttribute('aria-label'),
+        );
+
+        expect(names).toEqual(['Pausar Escudo Arcano', 'Editar Escudo Arcano']);
+        expect(button(root, 'Pausar')).toBeDefined();
+
+        const paused = render('INACTIVE', { view });
+        expect(
+          Array.from(paused.querySelectorAll('button')).map(candidate =>
+            candidate.getAttribute('aria-label'),
+          ),
+        ).toEqual(['Activar Escudo Arcano', 'Editar Escudo Arcano']);
+      });
+
       it('disables both actions while a change is in flight', () => {
         const root = render('ACTIVE', { view, busy: true });
 

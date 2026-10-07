@@ -22,11 +22,13 @@ describe('CatalogManagePageComponent', () => {
   const courseClosed = signal(false);
   const readOnlyProfessor = signal(false);
   const courseName = signal<string | null>('Programación IV');
+  const contextResolved = signal(true);
 
   beforeEach(() => {
     courseClosed.set(false);
     readOnlyProfessor.set(false);
     courseName.set('Programación IV');
+    contextResolved.set(true);
   });
 
   function element(): HTMLElement {
@@ -44,7 +46,11 @@ describe('CatalogManagePageComponent', () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        courseMarketContextDouble(courseClosed, { name: courseName, readOnly: readOnlyProfessor }),
+        courseMarketContextDouble(courseClosed, {
+          name: courseName,
+          readOnly: readOnlyProfessor,
+          resolved: contextResolved,
+        }),
       ],
     }).compileComponents();
 
@@ -323,6 +329,49 @@ describe('CatalogManagePageComponent', () => {
       expect(found()).toEqual(['Escudo Arcano']);
     });
 
+    it('ignores accents and case when searching', async () => {
+      await renderOffers([
+        { ...managementOffers[0], id: 301, name: 'Protección total', description: undefined },
+        { ...managementOffers[1], id: 302 },
+      ]);
+      const page = fixture.componentInstance;
+
+      page.searchQuery.set('  PROTECCION ');
+      fixture.detectChanges();
+      expect(offerCards().length).toBe(1);
+      expect(offerCards()[0].textContent).toContain('Protección total');
+
+      page.searchQuery.set('protección');
+      fixture.detectChanges();
+      expect(offerCards().length).toBe(1);
+    });
+
+    it('announces the result count in one polite status line, not on the whole grid', async () => {
+      await renderOffers();
+      const status = (): string | undefined =>
+        element().querySelector('.results-status')?.textContent?.trim();
+
+      expect(element().querySelector('.offers[aria-live]')).toBeNull();
+      expect(element().querySelector('.results-status')?.getAttribute('aria-live')).toBe('polite');
+      expect(status()).toBe('3 ofertas');
+
+      fixture.componentInstance.selectedCategory.set('LIFE');
+      fixture.detectChanges();
+      expect(status()).toBe('1 oferta');
+
+      fixture.componentInstance.searchQuery.set('zzz');
+      fixture.detectChanges();
+      expect(status()).toBe('Ninguna oferta coincide con esos filtros.');
+    });
+
+    it('groups the back link and the heading in one header block', async () => {
+      await renderOffers();
+
+      const block = element().querySelector('.head-block');
+      expect(block?.querySelector('a.back')).not.toBeNull();
+      expect(block?.querySelector('h1')).not.toBeNull();
+    });
+
     it('turns an offer expired when its deadline passes while the page is open', async () => {
       await renderAs('PROFESSOR');
       http
@@ -414,7 +463,7 @@ describe('CatalogManagePageComponent', () => {
       await renderOffers([...managementOffers, ...extraShields(5)]);
       const page = fixture.componentInstance;
 
-      page.page.set(1);
+      page.requestedPage.set(1);
       fixture.detectChanges();
       expect(offerCards().length).toBe(2);
 
@@ -422,15 +471,34 @@ describe('CatalogManagePageComponent', () => {
       fixture.detectChanges();
       expect(page.page()).toBe(0);
 
-      page.page.set(1);
+      page.requestedPage.set(1);
       page.selectedCategory.set('SHIELD');
       fixture.detectChanges();
       expect(page.page()).toBe(0);
 
-      page.page.set(1);
+      page.requestedPage.set(1);
       page.searchQuery.set('escudo');
       fixture.detectChanges();
       expect(page.page()).toBe(0);
+    });
+
+    it('keeps the pager on the last page that still exists when the list shrinks', async () => {
+      await renderOffers([...managementOffers, ...extraShields(6)]);
+      const page = fixture.componentInstance;
+      page.statusFilter.set('ACTIVE');
+      page.requestedPage.set(1);
+      fixture.detectChanges();
+      expect(page.page()).toBe(1);
+      expect(offerCards().length).toBe(1);
+
+      page.catalog.reload();
+      fixture.detectChanges();
+      http.expectOne(CATALOG_URL).flush([managementOffers[0], ...extraShields(5)]);
+      await settle();
+
+      expect(page.page()).toBe(0);
+      expect(offerCards().length).toBe(6);
+      expect(element().querySelector('generic-pagination')).toBeNull();
     });
   });
 
@@ -469,6 +537,24 @@ describe('CatalogManagePageComponent', () => {
         '"Escudo Arcano" se sacó de la tienda. Los que ya la compraron la conservan.',
       );
       expect(cardOf('Escudo Arcano').textContent).toContain('Pausada');
+      expect(buttonNamed('Activar', cardOf('Escudo Arcano'))?.disabled).toBe(false);
+    });
+
+    it('keeps the offer busy until the reloaded catalog reflects the change', async () => {
+      await renderOffers();
+      buttonNamed('Pausar', cardOf('Escudo Arcano'))?.click();
+      http.expectOne(`${CATALOG_URL}/101`).flush({ ...managementOffers[0], active: false });
+      fixture.detectChanges();
+
+      // The reload is still on its way: the offer must not accept a second, stale click.
+      const reload = http.expectOne(CATALOG_URL);
+      expect(buttonNamed('Pausar', cardOf('Escudo Arcano'))?.disabled).toBe(true);
+      fixture.componentInstance.toggleOffer(101);
+      http.expectNone(`${CATALOG_URL}/101`);
+
+      reload.flush([{ ...managementOffers[0], active: false }, ...managementOffers.slice(1)]);
+      await settle();
+
       expect(buttonNamed('Activar', cardOf('Escudo Arcano'))?.disabled).toBe(false);
     });
 
@@ -546,6 +632,22 @@ describe('CatalogManagePageComponent', () => {
       expect(offerCards().length).toBe(3);
       offerCards().forEach(card => expect(card.querySelector('button')).toBeNull());
       expect(text()).not.toContain('Curso cerrado');
+    });
+
+    it('treats the cohort as read-only until its context resolves', async () => {
+      contextResolved.set(false);
+      await renderOffers();
+
+      expect(buttonNamed('Publicar oferta')).toBeUndefined();
+      offerCards().forEach(card => expect(card.querySelector('button')).toBeNull());
+      fixture.componentInstance.toggleOffer(101);
+      http.expectNone(`${CATALOG_URL}/101`);
+
+      contextResolved.set(true);
+      fixture.detectChanges();
+
+      expect(buttonNamed('Publicar oferta')).toBeDefined();
+      expect(buttonNamed('Pausar', cardOf('Escudo Arcano'))).toBeDefined();
     });
 
     it('shows the closed notice and no actions when the course is closed', async () => {

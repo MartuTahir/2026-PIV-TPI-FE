@@ -3,10 +3,12 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
   signal,
+  untracked,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
@@ -45,6 +47,15 @@ const CLOCK_TICK_MS = 30_000;
 const PAGE_SIZE = 6;
 
 const NO_PAGE_SIZE_CHOICES: number[] = [];
+
+/** Lower-cased, trimmed and without accents, so "proteccion" finds "Protección". */
+function searchable(text: string | undefined): string {
+  return (text ?? '')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .trim();
+}
 
 const COIN_FORMAT = new Intl.NumberFormat('es-AR');
 
@@ -116,31 +127,33 @@ function togglePayload(
       <app-manage-forbidden-state />
     } @else {
       <section class="catalog">
-        <a class="back" routerLink="/marketplace">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m12 19-7-7 7-7" />
-            <path d="M19 12H5" />
-          </svg>
-          Vitrinas
-        </a>
+        <div class="head-block">
+          <a class="back" routerLink="/marketplace">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m12 19-7-7 7-7" />
+              <path d="M19 12H5" />
+            </svg>
+            Vitrinas
+          </a>
 
-        <header class="page-head">
-          <div class="head-text">
-            <h1>{{ heading() }}</h1>
-            <p class="subtitle">{{ subtitle() }}</p>
-          </div>
-          @if (!readOnly()) {
-            <div class="head-tools">
-              <generic-button variant="primary" (click)="goToPublish()">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M5 12h14" />
-                  <path d="M12 5v14" />
-                </svg>
-                Publicar oferta
-              </generic-button>
+          <header class="page-head">
+            <div class="head-text">
+              <h1>{{ heading() }}</h1>
+              <p class="subtitle">{{ subtitle() }}</p>
             </div>
-          }
-        </header>
+            @if (!readOnly()) {
+              <div class="head-tools">
+                <generic-button variant="primary" (click)="goToPublish()">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 12h14" />
+                    <path d="M12 5v14" />
+                  </svg>
+                  Publicar oferta
+                </generic-button>
+              </div>
+            }
+          </header>
+        </div>
 
         @if (courseClosed()) {
           <app-course-closed-notice audience="professor" />
@@ -241,7 +254,9 @@ function togglePayload(
             />
           </div>
 
-          <div class="offers" [attr.data-view]="view()" aria-live="polite">
+          <p class="results-status visually-hidden" aria-live="polite">{{ resultsStatus() }}</p>
+
+          <div class="offers" [attr.data-view]="view()">
             @for (offer of pageOffers(); track offer.id) {
               <app-catalog-offer
                 [offer]="offer"
@@ -266,7 +281,8 @@ function togglePayload(
               [total]="displayedOffers().length"
               [pageSize]="pageSize"
               [pageSizeOptions]="noPageSizeChoices"
-              [(page)]="page"
+              [page]="page()"
+              (pageChange)="requestedPage.set($event)"
             />
           }
         }
@@ -289,11 +305,17 @@ export class CatalogManagePageComponent {
   /** Courses archived the course: the catalog stays visible but is read-only. */
   readonly courseClosed = this.context.courseClosed(() => this.courseId());
 
+  /** Fails closed: nothing can be changed until the cohort context says so. */
+  private readonly canMutate = this.context.canMutate(() => this.courseId());
+
   /** The professor holds read-only access to this cohort. */
   private readonly professorReadOnly = this.context.professorReadOnly(() => this.courseId());
 
-  /** Nobody publishes, edits or toggles here: an archived cohort or a read-only professor. */
-  readonly readOnly = computed(() => this.courseClosed() || this.professorReadOnly());
+  /**
+   * Nobody publishes, edits or toggles here: an archived cohort, a read-only
+   * professor, or a cohort context that has not resolved (yet).
+   */
+  readonly readOnly = computed(() => !this.canMutate());
 
   private readonly courseName = this.context.courseName(() => this.courseId());
 
@@ -336,6 +358,12 @@ export class CatalogManagePageComponent {
   readonly now = signal(new Date());
 
   constructor() {
+    // The reloaded catalog is what proves a toggle took effect: only then are its offers free again.
+    effect(() => {
+      if (!this.catalog.isLoading() && untracked(() => this.awaitingReload().size > 0)) {
+        untracked(() => this.awaitingReload.set(new Set()));
+      }
+    });
     const timer = setInterval(() => this.now.set(new Date()), CLOCK_TICK_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
@@ -394,33 +422,53 @@ export class CatalogManagePageComponent {
 
   readonly displayedOffers = computed(() => {
     const status = this.statusFilter();
-    const query = this.searchQuery().trim().toLowerCase();
+    const query = searchable(this.searchQuery());
     return this.offersOfCategory().filter(
       offer =>
         (status === 'ALL' || this.stateOf(offer) === status) &&
         (!query ||
           [offer.customName, offer.customDescription, offer.effectSummary].some(field =>
-            field?.toLowerCase().includes(query),
+            searchable(field).includes(query),
           )),
     );
   });
 
-  /** Current page; the first one again whenever the type, the status or the search changes. */
-  readonly page = linkedSignal({
+  /** Page the user asked for; the first one again whenever the type, the status or the search changes. */
+  readonly requestedPage = linkedSignal({
     source: () => `${this.selectedCategory()}|${this.statusFilter()}|${this.searchQuery()}`,
     computation: () => 0,
   });
 
-  readonly pageOffers = computed(() => {
+  /** The page shown: the requested one, pulled back when the list shrinks below it. */
+  readonly page = computed(() => {
     const lastPage = Math.max(0, Math.ceil(this.displayedOffers().length / PAGE_SIZE) - 1);
-    const start = Math.min(this.page(), lastPage) * PAGE_SIZE;
+    return Math.min(this.requestedPage(), lastPage);
+  });
+
+  readonly pageOffers = computed(() => {
+    const start = this.page() * PAGE_SIZE;
     return this.displayedOffers()
       .slice(start, start + PAGE_SIZE)
       .map(offer => toCatalogOfferView(offer, this.stateOf(offer)));
   });
 
+  /** One polite line for assistive technology: how many offers the filters leave. */
+  readonly resultsStatus = computed(() => {
+    const count = this.displayedOffers().length;
+    if (count === 0) {
+      return 'Ninguna oferta coincide con esos filtros.';
+    }
+    return count === 1 ? '1 oferta' : `${count} ofertas`;
+  });
+
   /** Offers whose pause/activate request is in flight. */
-  readonly toggling = signal<ReadonlySet<number>>(new Set());
+  private readonly inFlight = signal<ReadonlySet<number>>(new Set());
+
+  /** Offers whose request succeeded but whose reloaded catalog has not arrived yet. */
+  private readonly awaitingReload = signal<ReadonlySet<number>>(new Set());
+
+  /** Offers that must not be toggled again: `offers()` may still hold their pre-change value. */
+  readonly toggling = computed(() => new Set([...this.inFlight(), ...this.awaitingReload()]));
 
   goToPublish(): void {
     if (this.readOnly()) {
@@ -446,6 +494,7 @@ export class CatalogManagePageComponent {
     this.setToggling(offerId, true);
     this.manageService.update(this.courseId(), offerId, togglePayload(offer, active)).subscribe({
       next: () => {
+        this.awaitingReload.update(current => new Set(current).add(offerId));
         this.setToggling(offerId, false);
         this.catalog.reload();
         if (active) {
@@ -470,7 +519,7 @@ export class CatalogManagePageComponent {
   }
 
   private setToggling(offerId: number, inFlight: boolean): void {
-    this.toggling.update(current => {
+    this.inFlight.update(current => {
       const next = new Set(current);
       if (inFlight) {
         next.add(offerId);

@@ -73,6 +73,19 @@ export class CourseMarketContextService {
     return this.fromContext(courseId, context => context?.readOnlyProfessor ?? false);
   }
 
+  /**
+   * Whether the market UI may offer changes (publish, edit, pause) in the course
+   * of `courseId()`. Unlike `courseClosed` and `professorReadOnly` it fails
+   * closed: `false` until the cohort lookup answers and for good if it fails,
+   * so a read-only professor never sees actions flash while the role loads.
+   */
+  canMutate(courseId: () => string | undefined): Signal<boolean> {
+    return this.fromContext(
+      courseId,
+      context => context !== null && !context.closed && !context.readOnlyProfessor,
+    );
+  }
+
   private fromContext<T>(
     courseId: () => string | undefined,
     pick: (context: CourseContext | null) => T,

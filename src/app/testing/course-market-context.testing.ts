@@ -1,4 +1,4 @@
-import { Provider, Signal, signal } from '@angular/core';
+import { Provider, Signal, computed, signal } from '@angular/core';
 
 import { CourseMarketContextService } from '../features/marketplace/data-access/course-market-context.service';
 
@@ -8,7 +8,11 @@ import { CourseMarketContextService } from '../features/marketplace/data-access/
  */
 export function courseMarketContextDouble(
   closed: Signal<boolean> = signal(false),
-  options: { name?: Signal<string | null>; readOnly?: Signal<boolean> } = {},
+  options: {
+    name?: Signal<string | null>;
+    readOnly?: Signal<boolean>;
+    resolved?: Signal<boolean>;
+  } = {},
 ): Provider {
   return {
     provide: CourseMarketContextService,
@@ -16,6 +20,10 @@ export function courseMarketContextDouble(
       courseName: () => options.name ?? signal<string | null>(null),
       courseClosed: () => closed,
       professorReadOnly: () => options.readOnly ?? signal(false),
+      canMutate: () =>
+        computed(
+          () => (options.resolved?.() ?? true) && !closed() && !(options.readOnly?.() ?? false),
+        ),
       canSeeOwnInventory: signal(true),
     },
   };
