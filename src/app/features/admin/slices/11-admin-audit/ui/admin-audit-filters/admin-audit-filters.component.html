@@ -2,7 +2,7 @@
   <section class="audit-filters" role="search" aria-label="Filtros de la auditoría">
     <generic-input label="Recurso" placeholder="PAR-13, un email…" [(value)]="resource" />
     <generic-input label="Actor" placeholder="Identificador del usuario" [(value)]="actorId" />
-    <generic-input label="Tipo de evento" placeholder="PARAMETER_CHANGED" [(value)]="eventType" />
+    <generic-select label="Tipo de evento" [options]="eventTypeOptions" [(value)]="eventType" />
     <generic-input label="Desde" type="datetime-local" [(value)]="from" />
     <generic-input label="Hasta" type="datetime-local" [(value)]="to" [error]="rangeError()" />
     <div class="actions">

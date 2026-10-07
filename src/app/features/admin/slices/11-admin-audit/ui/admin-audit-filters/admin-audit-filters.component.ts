@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, output, signal } from '@angular/core';
 
-import { GenericButton, GenericCard, GenericInput } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCard, GenericInput, GenericSelect } from '@2026-p4-fe/ui';
 
 import { AuditFilters, EMPTY_AUDIT_FILTERS } from '../../data-access/admin-audit.models';
+import { EVENT_TYPE_OPTIONS } from '../audit-event-types';
 
 /** Message shown when the time range is inverted. */
 export const INVERTED_RANGE_MESSAGE = 'La fecha "desde" debe ser anterior a la fecha "hasta".';
@@ -14,7 +15,7 @@ export const INVERTED_RANGE_MESSAGE = 'La fecha "desde" debe ser anterior a la f
 @Component({
   selector: 'app-admin-audit-filters',
   standalone: true,
-  imports: [GenericCard, GenericInput, GenericButton],
+  imports: [GenericCard, GenericInput, GenericSelect, GenericButton],
   templateUrl: './admin-audit-filters.component.html',
   styleUrl: './admin-audit-filters.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -22,6 +23,8 @@ export const INVERTED_RANGE_MESSAGE = 'La fecha "desde" debe ser anterior a la f
 export class AdminAuditFiltersComponent {
   /** Emitted with trimmed values when the ADMIN applies or clears the filters. */
   readonly filtersApplied = output<AuditFilters>();
+
+  readonly eventTypeOptions = EVENT_TYPE_OPTIONS;
 
   readonly resource = signal('');
   readonly actorId = signal('');

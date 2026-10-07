@@ -1,6 +1,6 @@
 <section class="admin-audit-page">
   <header class="page-head">
-    <h1>Auditoría</h1>
+    <generic-title [level]="1">Auditoría</generic-title>
     <p class="context">
       Historial de acciones administrativas. Cada registro lleva su identificador de traza para
       seguirlo entre servicios.
@@ -23,9 +23,10 @@
         }
       </generic-callout>
     } @else {
-      <p class="result-line" aria-live="polite">{{ rangeLabel() }}</p>
+      <p class="result-line" aria-live="polite">{{ resultLabel() }}</p>
       <app-admin-audit-table [entries]="entries()" />
       <nav class="pagination" aria-label="Paginación de la auditoría">
+        <span class="range">{{ rangeLabel() }}</span>
         <generic-button
           variant="ghost"
           size="sm"

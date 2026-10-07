@@ -18,6 +18,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuditEntry } from '../../data-access/admin-audit.models';
+import { eventLabel, eventTone } from '../audit-event-types';
 
 /** Local-time format of the audit timestamps; largest unit first, so text sort is chronological. */
 export const AUDIT_TIMESTAMP_FORMAT = 'yyyy-MM-dd HH:mm:ss';
@@ -57,7 +58,7 @@ const TRACE_PREVIEW_LENGTH = 8;
         [pageSize]="entries().length"
       >
         <ng-template genericTableCell="action" let-row>
-          <generic-badge tone="secondary" size="sm">{{ row.action }}</generic-badge>
+          <generic-badge [tone]="tone(row.action)" size="sm">{{ label(row.action) }}</generic-badge>
           <div class="cell-sub">{{ row.actor }} · {{ row.role }}</div>
         </ng-template>
         <ng-template genericTableCell="resource" let-row>
@@ -93,6 +94,9 @@ export class AdminAuditTableComponent {
   readonly entries = input.required<AuditEntry[]>();
 
   readonly columns = COLUMNS;
+  protected readonly label = (type: unknown): string => eventLabel(String(type));
+  protected readonly tone = (type: unknown): ReturnType<typeof eventTone> =>
+    eventTone(String(type));
 
   readonly rows = computed<GenericTableRow[]>(() =>
     this.entries().map(entry => ({

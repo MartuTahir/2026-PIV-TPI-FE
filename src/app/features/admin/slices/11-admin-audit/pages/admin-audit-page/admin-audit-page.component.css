@@ -32,3 +32,9 @@
   justify-content: center;
   gap: 0.75rem;
 }
+
+.range {
+  align-self: center;
+  font-size: 0.875rem;
+  color: var(--tpi-text-secondary);
+}

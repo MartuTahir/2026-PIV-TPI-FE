@@ -32,7 +32,8 @@ describe('AdminAuditFiltersComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     // THEN
-    expect(element.querySelectorAll('generic-input').length).toBe(5);
+    expect(element.querySelectorAll('generic-input').length).toBe(4);
+    expect(element.querySelectorAll('generic-select').length).toBe(1);
     expect(buttons().map(button => button.textContent?.trim())).toEqual([
       'Limpiar',
       'Aplicar filtros',
