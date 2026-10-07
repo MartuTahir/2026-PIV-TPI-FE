@@ -1,0 +1,174 @@
+<section class="library" aria-labelledby="library-heading">
+  <generic-breadcrumb
+    [items]="breadcrumbs()"
+    [navLabel]="'challengeLibrary.navigation' | t"
+    (itemClick)="backToCatalog()"
+  />
+  <header>
+    <h1 id="library-heading" #heading tabindex="-1">{{ 'challengeLibrary.title' | t }}</h1>
+    <p class="intro">{{ 'challengeLibrary.description' | t }}</p>
+  </header>
+  <div class="data" [attr.aria-busy]="resource.isLoading()">
+    <div class="toolbar">
+      <p id="library-search-label" class="search-label">{{ 'challengeLibrary.search' | t }}</p>
+      <generic-search-field
+        [(value)]="query"
+        [label]="'challengeLibrary.search' | t"
+        [placeholder]="'challengeLibrary.searchPlaceholder' | t"
+        [clearLabel]="'challengeLibrary.clearSearch' | t"
+      />
+      <p class="note">{{ 'challengeLibrary.searchScope' | t }}</p>
+      <p class="note">{{ 'challengeLibrary.metadataNote' | t }}</p>
+    </div>
+    <div class="announcement" role="status" aria-live="polite">
+      @if (resource.isLoading()) {
+        {{ 'challengeLibrary.loading' | t }}
+      } @else if (snapshot()) {
+        {{ 'challengeLibrary.pageResults' | t: { count: rows().length } }}
+      }
+    </div>
+    @if (resource.isLoading()) {
+      <div class="feedback"><generic-spinner [label]="'challengeLibrary.loading' | t" /></div>
+    } @else if (resource.error()) {
+      <div class="feedback">
+        <generic-callout tone="danger" [title]="'challengeLibrary.errorTitle' | t">
+          {{ errorKey() | t }}
+        </generic-callout>
+        <generic-button variant="ghost" (click)="resource.reload()">
+          {{ 'challengeLibrary.retry' | t }}
+        </generic-button>
+      </div>
+    } @else if (snapshot(); as response) {
+      @if (rows().length) {
+        <div
+          class="table-scroll"
+          role="region"
+          tabindex="0"
+          [attr.aria-label]="'challengeLibrary.tableLabel' | t"
+        >
+          <generic-table
+            [columns]="columns()"
+            [rows]="tableRows()"
+            [searchable]="false"
+            [pageSize]="pageSize"
+          >
+            <ng-template genericTableCell="challenge" let-value>
+              @let item = rowFor(value);
+              <div class="challenge-title">{{ item.title }}</div>
+              <div class="challenge-meta">
+                <generic-badge [tone]="item.type === 'THEORETICAL' ? 'secondary' : 'primary'">
+                  <span class="type-label">{{ typeLabel(item) }}</span>
+                </generic-badge>
+                <span>{{ difficultyLabel(item) }}</span>
+              </div>
+            </ng-template>
+            <ng-template genericTableCell="author">
+              <span class="unavailable">{{ 'challengeLibrary.unavailable' | t }}</span>
+            </ng-template>
+            <ng-template genericTableCell="topics">
+              <span class="unavailable">{{ 'challengeLibrary.unavailable' | t }}</span>
+            </ng-template>
+            <ng-template genericTableCell="clones">
+              <span class="unavailable">{{ 'challengeLibrary.unavailable' | t }}</span>
+            </ng-template>
+            <ng-template genericTableCell="actions" let-value>
+              @let item = rowFor(value);
+              <div class="row-actions">
+                <div class="clone-action">
+                  <generic-button
+                    variant="primary"
+                    size="sm"
+                    [disabled]="true"
+                    [ariaLabel]="'challengeLibrary.cloneUnavailable' | t"
+                  >
+                    {{ 'challengeLibrary.clone' | t }}
+                  </generic-button>
+                  <span class="note">{{ 'challengeLibrary.cloneSoon' | t }}</span>
+                </div>
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [ariaLabel]="'challengeLibrary.previewFor' | t: { title: item.title }"
+                  (click)="openPreview(item)"
+                >
+                  {{ 'challengeLibrary.preview' | t }}
+                </generic-button>
+              </div>
+            </ng-template>
+          </generic-table>
+        </div>
+      } @else {
+        <generic-empty-state
+          [title]="(query().trim() ? 'challengeLibrary.noMatches' : 'challengeLibrary.empty') | t"
+          [description]="
+            (query().trim() ? 'challengeLibrary.noMatchesDetail' : 'challengeLibrary.emptyDetail')
+              | t
+          "
+        />
+        @if (query().trim()) {
+          <div class="feedback">
+            <generic-button variant="ghost" (click)="query.set('')">
+              {{ 'challengeLibrary.clearSearch' | t }}
+            </generic-button>
+          </div>
+        } @else if (response.page > 0) {
+          <div class="feedback">
+            <generic-button variant="ghost" (click)="page.set(0)">
+              {{ 'challengeLibrary.firstPage' | t }}
+            </generic-button>
+          </div>
+        }
+      }
+      @if (response.totalElements > 0 && response.content.length > 0) {
+        <div class="pagination">
+          <generic-pagination
+            [page]="response.page"
+            (pageChange)="changePage($event)"
+            [pageSize]="response.size"
+            [pageSizeOptions]="[]"
+            [total]="response.totalElements"
+            [noun]="'challengeLibrary.noun' | t"
+            [showingLabel]="'challengeLibrary.showing' | t"
+            [ofLabel]="'challengeLibrary.of' | t"
+            [navLabel]="'challengeLibrary.pagination' | t"
+            [previousLabel]="'challengeLibrary.previousPage' | t"
+            [nextLabel]="'challengeLibrary.nextPage' | t"
+            [pageLabel]="'challengeLibrary.page' | t"
+          />
+        </div>
+      }
+    }
+  </div>
+</section>
+@if (selected(); as item) {
+  <div cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <generic-modal
+      [open]="true"
+      [title]="'challengeLibrary.preview' | t"
+      [subtitle]="item.title"
+      [closeLabel]="'challengeLibrary.close' | t"
+      (closed)="closePreview()"
+    >
+      <div class="preview">
+        <dl>
+          <div>
+            <dt>{{ 'challengeLibrary.type' | t }}</dt>
+            <dd>{{ typeLabel(item) }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'challengeLibrary.difficulty' | t }}</dt>
+            <dd>{{ difficultyLabel(item) }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'challengeLibrary.version' | t }}</dt>
+            <dd>{{ item.currentVersion }}</dd>
+          </div>
+        </dl>
+        <h3>{{ 'challengeLibrary.statement' | t }}</h3>
+        <p class="statement">{{ item.description || ('challengeLibrary.unavailable' | t) }}</p>
+        <p class="note">{{ 'challengeLibrary.previewScope' | t }}</p>
+        <p class="note">{{ 'challengeLibrary.cloneSoon' | t }}</p>
+      </div>
+    </generic-modal>
+  </div>
+}

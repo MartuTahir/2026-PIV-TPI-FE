@@ -1,4 +1,63 @@
 {
+  "challengeLibrary": {
+    "title": "Challenge library",
+    "catalog": "Challenge catalog",
+    "breadcrumb": "Library",
+    "navigation": "Breadcrumb",
+    "description": "Explore challenges published by teachers and inspect their available information.",
+    "search": "Filter this page by title",
+    "searchPlaceholder": "Enter a title",
+    "clearSearch": "Clear filter",
+    "searchScope": "This filter searches titles on the current page only.",
+    "metadataNote": "Author names, topics and clone counts are not available yet.",
+    "loading": "Loading library…",
+    "pageResults": "{{ count }} challenges visible on this page.",
+    "errorTitle": "The library could not be loaded",
+    "loadError": "We could not retrieve published challenges. Try again.",
+    "forbidden": "You do not have permission to access this library.",
+    "retry": "Try again",
+    "tableLabel": "Published challenges",
+    "unavailable": "Unavailable",
+    "clone": "Clone",
+    "cloneSoon": "Cloning coming soon",
+    "cloneUnavailable": "Clone — cloning coming soon",
+    "preview": "Preview",
+    "previewFor": "Preview of {{ title }}",
+    "empty": "No published challenges on this page",
+    "emptyDetail": "Check again later or return to the first page.",
+    "noMatches": "No matches on this page",
+    "noMatchesDetail": "Try another title, clear the filter or visit another page.",
+    "firstPage": "Return to the first page",
+    "noun": "challenges",
+    "showing": "Showing",
+    "of": "of",
+    "pagination": "Pagination for",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "page": "Page",
+    "close": "Close preview",
+    "type": "Type",
+    "difficulty": "Difficulty",
+    "version": "Version",
+    "statement": "Description",
+    "previewScope": "Preview of the listing data. Does not include the full material or challenge questions.",
+    "columns": {
+      "challenge": "Challenge",
+      "author": "Author",
+      "topics": "Topics",
+      "clones": "Clone count",
+      "actions": "Actions"
+    },
+    "types": {
+      "THEORETICAL": "Theoretical",
+      "PRACTICAL": "Practical"
+    },
+    "difficulties": {
+      "BASIC": "Basic",
+      "MEDIUM": "Intermediate",
+      "ADVANCED": "Advanced"
+    }
+  },
   "navbar": {
     "language": "Language",
     "items": {
