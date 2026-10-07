@@ -46,6 +46,12 @@ describe('OfferPurchaseComponent', () => {
     );
   });
 
+  it('falls back to "Confirmar compra" while the price is unknown', () => {
+    expect(host.querySelector('app-purchase-button button')?.textContent).toContain(
+      'Confirmar compra',
+    );
+  });
+
   it('emits cancelled from the quiet Cancelar button', () => {
     let cancelled = 0;
     fixture.componentInstance.cancelled.subscribe(() => (cancelled += 1));

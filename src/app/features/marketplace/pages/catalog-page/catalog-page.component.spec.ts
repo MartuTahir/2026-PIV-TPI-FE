@@ -1319,4 +1319,35 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(confirmButton()?.disabled).toBe(true);
     expect(dialog()?.querySelector('generic-spinner')).toBeNull();
   });
+
+  function cancelButton(): HTMLButtonElement | undefined {
+    return Array.from(dialog()?.querySelectorAll('button') ?? []).find(b =>
+      b.textContent?.includes('Cancelar'),
+    );
+  }
+
+  it('closes the modal from "Cancelar" without ordering anything', () => {
+    clickCardPurchase('Escudo Rúnico');
+
+    cancelButton()?.click();
+    fixture.detectChanges();
+
+    expect(dialog()).toBeNull();
+    expect(orders.createOrder).not.toHaveBeenCalled();
+  });
+
+  it('keeps the purchase processing when "Cancelar" closes the modal', () => {
+    orders.createOrder.mockReturnValue(new Subject<CreateOrderResponse>());
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    cancelButton()?.click();
+    fixture.detectChanges();
+    expect(dialog()).toBeNull();
+
+    clickCardPurchase('Escudo Rúnico');
+    expect(confirmButton()?.disabled).toBe(true);
+    expect(dialog()?.querySelector('generic-spinner')).not.toBeNull();
+    expect(orders.createOrder).toHaveBeenCalledTimes(1);
+  });
 });

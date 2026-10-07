@@ -72,7 +72,7 @@ describe('OfferDetailModalComponent', () => {
 
   function balanceText(): string {
     return Array.from(host.querySelector('.balance')?.children ?? [])
-      .map(child => child.textContent?.trim())
+      .map(child => child.textContent?.replace('menos', '').replace(/\s+/g, ' ').trim())
       .join(' ');
   }
 
@@ -87,7 +87,12 @@ describe('OfferDetailModalComponent', () => {
     open();
 
     expect(host.querySelector('[role="dialog"] h2')?.textContent).toContain('Confirmar compra');
-    expect(host.querySelector('[role="dialog"] header button')).not.toBeNull();
+
+    host.querySelector<HTMLButtonElement>('[role="dialog"] header button')?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.isOpen()).toBe(false);
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it('shows the item block with its type badge, name, description and art', () => {
@@ -126,7 +131,8 @@ describe('OfferDetailModalComponent', () => {
   it('does not show a validity row', () => {
     open();
 
-    expect(fact('Vigencia')).toBe('');
+    const terms = Array.from(host.querySelectorAll('dt')).map(dt => dt.textContent?.trim());
+    expect(terms).not.toContain('Vigencia');
   });
 
   it('shows the balance, the price and what is left', () => {
@@ -134,6 +140,29 @@ describe('OfferDetailModalComponent', () => {
 
     expect(balanceText()).toBe('Tu saldo 1.240 monedas Precio − 400 monedas Te quedan 840 monedas');
     expect(host.querySelector('.balance .neg')?.textContent).toContain('400');
+  });
+
+  it('shows "Te quedan 0 monedas" when the balance equals the price', () => {
+    fixture.componentInstance.balance.set(400);
+    setOffer({ coinPrice: 400 });
+
+    expect(balanceText()).toContain('Te quedan 0 monedas');
+  });
+
+  it('says "Te falta 1 moneda" when exactly one coin is missing', () => {
+    fixture.componentInstance.balance.set(399);
+    setOffer({ coinPrice: 400 });
+
+    expect(balanceText()).toContain('Te falta 1 moneda');
+  });
+
+  it('is a description list and keeps the minus sign for screen readers', () => {
+    setOffer({ coinPrice: 400 });
+
+    const list = host.querySelector('dl.balance');
+    expect(list?.querySelectorAll(':scope > dt').length).toBe(3);
+    expect(list?.querySelectorAll(':scope > dd').length).toBe(3);
+    expect(list?.querySelector('.neg .visually-hidden')?.textContent).toContain('menos');
   });
 
   it('says how many coins are missing when the balance does not reach', () => {

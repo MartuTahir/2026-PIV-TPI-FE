@@ -4,6 +4,7 @@ import { GenericBadge, GenericItemIcon, GenericModal } from '@2026-p4-fe/ui';
 
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { describePrice } from '../../data-access/offer-effect.text';
+import { lackWords } from '../catalog-offer/catalog-offer-view';
 import { ShopOffer, toShopOffer } from '../catalog-offer/shop-offer-view';
 
 /**
@@ -64,14 +65,18 @@ import { ShopOffer, toShopOffer } from '../catalog-offer/shop-offer-view';
           </dl>
 
           @if (money(); as money) {
-            <div class="balance">
-              <span>Tu saldo</span>
-              <span>{{ money.balance }}</span>
-              <span>Precio</span>
-              <span class="neg">− {{ money.price }}</span>
-              <span>{{ money.short ? 'Te faltan' : 'Te quedan' }}</span>
-              <b [class.neg]="money.short">{{ money.rest }}</b>
-            </div>
+            <dl class="balance">
+              <dt>Tu saldo</dt>
+              <dd>{{ money.balance }}</dd>
+              <dt>Precio</dt>
+              <dd class="neg">
+                <span class="visually-hidden">menos</span>
+                <span aria-hidden="true">−</span>
+                {{ money.price }}
+              </dd>
+              <dt>{{ money.short ? money.words.verb : 'Te quedan' }}</dt>
+              <dd [class.neg]="money.short">{{ money.rest }}</dd>
+            </dl>
           }
         </div>
       }
@@ -155,9 +160,19 @@ import { ShopOffer, toShopOffer } from '../catalog-offer/shop-offer-view';
       border-radius: var(--radius-control);
     }
 
-    .balance > :nth-child(even) {
+    .balance > dd {
+      margin: 0;
       color: var(--text-primary);
       text-align: right;
+    }
+
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
 
     .balance > :nth-child(n + 5) {
@@ -166,7 +181,8 @@ import { ShopOffer, toShopOffer } from '../catalog-offer/shop-offer-view';
     }
 
     /* Beats the even-child text colour above: the remaining balance is gold, as in the mock. */
-    .balance > b:last-child:not(.neg) {
+    .balance > dd:last-child:not(.neg) {
+      font-weight: 700;
       color: var(--accent-gold);
     }
 
@@ -201,6 +217,7 @@ export class OfferDetailModalComponent {
       price: describePrice(offer.coinPrice),
       rest: describePrice(Math.abs(left)),
       short: left < 0,
+      words: lackWords(Math.abs(left)),
     };
   });
 }
