@@ -7,6 +7,7 @@ import {
   AUDIT_TIMESTAMP_FORMAT,
   MISSING_VALUE,
   resourceOf,
+  traceOf,
 } from './admin-audit-table.component';
 
 const entry: AuditEntry = {
@@ -111,5 +112,8 @@ describe('resourceOf', () => {
     // GIVEN / WHEN / THEN
     expect(resourceOf({ ...entry, payload: { resource: '  ', targetKey: 7 } })).toBe(MISSING_VALUE);
     expect(resourceOf({ ...entry, payload: null })).toBe(MISSING_VALUE);
+  });
+  it('traceOf_traceparent_dropsTheVersionPrefix', () => {
+    expect(traceOf({ ...entry, correlationId: '00-abcdef0123456789-01' })).toBe('abcdef01…');
   });
 });

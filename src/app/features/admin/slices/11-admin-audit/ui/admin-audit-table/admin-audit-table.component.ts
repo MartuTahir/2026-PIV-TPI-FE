@@ -27,8 +27,8 @@ export const MISSING_VALUE = '—';
 
 const COLUMNS: GenericTableColumn[] = [
   { key: 'occurredAt', header: 'Cuándo', sortable: true },
-  { key: 'action', header: 'Evento', sortable: true, filterable: true },
-  { key: 'resource', header: 'Recurso y detalle', sortable: true, filterable: true },
+  { key: 'action', header: 'Evento', sortable: true },
+  { key: 'resource', header: 'Recurso y detalle', sortable: true },
   { key: 'trace', header: 'Traza' },
 ];
 
@@ -50,7 +50,12 @@ const TRACE_PREVIEW_LENGTH = 8;
         description="No hay acciones administrativas para los filtros elegidos."
       />
     } @else {
-      <generic-table [columns]="columns" [rows]="rows()" [pageSize]="entries().length">
+      <generic-table
+        [columns]="columns"
+        [rows]="rows()"
+        [searchable]="false"
+        [pageSize]="entries().length"
+      >
         <ng-template genericTableCell="action" let-row>
           <generic-badge tone="secondary" size="sm">{{ row.action }}</generic-badge>
           <div class="cell-sub">{{ row.actor }} · {{ row.role }}</div>
@@ -129,6 +134,7 @@ export function resourceOf(entry: AuditEntry): string {
 
 /** Short, scannable form of the entry's correlation id. */
 export function traceOf(entry: AuditEntry): string {
-  const id = entry.correlationId?.trim();
+  // A W3C traceparent (`00-<trace-id>-…`) is shown by its trace id, without the version prefix.
+  const id = entry.correlationId?.trim().replace(/^00-/, '');
   return id ? `${id.slice(0, TRACE_PREVIEW_LENGTH)}…` : MISSING_VALUE;
 }
