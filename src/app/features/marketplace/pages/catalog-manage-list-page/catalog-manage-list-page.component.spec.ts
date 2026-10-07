@@ -383,7 +383,7 @@ describe('CatalogManageListPageComponent', () => {
     expect(element().querySelector('nav[aria-label="Secciones de Economía"]')).toBeNull();
     expect(element().querySelector('app-shop-course-item')).toBeNull();
     expect(element().querySelector('generic-segmented')).not.toBeNull();
-    expect(element().querySelector('main')?.getAttribute('aria-live')).toBe('polite');
+    expect(element().querySelector('.cohorts-section')?.getAttribute('aria-live')).toBe('polite');
     expect(catalog).not.toHaveBeenCalled();
   });
 
