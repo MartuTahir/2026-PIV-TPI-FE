@@ -2,12 +2,13 @@ import {
   HttpClient,
   HttpContext,
   HttpErrorResponse,
+  HttpRequest,
   provideHttpClient,
   withInterceptors,
 } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, throwError } from 'rxjs';
 
 import { caseConverterInterceptor, SKIP_CASE_CONVERSION } from './case-converter.interceptor';
 
@@ -145,6 +146,28 @@ describe('caseConverterInterceptor', () => {
 
     expect(error?.error).toEqual({ errors: { fieldName: 'required' } });
   });
+
+  const networkErrors: [string, object][] = [
+    ['TypeError', new TypeError('Failed to fetch')],
+    ['ProgressEvent', new ProgressEvent('error')],
+    ['ErrorEvent', new ErrorEvent('error', { message: 'Network failed' })],
+  ];
+
+  for (const [label, source] of networkErrors) {
+    it(`preserves a status 0 ${label} error body`, () => {
+      let received: unknown;
+      // Exercise the interceptor error path with native fetch failure payloads.
+      caseConverterInterceptor(new HttpRequest('GET', '/api/network'), () =>
+        throwError(() => new HttpErrorResponse({ error: source, status: 0 })),
+      ).subscribe({
+        error: (error: HttpErrorResponse): void => {
+          received = error.error as unknown;
+        },
+      });
+
+      expect(received).toBe(source);
+    });
+  }
 
   it('leaves string and null error bodies untouched', () => {
     const errors: HttpErrorResponse[] = [];

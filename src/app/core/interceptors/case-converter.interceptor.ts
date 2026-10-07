@@ -14,6 +14,12 @@ import { camelToSnake, snakeToCamel, transformKeys } from '../utils/case-convert
 const isBinaryPayload = (body: unknown): boolean =>
   body instanceof FormData || body instanceof Blob || body instanceof ArrayBuffer;
 
+const isPlainObject = (body: unknown): body is Record<string, unknown> =>
+  typeof body === 'object' && body !== null && Object.getPrototypeOf(body) === Object.prototype;
+
+const isConvertibleErrorPayload = (body: unknown): boolean =>
+  Array.isArray(body) || isPlainObject(body);
+
 /**
  * Per-request escape hatch for backends that are already camelCase end-to-end
  * (e.g. the marketplace service). Set it on a request's
@@ -67,8 +73,7 @@ export const caseConverterInterceptor: HttpInterceptorFn = (req, next) => {
     catchError((error: unknown) => {
       if (
         error instanceof HttpErrorResponse &&
-        error.error &&
-        typeof error.error === 'object' &&
+        isConvertibleErrorPayload(error.error) &&
         !isBinaryPayload(error.error)
       ) {
         return throwError(
