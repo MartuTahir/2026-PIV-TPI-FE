@@ -1,10 +1,14 @@
 <section class="tracking" aria-labelledby="tracking-title" [attr.aria-busy]="resource.isLoading()">
   <div class="breadcrumb">
-    <generic-back-link [href]="backUrl()" [label]="'submissionTracking.back' | t" />
+    <generic-back-link
+      [href]="backUrl()"
+      [label]="'submissionTracking.back' | t"
+      (click)="navigateBack($event)"
+    />
     <generic-breadcrumb
       [items]="breadcrumbs()"
       [navLabel]="'submissionTracking.navigation' | t"
-      (itemClick)="navigateCatalog($event)"
+      (itemClick)="navigateBreadcrumb($event)"
     />
   </div>
   <header>
@@ -14,9 +18,8 @@
         {{ data.challenge.title }} · v{{ data.challenge.currentVersion }} ·
         {{ 'submissionTracking.types.' + data.challenge.type | t }}
       </p>
-      <p class="cohort">
+      <p class="cohort" [attr.title]="data.context.cohortId">
         {{ 'submissionTracking.cohort' | t }}: {{ data.cohort.courseBaseName }}
-        <span class="cohort-id">({{ data.context.cohortId }})</span>
       </p>
     }
   </header>
@@ -33,7 +36,22 @@
         {{ 'submissionTracking.retry' | t }}
       </generic-button>
     </generic-callout>
-  } @else if (snapshot()) {
+  } @else if (snapshot(); as data) {
+    @if (data.failedStudentIds.length || data.rosterUnavailable) {
+      <generic-callout tone="warning" [title]="'submissionTracking.partialTitle' | t">
+        @if (data.failedStudentIds.length) {
+          <p>
+            {{ 'submissionTracking.partialAttempts' | t: { count: data.failedStudentIds.length } }}
+          </p>
+        }
+        @if (data.rosterUnavailable) {
+          <p>{{ 'submissionTracking.partialRoster' | t }}</p>
+        }
+        <generic-button variant="ghost" (click)="resource.reload()">
+          {{ 'submissionTracking.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
     <div class="data">
       <div class="stats" role="group" [attr.aria-label]="'submissionTracking.summary' | t">
         <generic-stat
@@ -47,8 +65,14 @@
           tone="primary"
         />
         <generic-stat
+          [label]="'submissionTracking.pending' | t"
+          [value]="summary().pending"
+          tone="gold"
+        />
+        <generic-stat
           [label]="'submissionTracking.finished' | t"
           [value]="summary().finished"
+          [hint]="'submissionTracking.finishedHint' | t"
           tone="success"
         />
         <generic-stat
@@ -59,7 +83,6 @@
       </div>
       <p class="summary-note">
         {{ 'submissionTracking.summaryNote' | t }}
-        {{ 'submissionTracking.pendingCount' | t: { count: summary().pending } }}
         @if (summary().other) {
           {{ 'submissionTracking.otherCount' | t: { count: summary().other } }}
         }
@@ -80,28 +103,28 @@
           >
             <ng-template genericTableCell="student" let-value>
               @let row = rowFor(value);
-              <span class="student-name">{{ studentLabel(row) }}</span>
+              <span class="student-name" [attr.title]="row.studentId">
+                {{ studentLabel(row) }}
+              </span>
               <span class="student-detail">
                 {{ 'submissionTracking.studentNumber' | t }}:
                 {{ row.studentNumber ?? ('submissionTracking.unavailable' | t) }}
               </span>
-              @if (!row.name) {
-                <span class="student-detail">{{ row.studentId }}</span>
-              }
               @if (!row.enrolled) {
                 <span class="student-detail">{{ 'submissionTracking.notEnrolled' | t }}</span>
               }
               @if (row.attempt; as attempt) {
                 <span class="student-detail">
                   {{ 'submissionTracking.attempt' | t }}
-                  {{ attempt.attemptNumber ?? attempt.category }}
+                  {{ attempt.attemptNumber ?? '—' }}
                 </span>
               }
             </ng-template>
             <ng-template genericTableCell="state" let-value>
               <div class="attempt-state">
-                <generic-badge [tone]="stateTone(rowFor(value))">
-                  <span class="status-label">{{ stateLabel(rowFor(value)) }}</span>
+                @let row = rowFor(value);
+                <generic-badge [tone]="stateTone(row)" [appearance]="stateAppearance(row)">
+                  <span class="status-label">{{ stateLabel(row) }}</span>
                 </generic-badge>
               </div>
             </ng-template>
@@ -113,14 +136,17 @@
             </ng-template>
             <ng-template genericTableCell="action" let-value>
               @let row = rowFor(value);
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="!canAnnul(row)"
-                (click)="openAnnulment(row)"
-              >
-                {{ 'submissionTracking.annul' | t }}
-              </generic-button>
+              @if (annullable(row)) {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [ariaLabel]="annulLabel(row)"
+                  [disabled]="submitting()"
+                  (click)="openAnnulment(row)"
+                >
+                  {{ 'submissionTracking.annul' | t }}
+                </generic-button>
+              }
             </ng-template>
           </generic-table>
         </div>

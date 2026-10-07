@@ -15,7 +15,6 @@ export interface TrackingAttempt {
   studentId: string;
   courseId: string;
   attemptNumber: number | null;
-  category: string;
   status: string;
   startedAt: string | null;
   submittedAt: string | null;
@@ -32,6 +31,10 @@ export interface TrackingSnapshot {
   attempts: TrackingAttempt[];
   enrollments: EnrollmentResponse[];
   roster: RosterStudent[];
+  /** Students whose attempt history could not be loaded; never reported as "not started". */
+  failedStudentIds: string[];
+  /** The official roster failed, so names are unavailable but attempts remain valid. */
+  rosterUnavailable: boolean;
 }
 
 export interface TrackingRow {
@@ -41,6 +44,8 @@ export interface TrackingRow {
   studentNumber: string | null;
   enrolled: boolean;
   attempt: TrackingAttempt | null;
+  /** True when the student's attempts are unknown because their history request failed. */
+  unavailable: boolean;
 }
 
 export type TrackingState =
@@ -92,6 +97,17 @@ export function canAnnulAttempt(attempt: TrackingAttempt | null): boolean {
   );
 }
 
+/** Students that may own attempts in the cohort: every enrollment that was ever validated. */
+export function trackingStudentIds(enrollments: EnrollmentResponse[], cohortId: string): string[] {
+  return [
+    ...new Set(
+      enrollments
+        .filter(item => item.courseCohortId === cohortId && item.status === 'VALIDATED')
+        .map(item => item.studentId),
+    ),
+  ];
+}
+
 /** One row per attempt; validated active students without attempts also remain visible. */
 export function trackingRows(snapshot: TrackingSnapshot): TrackingRow[] {
   const students = new Map<string, EnrollmentResponse>();
@@ -105,7 +121,8 @@ export function trackingRows(snapshot: TrackingSnapshot): TrackingRow[] {
   const roster = new Map(snapshot.roster.map(student => [student.studentNumber, student]));
   const rows: TrackingRow[] = [];
   const attempted = new Set<string>();
-  const identity = (studentId: string): Omit<TrackingRow, 'id' | 'attempt'> => {
+  const failed = new Set(snapshot.failedStudentIds);
+  const identity = (studentId: string): Omit<TrackingRow, 'id' | 'attempt' | 'unavailable'> => {
     const enrollment = students.get(studentId);
     const studentNumber = enrollment?.studentNumber ?? null;
     const student = studentNumber ? roster.get(studentNumber) : undefined;
@@ -124,11 +141,23 @@ export function trackingRows(snapshot: TrackingSnapshot): TrackingRow[] {
     )
       continue;
     attempted.add(attempt.studentId);
-    rows.push({ id: attempt.attemptId, ...identity(attempt.studentId), attempt });
+    rows.push({
+      id: attempt.attemptId,
+      ...identity(attempt.studentId),
+      attempt,
+      unavailable: false,
+    });
   }
   for (const [studentId, enrollment] of students) {
-    if (!attempted.has(studentId) && enrollment.active && enrollment.status === 'VALIDATED') {
-      rows.push({ id: 'student-' + studentId, ...identity(studentId), attempt: null });
+    if (attempted.has(studentId)) continue;
+    const unavailable = failed.has(studentId);
+    if (unavailable || (enrollment.active && enrollment.status === 'VALIDATED')) {
+      rows.push({
+        id: 'student-' + studentId,
+        ...identity(studentId),
+        attempt: null,
+        unavailable,
+      });
     }
   }
   return rows;
@@ -142,6 +171,7 @@ export function trackingSummary(rows: TrackingRow[]): {
   notStarted: number;
   pending: number;
   other: number;
+  unavailable: number;
 } {
   const latest = new Map<string, TrackingRow>();
   for (const row of rows) {
@@ -165,9 +195,11 @@ export function trackingSummary(rows: TrackingRow[]): {
     notStarted: 0,
     pending: 0,
     other: 0,
+    unavailable: 0,
   };
   for (const row of latest.values()) {
-    if (!row.attempt) result.notStarted++;
+    if (row.unavailable) result.unavailable++;
+    else if (!row.attempt) result.notStarted++;
     else if (['PROVISIONING', 'STARTED'].includes(row.attempt.status)) result.solving++;
     else if (['SUBMITTED', 'EVALUATING'].includes(row.attempt.status)) result.pending++;
     else if (['COMPLETED', 'FAILED'].includes(row.attempt.status)) result.finished++;

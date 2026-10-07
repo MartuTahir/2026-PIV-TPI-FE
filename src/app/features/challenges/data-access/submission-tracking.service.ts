@@ -4,6 +4,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import {
   EMPTY,
   Observable,
+  catchError,
   expand,
   forkJoin,
   from,
@@ -20,7 +21,12 @@ import { CourseCohortDetail } from '../../courses/data-access/cohort-detail.mode
 import { EnrollmentResponse } from '../../courses/data-access/enrollment.models';
 import { COHORT_ROSTER_ENDPOINT, RosterStudent } from '../../courses/data-access/roster.models';
 import { Challenge } from '../types/challenge-response';
-import { TrackingAttempt, TrackingContext, TrackingSnapshot } from './submission-tracking.models';
+import {
+  TrackingAttempt,
+  TrackingContext,
+  TrackingSnapshot,
+  trackingStudentIds,
+} from './submission-tracking.models';
 
 interface CoursePage<T> {
   content: T[];
@@ -28,7 +34,22 @@ interface CoursePage<T> {
   totalPages: number;
 }
 
-/** Composes existing APIs; no synthetic students, implicit cohort or partial-success totals. */
+/** Motor attempt-history item: already scoped to one student and cohort, so it carries no ids. */
+type AttemptHistoryItem = Pick<TrackingAttempt, 'attemptId' | 'status'> &
+  Partial<
+    Pick<
+      TrackingAttempt,
+      | 'attemptNumber'
+      | 'startedAt'
+      | 'submittedAt'
+      | 'completedAt'
+      | 'score'
+      | 'verdict'
+      | 'closureReason'
+    >
+  >;
+
+/** Composes existing APIs; no synthetic students or implicit cohort. Partial loads are flagged. */
 @Injectable({ providedIn: 'root' })
 export class SubmissionTrackingService {
   private readonly http = inject(HttpGenericService);
@@ -48,39 +69,83 @@ export class SubmissionTrackingService {
     return forkJoin({
       challenge: this.http.get<Challenge>(challengePath),
       cohort: this.http.get<CourseCohortDetail>(cohortPath),
-      enrollments: this.allPages<EnrollmentResponse>(cohortPath + '/enrollments'),
+      // Names are a nicety: a failing roster degrades to "name unavailable" instead of no screen.
       roster: this.allPages<RosterStudent>(
         COHORT_ROSTER_ENDPOINT.replace('{cohortId}', encodeURIComponent(context.cohortId)),
-      ),
-      attempts: this.http.get<{ attemptId: string }[]>(challengePath + '/intentos').pipe(
-        switchMap(items =>
-          from([...new Set(items.map(item => item.attemptId))]).pipe(
-            // Bounded concurrency; switching context cancels all pending HTTP requests.
-            mergeMap(
-              id =>
-                this.http.get<TrackingAttempt>(
-                  challengePath + '/intentos/' + encodeURIComponent(id),
-                ),
-              4,
-            ),
-            toArray(),
-            map(attempts =>
-              attempts
-                .filter(
-                  attempt =>
-                    attempt.challengeId === context.challengeId &&
-                    attempt.courseId === context.cohortId,
-                )
-                .sort(
-                  (a, b) =>
-                    (b.startedAt ?? '').localeCompare(a.startedAt ?? '') ||
-                    a.attemptId.localeCompare(b.attemptId),
-                ),
-            ),
+      ).pipe(catchError(() => of(null))),
+      students: this.allPages<EnrollmentResponse>(cohortPath + '/enrollments').pipe(
+        switchMap(enrollments =>
+          this.histories(context, trackingStudentIds(enrollments, context.cohortId)).pipe(
+            map(histories => ({ enrollments, ...histories })),
           ),
         ),
       ),
-    }).pipe(map(data => ({ ...data, context })));
+    }).pipe(
+      map(({ challenge, cohort, roster, students }) => ({
+        context,
+        challenge,
+        cohort,
+        roster: roster ?? [],
+        rosterUnavailable: roster === null,
+        ...students,
+      })),
+    );
+  }
+
+  /**
+   * Motor filters by cohort and student on the server, so nothing from other cohorts is
+   * downloaded. One failing student is reported; only a total failure fails the query.
+   */
+  private histories(
+    context: TrackingContext,
+    studentIds: string[],
+  ): Observable<Pick<TrackingSnapshot, 'attempts' | 'failedStudentIds'>> {
+    const endpoint = this.challenges + '/' + encodeURIComponent(context.challengeId) + '/attempts';
+    return from(studentIds).pipe(
+      // Bounded concurrency; switching context cancels all pending HTTP requests.
+      mergeMap(
+        studentId =>
+          this.http
+            .get<AttemptHistoryItem[]>(endpoint, {
+              params: { courseId: context.cohortId, studentId },
+            })
+            .pipe(
+              map(items => ({ studentId, items, error: undefined as unknown })),
+              catchError((error: unknown) => of({ studentId, items: null, error })),
+            ),
+        4,
+      ),
+      toArray(),
+      map(results => {
+        const failed = results.filter(result => result.items === null);
+        if (failed.length && failed.length === results.length) throw failed[0].error;
+        return {
+          failedStudentIds: failed.map(result => result.studentId),
+          attempts: results
+            .flatMap(result =>
+              (result.items ?? []).map(item => ({
+                attemptId: item.attemptId,
+                challengeId: context.challengeId,
+                courseId: context.cohortId,
+                studentId: result.studentId,
+                attemptNumber: item.attemptNumber ?? null,
+                status: item.status,
+                startedAt: item.startedAt ?? null,
+                submittedAt: item.submittedAt ?? null,
+                completedAt: item.completedAt ?? null,
+                score: item.score ?? null,
+                verdict: item.verdict ?? null,
+                closureReason: item.closureReason ?? null,
+              })),
+            )
+            .sort(
+              (a, b) =>
+                (b.startedAt ?? '').localeCompare(a.startedAt ?? '') ||
+                a.attemptId.localeCompare(b.attemptId),
+            ),
+        };
+      }),
+    );
   }
 
   annul(context: TrackingContext, attemptId: string, reason: string): Observable<unknown> {

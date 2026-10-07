@@ -11,16 +11,20 @@
     "missingContext": "Abrí el seguimiento desde un desafío indicando su cohorte. No se seleccionará una cohorte automáticamente.",
     "loading": "Cargando entregas y alumnos…",
     "errorTitle": "No se pudo completar la operación",
-    "loadError": "No pudimos cargar todos los datos del seguimiento. Los totales no se muestran con información incompleta. Volvé a intentar.",
+    "loadError": "No pudimos cargar los datos del seguimiento. Volvé a intentar.",
+    "partialTitle": "Seguimiento incompleto",
+    "partialAttempts": "No pudimos cargar los intentos de {{ count }} alumno(s). Figuran como «No se pudo cargar» y no se cuentan en ningún otro estado.",
+    "partialRoster": "No pudimos cargar la nómina de la cohorte: los nombres no están disponibles.",
     "forbidden": "No tenés permiso para consultar uno de los datos de este seguimiento. Verificá tu asignación a la cohorte.",
     "retry": "Reintentar",
     "summary": "Resumen de entregas",
     "total": "Alumnos",
     "solving": "Resolviendo",
+    "pending": "Esperando corrección",
     "finished": "Finalizados",
+    "finishedHint": "Incluye anulados, vencidos y abandonados",
     "notStarted": "Sin empezar",
-    "summaryNote": "El resumen cuenta alumnos únicos según su último intento. Incluye matriculados activos e históricos con intentos. Finalizados incluye cierres por anulación, vencimiento o abandono.",
-    "pendingCount": "Esperando corrección: {{ count }}.",
+    "summaryNote": "El resumen cuenta alumnos únicos según su último intento; la tabla muestra una fila por intento. Incluye matriculados activos e históricos con intentos. El puntaje es el valor que informa el corrector, sin una escala fija.",
     "otherCount": "Otros estados: {{ count }}.",
     "empty": "No hay alumnos ni entregas",
     "emptyDetail": "Esta cohorte no tiene matrículas validadas activas ni intentos registrados para el desafío.",
@@ -30,6 +34,7 @@
     "notEnrolled": "Sin matrícula activa validada",
     "attempt": "Intento",
     "annul": "Anular intento",
+    "annulFor": "Anular intento de {{ name }}",
     "close": "Cerrar",
     "annulExplanation": "El intento se cerrará como anulado. El motivo quedará registrado en el Motor de desafíos.",
     "reason": "Motivo obligatorio",
@@ -44,7 +49,7 @@
       "student": "Alumno",
       "state": "Estado",
       "started": "Inicio",
-      "score": "Puntaje",
+      "score": "Puntaje del corrector",
       "action": "Acción"
     },
     "types": {
@@ -63,7 +68,8 @@
       "expired": "Vencido",
       "abandoned": "Abandonado",
       "failed": "Cerrado sin resultado",
-      "unknown": "Estado no reconocido"
+      "unknown": "Estado no reconocido",
+      "unavailable": "No se pudo cargar"
     }
   },
   "challengeHistory": {

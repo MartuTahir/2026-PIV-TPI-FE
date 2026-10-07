@@ -7,6 +7,7 @@ import {
   canAnnulAttempt,
   trackingRows,
   trackingState,
+  trackingStudentIds,
   trackingSummary,
 } from './submission-tracking.models';
 
@@ -16,7 +17,6 @@ const attempt = (overrides: Partial<TrackingAttempt> = {}): TrackingAttempt => (
   courseId: 'cohort-1',
   studentId: 'student-1',
   attemptNumber: 1,
-  category: 'NORMAL',
   status: 'STARTED',
   startedAt: '2026-10-03T10:00:00',
   submittedAt: null,
@@ -67,6 +67,8 @@ const snapshot = (overrides: Partial<TrackingSnapshot> = {}): TrackingSnapshot =
   roster: [
     { studentNumber: '40510', firstName: 'Test', lastName: 'Student', institutionalEmail: '' },
   ],
+  failedStudentIds: [],
+  rosterUnavailable: false,
   ...overrides,
 });
 
@@ -117,7 +119,6 @@ describe('submission tracking projection', () => {
             attemptId: 'newer',
             startedAt: '2026-10-04T10:00:00',
             attemptNumber: null,
-            category: 'LLM',
           }),
         ],
       }),
@@ -172,7 +173,27 @@ describe('submission tracking projection', () => {
       notStarted: 0,
       pending: 1,
       other: 0,
+      unavailable: 0,
     });
+  });
+  it('never reports a student whose history failed as not started', () => {
+    const rows = trackingRows(snapshot({ attempts: [], failedStudentIds: ['student-1'] }));
+    expect(rows[0]).toMatchObject({ attempt: null, unavailable: true });
+    expect(trackingSummary(rows)).toMatchObject({ total: 1, notStarted: 0, unavailable: 1 });
+  });
+  it('queries every student that was ever validated in the cohort, once', () => {
+    expect(
+      trackingStudentIds(
+        [
+          enrollment(),
+          enrollment({ id: 'older', createdAt: '2026-09-01' }),
+          enrollment({ studentId: 'former', active: false }),
+          enrollment({ studentId: 'pending', status: 'PENDING' }),
+          enrollment({ studentId: 'other', courseCohortId: 'cohort-2' }),
+        ],
+        'cohort-1',
+      ),
+    ).toEqual(['student-1', 'former']);
   });
   it('uses verdict and closure reason rather than guessing from the numeric score', () => {
     expect(trackingState(attempt({ status: 'COMPLETED', score: 8.5, verdict: 'PASSED' }))).toBe(

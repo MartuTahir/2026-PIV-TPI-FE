@@ -58,7 +58,6 @@ generic-table {
   overflow-wrap: anywhere;
 }
 
-.cohort-id,
 .student-detail,
 .summary-note {
   font-size: var(--fs-small);
@@ -74,7 +73,7 @@ generic-table {
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 1rem;
   padding: 1.25rem;
 }
@@ -128,6 +127,12 @@ generic-table {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.75rem;
+}
+
+@media (width <= 64rem) {
+  .stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 @media (width <= 40rem) {

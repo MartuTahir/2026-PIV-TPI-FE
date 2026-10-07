@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
 import { Subject, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -60,7 +60,6 @@ const data: TrackingSnapshot = {
       courseId: 'cohort-1',
       studentId: 's1',
       attemptNumber: 1,
-      category: 'NORMAL',
       status: 'STARTED',
       score: null,
       verdict: null,
@@ -70,6 +69,8 @@ const data: TrackingSnapshot = {
       completedAt: null,
     },
   ],
+  failedStudentIds: [],
+  rosterUnavailable: false,
 };
 
 describe('SubmissionTrackingPageComponent', () => {
@@ -185,6 +186,81 @@ describe('SubmissionTrackingPageComponent', () => {
     const fixture = render();
     expect(fixture.componentInstance.rows()).toEqual([]);
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-table')).toBeNull();
+  });
+  it('gives pending correction its own card and names the student in the annul action', () => {
+    response.set({ ...data, attempts: [{ ...data.attempts[0], status: 'SUBMITTED' }] });
+    const fixture = render();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(fixture.componentInstance.summary().pending).toBe(1);
+    expect(element.querySelectorAll('generic-stat')).toHaveLength(5);
+    expect(fixture.componentInstance.annulLabel(fixture.componentInstance.rows()[0])).toBe(
+      'Anular intento de Test Student',
+    );
+  });
+  it('shows no annul button for a closed attempt and no raw identifiers as text', () => {
+    response.set({
+      ...data,
+      roster: [],
+      attempts: [{ ...data.attempts[0], status: 'COMPLETED', verdict: 'PASSED' }],
+    });
+    const fixture = render();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(fixture.componentInstance.annullable(fixture.componentInstance.rows()[0])).toBe(false);
+    expect(element.querySelector('generic-table generic-button')).toBeNull();
+    expect(element.textContent).not.toContain('cohort-1');
+    expect(element.textContent).not.toContain('s1');
+    expect(element.querySelector('.student-name')?.getAttribute('title')).toBe('s1');
+  });
+  it('drops the action column for a read-only professor', () => {
+    response.set({ ...data, cohort: { ...data.cohort, professorRole: 'PROFESSOR_READ_ONLY' } });
+    const page = render().componentInstance;
+    expect(page.columns().map(column => column.key)).not.toContain('action');
+  });
+  it('separates an annulled attempt from a failed grade', () => {
+    response.set({
+      ...data,
+      attempts: [
+        { ...data.attempts[0], status: 'FAILED', closureReason: 'CANCELLED' },
+        { ...data.attempts[0], attemptId: 'a2', status: 'COMPLETED', verdict: 'FAILED' },
+      ],
+    });
+    const page = render().componentInstance;
+    const [cancelled, notPassed] = page.rows();
+    expect(page.stateAppearance(cancelled)).toBe('outline');
+    expect(page.stateAppearance(notPassed)).toBe('soft');
+  });
+  it('shows the rows that loaded with a warning when one history or the roster failed', () => {
+    response.set({ ...data, attempts: [], failedStudentIds: ['s1'], rosterUnavailable: true });
+    const fixture = render();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).toContain('Seguimiento incompleto');
+    expect(element.textContent).toContain('No se pudo cargar');
+    expect(element.querySelector('generic-table')).not.toBeNull();
+    expect(fixture.componentInstance.summary()).toMatchObject({ notStarted: 0, unavailable: 1 });
+  });
+  it('routes each breadcrumb to its own page and never from the current one', () => {
+    const page = render().componentInstance;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    page.navigateBreadcrumb({ id: 'tracking', label: '' });
+    expect(navigate).not.toHaveBeenCalled();
+    page.navigateBreadcrumb({ id: 'challenge', label: '' });
+    expect(navigate).toHaveBeenLastCalledWith(['/challenges', 'challenge-1']);
+    page.navigateBreadcrumb({ id: 'catalog', label: '' });
+    expect(navigate).toHaveBeenLastCalledWith(['/challenges']);
+  });
+  it('follows the back link inside the app but leaves modified clicks to the browser', () => {
+    const page = render().componentInstance;
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const modified = new MouseEvent('click', { ctrlKey: true, cancelable: true });
+    page.navigateBack(modified);
+    expect(modified.defaultPrevented).toBe(false);
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    const plain = new MouseEvent('click', { cancelable: true });
+    page.navigateBack(plain);
+    expect(plain.defaultPrevented).toBe(true);
+    expect(navigateByUrl).toHaveBeenCalledWith(
+      '/challenges?challenge=challenge-1&cohortId=cohort-1',
+    );
   });
   it('renders explicit failure instead of an empty successful table', () => {
     error.set(new HttpErrorResponse({ status: 403 }));

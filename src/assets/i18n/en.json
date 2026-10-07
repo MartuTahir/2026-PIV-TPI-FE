@@ -11,16 +11,20 @@
     "missingContext": "Open tracking from a challenge with its cohort. A cohort will not be selected automatically.",
     "loading": "Loading submissions and students…",
     "errorTitle": "The operation could not be completed",
-    "loadError": "We could not load all tracking data. Totals are not shown with incomplete information. Try again.",
+    "loadError": "We could not load the tracking data. Try again.",
+    "partialTitle": "Incomplete tracking",
+    "partialAttempts": "We could not load the attempts of {{ count }} student(s). They are listed as \"Could not load\" and are not counted in any other state.",
+    "partialRoster": "We could not load the cohort roster: names are unavailable.",
     "forbidden": "You do not have permission to access some tracking data. Check your cohort assignment.",
     "retry": "Try again",
     "summary": "Submission summary",
     "total": "Students",
     "solving": "In progress",
+    "pending": "Awaiting grading",
     "finished": "Finished",
+    "finishedHint": "Includes cancelled, expired and abandoned",
     "notStarted": "Not started",
-    "summaryNote": "The summary counts unique students by their latest attempt. Includes active enrollments and former students with attempts. Finished includes cancelled, expired and abandoned attempts.",
-    "pendingCount": "Awaiting grading: {{ count }}.",
+    "summaryNote": "The summary counts unique students by their latest attempt; the table shows one row per attempt. Includes active enrollments and former students with attempts. The score is the raw value reported by the grader, with no fixed scale.",
     "otherCount": "Other states: {{ count }}.",
     "empty": "No students or submissions",
     "emptyDetail": "This cohort has no active validated enrollments or recorded attempts for this challenge.",
@@ -30,6 +34,7 @@
     "notEnrolled": "No active validated enrollment",
     "attempt": "Attempt",
     "annul": "Cancel attempt",
+    "annulFor": "Cancel attempt of {{ name }}",
     "close": "Close",
     "annulExplanation": "The attempt will be closed as cancelled. The challenge engine will record your reason.",
     "reason": "Reason (required)",
@@ -44,7 +49,7 @@
       "student": "Student",
       "state": "Status",
       "started": "Started",
-      "score": "Score",
+      "score": "Grader score",
       "action": "Action"
     },
     "types": {
@@ -63,7 +68,8 @@
       "expired": "Expired",
       "abandoned": "Abandoned",
       "failed": "Closed without result",
-      "unknown": "Unrecognized status"
+      "unknown": "Unrecognized status",
+      "unavailable": "Could not load"
     }
   },
   "challengeHistory": {

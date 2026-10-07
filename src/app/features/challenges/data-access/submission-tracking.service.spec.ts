@@ -32,74 +32,97 @@ describe('SubmissionTrackingService', () => {
     http.expectOne(root).flush({ id: 'challenge-1', title: 'Real challenge' });
     http.expectOne(courses).flush({ id: 'cohort-1' });
   }
-  function flushEmptyStudents(): void {
-    for (const suffix of ['enrollments', 'students']) {
-      http
-        .expectOne(courses + '/' + suffix + '?page=0&size=100')
-        .flush({ content: [], page: 0, total_pages: 0 });
-    }
-  }
-
-  it('loads every roster/enrollment page and resolves/filter attempts using their details', () => {
-    let result: TrackingSnapshot | undefined;
-    service.load(context).subscribe(value => (result = value));
-    flushContext();
-    for (const suffix of ['enrollments', 'students']) {
-      http
-        .expectOne(courses + '/' + suffix + '?page=0&size=100')
-        .flush({ content: [{ student_id: 's1' }], page: 0, total_pages: 2 });
-      http
-        .expectOne(courses + '/' + suffix + '?page=1&size=100')
-        .flush({ content: [{ student_id: 's2' }], page: 1, total_pages: 2 });
-    }
+  function flushPage(suffix: string, content: unknown[]): void {
     http
-      .expectOne(root + '/intentos')
-      .flush([{ attempt_id: 'a1' }, { attempt_id: 'a2' }, { attempt_id: 'a1' }]);
-    http.expectOne(root + '/intentos/a1').flush({
-      attempt_id: 'a1',
-      challenge_id: 'challenge-1',
-      course_id: 'cohort-1',
-      student_id: 's1',
-      status: 'COMPLETED',
-      score: 0,
-    });
-    http.expectOne(root + '/intentos/a2').flush({
-      attempt_id: 'a2',
-      challenge_id: 'challenge-1',
-      course_id: 'other',
-      student_id: 's2',
-    });
-    expect(result?.enrollments).toHaveLength(2);
-    expect(result?.roster).toHaveLength(2);
-    expect(result?.attempts).toEqual([expect.objectContaining({ attemptId: 'a1', score: 0 })]);
+      .expectOne(courses + '/' + suffix + '?page=0&size=100')
+      .flush({ content, page: 0, total_pages: content.length ? 1 : 0 });
+  }
+  const enrolled = (studentId: string, extra: object = {}): object => ({
+    student_id: studentId,
+    course_cohort_id: 'cohort-1',
+    status: 'VALIDATED',
+    ...extra,
   });
-  it('resolves a challenge with no attempts without a fabricated fallback', () => {
+  const history = (studentId: string): string =>
+    root + '/attempts?courseId=cohort-1&studentId=' + studentId;
+
+  it('loads every roster/enrollment page and one cohort-scoped history per validated student', () => {
     let result: TrackingSnapshot | undefined;
     service.load(context).subscribe(value => (result = value));
     flushContext();
-    flushEmptyStudents();
-    http.expectOne(root + '/intentos').flush([]);
-    expect(result?.attempts).toEqual([]);
+    for (const suffix of ['enrollments', 'students']) {
+      http
+        .expectOne(courses + '/' + suffix + '?page=0&size=100')
+        .flush({ content: [enrolled('s1')], page: 0, total_pages: 2 });
+      http.expectOne(courses + '/' + suffix + '?page=1&size=100').flush({
+        content: [enrolled('s2'), enrolled('s3', { status: 'PENDING' })],
+        page: 1,
+        total_pages: 2,
+      });
+    }
+    http.expectOne(history('s1')).flush([
+      { attempt_id: 'a1', attempt_number: 1, status: 'COMPLETED', score: 0, verdict: 'FAILED' },
+      { attempt_id: 'a2', attempt_number: 2, status: 'STARTED', started_at: '2026-10-04T10:00:00' },
+    ]);
+    http.expectOne(history('s2')).flush([]);
+    // No challenge-wide listing, per-attempt detail or request for a never-validated student.
+    http.expectNone(root + '/intentos');
+    http.expectNone(history('s3'));
+    expect(result?.enrollments).toHaveLength(3);
+    expect(result?.roster).toHaveLength(3);
+    expect(result?.failedStudentIds).toEqual([]);
+    expect(result?.attempts).toEqual([
+      expect.objectContaining({ attemptId: 'a2', studentId: 's1', courseId: 'cohort-1' }),
+      expect.objectContaining({ attemptId: 'a1', studentId: 's1', score: 0, verdict: 'FAILED' }),
+    ]);
   });
-  it('fails the complete query rather than publishing misleading totals after a detail 403', () => {
+  it('resolves a cohort with no students without a fabricated fallback', () => {
+    let result: TrackingSnapshot | undefined;
+    service.load(context).subscribe(value => (result = value));
+    flushContext();
+    flushPage('enrollments', []);
+    flushPage('students', []);
+    expect(result?.attempts).toEqual([]);
+    expect(result?.rosterUnavailable).toBe(false);
+  });
+  it('keeps the students that loaded and flags the one whose history failed', () => {
+    let result: TrackingSnapshot | undefined;
+    service.load(context).subscribe(value => (result = value));
+    flushContext();
+    flushPage('enrollments', [enrolled('s1'), enrolled('s2')]);
+    flushPage('students', []);
+    http.expectOne(history('s1')).flush([{ attempt_id: 'a1', status: 'STARTED' }]);
+    http.expectOne(history('s2')).flush({}, { status: 500, statusText: 'Server Error' });
+    expect(result?.attempts).toHaveLength(1);
+    expect(result?.failedStudentIds).toEqual(['s2']);
+  });
+  it('degrades to unavailable names when only the roster fails', () => {
+    let result: TrackingSnapshot | undefined;
+    service.load(context).subscribe(value => (result = value));
+    flushContext();
+    flushPage('enrollments', []);
+    http
+      .expectOne(courses + '/students?page=0&size=100')
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    expect(result?.roster).toEqual([]);
+    expect(result?.rosterUnavailable).toBe(true);
+  });
+  it('fails the query when every history is rejected, keeping the HTTP status', () => {
     const next = vi.fn();
     const error = vi.fn();
     service.load(context).subscribe({ next, error });
     flushContext();
-    flushEmptyStudents();
-    http.expectOne(root + '/intentos').flush([{ attempt_id: 'a1' }]);
-    http.expectOne(root + '/intentos/a1').flush({}, { status: 403, statusText: 'Forbidden' });
+    flushPage('enrollments', [enrolled('s1')]);
+    flushPage('students', []);
+    http.expectOne(history('s1')).flush({}, { status: 403, statusText: 'Forbidden' });
     expect(next).not.toHaveBeenCalled();
-    expect(error).toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith(expect.objectContaining({ status: 403 }));
   });
   it('rejects a repeated pagination page instead of looping indefinitely', () => {
     const error = vi.fn();
     service.load(context).subscribe({ error });
     flushContext();
-    http
-      .expectOne(courses + '/students?page=0&size=100')
-      .flush({ content: [], page: 0, total_pages: 0 });
-    http.expectOne(root + '/intentos').flush([]);
+    flushPage('students', []);
     http
       .expectOne(courses + '/enrollments?page=0&size=100')
       .flush({ content: [{}], page: 0, total_pages: 2 });
@@ -123,7 +146,7 @@ describe('SubmissionTrackingService', () => {
     selected.set(context);
     TestBed.tick();
     const pending = http.match(() => true);
-    expect(pending.length).toBe(5);
+    expect(pending.length).toBe(4);
     selected.set(undefined);
     TestBed.tick();
     expect(pending.every(request => request.cancelled)).toBe(true);

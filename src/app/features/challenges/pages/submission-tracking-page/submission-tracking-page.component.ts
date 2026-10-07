@@ -129,7 +129,9 @@ export class SubmissionTrackingPageComponent {
   });
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
-    return ['student', 'state', 'started', 'score', 'action'].map(key => ({
+    const keys = ['student', 'state', 'started', 'score'];
+    // Read-only professors get no action column instead of a column of dead buttons.
+    return (this.canWrite() ? [...keys, 'action'] : keys).map(key => ({
       key,
       header: this.i18n.t('submissionTracking.columns.' + key),
     }));
@@ -166,10 +168,21 @@ export class SubmissionTrackingPageComponent {
   }
 
   stateLabel(row: TrackingRow): string {
-    return this.i18n.t('submissionTracking.states.' + trackingState(row.attempt));
+    return this.i18n.t(
+      'submissionTracking.states.' + (row.unavailable ? 'unavailable' : trackingState(row.attempt)),
+    );
+  }
+
+  /** Outlined badges mark closures without an academic result, apart from a failed grade. */
+  stateAppearance(row: TrackingRow): 'soft' | 'outline' {
+    return row.unavailable ||
+      ['cancelled', 'expired', 'abandoned', 'failed'].includes(trackingState(row.attempt))
+      ? 'outline'
+      : 'soft';
   }
 
   stateTone(row: TrackingRow): 'primary' | 'gold' | 'success' | 'danger' | 'neutral' {
+    if (row.unavailable) return 'neutral';
     switch (trackingState(row.attempt)) {
       case 'solving':
       case 'provisioning':
@@ -180,7 +193,6 @@ export class SubmissionTrackingPageComponent {
         return 'success';
       case 'cancelled':
       case 'notPassed':
-      case 'failed':
         return 'danger';
       default:
         return 'neutral';
@@ -205,8 +217,17 @@ export class SubmissionTrackingPageComponent {
     return score == null ? '—' : new Intl.NumberFormat(this.i18n.lang()).format(score);
   }
 
+  /** Whether the row offers annulment at all; closed attempts show no button. */
+  annullable(row: TrackingRow): boolean {
+    return this.canWrite() && canAnnulAttempt(row.attempt);
+  }
+
   canAnnul(row: TrackingRow): boolean {
-    return this.canWrite() && !this.submitting() && canAnnulAttempt(row.attempt);
+    return this.annullable(row) && !this.submitting();
+  }
+
+  annulLabel(row: TrackingRow): string {
+    return this.i18n.t('submissionTracking.annulFor', { name: this.studentLabel(row) });
   }
 
   openAnnulment(row: TrackingRow): void {
@@ -255,16 +276,21 @@ export class SubmissionTrackingPageComponent {
       });
   }
 
-  navigateCatalog(item?: GenericBreadcrumbItem): void {
-    void this.router.navigate(['/challenges'], {
-      queryParams:
-        item?.id === 'catalog'
-          ? {}
-          : {
-              challenge: this.params().get('challengeId'),
-              cohortId: this.query().get('cohortId'),
-            },
-    });
+  navigateBreadcrumb(item: GenericBreadcrumbItem): void {
+    const challengeId = this.params().get('challengeId');
+    if (item.id === 'catalog') void this.router.navigate(['/challenges']);
+    else if (item.id === 'challenge' && challengeId) {
+      void this.router.navigate(['/challenges', challengeId]);
+    }
+  }
+
+  /** The kit back link is a plain anchor: route in-app unless the user asked for a new tab. */
+  navigateBack(event: MouseEvent): void {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    void this.router.navigateByUrl(this.backUrl());
   }
 
   private sameContext(context: TrackingContext): boolean {
