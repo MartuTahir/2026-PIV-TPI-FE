@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
+import { vi } from 'vitest';
 
 import { BackofficeShellComponent } from './backoffice-shell.component';
 import { AdminErrorNotificationService } from './data-access/admin-error-notification.service';
@@ -37,5 +38,20 @@ describe('BackofficeShellComponent', () => {
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('El modelo no está aprobado');
+  });
+
+  it('lists the Backoffice sections as tabs and navigates when one is picked', () => {
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    fixture.detectChanges();
+
+    const tabs = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[role="tab"]'),
+    );
+    const audit = tabs.find(tab => tab.textContent?.includes('Auditoría'));
+    audit?.click();
+
+    expect(tabs.length).toBeGreaterThan(1);
+    expect(navigate).toHaveBeenCalledWith('/admin/audit');
   });
 });
