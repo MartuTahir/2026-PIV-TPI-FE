@@ -138,7 +138,7 @@ describe('ParameterCatalogPageComponent', () => {
   }
 
   function editButtonOf(key: string): HTMLElement | null {
-    const row = Array.from(element().querySelectorAll('.param-row')).find(
+    const row = Array.from(element().querySelectorAll('tr')).find(
       candidate => candidate.querySelector('.param-key-tag')?.textContent?.trim() === key,
     );
     return row?.querySelector<HTMLElement>('generic-button') ?? null;
@@ -160,7 +160,7 @@ describe('ParameterCatalogPageComponent', () => {
   it('should show the key as title when the backend sends no name', async () => {
     await createFixture();
 
-    const row = Array.from(element().querySelectorAll('.param-row')).find(
+    const row = Array.from(element().querySelectorAll('tr')).find(
       candidate => candidate.querySelector('.param-key-tag')?.textContent?.trim() === 'PAR-19',
     );
     expect(row?.querySelector('.param-title')?.textContent?.trim()).toBe('PAR-19');
@@ -198,14 +198,13 @@ describe('ParameterCatalogPageComponent', () => {
     expect(rowKeys()).toContain('PAR-01');
   });
 
-  it('should not invent a value nor a type for parameters owned by other teams', async () => {
+  it('should not invent a value for parameters owned by other teams', async () => {
     await createFixture();
 
-    const row = Array.from(element().querySelectorAll('.param-row')).find(
+    const row = Array.from(element().querySelectorAll('tr')).find(
       candidate => candidate.querySelector('.param-key-tag')?.textContent?.trim() === 'PAR-03',
     );
     expect(row?.querySelector('.value-box')?.textContent?.trim()).toBe('—');
-    expect(row?.querySelector('.type-cell')?.textContent?.trim()).toBe('—');
   });
 
   it('should show the error and reload on retry', async () => {

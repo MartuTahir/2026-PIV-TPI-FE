@@ -12,6 +12,7 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 import { firstValueFrom } from 'rxjs';
 
 import { AppearanceService, ThemeService } from '@2026-p4-fe/ui';
+import { AccentService } from './core/accent/accent.service';
 
 import { routes } from './app.routes';
 import { loggingInterceptor } from './core/interceptors/logging.interceptor';
@@ -51,6 +52,7 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => {
       inject(ThemeService);
       inject(AppearanceService);
+      inject(AccentService);
     }),
   ],
 };

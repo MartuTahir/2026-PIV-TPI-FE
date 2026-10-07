@@ -1,7 +1,24 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericBadge, GenericButton, GenericEmptyState, GenericIcon } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericEmptyState,
+  GenericIcon,
+  GenericSegmented,
+  GenericSegmentedOption,
+  GenericViewToggle,
+  ViewMode,
+} from '@2026-p4-fe/ui';
 
 import { CohortStatus } from '../../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
@@ -13,14 +30,18 @@ import { CatalogSummaryService } from '../../data-access/catalog-summary.service
 import { sortCohortsForPicker } from '../../data-access/cohort-picker-order';
 import { CohortCardMode, CohortManageCardComponent } from '../../ui/cohort-manage-card';
 import { CohortManageCardSkeletonComponent } from '../../ui/cohort-manage-card-skeleton';
+import { VitrinaCardComponent } from '../../ui/vitrina-card';
 
 const PAGE_SIZE = 10;
 
-export const DEFAULT_HEADING = 'Gestionar vitrinas';
+export const DEFAULT_HEADING = 'Vitrinas';
 export const DEFAULT_SUBTITLE =
-  'Todas tus cohortes, en cualquier estado: elegí una para administrar su vitrina de recompensas.';
-export const ACTIVE_SUBTITLE =
-  'Tus cohortes activas. Las que están en borrador o archivadas se ven en "Ver todas las cohortes".';
+  'Lo que cada cohorte puede comprar con sus monedas. Elegí una para publicar o editar ofertas.';
+
+const SCOPE_OPTIONS: GenericSegmentedOption[] = [
+  { value: 'active', label: 'Activas' },
+  { value: 'all', label: 'Todas' },
+];
 
 /**
  * Course picker of the marketplace, for every role. In `manage` mode (a
@@ -43,6 +64,9 @@ export const ACTIVE_SUBTITLE =
     GenericButton,
     GenericEmptyState,
     GenericIcon,
+    GenericSegmented,
+    GenericViewToggle,
+    VitrinaCardComponent,
   ],
   template: `
     <section class="catalog-manage-page" [class.student-mode]="pickerMode() === 'enter'">
@@ -57,20 +81,19 @@ export const ACTIVE_SUBTITLE =
             </generic-badge>
           </div>
         }
-        <h1>{{ headingText() }}</h1>
-        <p class="page-subtitle">{{ subtitleText() }}</p>
+        <div class="head-text">
+          <h1>{{ headingText() }}</h1>
+          <p class="page-subtitle">{{ subtitleText() }}</p>
+        </div>
         @if (pickerMode() === 'manage') {
-          <nav class="scope-link" aria-label="Alcance de la lista">
-            @if (onlyActive()) {
-              <generic-button variant="ghost" size="sm" routerLink="/marketplace/manage">
-                Ver todas las cohortes
-              </generic-button>
-            } @else {
-              <generic-button variant="ghost" size="sm" routerLink="/marketplace">
-                Ver solo las activas
-              </generic-button>
-            }
-          </nav>
+          <div class="head-tools">
+            <generic-segmented
+              label="Qué cohortes mostrar"
+              [options]="scopeOptions"
+              [(value)]="scope"
+            />
+            <generic-view-toggle groupLabel="Vista de las cohortes" [(mode)]="view" />
+          </div>
         }
       </header>
 
@@ -107,10 +130,11 @@ export const ACTIVE_SUBTITLE =
             </generic-empty-state>
           } @else if (onlyActive()) {
             <generic-empty-state
+              icon="chest"
               title="No tenés cohortes activas"
               description="Las cohortes en borrador o archivadas siguen disponibles en la lista completa."
             >
-              <generic-button action variant="gold" size="sm" routerLink="/marketplace/manage">
+              <generic-button action variant="secondary" size="sm" (click)="scope.set('all')">
                 Ver todas las cohortes
               </generic-button>
             </generic-empty-state>
@@ -126,7 +150,8 @@ export const ACTIVE_SUBTITLE =
           }
         } @else {
           <div
-            class="cohorts-grid"
+            [class]="pickerMode() === 'manage' ? 'vit-list' : 'cohorts-grid'"
+            [attr.data-view]="pickerMode() === 'manage' ? view() : null"
             role="region"
             [attr.aria-label]="
               pickerMode() === 'enter'
@@ -135,11 +160,15 @@ export const ACTIVE_SUBTITLE =
             "
           >
             @for (cohort of cohorts(); track cohort.id) {
-              <app-cohort-manage-card
-                [cohort]="cohort"
-                [mode]="pickerMode()"
-                [summary]="summaryFor(cohort.id)"
-              />
+              @if (pickerMode() === 'manage') {
+                <app-vitrina-card
+                  [cohort]="cohort"
+                  [view]="view()"
+                  [summary]="summaryFor(cohort.id)"
+                />
+              } @else {
+                <app-cohort-manage-card [cohort]="cohort" mode="enter" />
+              }
             }
           </div>
 
@@ -183,19 +212,35 @@ export const ACTIVE_SUBTITLE =
       color: var(--text-primary);
     }
 
+    /* ponytail: the redesigned shell's main.content already pads the page like the mock;
+       drop this and the host padding once that shell lands in core. */
+    :host-context(main.content) {
+      padding: 0;
+    }
+
     .catalog-manage-page {
       display: grid;
       gap: 1.75rem;
+    }
+
+    .catalog-manage-page.student-mode {
       max-width: 78rem;
       margin: 0 auto;
     }
 
     .page-header {
       display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 0.75rem 1.5rem;
       padding-bottom: 1.25rem;
       border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .page-header:not(.student-header) {
+      padding-bottom: 0;
+      border-bottom: 0;
     }
 
     h1 {
@@ -205,13 +250,48 @@ export const ACTIVE_SUBTITLE =
       font-size: clamp(1.5rem, 3.5vw, 2.25rem);
     }
 
+    /* Mock page heading: the kit's h1 tokens instead of a fluid size. */
+    .page-header:not(.student-header) h1 {
+      font-size: var(--fs-h1-px);
+      line-height: 1.55;
+      letter-spacing: 0.02em;
+    }
+
+    :host-context([data-appearance='sober']) .page-header:not(.student-header) h1 {
+      font-size: var(--fs-h1);
+      line-height: 1.15;
+    }
+
     .page-subtitle {
       margin: 0;
       color: var(--text-muted);
     }
 
-    .scope-link {
-      margin-top: 0.5rem;
+    .head-text {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .head-tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .vit-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+      /* Every row as tall as the tallest card, so cards with less content keep the same size. */
+      grid-auto-rows: 1fr;
+      gap: 1rem;
+    }
+
+    .vit-list[data-view='list'] {
+      grid-template-columns: 1fr;
+      grid-auto-rows: auto;
+      gap: 0.5rem;
     }
 
     .cohorts-section {
@@ -303,21 +383,26 @@ export class CatalogManageListPageComponent {
 
   /**
    * Status filter bound from route data: a professor's `/marketplace` sets
-   * `ACTIVE`. When the route does not set it, enter mode lists `ACTIVE`
-   * courses and manage mode lists `ALL` cohorts, so those two defaults live
-   * only in {@link cohortStatus}.
+   * `ACTIVE`. Enter mode always lists `ACTIVE` courses; manage mode follows
+   * the {@link scope} switch instead, which starts from this value.
    */
   readonly status = input<CohortStatus | 'ALL'>();
 
+  readonly scopeOptions = SCOPE_OPTIONS;
+
+  /** Which cohorts a professor sees: the route's status decides where it starts. */
+  readonly scope = linkedSignal<string>(() => (this.status() === 'ACTIVE' ? 'active' : 'all'));
+
+  readonly view = signal<ViewMode>('cards');
+
   readonly cohortStatus = computed<CohortStatus | 'ALL'>(() => {
-    const explicit = this.status();
-    if (explicit) {
-      return explicit;
+    if (this.pickerMode() === 'enter') {
+      return 'ACTIVE';
     }
-    return this.pickerMode() === 'enter' ? 'ACTIVE' : 'ALL';
+    return this.scope() === 'active' ? 'ACTIVE' : 'ALL';
   });
 
-  /** Manage mode narrowed to active cohorts: drafts are one link away. */
+  /** Manage mode narrowed to active cohorts: drafts are one switch away. */
   readonly onlyActive = computed(
     () => this.pickerMode() === 'manage' && this.cohortStatus() === 'ACTIVE',
   );
@@ -325,7 +410,8 @@ export class CatalogManageListPageComponent {
   /** How the listed items are named: `cursos` for students, `cohortes` for professors. */
   readonly noun = computed(() => (this.pickerMode() === 'enter' ? 'cursos' : 'cohortes'));
 
-  readonly page = signal(0);
+  /** Current page; the first one again whenever the listed status changes. */
+  readonly page = linkedSignal({ source: this.cohortStatus, computation: () => 0 });
 
   /** Placeholder cards shown while the cohorts load. */
   readonly skeletons = [0, 1, 2];

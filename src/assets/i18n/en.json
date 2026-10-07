@@ -1,4 +1,46 @@
 {
+  "challengeHistory": {
+    "noChanges": "No changed fields reported.",
+    "yes": "Yes",
+    "no": "No",
+    "difficulties": { "BASIC": "Basic", "MEDIUM": "Intermediate", "ADVANCED": "Advanced" },
+    "title": "Version history",
+    "catalog": "Challenge catalog",
+    "breadcrumb": "Breadcrumb navigation",
+    "back": "Back to challenge",
+    "current": "Current",
+    "detail": "View details",
+    "detailNamed": "View details for {{ version }}",
+    "detailNotice": "Changes in {{ version }}",
+    "loading": "Loading version history…",
+    "error": "We could not load the version history.",
+    "retry": "Retry",
+    "empty": "No versions recorded",
+    "emptyDescription": "There is no version history for this challenge yet.",
+    "missing": "Select a challenge",
+    "missingDescription": "Return to the catalog and choose the challenge whose history you want to view.",
+    "initial": "Initial challenge creation.",
+    "updated": "Updated: {{ fields }}.",
+    "unknownAuthor": "Author not provided",
+    "close": "Close",
+    "types": { "PRACTICAL": "Practical", "THEORETICAL": "Theoretical" },
+    "columns": {
+      "version": "Version",
+      "date": "Date",
+      "author": "Author",
+      "summary": "Change",
+      "action": "Action"
+    },
+    "fields": {
+      "TITLE": "title",
+      "DESCRIPTION": "description",
+      "DIFFICULTY": "difficulty",
+      "MANDATORY": "mandatory status",
+      "RETRIES": "retries",
+      "APPROVAL_THRESHOLD": "approval threshold",
+      "CONTENT_REFERENCE": "content"
+    }
+  },
   "navbar": {
     "language": "Language",
     "items": {
@@ -30,6 +72,13 @@
     "account": {
       "open": "Account menu for {{ name }}",
       "profile": "My profile",
+      "character": "My character",
+      "inventory": "Inventory",
+      "wallet": "Wallet",
+      "legajo": "File {{ number }}",
+      "experience": "Experience",
+      "sober": "Sober",
+      "customizePalette": "Customize palette in My Profile →",
       "signOut": "Sign out"
     },
     "roles": {
@@ -114,6 +163,7 @@
     },
     "tabs": {
       "account": "My account and courses",
+      "accountStaff": "My account",
       "appearance": "Appearance and color",
       "security": "Security and session"
     },
@@ -128,6 +178,33 @@
       "columns": {
         "course": "Course",
         "period": "Term"
+      }
+    },
+    "students": {
+      "title": "Enabled students",
+      "lead": "Only the students on this list can enter the course.",
+      "loading": "Loading your courses…",
+      "loadingRoster": "Loading students…",
+      "errorTitle": "We could not load the students",
+      "errorDescription": "Try again in a few seconds.",
+      "noCourses": "You have no courses assigned yet",
+      "noCoursesHint": "Once a course is assigned to you, its students will show up here.",
+      "searchLabel": "Search student",
+      "searchPlaceholder": "Search by file number or email",
+      "course": "Course",
+      "view": "Students view",
+      "cards": "Cards",
+      "grid": "Grid",
+      "empty": "There are no enabled students in this course yet.",
+      "emptySearch": "No student matches the search.",
+      "noun": "students",
+      "showing": "Showing",
+      "of": "of",
+      "perPage": "Per page",
+      "columns": {
+        "student": "Student",
+        "email": "Email",
+        "legajo": "File no."
       }
     },
     "professor": {
@@ -166,9 +243,22 @@
     "appearance": {
       "title": "Personalization and appearance",
       "lead": "Choose the visual modes of the platform. They are saved in this browser.",
-      "hint": "Arcade is the game mode; Fabio is the sober mode, designed for course management.",
       "style": "Experience style",
-      "theme": "Visual theme"
+      "theme": "Visual theme",
+      "palettes": "Recommended palettes",
+      "preview": "Preview of key zones:",
+      "zoneButton": "Button",
+      "zoneSidebar": "Sidebar",
+      "zoneFocus": "Focus",
+      "freePicker": "Free picker · 2D spectrum",
+      "spectrum": "Colour spectrum",
+      "hue": "Spectrum hue",
+      "hex": "Colour hex code",
+      "eyedropper": "System colour picker",
+      "reset": "Reset",
+      "save": "Save",
+      "saved": "Colour saved: {{ hex }}",
+      "resetDone": "Colour reset to the theme default"
     },
     "security": {
       "title": "Account security",

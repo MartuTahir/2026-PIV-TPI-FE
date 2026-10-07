@@ -30,7 +30,12 @@
             <span class="tpi-initials tpi-lg avatar" aria-hidden="true">{{ initials() }}</span>
             <div class="menu-user">
               <p class="menu-name">{{ fullName() }}</p>
-              <span class="role-chip">{{ roleKey() | t }}</span>
+              <div class="menu-meta">
+                <span class="role-chip">{{ roleKey() | t }}</span>
+                @if (legajo(); as legajo) {
+                  <span class="legajo">{{ 'navbar.account.legajo' | t: { number: legajo } }}</span>
+                }
+              </div>
             </div>
           </div>
 
@@ -43,14 +48,42 @@
                 {{ 'navbar.account.profile' | t }}
               </a>
             </li>
+            @if (isStudent()) {
+              <li>
+                <a class="menu-item" routerLink="/roadmap/student/avatar" (click)="closeMenu()">
+                  <svg class="tpi-icon" aria-hidden="true" focusable="false">
+                    <use href="#nav-shirt" />
+                  </svg>
+                  {{ 'navbar.account.character' | t }}
+                </a>
+              </li>
+              <li>
+                <a class="menu-item" routerLink="/accounting" (click)="closeMenu()">
+                  <svg class="tpi-icon" aria-hidden="true" focusable="false">
+                    <use href="#nav-backpack" />
+                  </svg>
+                  {{ 'navbar.account.inventory' | t }}
+                </a>
+              </li>
+              <li>
+                <a class="menu-item" routerLink="/accounting" (click)="closeMenu()">
+                  <svg class="tpi-icon" aria-hidden="true" focusable="false">
+                    <use href="#nav-coin" />
+                  </svg>
+                  {{ 'navbar.account.wallet' | t }}
+                </a>
+              </li>
+            }
           </ul>
 
           <div class="prefs">
             <div class="pref-row">
-              <span class="pref-label" aria-hidden="true">{{ 'auth.stage.style' | t }}</span>
+              <span class="pref-label" aria-hidden="true">
+                {{ 'navbar.account.experience' | t }}
+              </span>
               <generic-segmented
                 size="sm"
-                [label]="'auth.stage.style' | t"
+                [label]="'navbar.account.experience' | t"
                 [options]="appearanceOptions()"
                 [value]="appearance()"
                 (valueChange)="setAppearance($event)"
@@ -70,6 +103,17 @@
               <span class="pref-label" aria-hidden="true">{{ 'navbar.language' | t }}</span>
               <app-language-switcher />
             </div>
+            <a
+              class="pref-link"
+              routerLink="/profile"
+              [queryParams]="{ tab: 'appearance' }"
+              (click)="closeMenu()"
+            >
+              <svg class="tpi-icon" aria-hidden="true" focusable="false">
+                <use href="#nav-palette" />
+              </svg>
+              {{ 'navbar.account.customizePalette' | t }}
+            </a>
           </div>
 
           <div class="menu-foot">
