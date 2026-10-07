@@ -69,8 +69,15 @@
       </p>
       @if (filteredChallenges().length === 0) {
         <generic-empty-state
-          [title]="'teacherCatalog.noResults' | t"
-          [description]="'teacherCatalog.noResultsDescription' | t"
+          [title]="
+            (hasActiveFilters() ? 'teacherCatalog.noResults' : 'teacherCatalog.emptyTitle') | t
+          "
+          [description]="
+            (hasActiveFilters()
+              ? 'teacherCatalog.noResultsDescription'
+              : 'teacherCatalog.emptyDescription'
+            ) | t
+          "
         />
       } @else {
         <app-teacher-catalog-table

@@ -187,6 +187,19 @@ export class ChallengeListPageComponent {
     };
   });
 
+  /** Whether the catalog result is narrowed by any teacher-selected criterion. */
+  readonly hasActiveFilters = computed(() => {
+    const filters = this.activeFilters();
+    return (
+      filters.search.trim().length > 0 ||
+      filters.type !== 'ALL' ||
+      filters.difficulty !== 'ALL' ||
+      filters.status !== 'ALL' ||
+      filters.mandatoryOnly ||
+      this.material() !== 'ALL'
+    );
+  });
+
   /** Dynamically filtered challenges based on active criteria */
   readonly filteredChallenges = computed(() => {
     const filters = this.activeFilters();
@@ -250,9 +263,20 @@ export class ChallengeListPageComponent {
   onChallengeDeleted(): void {
     this.isDeleteModalOpen.set(false);
     this.selectedDeleteChallenge.set(null);
-    if (this.currentChallenges().length === 1 && this.activeFilters().page > 0) {
+
+    const filters = this.activeFilters();
+    const archivedChallengeLeavesCurrentTab =
+      filters.status === 'DRAFT' || filters.status === 'PUBLISHED';
+    const shouldStepBack =
+      archivedChallengeLeavesCurrentTab &&
+      this.currentChallenges().length === 1 &&
+      filters.page > 0;
+
+    if (shouldStepBack) {
       this.activeFilters.update(current => ({ ...current, page: current.page - 1 }));
+      return;
     }
+
     this.itemsResource.reload();
   }
 

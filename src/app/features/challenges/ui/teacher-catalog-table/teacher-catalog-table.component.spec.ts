@@ -112,6 +112,7 @@ describe('TeacherCatalogTableComponent', () => {
     ]);
     fixture.detectChanges();
     expect(element.textContent).toContain('Historial');
+    expect(element.textContent).not.toContain('Eliminar');
     expect(element.textContent).toContain('<img src=x onerror=alert(1)>');
     expect(element.querySelector('img')).toBeNull();
   });

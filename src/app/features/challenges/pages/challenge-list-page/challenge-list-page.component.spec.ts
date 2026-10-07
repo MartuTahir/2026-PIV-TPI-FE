@@ -50,7 +50,9 @@ describe('ChallengeListPageComponent', () => {
         {
           provide: ChallengesService,
           useValue: {
-            getChallengesResource: (filters: () => ChallengeQueryFilters) => {
+            getChallengesResource: (
+              filters: () => ChallengeQueryFilters,
+            ): { reload: typeof reload; value: typeof value; error: typeof error } => {
               readFilters = filters;
               return { reload, value, error };
             },
@@ -124,7 +126,7 @@ describe('ChallengeListPageComponent', () => {
     expect(createdChallenge.status).toBe('DRAFT');
   });
 
-  it('retains history and delete confirmation and returns to the previous page after deleting its last item', () => {
+  it('returns to the previous filtered page without firing a duplicate reload', () => {
     page.onHistoryRequested(createdChallenge);
     expect(page.selectedHistoryChallenge()).toBe(createdChallenge);
     expect(page.isHistoryModalOpen()).toBe(true);
@@ -132,13 +134,40 @@ describe('ChallengeListPageComponent', () => {
     expect(page.selectedHistoryChallenge()).toBeNull();
     value.set({ content: [createdChallenge], page: 1, size: 4, totalElements: 5, totalPages: 2 });
     page.setPage(1);
+    page.setStatus('DRAFT');
+    page.setPage(1);
     page.openDelete(createdChallenge);
     expect(page.isDeleteModalOpen()).toBe(true);
     expect(reload).not.toHaveBeenCalled();
     page.onChallengeDeleted();
     expect(readFilters().page).toBe(0);
     expect(page.isDeleteModalOpen()).toBe(false);
-    expect(reload).toHaveBeenCalled();
+    expect(page.selectedDeleteChallenge()).toBeNull();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('keeps the current page and reloads when archiving remains visible on the All tab', () => {
+    value.set({ content: [createdChallenge], page: 1, size: 4, totalElements: 5, totalPages: 2 });
+    page.setPage(1);
+    page.openDelete(createdChallenge);
+
+    page.onChallengeDeleted();
+
+    expect(readFilters().page).toBe(1);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('distinguishes an empty catalog from a filtered result with no matches', () => {
+    expect(page.hasActiveFilters()).toBe(false);
+
+    page.updateFilters({ search: 'missing' });
+    expect(page.hasActiveFilters()).toBe(true);
+
+    page.resetFilters();
+    expect(page.hasActiveFilters()).toBe(false);
+
+    page.material.set('WITH');
+    expect(page.hasActiveFilters()).toBe(true);
   });
 
   it('ignores invalid statuses and out-of-range pages', () => {
