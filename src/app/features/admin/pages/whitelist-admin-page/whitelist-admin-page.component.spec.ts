@@ -237,11 +237,12 @@ describe('WhitelistAdminPageComponent pagination', () => {
 
   it('does not reload entries after rejecting a request', () => {
     loadPage(0);
+    click('Rechazar');
     fixture.debugElement
       .query(By.css('generic-textarea'))
       .triggerEventHandler('valueChange', 'Invalid invitation');
     fixture.detectChanges();
-    click('Rechazar');
+    click('Confirmar rechazo');
     http.expectOne(API.whitelistRequestById(pendingRequest.id)).flush(null);
     fixture.detectChanges();
     http.expectNone(request => request.url === API.whitelist);
@@ -583,8 +584,9 @@ describe('WhitelistAdminPageComponent · expiration', () => {
 
   it('preserves pending controls, deadline display, and approval behavior', () => {
     load([request('PENDING')]);
-    expect(row().querySelector('generic-badge')?.textContent?.trim()).toBe('Pendiente');
-    expect(row().querySelector('generic-textarea')).not.toBeNull();
+    expect(row().querySelector('generic-badge')).toBeNull();
+    expect(row().querySelector('generic-textarea')).toBeNull();
+    expect(row().textContent).toContain('Pide rol');
     expect(row().textContent).toContain('Vence:');
     clickAction('Aprobar');
     const patch = http.expectOne('/api/users/whitelist/requests/request-1');
@@ -598,8 +600,10 @@ describe('WhitelistAdminPageComponent · expiration', () => {
 
   it('preserves pending rejection with the existing reason payload', () => {
     load([request('PENDING')]);
-    fixture.componentInstance.setRejectionReason('request-1', 'No corresponde');
     clickAction('Rechazar');
+    fixture.componentInstance.setRejectionReason('request-1', 'No corresponde');
+    fixture.detectChanges();
+    clickAction('Confirmar rechazo');
     const patch = http.expectOne('/api/users/whitelist/requests/request-1');
     expect(patch.request.body).toEqual({ approve: false, rejectionReason: 'No corresponde' });
     patch.flush(null);
@@ -607,6 +611,57 @@ describe('WhitelistAdminPageComponent · expiration', () => {
     expect(row().textContent).toContain('Rechazada');
     expect(row().textContent).toContain('No corresponde');
     expect(toast.success).toHaveBeenCalledWith('Solicitud rechazada');
+  });
+
+  it('asks for a reason before rejecting and does not send an empty one', () => {
+    load([request('PENDING')]);
+    clickAction('Rechazar');
+    expect(row().querySelector('generic-textarea')).not.toBeNull();
+    clickAction('Confirmar rechazo');
+    http.expectNone('/api/users/whitelist/requests/request-1');
+    expect(toast.error).toHaveBeenCalledWith('El rechazo exige un motivo');
+  });
+
+  it('closes the reason box when Rechazar is pressed again', () => {
+    load([request('PENDING')]);
+    clickAction('Rechazar');
+    clickAction('Rechazar');
+    expect(row().querySelector('generic-textarea')).toBeNull();
+  });
+
+  it('shows only the pending panel until another tab is selected', () => {
+    load([request('PENDING')]);
+    const root = fixture.nativeElement as HTMLElement;
+    const panels = Array.from(root.querySelectorAll<HTMLElement>('section.panel'));
+    expect(panels.map(panel => panel.hidden)).toEqual([false, true, true]);
+  });
+
+  it('loads the administrators only when their tab opens and lists just ADMIN accounts', () => {
+    load([]);
+    const user = (id: string, role: string, accountStatus = 'ACTIVE'): unknown => ({
+      id,
+      firstNames: id,
+      lastNames: 'Test',
+      email: `${id}@utn.edu.ar`,
+      role,
+      accountStatus,
+    });
+    http.expectNone(API.users);
+
+    const tabButton = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[role="tab"]'),
+    ).find(item => item.textContent?.includes('Administradores'));
+    tabButton!.click();
+    http
+      .expectOne(API.users)
+      .flush([user('ana', 'ADMIN'), user('beto', 'PROFESSOR'), user('carla', 'ADMIN', 'INACTIVE')]);
+    fixture.detectChanges();
+
+    const panel = (fixture.nativeElement as HTMLElement).querySelectorAll('section.panel')[2];
+    expect(panel.textContent).toContain('ana@utn.edu.ar');
+    expect(panel.textContent).toContain('carla@utn.edu.ar');
+    expect(panel.textContent).not.toContain('beto@utn.edu.ar');
+    expect(panel.querySelector('.admin-count')?.textContent).toContain('1');
   });
 
   for (const [status, label] of [

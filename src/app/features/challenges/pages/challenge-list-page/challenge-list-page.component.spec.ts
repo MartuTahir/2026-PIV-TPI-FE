@@ -127,11 +127,6 @@ describe('ChallengeListPageComponent', () => {
   });
 
   it('returns to the previous filtered page without firing a duplicate reload', () => {
-    page.onHistoryRequested(createdChallenge);
-    expect(page.selectedHistoryChallenge()).toBe(createdChallenge);
-    expect(page.isHistoryModalOpen()).toBe(true);
-    page.onHistoryClosed();
-    expect(page.selectedHistoryChallenge()).toBeNull();
     value.set({ content: [createdChallenge], page: 1, size: 4, totalElements: 5, totalPages: 2 });
     page.setPage(1);
     page.setStatus('DRAFT');
@@ -200,6 +195,11 @@ describe('ChallengeListPageComponent', () => {
     expect(reload).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/authoring', 'challenge-1']);
+  });
+
+  it('opens the history page with the Motor challenge id', () => {
+    page.onHistoryRequested(createdChallenge);
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'versions']);
   });
 
   it('opens theoretical authoring with the Motor challenge id', () => {

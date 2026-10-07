@@ -19,14 +19,14 @@ import { CreateCourseBaseRequest } from '../../data-access/course-base.models';
       [open]="true"
       title="Crear curso base"
       subtitle="Definí la información común para las futuras cohortes."
-      tone="cyan"
+      tone="primary"
       size="lg"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"
     >
       <form class="form" (submit)="submit($event)" novalidate>
         @if (requestError()) {
-          <generic-callout tone="red" title="No se pudo crear el curso">
+          <generic-callout tone="danger" title="No se pudo crear el curso">
             <p>{{ requestError() }}</p>
           </generic-callout>
         }
@@ -75,7 +75,7 @@ import { CreateCourseBaseRequest } from '../../data-access/course-base.models';
           >
             Cancelar
           </generic-button>
-          <generic-button type="submit" variant="cyan" [disabled]="submitting()">
+          <generic-button type="submit" variant="primary" [disabled]="submitting()">
             {{ submitting() ? 'Creando...' : 'Crear curso base' }}
           </generic-button>
         </div>

@@ -65,7 +65,7 @@ export interface ProfessorOption {
       [open]="true"
       [title]="modalTitle()"
       subtitle="Configuración académica integral de la cohorte y período de cursada."
-      tone="cyan"
+      tone="primary"
       size="xl"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"
@@ -80,7 +80,7 @@ export interface ProfessorOption {
 
       <form class="modal-form" (submit)="submit($event)" novalidate>
         @if (requestError()) {
-          <generic-callout tone="red" title="Error al procesar la cohorte">
+          <generic-callout tone="danger" title="Error al procesar la cohorte">
             <p>{{ requestError() }}</p>
           </generic-callout>
         }
@@ -444,7 +444,7 @@ export interface ProfessorOption {
                   } @else {
                     @for (prof of assignedProfessors(); track prof.id) {
                       <span class="prof-chip">
-                        <generic-badge tone="cyan" appearance="solid" size="sm">
+                        <generic-badge tone="primary" appearance="solid" size="sm">
                           {{ prof.name }}
                         </generic-badge>
                         <button
@@ -738,7 +738,7 @@ export interface ProfessorOption {
                 @if (creationMode() === 'CLONE') {
                   <div class="flex-between summary-row">
                     <span class="summary-key">Modo:</span>
-                    <span class="summary-val" style="color: var(--color-cyan)">
+                    <span class="summary-val summary-val-cloned">
                       Clonada desde {{ selectedOriginCohortName() }}
                     </span>
                   </div>
@@ -848,7 +848,7 @@ export interface ProfessorOption {
           @if (currentStep() < (creationMode() === 'CLONE' ? 1 : 2)) {
             <generic-button
               type="button"
-              variant="cyan"
+              variant="primary"
               [disabled]="submitting()"
               (click)="nextStep()"
             >
@@ -857,7 +857,7 @@ export interface ProfessorOption {
           } @else {
             <generic-button
               type="submit"
-              variant="cyan"
+              variant="primary"
               [disabled]="submitting() || (creationMode() === 'NEW' && courseBases().length === 0)"
             >
               {{
@@ -910,7 +910,7 @@ export interface ProfessorOption {
       gap: 0.35rem;
     }
     .card-box.clone {
-      background: rgba(0, 229, 255, 0.05);
+      background: color-mix(in srgb, var(--tpi-primary) 5%, transparent);
       border-radius: 6px;
       gap: 0.5rem;
     }
@@ -929,16 +929,16 @@ export interface ProfessorOption {
       border: 1px solid var(--border-subtle);
       border-radius: 4px;
       background: var(--bg-surface);
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary);
       font: inherit;
       cursor: pointer;
       text-align: center;
     }
     .pill-btn.active,
     .pill-btn.selected {
-      border-color: var(--color-cyan);
-      background: rgba(0, 229, 255, 0.15);
-      color: var(--color-cyan);
+      border-color: var(--tpi-primary);
+      background: color-mix(in srgb, var(--tpi-primary) 15%, transparent);
+      color: var(--tpi-primary);
       font-weight: 600;
     }
     .pill-btn.lg {
@@ -969,7 +969,7 @@ export interface ProfessorOption {
       outline: none;
     }
     .arcade-search-input:focus {
-      border-color: var(--color-cyan);
+      border-color: var(--tpi-primary);
     }
     .dropdown-arrow {
       position: absolute;
@@ -977,7 +977,7 @@ export interface ProfessorOption {
       background: none;
       border: 0;
       font-size: 0.7rem;
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary);
       cursor: pointer;
     }
     .dropdown-menu-list {
@@ -989,7 +989,7 @@ export interface ProfessorOption {
       max-height: 10rem;
       overflow-y: auto;
       background: var(--bg-surface);
-      border: 1px solid var(--color-cyan);
+      border: 1px solid var(--tpi-primary);
       border-radius: 4px;
       margin-top: 0.25rem;
     }
@@ -1009,12 +1009,12 @@ export interface ProfessorOption {
     }
     .dropdown-menu-item:hover,
     .dropdown-menu-item.selected {
-      background: rgba(0, 229, 255, 0.12);
+      background: color-mix(in srgb, var(--tpi-primary) 12%, transparent);
     }
     .dropdown-empty {
       padding: 0.75rem;
       font-size: 0.85rem;
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary);
       text-align: center;
     }
     .flex-between {
@@ -1040,8 +1040,8 @@ export interface ProfessorOption {
       display: inline-flex;
       align-items: center;
       gap: 0.25rem;
-      background: rgba(0, 229, 255, 0.1);
-      border: 1px solid var(--color-cyan);
+      background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
+      border: 1px solid var(--tpi-primary);
       border-radius: 4px;
       padding: 0.15rem 0.4rem;
     }
@@ -1051,7 +1051,7 @@ export interface ProfessorOption {
       padding: 0;
       cursor: pointer;
       font-size: 0.8rem;
-      color: var(--color-cyan);
+      color: var(--tpi-primary);
       font-weight: 600;
     }
     .checkbox-label {
@@ -1062,7 +1062,7 @@ export interface ProfessorOption {
       cursor: pointer;
     }
     .checkbox-label input {
-      accent-color: var(--color-cyan);
+      accent-color: var(--tpi-primary);
     }
     .color-select-row {
       display: flex;
@@ -1082,7 +1082,7 @@ export interface ProfessorOption {
       font:
         0.95rem var(--font-arcade),
         sans-serif;
-      color: var(--color-gold);
+      color: var(--accent-gold);
     }
     .summary-row {
       font-size: 0.85rem;
@@ -1091,13 +1091,17 @@ export interface ProfessorOption {
     .inheritance-help,
     .item-sub,
     .no-prof-hint {
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary);
       font-size: 0.75rem;
     }
     .summary-val {
       color: var(--text-primary);
       font-weight: 600;
       text-align: right;
+    }
+
+    .summary-val-cloned {
+      color: var(--tpi-primary);
     }
     .field-label {
       display: block;
@@ -1110,7 +1114,7 @@ export interface ProfessorOption {
       margin: 0;
       font-size: 0.85rem;
       font-weight: 600;
-      color: var(--color-cyan);
+      color: var(--tpi-primary);
     }
     .inheritance-subtitle {
       font-size: 0.75rem;
@@ -1120,7 +1124,7 @@ export interface ProfessorOption {
     .add-tag {
       font-size: 0.75rem;
       font-weight: 600;
-      color: var(--color-cyan);
+      color: var(--tpi-primary);
     }
     .no-prof-hint {
       font-size: 0.8rem;
@@ -1128,7 +1132,7 @@ export interface ProfessorOption {
     }
     .error-msg {
       font-size: 0.75rem;
-      color: var(--color-red);
+      color: var(--tpi-danger);
     }
     @media (max-width: 36rem) {
       .grid-2,
