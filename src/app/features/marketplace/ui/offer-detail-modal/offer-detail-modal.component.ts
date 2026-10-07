@@ -31,7 +31,7 @@ import { ShopOffer, toShopOffer } from '../catalog-offer/shop-offer-view';
               <generic-badge size="sm" appearance="soft" [tone]="current.view.tone">
                 {{ current.view.typeLabel }}
               </generic-badge>
-              <h3>{{ current.offer.name }}</h3>
+              <h3 class="tpi-offer-name">{{ current.offer.name }}</h3>
               <p>
                 {{
                   current.offer.description || 'Esta recompensa no tiene una descripción adicional.'
@@ -165,11 +165,12 @@ import { ShopOffer, toShopOffer } from '../catalog-offer/shop-offer-view';
       border-top: 1px solid var(--border-subtle);
     }
 
-    .balance b {
+    /* Beats the even-child text colour above: the remaining balance is gold, as in the mock. */
+    .balance > b:last-child:not(.neg) {
       color: var(--accent-gold);
     }
 
-    .balance .neg {
+    .balance > .neg {
       color: var(--urgent);
     }
   `,
