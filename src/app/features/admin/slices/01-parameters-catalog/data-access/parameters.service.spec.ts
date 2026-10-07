@@ -72,12 +72,13 @@ describe('ParametersService wire contract', () => {
       {
         key: 'PAR-01',
         name: 'Base points',
+        description: 'Base points of a challenge',
         value: 10,
         version: 3,
         status: 'CONFIRMED',
         value_type: 'NUMBER',
+        consumers: ['T03'],
         updated_at: '2026-10-01T10:00:00Z',
-        source_team: 'Tema 03 (Desafios)',
       },
     ]);
     await TestBed.inject(ApplicationRef).whenStable();
@@ -87,17 +88,23 @@ describe('ParametersService wire contract', () => {
       {
         key: 'PAR-01',
         name: 'Base points',
+        description: 'Base points of a challenge',
         value: 10,
         version: 3,
         status: 'CONFIRMED',
         valueType: 'NUMBER',
+        consumers: ['T03'],
         updatedAt: '2026-10-01T10:00:00Z',
-        sourceTeam: 'Tema 03 (Desafios)',
       },
     ]);
   });
 
-  it('parametersResource_valueWithCamelCaseKeys_keepsTheKeysOfTheValueUntouched', async () => {
+  // The `value` of a parameter is free JSON, but the interceptor converts every key it reads,
+  // dynamic maps included. Registry values must therefore use camelCase or single-word keys
+  // (PAR-12 is { initialLives, maxLives }, PAR-14 is { average, dimension }): a snake_case key
+  // such as `max_attempts` is read back as `maxAttempts`, and the edit form would send it
+  // back changed because the mutation skips the converter.
+  it('parametersResource_valueWithSnakeCaseKey_readsTheKeyAsCamelCase', async () => {
     // GIVEN
     const service = TestBed.inject(ParametersService);
     const resource = TestBed.runInInjectionContext(() => service.parametersResource());
@@ -106,12 +113,10 @@ describe('ParametersService wire contract', () => {
     // WHEN
     httpTesting
       .expectOne('/api/backoffice/parameters')
-      .flush([
-        { key: 'PAR-12', value: { initialLives: 3, maxLives: 3 }, version: 1, status: 'CONFIRMED' },
-      ]);
+      .flush([{ key: 'PAR-99', value: { max_attempts: 3 }, version: 1, status: 'CONFIRMED' }]);
     await TestBed.inject(ApplicationRef).whenStable();
 
     // THEN
-    expect(resource.value()?.[0].value).toEqual({ initialLives: 3, maxLives: 3 });
+    expect(resource.value()?.[0].value).toEqual({ maxAttempts: 3 });
   });
 });

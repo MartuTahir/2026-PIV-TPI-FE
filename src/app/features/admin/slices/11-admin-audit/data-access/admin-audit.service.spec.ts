@@ -270,4 +270,35 @@ describe('AdminAuditService wire contract', () => {
       nextOffset: null,
     });
   });
+
+  // The audit `payload` is a free map written by the producer of the event. The interceptor
+  // converts its keys too, and `resourceOf` reads `payload.targetKey`, so the table depends
+  // on `target_key` arriving as `targetKey`.
+  it('auditResource_payloadWithSnakeCaseKey_readsTheKeyAsCamelCase', async () => {
+    // GIVEN
+    const service = TestBed.inject(AdminAuditService);
+    const query: AuditQuery = { filters: EMPTY_AUDIT_FILTERS, offset: 0 };
+    const resource = TestBed.runInInjectionContext(() => service.auditResource(() => query));
+    TestBed.tick();
+
+    // WHEN
+    httpTesting
+      .expectOne(candidate => candidate.url === '/api/backoffice/audit')
+      .flush({
+        items: [
+          {
+            event_id: 'evt-2',
+            event_type: 'PARAMETER_CHANGED',
+            occurred_at: '2026-10-01T10:00:00Z',
+            payload: { target_key: 'PAR-01' },
+          },
+        ],
+        total: 1,
+        next_offset: null,
+      });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN
+    expect(resource.value()?.items?.[0].payload).toEqual({ targetKey: 'PAR-01' });
+  });
 });
