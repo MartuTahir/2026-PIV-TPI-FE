@@ -80,13 +80,15 @@ describe('LlmProviderCredentialsTableComponent', () => {
     expect(disableSpy).toHaveBeenCalledWith('cred-1');
   });
 
-  it('highlights the selected row when selectedCredentialId is set', () => {
+  it('marks the selected row when selectedCredentialId is set', () => {
     fixture.componentRef.setInput('selectedCredentialId', 'cred-1');
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
-    const selectedRow = element.querySelector('tr.selected');
-    expect(selectedRow).not.toBeNull();
+    const selectedRow = Array.from(element.querySelectorAll('tr')).find(row =>
+      row.textContent?.includes('Seleccionada'),
+    );
+    expect(selectedRow).toBeDefined();
     expect(selectedRow?.textContent).toContain('OpenAI Test');
   });
 });

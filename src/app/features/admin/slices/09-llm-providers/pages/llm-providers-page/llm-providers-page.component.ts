@@ -1,7 +1,16 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
-import { GenericBadge, GenericButton, GenericCallout, GenericEmptyState } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericInput,
+  GenericSelect,
+  GenericSelectOption,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 import {
   CreateProviderCredentialRequest,
@@ -23,7 +32,10 @@ import { LlmProviderCredentialsTableComponent } from '../../ui/llm-provider-cred
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericEmptyState,
+    GenericCard,
+    GenericInput,
+    GenericSelect,
+    GenericTitle,
     LlmProviderCredentialsTableComponent,
   ],
   templateUrl: './llm-providers-page.component.html',
@@ -38,6 +50,11 @@ export class LlmProvidersPageComponent {
    * Installed providers available for credential registration.
    */
   readonly providers = this.service.providers;
+
+  /** Options of the provider select. */
+  readonly providerOptions = computed<GenericSelectOption[]>(() =>
+    this.providers().map(provider => ({ value: provider.key, label: provider.name })),
+  );
 
   /**
    * Configured credentials list.
@@ -73,9 +90,15 @@ export class LlmProvidersPageComponent {
    * Registration form with protected password input.
    */
   readonly form = this.formBuilder.group({
-    providerKey: ['openai', Validators.required],
-    displayName: ['', [Validators.required, Validators.minLength(3)]],
-    apiKey: ['', [Validators.required, Validators.minLength(8)]],
+    providerKey: this.formBuilder.nonNullable.control('openai', Validators.required),
+    displayName: this.formBuilder.nonNullable.control('', [
+      Validators.required,
+      Validators.minLength(3),
+    ]),
+    apiKey: this.formBuilder.nonNullable.control('', [
+      Validators.required,
+      Validators.minLength(8),
+    ]),
   });
 
   /**

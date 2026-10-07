@@ -1,8 +1,22 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
+} from '@2026-p4-fe/ui';
 
 import { ProviderCredentialSummary } from '../../data-access/llm-provider.models';
+
+const COLUMNS: GenericTableColumn[] = [
+  { key: 'credential', header: 'Credencial' },
+  { key: 'masked', header: 'Clave' },
+  { key: 'active', header: 'Estado' },
+  { key: 'actions', header: 'Acciones' },
+];
 
 /**
  * Presentational table displaying configured LLM provider credentials.
@@ -11,7 +25,7 @@ import { ProviderCredentialSummary } from '../../data-access/llm-provider.models
 @Component({
   selector: 'app-llm-provider-credentials-table',
   standalone: true,
-  imports: [GenericBadge, GenericButton],
+  imports: [GenericBadge, GenericButton, GenericTable, GenericTableCell],
   templateUrl: './llm-provider-credentials-table.component.html',
   styleUrl: './llm-provider-credentials-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,11 +51,24 @@ export class LlmProviderCredentialsTableComponent {
    */
   readonly disableCredential = output<string>();
 
-  onDiscover(credentialId: string): void {
-    this.discoverModels.emit(credentialId);
+  readonly columns = COLUMNS;
+
+  readonly rows = computed<GenericTableRow[]>(() =>
+    this.credentials().map(credential => ({
+      id: credential.id,
+      name: credential.displayName,
+      provider: credential.providerKey,
+      masked: credential.maskedSecret,
+      active: credential.active,
+      selected: credential.id === this.selectedCredentialId(),
+    })),
+  );
+
+  onDiscover(credentialId: unknown): void {
+    this.discoverModels.emit(String(credentialId));
   }
 
-  onDisable(credentialId: string): void {
-    this.disableCredential.emit(credentialId);
+  onDisable(credentialId: unknown): void {
+    this.disableCredential.emit(String(credentialId));
   }
 }
