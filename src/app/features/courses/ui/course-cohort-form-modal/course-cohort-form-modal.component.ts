@@ -738,7 +738,7 @@ export interface ProfessorOption {
                 @if (creationMode() === 'CLONE') {
                   <div class="flex-between summary-row">
                     <span class="summary-key">Modo:</span>
-                    <span class="summary-val" style="color: var(--tpi-primary)">
+                    <span class="summary-val summary-val-cloned">
                       Clonada desde {{ selectedOriginCohortName() }}
                     </span>
                   </div>
@@ -1098,6 +1098,10 @@ export interface ProfessorOption {
       color: var(--text-primary);
       font-weight: 600;
       text-align: right;
+    }
+
+    .summary-val-cloned {
+      color: var(--tpi-primary);
     }
     .field-label {
       display: block;
