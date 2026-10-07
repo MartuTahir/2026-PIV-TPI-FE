@@ -21,6 +21,29 @@ export interface AvatarUploadUrl {
   expiresAt: string;
 }
 
+/** Image types and size users-service accepts for the avatar. */
+export const AVATAR_CONTENT_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
+export const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
+
+/**
+ * Course (Tema 02) path with the enrollments of the signed-in student. Also read by
+ * Accounting; duplicated on purpose so each feature keeps its own data-access.
+ */
+const MY_ENROLLMENTS_ENDPOINT = '/course/enrollments/me';
+
+/** One active enrollment of the signed-in student (`GET /course/enrollments/me`). */
+export interface StudentEnrollment {
+  enrollmentId: string;
+  cohortId: string;
+  courseBaseName: string;
+  /** e.g. `ACTIVE`. */
+  cohortStatus: string;
+  /** ISO date (`yyyy-MM-dd`). */
+  startDate: string;
+  /** ISO date (`yyyy-MM-dd`). */
+  endDate: string;
+}
+
 /**
  * Data-access for the Profile feature.
  *
@@ -122,6 +145,19 @@ export class ProfileService {
 
   deleteAvatar(): Observable<void> {
     return this.httpService.delete<void>(API.avatar, USERS_REQUEST_OPTIONS);
+  }
+
+  /**
+   * Whitelist requests, so the admin profile can count the pending ones.
+   * ADMIN/GESTOR only; same endpoint the admin slice reviews them with.
+   */
+  whitelistRequests(): Observable<WhitelistRequest[]> {
+    return this.httpService.get<WhitelistRequest[]>(API.whitelistRequests, USERS_REQUEST_OPTIONS);
+  }
+
+  /** Active enrollments of the signed-in student (STUDENT only). */
+  myEnrollments(): Observable<StudentEnrollment[]> {
+    return this.httpService.get<StudentEnrollment[]>(MY_ENROLLMENTS_ENDPOINT);
   }
 
   /** Request url, PUT bytes, confirm; emits the updated profile. */

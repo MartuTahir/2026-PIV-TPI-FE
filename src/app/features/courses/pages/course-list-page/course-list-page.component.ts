@@ -110,7 +110,7 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
             hasta
             <strong>{{ cohort.endDate }}</strong>
             en estado
-            <strong>{{ cohort.status }}</strong>
+            <strong>{{ statusLabel(cohort.status) }}</strong>
             .
             @if (cohort.invitationCode) {
               Código de invitación:
@@ -360,6 +360,15 @@ export class CourseListPageComponent {
   readonly facade = inject(CohortFacade);
   private readonly service = inject(CoursesService);
   private readonly router = inject(Router);
+
+  statusLabel(status: string): string {
+    const labels: Record<string, string> = {
+      ACTIVE: 'Activa',
+      DRAFT: 'Borrador',
+      ARCHIVED: 'Archivada',
+    };
+    return labels[status] ?? status;
+  }
 
   readonly tabs: GenericTabItem[] = [
     { id: 'ACTIVE', label: 'Activas' },

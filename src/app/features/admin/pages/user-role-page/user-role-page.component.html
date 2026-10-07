@@ -13,7 +13,7 @@
           [class.selected]="selectedRoles().includes(role)"
           (click)="toggleRole(role)"
         >
-          {{ role }}
+          {{ role | roleLabel }}
         </button>
       }
     </div>

@@ -31,6 +31,7 @@ import {
   PasswordResetRequest,
   ProfessorRegistrationRequest,
   ResendActivationRequest,
+  Role,
   SessionResponse,
   StudentRegistrationRequest,
   TermsOfService,
@@ -38,6 +39,7 @@ import {
 } from '../models/auth.model';
 import { ApiError } from '../models/problem-details.model';
 import { TokenStoreService } from '../services/token-store.service';
+import { AppearanceService } from '@2026-p4-fe/ui';
 
 interface CurrentUser {
   id: string;
@@ -48,6 +50,9 @@ interface CurrentUser {
 }
 
 /** users-service is camelCase-native (Java records, no snake_case Jackson strategy). */
+/** localStorage key used by the UI kit's AppearanceService. */
+const APPEARANCE_STORAGE_KEY = 'generic-ui-appearance';
+
 const USERS_REQUEST_OPTIONS = { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) };
 
 /** Coordinates authentication commands and the cookie-backed user session. */
@@ -57,6 +62,7 @@ export class AuthService {
 
   private readonly http = inject(HttpClient);
   private readonly tokenStore = inject(TokenStoreService);
+  private readonly appearanceService = inject(AppearanceService);
 
   /** Compatibility signals consumed by monolith features pending migration. */
   readonly isAuthenticated = this.tokenStore.isAuthenticated;
@@ -248,6 +254,19 @@ export class AuthService {
       lastName: me.lastNames,
       role: legacyRole,
     });
+    this.applyRoleAppearance(me.role);
+  }
+
+  /**
+   * Staff start in the sober appearance unless the user already picked one. The default is applied
+   * without persisting it: `AppearanceService.set` writes to localStorage, which would make it the
+   * stored style for the next user of a shared machine.
+   */
+  private applyRoleAppearance(role: Role): void {
+    if (typeof localStorage === 'undefined' || localStorage.getItem(APPEARANCE_STORAGE_KEY)) return;
+    const appearance = role === 'STUDENT' ? 'arcade' : 'sober';
+    this.appearanceService.appearance.set(appearance);
+    document.documentElement.setAttribute('data-appearance', appearance);
   }
 
   terms(): Observable<TermsOfService> {

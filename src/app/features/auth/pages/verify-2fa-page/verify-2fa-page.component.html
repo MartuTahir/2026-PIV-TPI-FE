@@ -1,38 +1,47 @@
-<main class="auth-page">
-  <section class="auth-card" aria-labelledby="verification-title">
-    <generic-title id="verification-title" [level]="1">Revisá tu email</generic-title>
-    <p class="subtitle">Te enviamos un código de seis dígitos a {{ email }}</p>
+@if (done()) {
+  <div class="done" role="status">
+    <span class="tick" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>
+    </span>
+    <h1>{{ 'auth.verify.done.title' | t }}</h1>
+    <p>{{ 'auth.verify.done.text' | t }}</p>
+    <div class="progress" aria-hidden="true"><i></i></div>
+  </div>
+} @else {
+  <app-auth-card-head titleId="verification-title" [title]="'auth.verify.title' | t">
+    {{ 'auth.verify.subtitle' | t: { email: maskedEmail } }}
+  </app-auth-card-head>
 
+  <form class="step" (ngSubmit)="submit()" aria-labelledby="verification-title" novalidate>
     <generic-input
-      label="Código de verificación"
       type="tel"
-      class="verification-code"
+      [label]="'auth.verify.code' | t"
+      [hint]="'auth.verify.codeHint' | t"
+      [required]="true"
       [value]="code()"
       [disabled]="loading() || secondsLeft() === 0"
       (valueChange)="updateCode($event)"
     />
 
     <p class="countdown">
-      El código vence en
-      <strong>{{ formattedCountdown }}</strong>
+      {{ 'auth.verify.expiresIn' | t }}
+      <strong>{{ formattedCountdown() }}</strong>
     </p>
 
-    @if (errorMessage()) {
-      <div class="alert" role="alert">{{ errorMessage() }}</div>
+    @if (errorMessage(); as message) {
+      <generic-callout tone="danger">{{ message }}</generic-callout>
     }
 
-    <div class="actions">
-      <generic-button
-        type="button"
-        variant="cyan"
-        [disabled]="code().length !== 6 || loading() || secondsLeft() === 0"
-        (click)="submit()"
-      >
-        {{ loading() ? 'Verificando...' : 'Verificar código' }}
-      </generic-button>
-      <generic-button type="button" variant="ghost" (click)="backToLogin()">
-        Volver al inicio de sesión
-      </generic-button>
-    </div>
-  </section>
-</main>
+    <generic-button
+      type="submit"
+      variant="primary"
+      [block]="true"
+      [disabled]="code().length !== 6 || loading() || secondsLeft() === 0"
+    >
+      {{ (loading() ? 'auth.verify.submitting' : 'auth.verify.submit') | t }}
+    </generic-button>
+    <generic-button type="button" variant="ghost" [block]="true" (click)="backToLogin()">
+      {{ 'auth.verify.back' | t }}
+    </generic-button>
+  </form>
+}
