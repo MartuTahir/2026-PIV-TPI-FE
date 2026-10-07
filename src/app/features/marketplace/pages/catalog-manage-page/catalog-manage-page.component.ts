@@ -23,6 +23,8 @@ import {
 
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
+import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
+import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage.service';
 import { CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
 import { toProfessorCardOffer } from '../../ui/offer-card/professor-offer-card.mapper';
@@ -55,6 +57,7 @@ const CLOCK_TICK_MS = 30_000;
     GenericInput,
     ManageForbiddenStateComponent,
     OfferCardComponent,
+    CourseClosedNoticeComponent,
   ],
   template: `
     @if (forbidden()) {
@@ -73,6 +76,10 @@ const CLOCK_TICK_MS = 30_000;
             </p>
           </div>
         </header>
+
+        @if (courseClosed()) {
+          <app-course-closed-notice audience="professor" />
+        }
 
         <div class="catalog-summary-row">
           <dl class="catalog-summary" aria-label="Estadísticas del catálogo">
@@ -98,7 +105,12 @@ const CLOCK_TICK_MS = 30_000;
               </dd>
             </div>
           </dl>
-          <generic-button class="publish-offer-action" variant="green" (click)="goToPublish()">
+          <generic-button
+            class="publish-offer-action"
+            variant="green"
+            [disabled]="courseClosed()"
+            (click)="goToPublish()"
+          >
             + Publicar oferta
           </generic-button>
         </div>
@@ -175,6 +187,7 @@ const CLOCK_TICK_MS = 30_000;
                 variant="professor"
                 [offer]="item.card"
                 [administration]="item.administration"
+                [courseClosed]="courseClosed()"
                 (edit)="editOffer($event)"
               />
             }
@@ -193,6 +206,11 @@ export class CatalogManagePageComponent {
 
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
   readonly courseId = input.required<string>();
+
+  private readonly context = inject(CourseMarketContextService);
+
+  /** Courses archived the course: the catalog stays visible but is read-only. */
+  readonly courseClosed = this.context.courseClosed(() => this.courseId());
 
   readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
 
@@ -289,10 +307,16 @@ export class CatalogManagePageComponent {
   );
 
   goToPublish(): void {
+    if (this.courseClosed()) {
+      return;
+    }
     void this.router.navigate(['/marketplace/manage', this.courseId(), 'publish']);
   }
 
   editOffer(offerId: number): void {
+    if (this.courseClosed()) {
+      return;
+    }
     void this.router.navigate(['/marketplace/manage', this.courseId(), 'edit', offerId]);
   }
 

@@ -23,22 +23,45 @@ export class UserRolePageComponent {
 
   readonly id = input.required<string>();
   protected readonly allRoles = computed(() => this.permissions.assignableRoles());
-  protected readonly selectedRoles = signal<Role[]>([]);
+  protected readonly selectedRole = signal<Role | null>(null);
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
-  toggleRole(role: Role): void {
-    this.selectedRoles.update(roles =>
-      roles.includes(role) ? roles.filter(r => r !== role) : [...roles, role],
-    );
+  selectRole(role: Role): void {
+    this.selectedRole.set(role);
+  }
+
+  onRoleKeydown(event: KeyboardEvent, currentRole: Role): void {
+    const roles = this.allRoles();
+    const currentIndex = roles.indexOf(currentRole);
+    let nextIndex: number;
+
+    switch (event.key) {
+      case 'ArrowRight':
+      case 'ArrowDown':
+        nextIndex = (currentIndex + 1) % roles.length;
+        break;
+      case 'ArrowLeft':
+      case 'ArrowUp':
+        nextIndex = (currentIndex - 1 + roles.length) % roles.length;
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    this.selectRole(roles[nextIndex]);
+    const radioGroup = (event.currentTarget as HTMLElement).parentElement;
+    radioGroup?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[nextIndex]?.focus();
   }
 
   submit(): void {
-    if (this.selectedRoles().length === 0 || this.loading()) return;
+    const role = this.selectedRole();
+    if (role === null || this.loading()) return;
     this.loading.set(true);
     this.errorMessage.set(null);
 
-    this.adminService.changeRole(this.id(), { roles: this.selectedRoles() }).subscribe({
+    this.adminService.changeRole(this.id(), { role }).subscribe({
       next: () => {
         this.loading.set(false);
         this.toast.success('Rol actualizado');
@@ -51,7 +74,7 @@ export class UserRolePageComponent {
         } else if (error instanceof ApiError && error.slug === 'invalid-transition') {
           this.errorMessage.set('Ese cambio de rol no está permitido.');
         } else if (error instanceof ApiError) {
-          this.errorMessage.set(error.problem.detail);
+          this.errorMessage.set(error.message);
         } else {
           this.errorMessage.set('No pudimos cambiar el rol. Probá de nuevo.');
         }

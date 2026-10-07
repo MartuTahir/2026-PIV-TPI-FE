@@ -1,19 +1,17 @@
-import { HttpContext } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, from, map, switchMap } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { API } from '../../../core/config/api.config';
-import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 import { MeResponse, PublicProfile } from '../../../core/models/auth.model';
 import {
   CreateWhitelistRequest,
   WhitelistRequest,
 } from '../../admin/data-access/admin-users.model';
+import { ProfileDetails, UpdateProfileDetailsRequest } from './profile-details.models';
 
-/** users-service is camelCase-native (Java records, no snake_case Jackson strategy). */
-const USERS_REQUEST_OPTIONS = { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) };
-
+/** Presigned upload target returned by users-service for an avatar PUT. */
 export interface AvatarUploadUrl {
   url: string;
   key: string;
@@ -41,6 +39,25 @@ export class ProfileService {
     return this.httpService.get<MeResponse>(API.me);
   }
 
+  /**
+   * The caller's extended profile as a resource: it loads on creation, exposes
+   * loading and error state, and `set()` swaps in the answer of a save.
+   * Fields never set come back `null`, never a 404.
+   */
+  profileDetailsResource(): HttpResourceRef<ProfileDetails | undefined> {
+    return this.httpService.resource<ProfileDetails>(() => ({
+      url: API.profileDetails,
+    }));
+  }
+
+  /** Partial update of the caller's extended profile; answers the profile after the change. */
+  updateProfileDetails(body: UpdateProfileDetailsRequest): Observable<ProfileDetails> {
+    return this.httpService.patch<ProfileDetails, UpdateProfileDetailsRequest>(
+      API.profileDetails,
+      body,
+    );
+  }
+
   /** Another user's public profile: first name, last name, GitHub handle, avatar. */
   getPublicProfile(id: string): Observable<PublicProfile> {
     return this.httpService.get<PublicProfile>(API.profile(id));
@@ -55,20 +72,15 @@ export class ProfileService {
    * slice, per the Container/Presentational + feature-slice convention.
    */
   createWhitelistRequest(body: CreateWhitelistRequest): Observable<WhitelistRequest> {
-    return this.httpService.post<WhitelistRequest>(
-      API.whitelistRequests,
-      body,
-      USERS_REQUEST_OPTIONS,
-    );
+    return this.httpService.post<WhitelistRequest>(API.whitelistRequests, body);
   }
 
   /** Step 1: ask users-service for a presigned PUT url. */
   requestAvatarUpload(file: File): Observable<AvatarUploadUrl> {
-    return this.httpService.post<AvatarUploadUrl>(
-      API.avatarUploadUrl,
-      { contentType: file.type, size: file.size },
-      USERS_REQUEST_OPTIONS,
-    );
+    return this.httpService.post<AvatarUploadUrl>(API.avatarUploadUrl, {
+      contentType: file.type,
+      size: file.size,
+    });
   }
 
   /**
@@ -95,11 +107,11 @@ export class ProfileService {
 
   /** Step 3: tell users-service the object is uploaded. */
   confirmAvatar(key: string): Observable<MeResponse> {
-    return this.httpService.put<MeResponse>(API.avatar, { key }, USERS_REQUEST_OPTIONS);
+    return this.httpService.put<MeResponse>(API.avatar, { key });
   }
 
   deleteAvatar(): Observable<void> {
-    return this.httpService.delete<void>(API.avatar, USERS_REQUEST_OPTIONS);
+    return this.httpService.delete<void>(API.avatar);
   }
 
   /** Request url, PUT bytes, confirm; emits the updated profile. */

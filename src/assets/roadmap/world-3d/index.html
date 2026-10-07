@@ -7137,6 +7137,287 @@
         }
       }
 
+      // -------------------------------------------------------------
+      // 🎯 CHALLENGE ICON (HU-43, T-43.4) — real 3D shapes, ported from the Angular
+      // picker's icon-3d-geometries.ts (same colors/proportions, kept in sync by hand:
+      // this static app has its own `three` import via importmap, so it can't share
+      // that TS module directly). Each node gets its chosen icon, or its type's default
+      // (resolved Angular-side, see world-3d-page.component.ts's `syncStatus` effect —
+      // `iconKey` always arrives already resolved, never empty).
+      // -------------------------------------------------------------
+      const ICON_STEEL = 0xcbd5e1;
+      const ICON_GOLD = 0xd4a017;
+      const ICON_WOOD = 0x92400e;
+      const ICON_RUBY = 0xdc2626;
+      const ICON_SAPPHIRE = 0x7dd3fc;
+      const ICON_AMBER = 0xfacc15;
+      const ICON_PARCHMENT = 0xfaf0d7;
+      const ICON_COVER = 0x6b3f20;
+      const ICON_BONE = 0xe8e2d0;
+      const ICON_SOCKET = 0x1c1917;
+
+      function iconStarShape() {
+        const shape = new THREE.Shape();
+        const points = 5;
+        const outerRadius = 0.5;
+        const innerRadius = 0.2;
+        for (let i = 0; i < points * 2; i++) {
+          const radius = i % 2 === 0 ? outerRadius : innerRadius;
+          const angle = (i / (points * 2)) * Math.PI * 2 - Math.PI / 2;
+          const x = Math.cos(angle) * radius;
+          const y = Math.sin(angle) * radius;
+          if (i === 0) shape.moveTo(x, y);
+          else shape.lineTo(x, y);
+        }
+        shape.closePath();
+        return shape;
+      }
+
+      function iconLightningShape() {
+        const shape = new THREE.Shape();
+        shape.moveTo(0.06, 0.5);
+        shape.lineTo(-0.3, 0.04);
+        shape.lineTo(-0.06, 0.04);
+        shape.lineTo(-0.18, -0.5);
+        shape.lineTo(0.3, -0.02);
+        shape.lineTo(0.04, -0.02);
+        shape.closePath();
+        return shape;
+      }
+
+      function iconExtrudedFlat(shape, color) {
+        const geometry = new THREE.ExtrudeGeometry(shape, {
+          depth: 0.14,
+          bevelEnabled: true,
+          bevelSize: 0.02,
+          bevelThickness: 0.02,
+          bevelSegments: 2,
+        });
+        geometry.center();
+        const material = new THREE.MeshStandardMaterial({
+          color,
+          metalness: 0.25,
+          roughness: 0.35,
+        });
+        return new THREE.Mesh(geometry, material);
+      }
+
+      function iconGem() {
+        const group = new THREE.Group();
+        const material = new THREE.MeshStandardMaterial({
+          color: ICON_SAPPHIRE,
+          metalness: 0.25,
+          roughness: 0.12,
+        });
+        const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.4, 0.18, 6), material);
+        crown.position.y = 0.13;
+        group.add(crown);
+        const pavilion = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.32, 6), material);
+        pavilion.rotation.x = Math.PI;
+        pavilion.position.y = -0.14;
+        group.add(pavilion);
+        return group;
+      }
+
+      function iconSword() {
+        const group = new THREE.Group();
+        const bladeMat = new THREE.MeshStandardMaterial({
+          color: ICON_STEEL,
+          metalness: 0.7,
+          roughness: 0.25,
+        });
+        const hiltMat = new THREE.MeshStandardMaterial({ color: ICON_WOOD, roughness: 0.6 });
+        const goldMat = new THREE.MeshStandardMaterial({
+          color: ICON_GOLD,
+          metalness: 0.5,
+          roughness: 0.3,
+        });
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.7, 0.02), bladeMat);
+        blade.position.y = 0.25;
+        group.add(blade);
+        const guard = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.06, 0.06), goldMat);
+        guard.position.y = -0.12;
+        group.add(guard);
+        const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.22, 8), hiltMat);
+        grip.position.y = -0.26;
+        group.add(grip);
+        const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), goldMat);
+        pommel.position.y = -0.4;
+        group.add(pommel);
+        group.rotation.z = -0.5;
+        return group;
+      }
+
+      function iconBook() {
+        const group = new THREE.Group();
+        const coverMat = new THREE.MeshStandardMaterial({ color: ICON_COVER, roughness: 0.5 });
+        const pageMat = new THREE.MeshStandardMaterial({ color: ICON_PARCHMENT, roughness: 0.85 });
+        const trimMat = new THREE.MeshStandardMaterial({
+          color: ICON_GOLD,
+          metalness: 0.5,
+          roughness: 0.3,
+        });
+        const gemMat = new THREE.MeshStandardMaterial({
+          color: ICON_RUBY,
+          metalness: 0.2,
+          roughness: 0.15,
+        });
+        const rivetMat = new THREE.MeshStandardMaterial({
+          color: ICON_STEEL,
+          metalness: 0.6,
+          roughness: 0.35,
+        });
+        const width = 0.42;
+        const height = 0.5;
+        const depth = 0.17;
+        const materials = [pageMat, coverMat, pageMat, coverMat, coverMat, coverMat];
+        const cover = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), materials);
+        group.add(cover);
+        const spine = new THREE.Mesh(
+          new THREE.CylinderGeometry(depth / 2, depth / 2, height, 12),
+          coverMat,
+        );
+        spine.position.x = -width / 2;
+        group.add(spine);
+        const gemSocket = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.02, 8), trimMat);
+        gemSocket.rotation.x = Math.PI / 2;
+        gemSocket.position.set(0, 0.03, depth / 2 + 0.005);
+        group.add(gemSocket);
+        const gem = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.04, 8), gemMat);
+        gem.rotation.x = Math.PI / 2;
+        gem.position.set(0, 0.03, depth / 2 + 0.02);
+        group.add(gem);
+        const clampGeometry = new THREE.BoxGeometry(0.15, 0.1, 0.03);
+        const rivetGeometry = new THREE.SphereGeometry(0.014, 8, 8);
+        const corners = [
+          [-width / 2 + 0.1, height / 2 - 0.09],
+          [width / 2 - 0.1, height / 2 - 0.09],
+          [-width / 2 + 0.1, -height / 2 + 0.09],
+          [width / 2 - 0.1, -height / 2 + 0.09],
+        ];
+        for (const [cx, cy] of corners) {
+          const clamp = new THREE.Mesh(clampGeometry, trimMat);
+          clamp.position.set(cx, cy, depth / 2 + 0.015);
+          group.add(clamp);
+          const rivet = new THREE.Mesh(rivetGeometry, rivetMat);
+          rivet.position.set(cx, cy, depth / 2 + 0.032);
+          group.add(rivet);
+        }
+        return group;
+      }
+
+      function iconMedal() {
+        const group = new THREE.Group();
+        const ribbonMat = new THREE.MeshStandardMaterial({ color: ICON_RUBY, roughness: 0.6 });
+        const rimMat = new THREE.MeshStandardMaterial({
+          color: ICON_GOLD,
+          metalness: 0.6,
+          roughness: 0.25,
+        });
+        const centerMat = new THREE.MeshStandardMaterial({
+          color: ICON_RUBY,
+          metalness: 0.2,
+          roughness: 0.3,
+        });
+        const ribbonLeft = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 0.05), ribbonMat);
+        ribbonLeft.position.set(-0.09, 0.32, 0);
+        ribbonLeft.rotation.z = 0.25;
+        group.add(ribbonLeft);
+        const ribbonRight = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 0.05), ribbonMat);
+        ribbonRight.position.set(0.09, 0.32, 0);
+        ribbonRight.rotation.z = -0.25;
+        group.add(ribbonRight);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.1, 24), rimMat);
+        rim.rotation.x = Math.PI / 2;
+        rim.position.y = -0.08;
+        group.add(rim);
+        const center = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.12, 24), centerMat);
+        center.rotation.x = Math.PI / 2;
+        center.position.y = -0.08;
+        group.add(center);
+        return group;
+      }
+
+      function iconKeyShape() {
+        const group = new THREE.Group();
+        const material = new THREE.MeshStandardMaterial({
+          color: ICON_GOLD,
+          metalness: 0.35,
+          roughness: 0.3,
+        });
+        const head = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.075, 12, 24), material);
+        head.scale.set(1.1, 1, 1);
+        head.position.set(-0.28, 0, 0);
+        group.add(head);
+        const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.09, 0.09), material);
+        shaft.position.set(0.09, 0, 0);
+        group.add(shaft);
+        const teeth = [
+          [0.14, 0.2],
+          [0.21, 0.12],
+          [0.28, 0.17],
+        ];
+        for (const [x, h] of teeth) {
+          const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.07, h, 0.09), material);
+          tooth.position.set(x, -h / 2, 0);
+          group.add(tooth);
+        }
+        return group;
+      }
+
+      function iconSkull() {
+        const group = new THREE.Group();
+        const boneMat = new THREE.MeshStandardMaterial({ color: ICON_BONE, roughness: 0.5 });
+        const socketMat = new THREE.MeshStandardMaterial({ color: ICON_SOCKET, roughness: 0.4 });
+        const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 16), boneMat);
+        cranium.scale.set(1, 0.95, 0.9);
+        cranium.position.y = 0.1;
+        group.add(cranium);
+        const cheekLeft = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), boneMat);
+        cheekLeft.position.set(-0.18, -0.06, 0.12);
+        group.add(cheekLeft);
+        const cheekRight = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), boneMat);
+        cheekRight.position.set(0.18, -0.06, 0.12);
+        group.add(cheekRight);
+        const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.2), boneMat);
+        jaw.position.y = -0.24;
+        group.add(jaw);
+        const eyeGeometry = new THREE.SphereGeometry(0.085, 12, 12);
+        const leftEye = new THREE.Mesh(eyeGeometry, socketMat);
+        leftEye.position.set(-0.12, 0.1, 0.24);
+        group.add(leftEye);
+        const rightEye = new THREE.Mesh(eyeGeometry, socketMat);
+        rightEye.position.set(0.12, 0.1, 0.24);
+        group.add(rightEye);
+        const nose = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.12, 6), socketMat);
+        nose.position.set(0, -0.04, 0.27);
+        nose.rotation.x = Math.PI / 2;
+        group.add(nose);
+        return group;
+      }
+
+      const ICON_BUILDERS = {
+        generic_star: () => iconExtrudedFlat(iconStarShape(), ICON_AMBER),
+        generic_gem: iconGem,
+        generic_sword: iconSword,
+        generic_book: iconBook,
+        generic_lightning: () => iconExtrudedFlat(iconLightningShape(), ICON_AMBER),
+        generic_medal: iconMedal,
+        generic_key: iconKeyShape,
+        generic_skull: iconSkull,
+      };
+
+      // Builds the challenge's icon, scaled down to sit above the node pedestal, and
+      // registers it to spin slowly in place (see `activeIconSpin` in animate()) — a static
+      // icon this small reads worse than one that shows its other sides over time.
+      function buildRoadmapIconMesh(iconKey) {
+        const build = ICON_BUILDERS[iconKey] || ICON_BUILDERS.generic_star;
+        const icon = build();
+        icon.scale.setScalar(0.62);
+        activeIconSpin.push({ obj: icon, speed: 0.6 + Math.random() * 0.3 });
+        return icon;
+      }
+
       // Pedestal + floating sign of a challenge node, colored according to its status.
       function createChallengeNodeMarker(node, status) {
         const marker = new THREE.Group();
@@ -7161,6 +7442,11 @@
         pedestal.position.y = 0.12;
         pedestal.castShadow = true;
         marker.add(pedestal);
+
+        const icon = buildRoadmapIconMesh(node.activity.iconKey);
+        icon.position.y = 0.24 + 0.34;
+        icon.castShadow = true;
+        marker.add(icon);
 
         const postGeo = new THREE.CylinderGeometry(0.05, 0.06, 1.1, 6);
         const post = new THREE.Mesh(postGeo, pedestalMat);
@@ -7552,6 +7838,8 @@
       // movement is bounded by the challengeIslandBounds clamp. Only the sky remains.
       const activeStarfields = [];
       const activeSpaceFloat = [];
+      // Challenge icons (HU-43, T-43.4): slow per-object Y-spin, { obj, speed }.
+      const activeIconSpin = [];
       function buildStarfield(group, minX, maxX) {
         // 360° star sphere: points distributed on a spherical shell
         // that surrounds the player from every angle.
@@ -7830,6 +8118,9 @@
             ring.rotation.x = -Math.PI / 2;
             ring.position.y = ringY - 0.55;
             planetMarker.add(ring);
+            const icon = buildRoadmapIconMesh(node.activity.iconKey);
+            icon.position.y = ringY + 0.55;
+            planetMarker.add(icon);
             const statusLabel =
               status === 'completed'
                 ? '✓ COMPLETADO'
@@ -9183,6 +9474,20 @@
               activeRGBObjects.delete(kb);
             }
           });
+        }
+
+        // Challenge icons (HU-43, T-43.4): slow spin so a small shape still reads as
+        // 3D — unconditional on currentMode, since challenge islands can be visited
+        // from either the city hub or (space biome) the orbital mode.
+        if (activeIconSpin.length > 0) {
+          for (let i = activeIconSpin.length - 1; i >= 0; i--) {
+            const s = activeIconSpin[i];
+            if (s.obj.parent) {
+              s.obj.rotation.y += delta * s.speed;
+            } else {
+              activeIconSpin.splice(i, 1);
+            }
+          }
         }
 
         if (currentMode === 'creator') {

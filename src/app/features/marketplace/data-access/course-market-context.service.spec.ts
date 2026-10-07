@@ -19,7 +19,7 @@ function cohort(overrides: Partial<CourseCohortDetail> = {}): CourseCohortDetail
   };
 }
 
-describe('CourseMarketContextService · courseName', () => {
+describe('CourseMarketContextService', () => {
   let getCohortById: ReturnType<typeof vi.fn>;
   let service: CourseMarketContextService;
 
@@ -69,6 +69,25 @@ describe('CourseMarketContextService · courseName', () => {
     courseId.set('c-2');
 
     expect(name()).toBe('Programación III');
+  });
+
+  it('is closed only for an archived course, from the same single lookup as the name', () => {
+    getCohortById.mockReturnValue(of(cohort({ status: 'ARCHIVED' })));
+
+    expect(service.courseClosed(() => 'c-1')()).toBe(true);
+    expect(service.courseName(() => 'c-1')()).toBe('Programación IV');
+    expect(getCohortById).toHaveBeenCalledTimes(1);
+  });
+
+  it('is open for a draft course, and while the course is unknown', () => {
+    const response = new Subject<CourseCohortDetail>();
+    getCohortById.mockReturnValue(response);
+    const closed = service.courseClosed(() => 'c-1');
+
+    expect(closed()).toBe(false);
+    response.next(cohort({ status: 'DRAFT' }));
+    expect(closed()).toBe(false);
+    expect(service.courseClosed(() => undefined)()).toBe(false);
   });
 
   it('retries a course whose lookup failed the next time it is shown', () => {

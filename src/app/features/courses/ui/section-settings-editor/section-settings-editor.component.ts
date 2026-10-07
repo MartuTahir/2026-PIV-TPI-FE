@@ -32,6 +32,28 @@ export interface SectionEditorValue {
   settings: SectionSettingsRequest;
 }
 
+/** Configuration options for the embedded TinyMCE rich text editor. */
+export interface TinyMceEditorConfig {
+  base_url: string;
+  suffix: string;
+  skin: string;
+  content_css: string;
+  height: number;
+  min_height: number;
+  menubar: string;
+  plugins: string[];
+  toolbar: string;
+  toolbar_mode?: 'floating' | 'sliding' | 'scrolling' | 'wrap';
+  browser_spellcheck?: boolean;
+  contextmenu?: string;
+  link_default_target?: string;
+  paste_data_images?: boolean;
+  promotion: boolean;
+  branding: boolean;
+  content_style: string;
+  [key: string]: unknown;
+}
+
 /** Presentational Moodle-inspired editor for core data and versioned section settings. */
 @Component({
   selector: 'app-section-settings-editor',
@@ -363,7 +385,7 @@ export class SectionSettingsEditorComponent {
     { value: 'BANNER', label: 'Banner destacado' },
     { value: 'COMPACT', label: 'Compacta' },
   ];
-  readonly editorConfig: NonNullable<EditorComponent['init']> = {
+  readonly editorConfig: TinyMceEditorConfig = {
     base_url: '/tinymce',
     suffix: '.min',
     skin: 'oxide-dark',

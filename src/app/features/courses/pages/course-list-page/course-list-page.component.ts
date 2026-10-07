@@ -14,6 +14,7 @@ import {
 
 import { CourseBaseResponse, CreateCourseBaseRequest } from '../../data-access/course-base.models';
 import {
+  CloneCourseCohortRequest,
   CohortStatus,
   CourseCohortItem,
   CourseCohortResponse,
@@ -163,6 +164,7 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
                 [cohort]="cohort"
                 (viewCohort)="onViewCohort($event)"
                 (manageCohort)="onManageCohort($event)"
+                (cloneCohort)="onCloneCohort($event)"
                 (deleteCohort)="onDeleteCohort($event)"
               />
             }
@@ -213,9 +215,12 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
       <app-course-cohort-form-modal
         [courseBases]="availableCourseBases()"
         [professors]="availableProfessors()"
+        [existingCohorts]="cohorts()"
+        [cloneOriginCohort]="selectedCohortToClone()"
         [submitting]="isSubmittingCohort()"
         [requestError]="cohortRequestError()"
         (submitted)="createCourseCohort($event)"
+        (cloneSubmitted)="cloneCourseCohort($event)"
         (cancelled)="closeCreateCohortModal()"
       />
     }
@@ -386,6 +391,7 @@ export class CourseListPageComponent {
   readonly isCreateCohortModalOpen = signal(false);
   readonly isLoadingCohortData = signal(false);
   readonly isSubmittingCohort = signal(false);
+  readonly selectedCohortToClone = signal<CourseCohortItem | null>(null);
   readonly availableCourseBases = signal<CourseBaseResponse[]>([]);
   readonly availableProfessors = signal<ProfessorOption[]>([]);
   readonly cohortLookupError = signal('');
@@ -417,6 +423,11 @@ export class CourseListPageComponent {
   /** Navigates to manage cohort context (currently routes to cohort view pending subroutes). */
   onManageCohort(cohort: CourseCohortItem): void {
     void this.router.navigate(['/courses', cohort.id]);
+  }
+
+  /** Opens create/clone cohort stepper pre-configured with origin cohort. */
+  onCloneCohort(cohort: CourseCohortItem): void {
+    this.openCreateCohortModal(cohort);
   }
 
   /** Logically deactivates a draft cohort. */
@@ -499,7 +510,8 @@ export class CourseListPageComponent {
       });
   }
 
-  openCreateCohortModal(): void {
+  openCreateCohortModal(originCohort?: CourseCohortItem): void {
+    this.selectedCohortToClone.set(originCohort ?? null);
     this.cohortLookupError.set('');
     this.cohortRequestError.set('');
     this.createdCohort.set(null);
@@ -539,6 +551,7 @@ export class CourseListPageComponent {
   closeCreateCohortModal(): void {
     if (!this.isSubmittingCohort()) {
       this.isCreateCohortModalOpen.set(false);
+      this.selectedCohortToClone.set(null);
     }
   }
 
@@ -552,6 +565,7 @@ export class CourseListPageComponent {
         next: cohort => {
           this.createdCohort.set(cohort);
           this.isCreateCohortModalOpen.set(false);
+          this.selectedCohortToClone.set(null);
           this.reloadCohorts();
         },
         error: (error: HttpErrorResponse) => {
@@ -559,6 +573,30 @@ export class CourseListPageComponent {
             backendErrorMessage(
               error,
               'Revisá que el backend esté activo y que los datos de la cohorte sean válidos.',
+            ),
+          );
+        },
+      });
+  }
+
+  cloneCourseCohort(event: { originCohortId: string; payload: CloneCourseCohortRequest }): void {
+    this.isSubmittingCohort.set(true);
+    this.cohortRequestError.set('');
+    this.service
+      .cloneCourseCohort(event.originCohortId, event.payload)
+      .pipe(finalize(() => this.isSubmittingCohort.set(false)))
+      .subscribe({
+        next: cohort => {
+          this.createdCohort.set(cohort);
+          this.isCreateCohortModalOpen.set(false);
+          this.selectedCohortToClone.set(null);
+          this.reloadCohorts();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.cohortRequestError.set(
+            backendErrorMessage(
+              error,
+              'No se pudo clonar la cohorte. Revisá que el backend esté activo y los datos sean válidos.',
             ),
           );
         },

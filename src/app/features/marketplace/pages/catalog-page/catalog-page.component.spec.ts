@@ -56,11 +56,13 @@ const OFFER: MarketplaceOffer = {
 };
 
 /** Cohort context double: the hub header shows this course name. */
+const courseClosed = signal(false);
 const courseMarketContextStub: Pick<
   CourseMarketContextService,
-  'courseName' | 'canSeeOwnInventory'
+  'courseName' | 'courseClosed' | 'canSeeOwnInventory'
 > = {
   courseName: () => signal<string | null>('Comisión 3K1'),
+  courseClosed: () => courseClosed,
   canSeeOwnInventory: signal(true),
 };
 
@@ -120,6 +122,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
   }
 
   beforeEach(async () => {
+    courseClosed.set(false);
     mockValue.set(undefined);
     mockIsLoading.set(false);
     mockError.set(undefined);
@@ -172,6 +175,37 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     fixture.detectChanges();
     expect(component.filteredOffers().map(offer => offer.name)).toEqual(['Vida épica']);
     expect(element().querySelectorAll('app-offer-card')).toHaveLength(1);
+  });
+
+  it('shows the closed notice and disables every purchase when the course is closed', () => {
+    mockValue.set([OFFER, { ...OFFER, id: 2, name: 'Vida épica', itemType: 'LIFE' }]);
+    courseClosed.set(true);
+    fixture.detectChanges();
+
+    expect(element().textContent).toContain('Curso cerrado');
+    expect(element().textContent).toContain('ya no se pueden hacer compras nuevas');
+    const buttons = element().querySelectorAll<HTMLButtonElement>('app-purchase-button button');
+    expect(buttons.length).toBeGreaterThan(0);
+    buttons.forEach(button => expect(button.disabled).toBe(true));
+    // The vitrina keeps showing the offers.
+    expect(element().querySelectorAll('app-offer-card')).toHaveLength(2);
+    expect(component.purchaseViewFor(OFFER).disabled).toBe(true);
+  });
+
+  it('does not request an order for a closed course', () => {
+    courseClosed.set(true);
+
+    component.purchase(OFFER);
+
+    expect(TestBed.inject(OrdersService).createOrder).not.toHaveBeenCalled();
+  });
+
+  it('shows no closed notice while the course is open', () => {
+    mockValue.set([OFFER]);
+    fixture.detectChanges();
+
+    expect(element().textContent).not.toContain('Curso cerrado');
+    expect(component.purchaseViewFor(OFFER).disabled).toBe(false);
   });
 
   it('distinguishes a search with no results and clears it through the UI', () => {

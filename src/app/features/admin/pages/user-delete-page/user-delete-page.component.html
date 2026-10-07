@@ -22,7 +22,7 @@
         <app-otp-input [(value)]="code" />
 
         @if (errorMessage()) {
-          <div class="alert alert-danger">{{ errorMessage() }}</div>
+          <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
         }
 
         <generic-button
@@ -59,7 +59,7 @@
           />
 
           @if (errorMessage()) {
-            <div class="alert alert-danger">{{ errorMessage() }}</div>
+            <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
           }
 
           <generic-button
