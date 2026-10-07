@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
   ReportConfig,
@@ -152,10 +153,11 @@ describe('ReportConfigFormComponent keyboard', () => {
    * is clicked, and a disabled one blocks the submit. The default button is the
    * first submit button among the form's controls: a `<button>` whose type is
    * `submit` (also when the attribute is missing) or an `<input>` of type
-   * `submit` or `image`, inside the form or associated through `form="..."`,
-   * visible or not. A form without a submit button is submitted unless it has
-   * more than one field that blocks implicit submission (text, date...). jsdom
-   * does not do this on a synthetic keydown, so the helper does.
+   * `submit`, inside the form or associated through `form="..."`, visible or
+   * not. Image buttons are left out: `form.elements` never lists them. A form
+   * without a submit button is submitted unless it has more than one field
+   * that blocks implicit submission (text, date...). jsdom does not do this on
+   * a synthetic keydown, so the helper does.
    */
   function pressEnter(field: HTMLElement): void {
     if (!pressKey(field, 'Enter')) {
@@ -169,7 +171,7 @@ describe('ReportConfigFormComponent keyboard', () => {
     const defaultButton = controls.find(
       (control): control is HTMLButtonElement | HTMLInputElement =>
         (control instanceof HTMLButtonElement && control.type === 'submit') ||
-        (control instanceof HTMLInputElement && ['submit', 'image'].includes(control.type)),
+        (control instanceof HTMLInputElement && control.type === 'submit'),
     );
     const blockingFields = controls.filter(
       control =>
@@ -450,30 +452,18 @@ describe('ReportConfigFormComponent keyboard', () => {
    * trap Tab inside it and does not give focus back to the trigger when it
    * closes, so a keyboard user who opens "Guardar como plantilla" keeps the
    * focus behind the modal (WCAG 2.4.3 Focus Order, ARIA APG dialog pattern).
-   * This form does not make up for it either. Raised in the review of PR #262.
+   * This form does not make up for it either. Tracked in 2026-PIV-TPI-UI-KIT#56.
    *
-   * The spec below pins today's behavior only to keep the gap visible in the
-   * runner (this suite has no `it.todo`). When it turns red the gap is being
-   * closed, in the kit or here by focusing `#report-template-name` on open and
-   * the trigger on close: replace it with specs that assert the focus moves
-   * into the dialog and returns to the trigger.
+   * Nothing here pins today's behavior, so the fix, in the kit or here by
+   * focusing `#report-template-name` on open and the trigger on close, turns no
+   * spec red. The pending specs only keep the gap visible in the runner: write
+   * them when it is closed.
    */
   describe('dialog focus (known gap)', () => {
-    it('knownGap_openingTheSaveDialog_leavesTheFocusOnTheTriggerBehindTheModal', () => {
-      // GIVEN: a keyboard user standing on the trigger
-      fillValidDefinition();
-      const trigger = saveDialogTrigger();
-      trigger.focus();
-      expect(document.activeElement).toBe(trigger);
-
-      // WHEN
-      openSaveDialog();
-
-      // THEN
-      const dialog = query('[role="dialog"]');
-      expect(dialog.contains(document.activeElement)).toBe(false);
-      expect(document.activeElement).toBe(trigger);
-    });
+    it.todo('should move the focus into the save dialog when it opens (2026-PIV-TPI-UI-KIT#56)');
+    it.todo(
+      'should give the focus back to "Guardar como plantilla" when the dialog closes (2026-PIV-TPI-UI-KIT#56)',
+    );
   });
 
   describe('focus order', () => {
