@@ -1,46 +1,109 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { MarketAccessComponent } from './market-access.component';
 
-describe('MarketAccessComponent', () => {
-  let fixture: ComponentFixture<MarketAccessComponent>;
+@Component({
+  standalone: true,
+  imports: [MarketAccessComponent],
+  template: `
+    <app-market-access mode="enter-shop" (enterShop)="countEnter()" (openMarket)="countOpen()" />
+  `,
+})
+class WorldEntranceHost {
+  entered = 0;
+  opened = 0;
 
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [MarketAccessComponent] }).compileComponents();
-
-    fixture = TestBed.createComponent(MarketAccessComponent);
-    fixture.detectChanges();
-  });
-
-  function host(): HTMLElement {
-    return fixture.nativeElement as HTMLElement;
+  protected countEnter(): void {
+    this.entered++;
   }
 
-  it('asks the page to open the Market when the student presses the call to action', () => {
-    let opened = 0;
-    fixture.componentInstance.openMarket.subscribe(() => opened++);
+  protected countOpen(): void {
+    this.opened++;
+  }
+}
 
-    const cta = host().querySelector<HTMLElement>('.market-access-cta');
+@Component({
+  standalone: true,
+  imports: [MarketAccessComponent],
+  template: `
+    <app-market-access mode="open-market" (enterShop)="countEnter()" (openMarket)="countOpen()" />
+  `,
+})
+class ShopInteriorHost {
+  entered = 0;
+  opened = 0;
+
+  protected countEnter(): void {
+    this.entered++;
+  }
+
+  protected countOpen(): void {
+    this.opened++;
+  }
+}
+
+describe('MarketAccessComponent', () => {
+  let fixture: ComponentFixture<WorldEntranceHost | ShopInteriorHost>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [WorldEntranceHost, ShopInteriorHost],
+    }).compileComponents();
+  });
+
+  function banner(): HTMLElement {
+    const root = fixture.nativeElement as HTMLElement;
+    return root.querySelector<HTMLElement>('app-market-access')!;
+  }
+
+  it('at the world entrance the call to action opens the 3D shop interior', () => {
+    fixture = TestBed.createComponent(WorldEntranceHost);
+    fixture.detectChanges();
+
+    const cta = banner().querySelector<HTMLElement>('.market-access-cta');
     expect(cta).toBeTruthy();
+    expect(cta!.textContent).toContain('Entrar a la tienda');
 
     cta!.click();
 
-    expect(opened).toBe(1);
+    expect(fixture.componentInstance.entered).toBe(1);
+    expect(fixture.componentInstance.opened).toBe(0);
+  });
+
+  it('inside the shop the call to action asks for the Market screen (T-40.4)', () => {
+    fixture = TestBed.createComponent(ShopInteriorHost);
+    fixture.detectChanges();
+
+    const cta = banner().querySelector<HTMLElement>('.market-access-cta');
+    expect(cta).toBeTruthy();
+    expect(cta!.textContent).toContain('Ir al Mercado');
+
+    cta!.click();
+
+    expect(fixture.componentInstance.opened).toBe(1);
+    expect(fixture.componentInstance.entered).toBe(0);
   });
 
   it('offers no local commerce: no prices and no buy control (T-40.4)', () => {
-    const text = host().textContent ?? '';
+    fixture = TestBed.createComponent(WorldEntranceHost);
+    fixture.detectChanges();
+
+    const text = banner().textContent ?? '';
 
     expect(text).not.toContain('Comprar');
     expect(text).not.toContain('🪙');
     expect(text).not.toContain('Monedas');
-    expect(host().querySelector('.market-access-title')?.textContent).toContain('Mercado');
+    expect(banner().querySelector('.market-access-title')?.textContent).toContain('Mercado');
   });
 
   it('tells the student that E is the keyboard shortcut to reach the Market', () => {
-    expect(host().querySelector('kbd')?.textContent).toContain('E');
-    expect(host().textContent).toContain('Mercado');
+    fixture = TestBed.createComponent(WorldEntranceHost);
+    fixture.detectChanges();
+
+    expect(banner().querySelector('kbd')?.textContent).toContain('E');
+    expect(banner().textContent).toContain('Mercado');
   });
 });

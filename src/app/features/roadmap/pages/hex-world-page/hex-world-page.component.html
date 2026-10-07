@@ -268,7 +268,7 @@
         }
       </aside>
     } @else if (nearMarket()) {
-      <app-market-access (openMarket)="goToMarket()" />
+      <app-market-access mode="open-market" (openMarket)="goToMarket()" />
     }
 
     @if (loading()) {
