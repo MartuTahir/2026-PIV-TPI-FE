@@ -82,8 +82,16 @@ export const ROADMAP_ROUTES: Routes = [
             m => m.SectionMapPageComponent,
           ),
       },
-      // Theory material (static mock): entered from the Temple in the 3D world via the
-      // postMessage `openMaterials`.
+      // Theory material of a course (T-46.2): entered from the Temple in the 3D world via the
+      // postMessage `openMaterials`; the :id is the courseCohortId, like `student/course/:id`.
+      {
+        path: 'student/materials/:id',
+        loadComponent: () =>
+          import('./pages/materials-page/materials-page.component').then(
+            m => m.MaterialsPageComponent,
+          ),
+      },
+      // Old entry without a course: the page shows an empty state with a link back.
       {
         path: 'student/materials',
         loadComponent: () =>

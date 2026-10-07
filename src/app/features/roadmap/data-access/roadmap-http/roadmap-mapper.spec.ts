@@ -1,5 +1,9 @@
+import { describe, expect, it } from 'vitest';
+
 import {
+  backendCourseMaterialsToCourseMaterials,
   backendIconKeyToFront,
+  backendMaterialToUnitMaterial,
   backendNodeToActivity,
   backendProgressToProgress,
   backendRoadmapToRoadmap,
@@ -11,6 +15,7 @@ import {
   toBackendNodePatchBody,
   toBackendRulesBody,
   toBackendSectionBody,
+  toMaterialStatus,
   toNodeBlockReason,
 } from './roadmap-mapper';
 import type { NodeBlockReason } from '../roadmap/roadmap.models';
@@ -288,6 +293,97 @@ describe('roadmap-mapper', () => {
       expect(toNodeBlockReason(null)).toBeUndefined();
       expect(toNodeBlockReason('no_lives')).toBe('no_lives');
       expect(toNodeBlockReason('')).toBe('unknown');
+    });
+  });
+
+  describe('course materials (T-46.2)', () => {
+    it('maps the four statuses and degrades an unknown one to not-available', () => {
+      expect(toMaterialStatus('PUBLISHED')).toBe('published');
+      expect(toMaterialStatus('DRAFT')).toBe('draft');
+      expect(toMaterialStatus('NOT_AVAILABLE')).toBe('not-available');
+      expect(toMaterialStatus('LOCKED')).toBe('locked');
+      expect(toMaterialStatus('ARCHIVED')).toBe('not-available');
+      expect(toMaterialStatus(undefined)).toBe('not-available');
+      expect(toMaterialStatus(null)).toBe('not-available');
+    });
+
+    it('keeps title, type and access URL of a published material', () => {
+      expect(
+        backendMaterialToUnitMaterial({
+          nodeId: 'n-1',
+          contentId: 'c-1',
+          status: 'PUBLISHED',
+          title: 'Guide',
+          type: 'FILE',
+          accessUrl: 'https://files.example/guide',
+          accessUrlExpiresAt: '2026-12-31T23:59:59Z',
+        }),
+      ).toEqual({
+        nodeId: 'n-1',
+        contentId: 'c-1',
+        status: 'published',
+        title: 'Guide',
+        type: 'FILE',
+        accessUrl: 'https://files.example/guide',
+        accessUrlExpiresAt: '2026-12-31T23:59:59Z',
+      });
+    });
+
+    it('keeps title and type of a draft but never an access URL', () => {
+      const material = backendMaterialToUnitMaterial({
+        nodeId: 'n-1',
+        contentId: 'c-1',
+        status: 'DRAFT',
+        title: 'Notes',
+        type: 'LINK',
+        accessUrl: 'https://files.example/leak',
+      });
+
+      expect(material).toEqual({
+        nodeId: 'n-1',
+        contentId: 'c-1',
+        status: 'draft',
+        title: 'Notes',
+        type: 'LINK',
+      });
+    });
+
+    it.each(['LOCKED', 'NOT_AVAILABLE', 'SOMETHING_NEW'])(
+      'reveals only ids and status for %s even if the payload carries more',
+      status => {
+        const material = backendMaterialToUnitMaterial({
+          nodeId: 'n-1',
+          contentId: 'c-1',
+          status,
+          title: 'Secret',
+          type: 'FILE',
+          accessUrl: 'https://files.example/secret',
+        });
+
+        expect(Object.keys(material).sort()).toEqual(['contentId', 'nodeId', 'status']);
+      },
+    );
+
+    it('maps units in the backend order and tolerates missing lists', () => {
+      const materials = backendCourseMaterialsToCourseMaterials('course-1', {
+        courseId: 'ignored',
+        units: [
+          {
+            sectionId: 's-2',
+            name: 'Unidad 2',
+            materials: [{ nodeId: 'n-2', contentId: 'c-2', status: 'LOCKED' }],
+          },
+          { sectionId: 's-1', name: 'Unidad 1' },
+        ],
+      });
+
+      expect(materials.courseCohortId).toBe('course-1');
+      expect(materials.units.map(unit => unit.sectionId)).toEqual(['s-2', 's-1']);
+      expect(materials.units[0].materials[0].status).toBe('locked');
+      expect(materials.units[1].materials).toEqual([]);
+      expect(backendCourseMaterialsToCourseMaterials('course-1', { courseId: 'x' }).units).toEqual(
+        [],
+      );
     });
   });
 });

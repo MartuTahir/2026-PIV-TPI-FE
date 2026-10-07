@@ -280,6 +280,37 @@ describe('InMemoryRoadmapAdapter', () => {
     });
   });
 
+  describe('getUnitMaterials (T-46.2, mirror of GET /courses/{id}/materials)', () => {
+    it('serves example materials grouped by unit that cover the four statuses', async () => {
+      const materials = await firstValueFrom(adapter.getUnitMaterials(COURSE_SEED_ID));
+
+      expect(materials.courseCohortId).toBe(COURSE_SEED_ID);
+      expect(materials.units.length).toBeGreaterThan(1);
+      const statuses = new Set(materials.units.flatMap(u => u.materials.map(m => m.status)));
+      expect(statuses).toEqual(new Set(['published', 'draft', 'not-available', 'locked']));
+    });
+
+    it('gives access data only to published materials and nothing to locked ones', async () => {
+      const { units } = await firstValueFrom(adapter.getUnitMaterials(COURSE_SEED_ID));
+      const all = units.flatMap(u => u.materials);
+
+      for (const material of all.filter(m => m.status === 'published')) {
+        expect(material.title).toBeTruthy();
+        expect(material.accessUrl).toBeTruthy();
+      }
+      for (const material of all.filter(
+        m => m.status === 'locked' || m.status === 'not-available',
+      )) {
+        expect(Object.keys(material).sort()).toEqual(['contentId', 'nodeId', 'status']);
+      }
+    });
+
+    it('fails with 404 for a course that has no roadmap', async () => {
+      const err = await failure(firstValueFrom(adapter.getUnitMaterials(OTHER_COURSE)));
+      expect(err.status).toBe(404);
+    });
+  });
+
   describe('updateAvailability (T-41.3, mirror of PATCH /nodes/{id}/availability)', () => {
     it('marks the node unavailable and keeps it after a refresh', async () => {
       const target = nodeIds[0];

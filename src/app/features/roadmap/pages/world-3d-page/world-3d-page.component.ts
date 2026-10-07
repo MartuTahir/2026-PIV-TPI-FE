@@ -658,7 +658,10 @@ export class World3dPageComponent implements OnInit, OnDestroy {
     } else if (isMessageOpenRanking(data)) {
       this.rankingOpen.set(true);
     } else if (isMessageOpenMaterials(data)) {
-      void this.router.navigate(['/roadmap/student/materials']);
+      const courseId = this.store.courseCohortId();
+      void this.router.navigate(
+        courseId ? ['/roadmap/student/materials', courseId] : ['/roadmap/student/materials'],
+      );
     } else if (isMessageOpenUnitPlay(data)) {
       const courseId = this.store.courseCohortId();
       const unitId = data.unitId;
