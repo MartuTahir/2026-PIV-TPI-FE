@@ -31,6 +31,30 @@ export class UserRolePageComponent {
     this.selectedRole.set(role);
   }
 
+  onRoleKeydown(event: KeyboardEvent, currentRole: Role): void {
+    const roles = this.allRoles();
+    const currentIndex = roles.indexOf(currentRole);
+    let nextIndex: number;
+
+    switch (event.key) {
+      case 'ArrowRight':
+      case 'ArrowDown':
+        nextIndex = (currentIndex + 1) % roles.length;
+        break;
+      case 'ArrowLeft':
+      case 'ArrowUp':
+        nextIndex = (currentIndex - 1 + roles.length) % roles.length;
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    this.selectRole(roles[nextIndex]);
+    const radioGroup = (event.currentTarget as HTMLElement).parentElement;
+    radioGroup?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[nextIndex]?.focus();
+  }
+
   submit(): void {
     const role = this.selectedRole();
     if (role === null || this.loading()) return;

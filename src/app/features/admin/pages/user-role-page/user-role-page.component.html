@@ -3,15 +3,19 @@
 
   <generic-card tone="magenta" padding="md" class="card">
     <generic-title [level]="2">Cambiar rol</generic-title>
-    <p class="lead">Elegí el nuevo rol para este usuario.</p>
+    <p class="lead" id="role-label">Elegí el nuevo rol para este usuario.</p>
 
-    <div class="roles">
+    <div class="roles" role="radiogroup" aria-labelledby="role-label">
       @for (role of allRoles(); track role) {
         <button
           type="button"
           class="role-chip"
+          role="radio"
+          [attr.aria-checked]="selectedRole() === role"
+          [attr.tabindex]="selectedRole() === role || (selectedRole() === null && $first) ? 0 : -1"
           [class.selected]="selectedRole() === role"
           (click)="selectRole(role)"
+          (keydown)="onRoleKeydown($event, role)"
         >
           {{ role }}
         </button>

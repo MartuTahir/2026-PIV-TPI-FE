@@ -142,6 +142,37 @@ describe('UserRolePageComponent', () => {
     expect(changeRoleCalls).toEqual([{ id: 'u-1', body: { role: 'PROFESSOR' } }]);
   });
 
+  it('exposes the exclusive role selection as an accessible radio group', () => {
+    const group = compiled.querySelector('[role="radiogroup"]');
+    const radios = Array.from(compiled.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+
+    expect(group?.getAttribute('aria-labelledby')).toBe('role-label');
+    expect(radios).toHaveLength(4);
+    expect(radios.map(radio => radio.getAttribute('aria-checked'))).toEqual([
+      'false',
+      'false',
+      'false',
+      'false',
+    ]);
+
+    select('GESTOR');
+    select('PROFESSOR');
+
+    expect(roleChip('PROFESSOR').getAttribute('aria-checked')).toBe('true');
+    expect(roleChip('GESTOR').getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('moves radio selection and focus with arrow keys', () => {
+    const student = roleChip('STUDENT');
+    student.focus();
+    student.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(roleChip('PROFESSOR'));
+    expect(roleChip('PROFESSOR').getAttribute('aria-checked')).toBe('true');
+    expect(roleChip('STUDENT').getAttribute('aria-checked')).toBe('false');
+  });
+
   it('shows the last-admin message and does not leave the page', () => {
     changeRoleResult = throwError(() => new ApiError(LAST_ADMIN_PROBLEM, 'last-admin'));
     select('STUDENT');
