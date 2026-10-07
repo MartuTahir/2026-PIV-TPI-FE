@@ -266,7 +266,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
       padding: 1.5rem;
       background-color: var(--bg-app);
       min-height: 100vh;
-      color: var(--text-primary);
+      color: var(--tpi-text);
     }
 
     .course-page {
