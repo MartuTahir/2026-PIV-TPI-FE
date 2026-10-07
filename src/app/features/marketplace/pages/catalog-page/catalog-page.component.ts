@@ -294,13 +294,15 @@ export function normalizeCatalogSearch(value: string): string {
       }
     </section>
 
-    <app-offer-detail-modal [offer]="selectedOffer()" [(open)]="isDetailOpen">
+    <app-offer-detail-modal [offer]="selectedOffer()" [balance]="balance()" [(open)]="isDetailOpen">
       @if (selectedPurchase(); as selected) {
         <app-offer-purchase
           footer
           [processing]="selected.view.processing"
           [disabled]="selected.view.disabled"
           [errorMessage]="selected.view.errorMessage"
+          [price]="selected.offer.coinPrice"
+          (cancelled)="isDetailOpen.set(false)"
           (purchase)="purchase(selected.offer)"
         />
       }

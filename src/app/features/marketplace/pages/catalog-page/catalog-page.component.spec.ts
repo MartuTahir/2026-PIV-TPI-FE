@@ -946,7 +946,9 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
   }
 
   function confirmButton(): HTMLButtonElement | null {
-    return host.querySelector<HTMLButtonElement>('[role="dialog"] app-offer-purchase button');
+    return host.querySelector<HTMLButtonElement>(
+      '[role="dialog"] app-offer-purchase app-purchase-button button',
+    );
   }
 
   function confirm(): void {
@@ -971,7 +973,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     clickCardPurchase('Escudo Rúnico');
 
     expect(dialog()?.textContent).toContain('Escudo Rúnico');
-    expect(confirmButton()?.textContent).toContain('Confirmar compra');
+    expect(confirmButton()?.textContent).toContain('Comprar por 350 monedas');
     expect(confirmButton()?.closest('footer')).not.toBeNull();
     expect(orders.createOrder).not.toHaveBeenCalled();
   });

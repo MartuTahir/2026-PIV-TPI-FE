@@ -19,7 +19,10 @@ describe('OfferPurchaseComponent', () => {
     fixture.detectChanges();
   });
 
-  function setInput(name: 'processing' | 'disabled' | 'errorMessage', value: unknown): void {
+  function setInput(
+    name: 'processing' | 'disabled' | 'errorMessage' | 'price',
+    value: unknown,
+  ): void {
     fixture.componentRef.setInput(name, value);
     fixture.detectChanges();
   }
@@ -31,6 +34,40 @@ describe('OfferPurchaseComponent', () => {
     expect((button as HTMLButtonElement | null)?.disabled).toBe(false);
   });
 
+  it('labels the confirm action with the price, singular for one coin', () => {
+    setInput('price', 400);
+    expect(host.querySelector('app-purchase-button button')?.textContent).toContain(
+      'Comprar por 400 monedas',
+    );
+
+    setInput('price', 1);
+    expect(host.querySelector('app-purchase-button button')?.textContent).toContain(
+      'Comprar por 1 moneda',
+    );
+  });
+
+  it('emits cancelled from the quiet Cancelar button', () => {
+    let cancelled = 0;
+    fixture.componentInstance.cancelled.subscribe(() => (cancelled += 1));
+
+    const cancel = Array.from(host.querySelectorAll('button')).find(b =>
+      b.textContent?.includes('Cancelar'),
+    );
+    cancel?.click();
+
+    expect(cancelled).toBe(1);
+    expect(purchaseCount).toBe(0);
+  });
+
+  it('keeps Cancelar enabled while processing', () => {
+    setInput('processing', true);
+
+    const cancel = Array.from(host.querySelectorAll('button')).find(b =>
+      b.textContent?.includes('Cancelar'),
+    );
+    expect(cancel?.disabled).toBe(false);
+  });
+
   it('emits purchase when the student confirms', () => {
     host.querySelector<HTMLButtonElement>('app-purchase-button button')?.click();
 
@@ -40,16 +77,20 @@ describe('OfferPurchaseComponent', () => {
   it('forwards the processing state to the purchase button', () => {
     setInput('processing', true);
 
-    expect(host.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
+    expect(host.querySelector<HTMLButtonElement>('app-purchase-button button')?.disabled).toBe(
+      true,
+    );
     expect(host.querySelector('generic-spinner')).not.toBeNull();
   });
 
   it('forwards the disabled state to the purchase button', () => {
     setInput('disabled', true);
 
-    host.querySelector<HTMLButtonElement>('button')?.click();
+    host.querySelector<HTMLButtonElement>('app-purchase-button button')?.click();
 
-    expect(host.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
+    expect(host.querySelector<HTMLButtonElement>('app-purchase-button button')?.disabled).toBe(
+      true,
+    );
     expect(purchaseCount).toBe(0);
   });
 
@@ -61,7 +102,7 @@ describe('OfferPurchaseComponent', () => {
     setInput('errorMessage', 'Esta oferta ya no está disponible.');
 
     const callout = host.querySelector('generic-callout');
-    expect(callout?.getAttribute('tone')).toBe('red');
+    expect(callout?.getAttribute('tone')).toBe('danger');
     expect(callout?.textContent).toContain('No pudimos completar la compra');
     expect(callout?.textContent).toContain('Esta oferta ya no está disponible.');
 
