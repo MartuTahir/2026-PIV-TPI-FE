@@ -8,12 +8,8 @@ import {
   cohortDisplayName,
   readCohortSettings,
 } from '../../../courses/data-access/cohort-settings.models';
-import {
-  CohortProfessorRole,
-  CohortRole,
-  CohortStatus,
-  CourseCohortItem,
-} from '../../../courses/data-access/course-cohort.models';
+import { CohortStatus, CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
+import { ROLE_LABELS } from '../../data-access/cohort-role-labels';
 import {
   CATALOG_MANAGE_BLOCK_LABELS,
   catalogManageEligibility,
@@ -40,12 +36,6 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
   ACTIVE: { label: 'Activa', tone: 'green', icon: 'check' },
   DRAFT: { label: 'Borrador', tone: 'gold', icon: 'clock' },
   ARCHIVED: { label: 'Archivada', tone: 'neutral', icon: 'folder' },
-};
-
-const ROLE_LABELS: Record<CohortProfessorRole, string> = {
-  [CohortRole.Manager]: 'Gestor',
-  [CohortRole.Professor]: 'Profesor',
-  [CohortRole.ReadOnlyProfessor]: 'Profesor · lectura',
 };
 
 const TIMELINE_TONES: Record<CohortTimelinePhase, 'cyan' | 'green' | 'gold'> = {
