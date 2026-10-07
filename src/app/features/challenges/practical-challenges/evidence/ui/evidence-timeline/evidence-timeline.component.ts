@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   input,
   output,
   viewChild,
@@ -288,6 +289,28 @@ export class EvidenceTimelineComponent {
   readonly viewport = viewChild<CdkVirtualScrollViewport>('viewport');
 
   /**
+   * The index to restore after a page append. When a new page is loaded, the
+   * visible position is saved here and restored after the items are appended,
+   * so the user does not lose their place in the timeline.
+   */
+  private restoreIndex: number | null = null;
+
+  constructor() {
+    // Restore the visible position after a page append. The parent sets items
+    // via the input; this effect watches for changes and scrolls back to the
+    // saved position so the user does not lose their place.
+    effect(() => {
+      const items = this.items();
+      if (this.restoreIndex !== null && items.length > 0) {
+        requestAnimationFrame(() => {
+          this.viewport()?.scrollToIndex(this.restoreIndex!, 'auto');
+          this.restoreIndex = null;
+        });
+      }
+    });
+  }
+
+  /**
    * Requests the next page when the visible window approaches the end. The
    * container ignores the call while a page is in flight or the timeline is
    * exhausted, so repeated scroll events are harmless.
@@ -311,6 +334,18 @@ export class EvidenceTimelineComponent {
       return;
     }
     this.viewport()?.scrollToIndex(index, 'smooth');
+  }
+
+  /**
+   * Saves the current visible position so it can be restored after a page
+   * append. Called by the parent before updating items.
+   */
+  savePosition(): void {
+    const viewport = this.viewport();
+    if (viewport) {
+      const offset = viewport.getOffsetToRenderedContentStart() ?? 0;
+      this.restoreIndex = offset > 0 ? viewport.getRenderedRange().start : null;
+    }
   }
 
   /**

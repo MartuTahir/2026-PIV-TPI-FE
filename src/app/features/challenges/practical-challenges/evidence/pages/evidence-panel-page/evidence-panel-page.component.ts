@@ -187,6 +187,7 @@ export class EvidencePanelPageComponent {
       if (!page || !this.loading()) {
         return;
       }
+      this.timeline()?.savePosition();
       this.items.update(current => [...current, ...page.data.items]);
       this.cursor = page.data.nextCursor;
       this.exhausted = this.cursor === null;
