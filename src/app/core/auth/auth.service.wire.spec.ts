@@ -78,6 +78,88 @@ describe('AuthService (users-service wire contract)', () => {
     req.flush(null);
   });
 
+  it('sends the professor registration in snake_case', () => {
+    service
+      .registerProfessor({
+        firstNames: 'Grace',
+        lastNames: 'Hopper',
+        email: 'grace@utn.edu.ar',
+        password: 'secret',
+        termsVersion: 'v1',
+      })
+      .subscribe();
+
+    const req = http.expectOne('/api/users/public/registration/professor');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({
+      first_names: 'Grace',
+      last_names: 'Hopper',
+      email: 'grace@utn.edu.ar',
+      password: 'secret',
+      terms_version: 'v1',
+    });
+    req.flush(null);
+  });
+
+  it('sends the gestor registration in snake_case', () => {
+    service
+      .registerGestor({
+        firstNames: 'Ada',
+        lastNames: 'Lovelace',
+        email: 'ada@utn.edu.ar',
+        password: 'secret',
+        termsVersion: 'v1',
+      })
+      .subscribe();
+
+    const req = http.expectOne('/api/users/public/registration/gestor');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({
+      first_names: 'Ada',
+      last_names: 'Lovelace',
+      email: 'ada@utn.edu.ar',
+      password: 'secret',
+      terms_version: 'v1',
+    });
+    req.flush(null);
+  });
+
+  it('sends the activation token unchanged', () => {
+    service.activate({ token: 'activation-token' }).subscribe();
+
+    const req = http.expectOne('/api/users/public/registration/activate');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ token: 'activation-token' });
+    req.flush(null);
+  });
+
+  it('resends the activation email unchanged', () => {
+    service.resendActivation({ email: 'ana@utn.edu.ar' }).subscribe();
+
+    const req = http.expectOne('/api/users/public/registration/resend-activation');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ email: 'ana@utn.edu.ar' });
+    req.flush(null);
+  });
+
+  it('requests the password reset email unchanged', () => {
+    service.requestPasswordReset({ email: 'ana@utn.edu.ar' }).subscribe();
+
+    const req = http.expectOne('/api/users/public/auth/password/reset');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ email: 'ana@utn.edu.ar' });
+    req.flush(null);
+  });
+
+  it('sends the password reset confirmation in snake_case', () => {
+    service.confirmPasswordReset({ token: 'reset-token', newPassword: 'new' }).subscribe();
+
+    const req = http.expectOne('/api/users/public/auth/password/reset/confirm');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ token: 'reset-token', new_password: 'new' });
+    req.flush(null);
+  });
+
   it('sends the password change in snake_case', () => {
     service.changePassword({ currentPassword: 'old', newPassword: 'new' }).subscribe();
 
