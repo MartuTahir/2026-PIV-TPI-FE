@@ -58,6 +58,48 @@
       "ADVANCED": "Advanced"
     }
   },
+  "challengeHistory": {
+    "noChanges": "No changed fields reported.",
+    "yes": "Yes",
+    "no": "No",
+    "difficulties": { "BASIC": "Basic", "MEDIUM": "Intermediate", "ADVANCED": "Advanced" },
+    "title": "Version history",
+    "catalog": "Challenge catalog",
+    "breadcrumb": "Breadcrumb navigation",
+    "back": "Back to challenge",
+    "current": "Current",
+    "detail": "View details",
+    "detailNamed": "View details for {{ version }}",
+    "detailNotice": "Changes in {{ version }}",
+    "loading": "Loading version history…",
+    "error": "We could not load the version history.",
+    "retry": "Retry",
+    "empty": "No versions recorded",
+    "emptyDescription": "There is no version history for this challenge yet.",
+    "missing": "Select a challenge",
+    "missingDescription": "Return to the catalog and choose the challenge whose history you want to view.",
+    "initial": "Initial challenge creation.",
+    "updated": "Updated: {{ fields }}.",
+    "unknownAuthor": "Author not provided",
+    "close": "Close",
+    "types": { "PRACTICAL": "Practical", "THEORETICAL": "Theoretical" },
+    "columns": {
+      "version": "Version",
+      "date": "Date",
+      "author": "Author",
+      "summary": "Change",
+      "action": "Action"
+    },
+    "fields": {
+      "TITLE": "title",
+      "DESCRIPTION": "description",
+      "DIFFICULTY": "difficulty",
+      "MANDATORY": "mandatory status",
+      "RETRIES": "retries",
+      "APPROVAL_THRESHOLD": "approval threshold",
+      "CONTENT_REFERENCE": "content"
+    }
+  },
   "navbar": {
     "language": "Language",
     "items": {

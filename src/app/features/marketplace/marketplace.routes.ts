@@ -9,7 +9,6 @@ import { CourseInventoryPageComponent } from './pages/course-inventory-page/cour
 import { CourseMarketComingSoonPageComponent } from './pages/course-market-coming-soon-page/course-market-coming-soon-page.component';
 import { OfferDetailPageComponent } from './pages/offer-detail-page/offer-detail-page.component';
 import {
-  ACTIVE_SUBTITLE,
   CatalogManageListPageComponent,
   DEFAULT_HEADING,
   DEFAULT_SUBTITLE,
@@ -35,7 +34,7 @@ export const MARKETPLACE_ROUTES: Routes = [
     component: CatalogManageListPageComponent,
     data: {
       heading: DEFAULT_HEADING,
-      subtitle: ACTIVE_SUBTITLE,
+      subtitle: DEFAULT_SUBTITLE,
       status: 'ACTIVE',
     },
   },

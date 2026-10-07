@@ -2,8 +2,9 @@ import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { Observable, throwError } from 'rxjs';
+import { Router, provideRouter } from '@angular/router';
+import { Observable, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
 import { Role } from '../../../../core/models/auth.model';
 import {
@@ -11,6 +12,7 @@ import {
   ProblemDetails,
   problemTypeSlug,
 } from '../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
@@ -57,7 +59,8 @@ const RAW_OFFER = {
 class CatalogManageServiceStub {
   readonly catalogValue = signal<unknown[] | undefined>([RAW_OFFER]);
   readonly catalogError = signal<unknown>(undefined);
-  updateResult: Observable<never> = throwError(() => new Error('not set'));
+  updateResult: Observable<unknown> = throwError(() => new Error('not set'));
+  updateCalls = 0;
 
   catalogResource(_courseId?: () => string | undefined): HttpResourceRef<unknown[] | undefined> {
     return {
@@ -68,7 +71,8 @@ class CatalogManageServiceStub {
     } as unknown as HttpResourceRef<unknown[] | undefined>;
   }
 
-  update(): Observable<never> {
+  update(): Observable<unknown> {
+    this.updateCalls++;
     return this.updateResult;
   }
 }
@@ -311,5 +315,141 @@ describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext
     fixture.detectChanges();
 
     expect(text()).not.toContain('No tenés permisos para gestionar esta vitrina');
+  });
+});
+
+describe('EditOfferPageComponent · redesigned editor shell', () => {
+  let fixture: ComponentFixture<EditOfferPageComponent>;
+  let service: CatalogManageServiceStub;
+  let router: Router;
+  let toast: ToastService;
+  const closed = signal(false);
+  const readOnly = signal(false);
+  const resolved = signal(true);
+  const failed = signal(false);
+  let retried = 0;
+  const name = signal<string | null>('Cohorte 2026');
+
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const text = (): string => textOf(fixture);
+
+  beforeEach(async () => {
+    closed.set(false);
+    readOnly.set(false);
+    resolved.set(true);
+    failed.set(false);
+    retried = 0;
+    name.set('Cohorte 2026');
+    service = new CatalogManageServiceStub();
+    await TestBed.configureTestingModule({
+      imports: [EditOfferPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: CatalogManageService, useValue: service },
+        courseMarketContextDouble(closed, {
+          name,
+          readOnly,
+          resolved,
+          failed,
+          retry: () => retried++,
+        }),
+      ],
+    }).compileComponents();
+    TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
+    router = TestBed.inject(Router);
+    toast = TestBed.inject(ToastService);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    vi.spyOn(toast, 'success');
+
+    fixture = TestBed.createComponent(EditOfferPageComponent);
+    fixture.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
+    fixture.componentRef.setInput('offerId', '7');
+    fixture.detectChanges();
+  });
+
+  it('heads the page with a back link to the cohort catalog, the title and the subtitle', () => {
+    const back = host().querySelector<HTMLAnchorElement>('a.back');
+
+    expect(back?.textContent).toContain('Cohorte 2026');
+    expect(back?.getAttribute('href')).toBe('/marketplace/manage/COURSE_PROG4_2026');
+    expect(host().querySelector('h1')?.textContent).toBe('Editar oferta');
+    expect(text()).toContain('Los cambios se ven en la tienda de Cohorte 2026 apenas guardás.');
+  });
+
+  it('opens the editor on the information step', () => {
+    expect(host().querySelector('app-offer-form')).not.toBeNull();
+    expect(text()).toContain('Cómo la ven tus alumnos');
+  });
+
+  it('goes back to the catalog with a toast instead of an inline callout once saved', () => {
+    service.updateResult = of({ id: 7, customName: 'Escudo Rúnico' });
+
+    fixture.componentInstance.onSubmit({ customName: 'Escudo Rúnico', totalStock: 1 });
+    fixture.detectChanges();
+
+    expect(toast.success).toHaveBeenCalledWith('Guardaste los cambios de "Escudo Rúnico".');
+    expect(router.navigate).toHaveBeenCalledWith(['/marketplace/manage', 'COURSE_PROG4_2026']);
+    expect(text()).not.toContain('Oferta actualizada');
+  });
+
+  it('keeps the form when the save fails', () => {
+    service.updateResult = throwError(() => new HttpErrorResponse({ status: 504 }));
+
+    fixture.componentInstance.onSubmit({ customName: 'x', totalStock: 1 });
+    fixture.detectChanges();
+
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(host().querySelector('app-offer-form')).not.toBeNull();
+  });
+
+  it('says so when the offer is not in the catalog', () => {
+    service.catalogValue.set([]);
+    fixture.detectChanges();
+
+    expect(text()).toContain('No encontramos la oferta');
+    expect(host().querySelector('app-offer-form')).toBeNull();
+  });
+
+  it('shows a read-only professor why there is no form, and sends nothing', () => {
+    readOnly.set(true);
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-offer-form')).toBeNull();
+    expect(text()).toContain('solo lectura');
+
+    fixture.componentInstance.onSubmit({ customName: 'x' });
+    expect(service.updateCalls).toBe(0);
+  });
+
+  it('offers no form until the cohort context has resolved', () => {
+    resolved.set(false);
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-offer-form')).toBeNull();
+
+    fixture.componentInstance.onSubmit({ customName: 'x' });
+    expect(service.updateCalls).toBe(0);
+  });
+
+  describe('when the cohort lookup fails', () => {
+    beforeEach(() => {
+      resolved.set(false);
+      failed.set(true);
+      fixture.detectChanges();
+    });
+
+    it('says so instead of spinning forever, and offers no form', () => {
+      expect(text()).toContain('No pudimos cargar la cohorte');
+      expect(host().querySelector('generic-spinner')).toBeNull();
+      expect(host().querySelector('app-offer-form')).toBeNull();
+    });
+
+    it('asks the context again from Reintentar', () => {
+      Array.from(host().querySelectorAll('button'))
+        .find(b => b.textContent?.trim() === 'Reintentar')
+        ?.click();
+
+      expect(retried).toBe(1);
+    });
   });
 });

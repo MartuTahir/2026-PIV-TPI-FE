@@ -67,3 +67,18 @@ themes; do not restore this page's removed host-level overrides.
 
 The user requested ongoing handoff updates. Adding this rule to AGENTS.md still requires their
 confirmation; AGENTS.md has not been changed.
+
+## Core synchronization
+
+- Merged `origin/feature/redesign-core` into `feature/redesign-challenge-library` with a merge
+  commit, without rebase or force push.
+- Resolved `challenges.routes.ts` by retaining both the Library route and core's Version History
+  route before the generic `:challengeId` matcher.
+- Resolved `en.json` and `es.json` additively, retaining both `challengeLibrary` and
+  `challengeHistory` dictionaries plus all other core translations.
+- No service, API contract or Challenge Library behavior was changed during conflict resolution.
+- Focused validation after resolution passed 3 test files and 31 tests (Library, Version History
+  and dictionary parity).
+- Full `npm run verify` passed after the merge: 313 test files, 3231 passing tests and one
+  expected failure. ESLint reports 29 warnings in pre-existing files and no errors; Stylelint and
+  Prettier pass. The test runner reports the two known jsdom canvas warnings.

@@ -9,7 +9,6 @@ import { ChallengeFilters, DEFAULT_CHALLENGE_FILTERS } from '../../types/challen
 import { ChallengeCardComponent } from '../../components/challenge-card/challenge-card.component';
 import { ChallengeCreateModalComponent } from '../../components/challenge-create-modal/challenge-create-modal.component';
 import { ChallengeFilteringComponent } from '../../components/challenge-filtering/challenge-filtering.component';
-import { ChallengeHistoryModalComponent } from '../../components/challenge-history-modal/challenge-history-modal.component';
 
 @Component({
   selector: 'app-challenge-list-page',
@@ -23,7 +22,6 @@ import { ChallengeHistoryModalComponent } from '../../components/challenge-histo
     ChallengeCardComponent,
     ChallengeFilteringComponent,
     ChallengeCreateModalComponent,
-    ChallengeHistoryModalComponent,
   ],
   templateUrl: './challenge-list-page.component.html',
   styleUrls: ['./challenge-list-page.component.css'],
@@ -37,12 +35,6 @@ export class ChallengeListPageComponent {
 
   /** Controls challenge creation modal visibility */
   readonly isCreateModalOpen = signal(false);
-
-  /** Challenge selected to display its version history. Null when the modal is closed. */
-  readonly selectedHistoryChallenge = signal<Challenge | null>(null);
-
-  /** Controls version history modal visibility */
-  readonly isHistoryModalOpen = signal(false);
 
   /** Active filters for searching and filtering challenges */
   readonly activeFilters = signal<ChallengeFilters>(DEFAULT_CHALLENGE_FILTERS);
@@ -132,18 +124,9 @@ export class ChallengeListPageComponent {
   }
 
   /**
-   * Opens the version history modal for the selected challenge.
+   * Opens the contextual history using the existing Motor challenge identifier.
    */
   onHistoryRequested(selectedChallenge: Challenge): void {
-    this.selectedHistoryChallenge.set(selectedChallenge);
-    this.isHistoryModalOpen.set(true);
-  }
-
-  /**
-   * Closes the version history modal and clears the selection.
-   */
-  onHistoryClosed(): void {
-    this.isHistoryModalOpen.set(false);
-    this.selectedHistoryChallenge.set(null);
+    void this.router.navigate(['/challenges', selectedChallenge.id, 'versions']);
   }
 }
