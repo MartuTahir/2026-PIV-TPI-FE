@@ -148,7 +148,7 @@ import { CatalogOfferView } from './catalog-offer-view';
         [paused]="offer().paused"
         [status]="offer().statusLabel"
         priceTerm="Precio"
-        factTerm="Dato"
+        [factTerm]="shop() ? 'Stock' : 'Dato'"
       >
         <ng-container art><ng-container [ngTemplateOutlet]="art" /></ng-container>
         <ng-container coin><ng-container [ngTemplateOutlet]="coin" /></ng-container>

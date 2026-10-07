@@ -50,6 +50,8 @@ describe('CatalogOfferComponent', () => {
 
   describe('cards view', () => {
     it('draws the kit offer card with the offer facts', () => {
+      const terms = Array.from(render().querySelectorAll('dt')).map(dt => dt.textContent?.trim());
+      expect(terms).toContain('Dato');
       const root = render();
 
       expect(root.querySelector('generic-offer-card')).not.toBeNull();
@@ -195,6 +197,14 @@ describe('CatalogOfferComponent', () => {
         });
       });
     }
+
+    it('introduces its only fact as "Stock" for screen readers, not "Dato"', () => {
+      const terms = Array.from(renderShop('cards').querySelectorAll('dt')).map(dt =>
+        dt.textContent?.trim(),
+      );
+
+      expect(terms).toEqual(['Precio', 'Stock']);
+    });
 
     it('lays the list row out with fixed tracks and no sold column', () => {
       const root = renderShop('list');

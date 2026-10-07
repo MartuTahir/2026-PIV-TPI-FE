@@ -191,7 +191,6 @@ export function normalizeCatalogSearch(value: string): string {
             <p>Explorá las recompensas, compará sus efectos y elegí cómo potenciar tu recorrido.</p>
             <generic-search-field
               class="search"
-              size="lg"
               label="Buscar recompensas"
               placeholder="Buscá por nombre o efecto"
               [(value)]="searchQuery"

@@ -213,6 +213,7 @@ const COIN_FORMAT = new Intl.NumberFormat('es-AR');
     }
 
     .tpi-tabs {
+      justify-content: center;
       margin-bottom: 0;
     }
 

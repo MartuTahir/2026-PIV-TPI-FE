@@ -28,14 +28,32 @@
 }
 
 .shop-hero {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1.5rem;
   padding: 1.75rem 2rem;
+}
 
-  /* Colour only: the arcade card paints its corner studs with background-image. */
-  background-color: color-mix(in srgb, var(--accent-gold-fill) 8%, var(--bg-surface));
+/* The gradient lives on its own layer: the arcade card paints its corner studs with the
+   element's background-image, so a background here would wipe them. */
+.shop-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    120deg,
+    var(--bg-surface) 40%,
+    color-mix(in srgb, var(--accent-gold-fill) 12%, var(--bg-surface))
+  );
+  pointer-events: none;
+}
+
+.hero-copy,
+.hero-art {
+  position: relative;
 }
 
 .hero-copy {
