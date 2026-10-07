@@ -1,0 +1,197 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+
+import { Subject, of } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
+import { TrackingSnapshot } from '../../data-access/submission-tracking.models';
+import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
+import { SubmissionTrackingPageComponent } from './submission-tracking-page.component';
+
+const data: TrackingSnapshot = {
+  context: { challengeId: 'challenge-1', cohortId: 'cohort-1' },
+  challenge: {
+    id: 'challenge-1',
+    authorId: 'teacher',
+    title: 'Test challenge',
+    description: '',
+    currentVersion: 2,
+    type: 'PRACTICAL',
+    status: 'PUBLISHED',
+    incomplete: false,
+    difficulty: 'BASIC',
+    mandatory: true,
+    retries: 2,
+    approvalThreshold: 70,
+    createdAt: '2026-10-01',
+  },
+  cohort: {
+    id: 'cohort-1',
+    courseBaseId: 'base-1',
+    courseBaseName: 'Course',
+    status: 'ACTIVE',
+    startDate: '2026-01-01',
+    endDate: '2026-12-01',
+    professorRole: 'PROFESSOR',
+  },
+  enrollments: [
+    {
+      id: 'e1',
+      studentId: 's1',
+      studentNumber: '001',
+      courseCohortId: 'cohort-1',
+      status: 'VALIDATED',
+      active: true,
+      enrollmentType: 'NORMAL',
+      createdAt: '2026-01-01',
+    },
+  ],
+  roster: [
+    { studentNumber: '001', firstName: 'Test', lastName: 'Student', institutionalEmail: '' },
+  ],
+  attempts: [
+    {
+      attemptId: 'a1',
+      challengeId: 'challenge-1',
+      courseId: 'cohort-1',
+      studentId: 's1',
+      attemptNumber: 1,
+      category: 'NORMAL',
+      status: 'STARTED',
+      score: null,
+      verdict: null,
+      closureReason: null,
+      startedAt: '2026-10-03T10:00:00',
+      submittedAt: null,
+      completedAt: null,
+    },
+  ],
+};
+
+describe('SubmissionTrackingPageComponent', () => {
+  const response = signal<TrackingSnapshot | undefined>(data);
+  const loading = signal(false);
+  const error = signal<unknown>(undefined);
+  const reload = vi.fn();
+  const annul = vi.fn();
+  const success = vi.fn();
+  const resource = {
+    value: response,
+    hasValue: (): boolean => response() !== undefined,
+    isLoading: loading,
+    error,
+    reload,
+  };
+  beforeEach(() => {
+    response.set(data);
+    loading.set(false);
+    error.set(undefined);
+    reload.mockReset();
+    annul.mockReset();
+    success.mockReset();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: convertToParamMap({ challengeId: 'challenge-1' }),
+              queryParamMap: convertToParamMap({ cohortId: 'cohort-1' }),
+            },
+            paramMap: of(convertToParamMap({ challengeId: 'challenge-1' })),
+            queryParamMap: of(convertToParamMap({ cohortId: 'cohort-1' })),
+          },
+        },
+        {
+          provide: SubmissionTrackingService,
+          useValue: { resource: (): typeof resource => resource, annul },
+        },
+        { provide: ToastService, useValue: { success } },
+      ],
+    });
+  });
+  function render(): ComponentFixture<SubmissionTrackingPageComponent> {
+    const fixture = TestBed.createComponent(SubmissionTrackingPageComponent);
+    fixture.detectChanges();
+    return fixture;
+  }
+  it('renders the real context, student identity and pending score without mock placeholders', () => {
+    const fixture = render();
+    const text = (fixture.nativeElement as HTMLElement).textContent;
+    expect(text).toContain('Test challenge');
+    expect(text).toContain('Test Student');
+    expect(text).toContain('001');
+    expect(fixture.componentInstance.scoreLabel(fixture.componentInstance.rows()[0])).toBe('—');
+  });
+  it('keeps a real zero score and does not invent a /100 scale', () => {
+    response.set({ ...data, attempts: [{ ...data.attempts[0], score: 0 }] });
+    const page = render().componentInstance;
+    expect(page.scoreLabel(page.rows()[0])).toBe('0');
+  });
+  it('requires a non-blank reason and never makes an optimistic local cancellation', () => {
+    const page = render().componentInstance;
+    const pending = new Subject<unknown>();
+    annul.mockReturnValue(pending);
+    page.openAnnulment(page.rows()[0]);
+    page.reason.set('   ');
+    page.submitAnnulment(new Event('submit'));
+    expect(annul).not.toHaveBeenCalled();
+    page.reason.set('Real reason');
+    page.submitAnnulment(new Event('submit'));
+    page.submitAnnulment(new Event('submit'));
+    expect(annul).toHaveBeenCalledTimes(1);
+    expect(page.rows()[0].attempt?.status).toBe('STARTED');
+    expect(reload).not.toHaveBeenCalled();
+    pending.next({ status: 'FAILED', closureReason: 'CANCELLED' });
+    pending.complete();
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(success).toHaveBeenCalledTimes(1);
+    expect(page.selected()).toBeNull();
+    expect(page.submitting()).toBe(false);
+  });
+  it('preserves the reason and reports a concurrent closure without claiming success', () => {
+    const page = render().componentInstance;
+    const pending = new Subject<unknown>();
+    annul.mockReturnValue(pending);
+    page.openAnnulment(page.rows()[0]);
+    page.reason.set('Keep this reason');
+    page.submitAnnulment(new Event('submit'));
+    pending.error(new HttpErrorResponse({ status: 409 }));
+    expect(page.reason()).toBe('Keep this reason');
+    expect(page.mutationError()).toContain('ya está cerrado');
+    expect(success).not.toHaveBeenCalled();
+    expect(page.submitting()).toBe(false);
+  });
+  it('does not offer cancellation to a read-only cohort professor', () => {
+    response.set({ ...data, cohort: { ...data.cohort, professorRole: 'PROFESSOR_READ_ONLY' } });
+    const page = render().componentInstance;
+    page.openAnnulment(page.rows()[0]);
+    expect(page.selected()).toBeNull();
+    expect(page.canAnnul(page.rows()[0])).toBe(false);
+  });
+  it('does not enable annulment when Courses omits the professor role', () => {
+    response.set({ ...data, cohort: { ...data.cohort, professorRole: undefined } });
+    const page = render().componentInstance;
+    expect(page.canAnnul(page.rows()[0])).toBe(false);
+  });
+  it('hides stale rows while a new request is loading', () => {
+    loading.set(true);
+    const fixture = render();
+    expect(fixture.componentInstance.rows()).toEqual([]);
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-table')).toBeNull();
+  });
+  it('renders explicit failure instead of an empty successful table', () => {
+    error.set(new HttpErrorResponse({ status: 403 }));
+    response.set(undefined);
+    const fixture = render();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).toContain('No tenés permiso');
+    expect(element.querySelector('generic-table')).toBeNull();
+  });
+});

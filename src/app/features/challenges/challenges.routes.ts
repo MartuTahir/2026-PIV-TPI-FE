@@ -1,4 +1,7 @@
 import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { permissionGuard } from '../../core/guards/permission.guard';
+import { I18nPort } from '../../core/i18n';
 import { ChallengeListPageComponent } from './pages/challenge-list-page/challenge-list-page.component';
 import { ChallengeDetailPageComponent } from './pages/challenge-detail-page/challenge-detail-page.component';
 import { ChallengeSolvePageComponent } from './pages/challenge-solve-page/challenge-solve-page.component';
@@ -20,6 +23,15 @@ export const CHALLENGES_ROUTES: Routes = [
     loadChildren: () =>
       import('./theoretical-challenges/theoretical-challenges.routes').then(
         m => m.THEORETICAL_CHALLENGES_ROUTES,
+      ),
+  },
+  {
+    path: ':challengeId/tracking',
+    canMatch: [permissionGuard('authorChallenges')],
+    title: () => inject(I18nPort).t('submissionTracking.title'),
+    loadComponent: () =>
+      import('./pages/submission-tracking-page/submission-tracking-page.component').then(
+        m => m.SubmissionTrackingPageComponent,
       ),
   },
   { path: ':challengeId', component: ChallengeDetailPageComponent },
