@@ -57,9 +57,8 @@
   color: var(--text-muted);
 }
 
-.hint {
-  font-size: var(--fs-small);
-  color: var(--text-muted);
+app-accent-picker {
+  margin-top: 14px;
 }
 
 /* Security: password and terms stacked on the left, sign out on the right. */

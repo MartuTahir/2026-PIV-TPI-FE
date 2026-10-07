@@ -139,6 +139,7 @@ export class MainLayoutComponent {
     return {
       firstName: current.firstName,
       lastName: current.lastName,
+      legajo: current.legajo ?? null,
       role: primaryRole(this.tokenStore.roles()),
     };
   });

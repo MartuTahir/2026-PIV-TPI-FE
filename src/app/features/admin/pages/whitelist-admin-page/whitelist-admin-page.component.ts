@@ -7,14 +7,16 @@ import {
   signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, Observable, of, Subscription } from 'rxjs';
+import { catchError, map, Observable, of, Subscription } from 'rxjs';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import {
+  AdminUser,
   ReviewWhitelistRequest,
   WhitelistableRole,
   WhitelistEntry,
@@ -22,12 +24,19 @@ import {
 } from '../../data-access/admin-users.model';
 import {
   GenericBadge,
+  GenericBreadcrumb,
+  GenericBreadcrumbItem,
   GenericButton,
   GenericCard,
   GenericInput,
+  GenericSearchField,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
+  GenericTabItem,
+  GenericTabs,
   GenericTextarea,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -61,6 +70,19 @@ function whitelistProblem(
   };
 }
 
+const ROLE_FILTER_OPTIONS: GenericSegmentedOption[] = [
+  { value: '', label: 'Todos' },
+  { value: 'PROFESSOR', label: 'Profesores' },
+  { value: 'GESTOR', label: 'Gestores' },
+];
+
+const BREADCRUMB: GenericBreadcrumbItem[] = [
+  { id: 'backoffice', label: 'Backoffice' },
+  { id: 'access', label: 'Accesos' },
+];
+
+type AccessTab = 'pending' | 'enabled' | 'admins';
+
 const STATUS_LABELS: Record<WhitelistRequest['status'], string> = {
   PENDING: 'Pendiente',
   APPROVED: 'Aprobada',
@@ -73,13 +95,18 @@ const STATUS_LABELS: Record<WhitelistRequest['status'], string> = {
   standalone: true,
   imports: [
     CommonModule,
+    RouterLink,
     RoleLabelPipe,
     GenericSpinner,
     GenericBadge,
+    GenericBreadcrumb,
     GenericButton,
     GenericCard,
     GenericInput,
+    GenericSearchField,
+    GenericSegmented,
     GenericSelect,
+    GenericTabs,
     GenericTextarea,
     GenericTitle,
   ],
@@ -89,6 +116,9 @@ const STATUS_LABELS: Record<WhitelistRequest['status'], string> = {
 })
 export class WhitelistAdminPageComponent {
   protected readonly roleOptions = ROLE_OPTIONS;
+  protected readonly roleFilterOptions = ROLE_FILTER_OPTIONS;
+  protected readonly breadcrumb = BREADCRUMB;
+  private readonly router = inject(Router);
   private readonly adminService = inject(AdminUsersService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
@@ -118,6 +148,32 @@ export class WhitelistAdminPageComponent {
     () => this.canNavigate() && this.page() < this.totalPages() - 1,
   );
 
+  protected readonly tab = signal<AccessTab>('pending');
+  protected readonly rejectingId = signal<string | null>(null);
+  protected readonly search = signal('');
+  protected readonly roleFilter = signal('');
+  protected readonly admins = signal<AdminUser[] | null | undefined>(undefined);
+
+  /** Search and role filter apply to the page of entries already loaded. */
+  protected readonly visibleEntries = computed(() => {
+    const term = this.search().trim().toLowerCase();
+    const role = this.roleFilter();
+    return (this.entries() ?? []).filter(
+      entry =>
+        (!role || entry.role === role) && (!term || entry.email.toLowerCase().includes(term)),
+    );
+  });
+
+  protected readonly activeAdmins = computed(
+    () => (this.admins() ?? []).filter(admin => admin.accountStatus === 'ACTIVE').length,
+  );
+
+  protected readonly tabs = computed<GenericTabItem[]>(() => [
+    { id: 'pending', label: 'Pendientes', icon: 'clock', count: this.pending().length },
+    { id: 'enabled', label: 'Habilitados', icon: 'check' },
+    { id: 'admins', label: 'Administradores', icon: 'lock' },
+  ]);
+
   protected readonly pending = computed(
     () => this.requests()?.filter(r => r.status === 'PENDING') ?? [],
   );
@@ -128,6 +184,32 @@ export class WhitelistAdminPageComponent {
   constructor() {
     this.load();
     this.loadEntries();
+  }
+
+  protected selectTab(id: string): void {
+    this.tab.set(id as AccessTab);
+    if (id === 'admins' && this.admins() === undefined) this.loadAdmins();
+  }
+
+  protected onBreadcrumb(id: string): void {
+    if (id === 'backoffice') void this.router.navigateByUrl('/admin');
+  }
+
+  protected loadAdmins(): void {
+    this.admins.set(undefined);
+    this.adminService
+      .listUsers()
+      .pipe(
+        map(users => users.filter(user => user.role === 'ADMIN')),
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(list => this.admins.set(list));
+  }
+
+  /** First click opens the reason box; the rejection itself is confirmed from it. */
+  protected toggleReject(request: WhitelistRequest): void {
+    this.rejectingId.update(current => (current === request.id ? null : request.id));
   }
 
   protected addDirect(email: string): void {
@@ -268,6 +350,7 @@ export class WhitelistAdminPageComponent {
           this.processingId.set(null);
           this.toast.success(body.approve ? 'Solicitud aprobada' : 'Solicitud rechazada');
           this.setRejectionReason(request.id, '');
+          this.rejectingId.set(null);
           this.requests.update(
             current =>
               current?.map(item =>
