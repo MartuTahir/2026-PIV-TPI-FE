@@ -39,11 +39,9 @@ export class SectionRestrictionsService {
     sectionId: string,
     configuration: SectionRestrictionConfiguration,
   ): Observable<SectionRestrictionConfiguration> {
-    // Keep camelCase fields from the generated OpenAPI contract intact.
-    return this.http.put<SectionRestrictionConfiguration, string>(
+    return this.http.put<SectionRestrictionConfiguration, SectionRestrictionConfiguration>(
       `/course/course-sections/${sectionId}/restrictions`,
-      JSON.stringify(configuration),
-      { headers: { 'Content-Type': 'application/json' } },
+      configuration,
     );
   }
 }

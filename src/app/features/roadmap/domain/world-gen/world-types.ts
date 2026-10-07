@@ -5,6 +5,8 @@
  * `from-nodes.ts` translates node-model sections into these types.
  */
 
+import type { IconKey } from '../../data-access/roadmap/roadmap.models';
+
 export type AttachmentType = 'document' | 'video' | 'link' | 'image' | 'exercise';
 
 export type Biome = 'meadow' | 'desert' | 'snow' | 'lava';
@@ -25,6 +27,8 @@ export interface Module {
   attachments: Attachment[];
   estimatedDuration?: number;
   objectives?: string[];
+  /** Icon of the challenge node this tower represents (HU-43, T-43.4) — chosen or type default. */
+  iconKey: IconKey;
 }
 
 export interface Section {

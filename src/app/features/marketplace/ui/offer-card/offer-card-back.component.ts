@@ -84,6 +84,7 @@ import { OfferCardAdministration, OfferCardRole, OfferCardView } from './offer-c
           class="catalog-action edit-action"
           variant="cyan"
           size="sm"
+          [disabled]="courseClosed()"
           (click)="edit.emit()"
         >
           Editar oferta
@@ -91,7 +92,8 @@ import { OfferCardAdministration, OfferCardRole, OfferCardView } from './offer-c
       } @else {
         <app-purchase-button
           class="catalog-action"
-          [disabled]="!view().available"
+          [disabled]="!view().available || courseClosed()"
+          [label]="courseClosed() ? 'Curso cerrado' : 'Comprar'"
           (purchase)="purchase.emit(view().offer)"
         />
       }
@@ -105,6 +107,8 @@ export class OfferCardBackComponent {
   readonly purchase = output<MarketplaceOffer>();
   readonly role = input<OfferCardRole>('student');
   readonly administration = input<OfferCardAdministration>();
+  /** True when Courses archived the course: purchases and edition are disabled. */
+  readonly courseClosed = input(false);
   readonly edit = output<void>();
   readonly back = output<void>();
 

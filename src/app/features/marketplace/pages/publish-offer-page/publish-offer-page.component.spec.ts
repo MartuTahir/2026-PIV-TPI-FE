@@ -12,6 +12,7 @@ import {
   problemTypeSlug,
 } from '../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { BaseTemplate, CatalogOfferPublishRequest } from '../../data-access/catalog-manage.models';
@@ -79,12 +80,18 @@ describe('PublishOfferPageComponent', () => {
   let fixture: ComponentFixture<PublishOfferPageComponent>;
   let host: HTMLElement;
   let service: CatalogManageServiceStub;
+  const courseClosed = signal(false);
 
   beforeEach(async () => {
+    courseClosed.set(false);
     service = new CatalogManageServiceStub();
     await TestBed.configureTestingModule({
       imports: [PublishOfferPageComponent],
-      providers: [provideRouter([]), { provide: CatalogManageService, useValue: service }],
+      providers: [
+        provideRouter([]),
+        { provide: CatalogManageService, useValue: service },
+        courseMarketContextDouble(courseClosed),
+      ],
     }).compileComponents();
 
     TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
@@ -103,6 +110,30 @@ describe('PublishOfferPageComponent', () => {
   function text(): string {
     return textOf(fixture);
   }
+
+  it('replaces the form with the closed notice when Courses archived the course', () => {
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-offer-form')).not.toBeNull();
+
+    courseClosed.set(true);
+    fixture.detectChanges();
+
+    expect(text()).toContain('Curso cerrado');
+    expect(text()).toContain('no se pueden publicar ni editar ofertas');
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-offer-form')).toBeNull();
+  });
+
+  it('shows the closed notice, not the raw detail, when tpi-market answers course-closed', () => {
+    service.publishResult = throwError(() =>
+      apiError('course-closed', 403, 'El curso 3f2a-uuid está cerrado: no admite cambios.'),
+    );
+
+    submit();
+
+    expect(text()).toContain('Curso cerrado');
+    expect(text()).not.toContain('3f2a-uuid');
+    expect(fixture.componentInstance.forbidden()).toBe(false);
+    expect(host.querySelector('app-offer-form')).toBeNull();
+  });
 
   it('shows the problem detail and marks the invalid fields on a 400 from tpi-market', () => {
     service.publishResult = throwError(() =>
@@ -194,7 +225,12 @@ describe('PublishOfferPageComponent · forbidden state (professor-catalog-entry 
   async function renderAs(role: Role): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [PublishOfferPageComponent],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        courseMarketContextDouble(),
+      ],
     }).compileComponents();
 
     TestBed.inject(TokenStoreService).setFromMe(meWithRole(role));

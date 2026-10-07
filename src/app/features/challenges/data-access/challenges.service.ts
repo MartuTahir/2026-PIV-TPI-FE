@@ -1,9 +1,8 @@
-import { HttpContext, HttpParams, HttpResourceRef } from '@angular/common/http';
+import { HttpParams, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
-import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 import {
   Challenge,
   ChallengeQueryFilters,
@@ -17,10 +16,6 @@ import {
   UpdateChallengeStatusRequest,
 } from '../types/challenge-response';
 
-const CHALLENGE_REQUEST_OPTIONS = {
-  context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
-};
-
 /**
  * Data-access service for the Challenges feature (Tema 03 - Motor de Desafíos).
  * Connects to the backend via HttpGenericService using `/engine-challenge/challenges`.
@@ -33,10 +28,7 @@ export class ChallengesService {
   /**
    * Reactive query for the paginated challenges list using Angular 22's native httpResource.
    */
-  readonly items = this.httpService.resource<ChallengeResponse>(() => ({
-    url: this.endpoint,
-    context: CHALLENGE_REQUEST_OPTIONS.context,
-  }));
+  readonly items = this.httpService.resource<ChallengeResponse>(() => this.endpoint);
 
   /**
    * Creates a reactive httpResource ref that re-fetches whenever signals in filtersFn change.
@@ -52,7 +44,6 @@ export class ChallengesService {
       return {
         url: this.endpoint,
         params,
-        context: CHALLENGE_REQUEST_OPTIONS.context,
       };
     });
   }
@@ -64,10 +55,7 @@ export class ChallengesService {
    */
   getOwnChallenges(filters?: ChallengeQueryFilters): Observable<ChallengeResponse> {
     const params = this.buildHttpParams(filters);
-    return this.httpService.get<ChallengeResponse>(this.endpoint, {
-      params,
-      ...CHALLENGE_REQUEST_OPTIONS,
-    });
+    return this.httpService.get<ChallengeResponse>(this.endpoint, { params });
   }
 
   /**
@@ -76,7 +64,7 @@ export class ChallengesService {
    * @param id The challenge UUID.
    */
   getChallengeById(id: string): Observable<Challenge> {
-    return this.httpService.get<Challenge>(`${this.endpoint}/${id}`, CHALLENGE_REQUEST_OPTIONS);
+    return this.httpService.get<Challenge>(`${this.endpoint}/${id}`);
   }
 
   /**
@@ -85,10 +73,7 @@ export class ChallengesService {
    * @param id The challenge UUID.
    */
   getChallengeVersions(id: string): Observable<ChallengeVersion[]> {
-    return this.httpService.get<ChallengeVersion[]>(
-      `${this.endpoint}/${id}/versiones`,
-      CHALLENGE_REQUEST_OPTIONS,
-    );
+    return this.httpService.get<ChallengeVersion[]>(`${this.endpoint}/${id}/versiones`);
   }
 
   /**
@@ -104,10 +89,7 @@ export class ChallengesService {
       if (!id) {
         return undefined;
       }
-      return {
-        url: `${this.endpoint}/${id}/versiones`,
-        context: CHALLENGE_REQUEST_OPTIONS.context,
-      };
+      return `${this.endpoint}/${id}/versiones`;
     });
   }
 
@@ -117,7 +99,7 @@ export class ChallengesService {
    * @param payload Challenge creation payload.
    */
   createChallenge(payload: CreateChallengeRequest): Observable<Challenge> {
-    return this.httpService.post<Challenge>(this.endpoint, payload, CHALLENGE_REQUEST_OPTIONS);
+    return this.httpService.post<Challenge>(this.endpoint, payload);
   }
 
   /** Motor provisions the workspace before returning the opened attempt. */
@@ -128,7 +110,6 @@ export class ChallengesService {
     return this.httpService.post<StartAttemptResponse>(
       `${this.endpoint}/${challengeId}/intentos`,
       payload,
-      CHALLENGE_REQUEST_OPTIONS,
     );
   }
 
@@ -139,11 +120,7 @@ export class ChallengesService {
    * @param payload Challenge update payload.
    */
   updateChallenge(id: string, payload: UpdateChallengeRequest): Observable<Challenge> {
-    return this.httpService.put<Challenge>(
-      `${this.endpoint}/${id}`,
-      payload,
-      CHALLENGE_REQUEST_OPTIONS,
-    );
+    return this.httpService.put<Challenge>(`${this.endpoint}/${id}`, payload);
   }
 
   /**
@@ -152,7 +129,7 @@ export class ChallengesService {
    * @param id The challenge UUID.
    */
   deleteChallenge(id: string): Observable<void> {
-    return this.httpService.delete<void>(`${this.endpoint}/${id}`, CHALLENGE_REQUEST_OPTIONS);
+    return this.httpService.delete<void>(`${this.endpoint}/${id}`);
   }
 
   /**
@@ -164,11 +141,7 @@ export class ChallengesService {
    */
   updateChallengeStatus(id: string, status: ChallengeStatus): Observable<Challenge> {
     const payload: UpdateChallengeStatusRequest = { status };
-    return this.httpService.patch<Challenge>(
-      `${this.endpoint}/${id}/estado`,
-      payload,
-      CHALLENGE_REQUEST_OPTIONS,
-    );
+    return this.httpService.patch<Challenge>(`${this.endpoint}/${id}/estado`, payload);
   }
 
   /**

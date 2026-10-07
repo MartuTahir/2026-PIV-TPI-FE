@@ -1,12 +1,15 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
+import { Observable, tap } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import {
+  CloneCourseCohortRequest,
   CohortProfessorRole,
   CohortRole,
   CohortStatus,
   CourseCohortItem,
   CourseCohortPageResponse,
+  CourseCohortResponse,
 } from './course-cohort.models';
 import { CoursesService } from './courses.service';
 
@@ -151,6 +154,18 @@ export class CohortFacade {
    */
   reload(): void {
     this.cohortsResource.reload();
+  }
+
+  /**
+   * Clones an existing Course Cohort and reloads the cohort list.
+   */
+  cloneCohort(
+    originCohortId: string,
+    payload: CloneCourseCohortRequest,
+  ): Observable<CourseCohortResponse> {
+    return this.coursesService
+      .cloneCourseCohort(originCohortId, payload)
+      .pipe(tap(() => this.reload()));
   }
 
   /**

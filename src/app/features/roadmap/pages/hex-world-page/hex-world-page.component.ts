@@ -20,11 +20,13 @@ import { SyncChannelService } from '../../data-access/roadmap/sync-channel.servi
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { DEMO_STUDENT_ID } from '../../data-access/mocks/seed';
-import type {
-  Activity,
-  NodeDetail,
-  Roadmap,
-  UnlockedNodeDetail,
+import {
+  defaultIconKeyOf,
+  type Activity,
+  type IconKey,
+  type NodeDetail,
+  type Roadmap,
+  type UnlockedNodeDetail,
 } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
@@ -55,6 +57,7 @@ const MARKET_ROUTE = '/marketplace';
 
 import { MarketAccessComponent } from '../../ui/market-access/market-access.component';
 import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
+import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import { UnitNodeListComponent } from '../../ui/unit-node-list/unit-node-list.component';
 import {
   isUnitLocked,
@@ -77,6 +80,7 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
     GenericEmptyState,
     NodeDetailComponent,
     UnitNodeListComponent,
+    Icon3dComponent,
   ],
   providers: [World3dService],
   templateUrl: './hex-world-page.component.html',
@@ -419,6 +423,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (found) return found;
     }
     return undefined;
+  }
+
+  /** Icon the teacher chose for the tower's node, or its type's default (HU-43, T-43.4, CA4). */
+  towerIcon(moduleId: string): IconKey {
+    const activity = this.activityOf(moduleId);
+    return activity?.iconKey ?? defaultIconKeyOf(activity?.type ?? 'theoretical-challenge');
   }
 
   private moduleComplete(moduleId: string): boolean {

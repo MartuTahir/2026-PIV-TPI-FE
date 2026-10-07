@@ -6,7 +6,13 @@ import type {
   Section as WorldSection,
 } from './world-types';
 import type { Biome } from '../../data-access/roadmap/biomes';
-import type { Activity, NodeType, Section } from '../../data-access/roadmap/roadmap.models';
+import {
+  defaultIconKeyOf,
+  type Activity,
+  type IconKey,
+  type NodeType,
+  type Section,
+} from '../../data-access/roadmap/roadmap.models';
 
 // Phase 4b of the move to nodes: the student worlds (archipelago and hexagonal world) keep their
 // game and their generator, and only this translates a section of nodes into the towers and chests
@@ -44,7 +50,8 @@ export function worldSectionOf(section: Section): WorldSection {
       continue;
     }
     if (TOWER_TYPES.has(node.type)) {
-      modules.push(tower(node.id, node.name, node.description, modules.length, pending));
+      const iconKey = node.iconKey ?? defaultIconKeyOf(node.type);
+      modules.push(tower(node.id, node.name, node.description, modules.length, pending, iconKey));
       pending = [];
     } else {
       pending.push(chest(node));
@@ -53,7 +60,10 @@ export function worldSectionOf(section: Section): WorldSection {
   if (pending.length > 0) {
     const last = modules.at(-1);
     if (last) last.attachments.push(...pending);
-    else modules.push(tower(`${section.id}-contenido`, 'Contenido de la unidad', '', 0, pending));
+    else
+      modules.push(
+        tower(`${section.id}-contenido`, 'Contenido de la unidad', '', 0, pending, 'generic_book'),
+      );
   }
   return {
     id: section.id,
@@ -71,8 +81,9 @@ function tower(
   description: string | undefined,
   order: number,
   attachments: Attachment[],
+  iconKey: IconKey,
 ): Module {
-  return { id, title, description: description ?? '', order, attachments };
+  return { id, title, description: description ?? '', order, attachments, iconKey };
 }
 
 function chest(node: Activity): Attachment {

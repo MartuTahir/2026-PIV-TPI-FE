@@ -1,9 +1,18 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import {
+  HttpErrorResponse,
+  HttpResourceRef,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Observable, of, throwError } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../../../core/http/http-generic.service';
-import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
+import {
+  caseConverterInterceptor,
+  SKIP_CASE_CONVERSION,
+} from '../../../../../core/interceptors/case-converter.interceptor';
 import { ParameterToEdit, UpdateParameterPayload } from './parameter-mutation.models';
 import { ParameterMutationService } from './parameter-mutation.service';
 
@@ -154,5 +163,42 @@ describe('ParameterMutationService', () => {
     });
 
     expect(caught?.status).toBe(422);
+  });
+});
+
+describe('ParameterMutationService wire contract', () => {
+  let httpTesting: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    httpTesting = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpTesting.verify();
+  });
+
+  it('update_valueWithCamelCaseKeys_sendsThemVerbatimAndReadsTheResponseUntouched', () => {
+    // GIVEN
+    const service = TestBed.inject(ParameterMutationService);
+    const value = { levelCurve: [100, 250], maxLives: 3 };
+    let result: ParameterToEdit | undefined;
+
+    // WHEN
+    service.update('PAR-09', { value, reason: 'Balance adjustment' }, 'key-1').subscribe(r => {
+      result = r;
+    });
+    const request = httpTesting.expectOne('/api/backoffice/parameters/PAR-09');
+    request.flush({ key: 'PAR-09', value, version: 3 });
+
+    // THEN
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ value, reason: 'Balance adjustment' });
+    expect(result).toEqual({ key: 'PAR-09', value, version: 3 });
   });
 });

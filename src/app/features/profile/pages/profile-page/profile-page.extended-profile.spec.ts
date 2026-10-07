@@ -1,0 +1,288 @@
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
+import { Observable, Subject, of, throwError } from 'rxjs';
+
+import { AuthService } from '../../../../core/auth/auth.service';
+import { MeResponse } from '../../../../core/models/auth.model';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { GitLinkService } from '../../../onboarding/data-access/git-link.service';
+import {
+  ProfileDetails,
+  UpdateProfileDetailsRequest,
+} from '../../data-access/profile-details.models';
+import { ProfileService } from '../../data-access/profile.service';
+import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profile-details-card.component';
+import { ProfilePageComponent } from './profile-page.component';
+
+const ME: MeResponse = {
+  id: 'u-1',
+  firstNames: 'Ana',
+  lastNames: 'Perez',
+  legajo: '12345',
+  email: 'ana@frc.utn.edu.ar',
+  role: 'STUDENT',
+  accountStatus: 'ACTIVE',
+  mustChangePassword: false,
+  firstLogin: false,
+  guidedTourCompleted: true,
+  emailVerified: true,
+};
+
+const DETAILS: ProfileDetails = {
+  country: 'AR',
+  city: 'Córdoba',
+  timeZone: 'America/Argentina/Cordoba',
+  description: 'Estudiante de la TUP',
+  emailVisibleToCourse: false,
+  firstAccessAt: '2026-09-01T12:00:00Z',
+  lastAccessAt: '2026-10-01T15:30:00Z',
+};
+
+/** Stands in for the HttpResourceRef of the extended profile: a value that is there or not. */
+class DetailsResourceStub {
+  private readonly current = signal<ProfileDetails | undefined>(DETAILS);
+
+  hasValue = (): boolean => this.current() !== undefined;
+  value = (): ProfileDetails | undefined => this.current();
+  set = (value: ProfileDetails): void => this.current.set(value);
+  /** A failed load leaves the resource without a value. */
+  fail = (): void => this.current.set(undefined);
+}
+
+class ProfileServiceStub {
+  readonly resource = new DetailsResourceStub();
+  update$: Observable<ProfileDetails> = of({ ...DETAILS, city: 'Rosario' });
+  updateCalls: UpdateProfileDetailsRequest[] = [];
+
+  me(): Observable<MeResponse> {
+    return of(ME);
+  }
+
+  profileDetailsResource(): DetailsResourceStub {
+    return this.resource;
+  }
+
+  updateProfileDetails(body: UpdateProfileDetailsRequest): Observable<ProfileDetails> {
+    this.updateCalls.push(body);
+    return this.update$;
+  }
+}
+
+describe('ProfilePageComponent (extended profile)', () => {
+  let fixture: ComponentFixture<ProfilePageComponent>;
+  let service: ProfileServiceStub;
+
+  function setUp(configure?: (stub: ProfileServiceStub) => void): HTMLElement {
+    service = new ProfileServiceStub();
+    configure?.(service);
+    TestBed.configureTestingModule({
+      imports: [ProfilePageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: ProfileService, useValue: service },
+        {
+          provide: GitLinkService,
+          useValue: { list: (): Observable<never[]> => of([]), takeNotice: (): null => null },
+        },
+        { provide: AuthService, useValue: { logout: (): Observable<void> => of(undefined) } },
+        { provide: PermissionsService, useValue: { can: (): boolean => false } },
+      ],
+    });
+    fixture = TestBed.createComponent(ProfilePageComponent);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function buttonByText(root: HTMLElement, text: string): HTMLElement {
+    const found = Array.from(root.querySelectorAll('generic-button')).find(button =>
+      button.textContent?.includes(text),
+    );
+    if (!found) throw new Error(`No button with text "${text}"`);
+    return found as HTMLElement;
+  }
+
+  it('shows the stored profile data and the access times', () => {
+    const root = setUp();
+    const text = root.textContent ?? '';
+
+    expect(text).toContain('Datos del perfil');
+    expect(text).toContain('Córdoba');
+    expect(text).toContain('Argentina');
+    // The description is part of the answer but not shown yet (task #4489).
+    expect(text).not.toContain('Estudiante de la TUP');
+    expect(text).toContain('Actividad de la cuenta');
+    expect(text).toContain('Último acceso');
+    expect(text).toContain('Primer acceso');
+  });
+
+  it('omits the activity section when the user has not logged in yet', () => {
+    const root = setUp(stub => {
+      stub.resource.set({ ...DETAILS, firstAccessAt: null, lastAccessAt: null });
+    });
+
+    expect(root.textContent).toContain('Datos del perfil');
+    expect(root.textContent).not.toContain('Actividad de la cuenta');
+  });
+
+  it('shows only the last access when the first one is missing', () => {
+    const root = setUp(stub => {
+      stub.resource.set({ ...DETAILS, firstAccessAt: null });
+    });
+
+    expect(root.textContent).toContain('Último acceso');
+    expect(root.textContent).not.toContain('Primer acceso');
+  });
+
+  it('leaves the extended profile out, without breaking the page, when it fails to load', () => {
+    const root = setUp(stub => {
+      stub.resource.fail();
+    });
+
+    expect(root.textContent).not.toContain('Datos del perfil');
+    expect(root.textContent).not.toContain('Actividad de la cuenta');
+    expect(root.textContent).toContain('Ana Perez');
+    expect(root.textContent).toContain('Información de la Cuenta');
+    expect(root.textContent).toContain('Proveedores vinculados');
+  });
+
+  it('never mentions a second factor section (the backend does not expose one)', () => {
+    const root = setUp();
+
+    expect(root.textContent).not.toContain('Segundo factor');
+    expect(root.textContent).not.toContain('2FA');
+  });
+
+  describe('editing', () => {
+    function openEditor(root: HTMLElement): void {
+      buttonByText(root, 'Editar datos').click();
+      fixture.detectChanges();
+    }
+
+    function submit(root: HTMLElement): void {
+      root.querySelector('form')?.dispatchEvent(new Event('submit'));
+      fixture.detectChanges();
+    }
+
+    /** The city control of the card, to type into the form without a real keyboard. */
+    function cityControl(): { setValue(value: string): void } {
+      const card = fixture.debugElement.query(By.directive(ProfileDetailsCardComponent));
+      return (
+        card.componentInstance as unknown as {
+          form: { controls: { city: { setValue(value: string): void } } };
+        }
+      ).form.controls.city;
+    }
+
+    it('opens the form from the read view', () => {
+      const root = setUp();
+
+      openEditor(root);
+
+      expect(root.querySelector('form')).toBeTruthy();
+      expect(root.textContent).toContain('Guardar cambios');
+    });
+
+    it('saves, shows the answer of the backend and goes back to the read view', () => {
+      const root = setUp();
+      openEditor(root);
+      cityControl().setValue('Rosario');
+
+      submit(root);
+
+      expect(service.updateCalls).toEqual([{ city: 'Rosario' }]);
+      expect(root.querySelector('form')).toBeFalsy();
+      expect(root.textContent).toContain('Rosario');
+      expect(root.textContent).not.toContain('Córdoba');
+    });
+
+    it('does not call the backend when nothing changed', () => {
+      const root = setUp();
+      openEditor(root);
+
+      submit(root);
+
+      expect(service.updateCalls).toEqual([]);
+      expect(root.querySelector('form')).toBeFalsy();
+    });
+
+    it('keeps the form open and explains a validation rejection', () => {
+      const root = setUp(stub => {
+        stub.update$ = throwError(
+          () =>
+            new ApiError(
+              {
+                type: 'https://tpi/errors/validation',
+                title: 'Validation',
+                status: 400,
+                detail: 'The city cannot contain HTML.',
+                instance: '/api/users/me/profile-details',
+                requestId: 'req-1',
+              },
+              'validation',
+            ),
+        );
+      });
+      openEditor(root);
+      cityControl().setValue('Rosario');
+
+      submit(root);
+
+      expect(root.querySelector('form')).toBeTruthy();
+      expect(root.textContent).toContain('Revisá los datos: algún campo no es válido.');
+    });
+
+    it('keeps the form open and shows a generic message on any other failure', () => {
+      const root = setUp(stub => {
+        stub.update$ = throwError(() => new Error('network down'));
+      });
+      openEditor(root);
+      cityControl().setValue('Rosario');
+
+      submit(root);
+
+      expect(root.querySelector('form')).toBeTruthy();
+      expect(root.textContent).toContain('No pudimos guardar los cambios. Probá de nuevo.');
+    });
+
+    it('locks every field, selects included, while the save is in flight', () => {
+      const pending = new Subject<ProfileDetails>();
+      const root = setUp(stub => {
+        stub.update$ = pending;
+      });
+      openEditor(root);
+      cityControl().setValue('Rosario');
+
+      submit(root);
+
+      const fields = Array.from(root.querySelectorAll('form select, form input'));
+      expect(fields.length).toBe(3);
+      for (const field of fields) {
+        expect(field.matches(':disabled')).toBe(true);
+      }
+      expect(root.querySelector('form')).toBeTruthy();
+
+      pending.next({ ...DETAILS, city: 'Rosario' });
+      pending.complete();
+      fixture.detectChanges();
+
+      expect(root.querySelector('form')).toBeFalsy();
+      expect(root.textContent).toContain('Rosario');
+    });
+
+    it('cancels without saving and shows the stored data again', () => {
+      const root = setUp();
+      openEditor(root);
+      cityControl().setValue('Rosario');
+
+      buttonByText(root, 'Cancelar').click();
+      fixture.detectChanges();
+
+      expect(service.updateCalls).toEqual([]);
+      expect(root.querySelector('form')).toBeFalsy();
+      expect(root.textContent).toContain('Córdoba');
+    });
+  });
+});

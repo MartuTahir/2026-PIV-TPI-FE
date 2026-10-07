@@ -38,7 +38,9 @@ import { OfferCardComponent } from '../../ui/offer-card/offer-card.component';
 import { OfferDetailModalComponent } from '../../ui/offer-detail-modal/offer-detail-modal.component';
 import { OfferPurchaseComponent } from '../../ui/offer-purchase/offer-purchase.component';
 import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
+import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { DevGodModePanelComponent } from '../dev-god-mode-panel/dev-god-mode-panel.component';
 
 /**
  * Purchase flow of the storefront. Only one purchase runs at a time: from the
@@ -121,6 +123,8 @@ export function normalizeCatalogSearch(value: string): string {
     OfferDetailModalComponent,
     OfferPurchaseComponent,
     CourseMarketHeaderComponent,
+    CourseClosedNoticeComponent,
+    DevGodModePanelComponent,
   ],
   template: `
     <section class="market-shell">
@@ -163,6 +167,10 @@ export function normalizeCatalogSearch(value: string): string {
         </div>
         <div class="hero-mark" aria-hidden="true">◆</div>
       </header>
+
+      @if (courseClosed()) {
+        <app-course-closed-notice audience="student" />
+      }
 
       @if (actionEnrollmentNotice(); as notice) {
         <app-course-enrollment-notice
@@ -239,7 +247,11 @@ export function normalizeCatalogSearch(value: string): string {
 
           <div class="offer-grid" aria-live="polite">
             @for (offer of filteredOffers(); track offer.id) {
-              <app-offer-card [offer]="offer" (purchase)="openPurchaseDialog($event)" />
+              <app-offer-card
+                [offer]="offer"
+                [courseClosed]="courseClosed()"
+                (purchase)="openPurchaseDialog($event)"
+              />
             }
           </div>
         }
@@ -257,6 +269,8 @@ export function normalizeCatalogSearch(value: string): string {
         />
       }
     </app-offer-detail-modal>
+
+    <app-dev-god-mode-panel [courseId]="courseId()" />
   `,
   styleUrl: './catalog-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -280,6 +294,9 @@ export class CatalogPageComponent {
 
   /** Display name of the course in the hub header, or `null` while unknown. */
   readonly courseName = this.context.courseName(() => this.courseId());
+
+  /** Courses archived the course: the vitrina stays visible but nothing can be bought. */
+  readonly courseClosed = this.context.courseClosed(() => this.courseId());
 
   readonly showInventory = this.context.canSeeOwnInventory;
   readonly selectedItemType = signal<MarketplaceItemType | undefined>(undefined);
@@ -350,14 +367,15 @@ export class CatalogPageComponent {
     const running = isRunning(state);
     return {
       processing: running && isThisOffer,
-      disabled: !isMarketplaceOfferAvailable(offer) || (running && !isThisOffer),
+      disabled:
+        this.courseClosed() || !isMarketplaceOfferAvailable(offer) || (running && !isThisOffer),
       errorMessage: state.status === 'failed' && isThisOffer ? state.message : null,
     };
   }
 
   /** Requests the order for `offer`, reusing the idempotency key only for a safe retry. */
   purchase(offer: MarketplaceOffer): void {
-    if (this.isPurchaseRunning()) {
+    if (this.isPurchaseRunning() || this.courseClosed()) {
       return;
     }
     const retryKey = `${offer.courseId}:${offer.id}`;
