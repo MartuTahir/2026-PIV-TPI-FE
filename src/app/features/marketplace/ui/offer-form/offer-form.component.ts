@@ -311,7 +311,7 @@ function cardOf(
                     [error]="visibleError('publicationTtlMinutes', publicationDaysRawError())"
                   />
                 }
-                @if (isEdit() && !isExpired()) {
+                @if (!isExpired()) {
                   <div class="active-field">
                     <generic-switch
                       label="Publicarla activa"
@@ -718,6 +718,8 @@ export class OfferFormComponent {
   readonly saving = input(false);
   /** The professor left the editor from the first step. */
   readonly cancelled = output<void>();
+  /** Create mode: whether the offer should go live, emitted right before `formSubmit`. */
+  readonly activeChosen = output<boolean>();
   readonly formSubmit = output<CatalogOfferPublishRequest | CatalogOfferUpdateRequest>();
 
   readonly isEdit = computed(() => this.mode() === 'edit');
@@ -1341,7 +1343,12 @@ export class OfferFormComponent {
       this.reveal(firstInvalid);
       return;
     }
-    this.formSubmit.emit(this.isEdit() ? this.buildUpdateRequest() : this.buildPublishRequest());
+    if (this.isEdit()) {
+      this.formSubmit.emit(this.buildUpdateRequest());
+      return;
+    }
+    this.activeChosen.emit(this.active());
+    this.formSubmit.emit(this.buildPublishRequest());
   }
 
   private paramFor(name: string): TemplateParameter | undefined {

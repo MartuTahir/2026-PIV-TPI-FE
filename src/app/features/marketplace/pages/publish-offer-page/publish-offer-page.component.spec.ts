@@ -52,6 +52,8 @@ const PAYLOAD: CatalogOfferPublishRequest = {
 class CatalogManageServiceStub {
   publishResult: Observable<unknown> = throwError(() => new Error('not set'));
   publishCalls = 0;
+  updateResult: Observable<unknown> = of({});
+  updateCalls: unknown[][] = [];
   readonly templatesValue = signal<BaseTemplate[]>([]);
   readonly templatesLoading = signal(false);
   readonly templatesError = signal<unknown>(undefined);
@@ -72,6 +74,11 @@ class CatalogManageServiceStub {
         return true;
       },
     } as unknown as HttpResourceRef<BaseTemplate[] | undefined>;
+  }
+
+  update(...args: unknown[]): Observable<unknown> {
+    this.updateCalls.push(args);
+    return this.updateResult;
   }
 
   publish(): Observable<unknown> {
@@ -365,6 +372,7 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
     toast = TestBed.inject(ToastService);
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
     vi.spyOn(toast, 'success');
+    vi.spyOn(toast, 'error');
 
     fixture = TestBed.createComponent(PublishOfferPageComponent);
     fixture.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
@@ -430,5 +438,90 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
 
     fixture.componentInstance.onSubmit(PAYLOAD);
     expect(service.publishCalls).toBe(0);
+  });
+
+  describe('publishing paused (the publish API has no `active`)', () => {
+    const CREATED = {
+      id: 9,
+      customName: 'Escudo Rúnico',
+      customDescription: 'Protege',
+      coinPrice: 350,
+      totalStock: 10,
+    };
+
+    it('sends a single POST and no PATCH when the offer is published active', () => {
+      service.publishResult = of(CREATED);
+
+      fixture.componentInstance.setPublishActive(true);
+      fixture.componentInstance.onSubmit(PAYLOAD);
+
+      expect(service.publishCalls).toBe(1);
+      expect(service.updateCalls).toEqual([]);
+    });
+
+    it('POSTs and then PATCHes active:false, with the paused toast', () => {
+      service.publishResult = of(CREATED);
+
+      fixture.componentInstance.setPublishActive(false);
+      fixture.componentInstance.onSubmit(PAYLOAD);
+
+      expect(service.updateCalls).toEqual([
+        [
+          'COURSE_PROG4_2026',
+          9,
+          {
+            customName: 'Escudo Rúnico',
+            customDescription: 'Protege',
+            coinPrice: 350,
+            totalStock: 10,
+            active: false,
+          },
+        ],
+      ]);
+      expect(toast.success).toHaveBeenCalledWith(
+        '"Escudo Rúnico" quedó guardada en la vitrina de Cohorte 2026, sin publicar.',
+      );
+      expect(router.navigate).toHaveBeenCalledWith(['/marketplace/manage', 'COURSE_PROG4_2026']);
+    });
+
+    it('asks for unlimited stock when the created offer has none', () => {
+      service.publishResult = of({ ...CREATED, totalStock: undefined });
+
+      fixture.componentInstance.setPublishActive(false);
+      fixture.componentInstance.onSubmit(PAYLOAD);
+
+      expect(service.updateCalls[0][2]).toEqual({
+        customName: 'Escudo Rúnico',
+        customDescription: 'Protege',
+        coinPrice: 350,
+        unlimitedStock: true,
+        active: false,
+      });
+    });
+
+    it('still goes back with a danger toast when the pause fails, and never POSTs again', () => {
+      service.publishResult = of(CREATED);
+      service.updateResult = throwError(() => new HttpErrorResponse({ status: 500 }));
+
+      fixture.componentInstance.setPublishActive(false);
+      fixture.componentInstance.onSubmit(PAYLOAD);
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'Publicamos "Escudo Rúnico", pero no pudimos pausarla. Pausala desde el catálogo.',
+      );
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(router.navigate).toHaveBeenCalledWith(['/marketplace/manage', 'COURSE_PROG4_2026']);
+      expect(service.publishCalls).toBe(1);
+    });
+
+    it('does not PATCH when the POST fails', () => {
+      service.publishResult = throwError(() => new HttpErrorResponse({ status: 504 }));
+
+      fixture.componentInstance.setPublishActive(false);
+      fixture.componentInstance.onSubmit(PAYLOAD);
+
+      expect(service.updateCalls).toEqual([]);
+      expect(router.navigate).not.toHaveBeenCalled();
+    });
   });
 });

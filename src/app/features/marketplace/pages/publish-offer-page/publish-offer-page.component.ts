@@ -31,6 +31,7 @@ import {
 import {
   CatalogOfferPublishRequest,
   CatalogOfferUpdateRequest,
+  CourseCatalogManageOffer,
 } from '../../data-access/catalog-manage.models';
 
 /**
@@ -95,6 +96,7 @@ import {
             [templates]="templates.value() ?? []"
             [serverErrors]="fieldErrors()"
             [saving]="isSubmitting()"
+            (activeChosen)="setPublishActive($event)"
             (formSubmit)="onSubmit($event)"
             (cancelled)="goBack()"
           />
@@ -195,12 +197,19 @@ export class PublishOfferPageComponent {
     });
   }
 
+  /** Whether the offer should go live; the form reports it right before it submits. */
+  setPublishActive(active: boolean): void {
+    this.publishActive = active;
+  }
+
   goBack(): void {
     void this.router.navigate(['/marketplace/manage', this.courseId()]);
   }
 
   /** Last request payload, kept so the error callout can retry it. */
   private lastPayload: CatalogOfferPublishRequest | undefined;
+
+  private publishActive = true;
 
   onSubmit(payload: CatalogOfferPublishRequest | CatalogOfferUpdateRequest): void {
     if (this.isSubmitting() || !this.canMutate()) {
@@ -217,6 +226,45 @@ export class PublishOfferPageComponent {
     }
   }
 
+  private inCohort(): string {
+    const name = this.courseName();
+    return name ? ` de ${name}` : '';
+  }
+
+  /**
+   * Two-step publish for an offer the professor wants saved but not live: the publish API
+   * has no `active` field and creates every offer active, so it is paused right after.
+   * Simplify to a single request once the backend accepts `active` on publish.
+   * The offer exists whatever the pause answers, so the page always goes back to the catalog:
+   * staying on the form would invite publishing a duplicate.
+   */
+  private pause(offer: CourseCatalogManageOffer): void {
+    const { customName, customDescription, coinPrice, totalStock } = offer;
+    const body: CatalogOfferUpdateRequest = {
+      customName,
+      customDescription,
+      coinPrice,
+      ...(totalStock === undefined ? { unlimitedStock: true } : { totalStock }),
+      active: false,
+    };
+    this.manageService.update(this.courseId(), offer.id, body).subscribe({
+      next: () => {
+        this.isSubmitting.set(false);
+        this.toast.success(
+          `"${customName}" quedó guardada en la vitrina${this.inCohort()}, sin publicar.`,
+        );
+        this.goBack();
+      },
+      error: () => {
+        this.isSubmitting.set(false);
+        this.toast.error(
+          `Publicamos "${customName}", pero no pudimos pausarla. Pausala desde el catálogo.`,
+        );
+        this.goBack();
+      },
+    });
+  }
+
   private sendPublish(payload: CatalogOfferPublishRequest): void {
     this.isSubmitting.set(true);
     this.errorDetail.set(undefined);
@@ -224,12 +272,13 @@ export class PublishOfferPageComponent {
 
     this.manageService.publish(this.courseId(), payload).subscribe({
       next: offer => {
-        this.isSubmitting.set(false);
-        const name = this.courseName();
-        this.toast.success(
-          `"${offer.customName}" ya está en la vitrina${name ? ` de ${name}` : ''}.`,
-        );
-        this.goBack();
+        if (this.publishActive) {
+          this.isSubmitting.set(false);
+          this.toast.success(`"${offer.customName}" ya está en la vitrina${this.inCohort()}.`);
+          this.goBack();
+        } else {
+          this.pause(offer);
+        }
       },
       error: (error: unknown) => {
         if (isCourseClosedError(error)) {

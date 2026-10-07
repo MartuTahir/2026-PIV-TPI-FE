@@ -979,14 +979,34 @@ describe('OfferFormComponent', () => {
       });
     });
 
-    it('does not offer the active switch when creating', () => {
+    it('offers the active switch when creating, on by default', () => {
       pickType('tpl-shield-base');
       component.customName.set('Escudo');
       component.customDescription.set('Protege');
       component.goToStep('pricing');
       fixture.detectChanges();
 
-      expect(host().querySelector('generic-switch')).toBeNull();
+      const toggle = host().querySelector<HTMLInputElement>('generic-switch input');
+      expect(text()).toContain('Publicarla activa');
+      expect(text()).toContain('Si la apagás, queda guardada pero no aparece en la tienda.');
+      expect(toggle?.checked).toBe(true);
+    });
+
+    it('reports the chosen active state right before the publish request', () => {
+      const events: unknown[] = [];
+      component.activeChosen.subscribe(a => events.push(['active', a]));
+      component.formSubmit.subscribe(() => events.push('submit'));
+      pickType('tpl-shield-base');
+      click('Siguiente');
+      type('Nombre de la oferta', 'Escudo');
+      type('Descripción', 'Protege');
+      click('Siguiente');
+      host().querySelector<HTMLInputElement>('generic-switch input')?.click();
+      fixture.detectChanges();
+      click('Siguiente');
+      click('Publicar oferta');
+
+      expect(events).toEqual([['active', false], 'submit']);
     });
   });
 });
