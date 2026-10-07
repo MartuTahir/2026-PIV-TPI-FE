@@ -118,11 +118,20 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
           </nav>
         }
 
+        @if (pickerMode() === 'enter') {
+          <!--
+            The section is not live in this mode: each card fills its reach on its own and
+            would be read card by card. This mounted region announces only the list outcome.
+          -->
+          <p class="visually-hidden" role="status">{{ statusMessage() }}</p>
+        }
+
         <!-- Not a <main>: the app shell already provides the page's main landmark. -->
         <div class="cohorts-section" [attr.aria-live]="pickerMode() === 'manage' ? 'polite' : null">
           @if (isLoading()) {
             <div
-              class="cohorts-grid"
+              class="vit-list"
+              [attr.data-view]="view()"
               role="status"
               [attr.aria-label]="'Cargando tus ' + noun()"
               aria-busy="true"
@@ -305,11 +314,16 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
       min-height: 16rem;
     }
 
-    .cohorts-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-      gap: 1.5rem;
-      align-items: stretch;
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
     }
 
     .tab-icon {
@@ -450,6 +464,15 @@ export class CatalogManageListPageComponent {
   readonly totalPages = computed(() => this.cohortsResource.value()?.totalPages ?? 0);
   readonly isLoading = computed(() => this.cohortsResource.isLoading());
   readonly error = computed(() => this.cohortsResource.error());
+
+  /** Outcome of the list in enter mode, read by the mounted status region. */
+  readonly statusMessage = computed(() => {
+    if (this.isLoading()) return `Cargando tus ${this.noun()}`;
+    if (this.error()) return `No pudimos cargar tus ${this.noun()}`;
+    if (this.cohorts().length === 0) return 'No tenés cursos activos';
+    const total = this.totalElements();
+    return `${total} ${total === 1 ? 'curso' : 'cursos'}`;
+  });
 
   /**
    * Vitrina figures of the cohorts on the current page, in a single request.

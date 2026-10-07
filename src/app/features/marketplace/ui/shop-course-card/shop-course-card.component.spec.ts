@@ -1,8 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-
-import { GenericButton } from '@2026-p4-fe/ui';
 
 import { CohortRole, CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import { ShopReach } from '../../data-access/shop-reach';
@@ -41,11 +38,11 @@ describe('ShopCourseCardComponent', () => {
   }
 
   function cta(): { text: string; variant: string | undefined } {
-    const debug = fixture.debugElement.query(By.directive(GenericButton));
-    return {
-      text: flat(debug.nativeElement as HTMLElement),
-      variant: debug.injector.get(GenericButton).variant(),
-    };
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.vit-cta a');
+    const variant = Array.from(link?.classList ?? [])
+      .find(name => /^tpi-btn-(secondary|ghost)$/.test(name))
+      ?.replace('tpi-btn-', '');
+    return { text: flat(link), variant };
   }
 
   beforeEach(async () => {
@@ -56,14 +53,32 @@ describe('ShopCourseCardComponent', () => {
     fixture = TestBed.createComponent(ShopCourseCardComponent);
   });
 
-  it('frames the course as a kit card whose name links to its market', () => {
+  it('frames the course as a kit card titled with its name', () => {
     const el = render({ kind: 'empty' }, 0);
 
     expect(el.querySelector('article')?.classList).toContain('tpi-card');
     expect(el.querySelector('article')?.classList).toContain('tpi-studs');
-    const link = el.querySelector('h2 a');
-    expect(link?.textContent?.trim()).toBe('Programación IV');
-    expect(link?.getAttribute('href')).toBe('/marketplace/course/c-1');
+    expect(el.querySelector('h2')?.textContent?.trim()).toBe('Programación IV');
+  });
+
+  it('reaches the market through a single tab stop: a native link styled as a kit button', () => {
+    const el = render({ kind: 'affordable', affordable: 1, total: 2 }, 100);
+
+    const focusable = el.querySelectorAll('article a[href], article button, article [tabindex]');
+    expect(focusable.length).toBe(1);
+    expect(focusable[0]?.tagName).toBe('A');
+    expect(focusable[0]?.getAttribute('href')).toBe('/marketplace/course/c-1');
+    expect(focusable[0]?.classList).toContain('tpi-btn');
+  });
+
+  it('counts the published rewards when the balance is unknown, plural and singular', () => {
+    expect(flat(render({ kind: 'offers', total: 3 }, null).querySelector('.vit-stock'))).toBe(
+      '3 recompensas publicadas',
+    );
+    expect(flat(render({ kind: 'offers', total: 1 }, null).querySelector('.vit-stock'))).toBe(
+      '1 recompensa publicada',
+    );
+    expect(cta().variant).toBe('secondary');
   });
 
   it('says how many offers the balance reaches', () => {

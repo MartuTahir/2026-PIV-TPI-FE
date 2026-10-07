@@ -216,7 +216,9 @@ describe('CatalogManageListPageComponent', () => {
       expect(element().querySelectorAll('app-shop-course-item app-shop-course-card').length).toBe(
         2,
       );
-      expect(element().querySelector('h2 a')?.getAttribute('href')).toBe('/marketplace/course/c-1');
+      expect(element().querySelector('.vit-cta a')?.getAttribute('href')).toBe(
+        '/marketplace/course/c-1',
+      );
       expect(element().textContent).not.toContain('Gestionar vitrina');
     });
 
@@ -320,6 +322,44 @@ describe('CatalogManageListPageComponent', () => {
       expect(cards[0]?.textContent).toContain('Curso Activo');
       expect(element().textContent).not.toContain('Curso Borrador');
       expect(element().textContent).not.toContain('Curso Archivado');
+    });
+
+    it('announces each loading outcome through one status region that stays mounted', () => {
+      const status = (): Element | null =>
+        element().querySelector('.visually-hidden[role="status"]');
+
+      mockIsLoading.set(true);
+      fixture.detectChanges();
+      const region = status();
+      expect(region?.textContent?.trim()).toBe('Cargando tus cursos');
+
+      mockIsLoading.set(false);
+      mockValue.set({
+        content: [cohort({ id: 'c-1' }), cohort({ id: 'c-2' })],
+        totalElements: 2,
+        totalPages: 1,
+      });
+      fixture.detectChanges();
+      expect(status()).toBe(region);
+      expect(region?.textContent?.trim()).toBe('2 cursos');
+
+      mockValue.set({ content: [], totalElements: 0, totalPages: 0 });
+      fixture.detectChanges();
+      expect(region?.textContent?.trim()).toBe('No tenés cursos activos');
+
+      mockError.set(new Error('network'));
+      fixture.detectChanges();
+      expect(region?.textContent?.trim()).toBe('No pudimos cargar tus cursos');
+    });
+
+    it('lays the loading placeholders out like the view the results will use', () => {
+      element().querySelectorAll<HTMLButtonElement>('generic-view-toggle button')[1]?.click();
+      mockIsLoading.set(true);
+      fixture.detectChanges();
+
+      const loading = element().querySelector('[aria-busy="true"]');
+      expect(loading?.classList).toContain('vit-list');
+      expect(loading?.getAttribute('data-view')).toBe('list');
     });
 
     it('explains how to get a course when the user has none', () => {

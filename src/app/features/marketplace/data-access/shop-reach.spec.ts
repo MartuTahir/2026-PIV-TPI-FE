@@ -20,9 +20,14 @@ describe('shopReach', () => {
     expect(shopReach([offer()], undefined)).toEqual({ kind: 'pending' });
   });
 
-  it('is unavailable when the catalog failed, or the balance did while there are offers', () => {
+  it('is unavailable only when the catalog failed', () => {
     expect(shopReach(null, 100)).toEqual({ kind: 'unavailable' });
-    expect(shopReach([offer()], null)).toEqual({ kind: 'unavailable' });
+    expect(shopReach(null, null)).toEqual({ kind: 'unavailable' });
+  });
+
+  it('still counts the available offers when the balance is unknown', () => {
+    const offers = [offer({ id: 1 }), offer({ id: 2 }), offer({ id: 3, active: false })];
+    expect(shopReach(offers, null)).toEqual({ kind: 'offers', total: 2 });
   });
 
   it('is empty when no offer is active and in stock, whatever the balance', () => {

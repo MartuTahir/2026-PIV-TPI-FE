@@ -114,13 +114,14 @@ describe('ShopCourseItemComponent', () => {
     expect(text('.vit-cta')).toContain('Entrar al mercado');
   });
 
-  it('degrades to a dash when the accounting fails or leaves the course out', () => {
+  it('dashes only the balance when the accounting fails or leaves the course out', () => {
     catalogValue.set([offer(1, 50)]);
     accountingError.set(new Error('accounting down'));
     fixture.detectChanges();
 
     expect(text('.wallet-line')).toContain('Saldo no disponible');
-    expect(text('.vit-stock')).toContain('Recompensas no disponibles');
+    // The catalog loaded fine, so its line still says what is on sale.
+    expect(text('.vit-stock')).toBe('1 recompensa publicada');
 
     accountingError.set(undefined);
     accountingValue.set(accounting({ 'c-2': 10 }));

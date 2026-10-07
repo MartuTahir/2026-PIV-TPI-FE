@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericItemIcon } from '@2026-p4-fe/ui';
+import { GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
@@ -17,7 +17,7 @@ import { ShopReach } from '../../data-access/shop-reach';
 @Component({
   selector: 'app-shop-course-card',
   standalone: true,
-  imports: [RouterLink, GenericButton, GenericItemIcon],
+  imports: [RouterLink, GenericItemIcon],
   template: `
     <article
       class="vit-card tpi-card tpi-studs"
@@ -25,9 +25,8 @@ import { ShopReach } from '../../data-access/shop-reach';
       [attr.aria-labelledby]="titleId()"
     >
       <div class="vit-head">
-        <h2 class="vit-name" [id]="titleId()">
-          <a [routerLink]="['/marketplace/course', cohort().id]">{{ displayName() }}</a>
-        </h2>
+        <!-- Plain text: the call to action is the card's only way in, one tab stop per course. -->
+        <h2 class="vit-name" [id]="titleId()">{{ displayName() }}</h2>
       </div>
 
       @if (reach(); as r) {
@@ -48,6 +47,11 @@ import { ShopReach } from '../../data-access/shop-reach';
               <span>
                 La más barata cuesta
                 <b>{{ r.price }}</b>
+              </span>
+            } @else if (r.kind === 'offers') {
+              <span>
+                <b>{{ r.total }}</b>
+                {{ r.total === 1 ? 'recompensa publicada' : 'recompensas publicadas' }}
               </span>
             } @else if (r.kind === 'empty') {
               <span class="muted">Sin recompensas publicadas</span>
@@ -76,9 +80,14 @@ import { ShopReach } from '../../data-access/shop-reach';
       }
 
       <div class="vit-cta">
-        <generic-button
-          size="sm"
-          [variant]="hasOffers() ? 'secondary' : 'ghost'"
+        <!--
+          A native link with the kit's button classes: routerLink on generic-button adds a
+          tabindex to its host on top of its inner <button>, two tab stops for one action.
+        -->
+        <a
+          class="tpi-btn tpi-btn-sm"
+          [class.tpi-btn-secondary]="hasOffers()"
+          [class.tpi-btn-ghost]="!hasOffers()"
           [routerLink]="['/marketplace/course', cohort().id]"
         >
           {{ hasOffers() ? 'Entrar al mercado' : 'Ver mercado' }}
@@ -87,7 +96,7 @@ import { ShopReach } from '../../data-access/shop-reach';
             <path d="M5 12h14" />
             <path d="m12 5 7 7-7 7" />
           </svg>
-        </generic-button>
+        </a>
       </div>
     </article>
   `,
@@ -129,16 +138,6 @@ import { ShopReach } from '../../data-access/shop-reach';
       font-weight: 700;
       line-height: 1.3;
       text-wrap: balance;
-    }
-
-    .vit-name a {
-      color: inherit;
-      text-decoration: none;
-    }
-
-    .vit-name a:hover {
-      text-decoration: underline;
-      text-underline-offset: 0.2em;
     }
 
     .vit-stock {
