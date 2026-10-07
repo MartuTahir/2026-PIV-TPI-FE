@@ -1,3 +1,5 @@
+/* Literal colours (#fff, #000, the hue stops, the thumb borders) are part of the control
+   itself and must not follow the theme or the accent, so they are intentionally not tokens. */
 :host {
   display: block;
 }
