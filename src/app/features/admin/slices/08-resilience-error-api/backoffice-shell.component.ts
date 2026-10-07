@@ -24,7 +24,6 @@ const SECTIONS: BackofficeTab[] = [
   { id: 'models', label: 'Modelos LLM', route: '/admin/llm/models', adminOnly: false },
   { id: 'audit', label: 'Auditoría', route: '/admin/audit', adminOnly: false },
   { id: 'ingestion', label: 'Monitor de datos', route: '/admin/ingestion', adminOnly: false },
-  { id: 'contracts', label: 'Contratos', route: '/admin/contracts', adminOnly: false },
 ];
 
 /**
