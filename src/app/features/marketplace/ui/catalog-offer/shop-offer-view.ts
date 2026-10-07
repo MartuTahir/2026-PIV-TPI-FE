@@ -1,4 +1,7 @@
-import { MarketplaceOffer } from '../../data-access/marketplace.models';
+import {
+  MarketplaceOffer,
+  isMarketplaceOfferAvailable,
+} from '../../data-access/marketplace.models';
 import { CatalogOfferView, TYPE_KINDS, TYPE_LABELS, TYPE_TONES, clamp } from './catalog-offer-view';
 
 /** An offer of the student's shop with what its card needs to decide how to be bought. */
@@ -6,6 +9,8 @@ export interface ShopOffer {
   readonly offer: MarketplaceOffer;
   readonly view: CatalogOfferView;
   readonly soldOut: boolean;
+  /** In stock but not on sale (inactive): same predicate as the shop summary. */
+  readonly unavailable: boolean;
   /** Coins the student still needs for it; 0 when affordable or when the balance is unknown. */
   readonly lack: number;
 }
@@ -52,11 +57,13 @@ export function toShopOffer(
   balance: number | null | undefined,
 ): ShopOffer {
   const soldOut = offer.limitedStock && (offer.availableStock ?? 0) <= 0;
+  const unavailable = !soldOut && !isMarketplaceOfferAvailable(offer);
   const stock = stockOf(offer, soldOut);
   return {
     offer,
     soldOut,
-    lack: typeof balance === 'number' ? Math.max(0, offer.coinPrice - balance) : 0,
+    unavailable,
+    lack: typeof balance === 'number' && !unavailable ? Math.max(0, offer.coinPrice - balance) : 0,
     view: {
       id: offer.id,
       name: offer.name,

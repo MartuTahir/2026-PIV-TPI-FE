@@ -451,6 +451,16 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(buttonText('Comprar')).toBeUndefined();
     });
 
+    it('shows an inactive offer as "No disponible", uncounted and never buyable', () => {
+      mockValue.set([{ ...OFFER, coinPrice: 100, limitedStock: false, active: false }]);
+      fixture.detectChanges();
+      coins(300);
+
+      expect(buttonText('No disponible')?.disabled).toBe(true);
+      expect(buttonText('Comprar')).toBeUndefined();
+      expect(text('.summary')).toBe('1 recompensa · te alcanza para 0');
+    });
+
     it('says how many coins are missing, with "Comprar" disabled', () => {
       mockValue.set([OFFER]);
       fixture.detectChanges();

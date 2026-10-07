@@ -127,6 +127,7 @@ describe('CatalogOfferComponent', () => {
       fixture.componentRef.setInput('mode', 'shop');
       fixture.componentRef.setInput('view', view);
       fixture.componentRef.setInput('soldOut', shop.soldOut);
+      fixture.componentRef.setInput('unavailable', shop.unavailable);
       fixture.componentRef.setInput('lack', shop.lack);
       for (const [name, value] of Object.entries(inputs)) {
         fixture.componentRef.setInput(name, value);
@@ -183,6 +184,27 @@ describe('CatalogOfferComponent', () => {
 
           expect(root.textContent).toContain('Te faltan 250 monedas');
           expect(button(root, 'Comprar')?.disabled).toBe(true);
+        });
+
+        it('offers a disabled "No disponible" for an unavailable offer, never buying', () => {
+          const root = renderShop(view, { unavailable: true });
+          const bought: number[] = [];
+          fixture.componentInstance.buy.subscribe(id => bought.push(id));
+
+          const disabled = button(root, 'No disponible');
+          expect(disabled?.disabled).toBe(true);
+          expect(button(root, 'Comprar')).toBeUndefined();
+          expect(root.textContent).not.toContain('Te falta');
+          disabled?.click();
+          expect(bought).toEqual([]);
+        });
+
+        it('explains in the name of the disabled "Comprar" why it is disabled', () => {
+          const root = renderShop(view, { lack: 250 });
+
+          expect(button(root, 'Comprar')?.getAttribute('aria-label')).toBe(
+            'Comprar Escudo Arcano, te faltan 250 monedas',
+          );
         });
 
         it('says "moneda" when one coin is missing', () => {

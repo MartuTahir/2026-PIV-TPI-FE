@@ -271,6 +271,7 @@ export function normalizeCatalogSearch(value: string): string {
                   [offer]="shopOffer.view"
                   [view]="view()"
                   [soldOut]="shopOffer.soldOut"
+                  [unavailable]="shopOffer.unavailable"
                   [lack]="shopOffer.lack"
                   [courseClosed]="courseClosed()"
                   (buy)="openPurchaseDialog(shopOffer.offer)"

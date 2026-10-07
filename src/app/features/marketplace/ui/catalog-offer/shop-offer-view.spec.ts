@@ -77,4 +77,19 @@ describe('toShopOffer', () => {
 
     expect(toShopOffer(source, 0).offer).toBe(source);
   });
+
+  it('keeps an inactive offer with stock out of the buyable ones, as the summary does', () => {
+    const inactive = toShopOffer(offer({ active: false }), 10);
+
+    expect(inactive.soldOut).toBe(false);
+    expect(inactive.unavailable).toBe(true);
+    expect(inactive.lack).toBe(0);
+    expect(toShopOffer(offer({ status: 'INACTIVE' }), 10).unavailable).toBe(true);
+  });
+
+  it('is not "unavailable" when it is buyable or sold out', () => {
+    expect(toShopOffer(offer(), 10).unavailable).toBe(false);
+    const soldOut = toShopOffer(offer({ limitedStock: true, availableStock: 0 }), 10);
+    expect([soldOut.soldOut, soldOut.unavailable]).toEqual([true, false]);
+  });
 });

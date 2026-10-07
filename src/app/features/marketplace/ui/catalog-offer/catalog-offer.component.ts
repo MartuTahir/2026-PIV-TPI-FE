@@ -41,6 +41,8 @@ import { CatalogOfferView } from './catalog-offer-view';
           </generic-button>
         } @else if (soldOut()) {
           <generic-button variant="ghost" size="sm" [disabled]="true">Agotada</generic-button>
+        } @else if (unavailable()) {
+          <generic-button variant="ghost" size="sm" [disabled]="true">No disponible</generic-button>
         } @else {
           @if (lack() > 0) {
             <span class="lack">
@@ -53,7 +55,7 @@ import { CatalogOfferView } from './catalog-offer-view';
             variant="primary"
             size="sm"
             [disabled]="lack() > 0"
-            [ariaLabel]="'Comprar ' + offer().name"
+            [ariaLabel]="buyLabel()"
             (click)="onBuy()"
           >
             Comprar
@@ -348,6 +350,9 @@ export class CatalogOfferComponent {
   /** Shop mode: nothing is left to buy. */
   readonly soldOut = input(false);
 
+  /** Shop mode: in stock but not on sale. */
+  readonly unavailable = input(false);
+
   /** Shop mode: coins the student still needs; 0 when the offer is affordable or unknown. */
   readonly lack = input(0);
 
@@ -375,6 +380,15 @@ export class CatalogOfferComponent {
   protected readonly toggleLabel = computed(
     () => `${this.offer().state === 'ACTIVE' ? 'Pausar' : 'Activar'} ${this.offer().name}`,
   );
+  /**
+   * Names the buy button after its offer and, while disabled for lack of coins,
+   * says why: the kit button takes no `aria-describedby`, so the reason goes in its name.
+   */
+  protected readonly buyLabel = computed(() => {
+    const base = `Comprar ${this.offer().name}`;
+    const { verb, unit } = this.lackWords();
+    return this.lack() > 0 ? `${base}, ${verb.toLowerCase()} ${this.lack()} ${unit}` : base;
+  });
   protected readonly shop = computed(() => this.mode() === 'shop');
   protected readonly lackWords = computed(() =>
     this.lack() === 1
@@ -384,7 +398,7 @@ export class CatalogOfferComponent {
   protected readonly canToggle = computed(() => this.offer().state !== 'EXPIRED');
 
   protected onBuy(): void {
-    if (this.soldOut() || this.courseClosed() || this.lack() > 0) {
+    if (this.soldOut() || this.unavailable() || this.courseClosed() || this.lack() > 0) {
       return;
     }
     this.buy.emit(this.offer().id);
