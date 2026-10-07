@@ -57,18 +57,18 @@ export const MARKETPLACE_ROUTES: Routes = [
     path: 'course/:courseId/auctions',
     component: CourseMarketComingSoonPageComponent,
     data: {
-      title: 'Subastas: próximamente en este curso',
-      description:
-        'Acá vas a poder pujar por recompensas únicas del curso. Todavía no hay subastas disponibles.',
+      title: 'No hay subastas abiertas en este curso.',
+      description: 'Cuando tu profesor abra una, vas a poder ofertar tus monedas acá.',
+      icon: 'clock',
     },
   },
   {
     path: 'course/:courseId/goals',
     component: CourseMarketComingSoonPageComponent,
     data: {
-      title: 'Metas colaborativas: próximamente en este curso',
-      description:
-        'Acá vas a ver las metas que el curso alcanza en conjunto y sus recompensas. Todavía no hay metas disponibles.',
+      title: 'Todavía no hay metas colaborativas.',
+      description: 'Son objetivos que la cohorte completa en equipo, juntando monedas entre todos.',
+      icon: 'users',
     },
   },
   // Auctions belong to a course (course/:courseId/auctions); the old global

@@ -12,11 +12,13 @@ import {
 import { CatalogOfferView } from './catalog-offer-view';
 
 /**
- * One offer of the professor's catalog, drawn as the kit's offer card or, in
- * the `list` view, as a compact row with fixed columns so every row lines up.
- * Presentational: it reports the quick toggle and the edit request upward and
- * never talks to the backend. Expired offers can only be edited: pausing or
- * activating them would change a flag the storefront ignores past the deadline.
+ * One offer of a catalog, drawn as the kit's offer card or, in the `list` view,
+ * as a compact row with fixed columns so every row lines up. In `manage` mode
+ * (the professor's catalog) it reports the quick toggle and the edit request
+ * upward; expired offers can only be edited: pausing or activating them would
+ * change a flag the storefront ignores past the deadline. In `shop` mode (the
+ * student's vitrina) it offers "Comprar", or says why it cannot be bought.
+ * Presentational: it never talks to the backend.
  */
 @Component({
   selector: 'app-catalog-offer',
@@ -32,7 +34,34 @@ import { CatalogOfferView } from './catalog-offer-view';
     </ng-template>
 
     <ng-template #actions>
-      @if (!readOnly()) {
+      @if (shop()) {
+        @if (courseClosed()) {
+          <generic-button variant="primary" size="sm" [disabled]="true">
+            Curso cerrado
+          </generic-button>
+        } @else if (soldOut()) {
+          <generic-button variant="ghost" size="sm" [disabled]="true">Agotada</generic-button>
+        } @else if (unavailable()) {
+          <generic-button variant="ghost" size="sm" [disabled]="true">No disponible</generic-button>
+        } @else {
+          @if (lack() > 0) {
+            <span class="lack">
+              {{ lackWords().verb }}
+              <b class="num">{{ lack() }}</b>
+              {{ lackWords().unit }}
+            </span>
+          }
+          <generic-button
+            variant="primary"
+            size="sm"
+            [disabled]="lack() > 0"
+            [ariaLabel]="buyLabel()"
+            (click)="onBuy()"
+          >
+            Comprar
+          </generic-button>
+        }
+      } @else if (!readOnly()) {
         @if (canToggle()) {
           <generic-button
             variant="ghost"
@@ -63,6 +92,7 @@ import { CatalogOfferView } from './catalog-offer-view';
       <article
         class="row tpi-card tpi-studs"
         [class.is-paused]="offer().paused"
+        [class.is-shop]="shop()"
         [class]="toneClass()"
       >
         <div class="art"><ng-container [ngTemplateOutlet]="art" /></div>
@@ -71,9 +101,11 @@ import { CatalogOfferView } from './catalog-offer-view';
             <generic-badge size="sm" appearance="soft" [tone]="offer().tone">
               {{ offer().typeLabel }}
             </generic-badge>
-            <span class="tpi-offer-state" [class.tpi-on]="!offer().paused">
-              {{ offer().statusLabel }}
-            </span>
+            @if (!shop()) {
+              <span class="tpi-offer-state" [class.tpi-on]="!offer().paused">
+                {{ offer().statusLabel }}
+              </span>
+            }
           </div>
           <h3 class="name tpi-offer-name">{{ offer().name }}</h3>
           @if (offer().effect) {
@@ -92,10 +124,12 @@ import { CatalogOfferView } from './catalog-offer-view';
             <dt class="visually-hidden">Stock</dt>
             <dd [class.urgent]="offer().stock.urgent">{{ offer().stock.text }}</dd>
           </div>
-          <div>
-            <dt class="visually-hidden">Ventas</dt>
-            <dd>{{ offer().sold }}</dd>
-          </div>
+          @if (!shop()) {
+            <div>
+              <dt class="visually-hidden">Ventas</dt>
+              <dd>{{ offer().sold }}</dd>
+            </div>
+          }
           @if (offer().validity; as validity) {
             <div class="validity">
               <dt class="visually-hidden">Vigencia</dt>
@@ -116,7 +150,7 @@ import { CatalogOfferView } from './catalog-offer-view';
         [paused]="offer().paused"
         [status]="offer().statusLabel"
         priceTerm="Precio"
-        factTerm="Dato"
+        [factTerm]="shop() ? 'Stock' : 'Dato'"
       >
         <ng-container art><ng-container [ngTemplateOutlet]="art" /></ng-container>
         <ng-container coin><ng-container [ngTemplateOutlet]="coin" /></ng-container>
@@ -161,6 +195,15 @@ import { CatalogOfferView } from './catalog-offer-view';
       column-gap: 1.25rem;
       padding: 0;
       overflow: hidden;
+    }
+
+    /* The shop row has no sold column, and its actions also carry the "Te faltan" line. */
+    .row.is-shop {
+      grid-template-columns: 3.5rem minmax(0, 1fr) 15rem 17rem;
+    }
+
+    .row.is-shop .facts {
+      grid-template-columns: 5rem 9.5rem;
     }
 
     .row.tone-secondary {
@@ -244,8 +287,18 @@ import { CatalogOfferView } from './catalog-offer-view';
       color: var(--accent-gold);
     }
 
+    .lack {
+      font-size: var(--fs-small);
+      color: var(--text-muted);
+    }
+
+    .lack b {
+      color: var(--urgent);
+    }
+
     .actions {
       display: flex;
+      align-items: center;
       justify-content: flex-end;
       gap: 0.5rem;
       padding-right: 1rem;
@@ -291,6 +344,21 @@ export class CatalogOfferComponent {
   readonly offer = input.required<CatalogOfferView>();
   readonly view = input<ViewMode>('cards');
 
+  /** `manage` is the professor's catalog, `shop` the student's vitrina. */
+  readonly mode = input<'manage' | 'shop'>('manage');
+
+  /** Shop mode: nothing is left to buy. */
+  readonly soldOut = input(false);
+
+  /** Shop mode: in stock but not on sale. */
+  readonly unavailable = input(false);
+
+  /** Shop mode: coins the student still needs; 0 when the offer is affordable or unknown. */
+  readonly lack = input(0);
+
+  /** Shop mode: the course is archived, so nothing can be bought. */
+  readonly courseClosed = input(false);
+
   /** Hides the actions: archived cohort or read-only professor. */
   readonly readOnly = input(false);
 
@@ -303,11 +371,36 @@ export class CatalogOfferComponent {
   /** Open the offer in the editor. */
   readonly edit = output<number>();
 
+  /** Shop mode: the student wants to buy the offer. */
+  readonly buy = output<number>();
+
   protected readonly artSize = computed(() => (this.view() === 'list' ? 32 : 44));
   protected readonly toneClass = computed(() => `tone-${this.offer().tone}`);
   /** Starts with the visible label, then names the offer so every card's button is distinct. */
   protected readonly toggleLabel = computed(
     () => `${this.offer().state === 'ACTIVE' ? 'Pausar' : 'Activar'} ${this.offer().name}`,
   );
+  /**
+   * Names the buy button after its offer and, while disabled for lack of coins,
+   * says why: the kit button takes no `aria-describedby`, so the reason goes in its name.
+   */
+  protected readonly buyLabel = computed(() => {
+    const base = `Comprar ${this.offer().name}`;
+    const { verb, unit } = this.lackWords();
+    return this.lack() > 0 ? `${base}, ${verb.toLowerCase()} ${this.lack()} ${unit}` : base;
+  });
+  protected readonly shop = computed(() => this.mode() === 'shop');
+  protected readonly lackWords = computed(() =>
+    this.lack() === 1
+      ? { verb: 'Te falta', unit: 'moneda' }
+      : { verb: 'Te faltan', unit: 'monedas' },
+  );
   protected readonly canToggle = computed(() => this.offer().state !== 'EXPIRED');
+
+  protected onBuy(): void {
+    if (this.soldOut() || this.unavailable() || this.courseClosed() || this.lack() > 0) {
+      return;
+    }
+    this.buy.emit(this.offer().id);
+  }
 }

@@ -8,7 +8,7 @@ import {
 import { OfferPublicationState } from '../../data-access/offer-publication';
 
 /** Singular label of each item type, as the mock names it on the card badge. */
-const TYPE_LABELS: Record<ItemType, string> = {
+export const TYPE_LABELS: Record<ItemType, string> = {
   SHIELD: 'Escudo',
   BOOST_XP: 'Potenciador de XP',
   BOOST_COINS: 'Potenciador de monedas',
@@ -56,7 +56,7 @@ export interface CatalogOfferView {
   readonly facts: GenericOfferFact[];
 }
 
-function clamp(value: number, max: number): number {
+export function clamp(value: number, max: number): number {
   return Math.min(max, Math.max(1, Math.round(value) || 1));
 }
 
