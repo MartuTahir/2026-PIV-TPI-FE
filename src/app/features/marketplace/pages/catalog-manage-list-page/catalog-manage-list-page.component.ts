@@ -10,10 +10,8 @@ import {
 import { RouterLink } from '@angular/router';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericEmptyState,
-  GenericIcon,
   GenericSegmented,
   GenericSegmentedOption,
   GenericViewToggle,
@@ -28,15 +26,22 @@ import {
 } from '../../data-access/catalog-summary.models';
 import { CatalogSummaryService } from '../../data-access/catalog-summary.service';
 import { sortCohortsForPicker } from '../../data-access/cohort-picker-order';
-import { CohortCardMode, CohortManageCardComponent } from '../../ui/cohort-manage-card';
 import { CohortManageCardSkeletonComponent } from '../../ui/cohort-manage-card-skeleton';
 import { VitrinaCardComponent } from '../../ui/vitrina-card';
+import { ShopCourseItemComponent } from '../shop-course-item/shop-course-item.component';
+
+/** How the picker is used: managing a cohort's vitrina, or entering its market. */
+export type CohortCardMode = 'manage' | 'enter';
 
 const PAGE_SIZE = 10;
 
 export const DEFAULT_HEADING = 'Vitrinas';
 export const DEFAULT_SUBTITLE =
   'Lo que cada cohorte puede comprar con sus monedas. Elegí una para publicar o editar ofertas.';
+
+export const STUDENT_HEADING = 'Economía';
+export const STUDENT_SUBTITLE =
+  'Cada curso tiene su propia vitrina y sus propias monedas. Elegí dónde querés gastar.';
 
 const SCOPE_OPTIONS: GenericSegmentedOption[] = [
   { value: 'active', label: 'Activas' },
@@ -58,46 +63,60 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
   standalone: true,
   imports: [
     RouterLink,
-    CohortManageCardComponent,
     CohortManageCardSkeletonComponent,
-    GenericBadge,
     GenericButton,
     GenericEmptyState,
-    GenericIcon,
     GenericSegmented,
     GenericViewToggle,
+    ShopCourseItemComponent,
     VitrinaCardComponent,
   ],
   template: `
-    <section class="catalog-manage-page" [class.student-mode]="pickerMode() === 'enter'">
-      <header class="page-header" [class.student-header]="pickerMode() === 'enter'">
-        @if (pickerMode() === 'enter') {
-          <div class="market-hero-pill">
-            <generic-badge tone="gold" appearance="solid" size="sm">
-              <span class="badge-content">
-                <generic-icon name="chest" [size]="14" />
-                MERCADO DEL ALUMNO
-              </span>
-            </generic-badge>
-          </div>
-        }
+    <section class="catalog-manage-page">
+      <header class="page-header">
         <div class="head-text">
           <h1>{{ headingText() }}</h1>
           <p class="page-subtitle">{{ subtitleText() }}</p>
         </div>
-        @if (pickerMode() === 'manage') {
-          <div class="head-tools">
+        <div class="head-tools">
+          @if (pickerMode() === 'manage') {
             <generic-segmented
               label="Qué cohortes mostrar"
               [options]="scopeOptions"
               [(value)]="scope"
             />
-            <generic-view-toggle groupLabel="Vista de las cohortes" [(mode)]="view" />
-          </div>
-        }
+          }
+          <generic-view-toggle
+            [groupLabel]="'Vista de ' + (pickerMode() === 'manage' ? 'las cohortes' : 'los cursos')"
+            [(mode)]="view"
+          />
+        </div>
       </header>
 
-      <main class="cohorts-section" aria-live="polite">
+      @if (pickerMode() === 'enter') {
+        <nav class="tpi-tabs" aria-label="Secciones de Economía">
+          <a class="tpi-tab" routerLink="/accounting">
+            <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v10" />
+              <path
+                d="M15 9.5c-.6-.9-1.7-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.3 0-2.4-.6-3-1.5"
+              />
+            </svg>
+            Billetera
+          </a>
+          <a class="tpi-tab" routerLink="/marketplace" aria-current="page">
+            <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+              <path d="M3 6h18" />
+              <path d="M16 10a4 4 0 0 1-8 0" />
+            </svg>
+            Mercado
+          </a>
+        </nav>
+      }
+
+      <main class="cohorts-section" [attr.aria-live]="pickerMode() === 'manage' ? 'polite' : null">
         @if (isLoading()) {
           <div
             class="cohorts-grid"
@@ -150,8 +169,8 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
           }
         } @else {
           <div
-            [class]="pickerMode() === 'manage' ? 'vit-list' : 'cohorts-grid'"
-            [attr.data-view]="pickerMode() === 'manage' ? view() : null"
+            class="vit-list"
+            [attr.data-view]="view()"
             role="region"
             [attr.aria-label]="
               pickerMode() === 'enter'
@@ -167,7 +186,7 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
                   [summary]="summaryFor(cohort.id)"
                 />
               } @else {
-                <app-cohort-manage-card [cohort]="cohort" mode="enter" />
+                <app-shop-course-item [cohort]="cohort" [view]="view()" />
               }
             }
           </div>
@@ -223,41 +242,25 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
       gap: 1.75rem;
     }
 
-    .catalog-manage-page.student-mode {
-      max-width: 78rem;
-      margin: 0 auto;
-    }
-
     .page-header {
       display: flex;
       flex-wrap: wrap;
       align-items: flex-end;
       justify-content: space-between;
       gap: 0.75rem 1.5rem;
-      padding-bottom: 1.25rem;
-      border-bottom: 1px solid var(--border-subtle);
-    }
-
-    .page-header:not(.student-header) {
-      padding-bottom: 0;
-      border-bottom: 0;
     }
 
     h1 {
       margin: 0;
       color: var(--text-primary);
       font-family: var(--font-retro);
-      font-size: clamp(1.5rem, 3.5vw, 2.25rem);
-    }
-
-    /* Mock page heading: the kit's h1 tokens instead of a fluid size. */
-    .page-header:not(.student-header) h1 {
+      /* Mock page heading: the kit's h1 tokens. */
       font-size: var(--fs-h1-px);
       line-height: 1.55;
       letter-spacing: 0.02em;
     }
 
-    :host-context([data-appearance='sober']) .page-header:not(.student-header) h1 {
+    :host-context([data-appearance='sober']) h1 {
       font-size: var(--fs-h1);
       line-height: 1.15;
     }
@@ -305,26 +308,21 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
       align-items: stretch;
     }
 
-    .student-header {
-      border-bottom-color: color-mix(in srgb, var(--accent-gold) 30%, var(--border-subtle));
+    .tab-icon {
+      flex: none;
+      width: 1rem;
+      height: 1rem;
+      fill: none;
+      stroke: currentcolor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
 
-    .market-hero-pill {
-      margin-bottom: 0.25rem;
-    }
-
-    .badge-content {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-      font-size: 0.7rem;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-    }
-
-    .student-mode .cohorts-grid {
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
-      gap: 1.75rem;
+    /* The kit styles the selected tab through aria-selected; a link marks the current page instead. */
+    .tpi-tab[aria-current='page'] {
+      color: var(--text-primary);
+      border-color: var(--accent-primary-fill);
     }
 
     .pagination-bar {
