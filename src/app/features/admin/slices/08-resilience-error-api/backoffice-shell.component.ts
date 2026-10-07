@@ -1,15 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
-
-import { GenericTabItem, GenericTabs } from '@2026-p4-fe/ui';
 
 import { PermissionsService } from '../../../../core/services/permissions.service';
 
 import { AdminNotificationCenterComponent } from './admin-notification-center.component';
 
-interface BackofficeTab extends GenericTabItem {
+interface BackofficeTab {
+  id: string;
+  label: string;
   route: string;
   /** Only shown to roles that can edit the global configuration (ADMIN). */
   adminOnly: boolean;
@@ -28,17 +28,49 @@ const SECTIONS: BackofficeTab[] = [
 ];
 
 /**
- * Layout for the Backoffice (Tema 12) admin routes: a tab bar to move between its sections and
+ * Layout for the Backoffice (Tema 12) admin routes: a title and a navigation tab bar to move between its sections and
  * the ErrorApi notifications captured by `adminErrorInterceptor` above whichever screen is active.
  */
 @Component({
   selector: 'app-backoffice-shell',
   standalone: true,
-  imports: [GenericTabs, RouterOutlet, AdminNotificationCenterComponent],
+  imports: [RouterLink, RouterOutlet, AdminNotificationCenterComponent],
   template: `
-    <generic-tabs [tabs]="tabs()" [activeId]="activeId()" (tabChange)="open($event)" />
+    <header class="page-head">
+      <h1>Backoffice</h1>
+      <p>
+        Configuración global de la plataforma: parámetros, proveedores de IA, auditoría y monitoreo
+        de eventos.
+      </p>
+    </header>
+    <nav class="tpi-tabs" aria-label="Secciones del backoffice">
+      @for (tab of tabs(); track tab.id) {
+        <a
+          class="tpi-tab"
+          [routerLink]="tab.route"
+          [attr.aria-selected]="tab.id === activeId()"
+          [attr.aria-current]="tab.id === activeId() ? 'page' : null"
+        >
+          {{ tab.label }}
+        </a>
+      }
+    </nav>
     <app-admin-notification-center />
     <router-outlet />
+  `,
+  styles: `
+    :host {
+      display: block;
+      padding: 1.5rem 1.5rem 0;
+    }
+    .page-head {
+      margin-bottom: 1rem;
+    }
+    .page-head p {
+      margin: 0.375rem 0 0;
+      max-width: 64ch;
+      color: var(--tpi-text-secondary);
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -67,11 +99,4 @@ export class BackofficeShellComponent {
       .find(section => path === section.route || path.startsWith(`${section.route}/`));
     return match?.id ?? '';
   });
-
-  protected open(tab: GenericTabItem): void {
-    const section = SECTIONS.find(candidate => candidate.id === tab.id);
-    if (section) {
-      void this.router.navigateByUrl(section.route);
-    }
-  }
 }

@@ -1,6 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
-import { vi } from 'vitest';
+import { provideRouter } from '@angular/router';
 
 import { BackofficeShellComponent } from './backoffice-shell.component';
 import { AdminErrorNotificationService } from './data-access/admin-error-notification.service';
@@ -40,18 +39,15 @@ describe('BackofficeShellComponent', () => {
     expect(text).toContain('El modelo no está aprobado');
   });
 
-  it('lists the Backoffice sections as tabs and navigates when one is picked', () => {
-    const router = TestBed.inject(Router);
-    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+  it('lists the Backoffice sections as navigation links under the title', () => {
     fixture.detectChanges();
 
-    const tabs = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[role="tab"]'),
-    );
-    const audit = tabs.find(tab => tab.textContent?.includes('Auditoría'));
-    audit?.click();
+    const host = fixture.nativeElement as HTMLElement;
+    const links = Array.from(host.querySelectorAll<HTMLAnchorElement>('nav.tpi-tabs a.tpi-tab'));
+    const audit = links.find(link => link.textContent?.includes('Auditoría'));
 
-    expect(tabs.length).toBeGreaterThan(1);
-    expect(navigate).toHaveBeenCalledWith('/admin/audit');
+    expect(host.querySelector('h1')?.textContent).toContain('Backoffice');
+    expect(links.length).toBeGreaterThan(1);
+    expect(audit?.getAttribute('href')).toBe('/admin/audit');
   });
 });
