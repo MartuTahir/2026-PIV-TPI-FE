@@ -1,5 +1,5 @@
 import { CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
-import { toCatalogOfferView } from './catalog-offer-view';
+import { lackWords, toCatalogOfferView } from './catalog-offer-view';
 
 function offer(overrides: Partial<CourseCatalogManageOffer> = {}): CourseCatalogManageOffer {
   return {
@@ -130,5 +130,16 @@ describe('toCatalogOfferView', () => {
 
   it('falls back to an empty effect when the backend sent no summary', () => {
     expect(toCatalogOfferView(offer({ effectSummary: undefined }), 'ACTIVE').effect).toBe('');
+  });
+});
+
+describe('lackWords', () => {
+  it('is singular for exactly one coin', () => {
+    expect(lackWords(1)).toEqual({ verb: 'Te falta', unit: 'moneda' });
+  });
+
+  it('is plural otherwise', () => {
+    expect(lackWords(2)).toEqual({ verb: 'Te faltan', unit: 'monedas' });
+    expect(lackWords(300)).toEqual({ verb: 'Te faltan', unit: 'monedas' });
   });
 });

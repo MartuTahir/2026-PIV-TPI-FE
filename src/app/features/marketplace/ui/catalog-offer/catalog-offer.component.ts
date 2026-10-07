@@ -9,7 +9,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { CatalogOfferView } from './catalog-offer-view';
+import { CatalogOfferView, lackWords } from './catalog-offer-view';
 
 /**
  * One offer of a catalog, drawn as the kit's offer card or, in the `list` view,
@@ -390,11 +390,8 @@ export class CatalogOfferComponent {
     return this.lack() > 0 ? `${base}, ${verb.toLowerCase()} ${this.lack()} ${unit}` : base;
   });
   protected readonly shop = computed(() => this.mode() === 'shop');
-  protected readonly lackWords = computed(() =>
-    this.lack() === 1
-      ? { verb: 'Te falta', unit: 'moneda' }
-      : { verb: 'Te faltan', unit: 'monedas' },
-  );
+  protected readonly lackWords = computed(() => lackWords(this.lack()));
+
   protected readonly canToggle = computed(() => this.offer().state !== 'EXPIRED');
 
   protected onBuy(): void {

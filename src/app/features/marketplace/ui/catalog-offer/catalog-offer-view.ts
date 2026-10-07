@@ -56,6 +56,11 @@ export interface CatalogOfferView {
   readonly facts: GenericOfferFact[];
 }
 
+/** Words of the "coins missing" line: singular for exactly one coin. */
+export function lackWords(lack: number): { verb: string; unit: string } {
+  return lack === 1 ? { verb: 'Te falta', unit: 'moneda' } : { verb: 'Te faltan', unit: 'monedas' };
+}
+
 export function clamp(value: number, max: number): number {
   return Math.min(max, Math.max(1, Math.round(value) || 1));
 }

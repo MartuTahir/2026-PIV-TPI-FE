@@ -946,7 +946,9 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
   }
 
   function confirmButton(): HTMLButtonElement | null {
-    return host.querySelector<HTMLButtonElement>('[role="dialog"] app-offer-purchase button');
+    return host.querySelector<HTMLButtonElement>(
+      '[role="dialog"] app-offer-purchase app-purchase-button button',
+    );
   }
 
   function confirm(): void {
@@ -971,7 +973,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     clickCardPurchase('Escudo Rúnico');
 
     expect(dialog()?.textContent).toContain('Escudo Rúnico');
-    expect(confirmButton()?.textContent).toContain('Confirmar compra');
+    expect(confirmButton()?.textContent).toContain('Comprar por 350 monedas');
     expect(confirmButton()?.closest('footer')).not.toBeNull();
     expect(orders.createOrder).not.toHaveBeenCalled();
   });
@@ -1316,5 +1318,36 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
 
     expect(confirmButton()?.disabled).toBe(true);
     expect(dialog()?.querySelector('generic-spinner')).toBeNull();
+  });
+
+  function cancelButton(): HTMLButtonElement | undefined {
+    return Array.from(dialog()?.querySelectorAll('button') ?? []).find(b =>
+      b.textContent?.includes('Cancelar'),
+    );
+  }
+
+  it('closes the modal from "Cancelar" without ordering anything', () => {
+    clickCardPurchase('Escudo Rúnico');
+
+    cancelButton()?.click();
+    fixture.detectChanges();
+
+    expect(dialog()).toBeNull();
+    expect(orders.createOrder).not.toHaveBeenCalled();
+  });
+
+  it('keeps the purchase processing when "Cancelar" closes the modal', () => {
+    orders.createOrder.mockReturnValue(new Subject<CreateOrderResponse>());
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    cancelButton()?.click();
+    fixture.detectChanges();
+    expect(dialog()).toBeNull();
+
+    clickCardPurchase('Escudo Rúnico');
+    expect(confirmButton()?.disabled).toBe(true);
+    expect(dialog()?.querySelector('generic-spinner')).not.toBeNull();
+    expect(orders.createOrder).toHaveBeenCalledTimes(1);
   });
 });

@@ -21,14 +21,15 @@ const OFFER: MarketplaceOffer = {
   standalone: true,
   imports: [OfferDetailModalComponent],
   template: `
-    <app-offer-detail-modal [offer]="offer" [(open)]="isOpen">
+    <app-offer-detail-modal [offer]="offer()" [balance]="balance()" [(open)]="isOpen">
       <button footer type="button" class="projected-action">Acción</button>
     </app-offer-detail-modal>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class ModalHostComponent {
-  readonly offer = OFFER;
+  readonly offer = signal<MarketplaceOffer>(OFFER);
+  readonly balance = signal<number | null | undefined>(1240);
   readonly isOpen = signal(false);
 }
 
@@ -62,6 +63,124 @@ describe('OfferDetailModalComponent', () => {
     const dialog = host.querySelector('[role="dialog"]');
     expect(dialog?.textContent).toContain('Escudo Rúnico');
     expect(dialog?.textContent).toContain('Absorbe 2 golpes');
+  });
+
+  function setOffer(patch: Partial<MarketplaceOffer>): void {
+    fixture.componentInstance.offer.set({ ...OFFER, ...patch });
+    open();
+  }
+
+  function balanceText(): string {
+    return Array.from(host.querySelector('.balance')?.children ?? [])
+      .map(child => child.textContent?.replace('menos', '').replace(/\s+/g, ' ').trim())
+      .join(' ');
+  }
+
+  function fact(label: string): string {
+    const row = Array.from(host.querySelectorAll('.facts div')).find(
+      item => item.querySelector('dt')?.textContent?.trim() === label,
+    );
+    return row?.querySelector('dd')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  }
+
+  it('is titled "Confirmar compra" and can be closed', () => {
+    open();
+
+    expect(host.querySelector('[role="dialog"] h2')?.textContent).toContain('Confirmar compra');
+
+    host.querySelector<HTMLButtonElement>('[role="dialog"] header button')?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.isOpen()).toBe(false);
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('shows the item block with its type badge, name, description and art', () => {
+    open();
+
+    const item = host.querySelector('.item');
+    expect(item?.querySelector('generic-badge')?.textContent).toContain('Escudo');
+    expect(item?.querySelector('h3')?.textContent).toContain('Escudo Rúnico');
+    expect(item?.querySelector('p')?.textContent).toContain('Protege tu racha.');
+    expect(item?.querySelector('generic-item-icon')).not.toBeNull();
+  });
+
+  it('uses the shared type labels', () => {
+    setOffer({ itemType: 'BOOST_XP' });
+    expect(host.querySelector('.item generic-badge')?.textContent).toContain('Potenciador de XP');
+
+    setOffer({ itemType: 'LIFE' });
+    expect(host.querySelector('.item generic-badge')?.textContent).toContain('Vida extra');
+  });
+
+  it('shows the effect and the limited availability', () => {
+    open();
+
+    expect(fact('Efecto')).toBe('Absorbe 2 golpes');
+    expect(fact('Disponibles')).toBe('3');
+    setOffer({ totalStock: 10 });
+    expect(fact('Disponibles')).toBe('3 de 10');
+  });
+
+  it('shows "Sin límite" when the stock is unlimited', () => {
+    setOffer({ limitedStock: false, availableStock: null });
+
+    expect(fact('Disponibles')).toBe('Sin límite');
+  });
+
+  it('does not show a validity row', () => {
+    open();
+
+    const terms = Array.from(host.querySelectorAll('dt')).map(dt => dt.textContent?.trim());
+    expect(terms).not.toContain('Vigencia');
+  });
+
+  it('shows the balance, the price and what is left', () => {
+    setOffer({ coinPrice: 400 });
+
+    expect(balanceText()).toBe('Tu saldo 1.240 monedas Precio − 400 monedas Te quedan 840 monedas');
+    expect(host.querySelector('.balance .neg')?.textContent).toContain('400');
+  });
+
+  it('shows "Te quedan 0 monedas" when the balance equals the price', () => {
+    fixture.componentInstance.balance.set(400);
+    setOffer({ coinPrice: 400 });
+
+    expect(balanceText()).toContain('Te quedan 0 monedas');
+  });
+
+  it('says "Te falta 1 moneda" when exactly one coin is missing', () => {
+    fixture.componentInstance.balance.set(399);
+    setOffer({ coinPrice: 400 });
+
+    expect(balanceText()).toContain('Te falta 1 moneda');
+  });
+
+  it('is a description list and keeps the minus sign for screen readers', () => {
+    setOffer({ coinPrice: 400 });
+
+    const list = host.querySelector('dl.balance');
+    expect(list?.querySelectorAll(':scope > dt').length).toBe(3);
+    expect(list?.querySelectorAll(':scope > dd').length).toBe(3);
+    expect(list?.querySelector('.neg .visually-hidden')?.textContent).toContain('menos');
+  });
+
+  it('says how many coins are missing when the balance does not reach', () => {
+    fixture.componentInstance.balance.set(100);
+    setOffer({ coinPrice: 400 });
+
+    expect(balanceText()).toContain('Te faltan 300 monedas');
+    expect(balanceText()).not.toContain('Te quedan');
+  });
+
+  it('hides the balance block while the balance is unknown', () => {
+    fixture.componentInstance.balance.set(null);
+    open();
+    expect(host.querySelector('.balance')).toBeNull();
+
+    fixture.componentInstance.balance.set(undefined);
+    fixture.detectChanges();
+    expect(host.querySelector('.balance')).toBeNull();
   });
 
   it('projects [footer] content into the modal footer slot', () => {
