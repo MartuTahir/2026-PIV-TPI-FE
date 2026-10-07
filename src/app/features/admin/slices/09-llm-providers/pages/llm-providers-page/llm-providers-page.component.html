@@ -64,6 +64,8 @@
     <app-llm-provider-credentials-table
       [credentials]="credentials()"
       [selectedCredentialId]="selectedCredentialId()"
+      [modelsByCredential]="modelsByCredential()"
+      (enableCredential)="onEnableCredential($event)"
       (discoverModels)="onDiscoverModels($event)"
       (disableCredential)="onDisableCredential($event)"
     />

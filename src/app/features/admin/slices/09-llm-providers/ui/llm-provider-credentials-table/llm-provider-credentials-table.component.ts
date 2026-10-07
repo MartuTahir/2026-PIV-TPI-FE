@@ -9,12 +9,13 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
-import { ProviderCredentialSummary } from '../../data-access/llm-provider.models';
+import { DiscoveredModel, ProviderCredentialSummary } from '../../data-access/llm-provider.models';
 
 const COLUMNS: GenericTableColumn[] = [
   { key: 'credential', header: 'Credencial' },
   { key: 'masked', header: 'Clave' },
   { key: 'active', header: 'Estado' },
+  { key: 'models', header: 'Modelos' },
   { key: 'actions', header: 'Acciones' },
 ];
 
@@ -42,6 +43,16 @@ export class LlmProviderCredentialsTableComponent {
   readonly selectedCredentialId = input<string | null>(null);
 
   /**
+   * Models already discovered, by credential id.
+   */
+  readonly modelsByCredential = input<Record<string, DiscoveredModel[]>>({});
+
+  /**
+   * Emitted when user clicks to enable a disabled credential.
+   */
+  readonly enableCredential = output<string>();
+
+  /**
    * Emitted when user clicks to discover models for a credential.
    */
   readonly discoverModels = output<string>();
@@ -61,11 +72,20 @@ export class LlmProviderCredentialsTableComponent {
       masked: credential.maskedSecret,
       active: credential.active,
       selected: credential.id === this.selectedCredentialId(),
+      models: (this.modelsByCredential()[credential.id] ?? []).map(m => m.displayName).join('|'),
     })),
   );
 
   onDiscover(credentialId: unknown): void {
     this.discoverModels.emit(String(credentialId));
+  }
+
+  chips(models: unknown): string[] {
+    return String(models).split('|').filter(Boolean);
+  }
+
+  onEnable(credentialId: unknown): void {
+    this.enableCredential.emit(String(credentialId));
   }
 
   onDisable(credentialId: unknown): void {

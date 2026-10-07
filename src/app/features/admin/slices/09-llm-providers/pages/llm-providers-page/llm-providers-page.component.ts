@@ -67,6 +67,11 @@ export class LlmProvidersPageComponent {
   readonly selectedCredentialId = this.service.selectedCredentialId;
 
   /**
+   * Models discovered so far, by credential id.
+   */
+  readonly modelsByCredential = this.service.modelsByCredential;
+
+  /**
    * Discovered models for the selected credential.
    */
   readonly discoveredModels = this.service.discoveredModels;
@@ -154,12 +159,21 @@ export class LlmProvidersPageComponent {
     this.clearAlerts();
     try {
       this.service.disableCredential(credentialId);
-      this.successMessage.set('Credencial deshabilitada exitosamente.');
+      this.successMessage.set('Credencial desactivada exitosamente.');
     } catch (err) {
       this.errorMessage.set(
         err instanceof Error ? err.message : 'Error al deshabilitar la credencial.',
       );
     }
+  }
+
+  /**
+   * Enables a disabled credential.
+   */
+  onEnableCredential(credentialId: string): void {
+    this.clearAlerts();
+    this.service.enableCredential(credentialId);
+    this.successMessage.set('Credencial activada exitosamente.');
   }
 
   /**

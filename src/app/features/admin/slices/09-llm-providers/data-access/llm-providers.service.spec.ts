@@ -66,6 +66,31 @@ describe('LlmProvidersService', () => {
     expect(updated?.active).toBe(false);
   });
 
+  it('refuses to disable the only active credential', () => {
+    const [first, second] = service.credentials();
+    service.disableCredential(first.id);
+
+    expect(() => service.disableCredential(second.id)).toThrow('única credencial activa');
+    expect(service.credentials().find(c => c.id === second.id)?.active).toBe(true);
+  });
+
+  it('enables a disabled credential again', () => {
+    const [first] = service.credentials();
+    service.disableCredential(first.id);
+
+    service.enableCredential(first.id);
+
+    expect(service.credentials().find(c => c.id === first.id)?.active).toBe(true);
+  });
+
+  it('keeps the discovered models of each credential for the table', () => {
+    const cred = service.credentials()[0];
+
+    service.discoverModels(cred.id);
+
+    expect(service.modelsByCredential()[cred.id].length).toBeGreaterThan(0);
+  });
+
   it('discovers models for a valid credential and updates selected signals', () => {
     const cred = service.credentials().find(c => c.providerKey === 'openai');
     expect(cred).toBeDefined();

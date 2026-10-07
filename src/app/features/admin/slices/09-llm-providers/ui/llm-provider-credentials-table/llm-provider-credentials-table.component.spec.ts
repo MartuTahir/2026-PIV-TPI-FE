@@ -72,7 +72,7 @@ describe('LlmProviderCredentialsTableComponent', () => {
 
     const element = fixture.nativeElement as HTMLElement;
     const buttons = element.querySelectorAll('generic-button');
-    const disableBtn = Array.from(buttons).find(b => b.textContent?.includes('Deshabilitar'));
+    const disableBtn = Array.from(buttons).find(b => b.textContent?.includes('Desactivar'));
 
     expect(disableBtn).toBeDefined();
     (disableBtn as HTMLElement).click();
