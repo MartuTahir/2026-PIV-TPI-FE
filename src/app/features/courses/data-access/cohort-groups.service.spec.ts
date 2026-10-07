@@ -4,7 +4,6 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http';
-import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 
 import { CohortGroupsService } from './cohort-groups.service';
 
@@ -73,18 +72,19 @@ describe('CohortGroupsService', () => {
     ]);
   });
 
-  it('creates a group preserving the camelCase contract', () => {
+  it('creates a group through the default snake_case interceptor', () => {
     service.createGroup('cohort-1', { name: 'Grupo A' }).subscribe();
 
     expect(http.postCapture?.endpoint).toBe('/course/course-cohorts/cohort-1/groups');
     expect(http.postCapture?.body).toEqual({ name: 'Grupo A' });
-    expect(http.postCapture?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(http.postCapture?.options).toBeUndefined();
   });
 
   it('uses the enrollment participant id when adding and removing a membership', () => {
     service.addStudentToGroup('cohort-1', 'enrollment-1', 'group-1').subscribe();
     expect(http.putCapture?.endpoint).toContain('/participants/enrollment-1/group');
     expect(http.putCapture?.body).toEqual({ cohortGroupId: 'group-1' });
+    expect(http.putCapture?.options).toBeUndefined();
 
     service.removeStudentFromGroup('cohort-1', 'enrollment-1', 'group-1').subscribe();
     expect(http.deleteCapture?.endpoint).toBe(
@@ -92,13 +92,13 @@ describe('CohortGroupsService', () => {
     );
   });
 
-  it('moves a student to a group using patch and preserving the camelCase contract', () => {
+  it('moves a student to a group through the default snake_case interceptor', () => {
     service.moveStudentToGroup('cohort-1', 'enrollment-1', 'group-2').subscribe();
 
     expect(http.patchCapture?.endpoint).toBe(
       '/course/course-cohorts/cohort-1/participants/enrollment-1/group',
     );
     expect(http.patchCapture?.body).toEqual({ cohortGroupId: 'group-2' });
-    expect(http.patchCapture?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(http.patchCapture?.options).toBeUndefined();
   });
 });

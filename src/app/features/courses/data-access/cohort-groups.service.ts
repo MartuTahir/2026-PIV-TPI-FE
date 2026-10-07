@@ -1,10 +1,9 @@
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
-import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 
 import {
   AssignParticipantGroupRequest,
@@ -15,10 +14,6 @@ import {
 } from './cohort-groups.models';
 
 const PARTICIPANTS_PAGE_SIZE = 100;
-
-function skipCaseConversion(): { context: HttpContext } {
-  return { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) };
-}
 
 /** Data-access boundary for group administration inside a course cohort. */
 @Injectable({ providedIn: 'root' })
@@ -59,7 +54,6 @@ export class CohortGroupsService {
     return this.httpService.post<CohortGroup, CreateCohortGroupRequest>(
       `/course/course-cohorts/${encodeURIComponent(cohortId)}/groups`,
       request,
-      skipCaseConversion(),
     );
   }
 
@@ -72,7 +66,6 @@ export class CohortGroupsService {
     return this.httpService.put<CohortParticipant, AssignParticipantGroupRequest>(
       `/course/course-cohorts/${encodeURIComponent(cohortId)}/participants/${encodeURIComponent(participantId)}/group`,
       request,
-      skipCaseConversion(),
     );
   }
 
@@ -85,7 +78,6 @@ export class CohortGroupsService {
     return this.httpService.patch<CohortParticipant, AssignParticipantGroupRequest>(
       `/course/course-cohorts/${encodeURIComponent(cohortId)}/participants/${encodeURIComponent(participantId)}/group`,
       request,
-      skipCaseConversion(),
     );
   }
 
