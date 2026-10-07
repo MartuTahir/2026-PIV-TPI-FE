@@ -1,0 +1,119 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <a routerLink="/profile" class="back-link">← Volver al perfil</a>
+      <generic-title [level]="1">Sesiones activas</generic-title>
+      <p class="lead">
+        Revisá dónde está abierta tu cuenta y cerrá cualquier sesión que no reconozcas.
+      </p>
+    </div>
+
+    @if (otherSessions().length > 0) {
+      <generic-button
+        variant="magenta"
+        size="md"
+        [disabled]="closing()"
+        (click)="requestCloseOthers()"
+      >
+        Cerrar todas las demás
+      </generic-button>
+    }
+  </header>
+
+  @if (sessionsResource.isLoading()) {
+    <div class="loading" aria-live="polite"><generic-spinner size="md" /></div>
+  } @else if (sessionsResource.error()) {
+    <generic-callout tone="red" title="No pudimos cargar tus sesiones">
+      <p>Probá nuevamente para ver los dispositivos con acceso a tu cuenta.</p>
+      <generic-button variant="ghost" size="sm" (click)="sessionsResource.reload()">
+        Reintentar
+      </generic-button>
+    </generic-callout>
+  } @else if (sessions().length === 0) {
+    <generic-empty-state
+      title="No hay sesiones activas"
+      description="Tu cuenta no tiene sesiones disponibles para mostrar."
+    />
+  } @else {
+    <section class="sessions-list" aria-label="Sesiones activas">
+      @for (session of sessions(); track session.id) {
+        <generic-card
+          [tone]="session.current ? 'cyan' : 'default'"
+          padding="md"
+          class="session-card"
+        >
+          <div class="session-heading">
+            <div>
+              <h2>{{ sessionLabel(session) }}</h2>
+              @if (session.current) {
+                <generic-badge tone="green">Sesión actual</generic-badge>
+              }
+            </div>
+            @if (!session.current) {
+              <generic-button
+                variant="magenta"
+                size="sm"
+                [disabled]="closing()"
+                [attr.aria-label]="'Cerrar sesión de ' + sessionLabel(session)"
+                (click)="requestClose(session)"
+              >
+                Cerrar {{ sessionLabel(session) }}
+              </generic-button>
+            }
+          </div>
+
+          <dl class="session-details">
+            <div>
+              <dt>Ubicación</dt>
+              <dd>{{ locationLabel(session) }}</dd>
+            </div>
+            <div>
+              <dt>IP</dt>
+              <dd>{{ session.ipAddress || 'No disponible' }}</dd>
+            </div>
+            <div>
+              <dt>Inicio</dt>
+              <dd>{{ formatDateTime(session.startedAt) }}</dd>
+            </div>
+            <div>
+              <dt>Último uso</dt>
+              <dd>{{ formatDateTime(session.lastUsedAt) }}</dd>
+            </div>
+          </dl>
+
+          @if (session.current) {
+            <p class="current-hint">
+              Esta sesión se mantiene activa mientras administrás las demás.
+            </p>
+          }
+        </generic-card>
+      }
+    </section>
+  }
+
+  <generic-modal
+    [(open)]="closeConfirmOpen"
+    [title]="closeAllRequested() ? '¿Cerrar todas las demás sesiones?' : '¿Cerrar esta sesión?'"
+    tone="magenta"
+    size="sm"
+  >
+    @if (selectedSession(); as selected) {
+      <p>
+        Se cerrará la sesión de
+        <strong>{{ sessionLabel(selected) }}</strong>
+        y ese dispositivo tendrá que volver a iniciar sesión.
+      </p>
+    } @else {
+      <p>Se cerrarán todas las sesiones excepto la que estás usando ahora.</p>
+    }
+
+    <div footer class="confirm-actions">
+      <generic-button variant="ghost" size="sm" [disabled]="closing()" (click)="cancelClose()">
+        Cancelar
+      </generic-button>
+      <generic-button variant="magenta" size="sm" [disabled]="closing()" (click)="confirmClose()">
+        {{ closing() ? 'Cerrando…' : 'Confirmar' }}
+      </generic-button>
+    </div>
+  </generic-modal>
+</div>

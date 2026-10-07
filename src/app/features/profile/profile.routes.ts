@@ -10,6 +10,13 @@ export const PROFILE_ROUTES: Routes = [
       import('./pages/profile-page/profile-page.component').then(m => m.ProfilePageComponent),
   },
   {
+    path: 'sessions',
+    loadComponent: () =>
+      import('./pages/active-sessions-page/active-sessions-page.component').then(
+        m => m.ActiveSessionsPageComponent,
+      ),
+  },
+  {
     path: 'public/:id',
     loadComponent: () =>
       import('./pages/public-profile-page/public-profile-page.component').then(
