@@ -29,6 +29,13 @@
     "account": {
       "open": "Account menu for {{ name }}",
       "profile": "My profile",
+      "character": "My character",
+      "inventory": "Inventory",
+      "wallet": "Wallet",
+      "legajo": "File {{ number }}",
+      "experience": "Experience",
+      "sober": "Sober",
+      "customizePalette": "Customize palette in My Profile →",
       "signOut": "Sign out"
     },
     "roles": {
@@ -113,6 +120,7 @@
     },
     "tabs": {
       "account": "My account and courses",
+      "accountStaff": "My account",
       "appearance": "Appearance and color",
       "security": "Security and session"
     },
@@ -127,6 +135,33 @@
       "columns": {
         "course": "Course",
         "period": "Term"
+      }
+    },
+    "students": {
+      "title": "Enabled students",
+      "lead": "Only the students on this list can enter the course.",
+      "loading": "Loading your courses…",
+      "loadingRoster": "Loading students…",
+      "errorTitle": "We could not load the students",
+      "errorDescription": "Try again in a few seconds.",
+      "noCourses": "You have no courses assigned yet",
+      "noCoursesHint": "Once a course is assigned to you, its students will show up here.",
+      "searchLabel": "Search student",
+      "searchPlaceholder": "Search by file number or email",
+      "course": "Course",
+      "view": "Students view",
+      "cards": "Cards",
+      "grid": "Grid",
+      "empty": "There are no enabled students in this course yet.",
+      "emptySearch": "No student matches the search.",
+      "noun": "students",
+      "showing": "Showing",
+      "of": "of",
+      "perPage": "Per page",
+      "columns": {
+        "student": "Student",
+        "email": "Email",
+        "legajo": "File no."
       }
     },
     "professor": {

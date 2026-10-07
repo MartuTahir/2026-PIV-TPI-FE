@@ -46,6 +46,7 @@ interface CurrentUser {
   firstName: string;
   lastName: string;
   role: string;
+  legajo?: string | null;
 }
 
 /** users-service is camelCase-native (Java records, no snake_case Jackson strategy). */
@@ -249,6 +250,7 @@ export class AuthService {
       firstName: me.firstNames,
       lastName: me.lastNames,
       role: legacyRole,
+      legajo: me.legajo ?? null,
     });
     if (
       (me.role === 'PROFESSOR' || me.role === 'GESTOR' || me.role === 'ADMIN') &&

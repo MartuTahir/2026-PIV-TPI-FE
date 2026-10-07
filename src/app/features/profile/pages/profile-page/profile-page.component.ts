@@ -9,7 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { Observable, catchError, of, switchMap } from 'rxjs';
 
@@ -55,6 +55,7 @@ import {
 import { AccentPickerComponent } from '../../ui/accent-picker/accent-picker.component';
 import { LinkedProvidersComponent } from '../../ui/linked-providers/linked-providers.component';
 import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component';
+import { ProfileStudentsPanelComponent } from '../../ui/profile-students-panel/profile-students-panel.component';
 import { ProfileCoursesPanelComponent } from '../../ui/profile-courses-panel/profile-courses-panel.component';
 import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profile-details-card.component';
 import { ProfileIdentityComponent } from '../../ui/profile-identity/profile-identity.component';
@@ -107,6 +108,7 @@ function formatDateTime(value: string | null | undefined): string | null {
     LinkedProvidersComponent,
     ProfileBioComponent,
     ProfileCoursesPanelComponent,
+    ProfileStudentsPanelComponent,
     ProfileDetailsCardComponent,
     ProfileIdentityComponent,
   ],
@@ -172,8 +174,11 @@ export class ProfilePageComponent {
 
   protected readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
+    // The courses panel is a student thing, so other roles get a plain "My account".
+    const accountKey =
+      this.me()?.role === 'STUDENT' ? 'profile.tabs.account' : 'profile.tabs.accountStaff';
     return [
-      { id: 'account', label: this.i18n.t('profile.tabs.account') },
+      { id: 'account', label: this.i18n.t(accountKey) },
       { id: 'appearance', label: this.i18n.t('profile.tabs.appearance') },
       { id: 'security', label: this.i18n.t('profile.tabs.security') },
     ];
@@ -205,6 +210,11 @@ export class ProfilePageComponent {
   });
 
   constructor() {
+    const requestedTab = inject(ActivatedRoute).snapshot.queryParamMap.get('tab');
+    if (requestedTab && ['account', 'appearance', 'security'].includes(requestedTab)) {
+      this.activeTab.set(requestedTab);
+    }
+
     // An unsaved accent preview must not outlive the appearance tab or the page.
     effect(() => {
       if (this.activeTab() !== 'appearance') untracked(() => this.accentService.discardPreview());
