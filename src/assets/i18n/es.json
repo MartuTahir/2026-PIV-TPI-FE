@@ -180,7 +180,8 @@
       "reset": "Restablecer",
       "save": "Guardar",
       "saved": "Color guardado: {{ hex }}",
-      "resetDone": "Color restablecido al del tema"
+      "resetDone": "Color restablecido al del tema",
+      "accentSober": "El estilo Fabio usa su propia paleta, así que el color de acento solo se puede personalizar en el estilo Arcade."
     },
     "security": {
       "title": "Seguridad de la cuenta",

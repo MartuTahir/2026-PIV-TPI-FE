@@ -162,13 +162,17 @@
                 </div>
               </div>
 
-              <app-accent-picker
-                [value]="accent()"
-                [theme]="theme()"
-                (previewColor)="previewAccent($event)"
-                (saveColor)="saveAccent($event)"
-                (resetColor)="resetAccent()"
-              />
+              @if (appearance() === 'sober') {
+                <p class="hint">{{ 'profile.appearance.accentSober' | t }}</p>
+              } @else {
+                <app-accent-picker
+                  [value]="accent()"
+                  [theme]="theme()"
+                  (previewColor)="previewAccent($event)"
+                  (saveColor)="saveAccent($event)"
+                  (resetColor)="resetAccent()"
+                />
+              }
             </section>
           </generic-card>
         }

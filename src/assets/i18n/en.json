@@ -180,7 +180,8 @@
       "reset": "Reset",
       "save": "Save",
       "saved": "Colour saved: {{ hex }}",
-      "resetDone": "Colour reset to the theme default"
+      "resetDone": "Colour reset to the theme default",
+      "accentSober": "The Fabio style uses its own palette, so the accent colour can only be customised in the Arcade style."
     },
     "security": {
       "title": "Account security",
