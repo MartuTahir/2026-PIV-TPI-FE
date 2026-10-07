@@ -37,13 +37,14 @@ describe('UnitNodeListComponent', () => {
     }).compileComponents();
   });
 
-  function render(nodes: UnitNodeEntry[], selectedNodeId?: string): HTMLElement {
+  function render(nodes: UnitNodeEntry[], selectedNodeId?: string, unitName?: string): HTMLElement {
     const fixture: ComponentFixture<UnitNodeListComponent> =
       TestBed.createComponent(UnitNodeListComponent);
     fixture.componentRef.setInput('nodes', nodes);
     fixture.componentRef.setInput('courseCohortId', 'course-1');
     fixture.componentRef.setInput('sectionId', 'u1');
     fixture.componentRef.setInput('selectedNodeId', selectedNodeId);
+    fixture.componentRef.setInput('unitName', unitName);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
@@ -155,6 +156,60 @@ describe('UnitNodeListComponent', () => {
     expect(text).toContain('Desafío teórico 1 · bloqueado');
     expect(text).toContain('Contenido 1 · bloqueado');
     expect(text).toContain('Desafío teórico 2 · bloqueado');
+  });
+
+  describe('accessibility (HU-14, T-14.3)', () => {
+    it('names the list after the unit when its name is known', () => {
+      expect(
+        render([read], undefined, 'Unidad 1').querySelector('ul')?.getAttribute('aria-label'),
+      ).toBe('Nodos de Unidad 1');
+    });
+
+    it('falls back to a generic list name when the unit has none', () => {
+      expect(render([read], undefined, '  ').querySelector('ul')?.getAttribute('aria-label')).toBe(
+        'Nodos de la unidad',
+      );
+    });
+
+    it('writes the status of every node as text, never only as a color or an icon', () => {
+      const items = [
+        ...render([read, pending, locked('n-3', 'no_lives')]).querySelectorAll('ul > li'),
+      ];
+
+      expect(items).toHaveLength(3);
+      for (const item of items) {
+        expect(item.textContent).toMatch(/Leído|Pendiente|Disponible|Completado|Fallido|Bloqueado/);
+      }
+    });
+
+    it('keeps the reason in the same list item as its locked node', () => {
+      const items = render([read, locked('n-3', 'no_lives')]).querySelectorAll('ul > li');
+
+      expect(items[1].textContent).toContain('Contenido 1 · bloqueado');
+      expect(items[1].textContent).toContain(`Motivo: ${NODE_BLOCK_REASON_LABEL.no_lives}`);
+      expect(items[1].textContent).toContain('Bloqueado');
+      expect(items[0].textContent).not.toContain('Motivo');
+    });
+
+    it('lets the keyboard reach every link and none of the locked rows', () => {
+      const el = render([read, pending, locked('n-3', 'no_lives')]);
+
+      const links = [...el.querySelectorAll('a')];
+      expect(links).toHaveLength(2);
+      for (const link of links) {
+        expect(link.tabIndex).toBe(0);
+        expect(link.hasAttribute('tabindex')).toBe(false);
+      }
+      expect(el.querySelectorAll('ul > li')[2].querySelector('a, button, [tabindex]')).toBeNull();
+    });
+
+    it('marks only the selected node as the current location', () => {
+      const el = render([read, pending, locked('n-3', 'no_lives')], 'n-2');
+
+      const current = el.querySelectorAll('[aria-current]');
+      expect(current).toHaveLength(1);
+      expect(current[0].textContent).toContain('Condicionales');
+    });
   });
 
   it('marks the node whose chest the character is at', () => {
