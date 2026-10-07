@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -76,6 +83,17 @@ export class ChallengeListPageComponent {
     },
   );
   readonly itemsResource = this.service.getChallengesResource(this.serverFilters);
+
+  /** Steps back when a reload leaves the current page beyond the last available one. */
+  private readonly clampOutOfRangePage = effect(() => {
+    if (this.itemsResource.isLoading() || this.itemsResource.error()) return;
+    const response = this.itemsResource.value();
+    if (!response) return;
+    const { page } = this.activeFilters();
+    if (page > 0 && response.totalPages > 0 && page >= response.totalPages) {
+      this.activeFilters.update(current => ({ ...current, page: response.totalPages - 1 }));
+    }
+  });
 
   readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();

@@ -52,9 +52,14 @@ describe('ChallengeListPageComponent', () => {
           useValue: {
             getChallengesResource: (
               filters: () => ChallengeQueryFilters,
-            ): { reload: typeof reload; value: typeof value; error: typeof error } => {
+            ): {
+              reload: typeof reload;
+              value: typeof value;
+              error: typeof error;
+              isLoading: () => boolean;
+            } => {
               readFilters = filters;
-              return { reload, value, error };
+              return { reload, value, error, isLoading: () => false };
             },
           },
         },
@@ -150,6 +155,18 @@ describe('ChallengeListPageComponent', () => {
 
     expect(readFilters().page).toBe(1);
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('steps back when a reload leaves the current page out of range', () => {
+    value.set({ content: [createdChallenge], page: 1, size: 4, totalElements: 5, totalPages: 2 });
+    page.setPage(1);
+    TestBed.tick();
+    expect(readFilters().page).toBe(1);
+
+    value.set({ content: [], page: 1, size: 4, totalElements: 4, totalPages: 1 });
+    TestBed.tick();
+
+    expect(readFilters().page).toBe(0);
   });
 
   it('distinguishes an empty catalog from a filtered result with no matches', () => {
