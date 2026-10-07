@@ -76,6 +76,19 @@ export class CohortGroupsService {
     );
   }
 
+  moveStudentToGroup(
+    cohortId: string,
+    participantId: string,
+    cohortGroupId: string,
+  ): Observable<CohortParticipant> {
+    const request: AssignParticipantGroupRequest = { cohortGroupId };
+    return this.httpService.patch<CohortParticipant, AssignParticipantGroupRequest>(
+      `/course/course-cohorts/${encodeURIComponent(cohortId)}/participants/${encodeURIComponent(participantId)}/group`,
+      request,
+      skipCaseConversion(),
+    );
+  }
+
   removeStudentFromGroup(
     cohortId: string,
     participantId: string,

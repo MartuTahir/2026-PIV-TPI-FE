@@ -20,6 +20,18 @@ describe('CohortGroupMembersManagerComponent', () => {
       courseCohortId: 'cohort-1',
       name: 'Grupo 1',
     });
+    fixture.componentRef.setInput('availableGroups', [
+      {
+        id: 'group-1',
+        courseCohortId: 'cohort-1',
+        name: 'Grupo 1',
+      },
+      {
+        id: 'group-2',
+        courseCohortId: 'cohort-1',
+        name: 'Grupo 2',
+      },
+    ]);
     fixture.componentRef.setInput('participants', [
       {
         id: 'member-1',
@@ -99,5 +111,22 @@ describe('CohortGroupMembersManagerComponent', () => {
     expect(added).toHaveBeenCalledWith(['candidate-1', 'pending-1']);
     expect(removed).toHaveBeenCalledTimes(1);
     expect(removed).toHaveBeenCalledWith(['member-1']);
+  });
+
+  it('emits selected enrollment ids and target group when moving members', () => {
+    const moved =
+      vi.fn<(request: { participantIds: readonly string[]; cohortGroupId: string }) => void>();
+    component.moveParticipants.subscribe(moved);
+
+    component.selectedMemberIds.set(new Set(['member-1']));
+    component.selectedMoveGroupId.set('group-2');
+    component.moveSelected();
+
+    expect(component.movableGroupOptions()).toEqual([{ value: 'group-2', label: 'Grupo 2' }]);
+    expect(moved).toHaveBeenCalledTimes(1);
+    expect(moved).toHaveBeenCalledWith({
+      participantIds: ['member-1'],
+      cohortGroupId: 'group-2',
+    });
   });
 });

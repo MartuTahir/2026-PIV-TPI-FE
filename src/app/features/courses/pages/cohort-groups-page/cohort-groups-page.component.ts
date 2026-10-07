@@ -25,7 +25,10 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroup, CohortParticipant } from '../../data-access/cohort-groups.models';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { CohortGroupCreateModalComponent } from '../../ui/cohort-group-create-modal/cohort-group-create-modal.component';
-import { CohortGroupMembersManagerComponent } from '../../ui/cohort-group-members-manager/cohort-group-members-manager.component';
+import {
+  CohortGroupMembersManagerComponent,
+  MoveParticipantsRequest,
+} from '../../ui/cohort-group-members-manager/cohort-group-members-manager.component';
 
 function groupErrorMessage(error: HttpErrorResponse, fallback: string): string {
   const body: unknown = error.error;
@@ -159,9 +162,11 @@ interface MembershipChangeResult {
               [totalElements]="totalElements()"
               [canWrite]="canWrite()"
               [busy]="isMutatingMembership()"
+              [availableGroups]="groups()"
               (searchChange)="setSearch($event)"
               (addParticipants)="addParticipants($event)"
               (removeParticipants)="removeParticipants($event)"
+              (moveParticipants)="moveParticipants($event)"
               (previousPage)="previousPage()"
               (nextPage)="nextPage()"
             />
@@ -390,6 +395,68 @@ export class CohortGroupsPageComponent {
 
   removeParticipants(participantIds: readonly string[]): void {
     this.changeMemberships(participantIds, false);
+  }
+
+  moveParticipants(request: MoveParticipantsRequest): void {
+    this.moveMemberships(request);
+  }
+
+  private moveMemberships(request: MoveParticipantsRequest): void {
+    const cohortId = this.activeCohortId();
+    const targetGroup = this.groups().find(group => group.id === request.cohortGroupId);
+    if (
+      !cohortId ||
+      !targetGroup ||
+      request.participantIds.length === 0 ||
+      !this.canWrite() ||
+      this.isMutatingMembership()
+    ) {
+      return;
+    }
+
+    this.isMutatingMembership.set(true);
+    this.actionError.set('');
+    this.successMessage.set('');
+    const requests: Observable<MembershipChangeResult>[] = request.participantIds.map(
+      participantId =>
+        this.service.moveStudentToGroup(cohortId, participantId, targetGroup.id).pipe(
+          map<CohortParticipant, MembershipChangeResult>(participant => ({ participant })),
+          catchError((error: HttpErrorResponse) => of<MembershipChangeResult>({ error })),
+        ),
+    );
+
+    forkJoin(requests)
+      .pipe(finalize(() => this.isMutatingMembership.set(false)))
+      .subscribe(results => {
+        const updatedParticipants: CohortParticipant[] = [];
+        const errors: HttpErrorResponse[] = [];
+        results.forEach(result => {
+          if (result.participant?.id) updatedParticipants.push(result.participant);
+          if (result.error) errors.push(result.error);
+        });
+        if (updatedParticipants.length > 0) {
+          this.participantOverrides.update(current => {
+            const updated = new Map(current);
+            updatedParticipants.forEach(participant => updated.set(participant.id!, participant));
+            return updated;
+          });
+          const noun = updatedParticipants.length === 1 ? 'estudiante' : 'estudiantes';
+          this.successMessage.set(
+            'Se movieron ' +
+              updatedParticipants.length +
+              ' ' +
+              noun +
+              ' a ' +
+              targetGroup.name +
+              '.',
+          );
+        }
+        if (errors.length > 0) {
+          this.actionError.set(
+            groupErrorMessage(errors[0], 'No se pudieron mover algunos estudiantes.'),
+          );
+        }
+      });
   }
 
   private changeMemberships(participantIds: readonly string[], add: boolean): void {

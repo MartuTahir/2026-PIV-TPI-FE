@@ -7,6 +7,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 
 import {
   GenericBadge,
@@ -14,6 +15,8 @@ import {
   GenericCheckbox,
   GenericEmptyState,
   GenericInput,
+  GenericSelect,
+  GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
 import {
@@ -31,11 +34,24 @@ interface ParticipantOption {
   disabled?: boolean;
 }
 
+export interface MoveParticipantsRequest {
+  participantIds: readonly string[];
+  cohortGroupId: string;
+}
+
 /** Transfer-style editor for the students of one cohort group. */
 @Component({
   selector: 'app-cohort-group-members-manager',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericCheckbox, GenericEmptyState, GenericInput],
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCheckbox,
+    GenericEmptyState,
+    GenericInput,
+    GenericSelect,
+    FormsModule,
+  ],
   template: `
     <section class="manager" [attr.aria-labelledby]="'group-title-' + group().id">
       <header class="manager-header">
@@ -83,6 +99,26 @@ interface ParticipantOption {
                 />
               }
             </div>
+            @if (canWrite() && movableGroupOptions().length > 0) {
+              <form class="move-form" (ngSubmit)="moveSelected()">
+                <generic-select
+                  label="Mover seleccionados a"
+                  placeholder="Elegí grupo destino"
+                  [options]="movableGroupOptions()"
+                  [value]="selectedMoveGroupId()"
+                  [disabled]="busy() || selectedMemberIds().size === 0"
+                  (valueChange)="selectedMoveGroupId.set($event)"
+                />
+                <generic-button
+                  variant="cyan"
+                  size="sm"
+                  type="submit"
+                  [disabled]="busy() || selectedMemberIds().size === 0 || !selectedMoveGroupId()"
+                >
+                  Cambiar grupo ({{ selectedMemberIds().size }})
+                </generic-button>
+              </form>
+            }
           } @else {
             <generic-empty-state
               title="Grupo sin integrantes"
@@ -229,6 +265,19 @@ interface ParticipantOption {
       gap: 0.5rem;
     }
 
+    .move-form {
+      display: flex;
+      align-items: flex-end;
+      gap: 0.75rem;
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--tpi-border);
+    }
+
+    .move-form generic-select {
+      flex: 1;
+    }
+
     .panel-heading {
       margin-bottom: 1rem;
       padding-bottom: 0.75rem;
@@ -272,6 +321,11 @@ interface ParticipantOption {
         justify-content: center;
       }
 
+      .move-form {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
       .participant-panel {
         min-height: 12rem;
       }
@@ -288,16 +342,19 @@ export class CohortGroupMembersManagerComponent {
   readonly totalElements = input(0);
   readonly canWrite = input(false);
   readonly busy = input(false);
+  readonly availableGroups = input<readonly CohortGroup[]>([]);
 
   readonly searchChange = output<string>();
   readonly addParticipants = output<readonly string[]>();
   readonly removeParticipants = output<readonly string[]>();
+  readonly moveParticipants = output<MoveParticipantsRequest>();
   readonly previousPage = output<void>();
   readonly nextPage = output<void>();
 
   readonly searchDraft = signal('');
   readonly selectedMemberIds = signal<ReadonlySet<string>>(new Set());
   readonly selectedCandidateIds = signal<ReadonlySet<string>>(new Set());
+  readonly selectedMoveGroupId = signal('');
 
   readonly memberOptions = computed<ParticipantOption[]>(() =>
     this.participants()
@@ -309,6 +366,11 @@ export class CohortGroupMembersManagerComponent {
       .filter(participant => !participantBelongsToGroup(participant, this.group().id))
       .flatMap(participant => this.toOption(participant, participant.status !== 'VALIDATED')),
   );
+  readonly movableGroupOptions = computed<GenericSelectOption[]>(() =>
+    this.availableGroups()
+      .filter(group => group.id !== this.group().id)
+      .map(group => ({ value: group.id, label: group.name })),
+  );
 
   constructor() {
     effect(() => this.searchDraft.set(this.search()));
@@ -317,6 +379,7 @@ export class CohortGroupMembersManagerComponent {
       if (selectionContext) {
         this.selectedMemberIds.set(new Set());
         this.selectedCandidateIds.set(new Set());
+        this.selectedMoveGroupId.set('');
       }
     });
     effect(() => {
@@ -331,6 +394,12 @@ export class CohortGroupMembersManagerComponent {
         [...selectedIds].some(id => !this.candidateOptions().some(option => option.value === id))
       ) {
         this.selectedCandidateIds.set(new Set());
+      }
+    });
+    effect(() => {
+      const groupId = this.selectedMoveGroupId();
+      if (groupId && !this.movableGroupOptions().some(option => option.value === groupId)) {
+        this.selectedMoveGroupId.set('');
       }
     });
   }
@@ -364,6 +433,13 @@ export class CohortGroupMembersManagerComponent {
   removeSelected(): void {
     const participantIds = [...this.selectedMemberIds()];
     if (participantIds.length > 0 && !this.busy()) this.removeParticipants.emit(participantIds);
+  }
+
+  moveSelected(): void {
+    const participantIds = [...this.selectedMemberIds()];
+    const cohortGroupId = this.selectedMoveGroupId();
+    if (participantIds.length === 0 || !cohortGroupId || this.busy()) return;
+    this.moveParticipants.emit({ participantIds, cohortGroupId });
   }
 
   private toggleSelection(

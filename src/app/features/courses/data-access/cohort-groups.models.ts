@@ -10,7 +10,7 @@ export interface CreateCohortGroupRequest {
   name: string;
 }
 
-/** Payload used to add one participant to a group. */
+/** Payload used to add or move one participant to a group. */
 export interface AssignParticipantGroupRequest {
   cohortGroupId: string;
 }

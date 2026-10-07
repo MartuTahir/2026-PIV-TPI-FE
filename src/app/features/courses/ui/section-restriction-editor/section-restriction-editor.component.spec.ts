@@ -18,6 +18,13 @@ describe('SectionRestrictionEditorComponent', () => {
       onUnmet: 'LOCKED',
       conditions: [],
     } satisfies SectionRestrictionConfiguration);
+    fixture.componentRef.setInput('availableGroups', [
+      {
+        id: '11111111-1111-4111-8111-111111111111',
+        courseCohortId: '11111111-1111-4111-8111-111111111111',
+        name: 'Comisión 2W2',
+      },
+    ]);
     fixture.componentRef.setInput('availableSections', [
       {
         id: '7aa28d82-c436-48e1-8181-c530ec214f89',
@@ -76,6 +83,43 @@ describe('SectionRestrictionEditorComponent', () => {
     component.submit();
 
     expect(component.validationError()).toContain('UUID válido');
+  });
+
+  it('emits a group restriction selected from the current cohort groups', () => {
+    const component = fixture.componentInstance;
+    const saved = vi.fn<(configuration: SectionRestrictionConfiguration) => void>();
+    component.saved.subscribe(saved);
+    component.addCondition('GROUP');
+    component.updateGroup(
+      component.conditions()[0].clientId,
+      '11111111-1111-4111-8111-111111111111',
+    );
+
+    component.submit();
+
+    expect(saved).toHaveBeenCalledWith({
+      operator: 'ALL',
+      onUnmet: 'LOCKED',
+      conditions: [
+        {
+          type: 'GROUP',
+          cohortGroupId: '11111111-1111-4111-8111-111111111111',
+        },
+      ],
+    });
+  });
+
+  it('rejects a group restriction outside the available cohort groups', () => {
+    const component = fixture.componentInstance;
+    component.addCondition('GROUP');
+    component.updateGroup(
+      component.conditions()[0].clientId,
+      '22222222-2222-4222-8222-222222222222',
+    );
+
+    component.submit();
+
+    expect(component.validationError()).toContain('activa y pertenecer a esta cohorte');
   });
 
   it('emits a completed-section prerequisite selected from the current cohort', () => {

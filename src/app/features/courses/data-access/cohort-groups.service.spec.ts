@@ -18,6 +18,7 @@ class HttpGenericServiceStub {
   readonly resourceEndpoints: string[] = [];
   postCapture: MutationCapture | undefined;
   putCapture: MutationCapture | undefined;
+  patchCapture: MutationCapture | undefined;
   deleteCapture: MutationCapture | undefined;
 
   resource<T>(urlFn: () => string | undefined): HttpResourceRef<T | undefined> {
@@ -32,6 +33,11 @@ class HttpGenericServiceStub {
 
   put<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
     this.putCapture = { endpoint, body, options };
+    return of({} as T);
+  }
+
+  patch<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
+    this.patchCapture = { endpoint, body, options };
     return of({} as T);
   }
 
@@ -84,5 +90,15 @@ describe('CohortGroupsService', () => {
     expect(http.deleteCapture?.endpoint).toBe(
       '/course/course-cohorts/cohort-1/participants/enrollment-1/groups/group-1',
     );
+  });
+
+  it('moves a student to a group using patch and preserving the camelCase contract', () => {
+    service.moveStudentToGroup('cohort-1', 'enrollment-1', 'group-2').subscribe();
+
+    expect(http.patchCapture?.endpoint).toBe(
+      '/course/course-cohorts/cohort-1/participants/enrollment-1/group',
+    );
+    expect(http.patchCapture?.body).toEqual({ cohortGroupId: 'group-2' });
+    expect(http.patchCapture?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
   });
 });

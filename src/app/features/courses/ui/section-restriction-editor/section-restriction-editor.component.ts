@@ -26,6 +26,7 @@ import {
   RestrictionOperator,
   SectionRestrictionConfiguration,
 } from '../../data-access/course-section.models';
+import { CohortGroup } from '../../data-access/cohort-groups.models';
 
 interface EditableRestrictionCondition extends RestrictionCondition {
   clientId: number;
@@ -152,17 +153,26 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
                   />
                 </div>
               } @else if (condition.type === 'GROUP') {
-                <generic-input
-                  label="UUID de la comisión"
-                  placeholder="11111111-1111-4111-8111-111111111111"
-                  [value]="condition.cohortGroupId ?? ''"
-                  [disabled]="readOnly() || saving()"
+                <generic-select
+                  label="Comisión requerida"
+                  placeholder="Seleccioná una comisión"
+                  [options]="groupOptions(condition.cohortGroupId)"
+                  [value]="selectsReady() ? (condition.cohortGroupId ?? '') : ''"
+                  [disabled]="readOnly() || saving() || groupsLoading() || !!groupsError()"
                   (valueChange)="updateGroup(condition.clientId, $event)"
                 />
-                <p class="field-help">
-                  Debe ser una comisión activa de esta misma cohorte. El backend valida la
-                  pertenencia.
-                </p>
+                @if (groupsLoading()) {
+                  <p class="field-help">Cargando comisiones disponibles…</p>
+                } @else if (groupsError()) {
+                  <p class="field-error">{{ groupsError() }}</p>
+                } @else if (availableGroups().length === 0) {
+                  <p class="field-help">No hay comisiones activas disponibles en esta cohorte.</p>
+                } @else {
+                  <p class="field-help">
+                    Solo se muestran comisiones activas de esta cohorte. El estudiante debe
+                    pertenecer a la comisión seleccionada.
+                  </p>
+                }
               } @else {
                 <generic-select
                   label="Sección que debe completar primero"
@@ -305,6 +315,9 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
 export class SectionRestrictionEditorComponent {
   readonly sectionTitle = input.required<string>();
   readonly configuration = input.required<SectionRestrictionConfiguration>();
+  readonly availableGroups = input<readonly CohortGroup[]>([]);
+  readonly groupsLoading = input(false);
+  readonly groupsError = input('');
   readonly availableSections = input<readonly CourseSectionItem[]>([]);
   readonly sectionsLoading = input(false);
   readonly sectionsError = input('');
@@ -403,6 +416,20 @@ export class SectionRestrictionEditorComponent {
     );
   }
 
+  groupOptions(selectedGroupId?: string): GenericSelectOption[] {
+    const options = this.availableGroups().map(group => ({
+      value: group.id,
+      label: group.name,
+    }));
+    if (selectedGroupId && !options.some(option => option.value === selectedGroupId)) {
+      options.push({
+        value: selectedGroupId,
+        label: `Comisión configurada (${selectedGroupId})`,
+      });
+    }
+    return options;
+  }
+
   updateRequiredSection(clientId: number, requiredSectionId: string): void {
     this.conditions.update(items =>
       items.map(item => (item.clientId === clientId ? { ...item, requiredSectionId } : item)),
@@ -475,6 +502,9 @@ export class SectionRestrictionEditorComponent {
       } else if (condition.type === 'GROUP') {
         if (!condition.cohortGroupId || !UUID_PATTERN.test(condition.cohortGroupId)) {
           return 'Cada condición de comisión necesita un UUID válido.';
+        }
+        if (!this.availableGroups().some(group => group.id === condition.cohortGroupId)) {
+          return 'La comisión debe estar activa y pertenecer a esta cohorte.';
         }
       } else if (!condition.requiredSectionId) {
         return 'Cada condición de sección previa necesita una sección.';
