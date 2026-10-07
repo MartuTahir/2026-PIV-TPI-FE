@@ -21,6 +21,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
@@ -92,6 +93,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     SectionDeleteConfirmModalComponent,
     SectionFormModalComponent,
     SectionReorderListComponent,
+    ExternalGroupsPanelComponent,
   ],
   template: `
     <section class="general-page-container" aria-label="Sección General del Curso">
@@ -124,6 +126,8 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
           Organizá los bloques del curso y definí quién puede acceder y en qué momento.
         </p>
       </div>
+
+      <app-external-groups-panel [courseId]="courseBaseId() ?? ''" [canConfigure]="canWrite()" />
 
       @if (assignmentError()) {
         <generic-callout tone="red" title="No se pudo asignar el profesor">
@@ -612,6 +616,9 @@ export class CohortGeneralPageComponent {
     const cohort = this.cohort();
     return cohort ? cohortDisplayName(cohort) : 'Curso';
   });
+
+  /** Course id expected by `/api/notifications/courses/{courseId}/external-groups`. */
+  readonly courseBaseId = computed(() => this.cohort()?.courseBaseId);
 
   /** Whether the authenticated professor is a gestor and can assign professors. */
   readonly isGestor = computed(() => {

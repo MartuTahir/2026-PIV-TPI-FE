@@ -6,6 +6,7 @@ import { Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CoursesService } from '../../data-access/courses.service';
@@ -20,6 +21,26 @@ import {
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { CohortGeneralPageComponent } from './cohort-general-page.component';
+
+const externalGroupsStub = {
+  watch: (): {
+    value: () => { telegramUrl: null; discordUrl: null };
+    isLoading: () => boolean;
+    error: () => undefined;
+    reload: () => undefined;
+  } => ({
+    value: (): { telegramUrl: null; discordUrl: null } => ({
+      telegramUrl: null,
+      discordUrl: null,
+    }),
+    isLoading: (): boolean => false,
+    error: (): undefined => undefined,
+    reload: (): undefined => undefined,
+  }),
+  save: (): Observable<{ telegramUrl: null; discordUrl: null }> =>
+    of({ telegramUrl: null, discordUrl: null }),
+  createBindCode: (): Observable<{ code: string }> => of({ code: '' }),
+};
 
 class CoursesServiceStub {
   readonly rosterValue = signal<CourseCohortProfessorPageResponse | undefined>(undefined);
@@ -113,6 +134,7 @@ describe('CohortGeneralPageComponent', () => {
         CohortContextFacade,
         { provide: CoursesService, useValue: service },
         { provide: SectionsService, useValue: sectionsService },
+        { provide: ExternalGroupsService, useValue: externalGroupsStub },
       ],
     }).compileComponents();
 

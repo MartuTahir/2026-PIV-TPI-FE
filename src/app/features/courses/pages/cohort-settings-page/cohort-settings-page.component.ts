@@ -11,6 +11,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import {
@@ -87,6 +88,7 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
     GenericIcon,
     GenericModal,
     GenericSpinner,
+    ExternalGroupsPanelComponent,
   ],
   template: `
     <section class="settings-page" aria-labelledby="settings-title">
@@ -179,6 +181,10 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
           [readOnly]="readOnlyReason() !== ''"
           [submitting]="isSaving()"
           (saved)="save($event)"
+        />
+        <app-external-groups-panel
+          [courseId]="current.courseBaseId"
+          [canConfigure]="readOnlyReason() === ''"
         />
       }
 

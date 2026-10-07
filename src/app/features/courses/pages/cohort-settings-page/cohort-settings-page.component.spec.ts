@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
@@ -10,6 +11,26 @@ import { CourseCohortResponse } from '../../data-access/course-cohort.models';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
+
+const externalGroupsStub = {
+  watch: (): {
+    value: () => { telegramUrl: null; discordUrl: null };
+    isLoading: () => boolean;
+    error: () => undefined;
+    reload: () => undefined;
+  } => ({
+    value: (): { telegramUrl: null; discordUrl: null } => ({
+      telegramUrl: null,
+      discordUrl: null,
+    }),
+    isLoading: (): boolean => false,
+    error: (): undefined => undefined,
+    reload: (): undefined => undefined,
+  }),
+  save: (): Observable<{ telegramUrl: null; discordUrl: null }> =>
+    of({ telegramUrl: null, discordUrl: null }),
+  createBindCode: (): Observable<{ code: string }> => of({ code: '' }),
+};
 
 class CoursesServiceStub {
   activateCourseCohort = vi.fn<(id: string) => Observable<CourseCohortResponse>>();
@@ -84,6 +105,7 @@ describe('CohortSettingsPageComponent', () => {
         CohortContextFacade,
         { provide: CoursesService, useValue: service },
         { provide: CohortFacade, useValue: cohortList },
+        { provide: ExternalGroupsService, useValue: externalGroupsStub },
       ],
     }).compileComponents();
 
