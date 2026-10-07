@@ -152,10 +152,10 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
   styles: `
     :host {
       display: block;
-      background: var(--tpi-surface, #1e2024);
-      border-bottom: 1px solid var(--tpi-border, #333);
+      background: var(--tpi-surface);
+      border-bottom: 1px solid var(--tpi-border);
       padding: 1.25rem 1.5rem 1rem;
-      color: var(--tpi-text, #fff);
+      color: var(--tpi-text);
     }
 
     .cohort-header {
@@ -203,7 +203,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       margin: 0;
       font-size: clamp(1.4rem, 2.5vw, 1.875rem);
       font-weight: 700;
-      color: var(--tpi-text, #fff);
+      color: var(--tpi-text);
       letter-spacing: -0.01em;
     }
 
@@ -216,7 +216,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 
     .course-base-name {
       font-size: 0.875rem;
-      color: var(--tpi-text-secondary, #9ca3af);
+      color: var(--tpi-text-secondary);
     }
 
     .badges-row {
@@ -236,7 +236,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       align-items: center;
       gap: 0.5rem;
       font-size: 0.875rem;
-      color: var(--tpi-text-secondary, #9ca3af);
+      color: var(--tpi-text-secondary);
     }
 
     .date-chip {
@@ -250,8 +250,8 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       flex-direction: column;
       gap: 0.35rem;
       padding: 0.6rem 0.85rem;
-      background: var(--bg-surface-alt, #16181b);
-      border: 1px dashed var(--border-highlight, #00e5ff);
+      background: color-mix(in srgb, var(--tpi-text) 6%, var(--tpi-surface));
+      border: 1px dashed var(--tpi-primary);
       border-radius: 8px;
     }
 
@@ -262,7 +262,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       font-size: 0.75rem;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: var(--tpi-text-secondary, #9ca3af);
+      color: var(--tpi-text-secondary);
       font-weight: 600;
     }
 
@@ -276,14 +276,14 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       font-family: monospace;
       font-size: 1rem;
       font-weight: 700;
-      color: var(--tpi-secondary, #00e5ff);
+      color: var(--tpi-secondary);
       letter-spacing: 0.06em;
     }
 
     .invitation-error {
       margin: 0;
       font-size: 0.8rem;
-      color: var(--tpi-danger, #ff6b6b);
+      color: var(--tpi-danger);
     }
 
     @media (max-width: 48rem) {
