@@ -234,7 +234,12 @@ describe('MARKETPLACE_ROUTES · course market sections', () => {
     expect(router.url).toBe(`/marketplace/course/c-1/${section}`);
     const matched = router.routerState.snapshot.root.firstChild?.firstChild;
     expect(matched?.routeConfig?.path).toBe(`course/:courseId/${section}`);
-    expect(matched?.data['title']).toContain('próximamente');
+    expect(matched?.data['title']).toBe(
+      section === 'auctions'
+        ? 'No hay subastas abiertas en este curso.'
+        : 'Todavía no hay metas colaborativas.',
+    );
+    expect(matched?.data['icon']).toBe(section === 'auctions' ? 'clock' : 'users');
   });
 });
 
