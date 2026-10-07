@@ -375,6 +375,27 @@ describe('ComposeQuizPageComponent', () => {
     expect(compose).not.toHaveBeenCalled();
   });
 
+  it('keeps the bank readable as empty values while its request is in error', async () => {
+    fixture.componentRef.setInput('challengeId', challengeId);
+    fixture.detectChanges();
+    TestBed.tick();
+    http
+      .expectOne(request => request.url === bankEndpoint)
+      .flush('unavailable', { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+
+    expect(page.bank.status()).toBe('error');
+    expect(page.bank.error()).toBeTruthy();
+    expect(page.bank.hasValue()).toBe(false);
+    expect(page.pageItems()).toEqual([]);
+    expect(page.totalPages()).toBe(0);
+    expect(page.bankIsEmpty()).toBe(false);
+
+    page.openBank();
+    fixture.detectChanges();
+    expect(element.textContent).toContain('No pudimos cargar el banco de preguntas.');
+  });
+
   it('clears in-progress composition when Angular reuses the page for another challenge', () => {
     start();
     page.addItem(firstQuestion);

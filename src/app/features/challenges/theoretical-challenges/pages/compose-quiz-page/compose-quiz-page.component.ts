@@ -228,10 +228,15 @@ export class ComposeQuizPageComponent {
     }),
   );
 
-  readonly pageItems = computed(() => this.bank.value()?.content ?? []);
-  readonly totalPages = computed(() => this.bank.value()?.totalPages ?? 0);
+  // `value()` throws while the resource is in error, so every read is guarded by `hasValue()`.
+  readonly pageItems = computed(() => (this.bank.hasValue() ? this.bank.value().content : []));
+  readonly totalPages = computed(() => (this.bank.hasValue() ? this.bank.value().totalPages : 0));
   readonly bankIsEmpty = computed(
-    () => !this.bankType() && !this.bankSearch().trim() && this.bank.value()?.totalElements === 0,
+    () =>
+      !this.bankType() &&
+      !this.bankSearch().trim() &&
+      this.bank.hasValue() &&
+      this.bank.value().totalElements === 0,
   );
   readonly gradeScaleValue = computed(() => String(this.gradeScale()));
   readonly fullScore = computed(() => fullScoreCents(this.gradeScale()));
