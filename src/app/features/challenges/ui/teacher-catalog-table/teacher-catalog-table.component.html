@@ -1,0 +1,190 @@
+<div class="table-scroll" role="region" [attr.aria-label]="'teacherCatalog.title' | t" tabindex="0">
+  <table>
+    <caption class="visually-hidden">{{ 'teacherCatalog.title' | t }}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{{ 'teacherCatalog.columns.title' | t }}</th>
+        <th scope="col">{{ 'teacherCatalog.columns.type' | t }}</th>
+        <th scope="col">{{ 'teacherCatalog.columns.material' | t }}</th>
+        <th scope="col">{{ 'teacherCatalog.columns.status' | t }}</th>
+        <th scope="col">{{ 'teacherCatalog.columns.actions' | t }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (item of challenges(); track item.id) {
+        <tr [class.expanded]="expandedIds().has(item.id)">
+          <th scope="row" class="title-cell">
+            <button
+              type="button"
+              class="expand-trigger"
+              [attr.aria-expanded]="expandedIds().has(item.id)"
+              [attr.aria-controls]="'catalog-detail-' + item.id"
+              (click)="toggle(item.id)"
+            >
+              <svg
+                class="chevron"
+                [class.open]="expandedIds().has(item.id)"
+                viewBox="0 0 16 16"
+                aria-hidden="true"
+              >
+                <path d="m6 3 5 5-5 5" />
+              </svg>
+              <span>
+                <span class="challenge-title">{{ item.title }}</span>
+                <span class="version">
+                  {{ 'teacherCatalog.version' | t: { version: item.currentVersion } }}
+                </span>
+              </span>
+            </button>
+          </th>
+          <td>
+            <generic-badge [tone]="item.type === 'THEORETICAL' ? 'primary' : 'secondary'">
+              {{ 'teacherCatalog.types.' + item.type | t }}
+            </generic-badge>
+          </td>
+          <td>
+            <generic-badge
+              [tone]="item.contentReference ? 'success' : 'neutral'"
+              appearance="outline"
+            >
+              {{
+                (item.contentReference
+                  ? 'teacherCatalog.withMaterial'
+                  : 'teacherCatalog.withoutMaterial'
+                ) | t
+              }}
+            </generic-badge>
+          </td>
+          <td>
+            <generic-badge
+              [tone]="item.status === 'PUBLISHED' ? 'success' : 'neutral'"
+              appearance="outline"
+            >
+              {{ 'teacherCatalog.statuses.' + item.status | t }}
+            </generic-badge>
+          </td>
+          <td>
+            <div class="actions">
+              @if (item.status === 'DRAFT') {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [ariaLabel]="'teacherCatalog.publishNamed' | t: { title: item.title }"
+                  (click)="publish.emit(item)"
+                >
+                  {{ 'teacherCatalog.publish' | t }}
+                </generic-button>
+              }
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [ariaLabel]="'teacherCatalog.editNamed' | t: { title: item.title }"
+                (click)="edit.emit(item)"
+              >
+                {{ 'teacherCatalog.edit' | t }}
+              </generic-button>
+              @if (item.status === 'ARCHIVED') {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [ariaLabel]="'teacherCatalog.historyNamed' | t: { title: item.title }"
+                  (click)="history.emit(item)"
+                >
+                  {{ 'teacherCatalog.history' | t }}
+                </generic-button>
+              }
+            </div>
+          </td>
+        </tr>
+        <tr
+          class="detail-row"
+          [hidden]="!expandedIds().has(item.id)"
+          [id]="'catalog-detail-' + item.id"
+        >
+          <td colspan="5">
+            @if (expandedIds().has(item.id)) {
+              <div class="detail">
+                <div class="description">
+                  <h2>{{ 'teacherCatalog.description' | t }}</h2>
+                  <p>{{ item.description || ('teacherCatalog.noDescription' | t) }}</p>
+                </div>
+                <dl class="classification">
+                  <div>
+                    <dt>{{ 'teacherCatalog.difficulty' | t }}</dt>
+                    <dd>
+                      <generic-badge
+                        [tone]="
+                          item.difficulty === 'ADVANCED'
+                            ? 'danger'
+                            : item.difficulty === 'MEDIUM'
+                              ? 'gold'
+                              : 'success'
+                        "
+                      >
+                        {{ 'teacherCatalog.difficulties.' + item.difficulty | t }}
+                      </generic-badge>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{{ 'teacherCatalog.character' | t }}</dt>
+                    <dd>
+                      <generic-badge tone="neutral" appearance="outline">
+                        {{
+                          (item.mandatory ? 'teacherCatalog.mandatory' : 'teacherCatalog.optional')
+                            | t
+                        }}
+                      </generic-badge>
+                    </dd>
+                  </div>
+                </dl>
+                <dl class="detail-grid">
+                  <div>
+                    <dt>{{ 'teacherCatalog.approval' | t }}</dt>
+                    <dd>{{ item.approvalThreshold }} / 100</dd>
+                  </div>
+                  <div>
+                    <dt>{{ 'teacherCatalog.retries' | t }}</dt>
+                    <dd>{{ item.retries }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ 'teacherCatalog.materialReference' | t }}</dt>
+                    <dd>{{ item.contentReference || ('teacherCatalog.withoutMaterial' | t) }}</dd>
+                  </div>
+                </dl>
+                <div class="detail-actions">
+                  <div class="actions">
+                    <generic-button variant="ghost" size="sm" (click)="history.emit(item)">
+                      <generic-icon name="clock" aria-hidden="true" />
+                      {{ 'teacherCatalog.history' | t }}
+                    </generic-button>
+                    <generic-button variant="ghost" size="sm" (click)="edit.emit(item)">
+                      {{ 'teacherCatalog.edit' | t }}
+                    </generic-button>
+                    @if (item.type === 'PRACTICAL' && item.incomplete) {
+                      <generic-button variant="secondary" size="sm" (click)="content.emit(item)">
+                        {{ 'teacherCatalog.loadContent' | t }}
+                      </generic-button>
+                    }
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      [destructive]="true"
+                      (click)="remove.emit(item)"
+                    >
+                      {{ 'teacherCatalog.remove' | t }}
+                    </generic-button>
+                  </div>
+                  @if (item.status === 'DRAFT') {
+                    <generic-button variant="primary" size="sm" (click)="publish.emit(item)">
+                      {{ 'teacherCatalog.publish' | t }}
+                    </generic-button>
+                  }
+                </div>
+              </div>
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
