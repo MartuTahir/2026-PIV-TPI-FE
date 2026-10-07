@@ -1,45 +1,121 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericInput,
+  GenericModal,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
+import {
+  openedChannelId,
+  sharedActiveCourseId,
+  toChatRoom,
+  type ChatRoom,
+  type EligibilityResponse,
+} from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
-import type { ChatRoom } from '../../data-access/chat.models';
 
-/** Lists chat rooms from `GET /api/chat/rooms`. */
+/** Lists `GET /api/chat/channels` and opens a direct chat after eligibility. */
 @Component({
   selector: 'app-channel-list-page',
   standalone: true,
-  imports: [GenericEmptyState, GenericCallout, GenericButton, GenericSpinner],
+  imports: [
+    GenericEmptyState,
+    GenericCallout,
+    GenericButton,
+    GenericSpinner,
+    GenericInput,
+    GenericModal,
+  ],
   template: `
     <section class="rooms">
       <header class="rooms__header">
         <h2 class="rooms__title">Chat</h2>
-        <p class="rooms__lead">
-          Salas disponibles. El historial de mensajes todavía no está en el backend.
-        </p>
+        <p class="rooms__lead">Salas del curso y chats directos con compañeros.</p>
+        <generic-button type="button" variant="cyan" size="sm" (click)="directOpen.set(true)">
+          Chat directo
+        </generic-button>
       </header>
 
-      @if (roomsResource.isLoading()) {
+      @if (directOpen()) {
+        <generic-modal
+          [open]="true"
+          title="Chat directo"
+          subtitle="Solo si comparten una cohorte activa"
+          tone="cyan"
+          size="md"
+          [dismissable]="!checking() && !opening()"
+          (closed)="closeDirect()"
+        >
+          <form class="rooms__direct" (submit)="$event.preventDefault(); checkEligibility()">
+            <generic-input
+              label="Id del compañero"
+              placeholder="UUID de la otra persona"
+              [value]="recipientId()"
+              (valueChange)="recipientId.set($event)"
+            />
+            <generic-button type="submit" variant="cyan" size="sm" [disabled]="!canCheck()">
+              Comprobar
+            </generic-button>
+          </form>
+
+          @if (eligibilityError(); as message) {
+            <p class="rooms__alert" role="alert">{{ message }}</p>
+          }
+
+          @if (eligibility(); as result) {
+            @if (result.eligible) {
+              <p class="rooms__status" role="status">Comparten una cohorte activa.</p>
+              @if (courseIdOf(result); as courseId) {
+                <generic-button
+                  type="button"
+                  variant="green"
+                  size="sm"
+                  [disabled]="opening()"
+                  (click)="openDirect(courseId)"
+                >
+                  Abrir chat
+                </generic-button>
+              }
+            } @else {
+              <p class="rooms__alert" role="alert">No comparten una cohorte activa.</p>
+            }
+          }
+        </generic-modal>
+      }
+
+      @if (channelsResource.isLoading()) {
         <generic-spinner label="Cargando salas" />
-      } @else if (roomsResource.error()) {
+      } @else if (channelsResource.error()) {
         <generic-callout tone="red" title="Error">
           <p>No se pudieron cargar las salas.</p>
-          <generic-button variant="ghost" size="sm" type="button" (click)="roomsResource.reload()">
+          <generic-button
+            variant="ghost"
+            size="sm"
+            type="button"
+            (click)="channelsResource.reload()"
+          >
             Reintentar
           </generic-button>
         </generic-callout>
-      } @else if ((roomsResource.value()?.length ?? 0) === 0) {
+      } @else if (rooms().length === 0) {
         <generic-empty-state
           title="Sin salas"
           description="Cuando el servicio de chat publique salas, van a aparecer acá."
         />
       } @else {
         <ul class="rooms__list">
-          @for (room of roomsResource.value() ?? []; track room.id) {
+          @for (room of rooms(); track room.id) {
             <li>
               <button type="button" class="rooms__item" (click)="open(room)">
                 <strong>{{ room.name }}</strong>
+                @if (room.status === 'READ_ONLY') {
+                  <span class="rooms__closed">Cerrada</span>
+                }
               </button>
             </li>
           }
@@ -59,13 +135,34 @@ import type { ChatRoom } from '../../data-access/chat.models';
       max-width: 40rem;
     }
 
+    .rooms__header {
+      display: grid;
+      gap: 0.5rem;
+      justify-items: start;
+    }
+
     .rooms__title,
-    .rooms__lead {
+    .rooms__lead,
+    .rooms__alert,
+    .rooms__status {
       margin: 0;
     }
 
-    .rooms__lead {
+    .rooms__lead,
+    .rooms__status {
       color: var(--tpi-text-secondary, #4b5563);
+    }
+
+    .rooms__direct {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.75rem;
+      align-items: end;
+      margin-bottom: 0.75rem;
+    }
+
+    .rooms__alert {
+      color: var(--tpi-danger, #b42318);
     }
 
     .rooms__list {
@@ -78,6 +175,7 @@ import type { ChatRoom } from '../../data-access/chat.models';
 
     .rooms__item {
       display: grid;
+      gap: 0.25rem;
       width: 100%;
       padding: 1rem;
       border: 1px solid var(--tpi-border, #e5e7eb);
@@ -87,6 +185,10 @@ import type { ChatRoom } from '../../data-access/chat.models';
       text-align: left;
       cursor: pointer;
     }
+
+    .rooms__closed {
+      color: var(--tpi-text-secondary, #4b5563);
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -94,9 +196,72 @@ export class ChannelListPageComponent {
   private readonly chat = inject(ChatService);
   private readonly router = inject(Router);
 
-  readonly roomsResource = this.chat.rooms;
+  readonly channelsResource = this.chat.channels;
+  readonly rooms = computed(() => (this.channelsResource.value() ?? []).map(toChatRoom));
+  readonly recipientId = signal('');
+  readonly checking = signal(false);
+  readonly opening = signal(false);
+  readonly directOpen = signal(false);
+  readonly eligibility = signal<EligibilityResponse | null>(null);
+  readonly eligibilityError = signal<string | null>(null);
+
+  readonly canCheck = computed(() => Boolean(this.recipientId().trim()) && !this.checking());
 
   open(room: ChatRoom): void {
     void this.router.navigate(['/chat', room.id]);
+  }
+
+  closeDirect(): void {
+    this.directOpen.set(false);
+    this.eligibility.set(null);
+    this.eligibilityError.set(null);
+  }
+
+  checkEligibility(): void {
+    const recipientId = this.recipientId().trim();
+    if (!recipientId || this.checking()) {
+      return;
+    }
+    this.checking.set(true);
+    this.eligibility.set(null);
+    this.eligibilityError.set(null);
+    this.chat.checkEligibility(recipientId).subscribe({
+      next: result => {
+        this.checking.set(false);
+        this.eligibility.set(result);
+      },
+      error: () => {
+        this.checking.set(false);
+        this.eligibilityError.set('No se pudo comprobar si pueden hablar.');
+      },
+    });
+  }
+
+  openDirect(courseId: string): void {
+    const recipientId = this.recipientId().trim();
+    if (!recipientId || !courseId || this.opening()) {
+      return;
+    }
+    this.opening.set(true);
+    this.eligibilityError.set(null);
+    this.chat.openConversation(recipientId, courseId).subscribe({
+      next: response => {
+        this.opening.set(false);
+        const channelId = openedChannelId(response);
+        if (!channelId) {
+          this.eligibilityError.set('No se pudo abrir el chat.');
+          return;
+        }
+        void this.router.navigate(['/chat', channelId]);
+      },
+      error: () => {
+        this.opening.set(false);
+        this.eligibilityError.set('No se pudo abrir el chat.');
+      },
+    });
+  }
+
+  courseIdOf(result: EligibilityResponse): string | null {
+    return sharedActiveCourseId(result);
   }
 }

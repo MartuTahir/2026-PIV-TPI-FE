@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -7,14 +16,22 @@ import {
   GenericChat,
   GenericChatMessage,
   GenericEmptyState,
-  GenericInput,
   GenericSpinner,
+  GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import {
+  ATTACHMENT_BLOCKED_MESSAGE,
+  CLOSED_CHANNEL_MESSAGE,
+  clipboardHasBlockedPayload,
+  isConversationClosed,
+} from '../../data-access/chat-composer.logic';
+import { ChatConnectionService } from '../../data-access/chat-connection.service';
+import { toChatRoom, type IncomingChatMessage } from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
 
-/** Conversation for one room. Send is live; history is local until the backend lists messages. */
+/** Conversation for one channel. History stays readable when the course channel closes. */
 @Component({
   selector: 'app-channel-page',
   standalone: true,
@@ -25,7 +42,7 @@ import { ChatService } from '../../data-access/chat.service';
     GenericButton,
     GenericSpinner,
     GenericChat,
-    GenericInput,
+    GenericTextarea,
   ],
   template: `
     <section class="thread">
@@ -34,17 +51,20 @@ import { ChatService } from '../../data-access/chat.service';
           Volver a salas
         </generic-button>
         <h2 class="thread__title">{{ roomName() }}</h2>
-        <p class="thread__lead">
-          Los mensajes enviados se ven en esta sesión. El backend todavía no devuelve el historial.
-        </p>
+        <p class="thread__lead">Conversación de texto. Los archivos no están permitidos.</p>
       </header>
 
-      @if (roomsResource.isLoading() && !roomName()) {
+      @if (channelsResource.isLoading() && !roomName()) {
         <generic-spinner label="Cargando sala" />
-      } @else if (roomsResource.error()) {
+      } @else if (channelsResource.error()) {
         <generic-callout tone="red" title="Error">
           <p>No se pudo cargar la sala.</p>
-          <generic-button variant="ghost" size="sm" type="button" (click)="roomsResource.reload()">
+          <generic-button
+            variant="ghost"
+            size="sm"
+            type="button"
+            (click)="channelsResource.reload()"
+          >
             Reintentar
           </generic-button>
         </generic-callout>
@@ -61,16 +81,16 @@ import { ChatService } from '../../data-access/chat.service';
           [messages]="messages()"
         />
 
-        @if (blockedNotice()) {
-          <generic-callout tone="gold" title="Mensaje bloqueado">
-            <p>La moderación rechazó el texto. Probá con otro mensaje.</p>
-          </generic-callout>
+        @if (conversationClosed()) {
+          <p class="thread__closed" role="status" aria-live="polite">{{ closedMessage }}</p>
         }
 
         @if (sendError(); as message) {
-          <generic-callout tone="red" title="No se pudo enviar">
-            <p>{{ message }}</p>
-          </generic-callout>
+          <p class="thread__alert" role="alert">{{ message }}</p>
+        }
+
+        @if (attachmentAlert()) {
+          <p class="thread__alert" role="alert">{{ attachmentMessage }}</p>
         }
 
         @if (!authorId()) {
@@ -79,13 +99,28 @@ import { ChatService } from '../../data-access/chat.service';
           </generic-callout>
         }
 
-        <form class="thread__composer" (submit)="$event.preventDefault(); send()">
-          <generic-input
+        <form
+          class="thread__composer"
+          (submit)="$event.preventDefault(); send()"
+          (dragover)="onDragOver($event)"
+          (drop)="onDrop($event)"
+          (paste)="onPaste($event)"
+        >
+          <generic-textarea
+            label="Mensaje"
             placeholder="Escribí un mensaje"
+            [rows]="3"
+            [disabled]="conversationClosed()"
+            [attr.aria-disabled]="conversationClosed() ? 'true' : 'false'"
             [value]="draft()"
             (valueChange)="draft.set($event)"
           />
-          <generic-button type="submit" variant="cyan" [disabled]="!canSend()">
+          <generic-button
+            type="submit"
+            variant="cyan"
+            [disabled]="!canSend()"
+            [attr.aria-disabled]="conversationClosed() ? 'true' : 'false'"
+          >
             Enviar
           </generic-button>
         </form>
@@ -110,12 +145,26 @@ import { ChatService } from '../../data-access/chat.service';
     }
 
     .thread__title,
-    .thread__lead {
+    .thread__lead,
+    .thread__closed,
+    .thread__alert {
       margin: 0;
     }
 
-    .thread__lead {
+    .thread__lead,
+    .thread__closed {
       color: var(--tpi-text-secondary, #4b5563);
+    }
+
+    .thread__closed {
+      padding: 0.75rem 1rem;
+      border: 1px solid var(--tpi-warning, #c4921a);
+      border-radius: var(--radius-control, 0.375rem);
+      background: var(--tpi-surface, #fff);
+    }
+
+    .thread__alert {
+      color: var(--tpi-danger, #b42318);
     }
 
     .thread__composer {
@@ -129,57 +178,143 @@ import { ChatService } from '../../data-access/chat.service';
 })
 export class ChannelPageComponent {
   private readonly chat = inject(ChatService);
+  private readonly connection = inject(ChatConnectionService);
   private readonly auth = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly channelId = input<string>();
-  readonly roomsResource = this.chat.rooms;
+  readonly channelsResource = this.chat.channels;
   readonly draft = signal('');
   readonly messages = signal<GenericChatMessage[]>([]);
-  readonly sending = signal(false);
   readonly sendError = signal<string | null>(null);
-  readonly blockedNotice = signal(false);
+  readonly attachmentAlert = signal(false);
+  readonly closedMessage = CLOSED_CHANNEL_MESSAGE;
+  readonly attachmentMessage = ATTACHMENT_BLOCKED_MESSAGE;
 
   readonly authorId = computed(() => this.auth.currentUser()?.id ?? null);
 
-  readonly roomName = computed(() => {
+  readonly room = computed(() => {
     const id = this.channelId();
-    const rooms = this.roomsResource.value() ?? [];
-    return rooms.find(room => room.id === id)?.name ?? 'Sala';
+    const channel = (this.channelsResource.value() ?? []).find(item => item.id === id);
+    return channel ? toChatRoom(channel) : null;
+  });
+
+  readonly roomName = computed(() => this.room()?.name ?? 'Sala');
+
+  readonly conversationClosed = computed(() => {
+    const live = this.connection.channelStatus();
+    const sameChannel = !live?.channelId || live.channelId === this.channelId();
+    const status = sameChannel && live?.status ? live.status : this.room()?.status;
+    const access = sameChannel && live?.access ? live.access : this.room()?.access;
+    return isConversationClosed(status, access);
   });
 
   readonly canSend = computed(
-    () => Boolean(this.draft().trim()) && Boolean(this.authorId()) && !this.sending(),
+    () =>
+      Boolean(this.draft().trim()) &&
+      Boolean(this.authorId()) &&
+      Boolean(this.channelId()) &&
+      !this.conversationClosed(),
   );
+
+  constructor() {
+    effect(() => {
+      const id = this.channelId();
+      if (id) {
+        this.connection.open(id);
+      }
+    });
+    effect(() => {
+      const rejection = this.connection.rejection();
+      if (!rejection) {
+        return;
+      }
+      this.sendError.set(rejectionMessage(rejection));
+    });
+    effect(() => {
+      const message = this.connection.incomingMessage();
+      if (!message) {
+        return;
+      }
+      this.appendIncoming(message);
+    });
+    this.destroyRef.onDestroy(() => {
+      this.connection.close();
+    });
+  }
+
+  onDragOver(event: DragEvent): void {
+    if (!clipboardHasBlockedPayload(event.dataTransfer)) {
+      return;
+    }
+    event.preventDefault();
+  }
+
+  onDrop(event: DragEvent): void {
+    if (!clipboardHasBlockedPayload(event.dataTransfer)) {
+      return;
+    }
+    event.preventDefault();
+    this.attachmentAlert.set(true);
+  }
+
+  onPaste(event: ClipboardEvent): void {
+    if (!clipboardHasBlockedPayload(event.clipboardData)) {
+      return;
+    }
+    event.preventDefault();
+    this.attachmentAlert.set(true);
+  }
 
   send(): void {
     const body = this.draft().trim();
-    const authorId = this.authorId();
     const roomId = this.channelId();
-    if (!body || !authorId || !roomId || this.sending()) {
+    if (!body || !roomId || !this.canSend()) {
       return;
     }
 
-    this.sending.set(true);
+    this.attachmentAlert.set(false);
     this.sendError.set(null);
-    this.blockedNotice.set(false);
+    const clientMessageId = this.connection.send(roomId, body);
+    if (!clientMessageId || this.connection.transportError()) {
+      this.sendError.set(this.connection.transportError() ?? 'No se pudo enviar el mensaje.');
+      return;
+    }
+    this.messages.update(list => [...list, { id: clientMessageId, text: body, from: 'me' }]);
+    this.draft.set('');
+  }
 
-    this.chat.sendMessage({ roomId, authorId, body }).subscribe({
-      next: dto => {
-        this.sending.set(false);
-        if (dto.blocked) {
-          this.blockedNotice.set(true);
-          return;
-        }
-        this.messages.update(list => [
-          ...list,
-          { id: crypto.randomUUID(), text: dto.body, from: 'me' },
-        ]);
-        this.draft.set('');
-      },
-      error: () => {
-        this.sending.set(false);
-        this.sendError.set('No se pudo enviar el mensaje.');
-      },
+  private appendIncoming(message: IncomingChatMessage): void {
+    if (message.channelId && message.channelId !== this.channelId()) {
+      return;
+    }
+    const text = message.content ?? message.body ?? '';
+    if (!text) {
+      return;
+    }
+    const id = message.clientMessageId ?? message.id ?? crypto.randomUUID();
+    const from = message.authorId && message.authorId === this.authorId() ? 'me' : 'them';
+    this.messages.update(list => {
+      if (list.some(item => item.id === id)) {
+        return list;
+      }
+      return [...list, { id, text, from }];
     });
   }
+}
+
+function rejectionMessage(error: { status?: number; code?: string; detail?: string }): string {
+  if (error.code === 'UNSUPPORTED_CONTENT' || error.status === 422) {
+    return 'El mensaje no es válido.';
+  }
+  if (error.code === 'RATE_LIMITED' || error.status === 429) {
+    return 'Demasiados mensajes. Esperá un momento.';
+  }
+  if (error.code === 'ROOM_CLOSED' || error.status === 403) {
+    return 'No tenés permiso para enviar en este canal.';
+  }
+  if (error.detail) {
+    return error.detail;
+  }
+  return 'No se pudo enviar el mensaje.';
 }
