@@ -138,6 +138,40 @@ describe('submission tracking projection', () => {
     );
     expect(trackingSummary(rows)).toMatchObject({ total: 1, solving: 1, finished: 0 });
   });
+  it('does not let a stale provisioning attempt hide a later numbered attempt', () => {
+    const rows = trackingRows(
+      snapshot({
+        attempts: [
+          attempt({ attemptId: 'stuck', status: 'PROVISIONING', startedAt: null }),
+          attempt({ attemptId: 'later', status: 'COMPLETED', attemptNumber: 2 }),
+        ],
+      }),
+    );
+    expect(trackingSummary(rows)).toMatchObject({ total: 1, solving: 0, finished: 1 });
+  });
+  it('orders attempts without a start time by their submission time', () => {
+    const rows = trackingRows(
+      snapshot({
+        attempts: [
+          attempt({
+            attemptId: 'first',
+            status: 'COMPLETED',
+            attemptNumber: null,
+            startedAt: null,
+            submittedAt: '2026-10-03T10:00:00',
+          }),
+          attempt({
+            attemptId: 'second',
+            status: 'SUBMITTED',
+            attemptNumber: null,
+            startedAt: null,
+            submittedAt: '2026-10-04T10:00:00',
+          }),
+        ],
+      }),
+    );
+    expect(trackingSummary(rows)).toMatchObject({ total: 1, pending: 1, finished: 0 });
+  });
   it('keeps attempts of former students without claiming they are actively enrolled', () => {
     const rows = trackingRows(snapshot({ enrollments: [] }));
     expect(rows[0].enrolled).toBe(false);

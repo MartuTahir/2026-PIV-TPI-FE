@@ -174,19 +174,24 @@ export function trackingSummary(rows: TrackingRow[]): {
   unavailable: number;
 } {
   const latest = new Map<string, TrackingRow>();
+  const timestamp = (item: TrackingRow): string =>
+    item.attempt?.startedAt ?? item.attempt?.submittedAt ?? item.attempt?.completedAt ?? '';
+  const preparing = (item: TrackingRow): boolean =>
+    item.attempt?.status === 'PROVISIONING' && !item.attempt.startedAt;
+  // Motor numbers attempts in order, so the number wins over timestamps when both carry one.
+  // An undated provisioning attempt only counts as the newest when numbers cannot tell.
+  const newer = (row: TrackingRow, previous: TrackingRow): boolean => {
+    const number = row.attempt?.attemptNumber ?? null;
+    const previousNumber = previous.attempt?.attemptNumber ?? null;
+    if (number !== null && previousNumber !== null && number !== previousNumber) {
+      return number > previousNumber;
+    }
+    if (preparing(row) !== preparing(previous)) return preparing(row);
+    return timestamp(row) > timestamp(previous);
+  };
   for (const row of rows) {
     const previous = latest.get(row.studentId);
-    const timestamp = (item: TrackingRow): string =>
-      item.attempt?.startedAt ?? item.attempt?.completedAt ?? '';
-    const preparing = (item: TrackingRow): boolean =>
-      item.attempt?.status === 'PROVISIONING' && !item.attempt.startedAt;
-    if (
-      !previous ||
-      preparing(row) ||
-      (!preparing(previous) && timestamp(row) > timestamp(previous))
-    ) {
-      latest.set(row.studentId, row);
-    }
+    if (!previous || newer(row, previous)) latest.set(row.studentId, row);
   }
   const result = {
     total: latest.size,
