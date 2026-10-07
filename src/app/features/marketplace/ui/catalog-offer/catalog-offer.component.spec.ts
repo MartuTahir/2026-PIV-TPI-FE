@@ -4,6 +4,7 @@ import { CourseCatalogManageOffer } from '../../data-access/catalog-manage.model
 import { OfferPublicationState } from '../../data-access/offer-publication';
 import { CatalogOfferComponent } from './catalog-offer.component';
 import { toCatalogOfferView } from './catalog-offer-view';
+import { ShopOffer, toShopOffer } from './shop-offer-view';
 
 const OFFER: CourseCatalogManageOffer = {
   id: 7,
@@ -93,6 +94,113 @@ describe('CatalogOfferComponent', () => {
       const row = fixture.nativeElement as HTMLElement;
       expect(row.querySelectorAll('.row dd').length).toBe(3);
       expect(row.querySelector('.row .validity')).toBeNull();
+    });
+  });
+
+  describe('shop mode', () => {
+    const SHOP = toShopOffer(
+      {
+        id: 7,
+        courseId: 'C1',
+        templateId: 'shield',
+        itemType: 'SHIELD',
+        name: 'Escudo Arcano',
+        coinPrice: 350,
+        limitedStock: true,
+        totalStock: 10,
+        availableStock: 4,
+        configuration: { charges: 2, effectSummary: 'Absorbe un fallo.' },
+      },
+      1000,
+    );
+
+    function renderShop(
+      view: 'cards' | 'list',
+      overrides: Partial<ShopOffer> = {},
+      inputs: Record<string, unknown> = {},
+    ): HTMLElement {
+      const shop = { ...SHOP, ...overrides };
+      fixture = TestBed.createComponent(CatalogOfferComponent);
+      fixture.componentRef.setInput('offer', shop.view);
+      fixture.componentRef.setInput('mode', 'shop');
+      fixture.componentRef.setInput('view', view);
+      fixture.componentRef.setInput('soldOut', shop.soldOut);
+      fixture.componentRef.setInput('lack', shop.lack);
+      for (const [name, value] of Object.entries(inputs)) {
+        fixture.componentRef.setInput(name, value);
+      }
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    for (const view of ['cards', 'list'] as const) {
+      describe(`in the ${view} view`, () => {
+        it('shows the type, name, effect, price and stock, and no professor facts', () => {
+          const root = renderShop(view);
+          const text = root.textContent ?? '';
+
+          expect(text).toContain('Escudo Arcano');
+          expect(text).toContain('Escudo');
+          expect(text).toContain('Absorbe un fallo.');
+          expect(text).toContain('350');
+          expect(text).toContain('4 de 10 disponibles');
+          expect(text).not.toContain('vendidas');
+          expect(text).not.toContain('Activa');
+          expect(text).not.toContain('Pausada');
+          expect(text).not.toContain('Vence');
+        });
+
+        it('buys through "Comprar", named after its offer, and emits the offer id', () => {
+          const root = renderShop(view);
+          const bought: number[] = [];
+          fixture.componentInstance.buy.subscribe(id => bought.push(id));
+
+          const buy = button(root, 'Comprar');
+          expect(buy?.getAttribute('aria-label')).toBe('Comprar Escudo Arcano');
+          expect(buy?.disabled).toBe(false);
+          buy?.click();
+
+          expect(bought).toEqual([7]);
+          expect(root.querySelectorAll('button').length).toBe(1);
+        });
+
+        it('offers a disabled "Agotada" instead of buying when it is sold out', () => {
+          const root = renderShop(view, { soldOut: true });
+          const bought: number[] = [];
+          fixture.componentInstance.buy.subscribe(id => bought.push(id));
+
+          const sold = button(root, 'Agotada');
+          expect(sold?.disabled).toBe(true);
+          expect(button(root, 'Comprar')).toBeUndefined();
+          sold?.click();
+          expect(bought).toEqual([]);
+        });
+
+        it('says how many coins are missing and disables "Comprar"', () => {
+          const root = renderShop(view, { lack: 250 });
+
+          expect(root.textContent).toContain('Te faltan 250 monedas');
+          expect(button(root, 'Comprar')?.disabled).toBe(true);
+        });
+
+        it('says "moneda" when one coin is missing', () => {
+          expect(renderShop(view, { lack: 1 }).textContent).toContain('Te falta 1 moneda');
+        });
+
+        it('shows "Curso cerrado" disabled when the course is closed', () => {
+          const root = renderShop(view, {}, { courseClosed: true });
+
+          expect(button(root, 'Curso cerrado')?.disabled).toBe(true);
+          expect(button(root, 'Comprar')).toBeUndefined();
+        });
+      });
+    }
+
+    it('lays the list row out with fixed tracks and no sold column', () => {
+      const root = renderShop('list');
+
+      expect(root.querySelector('.row.is-shop')).not.toBeNull();
+      expect(root.querySelectorAll('.row .facts dd').length).toBe(2);
     });
   });
 
