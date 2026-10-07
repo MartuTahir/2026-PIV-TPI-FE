@@ -165,9 +165,22 @@
     "appearance": {
       "title": "Personalization and appearance",
       "lead": "Choose the visual modes of the platform. They are saved in this browser.",
-      "hint": "Arcade is the game mode; Fabio is the sober mode, designed for course management.",
       "style": "Experience style",
-      "theme": "Visual theme"
+      "theme": "Visual theme",
+      "palettes": "Recommended palettes",
+      "preview": "Preview of key zones:",
+      "zoneButton": "Button",
+      "zoneSidebar": "Sidebar",
+      "zoneFocus": "Focus",
+      "freePicker": "Free picker · 2D spectrum",
+      "spectrum": "Colour spectrum",
+      "hue": "Spectrum hue",
+      "hex": "Colour hex code",
+      "eyedropper": "System colour picker",
+      "reset": "Reset",
+      "save": "Save",
+      "saved": "Colour saved: {{ hex }}",
+      "resetDone": "Colour reset to the theme default"
     },
     "security": {
       "title": "Account security",

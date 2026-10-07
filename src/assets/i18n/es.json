@@ -165,9 +165,22 @@
     "appearance": {
       "title": "Personalización y apariencia",
       "lead": "Elegí los modos visuales de la plataforma. Se guardan en este navegador.",
-      "hint": "Arcade es el modo de juego; Fabio es el modo sobrio, pensado para la gestión docente.",
       "style": "Estilo de experiencia",
-      "theme": "Tema visual"
+      "theme": "Tema visual",
+      "palettes": "Paletas recomendadas",
+      "preview": "Previsualización de zonas clave:",
+      "zoneButton": "Botón",
+      "zoneSidebar": "Sidebar",
+      "zoneFocus": "Foco",
+      "freePicker": "Selector libre · Espectro 2D",
+      "spectrum": "Espectro de color",
+      "hue": "Tono del espectro",
+      "hex": "Código hexadecimal de color",
+      "eyedropper": "Selector de color del sistema",
+      "reset": "Restablecer",
+      "save": "Guardar",
+      "saved": "Color guardado: {{ hex }}",
+      "resetDone": "Color restablecido al del tema"
     },
     "security": {
       "title": "Seguridad de la cuenta",

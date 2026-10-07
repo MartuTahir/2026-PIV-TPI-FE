@@ -162,9 +162,13 @@
                 </div>
               </div>
 
-              <!-- TODO(ui-kit): the mock's palettes and free accent picker need palette
-                   support in the kit (only "Cyber Clan" exists today). -->
-              <p class="hint">{{ 'profile.appearance.hint' | t }}</p>
+              <app-accent-picker
+                [value]="accent()"
+                [theme]="theme()"
+                (previewColor)="previewAccent($event)"
+                (saveColor)="saveAccent($event)"
+                (resetColor)="resetAccent()"
+              />
             </section>
           </generic-card>
         }
