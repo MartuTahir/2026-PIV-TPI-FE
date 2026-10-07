@@ -102,7 +102,7 @@ describe('LlmProvidersPageComponent', () => {
     component.onDisableCredential(cred.id);
     fixture.detectChanges();
 
-    expect(component.successMessage()).toContain('Credencial deshabilitada exitosamente');
+    expect(component.successMessage()).toContain('Credencial desactivada exitosamente');
     const updated = service.credentials().find(c => c.id === cred.id);
     expect(updated?.active).toBe(false);
   });

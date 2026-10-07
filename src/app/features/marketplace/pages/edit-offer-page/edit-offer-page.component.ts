@@ -12,6 +12,8 @@ import { Router } from '@angular/router';
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { OfferEditorHeadComponent } from '../../ui/offer-editor-head/offer-editor-head.component';
 import { OfferFormComponent } from '../../ui/offer-form/offer-form.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
@@ -37,8 +39,8 @@ import {
  * Container for editing an existing catalog offer.
  * The backend has no GET-by-id endpoint, so this loads the course's full
  * catalog via `CatalogManageService` and picks out `:offerId`, then PATCHes
- * the change back on submit. Both route params bind to component inputs
- * (`withComponentInputBinding`).
+ * the change back on submit, then returns to the catalog with a toast. Both
+ * route params bind to component inputs (`withComponentInputBinding`).
  */
 @Component({
   selector: 'app-edit-offer-page',
@@ -48,6 +50,7 @@ import {
     GenericCallout,
     GenericEmptyState,
     GenericSpinner,
+    OfferEditorHeadComponent,
     OfferFormComponent,
     ManageForbiddenStateComponent,
     CourseClosedNoticeComponent,
@@ -56,27 +59,43 @@ import {
     @if (forbidden()) {
       <app-manage-forbidden-state />
     } @else {
-      <section class="edit-offer-page">
-        <header class="page-header">
-          <div class="header-titles">
-            <span class="header-eyebrow">Gestión de Vitrina</span>
-            <h2>Editar oferta</h2>
-            <p>
-              Actualizá la información, disponibilidad y precio. La plantilla y mecánica del ítem
-              quedan fijadas para proteger la coherencia de las compras.
-            </p>
-          </div>
-          <generic-button variant="ghost" size="sm" (click)="goBack()">
-            ← Volver al catálogo
-          </generic-button>
-        </header>
+      <section class="editor-page">
+        <app-offer-editor-head
+          [courseId]="courseId()"
+          [cohortName]="courseName()"
+          title="Editar oferta"
+          [subtitle]="subtitle()"
+          [disabled]="isSubmitting()"
+        />
+
+        @if (errorDetail(); as message) {
+          <generic-callout tone="danger" title="No pudimos guardar los cambios">
+            <p>{{ message }}</p>
+            <generic-button variant="ghost" size="sm" (click)="retry()">Reintentar</generic-button>
+          </generic-callout>
+        }
 
         @if (closed()) {
           <app-course-closed-notice audience="professor" />
-        } @else if (catalog.isLoading()) {
-          <generic-spinner label="Cargando oferta..." />
+        } @else if (professorReadOnly()) {
+          <generic-callout tone="info" title="Solo lectura">
+            Sos profesor de solo lectura de esta cohorte: solo el titular puede editar ofertas.
+          </generic-callout>
+        } @else if (contextFailed()) {
+          <generic-callout tone="danger" title="No pudimos cargar la cohorte">
+            <p>Sin eso no sabemos si podés editar ofertas acá.</p>
+            <generic-button variant="ghost" size="sm" (click)="retryContext()">
+              Reintentar
+            </generic-button>
+          </generic-callout>
+        } @else if (catalog.isLoading() || !canMutate()) {
+          <div class="loading-box">
+            <generic-spinner
+              [label]="canMutate() ? 'Cargando oferta...' : 'Cargando la cohorte...'"
+            />
+          </div>
         } @else if (loadError(); as message) {
-          <generic-callout tone="red" title="No pudimos cargar la oferta">
+          <generic-callout tone="danger" title="No pudimos cargar la oferta">
             <p>{{ message }}</p>
             <generic-button variant="ghost" size="sm" (click)="catalog.reload()">
               Reintentar
@@ -88,96 +107,50 @@ import {
             description="No hay ninguna oferta con id {{ offerId() }} en el catálogo del curso."
           />
         } @else {
-          @if (isSubmitting()) {
-            <generic-spinner label="Guardando cambios..." />
-          }
-
-          @if (updatedOffer(); as updated) {
-            <generic-callout tone="green" title="Oferta actualizada">
-              <p>
-                Los cambios de "{{ updated.customName }}" (#{{ updated.id }}) se guardaron
-                correctamente.
-              </p>
-            </generic-callout>
-          }
-
-          @if (errorDetail(); as message) {
-            <generic-callout tone="red" title="No pudimos guardar los cambios">
-              <p>{{ message }}</p>
-              <generic-button variant="ghost" size="sm" (click)="retry()">
-                Reintentar
-              </generic-button>
-            </generic-callout>
-          }
-
           <app-offer-form
             mode="edit"
             [initialValue]="offer()"
             [serverErrors]="fieldErrors()"
+            [saving]="isSubmitting()"
             (formSubmit)="onSubmit($event)"
+            (cancelled)="goBack()"
           />
         }
       </section>
     }
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        padding: 1.5rem;
-        font-family: var(--font-arcade), sans-serif;
-      }
+  styles: `
+    :host {
+      display: block;
+      padding: 1.5rem;
+      box-sizing: border-box;
+      min-width: 0;
+    }
 
-      .edit-offer-page {
-        display: grid;
-        gap: 1.5rem;
-      }
+    /* ponytail: the redesigned shell's main.content already pads the page like the mock;
+       drop this and the host padding once that shell lands in core. */
+    :host-context(main.content) {
+      padding: 0;
+    }
 
-      .page-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        flex-wrap: wrap;
-        gap: 1rem;
-        padding-bottom: 1.25rem;
-        border-bottom: 1px solid var(--border-subtle);
-      }
+    .editor-page {
+      display: grid;
+      gap: 1.25rem;
+    }
 
-      .header-titles {
-        display: flex;
-        flex-direction: column;
-        gap: 0.35rem;
-      }
-
-      .header-eyebrow {
-        font-size: 0.72rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.12em;
-        color: var(--accent-secondary);
-      }
-
-      .page-header h2 {
-        margin: 0;
-        font-family: var(--font-retro), sans-serif;
-        font-size: 1.5rem;
-        color: var(--text-primary);
-      }
-
-      .page-header p {
-        margin: 0;
-        font-size: 0.875rem;
-        color: var(--text-muted);
-        max-width: 48rem;
-      }
-    `,
-  ],
+    .loading-box {
+      display: flex;
+      justify-content: center;
+      padding: 3rem;
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EditOfferPageComponent {
   private readonly manageService = inject(CatalogManageService);
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
+  private readonly toast = inject(ToastService);
 
   /** Route params bound via `withComponentInputBinding`. */
   readonly courseId = input.required<string>();
@@ -188,6 +161,25 @@ export class EditOfferPageComponent {
 
   /** Courses archived the course: its catalog is read-only, so the form is not offered. */
   private readonly courseClosed = this.context.courseClosed(() => this.courseId());
+
+  /** The professor holds read-only access to this cohort. */
+  readonly professorReadOnly = this.context.professorReadOnly(() => this.courseId());
+
+  /** Fails closed: nothing is saved until the cohort context says it may be. */
+  readonly canMutate = this.context.canMutate(() => this.courseId());
+
+  readonly courseName = this.context.courseName(() => this.courseId());
+
+  /** The cohort lookup failed: without it nobody knows what may be changed here. */
+  readonly contextFailed = this.context.courseFailed(() => this.courseId());
+
+  retryContext(): void {
+    this.context.retryCourse(this.courseId());
+  }
+
+  readonly subtitle = computed(
+    () => `Los cambios se ven en la tienda de ${this.courseName() ?? 'la cohorte'} apenas guardás.`,
+  );
 
   /** Set when tpi-market itself rejects the request as `course-closed` (the cohort said open). */
   private readonly closedByServer = signal(false);
@@ -237,7 +229,6 @@ export class EditOfferPageComponent {
   }
 
   readonly isSubmitting = signal(false);
-  readonly updatedOffer = signal<CourseCatalogManageOffer | undefined>(undefined);
   readonly errorDetail = signal<string | undefined>(undefined);
   readonly fieldErrors = signal<ApiFieldErrors>({});
 
@@ -245,7 +236,7 @@ export class EditOfferPageComponent {
   private lastPayload: CatalogOfferUpdateRequest | undefined;
 
   onSubmit(payload: CatalogOfferPublishRequest | CatalogOfferUpdateRequest): void {
-    if (this.isSubmitting()) {
+    if (this.isSubmitting() || !this.canMutate()) {
       return;
     }
     const request = payload as CatalogOfferUpdateRequest;
@@ -261,14 +252,14 @@ export class EditOfferPageComponent {
 
   private sendUpdate(payload: CatalogOfferUpdateRequest): void {
     this.isSubmitting.set(true);
-    this.updatedOffer.set(undefined);
     this.errorDetail.set(undefined);
     this.fieldErrors.set({});
 
     this.manageService.update(this.courseId(), Number(this.offerId()), payload).subscribe({
       next: updated => {
-        this.updatedOffer.set(updated);
         this.isSubmitting.set(false);
+        this.toast.success(`Guardaste los cambios de "${updated.customName}".`);
+        this.goBack();
       },
       error: (error: unknown) => {
         if (isCourseClosedError(error)) {

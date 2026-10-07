@@ -59,10 +59,4 @@
   }
 
   <app-challenge-create-modal [(open)]="isCreateModalOpen" (created)="onChallengeCreated($event)" />
-
-  <app-challenge-history-modal
-    [challenge]="selectedHistoryChallenge()"
-    [(open)]="isHistoryModalOpen"
-    (closed)="onHistoryClosed()"
-  />
 </section>

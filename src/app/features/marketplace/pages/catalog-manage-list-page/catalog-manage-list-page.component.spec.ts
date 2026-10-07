@@ -98,44 +98,74 @@ describe('CatalogManageListPageComponent', () => {
     expect(fixture.componentInstance.cohortStatus()).toBe('ACTIVE');
   });
 
-  describe('scope link between the active and the full list', () => {
-    function scopeLink(): HTMLElement | null {
-      return element().querySelector<HTMLElement>('.scope-link generic-button');
+  describe('scope switch between the active and all cohorts', () => {
+    function scopeButton(label: string): HTMLButtonElement | undefined {
+      return Array.from(
+        element().querySelectorAll<HTMLButtonElement>('generic-segmented button'),
+      ).find(btn => btn.textContent?.includes(label));
     }
 
-    function routerLinkOf(el: Element | null | undefined): string | null | undefined {
-      return el?.getAttribute('routerLink');
+    function statusNow(): string {
+      return (getMyCohortsResource.mock.calls[0]?.[0] as () => string)();
     }
 
-    it('offers the full list from the ACTIVE-only picker, so drafts stay reachable', () => {
+    it('starts on "Activas" at the ACTIVE route and on "Todas" at the manage route', () => {
+      expect(scopeButton('Todas')?.getAttribute('aria-pressed')).toBe('true');
+
       fixture.componentRef.setInput('status', 'ACTIVE');
       fixture.detectChanges();
 
-      expect(scopeLink()?.textContent?.trim()).toBe('Ver todas las cohortes');
-      expect(routerLinkOf(scopeLink())).toBe('/marketplace/manage');
+      expect(scopeButton('Activas')?.getAttribute('aria-pressed')).toBe('true');
+      expect(element().querySelector('generic-segmented')?.getAttribute('label')).toBe(
+        'Qué cohortes mostrar',
+      );
     });
 
-    it('offers the way back to the active list from the full one', () => {
-      expect(scopeLink()?.textContent?.trim()).toBe('Ver solo las activas');
-      expect(routerLinkOf(scopeLink())).toBe('/marketplace');
+    it('switches in place, asking for the other status and going back to page 0', () => {
+      fixture.componentRef.setInput('status', 'ACTIVE');
+      fixture.detectChanges();
+      fixture.componentInstance.page.set(2);
+
+      scopeButton('Todas')?.click();
+      fixture.detectChanges();
+
+      expect(statusNow()).toBe('ALL');
+      expect(fixture.componentInstance.page()).toBe(0);
     });
 
     it('does not show it in enter mode', () => {
       fixture.componentRef.setInput('mode', 'enter');
       fixture.detectChanges();
 
-      expect(scopeLink()).toBeNull();
+      expect(element().querySelector('generic-segmented')).toBeNull();
+      expect(element().querySelector('generic-view-toggle')).toBeNull();
     });
 
-    it('points to the full list when a professor has no active cohorts', () => {
+    it('lets the professor switch to all cohorts when none is active', () => {
       fixture.componentRef.setInput('status', 'ACTIVE');
       mockValue.set({ content: [], totalElements: 0, totalPages: 0 });
       fixture.detectChanges();
 
       const empty = element().querySelector('generic-empty-state');
       expect(empty?.textContent).toContain('No tenés cohortes activas');
-      expect(routerLinkOf(empty?.querySelector('generic-button'))).toBe('/marketplace/manage');
+      empty?.querySelector('button')?.click();
+      fixture.detectChanges();
+
+      expect(statusNow()).toBe('ALL');
     });
+  });
+
+  it('switches between the card grid and the list layout', () => {
+    mockValue.set({ content: [cohort()], totalElements: 1, totalPages: 1 });
+    fixture.detectChanges();
+    expect(element().querySelector('app-vitrina-card .vit-card')?.classList).not.toContain(
+      'is-list',
+    );
+
+    element().querySelectorAll<HTMLButtonElement>('generic-view-toggle button')[1]?.click();
+    fixture.detectChanges();
+
+    expect(element().querySelector('app-vitrina-card .vit-card')?.classList).toContain('is-list');
   });
 
   it('falls back to manage mode when the route binds an undefined mode', () => {
@@ -255,7 +285,7 @@ describe('CatalogManageListPageComponent', () => {
     });
     fixture.detectChanges();
 
-    expect(element().querySelectorAll('app-cohort-manage-card').length).toBe(2);
+    expect(element().querySelectorAll('app-vitrina-card').length).toBe(2);
   });
 
   it('lists active cohorts first, then drafts, then archived', () => {
@@ -270,14 +300,14 @@ describe('CatalogManageListPageComponent', () => {
     });
     fixture.detectChanges();
 
-    const names = Array.from(element().querySelectorAll('app-cohort-manage-card .course-name')).map(
-      node => node.textContent?.trim(),
+    const names = Array.from(element().querySelectorAll('app-vitrina-card .vit-name')).map(node =>
+      node.textContent?.trim(),
     );
     expect(names).toEqual(['Activa', 'Borrador', 'Archivada']);
   });
 
   it('shows the management heading by default and the one given by the route data', () => {
-    expect(element().querySelector('h1')?.textContent).toContain('Gestionar vitrinas');
+    expect(element().querySelector('h1')?.textContent).toContain('Vitrinas');
 
     fixture.componentRef.setInput('heading', 'Mercado');
     fixture.componentRef.setInput('subtitle', 'Elegí una cohorte para abrir su vitrina.');
@@ -300,8 +330,8 @@ describe('CatalogManageListPageComponent', () => {
     });
 
     function summaryText(index: number): string {
-      const cards = element().querySelectorAll('app-cohort-manage-card');
-      return cards[index]?.querySelector('.summary-chip')?.textContent ?? '';
+      const cards = element().querySelectorAll('app-vitrina-card');
+      return cards[index]?.querySelector('.vit-stock')?.textContent ?? '';
     }
 
     it('asks for the summary of every cohort of the page in one resource', () => {
@@ -314,7 +344,7 @@ describe('CatalogManageListPageComponent', () => {
       summaryLoading.set(true);
       fixture.detectChanges();
 
-      expect(element().querySelector('.summary-chip')).toBeNull();
+      expect(element().querySelector('.vit-stock')).toBeNull();
     });
 
     it('shows each card its own figures, and a dash for a cohort left out', () => {
@@ -324,7 +354,7 @@ describe('CatalogManageListPageComponent', () => {
       fixture.detectChanges();
 
       expect(summaryText(0)).toContain('3 ofertas activas');
-      expect(summaryText(0)).toContain('1 pausada o vencida');
+      expect(summaryText(0)).toContain('1 pausada');
       expect(summaryText(1)).toContain('—');
     });
 
@@ -332,11 +362,9 @@ describe('CatalogManageListPageComponent', () => {
       summaryError.set(new Error('market down'));
       fixture.detectChanges();
 
-      expect(element().querySelectorAll('app-cohort-manage-card').length).toBe(2);
+      expect(element().querySelectorAll('app-vitrina-card').length).toBe(2);
       expect(summaryText(0)).toContain('—');
-      expect(
-        element().querySelectorAll('app-cohort-manage-card generic-button button').length,
-      ).toBe(2);
+      expect(element().querySelectorAll('app-vitrina-card generic-button button').length).toBe(2);
     });
   });
 

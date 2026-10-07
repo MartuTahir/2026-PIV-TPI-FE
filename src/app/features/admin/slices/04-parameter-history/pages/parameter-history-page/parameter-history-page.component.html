@@ -1,85 +1,72 @@
-<div class="history-container">
-  <div class="header-section">
-    <div class="title-group">
-      <generic-button variant="ghost" (click)="goBack()">← Volver al Catálogo</generic-button>
-      <div class="titles">
-        <div class="badge-title">
-          <generic-badge tone="neutral">{{ key() }}</generic-badge>
-          <h1>Historial Inmutable de Versiones</h1>
-        </div>
-        <p class="subtitle">
-          Auditoría completa de cambios, valores previos y motivos registrados.
-        </p>
-      </div>
-    </div>
-  </div>
+<section class="history-page">
+  <a class="tpi-back" routerLink="/admin/parameters">
+    <span aria-hidden="true">←</span>
+    Parámetros globales
+  </a>
+
+  <header class="page-head">
+    <generic-title [level]="2">
+      <generic-badge tone="secondary" size="sm">{{ key() }}</generic-badge>
+      Historial
+    </generic-title>
+    <p class="context">{{ subtitle() }}</p>
+  </header>
 
   @if (historyResource.isLoading()) {
     <div class="loading-state">
-      <generic-spinner size="lg"></generic-spinner>
-      <span>Cargando historial de versiones...</span>
+      <generic-spinner size="lg" label="Cargando historial de versiones..." />
     </div>
   } @else if (errorMessage()) {
-    <generic-callout tone="red" title="Error">
+    <generic-callout tone="danger" title="Error">
       {{ errorMessage() }}
       <div class="retry-btn">
-        <generic-button variant="ghost" (click)="reload()">Reintentar</generic-button>
+        <generic-button variant="ghost" size="sm" (click)="reload()">Reintentar</generic-button>
       </div>
     </generic-callout>
-  } @else if (historyEntries().length === 0) {
-    <generic-callout tone="cyan" title="Sin historial">
+  } @else if (versions().length === 0) {
+    <generic-callout tone="info" title="Sin historial">
       No se registran cambios históricos adicionales para el parámetro {{ key() }}.
     </generic-callout>
   } @else {
-    <div class="timeline">
-      @for (entry of historyEntries(); track entry.version) {
-        <div class="timeline-item">
-          <div class="timeline-marker">
-            <span class="version-tag">v{{ entry.version }}</span>
-          </div>
-
-          <div class="timeline-content">
-            <generic-card>
-              <div class="card-header-flex">
-                <div class="author-info">
-                  <generic-icon name="user" [size]="16"></generic-icon>
-                  <span>
-                    Modificado por:
-                    <strong>{{ entry.changedBy || 'SYSTEM' }}</strong>
-                  </span>
-                </div>
-                <div class="date-info">
-                  <generic-icon name="clock" [size]="16"></generic-icon>
-                  <span>{{ entry.changedAt | date: 'medium' }}</span>
-                </div>
+    <ol class="version-list">
+      @for (entry of versions(); track entry.version; let first = $first) {
+        <li>
+          <generic-card padding="md">
+            <div class="version">
+              <generic-badge [tone]="first ? 'primary' : 'neutral'" size="sm">
+                v{{ entry.version }}
+              </generic-badge>
+              <div class="version-meta">
+                <span>
+                  @if (first) {
+                    <strong>Vigente</strong>
+                    ·
+                  }
+                  Cargó
+                  <strong>{{ entry.changedBy || 'SYSTEM' }}</strong>
+                </span>
+                <span class="when">{{ entry.changedAt | date: 'dd/MM/yyyy HH:mm' }}</span>
               </div>
-
-              <div class="reason-box">
-                <strong>Motivo:</strong>
-                <p>{{ entry.reason }}</p>
+              <p class="version-reason">{{ entry.reason }}</p>
+              <div class="version-diff">
+                @if (entry.version > 1) {
+                  <div class="diff-row">
+                    <span class="k">Valor</span>
+                    <code class="diff-old">{{ formatValue(entry.previousValue) }}</code>
+                    <span aria-hidden="true">→</span>
+                    <code class="diff-new">{{ formatValue(entry.value) }}</code>
+                  </div>
+                } @else {
+                  <div class="diff-row">
+                    <span class="k">Valor inicial</span>
+                    <code class="diff-new">{{ formatValue(entry.value) }}</code>
+                  </div>
+                }
               </div>
-
-              <div class="diff-grid">
-                <div class="diff-col previous">
-                  <span class="diff-label">
-                    Valor Anterior (v{{ entry.version > 1 ? entry.version - 1 : 1 }})
-                  </span>
-                  <pre class="code-box">{{ formatValue(entry.previousValue) }}</pre>
-                </div>
-
-                <div class="diff-arrow">
-                  <span class="diff-arrow-icon">→</span>
-                </div>
-
-                <div class="diff-col current">
-                  <span class="diff-label">Nuevo Valor Vigente (v{{ entry.version }})</span>
-                  <pre class="code-box highlight">{{ formatValue(entry.value) }}</pre>
-                </div>
-              </div>
-            </generic-card>
-          </div>
-        </div>
+            </div>
+          </generic-card>
+        </li>
       }
-    </div>
+    </ol>
   }
-</div>
+</section>
