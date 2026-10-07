@@ -9,8 +9,10 @@ import {
 import { formatDate } from '@angular/common';
 
 import {
+  GenericBadge,
   GenericEmptyState,
   GenericTable,
+  GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
 } from '@2026-p4-fe/ui';
@@ -24,13 +26,14 @@ export const AUDIT_TIMESTAMP_FORMAT = 'yyyy-MM-dd HH:mm:ss';
 export const MISSING_VALUE = '—';
 
 const COLUMNS: GenericTableColumn[] = [
-  { key: 'occurredAt', header: 'Fecha', sortable: true },
-  { key: 'actor', header: 'Actor', sortable: true, filterable: true },
-  { key: 'role', header: 'Rol', sortable: true },
-  { key: 'action', header: 'Acción', sortable: true, filterable: true },
-  { key: 'resource', header: 'Recurso', sortable: true, filterable: true },
-  { key: 'source', header: 'Origen', sortable: true },
+  { key: 'occurredAt', header: 'Cuándo', sortable: true },
+  { key: 'action', header: 'Evento', sortable: true, filterable: true },
+  { key: 'resource', header: 'Recurso y detalle', sortable: true, filterable: true },
+  { key: 'trace', header: 'Traza' },
 ];
+
+/** Characters of the correlation id shown in the trace column; the full id goes in the tooltip. */
+const TRACE_PREVIEW_LENGTH = 8;
 
 /**
  * Presentational table of one page of the administrative audit history
@@ -39,7 +42,7 @@ const COLUMNS: GenericTableColumn[] = [
 @Component({
   selector: 'app-admin-audit-table',
   standalone: true,
-  imports: [GenericTable, GenericEmptyState],
+  imports: [GenericBadge, GenericEmptyState, GenericTable, GenericTableCell],
   template: `
     @if (entries().length === 0) {
       <generic-empty-state
@@ -47,7 +50,34 @@ const COLUMNS: GenericTableColumn[] = [
         description="No hay acciones administrativas para los filtros elegidos."
       />
     } @else {
-      <generic-table [columns]="columns" [rows]="rows()" [pageSize]="entries().length" />
+      <generic-table [columns]="columns" [rows]="rows()" [pageSize]="entries().length">
+        <ng-template genericTableCell="action" let-row>
+          <generic-badge tone="secondary" size="sm">{{ row.action }}</generic-badge>
+          <div class="cell-sub">{{ row.actor }} · {{ row.role }}</div>
+        </ng-template>
+        <ng-template genericTableCell="resource" let-row>
+          <div class="cell-title">{{ row.resource }}</div>
+          <div class="cell-sub">{{ row.source }}</div>
+        </ng-template>
+        <ng-template genericTableCell="trace" let-row>
+          <span class="mono-id" [attr.title]="row.correlationId">{{ row.trace }}</span>
+        </ng-template>
+      </generic-table>
+    }
+  `,
+  styles: `
+    .cell-title {
+      font-weight: 600;
+    }
+    .cell-sub {
+      margin-top: 0.125rem;
+      font-size: 0.8125rem;
+      color: var(--tpi-text-secondary);
+    }
+    .mono-id {
+      font-family: ui-monospace, monospace;
+      font-size: 0.8125rem;
+      color: var(--tpi-text-secondary);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,6 +97,8 @@ export class AdminAuditTableComponent {
       action: entry.eventType,
       resource: resourceOf(entry),
       source: entry.source ?? MISSING_VALUE,
+      correlationId: entry.correlationId ?? '',
+      trace: traceOf(entry),
     })),
   );
 
@@ -93,4 +125,10 @@ export function resourceOf(entry: AuditEntry): string {
     }
   }
   return MISSING_VALUE;
+}
+
+/** Short, scannable form of the entry's correlation id. */
+export function traceOf(entry: AuditEntry): string {
+  const id = entry.correlationId?.trim();
+  return id ? `${id.slice(0, TRACE_PREVIEW_LENGTH)}…` : MISSING_VALUE;
 }

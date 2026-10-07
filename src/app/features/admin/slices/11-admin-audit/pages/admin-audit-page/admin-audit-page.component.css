@@ -6,30 +6,29 @@
 .admin-audit-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1.5rem;
+  gap: 1rem;
   padding: 1.5rem;
 }
 
 .context {
-  margin: 0;
-  color: var(--tpi-text-secondary, #4b5563);
+  margin: 0.25rem 0 0;
+  color: var(--tpi-text-secondary);
 }
 
 .detail {
   margin: 0.25rem 0 0.75rem;
-  color: var(--tpi-text-secondary, #4b5563);
+  color: var(--tpi-text-secondary);
   font-size: 0.875rem;
+}
+
+.result-line {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--tpi-text-secondary);
 }
 
 .pagination {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
+  justify-content: center;
   gap: 0.75rem;
-}
-
-.range {
-  margin-right: auto;
-  color: var(--tpi-text-secondary, #4b5563);
 }

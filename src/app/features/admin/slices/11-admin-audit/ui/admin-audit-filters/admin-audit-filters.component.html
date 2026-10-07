@@ -1,15 +1,20 @@
-<section class="audit-filters" role="search" aria-label="Filtros de la auditoría">
-  <div class="fields">
-    <generic-input label="Recurso" placeholder="PAR-13" [(value)]="resource" />
+<generic-card padding="md">
+  <section class="audit-filters" role="search" aria-label="Filtros de la auditoría">
+    <generic-input label="Recurso" placeholder="PAR-13, un email…" [(value)]="resource" />
     <generic-input label="Actor" placeholder="Identificador del usuario" [(value)]="actorId" />
     <generic-input label="Tipo de evento" placeholder="PARAMETER_CHANGED" [(value)]="eventType" />
     <generic-input label="Desde" type="datetime-local" [(value)]="from" />
     <generic-input label="Hasta" type="datetime-local" [(value)]="to" [error]="rangeError()" />
-  </div>
-  <div class="actions">
-    <generic-button variant="cyan" size="sm" [disabled]="rangeError() !== ''" (click)="apply()">
-      Aplicar filtros
-    </generic-button>
-    <generic-button variant="ghost" size="sm" (click)="clear()">Limpiar</generic-button>
-  </div>
-</section>
+    <div class="actions">
+      <generic-button variant="quiet" size="sm" (click)="clear()">Limpiar</generic-button>
+      <generic-button
+        variant="primary"
+        size="sm"
+        [disabled]="rangeError() !== ''"
+        (click)="apply()"
+      >
+        Aplicar filtros
+      </generic-button>
+    </div>
+  </section>
+</generic-card>

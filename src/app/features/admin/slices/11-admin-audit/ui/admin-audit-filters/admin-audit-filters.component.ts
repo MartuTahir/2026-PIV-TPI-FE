@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, output, signal } from '@angular/core';
 
-import { GenericButton, GenericInput } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCard, GenericInput } from '@2026-p4-fe/ui';
 
 import { AuditFilters, EMPTY_AUDIT_FILTERS } from '../../data-access/admin-audit.models';
 
@@ -14,7 +14,7 @@ export const INVERTED_RANGE_MESSAGE = 'La fecha "desde" debe ser anterior a la f
 @Component({
   selector: 'app-admin-audit-filters',
   standalone: true,
-  imports: [GenericInput, GenericButton],
+  imports: [GenericCard, GenericInput, GenericButton],
   templateUrl: './admin-audit-filters.component.html',
   styleUrl: './admin-audit-filters.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

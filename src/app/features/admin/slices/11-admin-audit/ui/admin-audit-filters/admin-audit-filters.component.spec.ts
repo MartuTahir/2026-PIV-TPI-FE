@@ -34,8 +34,8 @@ describe('AdminAuditFiltersComponent', () => {
     // THEN
     expect(element.querySelectorAll('generic-input').length).toBe(5);
     expect(buttons().map(button => button.textContent?.trim())).toEqual([
-      'Aplicar filtros',
       'Limpiar',
+      'Aplicar filtros',
     ]);
   });
 
@@ -48,7 +48,7 @@ describe('AdminAuditFiltersComponent', () => {
     component.to.set('2026-09-27T23:59');
 
     // WHEN
-    buttons()[0].click();
+    buttons()[1].click();
 
     // THEN
     expect(emitted).toEqual([
@@ -95,7 +95,7 @@ describe('AdminAuditFiltersComponent', () => {
     component.from.set('2026-09-26T00:00');
 
     // WHEN
-    buttons()[1].click();
+    buttons()[0].click();
 
     // THEN
     expect(component.resource()).toBe('');

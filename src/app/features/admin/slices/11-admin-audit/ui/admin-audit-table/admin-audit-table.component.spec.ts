@@ -48,6 +48,8 @@ describe('AdminAuditTableComponent', () => {
         action: 'PARAMETER_CHANGED',
         resource: 'PAR-13',
         source: 'tema-12-backoffice-service',
+        correlationId: 'corr-1',
+        trace: 'corr-1…',
       },
     ]);
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-table')).not.toBeNull();
@@ -71,6 +73,7 @@ describe('AdminAuditTableComponent', () => {
     expect(row['role']).toBe(MISSING_VALUE);
     expect(row['resource']).toBe(MISSING_VALUE);
     expect(row['source']).toBe(MISSING_VALUE);
+    expect(row['trace']).toBe(MISSING_VALUE);
   });
 
   it('rows_unparseableDate_keepsTheRawValue', () => {

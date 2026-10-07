@@ -1,9 +1,9 @@
 <section class="admin-audit-page">
-  <header>
-    <h2>Auditoría administrativa</h2>
+  <header class="page-head">
+    <h1>Auditoría</h1>
     <p class="context">
-      Historial de acciones administrativas registrado por el servicio de identidad. Solo lo
-      consultan los administradores.
+      Historial de acciones administrativas. Cada registro lleva su identificador de traza para
+      seguirlo entre servicios.
     </p>
   </header>
 
@@ -13,7 +13,7 @@
     <generic-spinner label="Cargando auditoría..." />
   } @else {
     @if (failure(); as error) {
-      <generic-callout tone="red" title="No se pudo cargar la auditoría">
+      <generic-callout tone="danger" title="No se pudo cargar la auditoría">
         <p>{{ error.message }}</p>
         @if (error.detail) {
           <p class="detail">{{ error.detail }}</p>
@@ -23,9 +23,9 @@
         }
       </generic-callout>
     } @else {
+      <p class="result-line" aria-live="polite">{{ rangeLabel() }}</p>
       <app-admin-audit-table [entries]="entries()" />
       <nav class="pagination" aria-label="Paginación de la auditoría">
-        <span class="range">{{ rangeLabel() }}</span>
         <generic-button
           variant="ghost"
           size="sm"
