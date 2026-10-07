@@ -2,8 +2,9 @@ import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { Observable, throwError } from 'rxjs';
+import { Router, provideRouter } from '@angular/router';
+import { Observable, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
 import { Role } from '../../../../core/models/auth.model';
 import {
@@ -11,6 +12,7 @@ import {
   ProblemDetails,
   problemTypeSlug,
 } from '../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
@@ -48,7 +50,8 @@ const PAYLOAD: CatalogOfferPublishRequest = {
 
 /** Stub of the templates resource. Like the real one, `value()` throws while in error state. */
 class CatalogManageServiceStub {
-  publishResult: Observable<never> = throwError(() => new Error('not set'));
+  publishResult: Observable<unknown> = throwError(() => new Error('not set'));
+  publishCalls = 0;
   readonly templatesValue = signal<BaseTemplate[]>([]);
   readonly templatesLoading = signal(false);
   readonly templatesError = signal<unknown>(undefined);
@@ -71,7 +74,8 @@ class CatalogManageServiceStub {
     } as unknown as HttpResourceRef<BaseTemplate[] | undefined>;
   }
 
-  publish(): Observable<never> {
+  publish(): Observable<unknown> {
+    this.publishCalls++;
     return this.publishResult;
   }
 }
@@ -326,5 +330,105 @@ describe('PublishOfferPageComponent · forbidden state (professor-catalog-entry 
 
     expect(text()).not.toContain('No tenés permisos para gestionar esta vitrina');
     expect(elementOf(fixture).querySelector('app-offer-form')).not.toBeNull();
+  });
+});
+
+describe('PublishOfferPageComponent · redesigned editor shell', () => {
+  let fixture: ComponentFixture<PublishOfferPageComponent>;
+  let service: CatalogManageServiceStub;
+  let router: Router;
+  let toast: ToastService;
+  const closed = signal(false);
+  const readOnly = signal(false);
+  const resolved = signal(true);
+  const name = signal<string | null>('Cohorte 2026');
+
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const text = (): string => textOf(fixture);
+
+  beforeEach(async () => {
+    closed.set(false);
+    readOnly.set(false);
+    resolved.set(true);
+    name.set('Cohorte 2026');
+    service = new CatalogManageServiceStub();
+    await TestBed.configureTestingModule({
+      imports: [PublishOfferPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: CatalogManageService, useValue: service },
+        courseMarketContextDouble(closed, { name, readOnly, resolved }),
+      ],
+    }).compileComponents();
+    TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
+    router = TestBed.inject(Router);
+    toast = TestBed.inject(ToastService);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    vi.spyOn(toast, 'success');
+
+    fixture = TestBed.createComponent(PublishOfferPageComponent);
+    fixture.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
+    fixture.detectChanges();
+  });
+
+  it('heads the page with a back link to the cohort catalog, the title and the subtitle', () => {
+    const back = host().querySelector<HTMLAnchorElement>('a.back');
+
+    expect(back?.textContent).toContain('Cohorte 2026');
+    expect(back?.getAttribute('href')).toBe('/marketplace/manage/COURSE_PROG4_2026');
+    expect(host().querySelector('h1')?.textContent).toBe('Publicar oferta');
+    expect(text()).toContain('Sumá una oferta nueva a la vitrina de Cohorte 2026.');
+  });
+
+  it('goes back to the catalog when the form is cancelled', () => {
+    host().querySelector<HTMLButtonElement>('.offer-actions button')?.click();
+
+    expect(router.navigate).toHaveBeenCalledWith(['/marketplace/manage', 'COURSE_PROG4_2026']);
+  });
+
+  it('goes back to the catalog with a toast instead of an inline callout once published', () => {
+    service.publishResult = of({ id: 9, customName: 'Escudo Rúnico' });
+
+    fixture.componentInstance.onSubmit(PAYLOAD);
+    fixture.detectChanges();
+
+    expect(toast.success).toHaveBeenCalledWith(
+      '"Escudo Rúnico" ya está en la vitrina de Cohorte 2026.',
+    );
+    expect(router.navigate).toHaveBeenCalledWith(['/marketplace/manage', 'COURSE_PROG4_2026']);
+    expect(text()).not.toContain('Oferta publicada');
+  });
+
+  it('keeps the form and does not announce anything when the publication fails', () => {
+    service.publishResult = throwError(() => new HttpErrorResponse({ status: 504 }));
+
+    fixture.componentInstance.onSubmit(PAYLOAD);
+    fixture.detectChanges();
+
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(host().querySelector('app-offer-form')).not.toBeNull();
+  });
+
+  it('shows a read-only professor why there is no form, and sends nothing', () => {
+    readOnly.set(true);
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-offer-form')).toBeNull();
+    expect(text()).toContain('solo lectura');
+
+    fixture.componentInstance.onSubmit(PAYLOAD);
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(service.publishCalls).toBe(0);
+  });
+
+  it('offers no form until the cohort context has resolved', () => {
+    resolved.set(false);
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-offer-form')).toBeNull();
+
+    fixture.componentInstance.onSubmit(PAYLOAD);
+    expect(service.publishCalls).toBe(0);
   });
 });
