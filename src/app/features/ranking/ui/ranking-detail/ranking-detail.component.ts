@@ -15,7 +15,6 @@ import {
   CRITERION_LABEL,
   StudentBadge,
 } from '../../../roadmap/data-access/badges/badges.models';
-import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { AvatarSpriteComponent } from '../../../roadmap/ui/avatar-sprite/avatar-sprite.component';
 import { BADGE_ICONS, type BadgeIcon } from '../../../roadmap/ui/badge-icons/badge-icons';
 import { GENERIC_ICONS } from '../../../roadmap/ui/badge-icons/generic-icons';
@@ -470,18 +469,17 @@ export class RankingDetailComponent {
     return isIdentified(f) ? f : null;
   });
   protected readonly anon = computed(() => this.row() as RankingAnonRow);
-  private readonly store = inject(RoadmapStore, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
 
-  private readonly courseCohortId = computed(() => {
-    return (
+  // Course from the URL only: RoadmapStore is providedIn root but needs RoadmapDataPort, which
+  // /ranking does not provide at root level, so injecting it crashed the whole detail.
+  private readonly courseCohortId = computed(
+    () =>
       this.route?.snapshot.paramMap.get('id') ??
       this.route?.snapshot.paramMap.get('courseId') ??
       this.route?.snapshot.queryParamMap.get('courseId') ??
-      this.store?.courseCohortId() ??
-      ''
-    );
-  });
+      '',
+  );
 
   private readonly badgesQuery = computed(() => {
     const courseId = this.courseCohortId();

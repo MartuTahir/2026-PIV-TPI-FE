@@ -1,4 +1,3 @@
-import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 
@@ -9,7 +8,6 @@ import { RankingRow } from '../../data-access/ranking.models';
 import { avatarConfigMock } from '../../data-access/mocks/ranking.seed';
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
 import { StudentBadge, StudentBadges } from '../../../roadmap/data-access/badges/badges.models';
-import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { RankingDetailComponent } from './ranking-detail.component';
 
 interface RankingDetailInternals {
@@ -68,20 +66,17 @@ describe('RankingDetailComponent', () => {
       create: vi.fn(),
     };
 
-    const storeMock = {
-      courseCohortId: signal(COHORT_ID),
-    };
-
     await TestBed.configureTestingModule({
       imports: [RankingDetailComponent],
       providers: [
         { provide: BadgesDataPort, useValue: badgesDataMock },
-        { provide: RoadmapStore, useValue: storeMock },
         {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
-              paramMap: { get: (): string | null => null },
+              paramMap: {
+                get: (key: string): string | null => (key === 'courseId' ? COHORT_ID : null),
+              },
               queryParamMap: { get: (): string | null => null },
             },
           },
