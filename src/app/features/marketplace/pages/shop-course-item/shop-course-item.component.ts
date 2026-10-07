@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
+import { courseBalance } from '../../data-access/course-balance';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
 import { shopReach } from '../../data-access/shop-reach';
@@ -42,16 +43,7 @@ export class ShopCourseItemComponent {
   readonly view = input<'cards' | 'list'>('cards');
 
   /** Coins in this course: `undefined` while loading, `null` when unavailable. */
-  readonly balance = computed<number | null | undefined>(() => {
-    if (this.accounting.error()) {
-      return null;
-    }
-    const user = this.accounting.value();
-    if (!user) {
-      return undefined;
-    }
-    return user.courses.find(course => course.courseId === this.cohort().id)?.coins ?? null;
-  });
+  readonly balance = computed(() => courseBalance(this.accounting, this.cohort().id));
 
   /** Offers of the course: `undefined` while loading, `null` when the catalog failed. */
   private readonly offers = computed<readonly MarketplaceOffer[] | null | undefined>(() =>
