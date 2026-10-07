@@ -117,6 +117,28 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
         <path d="m16 17 5-5-5-5" />
         <path d="M21 12H9" />
       </symbol>
+      <symbol id="nav-shirt" viewBox="0 0 24 24">
+        <path
+          d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"
+        />
+      </symbol>
+      <symbol id="nav-backpack" viewBox="0 0 24 24">
+        <path d="M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" />
+        <path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" />
+        <path d="M8 21v-5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v5" />
+        <path d="M8 10h8" />
+      </symbol>
+      <symbol id="nav-sparkle" viewBox="0 0 24 24">
+        <path d="M12 3 14 10l7 2-7 2-2 7-2-7-7-2 7-2z" />
+      </symbol>
+      <symbol id="nav-palette" viewBox="0 0 24 24">
+        <path
+          d="M12 22a10 10 0 1 1 10-10c0 3-2.5 4-4.5 4H15a2 2 0 0 0-1.4 3.4c.4.4.4.9.2 1.4-.4.8-1 1.2-1.8 1.2z"
+        />
+        <circle cx="7.5" cy="11" r="1" />
+        <circle cx="10.5" cy="7" r="1" />
+        <circle cx="15.5" cy="7.5" r="1" />
+      </symbol>
       <symbol id="nav-chevron" viewBox="0 0 24 24">
         <path d="m6 9 6 6 6-6" />
       </symbol>

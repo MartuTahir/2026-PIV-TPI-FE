@@ -72,6 +72,13 @@
     "account": {
       "open": "Menú de cuenta de {{ name }}",
       "profile": "Mi perfil",
+      "character": "Mi personaje",
+      "inventory": "Inventario",
+      "wallet": "Billetera",
+      "legajo": "Leg. {{ number }}",
+      "experience": "Experiencia",
+      "sober": "Sobrio",
+      "customizePalette": "Personalizar paleta en Mi Perfil →",
       "signOut": "Cerrar sesión"
     },
     "roles": {
@@ -156,6 +163,7 @@
     },
     "tabs": {
       "account": "Mi cuenta y cursada",
+      "accountStaff": "Mi cuenta",
       "appearance": "Apariencia y color",
       "security": "Seguridad y sesión"
     },
@@ -170,6 +178,33 @@
       "columns": {
         "course": "Curso",
         "period": "Cursada"
+      }
+    },
+    "students": {
+      "title": "Alumnos habilitados",
+      "lead": "Solo los alumnos de esta lista pueden entrar al curso.",
+      "loading": "Cargando tus cursos…",
+      "loadingRoster": "Cargando alumnos…",
+      "errorTitle": "No pudimos traer los alumnos",
+      "errorDescription": "Probá de nuevo en unos segundos.",
+      "noCourses": "Todavía no tenés cursos asignados",
+      "noCoursesHint": "Cuando te asignen un curso, vas a ver acá a sus alumnos.",
+      "searchLabel": "Buscar alumno",
+      "searchPlaceholder": "Buscar por legajo o email",
+      "course": "Curso",
+      "view": "Vista de alumnos",
+      "cards": "Cards",
+      "grid": "Grilla",
+      "empty": "Todavía no hay alumnos habilitados en este curso.",
+      "emptySearch": "Ningún alumno coincide con la búsqueda.",
+      "noun": "alumnos",
+      "showing": "Mostrando",
+      "of": "de",
+      "perPage": "Por página",
+      "columns": {
+        "student": "Alumno",
+        "email": "Email",
+        "legajo": "Legajo"
       }
     },
     "professor": {
@@ -208,9 +243,22 @@
     "appearance": {
       "title": "Personalización y apariencia",
       "lead": "Elegí los modos visuales de la plataforma. Se guardan en este navegador.",
-      "hint": "Arcade es el modo de juego; Fabio es el modo sobrio, pensado para la gestión docente.",
       "style": "Estilo de experiencia",
-      "theme": "Tema visual"
+      "theme": "Tema visual",
+      "palettes": "Paletas recomendadas",
+      "preview": "Previsualización de zonas clave:",
+      "zoneButton": "Botón",
+      "zoneSidebar": "Sidebar",
+      "zoneFocus": "Foco",
+      "freePicker": "Selector libre · Espectro 2D",
+      "spectrum": "Espectro de color",
+      "hue": "Tono del espectro",
+      "hex": "Código hexadecimal de color",
+      "eyedropper": "Selector de color del sistema",
+      "reset": "Restablecer",
+      "save": "Guardar",
+      "saved": "Color guardado: {{ hex }}",
+      "resetDone": "Color restablecido al del tema"
     },
     "security": {
       "title": "Seguridad de la cuenta",

@@ -47,6 +47,10 @@
             />
           }
 
+          @if (me.role === 'PROFESSOR') {
+            <app-profile-students-panel />
+          }
+
           @if (permissions.can('requestWhitelist')) {
             <generic-card>
               <section class="panel" aria-labelledby="profile-whitelist-title">
@@ -89,6 +93,9 @@
                     size="sm"
                     (click)="navigate('/admin/whitelist')"
                   >
+                    <svg class="tpi-icon" aria-hidden="true" focusable="false">
+                      <use href="#nav-key" />
+                    </svg>
                     {{ 'profile.admin.access' | t }}
                   </generic-button>
                 </div>
@@ -167,9 +174,13 @@
                 </div>
               </div>
 
-              <!-- TODO(ui-kit): the mock's palettes and free accent picker need palette
-                   support in the kit (only "Cyber Clan" exists today). -->
-              <p class="hint">{{ 'profile.appearance.hint' | t }}</p>
+              <app-accent-picker
+                [value]="accent()"
+                [theme]="theme()"
+                (previewColor)="previewAccent($event)"
+                (saveColor)="saveAccent($event)"
+                (resetColor)="resetAccent()"
+              />
             </section>
           </generic-card>
         }

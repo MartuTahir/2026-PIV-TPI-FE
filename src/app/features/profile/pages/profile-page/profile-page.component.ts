@@ -3,11 +3,13 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { Observable, catchError, of, switchMap } from 'rxjs';
 
@@ -31,6 +33,7 @@ import {
   ThemeService,
 } from '@2026-p4-fe/ui';
 
+import { AccentService } from '../../../../core/accent/accent.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LanguageSwitcherComponent } from '../../../../core/layout/language-switcher/language-switcher.component';
@@ -49,8 +52,10 @@ import {
   ProfileService,
   StudentEnrollment,
 } from '../../data-access/profile.service';
+import { AccentPickerComponent } from '../../ui/accent-picker/accent-picker.component';
 import { LinkedProvidersComponent } from '../../ui/linked-providers/linked-providers.component';
 import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component';
+import { ProfileStudentsPanelComponent } from '../../ui/profile-students-panel/profile-students-panel.component';
 import { ProfileCoursesPanelComponent } from '../../ui/profile-courses-panel/profile-courses-panel.component';
 import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profile-details-card.component';
 import { ProfileIdentityComponent } from '../../ui/profile-identity/profile-identity.component';
@@ -98,9 +103,11 @@ function formatDateTime(value: string | null | undefined): string | null {
     GenericTabs,
     TPipe,
     LanguageSwitcherComponent,
+    AccentPickerComponent,
     LinkedProvidersComponent,
     ProfileBioComponent,
     ProfileCoursesPanelComponent,
+    ProfileStudentsPanelComponent,
     ProfileDetailsCardComponent,
     ProfileIdentityComponent,
   ],
@@ -116,6 +123,7 @@ export class ProfilePageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly themeService = inject(ThemeService);
   private readonly appearanceService = inject(AppearanceService);
+  private readonly accentService = inject(AccentService);
   private readonly toast = inject(ToastService);
   readonly permissions = inject(PermissionsService);
 
@@ -161,11 +169,15 @@ export class ProfilePageComponent {
   protected readonly activeTab = signal('account');
   protected readonly theme = this.themeService.theme;
   protected readonly appearance = this.appearanceService.appearance;
+  protected readonly accent = this.accentService.accent;
 
   protected readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
+    // The courses panel is a student thing, so other roles get a plain "My account".
+    const accountKey =
+      this.me()?.role === 'STUDENT' ? 'profile.tabs.account' : 'profile.tabs.accountStaff';
     return [
-      { id: 'account', label: this.i18n.t('profile.tabs.account') },
+      { id: 'account', label: this.i18n.t(accountKey) },
       { id: 'appearance', label: this.i18n.t('profile.tabs.appearance') },
       { id: 'security', label: this.i18n.t('profile.tabs.security') },
     ];
@@ -197,6 +209,17 @@ export class ProfilePageComponent {
   });
 
   constructor() {
+    const requestedTab = inject(ActivatedRoute).snapshot.queryParamMap.get('tab');
+    if (requestedTab && ['account', 'appearance', 'security'].includes(requestedTab)) {
+      this.activeTab.set(requestedTab);
+    }
+
+    // An unsaved accent preview must not outlive the appearance tab or the page.
+    effect(() => {
+      if (this.activeTab() !== 'appearance') untracked(() => this.accentService.discardPreview());
+    });
+    this.destroyRef.onDestroy(() => this.accentService.discardPreview());
+
     this.profileService
       .me()
       .pipe(
@@ -229,6 +252,20 @@ export class ProfilePageComponent {
 
   protected setAppearance(appearance: string): void {
     this.appearanceService.set(appearance as AppearanceName);
+  }
+
+  protected previewAccent(hex: string): void {
+    this.accentService.preview(hex);
+  }
+
+  protected saveAccent(hex: string): void {
+    this.accentService.set(hex);
+    this.toast.success(this.i18n.t('profile.appearance.saved', { hex: hex.toUpperCase() }));
+  }
+
+  protected resetAccent(): void {
+    this.accentService.reset();
+    this.toast.info(this.i18n.t('profile.appearance.resetDone'));
   }
 
   private loadEnrollments(): void {

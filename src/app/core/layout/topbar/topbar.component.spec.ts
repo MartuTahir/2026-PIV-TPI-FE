@@ -53,6 +53,30 @@ describe('TopbarComponent', () => {
     expect(trigger().textContent).toContain('Profesor');
   });
 
+  it('keeps the gamification shortcuts out of the staff menu', () => {
+    trigger().click();
+    fixture.detectChanges();
+
+    expect(menu()?.querySelector('a[href="/roadmap/student/avatar"]')).toBeNull();
+    expect(menu()?.querySelector('a[href="/accounting"]')).toBeNull();
+  });
+
+  it('offers the character, inventory and wallet shortcuts to students', () => {
+    fixture.componentRef.setInput('user', {
+      firstName: 'Matías',
+      lastName: 'Peralta',
+      role: 'STUDENT',
+      legajo: '40510',
+    });
+    trigger().click();
+    fixture.detectChanges();
+
+    expect(menu()?.querySelector('a[href="/roadmap/student/avatar"]')).not.toBeNull();
+    expect(menu()?.querySelectorAll('a[href="/accounting"]')).toHaveLength(2);
+    expect(menu()?.querySelector('.legajo')).not.toBeNull();
+    expect(menu()?.querySelector('a[href="/profile?tab=appearance"]')).not.toBeNull();
+  });
+
   it('opens and closes the account menu, exposing its state', () => {
     expect(menu()).toBeNull();
     expect(trigger().getAttribute('aria-expanded')).toBe('false');

@@ -30,6 +30,7 @@ export interface TopbarUser {
   readonly firstName: string;
   readonly lastName: string;
   readonly role: Role;
+  readonly legajo?: string | null;
 }
 
 /**
@@ -89,6 +90,10 @@ export class TopbarComponent {
     return `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase();
   });
 
+  protected readonly isStudent = computed(() => this.user()?.role === 'STUDENT');
+
+  protected readonly legajo = computed(() => this.user()?.legajo ?? null);
+
   protected readonly roleKey = computed(() => `navbar.roles.${this.user()?.role ?? 'STUDENT'}`);
 
   protected readonly themeOptions = computed<GenericSegmentedOption[]>(() => {
@@ -103,7 +108,7 @@ export class TopbarComponent {
     this.i18n.lang();
     return [
       { value: 'arcade', label: this.i18n.t('auth.stage.arcade') },
-      { value: 'sober', label: this.i18n.t('auth.stage.fabio') },
+      { value: 'sober', label: this.i18n.t('navbar.account.sober') },
     ];
   });
 
