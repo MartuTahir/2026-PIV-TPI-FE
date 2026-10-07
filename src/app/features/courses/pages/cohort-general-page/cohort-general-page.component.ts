@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { finalize } from 'rxjs';
+import { catchError, finalize, forkJoin, map, of } from 'rxjs';
 
 import {
   GenericBadge,
@@ -22,8 +22,13 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
+import {
+  RestrictionCondition,
+  SectionRestrictionConfiguration,
+} from '../../data-access/course-section.models';
 import {
   InviteProfessorRequest,
   ProfessorCandidate,
@@ -36,6 +41,7 @@ import {
   SectionResponse,
   UpdateSectionRequest,
 } from '../../data-access/section.models';
+import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { SectionsService } from '../../data-access/sections.service';
 import { CohortStaffListComponent } from '../../ui/cohort-staff-list/cohort-staff-list.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
@@ -253,7 +259,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                     <span class="section-index" aria-hidden="true">
                       {{ (position + 1).toString().padStart(2, '0') }}
                     </span>
-                    <span class="section-summary-copy">
+                    <div class="section-summary-copy">
                       <span class="section-heading">
                         <span class="section-title">{{ section.title }}</span>
                         <generic-badge [tone]="section.isVisible ? 'green' : 'neutral'" size="sm">
@@ -268,7 +274,26 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                       <span class="section-description">
                         {{ section.description || 'Sin resumen.' }}
                       </span>
-                    </span>
+                      @if (canViewRestrictions() && restrictionSummaries(section).length > 0) {
+                        <section
+                          class="section-restrictions"
+                          [attr.aria-label]="'Restricciones de ' + section.title"
+                        >
+                          <span class="restriction-heading">
+                            <generic-icon name="lock" [size]="16" label="Restricciones" />
+                            Restricciones de acceso
+                          </span>
+                          <ul>
+                            @for (summary of restrictionSummaries(section); track summary) {
+                              <li>
+                                <generic-icon name="lock" [size]="14" label="Bloqueada" />
+                                <span>{{ summary }}</span>
+                              </li>
+                            }
+                          </ul>
+                        </section>
+                      }
+                    </div>
                     <span class="section-chevron" aria-hidden="true">⌄</span>
                   </summary>
 
@@ -575,6 +600,39 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       color: var(--text-muted);
       font-size: 0.73rem;
     }
+    .section-restrictions {
+      display: grid;
+      gap: 0.5rem;
+      margin-top: 1rem;
+      padding: 0.75rem;
+      border: 1px solid var(--border-subtle);
+      border-left: 3px solid var(--accent-primary);
+      border-radius: 0.5rem;
+      background: var(--bg-surface-alt);
+    }
+    .restriction-heading,
+    .section-restrictions li {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.45rem;
+    }
+    .restriction-heading {
+      color: var(--text-primary);
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+    .section-restrictions ul {
+      display: grid;
+      gap: 0.35rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .section-restrictions li {
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      line-height: 1.35;
+    }
     .section-menu-slot {
       position: absolute;
       top: 0.7rem;
@@ -604,6 +662,8 @@ export class CohortGeneralPageComponent {
   private readonly router = inject(Router);
   private readonly facade = inject(CohortContextFacade);
   private readonly coursesService = inject(CoursesService);
+  private readonly cohortGroupsService = inject(CohortGroupsService);
+  private readonly restrictionsService = inject(SectionRestrictionsService);
   private readonly sectionsService = inject(SectionsService);
   readonly cohort = this.facade.cohort;
   readonly canWrite = this.facade.canWrite;
@@ -624,6 +684,12 @@ export class CohortGeneralPageComponent {
 
   /** Identifier of the active cohort, derived from the shared cohort context. */
   readonly cohortId = computed(() => this.cohort()?.id);
+
+  /** Restriction summaries are visible only to the teaching staff, never students. */
+  readonly canViewRestrictions = computed(() => {
+    const role = this.facade.membership()?.role ?? this.cohort()?.professorRole;
+    return role === 'GESTOR' || role === 'PROFESSOR' || role === 'PROFESSOR_READ_ONLY';
+  });
 
   /**
    * Reactive roster of professors already assigned to the cohort, fetched
@@ -660,6 +726,13 @@ export class CohortGeneralPageComponent {
   readonly sections = computed<SectionResponse[]>(
     () => this.sectionsResource.value()?.content ?? [],
   );
+  readonly groupsResource = this.cohortGroupsService.listGroups(() =>
+    this.canViewRestrictions() ? this.cohortId() : undefined,
+  );
+  readonly restrictionConfigurations = signal<Record<string, SectionRestrictionConfiguration>>({});
+  private readonly groupNames = computed(
+    () => new Map((this.groupsResource.value() ?? []).map(group => [group.id, group.name])),
+  );
   readonly sectionSuccess = signal('');
   readonly sectionActionError = signal('');
   readonly sectionStatus = signal('');
@@ -682,6 +755,72 @@ export class CohortGeneralPageComponent {
       this.isReorderMode.set(false);
       this.orderedSections.set([]);
     });
+
+    effect(onCleanup => {
+      const sections = this.sections();
+      const canViewRestrictions = this.canViewRestrictions();
+      this.restrictionConfigurations.set({});
+
+      if (!canViewRestrictions || sections.length === 0) return;
+
+      const subscription = forkJoin(
+        sections.map(section =>
+          this.restrictionsService.getRestrictions(section.id).pipe(
+            map(configuration => ({ sectionId: section.id, configuration })),
+            // A missing configuration for one section must not hide the course content.
+            catchError(() => of({ sectionId: section.id, configuration: null })),
+          ),
+        ),
+      ).subscribe(results => {
+        this.restrictionConfigurations.set(
+          Object.fromEntries(
+            results.flatMap(result =>
+              result.configuration ? [[result.sectionId, result.configuration] as const] : [],
+            ),
+          ),
+        );
+      });
+
+      onCleanup(() => subscription.unsubscribe());
+    });
+  }
+
+  /** Human-readable summaries shown in the section card without entering configuration. */
+  restrictionSummaries(section: SectionResponse): string[] {
+    const configuration = this.restrictionConfigurations()[section.id];
+    if (!configuration) return [];
+
+    return configuration.conditions.flatMap(condition => this.restrictionSummary(condition));
+  }
+
+  private restrictionSummary(condition: RestrictionCondition): string[] {
+    if (condition.type === 'GROUP' && condition.cohortGroupId) {
+      const groupName = this.groupNames().get(condition.cohortGroupId) ?? 'grupo eliminado';
+      return [`Bloqueada para quienes no pertenezcan al grupo ${groupName}.`];
+    }
+
+    if (condition.type === 'SECTION_COMPLETED' && condition.requiredSectionId) {
+      const sectionName =
+        this.sections().find(section => section.id === condition.requiredSectionId)?.title ??
+        'la sección indicada';
+      return [`Bloqueada hasta que el alumno complete ${sectionName}.`];
+    }
+
+    if (condition.type === 'DATE') {
+      const from = condition.from ? this.formatRestrictionDate(condition.from) : '';
+      const until = condition.until ? this.formatRestrictionDate(condition.until) : '';
+      if (from && until)
+        return [`Bloqueada hasta el ${from} y no disponible después del ${until}.`];
+      if (from) return [`Bloqueada hasta el ${from}.`];
+      if (until) return [`No disponible después del ${until}.`];
+    }
+
+    return [];
+  }
+
+  private formatRestrictionDate(value: string): string {
+    const [year, month, day] = value.slice(0, 10).split('-');
+    return year && month && day ? `${day}/${month}/${year}` : value;
   }
 
   displayStyleLabel(style: SectionDisplayStyle): string {
