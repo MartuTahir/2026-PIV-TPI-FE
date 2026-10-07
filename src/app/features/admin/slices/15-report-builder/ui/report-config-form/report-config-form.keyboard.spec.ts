@@ -35,6 +35,24 @@ const TEMPLATE: ReportTemplate = {
   favorite: false,
 };
 
+/** Input types that block implicit submission (HTML spec 4.10.21.2). */
+const IMPLICIT_SUBMISSION_BLOCKERS: readonly string[] = [
+  'text',
+  'search',
+  'url',
+  'tel',
+  'email',
+  'password',
+  'date',
+  'month',
+  'week',
+  'time',
+  'datetime-local',
+  'number',
+];
+
+const RISK_CHOICES: readonly string[] = ['Riesgo alto', 'Riesgo medio', 'Riesgo bajo'];
+
 const VALID_CONFIG: ReportConfig = {
   courseId: 'CURS-2W2',
   metrics: ['APPROVAL_RATE'],
@@ -131,30 +149,55 @@ describe('ReportConfigFormComponent keyboard', () => {
   /**
    * Enter in a text field, as the browser's implicit submission (HTML spec
    * 4.10.21.2): unless a handler cancels the keydown, the form's default button
-   * (its first submit button) is clicked, and a disabled one blocks the submit;
-   * a form without a submit button is submitted only when it has a single field
-   * that blocks implicit submission (text, date...), otherwise Enter does
-   * nothing. jsdom does not do this on a synthetic keydown, so the helper does.
+   * is clicked, and a disabled one blocks the submit. The default button is the
+   * first submit button among the form's controls: a `<button>` whose type is
+   * `submit` (also when the attribute is missing) or an `<input>` of type
+   * `submit` or `image`, inside the form or associated through `form="..."`,
+   * visible or not. A form without a submit button is submitted unless it has
+   * more than one field that blocks implicit submission (text, date...). jsdom
+   * does not do this on a synthetic keydown, so the helper does.
    */
   function pressEnter(field: HTMLElement): void {
     if (!pressKey(field, 'Enter')) {
       return;
     }
     const form = field.closest('form');
-    const defaultButton = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
-    const blockingFields = form?.querySelectorAll(
-      'input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])',
+    if (!form) {
+      return;
+    }
+    const controls = Array.from(form.elements);
+    const defaultButton = controls.find(
+      (control): control is HTMLButtonElement | HTMLInputElement =>
+        (control instanceof HTMLButtonElement && control.type === 'submit') ||
+        (control instanceof HTMLInputElement && ['submit', 'image'].includes(control.type)),
+    );
+    const blockingFields = controls.filter(
+      control =>
+        control instanceof HTMLInputElement && IMPLICIT_SUBMISSION_BLOCKERS.includes(control.type),
     );
     if (defaultButton) {
       defaultButton.click();
-    } else if (blockingFields?.length === 1) {
-      form?.requestSubmit();
+    } else if (blockingFields.length <= 1) {
+      form.requestSubmit();
     }
+    fixture.detectChanges();
+  }
+
+  function saveDialogTrigger(): HTMLButtonElement {
+    return query<HTMLButtonElement>('.actions button[type="button"]');
+  }
+
+  function openSaveDialog(): void {
+    saveDialogTrigger().click();
     fixture.detectChanges();
   }
 
   function activeTabButton(): HTMLElement {
     return query<HTMLElement>('[role="tab"][aria-selected="true"]');
+  }
+
+  function activeTabLabel(): string {
+    return (activeTabButton().textContent ?? '').trim();
   }
 
   function panelChoices(): string[] {
@@ -184,10 +227,20 @@ describe('ReportConfigFormComponent keyboard', () => {
     );
   }
 
-  /** Tabbable elements in DOM order: the order Tab follows when no tabindex is positive. */
+  /**
+   * Tabbable elements in DOM order: the order Tab follows when no tabindex is
+   * positive. Leaves out what a browser never focuses: disabled controls,
+   * negative tabindex, and anything that is, or sits inside, `[hidden]` or
+   * `[inert]`. Hiding through CSS is out of reach, jsdom computes no layout.
+   */
   function tabOrder(root: HTMLElement): string[] {
     return controlsOf(root)
-      .filter(control => !control.matches(':disabled') && control.tabIndex >= 0)
+      .filter(
+        control =>
+          !control.matches(':disabled') &&
+          control.tabIndex >= 0 &&
+          !control.closest('[hidden], [inert]'),
+      )
       .map(describeControl);
   }
 
@@ -199,9 +252,7 @@ describe('ReportConfigFormComponent keyboard', () => {
       );
 
       // THEN: implicit submission needs a submit button, and Enter must not open the save dialog
-      expect(
-        buttons.map(button => [button.getAttribute('type'), button.textContent?.trim()]),
-      ).toEqual([
+      expect(buttons.map(button => [button.type, button.textContent?.trim()])).toEqual([
         ['button', 'Guardar como plantilla'],
         ['submit', 'Generar reporte'],
       ]);
@@ -252,12 +303,11 @@ describe('ReportConfigFormComponent keyboard', () => {
     });
 
     it('enter_inTheTemplateNameField_submitsTheSaveFormAndSavesTheTemplate', () => {
-      // GIVEN: the save form has no submit button, so Enter submits it only as its single text field
+      // GIVEN: today the save form has no submit button, so Enter saves only because the name is
+      // its single text field. Not asserted: a submit button in the form must keep this spec green.
       fillValidDefinition();
-      query<HTMLButtonElement>('.actions button[type="button"]').click();
-      fixture.detectChanges();
+      openSaveDialog();
       typeInto('#report-template-name', 'Mi plantilla');
-      expect(query('form.save-form').querySelector('button')).toBeNull();
 
       // WHEN
       pressEnter(query('#report-template-name'));
@@ -284,7 +334,7 @@ describe('ReportConfigFormComponent keyboard', () => {
       pressKey(activeTabButton(), 'ArrowRight');
 
       // THEN
-      expect(component.activeTab()).toBe('groupBy');
+      expect(activeTabLabel()).toBe('Agrupar por · ninguna');
       expect(panelChoices()).toEqual(['Semana', 'Desafío', 'Nivel de riesgo', 'Curso']);
       expect(query('[role="tabpanel"]').getAttribute('aria-label')).toBe('Agrupar por · ninguna');
 
@@ -292,15 +342,15 @@ describe('ReportConfigFormComponent keyboard', () => {
       pressKey(activeTabButton(), 'ArrowRight');
 
       // THEN
-      expect(component.activeTab()).toBe('risk');
-      expect(panelChoices().length).toBe(3);
+      expect(activeTabLabel()).toBe('Riesgo · todos');
+      expect(panelChoices()).toEqual(RISK_CHOICES);
       expect(query('[role="tabpanel"]').getAttribute('aria-label')).toBe('Riesgo · todos');
 
       // WHEN
       pressKey(activeTabButton(), 'ArrowLeft');
 
       // THEN
-      expect(component.activeTab()).toBe('groupBy');
+      expect(activeTabLabel()).toBe('Agrupar por · ninguna');
       expect(panelChoices()).toEqual(['Semana', 'Desafío', 'Nivel de riesgo', 'Curso']);
     });
 
@@ -314,10 +364,17 @@ describe('ReportConfigFormComponent keyboard', () => {
       pressKey(activeTabButton(), 'ArrowLeft');
 
       // THEN
-      expect(component.activeTab()).toBe('metrics');
+      expect(activeTabLabel()).toBe('Métricas · 1');
       expect(checkboxInput('Tasa de aprobación').checked).toBe(true);
-      expect(component.selectedMetrics()).toEqual(['APPROVAL_RATE']);
-      expect(component.groupBy()).toEqual(['WEEK']);
+      expect(checkboxInput('Alumnos activos').checked).toBe(false);
+
+      // WHEN
+      pressKey(activeTabButton(), 'ArrowRight');
+
+      // THEN
+      expect(activeTabLabel()).toBe('Agrupar por · 1');
+      expect(checkboxInput('Semana').checked).toBe(true);
+      expect(checkboxInput('Desafío').checked).toBe(false);
     });
   });
 
@@ -332,7 +389,7 @@ describe('ReportConfigFormComponent keyboard', () => {
       // THEN
       expect(unavailable.disabled).toBe(true);
       expect(unavailable.checked).toBe(false);
-      expect(component.selectedMetrics()).toEqual([]);
+      expect(activeTabLabel()).toBe('Métricas · 0');
     });
 
     it('space_onAnAvailableMetric_selectsIt', () => {
@@ -344,7 +401,8 @@ describe('ReportConfigFormComponent keyboard', () => {
 
       // THEN
       expect(available.disabled).toBe(false);
-      expect(component.selectedMetrics()).toEqual(['APPROVAL_RATE']);
+      expect(available.checked).toBe(true);
+      expect(activeTabLabel()).toBe('Métricas · 1');
     });
   });
 
@@ -352,8 +410,7 @@ describe('ReportConfigFormComponent keyboard', () => {
     it('escape_inTheSaveDialog_closesItWithoutSavingAndKeepsTheForm', () => {
       // GIVEN: an open dialog with a name already typed
       fillValidDefinition();
-      query<HTMLButtonElement>('.actions button[type="button"]').click();
-      fixture.detectChanges();
+      openSaveDialog();
       typeInto('#report-template-name', 'Mi plantilla');
       expect(query('[role="dialog"]')).toBeTruthy();
 
@@ -361,11 +418,9 @@ describe('ReportConfigFormComponent keyboard', () => {
       pressKey(query('#report-template-name'), 'Escape');
 
       // THEN
-      expect(component.saveDialogOpen()).toBe(false);
       expect(element.querySelector('generic-modal')).toBeNull();
       expect(saveRequests).toEqual([]);
       expect(emitted).toEqual([]);
-      expect(component.config()).toEqual(VALID_CONFIG);
       expect(query<HTMLInputElement>('#report-course').value).toBe('CURS-2W2');
       expect(query<HTMLInputElement>('#report-from').value).toBe('2026-09-01');
       expect(query<HTMLInputElement>('#report-to').value).toBe('2026-09-30');
@@ -376,18 +431,48 @@ describe('ReportConfigFormComponent keyboard', () => {
     it('escape_thenReopen_startsWithAnEmptyName', () => {
       // GIVEN: a dialog dismissed with a name typed
       fillValidDefinition();
-      query<HTMLButtonElement>('.actions button[type="button"]').click();
-      fixture.detectChanges();
+      openSaveDialog();
       typeInto('#report-template-name', 'Mi plantilla');
       pressKey(query('#report-template-name'), 'Escape');
 
       // WHEN
-      query<HTMLButtonElement>('.actions button[type="button"]').click();
-      fixture.detectChanges();
+      openSaveDialog();
 
       // THEN
       expect(query<HTMLInputElement>('#report-template-name').value).toBe('');
       expect(saveRequests).toEqual([]);
+    });
+  });
+
+  /**
+   * Known gap, not a guarantee: `GenericModal` (@2026-p4-fe/ui 0.4.0) does not
+   * manage focus. It does not move focus into the dialog when it opens, does not
+   * trap Tab inside it and does not give focus back to the trigger when it
+   * closes, so a keyboard user who opens "Guardar como plantilla" keeps the
+   * focus behind the modal (WCAG 2.4.3 Focus Order, ARIA APG dialog pattern).
+   * This form does not make up for it either. Raised in the review of PR #262.
+   *
+   * The spec below pins today's behavior only to keep the gap visible in the
+   * runner (this suite has no `it.todo`). When it turns red the gap is being
+   * closed, in the kit or here by focusing `#report-template-name` on open and
+   * the trigger on close: replace it with specs that assert the focus moves
+   * into the dialog and returns to the trigger.
+   */
+  describe('dialog focus (known gap)', () => {
+    it('knownGap_openingTheSaveDialog_leavesTheFocusOnTheTriggerBehindTheModal', () => {
+      // GIVEN: a keyboard user standing on the trigger
+      fillValidDefinition();
+      const trigger = saveDialogTrigger();
+      trigger.focus();
+      expect(document.activeElement).toBe(trigger);
+
+      // WHEN
+      openSaveDialog();
+
+      // THEN
+      const dialog = query('[role="dialog"]');
+      expect(dialog.contains(document.activeElement)).toBe(false);
+      expect(document.activeElement).toBe(trigger);
     });
   });
 
@@ -440,19 +525,18 @@ describe('ReportConfigFormComponent keyboard', () => {
         'button:Guardar como plantilla',
         'button:Generar reporte',
       ]);
-      expect(riskOrder.slice(4, 5)).toEqual(['tab:Riesgo · todos']);
-      expect(riskOrder.slice(-2)).toEqual([
+      expect(riskOrder.slice(4)).toEqual([
+        'tab:Riesgo · todos',
+        ...RISK_CHOICES.map(choice => `checkbox:${choice}`),
         'button:Guardar como plantilla',
         'button:Generar reporte',
       ]);
-      expect(riskOrder.length).toBe(10);
     });
 
     it('focusOrder_saveDialog_isTheDomOrderOfItsControlsWithoutPositiveTabindex', () => {
       // GIVEN
       fillValidDefinition();
-      query<HTMLButtonElement>('.actions button[type="button"]').click();
-      fixture.detectChanges();
+      openSaveDialog();
 
       // WHEN
       const dialog = query('[role="dialog"]');
