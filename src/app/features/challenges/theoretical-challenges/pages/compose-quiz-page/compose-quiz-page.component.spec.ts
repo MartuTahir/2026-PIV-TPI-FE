@@ -10,7 +10,11 @@ import { vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
-import { TheoryItem, TheoryItemSummary } from '../../data-access/theory-bank.models';
+import {
+  THEORY_ITEM_TYPES,
+  TheoryItem,
+  TheoryItemSummary,
+} from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 import { ComposeQuizPageComponent } from './compose-quiz-page.component';
@@ -394,6 +398,12 @@ describe('ComposeQuizPageComponent', () => {
     page.openBank();
     fixture.detectChanges();
     expect(element.textContent).toContain('No pudimos cargar el banco de preguntas.');
+  });
+
+  it('offers every bank question type in the type filter', () => {
+    start();
+    expect(page.typeOptions().map(option => option.value)).toEqual(['ALL', ...THEORY_ITEM_TYPES]);
+    expect(page.typeOptions().map(option => option.label)).toContain('Respuesta corta');
   });
 
   it('clears in-progress composition when Angular reuses the page for another challenge', () => {

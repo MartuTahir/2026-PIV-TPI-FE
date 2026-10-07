@@ -64,6 +64,7 @@ import {
   BankPage,
   FieldErrors,
   MultipleChoicePayload,
+  THEORY_ITEM_TYPES,
   TheoryItem,
   TheoryItemBase,
   TheoryItemSummary,
@@ -259,15 +260,7 @@ export class ComposeQuizPageComponent {
     this.i18n.lang();
     return [
       { value: ALL_TYPES, label: this.i18n.t('myQuiz.bank.allTypes') },
-      ...(
-        [
-          'MULTIPLE_CHOICE',
-          'TRUE_FALSE',
-          'MATCHING',
-          'ORDERING',
-          'OPEN_ANSWER',
-        ] satisfies TheoryItemType[]
-      ).map(type => ({ value: type, label: this.typeLabel(type) })),
+      ...THEORY_ITEM_TYPES.map(type => ({ value: type, label: this.typeLabel(type) })),
     ];
   });
 
