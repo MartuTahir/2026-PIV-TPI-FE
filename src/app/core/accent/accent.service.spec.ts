@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { AppearanceService } from '@2026-p4-fe/ui';
 
 import { AccentService } from './accent.service';
 
@@ -63,5 +64,20 @@ describe('AccentService', () => {
     const service = TestBed.inject(AccentService);
     service.set('nope');
     expect(service.accent()).toBeNull();
+  });
+
+  it('leaves the sober palette alone and brings the accent back on arcade', () => {
+    const service = TestBed.inject(AccentService);
+    const appearance = TestBed.inject(AppearanceService);
+    service.set('#10b981');
+
+    appearance.set('sober');
+    TestBed.tick();
+    expect(root.style.getPropertyValue('--accent-primary')).toBe('');
+    expect(service.accent()).toBe('#10b981');
+
+    appearance.set('arcade');
+    TestBed.tick();
+    expect(root.style.getPropertyValue('--accent-primary')).toBe('#10b981');
   });
 });

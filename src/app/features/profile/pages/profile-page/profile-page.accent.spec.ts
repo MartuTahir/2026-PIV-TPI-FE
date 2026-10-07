@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { AppearanceService } from '@2026-p4-fe/ui';
 import { Observable, of } from 'rxjs';
 
 import { ACCENT_PRESETS } from '../../../../core/accent/accent-color';
@@ -160,5 +161,14 @@ describe('ProfilePageComponent accent colour', () => {
 
     fixture.destroy();
     expect(root.style.getPropertyValue('--accent-primary')).toBe('');
+  });
+
+  it('hides the picker while the sober style is active', () => {
+    openTab('Apariencia y color');
+    TestBed.inject(AppearanceService).set('sober');
+    fixture.detectChanges();
+
+    expect(host.querySelector('app-accent-picker')).toBeNull();
+    expect(host.textContent).toContain('solo se puede personalizar en el estilo Arcade');
   });
 });
