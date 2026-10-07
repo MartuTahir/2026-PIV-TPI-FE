@@ -28,6 +28,7 @@ describe('BottomNavComponent', () => {
         provideRouter([
           { path: 'dashboard', component: PageStub },
           { path: 'courses', component: PageStub },
+          { path: 'marketplace', component: PageStub },
         ]),
         provideSpanishI18n(),
       ],
@@ -49,6 +50,49 @@ describe('BottomNavComponent', () => {
     const icon = links()[0].querySelector('svg');
     expect(icon?.getAttribute('aria-hidden')).toBe('true');
     expect(icon?.querySelector('use')?.getAttribute('href')).toBe('#nav-home');
+  });
+
+  it('has no more button when there are no secondary items', () => {
+    expect(host.querySelector('button.item')).toBeNull();
+  });
+
+  describe('with secondary items', () => {
+    const SECONDARY: readonly NavItem[] = [
+      { path: '/marketplace', labelKey: 'navbar.items.marketplace', icon: 'bag' },
+    ];
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('secondary', SECONDARY);
+      fixture.detectChanges();
+    });
+
+    const moreButton = (): HTMLButtonElement | null => host.querySelector('button.item');
+    const moreLinks = (): HTMLAnchorElement[] => Array.from(host.querySelectorAll('a.more-link'));
+
+    it('keeps the secondary items out of the tab bar until the more button opens them', () => {
+      expect(moreButton()?.textContent?.trim()).toBe('Más');
+      expect(moreButton()?.getAttribute('aria-expanded')).toBe('false');
+      expect(moreLinks()).toHaveLength(0);
+
+      moreButton()?.click();
+      fixture.detectChanges();
+
+      expect(moreButton()?.getAttribute('aria-expanded')).toBe('true');
+      expect(moreLinks().map(link => link.textContent?.trim())).toEqual(['Mercado']);
+      expect(moreLinks()[0].getAttribute('href')).toBe('/marketplace');
+    });
+
+    it('closes the panel when a secondary item is followed', async () => {
+      moreButton()?.click();
+      fixture.detectChanges();
+
+      moreLinks()[0].click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(moreLinks()).toHaveLength(0);
+      expect(moreButton()?.getAttribute('aria-expanded')).toBe('false');
+    });
   });
 
   it('marks only the current route with aria-current', async () => {

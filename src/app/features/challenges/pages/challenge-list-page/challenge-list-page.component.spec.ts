@@ -68,6 +68,11 @@ describe('ChallengeListPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/authoring', 'challenge-1']);
   });
 
+  it('opens the history page with the Motor challenge id', () => {
+    page.onHistoryRequested(createdChallenge);
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'versions']);
+  });
+
   it('opens theoretical authoring with the Motor challenge id', () => {
     page.onChallengeCreated({ ...createdChallenge, type: 'THEORETICAL' });
 

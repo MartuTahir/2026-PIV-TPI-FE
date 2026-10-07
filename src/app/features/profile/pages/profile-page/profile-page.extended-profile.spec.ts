@@ -197,7 +197,7 @@ describe('ProfilePageComponent (extended profile)', () => {
 
       openTab(root, 'Seguridad y sesión');
 
-      expect(root.querySelector('a[href="/change-password"]')).not.toBeNull();
+      expect(root.textContent).toContain('Cambiar contraseña');
       expect(root.textContent).toContain('Cerrar sesión');
       expect(root.textContent).not.toContain('Datos del perfil');
     });

@@ -97,6 +97,22 @@ describe('LoginPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith('/verify-code');
   });
 
+  it('does not request a second challenge while the code screen is still opening', async () => {
+    let finishNavigation: (value: boolean) => void = () => undefined;
+    navigate.mockReturnValue(new Promise<boolean>(resolve => (finishNavigation = resolve)));
+    create();
+    fill('ana@frc.utn.edu.ar', 'secret');
+
+    submit();
+    submit();
+    expect(login).toHaveBeenCalledTimes(1);
+
+    finishNavigation(true);
+    await Promise.resolve();
+    submit();
+    expect(login).toHaveBeenCalledTimes(2);
+  });
+
   it('drops a return url that points outside the app', () => {
     create({ returnUrl: 'https://evil.example/phish' });
     fill('ana@frc.utn.edu.ar', 'secret');

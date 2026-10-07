@@ -194,12 +194,12 @@ describe('MARKETPLACE_ROUTES · picker heading through the real router input bin
     return (harness.routeNativeElement?.querySelector('h1')?.textContent ?? '').trim();
   }
 
-  it('keeps the "Gestionar vitrinas" heading at /marketplace/manage', async () => {
-    expect(await headingAt('/marketplace/manage', ['PROFESSOR'])).toBe('Gestionar vitrinas');
+  it('keeps the "Vitrinas" heading at /marketplace/manage', async () => {
+    expect(await headingAt('/marketplace/manage', ['PROFESSOR'])).toBe('Vitrinas');
   });
 
-  it('shows the "Gestionar vitrinas" heading at /marketplace for a PROFESSOR', async () => {
-    expect(await headingAt('/marketplace', ['PROFESSOR'])).toBe('Gestionar vitrinas');
+  it('shows the "Vitrinas" heading at /marketplace for a PROFESSOR', async () => {
+    expect(await headingAt('/marketplace', ['PROFESSOR'])).toBe('Vitrinas');
   });
 
   it('shows the "Mercado" heading at /marketplace for a STUDENT', async () => {

@@ -26,7 +26,8 @@
           [maxLength]="descriptionMaxLength"
           [saving]="bioSaving()"
           [error]="bioError()"
-          [(editing)]="bioEditing"
+          [editing]="bioEditing()"
+          (editingChange)="onBioEditingChange($event)"
           (save)="saveBio($event)"
         />
       }
@@ -56,13 +57,13 @@
                 <h2 id="profile-whitelist-title">{{ 'profile.professor.title' | t }}</h2>
                 <p class="lead">{{ 'profile.professor.lead' | t }}</p>
                 <div class="row end">
-                  <!-- TODO(ui-kit#35): use GenericButton once it can render a link. -->
-                  <a
-                    class="tpi-btn tpi-btn-primary tpi-btn-sm"
-                    routerLink="/profile/whitelist-request"
+                  <generic-button
+                    variant="primary"
+                    size="sm"
+                    (click)="navigate('/profile/whitelist-request')"
                   >
                     {{ 'profile.professor.action' | t }}
-                  </a>
+                  </generic-button>
                 </div>
               </section>
             </generic-card>
@@ -87,12 +88,16 @@
                       {{ 'profile.admin.noPending' | t }}
                     }
                   </span>
-                  <a class="tpi-btn tpi-btn-primary tpi-btn-sm" routerLink="/admin/whitelist">
+                  <generic-button
+                    variant="primary"
+                    size="sm"
+                    (click)="navigate('/admin/whitelist')"
+                  >
                     <svg class="tpi-icon" aria-hidden="true" focusable="false">
                       <use href="#nav-key" />
                     </svg>
                     {{ 'profile.admin.access' | t }}
-                  </a>
+                  </generic-button>
                 </div>
               </section>
             </generic-card>
@@ -195,9 +200,13 @@
                   <p class="lead">{{ 'profile.security.lead' | t }}</p>
                   <div class="row">
                     <strong class="who">{{ 'profile.security.password' | t }}</strong>
-                    <a class="tpi-btn tpi-btn-primary tpi-btn-sm" routerLink="/change-password">
+                    <generic-button
+                      variant="primary"
+                      size="sm"
+                      (click)="navigate('/change-password')"
+                    >
                       {{ 'profile.security.changePassword' | t }}
-                    </a>
+                    </generic-button>
                   </div>
                 </section>
               </generic-card>

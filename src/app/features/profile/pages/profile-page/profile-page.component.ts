@@ -9,7 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { Observable, catchError, of, switchMap } from 'rxjs';
 
@@ -91,7 +91,6 @@ function formatDateTime(value: string | null | undefined): string | null {
   selector: 'app-profile-page',
   standalone: true,
   imports: [
-    RouterLink,
     GenericBadge,
     GenericBreadcrumb,
     GenericButton,
@@ -290,8 +289,13 @@ export class ProfilePageComponent {
     void this.router.navigateByUrl(NAVIGATION_BY_ROLE[role].primary[0]?.path ?? '/dashboard');
   }
 
+  /** Teaching roles manage the course under `/courses`; students open its 3D world in the roadmap. */
   protected openCourse(cohortId: string): void {
-    void this.router.navigate(['/courses', cohortId]);
+    const current = this.me()?.role;
+    const teaching = !!current && current !== 'STUDENT';
+    void this.router.navigate(
+      teaching ? ['/courses', cohortId] : ['/roadmap/student/course', cohortId],
+    );
   }
 
   /** Client-side checks are UX only, so the user gets the reason right away; users-service is the authority. */
@@ -335,6 +339,12 @@ export class ProfilePageComponent {
         this.photoError.set(this.errorMessage(error, PHOTO_ERROR_KEYS, fallbackKey));
       },
     });
+  }
+
+  /** Closing the editor (cancel or Escape) drops the last save error, so reopening starts clean. */
+  protected onBioEditingChange(editing: boolean): void {
+    this.bioEditing.set(editing);
+    if (!editing) this.bioError.set(null);
   }
 
   protected saveBio(description: string): void {
@@ -387,6 +397,11 @@ export class ProfilePageComponent {
         );
       },
     });
+  }
+
+  /** Navigates to an in-app route from a button, which renders no link of its own. */
+  protected navigate(url: string): void {
+    void this.router.navigateByUrl(url);
   }
 
   /** Opens the terms in a modal, loading their text the first time. */
