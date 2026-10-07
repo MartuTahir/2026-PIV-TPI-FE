@@ -12,6 +12,8 @@ export function courseMarketContextDouble(
     name?: Signal<string | null>;
     readOnly?: Signal<boolean>;
     resolved?: Signal<boolean>;
+    failed?: Signal<boolean>;
+    retry?: () => void;
   } = {},
 ): Provider {
   return {
@@ -24,6 +26,8 @@ export function courseMarketContextDouble(
         computed(
           () => (options.resolved?.() ?? true) && !closed() && !(options.readOnly?.() ?? false),
         ),
+      courseFailed: () => options.failed ?? signal(false),
+      retryCourse: () => options.retry?.(),
       canSeeOwnInventory: signal(true),
     },
   };

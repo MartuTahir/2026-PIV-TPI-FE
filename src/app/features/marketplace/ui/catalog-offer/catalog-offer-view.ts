@@ -1,6 +1,10 @@
 import { GenericOfferFact, ItemKind, Tone } from '@2026-p4-fe/ui';
 
-import { CourseCatalogManageOffer, ItemType } from '../../data-access/catalog-manage.models';
+import {
+  CatalogOfferConfiguration,
+  CourseCatalogManageOffer,
+  ItemType,
+} from '../../data-access/catalog-manage.models';
 import { OfferPublicationState } from '../../data-access/offer-publication';
 
 /** Singular label of each item type, as the mock names it on the card badge. */
@@ -11,14 +15,14 @@ const TYPE_LABELS: Record<ItemType, string> = {
   LIFE: 'Vida extra',
 };
 
-const TYPE_TONES: Record<ItemType, Tone> = {
+export const TYPE_TONES: Record<ItemType, Tone> = {
   SHIELD: 'primary',
   BOOST_XP: 'secondary',
   BOOST_COINS: 'gold',
   LIFE: 'danger',
 };
 
-const TYPE_KINDS: Record<ItemType, ItemKind> = {
+export const TYPE_KINDS: Record<ItemType, ItemKind> = {
   SHIELD: 'shield',
   BOOST_XP: 'xp-boost',
   BOOST_COINS: 'coins-boost',
@@ -57,8 +61,7 @@ function clamp(value: number, max: number): number {
 }
 
 /** Sprite tier of an offer: it grows with how strong the item is. */
-function spriteTier(offer: CourseCatalogManageOffer): number {
-  const config = offer.configuration;
+export function spriteTier(config: CatalogOfferConfiguration): number {
   switch (config.itemType) {
     case 'SHIELD':
       return clamp(config.charges, 4);
@@ -103,7 +106,7 @@ export function toCatalogOfferView(
     price: offer.coinPrice,
     tone: TYPE_TONES[offer.itemType],
     kind: TYPE_KINDS[offer.itemType],
-    tier: spriteTier(offer),
+    tier: spriteTier(offer.configuration),
     state,
     statusLabel: STATUS_LABELS[state],
     paused: state !== 'ACTIVE',

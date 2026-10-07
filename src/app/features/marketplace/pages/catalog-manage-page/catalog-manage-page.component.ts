@@ -34,10 +34,8 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage.service';
-import {
-  CatalogOfferUpdateRequest,
-  CourseCatalogManageOffer,
-} from '../../data-access/catalog-manage.models';
+import { togglePayload } from '../../data-access/catalog-manage-update';
+import { CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
 import { CatalogOfferComponent } from '../../ui/catalog-offer/catalog-offer.component';
 import { toCatalogOfferView } from '../../ui/catalog-offer/catalog-offer-view';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
@@ -79,22 +77,6 @@ const SUBTITLE = 'Escudos, potenciadores y vidas que tus alumnos pueden comprar 
 const READ_ONLY_SUBTITLE =
   'Estás viendo la vitrina como profesor de solo lectura. Solo el titular puede publicar o editar ofertas.';
 const CLOSED_SUBTITLE = 'Estás viendo la vitrina de una cursada terminada, en solo lectura.';
-
-/** What the PATCH needs to flip `active` and leave everything else of the offer as it is. */
-function togglePayload(
-  offer: CourseCatalogManageOffer,
-  active: boolean,
-): CatalogOfferUpdateRequest {
-  return {
-    customName: offer.customName,
-    customDescription: offer.customDescription,
-    coinPrice: offer.coinPrice,
-    ...(offer.totalStock === undefined
-      ? { unlimitedStock: true }
-      : { totalStock: offer.totalStock }),
-    active,
-  };
-}
 
 /**
  * Professor-facing catalog of one cohort: stats, type tabs, search and status
