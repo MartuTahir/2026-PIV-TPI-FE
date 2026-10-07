@@ -110,7 +110,7 @@ export class SubmissionTrackingService {
               params: { courseId: context.cohortId, studentId },
             })
             .pipe(
-              map(items => ({ studentId, items, error: undefined as unknown })),
+              map(items => ({ studentId, items, error: undefined })),
               catchError((error: unknown) => of({ studentId, items: null, error })),
             ),
         4,
