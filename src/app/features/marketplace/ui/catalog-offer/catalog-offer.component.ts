@@ -128,6 +128,11 @@ import { CatalogOfferView } from './catalog-offer-view';
       min-width: 0;
     }
 
+    /* The kit card fills its host (height: 100%), so the host must carry the grid row's height. */
+    generic-offer-card {
+      height: 100%;
+    }
+
     .icon {
       flex: none;
       width: 1rem;
