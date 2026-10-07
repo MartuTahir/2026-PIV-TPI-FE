@@ -1,0 +1,126 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+
+import { firstValueFrom } from 'rxjs';
+
+import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+
+import {
+  AssessmentPairingError,
+  AssessmentPairingService,
+  isPairingLink,
+} from './assessment-pairing.service';
+import { WriteHttpResponseError } from './write-http-error';
+
+/**
+ * Wire contract of the pairing routes (CON-205, SWF-005): the backend answers snake_case and this
+ * code reads camelCase through the REAL case-converter interceptor.
+ */
+describe('assessment pairing wire contract (snake_case)', () => {
+  let http: HttpTestingController;
+  let service: AssessmentPairingService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    service = TestBed.inject(AssessmentPairingService);
+  });
+
+  afterEach(() => http.verify());
+
+  it('requests a code for the attempt and reads it as camelCase', async () => {
+    const pending = firstValueFrom(service.requestCode('3e51e1e1-c2b8'));
+
+    const request = http.expectOne(
+      '/api/practical-challenge/assessment/attempts/3e51e1e1-c2b8/pairing-codes',
+    );
+    expect(request.request.method).toBe('POST');
+    request.flush({
+      code: '7KQ2-M9XP',
+      expires_at: '2026-10-07T12:05:00Z',
+      launch_uri: 'tpi-assessment://pair?code=7KQ2-M9XP',
+    });
+
+    await expect(pending).resolves.toEqual({
+      code: '7KQ2-M9XP',
+      expiresAt: '2026-10-07T12:05:00Z',
+      launchUri: 'tpi-assessment://pair?code=7KQ2-M9XP',
+    });
+  });
+
+  it('reads the session status as camelCase', async () => {
+    const pending = firstValueFrom(service.sessionStatus('attempt-1'));
+
+    http.expectOne('/api/practical-challenge/assessment/attempts/attempt-1/session-status').flush({
+      session: 'ACTIVE',
+      connection: 'OFFLINE',
+      last_signal_at: '2026-10-07T12:00:00Z',
+      deadline: '2026-10-07T14:00:00Z',
+    });
+
+    await expect(pending).resolves.toEqual({
+      session: 'ACTIVE',
+      connection: 'OFFLINE',
+      lastSignalAt: '2026-10-07T12:00:00Z',
+      deadline: '2026-10-07T14:00:00Z',
+    });
+  });
+
+  it('keeps the problem type and the wait of a rate limit', async () => {
+    const pending = firstValueFrom(service.requestCode('attempt-1'));
+
+    http.expectOne('/api/practical-challenge/assessment/attempts/attempt-1/pairing-codes').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/rate-limited',
+        status: 429,
+        detail: 'Too many codes',
+        retry_after_seconds: 120,
+      },
+      { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '120' } },
+    );
+
+    const error = await pending.catch((failure: unknown) => failure);
+    expect(error).toBeInstanceOf(AssessmentPairingError);
+    expect((error as AssessmentPairingError).status).toBe(429);
+    expect((error as AssessmentPairingError).type).toBe('https://tpi.utn.frc/errors/rate-limited');
+    expect((error as AssessmentPairingError).retryAfter).toBe('120');
+  });
+
+  it('treats an answer without a code as a broken response', async () => {
+    const pending = firstValueFrom(service.requestCode('attempt-1'));
+
+    http
+      .expectOne('/api/practical-challenge/assessment/attempts/attempt-1/pairing-codes')
+      .flush({});
+
+    await expect(pending).rejects.toBeInstanceOf(WriteHttpResponseError);
+  });
+
+  it('escapes the attempt id in the path', () => {
+    service.requestCode('a/b').subscribe({ error: () => undefined });
+    http.expectOne('/api/practical-challenge/assessment/attempts/a%2Fb/pairing-codes').flush({});
+  });
+});
+
+describe('isPairingLink', () => {
+  it('accepts the desktop pairing link the backend builds', () => {
+    expect(isPairingLink('tpi-assessment://pair?code=7KQ2-M9XP')).toBe(true);
+  });
+
+  it.each([
+    'https://evil.example/?code=7KQ2-M9XP',
+    'javascript:alert(1)',
+    'tpi-assessment://pair?code=7KQ2-M9XP&next=https://evil.example',
+    'tpi-assessment://author?code=7KQ2-M9XP',
+    'tpi-assessment://pair?code=',
+  ])('refuses %s', uri => {
+    expect(isPairingLink(uri)).toBe(false);
+  });
+});
