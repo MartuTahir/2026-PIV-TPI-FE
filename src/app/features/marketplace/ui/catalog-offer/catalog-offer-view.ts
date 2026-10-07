@@ -4,21 +4,21 @@ import { CourseCatalogManageOffer, ItemType } from '../../data-access/catalog-ma
 import { OfferPublicationState } from '../../data-access/offer-publication';
 
 /** Singular label of each item type, as the mock names it on the card badge. */
-const TYPE_LABELS: Record<ItemType, string> = {
+export const TYPE_LABELS: Record<ItemType, string> = {
   SHIELD: 'Escudo',
   BOOST_XP: 'Potenciador de XP',
   BOOST_COINS: 'Potenciador de monedas',
   LIFE: 'Vida extra',
 };
 
-const TYPE_TONES: Record<ItemType, Tone> = {
+export const TYPE_TONES: Record<ItemType, Tone> = {
   SHIELD: 'primary',
   BOOST_XP: 'secondary',
   BOOST_COINS: 'gold',
   LIFE: 'danger',
 };
 
-const TYPE_KINDS: Record<ItemType, ItemKind> = {
+export const TYPE_KINDS: Record<ItemType, ItemKind> = {
   SHIELD: 'shield',
   BOOST_XP: 'xp-boost',
   BOOST_COINS: 'coins-boost',
@@ -57,7 +57,7 @@ function clamp(value: number, max: number): number {
 }
 
 /** Sprite tier of an offer: it grows with how strong the item is. */
-function spriteTier(offer: CourseCatalogManageOffer): number {
+export function spriteTier(offer: CourseCatalogManageOffer): number {
   const config = offer.configuration;
   switch (config.itemType) {
     case 'SHIELD':

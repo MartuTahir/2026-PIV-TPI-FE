@@ -1,25 +1,24 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
+  inject,
   input,
   output,
   signal,
   untracked,
   WritableSignal,
 } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 
 import {
-  ArcadeTone,
-  GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericCard,
-  GenericIcon,
-  GenericIconName,
   GenericInput,
+  GenericSelect,
   GenericSelectOption,
   GenericStep,
   GenericStepper,
@@ -40,13 +39,17 @@ import {
 } from '../../data-access/catalog-manage.models';
 import { describeItemType } from '../../data-access/offer-effect.text';
 import { formatPublicationExpiry, isPublicationExpired } from '../../data-access/offer-publication';
-import { MarketplaceOffer } from '../../data-access/marketplace.models';
-import { OfferCardAdministration } from '../offer-card/offer-card-view';
-import { toProfessorCardOffer } from '../offer-card/professor-offer-card.mapper';
-import { ArcadeSelectComponent } from '../arcade-select/arcade-select.component';
+import {
+  CatalogOfferView,
+  TYPE_KINDS,
+  TYPE_TONES,
+  toCatalogOfferView,
+} from '../catalog-offer/catalog-offer-view';
 import { OfferPreviewComponent } from '../offer-preview/offer-preview.component';
-import { TemplatePickerComponent } from '../template-picker/template-picker.component';
-import { ITEM_ICON, ITEM_TONE } from './offer-item-visuals';
+import {
+  TemplateCard,
+  TemplatePickerComponent,
+} from '../template-picker/template-picker.component';
 
 const APPLICABLE_CHALLENGES_OPTIONS: GenericSelectOption[] = [
   { value: 'ALL', label: 'Todos los desafíos' },
@@ -64,6 +67,21 @@ const CONSUMPTION_RULE_OPTIONS: GenericSelectOption[] = [
   { value: 'ALWAYS_CONSUME', label: 'Se gasta en cada intento' },
   { value: 'CONSUME_ON_PASS_ONLY', label: 'Solo se gasta si el alumno aprueba' },
 ];
+
+/** What each type does, for a template that comes without a description. */
+const TYPE_BLURBS: Record<ItemType, string> = {
+  SHIELD: 'Absorbe fallos en desafíos',
+  BOOST_XP: 'Multiplica la XP por un tiempo',
+  BOOST_COINS: 'Multiplica las monedas ganadas',
+  LIFE: 'Devuelve vidas perdidas',
+};
+
+const MECHANICS_TITLES: Record<ItemType, string> = {
+  SHIELD: 'Mecánica del escudo',
+  BOOST_XP: 'Mecánica del potenciador',
+  BOOST_COINS: 'Mecánica del potenciador',
+  LIFE: 'Mecánica de la vida extra',
+};
 
 /**
  * Renders a value coming from the backend into the string a form field holds.
@@ -94,217 +112,206 @@ const MINUTES_PER_DAY = 24 * 60;
 /** Ten years; keeps `days * MINUTES_PER_DAY` far below tpi-market's Integer TTL limit. */
 const MAX_PUBLICATION_DAYS = 3650;
 
-const CREATE_STEP_IDS = ['template', 'general', 'pricing', 'mechanics'] as const;
-const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
+type StepId = 'template' | 'general' | 'pricing' | 'mechanics';
+
+const STEPS: readonly { readonly id: StepId; readonly label: string }[] = [
+  { id: 'template', label: 'Tipo' },
+  { id: 'general', label: 'Información' },
+  { id: 'pricing', label: 'Precio y stock' },
+  { id: 'mechanics', label: 'Mecánica' },
+];
+
+const STEP_IDS: readonly StepId[] = STEPS.map(step => step.id);
+
+/** Fields of each step, in the order they appear: validation, focus and server errors follow it. */
+const STEP_FIELDS: Record<StepId, readonly string[]> = {
+  template: ['templateId'],
+  general: ['customName', 'customDescription'],
+  pricing: ['coinPrice', 'totalStock', 'itemValidityDays', 'publicationTtlMinutes', 'active'],
+  mechanics: [
+    'charges',
+    'applicableChallenges',
+    'multiplier',
+    'boostMode',
+    'durationMinutes',
+    'attempts',
+    'consumptionRule',
+    'livesGranted',
+  ],
+};
+
+const NO_TYPE_MESSAGE = 'Elegí un tipo de ítem para seguir.';
+const FOCUS_INVALID = '.offer-pane [aria-invalid="true"], .offer-pane input[type="radio"]';
+const FOCUS_FIRST = '.offer-pane input:not(:disabled), .offer-pane textarea, .offer-pane select';
+
+/** Radio card of a template (or, editing, of the offer's type) as the type step draws it. */
+function cardOf(
+  id: string,
+  name: string,
+  description: string | undefined,
+  type: ItemType,
+): TemplateCard {
+  return {
+    id,
+    name,
+    blurb: description?.trim() ? description : TYPE_BLURBS[type],
+    typeLabel: describeItemType(type),
+    tone: TYPE_TONES[type],
+    kind: TYPE_KINDS[type],
+  };
+}
 
 /**
- * Tabbed form and live card preview for creating and editing course catalog offers.
+ * Four-step wizard (type, information, price and stock, mechanics) with a live
+ * student-side card preview, to create and edit course catalog offers.
  * Presentational component: emits typed payloads and holds no HTTP dependencies.
  * In create mode, the professor first picks a base template (US-945); its
  * `templateId`, item type, default price, and default configuration seed the
- * rest of the form. In edit mode the template is immutable, so that step is
- * skipped and the offer's current values pre-fill every field.
+ * rest of the form. In edit mode the template is immutable: the type step shows
+ * it locked, the form opens on the information step and the offer's current
+ * values pre-fill every field.
  */
 @Component({
   selector: 'app-offer-form',
   standalone: true,
   imports: [
-    NgTemplateOutlet,
     GenericInput,
     GenericTextarea,
+    GenericSelect,
     GenericSwitch,
     GenericButton,
     GenericStepper,
-    GenericCard,
-    GenericBadge,
     GenericCallout,
-    GenericIcon,
-    ArcadeSelectComponent,
     OfferPreviewComponent,
     TemplatePickerComponent,
   ],
   template: `
-    <div class="offer-builder-container">
-      <!-- Left side: Interactive Stepped Form -->
-      <generic-card tone="neutral" padding="md" class="form-card-wrapper">
-        @if (isEdit() && initialValue(); as offer) {
-          <div class="edit-context-banner">
-            <div class="context-main">
-              <span class="context-pill">Modo Edición · Oferta #{{ offer.id }}</span>
-              <p class="context-title">{{ offer.customName }}</p>
-            </div>
-            <div class="context-badges">
-              <generic-badge [tone]="previewTone()" appearance="solid" size="sm">
-                <generic-icon [name]="previewIcon()" [size]="12" />
-                {{ itemTypeLabel() }}
-              </generic-badge>
-              @if (offer.unitsSold > 0) {
-                <generic-badge tone="cyan" appearance="outline" size="sm">
-                  {{ offer.unitsSold }} {{ offer.unitsSold === 1 ? 'vendida' : 'vendidas' }}
-                </generic-badge>
-              }
-            </div>
-          </div>
-        }
-
+    <div class="offer-editor">
+      <form class="offer-form tpi-card tpi-studs" novalidate (submit)="onNext($event)">
         <generic-stepper
           [steps]="formSteps()"
           [currentIndex]="activeStepIndex()"
           (stepClick)="onStepClick($event)"
         />
 
-        <form class="tabbed-form" (submit)="onSubmit($event)">
-          <!-- Step: Base template (create only) -->
-          @if (activeStepId() === 'template') {
-            <div class="tab-pane">
-              <div class="section-intro">
-                <h3>Elegí una plantilla base</h3>
-                <p>
-                  Seleccioná una plantilla para definir la dinámica y el tipo de ítem de la oferta.
-                </p>
-              </div>
-
-              <div class="template-selector-container">
-                <app-template-picker
-                  [templates]="templates()"
-                  [selectedId]="templateId()"
-                  (templateSelect)="onTemplateChange($event)"
-                />
-
-                @if (visibleError('templateId', templateIdError()); as error) {
-                  <p class="field-error-text" role="alert">{{ error }}</p>
-                }
-              </div>
-
-              <div class="step-actions">
-                <div class="spacer"></div>
-                <generic-button
-                  type="button"
-                  variant="cyan"
-                  [disabled]="!templateId()"
-                  (click)="goToStep('general')"
-                >
-                  Siguiente: Información general →
-                </generic-button>
-              </div>
-            </div>
+        @switch (activeStepId()) {
+          @case ('template') {
+            <fieldset class="offer-pane">
+              <legend class="pane-title">Elegí qué vas a vender</legend>
+              <p class="pane-sub">
+                Cada tipo trae su mecánica. Después podés ajustar nombre, precio y efecto.
+              </p>
+              <app-template-picker
+                [cards]="cards()"
+                [selectedId]="templateId()"
+                [disabled]="isEdit()"
+                (templateSelect)="onTemplateChange($event)"
+              />
+            </fieldset>
           }
 
-          <!-- Step: General Info -->
-          @if (activeStepId() === 'general') {
-            <div class="tab-pane">
-              <div class="section-intro">
-                <h3>Información de la oferta</h3>
-                <p>
-                  {{
-                    isEdit()
-                      ? 'Actualizá el nombre y la descripción con la que los alumnos verán este ítem en la vitrina.'
-                      : 'Definí el nombre y la descripción que van a ver los alumnos.'
-                  }}
-                </p>
-              </div>
-
-              <div class="item-type-row">
-                <span class="item-type-label">Tipo de ítem:</span>
-                <generic-badge [tone]="previewTone()" appearance="solid" size="sm">
-                  <generic-icon [name]="previewIcon()" [size]="14" />
-                  {{ itemTypeLabel() }}
-                </generic-badge>
-                @if (isEdit()) {
-                  <span class="item-type-locked-hint">(Inmutable tras la publicación)</span>
-                }
-              </div>
-
-              <generic-input
-                label="Nombre de la oferta *"
-                placeholder="Ej.: Escudo Rúnico de Laboratorio"
-                [value]="customName()"
-                (valueChange)="onFieldChange('customName', customName, $event)"
-                [error]="visibleError('customName', customNameRawError())"
-              />
-
-              <generic-textarea
-                label="Descripción para los alumnos *"
-                placeholder="Contá qué hace este ítem cuando un alumno lo compra..."
-                [maxLength]="500"
-                [showCount]="true"
-                [value]="customDescription()"
-                (valueChange)="onFieldChange('customDescription', customDescription, $event)"
-                [error]="visibleError('customDescription', customDescriptionRawError())"
-              />
-
-              <div class="step-actions">
-                @if (isEdit()) {
-                  <div class="spacer"></div>
-                } @else {
-                  <generic-button type="button" variant="ghost" (click)="goToStep('template')">
-                    ← Volver a la plantilla
-                  </generic-button>
-                }
-                <generic-button type="button" variant="cyan" (click)="goToStep('pricing')">
-                  Siguiente: Precio y stock →
-                </generic-button>
-              </div>
-            </div>
-          }
-
-          <!-- Step: Pricing & Stock -->
-          @if (activeStepId() === 'pricing') {
-            <div class="tab-pane">
-              <div class="section-intro">
-                <h3>Precio y disponibilidad</h3>
-                <p>Definí cuántas monedas cuesta, cuánto stock hay y si está activa.</p>
-              </div>
-
-              <div class="fields-grid">
+          @case ('general') {
+            <fieldset class="offer-pane">
+              <legend class="pane-title">Cómo la ven tus alumnos</legend>
+              <p class="pane-sub">El nombre y la descripción aparecen tal cual en la tienda.</p>
+              <div class="tpi-form-grid">
                 <generic-input
-                  label="Precio (monedas)"
+                  class="tpi-full"
+                  label="Nombre de la oferta"
+                  placeholder="Por ejemplo: Escudo rúnico de laboratorio"
+                  [required]="true"
+                  [value]="customName()"
+                  (valueChange)="onFieldChange('customName', customName, $event)"
+                  [error]="visibleError('customName', customNameRawError())"
+                />
+                <generic-textarea
+                  class="tpi-full"
+                  label="Descripción"
+                  placeholder="Contá qué hace este ítem cuando un alumno lo compra"
+                  [required]="!isEdit()"
+                  [rows]="4"
+                  [maxLength]="500"
+                  [showCount]="true"
+                  [value]="customDescription()"
+                  (valueChange)="onFieldChange('customDescription', customDescription, $event)"
+                  [error]="visibleError('customDescription', customDescriptionRawError())"
+                />
+              </div>
+            </fieldset>
+          }
+
+          @case ('pricing') {
+            <fieldset class="offer-pane">
+              <legend class="pane-title">Precio y disponibilidad</legend>
+              <p class="pane-sub">Dejá vacío lo que no quieras limitar.</p>
+              <div class="tpi-form-grid">
+                <generic-input
+                  label="Precio en monedas"
                   type="number"
-                  placeholder="Ej.: 350"
+                  [required]="true"
                   [value]="coinPrice()"
                   (valueChange)="onIntFieldChange('coinPrice', coinPrice, $event)"
                   (keydown)="preventIntegerKey($event)"
                   [error]="visibleError('coinPrice', coinPriceRawError())"
                 />
-
                 <generic-input
-                  label="Límite de stock"
+                  label="Unidades a la venta"
                   type="number"
-                  placeholder="Dejalo vacío para stock ilimitado"
+                  placeholder="Sin límite"
+                  hint="Opcional"
                   [value]="totalStock()"
                   (valueChange)="onIntFieldChange('totalStock', totalStock, $event)"
                   (keydown)="preventIntegerKey($event)"
                   [error]="visibleError('totalStock', totalStockRawError())"
                 />
+                @if (itemType() !== 'LIFE') {
+                  <generic-input
+                    label="Vigencia después de la compra (días)"
+                    type="number"
+                    placeholder="No vence"
+                    [hint]="isEdit() ? 'No se puede cambiar después de publicar.' : 'Opcional'"
+                    [disabled]="isEdit()"
+                    [value]="itemValidityDays()"
+                    (valueChange)="onIntFieldChange('itemValidityDays', itemValidityDays, $event)"
+                    (keydown)="preventIntegerKey($event)"
+                    [error]="visibleError('itemValidityDays', itemValidityDaysRawError())"
+                  />
+                }
+                @if (!isEdit()) {
+                  <generic-input
+                    label="Publicación visible por (días)"
+                    type="number"
+                    placeholder="Sin fecha de fin"
+                    hint="Opcional"
+                    [value]="publicationDays()"
+                    (valueChange)="
+                      onIntFieldChange('publicationTtlMinutes', publicationDays, $event)
+                    "
+                    (keydown)="preventIntegerKey($event)"
+                    [error]="visibleError('publicationTtlMinutes', publicationDaysRawError())"
+                  />
+                }
+                @if (isEdit() && !isExpired()) {
+                  <div class="active-field">
+                    <generic-switch
+                      label="Publicarla activa"
+                      hint="Si la apagás, queda guardada pero no aparece en la tienda."
+                      [checked]="active()"
+                      (checkedChange)="active.set($event)"
+                    />
+                    @if (publicationExpiry(); as expiry) {
+                      <p class="note">Publicada hasta el {{ expiry }}.</p>
+                    }
+                    @if (serverErrors()['active']; as activeError) {
+                      <p class="toggle-error" role="alert">{{ activeError }}</p>
+                    }
+                  </div>
+                }
               </div>
-
-              @if (!isEdit() && itemType() !== 'LIFE') {
-                <generic-input
-                  label="Vigencia después de la compra (días, opcional)"
-                  type="number"
-                  placeholder="Dejalo vacío para que no venza"
-                  [value]="itemValidityDays()"
-                  (valueChange)="onIntFieldChange('itemValidityDays', itemValidityDays, $event)"
-                  (keydown)="preventIntegerKey($event)"
-                  [error]="visibleError('itemValidityDays', itemValidityDaysRawError())"
-                />
-              }
-
-              @if (!isEdit()) {
-                <generic-input
-                  label="Duración de la publicación (días, opcional)"
-                  type="number"
-                  placeholder="Dejalo vacío para que quede publicada sin fecha de fin"
-                  [value]="publicationDays()"
-                  (valueChange)="onIntFieldChange('publicationTtlMinutes', publicationDays, $event)"
-                  (keydown)="preventIntegerKey($event)"
-                  [error]="visibleError('publicationTtlMinutes', publicationDaysRawError())"
-                />
-              }
 
               @if (isEdit() && initialValue(); as offer) {
                 @if (offer.unitsSold > 0) {
-                  <generic-callout tone="cyan" title="Stock mínimo protegido">
+                  <generic-callout tone="info" title="Stock mínimo protegido">
                     <strong>
                       {{ offer.unitsSold }}
                       {{ offer.unitsSold === 1 ? 'unidad ya vendida' : 'unidades ya vendidas' }}.
@@ -312,141 +319,85 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
                     El stock total no puede quedar por debajo de lo ya vendido.
                   </generic-callout>
                 }
-              }
-
-              @if (isEdit()) {
                 @if (isExpired()) {
-                  <generic-callout tone="gold" title="Publicación vencida">
+                  <generic-callout tone="warning" title="Publicación vencida">
                     La publicación venció el {{ publicationExpiry() }} y ya no se muestra en la
                     vitrina. Una oferta vencida no puede reactivarse: publicá una oferta nueva.
                     Podés seguir editando el resto de los datos.
                   </generic-callout>
-                } @else {
-                  <div class="status-toggle-card">
-                    <generic-switch
-                      label="Oferta activa en la vitrina de alumnos"
-                      [checked]="active()"
-                      (checkedChange)="active.set($event)"
-                    />
-                    <p class="toggle-desc">
-                      {{
-                        active()
-                          ? 'La oferta está visible y disponible para ser comprada por los alumnos.'
-                          : 'La oferta está pausada: los alumnos no la verán en el catálogo.'
-                      }}
-                    </p>
-                    @if (publicationExpiry(); as expiry) {
-                      <p class="toggle-desc">Publicada hasta el {{ expiry }}.</p>
-                    }
-                    @if (serverErrors()['active']; as activeError) {
-                      <p class="toggle-error" role="alert">{{ activeError }}</p>
-                    }
-                  </div>
                 }
               }
-
-              <div class="step-actions">
-                <generic-button type="button" variant="ghost" (click)="goToStep('general')">
-                  ← Volver a información
-                </generic-button>
-                <generic-button type="button" variant="cyan" (click)="goToStep('mechanics')">
-                  Siguiente: Mecánica →
-                </generic-button>
-              </div>
-            </div>
+            </fieldset>
           }
 
-          <!-- Step: Item Mechanics -->
-          @if (activeStepId() === 'mechanics') {
-            <div class="tab-pane">
-              <div class="section-intro with-badge">
-                <div>
-                  <h3>Mecánica del ítem ({{ itemTypeLabel() }})</h3>
-                  <p>
-                    {{
-                      isEdit()
-                        ? 'Mecánica fijada al publicar la oferta para proteger la coherencia de las compras.'
-                        : 'Configurá el efecto en el juego y cuándo se activa.'
-                    }}
-                  </p>
-                </div>
-                @if (isEdit()) {
-                  <generic-badge tone="neutral" appearance="outline" size="sm">
-                    <generic-icon name="lock" [size]="12" />
-                    Inmutable tras publicar
-                  </generic-badge>
-                }
-              </div>
+          @case ('mechanics') {
+            <fieldset class="offer-pane">
+              <legend class="pane-title">{{ mechanicsTitle() }}</legend>
+              <p class="pane-sub">Qué pasa en el juego cuando el alumno la usa.</p>
 
               @if (isEdit()) {
-                <div class="immutable-mechanics-panel">
-                  <div class="immutable-banner">
-                    <generic-icon name="lock" [size]="18" />
-                    <div class="immutable-banner-text">
-                      <strong>Configuración fijada</strong>
-                      <span>
-                        La mecánica quedó establecida en la creación y no puede alterarse.
-                      </span>
-                    </div>
-                  </div>
-
-                  <div class="immutable-params-grid">
-                    @switch (itemType()) {
-                      @case ('SHIELD') {
-                        <div class="param-summary-card">
-                          <span class="param-label">Cargas protectoras</span>
-                          <span class="param-value">{{ charges() }} defensas de fallo</span>
-                        </div>
-                        <div class="param-summary-card">
-                          <span class="param-label">Desafíos donde aplica</span>
-                          <span class="param-value">{{ applicableChallengesDisplay() }}</span>
-                        </div>
-                      }
-                      @case ('BOOST_XP') {
-                        <div class="param-summary-card">
-                          <span class="param-label">Multiplicador de XP</span>
-                          <span class="param-value">x{{ multiplier() }}</span>
-                        </div>
-                        <div class="param-summary-card">
-                          <span class="param-label">Modo y duración</span>
-                          <span class="param-value">{{ boostModeDisplay() }}</span>
-                        </div>
-                      }
-                      @case ('BOOST_COINS') {
-                        <div class="param-summary-card">
-                          <span class="param-label">Multiplicador de Monedas</span>
-                          <span class="param-value">x{{ multiplier() }}</span>
-                        </div>
-                        <div class="param-summary-card">
-                          <span class="param-label">Modo y duración</span>
-                          <span class="param-value">{{ boostModeDisplay() }}</span>
-                        </div>
-                      }
-                      @case ('LIFE') {
-                        <div class="param-summary-card">
-                          <span class="param-label">Vidas que otorga</span>
-                          <span class="param-value">+{{ livesGranted() }} vidas</span>
-                        </div>
-                      }
+                <generic-callout tone="info" title="Mecánica fijada">
+                  La mecánica quedó establecida al publicar y no se puede cambiar, para proteger la
+                  coherencia de las compras.
+                </generic-callout>
+                <dl class="summary">
+                  @switch (itemType()) {
+                    @case ('SHIELD') {
+                      <div>
+                        <dt>Fallos que absorbe</dt>
+                        <dd>{{ charges() }}</dd>
+                      </div>
+                      <div>
+                        <dt>Dónde aplica</dt>
+                        <dd>{{ applicableChallengesDisplay() }}</dd>
+                      </div>
                     }
-                  </div>
-                </div>
+                    @case ('BOOST_XP') {
+                      <div>
+                        <dt>Multiplicador de XP</dt>
+                        <dd>x{{ multiplier() }}</dd>
+                      </div>
+                      <div>
+                        <dt>Modo y duración</dt>
+                        <dd>{{ boostModeDisplay() }}</dd>
+                      </div>
+                    }
+                    @case ('BOOST_COINS') {
+                      <div>
+                        <dt>Multiplicador de monedas</dt>
+                        <dd>x{{ multiplier() }}</dd>
+                      </div>
+                      <div>
+                        <dt>Modo y duración</dt>
+                        <dd>{{ boostModeDisplay() }}</dd>
+                      </div>
+                    }
+                    @case ('LIFE') {
+                      <div>
+                        <dt>Vidas que recupera</dt>
+                        <dd>{{ livesGranted() }}</dd>
+                      </div>
+                    }
+                  }
+                </dl>
               } @else {
-                @switch (itemType()) {
-                  @case ('SHIELD') {
-                    <div class="fields-grid">
+                <div class="tpi-form-grid">
+                  @switch (itemType()) {
+                    @case ('SHIELD') {
                       <generic-input
-                        label="Cargas (defensas que otorga)"
+                        label="Fallos que absorbe"
                         type="number"
-                        placeholder="Ej.: 2"
+                        hint="Cada fallo cubierto no descuenta vida."
+                        [required]="true"
                         [value]="charges()"
                         (valueChange)="onIntFieldChange('charges', charges, $event)"
                         (keydown)="preventIntegerKey($event)"
                         [error]="visibleError('charges', chargesRawError())"
                       />
-                      <app-arcade-select
-                        label="Desafíos donde aplica"
+                      <generic-select
+                        label="Dónde aplica"
                         placeholder="Elegí dónde aplica"
+                        [required]="true"
                         [options]="applicableChallengesOptions()"
                         [value]="applicableChallenges()"
                         (valueChange)="
@@ -456,317 +407,280 @@ const EDIT_STEP_IDS = ['general', 'pricing', 'mechanics'] as const;
                           visibleError('applicableChallenges', applicableChallengesRawError())
                         "
                       />
-                    </div>
-                  }
-
-                  @case ('BOOST_XP') {
-                    <ng-container *ngTemplateOutlet="boostFields" />
-                  }
-                  @case ('BOOST_COINS') {
-                    <ng-container *ngTemplateOutlet="boostFields" />
-                  }
-
-                  @case ('LIFE') {
-                    <generic-input
-                      label="Vidas que otorga"
-                      type="number"
-                      placeholder="Ej.: 1"
-                      [value]="livesGranted()"
-                      (valueChange)="onIntFieldChange('livesGranted', livesGranted, $event)"
-                      (keydown)="preventIntegerKey($event)"
-                      [error]="visibleError('livesGranted', livesGrantedRawError())"
-                    />
-                  }
-                }
-
-                <ng-template #boostFields>
-                  <div class="fields-grid">
-                    <generic-input
-                      label="Multiplicador"
-                      type="number"
-                      placeholder="Ej.: 1.5"
-                      [value]="multiplier()"
-                      (valueChange)="onDecimalFieldChange('multiplier', multiplier, $event)"
-                      (keydown)="preventDecimalKey($event)"
-                      (focusout)="onDecimalFieldBlur(multiplier)"
-                      [error]="visibleError('multiplier', multiplierRawError())"
-                    />
-                    <app-arcade-select
-                      label="Modo del potenciador"
-                      placeholder="Elegí el modo"
-                      [options]="boostModeOptions()"
-                      [value]="boostMode()"
-                      (valueChange)="onBoostModeChange($event)"
-                      [error]="visibleError('boostMode', boostModeRawError())"
-                    />
-                  </div>
-
-                  @if (boostMode() === 'TTL') {
-                    <generic-input
-                      label="Duración en minutos"
-                      type="number"
-                      placeholder="Ej.: 120"
-                      [value]="durationMinutes()"
-                      (valueChange)="onIntFieldChange('durationMinutes', durationMinutes, $event)"
-                      (keydown)="preventIntegerKey($event)"
-                      [error]="visibleError('durationMinutes', durationMinutesRawError())"
-                    />
-                  }
-
-                  @if (boostMode() === 'PER_EXAM') {
-                    <div class="fields-grid">
+                    }
+                    @case ('LIFE') {
                       <generic-input
-                        label="Intentos (por examen)"
+                        label="Vidas que recupera"
                         type="number"
-                        placeholder="Ej.: 3"
-                        [value]="attempts()"
-                        (valueChange)="onIntFieldChange('attempts', attempts, $event)"
+                        hint="Nunca supera el máximo de vidas del curso."
+                        [required]="true"
+                        [value]="livesGranted()"
+                        (valueChange)="onIntFieldChange('livesGranted', livesGranted, $event)"
                         (keydown)="preventIntegerKey($event)"
-                        [error]="visibleError('attempts', attemptsRawError())"
+                        [error]="visibleError('livesGranted', livesGrantedRawError())"
                       />
-                      <app-arcade-select
-                        label="Regla de consumo"
-                        placeholder="Elegí la regla de consumo"
-                        [options]="consumptionRuleOptions()"
-                        [value]="consumptionRule()"
-                        (valueChange)="onFieldChange('consumptionRule', consumptionRule, $event)"
-                        [error]="visibleError('consumptionRule', consumptionRuleRawError())"
+                    }
+                    @default {
+                      <generic-input
+                        [label]="
+                          itemType() === 'BOOST_XP'
+                            ? 'Multiplicador de XP'
+                            : 'Multiplicador de monedas'
+                        "
+                        type="number"
+                        [hint]="
+                          itemType() === 'BOOST_XP' ? 'Por ejemplo 1.5 da 50% más de XP.' : ''
+                        "
+                        [required]="true"
+                        [value]="multiplier()"
+                        (valueChange)="onDecimalFieldChange('multiplier', multiplier, $event)"
+                        (keydown)="preventDecimalKey($event)"
+                        (focusout)="onDecimalFieldBlur(multiplier)"
+                        [error]="visibleError('multiplier', multiplierRawError())"
                       />
-                    </div>
+                      <generic-select
+                        label="Modo del potenciador"
+                        placeholder="Elegí el modo"
+                        [required]="true"
+                        [options]="boostModeOptions()"
+                        [value]="boostMode()"
+                        (valueChange)="onBoostModeChange($event)"
+                        [error]="visibleError('boostMode', boostModeRawError())"
+                      />
+                      @if (boostMode() === 'TTL') {
+                        <generic-input
+                          label="Duración en minutos"
+                          type="number"
+                          [required]="true"
+                          [value]="durationMinutes()"
+                          (valueChange)="
+                            onIntFieldChange('durationMinutes', durationMinutes, $event)
+                          "
+                          (keydown)="preventIntegerKey($event)"
+                          [error]="visibleError('durationMinutes', durationMinutesRawError())"
+                        />
+                      }
+                      @if (boostMode() === 'PER_EXAM') {
+                        <generic-input
+                          label="Intentos en los que aplica"
+                          type="number"
+                          [required]="true"
+                          [value]="attempts()"
+                          (valueChange)="onIntFieldChange('attempts', attempts, $event)"
+                          (keydown)="preventIntegerKey($event)"
+                          [error]="visibleError('attempts', attemptsRawError())"
+                        />
+                        <generic-select
+                          label="Regla de consumo"
+                          placeholder="Elegí la regla de consumo"
+                          [required]="true"
+                          [options]="consumptionRuleOptions()"
+                          [value]="consumptionRule()"
+                          (valueChange)="onFieldChange('consumptionRule', consumptionRule, $event)"
+                          [error]="visibleError('consumptionRule', consumptionRuleRawError())"
+                        />
+                      }
+                    }
                   }
-                </ng-template>
+                </div>
               }
-
-              <div class="step-actions">
-                <generic-button type="button" variant="ghost" (click)="goToStep('pricing')">
-                  ← Volver a precio y stock
-                </generic-button>
-                <generic-button type="submit" variant="green">
-                  {{ isEdit() ? 'Guardar cambios' : 'Publicar oferta' }}
-                </generic-button>
-              </div>
-            </div>
+            </fieldset>
           }
-        </form>
-      </generic-card>
+        }
 
-      <app-offer-preview
-        class="preview-column"
-        [offer]="previewOffer()"
-        [administration]="previewAdministration()"
-      />
+        <div class="offer-actions">
+          <generic-button type="button" variant="ghost" [disabled]="saving()" (click)="onBack()">
+            @if (activeStepIndex() > 0) {
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m12 19-7-7 7-7" />
+                <path d="M19 12H5" />
+              </svg>
+            }
+            {{ backLabel() }}
+          </generic-button>
+          @if (footerError(); as message) {
+            <span class="footer-err" role="alert">{{ message }}</span>
+          }
+          <generic-button
+            class="next"
+            type="submit"
+            [variant]="isLastStep() ? 'success' : 'primary'"
+            [disabled]="saving()"
+          >
+            {{ nextLabel() }}
+            @if (!isLastStep()) {
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            }
+          </generic-button>
+        </div>
+      </form>
+
+      <app-offer-preview [offer]="previewView()" [description]="customDescription().trim()" />
     </div>
   `,
   styles: [
     `
       :host {
         display: block;
-        width: 100%;
-        font-family: var(--font-arcade), sans-serif;
+        min-width: 0;
       }
-      .offer-builder-container {
+
+      .offer-editor {
         display: grid;
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr) 21.25rem;
         gap: 1.5rem;
-      }
-      @media (min-width: 1024px) {
-        .offer-builder-container {
-          grid-template-columns: 1fr 380px;
-        }
-      }
-      .form-card-wrapper {
-        display: block;
-      }
-
-      /* Edit Context Banner */
-      .edit-context-banner {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 0.75rem;
-        padding: 0.85rem 1rem;
-        margin-bottom: 1.25rem;
-        background: var(--bg-surface-alt);
-        border: 1px solid var(--border-subtle);
-        border-left: 4px solid var(--accent-secondary);
-        border-radius: 4px;
-      }
-      .context-main {
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
-      }
-      .context-pill {
-        font-size: 0.7rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        color: var(--accent-secondary);
-      }
-      .context-title {
-        margin: 0;
-        font-size: 1.05rem;
-        font-weight: 700;
-        color: var(--text-primary);
-        font-family: var(--font-retro), sans-serif;
-      }
-      .context-badges {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-      }
-
-      .tabbed-form {
-        margin-top: 1.25rem;
-      }
-      .tab-pane {
-        display: grid;
-        gap: 1.25rem;
-      }
-
-      /* Template cards grid */
-      .template-selector-container {
-        display: flex;
-        flex-direction: column;
-        gap: 0.75rem;
-      }
-      .field-error-text {
-        margin: 0.25rem 0 0;
-        font-size: 0.8rem;
-        color: var(--accent-danger);
-      }
-      .section-intro h3 {
-        margin: 0;
-        font-size: 1.1rem;
-        font-weight: 700;
-        color: var(--text-primary);
-        font-family: var(--font-retro), sans-serif;
-      }
-      .section-intro p {
-        margin: 0.25rem 0 0;
-        font-size: 0.85rem;
-        color: var(--text-muted);
-      }
-      .section-intro.with-badge {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 0.5rem;
-      }
-      .item-type-row {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-      }
-      .item-type-label {
-        font-size: 0.85rem;
-        color: var(--text-muted);
-      }
-      .item-type-locked-hint {
-        font-size: 0.75rem;
-        color: var(--text-muted);
-        font-style: italic;
-      }
-      .fields-grid {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 1.25rem 1rem;
         align-items: start;
       }
-      @media (min-width: 640px) {
-        .fields-grid {
-          grid-template-columns: 1fr 1fr;
+
+      @media (max-width: 61.25rem) {
+        .offer-editor {
+          grid-template-columns: 1fr;
         }
-      }
-      .status-toggle-card {
-        background: var(--bg-surface-alt);
-        border: 1px solid var(--border-subtle);
-        border-radius: 4px;
-        padding: 1rem;
-      }
-      .toggle-desc {
-        margin: 0.35rem 0 0;
-        font-size: 0.8rem;
-        color: var(--text-muted);
-      }
-      .toggle-error {
-        margin: 0;
-        font-size: 0.85rem;
-        color: var(--tpi-danger);
-      }
-      .step-actions {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding-top: 1rem;
-        border-top: 1px solid var(--border-subtle);
-        margin-top: 0.5rem;
-      }
-      .spacer {
-        flex: 1;
       }
 
-      /* Immutable mechanics panel */
-      .immutable-mechanics-panel {
-        display: flex;
-        flex-direction: column;
+      .offer-form {
+        min-width: 0;
+        padding: 0;
+        overflow: hidden;
+      }
+
+      .icon {
+        flex: none;
+        width: 1rem;
+        height: 1rem;
+        fill: none;
+        stroke: currentcolor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .offer-pane {
+        display: grid;
         gap: 1rem;
+        min-width: 0;
+        margin: 0;
+        padding: 1.5rem 1.5rem 0.5rem;
+        border: 0;
       }
-      .immutable-banner {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        padding: 0.75rem 1rem;
-        background: color-mix(in srgb, var(--accent-secondary) 10%, var(--bg-surface-alt));
-        border: 1px solid var(--border-subtle);
-        border-left: 3px solid var(--accent-secondary);
-        border-radius: 4px;
+
+      /* Floated so the legend sits inside the pane instead of on the fieldset border. */
+      .pane-title {
+        float: left;
+        width: 100%;
+        padding: 0;
+        margin: 0 0 0.375rem;
         color: var(--text-primary);
+        font-family: var(--font-retro);
+        font-size: var(--fs-h2-px);
+        font-weight: 400;
+        line-height: 1.5;
       }
-      .immutable-banner-text {
-        display: flex;
-        flex-direction: column;
-        gap: 0.15rem;
+
+      :host-context([data-appearance='sober']) .pane-title {
+        font-size: var(--fs-h2);
+        font-weight: 700;
+        line-height: 1.3;
       }
-      .immutable-banner-text strong {
-        font-size: 0.85rem;
-        color: var(--accent-secondary);
-      }
-      .immutable-banner-text span {
-        font-size: 0.8rem;
+
+      .pane-sub {
+        clear: both;
+        margin: 0.375rem 0 0.5rem;
+        font-size: var(--fs-small);
         color: var(--text-muted);
       }
-      .immutable-params-grid {
+
+      .tpi-form-grid > * {
+        min-width: 0;
+      }
+
+      .active-field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+      }
+
+      .note {
+        margin: 0;
+        font-size: var(--fs-micro);
+        color: var(--text-muted);
+      }
+
+      .toggle-error {
+        margin: 0;
+        font-size: var(--fs-micro);
+        font-weight: 600;
+        color: var(--urgent);
+      }
+
+      .summary {
         display: grid;
-        grid-template-columns: 1fr;
+        grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
         gap: 0.75rem;
+        margin: 0;
       }
-      @media (min-width: 640px) {
-        .immutable-params-grid {
-          grid-template-columns: 1fr 1fr;
-        }
-      }
-      .param-summary-card {
+
+      .summary > div {
         display: flex;
         flex-direction: column;
         gap: 0.25rem;
         padding: 0.75rem 1rem;
         background: var(--bg-surface-alt);
         border: 1px solid var(--border-subtle);
-        border-radius: 4px;
+        border-radius: var(--radius-control);
       }
-      .param-label {
-        font-size: 0.72rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
+
+      .summary dt {
+        font-size: var(--fs-micro);
         color: var(--text-muted);
       }
-      .param-value {
-        font-size: 0.95rem;
+
+      .summary dd {
+        margin: 0;
+        font-size: var(--fs-ui);
         font-weight: 600;
         color: var(--text-primary);
+      }
+
+      .offer-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 1rem 1.5rem;
+        margin-top: 1rem;
+        border-top: 1px solid var(--border-subtle);
+      }
+
+      .footer-err {
+        flex: 1;
+        text-align: right;
+        font-size: var(--fs-small);
+        font-weight: 600;
+        color: var(--urgent);
+      }
+
+      .next {
+        margin-left: auto;
+      }
+
+      @media (max-width: 37.5rem) {
+        .offer-pane,
+        .offer-actions {
+          padding-inline: 1rem;
+        }
+
+        .offer-actions {
+          flex-wrap: wrap;
+        }
+
+        .footer-err {
+          flex-basis: 100%;
+          order: -1;
+          text-align: left;
+        }
       }
     `,
   ],
@@ -779,6 +693,10 @@ export class OfferFormComponent {
   readonly templates = input<BaseTemplate[]>([]);
   /** Field errors mapped from the backend's last problem+json response. */
   readonly serverErrors = input<Record<string, string>>({});
+  /** A publish or save request is in flight: the final action waits for it. */
+  readonly saving = input(false);
+  /** The professor left the editor from the first step. */
+  readonly cancelled = output<void>();
   readonly formSubmit = output<CatalogOfferPublishRequest | CatalogOfferUpdateRequest>();
 
   readonly isEdit = computed(() => this.mode() === 'edit');
@@ -795,26 +713,51 @@ export class OfferFormComponent {
     formatPublicationExpiry(this.initialValue()?.publicationExpiresAt),
   );
 
-  readonly stepIds = computed<readonly string[]>(() =>
-    this.isEdit() ? EDIT_STEP_IDS : CREATE_STEP_IDS,
-  );
-  readonly activeStepId = signal<string>('general');
-  readonly activeStepIndex = computed(() =>
-    Math.max(this.stepIds().indexOf(this.activeStepId()), 0),
+  readonly activeStepId = signal<StepId>('template');
+  readonly activeStepIndex = computed(() => STEP_IDS.indexOf(this.activeStepId()));
+  readonly isLastStep = computed(() => this.activeStepIndex() === STEP_IDS.length - 1);
+
+  /** Done steps can be revisited; the ones still ahead are locked until "Siguiente" validates. */
+  readonly formSteps = computed<GenericStep[]>(() =>
+    STEPS.map((step, index) => ({
+      id: step.id,
+      label: step.label,
+      locked: index > this.activeStepIndex(),
+    })),
   );
 
-  readonly formSteps = computed<GenericStep[]>(() => {
-    const labels: Record<string, string> = {
-      template: 'Plantilla',
-      general: 'Información general',
-      pricing: 'Precio y stock',
-      mechanics: 'Mecánica',
-    };
-    const errored = this.stepsWithErrors();
-    return this.stepIds().map(id => ({
-      id,
-      label: errored.has(id) && this.submitAttempted() ? `${labels[id]} *` : labels[id],
-    }));
+  /** Step-level message of the footer: the type step has no field to flag. */
+  readonly stepMessage = signal('');
+  readonly footerError = computed(
+    () =>
+      this.stepMessage() ||
+      (this.activeStepId() === 'template' ? (this.serverErrors()['templateId'] ?? '') : ''),
+  );
+
+  readonly backLabel = computed(() => {
+    const index = this.activeStepIndex();
+    return index === 0 ? 'Cancelar' : `Volver a ${STEPS[index - 1].label.toLowerCase()}`;
+  });
+
+  readonly nextLabel = computed(() => {
+    if (!this.isLastStep()) {
+      return `Siguiente: ${STEPS[this.activeStepIndex() + 1].label.toLowerCase()}`;
+    }
+    if (this.saving()) {
+      return this.isEdit() ? 'Guardando…' : 'Publicando…';
+    }
+    return this.isEdit() ? 'Guardar cambios' : 'Publicar oferta';
+  });
+
+  /** The radio cards of the type step: every template, or just the type of the offer being edited. */
+  readonly cards = computed<TemplateCard[]>(() => {
+    if (this.isEdit()) {
+      const offer = this.initialValue();
+      return offer
+        ? [cardOf(offer.templateId, describeItemType(offer.itemType), undefined, offer.itemType)]
+        : [];
+    }
+    return this.templates().map(t => cardOf(t.templateId, t.name, t.description, t.itemType));
   });
 
   readonly applicableChallengesOptions = computed<GenericSelectOption[]>(() => {
@@ -867,10 +810,6 @@ export class OfferFormComponent {
     () => this.itemType() === 'BOOST_XP' || this.itemType() === 'BOOST_COINS',
   );
 
-  readonly previewTone = computed<ArcadeTone>(() => ITEM_TONE[this.itemType()] ?? 'neutral');
-  readonly previewIcon = computed<GenericIconName>(() => ITEM_ICON[this.itemType()] ?? 'chest');
-  readonly itemTypeLabel = computed(() => describeItemType(this.itemType()));
-
   readonly parsedCoinPrice = computed(() => {
     const val = Number(this.coinPrice());
     return Number.isFinite(val) && val > 0 ? val : 0;
@@ -903,37 +842,46 @@ export class OfferFormComponent {
     }
   });
 
+  /** Whether there is something to preview: a type is picked, or the offer already has one. */
+  readonly typeChosen = computed(() => this.isEdit() || !!this.templateId());
+
+  readonly mechanicsTitle = computed(() => MECHANICS_TITLES[this.itemType()] ?? 'Mecánica');
+
   /**
-   * The form state as the storefront card sees it, built with the same mapper
-   * the professor vitrina uses, so the preview renders the real card.
+   * The form state as the student's card draws it, resolved by the same view the
+   * catalog uses so the preview cannot drift from it. Undefined until a type is chosen.
    */
-  readonly previewOffer = computed<MarketplaceOffer>(() => {
+  readonly previewView = computed<CatalogOfferView | undefined>(() => {
+    if (!this.typeChosen()) {
+      return undefined;
+    }
     const offer = this.initialValue();
     const unitsSold = offer?.unitsSold ?? 0;
     const rawStock = this.totalStock().trim();
     const totalStock = rawStock ? Number(rawStock) : undefined;
-    return toProfessorCardOffer({
-      id: offer?.id ?? 0,
-      courseId: offer?.courseId ?? '',
-      templateId: this.templateId(),
-      itemType: this.itemType(),
-      customName: this.customName().trim() || 'Oferta sin nombre',
-      customDescription: this.customDescription().trim() || undefined,
-      coinPrice: this.parsedCoinPrice(),
-      totalStock,
-      unitsSold,
-      availableStock: totalStock === undefined ? undefined : Math.max(0, totalStock - unitsSold),
-      active: this.active(),
-      configuration: this.buildConfiguration(),
-      effectSummary: this.previewEffectSummary(),
-    });
+    const validity = Number(this.itemValidityDays());
+    return toCatalogOfferView(
+      {
+        id: offer?.id ?? 0,
+        courseId: offer?.courseId ?? '',
+        templateId: this.templateId(),
+        itemType: this.itemType(),
+        customName: this.customName().trim() || 'Oferta sin nombre',
+        coinPrice: this.parsedCoinPrice(),
+        totalStock,
+        unitsSold,
+        availableStock: totalStock === undefined ? undefined : Math.max(0, totalStock - unitsSold),
+        active: true,
+        itemValidityDays:
+          this.itemType() !== 'LIFE' && Number.isInteger(validity) && validity > 0
+            ? validity
+            : undefined,
+        configuration: this.buildConfiguration(),
+        effectSummary: this.previewEffectSummary(),
+      },
+      'ACTIVE',
+    );
   });
-
-  readonly previewAdministration = computed<OfferCardAdministration>(() => ({
-    active: this.active(),
-    unitsSold: this.initialValue()?.unitsSold ?? 0,
-    publicationExpiresAt: this.initialValue()?.publicationExpiresAt,
-  }));
 
   readonly applicableChallengesDisplay = computed(() => {
     const val = this.applicableChallenges();
@@ -1117,49 +1065,26 @@ export class OfferFormComponent {
       !this.livesGrantedRawError(),
   );
 
-  /** Which step each field's raw validation belongs to, used to jump on submit. */
-  private readonly fieldStep: Record<string, string> = {
-    templateId: 'template',
-    customName: 'general',
-    customDescription: 'general',
-    coinPrice: 'pricing',
-    totalStock: 'pricing',
-    itemValidityDays: 'pricing',
-    publicationTtlMinutes: 'pricing',
-    charges: 'mechanics',
-    applicableChallenges: 'mechanics',
-    multiplier: 'mechanics',
-    boostMode: 'mechanics',
-    durationMinutes: 'mechanics',
-    attempts: 'mechanics',
-    consumptionRule: 'mechanics',
-    livesGranted: 'mechanics',
-  };
+  private readonly rawErrors = computed<Record<string, string>>(() => ({
+    templateId: this.templateIdError(),
+    customName: this.customNameRawError(),
+    customDescription: this.customDescriptionRawError(),
+    coinPrice: this.coinPriceRawError(),
+    totalStock: this.totalStockRawError(),
+    itemValidityDays: this.itemValidityDaysRawError(),
+    publicationTtlMinutes: this.publicationDaysRawError(),
+    charges: this.chargesRawError(),
+    applicableChallenges: this.applicableChallengesRawError(),
+    multiplier: this.multiplierRawError(),
+    boostMode: this.boostModeRawError(),
+    durationMinutes: this.durationMinutesRawError(),
+    attempts: this.attemptsRawError(),
+    consumptionRule: this.consumptionRuleRawError(),
+    livesGranted: this.livesGrantedRawError(),
+  }));
 
-  readonly stepsWithErrors = computed<ReadonlySet<string>>(() => {
-    const rawErrors: Record<string, string> = {
-      templateId: this.templateIdError(),
-      customName: this.customNameRawError(),
-      customDescription: this.customDescriptionRawError(),
-      coinPrice: this.coinPriceRawError(),
-      totalStock: this.totalStockRawError(),
-      itemValidityDays: this.itemValidityDaysRawError(),
-      publicationTtlMinutes: this.publicationDaysRawError(),
-      charges: this.chargesRawError(),
-      applicableChallenges: this.applicableChallengesRawError(),
-      multiplier: this.multiplierRawError(),
-      boostMode: this.boostModeRawError(),
-      durationMinutes: this.durationMinutesRawError(),
-      attempts: this.attemptsRawError(),
-      consumptionRule: this.consumptionRuleRawError(),
-      livesGranted: this.livesGrantedRawError(),
-    };
-    const steps = new Set<string>();
-    for (const [field, error] of Object.entries(rawErrors)) {
-      if (error) steps.add(this.fieldStep[field]);
-    }
-    return steps;
-  });
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   constructor() {
     effect(() => {
@@ -1168,12 +1093,23 @@ export class OfferFormComponent {
       untracked(() => this.applyInitialValue(offer));
     });
 
-    // Create mode starts at the template step; edit mode has none (see EDIT_STEP_IDS).
+    // Edit mode opens on the information step: the type is already chosen and cannot change.
     effect(() => {
       const isEdit = this.isEdit();
       untracked(() => {
-        if (!isEdit && this.activeStepId() === 'general') {
-          this.activeStepId.set('template');
+        if (isEdit && this.activeStepId() === 'template') {
+          this.activate('general');
+        }
+      });
+    });
+
+    // A field the backend rejected may live on another step than the one on screen.
+    effect(() => {
+      const errors = this.serverErrors();
+      untracked(() => {
+        const step = STEP_IDS.find(id => STEP_FIELDS[id].some(field => errors[field]));
+        if (step) {
+          this.activate(step);
         }
       });
     });
@@ -1237,6 +1173,7 @@ export class OfferFormComponent {
 
   onTemplateChange(templateId: string | undefined): void {
     this.touch('templateId');
+    this.stepMessage.set('');
     this.templateId.set(templateId ?? '');
     const template = this.templates().find(t => t.templateId === templateId);
     if (!template) return;
@@ -1287,47 +1224,84 @@ export class OfferFormComponent {
     }
   }
 
-  goToStep(stepId: string): void {
-    const targetIndex = this.stepIds().indexOf(stepId);
+  /** Fields of a step whose current value breaks a rule, in the order they appear. */
+  private invalidFields(step: StepId): string[] {
+    const errors = this.rawErrors();
+    return STEP_FIELDS[step].filter(field => !!errors[field]);
+  }
 
-    // In create mode, a base template must be chosen before advancing past 'template'.
-    // Checked first: the template step comes before the general one.
-    if (!this.isEdit()) {
-      const templateIndex = this.stepIds().indexOf('template');
-      if (targetIndex > templateIndex && this.templateIdError()) {
-        this.touch('templateId');
+  private activate(step: StepId): void {
+    this.stepMessage.set('');
+    this.activeStepId.set(step);
+  }
+
+  private focus(selector: string): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  /** Lands on a step whose fields are invalid and makes the problem visible: messages and focus. */
+  private reveal(step: StepId): void {
+    this.activate(step);
+    this.invalidFields(step).forEach(field => this.touch(field));
+    if (step === 'template') {
+      this.stepMessage.set(NO_TYPE_MESSAGE);
+    }
+    this.focus(FOCUS_INVALID);
+  }
+
+  /**
+   * Moves to a step. Going back is always allowed; going ahead stops at the first
+   * step in between that is not valid yet, and shows what is wrong with it.
+   */
+  goToStep(target: StepId): void {
+    const to = STEP_IDS.indexOf(target);
+    for (let i = this.activeStepIndex(); i < to; i++) {
+      if (this.invalidFields(STEP_IDS[i]).length) {
+        this.reveal(STEP_IDS[i]);
         return;
       }
     }
-
-    // Advancing past the 'general' step requires both name and description to be valid;
-    // lands on that step so the errors it flags are visible.
-    if (targetIndex > this.stepIds().indexOf('general') && !this.isGeneralStepValid()) {
-      this.touch('customName');
-      this.touch('customDescription');
-      this.activeStepId.set('general');
-      return;
-    }
-
-    this.activeStepId.set(stepId);
+    this.activate(target);
   }
 
   onStepClick(event: { step: GenericStep; index: number }): void {
-    this.goToStep(event.step.id);
+    this.goToStep(event.step.id as StepId);
   }
 
-  onSubmit(event: Event): void {
-    event.preventDefault();
-    this.submitAttempted.set(true);
+  onBack(): void {
+    const index = this.activeStepIndex();
+    if (index === 0) {
+      this.cancelled.emit();
+      return;
+    }
+    this.activate(STEP_IDS[index - 1]);
+  }
 
-    if (!this.isValid()) {
-      const firstErroredStep = this.stepIds().find(id => this.stepsWithErrors().has(id));
-      if (firstErroredStep) {
-        this.activeStepId.set(firstErroredStep);
-      }
+  /** "Siguiente" and Enter: validates the step on screen, then moves on or, on the last one, submits. */
+  onNext(event: Event): void {
+    event.preventDefault();
+    if (this.saving()) {
+      return;
+    }
+    const step = this.activeStepId();
+    if (this.invalidFields(step).length) {
+      this.reveal(step);
+      return;
+    }
+    if (!this.isLastStep()) {
+      this.activate(STEP_IDS[this.activeStepIndex() + 1]);
+      this.focus(FOCUS_FIRST);
       return;
     }
 
+    this.submitAttempted.set(true);
+    const firstInvalid = STEP_IDS.find(id => this.invalidFields(id).length);
+    if (firstInvalid) {
+      this.reveal(firstInvalid);
+      return;
+    }
     this.formSubmit.emit(this.isEdit() ? this.buildUpdateRequest() : this.buildPublishRequest());
   }
 

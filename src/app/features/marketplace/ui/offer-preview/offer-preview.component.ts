@@ -1,78 +1,127 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { GenericBadge, GenericIcon } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericEmptyState,
+  GenericItemIcon,
+  GenericOfferCard,
+  GenericOfferFact,
+} from '@2026-p4-fe/ui';
 
-import { MarketplaceOffer } from '../../data-access/marketplace.models';
-import { OfferCardComponent } from '../offer-card/offer-card.component';
-import { OfferCardAdministration } from '../offer-card/offer-card-view';
+import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
 
 /**
- * Live preview of an offer as the student sees it in the course vitrina.
- * Renders the real storefront card, so the preview can never drift from it;
- * the purchase action has no listener here, so it does nothing.
+ * What the student will see of an offer being edited: the same kit card the
+ * catalog draws, without the professor's facts (units sold, publication
+ * status), a disabled "Comprar" action and the description under it.
+ * Presentational: an undefined `offer` means no type has been chosen yet.
  */
 @Component({
   selector: 'app-offer-preview',
   standalone: true,
-  imports: [GenericBadge, GenericIcon, OfferCardComponent],
+  imports: [NgTemplateOutlet, GenericButton, GenericEmptyState, GenericItemIcon, GenericOfferCard],
   template: `
-    <div class="preview-sticky">
-      <div class="preview-header">
-        <generic-badge tone="gold" appearance="solid" size="sm">
-          <span class="badge-content">
-            <generic-icon name="chest" [size]="12" />
-            VISTA PREVIA EN VIVO
-          </span>
-        </generic-badge>
-        <h3>Así la ve el alumno</h3>
-        <p>Así se muestra la tarjeta en la vitrina del mercado</p>
-      </div>
+    <aside class="offer-preview" aria-labelledby="offer-preview-title">
+      <h2 id="offer-preview-title">Así la ve el alumno</h2>
+      <p class="sub">Se actualiza mientras completás el formulario.</p>
 
-      <app-offer-card [offer]="offer()" [administration]="administration()" />
-    </div>
+      @if (offer(); as view) {
+        <ng-template #art>
+          <generic-item-icon [kind]="view.kind" [tier]="view.tier" [size]="44" />
+        </ng-template>
+        <ng-template #coin>
+          <generic-item-icon kind="coin" [size]="18" />
+        </ng-template>
+
+        <generic-offer-card
+          [name]="view.name"
+          [typeLabel]="view.typeLabel"
+          [effect]="view.effect"
+          [price]="view.price"
+          [facts]="facts()"
+          [tone]="view.tone"
+          priceTerm="Precio"
+          factTerm="Dato"
+        >
+          <ng-container art><ng-container [ngTemplateOutlet]="art" /></ng-container>
+          <ng-container coin><ng-container [ngTemplateOutlet]="coin" /></ng-container>
+          <ng-container actions>
+            <generic-button variant="gold" size="sm" [disabled]="true">Comprar</generic-button>
+          </ng-container>
+        </generic-offer-card>
+
+        @if (description()) {
+          <p class="desc">{{ description() }}</p>
+        }
+      } @else {
+        <generic-empty-state title="Elegí un tipo de ítem para ver la tarjeta.">
+          <generic-item-icon icon kind="chest" [size]="56" />
+        </generic-empty-state>
+      }
+    </aside>
   `,
   styles: `
     :host {
       display: block;
-      position: relative;
+      min-width: 0;
     }
 
-    .preview-sticky {
+    .offer-preview {
       position: sticky;
-      top: 1.5rem;
-      display: grid;
-      gap: 1rem;
+      /* Clears the shell's top bar, as the mock does. */
+      top: 5rem;
     }
 
-    .preview-header {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-    }
-
-    .badge-content {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-    }
-
-    .preview-header h3 {
-      margin: 0.25rem 0 0;
-      font-size: 1rem;
-      font-weight: 700;
-      color: var(--text-primary);
-      font-family: var(--font-retro), sans-serif;
-    }
-
-    .preview-header p {
+    h2 {
       margin: 0;
-      font-size: 0.8rem;
+      color: var(--text-primary);
+      font-family: var(--font-retro);
+      font-size: var(--fs-h3-px);
+      line-height: 1.5;
+      font-weight: 400;
+    }
+
+    :host-context([data-appearance='sober']) h2 {
+      font-size: var(--fs-h3);
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .sub {
+      margin: 0.25rem 0 0.875rem;
+      font-size: var(--fs-small);
       color: var(--text-muted);
+    }
+
+    /* The kit card fills its host (height: 100%): the host needs a height to fill. */
+    generic-offer-card {
+      display: block;
+      height: auto;
+    }
+
+    .desc {
+      margin: 0.75rem 0 0;
+      font-size: var(--fs-small);
+      color: var(--text-muted);
+      overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 61.25rem) {
+      .offer-preview {
+        position: static;
+      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfferPreviewComponent {
-  readonly offer = input.required<MarketplaceOffer>();
-  readonly administration = input<OfferCardAdministration>();
+  readonly offer = input<CatalogOfferView | undefined>(undefined);
+  readonly description = input('');
+
+  /** Stock and validity only: how many were sold is the professor's business. */
+  protected readonly facts = computed<GenericOfferFact[]>(() => {
+    const view = this.offer();
+    return view ? [view.stock, ...(view.validity ? [view.validity] : [])] : [];
+  });
 }
