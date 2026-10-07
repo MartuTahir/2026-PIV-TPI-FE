@@ -10,6 +10,8 @@ export interface TemplateCard {
   readonly typeLabel: string;
   readonly tone: Tone;
   readonly kind: ItemKind;
+  /** Sprite tier of the art: it grows with how strong the template's defaults are. */
+  readonly tier: number;
 }
 
 /**
@@ -34,7 +36,7 @@ export interface TemplateCard {
             [disabled]="disabled()"
             (change)="templateSelect.emit(card.id)"
           />
-          <generic-item-icon [kind]="card.kind" [size]="44" />
+          <generic-item-icon [kind]="card.kind" [tier]="card.tier" [size]="44" />
           <span class="tpi-tpl-name">{{ card.name }}</span>
           <span class="tpi-tpl-blurb">{{ card.blurb }}</span>
           <generic-badge size="sm" [tone]="card.tone">{{ card.typeLabel }}</generic-badge>

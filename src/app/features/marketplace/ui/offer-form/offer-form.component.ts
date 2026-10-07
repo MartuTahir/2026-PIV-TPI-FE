@@ -43,6 +43,7 @@ import {
   CatalogOfferView,
   TYPE_KINDS,
   TYPE_TONES,
+  spriteTier,
   toCatalogOfferView,
 } from '../catalog-offer/catalog-offer-view';
 import { OfferPreviewComponent } from '../offer-preview/offer-preview.component';
@@ -144,12 +145,30 @@ const NO_TYPE_MESSAGE = 'Elegí un tipo de ítem para seguir.';
 const FOCUS_INVALID = '.offer-pane [aria-invalid="true"], .offer-pane input[type="radio"]';
 const FOCUS_FIRST = '.offer-pane input:not(:disabled), .offer-pane textarea, .offer-pane select';
 
+/** A template's default configuration as the offer configuration it would publish, to pick its art. */
+function defaultsOf(template: BaseTemplate): CatalogOfferConfiguration {
+  const config = template.defaultConfiguration;
+  switch (template.itemType) {
+    case 'SHIELD':
+      return { itemType: 'SHIELD', charges: config.charges ?? 1, applicableChallenges: 'ALL' };
+    case 'LIFE':
+      return { itemType: 'LIFE', livesGranted: config.livesGranted ?? 1 };
+    default:
+      return {
+        itemType: template.itemType,
+        multiplier: config.multiplier ?? 1,
+        boostMode: 'TTL',
+      };
+  }
+}
+
 /** Radio card of a template (or, editing, of the offer's type) as the type step draws it. */
 function cardOf(
   id: string,
   name: string,
   description: string | undefined,
   type: ItemType,
+  tier: number,
 ): TemplateCard {
   return {
     id,
@@ -158,6 +177,7 @@ function cardOf(
     typeLabel: describeItemType(type),
     tone: TYPE_TONES[type],
     kind: TYPE_KINDS[type],
+    tier,
   };
 }
 
@@ -399,7 +419,7 @@ function cardOf(
                         placeholder="Elegí dónde aplica"
                         [required]="true"
                         [options]="applicableChallengesOptions()"
-                        [value]="applicableChallenges()"
+                        [value]="selectsReady() ? applicableChallenges() : ''"
                         (valueChange)="
                           onFieldChange('applicableChallenges', applicableChallenges, $event)
                         "
@@ -443,7 +463,7 @@ function cardOf(
                         placeholder="Elegí el modo"
                         [required]="true"
                         [options]="boostModeOptions()"
-                        [value]="boostMode()"
+                        [value]="selectsReady() ? boostMode() : ''"
                         (valueChange)="onBoostModeChange($event)"
                         [error]="visibleError('boostMode', boostModeRawError())"
                       />
@@ -475,7 +495,7 @@ function cardOf(
                           placeholder="Elegí la regla de consumo"
                           [required]="true"
                           [options]="consumptionRuleOptions()"
-                          [value]="consumptionRule()"
+                          [value]="selectsReady() ? consumptionRule() : ''"
                           (valueChange)="onFieldChange('consumptionRule', consumptionRule, $event)"
                           [error]="visibleError('consumptionRule', consumptionRuleRawError())"
                         />
@@ -490,12 +510,10 @@ function cardOf(
 
         <div class="offer-actions">
           <generic-button type="button" variant="ghost" [disabled]="saving()" (click)="onBack()">
-            @if (activeStepIndex() > 0) {
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m12 19-7-7 7-7" />
-                <path d="M19 12H5" />
-              </svg>
-            }
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m12 19-7-7 7-7" />
+              <path d="M19 12H5" />
+            </svg>
             {{ backLabel() }}
           </generic-button>
           @if (footerError(); as message) {
@@ -559,8 +577,6 @@ function cardOf(
       }
 
       .offer-pane {
-        display: grid;
-        gap: 1rem;
         min-width: 0;
         margin: 0;
         padding: 1.5rem 1.5rem 0.5rem;
@@ -588,7 +604,7 @@ function cardOf(
 
       .pane-sub {
         clear: both;
-        margin: 0.375rem 0 0.5rem;
+        margin: 0.375rem 0 1.25rem;
         font-size: var(--fs-small);
         color: var(--text-muted);
       }
@@ -614,6 +630,11 @@ function cardOf(
         font-size: var(--fs-micro);
         font-weight: 600;
         color: var(--urgent);
+      }
+
+      .offer-pane generic-callout,
+      .summary {
+        margin-top: 1rem;
       }
 
       .summary {
@@ -754,10 +775,20 @@ export class OfferFormComponent {
     if (this.isEdit()) {
       const offer = this.initialValue();
       return offer
-        ? [cardOf(offer.templateId, describeItemType(offer.itemType), undefined, offer.itemType)]
+        ? [
+            cardOf(
+              offer.templateId,
+              describeItemType(offer.itemType),
+              undefined,
+              offer.itemType,
+              spriteTier(offer.configuration),
+            ),
+          ]
         : [];
     }
-    return this.templates().map(t => cardOf(t.templateId, t.name, t.description, t.itemType));
+    return this.templates().map(t =>
+      cardOf(t.templateId, t.name, t.description, t.itemType, spriteTier(defaultsOf(t))),
+    );
   });
 
   readonly applicableChallengesOptions = computed<GenericSelectOption[]>(() => {
@@ -1083,6 +1114,12 @@ export class OfferFormComponent {
     livesGranted: this.livesGrantedRawError(),
   }));
 
+  /**
+   * The kit's select sets its value before it has drawn its options, so a value known at
+   * creation shows as the placeholder. The selects get theirs one render later.
+   */
+  readonly selectsReady = signal(false);
+
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -1232,6 +1269,8 @@ export class OfferFormComponent {
 
   private activate(step: StepId): void {
     this.stepMessage.set('');
+    this.selectsReady.set(false);
+    afterNextRender(() => this.selectsReady.set(true), { injector: this.injector });
     this.activeStepId.set(step);
   }
 

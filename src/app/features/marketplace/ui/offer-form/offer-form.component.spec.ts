@@ -807,6 +807,50 @@ describe('OfferFormComponent', () => {
       expect(text()).not.toContain('Elegí un tipo de ítem para ver la tarjeta.');
     });
 
+    it('shows the template default in the "Dónde aplica" select', () => {
+      const allShield: BaseTemplate = {
+        ...SHIELD_TEMPLATE,
+        templateId: 'tpl-shield-all',
+        defaultConfiguration: {
+          ...SHIELD_TEMPLATE.defaultConfiguration,
+          applicableChallenges: 'ALL',
+        },
+      };
+      fixture.componentRef.setInput('templates', [allShield]);
+      fixture.detectChanges();
+      pickType('tpl-shield-all');
+      component.customName.set('Escudo');
+      component.customDescription.set('Protege');
+      component.goToStep('mechanics');
+      fixture.detectChanges();
+
+      const select = control('Dónde aplica') as HTMLSelectElement;
+      expect(select.value).toBe('ALL');
+      expect(select.selectedOptions[0]?.textContent).toContain('Todos los desafíos');
+    });
+
+    it('gives each type card the sprite tier of its template defaults', () => {
+      const tiers = Object.fromEntries(component.cards().map(card => [card.id, card.tier]));
+
+      expect(tiers).toEqual({
+        'tpl-shield-base': 2,
+        'tpl-life-potion': 1,
+        'tpl-boost-xp': 2,
+        'tpl-boost-coins': 3,
+      });
+    });
+
+    it('puts the same back arrow on Cancelar as on Volver a', () => {
+      expect(footerButtons()[0].querySelector('svg')).not.toBeNull();
+    });
+
+    it('uses the primary button for the disabled Comprar action', () => {
+      pickType('tpl-shield-base');
+
+      const buy = host().querySelector('.offer-preview generic-offer-card .tpi-btn');
+      expect(buy?.classList).toContain('tpi-btn-primary');
+    });
+
     it('emits the publish payload from the last step', () => {
       const payloads: unknown[] = [];
       component.formSubmit.subscribe(p => payloads.push(p));

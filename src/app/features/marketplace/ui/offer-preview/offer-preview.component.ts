@@ -1,13 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import {
-  GenericButton,
-  GenericEmptyState,
-  GenericItemIcon,
-  GenericOfferCard,
-  GenericOfferFact,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericItemIcon, GenericOfferCard, GenericOfferFact } from '@2026-p4-fe/ui';
 
 import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
 
@@ -20,7 +14,7 @@ import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
 @Component({
   selector: 'app-offer-preview',
   standalone: true,
-  imports: [NgTemplateOutlet, GenericButton, GenericEmptyState, GenericItemIcon, GenericOfferCard],
+  imports: [NgTemplateOutlet, GenericButton, GenericItemIcon, GenericOfferCard],
   template: `
     <aside class="offer-preview" aria-labelledby="offer-preview-title">
       <h2 id="offer-preview-title">Así la ve el alumno</h2>
@@ -47,7 +41,7 @@ import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
           <ng-container art><ng-container [ngTemplateOutlet]="art" /></ng-container>
           <ng-container coin><ng-container [ngTemplateOutlet]="coin" /></ng-container>
           <ng-container actions>
-            <generic-button variant="gold" size="sm" [disabled]="true">Comprar</generic-button>
+            <generic-button variant="primary" size="sm" [disabled]="true">Comprar</generic-button>
           </ng-container>
         </generic-offer-card>
 
@@ -55,9 +49,14 @@ import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
           <p class="desc">{{ description() }}</p>
         }
       } @else {
-        <generic-empty-state title="Elegí un tipo de ítem para ver la tarjeta.">
-          <generic-item-icon icon kind="chest" [size]="56" />
-        </generic-empty-state>
+        <div class="tpi-empty">
+          <svg class="tpi-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+            <path d="M3 6h18" />
+            <path d="M16 10a4 4 0 0 1-8 0" />
+          </svg>
+          <p>Elegí un tipo de ítem para ver la tarjeta.</p>
+        </div>
       }
     </aside>
   `,

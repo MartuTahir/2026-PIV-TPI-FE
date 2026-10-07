@@ -10,6 +10,7 @@ const CARDS: TemplateCard[] = [
     typeLabel: 'Escudo',
     tone: 'primary',
     kind: 'shield',
+    tier: 2,
   },
   {
     id: 'tpl-life',
@@ -18,6 +19,7 @@ const CARDS: TemplateCard[] = [
     typeLabel: 'Vida extra',
     tone: 'danger',
     kind: 'heart',
+    tier: 1,
   },
 ];
 
