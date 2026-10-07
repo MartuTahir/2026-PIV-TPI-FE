@@ -36,6 +36,15 @@ export const CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
+    path: ':challengeId/tracking',
+    canMatch: [permissionGuard('authorChallenges')],
+    title: () => inject(I18nPort).t('submissionTracking.title'),
+    loadComponent: () =>
+      import('./pages/submission-tracking-page/submission-tracking-page.component').then(
+        m => m.SubmissionTrackingPageComponent,
+      ),
+  },
+  {
     path: ':challengeId/versions',
     canMatch: [permissionGuard('authorChallenges')],
     loadComponent: () =>
