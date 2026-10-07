@@ -1,0 +1,249 @@
+{
+  "navbar": {
+    "language": "Language",
+    "items": {
+      "dashboard": "Dashboard",
+      "courses": "Courses",
+      "challenges": "Challenges",
+      "aiTutor": "AI Tutor",
+      "accounting": "Inventory",
+      "marketplace": "Marketplace",
+      "roadmap": "Roadmap",
+      "ranking": "Ranking",
+      "chat": "Chat",
+      "notifications": "Notifications",
+      "surveys": "Surveys",
+      "admin": "Admin",
+      "profile": "Profile",
+      "economy": "Economy",
+      "community": "Community",
+      "gamification": "Gamification",
+      "backoffice": "Back office",
+      "access": "Access",
+      "users": "Users"
+    },
+    "mainNav": "Main navigation",
+    "more": "More",
+    "secondaryNav": "More sections",
+    "home": "TUP, go home",
+    "skipToContent": "Skip to content",
+    "account": {
+      "open": "Account menu for {{ name }}",
+      "profile": "My profile",
+      "signOut": "Sign out"
+    },
+    "roles": {
+      "STUDENT": "Student",
+      "PROFESSOR": "Professor",
+      "GESTOR": "Manager",
+      "ADMIN": "Administrator"
+    }
+  },
+  "auth": {
+    "stage": {
+      "appearance": "Appearance",
+      "theme": "Theme",
+      "dark": "Dark",
+      "light": "Light",
+      "style": "Style",
+      "arcade": "Arcade",
+      "fabio": "Fabio"
+    },
+    "login": {
+      "title": "Sign in to TPI 2026",
+      "subtitle": "Continue with your institutional email.",
+      "email": "Institutional email",
+      "emailPlaceholder": "name.surname@frc.utn.edu.ar",
+      "password": "Password",
+      "forgot": "I forgot my password",
+      "submit": "Sign in",
+      "submitting": "Signing in…",
+      "noAccount": "No account yet?",
+      "register": "Sign up",
+      "errors": {
+        "emailInvalid": "Enter a valid email.",
+        "passwordRequired": "The password is missing.",
+        "invalidCredentials": "The email or the password doesn't match.",
+        "tooManyAttempts": "Too many attempts. Try again in a while.",
+        "retryIn": "Try again in {{ seconds }} seconds.",
+        "validation": "Check the email and password you entered.",
+        "network": "We couldn't reach the server. Try again."
+      },
+      "reasons": {
+        "sessionSuperseded": "You signed in on another device, so we closed this session.",
+        "sessionClosed": "Your session no longer exists. Sign in again.",
+        "notAuthenticated": "You need to sign in to continue.",
+        "passwordChanged": "Your password was updated. Sign in with the new one.",
+        "onboarded": "You finished onboarding. Sign in again to continue."
+      }
+    },
+    "verify": {
+      "title": "Verify your identity",
+      "subtitle": "We sent a 6-digit code to {{ email }}.",
+      "code": "Verification code",
+      "codeHint": "6 digits. You can paste it.",
+      "expiresIn": "The code expires in",
+      "submit": "Confirm code",
+      "submitting": "Verifying…",
+      "back": "Back to sign in",
+      "errors": {
+        "expired": "The code expired. Sign in again to get a new one.",
+        "invalid": "That code isn't the one we sent, or it expired.",
+        "tooManyAttempts": "Too many attempts. Wait {{ seconds }} seconds and sign in again.",
+        "network": "We couldn't verify the code. Try again."
+      },
+      "done": {
+        "title": "Welcome back!",
+        "text": "Taking you to your dashboard."
+      }
+    }
+  },
+  "profile": {
+    "loading": "Loading your profile…",
+    "identity": {
+      "verified": "Verified",
+      "unverified": "Email not verified",
+      "legajo": "Student ID",
+      "memberSince": "Member since"
+    },
+    "status": {
+      "PENDING_EMAIL": "Email pending verification",
+      "PENDING_COURSE": "Roster pending validation",
+      "ACTIVE": "Active account",
+      "DEACTIVATED": "Deactivated account"
+    },
+    "tabs": {
+      "account": "My account and courses",
+      "appearance": "Appearance and color",
+      "security": "Security and session"
+    },
+    "student": {
+      "title": "My active courses",
+      "lead": "Your active courses this term. Open any of them to see your units and challenges.",
+      "loading": "Loading your courses…",
+      "empty": "You are not enrolled in any active course yet.",
+      "errorTitle": "We couldn't load your courses",
+      "errorDescription": "Try again in a few seconds.",
+      "enter": "Open",
+      "columns": {
+        "course": "Course",
+        "period": "Term"
+      }
+    },
+    "professor": {
+      "title": "Access for your team",
+      "lead": "Ask to enable the email of colleagues or teaching assistants before they sign up.",
+      "action": "Request access"
+    },
+    "admin": {
+      "title": "Platform access",
+      "lead": "Approve pending requests and enable teacher emails without waiting for them to ask.",
+      "access": "Manage access",
+      "pendingOne": "pending request",
+      "pendingMany": "pending requests",
+      "noPending": "There are no pending requests."
+    },
+    "github": {
+      "title": "GitHub and submissions",
+      "lead": "Link your account to submit assignments and access the course repositories.",
+      "linkedOn": "· linked on {{ date }}",
+      "notLinked": "No linked account",
+      "link": "Link GitHub",
+      "linking": "Linking…",
+      "unlink": "Unlink",
+      "confirm": "Unlink @{{ handle }}? You can link another account later. Submissions that depend on this account may stop being associated.",
+      "cancel": "Cancel",
+      "confirmUnlink": "Confirm unlink",
+      "unlinking": "Unlinking…",
+      "errors": {
+        "notLinked": "There is no GitHub account to unlink.",
+        "notSupported": "GitHub is not available right now.",
+        "unavailable": "GitHub did not respond. Try again in a few minutes.",
+        "linkFailed": "We couldn't start the linking. Try again.",
+        "unlinkFailed": "We couldn't unlink the account. Try again."
+      }
+    },
+    "appearance": {
+      "title": "Personalization and appearance",
+      "lead": "Choose the visual modes of the platform. They are saved in this browser.",
+      "hint": "Arcade is the game mode; Fabio is the sober mode, designed for course management.",
+      "style": "Experience style",
+      "theme": "Visual theme"
+    },
+    "security": {
+      "title": "Account security",
+      "lead": "Manage the password of your institutional account.",
+      "password": "Password",
+      "changePassword": "Change password",
+      "mustChangeTitle": "Update your password",
+      "mustChange": "Please update your password to secure your account before your next sign-in."
+    },
+    "terms": {
+      "title": "Terms and conditions",
+      "lead": "Academic code of conduct and use of the virtual campus.",
+      "accepted": "Accepted (version {{ version }})",
+      "pending": "You haven't accepted them yet.",
+      "read": "Read terms",
+      "close": "Close terms",
+      "version": "Version {{ version }}",
+      "loading": "Loading the terms…",
+      "loadError": "We couldn't load the terms. Try again in a few seconds."
+    },
+    "signOut": {
+      "title": "Sign out",
+      "lead": "Sign out on this device when you use public or shared computers.",
+      "note": "Your progress and coins stay saved in your account.",
+      "confirmTitle": "Sign out?",
+      "confirmText": "Are you sure you want to sign out?",
+      "cancel": "Cancel"
+    },
+    "error": {
+      "title": "We couldn't load your profile",
+      "description": "Try reloading the page in a few seconds."
+    },
+    "breadcrumb": "Breadcrumb",
+    "photo": {
+      "change": "Change photo",
+      "uploading": "Uploading…",
+      "remove": "Remove photo",
+      "updated": "Your photo was updated.",
+      "removed": "Your photo was removed.",
+      "errors": {
+        "type": "Choose a JPG, PNG or WebP image.",
+        "size": "The image is larger than 5 MB. Choose a smaller one.",
+        "invalid": "The file is not a valid image. Try another one.",
+        "unavailable": "We could not save the photo right now. Try again later.",
+        "failed": "We could not upload the photo. Try again.",
+        "removeFailed": "We could not remove the photo. Try again."
+      }
+    },
+    "bio": {
+      "label": "Your description",
+      "placeholder": "Tell people who you are in a few words",
+      "hint": "Plain text, no HTML tags.",
+      "empty": "You have not written a description yet.",
+      "add": "Add description",
+      "edit": "Edit description",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "more": "Show more",
+      "less": "Show less",
+      "errors": {
+        "invalid": "Check the text: it cannot contain HTML tags or exceed 250 characters.",
+        "failed": "We could not save your description. Try again."
+      }
+    },
+    "activity": {
+      "title": "Account activity",
+      "last": "Last access",
+      "first": "First access"
+    },
+    "details": {
+      "errors": {
+        "invalid": "Check the data: a field is not valid.",
+        "failed": "We could not save the changes. Try again."
+      }
+    }
+  }
+}

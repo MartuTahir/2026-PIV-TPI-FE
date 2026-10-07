@@ -61,8 +61,8 @@ export const FRESHNESS_REFRESH_MS = 60_000;
           </generic-button>
         </div>
         <p class="context">
-          Eventos consumidos por el Backoffice con deduplicación por eventId, derivación a Dead
-          Letter Topic y frescura por tema según PAR-23.
+          Eventos consumidos por la consola de administración con deduplicación por eventId,
+          derivación a Dead Letter Topic y frescura por tema según PAR-23.
         </p>
       </header>
 

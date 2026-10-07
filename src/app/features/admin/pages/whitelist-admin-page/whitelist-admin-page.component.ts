@@ -12,6 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, Observable, of, Subscription } from 'rxjs';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import {
   ReviewWhitelistRequest,
@@ -72,6 +73,7 @@ const STATUS_LABELS: Record<WhitelistRequest['status'], string> = {
   standalone: true,
   imports: [
     CommonModule,
+    RoleLabelPipe,
     GenericSpinner,
     GenericBadge,
     GenericButton,
@@ -143,7 +145,7 @@ export class WhitelistAdminPageComponent {
         next: () => {
           this.adding.set(false);
           this.directEmail.set('');
-          this.toast.success('Email habilitado en la whitelist');
+          this.toast.success('Email habilitado en la lista blanca');
           this.page.set(0);
           this.loadEntries();
         },
@@ -163,7 +165,7 @@ export class WhitelistAdminPageComponent {
       .subscribe({
         next: () => {
           this.removingId.set(null);
-          this.toast.success('Email quitado de la whitelist');
+          this.toast.success('Email quitado de la lista blanca');
           if (this.entries()?.length === 1 && this.page() > 0) {
             this.page.update(page => page - 1);
           }

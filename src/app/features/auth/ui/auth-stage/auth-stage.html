@@ -1,0 +1,33 @@
+<main class="stage">
+  <div class="prefs" role="group" [attr.aria-label]="'auth.stage.appearance' | t">
+    <generic-segmented
+      size="sm"
+      [label]="'auth.stage.theme' | t"
+      [options]="themeOptions()"
+      [value]="theme()"
+      (valueChange)="setTheme($event)"
+    />
+    <generic-segmented
+      size="sm"
+      [label]="'auth.stage.style' | t"
+      [options]="appearanceOptions()"
+      [value]="appearance()"
+      (valueChange)="setAppearance($event)"
+    />
+  </div>
+
+  <div class="wrap">
+    <div
+      class="rig"
+      [class.spin]="controller.spinning()"
+      (focusin)="onFocusIn($event)"
+      (focusout)="onFocusOut($event)"
+      (input)="onInput($event)"
+    >
+      <app-auth-mascot [mood]="mood()" [hanging]="controller.spinning()" />
+      <section class="card" #card>
+        <router-outlet />
+      </section>
+    </div>
+  </div>
+</main>

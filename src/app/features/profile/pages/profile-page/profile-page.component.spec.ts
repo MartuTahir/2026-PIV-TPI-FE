@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { Observable, of } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { MeResponse } from '../../../../core/models/auth.model';
 import { GitLinkService } from '../../../onboarding/data-access/git-link.service';
 import { ProfileService } from '../../data-access/profile.service';
@@ -37,10 +38,12 @@ describe('ProfilePageComponent logout confirmation', () => {
       imports: [ProfilePageComponent],
       providers: [
         provideRouter([{ path: 'login', component: LoginRouteStub }]),
+        provideSpanishI18n(),
         {
           provide: ProfileService,
           useValue: {
             me: (): Observable<MeResponse> => of(me),
+            myEnrollments: (): Observable<never[]> => of([]),
             // The extended profile is not under test here: a resource without a value.
             profileDetailsResource: (): object => ({
               hasValue: (): boolean => false,
@@ -79,12 +82,22 @@ describe('ProfilePageComponent logout confirmation', () => {
     );
   }
 
+  /** The logout lives in the security tab, so the tests open it first. */
+  function openSecurityTab(): void {
+    const tab = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"], button')).find(item =>
+      item.textContent?.includes('Seguridad y sesión'),
+    );
+    tab?.click();
+    fixture.detectChanges();
+  }
+
   function clickButton(text: string): void {
     findButton(text)?.click();
     fixture.detectChanges();
   }
 
   it('asks for confirmation and keeps the session when cancelled', () => {
+    openSecurityTab();
     clickButton('Cerrar sesión');
 
     expect(host.querySelector('[role="dialog"]')).not.toBeNull();
@@ -97,6 +110,7 @@ describe('ProfilePageComponent logout confirmation', () => {
   });
 
   it('logs out only after the confirmation', () => {
+    openSecurityTab();
     clickButton('Cerrar sesión');
 
     const dialog = host.querySelector('[role="dialog"]');
