@@ -18,6 +18,11 @@
       />
       <p class="note">{{ 'challengeLibrary.searchScope' | t }}</p>
       <p class="note">{{ 'challengeLibrary.metadataNote' | t }}</p>
+      <div class="refresh-status" aria-hidden="true">
+        @if (resource.isLoading() && snapshot()) {
+          <generic-spinner size="sm" [label]="'challengeLibrary.loading' | t" />
+        }
+      </div>
     </div>
     <div class="announcement" role="status" aria-live="polite">
       @if (resource.isLoading()) {
@@ -26,7 +31,7 @@
         {{ 'challengeLibrary.pageResults' | t: { count: rows().length } }}
       }
     </div>
-    @if (resource.isLoading()) {
+    @if (resource.isLoading() && !snapshot()) {
       <div class="feedback"><generic-spinner [label]="'challengeLibrary.loading' | t" /></div>
     } @else if (resource.error()) {
       <div class="feedback">

@@ -82,3 +82,15 @@ confirmation; AGENTS.md has not been changed.
 - Full `npm run verify` passed after the merge: 313 test files, 3231 passing tests and one
   expected failure. ESLint reports 29 warnings in pre-existing files and no errors; Stylelint and
   Prettier pass. The test runner reports the two known jsdom canvas warnings.
+
+## Pagination focus follow-up
+
+- Addressed the post-review finding where loading a server page destroyed the table and pager.
+- The component now retains the last successful snapshot during pagination and renders a compact
+  spinner in reserved toolbar space. Initial loading and error states keep their existing behavior.
+- Page changes are ignored while a request is already in flight.
+- The Library regression test verifies that the table, sole server pager and focused Next button
+  remain mounted during loading and after the response.
+- External Playwright QA with a 900 ms delayed page response confirmed 8 rows, one pager, retained
+  focus and identical 883.578125 px container height before, during and after loading. The script
+  and evidence remain outside the repository.

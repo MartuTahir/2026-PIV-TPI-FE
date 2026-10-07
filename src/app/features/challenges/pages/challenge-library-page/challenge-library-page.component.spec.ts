@@ -105,15 +105,26 @@ describe('ChallengeLibraryPageComponent', () => {
     await respond();
   });
 
-  it('requests the next server page and clears the page-only filter', async () => {
+  it('keeps the table, pager and keyboard focus while requesting the next server page', async () => {
     await respond([challenge], 0, 17);
     component.query.set('rec');
-    component.changePage(1);
+    fixture.detectChanges();
+    const nextPage = root.querySelector<HTMLButtonElement>(
+      'button[aria-label="Página siguiente"]',
+    )!;
+    nextPage.focus();
+    nextPage.click();
     fixture.detectChanges();
     expect(component.query()).toBe('');
-    expect(component.snapshot()).toBeUndefined();
+    expect(component.snapshot()?.content[0].id).toBe(challenge.id);
+    expect(root.querySelector('generic-table')).not.toBeNull();
+    expect(root.querySelector('generic-pagination')).not.toBeNull();
+    expect(root.querySelector('.refresh-status generic-spinner')).not.toBeNull();
+    expect(document.activeElement).toBe(nextPage);
+    expect(root.contains(nextPage)).toBe(true);
     await respond([{ ...challenge, id: 'second', title: 'Second page' }], 1, 17);
     expect(component.rows()[0].title).toBe('Second page');
+    expect(document.activeElement).toBe(nextPage);
   });
 
   it('rejects invalid page indexes without making requests', async () => {

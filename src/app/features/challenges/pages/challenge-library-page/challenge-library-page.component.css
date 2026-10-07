@@ -40,6 +40,12 @@ generic-search-field {
   max-width: 30rem;
 }
 
+.refresh-status {
+  display: flex;
+  align-items: center;
+  min-height: 14px;
+}
+
 .note {
   color: var(--text-secondary);
   font-size: var(--fs-small);

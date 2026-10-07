@@ -26,6 +26,11 @@ The table receives the current row count as its internal page size, so every ser
 and its internal pager stays hidden. Only GenericPagination controls server requests. Breadcrumb
 events navigate only for the catalog item. GenericModal alone handles Escape.
 
+During server pagination, the last successful snapshot remains rendered while a compact loading
+indicator is shown in reserved space. The table and server pager are not remounted, preserving
+keyboard focus and container height until the next page arrives. Repeated page changes are ignored
+while that request is in flight.
+
 Loading, forbidden, other API errors, retry, empty pages and out-of-range page recovery are explicit.
 No synthetic data is included in application code. Test fixtures belong only to the spec;
 any local QA server, logs and browser evidence stay outside versionable application source.

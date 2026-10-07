@@ -6,6 +6,7 @@ import {
   ElementRef,
   afterNextRender,
   computed,
+  effect,
   inject,
   signal,
   viewChild,
@@ -31,7 +32,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ChallengesService } from '../../data-access/challenges.service';
-import { Challenge } from '../../types/challenge-response';
+import { Challenge, ChallengeResponse } from '../../types/challenge-response';
 
 /** Read-only published library. Unsupported cloning deliberately has no handler. */
 @Component({
@@ -69,11 +70,7 @@ export class ChallengeLibraryPageComponent {
     page: this.page(),
     size: this.pageSize,
   }));
-  readonly snapshot = computed(() =>
-    this.resource.hasValue() && !this.resource.isLoading() && !this.resource.error()
-      ? this.resource.value()
-      : undefined,
-  );
+  readonly snapshot = signal<ChallengeResponse | undefined>(undefined);
   readonly rows = computed(() => {
     const query = this.query().trim().toLocaleLowerCase();
     return (this.snapshot()?.content ?? []).filter(item =>
@@ -106,6 +103,11 @@ export class ChallengeLibraryPageComponent {
   );
 
   constructor() {
+    effect(() => {
+      if (this.resource.hasValue() && !this.resource.error()) {
+        this.snapshot.set(this.resource.value());
+      }
+    });
     afterNextRender(() => this.heading()?.nativeElement.focus());
   }
 
@@ -135,7 +137,14 @@ export class ChallengeLibraryPageComponent {
 
   changePage(page: number): void {
     const snapshot = this.snapshot();
-    if (!snapshot || !Number.isInteger(page) || page < 0 || page >= snapshot.totalPages) return;
+    if (
+      !snapshot ||
+      this.resource.isLoading() ||
+      !Number.isInteger(page) ||
+      page < 0 ||
+      page >= snapshot.totalPages
+    )
+      return;
     this.selected.set(null);
     this.query.set('');
     this.page.set(page);
