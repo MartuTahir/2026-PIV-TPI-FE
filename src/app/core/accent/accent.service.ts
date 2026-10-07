@@ -1,5 +1,5 @@
 import { Injectable, effect, inject, signal } from '@angular/core';
-import { ThemeService } from '@2026-p4-fe/ui';
+import { AppearanceService, ThemeService } from '@2026-p4-fe/ui';
 
 import { contrastOn, normalizeHex, sidebarBackground } from './accent-color';
 
@@ -25,6 +25,7 @@ const ACCENT_PROPERTIES = [
 @Injectable({ providedIn: 'root' })
 export class AccentService {
   private readonly themeService = inject(ThemeService);
+  private readonly appearanceService = inject(AppearanceService);
 
   /** Saved accent as `#rrggbb`, or `null` for the theme default. */
   readonly accent = signal<string | null>(this.read());
@@ -32,9 +33,11 @@ export class AccentService {
   readonly active = signal<string | null>(this.accent());
 
   constructor() {
-    // The sidebar tint depends on the theme, so it is applied again when the theme changes.
+    // The sidebar tint depends on the theme, and the "sober" palette must not be overridden,
+    // so the accent is applied again when either changes.
     effect(() => {
       this.themeService.theme();
+      this.appearanceService.appearance();
       this.apply(this.active());
     });
   }
@@ -74,7 +77,7 @@ export class AccentService {
   private apply(hex: string | null): void {
     if (typeof document === 'undefined') return;
     const style = document.documentElement.style;
-    if (!hex) {
+    if (!hex || this.appearanceService.appearance() === 'sober') {
       ACCENT_PROPERTIES.forEach(name => style.removeProperty(name));
       return;
     }

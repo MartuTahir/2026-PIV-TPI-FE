@@ -132,14 +132,11 @@ app.post('/api/users/public/auth/login', (req, res) => {
   challenges.set(challengeId, { userId: user.id, code });
 
   console.log(`🔐 2FA code for ${user.email}: ${code}  (or use bypass ${BYPASS_2FA_CODE})`);
-  res
-    .status(200)
-    .json({ challengeId, challenge_id: challengeId, message: 'Te enviamos un código por email.' });
+  res.status(200).json({ challenge_id: challengeId, message: 'Te enviamos un código por email.' });
 });
 
 app.post('/api/users/public/auth/2fa/verify', (req, res) => {
-  const { code } = req.body ?? {};
-  const challenge_id = req.body?.challengeId ?? req.body?.challenge_id;
+  const { challenge_id, code } = req.body ?? {};
   const challenge = challenge_id ? challenges.get(challenge_id) : undefined;
 
   if (!challenge || (code !== challenge.code && code !== BYPASS_2FA_CODE)) {
