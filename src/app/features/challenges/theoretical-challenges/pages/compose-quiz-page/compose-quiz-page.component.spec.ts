@@ -406,6 +406,43 @@ describe('ComposeQuizPageComponent', () => {
     expect(page.typeOptions().map(option => option.label)).toContain('Respuesta corta');
   });
 
+  it('cancels a save in flight when the page is reused for another challenge', () => {
+    const pendingCompose = new Subject<unknown>();
+    compose.mockReturnValue(pendingCompose);
+    start();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    page.addItem(firstQuestion);
+    page.setPoints(0, '100');
+    page.save();
+    expect(pendingCompose.observed).toBe(true);
+
+    fixture.componentRef.setInput('challengeId', '22222222-2222-4222-8222-222222222222');
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(pendingCompose.observed).toBe(false);
+    expect(page.submitting()).toBe(false);
+    pendingCompose.next({ contenidoId: 'content-1', puntajeTotal: 100, correccion: 'INMEDIATA' });
+    expect(reload).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('cancels a save in flight when the page is left', () => {
+    const pendingCompose = new Subject<unknown>();
+    compose.mockReturnValue(pendingCompose);
+    start();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    page.addItem(firstQuestion);
+    page.setPoints(0, '100');
+    page.save();
+
+    fixture.destroy();
+
+    expect(pendingCompose.observed).toBe(false);
+    pendingCompose.next({ contenidoId: 'content-1', puntajeTotal: 100, correccion: 'INMEDIATA' });
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it('clears in-progress composition when Angular reuses the page for another challenge', () => {
     start();
     page.addItem(firstQuestion);

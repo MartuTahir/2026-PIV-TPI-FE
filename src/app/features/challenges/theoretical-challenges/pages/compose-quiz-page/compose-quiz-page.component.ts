@@ -23,7 +23,16 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
-import { catchError, concatMap, from, switchMap, tap, throwError, toArray } from 'rxjs';
+import {
+  catchError,
+  concatMap,
+  from,
+  Subscription,
+  switchMap,
+  tap,
+  throwError,
+  toArray,
+} from 'rxjs';
 
 import {
   GenericBadge,
@@ -171,6 +180,8 @@ export class ComposeQuizPageComponent {
   private readonly i18n = inject(I18nPort);
   private previousChallengeId: string | undefined;
   private draftSequence = 0;
+  /** The save in flight, kept so it can be cancelled when the composition is abandoned. */
+  private saveSubscription: Subscription | undefined;
 
   /** Engine challenge UUID bound by `/authoring/:challengeId`. */
   readonly challengeId = input<string>();
@@ -326,6 +337,7 @@ export class ComposeQuizPageComponent {
       this.previousChallengeId = id;
       this.resetComposition();
     });
+    this.destroyRef.onDestroy(() => this.cancelSave());
   }
 
   openBank(): void {
@@ -568,7 +580,8 @@ export class ComposeQuizPageComponent {
     this.submitting.set(true);
     this.submitError.set(null);
     this.draftErrors.set({});
-    from(drafts)
+    this.cancelSave();
+    this.saveSubscription = from(drafts)
       .pipe(
         concatMap(draft =>
           this.bankService.createItem(draft.request).pipe(
@@ -594,6 +607,8 @@ export class ComposeQuizPageComponent {
         next: () => {
           this.submitting.set(false);
           this.contentCatalog.reload();
+          // Only the composition that was saved may take the professor to the list.
+          if (this.challengeId()?.trim() !== id) return;
           void this.router.navigate(['/challenges/theoretical/quizzes']);
         },
         error: (error: unknown) => {
@@ -659,7 +674,14 @@ export class ComposeQuizPageComponent {
     });
   }
 
+  /** Drops the save in flight, so its result no longer touches the page nor navigates. */
+  private cancelSave(): void {
+    this.saveSubscription?.unsubscribe();
+    this.saveSubscription = undefined;
+  }
+
   private resetComposition(): void {
+    this.cancelSave();
     this.selected.set([]);
     this.bankModalOpen.set(false);
     this.submitting.set(false);
