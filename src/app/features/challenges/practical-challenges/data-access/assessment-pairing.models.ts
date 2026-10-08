@@ -7,8 +7,13 @@ export interface PairingCode {
   readonly code: string;
   /** ISO-8601 instant after which the code no longer works. */
   readonly expiresAt: string;
-  /** Ready-made `tpi-assessment://pair?code=...` link that opens the desktop app. */
+  /** Ready-made `tpi-assessment://pair?code=...` link (installed apps; unused in container mode). */
   readonly launchUri: string;
+  /**
+   * Pinned image of the desktop app for the `docker run` of container mode; absent while the
+   * backend has no image configured.
+   */
+  readonly desktopImageRef?: string;
 }
 
 /** Newest session of the attempt (SES-008). */

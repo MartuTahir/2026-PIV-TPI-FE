@@ -46,12 +46,14 @@ describe('assessment pairing wire contract (snake_case)', () => {
       code: '7KQ2-M9XP',
       expires_at: '2026-10-07T12:05:00Z',
       launch_uri: 'tpi-assessment://pair?code=7KQ2-M9XP',
+      desktop_image_ref: 'ghcr.io/2026-p4-be/tpi-desktop@sha256:' + 'a'.repeat(64),
     });
 
     await expect(pending).resolves.toEqual({
       code: '7KQ2-M9XP',
       expiresAt: '2026-10-07T12:05:00Z',
       launchUri: 'tpi-assessment://pair?code=7KQ2-M9XP',
+      desktopImageRef: 'ghcr.io/2026-p4-be/tpi-desktop@sha256:' + 'a'.repeat(64),
     });
   });
 
