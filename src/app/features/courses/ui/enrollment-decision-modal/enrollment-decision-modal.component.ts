@@ -18,14 +18,14 @@ export type EnrollmentDecisionMode = 'approve' | 'reject';
       [open]="true"
       [title]="title()"
       [subtitle]="subtitle()"
-      [tone]="mode() === 'approve' ? 'green' : 'red'"
+      [tone]="mode() === 'approve' ? 'success' : 'danger'"
       size="md"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"
     >
       <form class="form" (submit)="submit($event)" novalidate>
         @if (requestError()) {
-          <generic-callout tone="red" title="No se pudo registrar la decisión">
+          <generic-callout tone="danger" title="No se pudo registrar la decisión">
             <p>{{ requestError() }}</p>
           </generic-callout>
         }
@@ -52,7 +52,7 @@ export type EnrollmentDecisionMode = 'approve' | 'reject';
           </generic-button>
           <generic-button
             type="submit"
-            [variant]="mode() === 'approve' ? 'green' : 'magenta'"
+            [variant]="mode() === 'approve' ? 'success' : 'danger'"
             [disabled]="submitting()"
           >
             {{ submitting() ? 'Guardando...' : confirmLabel() }}

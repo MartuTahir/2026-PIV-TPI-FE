@@ -95,7 +95,7 @@ export class LlmModelsService {
       return;
     }
     if (target.status !== 'APPROVED' && target.status !== 'RESERVE') {
-      throw new Error('A model can only be activated from APPROVED or RESERVE.');
+      throw new Error('Un modelo solo se puede activar desde Aprobado o Reserva.');
     }
     this.models.update(current =>
       current.map(model => {
@@ -122,7 +122,7 @@ export class LlmModelsService {
       return;
     }
     if (target.status === 'ACTIVE') {
-      throw new Error('An active model cannot be retired.');
+      throw new Error('No se puede retirar un modelo activo.');
     }
     this.models.update(current =>
       current.map(model => (model.id === modelId ? { ...model, status: 'RETIRED' } : model)),

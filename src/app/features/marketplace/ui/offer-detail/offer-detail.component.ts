@@ -1,14 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { GenericBadge, GenericCard } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericCard, GenericItemIcon, ItemKind, Tone } from '@2026-p4-fe/ui';
 
-import { StorefrontOffer } from '../../data-access/offer-detail.models';
+import { StorefrontOffer, formatPublicationExpiry } from '../../data-access/offer-detail.models';
 import {
   describeItemType,
   describeOfferEffect,
   describePrice,
   describeStock,
 } from '../../data-access/offer-effect.text';
+import { TYPE_KINDS, TYPE_TONES, clamp } from '../catalog-offer/catalog-offer-view';
 
 /** One term and its definition in the offer data list. */
 interface OfferDetailRow {
@@ -26,13 +27,16 @@ interface OfferDetailRow {
 @Component({
   selector: 'app-offer-detail',
   standalone: true,
-  imports: [GenericBadge, GenericCard],
+  imports: [GenericBadge, GenericCard, GenericItemIcon],
   template: `
     <generic-card>
       <article class="offer-detail">
         <header class="header">
-          <h1>{{ offer().name }}</h1>
-          <generic-badge tone="cyan">{{ itemTypeLabel() }}</generic-badge>
+          <generic-item-icon [kind]="itemKind()" [tier]="itemTier()" [size]="44" />
+          <div class="header-titles">
+            <h1>{{ offer().name }}</h1>
+            <generic-badge [tone]="itemTone()">{{ badgeText() }}</generic-badge>
+          </div>
         </header>
 
         @if (description(); as text) {
@@ -60,6 +64,13 @@ interface OfferDetailRow {
       }
 
       .header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 1rem;
+      }
+
+      .header-titles {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -113,6 +124,43 @@ export class OfferDetailComponent {
 
   protected readonly itemTypeLabel = computed(() => describeItemType(this.offer().itemType));
 
+  protected readonly itemKind = computed<ItemKind>(() => {
+    const icon = this.offer().icon?.toLowerCase();
+    if (icon === 'shield' || icon === 'xp-boost' || icon === 'coins-boost' || icon === 'heart') {
+      return icon;
+    }
+    return TYPE_KINDS[this.offer().itemType] ?? 'shield';
+  });
+
+  protected readonly itemTone = computed<Tone>(() => {
+    return TYPE_TONES[this.offer().itemType] ?? 'primary';
+  });
+
+  protected readonly itemTier = computed<number>(() => {
+    const config = this.offer().configuration;
+    switch (this.offer().itemType) {
+      case 'SHIELD':
+        return clamp(config?.charges ?? 1, 4);
+      case 'LIFE':
+        return clamp(config?.livesGranted ?? 1, 3);
+      case 'BOOST_XP':
+      case 'BOOST_COINS': {
+        const multiplier = config?.multiplier ?? 1;
+        return multiplier <= 1.25 ? 1 : multiplier <= 1.75 ? 2 : 3;
+      }
+      default:
+        return 1;
+    }
+  });
+
+  protected readonly badgeText = computed(() => {
+    const label = this.offer().badgeLabel;
+    if (label && label.trim().length > 0) {
+      return label.trim();
+    }
+    return this.itemTypeLabel();
+  });
+
   /** Description without surrounding spaces, or undefined when there is nothing to show. */
   protected readonly description = computed(() => {
     const text = this.offer().description?.trim();
@@ -126,6 +174,10 @@ export class OfferDetailComponent {
       { label: 'Disponibilidad', value: describeStock(offer) },
       ...describeOfferEffect(offer),
     ];
+    const expiry = formatPublicationExpiry(offer.publicationExpiresAt);
+    if (expiry) {
+      rows.push({ label: 'Vigencia', value: expiry });
+    }
     // The backend summary complements the explained parameters, it never replaces them.
     const summary = offer.configuration.effectSummary?.trim();
     if (summary) {

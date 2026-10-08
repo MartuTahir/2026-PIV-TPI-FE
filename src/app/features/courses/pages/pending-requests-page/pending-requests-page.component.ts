@@ -61,7 +61,7 @@ function backendErrorMessage(error: unknown, fallback: string): string {
       <div class="status-filter" role="group" aria-label="Filtrar por estado">
         @for (option of statusOptions; track option.value) {
           <generic-button
-            [variant]="statusFilter() === option.value ? 'magenta' : 'ghost'"
+            [variant]="statusFilter() === option.value ? 'primary' : 'ghost'"
             size="sm"
             (click)="changeStatus(option.value)"
           >
@@ -71,7 +71,7 @@ function backendErrorMessage(error: unknown, fallback: string): string {
       </div>
 
       @if (decisionSuccessMessage()) {
-        <generic-callout tone="green" title="Decisión registrada">
+        <generic-callout tone="success" title="Decisión registrada">
           <p>{{ decisionSuccessMessage() }}</p>
         </generic-callout>
       }
@@ -81,7 +81,7 @@ function backendErrorMessage(error: unknown, fallback: string): string {
           <generic-spinner label="Cargando matrículas..." />
         </div>
       } @else if (loadError()) {
-        <generic-callout tone="red" title="No se pudieron cargar las solicitudes">
+        <generic-callout tone="danger" title="No se pudieron cargar las solicitudes">
           <p>Revisa que el backend esté activo e intenta de nuevo.</p>
           <div class="retry-action">
             <generic-button variant="ghost" size="sm" (click)="reload()">Reintentar</generic-button>
@@ -92,7 +92,7 @@ function backendErrorMessage(error: unknown, fallback: string): string {
       } @else {
         <div class="requests-list">
           @for (request of requests(); track request.id) {
-            <generic-card tone="gold" padding="md">
+            <generic-card padding="md">
               <div class="request-row">
                 <div class="request-info">
                   <div class="request-title-row">
@@ -120,14 +120,14 @@ function backendErrorMessage(error: unknown, fallback: string): string {
                 @if (canWrite() && request.status === 'PENDING') {
                   <div class="request-actions">
                     <generic-button
-                      variant="magenta"
+                      variant="danger"
                       size="sm"
                       (click)="openDecision(request, 'reject')"
                     >
                       Rechazar
                     </generic-button>
                     <generic-button
-                      variant="green"
+                      variant="success"
                       size="sm"
                       (click)="openDecision(request, 'approve')"
                     >
@@ -175,7 +175,7 @@ function backendErrorMessage(error: unknown, fallback: string): string {
 
     .subtitle {
       margin: 0;
-      color: var(--text-muted, #3a342c);
+      color: var(--tpi-text-secondary);
       font-size: 0.9rem;
     }
 
@@ -220,12 +220,12 @@ function backendErrorMessage(error: unknown, fallback: string): string {
 
     .student-legajo {
       font-size: 0.8rem;
-      color: var(--text-muted, #3a342c);
+      color: var(--tpi-text-secondary);
     }
 
     .request-meta {
       font-size: 0.8rem;
-      color: var(--text-muted, #3a342c);
+      color: var(--tpi-text-secondary);
     }
 
     .request-actions {
@@ -286,12 +286,12 @@ export class PendingRequestsPageComponent {
   }
 
   /** Badge colour that matches the meaning of each status. */
-  badgeTone(status: EnrollmentStatus): 'gold' | 'green' | 'magenta' {
+  badgeTone(status: EnrollmentStatus): 'gold' | 'success' | 'danger' {
     switch (status) {
       case 'VALIDATED':
-        return 'green';
+        return 'success';
       case 'REJECTED':
-        return 'magenta';
+        return 'danger';
       default:
         return 'gold';
     }

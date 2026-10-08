@@ -5,10 +5,10 @@ import { GenericToastTone, ToastService as UiToastService } from '@2026-p4-fe/ui
 export type ToastKind = 'info' | 'success' | 'warning' | 'error';
 
 const KIND_TO_TONE: Record<ToastKind, GenericToastTone> = {
-  info: 'cyan',
-  success: 'green',
-  warning: 'gold',
-  error: 'red',
+  info: 'info',
+  success: 'success',
+  warning: 'warning',
+  error: 'danger',
 };
 
 /**

@@ -23,6 +23,8 @@ Cada grupo tiene asignada una ruta en `proxy.conf.json`. Si tu equipo está desa
 
 > 💡 **Tip para probar solo**: Si estás en el equipo de **Banco (Tema 08)**, solo levantás tu backend de Banco en tu máquina. Las rutas `/api/v1/bank` y `/api/v1/ledger` irán a tu microservicio. El resto de las rutas del sistema no te molestarán.
 
+> 💡 **Tip para Mercado (Tema 09)**: `tpi-market` corre en el puerto `8084` bajo la ruta `/api/market` (sin versión `/v1`). En `proxy.conf.json` viene configurado con el rol `STUDENT` para validar el flujo completo de alumno (vitrina de ofertas, stock, compra y manejo de errores de reserva). Si necesitás gestionar el catálogo o plantillas como docente, cambiá `X-User-Roles` a `PROFESSOR` o `PROFESSOR,STUDENT`.
+
 ---
 
 ## 📋 Mapeo de Rutas por Grupo / Microservicio
@@ -37,7 +39,7 @@ Cada grupo tiene asignada una ruta en `proxy.conf.json`. Si tu equipo está desa
 | **Tema 06** | **Sandbox / Runtime**         | `/api/v1/sandbox`                                                                            | `http://localhost:8006`                                                  |
 | **Tema 07** | **Evaluación LLM (Tutor IA)** | `/api/v1/ai-tutor`<br>`/api/v1/ai-eval`                                                      | `http://localhost:8007`                                                  |
 | **Tema 08** | **Banco (Gamificación)**      | `/api/v1/bank`<br>`/api/v1/ledger`                                                           | `http://localhost:8008`                                                  |
-| **Tema 09** | **Mercado y Subastas**        | `/api/v1/marketplace`<br>`/api/v1/auctions`                                                  | `http://localhost:8009`                                                  |
+| **Tema 09** | **Mercado**                   | `/api/market` (vitrina, detalle, órdenes)                                                    | `http://localhost:8084`                                                  |
 | **Tema 10** | **Roadmap y Ranking**         | `/api/v1/roadmap`<br>`/api/v1/ranking`                                                       | `http://localhost:8010`                                                  |
 | **Tema 11** | **Social y Notificaciones**   | `/api/chat` (módulo chat, puerto 8081)<br>`/api/notifications` (campana, puerto 8080 o 8011) | Chat: `http://localhost:8081`<br>Notificaciones: `http://localhost:8080` |
 | **Tema 12** | **Backoffice y Parámetros**   | `/api/administration`<br>`/api/reports`<br>`/api/backoffice`                                 | `http://localhost:8098`                                                  |

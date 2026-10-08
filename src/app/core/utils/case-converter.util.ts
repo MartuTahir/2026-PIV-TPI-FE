@@ -12,6 +12,10 @@ export const snakeToCamel = (str: string): string =>
 
 /**
  * Recursively transforms keys of an object using the provided key mapping function.
+ * Only plain objects (`{}` literals, prototype `Object.prototype`) and arrays are
+ * recursed into; any other object instance (Error, Date, File, etc.) is returned
+ * by reference, since walking its own keys with `Object.keys` would otherwise
+ * flatten it into `{}` and lose its actual data (e.g. an Error's `message`).
  */
 export const transformKeys = (obj: unknown, keyMapFn: (key: string) => string): unknown => {
   if (obj === null || typeof obj !== 'object') {
@@ -20,6 +24,10 @@ export const transformKeys = (obj: unknown, keyMapFn: (key: string) => string): 
 
   if (Array.isArray(obj)) {
     return obj.map((item: unknown) => transformKeys(item, keyMapFn));
+  }
+
+  if (Object.getPrototypeOf(obj) !== Object.prototype) {
+    return obj;
   }
 
   const record = obj as Record<string, unknown>;
