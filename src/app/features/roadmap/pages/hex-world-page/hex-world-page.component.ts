@@ -118,6 +118,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly reading = signal<AttachmentMarker | null>(null);
   readonly inShop = signal(false);
 
+  /** Element that opened the shop (market banner or the E key), to return focus on close. */
+  private shopOpener: HTMLElement | null = null;
+
   /**
    * HU-05: detail of the content chest the student is at, from GET /courses/{c}/nodes/{n}
    * instead of the roadmap payload, so the backend's unlock rule decides what is shown. Chests
@@ -630,12 +633,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** T-40.7: opens the 3D shop interior in front of the student (from the world, outside the shop). */
   enterShop(): void {
     this.audio.playClick();
+    this.shopOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.inShop.set(true);
   }
 
   /** T-40.7: closes the 3D shop interior and hands control back to the world. */
   closeShop(): void {
     this.inShop.set(false);
+    const opener = this.shopOpener;
+    this.shopOpener = null;
+    if (opener && document.body.contains(opener)) opener.focus();
   }
 
   private handleDeletedSection(): void {

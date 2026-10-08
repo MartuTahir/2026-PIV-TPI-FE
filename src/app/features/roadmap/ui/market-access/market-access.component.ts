@@ -18,8 +18,8 @@ export type MarketAccessMode = 'enter-shop' | 'open-market';
   imports: [GenericBadge, GenericButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <aside class="market-access" aria-live="polite">
-      <span class="market-access-icon">🏪</span>
+    <aside class="market-access" aria-live="polite" [class.reduced-motion]="reducedMotion">
+      <span class="market-access-icon" aria-hidden="true">🏪</span>
       <div>
         <div class="market-access-head">
           <h2 class="market-access-title title-font">Mercado</h2>
@@ -63,6 +63,9 @@ export type MarketAccessMode = 'enter-shop' | 'open-market';
       50% {
         bottom: 5rem;
       }
+    }
+    .market-access.reduced-motion {
+      animation: none;
     }
     .market-access-icon {
       font-size: 1.875rem;
@@ -116,5 +119,16 @@ export class MarketAccessComponent {
   protected onActivate(): void {
     if (this.mode() === 'enter-shop') this.enterShop.emit();
     else this.openMarket.emit();
+  }
+
+  protected readonly reducedMotion = prefersReducedMotion();
+}
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  } catch {
+    return false;
   }
 }

@@ -6,6 +6,15 @@ import { LoggerService } from '../../../core/logger/logger.service';
 import type { AvatarBuild } from './avatar-modular.service';
 import type { Avatar } from '../domain/world-gen/world-gen';
 
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  } catch {
+    return false;
+  }
+}
+
 export interface DungeonShopCallbacks {
   onVendorClick?: () => void;
   onNearCounter?: (near: boolean) => void;
@@ -22,6 +31,7 @@ export class DungeonShop3dService {
   private animId = 0;
   private running = false;
   private callbacks?: DungeonShopCallbacks;
+  private readonly reduceMotion = prefersReducedMotion();
 
   private gltfLoader = new GLTFLoader();
 
@@ -1181,7 +1191,8 @@ export class DungeonShop3dService {
       this.baseCamPos.y + parallaxY,
       this.baseCamPos.z,
     );
-    this.camera.position.lerp(this.targetCamPos, 0.06);
+    if (this.reduceMotion) this.camera.position.copy(this.targetCamPos);
+    else this.camera.position.lerp(this.targetCamPos, 0.06);
     this.camera.lookAt(this.camLookTarget);
 
     // 5. Render

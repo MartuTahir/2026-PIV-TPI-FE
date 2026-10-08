@@ -10,6 +10,8 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { A11yModule } from '@angular/cdk/a11y';
+
 import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
 
 import { AudioService } from '../../engine/audio.service';
@@ -27,16 +29,25 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
  */
 @Component({
   selector: 'app-shop-interior',
-  imports: [GenericBadge, GenericButton, MarketAccessComponent],
+  imports: [GenericBadge, GenericButton, MarketAccessComponent, A11yModule],
   template: `
-    <div class="shop rm-dark" role="dialog" aria-modal="true" aria-label="Bazar del Calabozo">
+    <div
+      #shopBox
+      class="shop rm-dark"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Bazar del Calabozo"
+      tabindex="-1"
+      cdkTrapFocus
+      [class.shop-reduced]="reducedMotion"
+    >
       <canvas #shopCanvas class="shop-canvas"></canvas>
 
       <div class="shop-vignette"></div>
 
       <header class="shop-top">
         <div class="shop-keys">
-          <span class="shop-keys-icon">🎮</span>
+          <span class="shop-keys-icon" aria-hidden="true">🎮</span>
           <span class="shop-keys-text">WASD / Flechas: Moverte</span>
           @if (nearCounter()) {
             <generic-badge class="pulse" tone="gold" size="sm">JUNTO AL MOSTRADOR</generic-badge>
@@ -44,9 +55,9 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
         </div>
 
         <div class="shop-sign">
-          <span class="shop-sign-icon">⚔️</span>
+          <span class="shop-sign-icon" aria-hidden="true">⚔️</span>
           <h1 class="shop-sign-title title-font">Bazar del Calabozo</h1>
-          <span class="shop-sign-icon">⚔️</span>
+          <span class="shop-sign-icon" aria-hidden="true">⚔️</span>
         </div>
 
         <div class="shop-side">
@@ -67,7 +78,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       @if (transitioning()) {
         <div class="veil" [class.veil-on]="transitionOpaque()">
           <div class="veil-body">
-            <span class="veil-icon">🗝️</span>
+            <span class="veil-icon" aria-hidden="true">🗝️</span>
             <h2 class="veil-title title-font">{{ transitionText() }}</h2>
             <p class="veil-note">El bazar del mercader medieval te aguarda</p>
           </div>
@@ -82,6 +93,15 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
 
     .pulse {
       animation: generic-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+
+    .shop-reduced .pulse,
+    .shop-reduced .veil-icon {
+      animation: none;
+    }
+
+    .shop-reduced .veil {
+      transition: none;
     }
 
     .shop {
@@ -286,6 +306,9 @@ export class ShopInteriorComponent implements AfterViewInit, OnDestroy {
   private readonly avatarModular = inject(AvatarModularService);
 
   private readonly canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('shopCanvas');
+  private readonly shopBoxRef = viewChild.required<ElementRef<HTMLElement>>('shopBox');
+
+  protected readonly reducedMotion = prefersReducedMotion();
 
   closed = output<void>();
   openMarket = output<void>();
@@ -297,6 +320,7 @@ export class ShopInteriorComponent implements AfterViewInit, OnDestroy {
   readonly transitionText = signal('Entrando al Bazar del Calabozo...');
 
   ngAfterViewInit(): void {
+    this.shopBoxRef().nativeElement.focus();
     void this.initScene();
   }
 
@@ -356,5 +380,14 @@ export class ShopInteriorComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.shop3d.destroy();
+  }
+}
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  } catch {
+    return false;
   }
 }
