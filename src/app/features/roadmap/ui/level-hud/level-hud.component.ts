@@ -39,6 +39,9 @@ import type { StudentLevel } from '../../data-access/roadmap/roadmap.models';
   styles: `
     :host {
       display: inline-flex;
+      /* The world HUD is always a dark surface, whatever the app theme: the bar's label follows
+         the HUD's own text colour instead of the theme's muted grey (unreadable in light theme). */
+      --text-muted: currentColor;
     }
     .level-hud {
       display: flex;
