@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { GenericBadge, type ArcadeTone } from '@2026-p4-fe/ui';
+import { GenericBadge } from '@2026-p4-fe/ui';
 
 import {
   inventoryStatusLabel,
@@ -8,12 +8,12 @@ import {
 } from '../../data-access/inventory/inventory.models';
 import type { InventoryItemView } from '../../data-access/inventory/inventory.models';
 
-const STATUS_TONE: Record<string, ArcadeTone> = {
-  AVAILABLE: 'cyan',
-  EQUIPPED: 'green',
+const STATUS_TONE = {
+  AVAILABLE: 'primary',
+  EQUIPPED: 'success',
   RESERVED: 'gold',
   CONSUMED: 'neutral',
-};
+} as const;
 
 /**
  * One inventory item (T-40.3). Purely presentational and read-only: it renders an
@@ -102,7 +102,7 @@ export class InventoryItemCardComponent {
   protected readonly statusLabel = computed(() => inventoryStatusLabel(this.item().status));
 
   /** Unknown statuses fall back to `neutral` instead of guessing a colour. */
-  protected readonly tone = computed<ArcadeTone>(() => {
+  protected readonly tone = computed(() => {
     const status = this.item().status;
     return isKnownInventoryStatus(status) ? STATUS_TONE[status] : 'neutral';
   });

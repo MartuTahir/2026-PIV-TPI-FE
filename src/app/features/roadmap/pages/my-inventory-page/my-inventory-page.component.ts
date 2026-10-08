@@ -36,7 +36,7 @@ import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.comp
     @if (loading()) {
       <generic-spinner label="Cargando inventario..." />
     } @else if (errorCopy(); as copy) {
-      <generic-callout [tone]="copy.retryable ? 'red' : 'gold'" [title]="copy.title">
+      <generic-callout [tone]="copy.retryable ? 'danger' : 'gold'" [title]="copy.title">
         <p>{{ copy.body }}</p>
         @if (copy.retryable) {
           <generic-button variant="ghost" size="sm" (click)="load()">Reintentar</generic-button>

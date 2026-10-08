@@ -102,11 +102,16 @@
         @if (inventory.isLoading()) {
           <generic-spinner size="sm" label="Cargando inventario" />
         } @else if (inventoryError(); as copy) {
-          <generic-callout [tone]="copy.retryable ? 'red' : 'gold'" [title]="copy.title">
+          <generic-callout [tone]="copy.retryable ? 'danger' : 'gold'" [title]="copy.title">
             <p>{{ copy.body }}</p>
           </generic-callout>
           @if (copy.retryable) {
-            <generic-button variant="cyan" size="sm" class="hud-btn" (click)="inventory.reload()">
+            <generic-button
+              variant="primary"
+              size="sm"
+              class="hud-btn"
+              (click)="inventory.reload()"
+            >
               Reintentar
             </generic-button>
           }

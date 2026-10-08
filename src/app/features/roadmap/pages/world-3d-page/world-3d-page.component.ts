@@ -157,11 +157,11 @@ function isMessageOpenMaterials(data: unknown): data is { type: 'openMaterials' 
           @if (inventory.isLoading()) {
             <generic-spinner size="sm" label="Cargando inventario" />
           } @else if (inventoryError(); as copy) {
-            <generic-callout [tone]="copy.retryable ? 'red' : 'gold'" [title]="copy.title">
+            <generic-callout [tone]="copy.retryable ? 'danger' : 'gold'" [title]="copy.title">
               <p>{{ copy.body }}</p>
             </generic-callout>
             @if (copy.retryable) {
-              <generic-button variant="cyan" size="sm" (click)="inventory.reload()">
+              <generic-button variant="primary" size="sm" (click)="inventory.reload()">
                 Reintentar
               </generic-button>
             }
@@ -511,7 +511,7 @@ function isMessageOpenMaterials(data: unknown): data is { type: 'openMaterials' 
       padding: 0.75rem;
       border-radius: var(--radius-control);
       background: rgb(12 16 24 / 92%);
-      border: var(--border-width) solid var(--accent-cyan-fill);
+      border: var(--border-width) solid var(--accent-primary-fill);
     }
     .inventory-panel p {
       margin: 0;
