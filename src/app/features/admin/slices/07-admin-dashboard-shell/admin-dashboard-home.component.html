@@ -10,105 +10,60 @@
         Panel de control y gobernanza
       </generic-title>
       <p class="dashboard-subtitle">
-        Administración centralizada de parámetros globales, auditoría de plataforma y monitoreo de
-        eventos.
+        Accesos a los módulos de la consola de administración y exportación de reportes.
       </p>
     </div>
   </header>
 
-  <!-- Error feedback (FE-5a) -->
-  @if (errorMessage()) {
-    <div class="feedback-alert">
-      <generic-callout tone="danger" title="Error de operación">
-        {{ errorMessage() }}
-        <div class="alert-actions">
-          <generic-button variant="ghost" size="sm" (click)="retry()">Reintentar</generic-button>
-        </div>
+  @if (canManageConfig) {
+    <!-- Asynchronous CSV export of the reports (HU09 · 09-T2) -->
+    <div class="export-section">
+      <app-report-export-panel
+        [jobs]="reportExports.jobs()"
+        [submitting]="reportExports.submitting()"
+        [downloadingJobId]="reportExports.downloadingJobId()"
+        [error]="reportExports.error()"
+        [readyJob]="reportExports.readyJob()"
+        (exportRequested)="reportExports.request($event)"
+        (downloadRequested)="reportExports.download($event)"
+        (readyDismissed)="reportExports.dismissReady()"
+      />
+    </div>
+  } @else {
+    <!-- Governance is ADMIN-only: other roles only get their own modules (05-N2) -->
+    <div class="role-notice">
+      <generic-callout tone="info" title="Accesos según tu rol">
+        Los parámetros globales, la auditoría y los monitores son exclusivos de ADMIN. Debajo están
+        los módulos que podés usar.
       </generic-callout>
     </div>
   }
 
-  <!-- Loading feedback (FE-5a) -->
-  @if (loading()) {
-    <div class="loading-state">
-      <generic-spinner
-        size="lg"
-        label="Actualizando métricas de la consola de administración..."
-      ></generic-spinner>
-    </div>
-  } @else {
-    @if (canManageConfig) {
-      <!-- KPI grid -->
-      <div class="bento-kpi-grid">
-        @for (kpi of kpis(); track kpi.id) {
-          <generic-stat
-            [label]="kpi.title"
-            [value]="kpi.value"
-            [hint]="kpi.changeLabel ?? ''"
-            [tone]="kpi.tone"
-            [icon]="kpi.icon"
-          />
-        }
-      </div>
-
-      <!-- One-click export tools (Slice 07) -->
-      <div class="export-section">
-        <app-export-tools
-          [loading]="loading()"
-          [parametersCount]="exportableParameters().length"
-          (exportRequested)="onExport($event)"
-        />
-      </div>
-
-      <!-- Asynchronous CSV export of the reports (HU09 · 09-T2) -->
-      <div class="export-section">
-        <app-report-export-panel
-          [jobs]="reportExports.jobs()"
-          [submitting]="reportExports.submitting()"
-          [downloadingJobId]="reportExports.downloadingJobId()"
-          [error]="reportExports.error()"
-          [readyJob]="reportExports.readyJob()"
-          (exportRequested)="reportExports.request($event)"
-          (downloadRequested)="reportExports.download($event)"
-          (readyDismissed)="reportExports.dismissReady()"
-        />
-      </div>
-    } @else {
-      <!-- Governance is ADMIN-only: other roles only get their own modules (05-N2) -->
-      <div class="role-notice">
-        <generic-callout tone="info" title="Accesos según tu rol">
-          Los parámetros globales, la auditoría y los monitores son exclusivos de ADMIN. Debajo
-          están los módulos que podés usar.
-        </generic-callout>
-      </div>
-    }
-
-    <!-- Module shortcuts, filtered by the capability each route requires (05-N2) -->
-    <div class="modules-section">
-      <generic-title class="section-title" [level]="3">Módulos del sistema</generic-title>
-      <div class="modules-grid">
-        @for (card of visibleNavCards(); track card.route) {
-          <generic-card padding="md" class="module-card">
-            <div class="module-card-body">
-              <div class="module-card-header">
-                <div class="module-icon-badge">
-                  <generic-icon [name]="card.icon"></generic-icon>
-                  <generic-badge [tone]="card.tone">{{ card.badgeText }}</generic-badge>
-                </div>
-                <generic-title class="module-title" [level]="3">{{ card.title }}</generic-title>
+  <!-- Module shortcuts, filtered by the capability each route requires (05-N2) -->
+  <div class="modules-section">
+    <generic-title class="section-title" [level]="3">Módulos del sistema</generic-title>
+    <div class="modules-grid">
+      @for (card of visibleNavCards(); track card.route) {
+        <generic-card padding="md" class="module-card">
+          <div class="module-card-body">
+            <div class="module-card-header">
+              <div class="module-icon-badge">
+                <generic-icon [name]="card.icon"></generic-icon>
+                <generic-badge [tone]="card.tone">{{ card.badgeText }}</generic-badge>
               </div>
-              <p class="module-description">{{ card.description }}</p>
-              <div class="module-footer">
-                <generic-button [variant]="card.tone" size="sm" [routerLink]="card.route">
-                  Acceder al módulo →
-                </generic-button>
-              </div>
+              <generic-title class="module-title" [level]="3">{{ card.title }}</generic-title>
             </div>
-          </generic-card>
-        } @empty {
-          <p class="modules-empty">Tu rol no tiene módulos del Backoffice disponibles.</p>
-        }
-      </div>
+            <p class="module-description">{{ card.description }}</p>
+            <div class="module-footer">
+              <generic-button [variant]="card.tone" size="sm" [routerLink]="card.route">
+                Acceder al módulo →
+              </generic-button>
+            </div>
+          </div>
+        </generic-card>
+      } @empty {
+        <p class="modules-empty">Tu rol no tiene módulos del Backoffice disponibles.</p>
+      }
     </div>
-  }
+  </div>
 </section>

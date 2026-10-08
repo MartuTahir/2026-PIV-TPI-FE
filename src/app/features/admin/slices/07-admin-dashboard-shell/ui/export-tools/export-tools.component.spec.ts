@@ -1,10 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { ExportRequest, ExportToolsComponent } from './export-tools.component';
+import { ExportFormat, ExportToolsComponent } from './export-tools.component';
 
 describe('ExportToolsComponent', () => {
   let fixture: ComponentFixture<ExportToolsComponent>;
-  let requests: ExportRequest[];
+  let requests: ExportFormat[];
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -12,7 +12,7 @@ describe('ExportToolsComponent', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(ExportToolsComponent);
     requests = [];
-    fixture.componentInstance.exportRequested.subscribe(request => requests.push(request));
+    fixture.componentInstance.exportRequested.subscribe(format => requests.push(format));
   });
 
   function buttons(): HTMLElement[] {
@@ -26,36 +26,25 @@ describe('ExportToolsComponent', () => {
     buttons()[0].click();
     buttons()[1].click();
 
-    expect(requests).toEqual([
-      { dataset: 'parameters', format: 'json' },
-      { dataset: 'parameters', format: 'csv' },
-    ]);
+    expect(requests).toEqual(['json', 'csv']);
   });
 
-  it('should ask for the audit export when there are audit rows', () => {
-    fixture.componentRef.setInput('auditLogsCount', 3);
+  it('should offer only the parameters catalog, since the audit export lives in the audit screen', () => {
+    fixture.componentRef.setInput('parametersCount', 18);
     fixture.detectChanges();
 
-    buttons()[2].click();
-    buttons()[3].click();
-
-    expect(requests).toEqual([
-      { dataset: 'audit', format: 'json' },
-      { dataset: 'audit', format: 'csv' },
-    ]);
+    expect(buttons().length).toBe(2);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Auditoría');
   });
 
   it('should ask for nothing when it has nothing to export', () => {
     fixture.detectChanges();
 
     buttons().forEach(button => button.click());
-    fixture.componentInstance.requestExport('parameters', 'json');
-    fixture.componentInstance.requestExport('audit', 'csv');
+    fixture.componentInstance.requestExport('json');
+    fixture.componentInstance.requestExport('csv');
 
     expect(requests).toEqual([]);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Sin registros de auditoría para exportar todavía.',
-    );
   });
 
   it('should ask for nothing while the host page is loading', () => {
@@ -63,7 +52,7 @@ describe('ExportToolsComponent', () => {
     fixture.componentRef.setInput('loading', true);
     fixture.detectChanges();
 
-    fixture.componentInstance.requestExport('parameters', 'json');
+    fixture.componentInstance.requestExport('json');
 
     expect(requests).toEqual([]);
   });

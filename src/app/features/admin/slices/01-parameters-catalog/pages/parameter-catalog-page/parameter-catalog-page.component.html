@@ -7,6 +7,13 @@
     </p>
   </header>
 
+  <!-- Export of the whole catalog (FX-01) -->
+  <app-export-tools
+    [loading]="parametersResource.isLoading()"
+    [parametersCount]="exportableParameters().length"
+    (exportRequested)="exportCatalog($event)"
+  />
+
   <div class="param-filters">
     <generic-search-field
       class="search"

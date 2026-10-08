@@ -5,7 +5,7 @@ import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 
 import { Observable, of, Subject } from 'rxjs';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
@@ -15,9 +15,18 @@ import {
 } from '../../../02-parameter-mutation/data-access/parameter-mutation.models';
 import { ParameterMutationService } from '../../../02-parameter-mutation/data-access/parameter-mutation.service';
 import { ParameterEditModalComponent } from '../../../02-parameter-mutation/ui/parameter-edit-modal/parameter-edit-modal.component';
+import {
+  CsvColumn,
+  ExportService,
+} from '../../../07-admin-dashboard-shell/services/export.service';
+import { ExportToolsComponent } from '../../../07-admin-dashboard-shell/ui/export-tools/export-tools.component';
 import { EXTERNAL_PARAMETERS, GlobalParameter } from '../../data-access/global-parameter.model';
 import { ParametersService } from '../../data-access/parameters.service';
-import { matchesQuery, ParameterCatalogPageComponent } from './parameter-catalog-page.component';
+import {
+  ExportedParameter,
+  matchesQuery,
+  ParameterCatalogPageComponent,
+} from './parameter-catalog-page.component';
 
 interface FakeResource<T> {
   value: () => T | undefined;
@@ -76,6 +85,16 @@ describe('ParameterCatalogPageComponent', () => {
   let updateCalls: { key: string; payload: UpdateParameterPayload; idempotencyKey?: string }[];
   let updateResult: Observable<ParameterToEdit>;
   let navigate: ReturnType<typeof vi.fn>;
+  let exportToJson: ReturnType<typeof vi.fn<(data: unknown, filename: string) => void>>;
+  let exportToCsv: ReturnType<
+    typeof vi.fn<
+      (
+        data: ExportedParameter[],
+        filename: string,
+        columns?: CsvColumn<ExportedParameter>[],
+      ) => void
+    >
+  >;
 
   async function createFixture(
     state: { value?: GlobalParameter[]; isLoading?: boolean; error?: unknown } = {
@@ -113,6 +132,7 @@ describe('ParameterCatalogPageComponent', () => {
           },
         },
         { provide: Router, useValue: { navigate } },
+        { provide: ExportService, useValue: { exportToJson, exportToCsv } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(ParameterCatalogPageComponent);
@@ -124,6 +144,8 @@ describe('ParameterCatalogPageComponent', () => {
     updateCalls = [];
     updateResult = of({ key: 'PAR-01', value: 12, version: 2 });
     navigate = vi.fn();
+    exportToJson = vi.fn();
+    exportToCsv = vi.fn();
   });
 
   function element(): HTMLElement {
@@ -412,5 +434,93 @@ describe('ParameterCatalogPageComponent', () => {
     fixture.componentInstance.viewHistory('PAR-01');
 
     expect(navigate).toHaveBeenCalledWith(['/admin/parameters', 'PAR-01', 'history']);
+  });
+
+  describe('export of the catalog (FX-01)', () => {
+    const WHOLE_CATALOG = [
+      'PAR-01',
+      'PAR-03',
+      'PAR-06',
+      'PAR-07',
+      'PAR-12',
+      'PAR-19',
+      'PAR-21',
+      'PAR-24',
+    ];
+
+    function exportTools(): ExportToolsComponent {
+      return fixture.debugElement.query(By.directive(ExportToolsComponent))
+        .componentInstance as ExportToolsComponent;
+    }
+
+    it('should tell the export tools how many parameters the catalog has', async () => {
+      await createFixture();
+
+      expect(exportTools().parametersCount()).toBe(WHOLE_CATALOG.length);
+    });
+
+    it('should download the catalog as JSON, as the table lists it', async () => {
+      await createFixture();
+
+      exportTools().exportRequested.emit('json');
+
+      expect(exportToJson).toHaveBeenCalledTimes(1);
+      const [rows, filename] = exportToJson.mock.calls[0] as [ExportedParameter[], string];
+      expect(rows.map(row => row.key)).toEqual(WHOLE_CATALOG);
+      expect(rows[0]).toEqual({ key: 'PAR-01', name: 'Intentos diarios', value: 10, version: 1 });
+      expect(rows[5]).toEqual({ key: 'PAR-19', name: '', value: 5, version: 2 });
+      expect(filename).toMatch(/^parametros-globales-\d{4}-\d{2}-\d{2}$/);
+    });
+
+    it('should download the catalog as CSV with readable headers', async () => {
+      await createFixture();
+
+      exportTools().exportRequested.emit('csv');
+
+      expect(exportToCsv).toHaveBeenCalledWith(
+        expect.any(Array),
+        expect.stringMatching(/^parametros-globales-/),
+        [
+          { key: 'key', header: 'Clave' },
+          { key: 'name', header: 'Nombre' },
+          { key: 'value', header: 'Valor' },
+          { key: 'version', header: 'Versión' },
+        ],
+      );
+    });
+
+    it('should export the whole catalog, not only what the search and the tab leave on screen', async () => {
+      await createFixture();
+      fixture.componentInstance.searchQuery.set('intentos');
+      fixture.componentInstance.selectedTab.set('CONFIRMED');
+      fixture.detectChanges();
+
+      exportTools().exportRequested.emit('json');
+
+      const [rows] = exportToJson.mock.calls[0] as [ExportedParameter[], string];
+      expect(rows.map(row => row.key)).toEqual(WHOLE_CATALOG);
+    });
+
+    it('should offer nothing to export when the registry could not be loaded', async () => {
+      await createFixture({ error: new Error('boom') });
+
+      expect(exportTools().parametersCount()).toBe(0);
+      fixture.componentInstance.exportCatalog('json');
+      expect(exportToJson).not.toHaveBeenCalled();
+    });
+
+    it('should offer nothing to export while the registry loads for the first time', async () => {
+      await createFixture({ isLoading: true });
+
+      expect(exportTools().parametersCount()).toBe(0);
+      expect(exportTools().loading()).toBe(true);
+    });
+
+    it('should let a read-only role export what it already sees', async () => {
+      role.set('professor');
+      await createFixture();
+
+      expect(exportTools().parametersCount()).toBe(WHOLE_CATALOG.length);
+    });
   });
 });
