@@ -13,7 +13,8 @@ export const LLM_MODELS_ENDPOINT = '/backoffice/llm/models';
  * Data-access service of the LLM models slice: the model catalog and the
  * lifecycle actions (create, activate, retire) over the Backoffice facade,
  * which delegates to llm-service (T07). The facade speaks snake_case on the
- * wire, so every call goes through the global case converter.
+ * wire (BE #115), so every call goes through the global case converter while
+ * the code keeps camelCase.
  */
 @Injectable({ providedIn: 'root' })
 export class LlmModelsService {

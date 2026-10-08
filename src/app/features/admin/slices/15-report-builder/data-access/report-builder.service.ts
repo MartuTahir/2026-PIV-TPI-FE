@@ -19,8 +19,9 @@ import {
 /**
  * Data access of the dynamic report builder (US-15 phase 2, 15-T8), against
  * the contract frozen in S2-00. The Backoffice speaks snake_case on the wire
- * (BE #115), so every call goes through the global case converter. Queries are resources, so they must be created
- * from an injection context (e.g. a component field initializer).
+ * (BE #115), so every call goes through the global case converter while the
+ * code keeps camelCase. Queries are resources, so they must be created from an
+ * injection context (e.g. a component field initializer).
  */
 @Injectable({ providedIn: 'root' })
 export class ReportBuilderService {
