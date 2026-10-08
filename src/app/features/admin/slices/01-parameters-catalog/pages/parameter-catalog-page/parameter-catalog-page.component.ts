@@ -133,8 +133,17 @@ export class ParameterCatalogPageComponent {
       : null,
   );
 
+  /**
+   * Rows the registry holds. `value()` throws while the request is in the
+   * error state, so it is only read once the registry has a value; a failed
+   * request leaves the page on its error notice instead of breaking it.
+   */
+  private readonly registry = computed<GlobalParameter[]>(() =>
+    this.parametersResource.hasValue() ? this.parametersResource.value() : [],
+  );
+
   readonly allParameters = computed<GlobalParameter[]>(() => {
-    const combined = [...(this.parametersResource.value() ?? [])];
+    const combined = [...this.registry()];
     // The backend holds the confirmed and candidate parameters; the static ones fill the gaps.
     for (const external of EXTERNAL_PARAMETERS) {
       if (!combined.some(param => param.key === external.key)) {
@@ -214,7 +223,7 @@ export class ParameterCatalogPageComponent {
    * failed request never exports the static parameters alone.
    */
   readonly exportableParameters = computed<ExportedParameter[]>(() =>
-    this.parametersResource.value()
+    this.parametersResource.hasValue()
       ? this.allParameters().map(param => ({
           key: param.key,
           name: param.name ?? '',

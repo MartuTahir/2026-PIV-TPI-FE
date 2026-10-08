@@ -29,7 +29,7 @@
     />
   </div>
 
-  @if (parametersResource.isLoading() && !parametersResource.value()) {
+  @if (parametersResource.isLoading() && !parametersResource.hasValue()) {
     <div class="loading-state">
       <generic-spinner size="lg" label="Cargando catálogo de parámetros..." />
     </div>

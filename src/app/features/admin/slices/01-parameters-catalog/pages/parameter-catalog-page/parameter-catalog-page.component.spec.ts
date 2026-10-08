@@ -30,6 +30,7 @@ import {
 
 interface FakeResource<T> {
   value: () => T | undefined;
+  hasValue: () => boolean;
   isLoading: () => boolean;
   error: () => unknown;
   reload: () => boolean;
@@ -42,7 +43,14 @@ function stubResource<T>(state: {
   error?: unknown;
 }): FakeResource<T> {
   const fake: FakeResource<T> = {
-    value: (): T | undefined => state.value,
+    // Like the real resource: reading value() in the error state throws.
+    value: (): T | undefined => {
+      if (state.error) {
+        throw new Error('Resource is currently in an error state');
+      }
+      return state.value;
+    },
+    hasValue: (): boolean => !state.error && state.value !== undefined,
     isLoading: (): boolean => state.isLoading ?? false,
     error: (): unknown => state.error,
     reload: (): boolean => {
@@ -269,6 +277,14 @@ describe('ParameterCatalogPageComponent', () => {
       Array.from(value?.querySelectorAll('dt') ?? [], term => term.textContent?.trim()),
     ).toEqual(['Fácil', 'Medio', 'Difícil']);
     expect(value?.textContent).not.toContain('{');
+  });
+
+  it('should show the error, not a stuck spinner nor a table, when the registry fails', async () => {
+    await createFixture({ error: new HttpErrorResponse({ status: 500 }) });
+
+    expect(element().querySelector('generic-spinner')).toBeNull();
+    expect(element().querySelector('.error-state')).not.toBeNull();
+    expect(element().querySelector('table')).toBeNull();
   });
 
   it('should show the error and reload on retry', async () => {
