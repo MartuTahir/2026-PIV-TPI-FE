@@ -72,10 +72,18 @@ export class SecondaryEmailPanelComponent {
       next: response => {
         this.busy.set(false);
         this.outcome.set(response.result);
-        if (response.result === 'code_required') return;
-        if (response.result === 'verification_resent') {
-          this.showSentNotice(this.pendingEmail);
-          this.reload();
+        switch (response.result) {
+          case 'code_required':
+          case 'unchanged':
+            return;
+          case 'verification_resent':
+            this.showSentNotice(this.pendingEmail);
+            this.reload();
+            return;
+          default: {
+            const unexpected: never = response.result;
+            return unexpected;
+          }
         }
       },
       error: (error: unknown) => {

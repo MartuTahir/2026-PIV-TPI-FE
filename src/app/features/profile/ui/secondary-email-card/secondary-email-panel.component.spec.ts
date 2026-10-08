@@ -65,6 +65,20 @@ describe('SecondaryEmailPanelComponent', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
+  it('keeps an unchanged address without sending mail or reloading', () => {
+    api.request.mockReturnValue(of({ result: 'unchanged' }));
+    fixture.componentInstance.request('ada@gmail.com');
+    fixture.detectChanges();
+    const view = fixture.componentInstance as unknown as {
+      outcome: () => string | null;
+      sentNotice: () => unknown;
+    };
+    expect(view.outcome()).toBe('unchanged');
+    expect(view.sentNotice()).toBeNull();
+    expect(profile.me).toHaveBeenCalledTimes(1);
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
   it('does not reload the profile or show a success toast on code_required', () => {
     fixture.componentInstance.request('ada@gmail.com');
     fixture.detectChanges();
