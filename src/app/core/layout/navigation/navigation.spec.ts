@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isNavItemActive, NAVIGATION_BY_ROLE, primaryRole } from './navigation';
+import { isNavItemActive, NAVIGATION_BY_ROLE, NavItem, primaryRole } from './navigation';
 
 describe('shell navigation', () => {
   const primaryPaths = (role: keyof typeof NAVIGATION_BY_ROLE): string[] =>
@@ -56,8 +56,11 @@ describe('shell navigation', () => {
 });
 
 describe('isNavItemActive', () => {
-  const [backoffice, whitelist] = NAVIGATION_BY_ROLE.ADMIN.primary;
-  const courses = NAVIGATION_BY_ROLE.STUDENT.primary[1];
+  const byPath = (role: keyof typeof NAVIGATION_BY_ROLE, path: string): NavItem =>
+    NAVIGATION_BY_ROLE[role].primary.find(item => item.path === path)!;
+  const backoffice = byPath('ADMIN', '/admin');
+  const whitelist = byPath('ADMIN', '/admin/whitelist');
+  const courses = byPath('STUDENT', '/courses');
 
   it('matches the item route and its subpages, ignoring query and fragment', () => {
     expect(isNavItemActive(courses, '/courses')).toBe(true);
@@ -72,5 +75,20 @@ describe('isNavItemActive', () => {
     expect(isNavItemActive(backoffice, '/admin/whitelist')).toBe(false);
     expect(isNavItemActive(backoffice, '/admin/users/3/role')).toBe(false);
     expect(isNavItemActive(whitelist, '/admin/whitelist')).toBe(true);
+  });
+
+  it('keeps the backoffice active on admin screens without an item of their own', () => {
+    expect(isNavItemActive(backoffice, '/admin/settings')).toBe(true);
+    expect(isNavItemActive(backoffice, '/admin/notification-triggers')).toBe(true);
+  });
+
+  it('lights exactly one item per role for every route and subpage of the role', () => {
+    for (const navigation of Object.values(NAVIGATION_BY_ROLE)) {
+      const items = [...navigation.primary, ...navigation.secondary];
+      for (const { path } of items) {
+        const active = items.filter(item => isNavItemActive(item, `${path}/sub`));
+        expect(active.map(item => item.path)).toEqual([path]);
+      }
+    }
   });
 });

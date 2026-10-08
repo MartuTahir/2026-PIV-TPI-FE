@@ -28,7 +28,11 @@ export interface NavItem {
   /** i18n key of the visible label and accessible name. */
   readonly labelKey: string;
   readonly icon: NavIconName;
-  /** Sub-routes owned by sibling items, so a parent such as `/admin` does not light up with them. */
+  /**
+   * Sub-routes owned by sibling items, so a parent such as `/admin` does not light up with them.
+   * List a route here only when another menu item owns it: any other subpage (even one rendered
+   * outside the Backoffice shell, like `/admin/settings`) keeps the parent active.
+   */
   readonly excludes?: readonly string[];
 }
 
