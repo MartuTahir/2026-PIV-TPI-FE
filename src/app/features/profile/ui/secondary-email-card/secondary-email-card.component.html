@@ -99,6 +99,23 @@
 </generic-modal>
 
 <generic-modal
+  [open]="noticeOpen()"
+  (openChange)="onNoticeOpen($event)"
+  [title]="'profile.secondaryEmail.sentNoticeTitle' | t"
+  size="sm"
+  [closeLabel]="'profile.secondaryEmail.sentNoticeClose' | t"
+>
+  <p class="sent-notice">
+    {{ 'profile.secondaryEmail.sentNoticeText' | t: { email: sentNotice()?.email ?? '' } }}
+  </p>
+  <div footer class="actions">
+    <generic-button variant="primary" size="sm" (click)="onNoticeOpen(false)">
+      {{ 'profile.secondaryEmail.sentNoticeClose' | t }}
+    </generic-button>
+  </div>
+</generic-modal>
+
+<generic-modal
   [(open)]="unlinkNoticeOpen"
   [title]="'profile.secondaryEmail.unlinkNoticeTitle' | t"
   size="sm"

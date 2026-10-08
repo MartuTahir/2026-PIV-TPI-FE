@@ -50,7 +50,7 @@ export class SecondaryEmailPageComponent {
     });
   }
 
-  goLogin(): void {
-    void this.router.navigateByUrl('/login');
+  goPlatform(): void {
+    void this.router.navigateByUrl('/');
   }
 }

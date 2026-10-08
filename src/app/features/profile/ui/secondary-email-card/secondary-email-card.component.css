@@ -14,6 +14,11 @@
   color: var(--tpi-text-primary);
 }
 
+.sent-notice {
+  margin: 0;
+  text-align: center;
+}
+
 :host {
   display: block;
 }

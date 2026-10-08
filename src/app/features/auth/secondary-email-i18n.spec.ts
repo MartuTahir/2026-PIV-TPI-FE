@@ -13,12 +13,17 @@ const KEYS = [
   'profile.secondaryEmail.errors.mismatch',
   'profile.secondaryEmail.errors.invalidCode',
   'profile.secondaryEmail.errors.tooManyAttempts',
+  'auth.verify.noPrimaryAccess',
+  'auth.verify.sentToSecondary',
   'auth.verify.sendSecondary',
   'auth.verify.sendInstitutional',
   'auth.verify.errors.secondaryNotVerified',
+  'auth.passwordReset.noPrimaryAccess',
   'auth.passwordReset.sendSecondary',
   'auth.passwordReset.noAlternate',
   'auth.secondaryEmailLink.invalid',
+  'auth.secondaryEmailLink.backToPlatform',
+  'profile.secondaryEmail.sentNoticeText',
 ];
 
 function flat(value: unknown, prefix = ''): Record<string, string> {

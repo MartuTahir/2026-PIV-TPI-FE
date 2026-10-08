@@ -61,7 +61,7 @@ app-accent-picker {
   margin-top: 14px;
 }
 
-/* Security: password and terms stacked on the left, sign out on the right. */
+/* Security: stacked cards on the left, sign out on the right. */
 .security-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
