@@ -1,98 +1,70 @@
 <generic-modal
   [open]="isOpen()"
-  [title]="initialThreshold() ? 'Editar Umbral de Alerta' : 'Nuevo Umbral de Alerta'"
+  [title]="initialThreshold() ? 'Editar umbral de alerta' : 'Nuevo umbral de alerta'"
+  size="md"
   (closed)="modalClosed.emit()"
 >
   <form class="threshold-form" (submit)="$event.preventDefault(); onSave()">
     @if (validationError(); as error) {
-      <generic-callout tone="red">
+      <generic-callout tone="danger">
         {{ error }}
       </generic-callout>
     }
 
-    <div class="form-group">
-      <label for="indicator-select" class="form-label">Indicador a Monitorear</label>
-      <select
-        id="indicator-select"
-        class="form-select"
-        [ngModel]="indicator()"
-        (ngModelChange)="indicator.set($event)"
-        name="indicator"
-        [disabled]="isEditing()"
-      >
-        @for (item of indicators; track item) {
-          <option [value]="item">{{ indicatorLabels[item] }}</option>
-        }
-      </select>
-    </div>
+    <generic-select
+      label="Indicador a monitorear"
+      [options]="indicatorOptions"
+      [disabled]="isEditing()"
+      [value]="indicator()"
+      (valueChange)="onIndicatorChange($event)"
+    />
 
-    <div class="form-group">
-      <label for="course-input" class="form-label">ID de Curso (Opcional, vacío = Global)</label>
-      <input
-        id="course-input"
-        type="text"
-        class="form-input"
-        placeholder="Ej: CURS-2W2"
-        [ngModel]="courseId()"
-        (ngModelChange)="courseId.set($event)"
-        name="courseId"
-        [disabled]="isEditing()"
+    <generic-input
+      label="ID de curso"
+      hint="Opcional. Vacío significa global."
+      placeholder="Ej: CURS-2W2"
+      [disabled]="isEditing()"
+      [value]="courseId()"
+      (valueChange)="courseId.set($event)"
+    />
+
+    <div class="form-row">
+      <generic-input
+        type="number"
+        inputmode="decimal"
+        [label]="'Límite mínimo (' + currentUnit() + ')'"
+        placeholder="Sin mínimo"
+        [value]="minText()"
+        (valueChange)="onMinChange($event)"
+      />
+
+      <generic-input
+        type="number"
+        inputmode="decimal"
+        [label]="'Límite máximo (' + currentUnit() + ')'"
+        placeholder="Sin máximo"
+        [value]="maxText()"
+        (valueChange)="onMaxChange($event)"
       />
     </div>
 
-    <div class="form-row">
-      <div class="form-group">
-        <label for="min-input" class="form-label">Límite Mínimo ({{ currentUnit() }})</label>
-        <input
-          id="min-input"
-          type="number"
-          step="any"
-          class="form-input"
-          placeholder="Sin mínimo"
-          [ngModel]="minValue()"
-          (ngModelChange)="minValue.set($event !== '' && $event !== null ? +$event : null)"
-          name="minValue"
-        />
-      </div>
-
-      <div class="form-group">
-        <label for="max-input" class="form-label">Límite Máximo ({{ currentUnit() }})</label>
-        <input
-          id="max-input"
-          type="number"
-          step="any"
-          class="form-input"
-          placeholder="Sin máximo"
-          [ngModel]="maxValue()"
-          (ngModelChange)="maxValue.set($event !== '' && $event !== null ? +$event : null)"
-          name="maxValue"
-        />
-      </div>
-    </div>
-
-    <div class="form-group checkbox-group">
-      <label class="checkbox-label">
-        <input
-          type="checkbox"
-          [checked]="enabled()"
-          (change)="enabled.set($any($event.target).checked)"
-          name="enabled"
-        />
-        <span>Umbral Habilitado</span>
-      </label>
-    </div>
+    <generic-switch
+      label="Umbral habilitado"
+      [checked]="enabled()"
+      (checkedChange)="enabled.set($event)"
+    />
 
     <div class="modal-actions" footer>
       <generic-button variant="ghost" type="button" (click)="modalClosed.emit()">
         Cancelar
       </generic-button>
       <generic-button
-        variant="green"
+        variant="primary"
         type="submit"
         [disabled]="validationError() !== null || isSaving()"
       >
         @if (isSaving()) {
-          Guardando...
+          Guardando…
         } @else {
           Guardar
         }

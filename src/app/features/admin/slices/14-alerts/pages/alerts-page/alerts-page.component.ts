@@ -1,6 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericModal, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericModal,
+  GenericSpinner,
+  GenericTabItem,
+  GenericTabs,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 import {
   Alert,
@@ -25,6 +33,8 @@ import { AlertThresholdTableComponent } from '../../ui/alert-threshold-table/ale
     GenericCallout,
     GenericModal,
     GenericSpinner,
+    GenericTabs,
+    GenericTitle,
     ActiveAlertsListComponent,
     AlertThresholdModalComponent,
     AlertThresholdTableComponent,
@@ -38,6 +48,12 @@ export class AlertsPageComponent {
 
   /** Active tab: thresholds or alerts. */
   readonly activeTab = signal<'thresholds' | 'alerts'>('thresholds');
+
+  /** Tabs of the page, with the number of thresholds and of active alerts. */
+  readonly tabs = computed<GenericTabItem[]>(() => [
+    { id: 'thresholds', label: 'Umbrales configurados', count: this.thresholds().length },
+    { id: 'alerts', label: 'Alertas activas', count: this.activeAlertsCount() },
+  ]);
 
   /** Filter by course identifier. */
   readonly courseFilter = signal<string | null>(null);
@@ -84,6 +100,17 @@ export class AlertsPageComponent {
   readonly activeAlertsCount = computed(
     () => this.alerts().filter(a => a.status === 'ACTIVE').length,
   );
+
+  /**
+   * Switches the visible tab.
+   *
+   * @param id id of the tab picked in the tab list.
+   */
+  selectTab(id: string): void {
+    if (id === 'thresholds' || id === 'alerts') {
+      this.activeTab.set(id);
+    }
+  }
 
   openCreateModal(): void {
     this.selectedThreshold.set(null);

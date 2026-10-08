@@ -1,62 +1,16 @@
 .threshold-form {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: 1.25rem;
-}
-
-.form-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
 }
 
 .form-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: 1rem;
-}
-
-.form-label {
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--tpi-text, #f3f4f6);
-}
-
-.form-input,
-.form-select {
-  padding: 0.625rem 0.875rem;
-  border: 1px solid var(--tpi-border, #333);
-  border-radius: 6px;
-  background-color: var(--tpi-bg, #121214);
-  color: var(--tpi-text, #f3f4f6);
-  font-size: 0.875rem;
-  outline: none;
-  transition: border-color 0.2s ease;
-}
-
-.form-input:focus,
-.form-select:focus {
-  border-color: var(--tpi-primary, #6366f1);
-}
-
-.checkbox-group {
-  margin-top: 0.25rem;
-}
-
-.checkbox-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.875rem;
-  cursor: pointer;
-  color: var(--tpi-text, #f3f4f6);
 }
 
 .modal-actions {
   display: flex;
   justify-content: flex-end;
   gap: 0.75rem;
-  margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--tpi-border, #333);
 }

@@ -4,54 +4,44 @@
     description="Creá un nuevo umbral para comenzar a monitorear los indicadores del sistema."
   />
 } @else {
-  <div class="table-container">
-    <table class="thresholds-table">
-      <thead>
-        <tr>
-          <th>Indicador</th>
-          <th>Alcance (Curso)</th>
-          <th>Rango Aceptable</th>
-          <th>Estado</th>
-          <th class="actions-col">Acciones</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (threshold of thresholds(); track threshold.id) {
-          <tr class="threshold-row">
-            <td class="indicator-cell">
-              <span class="indicator-name">{{ getIndicatorLabel(threshold) }}</span>
-              <span class="indicator-code">{{ threshold.indicator }}</span>
-            </td>
-            <td>
-              @if (threshold.courseId) {
-                <generic-badge tone="cyan">{{ threshold.courseId }}</generic-badge>
-              } @else {
-                <generic-badge tone="neutral">Global (Plataforma)</generic-badge>
-              }
-            </td>
-            <td class="range-cell">
-              {{ formatRange(threshold) }}
-            </td>
-            <td>
-              @if (threshold.enabled) {
-                <generic-badge tone="green">Activo</generic-badge>
-              } @else {
-                <generic-badge tone="neutral">Deshabilitado</generic-badge>
-              }
-            </td>
-            <td class="actions-col">
-              <div class="actions-group">
-                <generic-button variant="ghost" size="sm" (click)="edit.emit(threshold)">
-                  Editar
-                </generic-button>
-                <generic-button variant="ghost" size="sm" (click)="delete.emit(threshold)">
-                  Eliminar
-                </generic-button>
-              </div>
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  </div>
+  <generic-table
+    class="thresholds-table"
+    [columns]="columns"
+    [rows]="rows()"
+    [searchable]="false"
+    [pageSize]="10"
+    emptyMessage="No hay umbrales configurados."
+  >
+    <ng-template genericTableCell="indicator" let-row>
+      <span class="indicator-name">{{ row.name }}</span>
+      <code class="indicator-code">{{ row.code }}</code>
+    </ng-template>
+
+    <ng-template genericTableCell="scope" let-row>
+      @if (row.course) {
+        <generic-badge tone="primary" size="sm">{{ row.course }}</generic-badge>
+      } @else {
+        <generic-badge tone="neutral" size="sm">Global (plataforma)</generic-badge>
+      }
+    </ng-template>
+
+    <ng-template genericTableCell="status" let-row>
+      @if (row.enabled) {
+        <generic-badge tone="success" size="sm">Activo</generic-badge>
+      } @else {
+        <generic-badge tone="neutral" size="sm">Deshabilitado</generic-badge>
+      }
+    </ng-template>
+
+    <ng-template genericTableCell="actions" let-row>
+      <div class="actions-group">
+        <generic-button variant="ghost" size="sm" (click)="onEdit(row.index)">
+          Editar
+        </generic-button>
+        <generic-button variant="quiet" size="sm" (click)="onDelete(row.index)">
+          Eliminar
+        </generic-button>
+      </div>
+    </ng-template>
+  </generic-table>
 }
