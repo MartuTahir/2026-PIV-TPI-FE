@@ -10,8 +10,8 @@ const student = (overrides: Partial<StudentRowView> = {}): StudentRowView => ({
   hasAccount: true,
   legajo: '100001',
   riskWords: 'Riesgo alto',
-  riskTone: 'red',
-  progressTone: 'red',
+  riskTone: 'danger',
+  progressTone: 'danger',
   factorList: ['Más de 10 días sin actividad', 'Se quedó sin vidas'],
   evolution: {
     trend: 'WORSENED',

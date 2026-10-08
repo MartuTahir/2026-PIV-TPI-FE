@@ -439,8 +439,8 @@ describe('TeacherPanelPageComponent', () => {
     const values = Array.from(element().querySelectorAll('app-teacher-panel-risk-summary li')).map(
       item => item.textContent?.replace(/\s+/g, ' ').trim(),
     );
-    expect(values).toContain('▼ Empeoraron 1');
-    expect(values).toContain('▲ Mejoraron 0');
+    expect(values).toContain('Empeoraron 1');
+    expect(values).toContain('Mejoraron 0');
   });
 
   it('should offer an evolution filter next to the risk filter', async () => {
