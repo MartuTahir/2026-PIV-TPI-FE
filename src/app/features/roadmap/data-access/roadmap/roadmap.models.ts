@@ -229,6 +229,22 @@ export interface Progress {
   readingsContent?: ReadingContent[];
 }
 
+/**
+ * Student's level in a course and the distance to the next one (HU-38). The backend resolves it
+ * from `student_course.total_xp` against the PAR-09 curve; the front never computes it.
+ */
+export interface StudentLevel {
+  level: number;
+  totalXp: number;
+  /** XP at which the current level starts. */
+  currentLevelXp: number;
+  /** XP at which the next level starts; `null` at the max level. */
+  nextLevelXp: number | null;
+  /** XP still missing for the next level; `null` at the max level. */
+  xpToNextLevel: number | null;
+  maxLevel: boolean;
+}
+
 export interface ReadingContent {
   nodeId: string;
   registeredIn: string;

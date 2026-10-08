@@ -133,6 +133,19 @@ describe('InMemoryRoadmapAdapter', () => {
     });
   });
 
+  describe('getMyLevel (HU-38, mirror of GET /courses/{id}/students/me/level)', () => {
+    it('derives the level of the logged-in student from their live XP', async () => {
+      const progress = await firstValueFrom(adapter.getProgress('stu-01', COURSE_SEED_ID));
+
+      const level = await firstValueFrom(adapter.getMyLevel(COURSE_SEED_ID));
+
+      expect(level.totalXp).toBe(progress.xpTotal);
+      expect(level.level).toBeGreaterThanOrEqual(1);
+      expect(level.maxLevel).toBe(false);
+      expect(level.xpToNextLevel).toBe((level.nextLevelXp ?? 0) - progress.xpTotal);
+    });
+  });
+
   describe('updateRules (HU-13, mirror of PATCH /nodes/{id}/rules)', () => {
     it('saves OR over two prerequisites and returns the effective rule', async () => {
       const [a, b, target] = nodeIds.slice(-3);

@@ -16,7 +16,9 @@ import {
   Roadmap,
   Section,
   SectionReadingProgress,
+  StudentLevel,
 } from './roadmap.models';
+import { levelFromCurve } from '../mocks/level-curve';
 import {
   COURSE_SEED_ID,
   DEMO_STUDENT_ID,
@@ -400,6 +402,13 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       return this.subjectProgress.pipe(map(p => this.withBlockReasons(courseCohortId, p)));
     }
     return of(this.withBlockReasons(courseCohortId, structuredClone(this.loadProgress(studentId))));
+  }
+
+  // 'stu-01' is the logged-in student in this adapter (the one whose progress is live).
+  getMyLevel(courseCohortId: string): Observable<StudentLevel> {
+    return this.getProgress('stu-01', courseCohortId).pipe(
+      map(progress => levelFromCurve(progress.xpTotal)),
+    );
   }
 
   /**

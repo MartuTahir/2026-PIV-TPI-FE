@@ -204,6 +204,34 @@ describe('RoadmapStore', () => {
     expect(node?.available).toBe(false);
   });
 
+  it('level() loads the backend level of the open course (HU-38)', () => {
+    const level = {
+      level: 2,
+      totalXp: 600,
+      currentLevelXp: 500,
+      nextLevelXp: 1200,
+      xpToNextLevel: 600,
+      maxLevel: false,
+    };
+    const spy = vi.spyOn(port, 'getMyLevel').mockReturnValue(of(level));
+
+    expect(store.level()).toBeUndefined(); // nothing is fetched before a screen opens a course
+    store.open(OTHER_COURSE);
+    TestBed.tick();
+
+    expect(spy).toHaveBeenCalledWith(OTHER_COURSE);
+    expect(store.level()).toEqual(level);
+  });
+
+  it('level() stays empty when the backend refuses it (teacher, or student not enrolled)', () => {
+    vi.spyOn(port, 'getMyLevel').mockReturnValue(throwError(() => ({ status: 403 })));
+
+    store.open(OTHER_COURSE);
+    TestBed.tick();
+
+    expect(store.level()).toBeUndefined();
+  });
+
   it('completedNodeIds() keeps only the nodes the backend reports as completed', () => {
     vi.spyOn(port, 'getProgress').mockReturnValue(
       of({

@@ -90,6 +90,16 @@ export interface BackendNodePatch {
   iconKey?: BackendIconKey;
 }
 
+/** `GET /courses/{courseId}/students/me/level` (HU-38). Both next-level fields are null at the max level. */
+export interface BackendStudentLevel {
+  level: number;
+  totalXp: number;
+  currentLevelXp: number;
+  nextLevelXp?: number | null;
+  xpToNextLevel?: number | null;
+  maxLevel: boolean;
+}
+
 /** Body for `PATCH /nodes/{nodeId}/availability` (T-41.3). */
 export interface BackendAvailabilityRequest {
   available: boolean;

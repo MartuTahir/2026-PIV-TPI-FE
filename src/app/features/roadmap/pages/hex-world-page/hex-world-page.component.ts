@@ -58,6 +58,7 @@ const MARKET_ROUTE = '/marketplace';
 import { MarketAccessComponent } from '../../ui/market-access/market-access.component';
 import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
+import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
 import { UnitNodeListComponent } from '../../ui/unit-node-list/unit-node-list.component';
 import {
   isUnitLocked,
@@ -80,6 +81,7 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
     GenericEmptyState,
     NodeDetailComponent,
     UnitNodeListComponent,
+    LevelHudComponent,
     Icon3dComponent,
   ],
   providers: [World3dService],
@@ -88,6 +90,8 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
 })
 export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private store = inject(RoadmapStore);
+  /** Backend-resolved level of the student in this course (HU-38); empty when not available. */
+  protected readonly level = this.store.level;
   private port = inject(RoadmapDataPort);
   private visits = inject(VisitService);
   private route = inject(ActivatedRoute);

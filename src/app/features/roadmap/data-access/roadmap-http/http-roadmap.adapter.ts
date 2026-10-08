@@ -19,6 +19,7 @@ import {
   Section,
   SectionReadingProgress,
   Student,
+  StudentLevel,
 } from '../roadmap/roadmap.models';
 import { RoadmapDataPort } from '../roadmap/roadmap-data.port';
 import {
@@ -29,10 +30,12 @@ import {
   BackendRoadmapResponse,
   BackendRulesResponse,
   BackendSectionResponse,
+  BackendStudentLevel,
   BackendStudentProgress,
 } from './backend-roadmap.dto';
 import {
   backendNodeDetailToNodeDetail,
+  backendLevelToStudentLevel,
   backendNodeToActivity,
   backendProgressToProgress,
   backendRoadmapToRoadmap,
@@ -514,6 +517,23 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           backendProgressToProgress(response.data),
         ),
         this.fail('getProgress'),
+      );
+  }
+
+  /**
+   * HU-38: level of the authenticated student (`LevelController.myLevel`, `hasRole('STUDENT')`:
+   * teachers/admins and students not enrolled in the course get 403).
+   */
+  override getMyLevel(courseCohortId: string): Observable<StudentLevel> {
+    return this.http
+      .get<ApiResponse<BackendStudentLevel>>(
+        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/students/me/level`,
+      )
+      .pipe(
+        map((response: ApiResponse<BackendStudentLevel>) =>
+          backendLevelToStudentLevel(response.data),
+        ),
+        this.fail('getMyLevel'),
       );
   }
 

@@ -13,6 +13,7 @@ import {
   Roadmap,
   Section,
   SectionReadingProgress,
+  StudentLevel,
 } from './roadmap.models';
 
 /**
@@ -122,6 +123,8 @@ export abstract class RoadmapDataPort {
   abstract removeCourse(courseCohortId: string): Observable<void>;
 
   abstract getProgress(studentId: string, courseCohortId: string): Observable<Progress>;
+  /** Level of the logged-in student in the course (HU-38). Resolved by the backend, never computed here. */
+  abstract getMyLevel(courseCohortId: string): Observable<StudentLevel>;
 
   abstract getSectionReadingProgress(
     studentId: string,
