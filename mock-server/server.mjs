@@ -10,9 +10,9 @@
  *
  * Request/response bodies use snake_case keys on purpose: the app's
  * `caseConverterInterceptor` converts outgoing bodies to snake_case and
- * incoming ones back to camelCase automatically. Error bodies are the
- * exception — they must already be camelCase `ProblemDetails`, since that
- * interceptor only rewrites successful (2xx) responses.
+ * incoming ones back to camelCase automatically, including error bodies. A
+ * problem+json therefore uses the same wire keys as the real service
+ * (`request_id`, not `requestId`).
  *
  * State lives in memory only, seeded from db.json on startup: anything
  * created/deleted through the app (new admins, whitelist entries, role
@@ -87,7 +87,7 @@ function sendProblem(res, status, slug, detail) {
     status,
     detail,
     instance: '',
-    requestId: randomUUID(),
+    request_id: randomUUID(),
   });
 }
 

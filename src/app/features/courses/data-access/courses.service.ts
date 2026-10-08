@@ -400,6 +400,10 @@ export class CoursesService {
   /**
    * Declarative query resource for the roster annotated with the invitation
    * state, optionally filtered by `invitationStatus` (the students endpoint).
+   *
+   * The filter keeps its camelCase name on purpose: query parameters are not
+   * converted by `caseConverterInterceptor`, and Courses keeps them camelCase
+   * (its snake_case migration renamed HTTP bodies only).
    */
   getCohortInvitationRosterResource(
     cohortId: () => string | null | undefined,
