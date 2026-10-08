@@ -386,4 +386,18 @@ describe('InMemoryRoadmapAdapter', () => {
       );
     });
   });
+
+  it('offers sample materials for every unit (T-04.3)', async () => {
+    const section = seed.sections[0];
+
+    const materials = await firstValueFrom(
+      adapter.listSectionMaterials(COURSE_SEED_ID, [{ id: section.id, name: section.name }]),
+    );
+
+    expect(materials[section.id].matched).toBe(true);
+    expect(materials[section.id].materials.map(m => m.contentId)).toEqual([
+      `mat-${section.id}-1`,
+      `mat-${section.id}-2`,
+    ]);
+  });
 });

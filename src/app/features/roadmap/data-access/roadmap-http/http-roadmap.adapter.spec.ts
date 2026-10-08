@@ -77,9 +77,15 @@ class HttpGenericServiceStub {
   lastOptions: RequestOptions | undefined;
   patchHandler: ((endpoint: string, body: unknown) => Observable<never>) | undefined;
   nodeDetail: BackendNodeDetail = UNLOCKED_DETAIL;
+  getHandler: ((endpoint: string) => Observable<unknown>) | undefined;
+  readonly getEndpoints: string[] = [];
 
   get<T>(endpoint: string): Observable<T> {
     this.lastEndpoint = endpoint;
+    this.getEndpoints.push(endpoint);
+    if (this.getHandler) {
+      return this.getHandler(endpoint) as Observable<T>;
+    }
     if (endpoint.endsWith('/progress')) {
       return of(wrap(PROGRESS) as T);
     }
@@ -261,6 +267,46 @@ describe('HttpRoadmapAdapter', () => {
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2/availability');
     expect(httpService.lastBody).toEqual({ available: false });
     expect(available).toBe(false);
+  });
+
+  it('lists the Courses files of each unit paired by name (T-04.3)', () => {
+    httpService.getHandler = (endpoint: string): Observable<unknown> =>
+      endpoint.includes('/sections')
+        ? of({ content: [{ id: 'cs-1', title: 'Unit' }] })
+        : of([
+            { id: 'm-1', type: 'FILE', title: 'Guía' },
+            { id: 'm-2', type: 'LINK', title: 'Sitio' },
+          ]);
+
+    let materials: unknown;
+    adapter
+      .listSectionMaterials('c-1', [
+        { id: 's-1', name: 'Unit' },
+        { id: 's-2', name: 'Not in Courses' },
+      ])
+      .subscribe(result => (materials = result));
+
+    expect(httpService.getEndpoints).toEqual([
+      '/course/course-cohorts/c-1/sections?page=0&size=50',
+      '/course/course-cohorts/c-1/contents?course_section_id=cs-1',
+    ]);
+    expect(materials).toEqual({
+      's-1': { matched: true, materials: [{ contentId: 'm-1', title: 'Guía' }] },
+      's-2': { matched: false, materials: [] },
+    });
+  });
+
+  it('reports a Courses failure while listing materials as a RoadmapApiError', () => {
+    httpService.getHandler = (): Observable<unknown> =>
+      throwError(() => new HttpErrorResponse({ status: 503 }));
+
+    let failure: unknown;
+    adapter
+      .listSectionMaterials('c-1', [{ id: 's-1', name: 'Unit' }])
+      .subscribe({ error: (err: unknown) => (failure = err) });
+
+    expect(failure).toBeInstanceOf(RoadmapApiError);
+    expect((failure as RoadmapApiError).status).toBe(503);
   });
 
   it('updates an activity through PATCH /nodes/{id} preserving RECOVERY (T-41.1)', () => {

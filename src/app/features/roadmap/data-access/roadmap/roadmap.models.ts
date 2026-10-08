@@ -116,6 +116,21 @@ export interface Activity {
   contentId?: string;
 }
 
+/** A Courses file a content node can be linked to (HU-04). */
+export interface LinkableMaterial {
+  contentId: string;
+  title: string;
+}
+
+/**
+ * Linkable materials of one unit. `matched` is false when the unit could not be paired with a
+ * Courses section (it is not synced with Courses), so there is nothing to offer for it.
+ */
+export interface SectionMaterials {
+  matched: boolean;
+  materials: LinkableMaterial[];
+}
+
 /** Mirror of the backend's PrerequisiteMode: all prerequisites (AND) or any one of them (OR). */
 export type PrerequisiteMode = 'AND' | 'OR';
 

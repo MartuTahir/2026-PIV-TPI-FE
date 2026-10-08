@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
-import { Observable, catchError, map, of, switchMap, throwError } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { ApiResponse } from '../../../../core/models/api-response.model';
@@ -17,6 +17,7 @@ import {
   Progress,
   Roadmap,
   Section,
+  SectionMaterials,
   SectionReadingProgress,
   Student,
 } from '../roadmap/roadmap.models';
@@ -31,6 +32,13 @@ import {
   BackendSectionResponse,
   BackendStudentProgress,
 } from './backend-roadmap.dto';
+import {
+  COURSES_SECTIONS_PAGE_SIZE,
+  CoursesContent,
+  CoursesSectionPage,
+  matchCourseSection,
+  toLinkableMaterials,
+} from './courses-material';
 import {
   backendNodeDetailToNodeDetail,
   backendNodeToActivity,
@@ -51,6 +59,9 @@ import {
  * tracks the local `/api/roadmap` proxy entry).
  */
 const ROADMAP_API_PREFIX = '/roadmap';
+
+/** Courses (`tpi-course`) lives at `/api/course/**`; Roadmap only reads from it (HU-04). */
+const COURSES_API_PREFIX = '/course';
 
 /**
  * Error thrown by the HTTP adapter. `code` is the suffix of the problem+json
@@ -361,6 +372,43 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       .pipe(
         map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
         this.fail('updateAvailability'),
+      );
+  }
+
+  /**
+   * HU-04, T-04.3: reads from Courses the files each unit can link to its content nodes. One call
+   * lists the sections of the cohort, to pair each unit with its Courses section; then one call
+   * per paired unit lists its content. Answers are bare Courses payloads, not `ApiResponse`.
+   */
+  override listSectionMaterials(
+    courseCohortId: string,
+    sections: Pick<Section, 'id' | 'name'>[],
+  ): Observable<Record<string, SectionMaterials>> {
+    const cohortUrl = `${COURSES_API_PREFIX}/course-cohorts/${courseCohortId}`;
+    return this.http
+      .get<CoursesSectionPage>(`${cohortUrl}/sections?page=0&size=${COURSES_SECTIONS_PAGE_SIZE}`)
+      .pipe(
+        switchMap((page: CoursesSectionPage) => {
+          const reads = sections.map(
+            (section: Pick<Section, 'id' | 'name'>): Observable<[string, SectionMaterials]> => {
+              const courseSectionId = matchCourseSection(section.name, page.content ?? []);
+              if (!courseSectionId) {
+                return of([section.id, { matched: false, materials: [] }]);
+              }
+              return this.http
+                .get<CoursesContent[]>(`${cohortUrl}/contents?course_section_id=${courseSectionId}`)
+                .pipe(
+                  map((contents: CoursesContent[]): [string, SectionMaterials] => [
+                    section.id,
+                    { matched: true, materials: toLinkableMaterials(contents ?? []) },
+                  ]),
+                );
+            },
+          );
+          return reads.length > 0 ? forkJoin(reads) : of([]);
+        }),
+        map((entries: [string, SectionMaterials][]) => Object.fromEntries(entries)),
+        this.fail('listSectionMaterials'),
       );
   }
 
