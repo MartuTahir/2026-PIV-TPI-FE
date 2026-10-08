@@ -447,8 +447,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       return;
     }
     id = found.courseCohortId;
-    // Preview of a biome (`?biome=space`): the backend does not store the section's biome yet
-    // (tech-debt D4), so with the real adapter every section would otherwise render as meadow.
+    // The section's biome comes from the backend (chosen in the editor). `?biome=space` only
+    // previews another world without editing the section (demos, trying a new biome).
     const forcedBiome = this.route.snapshot.queryParamMap.get('biome');
     const u = isWorldBiome(forcedBiome) ? { ...found.section, biome: forcedBiome } : found.section;
     this.aid.set(id);

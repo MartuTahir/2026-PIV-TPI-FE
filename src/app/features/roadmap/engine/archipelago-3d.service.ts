@@ -1040,9 +1040,8 @@ export class Archipelago3dService {
     // Build each mini-island made of hexagons
     sections.forEach((u, i) => {
       const pos = defaultPositions[i];
-      const biome: Biome =
-        u.biome ??
-        (i % 4 === 0 ? 'meadow' : i % 4 === 1 ? 'desert' : i % 4 === 2 ? 'snow' : 'lava');
+      // The section's own biome (stored by the backend); none chosen = meadow, like its map
+      const biome: Biome = u.biome ?? 'meadow';
 
       const group = new THREE.Group();
       group.position.set(pos.x, 0, pos.z);

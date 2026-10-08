@@ -110,7 +110,9 @@ is a mage (then it is cached).
 
 ## Known limitations
 
-- The backend does not store a section's biome yet: the moon is previewed with `?biome=space`.
+- The section's biome is stored by the backend (`section.biome`, tpi-roadmap V22) and chosen in
+  the teacher's editor; `?biome=space` still previews a world without editing the section. Every
+  section write sends the biome, because the backend's PUT is a full replacement.
 - The Motor de Desafíos must be running and the user must be a STUDENT for "Ir al desafío" to open
   a real attempt; otherwise the page shows "No se pudo abrir el intento".
 - The Biblioteca stands on grass next to the start road instead of on its own road end (a new road
