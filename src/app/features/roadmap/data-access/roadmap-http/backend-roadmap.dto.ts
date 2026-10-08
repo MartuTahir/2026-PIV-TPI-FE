@@ -43,6 +43,8 @@ export interface BackendNodeResponse {
   available?: boolean;
   /** Icon chosen by the teacher (HU-43); absent means the front's default by node type. */
   iconKey?: BackendIconKey;
+  /** Courses material linked to a content node (HU-04); null or absent means none. */
+  contentId?: string | null;
 }
 
 /** Single section as returned by the backend (only what the backend owns). */

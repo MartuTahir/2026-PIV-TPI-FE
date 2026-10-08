@@ -112,6 +112,8 @@ export interface Activity {
   available?: boolean;
   // Icon chosen by the teacher (HU-43); absent means the map's default icon by node type.
   iconKey?: IconKey;
+  // Only for type 'theory': Courses material linked to the node (HU-04). Absent means none.
+  contentId?: string;
 }
 
 /** Mirror of the backend's PrerequisiteMode: all prerequisites (AND) or any one of them (OR). */
