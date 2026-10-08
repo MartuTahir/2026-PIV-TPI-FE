@@ -1,11 +1,15 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
 
 import { BackofficeShellComponent } from './backoffice-shell.component';
 import { AdminErrorNotificationService } from './data-access/admin-error-notification.service';
 import { createErrorApiFixture } from './data-access/error-api.fixtures';
+
+@Component({ selector: 'app-dummy-screen', template: '' })
+class DummyScreenComponent {}
 
 describe('BackofficeShellComponent', () => {
   let fixture: ComponentFixture<BackofficeShellComponent>;
@@ -116,6 +120,82 @@ describe('BackofficeShellComponent', () => {
 
       expect(tabs.get('Panel docente')).toBe('/admin/reports/teacher');
       expect(tabs.has('Alertas y umbrales')).toBe(false);
+    });
+  });
+
+  describe('breadcrumb', () => {
+    async function openAt(
+      url: string,
+    ): Promise<{ shell: HTMLElement; router: Router; settle: () => Promise<void> }> {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [BackofficeShellComponent],
+        providers: [
+          provideRouter([{ path: '**', component: DummyScreenComponent }]),
+          { provide: PermissionsService, useValue: { can: () => true } },
+        ],
+      });
+      const router = TestBed.inject(Router);
+      const shellFixture = TestBed.createComponent(BackofficeShellComponent);
+      await router.navigateByUrl(url);
+      shellFixture.detectChanges();
+      return {
+        shell: shellFixture.nativeElement as HTMLElement,
+        router,
+        settle: async (): Promise<void> => {
+          await shellFixture.whenStable();
+          shellFixture.detectChanges();
+        },
+      };
+    }
+
+    /** Names of the breadcrumb, from the Backoffice to the current screen, without the separators. */
+    const trail = (shell: HTMLElement): string =>
+      Array.from(shell.querySelectorAll('nav.tpi-campus-breadcrumb > :not(.tpi-sep)'))
+        .map(crumb => crumb.textContent?.trim() ?? '')
+        .join(' / ');
+
+    it('is not shown on the control panel', async () => {
+      const { shell } = await openAt('/admin');
+
+      expect(shell.querySelector('nav.tpi-campus-breadcrumb')).toBeNull();
+    });
+
+    it('names the section the user is in, one step below the Backoffice', async () => {
+      const { shell } = await openAt('/admin/alerts');
+
+      expect(trail(shell)).toBe('Backoffice / Alertas y umbrales');
+    });
+
+    it('adds the screen that hangs from the section, with the section as a way back', async () => {
+      const { shell } = await openAt('/admin/parameters/PAR-01/history');
+
+      expect(trail(shell)).toBe('Backoffice / Parámetros globales / Historial de PAR-01');
+      expect(shell.querySelector('.tpi-current')?.getAttribute('aria-current')).toBe('page');
+    });
+
+    it('keeps the calibration section as the parent of its runs', async () => {
+      const { shell } = await openAt('/admin/llm/golden-set/runs');
+
+      expect(trail(shell)).toBe('Backoffice / Calibración / Corridas de calibración');
+    });
+
+    it('goes back to the section when its crumb is clicked', async () => {
+      const { shell, router, settle } = await openAt('/admin/parameters/PAR-01/history');
+
+      shell.querySelectorAll<HTMLButtonElement>('nav.tpi-campus-breadcrumb .crumb')[1]?.click();
+      await settle();
+
+      expect(router.url).toBe('/admin/parameters');
+    });
+
+    it('goes back to the control panel from the home shortcut', async () => {
+      const { shell, router, settle } = await openAt('/admin/alerts');
+
+      shell.querySelector<HTMLButtonElement>('nav.tpi-campus-breadcrumb .crumb')?.click();
+      await settle();
+
+      expect(router.url).toBe('/admin');
     });
   });
 });
