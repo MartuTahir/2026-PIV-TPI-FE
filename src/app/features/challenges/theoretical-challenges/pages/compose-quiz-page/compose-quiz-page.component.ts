@@ -44,7 +44,6 @@ import {
   GenericIcon,
   GenericInput,
   GenericModal,
-  GenericProgress,
   GenericSearchField,
   GenericSelect,
   GenericSelectOption,
@@ -83,6 +82,9 @@ import {
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
 import { BankPagerComponent } from '../../ui/bank-pager/bank-pager.component';
+import { QuizBankItemComponent } from '../../ui/quiz-bank-item/quiz-bank-item.component';
+import { QuizInlineCreatorComponent } from '../../ui/quiz-inline-creator/quiz-inline-creator.component';
+import { QuizScoreSummaryComponent } from '../../ui/quiz-score-summary/quiz-score-summary.component';
 import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
 import {
   TheoryItemFormComponent,
@@ -164,13 +166,15 @@ const pointsProblem = (raw: string): PointsProblem => {
     GenericIcon,
     GenericInput,
     GenericModal,
-    GenericProgress,
     GenericSearchField,
     GenericSelect,
     GenericSpinner,
     GenericTitle,
     TPipe,
     BankPagerComponent,
+    QuizBankItemComponent,
+    QuizInlineCreatorComponent,
+    QuizScoreSummaryComponent,
     TheoryQuestionViewComponent,
     TheoryItemFormComponent,
   ],

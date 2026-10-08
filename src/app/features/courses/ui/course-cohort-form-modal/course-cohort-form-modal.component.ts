@@ -876,11 +876,12 @@ export interface ProfessorOption {
   styles: `
     :host {
       display: block;
+      --line: 1px solid var(--border-subtle);
     }
     .stepper-header {
       margin-bottom: 0.75rem;
       padding-bottom: 0.75rem;
-      border-bottom: 1px solid var(--border-subtle);
+      border-bottom: var(--line);
     }
     .modal-form,
     .step-content,
@@ -891,21 +892,27 @@ export interface ProfessorOption {
     .step-content {
       min-height: 17rem;
     }
-    .grid-2 {
+    .grid-2,
+    .modality-pills {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 0.5rem;
     }
     .modality-pills {
-      display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 0.5rem;
+    }
+    .card-box,
+    .pill-btn,
+    .arcade-search-input {
+      border: var(--line);
+      border-radius: 4px;
+      background: var(--bg-surface);
     }
     .card-box {
       padding: 0.75rem;
-      border: 1px solid var(--border-subtle);
-      border-radius: 4px;
-      background: var(--bg-surface);
+    }
+    .card-box,
+    .inheritance-options {
       display: grid;
       gap: 0.35rem;
     }
@@ -920,15 +927,10 @@ export interface ProfessorOption {
       margin-bottom: 0.25rem;
     }
     .inheritance-options {
-      display: grid;
-      gap: 0.35rem;
       padding-top: 0.5rem;
     }
     .pill-btn {
       padding: 0.5rem 0.75rem;
-      border: 1px solid var(--border-subtle);
-      border-radius: 4px;
-      background: var(--bg-surface);
       color: var(--tpi-text-secondary);
       font: inherit;
       cursor: pointer;
@@ -962,23 +964,23 @@ export interface ProfessorOption {
       width: 100%;
       height: 2.5rem;
       padding: 0 2rem 0 0.75rem;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
-      border-radius: 4px;
       color: var(--text-primary);
       outline: none;
     }
     .arcade-search-input:focus {
       border-color: var(--tpi-primary);
     }
+    .dropdown-arrow,
+    .cyan-btn {
+      border: 0;
+      background: none;
+      cursor: pointer;
+    }
     .dropdown-arrow {
       position: absolute;
       right: 0.75rem;
-      background: none;
-      border: 0;
       font-size: 0.7rem;
       color: var(--tpi-text-secondary);
-      cursor: pointer;
     }
     .dropdown-menu-list {
       position: absolute;
@@ -1005,7 +1007,7 @@ export interface ProfessorOption {
       text-align: left;
       background: transparent;
       border: 0;
-      border-bottom: 1px solid var(--border-subtle);
+      border-bottom: var(--line);
     }
     .dropdown-menu-item:hover,
     .dropdown-menu-item.selected {
@@ -1028,12 +1030,19 @@ export interface ProfessorOption {
       align-items: center;
       gap: 0.75rem;
       padding-top: 0.75rem;
-      border-top: 1px solid var(--border-subtle);
+      border-top: var(--line);
     }
     .assigned-chips-container {
-      display: flex;
       flex-wrap: wrap;
+    }
+    .assigned-chips-container,
+    .checkbox-label,
+    .color-select-row {
+      display: flex;
       gap: 0.5rem;
+    }
+    .assigned-chips-container,
+    .checkbox-label {
       align-items: center;
     }
     .prof-chip {
@@ -1046,18 +1055,11 @@ export interface ProfessorOption {
       padding: 0.15rem 0.4rem;
     }
     .cyan-btn {
-      background: none;
-      border: 0;
       padding: 0;
-      cursor: pointer;
       font-size: 0.8rem;
-      color: var(--tpi-primary);
       font-weight: 600;
     }
     .checkbox-label {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
       font-size: 0.825rem;
       cursor: pointer;
     }
@@ -1065,16 +1067,14 @@ export interface ProfessorOption {
       accent-color: var(--tpi-primary);
     }
     .color-select-row {
-      display: flex;
       align-items: flex-end;
-      gap: 0.5rem;
     }
     .swatch {
       width: 2rem;
       height: 2rem;
       flex-shrink: 0;
       border-radius: 50%;
-      border: 1px solid var(--border-subtle);
+      border: var(--line);
       margin-bottom: 0.25rem;
     }
     .summary-title {
@@ -1099,10 +1099,6 @@ export interface ProfessorOption {
       font-weight: 600;
       text-align: right;
     }
-
-    .summary-val-cloned {
-      color: var(--tpi-primary);
-    }
     .field-label {
       display: block;
       font:
@@ -1114,16 +1110,19 @@ export interface ProfessorOption {
       margin: 0;
       font-size: 0.85rem;
       font-weight: 600;
-      color: var(--tpi-primary);
     }
-    .inheritance-subtitle {
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--text-primary);
-    }
+    .inheritance-subtitle,
     .add-tag {
       font-size: 0.75rem;
       font-weight: 600;
+    }
+    .inheritance-subtitle {
+      color: var(--text-primary);
+    }
+    .cyan-btn,
+    .clone-options-title,
+    .add-tag,
+    .summary-val-cloned {
       color: var(--tpi-primary);
     }
     .no-prof-hint {

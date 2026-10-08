@@ -62,35 +62,18 @@
       </header>
 
       @if (inlineCreatorOpen()) {
-        <section class="inline-creator" aria-labelledby="inline-creator-title">
-          <div>
-            <h3 id="inline-creator-title">{{ 'myQuiz.inline.title' | t }}</h3>
-            <p>{{ 'myQuiz.inline.description' | t }}</p>
-          </div>
-          @for (reset of [draftTypeReset()]; track reset) {
-            <generic-select
-              [label]="'myQuiz.inline.type' | t"
-              [placeholder]="'myQuiz.inline.typePlaceholder' | t"
-              [options]="draftTypeOptions"
-              [value]="pendingDraftType()"
-              (valueChange)="pendingDraftType.set($any($event))"
-            />
-          }
-          <generic-input
-            [label]="'myQuiz.inline.quantity' | t"
-            type="number"
-            [value]="quantityInput()"
-            [error]="quantityError()"
-            (valueChange)="quantityInput.set($event)"
-          />
-          <generic-button
-            variant="primary"
-            [disabled]="pendingDraftType() === '' || quantity() === null"
-            (click)="addDrafts()"
-          >
-            {{ 'myQuiz.inline.add' | t }}
-          </generic-button>
-        </section>
+        <section
+          app-quiz-inline-creator
+          [typeOptions]="draftTypeOptions"
+          [type]="pendingDraftType()"
+          [typeReset]="draftTypeReset()"
+          [quantity]="quantityInput()"
+          [quantityError]="quantityError()"
+          [canAdd]="pendingDraftType() !== '' && quantity() !== null"
+          (typeChange)="pendingDraftType.set($any($event))"
+          (quantityChange)="quantityInput.set($event)"
+          (add)="addDrafts()"
+        ></section>
       }
 
       @if (selected().length === 0) {
@@ -259,39 +242,20 @@
     </section>
   </generic-card>
 
-  <section class="score-section" aria-labelledby="quiz-score-title">
-    <div class="score-copy">
-      <h2 id="quiz-score-title">{{ 'myQuiz.score.title' | t }}</h2>
-      <strong>{{ totalLabel() }} / {{ fullScoreLabel() }}</strong>
-    </div>
-    <generic-progress
-      [value]="totalCents()"
-      [max]="fullScore()"
-      [tone]="progressTone()"
-      [label]="'myQuiz.score.progressLabel' | t"
-    />
-    <div class="score-actions">
-      <generic-button
-        variant="quiet"
-        size="sm"
-        [disabled]="selected().length === 0"
-        (click)="splitPointsEvenly()"
-      >
-        {{ 'myQuiz.actions.distribute' | t }}
-      </generic-button>
-      <generic-button variant="secondary" [disabled]="!canSave() || submitting()" (click)="save()">
-        {{ (submitting() ? 'myQuiz.actions.saving' : 'myQuiz.actions.save') | t }}
-      </generic-button>
-    </div>
-    <p class="score-status" role="status" aria-live="polite">
-      {{ disabledReason() ?? ('myQuiz.score.complete' | t) }}
-    </p>
-    @if (submitError(); as errorMessage) {
-      <generic-callout tone="danger" [title]="'myQuiz.save.errorTitle' | t">
-        <p>{{ errorMessage }}</p>
-      </generic-callout>
-    }
-  </section>
+  <app-quiz-score-summary
+    [totalLabel]="totalLabel()"
+    [fullScoreLabel]="fullScoreLabel()"
+    [total]="totalCents()"
+    [fullScore]="fullScore()"
+    [tone]="progressTone()"
+    [canDistribute]="selected().length > 0"
+    [canSave]="canSave()"
+    [submitting]="submitting()"
+    [disabledReason]="disabledReason()"
+    [submitError]="submitError()"
+    (distribute)="splitPointsEvenly()"
+    (save)="save()"
+  />
 </section>
 
 @if (bankModalOpen()) {
@@ -341,51 +305,27 @@
         } @else {
           <ul class="bank-list">
             @for (item of pageItems(); track item.itemVersionId) {
-              <li class="bank-item">
-                <div class="bank-item-main">
-                  <div>
-                    <h3>{{ item.statement }}</h3>
-                    <div class="question-meta">
-                      <generic-badge tone="primary" appearance="outline" size="sm">
-                        {{ typeLabel(item.type) }}
-                      </generic-badge>
-                      <span>{{ modalityLabel(item) }}</span>
-                      @if (isSelected(item.itemVersionId)) {
-                        <generic-badge tone="success" appearance="soft" size="sm">
-                          {{ 'myQuiz.bank.added' | t }}
-                        </generic-badge>
-                      }
-                    </div>
-                  </div>
-                  <generic-button
-                    variant="secondary"
-                    size="sm"
-                    [disabled]="isSelected(item.itemVersionId)"
-                    (click)="addItem(item)"
-                  >
-                    {{
-                      (isSelected(item.itemVersionId) ? 'myQuiz.bank.added' : 'myQuiz.bank.add') | t
-                    }}
-                  </generic-button>
-                </div>
-                <generic-disclosure
-                  [title]="'myQuiz.preview.title' | t"
-                  [summary]="'myQuiz.preview.summary' | t"
-                  [open]="isPreviewOpen(item.itemVersionId)"
-                  (openChange)="onPreviewChange(item, $event)"
-                >
-                  @if (previewIsLoading(item.itemVersionId)) {
-                    <generic-spinner [label]="'myQuiz.preview.loading' | t" />
-                  } @else if (previewHasError(item.itemVersionId)) {
-                    <generic-callout tone="danger" [title]="'myQuiz.preview.error' | t" />
-                  } @else if (previewOf(item.itemVersionId); as preview) {
-                    <app-theory-question-view
-                      [statement]="preview.statement"
-                      [type]="preview.type"
-                      [payload]="preview.payload"
-                    />
-                  }
-                </generic-disclosure>
+              <li
+                app-quiz-bank-item
+                [statement]="item.statement"
+                [typeLabel]="typeLabel(item.type)"
+                [modalityLabel]="modalityLabel(item)"
+                [added]="isSelected(item.itemVersionId)"
+                [previewOpen]="isPreviewOpen(item.itemVersionId)"
+                (add)="addItem(item)"
+                (previewChange)="onPreviewChange(item, $event)"
+              >
+                @if (previewIsLoading(item.itemVersionId)) {
+                  <generic-spinner [label]="'myQuiz.preview.loading' | t" />
+                } @else if (previewHasError(item.itemVersionId)) {
+                  <generic-callout tone="danger" [title]="'myQuiz.preview.error' | t" />
+                } @else if (previewOf(item.itemVersionId); as preview) {
+                  <app-theory-question-view
+                    [statement]="preview.statement"
+                    [type]="preview.type"
+                    [payload]="preview.payload"
+                  />
+                }
               </li>
             }
           </ul>

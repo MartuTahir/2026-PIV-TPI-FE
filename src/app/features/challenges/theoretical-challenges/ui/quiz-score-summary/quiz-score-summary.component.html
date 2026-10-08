@@ -1,0 +1,37 @@
+<section class="score-section" aria-labelledby="quiz-score-title">
+  <div class="score-copy">
+    <h2 id="quiz-score-title">{{ 'myQuiz.score.title' | t }}</h2>
+    <strong>{{ totalLabel() }} / {{ fullScoreLabel() }}</strong>
+  </div>
+  <generic-progress
+    [value]="total()"
+    [max]="fullScore()"
+    [tone]="tone()"
+    [label]="'myQuiz.score.progressLabel' | t"
+  />
+  <div class="score-actions">
+    <generic-button
+      variant="quiet"
+      size="sm"
+      [disabled]="!canDistribute()"
+      (click)="distribute.emit()"
+    >
+      {{ 'myQuiz.actions.distribute' | t }}
+    </generic-button>
+    <generic-button
+      variant="secondary"
+      [disabled]="!canSave() || submitting()"
+      (click)="save.emit()"
+    >
+      {{ (submitting() ? 'myQuiz.actions.saving' : 'myQuiz.actions.save') | t }}
+    </generic-button>
+  </div>
+  <p class="score-status" role="status" aria-live="polite">
+    {{ disabledReason() ?? ('myQuiz.score.complete' | t) }}
+  </p>
+  @if (submitError(); as errorMessage) {
+    <generic-callout tone="danger" [title]="'myQuiz.save.errorTitle' | t">
+      <p>{{ errorMessage }}</p>
+    </generic-callout>
+  }
+</section>
