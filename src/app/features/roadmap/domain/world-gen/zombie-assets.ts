@@ -32,6 +32,33 @@ export const ZOMBIE_MODELS = {
   zombieHalf: `${CHARS}/zombie-half.glb`,
 } as const;
 
+/** Ruined city blocks (Kenney City Kit Commercial, CC0) used as the backdrop skyline. */
+const CITY = `${BASE}/Zombie/City`;
+export const ZOMBIE_CITY_LOW: readonly string[] = [
+  'low-detail-building-a',
+  'low-detail-building-b',
+  'low-detail-building-c',
+  'low-detail-building-d',
+  'low-detail-building-g',
+  'low-detail-building-h',
+  'low-detail-building-wide-a',
+  'low-detail-building-wide-b',
+].map(n => `${CITY}/${n}.glb`);
+export const ZOMBIE_CITY_TALL: readonly string[] = [
+  'building-skyscraper-a',
+  'building-skyscraper-c',
+  'building-skyscraper-e',
+].map(n => `${CITY}/${n}.glb`);
+
+/** Procedural wrecks and dead wood (built by the engine from primitives). */
+export const ZOMBIE_WRECK = 'proc:coche';
+export const ZOMBIE_WRECK_FIRE = 'proc:coche_fuego';
+export const ZOMBIE_DEAD_TREE = 'proc:arbol_muerto';
+export const ZOMBIE_TRUNK = 'proc:tronco';
+
+/** Procedural animated campfire (built by the engine: logs, flames, light and sparks). */
+export const ZOMBIE_CAMPFIRE = 'proc:fogata';
+
 /** Procedural model: two containers stacked crosswise (the "tower" of a challenge). */
 export const ZOMBIE_CONTAINER_STACK = 'proc:container_stack';
 
@@ -66,9 +93,17 @@ const FIT: Record<string, ZombieFit> = {
   [ZOMBIE_MODELS.zombieHalf]: { size: 0.6, byHeight: true },
 };
 
+for (const m of ZOMBIE_CITY_LOW) FIT[m] = { size: 1.8 };
+for (const m of ZOMBIE_CITY_TALL) FIT[m] = { size: 3.4, byHeight: true };
+
 /** Fit of a zombie-pack model, or `undefined` when `model` belongs to another pack. */
 export function zombieFitOf(model: string): ZombieFit | undefined {
   return FIT[model];
+}
+
+/** Backdrop city blocks (they get the "ruin" tint instead of the soot cap). */
+export function isZombieBuilding(model: string): boolean {
+  return model.includes('/Zombie/City/');
 }
 
 /** The rigged characters (they need precise bounds and must never be frustum-culled). */
@@ -85,6 +120,9 @@ export const ZOMBIE_CHARACTER_POOL: readonly string[] = [
 
 /** Wrecks scattered over the asphalt wasteland that replaces the water. */
 export const ZOMBIE_WASTELAND: readonly string[] = [
+  ZOMBIE_WRECK,
+  ZOMBIE_WRECK_FIRE,
+  ZOMBIE_TRUNK,
   ZOMBIE_MODELS.wheelsStack,
   ZOMBIE_MODELS.containerRed,
   ZOMBIE_MODELS.barrel,
@@ -97,6 +135,8 @@ export const ZOMBIE_WASTELAND: readonly string[] = [
 
 /** Junk scattered on the free grass (the zombie counterpart of trees and rocks). */
 export const ZOMBIE_JUNK: readonly string[] = [
+  ZOMBIE_DEAD_TREE,
+  ZOMBIE_WRECK,
   ZOMBIE_MODELS.barrel,
   ZOMBIE_MODELS.trashBags,
   ZOMBIE_MODELS.wheelsStack,

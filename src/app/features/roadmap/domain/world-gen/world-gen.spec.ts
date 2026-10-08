@@ -491,6 +491,30 @@ describe('world-gen v2 (world per section)', () => {
     ).toBe(false);
   });
 
+  it('zombie: ruined skyline in the backdrop, only there', () => {
+    const wZ = genSectionWorld(section({ biome: 'zombie' }), 'a1');
+    expect(wZ.ridge.some(m => m.model.includes('/Zombie/City/'))).toBe(true);
+    expect(
+      wZ.ridge.every(
+        m => m.model.includes('/Zombie/City/') || /mountain_[ABC]\.gltf$/.test(m.model),
+      ),
+    ).toBe(true);
+    const wP = genSectionWorld(section(), 'a1');
+    expect(wP.ridge.some(m => m.model.includes('/Zombie/'))).toBe(false);
+  });
+
+  it('zombie: rooted zombies beside the road and animated campfires, only in zombie', () => {
+    const wZ = genSectionWorld(section({ biome: 'zombie' }), 'a1');
+    const dd = (a: { q: number; r: number }, b: { q: number; r: number }): number =>
+      (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
+    const zombies = wZ.decor.filter(d => d.model.includes('/Zombie/Characters/'));
+    expect(zombies.length).toBeGreaterThanOrEqual(3);
+    for (const z of zombies) expect(wZ.roads.some(r => dd(r, z) <= 2)).toBe(true);
+    expect(wZ.decor.filter(d => d.model === 'proc:fogata').length).toBeGreaterThanOrEqual(1);
+    const wP = genSectionWorld(section(), 'a1');
+    expect(wP.decor.some(d => d.model === 'proc:fogata')).toBe(false);
+  });
+
   it('desert bones: 2+ proc:huesos in desert, nothing in meadow', () => {
     const wD = genSectionWorld(section({ biome: 'desert' }), 'a1');
     expect(wD.decor.filter(d => d.model === 'proc:huesos').length).toBeGreaterThanOrEqual(2);

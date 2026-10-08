@@ -32,7 +32,10 @@ export const ATTACHMENT_EMOJI: Record<AttachmentType, string> = {
 import { type TileRef, NB, faceDoor, key, dist, hash, rng } from './hex-math';
 import { G, getRoadModelAndRot } from './auto-tiler';
 import {
+  ZOMBIE_CAMPFIRE,
   ZOMBIE_CHARACTER_POOL,
+  ZOMBIE_CITY_LOW,
+  ZOMBIE_CITY_TALL,
   ZOMBIE_CONTAINER_STACK,
   ZOMBIE_JUNK,
   ZOMBIE_MODELS,
@@ -563,9 +566,14 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         s: 0.8 + rand() * 0.5,
       });
     });
+    // Zombie: most of the backdrop is a ruined skyline; every third block stays a sooty mountain
+    const skyline = zombie && i % 3 !== 2;
+    const skylinePool = size >= 5 ? ZOMBIE_CITY_TALL : [...ZOMBIE_CITY_LOW, ...ZOMBIE_CITY_TALL];
     ridge.push({
       ...center,
-      model: `${G}/decoration/nature/${mounts[Math.floor(rand() * mounts.length)]}.gltf`,
+      model: skyline
+        ? skylinePool[Math.floor(rand() * skylinePool.length)]
+        : `${G}/decoration/nature/${mounts[Math.floor(rand() * mounts.length)]}.gltf`,
       ox: 0,
       oz: 0,
       rotY: rand() * Math.PI * 2,
@@ -729,10 +737,32 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   }
   decor.push(...isletDecor);
 
-  // Zombies: a handful standing on free grass, away from the road (static, like the junk)
+  // Zombies: a handful rooted on the grass right beside the road (they reach out as you pass,
+  // the engine animates them in place), plus a few campfires a little further out.
   if (zombie) {
-    const spots = free.filter(t => !decor.some(d => d.q === t.q && d.r === t.r));
-    spots.slice(-6).forEach((spot, i) => {
+    const nearRoad = (t: TileRef, d: number): boolean =>
+      roads.some(rd => dist(t.q - rd.q, t.r - rd.r) === d);
+    const taken = (t: TileRef): boolean => decor.some(d => d.q === t.q && d.r === t.r);
+    const picked: TileRef[] = [];
+    const pick = (cands: TileRef[], max: number, gap: number): void => {
+      for (const t of cands) {
+        if (picked.length >= max) break;
+        if (taken(t) || picked.some(o => dist(t.q - o.q, t.r - o.r) < gap)) continue;
+        picked.push(t);
+      }
+    };
+    pick(
+      free.filter(t => nearRoad(t, 1)),
+      6,
+      3,
+    );
+    if (picked.length < 4)
+      pick(
+        free.filter(t => nearRoad(t, 2)),
+        6,
+        2,
+      );
+    picked.forEach((spot, i) => {
       decor.push({
         ...spot,
         model: ZOMBIE_CHARACTER_POOL[i % ZOMBIE_CHARACTER_POOL.length],
@@ -741,6 +771,16 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         rotY: rand() * Math.PI * 2,
       });
     });
+    const fires: TileRef[] = [];
+    for (const t of free.filter(f => nearRoad(f, 2) || nearRoad(f, 3))) {
+      if (fires.length >= 3) break;
+      if (taken(t) || picked.some(o => dist(t.q - o.q, t.r - o.r) < 2)) continue;
+      if (fires.some(o => dist(t.q - o.q, t.r - o.r) < 4)) continue;
+      fires.push(t);
+    }
+    for (const spot of fires) {
+      decor.push({ ...spot, model: ZOMBIE_CAMPFIRE, ox: 0, oz: 0, rotY: rand() * Math.PI * 2 });
+    }
   }
 
   // Desert bones: 2 skeletons on random free tiles (deterministic, without filling)
