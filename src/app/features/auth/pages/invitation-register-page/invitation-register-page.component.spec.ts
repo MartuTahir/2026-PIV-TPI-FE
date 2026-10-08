@@ -1,8 +1,9 @@
-import { FormGroup } from '@angular/forms';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { FormGroup } from '@angular/forms';
 import { provideRouter, Router } from '@angular/router';
+
 import { Observable, of, throwError } from 'rxjs';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
@@ -62,9 +63,18 @@ function duplicateLegajoError(): ApiError {
 describe('InvitationRegisterPageComponent', () => {
   let service: InvitationServiceStub;
 
-  beforeAll(() => {
-    URL.createObjectURL = vi.fn(() => 'blob:preview');
-    URL.revokeObjectURL = vi.fn();
+  beforeEach(() => {
+    // Keep URL parsing intact without mutating read-only browser statics.
+    class MockUrl extends URL {
+      static override createObjectURL = vi.fn(() => 'blob:preview');
+      static override revokeObjectURL = vi.fn();
+    }
+    vi.stubGlobal('URL', MockUrl);
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.unstubAllGlobals();
   });
 
   interface FormShape {
@@ -233,12 +243,16 @@ describe('InvitationRegisterPageComponent', () => {
 
     expect(service.uploadCalls).toBe(1);
     expect(host.textContent).toContain('Quitar');
+    expect(URL.createObjectURL).toHaveBeenCalledWith(expect.any(File));
 
     fillValidForm(form);
     submitButton(host)?.click();
     fixture.detectChanges();
 
     expect(service.registerCalls[0].avatarKey).toBe('pending/invitation/hash/photo.png');
+
+    fixture.destroy();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview');
   });
 
   it('sends a student without the invitation context back to the link', () => {

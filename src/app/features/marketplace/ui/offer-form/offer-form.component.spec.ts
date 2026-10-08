@@ -638,9 +638,9 @@ describe('OfferFormComponent', () => {
     }
 
     function control(label: string): HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement {
-      const field = Array.from(host().querySelectorAll('label.tpi-field')).find(l =>
-        (l.querySelector('span')?.textContent ?? '').trim().startsWith(label),
-      );
+      const field = Array.from(
+        host().querySelectorAll('generic-input, generic-textarea, generic-select'),
+      ).find(field => (field.querySelector('label')?.textContent ?? '').trim().startsWith(label));
       const el = field?.querySelector('input, textarea, select');
       if (!el) throw new Error(`No field "${label}"`);
       return el as HTMLInputElement;
