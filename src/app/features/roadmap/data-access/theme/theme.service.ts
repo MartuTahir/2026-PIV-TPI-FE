@@ -14,6 +14,7 @@ export class ThemeService {
   constructor() {
     if (typeof window !== 'undefined') {
       try {
+        // TODO: remove legacy mock-theme cleanup after the next major release.
         localStorage.removeItem('mock-theme');
         const saved = localStorage.getItem(ENV_STORAGE_KEY) as EnvironmentTheme | null;
         if (saved === 'arcade' || saved === 'tabletop') {
