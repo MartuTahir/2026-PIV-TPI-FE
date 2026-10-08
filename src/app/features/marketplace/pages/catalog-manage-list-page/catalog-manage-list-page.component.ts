@@ -17,8 +17,8 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { EconomyBreadcrumbComponent } from '../../../accounting/ui/economy-breadcrumb/economy-breadcrumb.component';
-import { EconomyNavComponent } from '../../../accounting/ui/economy-nav/economy-nav.component';
+import { EconomyBreadcrumbComponent } from '../../../../core/layout/economy-breadcrumb/economy-breadcrumb.component';
+import { EconomyNavComponent } from '../../../../core/layout/economy-nav/economy-nav.component';
 import { CohortStatus } from '../../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import {

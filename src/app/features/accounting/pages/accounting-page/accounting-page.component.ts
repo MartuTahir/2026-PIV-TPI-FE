@@ -28,9 +28,9 @@ import type {
 import type { BackendHistoryPage } from '../../data-access/accounting-http/backend-accounting.dto';
 import type { CourseAccounting } from '../../data-access/accounting.models';
 import { AccountingService } from '../../data-access/accounting.service';
-import { EconomyBreadcrumbComponent } from '../../ui/economy-breadcrumb/economy-breadcrumb.component';
+import { EconomyBreadcrumbComponent } from '../../../../core/layout/economy-breadcrumb/economy-breadcrumb.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
-import { EconomyNavComponent } from '../../ui/economy-nav/economy-nav.component';
+import { EconomyNavComponent } from '../../../../core/layout/economy-nav/economy-nav.component';
 import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.component';
 import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
