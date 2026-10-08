@@ -151,26 +151,26 @@ Mientras una acción está en curso, sus botones quedan deshabilitados.
 
 El toast usa un título corto, que sale de una clave i18n. El detalle sale del `type`, no del texto crudo del backend. Estos `type` van en `INLINE_HANDLED` y en `ErrorTypeSlug`, menos `pending-account`.
 
-| `type` | Título (valor de `es.json`) |
-|---|---|
-| `replacement-required` | No se muestra: abre el aviso de que el Gmail reemplaza al secundario |
-| `google-unlink-required` | No se muestra: abre el aviso de que el correo nuevo desvincula Google. No es el modal de **Desvincular** |
-| `google-already-linked` | Google ya está vinculado |
-| `google-subject-taken` | Esa cuenta de Google ya está usada |
-| `secondary-email-taken` | Ese correo ya está usado |
-| `institutional-email` | Tiene que ser un correo personal |
-| `invalid-google-credential` | No pudimos validar Google |
-| `google-not-linked` en el ingreso | Entrá con tu correo institucional y vinculá Google desde el perfil |
-| `google-not-linked` al desvincular | Google no está vinculado |
-| `secondary-not-verified` | No hay un correo secundario verificado |
-| `secondary-already-verified` | Ese correo ya está verificado |
-| `secondary-not-found` | No hay un correo secundario |
-| `pending-mismatch` | El correo no coincide con el que pediste |
-| `google-email-unusable` | Google informó un correo que no se puede usar |
-| `google-unavailable` | Entrar con Google no está disponible |
-| `invalid-code` | El código no es válido |
-| `pending-account` | No se muestra. El interceptor ya abre `/account-pending` |
-| `too-many-attempts` | Esperá unos segundos y volvé a intentar. El toast incluye `retryAfterSeconds` |
+| `type`                             | Título (valor de `es.json`)                                                                              |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `replacement-required`             | No se muestra: abre el aviso de que el Gmail reemplaza al secundario                                     |
+| `google-unlink-required`           | No se muestra: abre el aviso de que el correo nuevo desvincula Google. No es el modal de **Desvincular** |
+| `google-already-linked`            | Google ya está vinculado                                                                                 |
+| `google-subject-taken`             | Esa cuenta de Google ya está usada                                                                       |
+| `secondary-email-taken`            | Ese correo ya está usado                                                                                 |
+| `institutional-email`              | Tiene que ser un correo personal                                                                         |
+| `invalid-google-credential`        | No pudimos validar Google                                                                                |
+| `google-not-linked` en el ingreso  | Entrá con tu correo institucional y vinculá Google desde el perfil                                       |
+| `google-not-linked` al desvincular | Google no está vinculado                                                                                 |
+| `secondary-not-verified`           | No hay un correo secundario verificado                                                                   |
+| `secondary-already-verified`       | Ese correo ya está verificado                                                                            |
+| `secondary-not-found`              | No hay un correo secundario                                                                              |
+| `pending-mismatch`                 | El correo no coincide con el que pediste                                                                 |
+| `google-email-unusable`            | Google informó un correo que no se puede usar                                                            |
+| `google-unavailable`               | Entrar con Google no está disponible                                                                     |
+| `invalid-code`                     | El código no es válido                                                                                   |
+| `pending-account`                  | No se muestra. El interceptor ya abre `/account-pending`                                                 |
+| `too-many-attempts`                | Esperá unos segundos y volvé a intentar. El toast incluye `retryAfterSeconds`                            |
 
 Un `type` desconocido usa un toast genérico: «No pudimos completar la acción».
 

@@ -14,7 +14,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../core/services/toast.service';
 
 @Component({
   selector: 'app-forgot-password-page',
@@ -30,6 +32,7 @@ import { ApiError } from '../../../../core/models/problem-details.model';
     GenericSubtitle,
     GenericText,
     GenericTitle,
+    TPipe,
   ],
   templateUrl: './forgot-password-page.component.html',
   styles: `
@@ -66,13 +69,17 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 export class ForgotPasswordPageComponent {
   private readonly formBuilder = inject(FormBuilder);
   private readonly authService = inject(AuthService);
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
 
-  protected readonly form = this.formBuilder.nonNullable.group({
+  readonly form = this.formBuilder.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
   });
   protected readonly loading = signal(false);
   protected readonly sent = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
+  protected readonly secondaryState = signal<'sent' | 'unavailable' | null>(null);
+  protected readonly secondaryMask = signal('');
 
   protected submit(): void {
     if (this.form.invalid || this.loading()) {
@@ -98,6 +105,30 @@ export class ForgotPasswordPageComponent {
         } else {
           this.errorMessage.set('No pudimos procesar el pedido. Probá de nuevo en un momento.');
         }
+      },
+    });
+  }
+
+  protected sendSecondary(): void {
+    if (this.form.invalid || this.loading()) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    this.loading.set(true);
+    this.errorMessage.set(null);
+    this.authService.requestSecondaryPasswordReset(this.form.getRawValue()).subscribe({
+      next: response => {
+        this.loading.set(false);
+        if (response.sent) {
+          this.secondaryMask.set(response.maskedEmail ?? '');
+          this.secondaryState.set('sent');
+          return;
+        }
+        this.secondaryState.set('unavailable');
+      },
+      error: () => {
+        this.loading.set(false);
+        this.toast.error(this.i18n.t('auth.passwordReset.httpError'));
       },
     });
   }

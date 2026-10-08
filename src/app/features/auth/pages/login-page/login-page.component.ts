@@ -101,6 +101,9 @@ export class LoginPageComponent {
           challengeId: challenge.challengeId,
           email,
           returnUrl: safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl')),
+          maskedEmail: challenge.maskedEmail,
+          channel: challenge.channel,
+          alternateAvailable: challenge.alternateAvailable,
         });
         const goToCode = (): void => {
           void this.router.navigateByUrl('/verify-code').finally(() => this.loading.set(false));

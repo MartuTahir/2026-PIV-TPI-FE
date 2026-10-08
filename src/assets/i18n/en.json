@@ -345,20 +345,74 @@
       "submit": "Confirm code",
       "submitting": "Verifying…",
       "back": "Back to sign in",
+      "sendSecondary": "Send to the backup address",
+      "sendInstitutional": "Send to the institutional address",
       "errors": {
         "expired": "The code expired. Sign in again to get a new one.",
         "invalid": "That code isn't the one we sent, or it expired.",
         "tooManyAttempts": "Too many attempts. Wait {{ seconds }} seconds and sign in again.",
-        "network": "We couldn't verify the code. Try again."
+        "network": "We couldn't verify the code. Try again.",
+        "secondaryNotVerified": "There is no verified backup address"
       },
       "done": {
         "title": "Welcome back!",
         "text": "Taking you to your dashboard."
       }
+    },
+    "passwordReset": {
+      "email": "Institutional email",
+      "sendSecondary": "Send to the backup address",
+      "sentTo": "We sent the link to {{ email }}.",
+      "noAlternate": "There is no verified backup address. Contact support.",
+      "httpError": "We couldn't send the link"
+    },
+    "secondaryEmailLink": {
+      "title": "Confirm backup email",
+      "intro": "Press the button to confirm the address. For safety, opening the link does not confirm it.",
+      "confirm": "Confirm email",
+      "confirming": "Confirming…",
+      "success": "The backup email is verified.",
+      "invalid": "The link is invalid, expired or already used.",
+      "missing": "The link has no valid token.",
+      "login": "Sign in"
     }
   },
   "profile": {
     "loading": "Loading your profile…",
+    "secondaryEmail": {
+      "title": "Backup email",
+      "add": "Add email",
+      "replace": "Replace",
+      "remove": "Remove",
+      "resend": "Resend verification",
+      "pending": "Pending",
+      "verified": "Verified",
+      "emptyTitle": "No backup email",
+      "emptyDescription": "Add a personal email as a backup.",
+      "verifiedHint": "At sign-in you can ask for the code and the password reset there if you cannot reach the institutional mailbox.",
+      "modalTitle": "Backup email",
+      "emailLabel": "Personal email",
+      "codeLabel": "Code",
+      "confirm": "Confirm",
+      "cancel": "Cancel",
+      "unchanged": "That email is already verified and nothing was sent.",
+      "removeTitle": "Remove backup email",
+      "removeText": "Do you want to remove the backup email?",
+      "saved": "We saved the email. It still has to be verified from the link.",
+      "resent": "We resent the verification.",
+      "removed": "We removed the backup email.",
+      "errors": {
+        "taken": "That email is already used",
+        "institutional": "It has to be a personal email",
+        "notVerified": "There is no verified backup email",
+        "alreadyVerified": "That email is already verified",
+        "notFound": "There is no backup email",
+        "mismatch": "The email does not match the one you requested",
+        "invalidCode": "The code is not valid",
+        "tooManyAttempts": "Wait a few seconds and try again",
+        "unknown": "We couldn't complete the action"
+      }
+    },
     "identity": {
       "verified": "Verified",
       "unverified": "Email not verified",

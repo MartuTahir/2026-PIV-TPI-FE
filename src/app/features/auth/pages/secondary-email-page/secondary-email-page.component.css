@@ -1,0 +1,12 @@
+:host {
+  display: block;
+}
+
+.notice {
+  margin: 0 0 1rem;
+  color: var(--tpi-text-primary);
+}
+
+.notice-error {
+  color: var(--tpi-text-primary);
+}

@@ -9,7 +9,7 @@
   </div>
 } @else {
   <app-auth-card-head titleId="verification-title" [title]="'auth.verify.title' | t">
-    {{ 'auth.verify.subtitle' | t: { email: maskedEmail } }}
+    {{ 'auth.verify.subtitle' | t: { email: maskedEmail() } }}
   </app-auth-card-head>
 
   <form class="step" (ngSubmit)="submit()" aria-labelledby="verification-title" novalidate>
@@ -30,6 +30,27 @@
 
     @if (errorMessage(); as message) {
       <generic-callout tone="danger">{{ message }}</generic-callout>
+    }
+
+    @if (alternateAvailable()) {
+      <generic-button
+        type="button"
+        variant="secondary"
+        [block]="true"
+        [disabled]="loading()"
+        (click)="sendTo('SECONDARY')"
+      >
+        {{ 'auth.verify.sendSecondary' | t }}
+      </generic-button>
+      <generic-button
+        type="button"
+        variant="secondary"
+        [block]="true"
+        [disabled]="loading()"
+        (click)="sendTo('INSTITUTIONAL')"
+      >
+        {{ 'auth.verify.sendInstitutional' | t }}
+      </generic-button>
     }
 
     <generic-button

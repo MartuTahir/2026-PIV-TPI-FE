@@ -1,0 +1,96 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { MeResponse } from '../../../../core/models/auth.model';
+import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../core/services/toast.service';
+import { ProfileService } from '../../data-access/profile.service';
+import { SecondaryEmailApi } from '../../data-access/secondary-email.api';
+import { SecondaryEmailPanelComponent } from './secondary-email-panel.component';
+
+function me(partial: Partial<MeResponse>): MeResponse {
+  return partial as MeResponse;
+}
+
+function problem(slug: string): ApiError {
+  const body = {
+    type: `https://tpi.utn.frc/errors/${slug}`,
+    title: slug,
+    status: 409,
+    detail: '',
+    instance: '',
+    requestId: '',
+  } as ProblemDetails;
+  return new ApiError(body, slug as never);
+}
+
+describe('SecondaryEmailPanelComponent', () => {
+  let fixture: ComponentFixture<SecondaryEmailPanelComponent>;
+  let profile: { me: ReturnType<typeof vi.fn> };
+  let api: {
+    request: ReturnType<typeof vi.fn>;
+    confirm: ReturnType<typeof vi.fn>;
+    resend: ReturnType<typeof vi.fn>;
+    remove: ReturnType<typeof vi.fn>;
+  };
+  let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    profile = { me: vi.fn(() => of(me({ secondaryEmail: null, secondaryEmailVerified: false }))) };
+    api = {
+      request: vi.fn(() => of({ result: 'code_required' })),
+      confirm: vi.fn(() => of(undefined)),
+      resend: vi.fn(() => of(undefined)),
+      remove: vi.fn(() => of(undefined)),
+    };
+    toast = { success: vi.fn(), error: vi.fn() };
+    TestBed.configureTestingModule({
+      imports: [SecondaryEmailPanelComponent],
+      providers: [
+        provideSpanishI18n(),
+        { provide: ProfileService, useValue: profile },
+        { provide: SecondaryEmailApi, useValue: api },
+        { provide: ToastService, useValue: toast },
+      ],
+    });
+    fixture = TestBed.createComponent(SecondaryEmailPanelComponent);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => fixture.destroy());
+
+  function text(): string {
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  it('does not reload the profile or show a success toast on code_required', () => {
+    fixture.componentInstance.request('ada@gmail.com');
+    fixture.detectChanges();
+    expect(profile.me).toHaveBeenCalledTimes(1);
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(text()).not.toContain('ya está verificado');
+  });
+
+  it('leaves the card pending after confirm and the toast does not say it is already verified', () => {
+    profile.me.mockReturnValue(
+      of(me({ secondaryEmail: 'ada@gmail.com', secondaryEmailVerified: false })),
+    );
+    fixture.componentInstance.request('ada@gmail.com');
+    fixture.componentInstance.confirm('123456');
+    fixture.detectChanges();
+    expect(text()).toContain('ada@gmail.com');
+    expect(text()).toContain('Pendiente');
+    expect(toast.success).toHaveBeenCalled();
+    expect(String(toast.success.mock.calls[0][0])).not.toMatch(/ya está verificado/i);
+  });
+
+  it('does not draw an action error on the card', () => {
+    api.request.mockReturnValue(throwError(() => problem('secondary-email-taken')));
+    fixture.componentInstance.request('ada@gmail.com');
+    fixture.detectChanges();
+    expect(toast.error).toHaveBeenCalledWith('Ese correo ya está usado');
+    expect(text()).not.toContain('Ese correo ya está usado');
+  });
+});
