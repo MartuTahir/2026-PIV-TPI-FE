@@ -326,7 +326,7 @@ describe('ComposeQuizPageComponent', () => {
     page.setPoints(0, '100');
     compose.mockReturnValue(
       throwError(() => ({
-        error: { message: 'points: content.points.total-mismatch;sum: 90.00' },
+        error: { message: 'points: content.points.total_mismatch;sum: 90.00' },
       })),
     );
 

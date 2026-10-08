@@ -369,7 +369,7 @@ describe('QuestionEditorPageComponent', () => {
         throwError(() =>
           badRequest(
             'statement: Statement must not be blank; ' +
-              'payload.options: item.payload.multipleChoice.optionsMinSize',
+              'payload.options: item.payload.multiple_choice.options_min_size',
           ),
         ),
       );
@@ -388,7 +388,7 @@ describe('QuestionEditorPageComponent', () => {
     it('shows an unpaired left element error in the pairs section and stays on the page', () => {
       createItem.mockReturnValue(
         throwError(() =>
-          badRequest('criterion.pairs: item.criterion.matching.unpairedLeftElement'),
+          badRequest('criterion.pairs: item.criterion.matching.unpaired_left_element'),
         ),
       );
       render();
@@ -409,7 +409,7 @@ describe('QuestionEditorPageComponent', () => {
 
     it('shows a repeated left element error in the left column', () => {
       createItem.mockReturnValue(
-        throwError(() => badRequest('payload.left: item.payload.matching.duplicateLeftElements')),
+        throwError(() => badRequest('payload.left: item.payload.matching.duplicate_left_elements')),
       );
       render();
       chooseType('MATCHING');
@@ -425,7 +425,9 @@ describe('QuestionEditorPageComponent', () => {
 
     it('shows a repeated right element error in the right column', () => {
       createItem.mockReturnValue(
-        throwError(() => badRequest('payload.right: item.payload.matching.duplicateRightElements')),
+        throwError(() =>
+          badRequest('payload.right: item.payload.matching.duplicate_right_elements'),
+        ),
       );
       render();
       chooseType('MATCHING');
@@ -441,7 +443,7 @@ describe('QuestionEditorPageComponent', () => {
 
     it('shows a non-text matching element error in the matching section', () => {
       createItem.mockReturnValue(
-        throwError(() => badRequest('payload: item.payload.matching.elementsMustBeText')),
+        throwError(() => badRequest('payload: item.payload.matching.elements_must_be_text')),
       );
       render();
       chooseType('MATCHING');
@@ -455,7 +457,7 @@ describe('QuestionEditorPageComponent', () => {
 
     it('shows a true/false payload error in the true/false section', () => {
       createItem.mockReturnValue(
-        throwError(() => badRequest('payload: item.payload.trueFalse.mustBeObject')),
+        throwError(() => badRequest('payload: item.payload.true_false.must_be_object')),
       );
       render();
       chooseType('TRUE_FALSE');
@@ -469,7 +471,7 @@ describe('QuestionEditorPageComponent', () => {
 
     it('shows an ordering error above the ordering list', () => {
       createItem.mockReturnValue(
-        throwError(() => badRequest('payload.items: item.payload.ordering.itemsMinSize')),
+        throwError(() => badRequest('payload.items: item.payload.ordering.items_min_size')),
       );
       render();
       chooseType('ORDERING');
@@ -485,7 +487,7 @@ describe('QuestionEditorPageComponent', () => {
       updateItem.mockReturnValue(
         throwError(() =>
           badRequest(
-            'criterion.correct_index: item.criterion.multipleChoice.correctIndexOutOfRange',
+            'criterion.correct_index: item.criterion.multiple_choice.correct_index_out_of_range',
           ),
         ),
       );
@@ -530,7 +532,7 @@ describe('QuestionEditorPageComponent', () => {
 
     it('shows a reused option id 409 of an edit as a general message', () => {
       updateItem.mockReturnValue(
-        throwError(() => conflict('payload.option_ids: item.edit.optionIdReused')),
+        throwError(() => conflict('payload.option_ids: item.edit.option_id_reused')),
       );
       const page = render('7');
 
@@ -545,7 +547,7 @@ describe('QuestionEditorPageComponent', () => {
 
     it('shows the immediate content 409 of an edit as a general message', () => {
       updateItem.mockReturnValue(
-        throwError(() => conflict('type: item.edit.teacherReviewInImmediateContent')),
+        throwError(() => conflict('type: item.edit.teacher_review_in_immediate_content')),
       );
       render('7');
 
@@ -979,7 +981,7 @@ describe('QuestionEditorPageComponent', () => {
     it('shows a missing instructions error from the backend under the instructions', () => {
       createItem.mockReturnValue(
         throwError(() =>
-          badRequest('payload.instructions: item.payload.openAnswer.instructionsRequired'),
+          badRequest('payload.instructions: item.payload.open_answer.instructions_required'),
         ),
       );
       render();

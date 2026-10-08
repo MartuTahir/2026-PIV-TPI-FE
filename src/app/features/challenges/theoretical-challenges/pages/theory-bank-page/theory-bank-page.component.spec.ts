@@ -236,6 +236,18 @@ describe('TheoryBankPageComponent', () => {
           expect(parseSortOption(option.value)).toBeDefined();
         }
       }
+      expect(page.sortOptions.map(option => option.value)).toEqual([
+        'item_id,desc',
+        'item_id,asc',
+        'updated_at,desc',
+        'updated_at,asc',
+        'statement,asc',
+        'statement,desc',
+        'version_number,desc',
+      ]);
+      expect(parseSortOption('itemId,asc')).toBeUndefined();
+      expect(parseSortOption('updatedAt,desc')).toBeUndefined();
+      expect(parseSortOption('versionNumber,desc')).toBeUndefined();
       expect(parseSortOption('unknown,asc')).toBeUndefined();
       expect(parseSortOption('statement,sideways')).toBeUndefined();
     });
