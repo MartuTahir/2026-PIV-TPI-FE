@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 
-import { PermissionsService } from '../../../../core/services/permissions.service';
+import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
 
 import { AdminNotificationCenterComponent } from './admin-notification-center.component';
 
@@ -11,19 +11,62 @@ interface BackofficeTab {
   id: string;
   label: string;
   route: string;
-  /** Only shown to roles that can edit the global configuration (ADMIN). */
-  adminOnly: boolean;
+  /** Capability the section's route requires; the tab is hidden without it. */
+  capability?: Capability;
+  /** Prefix that keeps the tab active, when the section spans several routes. */
+  match?: string;
 }
 
 /** Sections of the Backoffice, in the order of the mock's menu. */
 const SECTIONS: BackofficeTab[] = [
-  { id: 'home', label: 'Panel de control', route: '/admin', adminOnly: false },
-  { id: 'parameters', label: 'Parámetros globales', route: '/admin/parameters', adminOnly: true },
-  { id: 'admins', label: 'Administradores', route: '/admin/admins', adminOnly: false },
-  { id: 'providers', label: 'Proveedores LLM', route: '/admin/llm/providers', adminOnly: true },
-  { id: 'models', label: 'Modelos LLM', route: '/admin/llm/models', adminOnly: false },
-  { id: 'audit', label: 'Auditoría', route: '/admin/audit', adminOnly: false },
-  { id: 'ingestion', label: 'Monitor de datos', route: '/admin/ingestion', adminOnly: false },
+  { id: 'home', label: 'Panel de control', route: '/admin' },
+  {
+    id: 'parameters',
+    label: 'Parámetros globales',
+    route: '/admin/parameters',
+    capability: 'editGlobalConfig',
+  },
+  { id: 'admins', label: 'Administradores', route: '/admin/admins' },
+  {
+    id: 'providers',
+    label: 'Proveedores LLM',
+    route: '/admin/llm/providers',
+    capability: 'editGlobalConfig',
+  },
+  { id: 'models', label: 'Modelos LLM', route: '/admin/llm/models' },
+  {
+    id: 'calibration',
+    label: 'Calibración',
+    route: '/admin/llm/golden-set/profile',
+    match: '/admin/llm/golden-set',
+    capability: 'editGlobalConfig',
+  },
+  { id: 'audit', label: 'Auditoría', route: '/admin/audit' },
+  { id: 'ingestion', label: 'Monitor de datos', route: '/admin/ingestion' },
+  {
+    id: 'teacher-panel',
+    label: 'Panel docente',
+    route: '/admin/reports/teacher',
+    capability: 'viewTeacherPanel',
+  },
+  {
+    id: 'kpis',
+    label: 'KPIs de encuestas',
+    route: '/admin/reports/kpis',
+    capability: 'editGlobalConfig',
+  },
+  {
+    id: 'report-builder',
+    label: 'Constructor de reportes',
+    route: '/admin/reports/builder',
+    capability: 'editGlobalConfig',
+  },
+  {
+    id: 'alerts',
+    label: 'Alertas y umbrales',
+    route: '/admin/alerts',
+    capability: 'editGlobalConfig',
+  },
 ];
 
 /**
@@ -75,10 +118,10 @@ const SECTIONS: BackofficeTab[] = [
 })
 export class BackofficeShellComponent {
   private readonly router = inject(Router);
-  private readonly canEditConfig = inject(PermissionsService).can('editGlobalConfig');
+  private readonly permissions = inject(PermissionsService);
 
   protected readonly tabs = computed(() =>
-    SECTIONS.filter(section => this.canEditConfig || !section.adminOnly),
+    SECTIONS.filter(section => !section.capability || this.permissions.can(section.capability)),
   );
 
   private readonly url = toSignal(
@@ -93,9 +136,10 @@ export class BackofficeShellComponent {
   /** The section whose route is the longest prefix of the current URL ("/admin" only matches itself). */
   protected readonly activeId = computed(() => {
     const path = this.url().split(/[?#]/)[0];
+    const prefixOf = (section: BackofficeTab): string => section.match ?? section.route;
     const match = [...SECTIONS]
-      .sort((a, b) => b.route.length - a.route.length)
-      .find(section => path === section.route || path.startsWith(`${section.route}/`));
+      .sort((a, b) => prefixOf(b).length - prefixOf(a).length)
+      .find(section => path === prefixOf(section) || path.startsWith(`${prefixOf(section)}/`));
     return match?.id ?? '';
   });
 }
