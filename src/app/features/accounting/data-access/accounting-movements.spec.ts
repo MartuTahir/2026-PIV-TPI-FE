@@ -7,6 +7,7 @@ import type {
 import {
   filterMovements,
   groupMovementsByDay,
+  periodStart,
   summarizeMovements,
   toWalletMovements,
 } from './accounting-movements';
@@ -74,5 +75,27 @@ describe('accounting movements', () => {
     const groups = groupMovementsByDay(movements, new Date('2026-10-08T12:00:00'));
     expect(groups).toHaveLength(3);
     expect(groups[0].label).toBe('Ayer');
+  });
+});
+
+describe('periodStart', () => {
+  /** Local year, month (1-based) and day of an ISO instant, noon-based inputs keep it timezone-proof. */
+  const ymd = (iso: string): [number, number, number] => {
+    const date = new Date(iso);
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()];
+  };
+
+  it('goes back the given months keeping the day', () => {
+    expect(ymd(periodStart(3, new Date(2026, 9, 8, 12)))).toEqual([2026, 7, 8]);
+    expect(ymd(periodStart(3, new Date(2026, 0, 31, 12)))).toEqual([2025, 10, 31]);
+  });
+
+  it('clamps to the last day of a shorter month instead of overflowing into the next', () => {
+    expect(ymd(periodStart(1, new Date(2026, 2, 31, 12)))).toEqual([2026, 2, 28]);
+    expect(ymd(periodStart(3, new Date(2026, 4, 31, 12)))).toEqual([2026, 2, 28]);
+  });
+
+  it('clamps a leap day when the target year has no 29th of February', () => {
+    expect(ymd(periodStart(12, new Date(2024, 1, 29, 12)))).toEqual([2023, 2, 28]);
   });
 });

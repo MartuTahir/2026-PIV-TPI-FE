@@ -57,10 +57,18 @@ const LIFE_KIND_LABEL: Record<BackendLivesMovement['movementType'], string> = {
   LIFE_REVERSAL: 'Reversión',
 };
 
-/** Start of the period `months` back from `now`, as ISO-8601 for the `from` query param. */
+/**
+ * Start of the period `months` back from `now`, as ISO-8601 for the `from` query param. When the
+ * day does not exist in the target month (31 Mar minus 1 month) it clamps to that month's last day
+ * instead of overflowing into the next one.
+ */
 export function periodStart(months: number, now: Date = new Date()): string {
   const start = new Date(now);
+  const day = start.getDate();
+  start.setDate(1);
   start.setMonth(start.getMonth() - months);
+  const lastDay = new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
+  start.setDate(Math.min(day, lastDay));
   return start.toISOString();
 }
 
