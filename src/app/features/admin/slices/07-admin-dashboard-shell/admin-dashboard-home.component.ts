@@ -9,6 +9,8 @@ import {
   GenericIcon,
   GenericIconName,
   GenericSpinner,
+  GenericStat,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
@@ -25,7 +27,7 @@ export interface AdminKpi {
   title: string;
   value: string | number;
   changeLabel?: string;
-  tone: 'cyan' | 'gold' | 'green' | 'red';
+  tone: 'primary' | 'gold' | 'success' | 'danger';
   icon: GenericIconName;
 }
 
@@ -34,7 +36,7 @@ export interface NavigationCard {
   description: string;
   route: string;
   icon: GenericIconName;
-  tone: 'cyan' | 'magenta' | 'gold' | 'green';
+  tone: 'primary' | 'secondary' | 'gold' | 'success';
   badgeText: string;
   /** Capability the card's route requires; the card is hidden without it. */
   capability: Capability;
@@ -72,6 +74,8 @@ const PARAMETER_CSV_COLUMNS: CsvColumn<ExportedParameter>[] = [
     GenericCallout,
     GenericSpinner,
     GenericIcon,
+    GenericStat,
+    GenericTitle,
     ExportToolsComponent,
     ReportExportPanelComponent,
   ],
@@ -129,7 +133,7 @@ export class AdminDashboardHomeComponent {
         title: 'Parámetros de la consola de administración',
         value: registry.length,
         changeLabel: 'Registro PAR-01..24',
-        tone: 'cyan',
+        tone: 'primary',
         icon: 'scroll',
       },
       {
@@ -137,7 +141,7 @@ export class AdminDashboardHomeComponent {
         title: 'Confirmados',
         value: registry.filter(param => param.status === 'CONFIRMED').length,
         changeLabel: 'Vigentes y versionados',
-        tone: 'green',
+        tone: 'success',
         icon: 'check',
       },
       {
@@ -153,7 +157,7 @@ export class AdminDashboardHomeComponent {
         title: 'Gestionados por otros temas',
         value: EXTERNAL_PARAMETERS.length,
         changeLabel: 'Solo referencia',
-        tone: 'cyan',
+        tone: 'primary',
         icon: 'link',
       },
     ];
@@ -169,7 +173,7 @@ export class AdminDashboardHomeComponent {
       description: 'Catálogo y ajuste de parámetros de economía y gobernanza (PAR-01..24).',
       route: '/admin/parameters',
       icon: 'scroll',
-      tone: 'cyan',
+      tone: 'primary',
       badgeText: 'HU01',
       capability: 'editGlobalConfig',
     },
@@ -178,7 +182,7 @@ export class AdminDashboardHomeComponent {
       description: 'Asignación de roles y salvaguardas de cuentas administrativas vía Tema 01.',
       route: '/admin/admins',
       icon: 'chat',
-      tone: 'magenta',
+      tone: 'secondary',
       badgeText: 'HU03',
       capability: 'editGlobalConfig',
     },
@@ -197,7 +201,7 @@ export class AdminDashboardHomeComponent {
       description: 'Consumo y deduplicación de eventos de cursos (T02) y desafíos (T03).',
       route: '/admin/ingestion',
       icon: 'check',
-      tone: 'cyan',
+      tone: 'primary',
       badgeText: 'HU08',
       capability: 'editGlobalConfig',
     },
@@ -206,7 +210,7 @@ export class AdminDashboardHomeComponent {
       description: 'Alumnos de un curso ordenados por riesgo, con la frescura de sus datos.',
       route: '/admin/reports/teacher',
       icon: 'user',
-      tone: 'green',
+      tone: 'success',
       badgeText: 'HU12',
       capability: 'viewTeacherPanel',
     },
@@ -224,7 +228,7 @@ export class AdminDashboardHomeComponent {
       description: 'Reportes dinámicos sobre el catálogo de métricas, con plantillas guardadas.',
       route: '/admin/reports/builder',
       icon: 'folder',
-      tone: 'cyan',
+      tone: 'primary',
       badgeText: 'HU15',
       capability: 'editGlobalConfig',
     },
@@ -242,7 +246,7 @@ export class AdminDashboardHomeComponent {
       description: 'Credenciales, descubrimiento de modelos y prueba de conectividad.',
       route: '/admin/llm/providers',
       icon: 'link',
-      tone: 'magenta',
+      tone: 'secondary',
       badgeText: 'HU04',
       capability: 'editGlobalConfig',
     },
@@ -251,7 +255,7 @@ export class AdminDashboardHomeComponent {
       description: 'Registro de modelos y su ciclo de vida: activación y retiro.',
       route: '/admin/llm/models',
       icon: 'chat',
-      tone: 'magenta',
+      tone: 'secondary',
       badgeText: 'HU05',
       capability: 'editGlobalConfig',
     },
@@ -260,7 +264,7 @@ export class AdminDashboardHomeComponent {
       description: 'Perfil de golden set y rúbrica que T07 usa para calibrar los modelos.',
       route: '/admin/llm/golden-set/profile',
       icon: 'check',
-      tone: 'magenta',
+      tone: 'secondary',
       badgeText: 'HU06',
       capability: 'editGlobalConfig',
     },
@@ -269,7 +273,7 @@ export class AdminDashboardHomeComponent {
       description: 'Altas, cambios de rol y bajas de cuentas de la plataforma.',
       route: '/admin/users',
       icon: 'user',
-      tone: 'green',
+      tone: 'success',
       badgeText: 'Cuentas',
       capability: 'manageUsers',
     },
@@ -278,7 +282,7 @@ export class AdminDashboardHomeComponent {
       description: 'Correos habilitados para registrarse y solicitudes pendientes.',
       route: '/admin/whitelist',
       icon: 'lock',
-      tone: 'magenta',
+      tone: 'secondary',
       badgeText: 'Accesos',
       capability: 'manageWhitelist',
     },

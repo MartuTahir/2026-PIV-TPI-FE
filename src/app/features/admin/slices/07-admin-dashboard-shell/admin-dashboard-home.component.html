@@ -3,10 +3,12 @@
   <header class="dashboard-header">
     <div class="header-main">
       <div class="header-badge-row">
-        <generic-badge tone="cyan">Tema 12</generic-badge>
+        <generic-badge tone="primary">Tema 12</generic-badge>
         <generic-badge tone="gold">Consola de administración</generic-badge>
       </div>
-      <h1 class="dashboard-title">Panel de Control & Gobernanza</h1>
+      <generic-title class="dashboard-title" [level]="2">
+        Panel de control y gobernanza
+      </generic-title>
       <p class="dashboard-subtitle">
         Administración centralizada de parámetros globales, auditoría de plataforma y monitoreo de
         eventos.
@@ -17,7 +19,7 @@
   <!-- Error feedback (FE-5a) -->
   @if (errorMessage()) {
     <div class="feedback-alert">
-      <generic-callout tone="red" title="Error de Operación">
+      <generic-callout tone="danger" title="Error de operación">
         {{ errorMessage() }}
         <div class="alert-actions">
           <generic-button variant="ghost" size="sm" (click)="retry()">Reintentar</generic-button>
@@ -39,18 +41,13 @@
       <!-- KPI grid -->
       <div class="bento-kpi-grid">
         @for (kpi of kpis(); track kpi.id) {
-          <generic-card [tone]="kpi.tone" padding="md">
-            <div class="kpi-card-content">
-              <div class="kpi-header">
-                <span class="kpi-title">{{ kpi.title }}</span>
-                <generic-icon [name]="kpi.icon"></generic-icon>
-              </div>
-              <div class="kpi-value">{{ kpi.value }}</div>
-              @if (kpi.changeLabel) {
-                <div class="kpi-sub">{{ kpi.changeLabel }}</div>
-              }
-            </div>
-          </generic-card>
+          <generic-stat
+            [label]="kpi.title"
+            [value]="kpi.value"
+            [hint]="kpi.changeLabel ?? ''"
+            [tone]="kpi.tone"
+            [icon]="kpi.icon"
+          />
         }
       </div>
 
@@ -79,7 +76,7 @@
     } @else {
       <!-- Governance is ADMIN-only: other roles only get their own modules (05-N2) -->
       <div class="role-notice">
-        <generic-callout tone="cyan" title="Accesos según tu rol">
+        <generic-callout tone="info" title="Accesos según tu rol">
           Los parámetros globales, la auditoría y los monitores son exclusivos de ADMIN. Debajo
           están los módulos que podés usar.
         </generic-callout>
@@ -88,22 +85,22 @@
 
     <!-- Module shortcuts, filtered by the capability each route requires (05-N2) -->
     <div class="modules-section">
-      <h2 class="section-title">Módulos del Sistema</h2>
+      <generic-title class="section-title" [level]="3">Módulos del sistema</generic-title>
       <div class="modules-grid">
         @for (card of visibleNavCards(); track card.route) {
-          <generic-card [tone]="card.tone" padding="md" class="module-card">
+          <generic-card padding="md" class="module-card">
             <div class="module-card-body">
               <div class="module-card-header">
                 <div class="module-icon-badge">
                   <generic-icon [name]="card.icon"></generic-icon>
                   <generic-badge [tone]="card.tone">{{ card.badgeText }}</generic-badge>
                 </div>
-                <h3 class="module-title">{{ card.title }}</h3>
+                <generic-title class="module-title" [level]="3">{{ card.title }}</generic-title>
               </div>
               <p class="module-description">{{ card.description }}</p>
               <div class="module-footer">
                 <generic-button [variant]="card.tone" size="sm" [routerLink]="card.route">
-                  Acceder al Módulo →
+                  Acceder al módulo →
                 </generic-button>
               </div>
             </div>
