@@ -7,7 +7,7 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import {
   GenericButton,
@@ -259,8 +259,11 @@ export class ChannelPageComponent {
   private readonly auth = inject(AuthService);
   private readonly channelState = inject(ChatChannelStateService);
   private readonly i18n = inject(I18nPort);
+  private readonly route = inject(ActivatedRoute, { optional: true });
 
-  readonly channelId = input<string>();
+  readonly channelId = input<string | undefined>(
+    this.route?.snapshot.paramMap.get('channelId') ?? undefined,
+  );
   readonly roomsResource = this.chat.rooms;
   readonly draft = signal('');
   readonly editingClientMessageId = signal<string | null>(null);
