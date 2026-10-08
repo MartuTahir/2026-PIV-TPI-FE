@@ -4,6 +4,8 @@ import { of, throwError } from 'rxjs';
 import { HexWorldPageComponent } from './hex-world-page.component';
 import type { AttachmentMarker, ModulePlaced } from '../../domain/world-gen/world-gen';
 import { World3dService } from '../../engine/world-3d.service';
+import { DungeonShop3dService } from '../../engine/dungeon-shop-3d.service';
+import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
 import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
@@ -554,6 +556,21 @@ describe('PlayComponent', () => {
             ],
           },
         })
+        .overrideComponent(ShopInteriorComponent, {
+          set: {
+            providers: [
+              {
+                provide: DungeonShop3dService,
+                useValue: {
+                  init: vi.fn().mockResolvedValue(undefined),
+                  resize: vi.fn(),
+                  destroy: vi.fn(),
+                  triggerVendorReaction: vi.fn(),
+                },
+              },
+            ],
+          },
+        })
         .compileComponents();
       const fixture = TestBed.createComponent(HexWorldPageComponent);
       fixture.detectChanges();
@@ -587,7 +604,7 @@ describe('PlayComponent', () => {
       return fixture.nativeElement as HTMLElement;
     }
 
-    it('opens the Market screen when the student walks up to the market', async () => {
+    it('opens the 3D shop interior when the student walks up to the market (T-40.7)', async () => {
       const fixture = await openSection('u1');
       const router = TestBed.inject(Router);
       const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
@@ -599,8 +616,13 @@ describe('PlayComponent', () => {
       expect(html.querySelector('app-market-access')).toBeTruthy();
 
       cta!.click();
+      await settle();
+      fixture.detectChanges();
 
-      expect(navigate).toHaveBeenCalledWith(['/marketplace']);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-shop-interior'),
+      ).toBeTruthy();
+      expect(navigate).not.toHaveBeenCalled();
     });
 
     it('leaves no simulated purchase anywhere in the world (criterion of T-40.4)', async () => {
@@ -617,11 +639,12 @@ describe('PlayComponent', () => {
       expect(page['coins']).toBeUndefined();
       expect(page['owned']).toBeUndefined();
       expect(page['shop']).toBeUndefined();
-      expect(page['inShop']).toBeUndefined();
+      expect(page['inShop']).toBeDefined();
+      expect((page['inShop'] as () => boolean)()).toBe(false);
       expect(page['buy']).toBeUndefined();
     });
 
-    it('reaches the Market with the E key while standing next to the market', async () => {
+    it('opens the 3D shop interior with the E key while standing next to the market (T-40.7)', async () => {
       const fixture = await openSection('u1');
       const router = TestBed.inject(Router);
       const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
@@ -629,8 +652,34 @@ describe('PlayComponent', () => {
       await walkUpToMarket(fixture);
 
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
+      await settle();
+      fixture.detectChanges();
 
-      expect(navigate).toHaveBeenCalledWith(['/marketplace']);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-shop-interior'),
+      ).toBeTruthy();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('does not fire goToMarket with the E key while the shop interior is open (T-40.7)', async () => {
+      const fixture = await openSection('u1');
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      await walkUpToMarket(fixture);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
+      await settle();
+      fixture.detectChanges();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-shop-interior'),
+      ).toBeTruthy();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
+      await settle();
+
+      expect(navigate).not.toHaveBeenCalled();
     });
 
     it('does not hijack the E key when the student is away from the market', async () => {

@@ -268,7 +268,11 @@
         }
       </aside>
     } @else if (nearMarket()) {
-      <app-market-access mode="open-market" (openMarket)="goToMarket()" />
+      <app-market-access mode="enter-shop" (enterShop)="enterShop()" />
+    }
+
+    @if (inShop()) {
+      <app-shop-interior (openMarket)="goToMarket()" (closed)="closeShop()" />
     }
 
     @if (loading()) {

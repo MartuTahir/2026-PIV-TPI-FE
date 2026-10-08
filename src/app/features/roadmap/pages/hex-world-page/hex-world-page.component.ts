@@ -56,6 +56,7 @@ const LOREM =
 const MARKET_ROUTE = '/marketplace';
 
 import { MarketAccessComponent } from '../../ui/market-access/market-access.component';
+import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
 import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import { UnitNodeListComponent } from '../../ui/unit-node-list/unit-node-list.component';
@@ -74,6 +75,7 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
   imports: [
     RouterLink,
     MarketAccessComponent,
+    ShopInteriorComponent,
     GenericButton,
     GenericSpinner,
     GenericCallout,
@@ -114,6 +116,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly nearTower = signal<ModulePlaced | null>(null);
   readonly nearMarket = signal<ModulePlaced | null>(null);
   readonly reading = signal<AttachmentMarker | null>(null);
+  readonly inShop = signal(false);
 
   /**
    * HU-05: detail of the content chest the student is at, from GET /courses/{c}/nodes/{n}
@@ -386,12 +389,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.toggleEffects();
     } else if (
       (e.key === 'e' || e.key === 'E' || e.key === 'Enter') &&
+      !this.inShop() &&
       this.nearMarket() &&
       !this.reading() &&
       !this.challenge()
     ) {
       e.preventDefault();
-      this.goToMarket();
+      this.enterShop();
     }
   }
 
@@ -618,6 +622,17 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.audio.playClick();
     this.world3d.finishReading();
     void this.router.navigate([MARKET_ROUTE]);
+  }
+
+  /** T-40.7: opens the 3D shop interior in front of the student (from the world, outside the shop). */
+  enterShop(): void {
+    this.audio.playClick();
+    this.inShop.set(true);
+  }
+
+  /** T-40.7: closes the 3D shop interior and hands control back to the world. */
+  closeShop(): void {
+    this.inShop.set(false);
   }
 
   private handleDeletedSection(): void {
