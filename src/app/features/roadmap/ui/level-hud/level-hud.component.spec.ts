@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 import type { StudentLevel } from '../../data-access/roadmap/roadmap.models';
 import { LevelHudComponent } from './level-hud.component';
@@ -21,13 +23,21 @@ function render(level: StudentLevel | null | undefined): HTMLElement {
 }
 
 describe('LevelHudComponent', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideSpanishI18n()] }));
+
   it('shows the level and how much XP is missing for the next one', () => {
     const el = render(MID_LEVEL);
 
-    expect(el.querySelector('generic-level-badge')?.textContent).toContain('1');
+    expect(el.querySelector('generic-level-badge')?.textContent).toMatch(/Nivel\s*1/);
     expect(el.textContent).toContain('Faltan 50 XP para el nivel 2');
     expect(el.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('450');
     expect(el.querySelector('[role="progressbar"]')?.getAttribute('aria-valuemax')).toBe('500');
+  });
+
+  it('names the XP bar with the visible hint, so screen readers hear what is missing', () => {
+    const bar = render(MID_LEVEL).querySelector('[role="progressbar"]');
+
+    expect(bar?.getAttribute('aria-label')).toBe('Faltan 50 XP para el nivel 2');
   });
 
   it('measures the bar inside the current level, not against the total XP', () => {
