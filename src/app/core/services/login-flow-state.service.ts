@@ -5,6 +5,9 @@ export interface PendingChallenge {
   email: string;
   /** Validated destination used after the second authentication step. */
   returnUrl?: string | null;
+  maskedEmail: string;
+  channel: 'INSTITUTIONAL' | 'SECONDARY';
+  alternateAvailable: boolean;
 }
 
 /** In-memory bridge between the password and verification-code login steps. */

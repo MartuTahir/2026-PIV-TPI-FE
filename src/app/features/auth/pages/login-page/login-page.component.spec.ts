@@ -16,8 +16,21 @@ describe('LoginPageComponent', () => {
 
   function create(query: Record<string, string> = {}): void {
     const queryParamMap = convertToParamMap(query);
-    login = vi.fn((): Observable<{ challengeId: string; message: string }> =>
-      of({ challengeId: 'c-1', message: 'sent' }),
+    login = vi.fn(
+      (): Observable<{
+        challengeId: string;
+        message: string;
+        maskedEmail: string;
+        channel: 'INSTITUTIONAL';
+        alternateAvailable: boolean;
+      }> =>
+        of({
+          challengeId: 'c-1',
+          message: 'sent',
+          maskedEmail: 'a****@frc.utn.edu.ar',
+          channel: 'INSTITUTIONAL',
+          alternateAvailable: false,
+        }),
     );
     TestBed.configureTestingModule({
       imports: [LoginPageComponent],
@@ -93,6 +106,9 @@ describe('LoginPageComponent', () => {
       challengeId: 'c-1',
       email: 'ana@frc.utn.edu.ar',
       returnUrl: '/courses',
+      maskedEmail: 'a****@frc.utn.edu.ar',
+      channel: 'INSTITUTIONAL',
+      alternateAvailable: false,
     });
     expect(navigate).toHaveBeenCalledWith('/verify-code');
   });
