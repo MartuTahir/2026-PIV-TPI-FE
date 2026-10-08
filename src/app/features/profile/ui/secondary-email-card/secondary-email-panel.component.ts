@@ -91,12 +91,17 @@ export class SecondaryEmailPanelComponent {
   }
 
   confirm(code: string): void {
+    const email = this.pendingEmail;
     this.busy.set(true);
-    this.api.confirm(this.pendingEmail, code).subscribe({
+    this.api.confirm(email, code).subscribe({
       next: () => {
         this.busy.set(false);
         this.outcome.set(null);
-        this.showSentNotice(this.pendingEmail);
+        if (this.provedByGoogle(email)) {
+          this.toast.success(this.i18n.t('profile.secondaryEmail.savedFromGoogle'));
+        } else {
+          this.showSentNotice(email);
+        }
         this.reload();
       },
       error: (error: unknown) => this.fail(error),
@@ -127,6 +132,12 @@ export class SecondaryEmailPanelComponent {
       },
       error: (error: unknown) => this.fail(error),
     });
+  }
+
+  /** Google already proved this mailbox, so confirm stores it verified and sends no link. */
+  private provedByGoogle(email: string): boolean {
+    const google = this.state.googleEmail()?.trim().toLowerCase();
+    return this.state.googleLinked() && !!google && email.trim().toLowerCase() === google;
   }
 
   private showSentNotice(email: string): void {

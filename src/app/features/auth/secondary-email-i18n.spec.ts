@@ -24,6 +24,7 @@ const KEYS = [
   'auth.secondaryEmailLink.invalid',
   'auth.secondaryEmailLink.backToPlatform',
   'profile.secondaryEmail.sentNoticeText',
+  'profile.secondaryEmail.savedFromGoogle',
 ];
 
 function flat(value: unknown, prefix = ''): Record<string, string> {
