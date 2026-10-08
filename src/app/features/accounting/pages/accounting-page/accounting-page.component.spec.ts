@@ -271,6 +271,13 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('app-wallet-movements')).toBeNull();
     });
 
+    it('does not promise a tap-to-equip the inventory does not have', async () => {
+      const { host } = await open('/accounting/inventory');
+
+      expect(host.querySelector('generic-subtitle')?.textContent).not.toContain('Tocá');
+      expect(host.querySelector('app-economy-inventory .hint')?.textContent).toContain('Arrastrá');
+    });
+
     it('shows a spinner while the economy loads', async () => {
       const { host } = await open('/accounting', { accounting: { loading: true } });
 
