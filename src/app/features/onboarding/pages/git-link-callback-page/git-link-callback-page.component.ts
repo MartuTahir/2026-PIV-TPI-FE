@@ -10,6 +10,7 @@ import {
   GITHUB_EMAIL_MISMATCH_SLUG,
   githubEmailMismatchMessage,
   githubEmailMismatchOf,
+  providerAccountTakenMessage,
   providerAlreadyLinkedMessage,
 } from '../../data-access/git-link-errors';
 import { GitLinkProvider, GitLinkService } from '../../data-access/git-link.service';
@@ -83,7 +84,7 @@ export class GitLinkCallbackPageComponent {
       'invalid-link-state': 'La vinculación venció o ya se usó. Volvé a intentar.',
       'link-user-mismatch': 'Esta vinculación la empezó otra sesión. Volvé a iniciar el proceso.',
       'provider-already-linked': providerAlreadyLinkedMessage(name),
-      'provider-account-taken': `Esa cuenta de ${name} ya está vinculada a otro usuario.`,
+      'provider-account-taken': providerAccountTakenMessage(name),
       'provider-not-linked': `No hay una cuenta de ${name} para desvincular.`,
       'provider-not-supported': `${name} no está disponible ahora.`,
       'provider-unavailable': `${name} no respondió. Probá de nuevo en unos minutos.`,

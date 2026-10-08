@@ -78,16 +78,18 @@ describe('GitLinkService (wire contract)', () => {
         detail: 'mismatch',
         instance: '',
         request_id: 'r-1',
-        github_username: 'ada',
-        github_email: 'a***@gmail.com',
+        provider: 'GITHUB',
+        provider_username: 'ada',
+        provider_email: 'a***@gmail.com',
         account_email: 'a***@frc.utn.edu.ar',
       },
       { status: 409, statusText: 'Conflict' },
     );
 
     const body = error?.error as Record<string, unknown>;
-    expect(body['githubUsername']).toBe('ada');
-    expect(body['githubEmail']).toBe('a***@gmail.com');
+    expect(body['provider']).toBe('GITHUB');
+    expect(body['providerUsername']).toBe('ada');
+    expect(body['providerEmail']).toBe('a***@gmail.com');
     expect(body['accountEmail']).toBe('a***@frc.utn.edu.ar');
   });
 });

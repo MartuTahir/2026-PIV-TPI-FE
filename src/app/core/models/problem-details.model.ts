@@ -86,8 +86,8 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'link-user-mismatch': 'La cuenta vinculada no coincide con tu usuario.',
   'github-email-mismatch':
     'El mail de tu GitHub no coincide con el de tu cuenta. Cambiá tu mail de GitHub y reintentá.',
-  'provider-already-linked': 'Ese proveedor ya está usado por otra cuenta.',
-  'provider-account-taken': 'Esa cuenta ya está vinculada a otro usuario.',
+  'provider-already-linked': 'Ya tenés una cuenta de ese proveedor vinculada a esta cuenta.',
+  'provider-account-taken': 'Ese proveedor ya está usado por otra cuenta.',
   'provider-not-linked': 'No tenés una cuenta vinculada con ese proveedor.',
   'provider-unavailable': 'El proveedor no responde. Probá de nuevo más tarde.',
 };

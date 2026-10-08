@@ -105,7 +105,18 @@ describe('GitLinkCallbackPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith('/profile');
   });
 
-  it('stores the U8 copy when the GitHub account is already used', () => {
+  it('stores the U8 copy when the GitHub account is already used by another account', () => {
+    callback = vi.fn((): Observable<never> => throwError(() => apiError('provider-account-taken')));
+    create('abc.GITHUB');
+
+    expect(rememberNotice).toHaveBeenCalledWith({
+      kind: 'error',
+      message: 'Este GitHub ya está usado por otra cuenta.',
+    } satisfies GitLinkNotice);
+    expect(navigate).toHaveBeenCalledWith('/profile');
+  });
+
+  it('stores the copy when this account already has that provider linked', () => {
     callback = vi.fn((): Observable<never> =>
       throwError(() => apiError('provider-already-linked')),
     );
@@ -113,7 +124,7 @@ describe('GitLinkCallbackPageComponent', () => {
 
     expect(rememberNotice).toHaveBeenCalledWith({
       kind: 'error',
-      message: 'Este GitHub ya está usado por otra cuenta.',
+      message: 'Ya tenés una cuenta de GitHub vinculada a esta cuenta.',
     } satisfies GitLinkNotice);
     expect(navigate).toHaveBeenCalledWith('/profile');
   });
@@ -158,8 +169,9 @@ describe('GitLinkCallbackPageComponent', () => {
     callback = vi.fn((): Observable<never> =>
       throwError(() =>
         apiError('github-email-mismatch', {
-          githubUsername: 'ada',
-          githubEmail: 'a***@gmail.com',
+          provider: 'GITHUB',
+          providerUsername: 'ada',
+          providerEmail: 'a***@gmail.com',
           accountEmail: 'a***@frc.utn.edu.ar',
         }),
       ),
@@ -192,8 +204,9 @@ describe('GitLinkCallbackPageComponent', () => {
     callback = vi.fn((): Observable<never> =>
       throwError(() =>
         apiError('github-email-mismatch', {
-          githubUsername: 'ada',
-          githubEmail: 'a***@gmail.com',
+          provider: 'GITHUB',
+          providerUsername: 'ada',
+          providerEmail: 'a***@gmail.com',
           accountEmail: 'a***@frc.utn.edu.ar',
         }),
       ),

@@ -1,21 +1,21 @@
 import { ProblemDetails } from '../../../core/models/problem-details.model';
 
 /**
- * Assumed U8 wire contract for the GitHub email mismatch. The backend answers
- * 409 `github-email-mismatch` with the GitHub username and both emails masked;
- * the case converter camelizes the keys before this module reads them.
- *
- * TODO(u8): confirm the slug and the field names against
- * `docs/invitaciones/workers/reports/u8-report.md` when it lands. This module
- * is the single place to update: the callback page, the providers list and
- * their specs import the copy from here.
+ * U8 wire contract for the GitHub email mismatch (see
+ * `docs/invitaciones/workers/reports/u8-report.md`, "Contrato exacto del error
+ * para el front"): the backend answers 409 `github-email-mismatch` with the
+ * provider, the GitHub username and both emails already masked. The case
+ * converter camelizes the keys before this module reads them, and this module
+ * is the single place the callback page, the providers list and their specs
+ * import the copy from.
  */
 export const GITHUB_EMAIL_MISMATCH_SLUG = 'github-email-mismatch';
 
-/** GitHub account and the two masked emails carried by the mismatch problem. */
+/** Provider account and the two masked emails carried by the mismatch problem. */
 export interface GithubEmailMismatch {
-  githubUsername: string | null;
-  githubEmail: string | null;
+  provider: string | null;
+  providerUsername: string | null;
+  providerEmail: string | null;
   accountEmail: string | null;
 }
 
@@ -32,9 +32,10 @@ export function githubEmailMismatchOf(
 ): GithubEmailMismatch {
   const wire = (problem ?? {}) as unknown as Record<string, unknown>;
   return {
-    githubUsername: asText(wire['githubUsername']) ?? asText(wire['username']),
-    githubEmail: asText(wire['githubEmail']),
-    accountEmail: asText(wire['accountEmail']) ?? asText(wire['email']),
+    provider: asText(wire['provider']),
+    providerUsername: asText(wire['providerUsername']),
+    providerEmail: asText(wire['providerEmail']),
+    accountEmail: asText(wire['accountEmail']),
   };
 }
 
@@ -45,16 +46,18 @@ export function githubEmailMismatchOf(
 export function githubEmailMismatchMessage(details: GithubEmailMismatch): string {
   const advice =
     'Cambiá el mail principal verificado de tu GitHub (o usá otra cuenta de GitHub) y reintentá.';
-  if (!details.githubUsername || !details.githubEmail || !details.accountEmail) {
+  if (!details.providerUsername || !details.providerEmail || !details.accountEmail) {
     return `El mail de tu GitHub no coincide con el de tu cuenta. ${advice}`;
   }
-  return `El GitHub @${details.githubUsername} tiene el mail ${details.githubEmail}, pero tu cuenta usa ${details.accountEmail}. ${advice}`;
+  return `El GitHub @${details.providerUsername} tiene el mail ${details.providerEmail}, pero tu cuenta usa ${details.accountEmail}. ${advice}`;
 }
 
-/**
- * U8: `provider-already-linked` now means "that GitHub account is already used
- * by another account", not "this user already linked that provider".
- */
+/** U8: this account already has an active link for that provider. */
 export function providerAlreadyLinkedMessage(providerLabel: string): string {
+  return `Ya tenés una cuenta de ${providerLabel} vinculada a esta cuenta.`;
+}
+
+/** U8: that provider account is already linked to another account. */
+export function providerAccountTakenMessage(providerLabel: string): string {
   return `Este ${providerLabel} ya está usado por otra cuenta.`;
 }

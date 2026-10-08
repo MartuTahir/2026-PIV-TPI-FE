@@ -234,8 +234,9 @@ app.post('/api/users/me/git-links/:provider/callback', (req, res) => {
       detail: 'El mail verificado de tu GitHub no coincide con el de tu cuenta.',
       instance: '',
       request_id: randomUUID(),
-      github_username: 'octocat-demo',
-      github_email: 'o***@gmail.com',
+      provider: 'GITHUB',
+      provider_username: 'octocat-demo',
+      provider_email: 'o***@gmail.com',
       account_email: maskEmail(user.email),
     });
     return;

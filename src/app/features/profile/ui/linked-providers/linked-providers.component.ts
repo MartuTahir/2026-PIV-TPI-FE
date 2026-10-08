@@ -11,7 +11,10 @@ import {
 
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
-import { providerAlreadyLinkedMessage } from '../../../onboarding/data-access/git-link-errors';
+import {
+  providerAccountTakenMessage,
+  providerAlreadyLinkedMessage,
+} from '../../../onboarding/data-access/git-link-errors';
 import {
   GitLinkProvider,
   GitLinkReturn,
@@ -159,6 +162,7 @@ export class LinkedProvidersComponent {
     if (!(error instanceof ApiError)) return 'No pudimos completar la acción. Probá de nuevo.';
     if (error.slug === 'provider-not-supported') return `${label} no está disponible ahora.`;
     if (error.slug === 'provider-already-linked') return providerAlreadyLinkedMessage(label);
+    if (error.slug === 'provider-account-taken') return providerAccountTakenMessage(label);
     return 'No pudimos completar la acción. Probá de nuevo.';
   }
 }
