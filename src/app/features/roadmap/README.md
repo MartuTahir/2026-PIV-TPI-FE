@@ -13,7 +13,7 @@ roadmap/
 ├── ui/                      Componentes de presentación y sus datos visuales (íconos, etiquetas)
 ├── data-access/             Estado y acceso a datos, por concepto
 │   ├── roadmap/             Puerto, adaptador en memoria, modelos, store y biomas
-│   ├── badges/  bank/  avatar/  tutorial/
+│   ├── badges/  bank/  avatar/
 │   ├── session/  theme/  feedback/   Servicios de apoyo (rol de vista sobre el AuthService del core, tema, avisos)
 │   └── mocks/               Semillas de datos de desarrollo (se borran con los adaptadores en memoria)
 ├── domain/                  Reglas puras, sin Angular: geometría iso, generación de mundos, quiz
@@ -21,7 +21,12 @@ roadmap/
 ```
 
 Los assets estáticos están en `src/assets/roadmap/` (se sirven en `/assets/roadmap/...`):
-`world-3d/` (el mundo 3D embebido en un iframe), `world/` (modelos hexagonales) e `img/`.
+`world-3d/` (avatar: vista previa en iframe, personaje modular y cosméticos; barcos y animales del hub de islas),
+`world/` (modelos hexagonales) e `img/`.
+
+El alumno entra por el hub de islas (`/roadmap/play/:id`) y de ahí al mapa hexagonal de cada sección
+(`/roadmap/play/:id/:sectionId`). El mundo 3D viejo de ciudad + islas (`student/course/:id`), el tablero vertical
+(`student/section/:id`) y la página de materiales (`student/materials`) se eliminaron.
 
 ## Convenciones aplicadas
 
@@ -31,14 +36,6 @@ Los assets estáticos están en `src/assets/roadmap/` (se sirven en `/assets/roa
   para no depender de los tipos globales del runner.
 - Los puertos de datos y los servicios que dependen de ellos se proveen en la ruta
   (`roadmap.providers.ts`), no en `app.config.ts`.
-
-## Contrato con el iframe 3D
-
-`src/assets/roadmap/world-3d/index.html` y `world-3d-page` se hablan por `postMessage`.
-Los nombres de los mensajes y de sus campos son parte del contrato: hay que cambiarlos en los dos lados.
-
-- Angular → 3D: `setSections` (`sections`, `xpTotal`, `currentLives`, `streakDays`), `celebrateProgress`, `tutorialControl`.
-- 3D → Angular: `enterActivity`, `openUnitPlay`, `openRanking`, `openMaterials`, `tutorialScene`, `tutorialMoved`, `celebrationStarted`.
 
 ## Sesión y roles
 
@@ -50,8 +47,8 @@ decisión de autorización: eso lo decide el back. Los tests proveen la sesión 
 
 ## Ranking
 
-El ranking (puerto de datos, adaptador en memoria, reglas, tablas y el gabinete) vive en `features/ranking/`. El roadmap
-lo usa desde el mundo 3D (`ranking-panel` como modal) y `roadmap.providers.ts` incluye `RANKING_PROVIDERS`.
+El ranking (puerto de datos, adaptador en memoria, reglas, tablas y el gabinete) vive en `features/ranking/`.
+`roadmap.providers.ts` incluye `RANKING_PROVIDERS`.
 
 ## Estilos
 
@@ -63,11 +60,6 @@ modo claro/oscuro de la navbar aplica solo.
 - `pages/roadmap-shell/roadmap-shell.component.css` (sin encapsulación de vista) define los alias de tokens de la
   feature (`--rk-*`, `--color-*`), las fuentes (`.title-font`, `.ui-font`), el bloque `.rm-page`/`.rm-bar` de las páginas
   y `.rm-dark`, que aplica los tokens del tema oscuro a las escenas sobre fondos 3D.
-- El mapa vertical se dibuja con strings SVG/HTML (`domain/vertical-world`), que Angular no etiqueta para la
-  encapsulación: sus reglas son globales y viven en `ui/vertical-world-art`, `ui/vertical-world-nodes` y
-  `ui/activity-modal-styles`, componentes sin template que solo cargan estilos (así cada uno queda bajo el límite de 4 kB
-  de estilos por componente del build). La paleta de cada bioma es un mapa de variables CSS en
-  `ui/vertical-world-art/vertical-world-palette.ts`.
 - Varios componentes pasan los 2 kB (aviso, no error, del build de producción); el límite duro es 4 kB.
 
 ## Unidades de solo lectura (HU-37)
@@ -93,6 +85,6 @@ lectura y enlaza a `/courses/:cohortId/sections` (T-37.1). No ofrece alta, renom
   los nombres de campo contra el contrato real del back de TPI (los modelos actuales espejan el back viejo).
   Los datos de demostración (`data-access/mocks/`) se van con los adaptadores en memoria.
 - **Lint**: `ng lint` no tiene errores. Quedan 75 avisos (`explicit-function-return-type`, configurada como `warn`
-  en TPI), sobre todo en funciones auxiliares de `engine/` y `domain/vertical-world/`.
+  en TPI), sobre todo en funciones auxiliares de `engine/`.
 - **Componentes conectados**: algunos componentes de `ui/` inyectan servicios (`ranking-panel`, `ranking-detail`,
   `avatar-panel`) y deberían pasar a recibir datos por `input()` desde su página.

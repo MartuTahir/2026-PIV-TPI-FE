@@ -1,6 +1,6 @@
 /**
- * Options of the My character panel: same values and labels as the city editor
- * (`src/assets/roadmap/world-3d/index.html` selects) for full parity.
+ * Options of the My character panel: the values `avatar-preview.html` and the modular
+ * character config understand.
  */
 
 export interface AvatarOption {

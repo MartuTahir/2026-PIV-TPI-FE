@@ -146,6 +146,6 @@ export class DashboardPageComponent {
   });
 
   openCourse(cohortId: string): void {
-    void this.router.navigate(['/roadmap/student/course', cohortId]);
+    void this.router.navigate(['/roadmap/play', cohortId]);
   }
 }
