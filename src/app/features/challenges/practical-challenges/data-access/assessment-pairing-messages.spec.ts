@@ -77,6 +77,24 @@ describe('describeSessionStatus (SWF-005)', () => {
     ).toContain('venció el plazo');
   });
 
+  it('an open attempt answered with null fields, as the backend sends them, is not closed', () => {
+    expect(
+      describeSessionStatus({
+        session: 'NONE',
+        connection: null,
+        lastSignalAt: null,
+        deadline: '2026-10-08T04:36:57Z',
+        closedAt: null,
+        closeReason: null,
+        acceptingPendingActivityUntil: null,
+      }),
+    ).toEqual({
+      label: 'Todavía no vinculaste la app con este intento.',
+      tone: 'neutral',
+      closed: false,
+    });
+  });
+
   it.each(['NONE', 'REVOKED', 'ENDED', 'EXPIRED'] as const)(
     'invites to pair again for a %s session',
     session => {

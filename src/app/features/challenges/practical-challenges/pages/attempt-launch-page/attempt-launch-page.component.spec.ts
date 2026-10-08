@@ -172,6 +172,25 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     expect(sessionStatus).toHaveBeenCalledTimes(2);
   });
 
+  it('lets the student request a code when the backend answers the status with null fields', () => {
+    sessionStatus.mockReturnValue(
+      of({
+        session: 'NONE',
+        connection: null,
+        lastSignalAt: null,
+        deadline: new Date(Date.now() + 3_600_000).toISOString(),
+        closedAt: null,
+        closeReason: null,
+        acceptingPendingActivityUntil: null,
+      }),
+    );
+    render();
+    click('request-command');
+
+    expect(requestCode).toHaveBeenCalledWith(ATTEMPT);
+    expect(textOf(fixture)).toContain('docker run');
+  });
+
   it('SWF-005: a closed attempt offers no command', () => {
     sessionStatus.mockReturnValue(of({ session: 'ENDED', closedAt: 'x', closeReason: 'SUBMIT' }));
     render();

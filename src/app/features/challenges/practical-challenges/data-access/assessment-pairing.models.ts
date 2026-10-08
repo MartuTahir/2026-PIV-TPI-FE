@@ -13,7 +13,7 @@ export interface PairingCode {
    * Pinned image of the desktop app for the `docker run` of container mode; absent while the
    * backend has no image configured.
    */
-  readonly desktopImageRef?: string;
+  readonly desktopImageRef?: string | null;
 }
 
 /** Newest session of the attempt (SES-008). */
@@ -27,18 +27,19 @@ export type AttemptCloseReason = 'SUBMIT' | 'EXPIRED';
 
 /**
  * What the web shows about the desktop session of an attempt (SWF-005). Every field but
- * `session` is optional: the backend sends each one only when it applies.
+ * `session` may be absent or `null`: the backend sends `null` for the ones that do not apply, so
+ * callers check them by value, never against `undefined` alone.
  */
 export interface AssessmentSessionStatus {
   readonly session: AssessmentSessionState;
   /** Only while the session is active. */
-  readonly connection?: AssessmentConnection;
+  readonly connection?: AssessmentConnection | null;
   /** Last signal received from the app, only while the session is active. */
-  readonly lastSignalAt?: string;
+  readonly lastSignalAt?: string | null;
   /** Deadline of the attempt, never moved by the connection (SES-009). */
-  readonly deadline?: string;
-  readonly closedAt?: string;
-  readonly closeReason?: AttemptCloseReason;
+  readonly deadline?: string | null;
+  readonly closedAt?: string | null;
+  readonly closeReason?: AttemptCloseReason | null;
   /** Until when pending activity is still accepted after the close. */
-  readonly acceptingPendingActivityUntil?: string;
+  readonly acceptingPendingActivityUntil?: string | null;
 }

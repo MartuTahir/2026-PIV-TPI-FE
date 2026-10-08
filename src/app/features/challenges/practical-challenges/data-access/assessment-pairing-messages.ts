@@ -101,7 +101,7 @@ export interface SessionStatusView {
  * @returns label, tone and whether the attempt is closed
  */
 export function describeSessionStatus(status: AssessmentSessionStatus): SessionStatusView {
-  if (status.closedAt !== undefined) {
+  if (status.closedAt) {
     return {
       label:
         status.closeReason === 'EXPIRED'

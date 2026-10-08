@@ -329,7 +329,7 @@ export class AttemptLaunchPageComponent {
   /** The one-line `docker run` with the current code, or null without a published image. */
   readonly runCommand = computed(() => {
     const current = this.code();
-    if (current?.desktopImageRef === undefined) {
+    if (!current?.desktopImageRef) {
       return null;
     }
     const command = buildRunCommand(
@@ -341,7 +341,7 @@ export class AttemptLaunchPageComponent {
   /** The `docker pull` of the image, or null for a local image or no image. */
   readonly pullCommand = computed(() => {
     const imageRef = this.code()?.desktopImageRef;
-    return imageRef === undefined ? null : (buildPullCommand(imageRef, this.shell()) ?? null);
+    return imageRef ? (buildPullCommand(imageRef, this.shell()) ?? null) : null;
   });
   /** One entry per code, so the countdown restarts when a new code arrives. */
   readonly codeList = computed(() => {
@@ -351,7 +351,7 @@ export class AttemptLaunchPageComponent {
   /** One entry per deadline, so the countdown restarts when the deadline changes. */
   readonly deadlineList = computed(() => {
     const deadline = this.status()?.deadline;
-    return deadline === undefined || this.statusView().closed ? [] : [deadline];
+    return !deadline || this.statusView().closed ? [] : [deadline];
   });
   readonly canRequest = computed(
     () =>
