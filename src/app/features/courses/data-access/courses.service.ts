@@ -100,11 +100,14 @@ export class CoursesService {
     );
   }
 
-  /** Activates a draft Course Cohort after backend readiness validations succeed. */
-  activateCourseCohort(cohortId: string): Observable<CourseCohortResponse> {
+  /**
+   * Activates a draft Course Cohort after backend readiness validations succeed.
+   * When `aiEnabled` is omitted the cohort keeps its current AI setting.
+   */
+  activateCourseCohort(cohortId: string, aiEnabled?: boolean): Observable<CourseCohortResponse> {
     return this.httpService.patch<CourseCohortResponse>(
       `/course/course-cohorts/${cohortId}/activate`,
-      {},
+      aiEnabled === undefined ? {} : { aiEnabled },
     );
   }
 

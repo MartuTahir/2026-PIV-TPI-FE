@@ -1,5 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { finalize } from 'rxjs';
 
 import {
@@ -9,6 +16,7 @@ import {
   GenericIcon,
   GenericModal,
   GenericSpinner,
+  GenericSwitch,
 } from '@2026-p4-fe/ui';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -67,6 +75,9 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
     case 403:
       return 'No tenés permiso para modificar esta cohorte.';
     case 409:
+      if (detail.includes('calibration')) {
+        return 'La calibración de la IA debe estar aprobada para habilitarla en una cohorte activa.';
+      }
       return detail.includes('maxStudents')
         ? 'El cupo no puede ser menor que la cantidad de alumnos que ya están inscriptos o esperando aprobación.'
         : 'La cohorte está archivada y ya no se puede modificar.';
@@ -87,6 +98,7 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
     GenericIcon,
     GenericModal,
     GenericSpinner,
+    GenericSwitch,
   ],
   template: `
     <section class="settings-page" aria-labelledby="settings-title">
@@ -130,7 +142,13 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
       @if (errorMessage()) {
         <generic-callout tone="red" title="No se pudo activar la cohorte">
           <p>{{ errorMessage() }}</p>
-          <p class="error-help">Revisá el padrón y la calibración antes de volver a intentar.</p>
+          <p class="error-help">
+            {{
+              aiEnabled()
+                ? 'Revisá el padrón y la calibración antes de volver a intentar.'
+                : 'Revisá el padrón antes de volver a intentar.'
+            }}
+          </p>
         </generic-callout>
       }
 
@@ -140,15 +158,18 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
             <generic-icon name="check" [size]="20" label="Activación" />
             <h3>Activación</h3>
           </div>
-          <p>
+          <p class="activation-copy">
             Al activar la cohorte se generará el código de invitación y quedará disponible para el
-            inicio de la cursada.
+            inicio de la cursada,
+            {{ aiEnabled() ? 'con el uso de IA habilitado' : 'sin uso de IA' }}.
           </p>
 
           <ul class="requirements" aria-label="Requisitos para activar la cohorte">
             <li>La cohorte debe estar en estado Borrador.</li>
             <li>El padrón debe tener al menos un estudiante activo.</li>
-            <li>La calibración debe estar aprobada.</li>
+            @if (aiEnabled()) {
+              <li>La calibración de la IA debe estar aprobada.</li>
+            }
           </ul>
         </div>
 
@@ -166,6 +187,41 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
             <span class="action-hint">Solo el Gestor puede realizar esta acción.</span>
           } @else if (!isDraft()) {
             <span class="action-hint">La cohorte ya no está en estado Borrador.</span>
+          }
+        </div>
+      </article>
+
+      @if (aiMessage()) {
+        <generic-callout tone="green" [title]="aiMessage()">
+          <p>El cambio se guardó correctamente.</p>
+        </generic-callout>
+      }
+
+      @if (aiError()) {
+        <generic-callout tone="red" title="No se pudo cambiar el uso de IA">
+          <p>{{ aiError() }}</p>
+        </generic-callout>
+      }
+
+      <article class="ai-card">
+        <div class="card-copy">
+          <div class="card-title">
+            <generic-icon name="star" [size]="20" label="Inteligencia artificial" />
+            <h3>Inteligencia artificial</h3>
+          </div>
+          <p>Habilitá o deshabilitá el uso de IA en esta cohorte.</p>
+        </div>
+
+        <div class="card-action">
+          <generic-switch
+            label="Usar IA"
+            [(checked)]="aiSwitch"
+            [disabled]="readOnlyReason() !== '' || isSavingAi() || aiBlockedReason() !== ''"
+            (checkedChange)="toggleAi($event)"
+          />
+
+          @if (aiBlockedReason()) {
+            <span class="action-hint ai-blocked-hint">{{ aiBlockedReason() }}</span>
           }
         </div>
       </article>
@@ -192,7 +248,11 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
         closeLabel="Cerrar confirmación"
       >
         <p class="modal-message">
-          ¿Confirmás que el padrón y la calibración están listos para activar
+          {{
+            aiEnabled()
+              ? '¿Confirmás que el padrón y la calibración están listos para activar'
+              : '¿Confirmás que el padrón está listo para activar'
+          }}
           <strong>{{ cohort()?.courseBaseName }}</strong>
           ?
         </p>
@@ -243,6 +303,7 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
 
     .page-header,
     .activation-card,
+    .ai-card,
     .card-title,
     .card-action,
     .modal-actions,
@@ -256,7 +317,8 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
       gap: 1rem;
     }
 
-    .activation-card {
+    .activation-card,
+    .ai-card {
       justify-content: space-between;
       gap: 2rem;
       padding: 1.5rem;
@@ -323,7 +385,8 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
     }
 
     @media (max-width: 46rem) {
-      .activation-card {
+      .activation-card,
+      .ai-card {
         align-items: stretch;
         flex-direction: column;
       }
@@ -356,6 +419,23 @@ export class CohortSettingsPageComponent {
   readonly isActivating = signal(false);
   readonly errorMessage = signal('');
   readonly successMessage = signal('');
+
+  readonly aiEnabled = computed(
+    () => this.cohort()?.aiEnabled ?? true,
+  ); /** Why AI cannot be turned on, or an empty string when it can. Turning it off is never blocked. */
+  readonly aiBlockedReason = computed(() => {
+    const current = this.cohort();
+    const blocked =
+      current?.status === 'ACTIVE' && !this.aiEnabled() && current.calibrationStatus !== 'APPROVED';
+    return blocked
+      ? 'Para habilitar la IA en una cohorte activa, la calibración de la IA debe estar aprobada.'
+      : '';
+  });
+  /** Value shown by the AI switch; follows the cohort and is reset when a change fails. */
+  readonly aiSwitch = linkedSignal(() => this.aiEnabled());
+  readonly isSavingAi = signal(false);
+  readonly aiMessage = signal('');
+  readonly aiError = signal('');
 
   readonly isDraft = computed(() => this.cohort()?.status === 'DRAFT');
   readonly statusLabel = computed(() => {
@@ -410,7 +490,7 @@ export class CohortSettingsPageComponent {
     this.successMessage.set('');
 
     this.service
-      .activateCourseCohort(currentCohort.id)
+      .activateCourseCohort(currentCohort.id, this.aiEnabled())
       .pipe(finalize(() => this.isActivating.set(false)))
       .subscribe({
         next: activatedCohort => {
@@ -429,6 +509,33 @@ export class CohortSettingsPageComponent {
         error: (error: HttpErrorResponse) => {
           this.isConfirmationOpen.set(false);
           this.errorMessage.set(activationErrorMessage(error));
+        },
+      });
+  }
+
+  /** Turns the AI usage of the cohort on or off. */
+  toggleAi(enabled: boolean): void {
+    const cohortId = this.cohort()?.id;
+    if (!cohortId || this.readOnlyReason() || enabled === this.aiEnabled()) return;
+    if (enabled && this.aiBlockedReason()) {
+      this.aiSwitch.set(false);
+      return;
+    }
+
+    this.isSavingAi.set(true);
+    this.aiMessage.set('');
+    this.aiError.set('');
+    this.service
+      .updateCohortConfiguration(cohortId, { aiEnabled: enabled })
+      .pipe(finalize(() => this.isSavingAi.set(false)))
+      .subscribe({
+        next: updated => {
+          this.facade.applyConfiguration(updated);
+          this.aiMessage.set(updated.aiEnabled ? 'IA habilitada' : 'IA deshabilitada');
+        },
+        error: (error: HttpErrorResponse) => {
+          this.aiSwitch.set(this.aiEnabled());
+          this.aiError.set(configurationErrorMessage(error));
         },
       });
   }

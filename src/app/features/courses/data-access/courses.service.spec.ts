@@ -161,6 +161,13 @@ describe('CoursesService', () => {
     expect(httpService.patchBody).toEqual({});
   });
 
+  it('sends the AI choice when activating a cohort', () => {
+    service.activateCourseCohort('cohort-uuid-123', false).subscribe();
+
+    expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/activate');
+    expect(httpService.patchBody).toEqual({ aiEnabled: false });
+  });
+
   it('sends patch request to deactivateCourseCohort endpoint', () => {
     service.deactivateCourseCohort('cohort-uuid-123').subscribe();
 
