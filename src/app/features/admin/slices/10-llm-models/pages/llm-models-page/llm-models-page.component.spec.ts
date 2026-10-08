@@ -197,7 +197,7 @@ describe('LlmModelsPageComponent', () => {
     });
 
     it('filters models by function', () => {
-      component.onFilterChange({ target: { value: 'TUTOR' } } as unknown as Event);
+      component.onFilterChange('TUTOR');
       fixture.detectChanges();
 
       expect(component.filteredModels().length).toBe(3);
@@ -250,7 +250,7 @@ describe('LlmModelsPageComponent', () => {
       await setup();
 
       const options = Array.from(
-        host().querySelectorAll('select[formcontrolname="credentialId"] option'),
+        host().querySelectorAll('generic-select select')[0].querySelectorAll('option'),
       );
 
       expect(options.map(option => option.textContent?.trim())).toEqual([
@@ -689,12 +689,12 @@ describe('LlmModelsPageComponent', () => {
     });
 
     it('registers through the real controls and the submit button, then shows the success banner', () => {
-      fill('select[formcontrolname="credentialId"]', VALID_FORM.credentialId);
-      fill('input[formcontrolname="modelName"]', VALID_FORM.modelName);
-      fill('input[formcontrolname="modelVersion"]', VALID_FORM.modelVersion);
-      fill('select[formcontrolname="function"]', VALID_FORM.function);
-      fill('input[formcontrolname="temperature"]', String(VALID_FORM.temperature));
-      fill('input[formcontrolname="maxTokens"]', String(VALID_FORM.maxTokens));
+      fill('.create-form generic-select select', VALID_FORM.credentialId);
+      fill('.create-form generic-input input[placeholder="claude-sonnet"]', VALID_FORM.modelName);
+      fill('.create-form generic-input input[placeholder="2026-06"]', VALID_FORM.modelVersion);
+      fill('.create-form generic-select:nth-of-type(2) select', VALID_FORM.function);
+      fill('.create-form generic-input:nth-of-type(3) input', String(VALID_FORM.temperature));
+      fill('.create-form generic-input:nth-of-type(4) input', String(VALID_FORM.maxTokens));
 
       button('Registrar modelo')?.click();
       expect(createMock).toHaveBeenCalledWith(VALID_FORM);
@@ -714,9 +714,7 @@ describe('LlmModelsPageComponent', () => {
       createSubject.next({ ...model('m-2'), id: 'm-9', modelName: 'model-x' });
       fixture.detectChanges();
 
-      const select = host().querySelector<HTMLSelectElement>(
-        'select[formcontrolname="credentialId"]',
-      );
+      const select = host().querySelector<HTMLSelectElement>('.create-form generic-select select');
       expect(select?.selectedIndex).toBe(0);
     });
 

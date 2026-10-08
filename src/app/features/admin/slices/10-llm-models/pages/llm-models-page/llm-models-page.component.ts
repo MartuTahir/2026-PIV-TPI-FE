@@ -13,9 +13,14 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   GenericButton,
   GenericCallout,
+  GenericCard,
   GenericEmptyState,
+  GenericInput,
   GenericModal,
+  GenericSelect,
+  GenericSelectOption,
   GenericSpinner,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
@@ -40,9 +45,13 @@ export const MAX_TOKENS_PER_CALL = 100_000;
     ReactiveFormsModule,
     GenericButton,
     GenericCallout,
+    GenericCard,
     GenericEmptyState,
+    GenericInput,
     GenericModal,
+    GenericSelect,
     GenericSpinner,
+    GenericTitle,
     LlmModelStatusBadgeComponent,
     LlmModelSwitchModalComponent,
   ],
@@ -74,6 +83,33 @@ export class LlmModelsPageComponent {
   readonly credentialsLoadFailed = signal(false);
 
   /**
+   * Active credentials as options of the credential select.
+   */
+  readonly credentialOptions = computed<GenericSelectOption[]>(() =>
+    this.activeCredentials().map(credential => ({
+      value: credential.id,
+      label: `${credential.displayName} (${credential.providerKey})`,
+    })),
+  );
+
+  /**
+   * Help text under the credential select when there is nothing to pick.
+   */
+  readonly credentialHint = computed(() => {
+    if (this.credentialsLoadFailed()) {
+      return 'No se pudieron cargar las credenciales.';
+    }
+    return this.activeCredentials().length === 0
+      ? 'No hay credenciales activas: registrá una en Proveedores LLM.'
+      : '';
+  });
+
+  /**
+   * Set once the admin tried to submit an invalid form, so the fields show their error text.
+   */
+  readonly submitAttempted = signal(false);
+
+  /**
    * Available LLM functions.
    */
   readonly functions: LlmFunction[] = ['TUTOR', 'EVALUATOR', 'GENERATOR', 'MODERATOR'];
@@ -92,6 +128,14 @@ export class LlmModelsPageComponent {
     GENERATOR: 'Generador',
     MODERATOR: 'Moderador',
   };
+
+  /**
+   * Functions as options of the function selects.
+   */
+  readonly functionOptions: GenericSelectOption[] = this.functions.map(fn => ({
+    value: fn,
+    label: this.functionLabels[fn],
+  }));
 
   /**
    * Function used to filter the catalog.
@@ -174,8 +218,55 @@ export class LlmModelsPageComponent {
    *
    * @param event the change event.
    */
-  onFilterChange(event: Event): void {
-    this.filterFunction.set((event.target as HTMLSelectElement).value as LlmFunction | '');
+  onFilterChange(value: string): void {
+    const known = this.functions.find(fn => fn === value);
+    this.filterFunction.set(known ?? '');
+  }
+
+  /**
+   * Error text of a field once a submit failed; empty while the field is valid.
+   *
+   * @param name form control to check.
+   * @param message text to show when it is invalid.
+   * @returns the message, or an empty text.
+   */
+  fieldError(
+    name: 'credentialId' | 'modelName' | 'modelVersion' | 'temperature' | 'maxTokens',
+    message: string,
+  ): string {
+    return this.submitAttempted() && this.form.controls[name].invalid ? message : '';
+  }
+
+  /**
+   * Text of a numeric control for its input; empty when it holds no number.
+   *
+   * @param value value of the control.
+   * @returns the text to show.
+   */
+  numberText(value: number | null): string {
+    return value === null || Number.isNaN(value) ? '' : String(value);
+  }
+
+  /**
+   * Stores the function picked in the select.
+   *
+   * @param value value reported by the select.
+   */
+  onFunctionChange(value: string): void {
+    const known = this.functions.find(fn => fn === value);
+    if (known) {
+      this.form.controls.function.setValue(known);
+    }
+  }
+
+  /**
+   * Stores what was typed in a numeric field; an empty field leaves the control without a value.
+   *
+   * @param name numeric control to update.
+   * @param value text typed in the field.
+   */
+  onNumberChange(name: 'temperature' | 'maxTokens', value: string): void {
+    this.form.controls[name].setValue(value.trim() === '' ? null : Number(value));
   }
 
   /**
@@ -194,6 +285,7 @@ export class LlmModelsPageComponent {
     }
     this.clearAlerts();
     if (this.form.invalid) {
+      this.submitAttempted.set(true);
       this.errorMessage.set(
         `Completá la credencial, el nombre y la versión del modelo, la temperatura (0 a 2) y el máximo de tokens (1 a ${MAX_TOKENS_PER_CALL}).`,
       );

@@ -15,22 +15,22 @@
   align-items: baseline;
   gap: 0.4rem;
   padding: 0.2rem 0.55rem;
-  border: 1px solid var(--border-subtle, #3a3b3e);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-control, 4px);
-  background: var(--bg-surface-alt, #18191b);
+  background: var(--bg-surface-alt);
   user-select: text;
   transition: border-color 0.15s ease;
 }
 
 .value-item:hover {
-  border-color: var(--border-highlight, #b8a87a);
+  border-color: var(--border-highlight);
 }
 
 .value-item dt {
   margin: 0;
   font-size: 0.75rem;
   font-weight: 500;
-  color: var(--text-muted, #8f918e);
+  color: var(--text-muted);
   font-family: var(--font-arcade);
   user-select: text;
 }
@@ -40,7 +40,7 @@
   margin: 0;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--text-primary, #e4e2dc);
+  color: var(--text-primary);
   font-family: var(--font-arcade);
   user-select: text;
 }
@@ -49,13 +49,13 @@
   display: inline-flex;
   align-items: center;
   padding: 0.2rem 0.55rem;
-  background: var(--bg-surface-alt, #18191b);
-  border: 1px solid var(--border-subtle, #3a3b3e);
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-control, 4px);
 }
 
 .value-empty {
-  color: var(--text-muted, #8f918e);
+  color: var(--text-muted);
   font-family: var(--font-arcade);
   user-select: text;
 }
@@ -63,13 +63,13 @@
 .value-raw summary {
   cursor: pointer;
   font-size: 0.8rem;
-  color: var(--accent-secondary, #6a92a3);
+  color: var(--accent-secondary);
   font-family: var(--font-arcade);
   user-select: text;
 }
 
 .value-raw summary:hover {
-  color: var(--text-primary, #e4e2dc);
+  color: var(--text-primary);
 }
 
 .value-raw pre {
@@ -78,9 +78,9 @@
   padding: 0.5rem;
   overflow: auto;
   border-radius: var(--radius-control, 4px);
-  background: var(--bg-surface-alt, #18191b);
-  border: 1px solid var(--border-subtle, #3a3b3e);
-  color: var(--text-primary, #e4e2dc);
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
   font-family: var(--font-arcade), monospace;
   font-size: 0.8rem;
   white-space: pre-wrap;
