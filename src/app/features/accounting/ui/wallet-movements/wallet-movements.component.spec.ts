@@ -110,4 +110,20 @@ describe('WalletMovementsComponent', () => {
     emit(GenericSelect, 0, 'gems');
     expect(fixture.componentInstance.resource()).toBe('coins');
   });
+
+  describe('truncation notice', () => {
+    it('explains that totals and list are incomplete when the movements were cut', () => {
+      show([coin('a', 20, 'Quiz')]);
+      fixture.componentRef.setInput('truncatedAt', 200);
+      fixture.detectChanges();
+
+      expect(host.querySelector('.notice')?.textContent).toContain('200');
+    });
+
+    it('shows nothing when nothing was cut', () => {
+      show([coin('a', 20, 'Quiz')]);
+
+      expect(host.querySelector('.notice')).toBeNull();
+    });
+  });
 });

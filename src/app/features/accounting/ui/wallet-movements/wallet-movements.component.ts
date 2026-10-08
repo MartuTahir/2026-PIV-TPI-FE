@@ -93,6 +93,13 @@ const PERIOD_OPTIONS: GenericSelectOption[] = MOVEMENT_PERIODS.map(({ value, lab
           <b [class]="totals().livesNet < 0 ? 'down' : 'up'">{{ signed(totals().livesNet) }}</b>
           {{ livesUnit() }}
         </p>
+        @if (truncatedAt(); as limit) {
+          <p class="notice" role="note">
+            Mostramos solo los {{ limit }} movimientos más recientes de cada tipo, así que los
+            totales y la lista pueden estar incompletos. Elegí un período más corto para ver el
+            detalle.
+          </p>
+        }
       }
 
       <div class="body" aria-live="polite">
@@ -154,6 +161,8 @@ export class WalletMovementsComponent {
   readonly movements = input.required<readonly WalletMovement[]>();
   readonly loading = input(false);
   readonly error = input(false);
+  /** Movements the page asked per ledger when it left some out, so the list says it is partial. */
+  readonly truncatedAt = input<number | null>(null);
 
   readonly resource = model<MovementResourceFilter>('all');
   /** Months back, one of `MOVEMENT_PERIODS`. */

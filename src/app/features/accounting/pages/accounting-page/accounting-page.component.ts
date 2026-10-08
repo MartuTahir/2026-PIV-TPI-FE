@@ -25,6 +25,7 @@ import type {
   MovementResource,
   MovementResourceFilter,
 } from '../../data-access/accounting-movements';
+import type { BackendHistoryPage } from '../../data-access/accounting-http/backend-accounting.dto';
 import type { CourseAccounting } from '../../data-access/accounting.models';
 import { AccountingService } from '../../data-access/accounting.service';
 import { EconomyBreadcrumbComponent } from '../../ui/economy-breadcrumb/economy-breadcrumb.component';
@@ -36,6 +37,11 @@ import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movem
 
 /** Most movements requested per ledger; the list filters and groups them locally. */
 const MOVEMENTS_PAGE_SIZE = 200;
+
+/** True when the ledger holds more movements than the page received. */
+function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
+  return !!page && page.totalElements > page.content.length;
+}
 
 /**
  * Container page: economy of the current user. A course switcher drives the
@@ -115,6 +121,12 @@ export class AccountingPageComponent {
       this.coinsResource.value()?.content ?? [],
       this.livesResource.value()?.content ?? [],
     ),
+  );
+  /** The page size when either ledger was cut, so the list can say it is partial. */
+  protected readonly truncatedAt = computed(() =>
+    isCut(this.coinsResource.value()) || isCut(this.livesResource.value())
+      ? MOVEMENTS_PAGE_SIZE
+      : null,
   );
   protected readonly movementsLoading = computed(
     () => this.coinsResource.isLoading() || this.livesResource.isLoading(),
