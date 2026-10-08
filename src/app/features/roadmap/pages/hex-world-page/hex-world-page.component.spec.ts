@@ -1,10 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, provideRouter } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { HexWorldPageComponent } from './hex-world-page.component';
-import type { AttachmentMarker } from '../../domain/world-gen/world-gen';
+import type { AttachmentMarker, ModulePlaced } from '../../domain/world-gen/world-gen';
 import { World3dService } from '../../engine/world-3d.service';
-import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
+import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -388,6 +388,8 @@ describe('PlayComponent', () => {
   });
 
   describe('unit content list panel (HU-05, T-05.4)', () => {
+    const seedUnitSize = roadmapSeed().sections[0].activities.length;
+
     const goToAttachment = vi.fn().mockReturnValue(true);
 
     async function openSection(
@@ -442,7 +444,7 @@ describe('PlayComponent', () => {
 
     function panelOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement | null {
       return (fixture.nativeElement as HTMLElement).querySelector(
-        'aside[aria-label="Contenidos de la unidad"]',
+        'aside[aria-label="Nodos de la unidad"]',
       );
     }
 
@@ -470,6 +472,27 @@ describe('PlayComponent', () => {
       expect(panel?.querySelector('a')).toBeNull();
     });
 
+    it('lists every node of the unit, not only the content ones (HU-14)', async () => {
+      const fixture = await openSection('u1');
+
+      const items = panelOf(fixture)?.querySelectorAll('li') ?? [];
+
+      expect(items.length).toBe(seedUnitSize);
+    });
+
+    it('says why every locked node of a locked unit is locked (HU-14)', async () => {
+      const fixture = await openSection('u2');
+
+      const panel = panelOf(fixture);
+      const locked = [...(panel?.querySelectorAll('li') ?? [])];
+
+      expect(locked.length).toBe(seedUnitSize);
+      for (const item of locked) {
+        expect(item.textContent).toContain('Bloqueado');
+        expect(item.textContent).toContain('Motivo: ');
+      }
+    });
+
     it('takes the character to the chest of the node in the link', async () => {
       const fixture = await openSection('u1');
 
@@ -487,6 +510,141 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
 
       expect(panelOf(fixture)).toBeNull();
+    });
+  });
+
+  describe('market access (T-40.4)', () => {
+    async function openSection(
+      sectionId: string,
+    ): Promise<ComponentFixture<HexWorldPageComponent>> {
+      await TestBed.configureTestingModule({
+        imports: [HexWorldPageComponent],
+        providers: [
+          provideRouter([]),
+          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                paramMap: {
+                  get: (key: string): string | null =>
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? sectionId : null,
+                },
+              },
+            },
+          },
+        ],
+      })
+        .overrideComponent(HexWorldPageComponent, {
+          set: {
+            providers: [
+              {
+                provide: World3dService,
+                useValue: {
+                  init: vi.fn().mockResolvedValue(undefined),
+                  applyTheme: vi.fn(),
+                  setEffectsEnabled: vi.fn(),
+                  refreshVisibility: vi.fn(),
+                  startReading: vi.fn(),
+                  finishReading: vi.fn(),
+                  destroy: vi.fn(),
+                  dispose: vi.fn(),
+                },
+              },
+            ],
+          },
+        })
+        .compileComponents();
+      const fixture = TestBed.createComponent(HexWorldPageComponent);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    /** The market of the world, as the 3D engine reports it when the avatar walks up to it. */
+    function marketMarker(): ModulePlaced {
+      return {
+        q: 0,
+        r: 0,
+        model: 'market',
+        ox: 0,
+        oz: 0,
+        rotY: 0,
+        sectionId: 'u1',
+        moduleId: 'u1-market',
+        title: 'Mercado',
+      };
+    }
+
+    async function walkUpToMarket(
+      fixture: ComponentFixture<HexWorldPageComponent>,
+    ): Promise<HTMLElement> {
+      fixture.componentInstance.nearMarket.set(marketMarker());
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('opens the Market screen when the student walks up to the market', async () => {
+      const fixture = await openSection('u1');
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      const html = await walkUpToMarket(fixture);
+
+      const cta = html.querySelector<HTMLElement>('.market-access-cta');
+      expect(cta).toBeTruthy();
+      expect(html.querySelector('app-market-access')).toBeTruthy();
+
+      cta!.click();
+
+      expect(navigate).toHaveBeenCalledWith(['/marketplace']);
+    });
+
+    it('leaves no simulated purchase anywhere in the world (criterion of T-40.4)', async () => {
+      const fixture = await openSection('u1');
+      const page = fixture.componentInstance as unknown as Record<string, unknown>;
+
+      const html = await walkUpToMarket(fixture);
+      const text = html.textContent ?? '';
+
+      expect(text).not.toContain('Comprar');
+      expect(text).not.toContain('🪙');
+      expect(html.querySelector('app-dungeon-shop-modal')).toBeNull();
+      // The local coin balance, the locally owned list and the local catalog are gone.
+      expect(page['coins']).toBeUndefined();
+      expect(page['owned']).toBeUndefined();
+      expect(page['shop']).toBeUndefined();
+      expect(page['inShop']).toBeUndefined();
+      expect(page['buy']).toBeUndefined();
+    });
+
+    it('reaches the Market with the E key while standing next to the market', async () => {
+      const fixture = await openSection('u1');
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      await walkUpToMarket(fixture);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
+
+      expect(navigate).toHaveBeenCalledWith(['/marketplace']);
+    });
+
+    it('does not hijack the E key when the student is away from the market', async () => {
+      const fixture = await openSection('u1');
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      await settle();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-market-access')).toBeNull();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
+
+      expect(navigate).not.toHaveBeenCalled();
     });
   });
 
@@ -529,6 +687,8 @@ describe('PlayComponent', () => {
                   applyTheme: vi.fn(),
                   setEffectsEnabled: vi.fn(),
                   refreshVisibility: vi.fn(),
+                  startReading: vi.fn(),
+                  finishReading: vi.fn(),
                   destroy: vi.fn(),
                   dispose: vi.fn(),
                 },
@@ -572,6 +732,94 @@ describe('PlayComponent', () => {
       const fixture = await openSectionWithReadingProgress(undefined);
 
       expect(pillOf(fixture)).toBeNull();
+    });
+  });
+
+  describe('mandatory-reading pill updates without reloading (HU-19, T-19.3)', () => {
+    /** The chest of a node, as the 3D engine reports it when the avatar walks up to it. */
+    function chestOf(nodeId: string, sectionId: string): AttachmentMarker {
+      return {
+        q: 0,
+        r: 0,
+        model: 'chest',
+        ox: 0,
+        oz: 0,
+        rotY: 0,
+        sectionId,
+        moduleId: `${sectionId}-a2`,
+        attachmentId: nodeId,
+        title: 'Introducción de la unidad',
+        description: '',
+        type: 'document',
+      };
+    }
+
+    async function openSection(
+      sectionId: string,
+    ): Promise<ComponentFixture<HexWorldPageComponent>> {
+      await TestBed.configureTestingModule({
+        imports: [HexWorldPageComponent],
+        providers: [
+          provideRouter([]),
+          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                paramMap: {
+                  get: (key: string): string | null =>
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? sectionId : null,
+                },
+              },
+            },
+          },
+        ],
+      })
+        .overrideComponent(HexWorldPageComponent, {
+          set: {
+            providers: [
+              {
+                provide: World3dService,
+                useValue: {
+                  init: vi.fn().mockResolvedValue(undefined),
+                  applyTheme: vi.fn(),
+                  setEffectsEnabled: vi.fn(),
+                  refreshVisibility: vi.fn(),
+                  startReading: vi.fn(),
+                  finishReading: vi.fn(),
+                  destroy: vi.fn(),
+                  dispose: vi.fn(),
+                },
+              },
+            ],
+          },
+        })
+        .compileComponents();
+      const fixture = TestBed.createComponent(HexWorldPageComponent);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    function pillOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector('.hex-pill-violet');
+    }
+
+    it('goes from «0 de 1» to «1 de 1» right after marking the content read, with no reload', async () => {
+      // 'u1-a1' is the only mandatory CONTENT node of section u1 in the seed (roadmapSeed()).
+      const fixture = await openSection('u1');
+      const page = fixture.componentInstance;
+
+      expect(pillOf(fixture)?.textContent?.trim()).toBe('📖 0 de 1');
+
+      page.startReading(chestOf('u1-a1', 'u1'));
+      page.finishReading();
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(pillOf(fixture)?.textContent?.trim()).toBe('📖 1 de 1');
     });
   });
 });

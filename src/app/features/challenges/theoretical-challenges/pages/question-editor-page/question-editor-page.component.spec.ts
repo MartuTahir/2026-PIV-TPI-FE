@@ -328,20 +328,24 @@ describe('QuestionEditorPageComponent', () => {
       expect(form().orderingItems()).toEqual(['A', 'B', 'C']);
     });
 
-    it('shows the backend message when the question cannot be loaded', () => {
-      getItem.mockReturnValue(
-        throwError(
-          () =>
-            new HttpErrorResponse({
-              status: 404,
-              error: { status: 404, message: 'Item not found with id: 7' },
-            }),
-        ),
-      );
-      render('7');
+    [403, 404].forEach(status =>
+      it('hides ownership details when loading fails with ' + status, () => {
+        getItem.mockReturnValue(
+          throwError(
+            () =>
+              new HttpErrorResponse({
+                status,
+                error: { status, message: 'Item not found with id: 7' },
+              }),
+          ),
+        );
+        render('7');
 
-      expect(query('generic-callout').textContent).toContain('Item not found with id: 7');
-    });
+        expect(query('generic-callout').textContent).toContain(
+          'La pregunta no existe o no es tuya.',
+        );
+      }),
+    );
   });
 
   describe('backend errors next to the failing field (CA4, CA5)', () => {
@@ -353,7 +357,7 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
-      const statementError = query('generic-textarea .error');
+      const statementError = query('generic-textarea .tpi-err');
       expect(statementError.textContent?.trim()).toBe('El enunciado no puede estar vacío');
       expect(query('generic-textarea textarea').getAttribute('aria-invalid')).toBe('true');
       expect(page.isSaving()).toBe(false);
@@ -373,7 +377,7 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
-      expect(query('generic-textarea .error').textContent?.trim()).toBe(
+      expect(query('generic-textarea .tpi-err').textContent?.trim()).toBe(
         'El enunciado no puede estar vacío',
       );
       expect(query('.field-error-banner').textContent?.trim()).toBe(
@@ -501,12 +505,12 @@ describe('QuestionEditorPageComponent', () => {
       );
       render();
       submitForm();
-      expect(host().querySelector('generic-textarea .error')).not.toBeNull();
+      expect(host().querySelector('generic-textarea .tpi-err')).not.toBeNull();
 
       typeInto(query('generic-textarea textarea'), 'Now it has a statement');
       submitForm();
 
-      expect(host().querySelector('generic-textarea .error')).toBeNull();
+      expect(host().querySelector('generic-textarea .tpi-err')).toBeNull();
     });
 
     it('shows an error without a field as a general message', () => {
@@ -850,6 +854,128 @@ describe('QuestionEditorPageComponent', () => {
       submitForm();
 
       expect(sentRequest(createItem).criterion).toEqual({ correctValue: true });
+    });
+  });
+  describe('open answer (HU13)', () => {
+    const INSTRUCTIONS =
+      'Qué tiene que hacer el alumno, por ejemplo: «Explicalo con un ejemplo propio»';
+    const RUBRIC = 'Qué vas a mirar al corregir. El alumno no la ve.';
+
+    const OPEN_ITEM: TheoryItem = {
+      ...EXISTING_ITEM,
+      statement: 'Explain dependency inversion',
+      type: 'OPEN_ANSWER',
+      payload: { instructions: 'Use an example of your own' },
+      criterion: { rubric: 'Mentions abstractions' },
+    };
+
+    const typeInTextarea = (placeholder: string, value: string): void =>
+      typeInto(query<HTMLTextAreaElement>(`textarea[placeholder="${placeholder}"]`), value);
+
+    it('offers the open answer among the question types', () => {
+      const page = render();
+
+      expect(page.typeOptions).toContainEqual({ value: 'OPEN_ANSWER', label: 'Respuesta abierta' });
+    });
+
+    it('creates an open answer with its instructions and rubric', () => {
+      render();
+      chooseType('OPEN_ANSWER');
+      typeInto(query('generic-textarea textarea'), '  Explain dependency inversion  ');
+      typeInTextarea(INSTRUCTIONS, '  Use an example of your own  ');
+      typeInTextarea(RUBRIC, ' Mentions abstractions ');
+
+      submitForm();
+
+      expect(sentRequest(createItem)).toEqual({
+        statement: 'Explain dependency inversion',
+        itemType: 'OPEN_ANSWER',
+        type: 'OPEN_ANSWER',
+        payload: { instructions: 'Use an example of your own' },
+        criterion: { rubric: 'Mentions abstractions' },
+      });
+    });
+
+    it('sends no criterion when the rubric is left blank, since it is optional (CA3)', () => {
+      render();
+      chooseType('OPEN_ANSWER');
+      typeInto(query('generic-textarea textarea'), 'Explain dependency inversion');
+      typeInTextarea(INSTRUCTIONS, 'Use an example of your own');
+      typeInTextarea(RUBRIC, '   ');
+
+      submitForm();
+
+      expect(sentRequest(createItem)).not.toHaveProperty('criterion');
+    });
+
+    it('says the instructions are missing before sending (CA1)', () => {
+      render();
+      chooseType('OPEN_ANSWER');
+      typeInto(query('generic-textarea textarea'), 'Explain dependency inversion');
+
+      expect(form().problems()).toEqual(['Falta la consigna.']);
+
+      typeInTextarea(INSTRUCTIONS, 'Use an example of your own');
+
+      expect(form().isComplete()).toBe(true);
+    });
+
+    it('opens a saved open answer with its instructions and rubric, and edits it into a new version', () => {
+      getItem.mockReturnValue(of(OPEN_ITEM));
+      updateItem.mockReturnValue(of({ ...OPEN_ITEM, versionNumber: 2, totalVersions: 2 }));
+      render('7');
+
+      expect(query<HTMLTextAreaElement>(`textarea[placeholder="${INSTRUCTIONS}"]`).value).toBe(
+        'Use an example of your own',
+      );
+      expect(query<HTMLTextAreaElement>(`textarea[placeholder="${RUBRIC}"]`).value).toBe(
+        'Mentions abstractions',
+      );
+
+      typeInTextarea(RUBRIC, '');
+      submitForm();
+
+      expect(updateItem).toHaveBeenCalledWith(7, {
+        statement: 'Explain dependency inversion',
+        itemType: 'OPEN_ANSWER',
+        type: 'OPEN_ANSWER',
+        payload: { instructions: 'Use an example of your own' },
+      });
+      expect(pageText()).toContain('Nueva versión creada: v2');
+    });
+
+    it('shows a missing instructions error from the backend under the instructions', () => {
+      createItem.mockReturnValue(
+        throwError(() =>
+          badRequest('payload.instructions: item.payload.openAnswer.instructionsRequired'),
+        ),
+      );
+      render();
+      chooseType('OPEN_ANSWER');
+
+      submitForm();
+
+      expect(pageText()).toContain('Falta la consigna');
+    });
+
+    it('shows the 422 of a deferred type under the type selector (CA2)', () => {
+      createItem.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 422,
+              error: { status: 422, message: 'type: item.type.deferred' },
+            }),
+        ),
+      );
+      render();
+
+      submitForm();
+
+      expect(pageText()).toContain(
+        'Este tipo de pregunta está diferido y todavía no se puede usar',
+      );
+      expect(pageText()).not.toContain('item.type.deferred');
     });
   });
 });

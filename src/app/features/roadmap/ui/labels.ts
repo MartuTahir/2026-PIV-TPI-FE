@@ -1,5 +1,11 @@
 import type { BadgeOrigin } from '../data-access/badges/badges.models';
-import type { Difficulty, NodeType } from '../data-access/roadmap/roadmap.models';
+import type {
+  Difficulty,
+  IconKey,
+  LivesPolicy,
+  NodeBlockReason,
+  NodeType,
+} from '../data-access/roadmap/roadmap.models';
 import type { AttachmentType } from '../domain/world-gen/world-types';
 import type { Biome } from '../data-access/roadmap/biomes';
 
@@ -46,4 +52,34 @@ export const NODE_TYPE_LABEL: Record<NodeType, string> = {
   'practical-challenge': 'Desafío práctico',
   boss: 'Examen final',
   milestone: 'Hito',
+};
+
+/** Lives policy of a challenge node (T-41.3), as the teacher sees it in the node editor. */
+export const LIVES_POLICY_LABEL: Record<LivesPolicy, string> = {
+  STANDARD: 'Común (exige vidas)',
+  RECOVERY: 'Recuperación de vida',
+  LLM: 'LLM (sin vidas)',
+};
+
+/** Icon of a challenge node (HU-43, T-43.3), as the teacher sees it in the icon picker. */
+export const ICON_KEY_LABEL: Record<IconKey, string> = {
+  generic_star: 'Estrella',
+  generic_gem: 'Gema',
+  generic_sword: 'Espada',
+  generic_book: 'Libro',
+  generic_lightning: 'Rayo',
+  generic_medal: 'Medalla',
+  generic_key: 'Llave',
+  generic_skull: 'Calavera',
+};
+
+/** Why a locked node cannot be entered, as the student reads it (HU-14). Single place to edit the copy. */
+export const NODE_BLOCK_REASON_LABEL: Record<NodeBlockReason, string> = {
+  prerequisite_pending: 'Te falta completar un nodo previo',
+  content_not_read: 'Te falta leer el material obligatorio de la unidad',
+  no_lives: 'No tenés vidas disponibles',
+  node_unavailable: 'Este nodo no está disponible',
+  course_archived: 'El curso está archivado',
+  not_enrolled: 'No estás inscripto en este curso',
+  unknown: 'No disponible por ahora',
 };

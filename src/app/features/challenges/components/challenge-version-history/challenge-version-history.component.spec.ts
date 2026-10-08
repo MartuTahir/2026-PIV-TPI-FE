@@ -13,7 +13,7 @@ const mockVersions: ChallengeVersion[] = [
     mandatory: false,
     retries: 1,
     approvalThreshold: 90,
-    changedFields: ['approvalThreshold', 'title'],
+    changedFields: ['APPROVAL_THRESHOLD', 'TITLE'],
     createdBy: 'author-123456789',
     createdAt: '2026-09-28T00:00:00Z',
   },
@@ -67,5 +67,17 @@ describe('ChallengeVersionHistoryComponent', () => {
     expect(component.isExpanded('version-1')).toBe(true);
     component.toggle('version-1');
     expect(component.isExpanded('version-1')).toBe(false);
+  });
+
+  it('maps the seven backend enum keys to Spanish labels', () => {
+    const component = fixture.componentInstance;
+    expect(component.fieldLabel('TITLE')).toBe('Título');
+    expect(component.fieldLabel('DESCRIPTION')).toBe('Descripción');
+    expect(component.fieldLabel('DIFFICULTY')).toBe('Dificultad');
+    expect(component.fieldLabel('MANDATORY')).toBe('Obligatoriedad');
+    expect(component.fieldLabel('RETRIES')).toBe('Reintentos');
+    expect(component.fieldLabel('APPROVAL_THRESHOLD')).toBe('Umbral');
+    expect(component.fieldLabel('CONTENT_REFERENCE')).toBe('Contenido');
+    expect(component.fieldLabel('UNKNOWN_ENUM')).toBe('UNKNOWN_ENUM');
   });
 });

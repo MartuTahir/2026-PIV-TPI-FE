@@ -11,6 +11,8 @@ const EMPTY_SETTINGS: CohortSettings = {
   enrollmentStartDate: '',
   enrollmentDeadline: '',
   maxStudents: null,
+  tags: [],
+  visibility: 'PRIVATE',
 };
 
 describe('cohort settings helpers', () => {
@@ -27,6 +29,8 @@ describe('cohort settings helpers', () => {
         enrollmentStartDate: '2026-03-01',
         enrollmentDeadline: '2026-03-15',
         maxStudents: 40,
+        tags: ['utn', 'p4'],
+        visibility: 'PUBLIC',
       }),
     ).toEqual({
       displayName: 'Comisión 1',
@@ -39,6 +43,8 @@ describe('cohort settings helpers', () => {
       enrollmentStartDate: '2026-03-01',
       enrollmentDeadline: '2026-03-15',
       maxStudents: 40,
+      tags: ['utn', 'p4'],
+      visibility: 'PUBLIC',
     });
   });
 

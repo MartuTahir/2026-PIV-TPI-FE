@@ -84,6 +84,16 @@ export class LlmModelsPageComponent {
   readonly maxTokensPerCall = MAX_TOKENS_PER_CALL;
 
   /**
+   * Spanish display labels for each LLM function.
+   */
+  readonly functionLabels: Record<LlmFunction, string> = {
+    TUTOR: 'Tutor',
+    EVALUATOR: 'Evaluador',
+    GENERATOR: 'Generador',
+    MODERATOR: 'Moderador',
+  };
+
+  /**
    * Function used to filter the catalog.
    */
   readonly filterFunction = signal<LlmFunction | ''>('');

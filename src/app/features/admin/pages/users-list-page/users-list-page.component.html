@@ -41,7 +41,7 @@
                 <td class="primary">{{ user.firstNames }} {{ user.lastNames }}</td>
                 <td class="muted">{{ user.email }}</td>
                 <td>
-                  <generic-badge tone="cyan">{{ user.role }}</generic-badge>
+                  <generic-badge tone="cyan">{{ user.role | roleLabel }}</generic-badge>
                 </td>
                 <td>
                   <generic-badge [tone]="user.accountStatus === 'ACTIVE' ? 'green' : 'gold'">

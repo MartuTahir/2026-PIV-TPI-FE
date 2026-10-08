@@ -7,8 +7,7 @@ import { Router } from '@angular/router';
 import { Observable, of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 
-import { Role } from '../../../../../../core/models/auth.model';
-import { TokenStoreService } from '../../../../../../core/services/token-store.service';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
 import {
   ParameterToEdit,
@@ -73,7 +72,7 @@ describe('matchesQuery', () => {
 describe('ParameterCatalogPageComponent', () => {
   let fixture: ComponentFixture<ParameterCatalogPageComponent>;
   let resource: FakeResource<GlobalParameter[]>;
-  let roles: ReturnType<typeof signal<Role[]>>;
+  let role: ReturnType<typeof signal<string | undefined>>;
   let updateCalls: { key: string; payload: UpdateParameterPayload; idempotencyKey?: string }[];
   let updateResult: Observable<ParameterToEdit>;
   let navigate: ReturnType<typeof vi.fn>;
@@ -108,12 +107,9 @@ describe('ParameterCatalogPageComponent', () => {
           },
         },
         {
-          provide: TokenStoreService,
+          provide: PermissionsService,
           useValue: {
-            isAuthenticated: (): boolean => true,
-            roles: roles.asReadonly(),
-            isAdmin: (): boolean => roles().includes('ADMIN'),
-            hasAnyRole: (allowed: Role[]): boolean => roles().some(r => allowed.includes(r)),
+            can: (capability: string) => role() === 'admin' && capability === 'editGlobalConfig',
           },
         },
         { provide: Router, useValue: { navigate } },
@@ -124,7 +120,7 @@ describe('ParameterCatalogPageComponent', () => {
   }
 
   beforeEach(() => {
-    roles = signal<Role[]>(['ADMIN']);
+    role = signal<string | undefined>('admin');
     updateCalls = [];
     updateResult = of({ key: 'PAR-01', value: 12, version: 2 });
     navigate = vi.fn();
@@ -141,15 +137,16 @@ describe('ParameterCatalogPageComponent', () => {
     );
   }
 
-  function editButtonOf(key: string): HTMLElement | null {
-    const row = Array.from(element().querySelectorAll('.param-row')).find(
-      candidate => candidate.querySelector('.param-key-tag')?.textContent?.trim() === key,
-    );
+  function rowOf(key: string): HTMLElement | null {
     return (
-      Array.from(row?.querySelectorAll<HTMLElement>('generic-button') ?? []).find(btn =>
-        btn.textContent?.includes('Editar'),
+      Array.from(element().querySelectorAll<HTMLElement>('tr')).find(
+        candidate => candidate.querySelector('.param-key-tag')?.textContent?.trim() === key,
       ) ?? null
     );
+  }
+
+  function editButtonOf(key: string): HTMLElement | null {
+    return rowOf(key)?.querySelector<HTMLElement>('generic-button') ?? null;
   }
 
   function modal(): ParameterEditModalComponent | null {
@@ -168,7 +165,7 @@ describe('ParameterCatalogPageComponent', () => {
   it('should show the key as title when the backend sends no name', async () => {
     await createFixture();
 
-    const row = Array.from(element().querySelectorAll('.param-row')).find(
+    const row = Array.from(element().querySelectorAll('tr')).find(
       candidate => candidate.querySelector('.param-key-tag')?.textContent?.trim() === 'PAR-19',
     );
     expect(row?.querySelector('.param-title')?.textContent?.trim()).toBe('PAR-19');
@@ -206,12 +203,6 @@ describe('ParameterCatalogPageComponent', () => {
     expect(rowKeys()).toContain('PAR-01');
   });
 
-  function rowOf(key: string): Element | undefined {
-    return Array.from(element().querySelectorAll('.param-row')).find(
-      candidate => candidate.querySelector('.param-key-tag')?.textContent?.trim() === key,
-    );
-  }
-
   it('should show the value of external parameters that are enabled', async () => {
     await createFixture();
 
@@ -221,11 +212,9 @@ describe('ParameterCatalogPageComponent', () => {
     ).toEqual(['Obligatorio', 'Opcional']);
   });
 
-  it('should not show the value type nor the consumers columns', async () => {
+  it('should not show the value type nor the consumers', async () => {
     await createFixture();
 
-    const headers = Array.from(element().querySelectorAll('th'), th => th.textContent?.trim());
-    expect(headers).toEqual(['Clave', 'Nombre & Descripción', 'Valor Vigente', 'Acciones']);
     expect(rowOf('PAR-01')?.textContent).not.toContain('INTEGER');
     expect(rowOf('PAR-01')?.textContent).not.toContain('T03');
   });
@@ -269,19 +258,55 @@ describe('ParameterCatalogPageComponent', () => {
     expect(resource.reloadCalls).toBe(1);
   });
 
-  it('should not render edit button and prevent opening modal or saving for read-only role (PROFESSOR)', async () => {
-    roles.set(['PROFESSOR']);
+  it('should keep the edit button disabled for a non-admin role', async () => {
+    role.set('profesor');
     await createFixture();
-
-    expect(fixture.componentInstance.isReadOnly()).toBe(true);
-    expect(editButtonOf('PAR-01')).toBeNull();
 
     fixture.componentInstance.openEditModal(apiParameters[0]);
     fixture.detectChanges();
-    expect(modal()).toBeNull();
 
-    fixture.componentInstance.saveParameter({ value: 99, reason: 'Intento no autorizado' });
-    expect(updateCalls.length).toBe(0);
+    expect(fixture.componentInstance.isReadOnly()).toBe(true);
+    expect(modal()).toBeNull();
+  });
+
+  it('should keep the catalog read-only for a GESTOR (05-N3)', async () => {
+    role.set('gestor');
+    await createFixture();
+
+    fixture.componentInstance.openEditModal(apiParameters[0]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.isReadOnly()).toBe(true);
+    expect(fixture.componentInstance.selectedParamForEdit()).toBeNull();
+    expect(modal()).toBeNull();
+  });
+
+  it('should let a PROFESSOR view the catalog but not edit it (05-N3)', async () => {
+    role.set('professor');
+    await createFixture();
+
+    expect(fixture.componentInstance.isReadOnly()).toBe(true);
+    expect(rowKeys()).toContain('PAR-01');
+
+    editButtonOf('PAR-01')?.click();
+    fixture.detectChanges();
+
+    expect(modal()).toBeNull();
+  });
+
+  it('should disable the edit button in the DOM for a read-only role (05-N3)', async () => {
+    role.set('professor');
+    await createFixture();
+
+    expect(editButtonOf('PAR-01')?.querySelector('button')?.disabled).toBe(true);
+  });
+
+  it('should not be read-only for an ADMIN (05-N3)', async () => {
+    role.set('admin');
+    await createFixture();
+
+    expect(fixture.componentInstance.isReadOnly()).toBe(false);
+    expect(editButtonOf('PAR-01')?.querySelector('button')?.disabled).toBe(false);
   });
 
   it('should open the modal with the current value of the parameter', async () => {

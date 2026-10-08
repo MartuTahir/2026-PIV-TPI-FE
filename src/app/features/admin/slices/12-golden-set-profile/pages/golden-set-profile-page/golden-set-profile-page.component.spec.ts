@@ -149,7 +149,7 @@ describe('GoldenSetProfilePageComponent', () => {
     it('is an expected state: an amber notice with the detail of the Backoffice, not a red failure', () => {
       const { fixture } = setup({ error: notConfigured });
 
-      expect(calloutOf(fixture).tone()).toBe('gold');
+      expect(calloutOf(fixture).tone()).toBe('warning');
       expect(host(fixture).textContent).toContain(
         'La integración con T07 no está activa o T07 no responde.',
       );
@@ -177,7 +177,7 @@ describe('GoldenSetProfilePageComponent', () => {
       }),
     });
 
-    expect(calloutOf(fixture).tone()).toBe('red');
+    expect(calloutOf(fixture).tone()).toBe('danger');
     expect(host(fixture).textContent).toContain(
       'T07 rechazó al Backoffice o respondió algo inesperado.',
     );
@@ -200,7 +200,7 @@ describe('GoldenSetProfilePageComponent', () => {
       }),
     });
 
-    expect(calloutOf(fixture).tone()).toBe('red');
+    expect(calloutOf(fixture).tone()).toBe('danger');
     expect(host(fixture).textContent).toContain('Algo falló en el servidor');
     retryButton(fixture)!.click();
     expect(profileResource.reloadCalls).toBe(1);

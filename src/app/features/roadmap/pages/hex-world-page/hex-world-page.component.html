@@ -1,0 +1,289 @@
+@if (missing()) {
+  <generic-empty-state title="Mundo no encontrado">
+    <generic-button action variant="cyan" size="sm" routerLink="/roadmap/student">
+      ← Volver a Mis clases
+    </generic-button>
+  </generic-empty-state>
+} @else {
+  <div
+    class="hex rm-dark"
+    [class.bg-[#1a110b]]="theme.environment() === 'tabletop'"
+    [class.bg-[#0f0b1a]]="theme.environment() === 'arcade'"
+  >
+    <canvas #cv class="hex-canvas"></canvas>
+
+    <div class="hex-hud">
+      <generic-button
+        variant="green"
+        size="sm"
+        routerLink="/roadmap/student"
+        title="Volver a Mis clases"
+      >
+        ← Mis clases
+      </generic-button>
+      @if (aid()) {
+        <generic-button variant="ghost" size="sm" [routerLink]="['/roadmap/play', aid()]">
+          Mundos
+        </generic-button>
+      }
+      <strong class="hex-name">{{ biomeEmoji() }} {{ title() }}</strong>
+      <span class="hex-pill hex-pill-green">⭐ {{ visitedIds().length }}/{{ total() }}</span>
+      @if (readingProgressLabel(); as label) {
+        <span
+          class="hex-pill hex-pill-violet"
+          title="Avance de lectura obligatoria de la unidad (HU-19)"
+        >
+          📖 {{ label }}
+        </span>
+      }
+      <generic-button
+        variant="ghost"
+        size="sm"
+        [attr.aria-expanded]="contentsOpen()"
+        (click)="contentsOpen.set(!contentsOpen())"
+        title="Mostrar u ocultar la lista de nodos de la unidad"
+      >
+        📋 Ver en lista
+      </generic-button>
+      <span class="spacer"></span>
+      @if (avatarName()) {
+        <span class="hex-pill hex-pill-violet" title="Tu personaje creado en la ciudad">
+          🧍 {{ avatarName() }}
+        </span>
+      }
+      <generic-button
+        variant="cyan"
+        size="sm"
+        (click)="toggleView()"
+        title="Cambiar cámara (V): Tercera → Primera → Libre"
+      >
+        🎥 {{ view() === 'third' ? '3ª' : view() === 'first' ? '1ª' : 'Libre' }}
+      </generic-button>
+      <generic-button
+        size="sm"
+        [variant]="theme.effects() ? 'green' : 'gold'"
+        [title]="
+          theme.effects()
+            ? 'Desactivar efectos visuales (clima, volcanes, fauna) [X]'
+            : 'Activar efectos visuales (clima, volcanes, fauna) [X]'
+        "
+        (click)="toggleEffects()"
+      >
+        ✨ {{ theme.effects() ? 'FX: ON' : 'FX: OFF' }}
+      </generic-button>
+    </div>
+    <p class="hex-hint ui-font">{{ hint() }} · arrastrar cámara · rueda zoom</p>
+
+    <!-- HU-05/HU-14: every node of this unit with its status and, if locked, why; each visible
+         one takes the character to its chest, where the node detail and the reading are. -->
+    @if (contentsOpen()) {
+      <aside class="hud-panel hud-panel-contents" aria-label="Nodos de la unidad">
+        <h2 class="hud-title title-font">Nodos de la unidad</h2>
+        @if (unitContent.isLoading()) {
+          <generic-spinner size="sm" label="Cargando contenidos de la unidad" />
+        } @else if (unitContent.error()) {
+          <generic-callout tone="red" title="No se pudieron cargar los contenidos">
+            Intentá de nuevo en unos segundos.
+          </generic-callout>
+          <generic-button variant="cyan" size="sm" class="hud-btn" (click)="unitContent.reload()">
+            Reintentar
+          </generic-button>
+        } @else if (unitContent.hasValue()) {
+          @if (unitLocked()) {
+            <generic-callout tone="gold" title="Esta unidad está bloqueada">
+              Sus contenidos existen, pero vas a poder verlos cuando se desbloquee.
+            </generic-callout>
+          } @else if (readingSummary().available > 0) {
+            <p class="hud-text">
+              Leíste {{ readingSummary().read }} de {{ readingSummary().available }}. Tocá uno para
+              ir a su cofre.
+            </p>
+          }
+          @if (unitEntries().length === 0) {
+            <p class="hud-text">Esta unidad todavía no tiene nodos.</p>
+          } @else {
+            <app-unit-node-list
+              [nodes]="unitEntries()"
+              [courseCohortId]="aid()"
+              [sectionId]="activeUnitId()"
+              [selectedNodeId]="near()?.attachmentId"
+            />
+          }
+        }
+      </aside>
+    }
+
+    @if (atCastle()) {
+      <aside class="hud-panel hud-panel-center" aria-live="polite">
+        @if (allComplete()) {
+          <p class="hud-icon hud-icon-bounce">🏆</p>
+          <h2 class="hud-title title-font">¡Unidad completada!</h2>
+          <p class="hud-text">{{ title() }} · {{ visitedIds().length }}/{{ total() }} cofres</p>
+          <generic-button
+            variant="cyan"
+            size="sm"
+            class="hud-btn hud-btn-lg"
+            routerLink="/roadmap/student"
+          >
+            ← MIS CLASES
+          </generic-button>
+        } @else {
+          <p class="hud-icon">🔒</p>
+          <h2 class="hud-title title-font">El castillo aguarda…</h2>
+          <p class="hud-text">Completa torres y cofres. Sigue el camino 👣</p>
+        }
+      </aside>
+    } @else if (reading()) {
+      <aside class="hud-panel hud-panel-reading" aria-live="polite">
+        <p class="hud-icon">{{ emoji(reading()!.type) }}</p>
+        <h2 class="hud-title title-font">{{ reading()!.title }}</h2>
+        <div class="hud-reading">
+          {{ textReading(reading()!) }}
+        </div>
+        @if (reading()!.url) {
+          <a [href]="reading()!.url" target="_blank" rel="noopener" class="hud-link">
+            Abrir recurso 🔗
+          </a>
+        }
+        <generic-button
+          variant="cyan"
+          size="sm"
+          class="hud-btn hud-btn-lg"
+          (click)="finishReading()"
+        >
+          Finalizar ✅
+        </generic-button>
+      </aside>
+    } @else if (challenge()) {
+      <aside class="hud-panel hud-panel-center" aria-live="polite">
+        <p class="hud-icon">
+          <app-icon-3d [iconKey]="towerIcon(challenge()!.moduleId)" [size]="40" />
+        </p>
+        <h2 class="hud-title title-font">Desafío: {{ challenge()!.title }}</h2>
+        @if (question(); as q) {
+          <p class="hud-question">{{ q.text }}</p>
+          <div class="hud-options">
+            @for (o of q.options; track o) {
+              <generic-button variant="cyan" size="sm" class="hud-answer" (click)="answer(o)">
+                {{ o }}
+              </generic-button>
+            }
+          </div>
+          @if (wrongMsg()) {
+            <p class="hud-wrong ui-font">{{ wrongMsg() }} ¡Inténtalo de nuevo! 💪</p>
+          }
+        }
+        <button (click)="challenge.set(null)" class="hud-linkbtn ui-font">seguir explorando</button>
+      </aside>
+    } @else if (near()) {
+      <aside class="hud-panel" aria-live="polite">
+        <p class="hud-icon">{{ emoji(near()!.type) }}</p>
+        @if (isContentNode(near()!.attachmentId)) {
+          <!-- HU-05: a content chest shows the node detail from the backend, which applies
+             the unlock rule. A locked one only says it exists: no title and no reading. -->
+          @if (nodeDetail.isLoading()) {
+            <generic-spinner size="sm" label="Cargando contenido" />
+          } @else if (nodeDetail.error()) {
+            <generic-callout tone="red" title="No se pudo cargar el contenido">
+              {{ nodeDetailErrorMessage() }}
+            </generic-callout>
+          } @else if (currentNodeDetail()) {
+            <app-node-detail [detail]="currentNodeDetail()!" />
+            @if (unlockedNodeDetail(); as d) {
+              <generic-button
+                [variant]="d.readByMe ? 'gold' : 'cyan'"
+                size="sm"
+                class="hud-btn"
+                (click)="startReading(near()!)"
+              >
+                {{ d.readByMe ? 'Releer 🔁' : 'Leer 📖' }}
+              </generic-button>
+            }
+          }
+        } @else {
+          <h2 class="hud-title title-font">{{ near()!.title }}</h2>
+          @if (isVisited(near()!.attachmentId)) {
+            <p class="hud-ok">✅ Ya leído</p>
+            <generic-button
+              variant="gold"
+              size="sm"
+              class="hud-btn"
+              (click)="startReading(near()!)"
+            >
+              Releer 🔁
+            </generic-button>
+          } @else {
+            <generic-button
+              variant="cyan"
+              size="sm"
+              class="hud-btn"
+              (click)="startReading(near()!)"
+            >
+              Leer 📖
+            </generic-button>
+          }
+        }
+      </aside>
+    } @else if (nearTower()) {
+      <aside class="hud-panel hud-panel-center" aria-live="polite">
+        <p class="hud-icon">
+          @if (towerPassed(nearTower()!.moduleId)) {
+            ✅
+          } @else {
+            <app-icon-3d [iconKey]="towerIcon(nearTower()!.moduleId)" [size]="40" />
+          }
+        </p>
+        <h2 class="hud-title title-font">{{ nearTower()!.title }}</h2>
+        @if (!towerPassed(nearTower()!.moduleId)) {
+          @if (canChallenge(nearTower()!.moduleId)) {
+            <generic-button
+              variant="cyan"
+              size="sm"
+              class="hud-btn"
+              (click)="openChallenge(nearTower()!)"
+            >
+              Desafío ⚔️
+            </generic-button>
+          } @else {
+            <generic-button class="hud-btn" size="sm" [disabled]="true">
+              🔒 Desafío ⚔️
+            </generic-button>
+            <p class="hud-hint">
+              📦 Lee los cofres {{ attachmentsRead(nearTower()!.moduleId).done }}/{{
+                attachmentsRead(nearTower()!.moduleId).total
+              }}
+              primero
+            </p>
+          }
+        } @else {
+          <p class="hud-ok">Torre superada ✅</p>
+          <generic-button
+            variant="gold"
+            size="sm"
+            class="hud-btn"
+            (click)="openChallenge(nearTower()!, true)"
+          >
+            Repetir 🔁
+          </generic-button>
+        }
+      </aside>
+    } @else if (nearMarket()) {
+      <app-market-access (openMarket)="goToMarket()" />
+    }
+
+    @if (loading()) {
+      <div class="hex-overlay">
+        <generic-spinner size="lg" label="Cargando mundo hexagonal" />
+        <p class="hex-loading ui-font">Cargando mundo hexagonal… {{ pct() }}%</p>
+      </div>
+    }
+    @if (error()) {
+      <div class="hex-overlay hex-overlay-error">
+        <generic-callout tone="red" title="No se pudo cargar el mundo">
+          {{ error() }}
+        </generic-callout>
+        <generic-button variant="cyan" size="sm" (click)="reload()">Reintentar</generic-button>
+      </div>
+    }
+  </div>
+}

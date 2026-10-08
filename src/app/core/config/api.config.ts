@@ -35,6 +35,8 @@ export const API = {
   terms: `${API_BASE}/api/users/public/legal/terms`,
   me: `${API_BASE}/api/users/me`,
   onboarding: `${API_BASE}/api/users/me/onboarding`,
+  // Own extended profile (country, city, time zone, bio, e-mail visibility, access times).
+  profileDetails: `${API_BASE}/api/users/me/profile-details`,
   avatarUploadUrl: `${API_BASE}/api/users/me/avatar/upload-url`,
   avatar: `${API_BASE}/api/users/me/avatar`,
   profile: (id: string) => `${API_BASE}/api/users/profile/${id}`,

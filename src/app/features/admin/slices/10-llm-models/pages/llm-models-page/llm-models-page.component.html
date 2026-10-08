@@ -5,13 +5,13 @@
   </header>
 
   @if (errorMessage(); as message) {
-    <generic-callout tone="red" title="No se pudo completar la operación">
+    <generic-callout tone="danger" title="No se pudo completar la operación">
       <p>{{ message }}</p>
     </generic-callout>
   }
 
   @if (successMessage(); as message) {
-    <generic-callout tone="green" title="Operación exitosa">
+    <generic-callout tone="success" title="Operación exitosa">
       <p>{{ message }}</p>
     </generic-callout>
   }
@@ -47,7 +47,7 @@
       Función
       <select formControlName="function">
         @for (fn of functions; track fn) {
-          <option [value]="fn">{{ fn }}</option>
+          <option [value]="fn">{{ functionLabels[fn] }}</option>
         }
       </select>
     </label>
@@ -60,14 +60,14 @@
       <input formControlName="maxTokens" type="number" min="1" [max]="maxTokensPerCall" />
     </label>
     <generic-button type="submit" [disabled]="form.invalid || isSubmitting()">
-      {{ isSubmitting() ? 'Registrando...' : 'Registrar modelo' }}
+      {{ isSubmitting() ? 'Registrando…' : 'Registrar modelo' }}
     </generic-button>
   </form>
 
   @if (models.isLoading() && !models.value()) {
-    <generic-spinner size="lg" label="Cargando modelos..." />
+    <generic-spinner size="lg" label="Cargando modelos…" />
   } @else if (models.error()) {
-    <generic-callout tone="red" title="No se pudo cargar el catálogo de modelos">
+    <generic-callout tone="danger" title="No se pudo cargar el catálogo de modelos">
       <p>Revisá la conexión con el servicio de LLM e intentá de nuevo.</p>
       <div class="retry-action">
         <generic-button variant="ghost" size="sm" (click)="reloadModels()">
@@ -82,7 +82,7 @@
         <select [value]="filterFunction()" (change)="onFilterChange($event)">
           <option value="">Todas</option>
           @for (fn of functions; track fn) {
-            <option [value]="fn">{{ fn }}</option>
+            <option [value]="fn">{{ functionLabels[fn] }}</option>
           }
         </select>
       </label>
@@ -104,7 +104,7 @@
               </span>
             </div>
             <p class="model-meta">
-              {{ model.function }} · temperatura {{ model.temperature }} · máximo
+              {{ functionLabels[model.function] }} · temperatura {{ model.temperature }} · máximo
               {{ model.maxTokens }} tokens
             </p>
             <div class="model-actions">
@@ -122,7 +122,7 @@
                 [disabled]="!canRetire(model) || retiringModelId() !== null"
                 (click)="retire(model)"
               >
-                {{ retiringModelId() === model.id ? 'Retirando...' : 'Retirar' }}
+                {{ retiringModelId() === model.id ? 'Retirando…' : 'Retirar' }}
               </generic-button>
             </div>
           </div>
@@ -148,7 +148,6 @@
     [open]="true"
     title="Retirar modelo"
     subtitle="Un modelo retirado deja de estar disponible para activarse"
-    tone="red"
     size="sm"
     [dismissable]="retiringModelId() === null"
     (closed)="cancelRetire()"
@@ -169,11 +168,11 @@
       </generic-button>
       <generic-button
         type="button"
-        variant="magenta"
+        variant="danger"
         [disabled]="retiringModelId() !== null"
         (click)="confirmRetire()"
       >
-        {{ retiringModelId() !== null ? 'Retirando...' : 'Confirmar retiro' }}
+        {{ retiringModelId() !== null ? 'Retirando…' : 'Confirmar retiro' }}
       </generic-button>
     </div>
   </generic-modal>

@@ -22,6 +22,8 @@ describe('CohortSettingsFormComponent', () => {
     enrollmentStartDate: '2026-03-01',
     enrollmentDeadline: '2026-03-20',
     maxStudents: 40,
+    tags: ['frontend', 'angular'],
+    visibility: 'PUBLIC',
   };
 
   function render(

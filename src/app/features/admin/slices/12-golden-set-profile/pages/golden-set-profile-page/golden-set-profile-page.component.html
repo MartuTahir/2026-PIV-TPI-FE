@@ -11,7 +11,7 @@
     <generic-spinner />
   } @else if (failure(); as problem) {
     <generic-callout
-      [tone]="problem.expected ? 'gold' : 'red'"
+      [tone]="problem.expected ? 'warning' : 'danger'"
       [title]="
         problem.expected ? 'T07 no disponible' : 'No se pudo cargar el perfil de calibración'
       "

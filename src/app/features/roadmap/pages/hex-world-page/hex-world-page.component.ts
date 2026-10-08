@@ -20,11 +20,13 @@ import { SyncChannelService } from '../../data-access/roadmap/sync-channel.servi
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { DEMO_STUDENT_ID } from '../../data-access/mocks/seed';
-import type {
-  Activity,
-  NodeDetail,
-  Roadmap,
-  UnlockedNodeDetail,
+import {
+  defaultIconKeyOf,
+  type Activity,
+  type IconKey,
+  type NodeDetail,
+  type Roadmap,
+  type UnlockedNodeDetail,
 } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
@@ -50,22 +52,18 @@ import { ToastService } from '../../../../core/services/toast.service';
 const LOREM =
   'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.';
 
-interface ShopItem {
-  id: string;
-  emoji: string;
-  name: string;
-  price: number;
-  desc: string;
-}
+/** G09 Market screen, lazily loaded under `marketplace` in app.routes.ts. */
+const MARKET_ROUTE = '/marketplace';
 
-import { DungeonShopModalComponent } from '../../ui/dungeon-shop-modal/dungeon-shop-modal.component';
-import { ShopBannerComponent } from '../../ui/dungeon-shop-modal/shop-banner.component';
+import { MarketAccessComponent } from '../../ui/market-access/market-access.component';
 import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
+import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import { UnitNodeListComponent } from '../../ui/unit-node-list/unit-node-list.component';
 import {
   isUnitLocked,
   loadUnitContent,
   readingSummaryOf,
+  unitNodeEntriesOf,
 } from '../../data-access/roadmap/unit-content';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
@@ -75,550 +73,18 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
   standalone: true,
   imports: [
     RouterLink,
-    DungeonShopModalComponent,
-    ShopBannerComponent,
+    MarketAccessComponent,
     GenericButton,
     GenericSpinner,
     GenericCallout,
     GenericEmptyState,
     NodeDetailComponent,
     UnitNodeListComponent,
+    Icon3dComponent,
   ],
   providers: [World3dService],
-  template: `
-    @if (missing()) {
-      <generic-empty-state title="Mundo no encontrado">
-        <generic-button action variant="cyan" size="sm" routerLink="/roadmap/student">
-          ← Volver a Mis clases
-        </generic-button>
-      </generic-empty-state>
-    } @else {
-      <div
-        class="hex rm-dark"
-        [class.bg-[#1a110b]]="theme.environment() === 'tabletop'"
-        [class.bg-[#0f0b1a]]="theme.environment() === 'arcade'"
-      >
-        <canvas #cv class="hex-canvas"></canvas>
-
-        <div class="hex-hud">
-          <generic-button
-            variant="green"
-            size="sm"
-            routerLink="/roadmap/student"
-            title="Volver a Mis clases"
-          >
-            ← Mis clases
-          </generic-button>
-          @if (aid()) {
-            <generic-button variant="ghost" size="sm" [routerLink]="['/roadmap/play', aid()]">
-              Mundos
-            </generic-button>
-          }
-          <strong class="hex-name">{{ biomeEmoji() }} {{ title() }}</strong>
-          <span class="hex-pill hex-pill-green">⭐ {{ visitedIds().length }}/{{ total() }}</span>
-          <span class="hex-pill hex-pill-gold">🪙 {{ coins() }}</span>
-          @if (readingProgressLabel(); as label) {
-            <span
-              class="hex-pill hex-pill-violet"
-              title="Avance de lectura obligatoria de la unidad (HU-19)"
-            >
-              📖 {{ label }}
-            </span>
-          }
-          <generic-button
-            variant="ghost"
-            size="sm"
-            [attr.aria-expanded]="contentsOpen()"
-            (click)="contentsOpen.set(!contentsOpen())"
-            title="Mostrar u ocultar los contenidos de la unidad"
-          >
-            📚 Contenidos
-          </generic-button>
-          <span class="spacer"></span>
-          @if (avatarName()) {
-            <span class="hex-pill hex-pill-violet" title="Tu personaje creado en la ciudad">
-              🧍 {{ avatarName() }}
-            </span>
-          }
-          <generic-button
-            variant="cyan"
-            size="sm"
-            (click)="toggleView()"
-            title="Cambiar cámara (V): Tercera → Primera → Libre"
-          >
-            🎥 {{ view() === 'third' ? '3ª' : view() === 'first' ? '1ª' : 'Libre' }}
-          </generic-button>
-          <generic-button
-            size="sm"
-            [variant]="theme.effects() ? 'green' : 'gold'"
-            [title]="
-              theme.effects()
-                ? 'Desactivar efectos visuales (clima, volcanes, fauna) [X]'
-                : 'Activar efectos visuales (clima, volcanes, fauna) [X]'
-            "
-            (click)="toggleEffects()"
-          >
-            ✨ {{ theme.effects() ? 'FX: ON' : 'FX: OFF' }}
-          </generic-button>
-        </div>
-        <p class="hex-hint ui-font">{{ hint() }} · arrastrar cámara · rueda zoom</p>
-
-        <!-- HU-05 (T-05.4): content nodes of this unit with their status; each one takes the
-             character to its chest, where the node detail and the reading are. -->
-        @if (contentsOpen()) {
-          <aside class="hud-panel hud-panel-contents" aria-label="Contenidos de la unidad">
-            <h2 class="hud-title title-font">Contenidos de la unidad</h2>
-            @if (unitContent.isLoading()) {
-              <generic-spinner size="sm" label="Cargando contenidos de la unidad" />
-            } @else if (unitContent.error()) {
-              <generic-callout tone="red" title="No se pudieron cargar los contenidos">
-                Intentá de nuevo en unos segundos.
-              </generic-callout>
-              <generic-button
-                variant="cyan"
-                size="sm"
-                class="hud-btn"
-                (click)="unitContent.reload()"
-              >
-                Reintentar
-              </generic-button>
-            } @else if (unitContent.hasValue()) {
-              @if (unitLocked()) {
-                <generic-callout tone="gold" title="Esta unidad está bloqueada">
-                  Sus contenidos existen, pero vas a poder verlos cuando se desbloquee.
-                </generic-callout>
-              } @else if (readingSummary().available > 0) {
-                <p class="hud-text">
-                  Leíste {{ readingSummary().read }} de {{ readingSummary().available }}. Tocá uno
-                  para ir a su cofre.
-                </p>
-              }
-              @if (unitContent.value().nodes.length === 0) {
-                <p class="hud-text">Esta unidad todavía no tiene contenidos.</p>
-              } @else {
-                <app-unit-node-list
-                  [nodes]="unitContent.value().nodes"
-                  [courseCohortId]="aid()"
-                  [sectionId]="activeUnitId()"
-                  [selectedNodeId]="near()?.attachmentId"
-                />
-              }
-            }
-          </aside>
-        }
-
-        @if (atCastle()) {
-          <aside class="hud-panel hud-panel-center" aria-live="polite">
-            @if (allComplete()) {
-              <p class="hud-icon hud-icon-bounce">🏆</p>
-              <h2 class="hud-title title-font">¡Unidad completada!</h2>
-              <p class="hud-text">{{ title() }} · {{ visitedIds().length }}/{{ total() }} cofres</p>
-              <generic-button
-                variant="cyan"
-                size="sm"
-                class="hud-btn hud-btn-lg"
-                routerLink="/roadmap/student"
-              >
-                ← MIS CLASES
-              </generic-button>
-            } @else {
-              <p class="hud-icon">🔒</p>
-              <h2 class="hud-title title-font">El castillo aguarda…</h2>
-              <p class="hud-text">Completa torres y cofres. Sigue el camino 👣</p>
-            }
-          </aside>
-        } @else if (reading(); as rd) {
-          <aside class="hud-panel hud-panel-reading" aria-live="polite">
-            <p class="hud-icon">{{ emoji(rd.type) }}</p>
-            <h2 class="hud-title title-font">{{ rd.title }}</h2>
-            <div class="hud-reading">
-              {{ textReading(rd) }}
-            </div>
-            @if (rd.url) {
-              <a [href]="rd.url" target="_blank" rel="noopener" class="hud-link">
-                Abrir recurso 🔗
-              </a>
-            }
-            <generic-button
-              variant="cyan"
-              size="sm"
-              class="hud-btn hud-btn-lg"
-              (click)="finishReading()"
-            >
-              Finalizar ✅
-            </generic-button>
-          </aside>
-        } @else if (challenge(); as ch) {
-          <aside class="hud-panel hud-panel-center" aria-live="polite">
-            <p class="hud-icon">🗼</p>
-            <h2 class="hud-title title-font">Desafío: {{ ch.title }}</h2>
-            @if (question(); as q) {
-              <p class="hud-question">{{ q.text }}</p>
-              <div class="hud-options">
-                @for (o of q.options; track o) {
-                  <generic-button variant="cyan" size="sm" class="hud-answer" (click)="answer(o)">
-                    {{ o }}
-                  </generic-button>
-                }
-              </div>
-              @if (wrongMsg()) {
-                <p class="hud-wrong ui-font">{{ wrongMsg() }} ¡Inténtalo de nuevo! 💪</p>
-              }
-            }
-            <button (click)="challenge.set(null)" class="hud-linkbtn ui-font">
-              seguir explorando
-            </button>
-          </aside>
-        } @else if (near(); as m) {
-          <aside class="hud-panel" aria-live="polite">
-            <p class="hud-icon">{{ emoji(m.type) }}</p>
-            @if (isContentNode(m.attachmentId)) {
-              <!-- HU-05: a content chest shows the node detail from the backend, which applies
-                 the unlock rule. A locked one only says it exists: no title and no reading. -->
-              @if (nodeDetail.isLoading()) {
-                <generic-spinner size="sm" label="Cargando contenido" />
-              } @else if (nodeDetail.error()) {
-                <generic-callout tone="red" title="No se pudo cargar el contenido">
-                  {{ nodeDetailErrorMessage() }}
-                </generic-callout>
-              } @else if (currentNodeDetail(); as detail) {
-                <app-node-detail [detail]="detail" />
-                @if (unlockedNodeDetail(); as d) {
-                  <generic-button
-                    [variant]="d.readByMe ? 'gold' : 'cyan'"
-                    size="sm"
-                    class="hud-btn"
-                    (click)="startReading(m)"
-                  >
-                    {{ d.readByMe ? 'Releer 🔁' : 'Leer 📖' }}
-                  </generic-button>
-                }
-              }
-            } @else {
-              <h2 class="hud-title title-font">{{ m.title }}</h2>
-              @if (isVisited(m.attachmentId)) {
-                <p class="hud-ok">✅ Ya leído</p>
-                <generic-button variant="gold" size="sm" class="hud-btn" (click)="startReading(m)">
-                  Releer 🔁
-                </generic-button>
-              } @else {
-                <generic-button variant="cyan" size="sm" class="hud-btn" (click)="startReading(m)">
-                  Leer 📖
-                </generic-button>
-              }
-            }
-          </aside>
-        } @else if (nearTower(); as t) {
-          <aside class="hud-panel hud-panel-center" aria-live="polite">
-            <p class="hud-icon">{{ towerPassed(t.moduleId) ? '✅' : '🗼' }}</p>
-            <h2 class="hud-title title-font">{{ t.title }}</h2>
-            @if (!towerPassed(t.moduleId)) {
-              @if (canChallenge(t.moduleId)) {
-                <generic-button variant="cyan" size="sm" class="hud-btn" (click)="openChallenge(t)">
-                  Desafío ⚔️
-                </generic-button>
-              } @else {
-                <generic-button class="hud-btn" size="sm" [disabled]="true">
-                  🔒 Desafío ⚔️
-                </generic-button>
-                <p class="hud-hint">
-                  📦 Lee los cofres {{ attachmentsRead(t.moduleId).done }}/{{
-                    attachmentsRead(t.moduleId).total
-                  }}
-                  primero
-                </p>
-              }
-            } @else {
-              <p class="hud-ok">Torre superada ✅</p>
-              <generic-button
-                variant="gold"
-                size="sm"
-                class="hud-btn"
-                (click)="openChallenge(t, true)"
-              >
-                Repetir 🔁
-              </generic-button>
-            }
-          </aside>
-        } @else if (nearMarket() && !inShop()) {
-          <app-shop-banner (enter)="openShop()" />
-        }
-
-        @if (inShop()) {
-          <app-dungeon-shop-modal [(coins)]="coins" [(owned)]="owned" (closed)="closeShop()" />
-        }
-
-        @if (loading()) {
-          <div class="hex-overlay">
-            <generic-spinner size="lg" label="Cargando mundo hexagonal" />
-            <p class="hex-loading ui-font">Cargando mundo hexagonal… {{ pct() }}%</p>
-          </div>
-        }
-        @if (error()) {
-          <div class="hex-overlay hex-overlay-error">
-            <generic-callout tone="red" title="No se pudo cargar el mundo">
-              {{ error() }}
-            </generic-callout>
-            <generic-button variant="cyan" size="sm" (click)="reload()">Reintentar</generic-button>
-          </div>
-        }
-      </div>
-    }
-  `,
-  styles: `
-    :host {
-      display: block;
-    }
-
-    .hex {
-      position: relative;
-      width: 100%;
-      height: calc(100dvh - var(--roadmap-navbar-h));
-      overflow: hidden;
-    }
-
-    .hex-canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      touch-action: none;
-    }
-
-    .hex-hud {
-      position: absolute;
-      top: 0.5rem;
-      right: 0.5rem;
-      left: 0.5rem;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.5rem;
-      border: 1px solid rgb(255 255 255 / 0.1);
-      border-radius: 0.75rem;
-      background: rgb(0 0 0 / 0.6);
-      backdrop-filter: blur(4px);
-      box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.3);
-      font-size: 0.875rem;
-      color: #fff;
-    }
-
-    .hex-name {
-      overflow: hidden;
-      font-weight: 700;
-      color: var(--accent-gold-fill);
-      white-space: nowrap;
-      text-overflow: ellipsis;
-    }
-
-    .hex-pill {
-      padding: 0.125rem 0.5rem;
-      border-radius: 9999px;
-      font:
-        0.75rem ui-monospace,
-        monospace;
-      color: #fff;
-    }
-
-    .hex-pill-green {
-      background: rgb(22 163 74 / 0.8);
-    }
-
-    .hex-pill-gold {
-      background: rgb(245 158 11 / 0.8);
-    }
-
-    .hex-pill-violet {
-      background: rgb(124 58 237 / 0.8);
-    }
-
-    .spacer {
-      flex: 1;
-    }
-
-    .hex-hint {
-      position: absolute;
-      bottom: 0.5rem;
-      left: 0.5rem;
-      padding: 0.25rem 0.5rem;
-      border-radius: 0.25rem;
-      background: rgb(0 0 0 / 0.5);
-      font-size: 8px;
-      color: rgb(255 255 255 / 0.8);
-    }
-
-    .hud-panel {
-      position: absolute;
-      top: 4rem;
-      right: 0.5rem;
-      width: 18rem;
-      padding: 1rem;
-      border: 1px solid color-mix(in srgb, var(--accent-primary-fill) 40%, transparent);
-      border-radius: 0.75rem;
-      background: #1c1e2b;
-      box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
-      color: #fff;
-    }
-
-    .hud-panel-center {
-      text-align: center;
-    }
-
-    .hud-panel-contents {
-      right: auto;
-      left: 0.5rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-      width: 20rem;
-      max-height: calc(100% - 6rem);
-      overflow-y: auto;
-    }
-
-    .hud-panel-contents .hud-title {
-      margin: 0;
-      font-size: 1.125rem;
-    }
-
-    .hud-panel-reading {
-      bottom: 0.5rem;
-      display: flex;
-      flex-direction: column;
-      width: 20rem;
-    }
-
-    .hud-icon {
-      font-size: 1.875rem;
-    }
-
-    .hud-icon-bounce {
-      animation: hud-bounce 1s infinite;
-    }
-
-    @keyframes hud-bounce {
-      0%,
-      100% {
-        transform: translateY(-25%);
-      }
-      50% {
-        transform: none;
-      }
-    }
-
-    .hud-title {
-      margin-top: 0.25rem;
-      font-weight: 700;
-      color: var(--accent-primary-fill);
-    }
-
-    .hud-text {
-      font-size: 0.875rem;
-      color: #9ca3af;
-    }
-
-    .hud-reading {
-      flex: 1;
-      margin-top: 0.5rem;
-      overflow-y: auto;
-      font-size: 0.875rem;
-      line-height: 1.6;
-      color: #d1d5db;
-    }
-
-    .hud-link {
-      display: inline-block;
-      margin-top: 0.5rem;
-      font-size: 0.875rem;
-      color: var(--accent-primary-fill);
-      text-decoration: underline;
-    }
-
-    .hud-question {
-      margin-top: 0.5rem;
-      font:
-        700 1.5rem ui-monospace,
-        monospace;
-      color: var(--accent-gold-fill);
-    }
-
-    .hud-options {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.5rem;
-      margin-top: 0.75rem;
-    }
-
-    .hud-wrong {
-      margin-top: 0.5rem;
-      font-size: 0.75rem;
-      color: #fca5a5;
-    }
-
-    .hud-linkbtn {
-      margin-top: 0.5rem;
-      padding: 0;
-      border: 0;
-      background: none;
-      font-size: 0.75rem;
-      color: #9ca3af;
-      text-decoration: underline;
-      cursor: pointer;
-    }
-
-    .hud-ok {
-      margin-top: 0.25rem;
-      font-size: 0.875rem;
-      font-weight: 500;
-      color: #86efac;
-    }
-
-    .hud-hint {
-      margin-top: 0.25rem;
-      font-size: 0.75rem;
-      color: #9ca3af;
-    }
-
-    .hex-overlay {
-      position: absolute;
-      inset: 0;
-      z-index: 50;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      background: rgb(0 0 0 / 0.7);
-      color: #fff;
-    }
-
-    .hex-overlay-error {
-      gap: 0.75rem;
-      background: rgb(0 0 0 / 0.8);
-    }
-
-    .hex-loading {
-      font-size: 0.75rem;
-      letter-spacing: 0.05em;
-    }
-
-    .hud-btn {
-      display: flex;
-      width: 100%;
-      margin-top: 0.5rem;
-    }
-
-    .hud-btn ::ng-deep .btn {
-      flex: 1;
-    }
-
-    .hud-btn-lg {
-      margin-top: 0.75rem;
-    }
-
-    .hud-answer ::ng-deep .btn {
-      font-family: ui-monospace, monospace;
-      font-size: 1rem;
-    }
-  `,
+  templateUrl: './hex-world-page.component.html',
+  styleUrl: './hex-world-page.component.css',
 })
 export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private store = inject(RoadmapStore);
@@ -647,27 +113,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly near = signal<AttachmentMarker | null>(null);
   readonly nearTower = signal<ModulePlaced | null>(null);
   readonly nearMarket = signal<ModulePlaced | null>(null);
-  readonly inShop = signal(false);
-  readonly coins = signal(100);
-  readonly owned = signal<string[]>([]);
-  shop: ShopItem[] = [
-    {
-      id: 'espada',
-      emoji: '🗡️',
-      name: 'Espada de madera',
-      price: 30,
-      desc: 'Para practicar desafíos',
-    },
-    { id: 'escudo', emoji: '🛡️', name: 'Escudo', price: 25, desc: 'Protección mock' },
-    { id: 'pocion', emoji: '🧪', name: 'Poción', price: 15, desc: 'Sabe a fresa (demo)' },
-    {
-      id: 'map',
-      emoji: '🗺️',
-      name: 'Mapa del tesoro',
-      price: 50,
-      desc: 'No lleva a ningún lado (demo)',
-    },
-  ];
   readonly reading = signal<AttachmentMarker | null>(null);
 
   /**
@@ -724,6 +169,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly unitNodes = computed(() =>
     this.unitContent.hasValue() ? this.unitContent.value().nodes : [],
   );
+  /** HU-14: every node of the unit (not only content) with the student's status and block reason. */
+  protected readonly unitEntries = computed(() => {
+    const section = this.store.sectionById(this.activeUnitId());
+    return section ? unitNodeEntriesOf(section, this.store.progress(), this.unitNodes()) : [];
+  });
   protected readonly unitLocked = computed(() => isUnitLocked(this.unitNodes()));
   protected readonly readingSummary = computed(() => readingSummaryOf(this.unitNodes()));
 
@@ -742,7 +192,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         .pipe(catchError(() => of(undefined))),
   });
 
-  /** «3 de 5» with mandatory content, «sin lecturas obligatorias» without any (CA1/CA3). */
   protected readonly readingProgressLabel = computed(() => {
     const p = this.readingProgress.value();
     if (!p) return null;
@@ -938,12 +387,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     } else if (
       (e.key === 'e' || e.key === 'E' || e.key === 'Enter') &&
       this.nearMarket() &&
-      !this.inShop() &&
       !this.reading() &&
       !this.challenge()
     ) {
       e.preventDefault();
-      this.openShop();
+      this.goToMarket();
     }
   }
 
@@ -975,6 +423,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (found) return found;
     }
     return undefined;
+  }
+
+  /** Icon the teacher chose for the tower's node, or its type's default (HU-43, T-43.4, CA4). */
+  towerIcon(moduleId: string): IconKey {
+    const activity = this.activityOf(moduleId);
+    return activity?.iconKey ?? defaultIconKeyOf(activity?.type ?? 'theoretical-challenge');
   }
 
   private moduleComplete(moduleId: string): boolean {
@@ -1041,8 +495,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (m && !this.visitedIds().includes(m.attachmentId)) {
       this.localVisited.set(this.visits.mark(this.aid(), m.attachmentId));
       // Chests keep the node id (worldSectionOf), so this registers the reading in the backend
-      // (HU-06); the refetched progress then keeps it on any device.
-      this.store.markContentRead(m.attachmentId);
+      // (HU-06). Both reloads wait for `onOk` (the POST's own response) instead of firing right
+      // after `markContentRead` returns — that call is fire-and-forget, so reloading in parallel
+      // raced the write and could still read back the pre-read state (T-19.3).
+      this.store.markContentRead(m.attachmentId, () => {
+        this.unitContent.reload();
+        this.readingProgress.reload();
+      });
       this.audio.playUnlock();
       if (!this.towerPassed(m.moduleId) && this.canChallenge(m.moduleId)) {
         this.showToast('⚔️ ¡Torre desbloqueada!');
@@ -1050,7 +509,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     this.reading.set(null);
     this.world3d.finishReading();
-    this.unitContent.reload();
     this.checkNewClearSegment();
     this.maybeCelebrate();
   }
@@ -1150,24 +608,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.world3d.startCelebration();
   }
 
-  buy(id: string): void {
-    const item = this.shop.find(x => x.id === id);
-    if (!item || this.owned().includes(id) || this.coins() < item.price) return;
-    this.coins.set(this.coins() - item.price);
-    this.owned.set([...this.owned(), id]);
-    this.audio.playCoin();
-    this.showToast(`🛒 ¡${item.name} comprado! (demo)`);
-  }
-
-  openShop(): void {
+  /**
+   * T-40.4: the hexagonal world does not sell items. It hands the student over to
+   * the real Market screen (G09), which owns the catalog, the balance and the
+   * orders. The local coin balance and the locally owned list are gone, together
+   * with the simulated purchase that contradicted the Accounting ownership.
+   */
+  goToMarket(): void {
     this.audio.playClick();
-    this.world3d.startReading();
-    this.inShop.set(true);
-  }
-
-  closeShop(): void {
-    this.inShop.set(false);
     this.world3d.finishReading();
+    void this.router.navigate([MARKET_ROUTE]);
   }
 
   private handleDeletedSection(): void {

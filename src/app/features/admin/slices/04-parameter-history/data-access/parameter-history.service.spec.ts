@@ -1,8 +1,15 @@
-import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
-import { signal } from '@angular/core';
+import {
+  HttpResourceRef,
+  HttpResourceRequest,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
+import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { buildHistoryUrl, ParameterHistoryService } from './parameter-history.service';
 
@@ -50,5 +57,55 @@ describe('ParameterHistoryService', () => {
     key.set('PAR-13');
 
     expect(httpService.capturedRequestFns[0]()).toBe('/backoffice/parameters/PAR-13/history');
+  });
+});
+
+describe('ParameterHistoryService wire contract', () => {
+  let httpTesting: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    httpTesting = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpTesting.verify();
+  });
+
+  it('historyResource_snakeCaseResponse_readsCamelCaseFields', async () => {
+    // GIVEN
+    const service = TestBed.inject(ParameterHistoryService);
+    const resource = TestBed.runInInjectionContext(() => service.historyResource(() => 'PAR-12'));
+    TestBed.tick();
+
+    // WHEN
+    httpTesting.expectOne('/api/backoffice/parameters/PAR-12/history').flush([
+      {
+        version: 2,
+        value: { initialLives: 3, maxLives: 3 },
+        previous_value: { initialLives: 2, maxLives: 3 },
+        reason: 'Balance adjustment',
+        changed_by: 'usr-admin-1',
+        changed_at: '2026-10-01T10:00:00Z',
+      },
+    ]);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN
+    expect(resource.value()).toEqual([
+      {
+        version: 2,
+        value: { initialLives: 3, maxLives: 3 },
+        previousValue: { initialLives: 2, maxLives: 3 },
+        reason: 'Balance adjustment',
+        changedBy: 'usr-admin-1',
+        changedAt: '2026-10-01T10:00:00Z',
+      },
+    ]);
   });
 });

@@ -1,693 +1,543 @@
-import { HttpErrorResponse, HttpResourceRequest } from '@angular/common/http';
-import { signal } from '@angular/core';
-import { CdkDragDrop } from '@angular/cdk/drag-drop';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { provideRouter, Router, RouterStateSnapshot } from '@angular/router';
+import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { HttpGenericService } from '../../../../../core/http';
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
-import { BankPage, TheoryItem, TheoryItemSummary } from '../../data-access/theory-bank.models';
+import {
+  THEORY_ITEM_TYPES,
+  TheoryItem,
+  TheoryItemSummary,
+} from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
+import { unsavedCompositionGuard } from '../../data-access/unsaved-composition.guard';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
-import { ComposeQuizPageComponent, SelectedQuestion } from './compose-quiz-page.component';
+import { ComposeQuizPageComponent } from './compose-quiz-page.component';
+
+const challengeId = '11111111-1111-4111-8111-111111111111';
+const bankEndpoint = '/api/theoretical-challenge/items';
+const firstQuestion: TheoryItemSummary = {
+  itemId: 1,
+  itemVersionId: 10,
+  versionNumber: 2,
+  statement: '¿Cuál es la complejidad de la búsqueda binaria?',
+  type: 'MULTIPLE_CHOICE',
+  authorId: 'teacher-1',
+  totalVersions: 2,
+  usedInContents: 0,
+  createdAt: '2026-10-01T10:00:00',
+};
+const secondQuestion: TheoryItemSummary = {
+  ...firstQuestion,
+  itemId: 2,
+  itemVersionId: 20,
+  statement: 'TCP es orientado a conexión.',
+  type: 'TRUE_FALSE',
+};
+const firstDetail: TheoryItem = {
+  ...firstQuestion,
+  payload: { options: ['O(log n)', 'O(n)'], multipleAnswers: false },
+  criterion: { correctIndex: 0 },
+};
+
+@Component({ template: '' })
+class QuizListStubComponent {}
 
 describe('ComposeQuizPageComponent', () => {
-  const bankPage = (
-    content: TheoryItemSummary[],
-    page = 0,
-    totalElements = content.length,
-    totalPages = totalElements === 0 ? 0 : 1,
-  ): BankPage<TheoryItemSummary> => ({ content, page, size: 10, totalElements, totalPages });
+  let fixture: ComponentFixture<ComposeQuizPageComponent>;
+  let page: ComposeQuizPageComponent;
+  let element: HTMLElement;
+  let http: HttpTestingController;
+  let router: Router;
+  let compose: ReturnType<typeof vi.fn>;
+  let reload: ReturnType<typeof vi.fn>;
+  let getItem: ReturnType<typeof vi.fn>;
+  let createItem: ReturnType<typeof vi.fn>;
 
-  const question = (
-    itemVersionId: number,
-    type: TheoryItemSummary['type'],
-    statement: string,
-  ): TheoryItemSummary => ({
-    itemId: itemVersionId,
-    itemVersionId,
-    versionNumber: 1,
-    statement,
-    type,
-    authorId: 'prof-1',
-    totalVersions: 1,
-    createdAt: '2026-09-26T12:00:00Z',
-  });
-
-  const bankValue = signal<BankPage<TheoryItemSummary> | undefined>(undefined);
-  const bankLoading = signal(false);
-  const bankError = signal<Error | undefined>(undefined);
-  const bankReload = vi.fn();
-
-  const httpStub = {
-    resource: vi.fn((_request: () => HttpResourceRequest) => ({
-      value: bankValue,
-      hasValue: (): boolean => bankValue() !== undefined,
-      isLoading: bankLoading,
-      error: bankError,
-      reload: bankReload,
-    })),
-  };
-
-  /** The bank request the page is currently asking for. */
-  const bankRequest = (): HttpResourceRequest => {
-    const requestFn = httpStub.resource.mock.calls[0]?.[0];
-    if (!requestFn) {
-      throw new Error('The page did not create the bank resource');
-    }
-    return requestFn();
-  };
-
-  /** Shortcut to the questions of the current bank page. */
-  const bankItems = (): TheoryItemSummary[] => bankValue()?.content ?? [];
-
-  const catalogCompose = vi.fn();
-  const catalogReload = vi.fn();
-  const catalogStub = {
-    compose: catalogCompose,
-    reload: catalogReload,
-  };
-
-  const createItem = vi.fn();
-  const bankServiceStub = { createItem };
-
-  const routerNavigate = vi.fn();
-  const routerStub = { navigate: routerNavigate };
-
-  const CHALLENGE = '8f14e45f-ceea-467a-9a36-dedd4b3b7e11';
-
-  const render = (challengeId: string | null = CHALLENGE): ComposeQuizPageComponent => {
-    const fixture = TestBed.createComponent(ComposeQuizPageComponent);
-    fixture.componentRef.setInput('challengeId', challengeId ?? undefined);
-    fixture.detectChanges();
-    return fixture.componentInstance;
-  };
-
-  beforeEach(() => {
-    bankValue.set(
-      bankPage([
-        question(10, 'MULTIPLE_CHOICE', 'Pregunta 1'),
-        question(20, 'TRUE_FALSE', 'Pregunta 2'),
-      ]),
-    );
-    bankLoading.set(false);
-    bankError.set(undefined);
-
-    httpStub.resource.mockClear();
-    catalogCompose.mockClear();
-    createItem.mockReset();
-    bankReload.mockClear();
-    catalogReload.mockClear();
-    routerNavigate.mockClear();
-
-    TestBed.configureTestingModule({
-      providers: [
-        { provide: HttpGenericService, useValue: httpStub },
-        { provide: ContentCatalogService, useValue: catalogStub },
-        { provide: TheoryBankService, useValue: bankServiceStub },
-        { provide: Router, useValue: routerStub },
-      ],
-    });
-  });
-
-  describe('browsing the bank one page at a time (HU58)', () => {
-    it('asks the backend for the first page of every type', () => {
-      render();
-
-      expect(bankRequest()).toEqual({
-        url: '/theoretical-challenge/items',
-        params: { page: 0, size: 10 },
-      });
-    });
-
-    it('asks for another page and filters by type from the first page', () => {
-      const page = render();
-
-      page.goToBankPage(2);
-      expect(bankRequest().params).toEqual({ page: 2, size: 10 });
-
-      page.onTypeChange('ORDERING');
-      expect(page.selectedTypeValue()).toBe('ORDERING');
-      expect(bankRequest().params).toEqual({ page: 0, size: 10, type: 'ORDERING' });
-
-      page.onTypeChange('ALL');
-      expect(bankRequest().params).toEqual({ page: 0, size: 10 });
-    });
-
-    it('keeps the chosen questions when another page arrives', () => {
-      const page = render();
-      page.addItem(bankItems()[0]);
-
-      page.goToBankPage(1);
-      bankValue.set(bankPage([question(30, 'NUMERIC', 'Pregunta 3')], 1, 11, 2));
-      page.addItem(bankItems()[0]);
-
-      expect(page.selected().map(selection => selection.key)).toEqual(['bank-10', 'bank-30']);
-    });
-
-    it('does not offer again a question already chosen on this page', () => {
-      const page = render();
-
-      page.addItem(bankItems()[1]);
-
-      expect(page.availableItems().map(item => item.itemVersionId)).toEqual([10]);
-    });
-
-    it('shows the pager only when the bank has more than one page', () => {
-      const fixture = TestBed.createComponent(ComposeQuizPageComponent);
-      fixture.componentRef.setInput('challengeId', CHALLENGE);
-      bankValue.set(bankPage([question(10, 'MULTIPLE_CHOICE', 'Pregunta 1')], 0, 15, 2));
-      fixture.componentInstance.showBank();
-      fixture.detectChanges();
-
-      const text = (fixture.nativeElement as HTMLElement).textContent?.replace(/\s+/g, ' ');
-      expect(text).toContain('Página 1 de 2');
-    });
-
-    it('tells an empty filter apart from an empty bank', () => {
-      const page = render();
-
-      page.onTypeChange('NUMERIC');
-      bankValue.set(bankPage([]));
-
-      expect(page.bankIsEmpty()).toBe(false);
-      expect(page.pageItems()).toEqual([]);
-    });
-
-    it('treats the bank as empty only without a filter and without chosen questions', () => {
-      bankValue.set(bankPage([]));
-      const page = TestBed.createComponent(ComposeQuizPageComponent).componentInstance;
-
-      expect(page.bankIsEmpty()).toBe(true);
-    });
-  });
-
-  it('updates total cents and enables save button when sum is exactly 100', () => {
-    const page = render();
-
-    // Agregamos dos preguntas al contenido
-    page.addItem(bankItems()[0]);
-    page.addItem(bankItems()[1]);
-
-    expect(page.totalCents()).toBe(0);
-    expect(page.canSave()).toBe(false);
-
-    // Seteamos los puntos parciales
-    page.setPoints(0, '60');
-    expect(page.totalCents()).toBe(6000);
-    expect(page.canSave()).toBe(false);
-
-    // Sumamos exactamente 100 (HU60 CA2)
-    page.setPoints(1, '40.00');
-    expect(page.totalCents()).toBe(10000); // 100 * 100
-    expect(page.canSave()).toBe(true);
-
-    expect(page.sumLabel()).toBe('100,00');
-    expect(page.sumTone()).toBe('green');
-  });
-
-  it('saves the composed quiz and navigates away on success', () => {
-    const page = render();
-    catalogCompose.mockReturnValue(of({})); // Simulamos exito
-
-    page.addItem(bankItems()[0]);
-    page.setPoints(0, '100');
-
-    page.save();
-
-    expect(catalogCompose).toHaveBeenCalledWith(CHALLENGE, [
-      { itemVersionId: 10, orden: 1, puntaje: 100 },
-    ]);
-    expect(catalogReload).toHaveBeenCalled();
-    expect(routerNavigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
-  });
-
-  it('requires a valid challengeId from the route and explains why saving is disabled (HU69, HU70)', () => {
-    // 1. Without challengeId from route
-    const pageWithoutId = render(null);
-    expect(pageWithoutId.canSave()).toBe(false);
-    expect(pageWithoutId.disabledReason()).toContain('Falta el identificador del desafío (UUID)');
-
-    // 2. With challengeId but no questions selected
-    const page = render(CHALLENGE);
-    expect(page.canSave()).toBe(false);
-    expect(page.disabledReason()).toBe(
-      'Agregá al menos una pregunta para componer el cuestionario.',
-    );
-
-    // 3. Question added without points
-    page.addItem(bankItems()[0]);
-    expect(page.canSave()).toBe(false);
-    expect(page.disabledReason()).toBe('Falta el puntaje de la pregunta 1.');
-
-    // 4. Points sum < 100
-    page.setPoints(0, '70');
-    expect(page.canSave()).toBe(false);
-    expect(page.disabledReason()).toBe('Faltan 30,00 puntos para llegar a 100,00.');
-
-    // 5. Points sum > 100
-    page.setPoints(0, '120');
-    expect(page.canSave()).toBe(false);
-    expect(page.disabledReason()).toBe(
-      'El puntaje supera el total por 20,00 puntos (debe ser exactamente 100,00).',
-    );
-
-    // 6. Exactly 100
-    page.setPoints(0, '100');
-    expect(page.canSave()).toBe(true);
-    expect(page.disabledReason()).toBeNull();
-  });
-
-  it('shows an error if saving fails', () => {
-    const page = render();
-    catalogCompose.mockReturnValue(
-      throwError(() => new HttpErrorResponse({ error: { message: 'Fallo al componer' } })),
-    );
-
-    page.addItem(bankItems()[0]);
-    page.setPoints(0, '100');
-
-    page.save();
-
-    expect(page.submitting()).toBe(false);
-    expect(page.submitError()).toBe('Fallo al componer');
-    expect(routerNavigate).not.toHaveBeenCalled();
-  });
-
-  describe('adding custom questions', () => {
-    let fixture: ComponentFixture<ComposeQuizPageComponent>;
-
-    const renderFixture = (): ComposeQuizPageComponent => {
-      fixture = TestBed.createComponent(ComposeQuizPageComponent);
-      fixture.componentRef.setInput('challengeId', CHALLENGE);
-      fixture.detectChanges();
-      return fixture.componentInstance;
-    };
-
-    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
-
-    const text = (): string => host().textContent?.replace(/\s+/g, ' ') ?? '';
-
-    const button = (label: string): HTMLButtonElement => {
-      const found = Array.from(host().querySelectorAll<HTMLButtonElement>('button')).find(
-        candidate => candidate.textContent?.trim() === label,
+  beforeEach(async () => {
+    compose = vi
+      .fn()
+      .mockReturnValue(
+        of({ contenidoId: 'content-1', puntajeTotal: 100, correccion: 'INMEDIATA' }),
       );
-      if (!found) {
-        throw new Error(`Button not found: ${label}`);
-      }
-      return found;
-    };
+    reload = vi.fn();
+    getItem = vi.fn().mockReturnValue(of(firstDetail));
+    createItem = vi.fn().mockReturnValue(of(firstDetail));
+    await TestBed.configureTestingModule({
+      imports: [ComposeQuizPageComponent],
+      providers: [
+        provideRouter([
+          { path: 'challenges/theoretical/quizzes', component: QuizListStubComponent },
+        ]),
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        provideSpanishI18n(),
+        { provide: ContentCatalogService, useValue: { compose, reload } },
+        { provide: TheoryBankService, useValue: { getItem, createItem } },
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    router = TestBed.inject(Router);
+    fixture = TestBed.createComponent(ComposeQuizPageComponent);
+    page = fixture.componentInstance;
+    element = fixture.nativeElement as HTMLElement;
+  });
 
-    const click = (label: string): void => {
-      button(label).click();
-      fixture.detectChanges();
-    };
+  afterEach(() => {
+    try {
+      http.verify();
+    } finally {
+      fixture?.destroy();
+      TestBed.resetTestingModule();
+    }
+  });
 
-    const draftTypeSelect = (): HTMLSelectElement => {
-      const select = host().querySelector<HTMLSelectElement>('.custom-question select');
-      if (!select) {
-        throw new Error('The new question menu is not open');
-      }
-      return select;
-    };
+  function start(items: TheoryItemSummary[] = [firstQuestion, secondQuestion]): void {
+    fixture.componentRef.setInput('challengeId', challengeId);
+    fixture.detectChanges();
+    TestBed.tick();
+    const request = http.expectOne(request => request.url === bankEndpoint);
+    expect(request.request.params.get('page')).toBe('0');
+    request.flush({
+      content: items,
+      page: 0,
+      size: 10,
+      total_elements: items.length,
+      total_pages: 1,
+    });
+    fixture.detectChanges();
+  }
 
-    const pickDraftType = (type: string): void => {
-      const select = draftTypeSelect();
-      select.value = type;
-      select.dispatchEvent(new Event('change'));
-      fixture.detectChanges();
-    };
+  it('shows one action pair in the empty state and no mock title or cohort field', () => {
+    start();
+    expect(element.textContent).toContain('Tu cuestionario está vacío');
+    expect(element.textContent?.match(/Crear en el cuestionario/g)?.length).toBe(1);
+    expect(element.textContent?.match(/Agregar del banco/g)?.length).toBe(1);
+    expect(element.textContent).not.toContain('Cohorte');
+    expect(element.querySelector('generic-input[label="Título del cuestionario"]')).toBeNull();
+  });
 
-    const typeQuantity = (value: string): void => {
-      const quantity = host().querySelector<HTMLInputElement>('.quantity-input input');
-      if (!quantity) {
-        throw new Error('The quantity input is missing');
-      }
-      quantity.value = value;
-      quantity.dispatchEvent(new Event('input'));
-      fixture.detectChanges();
-    };
+  it('navigates Create question to the existing real editor route', () => {
+    start();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    page.createQuestion();
+    expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/questions/new']);
+  });
 
-    /** The editors of the new questions, in the order of the content. */
-    const draftForms = (): TheoryItemFormComponent[] =>
-      fixture.debugElement
-        .queryAll(By.directive(TheoryItemFormComponent))
-        .map(element => element.componentInstance as TheoryItemFormComponent);
+  it('opens the bank as a modal and refetches with real search and type filters', () => {
+    start();
+    page.openBank();
+    fixture.detectChanges();
+    expect(element.querySelector('generic-modal')).not.toBeNull();
 
-    const created = (itemVersionId: number, statement: string): TheoryItem => ({
-      ...question(itemVersionId, 'TRUE_FALSE', statement),
+    page.onSearchChange('binaria');
+    TestBed.tick();
+    const searchRequest = http.expectOne(request => request.url === bankEndpoint);
+    expect(searchRequest.request.params.get('q')).toBe('binaria');
+    searchRequest.flush({
+      content: [firstQuestion],
+      page: 0,
+      size: 10,
+      total_elements: 1,
+      total_pages: 1,
+    });
+
+    page.onTypeChange('MULTIPLE_CHOICE');
+    TestBed.tick();
+    const typeRequest = http.expectOne(request => request.url === bankEndpoint);
+    expect(typeRequest.request.params.get('type')).toBe('MULTIPLE_CHOICE');
+    expect(typeRequest.request.params.get('q')).toBe('binaria');
+    typeRequest.flush({
+      content: [firstQuestion],
+      page: 0,
+      size: 10,
+      total_elements: 1,
+      total_pages: 1,
+    });
+  });
+
+  it('moves focus into the bank modal and restores it to its trigger', () => {
+    start();
+    const trigger =
+      Array.from(element.querySelectorAll<HTMLButtonElement>('button')).find(button =>
+        button.textContent?.includes('Agregar del banco'),
+      ) ?? null;
+    expect(trigger).not.toBeNull();
+    trigger?.focus();
+
+    page.openBank();
+    fixture.detectChanges();
+    TestBed.tick();
+    expect(element.querySelectorAll('.cdk-focus-trap-anchor').length).toBe(2);
+
+    page.closeBank();
+    fixture.detectChanges();
+    TestBed.tick();
+    expect(page.bankModalOpen()).toBe(false);
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('prevents duplicate bank questions visibly and keeps only real selected data', () => {
+    start();
+    page.addItem(firstQuestion);
+    page.addItem(firstQuestion);
+    fixture.detectChanges();
+    expect(
+      page
+        .selected()
+        .flatMap(selection => (selection.kind === 'bank' ? [selection.item.itemVersionId] : [])),
+    ).toEqual([10]);
+    expect(page.isSelected(10)).toBe(true);
+    expect(element.textContent).toContain(firstQuestion.statement);
+    expect(element.textContent?.match(/Crear pregunta/g)?.length).toBe(1);
+    expect(element.textContent?.match(/Agregar del banco/g)?.length).toBe(1);
+  });
+
+  it('loads a real question detail only when its preview opens', () => {
+    start();
+    page.addItem(firstQuestion);
+    page.onPreviewChange(firstQuestion, true);
+    fixture.detectChanges();
+    expect(getItem).toHaveBeenCalledWith(1);
+    expect(getItem).toHaveBeenCalledTimes(1);
+    expect(element.textContent).toContain('O(log n)');
+    page.onPreviewChange(firstQuestion, true);
+    expect(getItem).toHaveBeenCalledTimes(1);
+  });
+
+  it('distributes points exactly and composes through the existing contract', () => {
+    start();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    page.addItem(firstQuestion);
+    page.addItem(secondQuestion);
+    page.splitPointsEvenly();
+    expect(page.selected().map(selection => selection.pointsInput)).toEqual(['50,00', '50,00']);
+    expect(page.canSave()).toBe(true);
+    page.save();
+    expect(compose).toHaveBeenCalledWith(
+      challengeId,
+      [
+        { itemVersionId: 10, orden: 1, puntaje: 50 },
+        { itemVersionId: 20, orden: 2, puntaje: 50 },
+      ],
+      100,
+    );
+    expect(reload).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
+  });
+
+  it('creates an inline question in the bank before composing the quiz', () => {
+    start();
+    page.pendingDraftType.set('TRUE_FALSE');
+    page.addDrafts();
+    fixture.detectChanges();
+    const form = fixture.debugElement.query(By.directive(TheoryItemFormComponent))
+      .componentInstance as TheoryItemFormComponent;
+    form.statement.set('HTTP is stateless');
+    page.setPoints(0, '100');
+    fixture.detectChanges();
+
+    page.save();
+
+    expect(createItem).toHaveBeenCalledWith({
+      statement: 'HTTP is stateless',
+      itemType: 'TRUE_FALSE',
+      type: 'TRUE_FALSE',
       payload: {},
       criterion: { correctValue: true },
     });
-
-    it('shows only the two ways to add questions until the custom one is opened', () => {
-      renderFixture();
-
-      expect(button('Agregar pregunta personalizada')).toBeTruthy();
-      expect(button('Agregar pregunta del banco')).toBeTruthy();
-      expect(host().querySelector('.custom-question')).toBeNull();
-
-      click('Agregar pregunta personalizada');
-
-      expect(text()).toContain('Ítems disponibles');
-      expect(draftTypeSelect().options[0]?.textContent?.trim()).toBe('Seleccione el ítem teórico');
-      const disabled = Array.from(draftTypeSelect().options).filter(option => option.disabled);
-      expect(disabled.map(option => option.value)).toEqual([
-        'SHORT_ANSWER',
-        'NUMERIC',
-        'MISSING_WORD',
-        'RANDOM_MATCHING',
-      ]);
-    });
-
-    it('opens the bank from its own button', () => {
-      renderFixture();
-
-      click('Agregar pregunta del banco');
-
-      expect(text()).toContain('Banco de preguntas');
-      expect(text()).toContain('Pregunta 1');
-    });
-
-    it('adds one empty question as soon as its type is picked with a quantity of 1', () => {
-      const page = renderFixture();
-      click('Agregar pregunta personalizada');
-
-      expect(host().textContent).not.toContain('Confirmar');
-      pickDraftType('TRUE_FALSE');
-
-      expect(page.selected()).toEqual([
-        { kind: 'draft', key: 'draft-1', type: 'TRUE_FALSE', pointsInput: '' },
-      ]);
-      expect(page.isExpanded('draft-1')).toBe(true);
-      expect(text()).toContain('Sin completar');
-      expect(draftTypeSelect().value).toBe('');
-    });
-
-    it('waits for "Confirmar" to add several questions of the picked type', () => {
-      const page = renderFixture();
-      click('Agregar pregunta personalizada');
-      typeQuantity('3');
-
-      pickDraftType('ORDERING');
-      expect(page.selected()).toEqual([]);
-
-      click('Confirmar');
-
-      expect(page.selected().map(selection => selection.kind)).toEqual(['draft', 'draft', 'draft']);
-      expect(page.expandedDrafts().size).toBe(0);
-      expect(page.quantityInput()).toBe('1');
-    });
-
-    it('does not let an invalid quantity be confirmed', () => {
-      const page = renderFixture();
-      click('Agregar pregunta personalizada');
-      typeQuantity('0');
-      pickDraftType('ORDERING');
-
-      expect(page.quantityError()).toBe('Ingresá un número entero entre 1 y 20.');
-      expect(button('Confirmar').disabled).toBe(true);
-
-      typeQuantity('21');
-      expect(page.canConfirmDrafts()).toBe(false);
-    });
-
-    it('keeps "Guardar" disabled while a new question is not filled in', () => {
-      const page = renderFixture();
-      page.addItem(bankItems()[0]);
-      page.addDrafts('TRUE_FALSE', 2);
-      page.setPoints(0, '50');
-      page.setPoints(1, '25');
-      page.setPoints(2, '25');
-      fixture.detectChanges();
-
-      expect(page.disabledReason()).toBe(
-        'Completá las preguntas 2 y 3; debajo de cada una dice qué le falta.',
-      );
-
-      draftForms()[0]?.statement.set('TCP es orientado a conexión');
-      fixture.detectChanges();
-      expect(page.disabledReason()).toBe('Completá la pregunta 3: Falta el enunciado.');
-
-      draftForms()[1]?.statement.set('UDP garantiza el orden');
-      fixture.detectChanges();
-      expect(page.canSave()).toBe(true);
-      expect(text()).toContain('UDP garantiza el orden');
-    });
-
-    it('saves the new questions in the bank first and composes with their versions', () => {
-      createItem
-        .mockReturnValueOnce(of(created(101, 'TCP es orientado a conexión')))
-        .mockReturnValueOnce(of(created(102, 'UDP garantiza el orden')));
-      catalogCompose.mockReturnValue(of({}));
-      const page = renderFixture();
-      page.addDrafts('TRUE_FALSE', 1);
-      page.addItem(bankItems()[0]);
-      page.addDrafts('TRUE_FALSE', 1);
-      fixture.detectChanges();
-      draftForms()[0]?.statement.set('TCP es orientado a conexión');
-      draftForms()[1]?.statement.set('UDP garantiza el orden');
-      draftForms()[1]?.tfCorrectValue.set(false);
-      page.setPoints(0, '30');
-      page.setPoints(1, '30');
-      page.setPoints(2, '40');
-      fixture.detectChanges();
-
-      page.save();
-
-      expect(createItem).toHaveBeenCalledTimes(2);
-      expect(createItem.mock.calls[1]?.[0]).toEqual({
-        statement: 'UDP garantiza el orden',
-        itemType: 'TRUE_FALSE',
-        type: 'TRUE_FALSE',
-        payload: {},
-        criterion: { correctValue: false },
-      });
-      expect(catalogCompose).toHaveBeenCalledWith(CHALLENGE, [
-        { itemVersionId: 101, orden: 1, puntaje: 30 },
-        { itemVersionId: 10, orden: 2, puntaje: 30 },
-        { itemVersionId: 102, orden: 3, puntaje: 40 },
-      ]);
-      expect(routerNavigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
-    });
-
-    it('stops at the question the bank rejects and keeps the ones already saved', () => {
-      createItem
-        .mockReturnValueOnce(of(created(101, 'TCP es orientado a conexión')))
-        .mockReturnValueOnce(
-          throwError(
-            () =>
-              new HttpErrorResponse({
-                status: 400,
-                error: { message: 'statement: Statement must not be blank' },
-              }),
-          ),
-        );
-      const page = renderFixture();
-      page.addDrafts('TRUE_FALSE', 2);
-      fixture.detectChanges();
-      draftForms()[0]?.statement.set('TCP es orientado a conexión');
-      draftForms()[1]?.statement.set('UDP garantiza el orden');
-      page.setPoints(0, '50');
-      page.setPoints(1, '50');
-      fixture.detectChanges();
-
-      page.save();
-      fixture.detectChanges();
-
-      expect(catalogCompose).not.toHaveBeenCalled();
-      expect(page.selected().map(selection => selection.kind)).toEqual(['bank', 'draft']);
-      expect(page.submitError()).toBe(
-        'No se pudo guardar la pregunta 2 en tu banco: revisá los campos marcados.',
-      );
-      expect(page.isExpanded('draft-2')).toBe(true);
-      expect(text()).toContain('El enunciado no puede estar vacío');
-    });
+    expect(compose).toHaveBeenCalledWith(
+      challengeId,
+      [{ itemVersionId: 10, orden: 1, puntaje: 100 }],
+      100,
+    );
   });
 
-  describe('points of each question (CI-69)', () => {
-    it('rejects a negative value and points to the penalty inside the question', () => {
-      const page = render();
-      page.addItem(bankItems()[0]);
-      page.addItem(bankItems()[1]);
-      page.setPoints(0, '120');
-      page.setPoints(1, '-20');
+  it('composes the validated snapshot if controls change while an inline save is pending', () => {
+    const pendingCreate = new Subject<TheoryItem>();
+    createItem.mockReturnValue(pendingCreate);
+    start();
+    page.pendingDraftType.set('TRUE_FALSE');
+    page.addDrafts();
+    fixture.detectChanges();
+    const form = fixture.debugElement.query(By.directive(TheoryItemFormComponent))
+      .componentInstance as TheoryItemFormComponent;
+    form.statement.set('HTTP is stateless');
+    page.setPoints(0, '100');
 
-      expect(page.canSave()).toBe(false);
-      expect(page.disabledReason()).toBe(
-        'El puntaje de la pregunta 2 tiene que ser mayor a 0. Para que una pregunta reste al ' +
-          'errarla, activá su penalización.',
-      );
-      expect(page.pointsFieldError('-20')).toBe('Mayor a 0');
-    });
+    page.save();
+    page.setPoints(0, '50');
+    page.onGradeScaleChange('10');
+    pendingCreate.next(firstDetail);
+    pendingCreate.complete();
 
-    it('rejects a question worth 0 the same way', () => {
-      const page = render();
-      page.addItem(bankItems()[0]);
-      page.addItem(bankItems()[1]);
-      page.setPoints(0, '100');
-      page.setPoints(1, '0');
-
-      expect(page.disabledReason()).toContain(
-        'El puntaje de la pregunta 2 tiene que ser mayor a 0.',
-      );
-      expect(page.pointsFieldError('0')).toBe('Mayor a 0');
-    });
-
-    it('rejects points the service cannot store and says how to write them', () => {
-      const page = render();
-      page.addItem(bankItems()[0]);
-      page.setPoints(0, '99,999');
-
-      expect(page.disabledReason()).toBe(
-        'El puntaje de la pregunta 1 no es válido: usá hasta 3 enteros y 2 decimales, por ejemplo 33,33.',
-      );
-      expect(page.pointsFieldError('abc')).toBe('No válido');
-      expect(page.pointsFieldError('33.33')).toBe('');
-    });
-
-    it('splits the 100,00 evenly among every question, the first ones taking the leftover cents', () => {
-      const page = render();
-      page.addItem(bankItems()[0]);
-      page.addItem(bankItems()[1]);
-      page.addDrafts('TRUE_FALSE', 1);
-      page.setPoints(0, '-20');
-
-      page.splitPointsEvenly();
-
-      expect(page.selected().map(selection => selection.pointsInput)).toEqual([
-        '33,34',
-        '33,33',
-        '33,33',
-      ]);
-      expect(page.totalCents()).toBe(10000);
-    });
+    expect(compose).toHaveBeenCalledWith(
+      challengeId,
+      [{ itemVersionId: 10, orden: 1, puntaje: 100 }],
+      100,
+    );
   });
 
-  describe('what a new question is missing', () => {
-    it('lists under the question what each field still needs', () => {
-      const fixture = TestBed.createComponent(ComposeQuizPageComponent);
-      fixture.componentRef.setInput('challengeId', CHALLENGE);
-      const page = fixture.componentInstance;
-      page.addDrafts('MULTIPLE_CHOICE', 1);
-      fixture.detectChanges();
+  it('reorders questions by keyboard and drag', () => {
+    start();
+    page.addItem(firstQuestion);
+    page.addItem(secondQuestion);
+    page.moveWithKeyboard(new KeyboardEvent('keydown', { key: 'ArrowDown' }), 0, 1);
+    expect(page.selected().map(selection => selection.key)).toEqual(['bank-20', 'bank-10']);
 
-      const problems = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll('.draft-problems li'),
-      ).map(item => item.textContent?.trim());
-      expect(problems).toEqual(['Falta el enunciado.', 'Las opciones 1 y 2 están vacías.']);
-      expect(page.disabledReason()).toBe(
-        'Completá la pregunta 1: Falta el enunciado. Las opciones 1 y 2 están vacías.',
-      );
-    });
-
-    it('names the right options that do not add up to 100 in a weighted multiple choice', () => {
-      const fixture = TestBed.createComponent(ComposeQuizPageComponent);
-      fixture.componentRef.setInput('challengeId', CHALLENGE);
-      const page = fixture.componentInstance;
-      page.addDrafts('MULTIPLE_CHOICE', 1);
-      fixture.detectChanges();
-      const form = fixture.debugElement.query(By.directive(TheoryItemFormComponent))
-        .componentInstance as TheoryItemFormComponent;
-      form.statement.set('¿Cuáles son lenguajes de la JVM?');
-      form.updateMcOption(0, 'Kotlin');
-      form.updateMcOption(1, 'Go');
-      form.setMcMode('WEIGHTED');
-      form.updateMcWeight(0, 60);
-      form.updateMcWeight(1, -20);
-      fixture.detectChanges();
-
-      expect(page.draftProblems('draft-1')).toEqual([
-        'Las opciones correctas suman 60 % y tienen que sumar 100 %.',
-      ]);
-    });
+    page.dropQuestion({ previousIndex: 1, currentIndex: 0 } as never);
+    expect(page.selected().map(selection => selection.key)).toEqual(['bank-10', 'bank-20']);
   });
 
-  describe('ordering and removing questions in the content', () => {
-    let fixture: ComponentFixture<ComposeQuizPageComponent>;
+  it('confirms before leaving a composition for create or edit', () => {
+    start();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    page.addItem(firstQuestion);
 
-    const renderWithQuestions = (): ComposeQuizPageComponent => {
-      fixture = TestBed.createComponent(ComposeQuizPageComponent);
-      fixture.componentRef.setInput('challengeId', CHALLENGE);
-      const page = fixture.componentInstance;
-      page.addItem(bankItems()[0]);
-      page.addItem(bankItems()[1]);
-      page.addDrafts('TRUE_FALSE', 1);
-      fixture.detectChanges();
-      return page;
-    };
+    page.createQuestion();
+    expect(page.pendingNavigation()).toEqual({ kind: 'create' });
+    expect(navigate).not.toHaveBeenCalled();
+    page.cancelNavigation();
 
-    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    page.editQuestion(firstQuestion);
+    expect(page.pendingNavigation()).toEqual({ kind: 'edit', itemId: 1 });
+    page.confirmNavigation();
+    expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/questions', 1, 'edit']);
+  });
 
-    const keys = (page: ComposeQuizPageComponent): string[] =>
-      page.selected().map(selection => selection.key);
+  it('shows a safe generic message when saving fails with an unknown error', () => {
+    start();
+    page.addItem(firstQuestion);
+    page.setPoints(0, '100');
+    compose.mockReturnValue(throwError(() => null));
 
-    it('puts a dropped question in the position it was dropped', () => {
-      const page = renderWithQuestions();
+    page.save();
 
-      page.dropQuestion({ previousIndex: 0, currentIndex: 2 } as CdkDragDrop<SelectedQuestion[]>);
+    expect(page.submitError()).toBe('Ocurrió un error inesperado al procesar la solicitud');
+  });
 
-      expect(keys(page)).toEqual(['bank-20', 'draft-1', 'bank-10']);
-    });
+  it('explains a backend total mismatch', () => {
+    start();
+    page.addItem(firstQuestion);
+    page.setPoints(0, '100');
+    compose.mockReturnValue(
+      throwError(() => ({
+        error: { message: 'puntaje: content.points.total-mismatch;suma: 90.00' },
+      })),
+    );
 
-    it('offers a grip under the buttons that also moves the question with the arrow keys', () => {
-      const page = renderWithQuestions();
-      const handles = host().querySelectorAll<HTMLElement>('.selected-row .drag-handle');
-      expect(handles.length).toBe(3);
-      expect(handles[0]?.getAttribute('aria-label')).toContain('Mover la pregunta 1');
+    page.save();
 
-      handles[0]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
-      fixture.detectChanges();
-      expect(keys(page)).toEqual(['bank-20', 'bank-10', 'draft-1']);
+    expect(page.submitError()).toContain('faltan');
+  });
 
-      host()
-        .querySelectorAll<HTMLElement>('.selected-row .drag-handle')[2]
-        ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
-      fixture.detectChanges();
-      expect(keys(page)).toEqual(['bank-20', 'draft-1', 'bank-10']);
-    });
+  it('shows a preview error without removing the selected question', () => {
+    start();
+    getItem.mockReturnValue(throwError(() => new Error('offline')));
+    page.addItem(firstQuestion);
+    page.onPreviewChange(firstQuestion, true);
+    fixture.detectChanges();
 
-    it('keeps the focus on the grip after moving a question with the keyboard', async () => {
-      const page = renderWithQuestions();
-      document.body.appendChild(host());
-      const first = host().querySelectorAll<HTMLElement>('.selected-row .drag-handle')[0];
-      first?.focus();
+    expect(page.previewHasError(10)).toBe(true);
+    expect(element.textContent).toContain('No pudimos cargar la vista previa');
+    expect(page.selected().length).toBe(1);
+  });
 
-      first?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
-      fixture.detectChanges();
-      await fixture.whenStable();
+  it('changes the grade scale without changing the stored scoring contract', () => {
+    start();
+    page.addItem(firstQuestion);
+    page.addItem(secondQuestion);
+    page.setPoints(0, '50');
+    page.setPoints(1, '50');
+    page.onGradeScaleChange('10');
+    expect(page.selected().map(selection => selection.pointsInput)).toEqual(['5,00', '5,00']);
+    page.save();
+    expect(compose).toHaveBeenCalledWith(
+      challengeId,
+      [
+        { itemVersionId: 10, orden: 1, puntaje: 50 },
+        { itemVersionId: 20, orden: 2, puntaje: 50 },
+      ],
+      10,
+    );
+  });
 
-      expect(keys(page)).toEqual(['bank-20', 'bank-10', 'draft-1']);
-      const moved = host().querySelectorAll<HTMLElement>('.selected-row .drag-handle')[1];
-      expect(document.activeElement).toBe(moved);
+  it('blocks save for invalid route ids and incomplete scores', () => {
+    start();
+    page.addItem(firstQuestion);
+    expect(page.canSave()).toBe(false);
+    expect(page.disabledReason()).toContain('Falta el puntaje');
+    fixture.componentRef.setInput('challengeId', 'invalid');
+    fixture.detectChanges();
+    expect(page.disabledReason()).toContain('identificador del desafío');
+    page.save();
+    expect(compose).not.toHaveBeenCalled();
+  });
 
-      const last = host().querySelectorAll<HTMLElement>('.selected-row .drag-handle')[2];
-      last?.focus();
-      last?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
-      fixture.detectChanges();
-      await fixture.whenStable();
+  it('keeps the bank readable as empty values while its request is in error', async () => {
+    fixture.componentRef.setInput('challengeId', challengeId);
+    fixture.detectChanges();
+    TestBed.tick();
+    http
+      .expectOne(request => request.url === bankEndpoint)
+      .flush('unavailable', { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
 
-      expect(keys(page)).toEqual(['bank-20', 'draft-1', 'bank-10']);
-      expect(document.activeElement).toBe(
-        host().querySelectorAll<HTMLElement>('.selected-row .drag-handle')[1],
+    expect(page.bank.status()).toBe('error');
+    expect(page.bank.error()).toBeTruthy();
+    expect(page.bank.hasValue()).toBe(false);
+    expect(page.pageItems()).toEqual([]);
+    expect(page.totalPages()).toBe(0);
+    expect(page.bankIsEmpty()).toBe(false);
+
+    page.openBank();
+    fixture.detectChanges();
+    expect(element.textContent).toContain('No pudimos cargar el banco de preguntas.');
+  });
+
+  it('offers every bank question type in the type filter', () => {
+    start();
+    expect(page.typeOptions().map(option => option.value)).toEqual(['ALL', ...THEORY_ITEM_TYPES]);
+    expect(page.typeOptions().map(option => option.label)).toContain('Respuesta corta');
+  });
+
+  it('cancels a save in flight when the page is reused for another challenge', () => {
+    const pendingCompose = new Subject<unknown>();
+    compose.mockReturnValue(pendingCompose);
+    start();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    page.addItem(firstQuestion);
+    page.setPoints(0, '100');
+    page.save();
+    expect(pendingCompose.observed).toBe(true);
+
+    fixture.componentRef.setInput('challengeId', '22222222-2222-4222-8222-222222222222');
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(pendingCompose.observed).toBe(false);
+    expect(page.submitting()).toBe(false);
+    pendingCompose.next({ contenidoId: 'content-1', puntajeTotal: 100, correccion: 'INMEDIATA' });
+    expect(reload).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('cancels a save in flight when the page is left', () => {
+    const pendingCompose = new Subject<unknown>();
+    compose.mockReturnValue(pendingCompose);
+    start();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    page.addItem(firstQuestion);
+    page.setPoints(0, '100');
+    page.save();
+
+    fixture.destroy();
+
+    expect(pendingCompose.observed).toBe(false);
+    pendingCompose.next({ contenidoId: 'content-1', puntajeTotal: 100, correccion: 'INMEDIATA' });
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('holds back an outside navigation until the unsaved composition is confirmed', () => {
+    start();
+    const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const leaveTo = (url: string): unknown =>
+      TestBed.runInInjectionContext(() =>
+        unsavedCompositionGuard(page, null as never, null as never, { url } as RouterStateSnapshot),
       );
-      host().remove();
-    });
 
-    it('closes an open editor with the cross and removes a question with the trash can', () => {
-      const page = renderWithQuestions();
-      expect(page.isExpanded('draft-1')).toBe(true);
+    expect(leaveTo('/dashboard')).toBe(true);
 
-      host().querySelector<HTMLButtonElement>('.close-editor button')?.click();
-      fixture.detectChanges();
-      expect(page.isExpanded('draft-1')).toBe(false);
+    page.addItem(firstQuestion);
+    page.openBank();
+    expect(leaveTo('/dashboard')).toBe(false);
+    expect(page.pendingNavigation()).toEqual({ kind: 'route', url: '/dashboard' });
+    expect(page.bankModalOpen()).toBe(false);
 
-      host().querySelector<HTMLButtonElement>('.remove-question button')?.click();
-      fixture.detectChanges();
-      expect(keys(page)).toEqual(['bank-20', 'draft-1']);
-    });
+    page.cancelNavigation();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    expect(leaveTo('/dashboard')).toBe(false);
+
+    page.confirmNavigation();
+    expect(navigateByUrl).toHaveBeenCalledWith('/dashboard');
+    expect(leaveTo('/dashboard')).toBe(true);
+  });
+
+  it('lets the navigation of a finished save through the leave guard', () => {
+    start();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    page.addItem(firstQuestion);
+    page.setPoints(0, '100');
+
+    page.save();
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
+    expect(page.canLeave('/challenges/theoretical/quizzes')).toBe(true);
+  });
+
+  it('keeps a draft the bank rejected and never creates the saved ones twice on retry', () => {
+    const secondDetail: TheoryItem = { ...firstDetail, itemId: 2, itemVersionId: 20 };
+    createItem
+      .mockReturnValueOnce(of(firstDetail))
+      .mockReturnValueOnce(
+        throwError(() => ({ error: { message: 'statement: El enunciado ya existe' } })),
+      );
+    start();
+    page.pendingDraftType.set('TRUE_FALSE');
+    page.quantityInput.set('2');
+    page.addDrafts();
+    fixture.detectChanges();
+    const forms = fixture.debugElement
+      .queryAll(By.directive(TheoryItemFormComponent))
+      .map(debug => debug.componentInstance as TheoryItemFormComponent);
+    forms[0].statement.set('HTTP is stateless');
+    forms[1].statement.set('TCP is connectionless');
+    page.splitPointsEvenly();
+    fixture.detectChanges();
+    const rejectedKey = page.selected()[1].key;
+
+    page.save();
+    fixture.detectChanges();
+
+    expect(createItem).toHaveBeenCalledTimes(2);
+    expect(compose).not.toHaveBeenCalled();
+    expect(page.submitting()).toBe(false);
+    expect(page.submitError()).toContain('No se pudo guardar la pregunta');
+    expect(page.draftErrors()).toEqual({ [rejectedKey]: { statement: 'El enunciado ya existe' } });
+    expect(page.isExpanded(rejectedKey)).toBe(true);
+    expect(page.selected().map(selection => selection.kind)).toEqual(['bank', 'draft']);
+
+    createItem.mockReturnValueOnce(of(secondDetail));
+    page.save();
+
+    expect(createItem).toHaveBeenCalledTimes(3);
+    expect(createItem.mock.calls.map(call => (call[0] as { statement: string }).statement)).toEqual(
+      ['HTTP is stateless', 'TCP is connectionless', 'TCP is connectionless'],
+    );
+    expect(compose).toHaveBeenCalledWith(
+      challengeId,
+      [
+        { itemVersionId: 10, orden: 1, puntaje: 50 },
+        { itemVersionId: 20, orden: 2, puntaje: 50 },
+      ],
+      100,
+    );
+  });
+
+  it('clears in-progress composition when Angular reuses the page for another challenge', () => {
+    start();
+    page.addItem(firstQuestion);
+    page.setPoints(0, '100');
+    fixture.componentRef.setInput('challengeId', '22222222-2222-4222-8222-222222222222');
+    fixture.detectChanges();
+    TestBed.tick();
+    expect(page.selected()).toEqual([]);
+    expect(page.totalCents()).toBe(0);
   });
 });

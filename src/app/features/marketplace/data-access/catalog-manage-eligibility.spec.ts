@@ -59,4 +59,9 @@ describe('formatCohortPeriod', () => {
   it('collapses to a single placeholder when both dates are missing', () => {
     expect(formatCohortPeriod('', '')).toBe('—');
   });
+  it('reads the date of a datetime string', () => {
+    expect(formatCohortPeriod('2027-03-01T00:00:00', '2027-07-31T23:59:59')).toBe(
+      '01/03/2027 — 31/07/2027',
+    );
+  });
 });

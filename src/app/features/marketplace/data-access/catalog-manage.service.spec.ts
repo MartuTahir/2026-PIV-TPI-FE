@@ -1,5 +1,6 @@
 import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
@@ -60,6 +61,23 @@ describe('mapOffer', () => {
     const offer = mapOffer({ ...rawBase, description: null });
 
     expect(offer.customDescription).toBeUndefined();
+  });
+
+  it('keeps the publication deadline and the last update', () => {
+    const offer = mapOffer({
+      ...rawBase,
+      publicationExpiresAt: '2026-10-11T18:30:00',
+      updatedAt: '2026-10-04T10:00:00',
+    });
+
+    expect(offer.publicationExpiresAt).toBe('2026-10-11T18:30:00');
+    expect(offer.updatedAt).toBe('2026-10-04T10:00:00');
+  });
+
+  it('maps a null publication deadline to undefined (never expires)', () => {
+    expect(
+      mapOffer({ ...rawBase, publicationExpiresAt: null }).publicationExpiresAt,
+    ).toBeUndefined();
   });
 });
 
@@ -139,13 +157,16 @@ describe('mapApiError', () => {
   });
 });
 
-describe('CatalogManageService · templatesResource', () => {
+describe('CatalogManageService · resources through caseConverterInterceptor', () => {
   let service: CatalogManageService;
   let http: HttpTestingController;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
     });
     service = TestBed.inject(CatalogManageService);
     http = TestBed.inject(HttpTestingController);
@@ -161,12 +182,102 @@ describe('CatalogManageService · templatesResource', () => {
     http.expectNone(() => true);
   });
 
-  it('fetches the templates when enabled (default)', () => {
-    TestBed.runInInjectionContext(() => service.templatesResource());
+  it('fetches the templates when enabled and reads the snake_case BaseTemplateDto as camelCase', async () => {
+    const resource = TestBed.runInInjectionContext(() => service.templatesResource());
 
     TestBed.tick();
 
-    http.expectOne('/api/market/templates').flush([]);
+    http.expectOne('/api/market/templates').flush([
+      {
+        template_id: 'tpl-boost-xp',
+        item_type: 'BOOST_XP',
+        name: 'Boost XP',
+        default_coin_price: 120,
+        parameters: [
+          {
+            name: 'durationMinutes',
+            label: 'Duración',
+            type: 'INTEGER',
+            required: true,
+            min_value: 1,
+            allowed_values: ['TTL'],
+            applies_when: { parameter: 'boostMode', value: 'TTL' },
+          },
+        ],
+        default_configuration: { multiplier: 2, boost_mode: 'TTL', duration_minutes: 60 },
+      },
+    ]);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()).toEqual([
+      {
+        templateId: 'tpl-boost-xp',
+        itemType: 'BOOST_XP',
+        name: 'Boost XP',
+        defaultCoinPrice: 120,
+        parameters: [
+          {
+            name: 'durationMinutes',
+            label: 'Duración',
+            type: 'INTEGER',
+            required: true,
+            minValue: 1,
+            allowedValues: ['TTL'],
+            appliesWhen: { parameter: 'boostMode', value: 'TTL' },
+          },
+        ],
+        defaultConfiguration: { multiplier: 2, boostMode: 'TTL', durationMinutes: 60 },
+      },
+    ]);
+  });
+
+  it('reads the snake_case CourseCatalogManageDto list of the catalog as camelCase', async () => {
+    const resource = TestBed.runInInjectionContext(() => service.catalogResource(() => 'C1'));
+
+    TestBed.tick();
+
+    http.expectOne('/api/market/courses/C1/catalog/manage').flush([
+      {
+        id: 7,
+        course_id: 'C1',
+        template_id: 'tpl-shield-base',
+        item_type: 'SHIELD',
+        name: 'Escudo Rúnico',
+        coin_price: 350,
+        total_stock: 10,
+        available_stock: 7,
+        units_sold: 3,
+        limited_stock: true,
+        active: true,
+        publication_expires_at: '2026-10-11T18:30:00',
+        item_validity_days: 30,
+        configuration: {
+          charges: 2,
+          applicable_challenges: 'ALL',
+          effect_summary: 'Absorbs 2 hits',
+        },
+        updated_at: '2026-10-04T10:00:00',
+      },
+    ]);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()?.[0]).toEqual({
+      id: 7,
+      courseId: 'C1',
+      templateId: 'tpl-shield-base',
+      itemType: 'SHIELD',
+      name: 'Escudo Rúnico',
+      coinPrice: 350,
+      totalStock: 10,
+      availableStock: 7,
+      unitsSold: 3,
+      limitedStock: true,
+      active: true,
+      publicationExpiresAt: '2026-10-11T18:30:00',
+      itemValidityDays: 30,
+      configuration: { charges: 2, applicableChallenges: 'ALL', effectSummary: 'Absorbs 2 hits' },
+      updatedAt: '2026-10-04T10:00:00',
+    });
   });
 });
 
@@ -231,7 +342,50 @@ describe('CatalogManageService · wire format through caseConverterInterceptor',
     expect(offer?.effectSummary).toBe('Absorbs 2 hits');
   });
 
-  it('leaves the camelCase problem+json error body untouched (requestId)', () => {
+  it('sends the PATCH body in snake_case and maps the snake_case response back', () => {
+    let offer: CourseCatalogManageOffer | undefined;
+
+    service
+      .update('C1', 7, {
+        customName: 'Escudo Nuevo',
+        coinPrice: 400,
+        totalStock: 20,
+        unlimitedStock: false,
+      })
+      .subscribe(updated => (offer = updated));
+    const request = http.expectOne(`${CATALOG_URL}/7`);
+
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({
+      custom_name: 'Escudo Nuevo',
+      coin_price: 400,
+      total_stock: 20,
+      unlimited_stock: false,
+    });
+
+    request.flush({
+      id: 7,
+      course_id: 'C1',
+      template_id: 'tpl-shield-base',
+      item_type: 'SHIELD',
+      name: 'Escudo Nuevo',
+      coin_price: 400,
+      total_stock: 20,
+      available_stock: 17,
+      units_sold: 3,
+      limited_stock: true,
+      active: true,
+      configuration: { charges: 2, applicable_challenges: 'ALL' },
+    });
+
+    expect(offer?.customName).toBe('Escudo Nuevo');
+    expect(offer?.coinPrice).toBe(400);
+    expect(offer?.totalStock).toBe(20);
+    expect(offer?.availableStock).toBe(17);
+    expect(offer?.unitsSold).toBe(3);
+  });
+
+  it('converts the snake_case problem+json error body to camelCase (requestId)', () => {
     let failure: HttpErrorResponse | undefined;
 
     service
@@ -245,7 +399,10 @@ describe('CatalogManageService · wire format through caseConverterInterceptor',
       .subscribe({ error: (error: HttpErrorResponse) => (failure = error) });
     http
       .expectOne(CATALOG_URL)
-      .flush({ requestId: 'req-1', detail: 'Invalid' }, { status: 400, statusText: 'Bad Request' });
+      .flush(
+        { request_id: 'req-1', detail: 'Invalid' },
+        { status: 400, statusText: 'Bad Request' },
+      );
 
     expect((failure?.error as { requestId?: string }).requestId).toBe('req-1');
   });

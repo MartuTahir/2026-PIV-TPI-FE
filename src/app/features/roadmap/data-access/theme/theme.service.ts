@@ -19,7 +19,6 @@ export class ThemeService {
   constructor() {
     effect(() => {
       const t = this._theme();
-      document.documentElement.dataset['theme'] = t;
       try {
         localStorage.setItem(LS_KEY, t);
       } catch {

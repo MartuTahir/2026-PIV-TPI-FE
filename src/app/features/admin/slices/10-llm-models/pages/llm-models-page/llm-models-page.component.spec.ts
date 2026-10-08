@@ -306,7 +306,7 @@ describe('LlmModelsPageComponent', () => {
       fixture.detectChanges();
 
       expect(createMock).toHaveBeenCalledTimes(1);
-      expect(button('Registrando...')?.disabled).toBe(true);
+      expect(button('Registrando…')?.disabled).toBe(true);
     });
 
     it('rejects max tokens above the backend limit without calling it', () => {

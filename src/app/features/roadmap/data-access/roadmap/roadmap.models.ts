@@ -14,6 +14,22 @@ export type NodeStatus = 'locked' | 'enabled' | 'completed' | 'failed';
 export type NodeType =
   'theory' | 'theoretical-challenge' | 'practical-challenge' | 'boss' | 'milestone';
 
+// Lives policy of a challenge node (mirror of the backend's LivesPolicy, T-15.4).
+export type LivesPolicy = 'STANDARD' | 'RECOVERY' | 'LLM';
+
+// Closed catalog of icons a challenge can show (HU-43, P-15): same keys as GENERIC_ICONS
+// (ui/badge-icons/generic-icons.ts) — kept as plain strings here so this data-access layer
+// does not depend on that UI registry; roadmap-mapper.ts maps to/from the backend's IconKey.
+export type IconKey =
+  | 'generic_star'
+  | 'generic_gem'
+  | 'generic_sword'
+  | 'generic_book'
+  | 'generic_lightning'
+  | 'generic_medal'
+  | 'generic_key'
+  | 'generic_skull';
+
 // Type of external resource the teacher uploads for a 'theory' node — the project has no
 // file-upload backend, so the "content" is always a link (YouTube,
 // Google Drive, OneDrive, etc.), never a file of its own.
@@ -46,6 +62,28 @@ export function defaultDescription(type: NodeType): string {
   }
 }
 
+// Icon the student's journey views show when the teacher did not pick one for the node
+// (HU-43, T-43.4, CA4) — one per NodeType, picked for thematic fit with the icon shapes in
+// icon-3d-geometries.ts. Keep in sync with the mirrored switch in
+// assets/roadmap/world-3d/index.html (buildRoadmapIconMesh/defaultIconKeyOf), which can't
+// import this module since it runs as a separate static app, not part of the Angular bundle.
+export function defaultIconKeyOf(type: NodeType): IconKey {
+  switch (type) {
+    case 'theory':
+      return 'generic_book';
+    case 'theoretical-challenge':
+      return 'generic_gem';
+    case 'practical-challenge':
+      return 'generic_sword';
+    case 'boss':
+      return 'generic_skull';
+    case 'milestone':
+      return 'generic_medal';
+    default:
+      return 'generic_star';
+  }
+}
+
 export interface Activity {
   id: string;
   name: string;
@@ -68,10 +106,12 @@ export interface Activity {
   // Optional so nodes saved before this field keep working: read it through
   // `prerequisiteModeOf()`, which treats absent as 'AND' (backend default).
   prerequisiteMode?: PrerequisiteMode;
-  // Life-recovery challenge (mirror of the backend's `lifeRecovery`). Absent means false.
-  lifeRecovery?: boolean;
+  // Lives policy (mirror of the backend's `livesPolicy`, T-15.4). Absent means STANDARD.
+  livesPolicy?: LivesPolicy;
   // Visible but not startable when false (backend T-01.4). Absent means available.
   available?: boolean;
+  // Icon chosen by the teacher (HU-43); absent means the map's default icon by node type.
+  iconKey?: IconKey;
 }
 
 /** Mirror of the backend's PrerequisiteMode: all prerequisites (AND) or any one of them (OR). */
@@ -116,6 +156,12 @@ export interface NewActivity {
   // Required by the backend for challenge types (theoretical/practical); it validates it
   // against the Motor catalog, degrading gracefully if Motor is unreachable.
   challengeId?: string;
+  // Lives policy for challenge nodes (T-15.4, T-41.1). Absent means keep/standard.
+  livesPolicy?: LivesPolicy;
+  // Visible but not startable when false (T-41.3, backend T-01.4). Absent means keep/available.
+  available?: boolean;
+  // Icon chosen by the teacher (HU-43, T-43.3). Absent means keep/default.
+  iconKey?: IconKey;
 }
 
 export interface Section {
@@ -153,9 +199,24 @@ export interface Connection {
   nodeDestinationId: string;
 }
 
+/**
+ * Why a node is not enabled for the student (HU-14). Mirror of the backend's `NodeBlockReason`;
+ * `unknown` stands for any value the front does not know yet (e.g. the future "other group" one).
+ */
+export type NodeBlockReason =
+  | 'not_enrolled'
+  | 'course_archived'
+  | 'content_not_read'
+  | 'prerequisite_pending'
+  | 'no_lives'
+  | 'node_unavailable'
+  | 'unknown';
+
 export interface NodeProgress {
   nodeId: string;
   status: NodeStatus;
+  /** Only meaningful when `status` is 'locked'; absent otherwise or when the backend omits it. */
+  blockReason?: NodeBlockReason;
 }
 
 export interface Progress {

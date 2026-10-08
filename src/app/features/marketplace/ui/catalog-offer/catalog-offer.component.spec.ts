@@ -1,0 +1,301 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
+import { OfferPublicationState } from '../../data-access/offer-publication';
+import { CatalogOfferComponent } from './catalog-offer.component';
+import { toCatalogOfferView } from './catalog-offer-view';
+import { ShopOffer, toShopOffer } from './shop-offer-view';
+
+const OFFER: CourseCatalogManageOffer = {
+  id: 7,
+  courseId: 'C1',
+  templateId: 'shield',
+  itemType: 'SHIELD',
+  customName: 'Escudo Arcano',
+  coinPrice: 350,
+  totalStock: 10,
+  availableStock: 4,
+  unitsSold: 6,
+  itemValidityDays: 7,
+  active: true,
+  configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+  effectSummary: 'Absorbe un fallo.',
+};
+
+describe('CatalogOfferComponent', () => {
+  let fixture: ComponentFixture<CatalogOfferComponent>;
+
+  function render(
+    state: OfferPublicationState = 'ACTIVE',
+    inputs: Record<string, unknown> = {},
+  ): HTMLElement {
+    fixture = TestBed.createComponent(CatalogOfferComponent);
+    fixture.componentRef.setInput('offer', toCatalogOfferView(OFFER, state));
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function button(root: HTMLElement, label: string): HTMLButtonElement | undefined {
+    return Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(candidate =>
+      candidate.textContent?.trim().startsWith(label),
+    );
+  }
+
+  beforeEach(() =>
+    TestBed.configureTestingModule({ imports: [CatalogOfferComponent] }).compileComponents(),
+  );
+
+  describe('cards view', () => {
+    it('draws the kit offer card with the offer facts', () => {
+      const terms = Array.from(render().querySelectorAll('dt')).map(dt => dt.textContent?.trim());
+      expect(terms).toContain('Dato');
+      const root = render();
+
+      expect(root.querySelector('generic-offer-card')).not.toBeNull();
+      const text = root.textContent ?? '';
+      expect(text).toContain('Escudo Arcano');
+      expect(text).toContain('Escudo');
+      expect(text).toContain('Absorbe un fallo.');
+      expect(text).toContain('350');
+      expect(text).toContain('4 de 10 disponibles');
+      expect(text).toContain('6 vendidas');
+      expect(text).toContain('Vence a los 7 días');
+      expect(text).toContain('Activa');
+      expect(root.querySelector('generic-item-icon')).not.toBeNull();
+    });
+  });
+
+  describe('list view', () => {
+    it('draws one compact row with the same content', () => {
+      const root = render('ACTIVE', { view: 'list' });
+
+      expect(root.querySelector('generic-offer-card')).toBeNull();
+      expect(root.querySelector('.row')).not.toBeNull();
+      const text = root.textContent ?? '';
+      expect(text).toContain('Escudo Arcano');
+      expect(text).toContain('Absorbe un fallo.');
+      expect(text).toContain('350');
+      expect(text).toContain('4 de 10 disponibles');
+      expect(text).toContain('6 vendidas');
+      expect(text).toContain('Vence a los 7 días');
+      expect(text).toContain('Pausar');
+    });
+
+    it('leaves the validity line out when the offer does not expire', () => {
+      fixture = TestBed.createComponent(CatalogOfferComponent);
+      fixture.componentRef.setInput(
+        'offer',
+        toCatalogOfferView({ ...OFFER, itemValidityDays: undefined }, 'ACTIVE'),
+      );
+      fixture.componentRef.setInput('view', 'list');
+      fixture.detectChanges();
+
+      const row = fixture.nativeElement as HTMLElement;
+      expect(row.querySelectorAll('.row dd').length).toBe(3);
+      expect(row.querySelector('.row .validity')).toBeNull();
+    });
+  });
+
+  describe('shop mode', () => {
+    const SHOP = toShopOffer(
+      {
+        id: 7,
+        courseId: 'C1',
+        templateId: 'shield',
+        itemType: 'SHIELD',
+        name: 'Escudo Arcano',
+        coinPrice: 350,
+        limitedStock: true,
+        totalStock: 10,
+        availableStock: 4,
+        configuration: { charges: 2, effectSummary: 'Absorbe un fallo.' },
+      },
+      1000,
+    );
+
+    function renderShop(
+      view: 'cards' | 'list',
+      overrides: Partial<ShopOffer> = {},
+      inputs: Record<string, unknown> = {},
+    ): HTMLElement {
+      const shop = { ...SHOP, ...overrides };
+      fixture = TestBed.createComponent(CatalogOfferComponent);
+      fixture.componentRef.setInput('offer', shop.view);
+      fixture.componentRef.setInput('mode', 'shop');
+      fixture.componentRef.setInput('view', view);
+      fixture.componentRef.setInput('soldOut', shop.soldOut);
+      fixture.componentRef.setInput('unavailable', shop.unavailable);
+      fixture.componentRef.setInput('lack', shop.lack);
+      for (const [name, value] of Object.entries(inputs)) {
+        fixture.componentRef.setInput(name, value);
+      }
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    for (const view of ['cards', 'list'] as const) {
+      describe(`in the ${view} view`, () => {
+        it('shows the type, name, effect, price and stock, and no professor facts', () => {
+          const root = renderShop(view);
+          const text = root.textContent ?? '';
+
+          expect(text).toContain('Escudo Arcano');
+          expect(text).toContain('Escudo');
+          expect(text).toContain('Absorbe un fallo.');
+          expect(text).toContain('350');
+          expect(text).toContain('4 de 10 disponibles');
+          expect(text).not.toContain('vendidas');
+          expect(text).not.toContain('Activa');
+          expect(text).not.toContain('Pausada');
+          expect(text).not.toContain('Vence');
+        });
+
+        it('buys through "Comprar", named after its offer, and emits the offer id', () => {
+          const root = renderShop(view);
+          const bought: number[] = [];
+          fixture.componentInstance.buy.subscribe(id => bought.push(id));
+
+          const buy = button(root, 'Comprar');
+          expect(buy?.getAttribute('aria-label')).toBe('Comprar Escudo Arcano');
+          expect(buy?.disabled).toBe(false);
+          buy?.click();
+
+          expect(bought).toEqual([7]);
+          expect(root.querySelectorAll('button').length).toBe(1);
+        });
+
+        it('offers a disabled "Agotada" instead of buying when it is sold out', () => {
+          const root = renderShop(view, { soldOut: true });
+          const bought: number[] = [];
+          fixture.componentInstance.buy.subscribe(id => bought.push(id));
+
+          const sold = button(root, 'Agotada');
+          expect(sold?.disabled).toBe(true);
+          expect(button(root, 'Comprar')).toBeUndefined();
+          sold?.click();
+          expect(bought).toEqual([]);
+        });
+
+        it('says how many coins are missing and disables "Comprar"', () => {
+          const root = renderShop(view, { lack: 250 });
+
+          expect(root.textContent).toContain('Te faltan 250 monedas');
+          expect(button(root, 'Comprar')?.disabled).toBe(true);
+        });
+
+        it('offers a disabled "No disponible" for an unavailable offer, never buying', () => {
+          const root = renderShop(view, { unavailable: true });
+          const bought: number[] = [];
+          fixture.componentInstance.buy.subscribe(id => bought.push(id));
+
+          const disabled = button(root, 'No disponible');
+          expect(disabled?.disabled).toBe(true);
+          expect(button(root, 'Comprar')).toBeUndefined();
+          expect(root.textContent).not.toContain('Te falta');
+          disabled?.click();
+          expect(bought).toEqual([]);
+        });
+
+        it('explains in the name of the disabled "Comprar" why it is disabled', () => {
+          const root = renderShop(view, { lack: 250 });
+
+          expect(button(root, 'Comprar')?.getAttribute('aria-label')).toBe(
+            'Comprar Escudo Arcano, te faltan 250 monedas',
+          );
+        });
+
+        it('says "moneda" when one coin is missing', () => {
+          expect(renderShop(view, { lack: 1 }).textContent).toContain('Te falta 1 moneda');
+        });
+
+        it('shows "Curso cerrado" disabled when the course is closed', () => {
+          const root = renderShop(view, {}, { courseClosed: true });
+
+          expect(button(root, 'Curso cerrado')?.disabled).toBe(true);
+          expect(button(root, 'Comprar')).toBeUndefined();
+        });
+      });
+    }
+
+    it('introduces its only fact as "Stock" for screen readers, not "Dato"', () => {
+      const terms = Array.from(renderShop('cards').querySelectorAll('dt')).map(dt =>
+        dt.textContent?.trim(),
+      );
+
+      expect(terms).toEqual(['Precio', 'Stock']);
+    });
+
+    it('lays the list row out with fixed tracks and no sold column', () => {
+      const root = renderShop('list');
+
+      expect(root.querySelector('.row.is-shop')).not.toBeNull();
+      expect(root.querySelectorAll('.row .facts dd').length).toBe(2);
+    });
+  });
+
+  for (const view of ['cards', 'list'] as const) {
+    describe(`actions in the ${view} view`, () => {
+      it('pauses an active offer and activates a paused one', () => {
+        expect(button(render('ACTIVE', { view }), 'Pausar')).toBeDefined();
+        expect(button(render('INACTIVE', { view }), 'Activar')).toBeDefined();
+      });
+
+      it('emits the offer id on toggle and edit', () => {
+        const root = render('ACTIVE', { view });
+        const toggled: number[] = [];
+        const edited: number[] = [];
+        fixture.componentInstance.toggleActive.subscribe(id => toggled.push(id));
+        fixture.componentInstance.edit.subscribe(id => edited.push(id));
+
+        button(root, 'Pausar')?.click();
+        button(root, 'Editar')?.click();
+
+        expect(toggled).toEqual([7]);
+        expect(edited).toEqual([7]);
+      });
+
+      it('offers no activation for an expired offer, only editing', () => {
+        const root = render('EXPIRED', { view });
+
+        expect(button(root, 'Activar')).toBeUndefined();
+        expect(button(root, 'Pausar')).toBeUndefined();
+        expect(button(root, 'Editar')).toBeDefined();
+        expect(root.textContent).toContain('Vencida');
+      });
+
+      it('names every action after its offer, so identical labels stay tellable apart', () => {
+        const root = render('ACTIVE', { view });
+        const names = Array.from(root.querySelectorAll('button')).map(candidate =>
+          candidate.getAttribute('aria-label'),
+        );
+
+        expect(names).toEqual(['Pausar Escudo Arcano', 'Editar Escudo Arcano']);
+        expect(button(root, 'Pausar')).toBeDefined();
+
+        const paused = render('INACTIVE', { view });
+        expect(
+          Array.from(paused.querySelectorAll('button')).map(candidate =>
+            candidate.getAttribute('aria-label'),
+          ),
+        ).toEqual(['Activar Escudo Arcano', 'Editar Escudo Arcano']);
+      });
+
+      it('disables both actions while a change is in flight', () => {
+        const root = render('ACTIVE', { view, busy: true });
+
+        expect(button(root, 'Pausar')?.disabled).toBe(true);
+        expect(button(root, 'Editar')?.disabled).toBe(true);
+      });
+
+      it('shows no actions at all when read-only', () => {
+        const root = render('ACTIVE', { view, readOnly: true });
+
+        expect(root.querySelectorAll('button').length).toBe(0);
+        expect(root.textContent).toContain('Escudo Arcano');
+      });
+    });
+  }
+});

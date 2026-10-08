@@ -1,53 +1,83 @@
-import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
 
-import { GenericModal } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericItemIcon, GenericModal } from '@2026-p4-fe/ui';
 
-import { MarketplaceItemType, MarketplaceOffer } from '../../data-access/marketplace.models';
+import { MarketplaceOffer } from '../../data-access/marketplace.models';
+import { describePrice } from '../../data-access/offer-effect.text';
+import { lackWords } from '../catalog-offer/catalog-offer-view';
+import { ShopOffer, toShopOffer } from '../catalog-offer/shop-offer-view';
 
-const ITEM_LABELS: Readonly<Record<MarketplaceItemType, string>> = {
-  SHIELD: 'Escudo',
-  BOOST_XP: 'Impulso de XP',
-  BOOST_COINS: 'Impulso de monedas',
-  LIFE: 'Vida',
-};
-
+/**
+ * Purchase confirmation modal of the student shop: what is being bought, what it
+ * costs and what is left. Purely presentational: the purchase itself lives in the
+ * projected `[footer]` content.
+ */
 @Component({
   selector: 'app-offer-detail-modal',
   standalone: true,
-  imports: [GenericModal],
+  imports: [GenericBadge, GenericItemIcon, GenericModal],
   template: `
-    <generic-modal
-      [(open)]="open"
-      [title]="offer()?.name ?? 'Detalle de la oferta'"
-      subtitle="Conocé el efecto antes de elegir"
-      tone="gold"
-      size="md"
-    >
-      @if (offer(); as currentOffer) {
+    <generic-modal [(open)]="open" title="Confirmar compra" size="md">
+      @if (shop(); as current) {
         <div class="detail">
-          <p>
-            {{ currentOffer.description || 'Esta recompensa no tiene una descripción adicional.' }}
-          </p>
+          <div class="item" [class]="'tone-' + current.view.tone">
+            <div class="art">
+              <generic-item-icon
+                [kind]="current.view.kind"
+                [tier]="current.view.tier"
+                [size]="44"
+              />
+            </div>
+            <div class="item-text">
+              <generic-badge size="sm" appearance="soft" [tone]="current.view.tone">
+                {{ current.view.typeLabel }}
+              </generic-badge>
+              <h3 class="tpi-offer-name">{{ current.offer.name }}</h3>
+              <p>
+                {{
+                  current.offer.description || 'Esta recompensa no tiene una descripción adicional.'
+                }}
+              </p>
+            </div>
+          </div>
 
-          <dl>
+          <dl class="facts">
             <div>
-              <dt>Categoría</dt>
-              <dd>{{ currentOffer.badgeLabel || itemTypeLabel(currentOffer.itemType) }}</dd>
+              <dt>Efecto</dt>
+              <dd>{{ current.view.effect || 'Sin detalle adicional.' }}</dd>
             </div>
             <div>
-              <dt>Precio</dt>
-              <dd>{{ currentOffer.coinPrice }} monedas</dd>
-            </div>
-            <div>
-              <dt>Disponibilidad</dt>
-              <dd>{{ stockDetail(currentOffer) }}</dd>
+              <dt>Disponibles</dt>
+              <dd>
+                @if (!current.offer.limitedStock) {
+                  Sin límite
+                } @else if (
+                  current.offer.totalStock !== null && current.offer.totalStock !== undefined
+                ) {
+                  <b>{{ current.offer.availableStock ?? 0 }}</b>
+                  de
+                  <b>{{ current.offer.totalStock }}</b>
+                } @else {
+                  <b>{{ current.offer.availableStock ?? 0 }}</b>
+                }
+              </dd>
             </div>
           </dl>
 
-          <section class="detail__effect" aria-labelledby="offer-effect-title">
-            <strong id="offer-effect-title">Efecto de la recompensa</strong>
-            <p>{{ currentOffer.configuration?.effectSummary || 'Sin detalle adicional.' }}</p>
-          </section>
+          @if (money(); as money) {
+            <dl class="balance">
+              <dt>Tu saldo</dt>
+              <dd>{{ money.balance }}</dd>
+              <dt>Precio</dt>
+              <dd class="neg">
+                <span class="visually-hidden">menos</span>
+                <span aria-hidden="true">−</span>
+                {{ money.price }}
+              </dd>
+              <dt>{{ money.short ? money.words.verb : 'Te quedan' }}</dt>
+              <dd [class.neg]="money.short">{{ money.rest }}</dd>
+            </dl>
+          }
         </div>
       }
 
@@ -58,60 +88,136 @@ const ITEM_LABELS: Readonly<Record<MarketplaceItemType, string>> = {
   styles: `
     .detail {
       display: grid;
-      gap: 1rem;
-      color: var(--text-muted, #b5b9c7);
+      gap: 1.25rem;
+      color: var(--text-muted);
+      font-size: var(--fs-body);
     }
 
-    .detail > p,
-    .detail__effect p {
-      margin: 0;
-      line-height: 1.55;
-    }
-
-    dl {
+    .item {
+      --offer: var(--accent-primary-fill);
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 0.75rem;
+      grid-template-columns: 4.5rem minmax(0, 1fr);
+      gap: 1rem;
+      align-items: center;
+    }
+
+    .item.tone-secondary {
+      --offer: var(--accent-secondary-fill);
+    }
+
+    .item.tone-gold {
+      --offer: var(--accent-gold-fill);
+    }
+
+    .item.tone-danger {
+      --offer: var(--accent-danger-fill);
+    }
+
+    .art {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 4.5rem;
+      background: color-mix(in srgb, var(--offer) 14%, var(--bg-surface-alt));
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-control);
+    }
+
+    .item-text h3 {
+      margin: 0.4rem 0 0.25rem;
+      color: var(--text-primary);
+    }
+
+    .item-text p {
+      margin: 0;
+      font-size: var(--fs-small);
+      line-height: 1.5;
+    }
+
+    .facts {
+      display: grid;
+      gap: 0.6rem;
       margin: 0;
     }
 
-    dl div {
-      padding: 0.8rem;
-      border: 1px solid rgb(255 255 255 / 10%);
-      background: rgb(255 255 255 / 3%);
+    .facts div {
+      display: grid;
+      grid-template-columns: 7rem minmax(0, 1fr);
+      gap: 0.75rem;
     }
 
-    dt {
-      color: #9da3b4;
-      font-size: 0.7rem;
-      font-weight: 800;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
+    .facts dd {
+      margin: 0;
+      color: var(--text-primary);
     }
 
-    dd {
-      margin: 0.35rem 0 0;
-      color: #f3ead1;
+    .balance {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 0.4rem 1rem;
+      padding: 0.9rem 1rem;
+      background: var(--bg-surface-alt);
+      border-radius: var(--radius-control);
     }
 
-    .detail__effect {
-      padding: 1rem;
-      color: #ffe8a3;
-      border: 1px dashed rgb(255 214 90 / 45%);
-      background: rgb(244 174 45 / 10%);
+    .balance > dd {
+      margin: 0;
+      color: var(--text-primary);
+      text-align: right;
+    }
+
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .balance > :nth-child(n + 5) {
+      padding-top: 0.5rem;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    /* Beats the even-child text colour above: the remaining balance is gold, as in the mock. */
+    .balance > dd:last-child:not(.neg) {
+      font-weight: 700;
+      color: var(--accent-gold);
+    }
+
+    .balance > .neg {
+      color: var(--urgent);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfferDetailModalComponent {
   readonly offer = input<MarketplaceOffer | null>(null);
+
+  /** Coins of the student in the course; `null` or `undefined` when unknown (the balance block hides). */
+  readonly balance = input<number | null | undefined>(null);
+
   readonly open = model(false);
 
-  protected itemTypeLabel(itemType: MarketplaceItemType): string {
-    return ITEM_LABELS[itemType];
-  }
+  protected readonly shop = computed<ShopOffer | null>(() => {
+    const offer = this.offer();
+    return offer ? toShopOffer(offer, null) : null;
+  });
 
-  protected stockDetail(offer: MarketplaceOffer): string {
-    return offer.limitedStock ? `${offer.availableStock ?? 0} unidades` : 'Sin límite de stock';
-  }
+  protected readonly money = computed(() => {
+    const offer = this.offer();
+    const balance = this.balance();
+    if (!offer || typeof balance !== 'number') {
+      return null;
+    }
+    const left = balance - offer.coinPrice;
+    return {
+      balance: describePrice(balance),
+      price: describePrice(offer.coinPrice),
+      rest: describePrice(Math.abs(left)),
+      short: left < 0,
+      words: lackWords(Math.abs(left)),
+    };
+  });
 }

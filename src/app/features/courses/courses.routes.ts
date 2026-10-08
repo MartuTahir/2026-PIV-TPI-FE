@@ -25,14 +25,15 @@ export const COURSES_ROUTES: Routes = [
     canActivate: [cohortMembershipGuard, cohortProfessorGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
-      { path: 'general', component: CohortGeneralPageComponent },
       {
-        path: 'sections',
+        path: 'general/sections/:sectionId/settings',
         loadComponent: () =>
-          import('./pages/cohort-sections-page/cohort-sections-page.component').then(
-            m => m.CohortSectionsPageComponent,
+          import('./pages/section-settings-page/section-settings-page.component').then(
+            m => m.SectionSettingsPageComponent,
           ),
       },
+      { path: 'general', component: CohortGeneralPageComponent },
+      { path: 'sections', pathMatch: 'full', redirectTo: 'general' },
       {
         path: 'sections/:sectionId',
         loadComponent: () =>

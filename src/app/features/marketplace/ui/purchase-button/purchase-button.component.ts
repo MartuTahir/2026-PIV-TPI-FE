@@ -20,7 +20,7 @@ import { GenericButton, GenericSpinner } from '@2026-p4-fe/ui';
   standalone: true,
   imports: [GenericButton, GenericSpinner],
   template: `
-    <generic-button variant="gold" size="sm" [disabled]="isDisabled()" (click)="onClick()">
+    <generic-button variant="primary" size="md" [disabled]="isDisabled()" (click)="onClick()">
       @if (processing()) {
         <span aria-hidden="true"><generic-spinner size="sm" /></span>
       }

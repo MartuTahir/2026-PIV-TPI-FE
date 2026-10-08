@@ -1,209 +1,438 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+
 import { Observable, catchError, of, switchMap } from 'rxjs';
 
 import {
-  GenericAvatar,
+  AppearanceName,
+  AppearanceService,
   GenericBadge,
+  GenericBreadcrumb,
+  GenericBreadcrumbItem,
   GenericButton,
+  GenericCallout,
   GenericCard,
+  GenericEmptyState,
+  GenericModal,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericSpinner,
-  GenericTitle,
+  GenericTabItem,
+  GenericTabs,
+  ThemeName,
+  ThemeService,
 } from '@2026-p4-fe/ui';
 
+import { AccentService } from '../../../../core/accent/accent.service';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { MeResponse } from '../../../../core/models/auth.model';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { LanguageSwitcherComponent } from '../../../../core/layout/language-switcher/language-switcher.component';
+import { NAVIGATION_BY_ROLE, primaryRole } from '../../../../core/layout/navigation/navigation';
+import { MeResponse, TermsOfService } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
-import { GitLinkService } from '../../../onboarding/data-access/git-link.service';
-import { ProfileService } from '../../data-access/profile.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import {
+  DESCRIPTION_MAX_LENGTH,
+  UpdateProfileDetailsRequest,
+} from '../../data-access/profile-details.models';
+import {
+  AVATAR_CONTENT_TYPES,
+  AVATAR_MAX_BYTES,
+  ProfileService,
+  StudentEnrollment,
+} from '../../data-access/profile.service';
+import { AccentPickerComponent } from '../../ui/accent-picker/accent-picker.component';
+import { LinkedProvidersComponent } from '../../ui/linked-providers/linked-providers.component';
+import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component';
+import { ProfileStudentsPanelComponent } from '../profile-students-panel/profile-students-panel.component';
+import { ProfileCoursesPanelComponent } from '../../ui/profile-courses-panel/profile-courses-panel.component';
+import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profile-details-card.component';
+import { ProfileIdentityComponent } from '../../ui/profile-identity/profile-identity.component';
 
-const ROLE_LABEL: Record<string, string> = {
-  STUDENT: 'Estudiante',
-  PROFESSOR: 'Profesor',
-  GESTOR: 'Gestor',
-  ADMIN: 'Administrador',
+/** i18n keys of the photo errors the backend can explain. */
+const PHOTO_ERROR_KEYS: Record<string, string> = {
+  'invalid-avatar': 'profile.photo.errors.invalid',
+  'avatar-not-uploaded': 'profile.photo.errors.failed',
+  'storage-unavailable': 'profile.photo.errors.unavailable',
 };
 
-const STATUS_LABEL: Record<string, string> = {
-  PENDING_EMAIL: 'Email pendiente de verificación',
-  PENDING_COURSE: 'Padrón pendiente de validación',
-  ACTIVE: 'Cuenta activa',
-  DEACTIVATED: 'Cuenta desactivada',
+/** i18n keys of the extended profile errors the backend can explain. */
+const DETAILS_ERROR_KEYS: Record<string, string> = {
+  validation: 'profile.details.errors.invalid',
 };
 
-const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
+/** Local date and time, or `null` when the value is missing or unparsable. */
+function formatDateTime(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? null
+    : date.toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' });
+}
 
-const UNLINK_COPY: Record<string, string> = {
-  'provider-not-linked': 'No hay una cuenta de GitHub para desvincular.',
-  'provider-not-supported': 'GitHub no está disponible ahora.',
-  'provider-unavailable': 'GitHub no respondió. Probá de nuevo en unos minutos.',
-};
-
-/** Profile: unlink / re-link the GitHub account (DEC-GL-15, §9.3). */
+/**
+ * Own profile, with one layout per role (student, professor, gestor/admin): identity
+ * card with photo and bio, then tabs for the account (role shortcuts, extended profile,
+ * activity and linked providers, DEC-GL-15 §9.3), the appearance and the security of
+ * the session.
+ */
 @Component({
   selector: 'app-profile-page',
   standalone: true,
   imports: [
-    RouterLink,
-    GenericSpinner,
     GenericBadge,
-    GenericCard,
+    GenericBreadcrumb,
     GenericButton,
-    GenericTitle,
-    GenericAvatar,
+    GenericCallout,
+    GenericCard,
+    GenericEmptyState,
+    GenericModal,
+    GenericSegmented,
+    GenericSpinner,
+    GenericTabs,
+    TPipe,
+    LanguageSwitcherComponent,
+    AccentPickerComponent,
+    LinkedProvidersComponent,
+    ProfileBioComponent,
+    ProfileCoursesPanelComponent,
+    ProfileStudentsPanelComponent,
+    ProfileDetailsCardComponent,
+    ProfileIdentityComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',
-  styleUrl: './profile-page.component.css',
+  styleUrls: ['./profile-page.component.css', '../../ui/profile-panel.css'],
 })
 export class ProfilePageComponent {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly profileService = inject(ProfileService);
-  private readonly gitLinks = inject(GitLinkService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
+  private readonly themeService = inject(ThemeService);
+  private readonly appearanceService = inject(AppearanceService);
+  private readonly accentService = inject(AccentService);
+  private readonly toast = inject(ToastService);
   readonly permissions = inject(PermissionsService);
 
   protected readonly me = signal<MeResponse | null | undefined>(undefined);
-  protected readonly linkedAt = signal<string | null>(null);
-  /** Inline confirmation, not a flow: unlink asks for no password (§9.3). */
-  protected readonly confirmingUnlink = signal(false);
-  protected readonly busy = signal(false);
-  protected readonly gitError = signal<string | null>(null);
-  protected readonly avatarUploading = signal(false);
-  protected readonly avatarError = signal<string | null>(null);
 
-  protected readonly details = computed(() => {
-    const me = this.me();
-    if (!me) return [];
-    const rows: { label: string; value: string }[] = [];
-    if (me.legajo) rows.push({ label: 'Legajo', value: me.legajo });
-    if (me.role === 'STUDENT' && !me.legajo) rows.push({ label: 'Legajo', value: '—' });
-    if (me.createdAt)
-      rows.push({
-        label: 'Miembro desde',
-        value: new Date(me.createdAt).toLocaleDateString('es-AR'),
-      });
-    if (me.termsVersion)
-      rows.push({ label: 'Términos aceptados', value: `Versión ${me.termsVersion}` });
-    return rows;
+  /** Student enrollments: `undefined` until loaded, `null` if the request failed. */
+  protected readonly enrollments = signal<StudentEnrollment[] | null | undefined>(undefined);
+  protected readonly enrollmentsLoading = signal(false);
+  /** Pending whitelist requests for admins; `null` while unknown. */
+  protected readonly pendingRequests = signal<number | null>(null);
+
+  /** The extended profile. A failed load leaves it without a value: its parts are then left out. */
+  private readonly detailsResource = this.profileService.profileDetailsResource();
+  protected readonly profileDetails = computed(() =>
+    this.detailsResource.hasValue() ? this.detailsResource.value() : null,
+  );
+  protected readonly editingDetails = signal(false);
+  protected readonly savingDetails = signal(false);
+  protected readonly detailsError = signal<string | null>(null);
+
+  protected readonly firstAccess = computed(() =>
+    formatDateTime(this.profileDetails()?.firstAccessAt),
+  );
+  protected readonly lastAccess = computed(() =>
+    formatDateTime(this.profileDetails()?.lastAccessAt),
+  );
+
+  protected readonly descriptionMaxLength = DESCRIPTION_MAX_LENGTH;
+  protected readonly bioEditing = signal(false);
+  protected readonly bioSaving = signal(false);
+  protected readonly bioError = signal<string | null>(null);
+
+  protected readonly photoAccept = AVATAR_CONTENT_TYPES.join(',');
+  protected readonly photoBusy = signal(false);
+  protected readonly photoError = signal<string | null>(null);
+
+  protected readonly termsOpen = signal(false);
+  /** Terms text: `undefined` until loaded, `null` if the request failed. */
+  protected readonly terms = signal<TermsOfService | null | undefined>(undefined);
+  protected readonly logoutConfirmOpen = signal(false);
+
+  /** Active tab id: 'account', 'appearance' or 'security' (as in the redesign mock). */
+  protected readonly activeTab = signal('account');
+  protected readonly theme = this.themeService.theme;
+  protected readonly appearance = this.appearanceService.appearance;
+  protected readonly accent = this.accentService.accent;
+
+  protected readonly tabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    // The courses panel is a student thing, so other roles get a plain "My account".
+    const accountKey =
+      this.me()?.role === 'STUDENT' ? 'profile.tabs.account' : 'profile.tabs.accountStaff';
+    return [
+      { id: 'account', label: this.i18n.t(accountKey) },
+      { id: 'appearance', label: this.i18n.t('profile.tabs.appearance') },
+      { id: 'security', label: this.i18n.t('profile.tabs.security') },
+    ];
+  });
+
+  protected readonly breadcrumb = computed<GenericBreadcrumbItem[]>(() => {
+    this.i18n.lang();
+    return [{ id: 'profile', label: this.i18n.t('navbar.account.profile') }];
+  });
+
+  protected readonly activeTabLabel = computed(
+    () => this.tabs().find(tab => tab.id === this.activeTab())?.label ?? '',
+  );
+
+  protected readonly themeOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'dark', label: this.i18n.t('auth.stage.dark') },
+      { value: 'light', label: this.i18n.t('auth.stage.light') },
+    ];
+  });
+
+  protected readonly appearanceOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'arcade', label: this.i18n.t('auth.stage.arcade') },
+      { value: 'sober', label: this.i18n.t('auth.stage.fabio') },
+    ];
   });
 
   constructor() {
-    this.reload();
-  }
+    const requestedTab = inject(ActivatedRoute).snapshot.queryParamMap.get('tab');
+    if (requestedTab && ['account', 'appearance', 'security'].includes(requestedTab)) {
+      this.activeTab.set(requestedTab);
+    }
 
-  protected readonly roleLabel = (r: string): string => ROLE_LABEL[r] ?? r;
-  protected readonly statusLabel = (s: string): string => STATUS_LABEL[s] ?? s;
-  protected readonly statusIsActive = (s: string): boolean => s === 'ACTIVE';
+    // An unsaved accent preview must not outlive the appearance tab or the page.
+    effect(() => {
+      if (this.activeTab() !== 'appearance') untracked(() => this.accentService.discardPreview());
+    });
+    this.destroyRef.onDestroy(() => this.accentService.discardPreview());
 
-  private reload(): void {
     this.profileService
       .me()
-      .pipe(catchError(() => of(null)))
-      .subscribe(me => this.me.set(me));
-    this.gitLinks
-      .list()
-      .pipe(catchError(() => of([])))
-      .subscribe(links => {
-        const github = links.find(l => l.provider === 'GITHUB');
-        this.linkedAt.set(
-          github?.linkedAt ? new Date(github.linkedAt).toLocaleDateString('es-AR') : null,
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(me => {
+        this.me.set(me);
+        if (me?.role === 'STUDENT') this.loadEnrollments();
+      });
+
+    if (this.permissions.can('manageWhitelist')) {
+      this.profileService
+        .whitelistRequests()
+        .pipe(
+          catchError(() => of(null)),
+          takeUntilDestroyed(this.destroyRef),
+        )
+        .subscribe(requests =>
+          this.pendingRequests.set(
+            requests ? requests.filter(request => request.status === 'PENDING').length : null,
+          ),
         );
+    }
+  }
+
+  protected setTheme(theme: string): void {
+    this.themeService.set(theme as ThemeName);
+  }
+
+  protected setAppearance(appearance: string): void {
+    this.appearanceService.set(appearance as AppearanceName);
+  }
+
+  protected previewAccent(hex: string): void {
+    this.accentService.preview(hex);
+  }
+
+  protected saveAccent(hex: string): void {
+    this.accentService.set(hex);
+    this.toast.success(this.i18n.t('profile.appearance.saved', { hex: hex.toUpperCase() }));
+  }
+
+  protected resetAccent(): void {
+    this.accentService.reset();
+    this.toast.info(this.i18n.t('profile.appearance.resetDone'));
+  }
+
+  private loadEnrollments(): void {
+    this.enrollmentsLoading.set(true);
+    this.profileService
+      .myEnrollments()
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(enrollments => {
+        this.enrollments.set(enrollments);
+        this.enrollmentsLoading.set(false);
       });
   }
 
-  /** Client-side checks are UX only; users-service is the authority. */
-  protected onAvatarSelected(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file || this.avatarUploading()) return;
-    if (!AVATAR_TYPES.includes(file.type)) {
-      this.avatarError.set('Elegí una imagen JPG, PNG o WebP.');
+  /** The breadcrumb's home is the first destination of the role (its home in the shell). */
+  protected goHome(): void {
+    const current = this.me()?.role;
+    const role = primaryRole(current ? [current] : []);
+    void this.router.navigateByUrl(NAVIGATION_BY_ROLE[role].primary[0]?.path ?? '/dashboard');
+  }
+
+  /** Teaching roles manage the course under `/courses`; students open its 3D world in the roadmap. */
+  protected openCourse(cohortId: string): void {
+    const current = this.me()?.role;
+    const teaching = !!current && current !== 'STUDENT';
+    void this.router.navigate(
+      teaching ? ['/courses', cohortId] : ['/roadmap/student/course', cohortId],
+    );
+  }
+
+  /** Client-side checks are UX only, so the user gets the reason right away; users-service is the authority. */
+  protected changePhoto(file: File): void {
+    if (this.photoBusy()) return;
+    if (!AVATAR_CONTENT_TYPES.includes(file.type)) {
+      this.photoError.set(this.i18n.t('profile.photo.errors.type'));
       return;
     }
     if (file.size > AVATAR_MAX_BYTES) {
-      this.avatarError.set('La imagen no puede pesar más de 5 MB.');
+      this.photoError.set(this.i18n.t('profile.photo.errors.size'));
       return;
     }
-    this.runAvatar(
+    this.runPhoto(
       this.profileService.uploadAvatar(file),
-      'No pudimos subir la foto. Probá de nuevo.',
+      'profile.photo.updated',
+      'profile.photo.errors.failed',
     );
   }
 
-  protected removeAvatar(): void {
-    if (this.avatarUploading()) return;
-    this.runAvatar(
+  protected removePhoto(): void {
+    if (this.photoBusy()) return;
+    this.runPhoto(
       this.profileService.deleteAvatar().pipe(switchMap(() => this.profileService.me())),
-      'No pudimos quitar la foto. Probá de nuevo.',
+      'profile.photo.removed',
+      'profile.photo.errors.removeFailed',
     );
   }
 
-  private runAvatar(request: Observable<MeResponse>, errorCopy: string): void {
-    this.avatarUploading.set(true);
-    this.avatarError.set(null);
+  private runPhoto(request: Observable<MeResponse>, doneKey: string, fallbackKey: string): void {
+    this.photoBusy.set(true);
+    this.photoError.set(null);
     request.subscribe({
       next: me => {
-        this.avatarUploading.set(false);
+        this.photoBusy.set(false);
         this.me.set(me);
+        this.toast.success(this.i18n.t(doneKey));
       },
-      error: () => {
-        this.avatarUploading.set(false);
-        this.avatarError.set(errorCopy);
+      error: (error: unknown) => {
+        this.photoBusy.set(false);
+        this.photoError.set(this.errorMessage(error, PHOTO_ERROR_KEYS, fallbackKey));
       },
     });
   }
 
-  /** Same start as onboarding; the callback sends back to /perfil (§9.4). */
-  protected linkGithub(): void {
-    if (this.busy()) return;
-    this.busy.set(true);
-    this.gitError.set(null);
-    this.gitLinks.start('GITHUB').subscribe({
-      next: res => {
-        this.gitLinks.rememberReturn('profile');
-        window.location.assign(res.authorizationUrl);
+  /** Closing the editor (cancel or Escape) drops the last save error, so reopening starts clean. */
+  protected onBioEditingChange(editing: boolean): void {
+    this.bioEditing.set(editing);
+    if (!editing) this.bioError.set(null);
+  }
+
+  protected saveBio(description: string): void {
+    if (this.bioSaving()) return;
+    this.bioSaving.set(true);
+    this.bioError.set(null);
+    this.profileService.updateProfileDetails({ description }).subscribe({
+      next: details => {
+        this.detailsResource.set(details);
+        this.bioSaving.set(false);
+        this.bioEditing.set(false);
       },
       error: (error: unknown) => {
-        this.busy.set(false);
-        this.gitError.set(
-          error instanceof ApiError && error.slug && UNLINK_COPY[error.slug]
-            ? UNLINK_COPY[error.slug]
-            : 'No pudimos iniciar la vinculación. Probá de nuevo.',
+        this.bioSaving.set(false);
+        this.bioError.set(
+          this.errorMessage(
+            error,
+            { validation: 'profile.bio.errors.invalid' },
+            'profile.bio.errors.failed',
+          ),
         );
       },
     });
   }
 
-  protected unlinkGithub(): void {
-    if (this.busy()) return;
-    this.busy.set(true);
-    this.gitError.set(null);
-    this.gitLinks.unlink('GITHUB').subscribe({
-      next: () => {
-        this.busy.set(false);
-        this.confirmingUnlink.set(false);
-        this.reload();
+  protected startEditingDetails(): void {
+    this.detailsError.set(null);
+    this.editingDetails.set(true);
+  }
+
+  protected cancelEditingDetails(): void {
+    if (this.savingDetails()) return;
+    this.editingDetails.set(false);
+  }
+
+  protected saveDetails(body: UpdateProfileDetailsRequest): void {
+    if (this.savingDetails()) return;
+    this.savingDetails.set(true);
+    this.detailsError.set(null);
+    this.profileService.updateProfileDetails(body).subscribe({
+      next: details => {
+        this.detailsResource.set(details);
+        this.savingDetails.set(false);
+        this.editingDetails.set(false);
       },
       error: (error: unknown) => {
-        this.busy.set(false);
-        this.confirmingUnlink.set(false);
-        this.gitError.set(
-          error instanceof ApiError && error.slug && UNLINK_COPY[error.slug]
-            ? UNLINK_COPY[error.slug]
-            : 'No pudimos desvincular la cuenta. Probá de nuevo.',
+        this.savingDetails.set(false);
+        this.detailsError.set(
+          this.errorMessage(error, DETAILS_ERROR_KEYS, 'profile.details.errors.failed'),
         );
       },
     });
   }
 
-  /**
-   * Triggers the logout process.
-   */
-  logout(): void {
+  /** Navigates to an in-app route from a button, which renders no link of its own. */
+  protected navigate(url: string): void {
+    void this.router.navigateByUrl(url);
+  }
+
+  /** Opens the terms in a modal, loading their text the first time. */
+  protected openTerms(): void {
+    this.termsOpen.set(true);
+    if (this.terms()) return;
+    this.terms.set(undefined);
+    this.authService
+      .terms()
+      .pipe(catchError(() => of(null)))
+      .subscribe(terms => this.terms.set(terms));
+  }
+
+  /** Translated message for a failed request: the key of its problem slug, or the fallback. */
+  private errorMessage(error: unknown, keys: Record<string, string>, fallbackKey: string): string {
+    const key =
+      error instanceof ApiError && error.slug ? (keys[error.slug] ?? fallbackKey) : fallbackKey;
+    return this.i18n.t(key);
+  }
+
+  protected requestLogout(): void {
+    this.logoutConfirmOpen.set(true);
+  }
+
+  protected cancelLogout(): void {
+    this.logoutConfirmOpen.set(false);
+  }
+
+  /** Closes the confirm dialog and ends the session. */
+  protected confirmLogout(): void {
+    this.logoutConfirmOpen.set(false);
     this.authService.logout().subscribe({
       next: () => void this.router.navigateByUrl('/login'),
       error: () => void this.router.navigateByUrl('/login'),

@@ -30,6 +30,18 @@ export const formatBankDate = (iso: string): string => {
 };
 
 /**
+ * Describes in how many quizzes a question was copied (HU50).
+ * @param count the quizzes that hold a copy of the question
+ * @returns the text of the usage column
+ */
+export const formatUsage = (count: number): string => {
+  if (count <= 0) {
+    return 'Sin usar';
+  }
+  return `Usada en ${count} ${count === 1 ? 'cuestionario' : 'cuestionarios'}`;
+};
+
+/**
  * Maps bank questions to table rows.
  * @param items the questions to show
  * @returns one row per question
@@ -40,6 +52,7 @@ export const toBankRows = (items: readonly TheoryItemSummary[]): GenericTableRow
     statement: item.statement,
     type: THEORY_ITEM_TYPE_LABELS[item.type] ?? item.type,
     version: `v${item.versionNumber} de ${item.totalVersions}`,
+    usage: formatUsage(item.usedInContents),
     createdAt: formatBankDate(item.createdAt),
   }));
 
@@ -82,6 +95,7 @@ export class TheoryBankTableComponent {
     { key: 'statement', header: 'Enunciado' },
     { key: 'type', header: 'Tipo', width: '200px' },
     { key: 'version', header: 'Versión', align: 'center', width: '110px' },
+    { key: 'usage', header: 'Uso', width: '200px' },
     { key: 'createdAt', header: 'Última edición', width: '180px' },
   ];
 

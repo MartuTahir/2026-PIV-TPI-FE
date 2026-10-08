@@ -1,0 +1,58 @@
+<ng-template #providerList>
+  @if (links() === null) {
+    <generic-spinner size="md" />
+  } @else {
+    <ul class="provider-list">
+      @for (provider of providers; track provider.id) {
+        <li class="provider-row">
+          <p class="provider-status">
+            <strong>{{ provider.label }}</strong>
+            @if (usernameOf(provider.id); as username) {
+              <span>Vinculada como {{ username }}.</span>
+            } @else {
+              <span>No hay nada vinculado.</span>
+            }
+          </p>
+          @if (usernameOf(provider.id)) {
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="busyProvider() !== null"
+              (click)="askUnlink(provider.id)"
+            >
+              Desvincular
+            </generic-button>
+          } @else {
+            <generic-button
+              variant="cyan"
+              size="sm"
+              [disabled]="busyProvider() !== null"
+              (click)="link(provider.id)"
+            >
+              Vincular
+            </generic-button>
+          }
+        </li>
+      }
+    </ul>
+  }
+</ng-template>
+
+@if (framed()) {
+  <generic-card tone="default" padding="md">
+    <generic-title [level]="3">Proveedores vinculados</generic-title>
+    <ng-container [ngTemplateOutlet]="providerList" />
+  </generic-card>
+} @else {
+  <ng-container [ngTemplateOutlet]="providerList" />
+}
+
+<generic-modal [(open)]="confirmOpen" title="Desvincular proveedor" tone="red" size="sm">
+  <p>¿Estás seguro de que querés desvincular {{ confirmLabel() }}?</p>
+  <div footer class="confirm-actions">
+    <generic-button variant="ghost" size="sm" (click)="cancelUnlink()">Cancelar</generic-button>
+    <generic-button variant="magenta" size="sm" (click)="confirmUnlink()">
+      Sí, desvincular
+    </generic-button>
+  </div>
+</generic-modal>

@@ -7,9 +7,9 @@ import { CommonModule } from '@angular/common';
   imports: [CommonModule],
   template: `
     <section>
-      <h2>Solve Challenge</h2>
+      <h2>Resolver desafío</h2>
       @if (true) {
-        <textarea placeholder="Write your code here..."></textarea>
+        <textarea placeholder="Escribí tu código acá…"></textarea>
       }
     </section>
   `,

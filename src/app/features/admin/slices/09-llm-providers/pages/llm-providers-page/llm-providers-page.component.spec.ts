@@ -85,7 +85,7 @@ describe('LlmProvidersPageComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
     const options = element.querySelectorAll('select option');
     expect(options.length).toBe(4);
-    expect(element.textContent).toContain('OpenAI (openai)');
+    expect(element.textContent).toContain('OpenAI');
     expect(component.form.value.providerKey).toBe('openai');
   });
 
@@ -158,7 +158,9 @@ describe('LlmProvidersPageComponent', () => {
     expect(renderedText).not.toContain(rawSecret);
 
     // A password input keeps its value out of textContent, so check the field and the state too
-    expect(element.querySelector<HTMLInputElement>('#apiKeyInput')?.value).toBe('');
+    expect(
+      element.querySelector<HTMLInputElement>('generic-input input[type="password"]')?.value,
+    ).toBe('');
     expect(JSON.stringify(service.credentials())).not.toContain(rawSecret);
   });
 
@@ -201,7 +203,7 @@ describe('LlmProvidersPageComponent', () => {
 
     const element = fixture.nativeElement as HTMLElement;
     expect(component.discoveredModels().length).toBe(2);
-    expect(element.textContent).toContain('Modelos Disponibles en el Proveedor');
+    expect(element.textContent).toContain('Modelos disponibles en el proveedor');
     expect(element.textContent).toContain('GPT-4o (Omni)');
 
     // Badge shows displayName instead of raw UUID
@@ -530,7 +532,7 @@ describe('LlmProvidersPageComponent', () => {
       component.submit();
       expect(component.isSubmitting()).toBe(true);
       fixture.detectChanges();
-      expect(findButton('Guardando...')?.disabled).toBe(true);
+      expect(findButton('Guardando…')?.disabled).toBe(true);
 
       httpTesting
         .expectOne('/api' + LLM_CREDENTIALS_ENDPOINT)
@@ -719,7 +721,7 @@ describe('LlmProvidersPageComponent', () => {
       fixture.detectChanges();
 
       expect(component.testingModelId()).toBe('gpt-4o');
-      expect(element().textContent).toContain('Probando...');
+      expect(element().textContent).toContain('Probando…');
       const req = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-001/test-model');
       expect(req.request.body).toEqual({ modelId: 'gpt-4o' });
       req.flush({ modelId: 'gpt-4o', success: true, latencyMs: 10 });
@@ -754,7 +756,7 @@ describe('LlmProvidersPageComponent', () => {
       expect(component.testingModelId()).toBeNull();
       expect(component.testResult()).toBeNull();
       expect(component.errorMessage()).toBe('Cuota agotada');
-      expect(findButton('Probar Conectividad')?.disabled).toBe(false);
+      expect(findButton('Probar conectividad')?.disabled).toBe(false);
     });
 
     it('renders the confirmation modal with the credential name and closes it on Cancelar', () => {
@@ -855,13 +857,13 @@ describe('LlmProvidersPageComponent', () => {
     }
 
     function apiKeyInput(): HTMLInputElement | null {
-      return host().querySelector<HTMLInputElement>('#apiKeyInput');
+      return host().querySelector<HTMLInputElement>('generic-input input[type="password"]');
     }
 
     function fillCredentialForm(): void {
-      fill('#providerSelect', 'google');
-      fill('#displayNameInput', 'Google Production API');
-      fill('#apiKeyInput', RAW_SECRET);
+      fill('generic-select select', 'google');
+      fill('generic-input input[type="text"]', 'Google Production API');
+      fill('generic-input input[type="password"]', RAW_SECRET);
     }
 
     function discoverFromRow(displayName: string, credentialId: string): void {
@@ -873,11 +875,11 @@ describe('LlmProvidersPageComponent', () => {
       fixture.detectChanges();
     }
 
-    it('registers through the real inputs and Guardar Credencial, then clears the API key field', () => {
+    it('registers through the real inputs and Guardar credencial, then clears the API key field', () => {
       flushInitialRequests();
 
       fillCredentialForm();
-      button('Guardar Credencial').click();
+      button('Guardar credencial').click();
       fixture.detectChanges();
 
       const req = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT);
@@ -897,7 +899,7 @@ describe('LlmProvidersPageComponent', () => {
       });
       fixture.detectChanges();
 
-      expect(host().textContent).toContain('Operación Exitosa');
+      expect(host().textContent).toContain('Operación exitosa');
       expect(rowOf('Google Production API').textContent).toContain(DEFAULT_MASKED_SECRET);
       expect(apiKeyInput()?.value).toBe('');
       expect(host().textContent).not.toContain(RAW_SECRET);
@@ -908,7 +910,7 @@ describe('LlmProvidersPageComponent', () => {
       flushInitialRequests();
 
       fillCredentialForm();
-      button('Guardar Credencial').click();
+      button('Guardar credencial').click();
       fixture.detectChanges();
 
       httpTesting
@@ -926,17 +928,17 @@ describe('LlmProvidersPageComponent', () => {
 
       discoverFromRow('Anthropic Staging', 'cred-002');
 
-      expect(host().textContent).toContain('Modelos Disponibles en el Proveedor');
+      expect(host().textContent).toContain('Modelos disponibles en el proveedor');
       expect(host().textContent).toContain('Credencial: Anthropic Staging');
       expect(host().textContent).toContain('GPT-4o (Omni)');
-      expect(rowOf('Anthropic Staging').classList.contains('selected')).toBe(true);
+      expect(rowOf('Anthropic Staging').textContent).toContain('Seleccionada');
     });
 
     it('tests a model from its Probar Conectividad button and renders the result', () => {
       flushInitialRequests();
       discoverFromRow('OpenAI Production', 'cred-001');
 
-      button('Probar Conectividad').click();
+      button('Probar conectividad').click();
       fixture.detectChanges();
 
       const req = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-001/test-model');
@@ -949,10 +951,10 @@ describe('LlmProvidersPageComponent', () => {
       expect(result?.textContent).toContain('72 ms');
     });
 
-    it('disables a credential from its row through the modal and shows it as Deshabilitada', () => {
+    it('disables a credential from its row through the modal and shows it as Inactiva', () => {
       flushInitialRequests();
 
-      button('Deshabilitar', rowOf('OpenAI Production')).click();
+      button('Desactivar', rowOf('OpenAI Production')).click();
       fixture.detectChanges();
 
       const dialog = modal();
@@ -971,14 +973,14 @@ describe('LlmProvidersPageComponent', () => {
 
       expect(modal()).toBeNull();
       const row = rowOf('OpenAI Production');
-      expect(row.textContent).toContain('Deshabilitada');
-      expect(row.textContent).not.toContain('Deshabilitar');
+      expect(row.textContent).toContain('Inactiva');
+      expect(row.textContent).not.toContain('Desactivar');
     });
 
     it('locks the table and the modal while the credential is being disabled', () => {
       flushInitialRequests();
 
-      button('Deshabilitar', rowOf('OpenAI Production')).click();
+      button('Desactivar', rowOf('OpenAI Production')).click();
       fixture.detectChanges();
       button('Confirmar deshabilitación', modal() ?? host()).click();
       fixture.detectChanges();
@@ -987,11 +989,11 @@ describe('LlmProvidersPageComponent', () => {
       if (!dialog) {
         throw new Error('The disable modal closed while disabling');
       }
-      expect(button('Deshabilitando...', dialog).disabled).toBe(true);
+      expect(button('Deshabilitando…', dialog).disabled).toBe(true);
       expect(button('Cancelar', dialog).disabled).toBe(true);
-      expect(dialog.querySelector('button.x')).toBeNull();
+      expect(dialog.querySelector('button[aria-label="Cerrar"]')).toBeNull();
       expect(button('Descubrir modelos', rowOf('Anthropic Staging')).disabled).toBe(true);
-      expect(button('Deshabilitar', rowOf('Anthropic Staging')).disabled).toBe(true);
+      expect(button('Desactivar', rowOf('Anthropic Staging')).disabled).toBe(true);
 
       httpTesting
         .expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-001')
@@ -1004,10 +1006,10 @@ describe('LlmProvidersPageComponent', () => {
     it('closes the modal from its close button without calling the backend', () => {
       flushInitialRequests();
 
-      button('Deshabilitar', rowOf('OpenAI Production')).click();
+      button('Desactivar', rowOf('OpenAI Production')).click();
       fixture.detectChanges();
 
-      const close = modal()?.querySelector<HTMLButtonElement>('button.x');
+      const close = modal()?.querySelector<HTMLButtonElement>('button[aria-label="Cerrar"]');
       if (!close) {
         throw new Error('The disable modal has no close button');
       }
@@ -1019,7 +1021,7 @@ describe('LlmProvidersPageComponent', () => {
       expect(rowOf('OpenAI Production').textContent).toContain('Activa');
 
       // The kit hides the dialog by itself; only a cancelled request lets it open again
-      button('Deshabilitar', rowOf('OpenAI Production')).click();
+      button('Desactivar', rowOf('OpenAI Production')).click();
       fixture.detectChanges();
 
       expect(modal()?.textContent).toContain('OpenAI Production');

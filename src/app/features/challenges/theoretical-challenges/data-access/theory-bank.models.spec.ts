@@ -48,6 +48,10 @@ const BACKEND_KEYS_OF_EDITABLE_TYPES = [
   'item.criterion.ordering.unknownElement',
   'item.criterion.ordering.duplicateElement',
   'item.criterion.ordering.missingElement',
+  'item.payload.openAnswer.instructionsRequired',
+  'item.criterion.openAnswer.mustBeObject',
+  'item.criterion.openAnswer.rubricMustBeText',
+  'item.type.deferred',
 ];
 
 describe('ERROR_TRANSLATIONS', () => {
@@ -93,6 +97,17 @@ describe('parseBackendError', () => {
   it('keeps the raw text of an unknown i18n key', () => {
     expect(parseBackendError(badRequest('payload: item.payload.unknown')).fieldErrors).toEqual({
       payload: 'item.payload.unknown',
+    });
+  });
+
+  it('maps the 422 of a deferred type to the type field (HU13)', () => {
+    const deferred = new HttpErrorResponse({
+      status: 422,
+      error: { status: 422, message: 'type: item.type.deferred' },
+    });
+
+    expect(parseBackendError(deferred)).toEqual({
+      fieldErrors: { type: 'Este tipo de pregunta está diferido y todavía no se puede usar' },
     });
   });
 
