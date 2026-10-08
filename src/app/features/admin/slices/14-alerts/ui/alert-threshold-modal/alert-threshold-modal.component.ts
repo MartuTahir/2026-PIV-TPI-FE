@@ -35,6 +35,9 @@ export class AlertThresholdModalComponent {
   /** Whether the modal is open. */
   readonly isOpen = input<boolean>(false);
 
+  /** Whether a mutation is currently in progress. */
+  readonly isSaving = input<boolean>(false);
+
   /** Threshold being edited, or null if creating a new one. */
   readonly initialThreshold = input<AlertThreshold | null>(null);
 
@@ -47,6 +50,8 @@ export class AlertThresholdModalComponent {
   readonly indicators = ALERT_INDICATORS;
   readonly indicatorLabels = ALERT_INDICATOR_LABELS;
 
+  readonly isEditing = computed(() => this.initialThreshold() !== null);
+
   readonly indicator = signal<AlertIndicator>('FAILURE_RATE');
   readonly courseId = signal<string>('');
   readonly minValue = signal<number | null>(null);
@@ -55,21 +60,29 @@ export class AlertThresholdModalComponent {
 
   constructor() {
     effect(() => {
+      const open = this.isOpen();
       const threshold = this.initialThreshold();
-      if (threshold) {
-        this.indicator.set(threshold.indicator);
-        this.courseId.set(threshold.courseId ?? '');
-        this.minValue.set(threshold.minValue);
-        this.maxValue.set(threshold.maxValue);
-        this.enabled.set(threshold.enabled);
-      } else {
-        this.indicator.set('FAILURE_RATE');
-        this.courseId.set('');
-        this.minValue.set(null);
-        this.maxValue.set(null);
-        this.enabled.set(true);
+
+      if (open) {
+        if (threshold) {
+          this.indicator.set(threshold.indicator);
+          this.courseId.set(threshold.courseId ?? '');
+          this.minValue.set(threshold.minValue);
+          this.maxValue.set(threshold.maxValue);
+          this.enabled.set(threshold.enabled);
+        } else {
+          this.resetForm();
+        }
       }
     });
+  }
+
+  resetForm(): void {
+    this.indicator.set('FAILURE_RATE');
+    this.courseId.set('');
+    this.minValue.set(null);
+    this.maxValue.set(null);
+    this.enabled.set(true);
   }
 
   readonly currentUnit = computed(() => ALERT_INDICATOR_UNITS[this.indicator()] ?? '');

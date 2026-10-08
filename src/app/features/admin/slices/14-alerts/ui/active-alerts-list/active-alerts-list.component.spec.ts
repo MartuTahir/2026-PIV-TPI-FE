@@ -69,8 +69,10 @@ describe('ActiveAlertsListComponent', () => {
     });
 
     const root = fixture.nativeElement as HTMLElement;
-    const resolveBtn = root.querySelector('.alert-footer generic-button')!;
-    resolveBtn.dispatchEvent(new CustomEvent('clicked'));
+    const resolveBtn = root.querySelector<HTMLButtonElement>(
+      '.alert-footer generic-button button',
+    )!;
+    resolveBtn.click();
 
     expect(resolvedAlert).toEqual(mockAlerts[0]);
   });

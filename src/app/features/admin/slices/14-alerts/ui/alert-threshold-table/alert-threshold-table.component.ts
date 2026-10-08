@@ -1,4 +1,4 @@
-﻿import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import { GenericBadge, GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 

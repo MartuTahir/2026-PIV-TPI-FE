@@ -1,4 +1,4 @@
-﻿@if (alerts().length === 0) {
+@if (alerts().length === 0) {
   <generic-empty-state
     title="No hay alertas registradas"
     description="No se detectaron transgresiones de umbrales en los indicadores monitoreados."
@@ -11,16 +11,16 @@
           <div class="alert-title-group">
             <span class="indicator-title">{{ getIndicatorLabel(alert) }}</span>
             @if (alert.courseId) {
-              <generic-badge variant="info">{{ alert.courseId }}</generic-badge>
+              <generic-badge tone="cyan">{{ alert.courseId }}</generic-badge>
             } @else {
-              <generic-badge variant="neutral">Global</generic-badge>
+              <generic-badge tone="neutral">Global</generic-badge>
             }
           </div>
           <div class="alert-status-badge">
             @if (alert.status === 'ACTIVE') {
-              <generic-badge variant="danger">ACTIVA</generic-badge>
+              <generic-badge tone="red">ACTIVA</generic-badge>
             } @else {
-              <generic-badge variant="success">RESUELTA</generic-badge>
+              <generic-badge tone="green">RESUELTA</generic-badge>
             }
           </div>
         </div>
@@ -49,7 +49,7 @@
 
         @if (alert.status === 'ACTIVE') {
           <div class="alert-footer">
-            <generic-button variant="green" size="sm" (clicked)="resolve.emit(alert)">
+            <generic-button variant="green" size="sm" (click)="resolve.emit(alert)">
               Marcar como Resuelta
             </generic-button>
           </div>

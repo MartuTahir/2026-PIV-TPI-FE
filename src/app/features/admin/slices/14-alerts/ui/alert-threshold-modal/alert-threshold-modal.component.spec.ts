@@ -1,4 +1,4 @@
-﻿import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AlertThreshold } from '../../data-access/alerts.models';
 import { AlertThresholdModalComponent } from './alert-threshold-modal.component';
@@ -67,6 +67,7 @@ describe('AlertThresholdModalComponent', () => {
       updatedAt: null,
     };
 
+    fixture.componentRef.setInput('isOpen', true);
     fixture.componentRef.setInput('initialThreshold', existing);
     fixture.detectChanges();
 
@@ -75,5 +76,19 @@ describe('AlertThresholdModalComponent', () => {
     expect(component.minValue()).toBe(1);
     expect(component.maxValue()).toBe(10);
     expect(component.enabled()).toBe(false);
+  });
+
+  it('resets form when opened for creation', () => {
+    component.indicator.set('INACTIVITY_DAYS');
+    component.courseId.set('CURS-OLD');
+    component.minValue.set(5);
+
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.componentRef.setInput('initialThreshold', null);
+    fixture.detectChanges();
+
+    expect(component.indicator()).toBe('FAILURE_RATE');
+    expect(component.courseId()).toBe('');
+    expect(component.minValue()).toBeNull();
   });
 });

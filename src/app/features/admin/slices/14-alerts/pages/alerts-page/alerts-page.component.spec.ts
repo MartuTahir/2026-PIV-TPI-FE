@@ -1,14 +1,14 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { Observable, of } from 'rxjs';
 
 import { Alert, AlertThreshold } from '../../data-access/alerts.models';
 import { AlertsService } from '../../data-access/alerts.service';
 import { AlertsPageComponent } from './alerts-page.component';
 
 class AlertsServiceStub {
-  readonly thresholdsResource = () =>
+  readonly thresholdsResource = (): HttpResourceRef<AlertThreshold[] | undefined> =>
     ({
       value: signal<AlertThreshold[]>([
         {
@@ -28,7 +28,7 @@ class AlertsServiceStub {
       reload: () => true,
     }) as unknown as HttpResourceRef<AlertThreshold[] | undefined>;
 
-  readonly alertsResource = () =>
+  readonly alertsResource = (): HttpResourceRef<Alert[] | undefined> =>
     ({
       value: signal<Alert[]>([
         {
@@ -49,7 +49,7 @@ class AlertsServiceStub {
       reload: () => true,
     }) as unknown as HttpResourceRef<Alert[] | undefined>;
 
-  createThreshold = () =>
+  createThreshold = (): Observable<AlertThreshold> =>
     of({
       id: 'th-new',
       indicator: 'INACTIVITY_DAYS',
@@ -61,10 +61,10 @@ class AlertsServiceStub {
       updatedAt: null,
     } as AlertThreshold);
 
-  updateThreshold = () => of({} as AlertThreshold);
-  deleteThreshold = () => of(undefined);
-  evaluateThresholds = () => of([]);
-  resolveAlert = () => of({} as Alert);
+  updateThreshold = (): Observable<AlertThreshold> => of({} as AlertThreshold);
+  deleteThreshold = (): Observable<void> => of(undefined);
+  evaluateThresholds = (): Observable<Alert[]> => of([]);
+  resolveAlert = (): Observable<Alert> => of({} as Alert);
 }
 
 describe('AlertsPageComponent', () => {
@@ -116,5 +116,53 @@ describe('AlertsPageComponent', () => {
     });
 
     expect(component.feedbackSuccess()).toBe('Umbral creado correctamente.');
+  });
+
+  it('triggers evaluation on header button click', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const evalBtn = root.querySelectorAll(
+      '.header-actions generic-button button',
+    )[0] as HTMLButtonElement;
+    evalBtn.click();
+    fixture.detectChanges();
+
+    expect(component.feedbackSuccess()).toBe('Evaluación de umbrales ejecutada con éxito.');
+  });
+
+  it('opens delete confirmation modal and executes delete', () => {
+    const threshold: AlertThreshold = {
+      id: 'th-1',
+      indicator: 'FAILURE_RATE',
+      courseId: null,
+      minValue: 0,
+      maxValue: 30,
+      enabled: true,
+      createdAt: '2026-10-07T12:00:00Z',
+      updatedAt: null,
+    };
+
+    component.requestDeleteThreshold(threshold);
+    expect(component.isDeleteModalOpen()).toBe(true);
+
+    component.confirmDeleteThreshold();
+    expect(component.feedbackSuccess()).toBe('Umbral eliminado correctamente.');
+    expect(component.isDeleteModalOpen()).toBe(false);
+  });
+
+  it('resolves active alert and displays success feedback', () => {
+    const alert: Alert = {
+      id: 'al-1',
+      thresholdId: 'th-1',
+      indicator: 'FAILURE_RATE',
+      courseId: null,
+      currentValue: 45,
+      status: 'ACTIVE',
+      triggeredAt: '2026-10-07T12:00:00Z',
+      resolvedAt: null,
+      details: null,
+    };
+
+    component.resolveAlert(alert);
+    expect(component.feedbackSuccess()).toBe('La alerta ha sido marcada como resuelta.');
   });
 });

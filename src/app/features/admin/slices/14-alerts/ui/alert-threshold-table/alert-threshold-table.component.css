@@ -1,4 +1,4 @@
-﻿.table-container {
+.table-container {
   overflow-x: auto;
   border: 1px solid var(--tpi-border, #333);
   border-radius: 8px;

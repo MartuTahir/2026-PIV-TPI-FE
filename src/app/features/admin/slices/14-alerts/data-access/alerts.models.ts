@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Indicators monitored by configurable alerts in reporting (HU14).
  * Matches ar.edu.utn.frc.tup.p4.reporting.entities.AlertIndicator on the backend.
  */

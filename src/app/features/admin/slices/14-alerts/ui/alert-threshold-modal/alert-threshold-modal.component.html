@@ -5,7 +5,7 @@
 >
   <form class="threshold-form" (submit)="$event.preventDefault(); onSave()">
     @if (validationError(); as error) {
-      <generic-callout variant="danger">
+      <generic-callout tone="red">
         {{ error }}
       </generic-callout>
     }
@@ -18,6 +18,7 @@
         [ngModel]="indicator()"
         (ngModelChange)="indicator.set($event)"
         name="indicator"
+        [disabled]="isEditing()"
       >
         @for (item of indicators; track item) {
           <option [value]="item">{{ indicatorLabels[item] }}</option>
@@ -35,6 +36,7 @@
         [ngModel]="courseId()"
         (ngModelChange)="courseId.set($event)"
         name="courseId"
+        [disabled]="isEditing()"
       />
     </div>
 
@@ -81,16 +83,19 @@
     </div>
 
     <div class="modal-actions" footer>
-      <generic-button variant="ghost" type="button" (clicked)="modalClosed.emit()">
+      <generic-button variant="ghost" type="button" (click)="modalClosed.emit()">
         Cancelar
       </generic-button>
       <generic-button
         variant="green"
         type="submit"
-        [disabled]="validationError() !== null"
-        (clicked)="onSave()"
+        [disabled]="validationError() !== null || isSaving()"
       >
-        Guardar
+        @if (isSaving()) {
+          Guardando...
+        } @else {
+          Guardar
+        }
       </generic-button>
     </div>
   </form>

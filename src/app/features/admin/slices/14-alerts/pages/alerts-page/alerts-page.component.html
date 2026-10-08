@@ -1,4 +1,4 @@
-﻿<div class="alerts-page">
+<div class="alerts-page">
   <div class="page-header">
     <div class="header-titles">
       <h1 class="page-title">Alertas y Umbrales de Monitoreo</h1>
@@ -12,7 +12,7 @@
         variant="ghost"
         size="md"
         [disabled]="isEvaluating() || isLoading()"
-        (clicked)="triggerEvaluation()"
+        (click)="triggerEvaluation()"
       >
         @if (isEvaluating()) {
           Evaluando...
@@ -21,37 +21,41 @@
         }
       </generic-button>
 
-      <generic-button variant="cyan" size="md" (clicked)="openCreateModal()">
+      <generic-button variant="cyan" size="md" (click)="openCreateModal()">
         Nuevo Umbral
       </generic-button>
     </div>
   </div>
 
   @if (feedbackSuccess(); as success) {
-    <generic-callout variant="success">
+    <generic-callout tone="green">
       {{ success }}
     </generic-callout>
   }
 
   @if (feedbackError(); as error) {
-    <generic-callout variant="danger">
+    <generic-callout tone="red">
       {{ error }}
     </generic-callout>
   }
 
-  <div class="tab-navigation">
+  <div class="tab-navigation" role="tablist">
     <button
       type="button"
+      role="tab"
       class="tab-btn"
       [class.active]="activeTab() === 'thresholds'"
+      [attr.aria-selected]="activeTab() === 'thresholds'"
       (click)="activeTab.set('thresholds')"
     >
       Umbrales Configurados ({{ thresholds().length }})
     </button>
     <button
       type="button"
+      role="tab"
       class="tab-btn"
       [class.active]="activeTab() === 'alerts'"
+      [attr.aria-selected]="activeTab() === 'alerts'"
       (click)="activeTab.set('alerts')"
     >
       Alertas Activas
@@ -80,6 +84,7 @@
 
   <app-alert-threshold-modal
     [isOpen]="isModalOpen()"
+    [isSaving]="isMutating()"
     [initialThreshold]="selectedThreshold()"
     (save)="saveThreshold($event)"
     (modalClosed)="closeModal()"
@@ -95,14 +100,14 @@
     </p>
 
     <div class="modal-footer" footer>
-      <generic-button variant="ghost" type="button" (clicked)="cancelDeleteThreshold()">
+      <generic-button variant="ghost" type="button" (click)="cancelDeleteThreshold()">
         Cancelar
       </generic-button>
       <generic-button
         variant="ghost"
         type="button"
         [disabled]="isMutating()"
-        (clicked)="confirmDeleteThreshold()"
+        (click)="confirmDeleteThreshold()"
       >
         Eliminar Umbral
       </generic-button>
