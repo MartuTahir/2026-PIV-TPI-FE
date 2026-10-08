@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { HttpGenericService } from '../../../../core/http';
 
 import {
+  CorrectionHistoryEntry,
   PendingByContent,
   PendingCorrection,
   SettleCorrectionRequest,
@@ -28,6 +29,14 @@ export const settleCorrectionEndpoint = (correctionId: string): string =>
   `${CORRECTIONS_PATH}/${correctionId}`;
 
 /**
+ * Builds the endpoint that retrieves the audit history of an open answer (HU34).
+ * @param correctionId the answer whose history is requested
+ * @returns the `GET /corrections/{id}/history` endpoint
+ */
+export const correctionHistoryEndpoint = (correctionId: string): string =>
+  `${CORRECTIONS_PATH}/${correctionId}/history`;
+
+/**
  * Access to the professor's manual correction queue. The queue is anonymous
  * (HU56): nothing here reads or sends who the student is.
  */
@@ -48,13 +57,29 @@ export class ManualCorrectionService {
    * so it stays an Observable.
    * @param correctionId the answer to grade
    * @param points the grade out of 100
+   * @param reason the mandatory reason when re-grading an already settled score (HU34)
    * @returns the settled grade
    */
-  settle(correctionId: string, points: number): Observable<SettledCorrection> {
+  settle(
+    correctionId: string,
+    points: number,
+    reason?: string | null,
+  ): Observable<SettledCorrection> {
+    const payload: SettleCorrectionRequest =
+      reason != null && reason.trim().length > 0 ? { points, reason: reason.trim() } : { points };
     return this.httpService.post<SettledCorrection, SettleCorrectionRequest>(
       settleCorrectionEndpoint(correctionId),
-      { points },
+      payload,
     );
+  }
+
+  /**
+   * Retrieves the full audit history of an open answer (HU34).
+   * @param correctionId the answer whose history is requested
+   * @returns an Observable of the history entries in chronological order
+   */
+  history(correctionId: string): Observable<CorrectionHistoryEntry[]> {
+    return this.httpService.get<CorrectionHistoryEntry[]>(correctionHistoryEndpoint(correctionId));
   }
 
   /** Reloads the queue and the counts after a grade is settled. */

@@ -6,11 +6,19 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { GenericInput } from '@2026-p4-fe/ui';
+import { GenericInput, GenericModal, GenericTextarea } from '@2026-p4-fe/ui';
 
-import { PendingByContent, PendingCorrection } from '../../data-access/manual-correction.models';
+import {
+  CorrectionHistoryEntry,
+  PendingByContent,
+  PendingCorrection,
+} from '../../data-access/manual-correction.models';
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
-import { gradeError, ManualCorrectionPageComponent } from './manual-correction-page.component';
+import {
+  gradeError,
+  reasonError,
+  ManualCorrectionPageComponent,
+} from './manual-correction-page.component';
 
 const answer = (overrides: Partial<PendingCorrection> = {}): PendingCorrection => ({
   correctionId: 'corr-1',
@@ -34,6 +42,7 @@ describe('ManualCorrectionPageComponent', () => {
     pending: { value: pendingValue, isLoading: pendingLoading, error: pendingError },
     pendingByContent: { value: countValue },
     settle: vi.fn(),
+    history: vi.fn(),
     reload: vi.fn(),
   };
 
@@ -56,11 +65,31 @@ describe('ManualCorrectionPageComponent', () => {
     fixture.detectChanges();
   };
 
+  const typeReason = (
+    fixture: ComponentFixture<ManualCorrectionPageComponent>,
+    value: string,
+  ): void => {
+    const textarea = fixture.debugElement.query(By.directive(GenericTextarea))
+      ?.componentInstance as GenericTextarea | undefined;
+    if (textarea) {
+      textarea.value.set(value);
+      fixture.detectChanges();
+    }
+  };
+
   const clickSettle = (fixture: ComponentFixture<ManualCorrectionPageComponent>): void => {
     const button = [
       ...(fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'),
     ].find(element => element.textContent?.includes('Asentar nota')) as HTMLElement;
     button.dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+  };
+
+  const clickHistory = (fixture: ComponentFixture<ManualCorrectionPageComponent>): void => {
+    const button = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'),
+    ].find(element => element.textContent?.includes('Historial')) as HTMLElement;
+    button?.dispatchEvent(new Event('click'));
     fixture.detectChanges();
   };
 
@@ -70,6 +99,7 @@ describe('ManualCorrectionPageComponent', () => {
     pendingError.set(undefined);
     countValue.set(undefined);
     service.settle.mockReset();
+    service.history.mockReset();
     service.reload.mockReset();
 
     TestBed.configureTestingModule({
@@ -229,6 +259,162 @@ describe('ManualCorrectionPageComponent', () => {
     expect(text(fixture)).toContain('la nota tiene que estar entre 0 y 25.00');
     expect(service.reload).not.toHaveBeenCalled();
   });
+
+  it('HU34 CA1: renders settled badge and reason textarea when the grade was already settled', () => {
+    pendingValue.set([answer({ currentScore: 60, points: 100, gradeScale: 100 })]);
+
+    const fixture = render();
+
+    expect(text(fixture)).toContain('Nota previa: 60,00');
+    const textarea = fixture.debugElement.query(By.directive(GenericTextarea));
+    expect(textarea).not.toBeNull();
+  });
+
+  it('HU34 CA1: does not render reason textarea on a first correction without settled grade', () => {
+    pendingValue.set([answer({ currentScore: null })]);
+
+    const fixture = render();
+
+    const textarea = fixture.debugElement.query(By.directive(GenericTextarea));
+    expect(textarea).toBeNull();
+  });
+
+  it('HU34 CA2 (Escenario 2): blocks submission and shows error on reason field when modifying settled grade without reason', () => {
+    pendingValue.set([answer({ currentScore: 60, points: 100, gradeScale: 100 })]);
+
+    const fixture = render();
+    typeGrade(fixture, '75');
+    clickSettle(fixture);
+
+    expect(service.settle).not.toHaveBeenCalled();
+    expect(text(fixture)).toContain('Escribí el motivo de la modificación.');
+  });
+
+  it('HU34 CA2: blocks submission when reason is shorter than 10 characters', () => {
+    pendingValue.set([answer({ currentScore: 60, points: 100, gradeScale: 100 })]);
+
+    const fixture = render();
+    typeGrade(fixture, '75');
+    typeReason(fixture, 'corto');
+    clickSettle(fixture);
+
+    expect(service.settle).not.toHaveBeenCalled();
+    expect(text(fixture)).toContain('El motivo tiene que tener al menos 10 caracteres.');
+  });
+
+  it('HU34 CA1 (Escenario 1): submits grade and reason when modifying an already settled grade', () => {
+    pendingValue.set([answer({ currentScore: 60, points: 100, gradeScale: 100 })]);
+    service.settle.mockReturnValue(
+      of({ correctionId: 'corr-1', pointsObtained: 75, challengeGraded: true }),
+    );
+
+    const fixture = render();
+    typeGrade(fixture, '75');
+    typeReason(fixture, 'se contempló el desarrollo del punto 3');
+    clickSettle(fixture);
+
+    expect(service.settle).toHaveBeenCalledWith(
+      'corr-1',
+      75,
+      'se contempló el desarrollo del punto 3',
+    );
+    expect(service.reload).toHaveBeenCalled();
+  });
+
+  it('HU34 CA2: sets 400 error about motivo on the reason control', () => {
+    pendingValue.set([answer({ currentScore: 60, points: 100, gradeScale: 100 })]);
+    service.settle.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: { message: 'El motivo es obligatorio al modificar una nota' },
+          }),
+      ),
+    );
+
+    const fixture = render();
+    typeGrade(fixture, '75');
+    typeReason(fixture, 'motivo valido de prueba');
+    clickSettle(fixture);
+
+    const textarea = fixture.debugElement.query(By.directive(GenericTextarea))
+      ?.componentInstance as GenericTextarea;
+    expect(textarea.error()).toBe('El motivo es obligatorio al modificar una nota');
+  });
+
+  it('HU34 (Task #4802): opens modal and fetches history when clicking Historial', () => {
+    pendingValue.set([answer()]);
+    const historyEntries: CorrectionHistoryEntry[] = [
+      {
+        correctionId: 'corr-1',
+        previousScore: null,
+        newScore: 60,
+        reason: null,
+        professorId: 'prof-1',
+        createdAt: '2026-10-04T12:00:00Z',
+      },
+      {
+        correctionId: 'corr-1',
+        previousScore: 60,
+        newScore: 75,
+        reason: 'se contempló el punto 3',
+        professorId: 'prof-1',
+        createdAt: '2026-10-05T14:30:00Z',
+      },
+    ];
+    service.history.mockReturnValue(of(historyEntries));
+
+    const fixture = render();
+    clickHistory(fixture);
+
+    expect(service.history).toHaveBeenCalledWith('corr-1');
+    const modal = fixture.debugElement.query(By.directive(GenericModal));
+    expect(modal).not.toBeNull();
+    expect(text(fixture)).toContain('Historial auditado de corrección');
+    expect(text(fixture)).toContain('Primera corrección');
+    expect(text(fixture)).toContain('60,00');
+    expect(text(fixture)).toContain('75,00');
+    expect(text(fixture)).toContain('se contempló el punto 3');
+  });
+
+  it('HU34 (Task #4802): shows empty state when correction has no history records', () => {
+    pendingValue.set([answer()]);
+    service.history.mockReturnValue(of([]));
+
+    const fixture = render();
+    clickHistory(fixture);
+
+    expect(text(fixture)).toContain('Sin historial registrado');
+  });
+
+  it('HU34 (Task #4802): shows error callout when history fetch fails', () => {
+    pendingValue.set([answer()]);
+    service.history.mockReturnValue(throwError(() => new Error('Network error')));
+
+    const fixture = render();
+    clickHistory(fixture);
+
+    expect(text(fixture)).toContain('No se pudo cargar el historial de esta corrección.');
+  });
+
+  it('HU34 (Task #4802): closes modal when close button is clicked', () => {
+    pendingValue.set([answer()]);
+    service.history.mockReturnValue(of([]));
+
+    const fixture = render();
+    clickHistory(fixture);
+
+    expect(fixture.debugElement.query(By.directive(GenericModal))).not.toBeNull();
+
+    const closeBtn = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'),
+    ].find(element => element.textContent?.includes('Cerrar')) as HTMLElement;
+    closeBtn?.dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.directive(GenericModal))).toBeNull();
+  });
 });
 
 describe('gradeError', () => {
@@ -244,5 +430,32 @@ describe('gradeError', () => {
     expect(gradeError('abc', answer())).toContain('entre 0 y 25');
     expect(gradeError('25.01', answer())).toContain('entre 0 y 25');
     expect(gradeError('1.234', answer())).toBe('Usá hasta 2 decimales.');
+  });
+});
+
+describe('reasonError (HU34)', () => {
+  it('allows empty reason when grade is not previously settled', () => {
+    expect(reasonError('', false)).toBeNull();
+    expect(reasonError(null, false)).toBeNull();
+    expect(reasonError('   ', false)).toBeNull();
+  });
+
+  it('requires reason when grade is already settled', () => {
+    expect(reasonError('', true)).toBe('Escribí el motivo de la modificación.');
+    expect(reasonError('   ', true)).toBe('Escribí el motivo de la modificación.');
+  });
+
+  it('requires at least 10 characters', () => {
+    expect(reasonError('cambio', true)).toBe('El motivo tiene que tener al menos 10 caracteres.');
+  });
+
+  it('rejects meaningless punctuation only reason', () => {
+    expect(reasonError('..........', true)).toBe(
+      'Escribí un motivo válido con una explicación clara.',
+    );
+  });
+
+  it('accepts valid reason with letters and 10+ characters', () => {
+    expect(reasonError('se contempló el desarrollo del punto 3', true)).toBeNull();
   });
 });
