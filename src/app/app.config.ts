@@ -11,7 +11,8 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 
 import { firstValueFrom } from 'rxjs';
 
-import { ThemeService } from '@2026-p4-fe/ui';
+import { AppearanceService, ThemeService } from '@2026-p4-fe/ui';
+import { AccentService } from './core/accent/accent.service';
 
 import { routes } from './app.routes';
 import { loggingInterceptor } from './core/interceptors/logging.interceptor';
@@ -19,7 +20,7 @@ import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from './core/interceptors/case-converter.interceptor';
 import { GlobalErrorHandler } from './core/error-handling/global-error-handler';
 import { AuthService } from './core/auth/auth.service';
-import { SkinService } from './core/services/skin.service';
+import { provideI18n } from './core/i18n';
 
 import { adminErrorInterceptor } from './features/admin';
 
@@ -40,20 +41,18 @@ export const appConfig: ApplicationConfig = {
       ]),
     ),
     provideAnimationsAsync(),
+    provideI18n(),
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
     provideAppInitializer(() => firstValueFrom(inject(AuthService).restoreSession())),
-    // Forces the ui-kit's ThemeService to instantiate (and apply its default
-    // theme to <html>) on every route. Without this it's only created as a
-    // side effect of <generic-navbar>, which never renders on public routes
-    // (login, register, ...) — they'd be stuck without a data-theme attribute.
+    // Forces the ui-kit's ThemeService and AppearanceService to instantiate (and
+    // apply their default theme/appearance to <html>) on every route. Without this
+    // they're only created as a side effect of <generic-navbar>, which never renders
+    // on public routes (login, register, ...) — they'd be stuck without data-theme
+    // and data-appearance attributes.
     provideAppInitializer(() => {
       inject(ThemeService);
-    }),
-    // Same reasoning, for the project's own sobrio/gamer skin toggle (see
-    // SkinService) — it isn't tied to any component, so nothing else would
-    // ever instantiate it on a public route.
-    provideAppInitializer(() => {
-      inject(SkinService);
+      inject(AppearanceService);
+      inject(AccentService);
     }),
   ],
 };

@@ -5,6 +5,7 @@ import { Observable, of } from 'rxjs';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ActiveSession } from '../../data-access/active-sessions.models';
 import { ActiveSessionsService } from '../../data-access/active-sessions.service';
@@ -51,6 +52,7 @@ describe('ActiveSessionsPageComponent', () => {
       imports: [ActiveSessionsPageComponent],
       providers: [
         provideRouter([]),
+        provideSpanishI18n(),
         {
           provide: ActiveSessionsService,
           useValue: {

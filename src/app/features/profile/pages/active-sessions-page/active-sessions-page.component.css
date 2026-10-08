@@ -16,22 +16,15 @@
   margin-bottom: 1.5rem;
 }
 
-.back-link {
-  display: inline-block;
+generic-back-link {
+  display: block;
   margin-bottom: 0.75rem;
-  color: var(--tpi-text-secondary, #666);
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.back-link:hover {
-  color: var(--tpi-primary, #0056b3);
 }
 
 .lead {
   max-width: 42rem;
   margin: 0.4rem 0 0;
-  color: var(--tpi-text-secondary, #666);
+  color: var(--tpi-text-secondary);
 }
 
 .loading {
@@ -43,6 +36,9 @@
 .sessions-list {
   display: grid;
   gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .session-card {
@@ -60,7 +56,7 @@
 
 .session-heading h2 {
   margin: 0 0 0.5rem;
-  color: var(--tpi-text, #1a1a2e);
+  color: var(--tpi-text);
   font-size: 1.05rem;
 }
 
@@ -70,14 +66,14 @@
   gap: 1rem;
   margin: 0;
   padding: 1rem;
-  border: 1px solid var(--tpi-border, #ddd);
+  border: 1px solid var(--tpi-border);
   border-radius: 0.75rem;
-  background: color-mix(in srgb, var(--tpi-surface, #fff) 50%, var(--tpi-bg, #000));
+  background: color-mix(in srgb, var(--tpi-surface) 50%, var(--tpi-bg));
 }
 
 .session-details dt {
   margin-bottom: 0.25rem;
-  color: var(--tpi-text-secondary, #888);
+  color: var(--tpi-text-secondary);
   font-size: 0.75rem;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -85,7 +81,7 @@
 
 .session-details dd {
   margin: 0;
-  color: var(--tpi-text, #1a1a2e);
+  color: var(--tpi-text);
   font-size: 0.875rem;
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -93,7 +89,7 @@
 
 .current-hint {
   margin: 0;
-  color: var(--tpi-text-secondary, #666);
+  color: var(--tpi-text-secondary);
   font-size: 0.875rem;
 }
 

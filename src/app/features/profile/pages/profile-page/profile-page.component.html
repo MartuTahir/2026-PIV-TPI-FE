@@ -1,203 +1,317 @@
-<div class="profile-container">
-  @if (me() === undefined) {
-    <div class="loading">
-      <generic-spinner size="md" />
-    </div>
-  } @else if (me(); as me) {
-    <!-- Hero / Header Card -->
-    <generic-card tone="cyan" padding="md" class="profile-hero-card">
-      <div class="hero-content">
-        <div class="avatar-block">
-          <generic-avatar
-            [name]="me.firstNames + ' ' + me.lastNames"
-            [src]="me.avatarUrl ?? undefined"
-            size="xl"
-            ring="cyan"
-          />
-          <input
-            #avatarInput
-            class="avatar-input"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            aria-label="Elegir foto de perfil"
-            (change)="onAvatarSelected($event)"
-          />
-          <div class="avatar-actions">
-            <generic-button
-              variant="ghost"
-              size="sm"
-              (click)="avatarInput.click()"
-              [disabled]="avatarUploading()"
-            >
-              {{ avatarUploading() ? 'Subiendo…' : 'Cambiar foto' }}
-            </generic-button>
-            @if (me.avatarUrl) {
-              <generic-button
-                variant="ghost"
-                size="sm"
-                (click)="removeAvatar()"
-                [disabled]="avatarUploading()"
-              >
-                Quitar foto
-              </generic-button>
-            }
-          </div>
-          @if (avatarError()) {
-            <div class="alert alert-danger" role="alert">{{ avatarError() }}</div>
-          }
-        </div>
-        <div class="hero-identity">
-          <generic-title [level]="1">{{ me.firstNames }} {{ me.lastNames }}</generic-title>
-          <p class="hero-email">{{ me.email }}</p>
-          <div class="hero-badges">
-            <generic-badge tone="cyan">{{ roleLabel(me.role) }}</generic-badge>
-            <generic-badge [tone]="statusIsActive(me.accountStatus) ? 'green' : 'gold'">
-              {{ statusLabel(me.accountStatus) }}
-            </generic-badge>
-            @if (me.emailVerified) {
-              <generic-badge tone="green">Email verificado</generic-badge>
-            } @else {
-              <generic-badge tone="gold">Email sin verificar</generic-badge>
-            }
-            @if (me.guidedTourCompleted) {
-              <generic-badge tone="neutral">Onboarding completado</generic-badge>
-            }
-          </div>
-        </div>
-      </div>
-    </generic-card>
+@if (me() === undefined) {
+  <div class="loading">
+    <generic-spinner size="md" [label]="'profile.loading' | t" />
+  </div>
+} @else if (me(); as me) {
+  <div class="profile">
+    <generic-breadcrumb
+      [showHome]="true"
+      [homeLabel]="'navbar.items.dashboard' | t"
+      [navLabel]="'profile.breadcrumb' | t"
+      [items]="breadcrumb()"
+      (homeClick)="goHome()"
+    />
 
-    <!-- Main Grid Sections -->
-    <div class="profile-sections-grid">
-      <!-- Section 1: Account Information -->
-      <generic-card tone="default" padding="md" class="profile-card">
-        <header class="card-header">
-          <generic-title [level]="3">Información de la Cuenta</generic-title>
-        </header>
-        <dl class="details-grid">
-          @for (row of details(); track row.label) {
-            <div class="detail-item">
-              <dt>{{ row.label }}</dt>
-              <dd>{{ row.value }}</dd>
-            </div>
-          }
-        </dl>
-      </generic-card>
-
-      <!-- Section 1b: Extended profile (editable). Left out when it failed to load. -->
-      @if (profileDetails(); as extended) {
-        <app-profile-details-card
-          [details]="extended"
-          [editing]="editingDetails()"
-          [saving]="savingDetails()"
-          [errorMessage]="detailsError()"
-          (editRequested)="startEditingDetails()"
-          (cancelled)="cancelEditingDetails()"
-          (saved)="saveDetails($event)"
+    <app-profile-identity
+      [me]="me"
+      [photoAccept]="photoAccept"
+      [photoBusy]="photoBusy()"
+      [photoError]="photoError()"
+      (photoSelected)="changePhoto($event)"
+      (photoRemove)="removePhoto()"
+    >
+      @if (profileDetails(); as details) {
+        <app-profile-bio
+          [description]="details.description"
+          [maxLength]="descriptionMaxLength"
+          [saving]="bioSaving()"
+          [error]="bioError()"
+          [editing]="bioEditing()"
+          (editingChange)="onBioEditingChange($event)"
+          (save)="saveBio($event)"
         />
       }
+    </app-profile-identity>
 
-      @if (firstAccess() || lastAccess()) {
-        <generic-card tone="default" padding="md" class="profile-card">
-          <header class="card-header">
-            <generic-title [level]="3">Actividad de la cuenta</generic-title>
-          </header>
-          <dl class="details-grid">
-            @if (lastAccess(); as last) {
-              <div class="detail-item">
-                <dt>Último acceso</dt>
-                <dd>{{ last }}</dd>
-              </div>
-            }
-            @if (firstAccess(); as first) {
-              <div class="detail-item">
-                <dt>Primer acceso</dt>
-                <dd>{{ first }}</dd>
-              </div>
-            }
-          </dl>
-        </generic-card>
-      }
+    <generic-tabs class="tabs" [tabs]="tabs()" [(activeId)]="activeTab" />
 
-      <app-linked-providers />
+    <!-- TODO(ui-kit#34): label the panel with its tab once GenericTabs exposes tab ids. -->
+    <section class="pane" role="tabpanel" [attr.aria-label]="activeTabLabel()">
+      @switch (activeTab()) {
+        @case ('account') {
+          @if (me.role === 'STUDENT') {
+            <app-profile-courses-panel
+              [enrollments]="enrollments()"
+              [loading]="enrollmentsLoading()"
+              (enter)="openCourse($event)"
+            />
+          }
 
-      <!-- Section 3: Whitelist & Cátedra Actions (Conditional by role/capabilities) -->
-      @if (permissions.can('requestWhitelist')) {
-        <generic-card tone="gold" padding="md" class="profile-card">
-          <header class="card-header">
-            <generic-title [level]="3">Solicitud de Whitelist</generic-title>
-            <p class="card-subtitle">
-              Como docente, podés solicitar la habilitación de cuentas para colegas o ayudantes de
-              cátedra antes de su registro.
-            </p>
-          </header>
-          <div class="action-row">
-            <generic-button variant="gold" size="md" routerLink="/profile/whitelist-request">
-              Solicitar Whitelist
-            </generic-button>
-          </div>
-        </generic-card>
-      }
+          @if (me.role === 'PROFESSOR') {
+            <app-profile-students-panel />
+          }
 
-      @if (permissions.can('manageWhitelist')) {
-        <generic-card tone="cyan" padding="md" class="profile-card">
-          <header class="card-header">
-            <generic-title [level]="3">Administración de Whitelist</generic-title>
-            <p class="card-subtitle">
-              Panel central de administración para aprobar solicitudes pendientes, revisar la lista
-              y habilitar correos directamente.
-            </p>
-          </header>
-          <div class="action-row">
-            <generic-button variant="cyan" size="md" routerLink="/admin/whitelist">
-              Gestionar Whitelist
-            </generic-button>
-          </div>
-        </generic-card>
-      }
+          @if (permissions.can('requestWhitelist')) {
+            <generic-card>
+              <section class="panel" aria-labelledby="profile-whitelist-title">
+                <h2 id="profile-whitelist-title">{{ 'profile.professor.title' | t }}</h2>
+                <p class="lead">{{ 'profile.professor.lead' | t }}</p>
+                <div class="row end">
+                  <generic-button
+                    variant="primary"
+                    size="sm"
+                    (click)="navigate('/profile/whitelist-request')"
+                  >
+                    {{ 'profile.professor.action' | t }}
+                  </generic-button>
+                </div>
+              </section>
+            </generic-card>
+          }
 
-      <!-- Section 4: Security & Account Actions -->
-      <generic-card tone="default" padding="md" class="profile-card">
-        <header class="card-header">
-          <generic-title [level]="3">Seguridad y Sesión</generic-title>
-        </header>
+          @if (permissions.can('manageWhitelist')) {
+            <generic-card>
+              <section class="panel" aria-labelledby="profile-access-title">
+                <h2 id="profile-access-title">{{ 'profile.admin.title' | t }}</h2>
+                <p class="lead">{{ 'profile.admin.lead' | t }}</p>
+                <div class="row">
+                  <span class="who">
+                    @if (pendingRequests(); as pending) {
+                      <generic-badge tone="secondary" size="sm">
+                        <span class="tpi-num">{{ pending }}</span>
+                      </generic-badge>
+                      {{
+                        (pending === 1 ? 'profile.admin.pendingOne' : 'profile.admin.pendingMany')
+                          | t
+                      }}
+                    } @else if (pendingRequests() === 0) {
+                      {{ 'profile.admin.noPending' | t }}
+                    }
+                  </span>
+                  <generic-button
+                    variant="primary"
+                    size="sm"
+                    (click)="navigate('/admin/whitelist')"
+                  >
+                    <svg class="tpi-icon" aria-hidden="true" focusable="false">
+                      <use href="#nav-key" />
+                    </svg>
+                    {{ 'profile.admin.access' | t }}
+                  </generic-button>
+                </div>
+              </section>
+            </generic-card>
+          }
 
-        @if (me.mustChangePassword) {
-          <div class="password-notice">
-            ⚠️ Te pedimos actualizar tu contraseña para asegurar tu cuenta en el próximo ingreso.
-          </div>
+          <!-- Extended profile (editable); left out when it failed to load. -->
+          @if (profileDetails(); as extended) {
+            <app-profile-details-card
+              [details]="extended"
+              [editing]="editingDetails()"
+              [saving]="savingDetails()"
+              [errorMessage]="detailsError()"
+              (editRequested)="startEditingDetails()"
+              (cancelled)="cancelEditingDetails()"
+              (saved)="saveDetails($event)"
+            />
+          }
+
+          @if (firstAccess() || lastAccess()) {
+            <generic-card>
+              <section class="panel" aria-labelledby="profile-activity-title">
+                <h2 id="profile-activity-title">{{ 'profile.activity.title' | t }}</h2>
+                <dl class="activity">
+                  @if (lastAccess(); as last) {
+                    <div class="activity-item">
+                      <dt>{{ 'profile.activity.last' | t }}</dt>
+                      <dd>{{ last }}</dd>
+                    </div>
+                  }
+                  @if (firstAccess(); as first) {
+                    <div class="activity-item">
+                      <dt>{{ 'profile.activity.first' | t }}</dt>
+                      <dd>{{ first }}</dd>
+                    </div>
+                  }
+                </dl>
+              </section>
+            </generic-card>
+          }
+
+          <app-linked-providers />
         }
 
-        <div class="account-actions-row">
-          <generic-button variant="ghost" size="md" routerLink="/change-password">
-            Cambiar contraseña
-          </generic-button>
+        @case ('appearance') {
+          <generic-card>
+            <section class="panel" aria-labelledby="profile-appearance-title">
+              <h2 id="profile-appearance-title">{{ 'profile.appearance.title' | t }}</h2>
+              <p class="lead">{{ 'profile.appearance.lead' | t }}</p>
 
-          <generic-button variant="cyan" size="md" routerLink="/profile/sessions">
-            Ver sesiones activas
-          </generic-button>
+              <div class="modes">
+                <div class="mode">
+                  <span class="mode-label">
+                    {{ 'profile.appearance.style' | t }}
+                  </span>
+                  <generic-segmented
+                    [label]="'profile.appearance.style' | t"
+                    [options]="appearanceOptions()"
+                    [value]="appearance()"
+                    (valueChange)="setAppearance($event)"
+                  />
+                </div>
+                <div class="mode">
+                  <span class="mode-label">{{ 'profile.appearance.theme' | t }}</span>
+                  <generic-segmented
+                    [label]="'profile.appearance.theme' | t"
+                    [options]="themeOptions()"
+                    [value]="theme()"
+                    (valueChange)="setTheme($event)"
+                  />
+                </div>
+                <div class="mode">
+                  <span class="mode-label">{{ 'navbar.language' | t }}</span>
+                  <app-language-switcher />
+                </div>
+              </div>
 
-          <generic-button variant="magenta" size="md" (click)="requestLogout()">
-            Cerrar sesión
-          </generic-button>
-        </div>
-      </generic-card>
+              @if (appearance() === 'sober') {
+                <p class="hint">{{ 'profile.appearance.accentSober' | t }}</p>
+              } @else {
+                <app-accent-picker
+                  [value]="accent()"
+                  [theme]="theme()"
+                  (previewColor)="previewAccent($event)"
+                  (saveColor)="saveAccent($event)"
+                  (resetColor)="resetAccent()"
+                />
+              }
+            </section>
+          </generic-card>
+        }
 
-      <generic-modal [(open)]="logoutConfirmOpen" title="¿Cerrar sesión?" tone="magenta" size="sm">
-        <p>¿Estás seguro que querés cerrar sesión?</p>
-        <div footer class="confirm-actions">
-          <generic-button variant="ghost" size="sm" (click)="cancelLogout()">
-            Cancelar
-          </generic-button>
-          <generic-button variant="magenta" size="sm" (click)="confirmLogout()">
-            Cerrar sesión
-          </generic-button>
-        </div>
-      </generic-modal>
+        @case ('security') {
+          @if (me.mustChangePassword) {
+            <generic-callout tone="warning" [title]="'profile.security.mustChangeTitle' | t">
+              {{ 'profile.security.mustChange' | t }}
+            </generic-callout>
+          }
+
+          <div class="security-grid">
+            <div class="security-col">
+              <generic-card>
+                <section class="panel" aria-labelledby="profile-password-title">
+                  <h2 id="profile-password-title">{{ 'profile.security.title' | t }}</h2>
+                  <p class="lead">{{ 'profile.security.lead' | t }}</p>
+                  <div class="row">
+                    <strong class="who">{{ 'profile.security.password' | t }}</strong>
+                    <generic-button
+                      variant="primary"
+                      size="sm"
+                      (click)="navigate('/change-password')"
+                    >
+                      {{ 'profile.security.changePassword' | t }}
+                    </generic-button>
+                  </div>
+                </section>
+              </generic-card>
+
+              <generic-card>
+                <section class="panel" aria-labelledby="profile-sessions-title">
+                  <h2 id="profile-sessions-title">{{ 'profile.security.sessionsTitle' | t }}</h2>
+                  <p class="lead">{{ 'profile.security.sessionsLead' | t }}</p>
+                  <div class="row">
+                    <strong class="who">{{ 'profile.security.sessions' | t }}</strong>
+                    <generic-button
+                      variant="primary"
+                      size="sm"
+                      (click)="navigate('/profile/sessions')"
+                    >
+                      {{ 'profile.security.manageSessions' | t }}
+                    </generic-button>
+                  </div>
+                </section>
+              </generic-card>
+
+              <generic-card>
+                <section class="panel" aria-labelledby="profile-terms-title">
+                  <h2 id="profile-terms-title">{{ 'profile.terms.title' | t }}</h2>
+                  <p class="lead">{{ 'profile.terms.lead' | t }}</p>
+                  <div class="row">
+                    <span class="who">
+                      @if (me.termsVersion) {
+                        <span aria-hidden="true">✓</span>
+                        {{ 'profile.terms.accepted' | t: { version: me.termsVersion } }}
+                      } @else {
+                        {{ 'profile.terms.pending' | t }}
+                      }
+                    </span>
+                    <generic-button variant="ghost" size="sm" (click)="openTerms()">
+                      {{ 'profile.terms.read' | t }}
+                    </generic-button>
+                  </div>
+                </section>
+              </generic-card>
+            </div>
+
+            <generic-card>
+              <section class="panel danger" aria-labelledby="profile-signout-title">
+                <h2 id="profile-signout-title">{{ 'profile.signOut.title' | t }}</h2>
+                <p class="lead">{{ 'profile.signOut.lead' | t }}</p>
+                <div class="row">
+                  <span class="muted note">{{ 'profile.signOut.note' | t }}</span>
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [destructive]="true"
+                    (click)="requestLogout()"
+                  >
+                    {{ 'navbar.account.signOut' | t }}
+                  </generic-button>
+                </div>
+              </section>
+            </generic-card>
+          </div>
+        }
+      }
+    </section>
+  </div>
+
+  <generic-modal
+    [(open)]="logoutConfirmOpen"
+    [title]="'profile.signOut.confirmTitle' | t"
+    size="sm"
+  >
+    <p>{{ 'profile.signOut.confirmText' | t }}</p>
+    <div footer class="confirm-actions">
+      <generic-button variant="ghost" size="sm" (click)="cancelLogout()">
+        {{ 'profile.signOut.cancel' | t }}
+      </generic-button>
+      <generic-button variant="danger" size="sm" (click)="confirmLogout()">
+        {{ 'navbar.account.signOut' | t }}
+      </generic-button>
     </div>
-  } @else {
-    <generic-card tone="red" padding="md" class="error-card">
-      <p>No pudimos cargar tu perfil. Probá recargando la página.</p>
-    </generic-card>
-  }
-</div>
+  </generic-modal>
+
+  <generic-modal
+    [open]="termsOpen()"
+    [title]="'profile.terms.title' | t"
+    [closeLabel]="'profile.terms.close' | t"
+    (openChange)="termsOpen.set($event)"
+  >
+    @if (terms(); as current) {
+      <p class="terms-version">
+        {{ 'profile.terms.version' | t: { version: current.version } }}
+      </p>
+      <div class="terms-text">{{ current.texto }}</div>
+    } @else if (terms() === null) {
+      <p>{{ 'profile.terms.loadError' | t }}</p>
+    } @else {
+      <generic-spinner size="sm" [label]="'profile.terms.loading' | t" />
+    }
+  </generic-modal>
+} @else {
+  <generic-empty-state
+    [title]="'profile.error.title' | t"
+    [description]="'profile.error.description' | t"
+  />
+}

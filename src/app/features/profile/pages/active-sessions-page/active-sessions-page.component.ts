@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
-
 import {
   GenericBadge,
+  GenericBackLink,
   GenericButton,
   GenericCallout,
   GenericCard,
@@ -12,26 +11,18 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ActiveSession } from '../../data-access/active-sessions.models';
 import { ActiveSessionsService } from '../../data-access/active-sessions.service';
-
-/** Formats an API timestamp using the platform's Argentine locale. */
-function formatDateTime(value: string | null | undefined): string {
-  if (!value) return 'Sin datos';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? 'Sin datos'
-    : date.toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' });
-}
 
 /** Displays and manages the signed-in user's active sessions. */
 @Component({
   selector: 'app-active-sessions-page',
   standalone: true,
   imports: [
-    RouterLink,
     GenericBadge,
+    GenericBackLink,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -39,6 +30,7 @@ function formatDateTime(value: string | null | undefined): string {
     GenericModal,
     GenericSpinner,
     GenericTitle,
+    TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './active-sessions-page.component.html',
@@ -47,6 +39,7 @@ function formatDateTime(value: string | null | undefined): string {
 export class ActiveSessionsPageComponent {
   private readonly sessionsService = inject(ActiveSessionsService);
   private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
 
   protected readonly sessionsResource = this.sessionsService.activeSessionsResource();
   protected readonly closeConfirmOpen = signal(false);
@@ -59,14 +52,37 @@ export class ActiveSessionsPageComponent {
     this.sessions().filter(session => !session.current),
   );
 
-  protected readonly formatDateTime = formatDateTime;
-
   protected sessionLabel(session: ActiveSession): string {
     return `${session.device} · ${session.browser}`;
   }
 
   protected locationLabel(session: ActiveSession): string {
-    return [session.city, session.country].filter(Boolean).join(', ') || 'Ubicación no disponible';
+    return (
+      [session.city, session.country].filter(Boolean).join(', ') ||
+      this.i18n.t('profile.sessions.locationUnavailable')
+    );
+  }
+
+  protected formatDateTime(value: string | null | undefined): string {
+    if (!value) return this.i18n.t('profile.sessions.noData');
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return this.i18n.t('profile.sessions.noData');
+    return date.toLocaleString(this.i18n.lang() === 'es' ? 'es-AR' : 'en-US', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+  }
+
+  protected closeSessionLabel(session: ActiveSession): string {
+    return this.i18n.t('profile.sessions.closeNamed', { session: this.sessionLabel(session) });
+  }
+
+  protected closeDialogTitle(): string {
+    return this.i18n.t(
+      this.closeAllRequested()
+        ? 'profile.sessions.confirmAllTitle'
+        : 'profile.sessions.confirmOneTitle',
+    );
   }
 
   protected requestClose(session: ActiveSession): void {
@@ -107,15 +123,20 @@ export class ActiveSessionsPageComponent {
         this.closing.set(false);
         this.sessionsResource.reload();
         this.toast.success(
-          selected ? 'Sesión cerrada' : 'Sesiones cerradas',
+          this.i18n.t(
+            selected ? 'profile.sessions.closedOneTitle' : 'profile.sessions.closedAllTitle',
+          ),
           selected
-            ? 'El dispositivo seleccionado ya no tiene acceso.'
-            : 'Se cerraron todas las sesiones excepto la actual.',
+            ? this.i18n.t('profile.sessions.closedOneDescription')
+            : this.i18n.t('profile.sessions.closedAllDescription'),
         );
       },
       error: () => {
         this.closing.set(false);
-        this.toast.error('No pudimos cerrar la sesión', 'Probá de nuevo en unos segundos.');
+        this.toast.error(
+          this.i18n.t('profile.sessions.closeErrorTitle'),
+          this.i18n.t('profile.sessions.closeErrorDescription'),
+        );
       },
     });
   }
