@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { I18nPort } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
-import { ProfileService } from '../../data-access/profile.service';
+import { AccountLinksState } from '../../data-access/account-links.state';
 import { SecondaryEmailApi, SecondaryEmailResult } from '../../data-access/secondary-email.api';
 import { SecondaryEmailCardComponent } from '../secondary-email-card/secondary-email-card.component';
 
@@ -29,12 +29,16 @@ const ERROR_KEYS: Record<string, string> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-secondary-email-card
-      [email]="email()"
-      [verified]="verified()"
+      [email]="state.secondaryEmail()"
+      [verified]="state.secondaryVerified()"
       [busy]="busy()"
       [outcome]="outcome()"
+      [googleLinked]="state.googleLinked()"
+      [googleEmail]="state.googleEmail()"
+      [unlinkRequired]="unlinkRequired()"
       (opened)="outcome.set(null)"
       (emailSubmit)="request($event)"
+      (unlinkAccepted)="request($event, true)"
       (codeSubmit)="confirm($event)"
       (resend)="resend()"
       (remove)="remove()"
@@ -43,13 +47,12 @@ const ERROR_KEYS: Record<string, string> = {
 })
 export class SecondaryEmailPanelComponent {
   private readonly api = inject(SecondaryEmailApi);
-  private readonly profile = inject(ProfileService);
+  protected readonly state = inject(AccountLinksState);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
 
-  protected readonly email = signal<string | null>(null);
-  protected readonly verified = signal(false);
   protected readonly busy = signal(false);
+  protected readonly unlinkRequired = signal(false);
   protected readonly outcome = signal<SecondaryEmailResult | null>(null);
   private pendingEmail = '';
 
@@ -57,10 +60,11 @@ export class SecondaryEmailPanelComponent {
     this.reload();
   }
 
-  request(email: string): void {
+  request(email: string, acceptGoogleUnlink = false): void {
     this.pendingEmail = email;
+    this.unlinkRequired.set(false);
     this.busy.set(true);
-    this.api.request(email).subscribe({
+    this.api.request(email, acceptGoogleUnlink).subscribe({
       next: response => {
         this.busy.set(false);
         this.outcome.set(response.result);
@@ -70,7 +74,15 @@ export class SecondaryEmailPanelComponent {
           this.reload();
         }
       },
-      error: (error: unknown) => this.fail(error),
+      error: (error: unknown) => {
+        if (error instanceof ApiError && error.slug === 'google-unlink-required') {
+          // The notice opens; no toast. Accepting it sends the address again.
+          this.busy.set(false);
+          this.unlinkRequired.set(true);
+          return;
+        }
+        this.fail(error);
+      },
     });
   }
 
@@ -104,8 +116,8 @@ export class SecondaryEmailPanelComponent {
     this.api.remove().subscribe({
       next: () => {
         this.busy.set(false);
-        this.email.set(null);
-        this.verified.set(false);
+        this.state.secondaryEmail.set(null);
+        this.state.secondaryVerified.set(false);
         this.toast.success(this.i18n.t('profile.secondaryEmail.removed'));
         this.reload();
       },
@@ -114,10 +126,7 @@ export class SecondaryEmailPanelComponent {
   }
 
   private reload(): void {
-    this.profile.me().subscribe(me => {
-      this.email.set(me.secondaryEmail ?? null);
-      this.verified.set(Boolean(me.secondaryEmailVerified));
-    });
+    this.state.reload();
   }
 
   private fail(error: unknown): void {

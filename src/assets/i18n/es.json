@@ -366,6 +366,18 @@
       "noAlternate": "No hay un correo alternativo verificado. Comunicate con el soporte.",
       "httpError": "No pudimos enviar el enlace"
     },
+    "google": {
+      "or": "o",
+      "continue": "Continuar con Google",
+      "errors": {
+        "notLinked": "Entrá con tu correo institucional y vinculá Google desde el perfil",
+        "invalidCredential": "No pudimos validar Google",
+        "unavailable": "Entrar con Google no está disponible",
+        "emailUnusable": "Google informó un correo que no se puede usar",
+        "tooManyAttempts": "Esperá unos segundos y volvé a intentar",
+        "unknown": "No pudimos completar la acción"
+      }
+    },
     "secondaryEmailLink": {
       "title": "Confirmar correo secundario",
       "intro": "Presioná el botón para confirmar el correo. Por seguridad, no lo confirmamos al abrir el enlace.",
@@ -379,6 +391,38 @@
   },
   "profile": {
     "loading": "Cargando tu perfil…",
+    "googleAccount": {
+      "title": "Entrar con Google",
+      "emptyTitle": "Sin cuenta de Google vinculada",
+      "emptyDescription": "Vinculá tu cuenta de Google para entrar sin contraseña.",
+      "link": "Vincular Google",
+      "linked": "Vinculada",
+      "linkedHint": "Podés entrar con Continuar con Google. Ese correo también es tu correo secundario.",
+      "unlink": "Desvincular",
+      "unlinkTitle": "Desvincular Google",
+      "unlinkText": "Dejás de poder entrar con Google. El correo secundario sigue como está.",
+      "codeSent": "Te mandamos un código al correo institucional. Ingresalo para terminar de vincular.",
+      "codeLabel": "Código",
+      "confirm": "Confirmar",
+      "cancel": "Cancelar",
+      "replaceTitle": "Reemplazar correo secundario",
+      "replaceText": "Ya tenés otro correo secundario. Si seguís, se reemplaza por el de tu cuenta de Google.",
+      "replaceAccept": "Reemplazar y seguir",
+      "linkedToast": "Google quedó vinculado.",
+      "unlinkedToast": "Desvinculamos Google.",
+      "errors": {
+        "alreadyLinked": "Google ya está vinculado",
+        "subjectTaken": "Esa cuenta de Google ya está usada",
+        "emailTaken": "Ese correo ya está usado",
+        "institutional": "Tiene que ser un correo personal",
+        "invalidCredential": "No pudimos validar Google",
+        "unavailable": "Entrar con Google no está disponible",
+        "invalidCode": "El código no es válido",
+        "tooManyAttempts": "Esperá unos segundos y volvé a intentar",
+        "notLinked": "Google no está vinculado",
+        "unknown": "No pudimos completar la acción"
+      }
+    },
     "secondaryEmail": {
       "title": "Correo secundario",
       "add": "Agregar correo",
@@ -401,6 +445,10 @@
       "saved": "Guardamos el correo. Falta verificarlo desde el enlace.",
       "resent": "Reenviamos la verificación.",
       "removed": "Quitamos el correo secundario.",
+      "fromGoogle": "Este correo viene de tu cuenta de Google.",
+      "unlinkNoticeTitle": "Esto desvincula Google",
+      "unlinkNoticeText": "Si guardás este correo, tu cuenta de Google se desvincula y ya no vas a poder entrar con ella. Podés volver a vincularla después.",
+      "unlinkNoticeAccept": "Desvincular y seguir",
       "errors": {
         "taken": "Ese correo ya está usado",
         "institutional": "Tiene que ser un correo personal",

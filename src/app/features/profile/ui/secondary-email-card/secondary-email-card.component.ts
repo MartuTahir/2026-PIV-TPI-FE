@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, effect, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 
 import {
   GenericBadge,
@@ -38,8 +47,15 @@ export class SecondaryEmailCardComponent {
   readonly verified = input(false);
   readonly busy = input(false);
   readonly outcome = input<SecondaryEmailResult | null>(null);
+  /** Whether a Google account is linked. Its address is the backup address while it is. */
+  readonly googleLinked = input(false);
+  readonly googleEmail = input<string | null>(null);
+  /** The backend asked for the unlink to be accepted first. */
+  readonly unlinkRequired = input(false);
 
   readonly emailSubmit = output<string>();
+  /** The address, once the person accepted that saving it unlinks Google. */
+  readonly unlinkAccepted = output<string>();
   readonly codeSubmit = output<string>();
   readonly resend = output<void>();
   readonly remove = output<void>();
@@ -49,12 +65,22 @@ export class SecondaryEmailCardComponent {
   protected readonly confirmOpen = signal(false);
   protected readonly draft = signal('');
   protected readonly code = signal('');
+  protected readonly unlinkNoticeOpen = signal(false);
+  private pendingEmail = '';
+
+  /** The stored address is the one Google reported. */
+  protected readonly fromGoogle = computed(
+    () => this.googleLinked() && !!this.email() && this.email() === this.googleEmail(),
+  );
 
   constructor() {
     effect(() => {
       if (this.outcome() === 'verification_resent') {
         this.formOpen.set(false);
       }
+    });
+    effect(() => {
+      if (this.unlinkRequired()) this.openUnlinkNotice(untracked(() => this.draft().trim()));
     });
   }
 
@@ -68,7 +94,30 @@ export class SecondaryEmailCardComponent {
   protected submitEmail(): void {
     const email = this.draft().trim();
     if (!email || this.busy()) return;
+    // The notice comes after the address is known, and before anything is sent.
+    if (this.googleLinked() && email.toLowerCase() !== this.googleEmail()?.toLowerCase()) {
+      this.openUnlinkNotice(email);
+      return;
+    }
     this.emailSubmit.emit(email);
+  }
+
+  protected acceptUnlink(): void {
+    this.unlinkNoticeOpen.set(false);
+    this.formOpen.set(true);
+    this.unlinkAccepted.emit(this.pendingEmail);
+  }
+
+  protected cancelUnlink(): void {
+    this.unlinkNoticeOpen.set(false);
+    this.pendingEmail = '';
+    this.formOpen.set(true);
+  }
+
+  private openUnlinkNotice(email: string): void {
+    this.pendingEmail = email;
+    this.formOpen.set(false);
+    this.unlinkNoticeOpen.set(true);
   }
 
   protected submitCode(): void {

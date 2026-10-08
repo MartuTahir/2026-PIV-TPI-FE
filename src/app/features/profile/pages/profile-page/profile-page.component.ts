@@ -53,12 +53,14 @@ import {
   StudentEnrollment,
 } from '../../data-access/profile.service';
 import { AccentPickerComponent } from '../../ui/accent-picker/accent-picker.component';
+import { GoogleAccountPanelComponent } from '../../ui/google-account-card/google-account-panel.component';
 import { LinkedProvidersComponent } from '../../ui/linked-providers/linked-providers.component';
 import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component';
 import { ProfileStudentsPanelComponent } from '../profile-students-panel/profile-students-panel.component';
 import { ProfileCoursesPanelComponent } from '../../ui/profile-courses-panel/profile-courses-panel.component';
 import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profile-details-card.component';
 import { ProfileIdentityComponent } from '../../ui/profile-identity/profile-identity.component';
+import { SecondaryEmailPanelComponent } from '../../ui/secondary-email-card/secondary-email-panel.component';
 
 /** i18n keys of the photo errors the backend can explain. */
 const PHOTO_ERROR_KEYS: Record<string, string> = {
@@ -105,6 +107,8 @@ function formatDateTime(value: string | null | undefined): string | null {
     LanguageSwitcherComponent,
     AccentPickerComponent,
     LinkedProvidersComponent,
+    GoogleAccountPanelComponent,
+    SecondaryEmailPanelComponent,
     ProfileBioComponent,
     ProfileCoursesPanelComponent,
     ProfileStudentsPanelComponent,
