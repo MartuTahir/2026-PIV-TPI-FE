@@ -42,6 +42,16 @@ export class LlmModelsPageComponent {
   readonly functions: LlmFunction[] = ['TUTOR', 'EVALUATOR', 'GENERATOR', 'MODERATOR'];
 
   /**
+   * Spanish display labels for each LLM function.
+   */
+  readonly functionLabels: Record<LlmFunction, string> = {
+    TUTOR: 'Tutor',
+    EVALUATOR: 'Evaluador',
+    GENERATOR: 'Generador',
+    MODERATOR: 'Moderador',
+  };
+
+  /**
    * Function used to filter the catalog.
    */
   readonly filterFunction = signal<LlmFunction | ''>('');
@@ -101,7 +111,7 @@ export class LlmModelsPageComponent {
     this.errorMessage.set(null);
     if (this.form.invalid) {
       this.errorMessage.set(
-        'Provider, model name, version, temperature and max tokens are required.',
+        'Proveedor, nombre del modelo, versión, temperatura y máximo de tokens son obligatorios.',
       );
       return;
     }
@@ -204,6 +214,6 @@ export class LlmModelsPageComponent {
    * @returns the message.
    */
   private messageOf(error: unknown): string {
-    return error instanceof Error ? error.message : 'Unexpected error.';
+    return error instanceof Error ? error.message : 'Error inesperado.';
   }
 }

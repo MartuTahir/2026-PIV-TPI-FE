@@ -139,6 +139,11 @@ export class LlmProvidersService {
   readonly selectedCredentialId = signal<string | null>(null);
 
   /**
+   * Models already discovered, by credential id. The credentials table shows them as chips.
+   */
+  readonly modelsByCredential = signal<Record<string, DiscoveredModel[]>>({});
+
+  /**
    * Models discovered for the currently selected credential.
    */
   readonly discoveredModels = signal<DiscoveredModel[]>([]);
@@ -152,13 +157,13 @@ export class LlmProvidersService {
    */
   createCredential(request: CreateProviderCredentialRequest): ProviderCredentialSummary {
     if (!request.providerKey?.trim()) {
-      throw new Error('Provider selection is required.');
+      throw new Error('Seleccioná un proveedor.');
     }
     if (!request.displayName?.trim()) {
-      throw new Error('Display name is required.');
+      throw new Error('El nombre visible es obligatorio.');
     }
     if (!request.apiKey?.trim()) {
-      throw new Error('API key secret is required.');
+      throw new Error('La clave secreta de la API es obligatoria.');
     }
 
     const maskedSecret = this.maskKey(request.apiKey.trim());
@@ -182,9 +187,26 @@ export class LlmProvidersService {
    * @param credentialId unique identifier of the credential
    */
   disableCredential(credentialId: string): void {
+    const target = this.credentials().find(c => c.id === credentialId);
+    if (target?.active && this.credentials().filter(c => c.active).length === 1) {
+      throw new Error('Es la única credencial activa: el Tutor IA se quedaría sin proveedor.');
+    }
     this.credentials.update(list =>
       list.map(c =>
         c.id === credentialId ? { ...c, active: false, updatedAt: new Date().toISOString() } : c,
+      ),
+    );
+  }
+
+  /**
+   * Enables a credential that was disabled.
+   *
+   * @param credentialId unique identifier of the credential
+   */
+  enableCredential(credentialId: string): void {
+    this.credentials.update(list =>
+      list.map(c =>
+        c.id === credentialId ? { ...c, active: true, updatedAt: new Date().toISOString() } : c,
       ),
     );
   }
@@ -198,7 +220,7 @@ export class LlmProvidersService {
   discoverModels(credentialId: string): DiscoveredModel[] {
     const cred = this.credentials().find(c => c.id === credentialId);
     if (!cred) {
-      throw new Error(`Credential with id "${credentialId}" was not found.`);
+      throw new Error(`No se encontró la credencial con id "${credentialId}".`);
     }
 
     const models = DISCOVERED_MODELS_MAP[cred.providerKey] ?? [
@@ -207,6 +229,7 @@ export class LlmProvidersService {
 
     this.selectedCredentialId.set(credentialId);
     this.discoveredModels.set(models);
+    this.modelsByCredential.update(current => ({ ...current, [credentialId]: models }));
     return models;
   }
 
@@ -220,10 +243,10 @@ export class LlmProvidersService {
   testModel(credentialId: string, modelId: string): TestModelResponse {
     const cred = this.credentials().find(c => c.id === credentialId);
     if (!cred) {
-      throw new Error(`Credential with id "${credentialId}" was not found.`);
+      throw new Error(`No se encontró la credencial con id "${credentialId}".`);
     }
     if (!cred.active) {
-      throw new Error('Cannot test connectivity using a disabled credential.');
+      throw new Error('No se puede probar la conectividad con una credencial deshabilitada.');
     }
 
     return {

@@ -1,0 +1,152 @@
+:host {
+  display: block;
+}
+
+.identity {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 18px;
+  align-items: start;
+  padding: 16px 20px;
+}
+
+.photo-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 180px;
+}
+
+.photo-error {
+  margin: 0;
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  text-align: center;
+  color: var(--urgent);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.titles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.name-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-h2-px);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+:host-context([data-appearance='sober']) h1 {
+  font-family: inherit;
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.email {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.verified {
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  color: var(--good);
+}
+
+.unverified {
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  color: var(--urgent);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 6px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--fs-small);
+}
+
+.fact {
+  display: inline-flex;
+  gap: 6px;
+}
+
+/* Dot separator between facts, as in the mock (decorative, CSS-only). */
+.fact + .fact::before {
+  content: '·' / '';
+  margin-right: 4px;
+  font-weight: 700;
+  color: var(--border-subtle);
+}
+
+dt {
+  color: var(--text-muted);
+}
+
+dt::after {
+  content: ':';
+}
+
+dd {
+  margin: 0;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+@media (width <= 700px) {
+  .identity {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    padding: 20px 16px;
+    text-align: center;
+  }
+
+  .head,
+  .name-row,
+  .email,
+  .facts {
+    justify-content: center;
+  }
+
+  .titles {
+    align-items: center;
+  }
+}
