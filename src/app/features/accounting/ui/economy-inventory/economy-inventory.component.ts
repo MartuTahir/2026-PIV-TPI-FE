@@ -3,7 +3,11 @@ import { ChangeDetectionStrategy, Component, computed, input, output, signal } f
 
 import { GenericInput } from '@2026-p4-fe/ui';
 
-import { getAvailableItems, groupAvailableItemsByType } from '../../data-access/accounting-stock';
+import {
+  countSlots,
+  getAvailableItems,
+  groupAvailableItemsByType,
+} from '../../data-access/accounting-stock';
 import { AVAILABLE_SECTIONS } from '../../data-access/accounting.models';
 import type {
   AccountingChallengeType,
@@ -98,16 +102,9 @@ export class EconomyInventoryComponent {
   protected readonly query = signal('');
   protected readonly draggedItem = signal<AvailableAccountingItem | null>(null);
 
-  protected readonly totalSlots = computed(() =>
-    this.course().equippedItems.reduce((total, group) => total + group.slots.length, 0),
-  );
-
-  protected readonly equippedCount = computed(() =>
-    this.course().equippedItems.reduce(
-      (total, group) => total + group.slots.filter(slot => slot !== null).length,
-      0,
-    ),
-  );
+  private readonly slots = computed(() => countSlots(this.course()));
+  protected readonly totalSlots = computed(() => this.slots().total);
+  protected readonly equippedCount = computed(() => this.slots().equipped);
 
   /** Available items grouped by category, narrowed by the search text. */
   protected readonly visibleByType = computed(() => {

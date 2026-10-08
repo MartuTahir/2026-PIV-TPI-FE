@@ -9,7 +9,7 @@ import {
 
 import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
 
-import { getAvailableItems } from '../../data-access/accounting-stock';
+import { countSlots, getAvailableItems } from '../../data-access/accounting-stock';
 import { AVAILABLE_SECTIONS, CHALLENGE_TYPE_META } from '../../data-access/accounting.models';
 import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
@@ -135,14 +135,7 @@ export class WalletInventoryPanelComponent {
     this.course().unlockedItems.reduce((total, item) => total + item.quantity, 0),
   );
 
-  protected readonly totalSlots = computed(() =>
-    this.course().equippedItems.reduce((total, group) => total + group.slots.length, 0),
-  );
-
-  protected readonly equippedCount = computed(() =>
-    this.course().equippedItems.reduce(
-      (total, group) => total + group.slots.filter(slot => slot !== null).length,
-      0,
-    ),
-  );
+  private readonly slots = computed(() => countSlots(this.course()));
+  protected readonly totalSlots = computed(() => this.slots().total);
+  protected readonly equippedCount = computed(() => this.slots().equipped);
 }
