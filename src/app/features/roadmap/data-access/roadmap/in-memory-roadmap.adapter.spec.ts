@@ -400,4 +400,28 @@ describe('InMemoryRoadmapAdapter', () => {
       `mat-${section.id}-2`,
     ]);
   });
+
+  it('links, keeps and unlinks the material of a theory node (T-04.3)', async () => {
+    const section = seed.sections[0];
+    const draft = {
+      name: 'Lectura',
+      type: 'theory',
+      isMandatory: true,
+      allowedRetries: 0,
+    } as const;
+
+    const created = await firstValueFrom(
+      adapter.addActivity(COURSE_SEED_ID, section.id, { ...draft, contentId: 'mat-1' }),
+    );
+    const kept = await firstValueFrom(
+      adapter.updateActivity(COURSE_SEED_ID, section.id, created.id, draft),
+    );
+    const unlinked = await firstValueFrom(
+      adapter.updateActivity(COURSE_SEED_ID, section.id, created.id, { ...draft, contentId: null }),
+    );
+
+    expect(created.contentId).toBe('mat-1');
+    expect(kept.contentId).toBe('mat-1');
+    expect(unlinked.contentId).toBeUndefined();
+  });
 });

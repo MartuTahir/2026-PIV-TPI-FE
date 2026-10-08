@@ -24,6 +24,7 @@ import {
 import { RoadmapDataPort } from '../roadmap/roadmap-data.port';
 import {
   BackendAvailabilityRequest,
+  BackendContentLinkRequest,
   BackendContentRead,
   BackendNodeDetail,
   BackendNodeResponse,
@@ -269,6 +270,12 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       }),
       // POST /nodes returns the created node itself, not the whole roadmap.
       map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
+      // The material travels on its own endpoint (HU-04), once the node exists.
+      switchMap((created: Activity) =>
+        created.type === 'theory' && dto.contentId
+          ? this.linkContent(created.id, dto.contentId)
+          : of(created),
+      ),
       this.fail('addActivity'),
     );
   }
@@ -280,6 +287,8 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     dto: NewActivity,
   ): Observable<Activity> {
     void sectionId;
+    // Material linked before the edit, to call the content endpoint only when it changes (HU-04).
+    let previousContentId: string | undefined;
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
         const activities = roadmap.sections.flatMap((section: Section) => section.activities);
@@ -290,6 +299,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             () => new RoadmapApiError('updateActivity', 404, 'node.not-found', activityId),
           );
         }
+        previousContentId = current.contentId;
         // T-41.1: PATCH parcial — solo campos editables. livesPolicy se preserva
         // desde current/dto para que un RECOVERY no caiga a STANDARD.
         const mergedLivesPolicy = dto.livesPolicy ?? current.livesPolicy;
@@ -307,8 +317,32 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       }),
       // PATCH /nodes/{id} returns the updated node itself, not the whole roadmap.
       map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
+      switchMap((saved: Activity) => {
+        const contentId = dto.contentId;
+        const changed = contentId !== undefined && (contentId ?? undefined) !== previousContentId;
+        return saved.type === 'theory' && changed
+          ? this.linkContent(saved.id, contentId)
+          : of(saved);
+      }),
       this.fail('updateActivity'),
     );
+  }
+
+  /**
+   * Links a content node to a Courses material, or unlinks it with null (HU-04) — mirrors
+   * PATCH /nodes/{nodeId}/content. The backend rejects a material that is not published in the
+   * Courses section of the unit.
+   */
+  private linkContent(nodeId: string, contentId: string | null): Observable<Activity> {
+    const body: BackendContentLinkRequest = { contentId };
+    return this.http
+      .patch<ApiResponse<BackendNodeResponse>>(
+        `${ROADMAP_API_PREFIX}/nodes/${nodeId}/content`,
+        body,
+      )
+      .pipe(
+        map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
+      );
   }
 
   override removeActivity(

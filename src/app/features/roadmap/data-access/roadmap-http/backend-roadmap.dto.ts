@@ -107,6 +107,11 @@ export interface BackendAvailabilityRequest {
   available: boolean;
 }
 
+/** Body for `PATCH /nodes/{nodeId}/content` (HU-04): null unlinks the material. */
+export interface BackendContentLinkRequest {
+  contentId: string | null;
+}
+
 /** Body for `PATCH /nodes/{nodeId}/prerequisite-mode`. */
 export interface BackendPrerequisiteModeRequest {
   mode: PrerequisiteMode;

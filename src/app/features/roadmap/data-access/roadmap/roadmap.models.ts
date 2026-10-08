@@ -179,6 +179,8 @@ export interface NewActivity {
   available?: boolean;
   // Icon chosen by the teacher (HU-43, T-43.3). Absent means keep/default.
   iconKey?: IconKey;
+  // Courses material to link to a 'theory' node (HU-04, T-04.3): null unlinks, absent keeps it.
+  contentId?: string | null;
 }
 
 export interface Section {

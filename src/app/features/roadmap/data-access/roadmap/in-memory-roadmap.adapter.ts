@@ -619,7 +619,14 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       livesPolicy: isChallenge ? (dto.livesPolicy ?? previous?.livesPolicy) : undefined,
       available: dto.available ?? previous?.available ?? true,
       iconKey: dto.iconKey ?? previous?.iconKey,
+      contentId: isTheory ? this.contentIdOf(dto, previous) : undefined,
     };
+  }
+
+  /** Linked material after an edit (HU-04): null unlinks, absent keeps the previous one. */
+  private contentIdOf(dto: NewActivity, previous?: Activity): string | undefined {
+    if (dto.contentId === undefined) return previous?.contentId;
+    return dto.contentId ?? undefined;
   }
 
   private node(roadmap: Roadmap, activityId: string): Activity | undefined {

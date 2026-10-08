@@ -76,6 +76,9 @@ class HttpGenericServiceStub {
   lastBody: unknown;
   lastOptions: RequestOptions | undefined;
   patchHandler: ((endpoint: string, body: unknown) => Observable<never>) | undefined;
+  readonly patchEndpoints: string[] = [];
+  /** Entity the next POST answers instead of the default created section. */
+  postResult: unknown;
   nodeDetail: BackendNodeDetail = UNLOCKED_DETAIL;
   getHandler: ((endpoint: string) => Observable<unknown>) | undefined;
   readonly getEndpoints: string[] = [];
@@ -99,6 +102,9 @@ class HttpGenericServiceStub {
     this.lastEndpoint = endpoint;
     this.lastBody = body;
     this.lastOptions = options;
+    if (this.postResult) {
+      return of(wrap(this.postResult) as T);
+    }
     // POST /sections returns the created section itself, not the whole roadmap.
     const parsed = body as BackendSectionRequest;
     const created: BackendSectionResponse = {
@@ -121,6 +127,7 @@ class HttpGenericServiceStub {
   }
 
   patch<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
+    this.patchEndpoints.push(endpoint);
     this.lastEndpoint = endpoint;
     this.lastBody = body;
     this.lastOptions = options;
@@ -345,6 +352,66 @@ describe('HttpRoadmapAdapter', () => {
     expect(body['lifeRecovery']).toBeUndefined();
     expect(activityId).toBe('n-2');
     expect(livesPolicy).toBe('RECOVERY');
+  });
+
+  describe('linking a Courses material (T-04.3)', () => {
+    const theory = {
+      name: 'Intro',
+      type: 'theory',
+      isMandatory: false,
+      allowedRetries: 0,
+    } as const;
+
+    beforeEach(() => {
+      // Every PATCH answers the content node, linked to whatever the body asked for.
+      httpService.patchHandler = (endpoint: string, body: unknown): Observable<never> => {
+        const sent = body as { contentId?: string | null };
+        const node = { ...ROADMAP.sections[0].nodes[0], contentId: sent.contentId ?? null };
+        void endpoint;
+        return of(wrap(node) as never) as unknown as Observable<never>;
+      };
+    });
+
+    it('links the chosen material after saving the node', () => {
+      let contentId: string | undefined;
+      adapter
+        .updateActivity('c-1', 's-1', 'n-1', { ...theory, contentId: 'mat-1' })
+        .subscribe(activity => (contentId = activity.contentId));
+
+      expect(httpService.patchEndpoints).toEqual([
+        '/roadmap/nodes/n-1',
+        '/roadmap/nodes/n-1/content',
+      ]);
+      expect(httpService.lastBody).toEqual({ contentId: 'mat-1' });
+      expect(contentId).toBe('mat-1');
+    });
+
+    it('unlinks the material when the teacher clears it', () => {
+      const linked = structuredClone(ROADMAP);
+      linked.sections[0].nodes[0].contentId = 'mat-1';
+      httpService.getHandler = (): Observable<unknown> => of(wrap(linked));
+
+      adapter.updateActivity('c-1', 's-1', 'n-1', { ...theory, contentId: null }).subscribe();
+
+      expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-1/content');
+      expect(httpService.lastBody).toEqual({ contentId: null });
+    });
+
+    it('does not call the content endpoint when the material did not change', () => {
+      adapter.updateActivity('c-1', 's-1', 'n-1', theory).subscribe();
+      adapter.updateActivity('c-1', 's-1', 'n-1', { ...theory, contentId: null }).subscribe();
+
+      expect(httpService.patchEndpoints).toEqual(['/roadmap/nodes/n-1', '/roadmap/nodes/n-1']);
+    });
+
+    it('links the material of a new node once it is created', () => {
+      httpService.postResult = { ...ROADMAP.sections[0].nodes[0], id: 'n-9' };
+
+      adapter.addActivity('c-1', 's-1', { ...theory, contentId: 'mat-1' }).subscribe();
+
+      expect(httpService.patchEndpoints).toEqual(['/roadmap/nodes/n-9/content']);
+      expect(httpService.lastBody).toEqual({ contentId: 'mat-1' });
+    });
   });
 
   it('moves an activity through PATCH with only sortOrder (T-41.1)', () => {
