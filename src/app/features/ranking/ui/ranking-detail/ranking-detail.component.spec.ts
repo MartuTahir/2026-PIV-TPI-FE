@@ -4,6 +4,7 @@ import { ActivatedRoute } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { RankingRow } from '../../data-access/ranking.models';
 import { avatarConfigMock } from '../../data-access/mocks/ranking.seed';
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
@@ -69,6 +70,7 @@ describe('RankingDetailComponent', () => {
     await TestBed.configureTestingModule({
       imports: [RankingDetailComponent],
       providers: [
+        provideSpanishI18n(),
         { provide: BadgesDataPort, useValue: badgesDataMock },
         {
           provide: ActivatedRoute,
@@ -125,11 +127,11 @@ describe('RankingDetailComponent', () => {
     newFixture.detectChanges();
 
     const compiled = newFixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Todavía no ganaste insignias en este curso');
+    expect(compiled.textContent).toContain('Todavía no hay insignias obtenidas en este curso');
     expect(compiled.querySelector('generic-empty-state')).toBeTruthy();
   });
 
-  it('displays pending badges with dimmed icon and criterion text', () => {
+  it('displays pending badges as locked in the UI kit showcase, with their criterion', () => {
     badgesDataMock.getStudentBadges = vi.fn(() =>
       of({
         earned: [],
@@ -155,10 +157,13 @@ describe('RankingDetailComponent', () => {
     const compiled = newFixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Hito de XP');
     expect(compiled.textContent).toContain('XP mínimo acumulado: 500');
-    expect(compiled.querySelector('.rk-badge-icon--dimmed')).toBeTruthy();
+    expect(compiled.textContent).toContain('Insignias pendientes');
+    // The showcase greys out locked badges and adds a text chip, so it is not conveyed by colour alone.
+    expect(compiled.querySelector('generic-badge-showcase .locked')).toBeTruthy();
+    expect(compiled.textContent).toContain('Bloqueada');
   });
 
-  it('displays earned badges with visible name and formatted date', () => {
+  it('displays earned badges with their name and translated award date', () => {
     badgesDataMock.getStudentBadges = vi.fn(() =>
       of({
         earned: [
@@ -182,6 +187,7 @@ describe('RankingDetailComponent', () => {
 
     const compiled = newFixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Super Estrella');
-    expect(compiled.textContent).toContain('01/10/2026');
+    expect(compiled.textContent).toContain('Obtenida el 01/10/2026');
+    expect(compiled.querySelector('generic-badge-showcase .locked')).toBeNull();
   });
 });

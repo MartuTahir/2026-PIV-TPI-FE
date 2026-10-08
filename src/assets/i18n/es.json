@@ -260,6 +260,25 @@
         "invalid": "El criterio, el valor o el ícono no son válidos. Revisalos y volvé a intentar.",
         "generic": "Algo falló al crear la insignia. Intentá nuevamente en unos segundos."
       }
+    },
+    "mine": {
+      "earned": "Insignias obtenidas",
+      "pending": "Insignias pendientes",
+      "earnedOn": "Obtenida el {{ date }}",
+      "emptyTitle": "Todavía no hay insignias obtenidas en este curso",
+      "emptyDescription": "Se consiguen completando nodos y desafíos del roadmap."
+    },
+    "criteria": {
+      "MIN_XP": "XP mínimo acumulado",
+      "SECTION_NO_LIVES_LOST": "Sección completada sin perder vidas",
+      "NODE_NO_RETRIES": "Nodo completado sin reintentos",
+      "LIFE_RECOVERED": "Vida recuperada",
+      "LEVEL_REACHED": "Nivel alcanzado",
+      "ZONE_P90": "Entrada a zona P90",
+      "SPECIFIC_MANDATORY_NODE": "Nodo obligatorio específico completado",
+      "OPTIONAL_NODE_COMPLETED": "Nodo opcional completado",
+      "SECTION_IN_ONE_DAY": "Sección completa en un día",
+      "FIRST_ON_NODE": "Primero en completar un nodo"
     }
   },
   "navbar": {

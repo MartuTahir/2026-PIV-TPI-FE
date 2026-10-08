@@ -4,22 +4,21 @@ import { ActivatedRoute } from '@angular/router';
 
 import { catchError, of, switchMap } from 'rxjs';
 
-import { GenericEmptyState } from '@2026-p4-fe/ui';
+import { GenericAchievementBadge, GenericBadgeShowcase, GenericEmptyState } from '@2026-p4-fe/ui';
+
 import { AuthService } from '../../../../core/auth/auth.service';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CURRENT_STUDENT_ID } from '../../data-access/mocks/ranking.seed';
 import { RankingRow, RankingAnonRow } from '../../data-access/ranking.models';
 import { inRiskRegularity, isCandidatePromotion } from '../../domain/ranking.rules';
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
 import {
   CRITERIA_WITH_VALUE,
-  CRITERION_LABEL,
   StudentBadge,
 } from '../../../roadmap/data-access/badges/badges.models';
 import { AvatarSpriteComponent } from '../../../roadmap/ui/avatar-sprite/avatar-sprite.component';
-import { BADGE_ICONS, type BadgeIcon } from '../../../roadmap/ui/badge-icons/badge-icons';
-import { GENERIC_ICONS } from '../../../roadmap/ui/badge-icons/generic-icons';
+import { insigniaArtOf } from '../../../roadmap/ui/badge-icons/insignia-art';
 import { LivesComponent } from '../../../roadmap/ui/lives/lives.component';
-import { PixelIconComponent } from '../../../roadmap/ui/pixel-icon/pixel-icon.component';
 import { StreakComponent } from '../../../roadmap/ui/streak/streak.component';
 
 type DetailRow = RankingRow | RankingAnonRow;
@@ -39,11 +38,12 @@ function isIdentified(f: DetailRow): f is RankingRow {
 @Component({
   selector: 'app-ranking-detail',
   imports: [
+    GenericBadgeShowcase,
     GenericEmptyState,
-    PixelIconComponent,
     StreakComponent,
     LivesComponent,
     AvatarSpriteComponent,
+    TPipe,
   ],
   template: `
     <div class="rk-hud">
@@ -148,60 +148,27 @@ function isIdentified(f: DetailRow): f is RankingRow {
             }
           </div>
 
-          <!-- Badges section -->
-          <div class="rk-badges">
-            <span class="rk-stat__label">INSIGNIAS OBTENIDAS</span>
-            @if (earnedBadges().length > 0) {
-              <div class="rk-badges__grid" role="list" aria-label="Insignias obtenidas">
-                @for (badge of earnedBadges(); track badge.badgeId) {
-                  <div class="rk-badge-card" role="listitem">
-                    <app-pixel-icon
-                      [grid]="icon(badge.code).grid"
-                      [colors]="icon(badge.code).colors"
-                      [size]="24"
-                      [attr.title]="badge.name"
-                      [attr.aria-label]="badge.name"
-                    />
-                    <div class="rk-badge-card__info">
-                      <span class="rk-badge-card__name">{{ badge.name }}</span>
-                      @if (formatDate(badge.grantedIn); as date) {
-                        <span class="rk-badge-card__date">{{ date }}</span>
-                      }
-                    </div>
-                  </div>
-                }
-              </div>
+          <!-- Badges (HU-22). TODO(ui-kit#59): GenericBadgeShowcase read-only mode and translatable labels -->
+          <section class="rk-badges" aria-labelledby="rk-badges-earned">
+            <span id="rk-badges-earned" class="rk-stat__label">{{ 'badges.mine.earned' | t }}</span>
+            @if (earnedShowcase().length > 0) {
+              <generic-badge-showcase [badges]="earnedShowcase()" />
             } @else {
               <generic-empty-state
-                title="Todavía no ganaste insignias en este curso"
-                description="Completá nodos y desafíos para conseguir tus primeras insignias."
+                [title]="'badges.mine.emptyTitle' | t"
+                [description]="'badges.mine.emptyDescription' | t"
               />
             }
+          </section>
 
-            @if (pendingBadges().length > 0) {
-              <div class="rk-badges__pending">
-                <span class="rk-stat__label">INSIGNIAS PENDIENTES</span>
-                <div class="rk-badges__grid" role="list" aria-label="Insignias pendientes">
-                  @for (badge of pendingBadges(); track badge.badgeId) {
-                    <div class="rk-badge-card rk-badge-card--pending" role="listitem">
-                      <app-pixel-icon
-                        class="rk-badge-icon--dimmed"
-                        [grid]="icon(badge.code).grid"
-                        [colors]="icon(badge.code).colors"
-                        [size]="24"
-                        [attr.title]="badge.name"
-                        [attr.aria-label]="badge.name"
-                      />
-                      <div class="rk-badge-card__info">
-                        <span class="rk-badge-card__name">{{ badge.name }}</span>
-                        <span class="rk-badge-card__criterion">{{ criterionText(badge) }}</span>
-                      </div>
-                    </div>
-                  }
-                </div>
-              </div>
-            }
-          </div>
+          @if (pendingShowcase().length > 0) {
+            <section class="rk-badges" aria-labelledby="rk-badges-pending">
+              <span id="rk-badges-pending" class="rk-stat__label">
+                {{ 'badges.mine.pending' | t }}
+              </span>
+              <generic-badge-showcase [badges]="pendingShowcase()" />
+            </section>
+          }
         </div>
       }
     </div>
@@ -394,66 +361,6 @@ function isIdentified(f: DetailRow): f is RankingRow {
       gap: 0.6rem;
       margin-top: 0.4rem;
     }
-
-    .rk-badges__pending {
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-      margin-top: 0.4rem;
-    }
-
-    .rk-badges__grid {
-      display: flex;
-      flex-direction: column;
-      gap: 0.4rem;
-    }
-
-    .rk-badge-card {
-      display: flex;
-      align-items: center;
-      gap: 0.6rem;
-      padding: 0.45rem 0.6rem;
-      background: var(--tpi-surface, var(--rk-bg));
-      border: 1px solid var(--tpi-border, var(--rk-bg3));
-      border-radius: 4px;
-    }
-
-    .rk-badge-card--pending {
-      opacity: 0.85;
-      border-style: dashed;
-    }
-
-    .rk-badge-icon--dimmed {
-      opacity: 0.45;
-      filter: grayscale(0.8);
-    }
-
-    .rk-badge-card__info {
-      display: flex;
-      flex-direction: column;
-      gap: 0.1rem;
-      min-width: 0;
-      flex: 1;
-    }
-
-    .rk-badge-card__name {
-      font-family: var(--font-title);
-      font-size: 0.75rem;
-      color: var(--tpi-text, var(--rk-ink));
-      line-height: 1.2;
-    }
-
-    .rk-badge-card__date {
-      font-family: var(--font-console);
-      font-size: 0.65rem;
-      color: var(--tpi-text-secondary, var(--rk-cyan));
-    }
-
-    .rk-badge-card__criterion {
-      font-size: 0.65rem;
-      color: var(--tpi-text-secondary, var(--rk-cyan));
-      line-height: 1.2;
-    }
   `,
 })
 export class RankingDetailComponent {
@@ -463,6 +370,7 @@ export class RankingDetailComponent {
 
   private readonly badgesData = inject(BadgesDataPort);
   private readonly auth = inject(AuthService);
+  private readonly i18n = inject(I18nPort);
 
   protected readonly identified = computed(() => {
     const f = this.row();
@@ -513,7 +421,25 @@ export class RankingDetailComponent {
   );
 
   protected readonly earnedBadges = computed(() => this.studentBadges().earned);
-  protected readonly pendingBadges = computed(() => this.studentBadges().pending);
+  /** Earned badges for the UI kit's showcase, with the award date as their description. */
+  protected readonly earnedShowcase = computed(() => {
+    this.i18n.lang(); // re-translate the descriptions when the language changes
+    return this.earnedBadges().map(badge => {
+      const date = this.formatDate(badge.grantedIn);
+      return this.toShowcase(
+        badge,
+        true,
+        date ? this.i18n.t('badges.mine.earnedOn', { date }) : undefined,
+      );
+    });
+  });
+  /** Pending badges, greyed out by the showcase, with the criterion that earns them. */
+  protected readonly pendingShowcase = computed(() => {
+    this.i18n.lang();
+    return this.studentBadges().pending.map(badge =>
+      this.toShowcase(badge, false, this.criterionText(badge)),
+    );
+  });
 
   protected readonly xpPct = computed(() => {
     const xp = this.row().xpTotal;
@@ -533,40 +459,38 @@ export class RankingDetailComponent {
     return String(n).padStart(2, '0');
   }
 
-  protected formatDate(isoDate?: string): string {
-    if (!isoDate) return '';
-    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate);
-    if (match) {
-      return `${match[3]}/${match[2]}/${match[1]}`;
-    }
-    const parsed = new Date(isoDate);
-    if (Number.isNaN(parsed.getTime())) return '';
-    const day = String(parsed.getUTCDate()).padStart(2, '0');
-    const month = String(parsed.getUTCMonth() + 1).padStart(2, '0');
-    return `${day}/${month}/${parsed.getUTCFullYear()}`;
+  /** Award date in the active language (dd/mm/yyyy in Spanish); empty when unknown. */
+  private formatDate(isoDate?: string): string {
+    const date = isoDate ? new Date(isoDate) : null;
+    if (!date || Number.isNaN(date.getTime())) return '';
+    return new Intl.DateTimeFormat(this.i18n.lang() === 'en' ? 'en-US' : 'es-AR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(date);
   }
 
-  protected badgeTitle(badge: StudentBadge): string {
-    const date = this.formatDate(badge.grantedIn);
-    return date ? `${badge.name} — ${date}` : badge.name;
+  private toShowcase(
+    badge: StudentBadge,
+    earned: boolean,
+    description: string | undefined,
+  ): GenericAchievementBadge {
+    return {
+      id: badge.badgeId,
+      label: badge.name,
+      art: insigniaArtOf(badge.code),
+      earned,
+      description,
+    };
   }
 
-  protected icon(code: string): BadgeIcon {
-    return (
-      BADGE_ICONS[code] ??
-      GENERIC_ICONS[code] ??
-      GENERIC_ICONS[code?.toLowerCase()] ??
-      BADGE_ICONS['badge_first_try']
-    );
-  }
-
-  protected criterionText(badge: StudentBadge): string {
-    if (badge.criterion && CRITERION_LABEL[badge.criterion]) {
-      if (CRITERIA_WITH_VALUE.has(badge.criterion) && badge.valueCriterion != null) {
-        return `${CRITERION_LABEL[badge.criterion]}: ${badge.valueCriterion}`;
-      }
-      return CRITERION_LABEL[badge.criterion];
-    }
-    return badge.description || '';
+  private criterionText(badge: StudentBadge): string {
+    const key = `badges.criteria.${badge.criterion}`;
+    if (!badge.criterion || !this.i18n.has(key)) return badge.description || '';
+    const label = this.i18n.t(key);
+    return CRITERIA_WITH_VALUE.has(badge.criterion) && badge.valueCriterion != null
+      ? `${label}: ${badge.valueCriterion}`
+      : label;
   }
 }
