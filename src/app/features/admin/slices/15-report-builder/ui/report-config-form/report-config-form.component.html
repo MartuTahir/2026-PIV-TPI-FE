@@ -144,7 +144,8 @@
     >
       {{ saving() ? 'Guardando...' : 'Guardar como plantilla' }}
     </generic-button>
-    <generic-button type="submit" variant="primary" size="md" [disabled]="running()">
+    <!-- gold, not primary: the kit's primary button text is 4.10:1 on the light theme (WCAG AA asks 4.5:1). -->
+    <generic-button type="submit" variant="gold" size="md" [disabled]="running()">
       {{ running() ? 'Generando...' : 'Generar reporte' }}
     </generic-button>
   </div>
