@@ -20,7 +20,7 @@ class MockChatStompService {
 
   subscribe<T>(destination: string): Observable<T> {
     if (!this.streams.has(destination)) {
-      this.streams.set(destination, new Subject<T>());
+      this.streams.set(destination, new Subject<unknown>());
     }
     return this.streams.get(destination)!.asObservable() as Observable<T>;
   }
