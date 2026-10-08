@@ -200,19 +200,28 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     expect(textOf(fixture)).toContain('vinculada y conectada');
   });
 
-  it('announces only the session status, never the countdowns', () => {
+  it('never puts a countdown or the last signal time inside a live region', () => {
     statusResource.answer.set({
       session: 'ACTIVE',
       connection: 'ONLINE',
+      lastSignalAt: new Date(Date.now() - 5_000).toISOString(),
       deadline: new Date(Date.now() + 3_600_000).toISOString(),
     });
     render();
     click('request-command');
 
-    const live = elementOf(fixture).querySelectorAll('[aria-live], [role="status"]');
-    expect(live).toHaveLength(1);
-    expect(live[0]?.textContent).toContain('vinculada y conectada');
-    expect(live[0]?.querySelector('generic-countdown-timer')).toBeNull();
+    expect(textOf(fixture)).toContain('vinculada y conectada');
+    expect(
+      elementOf(fixture).querySelector('[data-testid="deadline"] generic-countdown-timer'),
+    ).not.toBeNull();
+    const live = elementOf(fixture).querySelectorAll(
+      '[aria-live], [role="status"], [role="alert"]',
+    );
+    for (const region of Array.from(live)) {
+      expect(region.querySelector('generic-countdown-timer')).toBeNull();
+      expect(region.textContent).not.toContain('Última señal');
+      expect(region.textContent).not.toContain('Plazo');
+    }
   });
 
   it('lets the student request a code when the backend answers the status with null fields', () => {

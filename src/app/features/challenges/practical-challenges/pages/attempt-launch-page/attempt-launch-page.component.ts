@@ -99,23 +99,26 @@ export function secondsUntil(instant: string, nowMs: number): number {
           plazo.
         </p>
 
+        <!--
+          Only the status sentence goes in the callout, which the UI library may expose as a live
+          region: the last signal time and the deadline countdown change on their own and must
+          never be announced.
+        -->
         <div class="launch__status">
           <generic-callout [tone]="statusView().tone" title="Estado de la app">
-            <p role="status" aria-live="polite" data-testid="session-status">
-              {{ statusView().label }}
-            </p>
-            @if (status()?.lastSignalAt; as lastSignal) {
-              <p class="launch__meta">Última señal recibida: {{ lastSignal | date: 'HH:mm:ss' }}</p>
-            }
-            @if (deadlineList().length > 0) {
-              <p class="launch__meta">
-                Plazo: {{ status()?.deadline | date: 'dd/MM HH:mm' }} — quedan
-                @for (deadline of deadlineList(); track deadline) {
-                  <generic-countdown-timer [durationSeconds]="secondsLeft(deadline)" />
-                }
-              </p>
-            }
+            <p data-testid="session-status">{{ statusView().label }}</p>
           </generic-callout>
+          @if (status()?.lastSignalAt; as lastSignal) {
+            <p class="launch__meta">Última señal recibida: {{ lastSignal | date: 'HH:mm:ss' }}</p>
+          }
+          @if (deadlineList().length > 0) {
+            <p class="launch__meta" data-testid="deadline">
+              Plazo: {{ status()?.deadline | date: 'dd/MM HH:mm' }} — quedan
+              @for (deadline of deadlineList(); track deadline) {
+                <generic-countdown-timer [durationSeconds]="secondsLeft(deadline)" />
+              }
+            </p>
+          }
         </div>
 
         @if (failure(); as fail) {
@@ -279,6 +282,7 @@ export function secondsUntil(instant: string, nowMs: number): number {
         gap: 0.75rem;
       }
 
+      .launch__status,
       .launch__command,
       .launch__info {
         display: flex;
