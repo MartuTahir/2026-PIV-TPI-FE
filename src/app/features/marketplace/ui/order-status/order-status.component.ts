@@ -1,13 +1,21 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { GenericBadge, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericCallout,
+  GenericSpinner,
+  GenericStatusTone,
+  Tone,
+} from '@2026-p4-fe/ui';
 
 import { OrderStatusEvent, isFinalOrderStatus } from '../../data-access/order-status.models';
 
 /** Student-facing description of an order status, ready to render. */
 export interface OrderStatusView {
-  /** Kit tone shared by the badge and the callout. */
-  readonly tone: 'cyan' | 'green' | 'red';
+  /** Kit tone of the status badge. */
+  readonly badgeTone: Extract<Tone, 'primary' | 'success' | 'danger'>;
+  /** Kit tone of the callout. */
+  readonly calloutTone: Extract<GenericStatusTone, 'info' | 'success' | 'danger'>;
   /** Short badge text. */
   readonly label: string;
   /** Callout title. */
@@ -22,7 +30,8 @@ export interface OrderStatusView {
 const GENERIC_FAILURE_DETAIL = 'No pudimos completar la compra. No se te cobró nada.';
 
 const PROCESSING_VIEW: OrderStatusView = {
-  tone: 'cyan',
+  badgeTone: 'primary',
+  calloutTone: 'info',
   label: 'En proceso',
   title: 'Compra en proceso',
   detail: 'Tu compra está en proceso…',
@@ -30,7 +39,8 @@ const PROCESSING_VIEW: OrderStatusView = {
 };
 
 const CONFIRMED_VIEW: OrderStatusView = {
-  tone: 'green',
+  badgeTone: 'success',
+  calloutTone: 'success',
   label: 'Confirmada',
   title: '¡Compra confirmada!',
   detail: 'El ítem ya está en tu inventario.',
@@ -39,7 +49,8 @@ const CONFIRMED_VIEW: OrderStatusView = {
 
 /** Rejected, cancelled and expired orders all end without the purchase being completed. */
 const FAILED_VIEW: OrderStatusView = {
-  tone: 'red',
+  badgeTone: 'danger',
+  calloutTone: 'danger',
   label: 'Rechazada',
   title: 'La compra fue rechazada',
   detail: GENERIC_FAILURE_DETAIL,
@@ -79,9 +90,10 @@ export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView {
  * Shows the status of a Marketplace order in plain language (US-138).
  *
  * The polite live region is always rendered, even without an event, so screen
- * readers announce every status change. The badge and the spinner are hidden from
- * assistive technology: the callout title already states the status, and the
- * spinner's own `role="status"` would duplicate the announcement.
+ * readers announce every status change. It is the only region exposed to assistive
+ * technology: the badge, the spinner and the callout are visual only, because the
+ * spinner and the callout carry their own `role="status"`/`role="alert"`, which would
+ * duplicate the announcement. A visually hidden paragraph states the title and detail.
  *
  * Presentational component: the container feeds it the latest order status event.
  */
@@ -92,25 +104,29 @@ export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView {
   template: `
     <div class="order-status" aria-live="polite" aria-atomic="true">
       @if (view(); as v) {
-        <!-- Visual only: the callout title already announces the status, and the spinner's
-             own role="status" would duplicate the announcement. -->
-        <div class="order-status__header" aria-hidden="true">
-          <!-- Outline keeps the badge secondary: the tinted callout below carries the emphasis. -->
-          <generic-badge [tone]="v.tone" appearance="outline" size="sm">
-            {{ v.label }}
-          </generic-badge>
-          @if (v.busy) {
-            <generic-spinner size="sm" />
-          }
+        <!-- Visual only: the spinner and the callout carry their own live roles, which would
+             duplicate the announcement of this region. -->
+        <div class="order-status__visual" aria-hidden="true">
+          <div class="order-status__header">
+            <!-- Outline keeps the badge secondary: the tinted callout below carries the emphasis. -->
+            <generic-badge [tone]="v.badgeTone" appearance="outline" size="sm">
+              {{ v.label }}
+            </generic-badge>
+            @if (v.busy) {
+              <generic-spinner size="sm" />
+            }
+          </div>
+          <generic-callout [tone]="v.calloutTone" [title]="v.title">
+            <p>{{ v.detail }}</p>
+          </generic-callout>
         </div>
-        <generic-callout [tone]="v.tone" [title]="v.title">
-          <p>{{ v.detail }}</p>
-        </generic-callout>
+        <p class="visually-hidden">{{ v.title }}. {{ v.detail }}</p>
       }
     </div>
   `,
   styles: `
-    .order-status {
+    .order-status,
+    .order-status__visual {
       display: grid;
       gap: 0.5rem;
     }
@@ -123,6 +139,18 @@ export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView {
 
     p {
       margin: 0;
+    }
+
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

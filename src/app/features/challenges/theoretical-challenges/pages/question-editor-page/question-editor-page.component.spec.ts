@@ -357,7 +357,7 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
-      const statementError = query('generic-textarea .error');
+      const statementError = query('generic-textarea .tpi-err');
       expect(statementError.textContent?.trim()).toBe('El enunciado no puede estar vacío');
       expect(query('generic-textarea textarea').getAttribute('aria-invalid')).toBe('true');
       expect(page.isSaving()).toBe(false);
@@ -377,7 +377,7 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
-      expect(query('generic-textarea .error').textContent?.trim()).toBe(
+      expect(query('generic-textarea .tpi-err').textContent?.trim()).toBe(
         'El enunciado no puede estar vacío',
       );
       expect(query('.field-error-banner').textContent?.trim()).toBe(
@@ -505,12 +505,12 @@ describe('QuestionEditorPageComponent', () => {
       );
       render();
       submitForm();
-      expect(host().querySelector('generic-textarea .error')).not.toBeNull();
+      expect(host().querySelector('generic-textarea .tpi-err')).not.toBeNull();
 
       typeInto(query('generic-textarea textarea'), 'Now it has a statement');
       submitForm();
 
-      expect(host().querySelector('generic-textarea .error')).toBeNull();
+      expect(host().querySelector('generic-textarea .tpi-err')).toBeNull();
     });
 
     it('shows an error without a field as a general message', () => {

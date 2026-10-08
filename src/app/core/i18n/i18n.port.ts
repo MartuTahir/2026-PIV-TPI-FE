@@ -1,0 +1,31 @@
+import { Signal } from '@angular/core';
+
+import { I18nParams, LangCode } from './i18n.models';
+
+/**
+ * Translation layer contract. The rest of the app depends on this class only;
+ * the concrete library lives behind an adapter, so swapping it means writing a
+ * new adapter and changing one provider in `provideI18n()`.
+ */
+export abstract class I18nPort {
+  /** Active language. */
+  abstract readonly lang: Signal<LangCode>;
+
+  /** Languages that can be selected. */
+  abstract readonly availableLangs: readonly LangCode[];
+
+  /**
+   * Loads the dictionary for `lang` and, once ready, makes it the active
+   * language (so the UI never renders raw keys while it downloads).
+   */
+  abstract setLang(lang: LangCode): Promise<void>;
+
+  /** Translates `key` once, in the active language. Returns `key` when missing. */
+  abstract t(key: string, params?: I18nParams): string;
+
+  /** Reactive translation: re-evaluates when the language or dictionary changes. */
+  abstract translate(key: string, params?: I18nParams): Signal<string>;
+
+  /** Whether `key` has a translation in the active language. */
+  abstract has(key: string): boolean;
+}
