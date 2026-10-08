@@ -5,12 +5,14 @@ import { RoadmapDataPort } from './roadmap-data.port';
 import {
   CourseOverview,
   CourseSummary,
+  MaterialChoices,
   NewActivity,
   NewSection,
   PrerequisiteMode,
   Progress,
   Roadmap,
   Section,
+  SectionMaterials,
 } from './roadmap.models';
 import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
@@ -63,6 +65,10 @@ export class RoadmapStore {
   readonly roadmapMissing = this._roadmapMissing.asReadonly();
   readonly sections = computed(() => this._roadmap()?.sections ?? []);
   readonly connections = computed(() => this._roadmap()?.connections ?? []);
+  // Courses files each unit can link to its content nodes (HU-04, T-04.3), by section id. Only
+  // the teacher's editor loads them, with `loadMaterials()`.
+  private readonly _materials = signal<Record<string, SectionMaterials>>({});
+  private readonly _materialsStatus = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
   // Bumped after addProgress()/markContentRead() so `progress` refetches without waiting for
   // open() to change the course. `courseCohortId` re-fetches it on its own when the course changes.
   private readonly _progressTick = signal(0);
@@ -155,7 +161,45 @@ export class RoadmapStore {
     this._courseCohortId.set(courseCohortId);
     this._roadmap.set(null);
     this._roadmapMissing.set(false);
+    this._materials.set({});
+    this._materialsStatus.set('idle');
     this.reload();
+  }
+
+  /**
+   * Reads from Courses the files the units of the open roadmap can link (HU-04, T-04.3). A
+   * failure is not a toast: the editor shows it next to the selector, with a retry.
+   */
+  loadMaterials(): void {
+    const courseCohortId = this.courseCohortId();
+    const sections = this.sections().map(section => ({ id: section.id, name: section.name }));
+    this._materialsStatus.set('loading');
+    this.port.listSectionMaterials(courseCohortId, sections).subscribe({
+      next: materials => {
+        if (this.courseCohortId() !== courseCohortId) return;
+        this._materials.set(materials);
+        this._materialsStatus.set('ready');
+      },
+      error: () => {
+        if (this.courseCohortId() !== courseCohortId) return;
+        this._materialsStatus.set('error');
+      },
+    });
+  }
+
+  /** Materials the editor can offer for the content nodes of a unit. */
+  materialChoicesOf(sectionId: string): MaterialChoices {
+    const status = this._materialsStatus();
+    if (status === 'idle' || status === 'loading') return { status: 'loading', materials: [] };
+    if (status === 'error') return { status: 'error', materials: [] };
+    const unit = this._materials()[sectionId];
+    if (!unit?.matched) return { status: 'unmatched', materials: [] };
+    return { status: 'ready', materials: unit.materials };
+  }
+
+  /** Title Courses gives to a linked material; undefined while unknown or no longer listed. */
+  materialTitle(sectionId: string, contentId: string): string | undefined {
+    return this._materials()[sectionId]?.materials.find(m => m.contentId === contentId)?.title;
   }
 
   /**

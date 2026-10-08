@@ -131,6 +131,16 @@ export interface SectionMaterials {
   materials: LinkableMaterial[];
 }
 
+/**
+ * What the editor can offer to link to the content nodes of one unit (HU-04, T-04.3):
+ * `loading` and `error` while Courses is being read or did not answer, `unmatched` when the unit
+ * has no Courses section, and `ready` with the files of the unit (possibly none).
+ */
+export interface MaterialChoices {
+  status: 'loading' | 'error' | 'unmatched' | 'ready';
+  materials: LinkableMaterial[];
+}
+
 /** Mirror of the backend's PrerequisiteMode: all prerequisites (AND) or any one of them (OR). */
 export type PrerequisiteMode = 'AND' | 'OR';
 

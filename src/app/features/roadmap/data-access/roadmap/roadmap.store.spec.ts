@@ -225,4 +225,59 @@ describe('RoadmapStore', () => {
 
     expect([...store.completedNodeIds()]).toEqual(['read-content', 'approved-challenge']);
   });
+
+  describe('materials of Courses (T-04.3)', () => {
+    it('offers the files of a unit once loaded, and their titles', () => {
+      store.open(COURSE_SEED_ID);
+      const sectionId = store.sections()[0].id;
+
+      expect(store.materialChoicesOf(sectionId).status).toBe('loading');
+      store.loadMaterials();
+
+      const choices = store.materialChoicesOf(sectionId);
+      expect(choices.status).toBe('ready');
+      expect(choices.materials).toHaveLength(2);
+      expect(store.materialTitle(sectionId, choices.materials[0].contentId)).toBe(
+        choices.materials[0].title,
+      );
+      expect(store.materialTitle(sectionId, 'unknown')).toBeUndefined();
+    });
+
+    it('reports a unit that has no Courses section as unmatched', () => {
+      store.open(COURSE_SEED_ID);
+      const sectionId = store.sections()[0].id;
+      vi.spyOn(port, 'listSectionMaterials').mockReturnValue(
+        of({ [sectionId]: { matched: false, materials: [] } }),
+      );
+
+      store.loadMaterials();
+
+      expect(store.materialChoicesOf(sectionId).status).toBe('unmatched');
+    });
+
+    it('reports a Courses failure as an error and recovers on retry', () => {
+      store.open(COURSE_SEED_ID);
+      const sectionId = store.sections()[0].id;
+      const list = vi
+        .spyOn(port, 'listSectionMaterials')
+        .mockReturnValueOnce(throwError(() => new Error('Courses down')));
+
+      store.loadMaterials();
+      expect(store.materialChoicesOf(sectionId).status).toBe('error');
+
+      list.mockRestore();
+      store.loadMaterials();
+      expect(store.materialChoicesOf(sectionId).status).toBe('ready');
+    });
+
+    it('forgets the materials of the previous course when another one is opened', () => {
+      store.open(COURSE_SEED_ID);
+      const sectionId = store.sections()[0].id;
+      store.loadMaterials();
+
+      store.open(OTHER_COURSE);
+
+      expect(store.materialChoicesOf(sectionId).status).toBe('loading');
+    });
+  });
 });
