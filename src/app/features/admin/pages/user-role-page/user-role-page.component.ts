@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { Role } from '../../../../core/models/auth.model';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -10,7 +11,7 @@ import { GenericButton, GenericCard, GenericTitle } from '@2026-p4-fe/ui';
 @Component({
   selector: 'app-user-role-page',
   standalone: true,
-  imports: [RouterLink, GenericCard, GenericButton, GenericTitle],
+  imports: [RouterLink, RoleLabelPipe, GenericCard, GenericButton, GenericTitle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './user-role-page.component.html',
   styleUrl: './user-role-page.component.css',
@@ -32,6 +33,8 @@ export class UserRolePageComponent {
   }
 
   onRoleKeydown(event: KeyboardEvent, currentRole: Role): void {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+
     const roles = this.allRoles();
     const currentIndex = roles.indexOf(currentRole);
     let nextIndex: number;
@@ -45,12 +48,21 @@ export class UserRolePageComponent {
       case 'ArrowUp':
         nextIndex = (currentIndex - 1 + roles.length) % roles.length;
         break;
+      case 'Home':
+        nextIndex = 0;
+        break;
+      case 'End':
+        nextIndex = roles.length - 1;
+        break;
       default:
         return;
     }
 
+    const nextRole = roles[nextIndex];
+    if (nextRole === undefined) return;
+
     event.preventDefault();
-    this.selectRole(roles[nextIndex]);
+    this.selectRole(nextRole);
     const radioGroup = (event.currentTarget as HTMLElement).parentElement;
     radioGroup?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[nextIndex]?.focus();
   }

@@ -84,10 +84,10 @@ export class TabletopBuilder {
     // RPG character sheet header
     ctx.fillStyle = '#3e2c1c';
     ctx.font = 'bold 26px serif';
-    ctx.fillText('CHARACTER SHEET', 40, 60);
+    ctx.fillText('HOJA DE PERSONAJE', 40, 60);
 
-    // Attribute boxes (STR, DEX, CON, INT, WIS, CHA)
-    const stats = ['STR 16', 'DEX 14', 'CON 15', 'INT 18', 'WIS 12', 'CHA 10'];
+    // Attribute boxes (FUE, DES, CON, INT, SAB, CAR)
+    const stats = ['FUE 16', 'DES 14', 'CON 15', 'INT 18', 'SAB 12', 'CAR 10'];
     ctx.font = 'bold 15px sans-serif';
     stats.forEach((s, idx) => {
       const sy = 100 + idx * 45;
@@ -105,7 +105,7 @@ export class TabletopBuilder {
     ctx.strokeRect(145, 100, 325, 240);
     ctx.fillStyle = '#5c432d';
     ctx.font = 'italic 16px serif';
-    ctx.fillText('Quest Log & World Notes', 160, 130);
+    ctx.fillText('Diario de misiones y notas del mundo', 160, 130);
 
     // Simulated text lines
     ctx.strokeStyle = '#b8a280';

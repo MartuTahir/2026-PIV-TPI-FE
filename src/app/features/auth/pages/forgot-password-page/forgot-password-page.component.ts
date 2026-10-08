@@ -9,12 +9,13 @@ import {
   GenericInput,
   GenericSpinner,
   GenericSubtitle,
-  GenericText,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../core/services/toast.service';
 
 @Component({
   selector: 'app-forgot-password-page',
@@ -28,8 +29,8 @@ import { ApiError } from '../../../../core/models/problem-details.model';
     GenericInput,
     GenericSpinner,
     GenericSubtitle,
-    GenericText,
     GenericTitle,
+    TPipe,
   ],
   templateUrl: './forgot-password-page.component.html',
   styles: `
@@ -60,19 +61,52 @@ import { ApiError } from '../../../../core/models/problem-details.model';
       justify-content: center;
       margin-top: 0.5rem;
     }
+
+    .alt-links {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .link {
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      font-size: var(--fs-small, 0.875rem);
+      font-weight: 600;
+      color: var(--accent-primary, #0b6bcb);
+      text-decoration: underline;
+      text-underline-offset: 0.22em;
+      cursor: pointer;
+    }
+
+    .link:hover {
+      text-decoration-thickness: 2px;
+    }
+
+    .link:disabled {
+      cursor: default;
+      opacity: 0.6;
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ForgotPasswordPageComponent {
   private readonly formBuilder = inject(FormBuilder);
   private readonly authService = inject(AuthService);
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
 
-  protected readonly form = this.formBuilder.nonNullable.group({
+  readonly form = this.formBuilder.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
   });
   protected readonly loading = signal(false);
   protected readonly sent = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
+  protected readonly secondaryState = signal<'sent' | 'unavailable' | null>(null);
+  protected readonly secondaryMask = signal('');
 
   protected submit(): void {
     if (this.form.invalid || this.loading()) {
@@ -98,6 +132,30 @@ export class ForgotPasswordPageComponent {
         } else {
           this.errorMessage.set('No pudimos procesar el pedido. Probá de nuevo en un momento.');
         }
+      },
+    });
+  }
+
+  protected sendSecondary(): void {
+    if (this.form.invalid || this.loading()) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    this.loading.set(true);
+    this.errorMessage.set(null);
+    this.authService.requestSecondaryPasswordReset(this.form.getRawValue()).subscribe({
+      next: response => {
+        this.loading.set(false);
+        if (response.sent) {
+          this.secondaryMask.set(response.maskedEmail ?? '');
+          this.secondaryState.set('sent');
+          return;
+        }
+        this.secondaryState.set('unavailable');
+      },
+      error: () => {
+        this.loading.set(false);
+        this.toast.error(this.i18n.t('auth.passwordReset.httpError'));
       },
     });
   }

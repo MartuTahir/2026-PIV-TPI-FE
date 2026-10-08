@@ -251,3 +251,38 @@
   font-family: ui-monospace, monospace;
   font-size: 1rem;
 }
+
+/* Talk prompt of the moon alien (same placement as the market prompt) */
+.npc-prompt {
+  position: absolute;
+  bottom: 5rem;
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.75rem 1.25rem;
+  border: 2px solid rgb(103 232 249 / 80%);
+  border-radius: 1rem;
+  background: rgb(11 16 38 / 95%);
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 50%);
+  color: #fff;
+  transform: translateX(-50%);
+}
+
+.npc-prompt-icon {
+  font-size: 1.75rem;
+}
+
+.npc-prompt-text {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.npc-prompt-key {
+  padding: 0.1rem 0.4rem;
+  border: 1px solid #67e8f9;
+  border-radius: 0.25rem;
+  font-family: monospace;
+  color: #67e8f9;
+}

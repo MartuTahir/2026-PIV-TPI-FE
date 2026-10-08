@@ -25,7 +25,9 @@ import {
   CourseMaterials,
   prerequisiteModeOf,
 } from '../roadmap/roadmap.models';
+import type { Biome } from '../roadmap/biomes';
 import {
+  BackendBiome,
   BackendCourseMaterials,
   BackendUnitMaterial,
   BackendIconKey,
@@ -123,13 +125,45 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
   };
 }
 
-/** Backend section -> front section (xpThreshold/biome are front-only, D4). */
+/**
+ * Front biome (3D asset folder names, what the editor and the worlds read) <-> backend biome.
+ * The editor only produces Forest (meadow), Desert, Snow, Nether (lava) and Space, so those
+ * round-trip; Sandstone (mock data only) has no map of its own and is saved as meadow.
+ */
+const TO_BACKEND_BIOME: Record<Biome, BackendBiome> = {
+  Forest: 'MEADOW',
+  Sandstone: 'MEADOW',
+  Desert: 'DESERT',
+  Snow: 'SNOW',
+  Nether: 'LAVA',
+  Space: 'SPACE',
+};
+const FROM_BACKEND_BIOME: Record<BackendBiome, Biome> = {
+  MEADOW: 'Forest',
+  DESERT: 'Desert',
+  SNOW: 'Snow',
+  LAVA: 'Nether',
+  SPACE: 'Space',
+};
+
+/** Front biome -> backend biome; none chosen goes as null (meadow). */
+export function toBackendBiome(biome: Biome | undefined): BackendBiome | null {
+  return biome ? TO_BACKEND_BIOME[biome] : null;
+}
+
+/** Backend biome -> front biome; null, absent or unknown means none chosen (meadow). */
+export function fromBackendBiome(biome: BackendBiome | null | undefined): Biome | undefined {
+  return biome ? FROM_BACKEND_BIOME[biome] : undefined;
+}
+
+/** Backend section -> front section (xpThreshold is front-only, D4). */
 export function backendSectionToSection(section: BackendSectionResponse): Section {
   return {
     id: section.id,
     name: section.name,
     xpThreshold: 0,
     order: section.sortOrder,
+    biome: fromBackendBiome(section.biome),
     activities: section.nodes.map(backendNodeToActivity),
   };
 }
@@ -166,9 +200,16 @@ export function backendRoadmapToRoadmap(
   };
 }
 
-/** Front section draft -> backend create/update body. */
-export function toBackendSectionBody(name: string, sortOrder: number): BackendSectionRequest {
-  return { name, sortOrder };
+/**
+ * Front section draft -> backend create/update body. Always carries the biome: the PUT is a
+ * full replacement, so leaving it out would turn the section back to meadow.
+ */
+export function toBackendSectionBody(
+  name: string,
+  sortOrder: number,
+  biome: Biome | undefined,
+): BackendSectionRequest {
+  return { name, sortOrder, biome: toBackendBiome(biome) };
 }
 
 /** Front activity draft -> backend create body (known fields only, D4). */

@@ -255,7 +255,7 @@ function linesFor(s: string): string[] {
               +
             </button>
             <button (click)="zoom.set(zoom() / 1.2)" class="icon-btn" aria-label="Alejar">−</button>
-            <generic-button variant="ghost" size="sm" (click)="reset()">Reset</generic-button>
+            <generic-button variant="ghost" size="sm" (click)="reset()">Restablecer</generic-button>
             <generic-button variant="ghost" size="sm" (click)="exportSvg()">SVG</generic-button>
             <generic-button variant="ghost" size="sm" (click)="exportPng()">PNG</generic-button>
           </div>

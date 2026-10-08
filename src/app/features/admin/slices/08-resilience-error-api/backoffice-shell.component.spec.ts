@@ -38,4 +38,16 @@ describe('BackofficeShellComponent', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('El modelo no está aprobado');
   });
+
+  it('lists the Backoffice sections as navigation links under the title', () => {
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const links = Array.from(host.querySelectorAll<HTMLAnchorElement>('nav.tpi-tabs a.tpi-tab'));
+    const audit = links.find(link => link.textContent?.includes('Auditoría'));
+
+    expect(host.querySelector('h1')?.textContent).toContain('Backoffice');
+    expect(links.length).toBeGreaterThan(1);
+    expect(audit?.getAttribute('href')).toBe('/admin/audit');
+  });
 });

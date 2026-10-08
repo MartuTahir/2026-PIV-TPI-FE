@@ -10,6 +10,7 @@ import {
   BackendCourseMaterials,
   BackendNodeDetail,
   BackendRoadmapResponse,
+  BackendSectionRequest,
   BackendSectionResponse,
   BackendStudentProgress,
 } from './backend-roadmap.dto';
@@ -121,11 +122,12 @@ class HttpGenericServiceStub {
     this.lastBody = body;
     this.lastOptions = options;
     // POST /sections returns the created section itself, not the whole roadmap.
-    const parsed = body as { name: string; sortOrder: number };
+    const parsed = body as BackendSectionRequest;
     const created: BackendSectionResponse = {
       id: 's-2',
       name: parsed.name,
       sortOrder: parsed.sortOrder,
+      biome: parsed.biome,
       nodes: [],
     };
     return of(wrap(created) as T);
@@ -136,7 +138,8 @@ class HttpGenericServiceStub {
     this.lastBody = body;
     this.lastOptions = options;
     // PUT /sections/{id} and PUT /nodes/{id} return the updated entity itself.
-    return of(wrap(ROADMAP.sections[0]) as T);
+    const sent = body as Partial<BackendSectionRequest>;
+    return of(wrap({ ...ROADMAP.sections[0], biome: sent.biome ?? null }) as T);
   }
 
   patch<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
@@ -189,7 +192,60 @@ describe('HttpRoadmapAdapter', () => {
       .subscribe(section => expect(section.order).toBe(2));
 
     expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/sections');
-    expect(httpService.lastBody).toEqual({ name: 'Unit 2', sortOrder: 2 });
+    // No biome chosen: null, which the backend stores as meadow
+    expect(httpService.lastBody).toEqual({ name: 'Unit 2', sortOrder: 2, biome: null });
+  });
+
+  it('saves the chosen biome and shows the one the backend stored', () => {
+    let biome: string | undefined;
+    adapter
+      .addSection('c-1', { name: 'Moon', xpThreshold: 0, biome: 'Space' })
+      .subscribe(section => (biome = section.biome));
+
+    expect(httpService.lastBody).toEqual({ name: 'Moon', sortOrder: 2, biome: 'SPACE' });
+    expect(biome).toBe('Space');
+  });
+
+  it('reads each section biome from the roadmap (none = meadow)', () => {
+    const withBiome: BackendRoadmapResponse = {
+      ...ROADMAP,
+      sections: [{ ...ROADMAP.sections[0], biome: 'LAVA' }],
+    };
+    httpService.get = <T>(): Observable<T> => of(wrap(withBiome) as T);
+    let biome: string | undefined = 'unset';
+    adapter.getRoadmap('c-1').subscribe(roadmap => (biome = roadmap.sections[0].biome));
+
+    expect(biome).toBe('Nether');
+  });
+
+  it('keeps the biome of a section when an edit does not choose one (PUT is a full replacement)', () => {
+    const withBiome: BackendRoadmapResponse = {
+      ...ROADMAP,
+      sections: [{ ...ROADMAP.sections[0], biome: 'SNOW' }],
+    };
+    httpService.get = <T>(): Observable<T> => of(wrap(withBiome) as T);
+    let biome: string | undefined;
+    adapter
+      .updateSection('c-1', 's-1', { name: 'Renamed', xpThreshold: 0 })
+      .subscribe(section => (biome = section.biome));
+
+    expect(httpService.lastBody).toEqual({ name: 'Renamed', sortOrder: 1, biome: 'SNOW' });
+    expect(biome).toBe('Snow');
+  });
+
+  it('sends the biome when moving a section, so the move does not reset it', () => {
+    const twoSections: BackendRoadmapResponse = {
+      ...ROADMAP,
+      sections: [
+        { ...ROADMAP.sections[0], biome: 'SPACE' },
+        { id: 's-2', name: 'Next', sortOrder: 2, nodes: [] },
+      ],
+    };
+    httpService.get = <T>(): Observable<T> => of(wrap(twoSections) as T);
+    adapter.moveSection('c-1', 's-1', 'down').subscribe();
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/sections/s-1');
+    expect(httpService.lastBody).toEqual({ name: 'Unit', sortOrder: 2, biome: 'SPACE' });
   });
 
   it('builds the roadmap from the template through POST /init-mvp', () => {
