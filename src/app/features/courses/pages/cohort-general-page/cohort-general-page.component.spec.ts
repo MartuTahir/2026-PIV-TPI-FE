@@ -224,7 +224,7 @@ describe('CohortGeneralPageComponent', () => {
     const card = compiled.querySelector('.section-card');
     const disclosure = card?.querySelector<HTMLDetailsElement>('.section-disclosure');
     const menuSlot = card?.querySelector('.section-menu-slot');
-    const menuTrigger = menuSlot?.querySelector<HTMLButtonElement>('.trigger');
+    const menuTrigger = menuSlot?.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]');
 
     expect(disclosure?.open).toBe(false);
     expect(menuSlot).toBeTruthy();
@@ -443,5 +443,72 @@ describe('CohortGeneralPageComponent', () => {
 
       expect(staffText()).toContain('No se pudo cargar el equipo docente');
     });
+  });
+});
+
+describe('CohortGeneralPageComponent empty sections', () => {
+  it('renders the institutional empty state with a create action for writers', async () => {
+    const emptyPage: SectionPageResponse = {
+      content: [],
+      page: 0,
+      size: 50,
+      totalElements: 0,
+      totalPages: 0,
+    };
+    const emptyResource = {
+      value: () => emptyPage,
+      isLoading: () => false,
+      error: () => undefined,
+      reload: vi.fn<() => void>(),
+    } as unknown as HttpResourceRef<SectionPageResponse | undefined>;
+    const sectionsStub = {
+      listCohortSections: vi.fn(() => emptyResource),
+      updateSection: vi.fn(() => of(new SectionsServiceStub().section)),
+      replaceSectionSettings: vi.fn(() => of(DEFAULT_SECTION_SETTINGS_RESPONSE)),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [CohortGeneralPageComponent],
+      providers: [
+        CohortContextFacade,
+        { provide: CoursesService, useValue: new CoursesServiceStub() },
+        { provide: SectionsService, useValue: sectionsStub },
+      ],
+    }).compileComponents();
+
+    const cohort: CourseCohortDetail = {
+      id: 'cohort-200',
+      courseBaseId: 'base-1',
+      courseBaseName: 'Programación IV',
+      status: 'ACTIVE',
+      startDate: '2026-03-01',
+      endDate: '2026-07-15',
+      invitationCode: 'PROG4-2026',
+      professorRole: 'PROFESSOR',
+    };
+    const context = TestBed.inject(CohortContextFacade);
+    context.setCohort(cohort);
+    context.setMembership({
+      courseCohortId: cohort.id,
+      role: 'PROFESSOR',
+      canRead: true,
+      canWrite: true,
+    });
+
+    const emptyFixture = TestBed.createComponent(CohortGeneralPageComponent);
+    emptyFixture.detectChanges();
+
+    const compiled = emptyFixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('generic-empty-state')).toBeTruthy();
+    expect(compiled.textContent).toContain('Todavía no hay secciones');
+
+    const createButton = Array.from(
+      compiled.querySelectorAll<HTMLElement>('generic-empty-state generic-button'),
+    ).find(button => button.textContent?.includes('Nueva sección'))!;
+    createButton.click();
+    emptyFixture.detectChanges();
+
+    expect(emptyFixture.componentInstance.isCreateSectionOpen()).toBe(true);
+    expect(compiled.querySelector('app-section-form-modal')).toBeTruthy();
   });
 });

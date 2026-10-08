@@ -1,8 +1,6 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
-
-import { vi } from 'vitest';
+import { provideRouter } from '@angular/router';
 
 import { ParameterHistoryEntry } from '../../data-access/parameter-history.model';
 import { ParameterHistoryService } from '../../data-access/parameter-history.service';
@@ -29,7 +27,6 @@ describe('ParameterHistoryPageComponent', () => {
   let fixture: ComponentFixture<ParameterHistoryPageComponent>;
   let resource: FakeResource<ParameterHistoryEntry[]>;
   let capturedKey: (() => string) | undefined;
-  let navigate: ReturnType<typeof vi.fn>;
 
   async function createFixture(state: {
     value?: ParameterHistoryEntry[];
@@ -46,7 +43,6 @@ describe('ParameterHistoryPageComponent', () => {
       },
       reloadCalls: 0,
     };
-    navigate = vi.fn();
     await TestBed.configureTestingModule({
       imports: [ParameterHistoryPageComponent],
       providers: [
@@ -61,7 +57,7 @@ describe('ParameterHistoryPageComponent', () => {
             },
           },
         },
-        { provide: Router, useValue: { navigate } },
+        provideRouter([]),
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(ParameterHistoryPageComponent);
@@ -100,11 +96,30 @@ describe('ParameterHistoryPageComponent', () => {
     expect(resource.reloadCalls).toBe(1);
   });
 
-  it('should navigate back to the catalog', async () => {
+  it('should link back to the catalog', async () => {
     await createFixture({ value: [] });
 
-    fixture.componentInstance.goBack();
+    const back = element().querySelector('a.tpi-back');
 
-    expect(navigate).toHaveBeenCalledWith(['/admin/parameters']);
+    expect(back?.getAttribute('href')).toBe('/admin/parameters');
+  });
+
+  it('should list the newest version first and mark it as the one in force', async () => {
+    await createFixture({ value: [{ ...entry, version: 1, previousValue: null }, entry] });
+
+    const items = Array.from(element().querySelectorAll('ol.version-list > li'));
+
+    expect(items.length).toBe(2);
+    expect(items[0].textContent).toContain('v2');
+    expect(items[0].textContent).toContain('Vigente');
+    expect(items[1].textContent).toContain('v1');
+    expect(items[1].textContent).toContain('Valor inicial');
+    expect(items[1].textContent).not.toContain('Vigente');
+  });
+
+  it('should count the versions in the subtitle', async () => {
+    await createFixture({ value: [entry] });
+
+    expect(element().textContent).toContain('1 versión');
   });
 });

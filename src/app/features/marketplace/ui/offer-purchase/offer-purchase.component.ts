@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericCallout } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
 
+import { describePrice } from '../../data-access/offer-effect.text';
 import { PurchaseButtonComponent } from '../purchase-button/purchase-button.component';
 
 /**
@@ -13,31 +14,40 @@ import { PurchaseButtonComponent } from '../purchase-button/purchase-button.comp
 @Component({
   selector: 'app-offer-purchase',
   standalone: true,
-  imports: [GenericCallout, PurchaseButtonComponent],
+  imports: [GenericButton, GenericCallout, PurchaseButtonComponent],
   template: `
     @if (errorMessage(); as message) {
-      <generic-callout tone="red" title="No pudimos completar la compra">
+      <generic-callout tone="danger" title="No pudimos completar la compra">
         <p>{{ message }}</p>
       </generic-callout>
     }
 
-    <app-purchase-button
-      label="Confirmar compra"
-      [processing]="processing()"
-      [disabled]="disabled()"
-      (purchase)="purchase.emit()"
-    />
+    <div class="actions">
+      <generic-button variant="quiet" size="md" (click)="cancelled.emit()">Cancelar</generic-button>
+      <app-purchase-button
+        [label]="label()"
+        [processing]="processing()"
+        [disabled]="disabled()"
+        (purchase)="purchase.emit()"
+      />
+    </div>
   `,
   styles: `
     :host {
       display: grid;
       flex: 1;
-      justify-items: end;
       gap: 0.75rem;
     }
 
     generic-callout {
       justify-self: stretch;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.75rem;
     }
 
     p {
@@ -56,6 +66,17 @@ export class OfferPurchaseComponent {
   /** Student-facing reason of the last failed attempt, if any. */
   readonly errorMessage = input<string | null>(null);
 
+  /** Price in coins, shown on the confirm action. */
+  readonly price = input<number | null>(null);
+
   /** Emitted when the student confirms the purchase. */
   readonly purchase = output<void>();
+
+  /** Emitted when the student backs out from the modal. */
+  readonly cancelled = output<void>();
+
+  protected readonly label = computed(() => {
+    const price = this.price();
+    return price === null ? 'Confirmar compra' : `Comprar por ${describePrice(price)}`;
+  });
 }

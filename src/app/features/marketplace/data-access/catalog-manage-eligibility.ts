@@ -54,7 +54,8 @@ export function formatCohortPeriod(startDate: string, endDate: string): string {
 
 function formatDate(dateStr: string): string {
   if (!dateStr) return '—';
-  const parts = dateStr.split('-');
+  // Datetime strings (`2027-03-01T00:00:00`) carry the date in their first 10 characters.
+  const parts = dateStr.slice(0, 10).split('-');
   if (parts.length === 3) {
     const [year, month, day] = parts;
     return `${day}/${month}/${year}`;
