@@ -33,6 +33,8 @@ export class UserRolePageComponent {
   }
 
   onRoleKeydown(event: KeyboardEvent, currentRole: Role): void {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+
     const roles = this.allRoles();
     const currentIndex = roles.indexOf(currentRole);
     let nextIndex: number;
@@ -56,8 +58,11 @@ export class UserRolePageComponent {
         return;
     }
 
+    const nextRole = roles[nextIndex];
+    if (nextRole === undefined) return;
+
     event.preventDefault();
-    this.selectRole(roles[nextIndex]);
+    this.selectRole(nextRole);
     const radioGroup = (event.currentTarget as HTMLElement).parentElement;
     radioGroup?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[nextIndex]?.focus();
   }
