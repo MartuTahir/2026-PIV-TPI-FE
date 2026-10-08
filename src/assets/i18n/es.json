@@ -447,6 +447,7 @@
       "removeTitle": "Quitar correo secundario",
       "removeText": "¿Querés quitar el correo secundario?",
       "saved": "Guardamos el correo. Falta verificarlo desde el enlace.",
+      "savedFromGoogle": "Guardamos el correo. Quedó verificado con tu cuenta de Google.",
       "sentNoticeTitle": "Revisá tu correo",
       "sentNoticeText": "Enviamos un enlace de verificación a {{ email }}.",
       "sentNoticeClose": "Entendido",

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -11,7 +11,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { ProfileService } from '../../../profile/data-access/profile.service';
 import { Verify2faPageComponent } from './verify-2fa-page.component';
 
-function problem(slug: string): ApiError {
+function problem(slug: string, retryAfterSeconds?: number): ApiError {
   return new ApiError(
     {
       type: `https://tpi.utn.frc/errors/${slug}`,
@@ -20,6 +20,7 @@ function problem(slug: string): ApiError {
       detail: '',
       instance: '',
       requestId: '',
+      retryAfterSeconds,
     },
     slug as never,
   );
@@ -96,6 +97,27 @@ describe('Verify2faPageComponent alternate mailbox', () => {
     fixture.detectChanges();
     expect(host.textContent).toContain('b****@gmail.com');
     expect(countdown()).toBe('5:00');
+  });
+
+  it('ignores a second tap while the first send is still going', () => {
+    create(true);
+    const pending = new Subject<void>();
+    sendAlternateCode.mockReturnValue(pending.asObservable());
+    const link = button('enviar al secundario');
+    link?.click();
+    fixture.detectChanges();
+    expect(link?.disabled).toBe(true);
+    link?.click();
+    expect(sendAlternateCode).toHaveBeenCalledTimes(1);
+  });
+
+  it('says how long to wait when another code cannot be sent yet', () => {
+    create(true);
+    sendAlternateCode.mockReturnValue(throwError(() => problem('too-many-attempts', 30)));
+    button('enviar al secundario')?.click();
+    fixture.detectChanges();
+    expect(host.textContent).toContain('Esperá 30 segundos');
+    expect(button('enviar al secundario')?.disabled).toBe(false);
   });
 
   it('sends SECONDARY again when the backup is requested once more', () => {

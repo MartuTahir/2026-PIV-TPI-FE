@@ -447,6 +447,7 @@
       "removeTitle": "Remove backup email",
       "removeText": "Do you want to remove the backup email?",
       "saved": "We saved the email. It still has to be verified from the link.",
+      "savedFromGoogle": "We saved the email. It is already verified with your Google account.",
       "sentNoticeTitle": "Check your email",
       "sentNoticeText": "We sent a verification link to {{ email }}.",
       "sentNoticeClose": "Got it",

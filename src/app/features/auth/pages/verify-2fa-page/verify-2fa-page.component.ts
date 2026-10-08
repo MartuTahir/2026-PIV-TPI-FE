@@ -72,8 +72,10 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
     if (!pending || this.loading()) return;
     const previousMask = this.maskedEmail();
     const previousAlternate = this.alternateAvailable();
+    this.loading.set(true);
     this.authService.sendAlternateCode({ challengeId: pending.challengeId, channel }).subscribe({
       next: response => {
+        this.loading.set(false);
         this.maskedEmail.set(response.maskedEmail);
         this.alternateAvailable.set(response.alternateAvailable);
         this.secondsLeft.set(CHALLENGE_TTL_SECONDS);
@@ -84,13 +86,32 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
         }
       },
       error: (error: unknown) => {
+        this.loading.set(false);
         this.maskedEmail.set(previousMask);
         this.alternateAvailable.set(previousAlternate);
-        if (error instanceof ApiError && error.slug === 'secondary-not-verified') {
-          this.toast.error(this.i18n.t('auth.verify.errors.secondaryNotVerified'));
-        }
+        this.explainSendFailure(error);
       },
     });
+  }
+
+  private explainSendFailure(error: unknown): void {
+    if (!(error instanceof ApiError)) {
+      this.errorMessage.set(this.i18n.t('auth.verify.errors.network'));
+      return;
+    }
+    if (error.slug === 'secondary-not-verified') {
+      this.toast.error(this.i18n.t('auth.verify.errors.secondaryNotVerified'));
+      return;
+    }
+    if (error.slug === 'too-many-attempts') {
+      this.errorMessage.set(
+        this.i18n.t('auth.verify.errors.tooManyAttempts', {
+          seconds: error.problem.retryAfterSeconds ?? 60,
+        }),
+      );
+      return;
+    }
+    this.errorMessage.set(error.message);
   }
 
   ngOnDestroy(): void {

@@ -100,6 +100,16 @@ describe('SecondaryEmailPanelComponent with Google', () => {
     expect(api.request).toHaveBeenCalledWith('otro@gmail.com', true);
   });
 
+  it('does not claim a verification link was sent when the address is the linked Google email', () => {
+    fixture.componentInstance.request('ada@gmail.com');
+    fixture.componentInstance.confirm('123456');
+    fixture.detectChanges();
+    expect(toast.success).toHaveBeenCalledWith(
+      'Guardamos el correo. Quedó verificado con tu cuenta de Google.',
+    );
+    expect(text()).not.toContain('Enviamos un enlace de verificación');
+  });
+
   it('confirming an address that unlinks Google reads the profile again for both cards', () => {
     card().unlinkAccepted.emit('otro@gmail.com');
     profile.me.mockReturnValue(
