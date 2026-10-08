@@ -50,7 +50,12 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
         </div>
 
         <div class="shop-side">
-          <generic-button variant="magenta" size="sm" (click)="startExit()" title="Salir del bazar">
+          <generic-button
+            variant="secondary"
+            size="sm"
+            (click)="startExit()"
+            title="Salir del bazar"
+          >
             ✕ SALIR
             <kbd class="shop-kbd">ESC</kbd>
           </generic-button>
