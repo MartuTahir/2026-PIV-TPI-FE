@@ -1,3 +1,8 @@
+import { inject, Signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router } from '@angular/router';
+import { filter, map } from 'rxjs';
+
 import { Role } from '../../models/auth.model';
 
 /** Icons available in the shell sprite (`nav-icon-sprite`). */
@@ -23,8 +28,32 @@ export interface NavItem {
   /** i18n key of the visible label and accessible name. */
   readonly labelKey: string;
   readonly icon: NavIconName;
-  /** Match the route exactly (for parents such as `/admin` with child sections). */
-  readonly exact?: boolean;
+  /**
+   * Sub-routes owned by sibling items, so a parent such as `/admin` does not light up with them.
+   * List a route here only when another menu item owns it: any other subpage (even one rendered
+   * outside the Backoffice shell, like `/admin/settings`) keeps the parent active.
+   */
+  readonly excludes?: readonly string[];
+}
+
+const isUnder = (url: string, base: string): boolean => url === base || url.startsWith(`${base}/`);
+
+/** Whether `url` is the item's route or one of its subpages, and not a sibling's route. */
+export function isNavItemActive(item: NavItem, url: string): boolean {
+  const path = url.split(/[?#]/)[0];
+  return isUnder(path, item.path) && !item.excludes?.some(base => isUnder(path, base));
+}
+
+/** Current router URL as a signal; call in an injection context. */
+export function injectCurrentUrl(): Signal<string> {
+  const router = inject(Router);
+  return toSignal(
+    router.events.pipe(
+      filter(event => event instanceof NavigationEnd),
+      map(() => router.url),
+    ),
+    { initialValue: router.url },
+  );
 }
 
 /** Navigation of one role: main destinations and the rest of its sections. */
@@ -53,7 +82,12 @@ const surveys: NavItem = { path: '/surveys', labelKey: 'navbar.items.surveys', i
 
 const ADMIN_NAVIGATION: RoleNavigation = {
   primary: [
-    { path: '/admin', labelKey: 'navbar.items.backoffice', icon: 'sliders', exact: true },
+    {
+      path: '/admin',
+      labelKey: 'navbar.items.backoffice',
+      icon: 'sliders',
+      excludes: ['/admin/whitelist', '/admin/users'],
+    },
     { path: '/admin/whitelist', labelKey: 'navbar.items.access', icon: 'key' },
     courses,
     challenges,

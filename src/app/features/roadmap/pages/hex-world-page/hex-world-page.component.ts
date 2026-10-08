@@ -34,10 +34,12 @@ import { worldSectionOf } from '../../domain/world-gen/from-nodes';
 import {
   ATTACHMENT_EMOJI,
   genSectionWorld,
+  isWorldBiome,
   type AttachmentMarker,
   type Avatar,
   type Biome,
   type ModulePlaced,
+  type NpcSpot,
   type WorldLayout,
 } from '../../domain/world-gen/world-gen';
 import { genQuestion, type Question } from '../../domain/quiz/math';
@@ -56,6 +58,26 @@ const LOREM =
 const MARKET_ROUTE = '/marketplace';
 
 import { MarketAccessComponent } from '../../ui/market-access/market-access.component';
+import {
+  NpcDialogueComponent,
+  type NpcDialogueFrame,
+} from '../../ui/npc-dialogue/npc-dialogue.component';
+import {
+  afterReadingLine,
+  annexIdOf,
+  challengeTalk,
+  departureLine,
+  LIBRARIAN,
+  librarianTalk,
+  towerHint,
+  type LibrarianContext,
+  type NpcAnnex,
+  type NpcChallengeContext,
+  type NpcCharacter,
+} from '../../domain/npc/npc-dialogue';
+
+/** Step of a talk: a line of it, back from reading an annex, or leaving for the challenge. */
+type TalkStep = number | { read: string } | 'going';
 import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import { UnitNodeListComponent } from '../../ui/unit-node-list/unit-node-list.component';
@@ -74,6 +96,7 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
   imports: [
     RouterLink,
     MarketAccessComponent,
+    NpcDialogueComponent,
     GenericButton,
     GenericSpinner,
     GenericCallout,
@@ -113,6 +136,125 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly near = signal<AttachmentMarker | null>(null);
   readonly nearTower = signal<ModulePlaced | null>(null);
   readonly nearMarket = signal<ModulePlaced | null>(null);
+  /** Character within talking range (space biome: a keeper per challenge, and the librarian). */
+  readonly nearNpc = signal<NpcSpot | null>(null);
+  /**
+   * Conversation with a character (null = not talking): which line of its talk is showing, the
+   * annex just read when the student comes back from it, or 'going' once they accepted the
+   * challenge and are about to be sent there.
+   */
+  protected readonly talk = signal<{ npc: NpcSpot; step: TalkStep } | null>(null);
+  /** Pause on the departure line before moving to the challenge, so it can be read. */
+  private static readonly DEPARTURE_MS = 1800;
+  private departureTimer?: ReturnType<typeof setTimeout>;
+  /**
+   * Space: annex a character handed. Its panel is the chest's one (HU-05 node detail and "Leer"),
+   * and once read the student is back in the talk with that character.
+   */
+  protected readonly handedAnnex = signal<{ annex: AttachmentMarker; from: NpcSpot } | null>(null);
+  /** Annex whose panel shows: the chest the student stands at, or the one a character handed. */
+  protected readonly shownAnnex = computed(() => this.near() ?? this.handedAnnex()?.annex ?? null);
+
+  /** Annexes of a stretch as the characters hand them, with whether they were read. */
+  private annexesOf(moduleId?: string): NpcAnnex[] {
+    const visited = new Set(this.visitedIds());
+    return (this.layout?.attachments ?? [])
+      .filter(x => moduleId === undefined || x.moduleId === moduleId)
+      .map(x => ({
+        id: x.attachmentId,
+        title: x.title,
+        emoji: ATTACHMENT_EMOJI[x.type],
+        read: visited.has(x.attachmentId),
+      }));
+  }
+
+  /** What a keeper says about its challenge, from the student's current progress. */
+  private keeperContext(npc: NpcSpot): NpcChallengeContext {
+    const tower = this.layout?.modules.find(m => m.moduleId === npc.moduleId);
+    const towers = this.towerIds();
+    return {
+      character: npc.character,
+      sectionTitle: this.title(),
+      challengeTitle: tower?.title ?? '',
+      challenge: tower?.challenge ?? 'practical',
+      passed: this.towerPassed(npc.moduleId),
+      annexes: this.annexesOf(npc.moduleId),
+      unit: {
+        annexesRead: this.visitedIds().length,
+        annexesTotal: this.total(),
+        challengesPassed: towers.filter(id => this.towerPassed(id)).length,
+        challengesTotal: towers.length,
+      },
+    };
+  }
+
+  /** What the librarian keeps: every annex read, and those of the stretches with no challenge. */
+  private libraryContext(): LibrarianContext {
+    const byNpc = !!this.layout?.annexesByNpc;
+    // Moon: the librarian hands the annexes of stretches with no challenge (no keeper has them);
+    // elsewhere those are chests too
+    const loose = new Set(
+      (this.layout?.modules ?? [])
+        .filter(m => byNpc && !m.moduleId.startsWith('__') && !m.challenge)
+        .map(m => m.moduleId),
+    );
+    const all = this.annexesOf();
+    const held = (this.layout?.attachments ?? []).filter(x => loose.has(x.moduleId));
+    return {
+      sectionTitle: this.title(),
+      read: all.filter(a => a.read),
+      held: all.filter(a => held.some(x => x.attachmentId === a.id)),
+      fromChests: !byNpc,
+    };
+  }
+
+  /** The line the dialogue box shows, with who says it. */
+  protected readonly dialogue = computed(
+    (): { character: NpcCharacter; frame: NpcDialogueFrame } | null => {
+      const talk = this.talk();
+      if (!talk) return null;
+      const { npc, step } = talk;
+      if (npc.role === 'librarian') {
+        const lines = librarianTalk(this.libraryContext());
+        const at = typeof step === 'number' ? step : lines.length - 1;
+        return { character: npc.character, frame: lines[Math.min(at, lines.length - 1)] };
+      }
+      const ctx = this.keeperContext(npc);
+      if (step === 'going') return { character: npc.character, frame: departureLine(ctx) };
+      if (typeof step === 'object') {
+        return { character: npc.character, frame: afterReadingLine(ctx, step.read) };
+      }
+      const lines = challengeTalk(ctx);
+      return { character: npc.character, frame: lines[Math.min(step, lines.length - 1)] };
+    },
+  );
+
+  /** Character who hands a stretch's annexes: its keeper, or the librarian if it has none. */
+  private holderOf(moduleId: string): NpcSpot | undefined {
+    const npcs = this.layout?.npcs ?? [];
+    return (
+      npcs.find(n => n.role === 'keeper' && n.moduleId === moduleId) ??
+      npcs.find(n => n.role === 'librarian')
+    );
+  }
+
+  /**
+   * Space: a tower whose annexes are unread says who has them (instead of "read the chests") and
+   * points that character out on the map.
+   */
+  protected readonly towerHint = computed((): string | null => {
+    const tower = this.nearTower();
+    if (!tower || !this.layout?.annexesByNpc || this.canChallenge(tower.moduleId)) return null;
+    const holder = this.holderOf(tower.moduleId);
+    return holder ? towerHint(holder.character) : null;
+  });
+
+  /** Points out (arrow + wave) who holds the annexes of the tower the student is at. */
+  protected showHolder(): void {
+    const tower = this.nearTower();
+    const holder = tower && this.holderOf(tower.moduleId);
+    if (holder) this.world3d.highlightNpc(holder.moduleId);
+  }
   readonly reading = signal<AttachmentMarker | null>(null);
 
   /**
@@ -122,7 +264,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    */
   protected readonly nodeDetail = rxResource({
     params: () => {
-      const m = this.reading() ?? this.near();
+      const m = this.reading() ?? this.shownAnnex();
       return m && this.isContentNode(m.attachmentId)
         ? { courseCohortId: this.aid(), nodeId: m.attachmentId }
         : undefined;
@@ -235,7 +377,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         ? '❄️'
         : this.biome() === 'lava'
           ? '🌋'
-          : '🌿',
+          : this.biome() === 'space'
+            ? '🚀'
+            : '🌿',
   );
   // From `layoutIds` (a signal), not `layout` (a plain field): the HUD reads this before the
   // island loads, and a computed over the field would stay at 0 for good.
@@ -303,7 +447,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       return;
     }
     id = found.courseCohortId;
-    const u = found.section;
+    // The section's biome comes from the backend (chosen in the editor). `?biome=space` only
+    // previews another world without editing the section (demos, trying a new biome).
+    const forcedBiome = this.route.snapshot.queryParamMap.get('biome');
+    const u = isWorldBiome(forcedBiome) ? { ...found.section, biome: forcedBiome } : found.section;
     this.aid.set(id);
     this.store.open(id);
     this.activeUnitId.set(u.id);
@@ -337,13 +484,18 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         {
           onProgress: p => this.pct.set(p),
           onNearAttachment: attachment => this.near.set(attachment),
-          onNearTower: tower => this.nearTower.set(tower),
+          onNearTower: tower => {
+            this.nearTower.set(tower);
+            // Space: a locked tower points out right away who has its annexes
+            if (this.towerHint()) this.showHolder();
+          },
           onNearMarket: market => this.nearMarket.set(market),
           onAtCastle: atCastle => {
             this.atCastle.set(atCastle);
             if (atCastle) this.maybeCelebrate();
           },
           onHitFogBarrier: () => this.showToast('🌫️ Completa este tramo para avanzar'),
+          onNearNpc: near => this.nearNpc.set(near),
           isOpenGroup: key => this.isOpenGroup(key),
           unlockedCount: () => this.unlockedCount(),
           towerIds: () => this.towerIds(),
@@ -380,7 +532,20 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected onKeyDown(e: KeyboardEvent): void {
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-    if (e.key === 'v' || e.key === 'V') {
+    // While talking the dialogue box owns the keyboard: only Esc (leave) is handled here
+    if (this.talk()) {
+      if (e.key === 'Escape') this.closeTalk();
+      return;
+    }
+    if (
+      (e.key === 'e' || e.key === 'E') &&
+      this.nearNpc() &&
+      !this.reading() &&
+      !this.challenge()
+    ) {
+      e.preventDefault();
+      this.openTalk();
+    } else if (e.key === 'v' || e.key === 'V') {
       this.toggleView();
     } else if (e.key === 'x' || e.key === 'X') {
       this.toggleEffects();
@@ -503,6 +668,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.readingProgress.reload();
       });
       this.audio.playUnlock();
+      // A chest read for the first time goes to the Biblioteca (on the moon the keeper says it)
+      if (!this.layout?.annexesByNpc) {
+        this.showToast(`📚 ${LIBRARIAN.name} lo guardó en la Biblioteca`);
+      }
       if (!this.towerPassed(m.moduleId) && this.canChallenge(m.moduleId)) {
         this.showToast('⚔️ ¡Torre desbloqueada!');
       }
@@ -511,11 +680,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.world3d.finishReading();
     this.checkNewClearSegment();
     this.maybeCelebrate();
+    // Space: an annex a character handed brings the student back to that character
+    if (m && this.handedAnnex()?.annex.attachmentId === m.attachmentId) this.backToTalk(m.title);
   }
 
   openChallenge(t: ModulePlaced, practice = false): void {
     this.audio.playClick();
     if (!practice && !this.canChallenge(t.moduleId)) {
+      const holder = this.layout?.annexesByNpc ? this.holderOf(t.moduleId) : undefined;
+      if (holder) {
+        this.world3d.highlightNpc(holder.moduleId);
+        this.showToast(`👋 Primero hablá con ${holder.character.name}`);
+        return;
+      }
       const r = this.attachmentsRead(t.moduleId);
       this.showToast(`🔒 Lee los cofres ${r.done}/${r.total} primero`);
       return;
@@ -614,6 +791,73 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * orders. The local coin balance and the locally owned list are gone, together
    * with the simulated purchase that contradicted the Accounting ownership.
    */
+  /** Starts talking with the character in range (E key or the "Hablar" button). */
+  protected openTalk(): void {
+    if (this.talk()) return;
+    const npc = this.world3d.startDialogue();
+    if (!npc) return;
+    this.audio.playClick();
+    this.handedAnnex.set(null);
+    this.talk.set({ npc, step: 0 });
+  }
+
+  /**
+   * The student picked an option: "next" continues the talk; an annex is handed (its panel opens,
+   * and reading it brings the student back here); "go" gets a last line from the character and then
+   * takes the student to its theoretical challenge, through the same flow as the tower (the Motor
+   * opens the attempt and the page moves to /challenges/theoretical/attempts/:id).
+   */
+  protected onTalkChoice(id: string): void {
+    const talk = this.talk();
+    if (!talk || talk.step === 'going') return;
+    const annexId = annexIdOf(id);
+    const annex = annexId && this.layout?.attachments.find(x => x.attachmentId === annexId);
+    if (id === 'next' && typeof talk.step === 'number') {
+      this.talk.set({ npc: talk.npc, step: talk.step + 1 });
+    } else if (annex) {
+      this.world3d.npcReact('yes');
+      this.closeTalk();
+      this.handedAnnex.set({ annex, from: talk.npc });
+    } else if (id === 'go') {
+      this.world3d.npcReact('yes');
+      this.audio.playUnlock();
+      this.talk.set({ npc: talk.npc, step: 'going' });
+      this.departureTimer = setTimeout(
+        () => this.departTo(talk.npc),
+        HexWorldPageComponent.DEPARTURE_MS,
+      );
+    } else {
+      this.closeTalk();
+    }
+  }
+
+  private departTo(npc: NpcSpot): void {
+    const tower = this.layout?.modules.find(m => m.moduleId === npc.moduleId);
+    this.closeTalk();
+    if (tower) this.openChallenge(tower, this.towerPassed(tower.moduleId));
+  }
+
+  private closeTalk(): void {
+    clearTimeout(this.departureTimer);
+    this.talk.set(null);
+    this.world3d.finishDialogue();
+  }
+
+  /**
+   * Back to the character that handed an annex: after reading it (it says where to see it again
+   * and what comes next) or without reading it (its last line again).
+   */
+  protected backToTalk(readTitle?: string): void {
+    const from = this.handedAnnex()?.from;
+    this.handedAnnex.set(null);
+    if (!from || !this.world3d.startDialogue(from.moduleId)) return;
+    const step: TalkStep =
+      readTitle !== undefined && from.role === 'keeper'
+        ? { read: readTitle }
+        : Number.MAX_SAFE_INTEGER;
+    this.talk.set({ npc: from, step });
+  }
+
   goToMarket(): void {
     this.audio.playClick();
     this.world3d.finishReading();
@@ -687,6 +931,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    clearTimeout(this.departureTimer);
     this.syncSub?.unsubscribe();
     this.world3d.destroy();
   }
