@@ -298,7 +298,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     TestBed.inject(TheoryBankService)
       .createItem({
         statement: '¿2 + 2?',
-        itemType: 'MULTIPLE_CHOICE',
+        type: 'MULTIPLE_CHOICE',
         payload: { options: ['3', '4'], optionIds: ['o-1', 'o-2'] },
       })
       .subscribe({ error: (e: unknown) => (error = e) });

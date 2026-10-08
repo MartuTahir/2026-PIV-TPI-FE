@@ -346,7 +346,7 @@ describe('QuestionEditorPageComponent', () => {
   describe('backend errors next to the failing field (CA4, CA5)', () => {
     it('shows a blank statement error under the statement with its i18n text', () => {
       createItem.mockReturnValue(
-        throwError(() => badRequest('statement: Statement must not be blank')),
+        throwError(() => badRequest('statement: item.statement.required')),
       );
       const page = render();
 
@@ -363,7 +363,7 @@ describe('QuestionEditorPageComponent', () => {
       createItem.mockReturnValue(
         throwError(() =>
           badRequest(
-            'statement: Statement must not be blank; ' +
+            'statement: item.statement.required; ' +
               'payload.options: item.payload.multiple_choice.options_min_size',
           ),
         ),
@@ -498,7 +498,7 @@ describe('QuestionEditorPageComponent', () => {
 
     it('clears the previous errors when saving again', () => {
       createItem.mockReturnValueOnce(
-        throwError(() => badRequest('statement: Statement must not be blank')),
+        throwError(() => badRequest('statement: item.statement.required')),
       );
       render();
       submitForm();

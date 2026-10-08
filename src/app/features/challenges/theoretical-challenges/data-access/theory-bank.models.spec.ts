@@ -10,7 +10,7 @@ import { ERROR_TRANSLATIONS, parseBackendError } from './theory-bank.models';
  * true/false, matching and ordering payload validators, scoring included).
  */
 const BACKEND_KEYS_OF_EDITABLE_TYPES = [
-  'Statement must not be blank',
+  'item.statement.required',
   'item.type.required',
   'item.payload.required',
   'item.criterion.required',
@@ -87,7 +87,7 @@ describe('parseBackendError', () => {
     new HttpErrorResponse({ status: 400, error: { status: 400, message } });
 
   it('maps a single field error to its i18n text', () => {
-    expect(parseBackendError(badRequest('statement: Statement must not be blank'))).toEqual({
+    expect(parseBackendError(badRequest('statement: item.statement.required'))).toEqual({
       fieldErrors: { statement: 'El enunciado no puede estar vacío' },
     });
   });
@@ -149,7 +149,7 @@ describe('parseBackendError', () => {
   it('keeps the general problems of a message that also has field errors', () => {
     expect(
       parseBackendError(
-        badRequest('el cuerpo no es un JSON valido; statement: Statement must not be blank'),
+        badRequest('el cuerpo no es un JSON valido; statement: item.statement.required'),
       ),
     ).toEqual({
       fieldErrors: { statement: 'El enunciado no puede estar vacío' },
