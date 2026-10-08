@@ -29,22 +29,6 @@ export const pairingCodesEndpoint = (intentoId: string): string =>
 export const sessionStatusEndpoint = (intentoId: string): string =>
   `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${encodeURIComponent(intentoId)}/session-status`;
 
-/** Scheme and host of the only link the page ever navigates to (CON-205). */
-export const PAIRING_LINK_PREFIX = 'tpi-assessment://pair?code=';
-
-/**
- * Tells whether a launch link is a desktop pairing link. The backend builds it; the page checks
- * it anyway before navigating, so a wrong value can never send the browser anywhere else.
- * @param launchUri link returned with the pairing code
- * @returns true when it is a `tpi-assessment://pair?code=` link
- */
-export function isPairingLink(launchUri: string): boolean {
-  return (
-    launchUri.startsWith(PAIRING_LINK_PREFIX) &&
-    /^[A-Z0-9-]{4,20}$/.test(launchUri.slice(PAIRING_LINK_PREFIX.length))
-  );
-}
-
 /**
  * Failure of a pairing call. Carries the HTTP status and the problem type, so the page explains
  * it by `type` (CON-600) and never by the backend's message.

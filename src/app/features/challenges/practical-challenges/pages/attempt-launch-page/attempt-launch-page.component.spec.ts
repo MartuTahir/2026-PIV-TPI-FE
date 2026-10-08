@@ -10,7 +10,6 @@ import {
   AssessmentPairingError,
   AssessmentPairingService,
 } from '../../data-access/assessment-pairing.service';
-import { DesktopAppLauncher } from '../../data-access/desktop-app-launcher.service';
 import { ViewportService } from '../../data-access/viewport.service';
 
 import {
@@ -20,11 +19,13 @@ import {
 } from './attempt-launch-page.component';
 
 const ATTEMPT = '3e51e1e1-c2b8-4a7b-afd0-edfe1882b4a8';
+const IMAGE = `ghcr.io/2026-p4-be/tpi-desktop@sha256:${'0123456789abcdef'.repeat(4)}`;
 
-const code = (value = '7KQ2-M9XP'): PairingCode => ({
+const code = (value = '7KQ2-M9XP', desktopImageRef: string | null = IMAGE): PairingCode => ({
   code: value,
   expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
   launchUri: `tpi-assessment://pair?code=${value}`,
+  ...(desktopImageRef === null ? {} : { desktopImageRef }),
 });
 
 const problem = (slug: string, status: number, retryAfter?: string): AssessmentPairingError =>
@@ -35,11 +36,10 @@ const problem = (slug: string, status: number, retryAfter?: string): AssessmentP
     retryAfter,
   });
 
-describe('AttemptLaunchPageComponent (G05-HU-57)', () => {
+describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
   let fixture: ComponentFixture<AttemptLaunchPageComponent>;
   let requestCode: ReturnType<typeof vi.fn<(id: string) => Observable<PairingCode>>>;
   let sessionStatus: ReturnType<typeof vi.fn<(id: string) => Observable<AssessmentSessionStatus>>>;
-  let launch: ReturnType<typeof vi.fn<(uri: string) => boolean>>;
   const isDesktop = signal(true);
 
   beforeEach(() => {
@@ -47,12 +47,10 @@ describe('AttemptLaunchPageComponent (G05-HU-57)', () => {
     isDesktop.set(true);
     requestCode = vi.fn((_id: string) => of(code()));
     sessionStatus = vi.fn((_id: string) => of<AssessmentSessionStatus>({ session: 'NONE' }));
-    launch = vi.fn((_uri: string) => true);
     TestBed.configureTestingModule({
       imports: [AttemptLaunchPageComponent],
       providers: [
         { provide: AssessmentPairingService, useValue: { requestCode, sessionStatus } },
-        { provide: DesktopAppLauncher, useValue: { launch } },
         { provide: ViewportService, useValue: { isDesktop } },
       ],
     });
@@ -76,51 +74,85 @@ describe('AttemptLaunchPageComponent (G05-HU-57)', () => {
     fixture.detectChanges();
   }
 
-  it('SWF-003: requests a code and opens the app with its link', () => {
+  function selectShell(index: number): void {
+    const radios = elementOf(fixture).querySelectorAll<HTMLInputElement>('input[name="shell"]');
+    radios[index]?.click();
+    fixture.detectChanges();
+  }
+
+  it('SWF-003: requests a code and shows the docker pull and the docker run with that code', () => {
     render();
-    click('open-in-app');
+    click('request-command');
 
     expect(requestCode).toHaveBeenCalledWith(ATTEMPT);
-    expect(launch).toHaveBeenCalledWith('tpi-assessment://pair?code=7KQ2-M9XP');
-    expect(textOf(fixture)).toContain('7KQ2-M9XP');
-    expect(textOf(fixture)).toContain('¿No se abrió la app?');
+    const text = textOf(fixture);
+    expect(text).toContain(`docker pull '${IMAGE}'`);
+    expect(text).toContain('docker run --rm --name tpi-desktop');
+    expect(text).toContain('-e TPI_PAIRING_CODE=7KQ2-M9XP');
   });
 
-  it('SWF-004: a new code replaces the shown one without opening the app again', () => {
+  it('switches the command to cmd quoting', () => {
     render();
-    click('open-in-app');
+    click('request-command');
+    selectShell(1);
+
+    expect(textOf(fixture)).toContain(`docker pull ${IMAGE}`);
+    expect(textOf(fixture)).not.toContain(`'${IMAGE}'`);
+  });
+
+  it('SWF-004: another code replaces the one in the command', () => {
+    render();
+    click('request-command');
     requestCode.mockReturnValue(of(code('ABCD-EFGH')));
 
-    click('new-code');
+    click('request-command');
 
-    expect(launch).toHaveBeenCalledTimes(1);
-    expect(textOf(fixture)).toContain('ABCD-EFGH');
+    expect(textOf(fixture)).toContain('TPI_PAIRING_CODE=ABCD-EFGH');
     expect(textOf(fixture)).not.toContain('7KQ2-M9XP');
   });
 
-  it('SWF-004: an ineligible project explains why and offers no launch', () => {
+  it('without a published image shows the code alone and says why', () => {
+    requestCode.mockReturnValue(of(code('7KQ2-M9XP', null)));
+    render();
+    click('request-command');
+
+    expect(textOf(fixture)).toContain('La app todavía no está publicada');
+    expect(textOf(fixture)).toContain('7KQ2-M9XP');
+    expect(textOf(fixture)).not.toContain('docker run');
+  });
+
+  it('lists what to do when the console prints an error', () => {
+    render();
+    click('request-command');
+
+    expect(textOf(fixture)).toContain('Si la terminal muestra un error');
+    expect(textOf(fixture)).toContain('docker stop tpi-desktop');
+    expect(textOf(fixture)).toContain('wsl --shutdown');
+  });
+
+  it('SWF-004: an ineligible project explains why and shows no command', () => {
     requestCode.mockReturnValue(throwError(() => problem('environment-not-eligible', 409)));
     render();
-    click('open-in-app');
+    click('request-command');
 
     expect(textOf(fixture)).toContain('regenerarlo');
-    expect(launch).not.toHaveBeenCalled();
-    const button = elementOf(fixture).querySelector('[data-testid="open-in-app"] button');
+    expect(textOf(fixture)).not.toContain('docker run');
+    const button = elementOf(fixture).querySelector('[data-testid="request-command"] button');
     expect((button as HTMLButtonElement | null)?.disabled).toBe(true);
   });
 
   it('waits the time a rate limit asked for before allowing another code', () => {
     requestCode.mockReturnValueOnce(throwError(() => problem('rate-limited', 429, '30')));
     render();
-    click('open-in-app');
+    click('request-command');
     expect(textOf(fixture)).toContain('30 segundos');
 
-    click('open-in-app');
+    click('request-command');
     expect(requestCode).toHaveBeenCalledTimes(1);
 
     vi.advanceTimersByTime(30_000);
     fixture.detectChanges();
-    click('open-in-app');
+    click('request-command');
     expect(requestCode).toHaveBeenCalledTimes(2);
   });
 
@@ -140,18 +172,19 @@ describe('AttemptLaunchPageComponent (G05-HU-57)', () => {
     expect(sessionStatus).toHaveBeenCalledTimes(2);
   });
 
-  it('SWF-005: a closed attempt disables the launch', () => {
+  it('SWF-005: a closed attempt offers no command', () => {
     sessionStatus.mockReturnValue(of({ session: 'ENDED', closedAt: 'x', closeReason: 'SUBMIT' }));
     render();
-    click('open-in-app');
+    click('request-command');
 
     expect(textOf(fixture)).toContain('entregado desde la app');
     expect(requestCode).not.toHaveBeenCalled();
   });
 
-  it('SWF-007 and SWF-008: shows the requirements and what is recorded before launching', () => {
+  it('SWF-007 and SWF-008: shows the Windows requirements and what is recorded', () => {
     render();
-    expect(textOf(fixture)).toContain('Docker');
+    expect(textOf(fixture)).toContain('Docker Desktop');
+    expect(textOf(fixture)).toContain('WSLg');
     expect(textOf(fixture)).toContain('cinco años');
   });
 

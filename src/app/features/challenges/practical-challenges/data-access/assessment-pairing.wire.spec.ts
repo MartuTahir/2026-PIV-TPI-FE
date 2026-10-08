@@ -7,11 +7,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 
-import {
-  AssessmentPairingError,
-  AssessmentPairingService,
-  isPairingLink,
-} from './assessment-pairing.service';
+import { AssessmentPairingError, AssessmentPairingService } from './assessment-pairing.service';
 import { WriteHttpResponseError } from './write-http-error';
 
 /**
@@ -108,21 +104,5 @@ describe('assessment pairing wire contract (snake_case)', () => {
   it('escapes the attempt id in the path', () => {
     service.requestCode('a/b').subscribe({ error: () => undefined });
     http.expectOne('/api/practical-challenge/assessment/attempts/a%2Fb/pairing-codes').flush({});
-  });
-});
-
-describe('isPairingLink', () => {
-  it('accepts the desktop pairing link the backend builds', () => {
-    expect(isPairingLink('tpi-assessment://pair?code=7KQ2-M9XP')).toBe(true);
-  });
-
-  it.each([
-    'https://evil.example/?code=7KQ2-M9XP',
-    'javascript:alert(1)',
-    'tpi-assessment://pair?code=7KQ2-M9XP&next=https://evil.example',
-    'tpi-assessment://author?code=7KQ2-M9XP',
-    'tpi-assessment://pair?code=',
-  ])('refuses %s', uri => {
-    expect(isPairingLink(uri)).toBe(false);
   });
 });

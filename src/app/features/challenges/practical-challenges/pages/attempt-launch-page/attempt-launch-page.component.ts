@@ -24,19 +24,26 @@ import {
   describeSessionStatus,
 } from '../../data-access/assessment-pairing-messages';
 import { AssessmentPairingService } from '../../data-access/assessment-pairing.service';
-import { DesktopAppLauncher } from '../../data-access/desktop-app-launcher.service';
+import { DOCKER_DIAGNOSTICS, DOCKER_RUN_TROUBLES } from '../../data-access/docker-run-help';
+import { RunCommandShell, buildPullCommand, buildRunCommand } from '../../data-access/run-command';
 import { ViewportService } from '../../data-access/viewport.service';
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
 
 /** How often the desktop session status is read while the page is open (SWF-005). */
 export const SESSION_STATUS_POLL_MS = 10_000;
 
-/** Steps the student follows when the link does not open the app (SWF-003). */
-export const MANUAL_PAIRING_STEPS = [
-  { id: 'install', label: 'Instalá la app de evaluación y abrila' },
-  { id: 'checks', label: 'Esperá a que termine la verificación de requisitos' },
-  { id: 'code', label: 'Escribí el código en "Type the pairing code"' },
-  { id: 'consent', label: 'Leé y aceptá el consentimiento' },
+/** What the student does with the command (SWF-003, container mode). */
+export const RUN_STEPS = [
+  { id: 'pull', label: 'Descargá la app con el primer comando (solo la primera vez)' },
+  { id: 'run', label: 'Pegá el segundo comando en la misma terminal y presioná Enter' },
+  { id: 'consent', label: 'En la ventana de la app, leé y aceptá el consentimiento' },
+  { id: 'code', label: 'Si el código venció, pedí otro acá y escribilo en la app' },
+];
+
+/** Shells the page offers (Windows only for now). */
+export const SHELLS: readonly { readonly id: RunCommandShell; readonly label: string }[] = [
+  { id: 'powershell', label: 'PowerShell' },
+  { id: 'cmd', label: 'Símbolo del sistema (cmd)' },
 ];
 
 /**
@@ -52,9 +59,11 @@ export function secondsUntil(instant: string, nowMs: number): number {
 
 /**
  * Launch page of a practical attempt (G05-HU-57, SWF-003 to SWF-008). Coding is done in the
- * desktop assessment app: this page requests a one-time pairing code, opens the app with its
- * link and shows the code for manual entry, the requirements, what is recorded and the status of
- * the desktop session. It never edits nor submits code.
+ * desktop assessment app, which the student starts as a Docker image: this page requests a
+ * one-time pairing code and shows the `docker pull` and `docker run` that start the app with it,
+ * the code itself (to type it in the app when it expired), what to do when the console prints an
+ * error, the requirements, what is recorded and the status of the desktop session. It never edits
+ * nor submits code.
  */
 @Component({
   selector: 'app-attempt-launch-page',
@@ -79,8 +88,9 @@ export function secondsUntil(instant: string, nowMs: number): number {
         </generic-callout>
       } @else {
         <p class="launch__lead">
-          Los desafíos prácticos se resuelven en la app de evaluación, en tu computadora. Desde acá
-          la abrís, ves el estado de tu sesión y el plazo.
+          Los desafíos prácticos se resuelven en la app de evaluación, que corre en Docker en tu
+          computadora. Desde acá generás el comando que la abre, ves el estado de tu sesión y el
+          plazo.
         </p>
 
         <div class="launch__status" role="status" aria-live="polite">
@@ -110,52 +120,102 @@ export function secondsUntil(instant: string, nowMs: number): number {
           <generic-button
             variant="cyan"
             [disabled]="!canRequest()"
-            (click)="openInApp()"
-            data-testid="open-in-app"
+            (click)="requestCode()"
+            data-testid="request-command"
           >
-            Abrir en la app de evaluación
+            {{ code() ? 'Pedir otro código' : 'Generar el comando para abrir la app' }}
           </generic-button>
-          @if (code()) {
-            <generic-button
-              variant="ghost"
-              [disabled]="!canRequest()"
-              (click)="requestCode(false)"
-              data-testid="new-code"
-            >
-              Pedir otro código
-            </generic-button>
-          }
         </div>
         <p class="launch__meta">Para entregar, usá el botón "Entregar" de la app de evaluación.</p>
 
         @if (code(); as current) {
-          <section class="launch__code" aria-labelledby="launch-code-title">
-            <h2 id="launch-code-title">¿No se abrió la app?</h2>
+          <section class="launch__command" aria-labelledby="launch-command-title">
+            <h2 id="launch-command-title">Abrí la app con Docker</h2>
+
+            <div class="launch__shells" role="radiogroup" aria-label="Terminal">
+              @for (option of shells; track option.id) {
+                <label>
+                  <input
+                    type="radio"
+                    name="shell"
+                    [value]="option.id"
+                    [checked]="shell() === option.id"
+                    (change)="shell.set(option.id)"
+                  />
+                  {{ option.label }}
+                </label>
+              }
+            </div>
+
+            @if (runCommand(); as command) {
+              @if (pullCommand(); as pull) {
+                <p>1. Descargá la app (puede tardar varios minutos solo la primera vez):</p>
+                <generic-code-block [code]="pull" language="powershell" [showCopyButton]="true" />
+              }
+              <p>
+                @if (pullCommand()) {
+                  2.
+                }
+                Abrí la app con tu código (el comando vence junto con el código):
+              </p>
+              <generic-code-block
+                [code]="command"
+                language="powershell"
+                [showCopyButton]="true"
+                data-testid="run-command"
+              />
+            } @else {
+              <generic-callout tone="gold" title="La app todavía no está publicada">
+                <p>
+                  Todavía no hay una imagen de la app de evaluación disponible. Usá el código de
+                  abajo cuando la app esté instalada, o consultá a tu docente.
+                </p>
+              </generic-callout>
+            }
+
+            <h3>Tu código</h3>
             @if (codeExpired()) {
               <generic-callout tone="gold" title="El código venció">
-                <p>Pedí otro código para vincular la app.</p>
+                <p>Pedí otro código. Si la app ya está abierta, escribilo en su ventana.</p>
               </generic-callout>
             } @else {
               <p>
-                Escribí este código en la app. Vale una sola vez y vence en
+                Vale una sola vez y vence en
                 @for (item of codeList(); track item.code) {
                   <generic-countdown-timer
                     [durationSeconds]="secondsLeft(item.expiresAt)"
                     (expired)="codeExpired.set(true)"
                   />
                 }
+                . Si la app ya está abierta, escribilo en "Type the pairing code".
               </p>
               <generic-code-block [code]="current.code" language="text" [showCopyButton]="true" />
             }
-            <generic-stepper [steps]="manualSteps" orientation="vertical" />
+
+            <generic-stepper [steps]="runSteps" orientation="vertical" />
+          </section>
+
+          <section class="launch__info" aria-labelledby="launch-trouble-title">
+            <h2 id="launch-trouble-title">Si la terminal muestra un error</h2>
+            <dl class="launch__troubles">
+              @for (trouble of troubles; track trouble.symptom) {
+                <dt>{{ trouble.symptom }}</dt>
+                <dd>{{ trouble.remedy }}</dd>
+              }
+            </dl>
+            <p>Para revisar que Docker y WSL estén listos podés ejecutar:</p>
+            <generic-code-block [code]="diagnostics" language="powershell" />
           </section>
         }
 
         <section class="launch__info" aria-labelledby="launch-requirements-title">
           <h2 id="launch-requirements-title">Requisitos de tu computadora</h2>
           <ul>
-            <li>Windows 10 u 11 con WSL2, macOS o Linux.</li>
-            <li>Docker instalado y en ejecución.</li>
+            <li>Windows 10 (21H2 o posterior) u 11.</li>
+            <li>Docker Desktop instalado, con el backend WSL 2, y en ejecución.</li>
+            <li>
+              WSL actualizado con WSLg: "wsl --version" tiene que mostrar una versión de WSLg.
+            </li>
             <li>Al menos 8 GB de memoria y 15 GB libres en disco.</li>
           </ul>
           <p>Contar con un equipo adecuado es responsabilidad de cada estudiante.</p>
@@ -179,7 +239,7 @@ export function secondsUntil(instant: string, nowMs: number): number {
         display: flex;
         flex-direction: column;
         gap: 1rem;
-        max-width: 48rem;
+        max-width: 56rem;
         margin: 0 auto;
         padding: 1.5rem 1rem;
       }
@@ -198,28 +258,46 @@ export function secondsUntil(instant: string, nowMs: number): number {
         opacity: 0.85;
       }
 
-      .launch__actions {
+      .launch__actions,
+      .launch__shells {
         display: flex;
         flex-wrap: wrap;
         gap: 0.75rem;
       }
 
-      .launch__code,
+      .launch__command,
       .launch__info {
         display: flex;
         flex-direction: column;
         gap: 0.5rem;
       }
 
-      .launch__code h2,
+      .launch__command h2,
       .launch__info h2 {
         margin: 0;
         font-size: 1.1rem;
       }
 
+      .launch__command h3 {
+        margin: 0.5rem 0 0;
+        font-size: 1rem;
+      }
+
       .launch__info ul {
         margin: 0;
         padding-left: 1.25rem;
+      }
+
+      .launch__troubles {
+        margin: 0;
+      }
+
+      .launch__troubles dt {
+        font-weight: 600;
+      }
+
+      .launch__troubles dd {
+        margin: 0 0 0.5rem;
       }
     `,
   ],
@@ -227,24 +305,44 @@ export function secondsUntil(instant: string, nowMs: number): number {
 })
 export class AttemptLaunchPageComponent {
   private readonly pairing = inject(AssessmentPairingService);
-  private readonly launcher = inject(DesktopAppLauncher);
   private readonly viewport = inject(ViewportService);
 
   /** Attempt id, bound from the `attempts/:intentoId` route parameter. */
   readonly intentoId = input<string>();
 
-  readonly manualSteps = MANUAL_PAIRING_STEPS;
+  readonly runSteps = RUN_STEPS;
+  readonly shells = SHELLS;
+  readonly troubles = DOCKER_RUN_TROUBLES;
+  readonly diagnostics = DOCKER_DIAGNOSTICS.join('\n');
   readonly isDesktop = this.viewport.isDesktop;
   readonly code = signal<PairingCode | null>(null);
   readonly codeExpired = signal(false);
   readonly failure = signal<PairingFailureView | null>(null);
   readonly requesting = signal(false);
   readonly status = signal<AssessmentSessionStatus | null>(null);
+  readonly shell = signal<RunCommandShell>('powershell');
   /** Until when the backend asked to wait before another code (rate limit). */
   private readonly waitUntilMs = signal(0);
 
   readonly validAttempt = computed(() => /^[A-Za-z0-9-]{1,64}$/.test(this.intentoId() ?? ''));
   readonly statusView = computed(() => describeSessionStatus(this.status() ?? { session: 'NONE' }));
+  /** The one-line `docker run` with the current code, or null without a published image. */
+  readonly runCommand = computed(() => {
+    const current = this.code();
+    if (current?.desktopImageRef === undefined) {
+      return null;
+    }
+    const command = buildRunCommand(
+      { imageRef: current.desktopImageRef, pairingCode: current.code },
+      this.shell(),
+    );
+    return command.ok ? command.value.singleLine : null;
+  });
+  /** The `docker pull` of the image, or null for a local image or no image. */
+  readonly pullCommand = computed(() => {
+    const imageRef = this.code()?.desktopImageRef;
+    return imageRef === undefined ? null : (buildPullCommand(imageRef, this.shell()) ?? null);
+  });
   /** One entry per code, so the countdown restarts when a new code arrives. */
   readonly codeList = computed(() => {
     const current = this.code();
@@ -292,16 +390,8 @@ export class AttemptLaunchPageComponent {
     return secondsUntil(instant, Date.now());
   }
 
-  /** Requests a fresh code and hands its link to the operating system. */
-  openInApp(): void {
-    this.requestCode(true);
-  }
-
-  /**
-   * Requests a new code for the attempt; the previous one stops working.
-   * @param launch whether to open the app with the new code right away
-   */
-  requestCode(launch: boolean): void {
+  /** Requests a new code for the attempt; the previous one stops working. */
+  requestCode(): void {
     const intentoId = this.intentoId();
     if (!this.canRequest() || intentoId === undefined) {
       return;
@@ -313,9 +403,6 @@ export class AttemptLaunchPageComponent {
         this.requesting.set(false);
         this.code.set(code);
         this.codeExpired.set(false);
-        if (launch) {
-          this.launcher.launch(code.launchUri);
-        }
       },
       error: (error: unknown) => {
         this.requesting.set(false);
