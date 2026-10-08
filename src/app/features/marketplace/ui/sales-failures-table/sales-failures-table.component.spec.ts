@@ -48,6 +48,12 @@ describe('SalesFailuresTableComponent', () => {
     expect(element.querySelectorAll('tbody tr').length).toBe(4);
   });
 
+  it('groups the thousands of a count', () => {
+    const element = render([{ reason: 'EXPIRED', count: 7150 }]);
+
+    expect(textOf(element)).toContain('7.150');
+  });
+
   it('shows an unknown reason as sent instead of a missing key', () => {
     const element = render([{ reason: 'SOMETHING_NEW' as never, count: 4 }]);
 

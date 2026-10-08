@@ -44,4 +44,11 @@ describe('SalesSummaryStatsComponent', () => {
     expect(textOf(fixture)).toContain('Monedas gastadas 0');
     expect(textOf(fixture)).toContain('Pedidos fallidos 0');
   });
+
+  it('groups thousands with the Spanish pattern', () => {
+    render(34130, 1200, 7);
+
+    expect(textOf(fixture)).toContain('Monedas gastadas 34.130');
+    expect(textOf(fixture)).toContain('Pedidos confirmados 1.200');
+  });
 });

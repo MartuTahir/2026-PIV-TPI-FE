@@ -680,7 +680,7 @@
     "open": "Sales summary",
     "title": "Sales summary",
     "subtitle": "Coins spent and orders for the course in the chosen period.",
-    "back": "Back to the storefront",
+    "back": "Back to management",
     "loading": "Loading sales summary...",
     "period": {
       "legend": "Period",
@@ -705,6 +705,12 @@
       "unitsSold": "Units sold",
       "coinsSpent": "Coins spent",
       "empty": "There were no sales in this period.",
+      "noMatch": "No offers match your search.",
+      "search": {
+        "label": "Search offers",
+        "placeholder": "Search by offer name",
+        "clear": "Clear search"
+      },
       "pager": {
         "noun": "offers",
         "nav": "Pagination of",

@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { GenericTable, GenericTableColumn, GenericTableRow } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { salesNumberFormat } from '../../data-access/sales-summary.format';
 import { SalesSummaryFailure } from '../../data-access/sales-summary.models';
 
 /**
@@ -18,6 +19,7 @@ import { SalesSummaryFailure } from '../../data-access/sales-summary.models';
       <generic-table
         [columns]="columns()"
         [rows]="rows()"
+        [searchable]="false"
         [emptyMessage]="'salesSummary.failures.empty' | t"
       />
       <p class="footnote">{{ 'salesSummary.footnote' | t }}</p>
@@ -40,7 +42,7 @@ export class SalesFailuresTableComponent {
   });
 
   readonly rows = computed<GenericTableRow[]>(() => {
-    const format = new Intl.NumberFormat(this.i18n.lang());
+    const format = salesNumberFormat(this.i18n.lang());
     return this.failures().map(failure => ({
       reason: this.reasonLabel(failure.reason),
       count: format.format(failure.count),

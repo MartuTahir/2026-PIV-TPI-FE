@@ -2,12 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 
 import {
   GenericPagination,
+  GenericSearchField,
   GenericTable,
   GenericTableColumn,
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { salesNumberFormat } from '../../data-access/sales-summary.format';
 import { SalesSummaryOffer } from '../../data-access/sales-summary.models';
 
 /**
@@ -17,15 +19,24 @@ import { SalesSummaryOffer } from '../../data-access/sales-summary.models';
  */
 @Component({
   selector: 'app-sales-offers-table',
-  imports: [GenericPagination, GenericTable, TPipe],
+  imports: [GenericPagination, GenericSearchField, GenericTable, TPipe],
   template: `
     <section class="offers" aria-labelledby="sales-offers-title">
       <h2 id="sales-offers-title">{{ 'salesSummary.offers.title' | t }}</h2>
+      <generic-search-field
+        class="search"
+        [label]="'salesSummary.offers.search.label' | t"
+        [placeholder]="'salesSummary.offers.search.placeholder' | t"
+        [clearLabel]="'salesSummary.offers.search.clear' | t"
+        [value]="search()"
+        (valueChange)="searchChange.emit($event)"
+      />
       <generic-table
         [columns]="columns()"
         [rows]="rows()"
         [pageSize]="pageSize()"
-        [emptyMessage]="'salesSummary.offers.empty' | t"
+        [searchable]="false"
+        [emptyMessage]="emptyMessage()"
       />
       @if (total() > pageSize()) {
         <generic-pagination
@@ -53,12 +64,23 @@ export class SalesOffersTableComponent {
 
   /** The offers of the current page only. */
   readonly offers = input.required<readonly SalesSummaryOffer[]>();
-  /** How many offers there are in all pages. */
+  /** How many offers there are in all pages, after the search. */
   readonly total = input.required<number>();
   /** Zero-based current page. */
   readonly page = input(0);
   readonly pageSize = input.required<number>();
   readonly pageChange = output<number>();
+  /** Search term typed by the user; the container filters all offers with it. */
+  readonly search = input('');
+  readonly searchChange = output<string>();
+
+  /** A search with no results is not the same as a period without sales. */
+  readonly emptyMessage = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.search().trim() ? 'salesSummary.offers.noMatch' : 'salesSummary.offers.empty',
+    );
+  });
 
   readonly noPageSizeChoices: number[] = [];
 
@@ -72,7 +94,7 @@ export class SalesOffersTableComponent {
   });
 
   readonly rows = computed<GenericTableRow[]>(() => {
-    const format = new Intl.NumberFormat(this.i18n.lang());
+    const format = salesNumberFormat(this.i18n.lang());
     return this.offers().map(offer => ({
       offer: offer.offerName ?? this.i18n.t('salesSummary.offers.unnamed', { id: offer.offerId }),
       unitsSold: format.format(offer.unitsSold),

@@ -46,7 +46,7 @@ describe('SalesOffersTableComponent', () => {
     expect(rows.length).toBe(2);
     expect(textOf(rows[0])).toContain('Escudo Arcano');
     expect(textOf(rows[0])).toContain('6');
-    expect(textOf(rows[0])).toMatch(/2\D?100/);
+    expect(textOf(rows[0])).toContain('2.100');
     expect(textOf(rows[1])).toContain('Poción');
   });
 

@@ -244,7 +244,7 @@ describe('SalesSummaryPageComponent', () => {
 
     const back = elementOf(fixture).querySelector<HTMLAnchorElement>('a.back');
     expect(back?.getAttribute('href')).toBe('/marketplace/manage/C1');
-    expect(back?.textContent).toContain('Volver a la vitrina');
+    expect(back?.textContent).toContain('Volver a la gestión');
   });
 
   describe('offers pagination', () => {
@@ -307,6 +307,86 @@ describe('SalesSummaryPageComponent', () => {
       await settle();
 
       expect(elementOf(fixture).querySelector('generic-pagination')).toBeNull();
+    });
+  });
+
+  describe('offers search', () => {
+    /** Eight offers: the last one, the only "Reforzado", lives on the second page. */
+    const wireSearchable = {
+      ...WIRE_MANY_OFFERS,
+      offers: [
+        ...WIRE_MANY_OFFERS.offers,
+        { offer_id: 8, offer_name: 'Escudo Reforzado', units_sold: 1, coins_spent: 100 },
+      ],
+    };
+
+    function offerRows(): string[] {
+      return Array.from(elementOf(fixture).querySelectorAll('app-sales-offers-table tbody tr')).map(
+        row => textOf(row),
+      );
+    }
+
+    function search(term: string): void {
+      const input = elementOf(fixture).querySelector<HTMLInputElement>(
+        'app-sales-offers-table generic-search-field input',
+      )!;
+      input.value = term;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    async function renderSearchable(): Promise<void> {
+      await renderAs('PROFESSOR');
+      http.expectOne(SUMMARY_URL).flush(wireSearchable);
+      await settle();
+    }
+
+    it('finds an offer that is on another page and counts only the matches', async () => {
+      await renderSearchable();
+      expect(textOf(fixture)).toContain('Mostrando 1–5 de 8 ofertas');
+
+      search('Reforzado');
+      await settle();
+
+      expect(offerRows().length).toBe(1);
+      expect(offerRows()[0]).toContain('Escudo Reforzado');
+      expect(textOf(fixture)).not.toContain('No hubo ventas');
+      expect(elementOf(fixture).querySelector('generic-pagination')).toBeNull();
+    });
+
+    it('ignores case and accents', async () => {
+      await renderSearchable();
+
+      search('REFORZÁDO');
+      await settle();
+
+      expect(offerRows().length).toBe(1);
+    });
+
+    it('goes back to the first page and pages the filtered list', async () => {
+      await renderSearchable();
+      elementOf(fixture)
+        .querySelector<HTMLButtonElement>('button[aria-label="Página siguiente"]')
+        ?.click();
+      await settle();
+      expect(offerRows()[0]).toContain('Oferta 6');
+
+      search('Oferta');
+      await settle();
+
+      expect(offerRows().length).toBe(5);
+      expect(offerRows()[0]).toContain('Oferta 1');
+      expect(textOf(fixture)).toContain('Mostrando 1–5 de 7 ofertas');
+    });
+
+    it('says nothing matches, not that there were no sales', async () => {
+      await renderSearchable();
+
+      search('inexistente');
+      await settle();
+
+      expect(textOf(fixture)).toContain('Ninguna oferta coincide con tu búsqueda.');
+      expect(textOf(fixture)).not.toContain('No hubo ventas en este período.');
     });
   });
 });

@@ -680,7 +680,7 @@
     "open": "Resumen de ventas",
     "title": "Resumen de ventas",
     "subtitle": "Monedas gastadas y pedidos del curso en el período elegido.",
-    "back": "Volver a la vitrina",
+    "back": "Volver a la gestión",
     "loading": "Cargando resumen de ventas...",
     "period": {
       "legend": "Período",
@@ -705,6 +705,12 @@
       "unitsSold": "Unidades vendidas",
       "coinsSpent": "Monedas gastadas",
       "empty": "No hubo ventas en este período.",
+      "noMatch": "Ninguna oferta coincide con tu búsqueda.",
+      "search": {
+        "label": "Buscar oferta",
+        "placeholder": "Buscá por nombre de oferta",
+        "clear": "Borrar búsqueda"
+      },
       "pager": {
         "noun": "ofertas",
         "nav": "Paginación de",

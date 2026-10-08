@@ -14,6 +14,7 @@ import { GenericButton, GenericCallout, GenericInput, GenericSpinner } from '@20
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
+import { normalizeSearch } from '../../data-access/sales-summary.format';
 import { SalesSummaryService } from '../../data-access/sales-summary.service';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { SalesFailuresTableComponent } from '../../ui/sales-failures-table/sales-failures-table.component';
@@ -98,7 +99,9 @@ import { SalesSummaryStatsComponent } from '../../ui/sales-summary-stats/sales-s
           <div class="panels">
             <app-sales-offers-table
               [offers]="pageOffers()"
-              [total]="figures.offers.length"
+              [total]="filteredOffers().length"
+              [search]="offerSearch()"
+              (searchChange)="offerSearch.set($event)"
               [page]="offersPage()"
               [pageSize]="offersPageSize"
               (pageChange)="offersPage.set($event)"
@@ -153,15 +156,30 @@ export class SalesSummaryPageComponent {
    */
   readonly offersPageSize = 5;
 
-  /** Zero-based page of the offers table; back to the first one on a new period or answer. */
+  /** Term the offers are searched by (all of them, not just the visible page). */
+  readonly offerSearch = signal('');
+
+  /** Every offer whose name matches the search, ignoring case and accents. */
+  readonly filteredOffers = computed(() => {
+    const term = normalizeSearch(this.offerSearch());
+    const offers = this.data()?.offers ?? [];
+    return term ? offers.filter(offer => normalizeSearch(offer.offerName).includes(term)) : offers;
+  });
+
+  /** Zero-based page of the offers table; back to the first one on a new period, answer or search. */
   readonly offersPage = linkedSignal<unknown, number>({
-    source: () => ({ data: this.data(), from: this.from(), to: this.to() }),
+    source: () => ({
+      data: this.data(),
+      from: this.from(),
+      to: this.to(),
+      term: this.offerSearch(),
+    }),
     computation: () => 0,
   });
 
   readonly pageOffers = computed(() => {
     const start = this.offersPage() * this.offersPageSize;
-    return this.data()?.offers.slice(start, start + this.offersPageSize) ?? [];
+    return this.filteredOffers().slice(start, start + this.offersPageSize);
   });
 
   /** Whole page renders the forbidden state instead of its content when true. */
