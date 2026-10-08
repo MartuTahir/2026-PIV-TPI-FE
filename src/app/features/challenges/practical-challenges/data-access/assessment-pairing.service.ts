@@ -1,3 +1,4 @@
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { Observable, catchError, map, throwError } from 'rxjs';
@@ -15,19 +16,19 @@ import {
 
 /**
  * Builds the endpoint that issues a one-time pairing code for an attempt (SES-001).
- * @param intentoId attempt identifier
+ * @param attemptId attempt identifier
  * @returns the pairing codes endpoint
  */
-export const pairingCodesEndpoint = (intentoId: string): string =>
-  `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${encodeURIComponent(intentoId)}/pairing-codes`;
+export const pairingCodesEndpoint = (attemptId: string): string =>
+  `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${encodeURIComponent(attemptId)}/pairing-codes`;
 
 /**
  * Builds the endpoint that reads the desktop session status of an attempt (SWF-005).
- * @param intentoId attempt identifier
+ * @param attemptId attempt identifier
  * @returns the session status endpoint
  */
-export const sessionStatusEndpoint = (intentoId: string): string =>
-  `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${encodeURIComponent(intentoId)}/session-status`;
+export const sessionStatusEndpoint = (attemptId: string): string =>
+  `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${encodeURIComponent(attemptId)}/session-status`;
 
 /**
  * Failure of a pairing call. Carries the HTTP status and the problem type, so the page explains
@@ -51,11 +52,11 @@ export class AssessmentPairingService {
 
   /**
    * Requests a new pairing code for the attempt. A new code invalidates the previous one.
-   * @param intentoId attempt identifier
+   * @param attemptId attempt identifier
    * @returns the code, its expiry and the launch link
    */
-  requestCode(intentoId: string): Observable<PairingCode> {
-    const path = pairingCodesEndpoint(intentoId);
+  requestCode(attemptId: string): Observable<PairingCode> {
+    const path = pairingCodesEndpoint(attemptId);
     return this.httpService.post<PairingCode>(path, {}).pipe(
       catchError(error => throwError(() => this.toError(error, `POST ${path}`))),
       map(code => {
@@ -68,15 +69,19 @@ export class AssessmentPairingService {
   }
 
   /**
-   * Reads the desktop session status of the attempt.
-   * @param intentoId attempt identifier
-   * @returns the current status
+   * Desktop session status of an attempt, as a resource. It reads again whenever the attempt
+   * changes, and `reload()` reads it again on demand, cancelling a read still in flight. It must
+   * be created in an injection context, like any `httpResource`.
+   * @param attemptId attempt to read, or undefined to read nothing
+   * @returns the status resource; a failed read leaves it in the error state
    */
-  sessionStatus(intentoId: string): Observable<AssessmentSessionStatus> {
-    const path = sessionStatusEndpoint(intentoId);
-    return this.httpService
-      .get<AssessmentSessionStatus>(path)
-      .pipe(catchError(error => throwError(() => this.toError(error, `GET ${path}`))));
+  sessionStatusResource(
+    attemptId: () => string | undefined,
+  ): HttpResourceRef<AssessmentSessionStatus | undefined> {
+    return this.httpService.resource<AssessmentSessionStatus>(() => {
+      const id = attemptId();
+      return id === undefined ? undefined : sessionStatusEndpoint(id);
+    });
   }
 
   private toError(

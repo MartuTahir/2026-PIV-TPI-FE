@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { firstValueFrom } from 'rxjs';
@@ -53,22 +54,38 @@ describe('assessment pairing wire contract (snake_case)', () => {
     });
   });
 
-  it('reads the session status as camelCase', async () => {
-    const pending = firstValueFrom(service.sessionStatus('attempt-1'));
+  it('reads the session status as camelCase through a resource', async () => {
+    const attemptId = signal<string | undefined>(undefined);
+    const status = TestBed.runInInjectionContext(() =>
+      service.sessionStatusResource(() => attemptId()),
+    );
+    TestBed.tick();
+    http.expectNone(() => true);
 
+    attemptId.set('attempt-1');
+    TestBed.tick();
     http.expectOne('/api/practical-challenge/assessment/attempts/attempt-1/session-status').flush({
       session: 'ACTIVE',
       connection: 'OFFLINE',
       last_signal_at: '2026-10-07T12:00:00Z',
       deadline: '2026-10-07T14:00:00Z',
     });
+    await TestBed.inject(ApplicationRef).whenStable();
 
-    await expect(pending).resolves.toEqual({
+    expect(status.value()).toEqual({
       session: 'ACTIVE',
       connection: 'OFFLINE',
       lastSignalAt: '2026-10-07T12:00:00Z',
       deadline: '2026-10-07T14:00:00Z',
     });
+
+    status.reload();
+    TestBed.tick();
+    http.expectOne('/api/practical-challenge/assessment/attempts/attempt-1/session-status').flush({
+      session: 'NONE',
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(status.value()).toEqual({ session: 'NONE' });
   });
 
   it('keeps the problem type and the wait of a rate limit', async () => {

@@ -68,6 +68,16 @@ describe('describeSessionStatus (SWF-005)', () => {
     expect(view.label).toContain('El plazo sigue corriendo');
   });
 
+  it.each([null, undefined])(
+    'never shows an active session as connected when the connection is %s',
+    connection => {
+      const view = describeSessionStatus({ session: 'ACTIVE', connection });
+      expect(view.tone).toBe('neutral');
+      expect(view.label).not.toContain('vinculada y conectada');
+      expect(view.label).toContain('Todavía no se sabe');
+    },
+  );
+
   it('marks a closed attempt, by submit or by deadline', () => {
     expect(
       describeSessionStatus({ session: 'ENDED', closedAt: 'x', closeReason: 'SUBMIT' }),

@@ -17,7 +17,7 @@ import { AttemptLaunchPageComponent } from './pages/attempt-launch-page/attempt-
  * weight to opening an attempt.
  */
 export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
-  { path: 'attempts/:intentoId', component: AttemptLaunchPageComponent },
+  { path: 'attempts/:attemptId', component: AttemptLaunchPageComponent },
   {
     path: 'authoring/:challengeId',
     canMatch: [permissionGuard('authorChallenges')],

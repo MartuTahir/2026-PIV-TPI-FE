@@ -1,3 +1,4 @@
+import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
@@ -36,21 +37,40 @@ const problem = (slug: string, status: number, retryAfter?: string): AssessmentP
     retryAfter,
   });
 
+/**
+ * Stand-in for the status `httpResource`: `answer` is what the backend answered (undefined while
+ * it failed), `attemptId` the attempt the page asked for, and `reload` counts the polls.
+ */
+class FakeStatusResource {
+  readonly answer = signal<AssessmentSessionStatus | undefined>({ session: 'NONE' });
+  attemptId: () => string | undefined = () => undefined;
+  readonly reload = vi.fn(() => true);
+  readonly hasValue = (): boolean => this.attemptId() !== undefined && this.answer() !== undefined;
+  readonly value = (): AssessmentSessionStatus | undefined =>
+    this.attemptId() === undefined ? undefined : this.answer();
+}
+
 describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
   let fixture: ComponentFixture<AttemptLaunchPageComponent>;
   let requestCode: ReturnType<typeof vi.fn<(id: string) => Observable<PairingCode>>>;
-  let sessionStatus: ReturnType<typeof vi.fn<(id: string) => Observable<AssessmentSessionStatus>>>;
+  let statusResource: FakeStatusResource;
   const isDesktop = signal(true);
 
   beforeEach(() => {
     vi.useFakeTimers();
     isDesktop.set(true);
     requestCode = vi.fn((_id: string) => of(code()));
-    sessionStatus = vi.fn((_id: string) => of<AssessmentSessionStatus>({ session: 'NONE' }));
+    statusResource = new FakeStatusResource();
+    const sessionStatusResource = (
+      attemptId: () => string | undefined,
+    ): HttpResourceRef<AssessmentSessionStatus | undefined> => {
+      statusResource.attemptId = attemptId;
+      return statusResource as unknown as HttpResourceRef<AssessmentSessionStatus | undefined>;
+    };
     TestBed.configureTestingModule({
       imports: [AttemptLaunchPageComponent],
       providers: [
-        { provide: AssessmentPairingService, useValue: { requestCode, sessionStatus } },
+        { provide: AssessmentPairingService, useValue: { requestCode, sessionStatusResource } },
         { provide: ViewportService, useValue: { isDesktop } },
       ],
     });
@@ -61,9 +81,9 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     vi.useRealTimers();
   });
 
-  function render(intentoId: string | undefined = ATTEMPT): void {
+  function render(attemptId: string | undefined = ATTEMPT): void {
     fixture = TestBed.createComponent(AttemptLaunchPageComponent);
-    fixture.componentRef.setInput('intentoId', intentoId);
+    fixture.componentRef.setInput('attemptId', attemptId);
     fixture.detectChanges();
   }
 
@@ -157,33 +177,54 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
   });
 
   it('SWF-005: shows the session status and reads it again while the page is open', () => {
-    sessionStatus.mockReturnValue(
-      of({
-        session: 'ACTIVE',
-        connection: 'OFFLINE',
-        deadline: new Date(Date.now() + 3_600_000).toISOString(),
-      }),
-    );
+    statusResource.answer.set({
+      session: 'ACTIVE',
+      connection: 'OFFLINE',
+      deadline: new Date(Date.now() + 3_600_000).toISOString(),
+    });
     render();
 
+    expect(statusResource.attemptId()).toBe(ATTEMPT);
     expect(textOf(fixture)).toContain('sin conexión');
     expect(textOf(fixture)).toContain('Plazo');
     vi.advanceTimersByTime(SESSION_STATUS_POLL_MS);
-    expect(sessionStatus).toHaveBeenCalledTimes(2);
+    expect(statusResource.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('SWF-005: a failed read keeps the last status shown', () => {
+    statusResource.answer.set({ session: 'ACTIVE', connection: 'ONLINE' });
+    render();
+    statusResource.answer.set(undefined);
+    fixture.detectChanges();
+
+    expect(textOf(fixture)).toContain('vinculada y conectada');
+  });
+
+  it('announces only the session status, never the countdowns', () => {
+    statusResource.answer.set({
+      session: 'ACTIVE',
+      connection: 'ONLINE',
+      deadline: new Date(Date.now() + 3_600_000).toISOString(),
+    });
+    render();
+    click('request-command');
+
+    const live = elementOf(fixture).querySelectorAll('[aria-live], [role="status"]');
+    expect(live).toHaveLength(1);
+    expect(live[0]?.textContent).toContain('vinculada y conectada');
+    expect(live[0]?.querySelector('generic-countdown-timer')).toBeNull();
   });
 
   it('lets the student request a code when the backend answers the status with null fields', () => {
-    sessionStatus.mockReturnValue(
-      of({
-        session: 'NONE',
-        connection: null,
-        lastSignalAt: null,
-        deadline: new Date(Date.now() + 3_600_000).toISOString(),
-        closedAt: null,
-        closeReason: null,
-        acceptingPendingActivityUntil: null,
-      }),
-    );
+    statusResource.answer.set({
+      session: 'NONE',
+      connection: null,
+      lastSignalAt: null,
+      deadline: new Date(Date.now() + 3_600_000).toISOString(),
+      closedAt: null,
+      closeReason: null,
+      acceptingPendingActivityUntil: null,
+    });
     render();
     click('request-command');
 
@@ -191,8 +232,32 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     expect(textOf(fixture)).toContain('docker run');
   });
 
+  it('SWF-005: an attempt closed while a code is shown stops offering the command', () => {
+    render();
+    click('request-command');
+    expect(textOf(fixture)).toContain('docker run');
+
+    statusResource.answer.set({ session: 'ENDED', closedAt: 'x', closeReason: 'EXPIRED' });
+    fixture.detectChanges();
+
+    expect(textOf(fixture)).toContain('venció el plazo');
+    expect(textOf(fixture)).not.toContain('docker run');
+    expect(textOf(fixture)).not.toContain('7KQ2-M9XP');
+  });
+
+  it('explains why the command could not be built from an unpinned image', () => {
+    requestCode.mockReturnValue(of(code('7KQ2-M9XP', 'ghcr.io/2026-p4-be/tpi-desktop:latest')));
+    render();
+    click('request-command');
+
+    expect(textOf(fixture)).toContain('No se pudo armar el comando');
+    expect(textOf(fixture)).toContain('fijada por digest');
+    expect(textOf(fixture)).not.toContain('La app todavía no está publicada');
+    expect(textOf(fixture)).not.toContain('docker run');
+  });
+
   it('SWF-005: a closed attempt offers no command', () => {
-    sessionStatus.mockReturnValue(of({ session: 'ENDED', closedAt: 'x', closeReason: 'SUBMIT' }));
+    statusResource.answer.set({ session: 'ENDED', closedAt: 'x', closeReason: 'SUBMIT' });
     render();
     click('request-command');
 
@@ -211,13 +276,15 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     isDesktop.set(false);
     render();
     expect(textOf(fixture)).toContain('Requiere una computadora');
-    expect(sessionStatus).not.toHaveBeenCalled();
+    expect(statusResource.attemptId()).toBeUndefined();
+    vi.advanceTimersByTime(SESSION_STATUS_POLL_MS);
+    expect(statusResource.reload).not.toHaveBeenCalled();
   });
 
   it('refuses a malformed attempt id without calling the backend', () => {
     render('../admin');
     expect(textOf(fixture)).toContain('No se pudo abrir el intento');
-    expect(sessionStatus).not.toHaveBeenCalled();
+    expect(statusResource.attemptId()).toBeUndefined();
   });
 });
 

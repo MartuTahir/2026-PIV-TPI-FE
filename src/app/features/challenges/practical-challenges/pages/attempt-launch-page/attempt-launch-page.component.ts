@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
 } from '@angular/core';
 
@@ -25,7 +26,12 @@ import {
 } from '../../data-access/assessment-pairing-messages';
 import { AssessmentPairingService } from '../../data-access/assessment-pairing.service';
 import { DOCKER_DIAGNOSTICS, DOCKER_RUN_TROUBLES } from '../../data-access/docker-run-help';
-import { RunCommandShell, buildPullCommand, buildRunCommand } from '../../data-access/run-command';
+import {
+  RunCommandResult,
+  RunCommandShell,
+  buildPullCommand,
+  buildRunCommand,
+} from '../../data-access/run-command';
 import { ViewportService } from '../../data-access/viewport.service';
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
 
@@ -93,9 +99,11 @@ export function secondsUntil(instant: string, nowMs: number): number {
           plazo.
         </p>
 
-        <div class="launch__status" role="status" aria-live="polite">
+        <div class="launch__status">
           <generic-callout [tone]="statusView().tone" title="Estado de la app">
-            <p>{{ statusView().label }}</p>
+            <p role="status" aria-live="polite" data-testid="session-status">
+              {{ statusView().label }}
+            </p>
             @if (status()?.lastSignalAt; as lastSignal) {
               <p class="launch__meta">Última señal recibida: {{ lastSignal | date: 'HH:mm:ss' }}</p>
             }
@@ -123,12 +131,12 @@ export function secondsUntil(instant: string, nowMs: number): number {
             (click)="requestCode()"
             data-testid="request-command"
           >
-            {{ code() ? 'Pedir otro código' : 'Generar el comando para abrir la app' }}
+            {{ visibleCode() ? 'Pedir otro código' : 'Generar el comando para abrir la app' }}
           </generic-button>
         </div>
         <p class="launch__meta">Para entregar, usá el botón "Entregar" de la app de evaluación.</p>
 
-        @if (code(); as current) {
+        @if (visibleCode(); as current) {
           <section class="launch__command" aria-labelledby="launch-command-title">
             <h2 id="launch-command-title">Abrí la app con Docker</h2>
 
@@ -148,22 +156,28 @@ export function secondsUntil(instant: string, nowMs: number): number {
             </div>
 
             @if (runCommand(); as command) {
-              @if (pullCommand(); as pull) {
-                <p>1. Descargá la app (puede tardar varios minutos solo la primera vez):</p>
-                <generic-code-block [code]="pull" language="powershell" [showCopyButton]="true" />
-              }
-              <p>
-                @if (pullCommand()) {
-                  2.
+              @if (!command.ok) {
+                <generic-callout tone="red" title="No se pudo armar el comando">
+                  <p>{{ command.error.message }} Consultá a tu docente.</p>
+                </generic-callout>
+              } @else {
+                @if (pullCommand(); as pull) {
+                  <p>1. Descargá la app (puede tardar varios minutos solo la primera vez):</p>
+                  <generic-code-block [code]="pull" language="powershell" [showCopyButton]="true" />
                 }
-                Abrí la app con tu código (el comando vence junto con el código):
-              </p>
-              <generic-code-block
-                [code]="command"
-                language="powershell"
-                [showCopyButton]="true"
-                data-testid="run-command"
-              />
+                <p>
+                  @if (pullCommand()) {
+                    2.
+                  }
+                  Abrí la app con tu código (el comando vence junto con el código):
+                </p>
+                <generic-code-block
+                  [code]="command.value"
+                  language="powershell"
+                  [showCopyButton]="true"
+                  data-testid="run-command"
+                />
+              }
             } @else {
               <generic-callout tone="gold" title="La app todavía no está publicada">
                 <p>
@@ -307,8 +321,8 @@ export class AttemptLaunchPageComponent {
   private readonly pairing = inject(AssessmentPairingService);
   private readonly viewport = inject(ViewportService);
 
-  /** Attempt id, bound from the `attempts/:intentoId` route parameter. */
-  readonly intentoId = input<string>();
+  /** Attempt id, bound from the `attempts/:attemptId` route parameter. */
+  readonly attemptId = input<string>();
 
   readonly runSteps = RUN_STEPS;
   readonly shells = SHELLS;
@@ -319,16 +333,39 @@ export class AttemptLaunchPageComponent {
   readonly codeExpired = signal(false);
   readonly failure = signal<PairingFailureView | null>(null);
   readonly requesting = signal(false);
-  readonly status = signal<AssessmentSessionStatus | null>(null);
+  /** Desktop session status, read only for a valid attempt on a computer (SWF-005). */
+  private readonly statusResource = this.pairing.sessionStatusResource(() =>
+    this.validAttempt() && this.isDesktop() ? this.attemptId() : undefined,
+  );
+  /** Last status read for the current attempt; a failed read keeps the previous one. */
+  readonly status = linkedSignal<
+    { readonly attemptId: string | undefined; readonly status: AssessmentSessionStatus | null },
+    AssessmentSessionStatus | null
+  >({
+    source: () => ({
+      attemptId: this.attemptId(),
+      status: this.statusResource.hasValue() ? this.statusResource.value() : null,
+    }),
+    computation: (next, previous) =>
+      next.status ??
+      (previous !== undefined && previous.source.attemptId === next.attemptId
+        ? previous.value
+        : null),
+  });
   readonly shell = signal<RunCommandShell>('powershell');
   /** Until when the backend asked to wait before another code (rate limit). */
   private readonly waitUntilMs = signal(0);
 
-  readonly validAttempt = computed(() => /^[A-Za-z0-9-]{1,64}$/.test(this.intentoId() ?? ''));
+  readonly validAttempt = computed(() => /^[A-Za-z0-9-]{1,64}$/.test(this.attemptId() ?? ''));
   readonly statusView = computed(() => describeSessionStatus(this.status() ?? { session: 'NONE' }));
-  /** The one-line `docker run` with the current code, or null without a published image. */
-  readonly runCommand = computed(() => {
-    const current = this.code();
+  /** The current code, hidden once the attempt is closed: a closed attempt offers no launch. */
+  readonly visibleCode = computed(() => (this.statusView().closed ? null : this.code()));
+  /**
+   * The one-line `docker run` with the current code, the reason it could not be built, or null
+   * without a published image.
+   */
+  readonly runCommand = computed((): RunCommandResult<string> | null => {
+    const current = this.visibleCode();
     if (!current?.desktopImageRef) {
       return null;
     }
@@ -336,11 +373,11 @@ export class AttemptLaunchPageComponent {
       { imageRef: current.desktopImageRef, pairingCode: current.code },
       this.shell(),
     );
-    return command.ok ? command.value.singleLine : null;
+    return command.ok ? { ok: true, value: command.value.singleLine } : command;
   });
   /** The `docker pull` of the image, or null for a local image or no image. */
   readonly pullCommand = computed(() => {
-    const imageRef = this.code()?.desktopImageRef;
+    const imageRef = this.visibleCode()?.desktopImageRef;
     return imageRef ? (buildPullCommand(imageRef, this.shell()) ?? null) : null;
   });
   /** One entry per code, so the countdown restarts when a new code arrives. */
@@ -362,21 +399,14 @@ export class AttemptLaunchPageComponent {
   );
 
   constructor() {
-    // Reads the desktop session status now and every few seconds while the page is open, so the
-    // student sees the app connect without reloading (SWF-005). A failed read keeps the last one.
+    // Reads the desktop session status again every few seconds while the page is open, so the
+    // student sees the app connect without reloading (SWF-005). The resource reads it the first
+    // time, and each reload cancels a read still in flight.
     effect(onCleanup => {
-      const intentoId = this.intentoId();
-      if (!this.validAttempt() || intentoId === undefined || !this.isDesktop()) {
+      if (!this.validAttempt() || this.attemptId() === undefined || !this.isDesktop()) {
         return;
       }
-      const read = (): void => {
-        this.pairing.sessionStatus(intentoId).subscribe({
-          next: status => this.status.set(status),
-          error: () => undefined,
-        });
-      };
-      read();
-      const timer = setInterval(read, SESSION_STATUS_POLL_MS);
+      const timer = setInterval(() => this.statusResource.reload(), SESSION_STATUS_POLL_MS);
       onCleanup(() => clearInterval(timer));
     });
   }
@@ -392,13 +422,13 @@ export class AttemptLaunchPageComponent {
 
   /** Requests a new code for the attempt; the previous one stops working. */
   requestCode(): void {
-    const intentoId = this.intentoId();
-    if (!this.canRequest() || intentoId === undefined) {
+    const attemptId = this.attemptId();
+    if (!this.canRequest() || attemptId === undefined) {
       return;
     }
     this.requesting.set(true);
     this.failure.set(null);
-    this.pairing.requestCode(intentoId).subscribe({
+    this.pairing.requestCode(attemptId).subscribe({
       next: code => {
         this.requesting.set(false);
         this.code.set(code);

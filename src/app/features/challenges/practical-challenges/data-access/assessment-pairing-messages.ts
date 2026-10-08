@@ -113,13 +113,7 @@ export function describeSessionStatus(status: AssessmentSessionStatus): SessionS
   }
   switch (status.session) {
     case 'ACTIVE':
-      return status.connection === 'OFFLINE'
-        ? {
-            label: 'La app está vinculada pero sin conexión. El plazo sigue corriendo.',
-            tone: 'gold',
-            closed: false,
-          }
-        : { label: 'La app está vinculada y conectada.', tone: 'green', closed: false };
+      return describeConnection(status.connection);
     case 'REVOKED':
       return {
         label: 'La sesión de la app se cerró. Pedí un código nuevo para volver a vincularla.',
@@ -136,6 +130,26 @@ export function describeSessionStatus(status: AssessmentSessionStatus): SessionS
     default:
       return {
         label: 'Todavía no vinculaste la app con este intento.',
+        tone: 'neutral',
+        closed: false,
+      };
+  }
+}
+
+/** Only a reported `ONLINE` is shown as connected; a missing flag is not a connection. */
+function describeConnection(connection: AssessmentSessionStatus['connection']): SessionStatusView {
+  switch (connection) {
+    case 'ONLINE':
+      return { label: 'La app está vinculada y conectada.', tone: 'green', closed: false };
+    case 'OFFLINE':
+      return {
+        label: 'La app está vinculada pero sin conexión. El plazo sigue corriendo.',
+        tone: 'gold',
+        closed: false,
+      };
+    default:
+      return {
+        label: 'La app está vinculada. Todavía no se sabe si está conectada.',
         tone: 'neutral',
         closed: false,
       };
