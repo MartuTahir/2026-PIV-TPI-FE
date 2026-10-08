@@ -57,6 +57,16 @@ const FAILED_VIEW: OrderStatusView = {
   busy: false,
 };
 
+/** Coins were debited but the item was not credited, so the "nothing charged" copy would be false. */
+const SETTLED_UNCREDITED_VIEW: OrderStatusView = {
+  badgeTone: 'danger',
+  calloutTone: 'danger',
+  label: 'Cobrada sin ítem',
+  title: 'No pudimos entregarte el ítem',
+  detail: 'Se descontaron las monedas pero el ítem no se pudo acreditar. Contactá a un docente.',
+  busy: false,
+};
+
 const FAILURE_DETAILS: Record<string, string> = {
   INSUFFICIENT_FUNDS: 'No te alcanzan las monedas. No se te cobró nada.',
   ITEM_PROVISION_FAILED_FUNDS_RELEASED: 'No se pudo entregar el ítem. Te devolvimos las monedas.',
@@ -79,6 +89,9 @@ function failureDetail(reason: string | undefined): string {
 export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView {
   if (event.status === 'CONFIRMED') {
     return CONFIRMED_VIEW;
+  }
+  if (event.status === 'SETTLED_UNCREDITED') {
+    return SETTLED_UNCREDITED_VIEW;
   }
   if (!isFinalOrderStatus(event.status)) {
     return PROCESSING_VIEW;
