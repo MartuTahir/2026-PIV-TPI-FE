@@ -596,39 +596,6 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       color: var(--tpi-text-secondary);
       font-size: 0.73rem;
     }
-    .section-restrictions {
-      display: grid;
-      gap: 0.5rem;
-      margin-top: 1rem;
-      padding: 0.75rem;
-      border: 1px solid var(--border-subtle);
-      border-left: 3px solid var(--accent-primary);
-      border-radius: 0.5rem;
-      background: var(--bg-surface-alt);
-    }
-    .restriction-heading,
-    .section-restrictions li {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.45rem;
-    }
-    .restriction-heading {
-      color: var(--text-primary);
-      font-size: 0.85rem;
-      font-weight: 700;
-    }
-    .section-restrictions ul {
-      display: grid;
-      gap: 0.35rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    .section-restrictions li {
-      color: var(--text-muted);
-      font-size: 0.85rem;
-      line-height: 1.35;
-    }
     .section-menu-slot {
       position: absolute;
       top: 0.7rem;
