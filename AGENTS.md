@@ -17,15 +17,15 @@ Any AI agent (Claude, Gemini, Cursor, Copilot, Antigravity) or human developer m
    - Conventional Commits ONLY (`feat(...)`, `fix(...)`, `refactor(...)`, `docs(...)`, `test(...)`, `chore(...)`).
    - NEVER add `Co-Authored-By` or AI attribution lines to Git commits.
 4. **Design Skill for Any UI Work (MANDATORY)**:
-   - Before creating or modifying any template, component stylesheet, or presentational component, read and follow [`skills/design/SKILL.md`](./skills/design/SKILL.md).
+   - Before creating or modifying any template, component stylesheet, or presentational component, read and follow [`docs/design/SKILL.md`](./docs/design/SKILL.md).
    - It requires the [Impeccable](https://github.com/pbakaus/impeccable) skill (`npx impeccable install`), enforces the accessibility rules (WCAG 2.2 AA: keyboard navigation, screen readers, ARIA, color blindness, contrast, reduced motion), and mandates consuming every generic component from `@2026-p4-fe/ui` — opening an issue in the UI kit repository when a component is missing.
    - A UI change that skips this skill is treated as a critical violation (see FORBIDDEN #11 and #13).
 
 ---
 
-## 🎨 Design & Accessibility Skill (`skills/design/`)
+## 🎨 Design & Accessibility Skill (`docs/design/`)
 
-The repository ships a local skill at [`skills/design/SKILL.md`](./skills/design/SKILL.md). It is the **single source of truth for how UI is designed and built** in this frontend, and every AI agent or developer must apply it to any visual change. In short:
+The repository ships a local skill at [`docs/design/SKILL.md`](./docs/design/SKILL.md). It is the **single source of truth for how UI is designed and built** in this frontend, and every AI agent or developer must apply it to any visual change. In short:
 
 1. **Impeccable** drives the design process (`/impeccable shape`, `audit`, `polish`, ...), using `PRODUCT.md` as product context.
 2. **Generic components come only from `@2026-p4-fe/ui`.** If the component (or a variant/input of it) does not exist, open an issue in [2026-P4-FE/2026-PIV-TPI-UI-KIT](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT/issues) using the template in the skill instead of building a local copy.
@@ -96,7 +96,7 @@ Whenever an AI agent works on this project (scaffolding features, generating doc
     - Do NOT create custom buttons, badges, spinners, modals, cards, or tables inside features.
     - **Mandatory**: Always consume institutional components from [`@2026-p4-fe/ui`](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT), importing the `Generic*` classes (`GenericButton`, `GenericBadge`, `GenericSpinner`, `GenericModal`, `GenericCard`, `GenericEmptyState`, ...) from its single package entry point — there are no secondary entry points.
     - There is no dedicated confirmation-modal or error-state component: build a confirmation flow with `GenericModal`/inline markup plus two `GenericButton`s, and reuse `GenericEmptyState` for error placeholders (see `user-delete-page` and `users-list-page` for the pattern).
-    - **Missing component?** Open an issue in [2026-P4-FE/2026-PIV-TPI-UI-KIT](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT/issues) so it is added to the library (template in [`skills/design/SKILL.md`](./skills/design/SKILL.md#when-the-component-you-need-does-not-exist--open-an-issue)). Never build a local replacement.
+    - **Missing component?** Open an issue in [2026-P4-FE/2026-PIV-TPI-UI-KIT](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT/issues) so it is added to the library (template in [`docs/design/SKILL.md`](./docs/design/SKILL.md#when-the-component-you-need-does-not-exist--open-an-issue)). Never build a local replacement.
 12. **FORBIDDEN: Importing the translation library directly**:
     - Never import `@jsverse/transloco` outside `src/app/core/i18n/` (enforced by ESLint `no-restricted-imports`).
     - In templates use the `t` pipe (`{{ 'navbar.items.dashboard' | t }}`); in code inject `I18nPort`. Both come from `core/i18n`. Swapping the library only touches the adapter and `provideI18n()`.
@@ -104,7 +104,7 @@ Whenever an AI agent works on this project (scaffolding features, generating doc
     - Specs for components that use `I18nPort` or the `t` pipe provide `provideFakeI18n()` from `core/i18n/i18n-testing`.
 13. **FORBIDDEN: Shipping Inaccessible UI**:
     - Never use `<div (click)>` instead of `<button>`/`<a>`, icon-only controls without a translated `aria-label`, `tabindex` > 0, `outline: none` without a visible `:focus-visible` replacement, or color as the only way to convey information.
-    - **Mandatory**: Follow the accessibility rules (WCAG 2.2 AA) in [`skills/design/SKILL.md`](./skills/design/SKILL.md#3-accessibility-rules-wcag-22-aa).
+    - **Mandatory**: Follow the accessibility rules (WCAG 2.2 AA) in [`docs/design/SKILL.md`](./docs/design/SKILL.md#3-accessibility-rules-wcag-22-aa).
 
 ---
 

@@ -7,10 +7,9 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import {
-  BehaviorSubject,
   catchError,
   combineLatest,
   distinctUntilChanged,
@@ -281,7 +280,8 @@ export class RankingPageComponent {
 
   private readonly injector = inject(Injector);
 
-  private readonly reload = new BehaviorSubject(0);
+  /** Bumped by `retry()` to refetch the ranking. */
+  private readonly reloadCount = signal(0);
 
   protected readonly page = signal(0);
   protected readonly pageSize = PAGE_SIZE;
@@ -296,7 +296,7 @@ export class RankingPageComponent {
         map(p => p.get('courseId') ?? COURSE_SEED_ID),
         distinctUntilChanged(),
       ),
-      this.reload,
+      toObservable(this.reloadCount),
     ]).pipe(
       tap(() => this.page.set(0)),
       switchMap(([id]) =>
@@ -350,7 +350,7 @@ export class RankingPageComponent {
   });
 
   protected retry(): void {
-    this.reload.next(this.reload.value + 1);
+    this.reloadCount.update(count => count + 1);
   }
 
   protected goToMe(): void {
