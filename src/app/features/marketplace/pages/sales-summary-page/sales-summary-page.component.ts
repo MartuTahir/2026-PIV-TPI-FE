@@ -1,0 +1,184 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+import { GenericButton, GenericCallout, GenericInput, GenericSpinner } from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
+import { SalesSummaryService } from '../../data-access/sales-summary.service';
+import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
+import { SalesFailuresTableComponent } from '../../ui/sales-failures-table/sales-failures-table.component';
+import { SalesOffersTableComponent } from '../../ui/sales-offers-table/sales-offers-table.component';
+import { SalesSummaryStatsComponent } from '../../ui/sales-summary-stats/sales-summary-stats.component';
+
+/**
+ * Teacher-facing sales summary of one course: coins spent, confirmed and failed
+ * orders, sales per offer and failures per reason, for an optional inclusive
+ * period. `courseId` is bound from the route (see `marketplace.routes.ts`).
+ * An empty period is a valid answer (zeros), not an error; a period whose
+ * start is after its end is never requested.
+ */
+@Component({
+  selector: 'app-sales-summary-page',
+  imports: [
+    RouterLink,
+    GenericButton,
+    GenericCallout,
+    GenericInput,
+    GenericSpinner,
+    TPipe,
+    ManageForbiddenStateComponent,
+    SalesFailuresTableComponent,
+    SalesOffersTableComponent,
+    SalesSummaryStatsComponent,
+  ],
+  template: `
+    @if (forbidden()) {
+      <app-manage-forbidden-state />
+    } @else {
+      <section class="sales">
+        <div class="top">
+          <div class="head-block">
+            <a class="back" [routerLink]="['/marketplace/manage', courseId()]">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m12 19-7-7 7-7" />
+                <path d="M19 12H5" />
+              </svg>
+              {{ 'salesSummary.back' | t }}
+            </a>
+            <header>
+              <h1>{{ 'salesSummary.title' | t }}</h1>
+              <p class="subtitle">{{ 'salesSummary.subtitle' | t }}</p>
+            </header>
+          </div>
+
+          <fieldset class="period">
+            <legend>{{ 'salesSummary.period.legend' | t }}</legend>
+            <generic-input type="date" [label]="'salesSummary.period.from' | t" [(value)]="from" />
+            <generic-input
+              type="date"
+              [label]="'salesSummary.period.to' | t"
+              [error]="periodError()"
+              [(value)]="to"
+            />
+            @if (hasPeriod()) {
+              <generic-button variant="ghost" size="sm" (click)="clearPeriod()">
+                {{ 'salesSummary.period.clear' | t }}
+              </generic-button>
+            }
+          </fieldset>
+        </div>
+
+        @if (loadingFirstTime()) {
+          <div class="loading-box">
+            <generic-spinner [label]="'salesSummary.loading' | t" />
+          </div>
+        } @else if (errorMessage(); as message) {
+          <generic-callout tone="danger" [title]="'salesSummary.error.title' | t">
+            <p>{{ message }}</p>
+            <generic-button variant="ghost" size="sm" (click)="summary.reload()">
+              {{ 'salesSummary.error.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        } @else if (data(); as figures) {
+          <app-sales-summary-stats
+            [totalCoinsSpent]="figures.totalCoinsSpent"
+            [confirmedOrders]="figures.confirmedOrders"
+            [failedOrders]="figures.failedOrders"
+          />
+          <div class="panels">
+            <app-sales-offers-table
+              [offers]="pageOffers()"
+              [total]="figures.offers.length"
+              [page]="offersPage()"
+              [pageSize]="offersPageSize"
+              (pageChange)="offersPage.set($event)"
+            />
+            <app-sales-failures-table [failures]="figures.failures" />
+          </div>
+        }
+      </section>
+    }
+  `,
+  styleUrl: './sales-summary-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class SalesSummaryPageComponent {
+  private readonly salesService = inject(SalesSummaryService);
+  private readonly permissions = inject(PermissionsService);
+  private readonly i18n = inject(I18nPort);
+
+  /** Route param `:courseId` bound via `withComponentInputBinding`. */
+  readonly courseId = input.required<string>();
+
+  /** Period bounds as typed in the date inputs, `yyyy-MM-dd`; empty means open. */
+  readonly from = signal('');
+  readonly to = signal('');
+
+  readonly hasPeriod = computed(() => this.from() !== '' || this.to() !== '');
+
+  /** True when both bounds are set and the start is after the end. */
+  private readonly periodInvalid = computed(
+    () => this.from() !== '' && this.to() !== '' && this.from() > this.to(), // ISO dates compare as strings
+  );
+
+  readonly periodError = computed(() => {
+    this.i18n.lang();
+    return this.periodInvalid() ? this.i18n.t('salesSummary.period.invalid') : '';
+  });
+
+  private readonly canView = computed(() => this.permissions.can('editCourseCatalog'));
+
+  /** Idle (no request) for a user who may not see it and for an invalid period. */
+  readonly summary = this.salesService.salesSummaryResource(
+    () => (this.canView() && !this.periodInvalid() ? this.courseId() : undefined),
+    () => ({ from: this.from(), to: this.to() }),
+  );
+
+  // `.value()` throws while the resource is in error state, so it is only read without an error.
+  readonly data = computed(() => (this.summary.error() ? undefined : this.summary.value()));
+
+  /**
+   * Offers per page. Five rows plus the header and the pager fit the panel
+   * under the stats at 1366x768 without scrolling the page.
+   */
+  readonly offersPageSize = 5;
+
+  /** Zero-based page of the offers table; back to the first one on a new period or answer. */
+  readonly offersPage = linkedSignal<unknown, number>({
+    source: () => ({ data: this.data(), from: this.from(), to: this.to() }),
+    computation: () => 0,
+  });
+
+  readonly pageOffers = computed(() => {
+    const start = this.offersPage() * this.offersPageSize;
+    return this.data()?.offers.slice(start, start + this.offersPageSize) ?? [];
+  });
+
+  /** Whole page renders the forbidden state instead of its content when true. */
+  readonly forbidden = computed(() => !this.canView() || isMarketForbidden(this.summary.error()));
+
+  /** Spinner only before the first answer: a reload keeps the page in place. */
+  readonly loadingFirstTime = computed(() => this.summary.isLoading() && !this.summary.hasValue());
+
+  readonly errorMessage = computed(() => {
+    const error = this.summary.error();
+    if (!error || isMarketForbidden(error)) return undefined;
+    this.i18n.lang();
+    return marketErrorMessage(error, this.i18n.t('salesSummary.error.fallback'));
+  });
+
+  clearPeriod(): void {
+    this.from.set('');
+    this.to.set('');
+  }
+}
