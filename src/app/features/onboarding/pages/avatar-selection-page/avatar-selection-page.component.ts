@@ -11,8 +11,8 @@ import { GenericButton } from '@2026-p4-fe/ui';
   imports: [GenericButton],
   template: `
     <div class="onboarding-step">
-      <h2>Select Your Avatar</h2>
-      <p>Choose an avatar for your profile.</p>
+      <h2>Elegí tu avatar</h2>
+      <p>Elegí un avatar para tu perfil.</p>
 
       <div class="avatar-grid">
         @for (avatar of avatars; track avatar) {
@@ -33,7 +33,7 @@ import { GenericButton } from '@2026-p4-fe/ui';
           [disabled]="!selectedAvatar()"
           (click)="continue()"
         >
-          Continue
+          Continuar
         </generic-button>
       </div>
     </div>

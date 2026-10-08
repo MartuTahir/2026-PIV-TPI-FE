@@ -67,6 +67,14 @@ export class ChallengesService {
     return this.httpService.get<Challenge>(`${this.endpoint}/${id}`);
   }
 
+  /** Reactive form of the existing challenge lookup, including direct history links. */
+  getChallengeResource(idFn: () => string | undefined): HttpResourceRef<Challenge | undefined> {
+    return this.httpService.resource<Challenge>(() => {
+      const id = idFn();
+      return id ? `${this.endpoint}/${id}` : undefined;
+    });
+  }
+
   /**
    * Retrieves the versions history of a challenge.
    *

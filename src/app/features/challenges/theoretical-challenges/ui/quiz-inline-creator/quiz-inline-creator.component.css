@@ -1,0 +1,26 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(14rem, 1fr) minmax(12rem, 18rem) minmax(7rem, 9rem) auto;
+  gap: 1rem;
+  align-items: end;
+  padding: 1rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-lg);
+  background: var(--tpi-surface);
+}
+
+h3,
+p {
+  margin: 0;
+}
+
+p {
+  margin-top: 0.35rem;
+  color: var(--tpi-text-secondary);
+}
+
+@media (width <= 44rem) {
+  :host {
+    grid-template-columns: 1fr;
+  }
+}

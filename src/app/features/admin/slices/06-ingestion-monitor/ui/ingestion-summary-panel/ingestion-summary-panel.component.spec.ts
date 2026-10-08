@@ -29,7 +29,7 @@ describe('describeFreshness', () => {
     const badge = describeFreshness(stats);
 
     // THEN
-    expect(badge).toEqual({ tone: 'green', label: 'Al día · hace 15 min' });
+    expect(badge).toEqual({ tone: 'success', label: 'Al día · hace 15 min' });
   });
 
   it('describeFreshness_oneMinuteOverThreshold_returnsStaleBadgeWithThreshold', () => {
