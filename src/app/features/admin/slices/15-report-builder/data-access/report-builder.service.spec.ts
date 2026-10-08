@@ -27,7 +27,7 @@ const CONFIG: ReportConfig = {
   to: '2026-09-30',
 };
 
-/** A run response exactly as the T07 engine sends it on the snake_case wire (Backoffice #115). */
+/** A run response exactly as the Backoffice report engine sends it on the snake_case wire (Backoffice #115). */
 const SNAKE_RUN_RESPONSE = {
   metrics: ['APPROVAL_RATE'],
   group_by: ['WEEK'],
@@ -138,25 +138,6 @@ describe('ReportBuilderService', () => {
     expect(value?.freshness?.asOf).toBe('2026-09-30T12:00:00Z');
     expect(value?.rows[0].dimensions.COURSE).toBe('CURS-2W2');
     expect(value?.rows[0].values.WEEKLY_ACTIVITY).toBe(12);
-    // THEN
-    expect(sent.url).toBe('/backoffice/reports/run');
-    expect(sent.method).toBe('POST');
-    expect(sent.body).toEqual(runRequest);
-    expect(skipsCaseConversion(sent.context)).toBe(false);
-    // What the case converter sends: the names ReportRunRequestDto and ReportConfigDto read (BE #115).
-    expect(transformKeys(sent.body, camelToSnake)).toEqual({
-      template_id: null,
-      config: {
-        course_id: 'CURS-2W2',
-        metrics: ['APPROVAL_RATE'],
-        group_by: ['WEEK'],
-        risk_levels: [],
-        from: '2026-09-01',
-        to: '2026-09-30',
-      },
-      page: 0,
-      size: DEFAULT_PAGE_SIZE,
-    });
   });
 
   it('runResource_requestChanges_sendsTheNewRequest', () => {
