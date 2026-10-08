@@ -211,8 +211,7 @@ export interface OpenAnswerCriterion {
  */
 export interface TheoryItemRequest {
   statement: string;
-  itemType: TheoryItemType;
-  type?: TheoryItemType;
+  type: TheoryItemType;
   payload: unknown;
   /** Required by every type but `OPEN_ANSWER`, whose rubric is optional (HU13). */
   criterion?: unknown;

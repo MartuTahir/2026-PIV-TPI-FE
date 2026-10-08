@@ -139,7 +139,6 @@ describe('QuestionEditorPageComponent', () => {
       expect(createItem).toHaveBeenCalledTimes(1);
       expect(sentRequest(createItem)).toEqual({
         statement: 'Which one is a JVM language?',
-        itemType: 'MULTIPLE_CHOICE',
         type: 'MULTIPLE_CHOICE',
         payload: { options: ['Python', 'Go', 'Kotlin'] },
         criterion: { correctIndex: 2 },
@@ -168,7 +167,6 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(sentRequest(createItem)).toEqual({
         statement: 'TCP is connection-oriented',
-        itemType: 'TRUE_FALSE',
         type: 'TRUE_FALSE',
         payload: {},
         criterion: { correctValue: false },
@@ -193,7 +191,6 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(sentRequest(createItem)).toEqual({
         statement: 'Match each protocol with its port',
-        itemType: 'MATCHING',
         type: 'MATCHING',
         payload: { left: ['HTTP', 'SSH'], right: ['22', '80'] },
         criterion: {
@@ -233,7 +230,6 @@ describe('QuestionEditorPageComponent', () => {
       const order = ['SYN', 'SYN-ACK', 'ACK', 'Data'];
       expect(sentRequest(createItem)).toEqual({
         statement: 'Order the TCP handshake steps',
-        itemType: 'ORDERING',
         type: 'ORDERING',
         payload: { items: order },
         criterion: { order },
@@ -303,7 +299,6 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(updateItem).toHaveBeenCalledWith(7, {
         statement: 'What does HTTPS stand for?',
-        itemType: 'MULTIPLE_CHOICE',
         type: 'MULTIPLE_CHOICE',
         payload: { options: ['HyperText Transfer Protocol', 'High Transfer Protocol'] },
         criterion: { correctIndex: 0 },
@@ -657,7 +652,6 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(sentRequest(createItem)).toEqual({
         statement: 'Which ones are JVM languages?',
-        itemType: 'MULTIPLE_CHOICE',
         type: 'MULTIPLE_CHOICE',
         payload: { options: ['Kotlin', 'Scala', 'Go', 'Rust', 'Python'], multipleAnswers: true },
         criterion: {
@@ -923,7 +917,6 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(sentRequest(createItem)).toEqual({
         statement: 'Explain dependency inversion',
-        itemType: 'OPEN_ANSWER',
         type: 'OPEN_ANSWER',
         payload: { instructions: 'Use an example of your own' },
         criterion: { rubric: 'Mentions abstractions' },
@@ -971,7 +964,6 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(updateItem).toHaveBeenCalledWith(7, {
         statement: 'Explain dependency inversion',
-        itemType: 'OPEN_ANSWER',
         type: 'OPEN_ANSWER',
         payload: { instructions: 'Use an example of your own' },
       });

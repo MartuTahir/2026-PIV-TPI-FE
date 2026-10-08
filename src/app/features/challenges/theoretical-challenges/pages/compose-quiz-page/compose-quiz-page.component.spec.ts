@@ -245,7 +245,6 @@ describe('ComposeQuizPageComponent', () => {
 
     expect(createItem).toHaveBeenCalledWith({
       statement: 'HTTP is stateless',
-      itemType: 'TRUE_FALSE',
       type: 'TRUE_FALSE',
       payload: {},
       criterion: { correctValue: true },

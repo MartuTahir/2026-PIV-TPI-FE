@@ -208,7 +208,6 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     TestBed.inject(TheoryBankService)
       .createItem({
         statement: '¿2 + 2?',
-        itemType: 'MULTIPLE_CHOICE',
         type: 'MULTIPLE_CHOICE',
         payload: { options: ['3', '4'], optionIds: ['o-1', 'o-2'] },
         criterion: { correctIndex: 1 },
@@ -218,11 +217,9 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     const req = controller.expectOne(
       r => r.method === 'POST' && r.url === '/api/theoretical-challenge/items',
     );
-    // `item_type` and `type` are both aliases of ItemRequestDto.type; the
-    // free JSON is stored and graded in snake_case.
+    // The canonical field is `type`; the payload and criterion are stored and graded in snake_case.
     expect(req.request.body).toEqual({
       statement: '¿2 + 2?',
-      item_type: 'MULTIPLE_CHOICE',
       type: 'MULTIPLE_CHOICE',
       payload: { options: ['3', '4'], option_ids: ['o-1', 'o-2'] },
       criterion: { correct_index: 1 },

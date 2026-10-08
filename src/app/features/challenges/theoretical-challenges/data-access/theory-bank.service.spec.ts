@@ -146,7 +146,7 @@ describe('TheoryBankService', () => {
     const service = TestBed.inject(TheoryBankService);
     const request: TheoryItemRequest = {
       statement: 'Test statement',
-      itemType: 'MULTIPLE_CHOICE',
+      type: 'MULTIPLE_CHOICE',
       payload: { options: ['A', 'B'] },
       criterion: { correctIndex: 0 },
     };
