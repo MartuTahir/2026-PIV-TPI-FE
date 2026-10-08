@@ -15,20 +15,28 @@ import { authGuard, guestGuard } from '../../core/auth/auth.guard';
 export const AUTH_ROUTES: Routes = [
   // ── Guest only ─────────────────────────────────────────────────
   {
-    path: 'login',
-    canActivate: [guestGuard],
-    loadComponent: () =>
-      import('./pages/login-page/login-page.component').then(m => m.LoginPageComponent),
-  },
-  {
-    // guestGuard only checks for a session. Being mid-login is enforced by the
-    // page itself, which sends people back to /login without a pending challenge.
-    path: 'verify-code',
-    canActivate: [guestGuard],
-    loadComponent: () =>
-      import('./pages/verify-2fa-page/verify-2fa-page.component').then(
-        m => m.Verify2faPageComponent,
-      ),
+    // Login steps share the stage (mascot + spinning card), which stays mounted
+    // between them. A pathless parent keeps the public URLs unchanged.
+    path: '',
+    loadComponent: () => import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
+    children: [
+      {
+        path: 'login',
+        canActivate: [guestGuard],
+        loadComponent: () =>
+          import('./pages/login-page/login-page.component').then(m => m.LoginPageComponent),
+      },
+      {
+        // guestGuard only checks for a session. Being mid-login is enforced by the
+        // page itself, which sends people back to /login without a pending challenge.
+        path: 'verify-code',
+        canActivate: [guestGuard],
+        loadComponent: () =>
+          import('./pages/verify-2fa-page/verify-2fa-page.component').then(
+            m => m.Verify2faPageComponent,
+          ),
+      },
+    ],
   },
   {
     path: 'register',

@@ -84,6 +84,19 @@ export function isMarketForbidden(error: unknown): boolean {
   return marketProblemOf(error)?.status === 403;
 }
 
+/** Slug of the 403 tpi-market returns for any purchase, publication or edition in a closed course. */
+export const COURSE_CLOSED_SLUG = 'course-closed';
+
+/**
+ * True when tpi-market rejected the request because Courses archived the course.
+ * Checked before {@link isMarketForbidden}: both are 403s, but this one is not an
+ * access problem, so the screens explain the closure instead of showing "forbidden".
+ */
+export function isCourseClosedError(error: unknown): boolean {
+  // ErrorTypeSlug only lists the Gateway's platform slugs; tpi-market adds its own.
+  return error instanceof ApiError && (error.slug as string | null) === COURSE_CLOSED_SLUG;
+}
+
 /**
  * Message to show for a tpi-market error: its `detail` when there is one;
  * otherwise the HTTP status, or a connection message for status 0 (no

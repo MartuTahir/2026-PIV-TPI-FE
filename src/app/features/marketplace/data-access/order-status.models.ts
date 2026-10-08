@@ -14,8 +14,11 @@ const IN_PROGRESS_ORDER_STATUSES = [
 const FINAL_ORDER_STATUSES = [
   'CONFIRMED',
   'REJECTED_INSUFFICIENT_FUNDS',
+  'REJECTED',
   'CANCELLED',
   'EXPIRED',
+  // Wire-only label for a CONFIRMED order whose coins were debited but the item was not credited.
+  'SETTLED_UNCREDITED',
 ] as const;
 
 export type OrderStatus =
@@ -51,7 +54,7 @@ export function isOrderStatusEvent(value: unknown): value is OrderStatusEvent {
   );
 }
 
-/** An order stops being "in progress" once it is confirmed, rejected, cancelled or expired. */
+/** An order stops being "in progress" once it is confirmed, rejected, cancelled, expired or settled without credit. */
 export function isFinalOrderStatus(status: OrderStatus): boolean {
   return (FINAL_ORDER_STATUSES as readonly string[]).includes(status);
 }

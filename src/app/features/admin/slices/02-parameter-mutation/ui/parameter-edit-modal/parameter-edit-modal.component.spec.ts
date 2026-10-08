@@ -54,7 +54,7 @@ describe('ParameterEditModalComponent', () => {
   }
 
   function renderedErrors(): string[] {
-    return Array.from(host.querySelectorAll('.error'), el => el.textContent?.trim() ?? '');
+    return Array.from(host.querySelectorAll('.tpi-err'), el => el.textContent?.trim() ?? '');
   }
 
   function buttonWithText(text: string): HTMLButtonElement {

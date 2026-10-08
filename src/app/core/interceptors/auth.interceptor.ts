@@ -36,6 +36,10 @@ const INLINE_HANDLED = new Set([
   'provider-not-linked',
   'provider-unavailable',
   'provider-invalid-identity',
+  // Profile photo upload: the profile explains these next to the photo.
+  'invalid-avatar',
+  'avatar-not-uploaded',
+  'storage-unavailable',
 ]);
 
 const RETRIED_503 = new HttpContextToken<boolean>(() => false);

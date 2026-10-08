@@ -1,0 +1,66 @@
+import { TestBed } from '@angular/core/testing';
+import { TRANSLOCO_LOADER, Translation } from '@jsverse/transloco';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { Observable, of } from 'rxjs';
+
+import { provideHttpClient } from '@angular/common/http';
+
+import { I18nPort } from './i18n.port';
+import { provideI18n } from './provide-i18n';
+
+const DICTIONARIES: Record<string, Translation> = {
+  es: { navbar: { home: 'Inicio' }, greeting: 'Hola {{ name }}', only_es: 'Solo en español' },
+  en: { navbar: { home: 'Home' }, greeting: 'Hello {{ name }}' },
+};
+
+describe('TranslocoI18nAdapter (through I18nPort)', () => {
+  let i18n: I18nPort;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideI18n(),
+        {
+          provide: TRANSLOCO_LOADER,
+          useValue: {
+            getTranslation: (lang: string): Observable<Translation> => of(DICTIONARIES[lang]),
+          },
+        },
+      ],
+    });
+    i18n = TestBed.inject(I18nPort);
+    await i18n.setLang('es');
+  });
+
+  it('starts in Spanish and exposes the supported languages', () => {
+    expect(i18n.lang()).toBe('es');
+    expect(i18n.availableLangs).toEqual(['es', 'en']);
+  });
+
+  it('translates nested keys with params', () => {
+    expect(i18n.t('navbar.home')).toBe('Inicio');
+    expect(i18n.t('greeting', { name: 'Ana' })).toBe('Hola Ana');
+  });
+
+  it('switches language and updates reactive translations', async () => {
+    const home = i18n.translate('navbar.home');
+    expect(home()).toBe('Inicio');
+
+    await i18n.setLang('en');
+
+    expect(i18n.lang()).toBe('en');
+    expect(home()).toBe('Home');
+  });
+
+  it('falls back to the default language for keys missing in the active one', async () => {
+    await i18n.setLang('en');
+    expect(i18n.t('only_es')).toBe('Solo en español');
+  });
+
+  it('returns the key and reports has() false for unknown keys', () => {
+    expect(i18n.t('does.not.exist')).toBe('does.not.exist');
+    expect(i18n.has('does.not.exist')).toBe(false);
+    expect(i18n.has('navbar.home')).toBe(true);
+  });
+});

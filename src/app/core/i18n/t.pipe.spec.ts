@@ -1,0 +1,70 @@
+import { Component, Signal, computed, inject, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { describe, expect, it } from 'vitest';
+
+import { I18nParams, LangCode } from './i18n.models';
+import { I18nPort } from './i18n.port';
+import { TPipe } from './t.pipe';
+
+const TEXTS: Record<LangCode, Record<string, string>> = {
+  es: { 'navbar.home': 'Inicio', greeting: 'Hola {{ name }}' },
+  en: { 'navbar.home': 'Home', greeting: 'Hello {{ name }}' },
+};
+
+/** Per-language port so the spec can observe the text changing. */
+class LangAwarePort extends I18nPort {
+  private readonly current = signal<LangCode>('es');
+  readonly lang = this.current.asReadonly();
+  readonly availableLangs: readonly LangCode[] = ['es', 'en'];
+
+  setLang(lang: LangCode): Promise<void> {
+    this.current.set(lang);
+    return Promise.resolve();
+  }
+
+  t(key: string, params?: I18nParams): string {
+    const name = String(params?.['name'] ?? '');
+    return (TEXTS[this.current()][key] ?? key).replace('{{ name }}', name);
+  }
+
+  translate(key: string, params?: I18nParams): Signal<string> {
+    return computed(() => this.t(key, params));
+  }
+
+  has(key: string): boolean {
+    return key in TEXTS[this.current()];
+  }
+}
+
+@Component({
+  selector: 'app-t-host',
+  standalone: true,
+  imports: [TPipe],
+  template: `
+    <span>{{ 'navbar.home' | t }}</span>
+    <b>{{ 'greeting' | t: { name: 'Ana' } }}</b>
+  `,
+})
+class HostComponent {
+  readonly i18n = inject(I18nPort);
+}
+
+describe('TPipe', () => {
+  it('translates keys with params and refreshes when the language changes', async () => {
+    TestBed.configureTestingModule({
+      providers: [{ provide: I18nPort, useClass: LangAwarePort }],
+    });
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('span')?.textContent).toBe('Inicio');
+    expect(el.querySelector('b')?.textContent).toBe('Hola Ana');
+
+    await fixture.componentInstance.i18n.setLang('en');
+    await fixture.whenStable();
+
+    expect(el.querySelector('span')?.textContent).toBe('Home');
+    expect(el.querySelector('b')?.textContent).toBe('Hello Ana');
+  });
+});

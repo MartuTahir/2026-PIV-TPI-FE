@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericSpinner, GenericTitle } from '@2026-p4-fe/ui';
 
 import { AuditFilters, EMPTY_AUDIT_FILTERS } from '../../data-access/admin-audit.models';
 import { AdminAuditService } from '../../data-access/admin-audit.service';
@@ -20,6 +20,7 @@ import { AdminAuditTableComponent } from '../../ui/admin-audit-table/admin-audit
     GenericSpinner,
     GenericCallout,
     GenericButton,
+    GenericTitle,
     AdminAuditFiltersComponent,
     AdminAuditTableComponent,
   ],
@@ -52,6 +53,13 @@ export class AdminAuditPageComponent {
   readonly failure = computed<AuditErrorView | null>(() => {
     const error: unknown = this.auditResource.error();
     return error ? describeAuditError(error) : null;
+  });
+
+  /** "N registros", with the filters note once the ADMIN has narrowed the history. */
+  readonly resultLabel = computed(() => {
+    const count = this.total() ?? this.entries().length;
+    const filtered = Object.values(this.appliedFilters()).some(value => value !== '');
+    return `${count} ${count === 1 ? 'registro' : 'registros'}${filtered ? ' con estos filtros' : ''}`;
   });
 
   readonly hasPrevious = computed(() => this.visitedOffsets().length > 0);

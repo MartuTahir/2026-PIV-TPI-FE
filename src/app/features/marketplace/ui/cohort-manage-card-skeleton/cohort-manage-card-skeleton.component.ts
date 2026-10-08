@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 
 /**
- * Loading placeholder with the same layout as `app-cohort-manage-card`, so the
+ * Loading placeholder with the same layout as a cohort card, so the
  * cohort grid keeps its shape while the cohorts load. Purely decorative: the
  * busy state is announced by the grid that contains it.
  */

@@ -7,6 +7,7 @@ import {
   AUDIT_TIMESTAMP_FORMAT,
   MISSING_VALUE,
   resourceOf,
+  traceOf,
 } from './admin-audit-table.component';
 
 const entry: AuditEntry = {
@@ -48,6 +49,8 @@ describe('AdminAuditTableComponent', () => {
         action: 'PARAMETER_CHANGED',
         resource: 'PAR-13',
         source: 'tema-12-backoffice-service',
+        correlationId: 'corr-1',
+        trace: 'corr-1…',
       },
     ]);
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-table')).not.toBeNull();
@@ -71,6 +74,7 @@ describe('AdminAuditTableComponent', () => {
     expect(row['role']).toBe(MISSING_VALUE);
     expect(row['resource']).toBe(MISSING_VALUE);
     expect(row['source']).toBe(MISSING_VALUE);
+    expect(row['trace']).toBe(MISSING_VALUE);
   });
 
   it('rows_unparseableDate_keepsTheRawValue', () => {
@@ -108,5 +112,8 @@ describe('resourceOf', () => {
     // GIVEN / WHEN / THEN
     expect(resourceOf({ ...entry, payload: { resource: '  ', targetKey: 7 } })).toBe(MISSING_VALUE);
     expect(resourceOf({ ...entry, payload: null })).toBe(MISSING_VALUE);
+  });
+  it('traceOf_traceparent_dropsTheVersionPrefix', () => {
+    expect(traceOf({ ...entry, correlationId: '00-abcdef0123456789-01' })).toBe('abcdef01…');
   });
 });
