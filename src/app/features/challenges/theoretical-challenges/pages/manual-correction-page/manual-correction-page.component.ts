@@ -26,7 +26,10 @@ import {
   CorrectionHistoryEntry,
   PendingCorrection,
 } from '../../data-access/manual-correction.models';
-import { ManualCorrectionService } from '../../data-access/manual-correction.service';
+import {
+  CORRECTION_HISTORY_AVAILABLE,
+  ManualCorrectionService,
+} from '../../data-access/manual-correction.service';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 
 /** The two decimals the service keeps for every score (CI-69). */
@@ -184,9 +187,11 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
                       <generic-badge tone="neutral" appearance="outline" size="sm">
                         Vale {{ maxOf(item) }} / {{ item.gradeScale }}
                       </generic-badge>
-                      <generic-button variant="ghost" size="sm" (click)="openHistory(item)">
-                        Historial
-                      </generic-button>
+                      @if (historyAvailable) {
+                        <generic-button variant="ghost" size="sm" (click)="openHistory(item)">
+                          Historial
+                        </generic-button>
+                      }
                     </div>
                   </header>
 
@@ -480,6 +485,9 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
 })
 export class ManualCorrectionPageComponent {
   protected readonly service = inject(ManualCorrectionService);
+
+  /** Whether the "Historial" action is shown: hidden until the back ships it (HU34). */
+  protected readonly historyAvailable = inject(CORRECTION_HISTORY_AVAILABLE);
 
   /** The pending answers, as the service returns them. */
   protected readonly pending = this.service.pending;
