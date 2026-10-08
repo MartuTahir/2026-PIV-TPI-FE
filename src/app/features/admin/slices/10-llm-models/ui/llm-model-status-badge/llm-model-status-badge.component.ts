@@ -4,6 +4,15 @@ import { GenericBadge } from '@2026-p4-fe/ui';
 
 import { LlmModelStatus } from '../../data-access/llm-model.models';
 
+const STATUS_LABELS: Record<LlmModelStatus, string> = {
+  PENDING_REVIEW: 'Pendiente de revisión',
+  APPROVED: 'Aprobado',
+  RESERVE: 'Reserva',
+  REJECTED: 'Rechazado',
+  ACTIVE: 'Activo',
+  RETIRED: 'Retirado',
+};
+
 /**
  * Presentational badge that renders a model status with a tone and its text.
  */
@@ -12,7 +21,7 @@ import { LlmModelStatus } from '../../data-access/llm-model.models';
   standalone: true,
   imports: [GenericBadge],
   template: `
-    <generic-badge [tone]="tone()">{{ status() }}</generic-badge>
+    <generic-badge [tone]="tone()">{{ label() }}</generic-badge>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -21,6 +30,11 @@ export class LlmModelStatusBadgeComponent {
    * Status to render.
    */
   readonly status = input.required<LlmModelStatus>();
+
+  /**
+   * Spanish display label for the status.
+   */
+  readonly label = computed<string>(() => STATUS_LABELS[this.status()]);
 
   /**
    * Badge tone for the status.

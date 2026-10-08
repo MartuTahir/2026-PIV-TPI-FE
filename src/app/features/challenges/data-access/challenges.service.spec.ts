@@ -329,9 +329,9 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
     expect(completed).toBe(true);
   });
 
-  // The shared caseConverterInterceptor only converts successful response bodies:
-  // problem+json error bodies keep the engine's snake_case wire keys untouched.
-  it('keeps snake_case problem+json error bodies untouched', () => {
+  // The shared caseConverterInterceptor converts problem+json error bodies too:
+  // the engine's snake_case wire keys arrive as camelCase.
+  it('converts snake_case problem+json error bodies to camelCase', () => {
     let failure: HttpErrorResponse | undefined;
 
     service
@@ -373,12 +373,12 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
       title: 'Bad Request',
       status: 400,
       detail: 'Invalid challenge data',
-      request_id: 'req-999',
+      requestId: 'req-999',
       violations: [
         {
           field: 'approval_threshold',
           message: 'approval_threshold must be greater than or equal to 60',
-          rejected_value: '50',
+          rejectedValue: '50',
         },
       ],
     });

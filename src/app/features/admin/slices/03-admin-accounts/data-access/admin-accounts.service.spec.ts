@@ -1,4 +1,4 @@
-import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -6,6 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AuthService } from '../../../../../core/auth/auth.service';
+import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ApiError, ProblemDetails } from '../../../../../core/models/problem-details.model';
 import { User } from '../../../../auth/data-access/auth.models';
 
@@ -67,6 +68,37 @@ const DIRECTORY: UserListItem[] = [
     role: 'ADMIN',
     accountStatus: 'ACTIVE',
     createdAt: '2026-09-17T09:00:00Z',
+  },
+];
+
+/** The same directory as users-service sends it: snake_case keys on the wire. */
+const DIRECTORY_WIRE = [
+  {
+    id: 'a1',
+    first_names: 'Ana',
+    last_names: 'Admin',
+    email: 'ana@example.com',
+    role: 'ADMIN',
+    account_status: 'ACTIVE',
+    created_at: '2026-09-15T09:00:00Z',
+  },
+  {
+    id: 'p1',
+    first_names: 'Pablo',
+    last_names: 'Profe',
+    email: 'pablo@example.com',
+    role: 'PROFESSOR',
+    account_status: 'ACTIVE',
+    created_at: '2026-09-16T09:00:00Z',
+  },
+  {
+    id: 'a2',
+    first_names: null,
+    last_names: null,
+    email: 'solo-mail@example.com',
+    role: 'ADMIN',
+    account_status: 'ACTIVE',
+    created_at: '2026-09-17T09:00:00Z',
   },
 ];
 
@@ -188,7 +220,7 @@ describe('AdminAccountsService', () => {
     currentUser = signal<User | null>(null);
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { currentUser } },
       ],
@@ -233,11 +265,11 @@ describe('AdminAccountsService', () => {
     httpMock.expectOne('/api/users/a%20b/role').flush(null);
   });
 
-  it('reads the directory from GET /api/users', async () => {
+  it('reads the snake_case directory from GET /api/users as camelCase', async () => {
     const resource = TestBed.runInInjectionContext(() => service.usersResource());
     TestBed.tick();
 
-    httpMock.expectOne('/api/users').flush(DIRECTORY);
+    httpMock.expectOne('/api/users').flush(DIRECTORY_WIRE);
     await TestBed.inject(ApplicationRef).whenStable();
 
     expect(resource.value()).toEqual(DIRECTORY);

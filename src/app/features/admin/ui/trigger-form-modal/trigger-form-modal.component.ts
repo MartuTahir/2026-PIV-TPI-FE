@@ -229,7 +229,7 @@ interface TriggerForm {
                 class="field-select"
                 aria-required="true"
               >
-                <option value="IN_APP">IN_APP</option>
+                <option value="IN_APP">En la app</option>
               </select>
             </div>
           </div>

@@ -1,4 +1,3 @@
-@import './app/features/marketplace/pages/catalog-manage-page/catalog-manage-tabs.css';
 @import '@2026-p4-fe/ui/theme/tokens.css';
 @import '@2026-p4-fe/ui/theme.css';
 @import '../node_modules/monaco-editor/min/vs/editor/editor.main.css';
@@ -35,11 +34,55 @@ h6 {
   color: var(--tpi-text);
 }
 
+/* Control borders and link text, measured against --bg-surface and --bg-app of both themes:
+   borders need 3:1 (WCAG 1.4.11), link text 4.5:1 (WCAG 1.4.3). The ui-kit's --border-subtle
+   reads only 1.3:1 to 1.5:1 on dark and on the sober light theme. */
+:root,
+:root[data-theme='light'] {
+  --border-control: #64748b; /* 4.76:1 on white */
+  --link-color: #0369a1; /* 5.39:1 on --bg-app */
+}
+
+:root[data-theme='dark'] {
+  --border-control: #7c8696; /* 4.77:1 on --bg-surface */
+  --link-color: #38bdf8; /* 8.81:1 on --bg-app */
+}
+
 input,
 textarea,
 select {
   font-family: inherit;
   color: var(--tpi-text);
   background-color: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
+  border: 1px solid var(--border-control);
+}
+
+/* Links that no component styles: underlined, so colour is not the only cue (WCAG 1.4.1). */
+a {
+  color: var(--link-color);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* Visible focus ring for every focusable element, as in the redesign mock (WCAG 2.4.7). */
+:focus-visible {
+  outline: 3px solid var(--focus-glow);
+  outline-offset: 2px;
+}
+
+/* Baseline for elements without their own motion rules; animated components also
+   switch their animations off under this query (WCAG 2.3.3). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+    scroll-behavior: auto;
+  }
 }

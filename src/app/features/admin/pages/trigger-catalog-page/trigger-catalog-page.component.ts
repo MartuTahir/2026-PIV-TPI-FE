@@ -142,8 +142,13 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
                     </code>
                   </td>
                   <td class="channel-cell">
-                    <span class="channel-label" [attr.aria-label]="'Canal: ' + trigger.channel">
-                      {{ trigger.channel }}
+                    <span
+                      class="channel-label"
+                      [attr.aria-label]="
+                        'Canal: ' + (trigger.channel === 'IN_APP' ? 'En la app' : trigger.channel)
+                      "
+                    >
+                      {{ trigger.channel === 'IN_APP' ? 'En la app' : trigger.channel }}
                     </span>
                   </td>
                   <td class="type-cell">
