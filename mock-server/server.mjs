@@ -190,9 +190,11 @@ app.patch('/api/users/me/onboarding', (req, res) => {
 // error cases, open the callback manually while logged in:
 //   /vinculacion/callback?code=mismatch&state=dev.GITHUB
 //   /vinculacion/callback?code=taken&state=dev.GITHUB
+//   /vinculacion/callback?code=linked&state=dev.GITHUB
 const GIT_LINK_SUCCESS_CODE = 'dev';
 const GIT_LINK_MISMATCH_CODE = 'mismatch';
 const GIT_LINK_TAKEN_CODE = 'taken';
+const GIT_LINK_ALREADY_LINKED_CODE = 'linked';
 /** userId -> [{ provider, username, linked_at }] */
 const gitLinks = new Map();
 
@@ -242,7 +244,16 @@ app.post('/api/users/me/git-links/:provider/callback', (req, res) => {
     return;
   }
   if (code === GIT_LINK_TAKEN_CODE) {
-    sendProblem(res, 409, 'provider-already-linked', 'Ese GitHub ya está usado por otra cuenta.');
+    sendProblem(res, 409, 'provider-account-taken', 'Ese GitHub ya está usado por otra cuenta.');
+    return;
+  }
+  if (code === GIT_LINK_ALREADY_LINKED_CODE) {
+    sendProblem(
+      res,
+      409,
+      'provider-already-linked',
+      'Ya tenés una cuenta de GitHub vinculada a esta cuenta.',
+    );
     return;
   }
   const username = provider === 'GITHUB' ? 'octocat-demo' : 'bitbucket-demo';
@@ -667,6 +678,6 @@ app.listen(PORT, () => {
     `   Invitation OTP bypass: ${INVITATION_OTP_BYPASS} · course code: ${INVITATION_COURSE_CODE} · duplicate legajo: ${DUPLICATE_LEGAJO}`,
   );
   console.log(
-    `   Git-link dev codes: '${GIT_LINK_SUCCESS_CODE}' links · open /vinculacion/callback?code=${GIT_LINK_MISMATCH_CODE}&state=dev.GITHUB or ?code=${GIT_LINK_TAKEN_CODE} to see the errors`,
+    `   Git-link dev codes: '${GIT_LINK_SUCCESS_CODE}' links · open /vinculacion/callback?code=${GIT_LINK_MISMATCH_CODE}&state=dev.GITHUB, ?code=${GIT_LINK_TAKEN_CODE} or ?code=${GIT_LINK_ALREADY_LINKED_CODE} to see the errors`,
   );
 });
