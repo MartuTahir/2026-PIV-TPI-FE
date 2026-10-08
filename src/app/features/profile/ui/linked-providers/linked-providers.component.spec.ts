@@ -84,6 +84,15 @@ describe('LinkedProvidersComponent', () => {
     expect(unavailable).toEqual(['GITHUB']);
   });
 
+  it('uses the U8 copy when the provider account is already used by another account', () => {
+    start.mockReturnValue(throwError(() => apiError('provider-already-linked')));
+
+    row('GitHub').querySelector('button')?.click();
+    fixture.detectChanges();
+
+    expect(toastError).toHaveBeenCalledWith('Este GitHub ya está usado por otra cuenta.');
+  });
+
   it('asks before unlinking', () => {
     links = [{ provider: 'GITHUB', username: 'ada', linkedAt: '2026-01-01T00:00:00Z' }];
     fixture = TestBed.createComponent(LinkedProvidersComponent);

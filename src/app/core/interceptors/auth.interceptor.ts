@@ -35,6 +35,7 @@ const INLINE_HANDLED = new Set([
   'provider-not-supported',
   'invalid-link-state',
   'link-user-mismatch',
+  'github-email-mismatch',
   'provider-already-linked',
   'provider-account-taken',
   'provider-not-linked',

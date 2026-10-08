@@ -3,6 +3,7 @@ import { authGuard } from './core/auth/auth.guard';
 import { gatesGuard } from './core/guards/gates.guard';
 import { permissionGuard } from './core/guards/permission.guard';
 import { MainLayoutComponent } from './core/layout/main-layout/main-layout.component';
+import { onboardingGuard } from './features/onboarding/onboarding.guard';
 
 /**
  * Root application routes.
@@ -34,6 +35,7 @@ export const routes: Routes = [
     children: [
       {
         path: 'onboarding',
+        canActivate: [onboardingGuard],
         loadChildren: () =>
           import('./features/onboarding/onboarding.routes').then(m => m.ONBOARDING_ROUTES),
       },

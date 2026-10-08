@@ -11,6 +11,7 @@ import {
 
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
+import { providerAlreadyLinkedMessage } from '../../../onboarding/data-access/git-link-errors';
 import {
   GitLinkProvider,
   GitLinkReturn,
@@ -157,8 +158,7 @@ export class LinkedProvidersComponent {
     const label = PROVIDERS.find(row => row.id === provider)?.label ?? provider;
     if (!(error instanceof ApiError)) return 'No pudimos completar la acción. Probá de nuevo.';
     if (error.slug === 'provider-not-supported') return `${label} no está disponible ahora.`;
-    if (error.slug === 'provider-already-linked')
-      return `Ya tenés una cuenta de ${label} vinculada.`;
+    if (error.slug === 'provider-already-linked') return providerAlreadyLinkedMessage(label);
     return 'No pudimos completar la acción. Probá de nuevo.';
   }
 }

@@ -32,6 +32,8 @@ async function navigateAs(
           accountStatus: (): string | null => (authenticated ? 'ACTIVE' : null),
           mustChangePassword: (): boolean => false,
           onboardingPending: (): boolean => gates.onboardingPending ?? false,
+          claims: (): Record<string, unknown> | null =>
+            authenticated ? { onb: gates.onboardingPending ?? false } : null,
         },
       },
     ],
@@ -107,5 +109,16 @@ describe('app routes', () => {
         expect(await navigateAs(true, url, { onboardingPending: true })).toBe(url);
       });
     }
+
+    it('cannot re-enter the onboarding flow once the backend closed it', async () => {
+      expect(await navigateAs(true, '/onboarding/github', { onboardingPending: false })).toBe(
+        '/dashboard',
+      );
+    });
+
+    it('still processes the OAuth callback once onboarding is closed', async () => {
+      const url = '/onboarding/github/callback?code=c&state=s';
+      expect(await navigateAs(true, url, { onboardingPending: false })).toBe(url);
+    });
   });
 });

@@ -169,6 +169,103 @@ app.get('/api/users/me', (req, res) => {
   res.status(200).json(toMeResponse(user));
 });
 
+// DEC-GL-11/14: the tour only closes the gate when a provider is linked too.
+app.patch('/api/users/me/onboarding', (req, res) => {
+  const user = requireSession(req, res);
+  if (!user) return;
+  if (req.body?.tour_ok !== true) {
+    sendProblem(res, 400, 'validation', 'tour_ok must be true.');
+    return;
+  }
+  user.guided_tour_completed = true;
+  if (gitLinksOf(user).length > 0) user.first_login = false;
+  res.status(204).end();
+});
+
+// --- Git provider linking (U8 development fixtures) -----------------------
+// GET /me/git-links answers 200 even while onboarding is pending: the
+// onboarding step shows the linked state and lets the person link another
+// account. `start` loops back to this same front so the whole OAuth return can
+// be exercised without GitHub; the `code` selects the outcome. To see the
+// error cases, open the callback manually while logged in:
+//   /vinculacion/callback?code=mismatch&state=dev.GITHUB
+//   /vinculacion/callback?code=taken&state=dev.GITHUB
+const GIT_LINK_SUCCESS_CODE = 'dev';
+const GIT_LINK_MISMATCH_CODE = 'mismatch';
+const GIT_LINK_TAKEN_CODE = 'taken';
+/** userId -> [{ provider, username, linked_at }] */
+const gitLinks = new Map();
+
+function gitLinksOf(user) {
+  return gitLinks.get(user.id) ?? [];
+}
+
+function maskEmail(email) {
+  const [local, domain] = String(email ?? '').split('@');
+  if (!local || !domain) return '***';
+  return `${local[0]}***@${domain}`;
+}
+
+app.get('/api/users/me/git-links', (req, res) => {
+  const user = requireSession(req, res);
+  if (!user) return;
+  res.status(200).json(gitLinksOf(user));
+});
+
+app.post('/api/users/me/git-links/:provider/start', (req, res) => {
+  const user = requireSession(req, res);
+  if (!user) return;
+  const provider = req.params.provider;
+  res.status(200).json({
+    authorization_url: `http://localhost:4200/vinculacion/callback?code=${GIT_LINK_SUCCESS_CODE}&state=${user.id}.${provider}`,
+  });
+});
+
+app.post('/api/users/me/git-links/:provider/callback', (req, res) => {
+  const user = requireSession(req, res);
+  if (!user) return;
+  const provider = req.params.provider;
+  const code = String(req.body?.code ?? '');
+  if (code === GIT_LINK_MISMATCH_CODE) {
+    res.status(409).json({
+      type: 'https://tpi.utn.edu.ar/errors/github-email-mismatch',
+      title: 'github-email-mismatch',
+      status: 409,
+      detail: 'El mail verificado de tu GitHub no coincide con el de tu cuenta.',
+      instance: '',
+      request_id: randomUUID(),
+      github_username: 'octocat-demo',
+      github_email: 'o***@gmail.com',
+      account_email: maskEmail(user.email),
+    });
+    return;
+  }
+  if (code === GIT_LINK_TAKEN_CODE) {
+    sendProblem(res, 409, 'provider-already-linked', 'Ese GitHub ya está usado por otra cuenta.');
+    return;
+  }
+  const username = provider === 'GITHUB' ? 'octocat-demo' : 'bitbucket-demo';
+  const links = gitLinksOf(user);
+  if (!links.some(link => link.provider === provider)) {
+    links.push({ provider, username, linked_at: new Date().toISOString() });
+    gitLinks.set(user.id, links);
+  }
+  if (provider === 'GITHUB') user.github_username = username;
+  // DEC-GL-14: a successful link clears first_login (the tour may still be pending).
+  user.first_login = false;
+  res.status(200).json({ provider, username });
+});
+
+app.delete('/api/users/me/git-links/:provider', (req, res) => {
+  const user = requireSession(req, res);
+  if (!user) return;
+  gitLinks.set(
+    user.id,
+    gitLinksOf(user).filter(link => link.provider !== req.params.provider),
+  );
+  res.status(204).end();
+});
+
 app.get('/api/users/public/legal/terms', (_req, res) => {
   res.status(200).json(db.terms);
 });
@@ -567,5 +664,8 @@ app.listen(PORT, () => {
   console.log('     RESUME   http://localhost:4200/invitation#token=invite-resume');
   console.log(
     `   Invitation OTP bypass: ${INVITATION_OTP_BYPASS} · course code: ${INVITATION_COURSE_CODE} · duplicate legajo: ${DUPLICATE_LEGAJO}`,
+  );
+  console.log(
+    `   Git-link dev codes: '${GIT_LINK_SUCCESS_CODE}' links · open /vinculacion/callback?code=${GIT_LINK_MISMATCH_CODE}&state=dev.GITHUB or ?code=${GIT_LINK_TAKEN_CODE} to see the errors`,
   );
 });

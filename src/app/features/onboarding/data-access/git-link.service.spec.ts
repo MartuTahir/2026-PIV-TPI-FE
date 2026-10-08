@@ -1,4 +1,5 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
@@ -61,5 +62,32 @@ describe('GitLinkService (wire contract)', () => {
     const req = controller.expectOne(API.gitLinkByProvider('GITHUB'));
     expect(req.request.method).toBe('DELETE');
     req.flush(null);
+  });
+
+  it('converts the snake_case github-email-mismatch problem to camelCase', () => {
+    let error: HttpErrorResponse | undefined;
+    service.callback('GITHUB', { code: 'c', state: 's' }).subscribe({
+      error: (value: HttpErrorResponse) => (error = value),
+    });
+
+    controller.expectOne(API.gitLinkCallback('GITHUB')).flush(
+      {
+        type: 'https://tpi.utn.edu.ar/errors/github-email-mismatch',
+        title: 'github-email-mismatch',
+        status: 409,
+        detail: 'mismatch',
+        instance: '',
+        request_id: 'r-1',
+        github_username: 'ada',
+        github_email: 'a***@gmail.com',
+        account_email: 'a***@frc.utn.edu.ar',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    const body = error?.error as Record<string, unknown>;
+    expect(body['githubUsername']).toBe('ada');
+    expect(body['githubEmail']).toBe('a***@gmail.com');
+    expect(body['accountEmail']).toBe('a***@frc.utn.edu.ar');
   });
 });

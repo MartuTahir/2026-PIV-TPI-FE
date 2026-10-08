@@ -38,6 +38,7 @@ export type ErrorTypeSlug =
   | 'provider-not-supported'
   | 'invalid-link-state'
   | 'link-user-mismatch'
+  | 'github-email-mismatch'
   | 'provider-already-linked'
   | 'provider-account-taken'
   | 'provider-not-linked'
@@ -83,7 +84,9 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'provider-not-supported': 'Ese proveedor no está soportado.',
   'invalid-link-state': 'La vinculación expiró. Empezá de nuevo.',
   'link-user-mismatch': 'La cuenta vinculada no coincide con tu usuario.',
-  'provider-already-linked': 'Ya tenés una cuenta vinculada con ese proveedor.',
+  'github-email-mismatch':
+    'El mail de tu GitHub no coincide con el de tu cuenta. Cambiá tu mail de GitHub y reintentá.',
+  'provider-already-linked': 'Ese proveedor ya está usado por otra cuenta.',
   'provider-account-taken': 'Esa cuenta ya está vinculada a otro usuario.',
   'provider-not-linked': 'No tenés una cuenta vinculada con ese proveedor.',
   'provider-unavailable': 'El proveedor no responde. Probá de nuevo más tarde.',

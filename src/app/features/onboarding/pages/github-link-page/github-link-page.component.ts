@@ -30,7 +30,12 @@ type Phase = 'tour' | 'link';
 
 /**
  * Onboarding = tour + at least one provider link (DEC-BB-12).
- * The tour alone does not open the gate while a provider is available.
+ *
+ * The backend clears first_login at the moment the second half lands and
+ * `GET /me/git-links` already answers 200 while the gate is still pending, so
+ * the provider step shows the linked state (and lets the person link another
+ * account) instead of skipping ahead. Leaving is decided by a fresh `/me`, not
+ * by an optimistic local patch.
  */
 @Component({
   selector: 'app-github-link-page',
@@ -63,12 +68,6 @@ export class GithubLinkPageComponent {
 
   constructor() {
     if (this.showingNotice) this.phase.set('link');
-    this.gitLinks.list().subscribe({
-      next: links => {
-        if (links.length > 0 && !this.showingNotice) this.enter();
-      },
-      error: () => void 0,
-    });
   }
 
   /** Zero-based step shown in the dots. Linking is the last one. */
@@ -84,26 +83,13 @@ export class GithubLinkPageComponent {
     }
   }
 
-  /** Records the tour. Alone it never clears first_login while a provider is on. */
+  /** Records the tour. The gate only opens once a provider is linked too. */
   private submitTour(): void {
     if (this.loading()) return;
     this.loading.set(true);
     this.errorMessage.set(null);
     this.authService.patchOnboarding({ tourOk: true }).subscribe({
-      next: () => {
-        this.authService.refresh().subscribe({
-          next: () => {
-            this.loading.set(false);
-            // Both providers off: the tour alone already closed onboarding.
-            if (this.tokenStore.onboardingPending()) this.phase.set('link');
-            else this.enter();
-          },
-          error: () => {
-            this.loading.set(false);
-            this.phase.set('link');
-          },
-        });
-      },
+      next: () => this.refreshThenLeave(),
       error: (error: unknown) => {
         this.loading.set(false);
         this.errorMessage.set(
@@ -123,14 +109,33 @@ export class GithubLinkPageComponent {
     this.providersUnavailable.set(next.includes('GITHUB') && next.includes('BITBUCKET'));
   }
 
-  /** With a link, or with both providers off, the tour is enough to enter. */
-  enter(): void {
+  /** With both providers off, the backend closes the gate on the tour alone. */
+  protected finishWithoutProviders(): void {
     if (this.entering) return;
     this.entering = true;
     this.authService.patchOnboardingClaims();
+    void this.router.navigateByUrl('/dashboard');
+  }
+
+  /**
+   * Refresh /me and leave for home only when the backend already cleared
+   * first_login; otherwise stay on the provider step, which now shows whether
+   * a provider is linked and allows linking another one.
+   */
+  private refreshThenLeave(): void {
     this.authService.refresh().subscribe({
-      next: () => void this.router.navigateByUrl('/dashboard'),
-      error: () => void this.router.navigateByUrl('/dashboard'),
+      next: () => this.leaveIfComplete(),
+      error: () => this.leaveIfComplete(),
     });
+  }
+
+  private leaveIfComplete(): void {
+    this.loading.set(false);
+    if (this.tokenStore.onboardingPending()) {
+      this.entering = false;
+      this.phase.set('link');
+      return;
+    }
+    void this.router.navigateByUrl('/dashboard');
   }
 }

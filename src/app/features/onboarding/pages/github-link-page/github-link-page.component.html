@@ -36,7 +36,6 @@
     <app-linked-providers
       returnTo="onboarding"
       [framed]="false"
-      (linked)="enter()"
       (unavailable)="markUnavailable($event)"
     />
 
@@ -47,7 +46,7 @@
         size="md"
         class="submit"
         [disabled]="loading()"
-        (click)="enter()"
+        (click)="finishWithoutProviders()"
       >
         Terminar e ingresar
       </generic-button>

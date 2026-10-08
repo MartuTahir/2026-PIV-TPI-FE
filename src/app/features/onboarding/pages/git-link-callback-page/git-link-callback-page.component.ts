@@ -1,9 +1,18 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+
+import { GenericButton } from '@2026-p4-fe/ui';
+
 import { AuthService } from '../../../../core/auth/auth.service';
-import { GitLinkProvider, GitLinkService } from '../../data-access/git-link.service';
-import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import {
+  GITHUB_EMAIL_MISMATCH_SLUG,
+  githubEmailMismatchMessage,
+  githubEmailMismatchOf,
+  providerAlreadyLinkedMessage,
+} from '../../data-access/git-link-errors';
+import { GitLinkProvider, GitLinkService } from '../../data-access/git-link.service';
 
 /** The interceptor already sent the person to /login. Do not override that. */
 const SESSION_ENDED = new Set<string>([
@@ -15,6 +24,7 @@ const SESSION_ENDED = new Set<string>([
 @Component({
   selector: 'app-git-link-callback-page',
   standalone: true,
+  imports: [GenericButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './git-link-callback-page.component.html',
   styleUrl: './git-link-callback-page.component.css',
@@ -30,6 +40,14 @@ export class GitLinkCallbackPageComponent {
   /** Set in the constructor from the echoed state, before the first render. */
   private provider: GitLinkProvider = 'GITHUB';
   private providerLabel = 'GitHub';
+
+  /**
+   * U8 `github-email-mismatch`: the GitHub email does not match the account's.
+   * Shown inline, with a retry that starts the OAuth flow again, instead of the
+   * one-shot notice the other callback errors leave on the providers list.
+   */
+  protected readonly mismatchMessage = signal<string | null>(null);
+  protected readonly retrying = signal(false);
 
   constructor() {
     const providerError = this.params.get('error');
@@ -64,7 +82,7 @@ export class GitLinkCallbackPageComponent {
     return {
       'invalid-link-state': 'La vinculación venció o ya se usó. Volvé a intentar.',
       'link-user-mismatch': 'Esta vinculación la empezó otra sesión. Volvé a iniciar el proceso.',
-      'provider-already-linked': `Ya tenés una cuenta de ${name} vinculada. Desvinculala primero si querés cambiarla.`,
+      'provider-already-linked': providerAlreadyLinkedMessage(name),
       'provider-account-taken': `Esa cuenta de ${name} ya está vinculada a otro usuario.`,
       'provider-not-linked': `No hay una cuenta de ${name} para desvincular.`,
       'provider-not-supported': `${name} no está disponible ahora.`,
@@ -77,11 +95,7 @@ export class GitLinkCallbackPageComponent {
       next: () => {
         const backTo = this.returnTo();
         if (backTo === 'onboarding') {
-          this.authService.patchOnboardingClaims();
-          this.authService.refresh().subscribe({
-            next: () => void this.router.navigateByUrl('/dashboard'),
-            error: () => void this.router.navigateByUrl('/dashboard'),
-          });
+          this.refreshAndLeaveOnboarding();
           return;
         }
         this.gitLinks.rememberNotice({
@@ -92,6 +106,12 @@ export class GitLinkCallbackPageComponent {
       },
       error: (error: unknown) => {
         if (error instanceof ApiError && error.slug && SESSION_ENDED.has(error.slug)) return;
+        if (error instanceof ApiError && error.slug === GITHUB_EMAIL_MISMATCH_SLUG) {
+          this.mismatchMessage.set(
+            githubEmailMismatchMessage(githubEmailMismatchOf(error.problem)),
+          );
+          return;
+        }
         if (error instanceof ApiError) {
           this.fail(
             error.slug && this.copy()[error.slug]
@@ -103,6 +123,49 @@ export class GitLinkCallbackPageComponent {
         }
       },
     });
+  }
+
+  /**
+   * A successful callback is not proof that onboarding closed: the tour may
+   * still be missing. Refresh /me and leave for home only when the backend
+   * already cleared first_login.
+   */
+  private refreshAndLeaveOnboarding(): void {
+    this.authService.refresh().subscribe({
+      next: () => this.leaveOnboarding(),
+      error: () => void this.router.navigateByUrl('/onboarding'),
+    });
+  }
+
+  private leaveOnboarding(): void {
+    if (this.tokenStore.onboardingPending()) {
+      void this.router.navigateByUrl('/onboarding');
+      return;
+    }
+    void this.router.navigateByUrl('/dashboard');
+  }
+
+  /** Restarts the OAuth flow after a mismatch, with a fresh single-use code. */
+  protected retry(): void {
+    if (this.retrying()) return;
+    this.retrying.set(true);
+    const backTo = this.returnTo();
+    this.gitLinks.start(this.provider).subscribe({
+      next: response => {
+        this.gitLinks.rememberReturn(backTo);
+        this.gitLinks.rememberProvider(this.provider);
+        this.redirectTo(response.authorizationUrl);
+      },
+      error: () => {
+        this.retrying.set(false);
+        this.fail('No pudimos reiniciar la vinculación. Probá de nuevo.');
+      },
+    });
+  }
+
+  /** Overridable seam so specs never navigate the jsdom window. */
+  protected redirectTo(url: string): void {
+    window.location.assign(url);
   }
 
   private fail(message: string): void {
