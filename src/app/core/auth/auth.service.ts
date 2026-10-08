@@ -86,6 +86,17 @@ export class AuthService {
     );
   }
 
+  /**
+   * Signs in with a Google account that is already linked. No code is sent: the
+   * session is the same one a correct second-factor code opens.
+   */
+  loginWithGoogle(credential: string): Observable<SessionResponse> {
+    return this.http.post<SessionResponse>(API.googleLogin, { credential }).pipe(
+      tap(session => this.scheduleSilentRefresh(session.expiresIn)),
+      switchMap(session => this.populateClaims(session)),
+    );
+  }
+
   /** Shares one refresh request between concurrent callers in this tab. */
   refresh(options: { silent?: boolean } = {}): Observable<SessionResponse> {
     if (this.refreshInFlight$) {

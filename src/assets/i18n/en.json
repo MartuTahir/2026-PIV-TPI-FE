@@ -366,6 +366,18 @@
       "noAlternate": "There is no verified backup address. Contact support.",
       "httpError": "We couldn't send the link"
     },
+    "google": {
+      "or": "or",
+      "continue": "Continue with Google",
+      "errors": {
+        "notLinked": "Sign in with your institutional email and link Google from your profile",
+        "invalidCredential": "We could not validate Google",
+        "unavailable": "Signing in with Google is not available",
+        "emailUnusable": "Google reported an address that cannot be used",
+        "tooManyAttempts": "Wait a few seconds and try again",
+        "unknown": "We could not complete the action"
+      }
+    },
     "secondaryEmailLink": {
       "title": "Confirm backup email",
       "intro": "Press the button to confirm the address. For safety, opening the link does not confirm it.",
@@ -379,6 +391,38 @@
   },
   "profile": {
     "loading": "Loading your profile…",
+    "googleAccount": {
+      "title": "Sign in with Google",
+      "emptyTitle": "No Google account linked",
+      "emptyDescription": "Link your Google account to sign in without a password.",
+      "link": "Link Google",
+      "linked": "Linked",
+      "linkedHint": "You can sign in with Continue with Google. That address is also your backup email.",
+      "unlink": "Unlink",
+      "unlinkTitle": "Unlink Google",
+      "unlinkText": "You will no longer be able to sign in with Google. The backup email stays as it is.",
+      "codeSent": "We sent a code to your institutional email. Enter it to finish linking.",
+      "codeLabel": "Code",
+      "confirm": "Confirm",
+      "cancel": "Cancel",
+      "replaceTitle": "Replace backup email",
+      "replaceText": "You already have another backup email. If you continue, it is replaced by your Google address.",
+      "replaceAccept": "Replace and continue",
+      "linkedToast": "Google is linked.",
+      "unlinkedToast": "We unlinked Google.",
+      "errors": {
+        "alreadyLinked": "Google is already linked",
+        "subjectTaken": "That Google account is already in use",
+        "emailTaken": "That email is already in use",
+        "institutional": "It has to be a personal email",
+        "invalidCredential": "We could not validate Google",
+        "unavailable": "Signing in with Google is not available",
+        "invalidCode": "The code is not valid",
+        "tooManyAttempts": "Wait a few seconds and try again",
+        "notLinked": "Google is not linked",
+        "unknown": "We could not complete the action"
+      }
+    },
     "secondaryEmail": {
       "title": "Backup email",
       "add": "Add email",
@@ -401,6 +445,10 @@
       "saved": "We saved the email. It still has to be verified from the link.",
       "resent": "We resent the verification.",
       "removed": "We removed the backup email.",
+      "fromGoogle": "This address comes from your Google account.",
+      "unlinkNoticeTitle": "This unlinks Google",
+      "unlinkNoticeText": "If you save this email, your Google account is unlinked and you will not be able to sign in with it. You can link it again later.",
+      "unlinkNoticeAccept": "Unlink and continue",
       "errors": {
         "taken": "That email is already used",
         "institutional": "It has to be a personal email",

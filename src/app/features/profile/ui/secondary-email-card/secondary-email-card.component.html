@@ -12,6 +12,9 @@
       </generic-button>
     } @else {
       <p class="address">{{ email() }}</p>
+      @if (fromGoogle()) {
+        <generic-text size="sm">{{ 'profile.secondaryEmail.fromGoogle' | t }}</generic-text>
+      }
       @if (verified()) {
         <generic-badge tone="green">{{ 'profile.secondaryEmail.verified' | t }}</generic-badge>
         <generic-text size="sm">{{ 'profile.secondaryEmail.verifiedHint' | t }}</generic-text>
@@ -91,6 +94,24 @@
     </generic-button>
     <generic-button variant="danger" size="sm" (click)="confirmRemove()">
       {{ 'profile.secondaryEmail.remove' | t }}
+    </generic-button>
+  </div>
+</generic-modal>
+
+<generic-modal
+  [(open)]="unlinkNoticeOpen"
+  [title]="'profile.secondaryEmail.unlinkNoticeTitle' | t"
+  size="sm"
+  tone="gold"
+  [closeLabel]="'profile.secondaryEmail.cancel' | t"
+>
+  <p>{{ 'profile.secondaryEmail.unlinkNoticeText' | t }}</p>
+  <div footer class="actions">
+    <generic-button variant="ghost" size="sm" (click)="cancelUnlink()">
+      {{ 'profile.secondaryEmail.cancel' | t }}
+    </generic-button>
+    <generic-button variant="primary" size="sm" (click)="acceptUnlink()">
+      {{ 'profile.secondaryEmail.unlinkNoticeAccept' | t }}
     </generic-button>
   </div>
 </generic-modal>

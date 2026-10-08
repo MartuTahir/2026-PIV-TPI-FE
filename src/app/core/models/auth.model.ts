@@ -134,6 +134,10 @@ export interface MeResponse {
   emailVerified: boolean;
   secondaryEmail?: string | null;
   secondaryEmailVerified?: boolean;
+  /** True while a Google account is linked. The Google account id is never returned. */
+  googleLinked?: boolean;
+  /** The address Google reported. While linked it is also the backup address. */
+  googleEmail?: string | null;
   createdAt?: string;
   termsAcceptedAt?: string;
   termsVersion?: string;

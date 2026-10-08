@@ -11,8 +11,10 @@ export type SecondaryEmailResult = 'code_required' | 'unchanged' | 'verification
 export class SecondaryEmailApi {
   private readonly http = inject(HttpClient);
 
-  request(email: string): Observable<{ result: SecondaryEmailResult }> {
-    return this.http.post<{ result: SecondaryEmailResult }>(API.secondaryEmail, { email });
+  /** `acceptGoogleUnlink` is sent only when true: it says the person accepted that Google is unlinked. */
+  request(email: string, acceptGoogleUnlink = false): Observable<{ result: SecondaryEmailResult }> {
+    const body = acceptGoogleUnlink ? { email, acceptGoogleUnlink: true } : { email };
+    return this.http.post<{ result: SecondaryEmailResult }>(API.secondaryEmail, body);
   }
 
   confirm(email: string, code: string): Observable<void> {

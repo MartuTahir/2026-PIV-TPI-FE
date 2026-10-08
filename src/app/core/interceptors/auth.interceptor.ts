@@ -42,6 +42,15 @@ const INLINE_HANDLED = new Set([
   'secondary-not-found',
   'pending-mismatch',
   'secondary-not-verified',
+  // Google account: the screen that asked shows these (a toast, or the notice that asks first).
+  'replacement-required',
+  'google-unlink-required',
+  'google-already-linked',
+  'google-subject-taken',
+  'invalid-google-credential',
+  'google-not-linked',
+  'google-email-unusable',
+  'google-unavailable',
   // Profile photo upload: the profile explains these next to the photo.
   'invalid-avatar',
   'avatar-not-uploaded',
