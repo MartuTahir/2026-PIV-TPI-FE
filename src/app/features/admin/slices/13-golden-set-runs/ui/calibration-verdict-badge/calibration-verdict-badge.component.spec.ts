@@ -16,19 +16,19 @@ describe('CalibrationVerdictBadgeComponent', () => {
     // `verdict` is a required input: detectChanges() must wait until a test sets it.
   });
 
-  it('maps APPROVED to the green tone', () => {
+  it('maps APPROVED to the success tone', () => {
     fixture.componentRef.setInput('verdict', 'APPROVED');
     fixture.detectChanges();
 
-    expect(component.tone()).toBe('green');
+    expect(component.tone()).toBe('success');
     expect(component.label()).toBe('Aprobado');
   });
 
-  it('maps DISAPPROVE to the red tone', () => {
+  it('maps DISAPPROVE to the danger tone', () => {
     fixture.componentRef.setInput('verdict', 'DISAPPROVE');
     fixture.detectChanges();
 
-    expect(component.tone()).toBe('red');
+    expect(component.tone()).toBe('danger');
     expect(component.label()).toBe('Desaprobado');
   });
 
@@ -40,19 +40,19 @@ describe('CalibrationVerdictBadgeComponent', () => {
     expect(component.label()).toBe('En proceso');
   });
 
-  it('maps the T07 PASSED verdict to the green tone', () => {
+  it('maps the T07 PASSED verdict to the success tone', () => {
     fixture.componentRef.setInput('verdict', 'PASSED');
     fixture.detectChanges();
 
-    expect(component.tone()).toBe('green');
+    expect(component.tone()).toBe('success');
     expect(component.label()).toBe('Aprobado');
   });
 
-  it('maps the T07 FAILED verdict to the red tone', () => {
+  it('maps the T07 FAILED verdict to the danger tone', () => {
     fixture.componentRef.setInput('verdict', 'FAILED');
     fixture.detectChanges();
 
-    expect(component.tone()).toBe('red');
+    expect(component.tone()).toBe('danger');
     expect(component.label()).toBe('Desaprobado');
   });
 

@@ -11,7 +11,18 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericEmptyState,
+  GenericSpinner,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 import {
   CalibrationRun,
@@ -63,8 +74,12 @@ const RENDERED_RUN_KEYS = [
   imports: [
     GenericButton,
     GenericCallout,
+    GenericCard,
     GenericEmptyState,
     GenericSpinner,
+    GenericTable,
+    GenericTableCell,
+    GenericTitle,
     CalibrationVerdictBadgeComponent,
   ],
   templateUrl: './golden-set-runs-page.component.html',
@@ -82,8 +97,40 @@ export class GoldenSetRunsPageComponent {
   /** Reactive query of the calibration runs (raw free object). */
   readonly runs = this.service.runsResource();
 
+  /** Columns of the runs table. */
+  readonly runColumns: GenericTableColumn[] = [
+    { key: 'verdict', header: 'Estado' },
+    { key: 'mae', header: 'MAE' },
+    { key: 'date', header: 'Fecha' },
+    { key: 'id', header: 'Id' },
+    { key: 'actions', header: '' },
+  ];
+
+  /** Columns of the per-dimension errors table. */
+  readonly dimensionColumns: GenericTableColumn[] = [
+    { key: 'dimension', header: 'Dimensión' },
+    { key: 'value', header: 'Error' },
+  ];
+
+  /** Columns of the other-fields table. */
+  readonly fieldColumns: GenericTableColumn[] = [
+    { key: 'key', header: 'Campo' },
+    { key: 'value', header: 'Valor' },
+  ];
+
   /** Normalized run rows for the table. */
   readonly runRows = computed<CalibrationRun[]>(() => toCalibrationRuns(this.runs.value()));
+
+  /** Rows of the runs table: simple values, plus the position of the run in `runRows`. */
+  readonly tableRows = computed<GenericTableRow[]>(() =>
+    this.runRows().map((run, index) => ({
+      index,
+      verdict: this.verdictOf(run),
+      mae: this.maeOf(run),
+      date: this.dateOf(run),
+      id: this.idOf(run),
+    })),
+  );
 
   /** Mapped error of the runs query, when it failed. */
   readonly loadError = computed<string | null>(() => {
@@ -108,6 +155,19 @@ export class GoldenSetRunsPageComponent {
     const run = this.selectedRun();
     return run ? readDimensionErrors(run) : [];
   });
+
+  /** Rows of the per-dimension errors table. */
+  readonly dimensionRows = computed<GenericTableRow[]>(() =>
+    this.selectedDimensionErrors().map(error => ({
+      dimension: error.dimension,
+      value: this.formatValue(error.value),
+    })),
+  );
+
+  /** Rows of the other-fields table. */
+  readonly fieldRows = computed<GenericTableRow[]>(() =>
+    this.selectedOtherFields().map(field => ({ key: field.key, value: field.value })),
+  );
 
   /** Scalar fields of the selected run not already shown in the card. */
   readonly selectedOtherFields = computed<{ key: string; value: string }[]>(() => {
@@ -144,6 +204,18 @@ export class GoldenSetRunsPageComponent {
   reloadRuns(): void {
     this.errorMessage.set(null);
     this.runs.reload();
+  }
+
+  /**
+   * Opens the detail of the run at a position of the runs table.
+   *
+   * @param index position of the run in `runRows`.
+   */
+  showDetailAt(index: unknown): void {
+    const run = this.runRows()[Number(index)];
+    if (run) {
+      this.showDetail(run);
+    }
   }
 
   /**
