@@ -256,7 +256,7 @@ describe('AdminDashboardHomeComponent', () => {
       'Parámetros Globales',
       'Gestión de Administradores',
       'Log de Auditoría',
-      'Monitor de Ingesta',
+      'Monitor de datos',
       'Panel Docente',
       'KPIs de Encuestas',
       'Constructor de Reportes',

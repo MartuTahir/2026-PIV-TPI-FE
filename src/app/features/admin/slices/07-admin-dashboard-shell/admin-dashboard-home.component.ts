@@ -197,7 +197,7 @@ export class AdminDashboardHomeComponent {
       capability: 'editGlobalConfig',
     },
     {
-      title: 'Monitor de Ingesta',
+      title: 'Monitor de datos',
       description: 'Consumo y deduplicación de eventos de cursos (T02) y desafíos (T03).',
       route: '/admin/ingestion',
       icon: 'check',
