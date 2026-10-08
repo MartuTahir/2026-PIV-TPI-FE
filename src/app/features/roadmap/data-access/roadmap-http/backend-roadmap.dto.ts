@@ -1,7 +1,7 @@
 /**
  * Backend DTOs for the roadmap microservice (`tpi-roadmap`, base `/api/roadmap`).
  * camelCase as the backend speaks it. Front-only fields (description, difficulty,
- * allowedRetries, resourceUrl/Type, positionX/Y, xpThreshold, biome) have no
+ * allowedRetries, resourceUrl/Type, positionX/Y, xpThreshold) have no
  * counterpart here on purpose — see tech-debt D4.
  */
 
@@ -15,6 +15,9 @@ export type BackendNodeType =
 export type BackendLivesPolicy = 'STANDARD' | 'RECOVERY' | 'LLM';
 
 /** Icon catalog as the backend names it (HU-43, IconKey enum, SCREAMING_SNAKE_CASE). */
+/** Visual biome of a section (RF-CUR-04): closed catalog of the backend's `Biome` enum. */
+export type BackendBiome = 'MEADOW' | 'DESERT' | 'SNOW' | 'LAVA' | 'SPACE';
+
 export type BackendIconKey =
   | 'GENERIC_STAR'
   | 'GENERIC_GEM'
@@ -47,6 +50,8 @@ export interface BackendSectionResponse {
   id: string;
   name: string;
   sortOrder: number;
+  /** Biome chosen by the teacher; null or absent means meadow. */
+  biome?: BackendBiome | null;
   nodes: BackendNodeResponse[];
 }
 
@@ -66,6 +71,11 @@ export interface BackendRoadmapResponse {
 export interface BackendSectionRequest {
   name: string;
   sortOrder: number;
+  /**
+   * Biome to keep. The PUT is a full replacement: a body without it turns the section back to
+   * meadow, so every section write (rename, reorder) sends it.
+   */
+  biome: BackendBiome | null;
 }
 
 /** Body for `POST /sections/{sectionId}/nodes` and `PUT /nodes/{nodeId}` (full). */

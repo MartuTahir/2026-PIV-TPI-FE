@@ -113,7 +113,15 @@
       </aside>
     }
 
-    @if (atCastle()) {
+    @if (dialogue(); as talk) {
+      <!-- Talking to a character: the dialogue box replaces every other HUD panel -->
+      <app-npc-dialogue
+        [speaker]="talk.character.name"
+        [avatar]="talk.character.emoji"
+        [frame]="talk.frame"
+        (choose)="onTalkChoice($event)"
+      />
+    } @else if (atCastle()) {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         @if (allComplete()) {
           <p class="hud-icon hud-icon-bounce">🏆</p>
@@ -175,10 +183,10 @@
         }
         <button (click)="challenge.set(null)" class="hud-linkbtn ui-font">seguir explorando</button>
       </aside>
-    } @else if (near()) {
+    } @else if (shownAnnex(); as annex) {
       <aside class="hud-panel" aria-live="polite">
-        <p class="hud-icon">{{ emoji(near()!.type) }}</p>
-        @if (isContentNode(near()!.attachmentId)) {
+        <p class="hud-icon">{{ emoji(annex.type) }}</p>
+        @if (isContentNode(annex.attachmentId)) {
           <!-- HU-05: a content chest shows the node detail from the backend, which applies
              the unlock rule. A locked one only says it exists: no title and no reading. -->
           @if (nodeDetail.isLoading()) {
@@ -194,34 +202,30 @@
                 [variant]="d.readByMe ? 'gold' : 'cyan'"
                 size="sm"
                 class="hud-btn"
-                (click)="startReading(near()!)"
+                (click)="startReading(annex)"
               >
                 {{ d.readByMe ? 'Releer 🔁' : 'Leer 📖' }}
               </generic-button>
             }
           }
         } @else {
-          <h2 class="hud-title title-font">{{ near()!.title }}</h2>
-          @if (isVisited(near()!.attachmentId)) {
+          <h2 class="hud-title title-font">{{ annex.title }}</h2>
+          @if (isVisited(annex.attachmentId)) {
             <p class="hud-ok">✅ Ya leído</p>
-            <generic-button
-              variant="gold"
-              size="sm"
-              class="hud-btn"
-              (click)="startReading(near()!)"
-            >
+            <generic-button variant="gold" size="sm" class="hud-btn" (click)="startReading(annex)">
               Releer 🔁
             </generic-button>
           } @else {
-            <generic-button
-              variant="cyan"
-              size="sm"
-              class="hud-btn"
-              (click)="startReading(near()!)"
-            >
+            <generic-button variant="cyan" size="sm" class="hud-btn" (click)="startReading(annex)">
               Leer 📖
             </generic-button>
           }
+        }
+        @if (handedAnnex(); as handed) {
+          <!-- Space: a character handed this annex; reading it brings the student back to them -->
+          <button type="button" class="hud-linkbtn ui-font" (click)="backToTalk()">
+            ← Volver con {{ handed.from.character.name }}
+          </button>
         }
       </aside>
     } @else if (nearTower()) {
@@ -248,12 +252,19 @@
             <generic-button class="hud-btn" size="sm" [disabled]="true">
               🔒 Desafío ⚔️
             </generic-button>
-            <p class="hud-hint">
-              📦 Lee los cofres {{ attachmentsRead(nearTower()!.moduleId).done }}/{{
-                attachmentsRead(nearTower()!.moduleId).total
-              }}
-              primero
-            </p>
+            @if (towerHint(); as hint) {
+              <p class="hud-hint">{{ hint }}</p>
+              <button type="button" class="hud-linkbtn ui-font" (click)="showHolder()">
+                ¿Dónde está? 👀
+              </button>
+            } @else {
+              <p class="hud-hint">
+                📦 Lee los cofres {{ attachmentsRead(nearTower()!.moduleId).done }}/{{
+                  attachmentsRead(nearTower()!.moduleId).total
+                }}
+                primero
+              </p>
+            }
           }
         } @else {
           <p class="hud-ok">Torre superada ✅</p>
@@ -266,6 +277,16 @@
             Repetir 🔁
           </generic-button>
         }
+      </aside>
+    } @else if (nearNpc(); as npc) {
+      <aside class="npc-prompt" aria-live="polite">
+        <span class="npc-prompt-icon" aria-hidden="true">{{ npc.character.emoji }}</span>
+        <p class="npc-prompt-text">
+          Pulsa
+          <kbd class="npc-prompt-key">E</kbd>
+          para hablar con {{ npc.character.name }}
+        </p>
+        <generic-button variant="cyan" size="sm" (click)="openTalk()">Hablar 💬</generic-button>
       </aside>
     } @else if (nearMarket()) {
       <app-market-access (openMarket)="goToMarket()" />
