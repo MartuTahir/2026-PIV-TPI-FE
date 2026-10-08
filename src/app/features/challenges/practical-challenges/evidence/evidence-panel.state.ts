@@ -35,6 +35,74 @@ export const ASSESSMENT_DISABLED = 'assessment-disabled';
 export const ATTEMPT_NOT_FOUND = 'attempt-not-found';
 
 /**
+ * Reads a value as a plain record, or undefined when it is not an object.
+ * @param value the value to inspect
+ * @returns the record, or undefined
+ */
+const asRecord = (value: unknown): Record<string, unknown> | undefined =>
+  typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : undefined;
+
+/**
+ * Extracts the CON-600 slug from a problem+json body, taking the discriminator
+ * suffix after the last `/` of its `type` (the backend sends
+ * `https://tpi.utn.frc/errors/<slug>`).
+ * @param problem the problem body
+ * @returns the slug, or undefined
+ */
+const slugOfProblem = (problem: unknown): string | undefined => {
+  const type = asRecord(problem)?.['type'];
+  return typeof type === 'string' && type ? type.split('/').pop() : undefined;
+};
+
+/**
+ * Reads the HTTP status of a failed read.
+ *
+ * The `authInterceptor` rewrites a problem+json into an `ApiError`, which carries
+ * the status under `problem.status`, NOT on the error itself; a non-problem
+ * rejection stays an `HttpErrorResponse` with `status` on the error and the body
+ * under `error`. Reading only `error.status` would leave the status undefined for
+ * every backend problem and pin the panel to `loading` forever.
+ * @param error the rejection from the summary read
+ * @returns the HTTP status, or undefined when it cannot be determined
+ */
+export const evidenceErrorStatus = (error: unknown): number | undefined => {
+  const record = asRecord(error);
+  if (!record) {
+    return undefined;
+  }
+  const direct = record['status'];
+  if (typeof direct === 'number') {
+    return direct;
+  }
+  const problemStatus = asRecord(record['problem'])?.['status'];
+  if (typeof problemStatus === 'number') {
+    return problemStatus;
+  }
+  const bodyStatus = asRecord(record['error'])?.['status'];
+  return typeof bodyStatus === 'number' ? bodyStatus : undefined;
+};
+
+/**
+ * Reads the CON-600 slug of a failed read, from an `ApiError` (`slug` or
+ * `problem.type`), an `HttpErrorResponse` (`error.type`) or a bare problem body.
+ * @param error the rejection from the summary read
+ * @returns the slug, or undefined
+ */
+export const evidenceErrorSlug = (error: unknown): string | undefined => {
+  const record = asRecord(error);
+  if (!record) {
+    return undefined;
+  }
+  const slug = record['slug'];
+  if (typeof slug === 'string' && slug) {
+    return slug;
+  }
+  return (
+    slugOfProblem(record['problem']) ?? slugOfProblem(record['error']) ?? slugOfProblem(record)
+  );
+};
+
+/**
  * Resolves the panel state from the current inputs, in priority order.
  *
  * Priority: no attempt id → loading → CON-600 error → empty → ready. A read is

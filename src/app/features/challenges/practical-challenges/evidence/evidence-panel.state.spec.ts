@@ -2,6 +2,8 @@ import {
   ACCESS_DENIED,
   ASSESSMENT_DISABLED,
   EvidencePanelInput,
+  evidenceErrorSlug,
+  evidenceErrorStatus,
   normalizeConfidenceCounts,
   resolveEvidencePanelState,
 } from './evidence-panel.state';
@@ -64,5 +66,57 @@ describe('Evidence panel state', () => {
       CORROBORATED: 0,
       CLIENT_REPORTED: 0,
     });
+  });
+});
+
+describe('Evidence panel error readers', () => {
+  it('reads the status of a raw HttpErrorResponse', () => {
+    expect(evidenceErrorStatus({ status: 404 })).toBe(404);
+  });
+
+  it('reads the status of an ApiError, which carries it under problem', () => {
+    // The auth interceptor wraps a problem+json into an ApiError; the status is
+    // on `problem.status`, so reading `error.status` alone would miss it.
+    expect(
+      evidenceErrorStatus({ problem: { status: 503, type: 'x/y' }, slug: 'assessment-disabled' }),
+    ).toBe(503);
+  });
+
+  it('reads the status of an unconverted problem body', () => {
+    expect(evidenceErrorStatus({ status: 403, error: { status: 403 } })).toBe(403);
+  });
+
+  it('returns undefined for a value that carries no status', () => {
+    expect(evidenceErrorStatus(new Error('network down'))).toBeUndefined();
+    expect(evidenceErrorStatus(undefined)).toBeUndefined();
+  });
+
+  it('reads the slug of an ApiError from its slug field', () => {
+    expect(
+      evidenceErrorSlug({
+        slug: 'access-denied',
+        problem: { type: 'https://tpi.utn.frc/errors/access-denied' },
+      }),
+    ).toBe('access-denied');
+  });
+
+  it('reads the slug from the problem type when slug is null', () => {
+    expect(
+      evidenceErrorSlug({
+        slug: null,
+        problem: { type: 'https://tpi.utn.frc/errors/assessment-disabled' },
+      }),
+    ).toBe('assessment-disabled');
+  });
+
+  it('reads the slug from an unconverted problem body', () => {
+    expect(
+      evidenceErrorSlug({ error: { type: 'https://tpi.utn.frc/errors/attempt-not-found' } }),
+    ).toBe('attempt-not-found');
+  });
+
+  it('returns undefined when there is no slug to read', () => {
+    expect(evidenceErrorSlug(undefined)).toBeUndefined();
+    expect(evidenceErrorSlug({ status: 500 })).toBeUndefined();
   });
 });
