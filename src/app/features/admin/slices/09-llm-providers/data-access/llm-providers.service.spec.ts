@@ -120,7 +120,7 @@ describe('LlmProvidersService', () => {
     expect(service.error()).not.toBeNull();
   });
 
-  it('creates credential and masks the secret key without retaining plaintext, bypassing case conversion', () => {
+  it('creates credential in snake_case, keeping the secret keys as given, and masks the secret', () => {
     const rawApiKey = 'sk-proj-abc123xyz987654321';
     const request: CreateProviderCredentialRequest = {
       providerKey: 'google',
@@ -137,20 +137,22 @@ describe('LlmProvidersService', () => {
     expect(req.request.method).toBe('POST');
     expect(req.request.context.get(SKIP_CASE_CONVERSION)).toBe(true);
 
-    // Bypassing case conversion ensures nested secrets.apiKey is not transformed to secrets.api_key
+    // The field names go in snake_case (BE #115) but the keys of secrets are data:
+    // the converter is skipped so secrets.apiKey is not renamed to secrets.api_key.
     expect(req.request.body).toEqual({
-      providerKey: 'google',
-      displayName: 'Google Cloud Gemini',
+      provider_key: 'google',
+      display_name: 'Google Cloud Gemini',
       configuration: {},
       secrets: { apiKey: rawApiKey },
     });
 
+    // The backend answers in snake_case; the service reads it into the camelCase model.
     req.flush({
-      credentialId: 'cred-google-101',
-      providerKey: 'google',
-      displayName: 'Google Cloud Gemini',
+      credential_id: 'cred-google-101',
+      provider_key: 'google',
+      display_name: 'Google Cloud Gemini',
       status: 'ACTIVE',
-      createdAt: '2026-10-01T20:00:00Z',
+      created_at: '2026-10-01T20:00:00Z',
     });
 
     expect(createdResult).toBeDefined();
@@ -195,7 +197,7 @@ describe('LlmProvidersService', () => {
     expect(errorCaught).toBe('La API key es obligatoria.');
   });
 
-  it('disables an active credential via DELETE with SKIP_CASE_CONVERSION', () => {
+  it('disables an active credential via DELETE through the case converter', () => {
     service.credentials.set([
       {
         id: 'cred-1',
@@ -210,7 +212,7 @@ describe('LlmProvidersService', () => {
 
     const req = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-1');
     expect(req.request.method).toBe('DELETE');
-    expect(req.request.context.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(req.request.context.get(SKIP_CASE_CONVERSION)).toBe(false);
     req.flush(null, { status: 204, statusText: 'No Content' });
 
     const updated = service.credentials().find(c => c.id === 'cred-1');
@@ -218,7 +220,7 @@ describe('LlmProvidersService', () => {
     expect(updated?.status).toBe('DISABLED');
   });
 
-  it('discovers models for a valid credential and updates selected signals with SKIP_CASE_CONVERSION', () => {
+  it('discovers models for a valid credential and updates selected signals through the case converter', () => {
     service.credentials.set([
       {
         id: 'cred-openai',
@@ -244,7 +246,7 @@ describe('LlmProvidersService', () => {
       '/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-openai/discover-models',
     );
     expect(req.request.method).toBe('POST');
-    expect(req.request.context.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(req.request.context.get(SKIP_CASE_CONVERSION)).toBe(false);
     req.flush(mockModels);
 
     expect(service.selectedCredentialId()).toBe('cred-openai');
@@ -262,7 +264,7 @@ describe('LlmProvidersService', () => {
     expect(errorCaught).toBe('No se encontró la credencial con ID "non-existent-id".');
   });
 
-  it('tests model connectivity successfully on an active credential with SKIP_CASE_CONVERSION', () => {
+  it('tests model connectivity on an active credential, sending model_id', () => {
     service.credentials.set([
       {
         id: 'cred-active',
@@ -283,9 +285,9 @@ describe('LlmProvidersService', () => {
       '/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-active/test-model',
     );
     expect(req.request.method).toBe('POST');
-    expect(req.request.context.get(SKIP_CASE_CONVERSION)).toBe(true);
-    // Bypassing case conversion ensures modelId is not transformed to model_id
-    expect(req.request.body).toEqual({ modelId: 'gpt-4o' });
+    expect(req.request.context.get(SKIP_CASE_CONVERSION)).toBe(false);
+    // The converter sends the name TestModelRequestDto reads since the snake_case wire (BE #115).
+    expect(req.request.body).toEqual({ model_id: 'gpt-4o' });
     req.flush({ modelId: 'gpt-4o', success: true, latencyMs: 65, message: 'Connected' });
   });
 
@@ -538,12 +540,12 @@ describe('LlmProvidersService', () => {
 
       const req = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT);
       expect(req.request.body).toEqual({
-        providerKey: 'openai',
-        displayName: 'OpenAI Prod',
+        provider_key: 'openai',
+        display_name: 'OpenAI Prod',
         configuration: {},
         secrets: { apiKey: 'sk-trim-me-123456' },
       });
-      req.flush({ credentialId: 'cred-trim', status: 'ACTIVE' });
+      req.flush({ credential_id: 'cred-trim', status: 'ACTIVE' });
     });
 
     it('sends explicit configuration and secrets instead of building them from the API key', () => {
@@ -559,12 +561,12 @@ describe('LlmProvidersService', () => {
 
       const req = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT);
       expect(req.request.body).toEqual({
-        providerKey: 'azure-openai',
-        displayName: 'Azure',
+        provider_key: 'azure-openai',
+        display_name: 'Azure',
         configuration: { endpoint: 'https://example.openai.azure.com' },
         secrets: { apiKey: 'sk-azure-123456', organization: 'org-1' },
       });
-      req.flush({ credentialId: 'cred-azure', status: 'ACTIVE' });
+      req.flush({ credential_id: 'cred-azure', status: 'ACTIVE' });
     });
 
     it('rejects whitespace-only fields without calling the backend', () => {

@@ -5,13 +5,14 @@ import { Observable, of } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../../../core/http/http-generic.service';
 import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
+import { camelToSnake, transformKeys } from '../../../../../core/utils/case-converter.util';
 
 import {
   ReportConfig,
   ReportRunRequest,
   ReportTemplate,
 } from '../../../data-access/reports.models';
-import { configRunRequest } from './report-builder.models';
+import { DEFAULT_PAGE_SIZE, configRunRequest } from './report-builder.models';
 import { ReportBuilderService } from './report-builder.service';
 
 interface CapturedPost {
@@ -88,7 +89,7 @@ describe('ReportBuilderService', () => {
     expect(httpService.capturedRequestFns[0]()).toBeUndefined();
   });
 
-  it('runResource_withRequest_postsItInCamelCase', () => {
+  it('runResource_withRequest_postsItThroughTheCaseConverter', () => {
     // GIVEN
     const runRequest = configRunRequest(CONFIG);
     const request = signal<ReportRunRequest | undefined>(runRequest);
@@ -101,7 +102,21 @@ describe('ReportBuilderService', () => {
     expect(sent.url).toBe('/backoffice/reports/run');
     expect(sent.method).toBe('POST');
     expect(sent.body).toEqual(runRequest);
-    expect(skipsCaseConversion(sent.context)).toBe(true);
+    expect(skipsCaseConversion(sent.context)).toBe(false);
+    // What the case converter sends: the names ReportRunRequestDto and ReportConfigDto read (BE #115).
+    expect(transformKeys(sent.body, camelToSnake)).toEqual({
+      template_id: null,
+      config: {
+        course_id: 'CURS-2W2',
+        metrics: ['APPROVAL_RATE'],
+        group_by: ['WEEK'],
+        risk_levels: [],
+        from: '2026-09-01',
+        to: '2026-09-30',
+      },
+      page: 0,
+      size: DEFAULT_PAGE_SIZE,
+    });
   });
 
   it('runResource_requestChanges_sendsTheNewRequest', () => {
@@ -117,7 +132,7 @@ describe('ReportBuilderService', () => {
     expect((sent.body as ReportRunRequest).page).toBe(2);
   });
 
-  it('saveTemplate_called_postsTheTemplateInCamelCase', () => {
+  it('saveTemplate_called_postsTheTemplateThroughTheCaseConverter', () => {
     // GIVEN
     const template: ReportTemplate = {
       id: null,
@@ -135,7 +150,7 @@ describe('ReportBuilderService', () => {
     expect(httpService.capturedPosts.length).toBe(1);
     expect(httpService.capturedPosts[0].endpoint).toBe('/backoffice/reports/templates');
     expect(httpService.capturedPosts[0].body).toEqual(template);
-    expect(skipsCaseConversion(httpService.capturedPosts[0].options?.context)).toBe(true);
+    expect(skipsCaseConversion(httpService.capturedPosts[0].options?.context)).toBe(false);
     expect(saved).toEqual(template);
   });
 });

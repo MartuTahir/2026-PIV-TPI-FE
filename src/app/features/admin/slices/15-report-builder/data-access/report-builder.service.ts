@@ -14,12 +14,12 @@ import {
   REPORT_METRICS_ENDPOINT,
   REPORT_RUN_ENDPOINT,
   REPORT_TEMPLATES_ENDPOINT,
-  camelCaseBody,
 } from './report-builder.models';
 
 /**
  * Data access of the dynamic report builder (US-15 phase 2, 15-T8), against
- * the contract frozen in S2-00. Queries are resources, so they must be created
+ * the contract frozen in S2-00. The Backoffice speaks snake_case on the wire
+ * (BE #115), so every call goes through the global case converter. Queries are resources, so they must be created
  * from an injection context (e.g. a component field initializer).
  */
 @Injectable({ providedIn: 'root' })
@@ -51,7 +51,7 @@ export class ReportBuilderService {
       if (!body) {
         return undefined;
       }
-      return { url: REPORT_RUN_ENDPOINT, method: 'POST', body, context: camelCaseBody() };
+      return { url: REPORT_RUN_ENDPOINT, method: 'POST', body };
     });
   }
 
@@ -65,7 +65,6 @@ export class ReportBuilderService {
     return this.httpService.post<ReportTemplate, ReportTemplate>(
       REPORT_TEMPLATES_ENDPOINT,
       template,
-      { context: camelCaseBody() },
     );
   }
 }

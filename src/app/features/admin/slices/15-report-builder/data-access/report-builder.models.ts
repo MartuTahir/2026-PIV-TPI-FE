@@ -1,7 +1,3 @@
-import { HttpContext } from '@angular/common/http';
-
-import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
-
 import {
   ReportConfig,
   ReportDimension,
@@ -23,14 +19,6 @@ export const REPORT_RUN_ENDPOINT = '/backoffice/reports/run';
 export const MIN_PAGE_SIZE = 1;
 export const MAX_PAGE_SIZE = 100;
 export const DEFAULT_PAGE_SIZE = 50;
-
-/**
- * The Backoffice is camelCase end to end: without this, the global case
- * converter would send `courseId`/`groupBy`/`riskLevels` as snake_case and the
- * backend would reject the body. Responses are safe either way, because the
- * converter leaves the UPPER_SNAKE enum keys of a report row untouched.
- */
-export const camelCaseBody = (): HttpContext => new HttpContext().set(SKIP_CASE_CONVERSION, true);
 
 /** UI label of every metric of the closed catalog. */
 export const METRIC_LABELS: Record<ReportMetric, string> = {
