@@ -15,6 +15,7 @@ import {
   GenericCard,
   GenericEmptyState,
   GenericSpinner,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -52,6 +53,7 @@ export const SAVE_FAILED_MESSAGE = 'No se pudo guardar la plantilla.';
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericTitle,
     GenericEmptyState,
     GenericSpinner,
     ReportConfigFormComponent,

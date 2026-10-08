@@ -12,7 +12,10 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericInput,
   GenericModal,
+  GenericSelect,
+  GenericSelectOption,
   GenericTabs,
 } from '@2026-p4-fe/ui';
 
@@ -95,7 +98,15 @@ interface FilterTabItem {
  */
 @Component({
   selector: 'app-report-config-form',
-  imports: [GenericButton, GenericCallout, GenericCheckbox, GenericModal, GenericTabs],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericCheckbox,
+    GenericInput,
+    GenericModal,
+    GenericSelect,
+    GenericTabs,
+  ],
   templateUrl: './report-config-form.component.html',
   styleUrl: './report-config-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -162,6 +173,17 @@ export class ReportConfigFormComponent {
   );
 
   readonly sortedTemplates = computed(() => sortTemplates(this.templates()));
+
+  /** Templates as options of the picker; favorites carry a star. */
+  readonly templateOptions = computed<GenericSelectOption[]>(() =>
+    this.sortedTemplates().map(template => ({
+      value: String(template.id),
+      label: `${template.favorite ? '★ ' : ''}${template.name}`,
+    })),
+  );
+
+  /** Changes after every pick, so the picker is recreated and shows its prompt again. */
+  readonly pickerKey = signal(0);
 
   readonly metricChoices = computed<Choice<ReportMetric>[]>(() =>
     this.metrics().map(info => ({
@@ -250,10 +272,6 @@ export class ReportConfigFormComponent {
   );
 
   /** Value of the control that fired the event. */
-  readValue(event: Event): string {
-    return (event.target as HTMLInputElement | HTMLSelectElement).value;
-  }
-
   selectTab(tab: { id: string }): void {
     if (tab.id === 'metrics' || tab.id === 'groupBy' || tab.id === 'risk') {
       this.activeTab.set(tab.id);
@@ -280,12 +298,9 @@ export class ReportConfigFormComponent {
    * Loads the picked template and puts the picker back on its prompt, so it
    * never claims the form still matches a template after the user edits it.
    */
-  pickTemplate(event: Event): void {
-    const select = event.target as HTMLSelectElement;
-    const template = this.sortedTemplates().find(
-      candidate => String(candidate.id) === select.value,
-    );
-    select.value = '';
+  pickTemplate(id: string): void {
+    const template = this.sortedTemplates().find(candidate => String(candidate.id) === id);
+    this.pickerKey.update(key => key + 1);
     if (template) {
       this.templateSelected.emit(template);
     }
