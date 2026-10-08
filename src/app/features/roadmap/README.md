@@ -26,7 +26,8 @@ Los assets estáticos están en `src/assets/roadmap/` (se sirven en `/assets/roa
 
 El alumno entra por el hub de islas (`/roadmap/play/:id`) y de ahí al mapa hexagonal de cada sección
 (`/roadmap/play/:id/:sectionId`). El mundo 3D viejo de ciudad + islas (`student/course/:id`), el tablero vertical
-(`student/section/:id`) y la página de materiales (`student/materials`) se eliminaron.
+(`student/section/:id`) y la página de materiales (`student/materials`) se eliminaron; el detalle está en
+`docs/roadmap/old-3d-world-removal.md`.
 
 ## Convenciones aplicadas
 
