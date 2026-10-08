@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
 
-import { TeacherPanelService } from './teacher-panel.service';
+import { MY_COURSES_PAGE_SIZE, TeacherPanelService } from './teacher-panel.service';
 
 class HttpGenericServiceStub {
   readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
@@ -134,5 +134,15 @@ describe('TeacherPanelService', () => {
 
     // THEN
     expect(httpService.capturedRequestFns[0]()).toBe('/api/users');
+  });
+
+  it('myCoursesResource_always_asksForTheFirstPageOfTheUsersCohortsInEveryStatus', () => {
+    // GIVEN / WHEN
+    service.myCoursesResource();
+
+    // THEN: the courses module queries T02, one page big enough for anyone, with no status filter
+    expect(httpService.capturedRequestFns[0]()).toBe(
+      `/course/course-cohorts/me?page=0&size=${MY_COURSES_PAGE_SIZE}`,
+    );
   });
 });

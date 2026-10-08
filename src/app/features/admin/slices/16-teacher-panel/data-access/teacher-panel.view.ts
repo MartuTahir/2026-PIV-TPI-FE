@@ -4,11 +4,16 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   ArcadeTone,
   GenericMenuItem,
+  GenericSelectOption,
   GenericTableAction,
   GenericTableColumn,
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import {
+  CohortStatus,
+  MyCohortSummary,
+} from '../../../../courses/data-access/course-cohort.models';
 import { RiskLevel, StudentActivitySummary } from '../../../data-access/reports.models';
 import { RISK_LEVEL_LABELS } from '../../../data-access/risk-labels';
 
@@ -308,6 +313,54 @@ export function toTableRows(rows: readonly StudentRowView[]): GenericTableRow[] 
       status: row.riskWords,
     };
   });
+}
+
+/** Words of each cohort status in the course picker. */
+export const COHORT_STATUS_LABELS: Readonly<Record<CohortStatus, string>> = {
+  ACTIVE: 'En curso',
+  DRAFT: 'Sin empezar',
+  ARCHIVED: 'Finalizado',
+};
+
+/** Order of the statuses in the picker: the courses running now come first. */
+const COHORT_STATUS_ORDER: Readonly<Record<CohortStatus, number>> = {
+  ACTIVE: 0,
+  DRAFT: 1,
+  ARCHIVED: 2,
+};
+
+const COURSE_DATE_FORMAT = 'dd/MM/yyyy';
+
+/** A date of a cohort as dd/MM/yyyy; one that cannot be read is shown as it arrived. */
+function courseDateText(date: string): string {
+  try {
+    return formatDate(date, COURSE_DATE_FORMAT, 'en-US');
+  } catch {
+    return date;
+  }
+}
+
+/**
+ * Options of the course picker: each cohort by its course name, status and dates, so two cohorts of
+ * the same course can be told apart. Running courses come first and, within a status, the most
+ * recent one; the value is the cohort id the panel asks for.
+ */
+export function toCourseOptions(cohorts: readonly MyCohortSummary[]): GenericSelectOption[] {
+  // A status T02 adds later goes last and is shown as it arrives, instead of breaking the sort.
+  const orderOf = (status: CohortStatus): number =>
+    COHORT_STATUS_ORDER[status] ?? Object.keys(COHORT_STATUS_ORDER).length;
+  return [...cohorts]
+    .sort(
+      (a, b) =>
+        orderOf(a.status) - orderOf(b.status) ||
+        (b.startDate ?? '').localeCompare(a.startDate ?? ''),
+    )
+    .map(cohort => ({
+      value: cohort.id,
+      label:
+        `${cohort.courseBaseName} · ${COHORT_STATUS_LABELS[cohort.status] ?? cohort.status} · ` +
+        `${courseDateText(cohort.startDate)} – ${courseDateText(cohort.endDate)}`,
+    }));
 }
 
 /** What the screen says when the panel cannot be shown. */

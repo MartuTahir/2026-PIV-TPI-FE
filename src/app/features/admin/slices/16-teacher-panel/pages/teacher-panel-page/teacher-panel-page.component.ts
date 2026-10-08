@@ -41,6 +41,7 @@ import {
   STUDENT_TABLE_COLUMNS,
   describePanelFailure,
   riskFilterItems,
+  toCourseOptions,
   toRiskFilter,
   toStudentRows,
   toTableRows,
@@ -93,6 +94,19 @@ export class TeacherPanelPageComponent {
   });
 
   readonly panelResource = this.teacherPanel.panelResource(() => this.course());
+
+  /** The user's own courses, to pick the course from a list instead of typing its id. */
+  readonly myCoursesResource = this.teacherPanel.myCoursesResource();
+
+  /**
+   * Options of the course picker. Empty while they load and when they could not be read: the form
+   * then keeps the typed identifier, so a failure here never blocks the panel.
+   */
+  readonly courseOptions = computed(() =>
+    toCourseOptions(
+      this.myCoursesResource.hasValue() ? (this.myCoursesResource.value()?.content ?? []) : [],
+    ),
+  );
 
   // value() throws while a resource is in error, so it is only read once hasValue() says so.
   readonly panel = computed(() =>

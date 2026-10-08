@@ -4,8 +4,13 @@ import { Injectable, inject } from '@angular/core';
 import { API } from '../../../../../core/config/api.config';
 import { HttpGenericService } from '../../../../../core/http';
 
+import { CourseCohortPageResponse } from '../../../../courses/data-access/course-cohort.models';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { AdminUser } from '../../../data-access/admin-users.model';
 import { TeacherPanel, teacherPanelEndpoint } from './teacher-panel.models';
+
+/** Cohorts offered in the course picker: one page, more than a person teaches or runs at once. */
+export const MY_COURSES_PAGE_SIZE = 100;
 
 /**
  * Data access of the teacher panel (HU12). The backend scopes the answer to the caller: an ADMIN
@@ -14,6 +19,21 @@ import { TeacherPanel, teacherPanelEndpoint } from './teacher-panel.models';
 @Injectable({ providedIn: 'root' })
 export class TeacherPanelService {
   private readonly httpService = inject(HttpGenericService);
+  private readonly courses = inject(CoursesService);
+
+  /**
+   * Cohorts of the signed-in user, from the courses module (T02 `GET /course/course-cohorts/me`),
+   * to pick the course of the panel from a list. It only lists the user's own cohorts: an ADMIN who
+   * teaches none gets an empty page and keeps typing the course id, until T02 exposes a listing of
+   * every cohort (tpi-course#75).
+   */
+  myCoursesResource(): HttpResourceRef<CourseCohortPageResponse | undefined> {
+    return this.courses.getMyCohortsResource(
+      undefined,
+      () => 0,
+      () => MY_COURSES_PAGE_SIZE,
+    );
+  }
 
   /**
    * Panel of the course returned by `courseId`, re-read whenever it changes. A blank or missing
