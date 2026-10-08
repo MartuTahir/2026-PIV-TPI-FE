@@ -39,6 +39,38 @@ export interface StorefrontOffer {
   readonly availableStock: number | null;
   readonly limitedStock: boolean;
   readonly active: boolean;
+  readonly status?: string | null;
+  readonly icon?: string | null;
+  readonly badgeLabel?: string | null;
   readonly configuration: StorefrontOfferConfiguration;
-  readonly updatedAt?: string;
+  readonly publicationExpiresAt?: string | null;
+  readonly updatedAt?: string | null;
 }
+
+/**
+ * Formats a publication expiration timestamp into student-facing "Disponible hasta dd/mm/aaaa".
+ * Returns null when there is no expiration timestamp or when it cannot be parsed.
+ */
+export function formatPublicationExpiry(expiresAt: string | null | undefined): string | null {
+  if (!expiresAt) {
+    return null;
+  }
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(expiresAt);
+  if (!match) {
+    return null;
+  }
+  let day = match[3];
+  let month = match[2];
+  let year = match[1];
+  if (/(Z|[+-]\d{2}:?\d{2})$/i.test(expiresAt)) {
+    const time = Date.parse(expiresAt);
+    if (!Number.isNaN(time)) {
+      const d = new Date(time);
+      day = String(d.getDate()).padStart(2, '0');
+      month = String(d.getMonth() + 1).padStart(2, '0');
+      year = String(d.getFullYear());
+    }
+  }
+  return `Disponible hasta ${day}/${month}/${year}`;
+}
+

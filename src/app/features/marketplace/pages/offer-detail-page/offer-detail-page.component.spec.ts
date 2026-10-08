@@ -122,6 +122,10 @@ describe('OfferDetailPageComponent', () => {
     return (callout?.componentInstance as GenericCallout | undefined)?.tone();
   }
 
+  function emptyState(): HTMLElement | null {
+    return host.querySelector('generic-empty-state');
+  }
+
   it('shows no hub header without a course', () => {
     expect(host.querySelector('app-course-market-header')).toBeNull();
   });
@@ -140,7 +144,8 @@ describe('OfferDetailPageComponent', () => {
     service.offer.set(OFFER);
     render();
 
-    expect(alertText()).toContain('Esta oferta ya no está disponible.');
+    expect(emptyState()).not.toBeNull();
+    expect(emptyState()?.textContent).toContain('Oferta no disponible');
     expect(host.querySelector('app-offer-detail')).toBeNull();
   });
 
@@ -188,11 +193,26 @@ describe('OfferDetailPageComponent', () => {
     expect(host.querySelector('app-offer-detail')).not.toBeNull();
   });
 
-  it('tells the student that the offer is not available on a 404', () => {
+  it('shows an empty state with a link back to vitrina on 404 item-not-found', () => {
+    service.error.set(apiError('item-not-found', 404));
+    render();
+
+    expect(emptyState()).not.toBeNull();
+    expect(emptyState()?.textContent).toContain('Oferta no disponible');
+    expect(emptyState()?.textContent).toContain(
+      'Esta oferta no existe o ya no se encuentra disponible.',
+    );
+    const backBtn = host.querySelector('generic-empty-state generic-button');
+    expect(backBtn?.textContent).toContain('Volver a la vitrina');
+    expect(host.querySelector('app-offer-detail')).toBeNull();
+  });
+
+  it('shows an empty state on 404 offer-not-available', () => {
     service.error.set(apiError('offer-not-available', 404));
     render();
 
-    expect(alertText()).toContain('Esta oferta ya no está disponible.');
+    expect(emptyState()).not.toBeNull();
+    expect(emptyState()?.textContent).toContain('Oferta no disponible');
     expect(host.querySelector('app-offer-detail')).toBeNull();
     expect(findButton('Reintentar')).toBeUndefined();
   });
@@ -206,11 +226,7 @@ describe('OfferDetailPageComponent', () => {
     expect(findButton('Reintentar')).toBeUndefined();
   });
 
-  it('uses the informative tone for an unavailable offer and the red one for real problems', () => {
-    service.error.set(apiError('offer-not-available', 404));
-    render();
-    expect(calloutTone()).toBe('info');
-
+  it('uses danger tone callout for forbidden and unexpected errors', () => {
     service.error.set(apiError('student-not-enrolled', 403));
     render();
     expect(calloutTone()).toBe('danger');
@@ -224,7 +240,8 @@ describe('OfferDetailPageComponent', () => {
     service.error.set(httpError(404));
     render();
 
-    expect(alertText()).toContain('Esta oferta ya no está disponible.');
+    expect(emptyState()).not.toBeNull();
+    expect(emptyState()?.textContent).toContain('Oferta no disponible');
   });
 
   it('reads the status from the cause when the error comes wrapped', () => {
@@ -233,7 +250,8 @@ describe('OfferDetailPageComponent', () => {
     );
     render();
 
-    expect(alertText()).toContain('Esta oferta ya no está disponible.');
+    expect(emptyState()).not.toBeNull();
+    expect(emptyState()?.textContent).toContain('Oferta no disponible');
   });
 
   it('shows a generic error with a retry button on any other failure', () => {

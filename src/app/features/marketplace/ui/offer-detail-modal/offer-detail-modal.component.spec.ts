@@ -135,6 +135,12 @@ describe('OfferDetailModalComponent', () => {
     expect(terms).not.toContain('Vigencia');
   });
 
+  it('shows a validity row when publicationExpiresAt is present', () => {
+    setOffer({ publicationExpiresAt: '2026-11-30T23:59:59Z' });
+
+    expect(fact('Vigencia')).toBe('Disponible hasta 30/11/2026');
+  });
+
   it('shows the balance, the price and what is left', () => {
     setOffer({ coinPrice: 400 });
 

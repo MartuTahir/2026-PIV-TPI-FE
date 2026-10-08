@@ -62,6 +62,12 @@ import { ShopOffer, toShopOffer } from '../catalog-offer/shop-offer-view';
                 }
               </dd>
             </div>
+            @if (current.view.validity; as expiry) {
+              <div>
+                <dt>Vigencia</dt>
+                <dd>{{ expiry }}</dd>
+              </div>
+            }
           </dl>
 
           @if (money(); as money) {

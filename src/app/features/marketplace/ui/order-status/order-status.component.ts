@@ -48,12 +48,39 @@ const CONFIRMED_VIEW: OrderStatusView = {
 };
 
 /** Rejected, cancelled and expired orders all end without the purchase being completed. */
-const FAILED_VIEW: OrderStatusView = {
+const REJECTED_VIEW: OrderStatusView = {
   badgeTone: 'danger',
   calloutTone: 'danger',
   label: 'Rechazada',
   title: 'La compra fue rechazada',
   detail: GENERIC_FAILURE_DETAIL,
+  busy: false,
+};
+
+const EXPIRED_VIEW: OrderStatusView = {
+  badgeTone: 'danger',
+  calloutTone: 'danger',
+  label: 'Expirada',
+  title: 'La reserva expiró',
+  detail: 'La reserva de monedas expiró. No se te cobró nada, intentá de nuevo.',
+  busy: false,
+};
+
+const CANCELLED_HOLD_NOT_SETTLED_VIEW: OrderStatusView = {
+  badgeTone: 'danger',
+  calloutTone: 'danger',
+  label: 'Cancelada',
+  title: 'La compra fue cancelada',
+  detail: 'La compra no se completó y no se descontaron monedas.',
+  busy: false,
+};
+
+const CANCELLED_PROVISION_FAILED_VIEW: OrderStatusView = {
+  badgeTone: 'danger',
+  calloutTone: 'danger',
+  label: 'Cancelada',
+  title: 'La compra fue cancelada',
+  detail: 'No se pudo entregar el ítem. Te devolvimos las monedas.',
   busy: false,
 };
 
@@ -69,7 +96,9 @@ const SETTLED_UNCREDITED_VIEW: OrderStatusView = {
 
 const FAILURE_DETAILS: Record<string, string> = {
   INSUFFICIENT_FUNDS: 'No te alcanzan las monedas. No se te cobró nada.',
+  ITEM_PROVISION_FAILED: 'No se pudo entregar el ítem. Te devolvimos las monedas.',
   ITEM_PROVISION_FAILED_FUNDS_RELEASED: 'No se pudo entregar el ítem. Te devolvimos las monedas.',
+  HOLD_NOT_SETTLED: 'La compra no se completó y no se descontaron monedas.',
 };
 
 function failureDetail(reason: string | undefined): string {
@@ -96,7 +125,18 @@ export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView {
   if (!isFinalOrderStatus(event.status)) {
     return PROCESSING_VIEW;
   }
-  return { ...FAILED_VIEW, detail: failureDetail(event.reason) };
+  if (event.status === 'EXPIRED') {
+    return EXPIRED_VIEW;
+  }
+  if (event.status === 'CANCELLED') {
+    const isHoldNotSettled =
+      event.reason === 'HOLD_NOT_SETTLED' ||
+      (event.message != null &&
+        (event.message.includes('no se descontaron monedas') ||
+          event.message.includes('HOLD_NOT_SETTLED')));
+    return isHoldNotSettled ? CANCELLED_HOLD_NOT_SETTLED_VIEW : CANCELLED_PROVISION_FAILED_VIEW;
+  }
+  return { ...REJECTED_VIEW, detail: failureDetail(event.reason) };
 }
 
 /**
