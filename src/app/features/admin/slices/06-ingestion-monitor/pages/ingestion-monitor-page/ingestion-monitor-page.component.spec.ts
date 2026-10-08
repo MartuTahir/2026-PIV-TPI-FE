@@ -115,9 +115,7 @@ describe('IngestionMonitorPageComponent', () => {
     // THEN
     expect(fixture.componentInstance.sourceStats()).toEqual([]);
     expect(fixture.componentInstance.events()).toEqual([]);
-    expect(fixture.componentInstance.sourceOptions()).toEqual([
-      { value: '', label: 'Todos los temas' },
-    ]);
+    expect(fixture.componentInstance.sourceOptions()).toEqual([{ value: '', label: 'Todos' }]);
   });
 
   it('init_dataLoaded_rendersSummaryAndTable', async () => {
@@ -202,7 +200,7 @@ describe('IngestionMonitorPageComponent', () => {
 
     // THEN
     expect(fixture.componentInstance.sourceOptions()).toEqual([
-      { value: '', label: 'Todos los temas' },
+      { value: '', label: 'Todos' },
       { value: 'T03', label: 'T03' },
       { value: 'T02', label: 'T02' },
     ]);
@@ -257,9 +255,7 @@ describe('IngestionMonitorPageComponent', () => {
     await createFixture({ error: new Error('boom') }, { value: [event] });
 
     // THEN
-    expect(fixture.componentInstance.sourceOptions()).toEqual([
-      { value: '', label: 'Todos los temas' },
-    ]);
+    expect(fixture.componentInstance.sourceOptions()).toEqual([{ value: '', label: 'Todos' }]);
     expect(element().querySelector('app-ingestion-events-table')).not.toBeNull();
   });
 

@@ -137,7 +137,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       <footer class="card-footer">
         <div class="actions">
           <generic-button
-            variant="cyan"
+            variant="primary"
             size="sm"
             [attr.aria-label]="'Ver curso ' + displayName()"
             (click)="onViewCohort()"
@@ -298,7 +298,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
     .course-base-name {
       margin: 0.15rem 0 0;
       font-size: 0.8rem;
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary);
     }
 
     .meta-chips-grid {
@@ -332,7 +332,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       font-size: 0.6875rem;
       text-transform: uppercase;
       letter-spacing: 0.04em;
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary);
       font-weight: 600;
     }
 
@@ -356,7 +356,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
     .invitation-hint,
     .read-only-indicator {
       font-size: 0.7rem;
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary);
       font-style: italic;
     }
 
