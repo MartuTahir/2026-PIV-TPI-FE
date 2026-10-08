@@ -234,8 +234,10 @@ describe('AdminDashboardHomeComponent', () => {
       '/admin/reports/teacher',
       '/admin/reports/kpis',
       '/admin/reports/builder',
+      '/admin/alerts',
       '/admin/llm/providers',
       '/admin/llm/models',
+      '/admin/llm/golden-set/profile',
       '/admin/users',
       '/admin/whitelist',
     ]);
@@ -258,8 +260,10 @@ describe('AdminDashboardHomeComponent', () => {
       'Panel Docente',
       'KPIs de Encuestas',
       'Constructor de Reportes',
+      'Alertas y Umbrales',
       'Proveedores LLM',
       'Modelos LLM',
+      'Calibración Institucional',
       'Usuarios',
       'Whitelist',
     ]);

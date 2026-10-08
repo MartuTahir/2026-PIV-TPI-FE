@@ -15,6 +15,7 @@ export const LLM_MODELS_ENDPOINT = '/backoffice/llm/models';
  * which delegates to llm-service (T07). The facade speaks snake_case on the
  * wire (BE #115), so every call goes through the global case converter while
  * the code keeps camelCase.
+ * wire, so every call goes through the global case converter.
  */
 @Injectable({ providedIn: 'root' })
 export class LlmModelsService {

@@ -1,0 +1,63 @@
+.table-container {
+  overflow-x: auto;
+  border: 1px solid var(--tpi-border, #333);
+  border-radius: 8px;
+  background-color: var(--tpi-surface, #1e1e24);
+}
+
+.thresholds-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.875rem;
+  color: var(--tpi-text, #f3f4f6);
+}
+
+.thresholds-table th {
+  padding: 0.75rem 1rem;
+  font-weight: 600;
+  color: var(--tpi-text-secondary, #9ca3af);
+  border-bottom: 1px solid var(--tpi-border, #333);
+  background-color: rgb(255 255 255 / 2%);
+}
+
+.thresholds-table td {
+  padding: 0.875rem 1rem;
+  border-bottom: 1px solid var(--tpi-border, #2a2a30);
+  vertical-align: middle;
+}
+
+.threshold-row:hover {
+  background-color: rgb(255 255 255 / 3%);
+}
+
+.indicator-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.indicator-name {
+  font-weight: 500;
+}
+
+.indicator-code {
+  font-size: 0.75rem;
+  color: var(--tpi-text-secondary, #9ca3af);
+  font-family: monospace;
+}
+
+.range-cell {
+  font-family: monospace;
+  font-weight: 500;
+}
+
+.actions-col {
+  text-align: right;
+}
+
+.actions-group {
+  display: inline-flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}

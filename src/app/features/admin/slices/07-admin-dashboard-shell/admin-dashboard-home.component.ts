@@ -227,6 +227,15 @@ export class AdminDashboardHomeComponent {
       capability: 'editGlobalConfig',
     },
     {
+      title: 'Alertas y Umbrales',
+      description: 'Configuración de umbrales cuantitativos y monitoreo de alertas internas.',
+      route: '/admin/alerts',
+      icon: 'check',
+      tone: 'gold',
+      badgeText: 'HU14',
+      capability: 'editGlobalConfig',
+    },
+    {
       title: 'Proveedores LLM',
       description: 'Credenciales, descubrimiento de modelos y prueba de conectividad.',
       route: '/admin/llm/providers',
@@ -242,6 +251,15 @@ export class AdminDashboardHomeComponent {
       icon: 'chat',
       tone: 'magenta',
       badgeText: 'HU05',
+      capability: 'editGlobalConfig',
+    },
+    {
+      title: 'Calibración Institucional',
+      description: 'Perfil de golden set y rúbrica que T07 usa para calibrar los modelos.',
+      route: '/admin/llm/golden-set/profile',
+      icon: 'check',
+      tone: 'magenta',
+      badgeText: 'HU06',
       capability: 'editGlobalConfig',
     },
     {
