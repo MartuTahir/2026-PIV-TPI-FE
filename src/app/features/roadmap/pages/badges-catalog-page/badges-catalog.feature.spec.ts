@@ -6,6 +6,7 @@ import { ActivatedRoute, provideRouter } from '@angular/router';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiResponse } from '../../../../core/models/api-response.model';
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import { BadgeCatalog, BadgeCriterion, BadgeType } from '../../data-access/badges/badges.models';
@@ -19,7 +20,6 @@ interface BadgesCatalogInternals {
   badges: Signal<BadgeCatalog[]>;
   showForm: WritableSignal<boolean>;
   saving: Signal<boolean>;
-  errorMessage: Signal<string | null>;
   name: WritableSignal<string>;
   iconSel: WritableSignal<string | null>;
   type: WritableSignal<BadgeType>;
@@ -55,6 +55,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
+        provideSpanishI18n(),
         HttpBadgesAdapter,
         { provide: BadgesDataPort, useExisting: HttpBadgesAdapter },
         {
@@ -222,8 +223,9 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
           // A role=alert shows the error
           const alertEl = root.querySelector('[role="alert"]');
           expect(alertEl).toBeTruthy();
-          expect(alertEl?.textContent).toContain('Criterio, valor o ícono inválido.');
-          expect(comp.errorMessage()).toBe('Criterio, valor o ícono inválido.');
+          expect(alertEl?.textContent).toContain(
+            'El criterio, el valor o el ícono no son válidos. Revisalos y volvé a intentar.',
+          );
 
           // Nothing added to the catalog
           expect(comp.badges().length).toBe(1);
@@ -273,7 +275,6 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
           const alertEl = root.querySelector('[role="alert"]');
           expect(alertEl).toBeTruthy();
           expect(alertEl?.textContent).toContain('No tenés permisos de edición en este curso.');
-          expect(comp.errorMessage()).toBe('No tenés permisos de edición en este curso.');
 
           // Form stays open
           expect(comp.saving()).toBe(false);
