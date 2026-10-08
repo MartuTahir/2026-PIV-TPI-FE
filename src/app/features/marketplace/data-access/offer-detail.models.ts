@@ -73,4 +73,3 @@ export function formatPublicationExpiry(expiresAt: string | null | undefined): s
   }
   return `Disponible hasta ${day}/${month}/${year}`;
 }
-
