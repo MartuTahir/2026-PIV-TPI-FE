@@ -158,7 +158,7 @@ import { NavItem } from '../navigation/navigation';
 
     .more-link:hover,
     .more-link[aria-current='page'] {
-      background: var(--bg-hover, rgb(255 255 255 / 6%));
+      background: var(--tpi-surface-alt);
       color: var(--accent-primary);
     }
 

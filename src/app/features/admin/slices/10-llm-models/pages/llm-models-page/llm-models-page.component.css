@@ -29,7 +29,7 @@
   align-items: end;
   padding: 1rem;
   border: 1px solid var(--tpi-border, #e5e7eb);
-  border-radius: var(--tpi-radius-md, 0.375rem);
+  border-radius: var(--tpi-radius-md);
   background: var(--tpi-surface, #fff);
 }
 
@@ -44,7 +44,7 @@
 .create-form select {
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--tpi-border, #e5e7eb);
-  border-radius: var(--tpi-radius-sm, 0.25rem);
+  border-radius: var(--tpi-radius-sm);
   background: var(--tpi-surface, #fff);
 }
 
@@ -63,7 +63,7 @@
 .filter select {
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--tpi-border, #e5e7eb);
-  border-radius: var(--tpi-radius-sm, 0.25rem);
+  border-radius: var(--tpi-radius-sm);
   background: var(--tpi-surface, #fff);
 }
 
@@ -79,7 +79,7 @@
   gap: 1rem;
   padding: 1rem;
   border: 1px solid var(--tpi-border, #e5e7eb);
-  border-radius: var(--tpi-radius-md, 0.375rem);
+  border-radius: var(--tpi-radius-md);
   background: var(--tpi-surface, #fff);
 }
 

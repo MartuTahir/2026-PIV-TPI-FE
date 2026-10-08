@@ -21,15 +21,15 @@
   --color-primary-content: var(--bg-surface);
 
   /* Typefaces: the pixel ones of the design system. */
-  --font-title: var(--font-pixel);
+  --font-title: var(--font-retro);
   --font-ui: var(--font-retro);
-  --font-console: var(--font-pixel);
+  --font-console: var(--font-retro);
 
   color: var(--text-primary);
 }
 
 .title-font {
-  font-family: var(--font-pixel), sans-serif;
+  font-family: var(--font-retro), sans-serif;
   letter-spacing: 0.02em;
 }
 
@@ -38,7 +38,7 @@
 }
 
 .console-font {
-  font-family: var(--font-pixel), sans-serif;
+  font-family: var(--font-retro), sans-serif;
 }
 
 .tabular {

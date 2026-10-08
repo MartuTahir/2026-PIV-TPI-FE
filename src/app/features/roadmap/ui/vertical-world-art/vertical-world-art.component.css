@@ -76,7 +76,7 @@
   border: 2px solid var(--sign-bd);
   background: var(--sign-bg);
   color: var(--sign-fg);
-  font-family: var(--font-pixel, monospace);
+  font-family: var(--font-retro);
   font-size: 8px;
   text-align: center;
   white-space: nowrap;
@@ -123,7 +123,7 @@
   border: 2px solid var(--pill-bd);
   background: var(--pill-bg);
   color: var(--pill-fg);
-  font-family: var(--font-pixel, monospace);
+  font-family: var(--font-retro);
   font-size: 8px;
 }
 
@@ -158,7 +158,7 @@
   display: block;
   margin-top: 10px;
   color: var(--start-fg);
-  font-family: var(--font-pixel, monospace);
+  font-family: var(--font-retro);
   font-size: 12px;
   text-shadow: 1px 1px 2px #000;
   white-space: nowrap;

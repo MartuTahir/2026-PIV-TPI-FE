@@ -364,7 +364,7 @@ function isMessageOpenMaterials(data: unknown): data is { type: 'openMaterials' 
       background: #121620f2;
       color: #fff8dd;
       box-shadow: 0 8px 32px #0005;
-      font-family: var(--font-pixel);
+      font-family: var(--font-retro);
       font-size: 11px;
     }
     .reward-announcement {
@@ -395,7 +395,7 @@ function isMessageOpenMaterials(data: unknown): data is { type: 'openMaterials' 
     }
     .reward-toast strong,
     .reward-toast b {
-      font-family: var(--font-pixel);
+      font-family: var(--font-retro);
       font-size: 11px;
     }
     .reward-toast b {

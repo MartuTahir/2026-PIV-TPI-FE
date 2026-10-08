@@ -33,7 +33,7 @@
   background: var(--ns-bg);
   color: var(--ns-fg);
   box-shadow: 2px 2px rgb(0 0 0 / 25%);
-  font: 9px var(--font-pixel, monospace);
+  font: 9px var(--font-retro);
   text-align: center;
   white-space: nowrap;
 }
@@ -78,7 +78,7 @@
   background: var(--iv-bg);
   color: var(--iv-fg);
   box-shadow: 2px 2px rgb(0 0 0 / 20%);
-  font: 7px var(--font-pixel, monospace);
+  font: 7px var(--font-retro);
   white-space: nowrap;
   animation: invitation-bob 1.8s steps(2) infinite;
 }
@@ -160,7 +160,7 @@
   display: block;
   margin-bottom: 8px;
   color: var(--en-kicker);
-  font: 7px var(--font-pixel, monospace);
+  font: 7px var(--font-retro);
 }
 
 .encounter h3 {
@@ -183,7 +183,7 @@
   background: var(--en-act);
   box-shadow: 0 3px var(--en-actbd);
   color: #fff8e4;
-  font: 700 11px var(--font-pixel, monospace);
+  font: 700 11px var(--font-retro);
   cursor: pointer;
   transition:
     transform 0.1s,

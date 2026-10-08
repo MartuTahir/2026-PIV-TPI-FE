@@ -14,13 +14,13 @@
   margin: 0;
   font-size: 1.15rem;
   font-weight: 700;
-  color: var(--tpi-text-primary, #fff);
+  color: var(--tpi-text);
 }
 
 .export-header .subtitle-text {
   margin: 0.25rem 0 0;
   font-size: 0.875rem;
-  color: var(--tpi-text-muted, #94a3b8);
+  color: var(--tpi-text-secondary);
 }
 
 .export-actions {
@@ -45,7 +45,7 @@
 
 .export-actions .action-group .group-hint {
   font-size: 0.75rem;
-  color: var(--tpi-text-muted, #94a3b8);
+  color: var(--tpi-text-secondary);
 }
 
 .export-actions .action-group .buttons-row {

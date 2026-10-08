@@ -1,7 +1,7 @@
 .table-container {
   overflow-x: auto;
   background-color: var(--color-surface, #1e1e2d);
-  border: 1px solid var(--color-border, #2a2b3d);
+  border: 1px solid var(--tpi-border);
   border-radius: 8px;
 }
 
@@ -9,26 +9,26 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 0.875rem;
-  color: var(--color-text, #f3f3f6);
+  color: var(--tpi-text);
 }
 
 .accounts-table th {
   padding: 12px 16px;
   text-align: left;
   font-weight: 600;
-  color: var(--color-text-muted, #92929f);
-  background-color: var(--color-surface-hover, #262738);
-  border-bottom: 1px solid var(--color-border, #2a2b3d);
+  color: var(--tpi-text-secondary);
+  background-color: var(--tpi-surface-alt);
+  border-bottom: 1px solid var(--tpi-border);
 }
 
 .accounts-table td {
   padding: 12px 16px;
-  border-bottom: 1px solid var(--color-border, #2a2b3d);
+  border-bottom: 1px solid var(--tpi-border);
   vertical-align: middle;
 }
 
 .accounts-table tr:hover {
-  background-color: var(--color-surface-hover, rgb(255 255 255 / 2%));
+  background-color: var(--tpi-surface-alt);
 }
 
 .self-row {
@@ -47,11 +47,11 @@
 }
 
 .email-cell {
-  color: var(--color-text-muted, #a1a1aa);
+  color: var(--tpi-text-secondary);
 }
 
 .date-cell {
-  color: var(--color-text-muted, #71717a);
+  color: var(--tpi-text-secondary);
   font-size: 0.8125rem;
 }
 
@@ -65,11 +65,11 @@
 }
 
 .inactive-label {
-  color: var(--color-text-muted, #71717a);
+  color: var(--tpi-text-secondary);
 }
 
 .empty-cell {
   text-align: center;
   padding: 32px 16px;
-  color: var(--color-text-muted, #a1a1aa);
+  color: var(--tpi-text-secondary);
 }

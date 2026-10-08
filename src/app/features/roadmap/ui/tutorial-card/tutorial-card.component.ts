@@ -60,7 +60,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
       display: flex;
       align-items: center;
       gap: 8px;
-      font-family: var(--font-pixel, monospace);
+      font-family: var(--font-retro);
       font-size: 10px;
       letter-spacing: 1.1px;
       color: #b4dadd;
