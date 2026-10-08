@@ -17,6 +17,9 @@ export const BIOME_TO_WORLD_THEME: Record<string, WorldTheme> = {
   lava: 'nether',
   Space: 'space',
   space: 'space',
+  // Zombie has no 2D art yet: it reuses the dark nether theme.
+  Zombie: 'nether',
+  zombie: 'nether',
 };
 
 export interface QuestionData {

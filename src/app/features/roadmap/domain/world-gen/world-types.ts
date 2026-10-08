@@ -9,7 +9,7 @@ import type { IconKey } from '../../data-access/roadmap/roadmap.models';
 
 export type AttachmentType = 'document' | 'video' | 'link' | 'image' | 'exercise';
 
-export type Biome = 'meadow' | 'desert' | 'snow' | 'lava';
+export type Biome = 'meadow' | 'desert' | 'snow' | 'lava' | 'zombie';
 
 export interface Attachment {
   id: string;

@@ -4,7 +4,9 @@ export type { Biome } from './world-types';
 
 // ponytail: absent = meadow (old worlds not yet migrated)
 export function biomeOf(u: Pick<Section, 'biome'>): Biome {
-  return u.biome === 'desert' || u.biome === 'snow' || u.biome === 'lava' ? u.biome : 'meadow';
+  return u.biome === 'desert' || u.biome === 'snow' || u.biome === 'lava' || u.biome === 'zombie'
+    ? u.biome
+    : 'meadow';
 }
 
 // One world per section: castle (section) at the end of a straight spine of
@@ -29,6 +31,13 @@ export const ATTACHMENT_EMOJI: Record<AttachmentType, string> = {
 
 import { type TileRef, NB, faceDoor, key, dist, hash, rng } from './hex-math';
 import { G, getRoadModelAndRot } from './auto-tiler';
+import {
+  ZOMBIE_CHARACTER_POOL,
+  ZOMBIE_CONTAINER_STACK,
+  ZOMBIE_JUNK,
+  ZOMBIE_MODELS,
+  ZOMBIE_WASTELAND,
+} from './zombie-assets';
 
 export type { TileRef };
 export { NB, rotFor, curveRot, faceDoor } from './hex-math';
@@ -81,6 +90,7 @@ export interface WorldLayout {
   clouds: Cloud[];
   islets: TileRef[]; // grass bases of the islets (outside walk and clamp)
   ridge: Placed[]; // background mountain ring
+  streets: Placed[]; // road pieces laid over the field (zombie only)
   volcanoes: TileRef[]; // ring mountains with an active crater (lava only)
   spawn: TileRef;
   boundR: number; // island radius in tiles for clamp
@@ -95,6 +105,32 @@ export function colorFor(color: string | undefined): BuildingColor {
   return 'blue';
 }
 
+/**
+ * Rows of the ground field with the longest straight run of free tiles, far enough apart
+ * (>= 3 rows) to take up to two streets across it.
+ */
+function pickStreetRows(field: TileRef[]): { r: number; from: number; len: number }[] {
+  const byRow = new Map<number, number[]>();
+  for (const t of field) byRow.set(t.r, [...(byRow.get(t.r) ?? []), t.q]);
+  const runs = [...byRow].map(([r, qs]) => {
+    qs.sort((a, b) => a - b);
+    let best = { r, from: qs[0], len: 1 };
+    let cur = { r, from: qs[0], len: 1 };
+    for (let i = 1; i < qs.length; i++) {
+      cur = qs[i] === qs[i - 1] + 1 ? { ...cur, len: cur.len + 1 } : { r, from: qs[i], len: 1 };
+      if (cur.len > best.len) best = cur;
+    }
+    return best;
+  });
+  runs.sort((a, b) => b.len - a.len || a.r - b.r);
+  const picked: typeof runs = [];
+  for (const run of runs) {
+    if (run.len < 4 || picked.length === 2) break;
+    if (picked.every(p => Math.abs(p.r - run.r) >= 3)) picked.push(run);
+  }
+  return picked;
+}
+
 export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   const rand = rng(hash(`${subjectId}:${u.id}`));
   const color = colorFor(u.color);
@@ -102,6 +138,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   const desert = biome === 'desert';
   const snow = biome === 'snow';
   const lava = biome === 'lava';
+  const zombie = biome === 'zombie';
   const VOLCANO = `${G}/decoration/nature/volcano.glb`;
   const tiles = new Map<string, TileRef>();
   const put = (q: number, r: number): void => {
@@ -154,7 +191,9 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   modules.push({
     q: mkSpot.q,
     r: mkSpot.r,
-    model: `${G}/buildings/${color}/building_market_${color}.gltf`,
+    model: zombie
+      ? ZOMBIE_MODELS.containerRed
+      : `${G}/buildings/${color}/building_market_${color}.gltf`,
     ox: 0,
     oz: 0,
     rotY: faceDoor(mkSpot.q, mkSpot.r, mkDoor.q, mkDoor.r),
@@ -231,7 +270,9 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     modules.push({
       q: towerSpot.q,
       r: towerSpot.r,
-      model: `${G}/buildings/${color}/building_tower_A_${color}.gltf`,
+      model: zombie
+        ? ZOMBIE_CONTAINER_STACK
+        : `${G}/buildings/${color}/building_tower_A_${color}.gltf`,
       ox: 0,
       oz: 0,
       rotY: faceDoor(towerSpot.q, towerSpot.r, towerDoor.q, towerDoor.r),
@@ -266,7 +307,11 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       attachments.push({
         q: attachmentSpot.q,
         r: attachmentSpot.r,
-        model: `${G}/buildings/${color}/${deal()}_${color}.gltf`,
+        model: zombie
+          ? x.type === 'exercise'
+            ? ZOMBIE_MODELS.containerRed
+            : ZOMBIE_MODELS.containerGreen
+          : `${G}/buildings/${color}/${deal()}_${color}.gltf`,
         ox: 0,
         oz: 0,
         rotY: faceDoor(attachmentSpot.q, attachmentSpot.r, attachmentDoor.q, attachmentDoor.r),
@@ -423,7 +468,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   const ridge: Placed[] = [];
   const isletDecor: Placed[] = [];
   const mounts =
-    desert || snow || lava
+    desert || snow || lava || zombie
       ? ['mountain_A', 'mountain_B', 'mountain_C']
       : [
           'mountain_A',
@@ -441,8 +486,9 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   const SZ = [3, 5, 7];
   const clearOf = (q: number, r: number): boolean =>
     !NB.some(([dq, dr]) => tiles.has(key(q + dq, r + dr)));
-  const isletTreeModels =
-    desert || snow || lava
+  const isletTreeModels = zombie
+    ? [ZOMBIE_MODELS.wheelsStack, ZOMBIE_MODELS.barrel, ZOMBIE_MODELS.trashBags]
+    : desert || snow || lava
       ? [`${G}/decoration/nature/rock_single_A.gltf`, `${G}/decoration/nature/rock_single_B.gltf`]
       : [
           `${G}/decoration/nature/tree_single_A.gltf`,
@@ -571,27 +617,32 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     `${G}/decoration/nature/pine_snow.glb`,
     `${G}/decoration/nature/tree_snow.glb`,
   ];
-  const decorModels = desert
-    ? [
-        `${G}/decoration/nature/rock_single_A.gltf`,
-        `${G}/decoration/nature/rock_single_B.gltf`,
-        ...CACTUS,
-      ]
-    : snow
+  const decorModels = zombie
+    ? [...ZOMBIE_JUNK]
+    : desert
       ? [
           `${G}/decoration/nature/rock_single_A.gltf`,
           `${G}/decoration/nature/rock_single_B.gltf`,
-          ...SNOW,
+          ...CACTUS,
         ]
-      : lava
-        ? [`${G}/decoration/nature/rock_single_A.gltf`, `${G}/decoration/nature/rock_single_B.gltf`]
-        : [
-            `${G}/decoration/nature/trees_A_medium.gltf`,
-            `${G}/decoration/nature/tree_single_A.gltf`,
-            `${G}/decoration/nature/tree_single_B.gltf`,
+      : snow
+        ? [
             `${G}/decoration/nature/rock_single_A.gltf`,
             `${G}/decoration/nature/rock_single_B.gltf`,
-          ];
+            ...SNOW,
+          ]
+        : lava
+          ? [
+              `${G}/decoration/nature/rock_single_A.gltf`,
+              `${G}/decoration/nature/rock_single_B.gltf`,
+            ]
+          : [
+              `${G}/decoration/nature/trees_A_medium.gltf`,
+              `${G}/decoration/nature/tree_single_A.gltf`,
+              `${G}/decoration/nature/tree_single_B.gltf`,
+              `${G}/decoration/nature/rock_single_A.gltf`,
+              `${G}/decoration/nature/rock_single_B.gltf`,
+            ];
   const decor: Placed[] = free.slice(0, Math.min(40, Math.floor(free.length / 3))).map((t, i) => ({
     ...t,
     model: decorModels[i % decorModels.length],
@@ -609,32 +660,37 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   }));
 
   const TUMBLEWEED = `${G}/decoration/nature/tumbleweed_lowpoly.glb`;
-  const blobDecor = desert
-    ? [
-        `${G}/decoration/nature/rock_single_A.gltf`,
-        `${G}/decoration/nature/rock_single_B.gltf`,
-        ...CACTUS,
-        TUMBLEWEED,
-        'proc:huesos',
-      ]
-    : snow
+  const blobDecor = zombie
+    ? [...ZOMBIE_JUNK]
+    : desert
       ? [
           `${G}/decoration/nature/rock_single_A.gltf`,
           `${G}/decoration/nature/rock_single_B.gltf`,
-          ...SNOW,
+          ...CACTUS,
+          TUMBLEWEED,
+          'proc:huesos',
         ]
-      : lava
-        ? [`${G}/decoration/nature/rock_single_A.gltf`, `${G}/decoration/nature/rock_single_B.gltf`]
-        : [
-            `${G}/decoration/nature/tree_single_A.gltf`,
-            `${G}/decoration/nature/tree_single_B.gltf`,
-            `${G}/decoration/nature/trees_A_medium.gltf`,
+      : snow
+        ? [
             `${G}/decoration/nature/rock_single_A.gltf`,
             `${G}/decoration/nature/rock_single_B.gltf`,
-            `${G}/decoration/props/tent.gltf`,
-            `${G}/decoration/props/barrel.gltf`,
-            `${G}/decoration/props/crate_A_small.gltf`,
-          ];
+            ...SNOW,
+          ]
+        : lava
+          ? [
+              `${G}/decoration/nature/rock_single_A.gltf`,
+              `${G}/decoration/nature/rock_single_B.gltf`,
+            ]
+          : [
+              `${G}/decoration/nature/tree_single_A.gltf`,
+              `${G}/decoration/nature/tree_single_B.gltf`,
+              `${G}/decoration/nature/trees_A_medium.gltf`,
+              `${G}/decoration/nature/rock_single_A.gltf`,
+              `${G}/decoration/nature/rock_single_B.gltf`,
+              `${G}/decoration/props/tent.gltf`,
+              `${G}/decoration/props/barrel.gltf`,
+              `${G}/decoration/props/crate_A_small.gltf`,
+            ];
   blobTiles.forEach((t, i) => {
     if (i % 2 !== 0) return;
     decor.push({
@@ -673,6 +729,20 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   }
   decor.push(...isletDecor);
 
+  // Zombies: a handful standing on free grass, away from the road (static, like the junk)
+  if (zombie) {
+    const spots = free.filter(t => !decor.some(d => d.q === t.q && d.r === t.r));
+    spots.slice(-6).forEach((spot, i) => {
+      decor.push({
+        ...spot,
+        model: ZOMBIE_CHARACTER_POOL[i % ZOMBIE_CHARACTER_POOL.length],
+        ox: (rand() - 0.5) * 0.3,
+        oz: (rand() - 0.5) * 0.3,
+        rotY: rand() * Math.PI * 2,
+      });
+    });
+  }
+
   // Desert bones: 2 skeletons on random free tiles (deterministic, without filling)
   if (desert) {
     for (let i = 0; i < 2; i++) {
@@ -688,13 +758,15 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       });
     }
   }
-  // Props only next to the market: barrels and crates (desert, snow and lava)
-  if (desert || snow || lava) {
-    const marketProps = [
-      `${G}/decoration/props/barrel.gltf`,
-      `${G}/decoration/props/crate_A_small.gltf`,
-      `${G}/decoration/props/crate_open.gltf`,
-    ];
+  // Props only next to the market: barrels and crates (desert, snow, lava and zombie)
+  if (desert || snow || lava || zombie) {
+    const marketProps = zombie
+      ? [ZOMBIE_MODELS.barrel, ZOMBIE_MODELS.trafficCone, ZOMBIE_MODELS.trashBags]
+      : [
+          `${G}/decoration/props/barrel.gltf`,
+          `${G}/decoration/props/crate_A_small.gltf`,
+          `${G}/decoration/props/crate_open.gltf`,
+        ];
     const nearMarket = free
       .filter(
         t =>
@@ -774,6 +846,61 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   const finalLand = new Set<string>([...tiles.keys(), ...roadKeySet, ...isletSeen, ...taken]);
   const finalWaters = waters.filter(w => !finalLand.has(key(w.q, w.r)));
 
+  // Zombie: the "water" is a grass field; run a street across it (pack street pieces) with
+  // barricades and wrecks standing on it, and scatter junk on the rest of the field.
+  const streets: Placed[] = [];
+  if (zombie) {
+    // Widen the field by two rings so a street fits across it
+    const taken2 = new Set<string>([...finalLand, ...finalWaters.map(w => key(w.q, w.r))]);
+    for (let ring = 0; ring < 2; ring++) {
+      for (const t of [...finalWaters]) {
+        for (const [dq, dr] of NB) {
+          const k = key(t.q + dq, t.r + dr);
+          if (taken2.has(k)) continue;
+          taken2.add(k);
+          finalWaters.push({ q: t.q + dq, r: t.r + dr });
+        }
+      }
+    }
+    const streetRows = pickStreetRows(finalWaters);
+    const onStreet = new Set(streetRows.map(s => s.r));
+    for (const row of streetRows) {
+      const pieces = Math.floor(row.len / 1.8);
+      for (let i = 0; i < pieces; i++) {
+        const center = row.from - 0.5 + 0.9 + i * 1.8;
+        const q = Math.floor(center);
+        const piece = { q, r: row.r, ox: center - q, oz: 0, rotY: Math.PI / 2 };
+        const mid = Math.floor(pieces / 2);
+        streets.push({
+          ...piece,
+          model:
+            i === mid
+              ? ZOMBIE_MODELS.crosswalk
+              : i % 3 === 1
+                ? ZOMBIE_MODELS.streetCracked
+                : ZOMBIE_MODELS.streetStraight,
+        });
+        if (i % 4 === 2) {
+          decor.push({ ...piece, model: ZOMBIE_MODELS.trafficBarrier, oz: 0.15, rotY: 0.2 });
+        } else if (i % 4 === 0 && i > 0) {
+          decor.push({ ...piece, model: ZOMBIE_MODELS.containerRed, oz: -0.35, rotY: 0.1 });
+        }
+      }
+    }
+    finalWaters
+      .filter((t, i) => !onStreet.has(t.r) && i % 5 === 0)
+      .slice(0, 24)
+      .forEach((t, i) => {
+        decor.push({
+          ...t,
+          model: ZOMBIE_WASTELAND[i % ZOMBIE_WASTELAND.length],
+          ox: (rand() - 0.5) * 0.4,
+          oz: (rand() - 0.5) * 0.4,
+          rotY: rand() * Math.PI * 2,
+        });
+      });
+  }
+
   return {
     tiles: [...tiles.values()],
     waters: finalWaters,
@@ -781,7 +908,9 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     castle: {
       q: endQ,
       r: endR,
-      model: `${G}/buildings/${color}/building_castle_${color}.gltf`,
+      model: zombie
+        ? ZOMBIE_MODELS.waterTower
+        : `${G}/buildings/${color}/building_castle_${color}.gltf`,
       ox: 0,
       oz: 0,
       rotY: faceDoor(endQ, endR, castleDoor.q, castleDoor.r),
@@ -794,6 +923,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     clouds,
     islets,
     ridge,
+    streets,
     volcanoes,
     spawn,
     boundR: boundTiles + 2,

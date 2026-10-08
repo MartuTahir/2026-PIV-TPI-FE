@@ -15,6 +15,13 @@ import {
   type ModulePlaced,
   type WorldLayout,
 } from '../domain/world-gen/world-gen';
+import {
+  ZOMBIE_CONTAINER_STACK,
+  ZOMBIE_MODELS,
+  isZombieCharacter,
+  zombieFitOf,
+  type ZombieFit,
+} from '../domain/world-gen/zombie-assets';
 import { buildIconObject } from '../ui/icon-3d/icon-3d-geometries';
 
 interface VolcanoState {
@@ -123,6 +130,8 @@ const BIOME_STYLE: Record<
   desert: { sky: 0xf2d8a0, hemiGround: 0xc2a06b, sand: 0xd3ac72, road: 0x8a5a2b, water: 0x6b4423 },
   snow: { sky: 0xdcecf5, hemiGround: 0xb9c8d4, sand: 0xeef3f6, road: 0x6b7280, water: 0xa8cdea },
   lava: { sky: 0x2b0f0a, hemiGround: 0x7a2d12, sand: 0x2e2a28, road: 0x5a514d, water: 0xff5a1a },
+  // Ruined city: muddy olive ground, light cracked-concrete trail and grass field instead of water.
+  zombie: { sky: 0x5b6b4f, hemiGround: 0x4a5240, sand: 0x5d634f, road: 0x959380, water: 0x6e8560 },
 };
 
 const SNOW_COUNT = 500;
@@ -257,9 +266,26 @@ export class World3dService {
   }
 
   /** Narrow path over a flat base: remaps by luminance (dark→path, light→base). */
-  private trailRoad(g: THREE.Group, baseHex: number, darkHex: number): void {
-    const toVec = (h: number): string =>
-      `vec3(${((h >> 16) & 255) / 255}, ${((h >> 8) & 255) / 255}, ${(h & 255) / 255})`;
+  private trailRoad(
+    g: THREE.Group,
+    baseHex: number,
+    darkHex: number,
+    linear = false,
+    byHue = false,
+  ): void {
+    // The shader writes linear values: `linear` converts the sRGB hexes so a dark biome stays dark.
+    // `byHue` tells the trail (tan: red above green) from the hex body (green) instead of by
+    // luminance, which does not separate them once the colors are remapped to a dark palette.
+    const kExpr = byHue
+      ? 'float k = 1.0 - smoothstep(0.0, 0.08, diffuseColor.r - diffuseColor.g);'
+      : 'float k = smoothstep(0.32, 0.42, lum);';
+    const toVec = (h: number): string => {
+      if (linear) {
+        const c = new THREE.Color(h);
+        return `vec3(${c.r}, ${c.g}, ${c.b})`;
+      }
+      return `vec3(${((h >> 16) & 255) / 255}, ${((h >> 8) & 255) / 255}, ${(h & 255) / 255})`;
+    };
     g.traverse(o => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
@@ -276,7 +302,7 @@ export class World3dService {
             vec3 baseC = ${toVec(baseHex)};
             vec3 darkC = ${toVec(darkHex)};
             float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-            float k = smoothstep(0.32, 0.42, lum);
+            ${kExpr}
             diffuseColor.rgb = mix(darkC, baseC, k);
           }`,
         );
@@ -428,6 +454,49 @@ export class World3dService {
       mat.needsUpdate = true;
       mesh.material = mat;
     });
+  }
+
+  /**
+   * Loads a model for the world. Models of the zombie pack come from another kit, so they are
+   * normalized to the hex scale (wrapped in a group: callers set position/rotation/scale on it).
+   */
+  private async loadModel(model: string): Promise<THREE.Group> {
+    if (model === ZOMBIE_CONTAINER_STACK) return this.buildContainerStack();
+    const g = await this.assets.load(model);
+    const fit = zombieFitOf(model);
+    return fit ? this.fitToHex(g, model, fit) : g;
+  }
+
+  private fitToHex(g: THREE.Group, model: string, fit: ZombieFit): THREE.Group {
+    if (isZombieCharacter(model)) {
+      // Rigged meshes report a bogus rest-pose bounds: never cull them.
+      g.traverse(o => {
+        o.frustumCulled = false;
+      });
+    }
+    g.updateMatrixWorld(true);
+    const dim = new THREE.Box3().setFromObject(g, true).getSize(new THREE.Vector3());
+    const ref = fit.byHeight ? dim.y : Math.max(dim.x, dim.y, dim.z);
+    g.scale.setScalar(fit.size / (ref || 1));
+    g.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(g, true);
+    const center = box.getCenter(new THREE.Vector3());
+    g.position.set(-center.x, -box.min.y + (fit.lift ?? 0), -center.z);
+    const wrap = new THREE.Group();
+    wrap.add(g);
+    return wrap;
+  }
+
+  /** Challenge "tower" of the zombie biome: two shipping containers stacked crosswise. */
+  private async buildContainerStack(): Promise<THREE.Group> {
+    const bottom = await this.loadModel(ZOMBIE_MODELS.containerGreen);
+    const top = await this.loadModel(ZOMBIE_MODELS.containerRed);
+    const height = new THREE.Box3().setFromObject(bottom).getSize(new THREE.Vector3()).y;
+    top.position.set(0, height, 0);
+    top.rotation.y = Math.PI / 2;
+    const stack = new THREE.Group();
+    stack.add(bottom, top);
+    return stack;
   }
 
   /** Procedural vegetation (`proc:` models — no assets). */
@@ -584,7 +653,12 @@ export class World3dService {
   private applyBiome(): void {
     const style = BIOME_STYLE[this.biome];
     if (!style || this.biome === 'meadow') return;
-    if (this.biome === 'desert' || this.biome === 'snow' || this.biome === 'lava') {
+    if (
+      this.biome === 'desert' ||
+      this.biome === 'snow' ||
+      this.biome === 'lava' ||
+      this.biome === 'zombie'
+    ) {
       const fog = this.scene.fog as THREE.Fog | null;
       if (fog) fog.color.setHex(style.sky);
       else this.scene.fog = new THREE.Fog(style.sky, 50, 130);
@@ -729,7 +803,8 @@ export class World3dService {
 
     const snow = this.biome === 'snow';
     const lava = this.biome === 'lava';
-    const tinted = this.biome === 'desert' || snow || lava;
+    const zombie = this.biome === 'zombie';
+    const tinted = this.biome === 'desert' || snow || lava || zombie;
     const style = BIOME_STYLE[this.biome];
 
     for (const t of layout.tiles) {
@@ -744,9 +819,12 @@ export class World3dService {
 
     for (const t of layout.waters) {
       const [x, z] = this.ax(t.q, t.r);
-      const m = await this.assets.load(TILE_WATER);
-      m.position.set(x, -0.15, z);
+      // Zombie: a field of real grass tiles instead of water (same level as the island).
+      const m = await this.assets.load(zombie ? TILE_GRASS : TILE_WATER);
+      m.position.set(x, zombie ? -0.04 : -0.15, z);
       if (lava) this.magma(m);
+      else if (zombie)
+        this.sand(m, style.water, false); // real grass texture, darkened
       else if (tinted) this.sand(m, style.water, true);
       shadowed(m);
       this.scene.add(m);
@@ -776,6 +854,7 @@ export class World3dService {
       m.rotation.y = p.rotY;
       if (p.s) m.scale.setScalar(p.s);
       if (snow) this.snowcap(m);
+      if (zombie) this.snowcap(m, 0x3f4538); // soot instead of snow on the backdrop mountains
       if (lava) {
         const isVolcano = (layout.volcanoes ?? []).some(v => v.q === p.q && v.r === p.r);
         if (isVolcano) {
@@ -805,11 +884,23 @@ export class World3dService {
       const m = await this.assets.load(t.model);
       m.position.set(x, tinted ? 0.02 : 0, z);
       m.rotation.y = t.rotY;
-      if (tinted) this.trailRoad(m, style.sand, style.road);
+      // Zombie: light trail over the dark ground (the trail is the darker part of the road tile).
+      if (zombie) this.trailRoad(m, style.sand, style.road, true, true);
+      else if (tinted) this.trailRoad(m, style.sand, style.road);
       shadowed(m);
       this.scene.add(m);
       this.groupAdd(this.groupKey(t.group ?? '__start'), m);
       tick();
+    }
+
+    // Street pieces laid over the field (zombie): the junk and barricades stand on them.
+    for (const st of layout.streets ?? []) {
+      const [x, z] = this.ax(st.q, st.r, st.ox, st.oz);
+      const m = await this.loadModel(st.model);
+      m.position.set(x, 0, z);
+      m.rotation.y = st.rotY;
+      shadowed(m);
+      this.scene.add(m);
     }
 
     const solid = async (
@@ -823,7 +914,7 @@ export class World3dService {
       scale = 1,
     ): Promise<void> => {
       const [x, z] = this.ax(q, r, ox, oz);
-      const m = await this.assets.load(model);
+      const m = await this.loadModel(model);
       m.position.set(x, 0, z);
       m.rotation.y = rot;
       if (scale !== 1) m.scale.setScalar(scale);
@@ -854,7 +945,7 @@ export class World3dService {
 
     for (const m of layout.modules) {
       const [x, z] = this.ax(m.q, m.r, m.ox, m.oz);
-      const g = await this.assets.load(m.model);
+      const g = await this.loadModel(m.model);
       g.position.set(x, 0, z);
       g.rotation.y = m.rotY;
       shadowed(g);
@@ -889,7 +980,7 @@ export class World3dService {
 
     for (const x of layout.attachments) {
       const [px, pz] = this.ax(x.q, x.r, x.ox, x.oz);
-      const g = await this.assets.load(x.model);
+      const g = await this.loadModel(x.model);
       g.position.set(px, 0, pz);
       g.rotation.y = x.rotY;
       shadowed(g);
@@ -917,7 +1008,7 @@ export class World3dService {
       const [x, z] = this.ax(d.q, d.r, d.ox, d.oz);
       const g = d.model.startsWith('proc:')
         ? this.buildProcedural(d.model)
-        : await this.assets.load(d.model);
+        : await this.loadModel(d.model);
       g.position.set(x, 0, z);
       g.rotation.y = d.rotY;
       if (d.s) g.scale.setScalar(d.s);

@@ -30,6 +30,7 @@ export function worldBiomeOf(biome: Biome | undefined): WorldBiome {
   if (biome === 'Desert') return 'desert';
   if (biome === 'Snow') return 'snow';
   if (biome === 'Nether') return 'lava';
+  if (biome === 'Zombie') return 'zombie';
   return 'meadow';
 }
 

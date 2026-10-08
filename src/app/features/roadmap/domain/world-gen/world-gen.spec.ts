@@ -474,6 +474,23 @@ describe('world-gen v2 (world per section)', () => {
     for (const v of wL1.volcanoes) expect(rset.has(`${v.q},${v.r}`)).toBe(true);
   });
 
+  it('zombie: deterministic ruined-city biome with pack models, zombies and no medieval kit', () => {
+    expect(biomeOf({ biome: 'zombie' })).toBe('zombie');
+    const wZ1 = genSectionWorld(section({ biome: 'zombie' }), 'a1');
+    const wZ2 = genSectionWorld(section({ biome: 'zombie' }), 'a1');
+    expect(wZ1).toEqual(wZ2);
+    expect(wZ1.biome).toBe('zombie');
+    expect(wZ1.castle.model).toContain('water-tower');
+    const towers = wZ1.modules.filter(m => !m.moduleId.startsWith('__'));
+    expect(towers.every(t => t.model === 'proc:container_stack')).toBe(true);
+    expect(wZ1.attachments.every(x => x.model.includes('container-'))).toBe(true);
+    expect(wZ1.decor.some(d => d.model.includes('/Zombie/Characters/'))).toBe(true);
+    const models = [...wZ1.decor.map(d => d.model), ...wZ1.ridge.map(m => m.model)];
+    expect(
+      models.some(m => m.includes('tree_') || m.includes('_grass') || m.includes('cactus')),
+    ).toBe(false);
+  });
+
   it('desert bones: 2+ proc:huesos in desert, nothing in meadow', () => {
     const wD = genSectionWorld(section({ biome: 'desert' }), 'a1');
     expect(wD.decor.filter(d => d.model === 'proc:huesos').length).toBeGreaterThanOrEqual(2);
