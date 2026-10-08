@@ -192,6 +192,34 @@ describe('AccountingPageComponent', () => {
       expect(navigate).toHaveBeenCalledWith(['/marketplace/course', second.courseId]);
     });
 
+    it('clears the resource filter when the course changes, also through browser back and forward', async () => {
+      const { harness } = await open(`/accounting?course=${first.courseId}`);
+      const resourceSelect = (): GenericSelect =>
+        harness.fixture.debugElement.queryAll(By.directive(GenericSelect))[0]
+          .componentInstance as GenericSelect;
+
+      harness.fixture.debugElement
+        .query(By.css('app-economy-stats'))
+        .triggerEventHandler('filter', 'lives');
+      harness.detectChanges();
+      expect(resourceSelect().value()).toBe('lives');
+
+      // A URL change that does not go through the course tabs, like the back button does.
+      await TestBed.inject(Router).navigateByUrl(`/accounting?course=${second.courseId}`);
+      await settle(harness);
+
+      expect(resourceSelect().value()).toBe('all');
+    });
+
+    it('does not warn about truncation while the movements are reloading', async () => {
+      const { host } = await open('/accounting', {
+        coins: movementsPage([coin('a')], 350),
+        coinsState: { loading: true },
+      });
+
+      expect(host.querySelector('.notice')).toBeNull();
+    });
+
     it('keeps the course in the Billetera and Inventario tabs of the nav', async () => {
       const { host } = await open(`/accounting?course=${second.courseId}`);
 

@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -92,7 +99,6 @@ export class AccountingPageComponent {
       : { label: 'Billetera', href: '/accounting' },
   );
   protected readonly period = signal('3');
-  protected readonly resourceFilter = signal<MovementResourceFilter>('all');
   /** The course lives in the URL (`?course=`) so wallet and inventory share it and links keep it. */
   private readonly courseParam = toSignal(
     this.route.queryParamMap.pipe(map(params => params.get('course'))),
@@ -103,6 +109,15 @@ export class AccountingPageComponent {
   protected readonly course = computed((): CourseAccounting | undefined => {
     const courses = this.accounting.value()?.courses ?? [];
     return courses.find(c => c.courseId === this.courseParam()) ?? courses[0];
+  });
+
+  /** A computed so the filter below only resets when the id changes, not on every refresh. */
+  private readonly courseId = computed(() => this.course()?.courseId);
+
+  /** Narrowed by the stats shortcuts; goes back to "all" whenever the course changes, however it changed. */
+  protected readonly resourceFilter = linkedSignal<string | undefined, MovementResourceFilter>({
+    source: this.courseId,
+    computation: () => 'all',
   });
 
   protected readonly courseTabs = computed<GenericTabItem[]>(() =>
@@ -159,7 +174,6 @@ export class AccountingPageComponent {
       queryParams: { course: tab.id },
       queryParamsHandling: 'merge',
     });
-    this.resourceFilter.set('all');
   }
 
   protected filterBy(resource: MovementResource): void {
