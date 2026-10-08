@@ -34,6 +34,24 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
 
   afterEach(() => controller.verify());
 
+  it.each(['item_id', 'updated_at', 'version_number'] as const)(
+    'sends the bank sort value %s unchanged through the interceptor',
+    async field => {
+      const bank = TestBed.inject(TheoryBankService);
+      bank.sortBy({ field, direction: 'desc' });
+      TestBed.tick();
+      controller
+        .expectOne(
+          req =>
+            req.url === '/api/theoretical-challenge/items' &&
+            req.params.get('sort') === field + ',desc',
+        )
+        .flush({ content: [], page: 0, size: 10, total_elements: 0, total_pages: 0 });
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(bank.items.value()?.content).toEqual([]);
+    },
+  );
+
   it('reads the ContentPageResponse listing through httpResource as camelCase', async () => {
     const catalog = TestBed.inject(ContentCatalogService);
     TestBed.tick();
@@ -118,7 +136,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
           statement: '¿2 + 2?',
           type: 'MULTIPLE_CHOICE',
           points: 100,
-          payload: { options: ['3', '4'], multiple_answers: false },
+          payload: { options: ['3', '4'], multiple_answers: true },
         },
       ],
       draft: {
@@ -130,7 +148,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     expect(view?.contentId).toBe('c-1');
     expect(view?.gradeScale).toBe(100);
     expect(view?.questions[0].itemVersionId).toBe(7);
-    expect(view?.questions[0].payload).toEqual({ options: ['3', '4'], multipleAnswers: false });
+    expect(view?.questions[0].payload).toEqual({ options: ['3', '4'], multipleAnswers: true });
     expect(view?.draft?.savedAt).toBe('2026-10-04T12:00:00Z');
     expect(view?.draft?.answers[0]).toEqual({
       itemVersionId: 7,
@@ -147,7 +165,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     const req = controller.expectOne(
       r => r.method === 'PUT' && r.url === '/api/theoretical-challenge/attempts/a-1/draft',
     );
-    // The graders read `selected_indexes` as well as `selectedIndexes`.
+    // Draft answers are stored and graded in snake_case.
     expect(req.request.body).toEqual({
       answers: [{ item_version_id: 7, response: { selected_indexes: [1] } }],
     });
@@ -190,9 +208,8 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     TestBed.inject(TheoryBankService)
       .createItem({
         statement: '¿2 + 2?',
-        itemType: 'MULTIPLE_CHOICE',
         type: 'MULTIPLE_CHOICE',
-        payload: { options: ['3', '4'] },
+        payload: { options: ['3', '4'], optionIds: ['o-1', 'o-2'] },
         criterion: { correctIndex: 1 },
       })
       .subscribe(created => (item = created));
@@ -200,13 +217,11 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     const req = controller.expectOne(
       r => r.method === 'POST' && r.url === '/api/theoretical-challenge/items',
     );
-    // `item_type` and `type` are both aliases of ItemRequestDto.type; the
-    // grader reads `correct_index` as well as `correctIndex`.
+    // The canonical field is `type`; the payload and criterion are stored and graded in snake_case.
     expect(req.request.body).toEqual({
       statement: '¿2 + 2?',
-      item_type: 'MULTIPLE_CHOICE',
       type: 'MULTIPLE_CHOICE',
-      payload: { options: ['3', '4'] },
+      payload: { options: ['3', '4'], option_ids: ['o-1', 'o-2'] },
       criterion: { correct_index: 1 },
     });
     req.flush({
@@ -215,7 +230,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
       version_number: 1,
       statement: '¿2 + 2?',
       type: 'MULTIPLE_CHOICE',
-      payload: { options: ['3', '4'] },
+      payload: { options: ['3', '4'], option_ids: ['o-1', 'o-2'] },
       criterion: { correct_index: 1 },
       author_id: 'prof-1',
       total_versions: 1,
@@ -228,7 +243,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
       versionNumber: 1,
       statement: '¿2 + 2?',
       type: 'MULTIPLE_CHOICE',
-      payload: { options: ['3', '4'] },
+      payload: { options: ['3', '4'], optionIds: ['o-1', 'o-2'] },
       criterion: { correctIndex: 1 },
       authorId: 'prof-1',
       totalVersions: 1,
@@ -268,13 +283,13 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
       {
         status: 422,
         error: 'Unprocessable Entity',
-        message: 'points: content.points.total-mismatch; sum: 90.00',
+        message: 'points: content.points.total_mismatch; sum: 90.00',
       },
       { status: 422, statusText: 'Unprocessable Entity' },
     );
 
     const { fieldErrors } = parseBackendError(error);
-    expect(fieldErrors['points']).toBe('content.points.total-mismatch');
+    expect(fieldErrors['points']).toBe('content.points.total_mismatch');
     expect(fieldErrors['sum']).toBe('90.00');
   });
 
@@ -283,8 +298,8 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     TestBed.inject(TheoryBankService)
       .createItem({
         statement: '¿2 + 2?',
-        itemType: 'MULTIPLE_CHOICE',
-        payload: { options: ['3', '4'] },
+        type: 'MULTIPLE_CHOICE',
+        payload: { options: ['3', '4'], optionIds: ['o-1', 'o-2'] },
       })
       .subscribe({ error: (e: unknown) => (error = e) });
 
@@ -292,15 +307,13 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
       {
         status: 400,
         error: 'Bad Request',
-        message: 'criterion.correct_index: item.criterion.multipleChoice.correctIndexRequired',
+        message: 'criterion.correct_index: item.criterion.multiple_choice.correct_index_required',
       },
       { status: 400, statusText: 'Bad Request' },
     );
 
     const { fieldErrors } = parseBackendError(error);
     expect(Object.keys(fieldErrors)).toEqual(['criterion.correct_index']);
-    expect(fieldErrors['criterion.correct_index']).not.toBe(
-      'item.criterion.multipleChoice.correctIndexRequired',
-    );
+    expect(fieldErrors['criterion.correct_index']).toBe('Debe marcar la opción correcta');
   });
 });

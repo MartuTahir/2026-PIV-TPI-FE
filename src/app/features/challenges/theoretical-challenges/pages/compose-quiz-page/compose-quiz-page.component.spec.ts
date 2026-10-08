@@ -245,7 +245,6 @@ describe('ComposeQuizPageComponent', () => {
 
     expect(createItem).toHaveBeenCalledWith({
       statement: 'HTTP is stateless',
-      itemType: 'TRUE_FALSE',
       type: 'TRUE_FALSE',
       payload: {},
       criterion: { correctValue: true },
@@ -326,7 +325,7 @@ describe('ComposeQuizPageComponent', () => {
     page.setPoints(0, '100');
     compose.mockReturnValue(
       throwError(() => ({
-        error: { message: 'points: content.points.total-mismatch;sum: 90.00' },
+        error: { message: 'points: content.points.total_mismatch;sum: 90.00' },
       })),
     );
 

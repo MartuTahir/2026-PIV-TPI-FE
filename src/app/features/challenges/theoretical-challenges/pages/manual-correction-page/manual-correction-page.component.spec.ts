@@ -13,7 +13,10 @@ import {
   PendingByContent,
   PendingCorrection,
 } from '../../data-access/manual-correction.models';
-import { ManualCorrectionService } from '../../data-access/manual-correction.service';
+import {
+  CORRECTION_HISTORY_AVAILABLE,
+  ManualCorrectionService,
+} from '../../data-access/manual-correction.service';
 import {
   gradeError,
   reasonError,
@@ -83,6 +86,11 @@ describe('ManualCorrectionPageComponent', () => {
     ].find(element => element.textContent?.includes('Asentar nota')) as HTMLElement;
     button.dispatchEvent(new Event('click'));
     fixture.detectChanges();
+  };
+
+  /** The back does not answer the history yet; these specs exercise the modal behind the flag. */
+  const enableHistory = (): void => {
+    TestBed.overrideProvider(CORRECTION_HISTORY_AVAILABLE, { useValue: true });
   };
 
   const clickHistory = (fixture: ComponentFixture<ManualCorrectionPageComponent>): void => {
@@ -343,6 +351,17 @@ describe('ManualCorrectionPageComponent', () => {
     expect(textarea.error()).toBe('El motivo es obligatorio al modificar una nota');
   });
 
+  it('HU34: hides the Historial action while the service does not answer the history', () => {
+    pendingValue.set([answer()]);
+
+    const fixture = render();
+    clickHistory(fixture);
+
+    expect(text(fixture)).not.toContain('Historial');
+    expect(service.history).not.toHaveBeenCalled();
+    expect(fixture.debugElement.query(By.directive(GenericModal))).toBeNull();
+  });
+
   it('HU34 (Task #4802): opens modal and fetches history when clicking Historial', () => {
     pendingValue.set([answer()]);
     const historyEntries: CorrectionHistoryEntry[] = [
@@ -365,6 +384,7 @@ describe('ManualCorrectionPageComponent', () => {
     ];
     service.history.mockReturnValue(of(historyEntries));
 
+    enableHistory();
     const fixture = render();
     clickHistory(fixture);
 
@@ -382,6 +402,7 @@ describe('ManualCorrectionPageComponent', () => {
     pendingValue.set([answer()]);
     service.history.mockReturnValue(of([]));
 
+    enableHistory();
     const fixture = render();
     clickHistory(fixture);
 
@@ -392,6 +413,7 @@ describe('ManualCorrectionPageComponent', () => {
     pendingValue.set([answer()]);
     service.history.mockReturnValue(throwError(() => new Error('Network error')));
 
+    enableHistory();
     const fixture = render();
     clickHistory(fixture);
 
@@ -402,6 +424,7 @@ describe('ManualCorrectionPageComponent', () => {
     pendingValue.set([answer()]);
     service.history.mockReturnValue(of([]));
 
+    enableHistory();
     const fixture = render();
     clickHistory(fixture);
 

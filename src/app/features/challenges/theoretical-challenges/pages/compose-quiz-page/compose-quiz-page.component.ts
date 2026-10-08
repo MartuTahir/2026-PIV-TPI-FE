@@ -132,7 +132,7 @@ type PointsProblem = 'empty' | 'invalid' | 'notPositive' | null;
 const ALL_TYPES = 'ALL';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const POINTS_PATTERN = /^-?\d{1,3}([.,]\d{1,2})?$/;
-const TOTAL_MISMATCH_KEY = 'content.points.total-mismatch';
+const TOTAL_MISMATCH_KEY = 'content.points.total_mismatch';
 export const MAX_DRAFTS_PER_ADD = 20;
 
 const isDraftSaveError = (value: unknown): value is DraftSaveError =>
