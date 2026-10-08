@@ -222,6 +222,18 @@ describe('describeOrderStatus', () => {
     );
   });
 
+  it('describes REJECTED and SETTLED_UNCREDITED as final, not busy', () => {
+    const rejected = describeOrderStatus({ ...BASE_EVENT, status: 'REJECTED' });
+    const uncredited = describeOrderStatus({ ...BASE_EVENT, status: 'SETTLED_UNCREDITED' });
+
+    expect(rejected.busy).toBe(false);
+    expect(rejected.badgeTone).toBe('danger');
+    expect(rejected.calloutTone).toBe('danger');
+    expect(uncredited.busy).toBe(false);
+    expect(uncredited.badgeTone).toBe('danger');
+    expect(uncredited.detail).not.toContain('No se te cobró nada');
+  });
+
   it('marks every in-progress status as busy', () => {
     const inProgress = [
       'PROCESSING',
