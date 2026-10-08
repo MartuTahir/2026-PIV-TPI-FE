@@ -26,8 +26,15 @@ const RULES = {
   editGlobalConfig: ['ADMIN'],
   /** The own item inventory of a course (Accounting `/me/items` answers STUDENT only). */
   viewOwnInventory: ['STUDENT'],
-  /** Evidence review of an attempt: summary, timeline and flags (CON-200, DSH-001). */
-  viewAttemptEvidence: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  /**
+   * Evidence review of an attempt: summary, timeline and flags (CON-200, DSH-001).
+   *
+   * Only PROFESSOR: it matches the backend gate exactly, since
+   * `EvidenceReadController` is annotated `hasRole('PROFESSOR')`. GESTOR and
+   * ADMIN are specified readers in `EvidenceAccessPolicy` but the controller
+   * does not honour them yet; add them here once it does.
+   */
+  viewAttemptEvidence: ['PROFESSOR'],
 } satisfies Record<string, Role[]>;
 
 export type Capability = keyof typeof RULES;

@@ -29,15 +29,8 @@ const EXPECTED: Record<Role, Capability[]> = {
     'editCourseCatalog',
     'viewAttemptEvidence',
   ],
-  GESTOR: ['manageUsers', 'manageWhitelist', 'editCourseCatalog', 'viewAttemptEvidence'],
-  ADMIN: [
-    'manageUsers',
-    'createUsers',
-    'manageWhitelist',
-    'editGlobalConfig',
-    'editCourseCatalog',
-    'viewAttemptEvidence',
-  ],
+  GESTOR: ['manageUsers', 'manageWhitelist', 'editCourseCatalog'],
+  ADMIN: ['manageUsers', 'createUsers', 'manageWhitelist', 'editGlobalConfig', 'editCourseCatalog'],
 };
 
 describe('PermissionsService · capability table', () => {

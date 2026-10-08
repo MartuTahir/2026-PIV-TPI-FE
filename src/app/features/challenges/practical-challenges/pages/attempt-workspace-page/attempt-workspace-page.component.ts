@@ -59,6 +59,7 @@ import { EvaluationResultPanelComponent } from '../../ui/evaluation-result-panel
 import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-space.component';
 import { AttemptTutorPanelComponent } from '../../ui/attempt-tutor-panel/attempt-tutor-panel.component';
 import { WorkspaceDiffViewerComponent } from '../../ui/workspace-diff-viewer/workspace-diff-viewer.component';
+import { EvidenceEntryLinkComponent } from '../../evidence/ui/evidence-entry-link/evidence-entry-link.component';
 
 /**
  * Delay before a local draft is persisted, so a burst of keystrokes collapses
@@ -115,6 +116,7 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
     DesktopOnlyNoticeComponent,
     DraftConflictDialogComponent,
     EvaluationResultPanelComponent,
+    EvidenceEntryLinkComponent,
     ResolutionSpaceComponent,
     WorkspaceDiffViewerComponent,
   ],
@@ -189,7 +191,12 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
               <section class="workspace">
                 <header class="workspace__header">
                   <h1 class="workspace__title">{{ attemptData.challengeTitle }}</h1>
-                  <app-attempt-status-badge [status]="attemptData.status" />
+                  <div class="workspace__header-actions">
+                    @if (intentoId(); as attemptId) {
+                      <app-evidence-entry-link [intentoId]="attemptId" />
+                    }
+                    <app-attempt-status-badge [status]="attemptData.status" />
+                  </div>
                 </header>
 
                 <app-attempt-context-panel
@@ -354,6 +361,12 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
 
       .workspace__title {
         margin: 0;
+      }
+
+      .workspace__header-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
       }
 
       .workspace__dirty {
