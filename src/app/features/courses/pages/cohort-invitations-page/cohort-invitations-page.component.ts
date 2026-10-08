@@ -11,6 +11,7 @@ import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import {
+  ArcadeTone,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -60,7 +61,7 @@ interface InvitationRow {
   email: string;
   sentLabel: string;
   statusLabel: string;
-  statusTone: 'cyan' | 'magenta' | 'gold' | 'green' | 'red' | 'neutral';
+  statusTone: ArcadeTone;
   kindLabel: string;
   reason: string;
   attempts: string;
