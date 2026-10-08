@@ -205,10 +205,14 @@ export const ADMIN_ROUTES: Routes = [
             m => m.ReportBuilderPageComponent,
           ),
       },
-      // Placeholder; the alert thresholds and active alerts (HU14) will replace this line
+      // 14-alerts (HU14 / 14-T3): alert thresholds and active alerts monitoring (ADMIN-only)
       {
         path: 'alerts',
-        loadComponent: loadPlaceholder,
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/14-alerts/pages/alerts-page/alerts-page.component').then(
+            m => m.AlertsPageComponent,
+          ),
         data: { sectionTitle: 'Alertas' },
       },
       // Legacy paths kept as redirects to their new locations
