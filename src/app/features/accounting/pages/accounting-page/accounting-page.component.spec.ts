@@ -1,8 +1,11 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
+import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
+
+import { GenericTabs } from '@2026-p4-fe/ui';
 
 import { ACCOUNTING_ROUTES } from '../../accounting.routes';
 import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
@@ -109,6 +112,71 @@ async function open(
 }
 
 describe('AccountingPageComponent', () => {
+  describe('picked course', () => {
+    const [first, second, third] = USER_ACCOUNTING_MOCK.courses;
+    const crumb = (host: HTMLElement): string =>
+      host.querySelector('app-economy-breadcrumb')?.textContent ?? '';
+    const link = (host: HTMLElement, label: string): HTMLAnchorElement | undefined =>
+      Array.from(host.querySelectorAll<HTMLAnchorElement>('app-economy-nav a')).find(a =>
+        a.textContent?.includes(label),
+      );
+    const settle = async (harness: RouterTestingHarness): Promise<void> => {
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+    };
+
+    it('opens the course named by the URL', async () => {
+      const { host } = await open(`/accounting?course=${second.courseId}`);
+
+      expect(crumb(host)).toContain(second.courseName);
+    });
+
+    it('opens the course named by the URL in the inventory too', async () => {
+      const { host } = await open(`/accounting/inventory?course=${third.courseId}`);
+
+      expect(crumb(host)).toContain(third.courseName);
+    });
+
+    it('falls back to the first course when the URL names an unknown one', async () => {
+      const { host } = await open('/accounting?course=nope');
+
+      expect(crumb(host)).toContain(first.courseName);
+    });
+
+    it('writes the course to the URL when the student picks another tab', async () => {
+      const { host, harness } = await open('/accounting');
+
+      harness.fixture.debugElement
+        .query(By.directive(GenericTabs))
+        .triggerEventHandler('tabChange', { id: third.courseId, label: third.courseName });
+      await settle(harness);
+
+      expect(TestBed.inject(Router).url).toContain(`course=${third.courseId}`);
+      expect(crumb(host)).toContain(third.courseName);
+    });
+
+    it('keeps the course when the student opens the inventory from the wallet', async () => {
+      const { host, harness } = await open(`/accounting?course=${second.courseId}`);
+
+      Array.from(host.querySelectorAll<HTMLElement>('generic-button'))
+        .find(button => button.textContent?.includes('Equipar ítems'))
+        ?.click();
+      await settle(harness);
+
+      const url = TestBed.inject(Router).url;
+      expect(url).toContain('/accounting/inventory');
+      expect(url).toContain(`course=${second.courseId}`);
+      expect(crumb(host)).toContain(second.courseName);
+    });
+
+    it('keeps the course in the Billetera and Inventario tabs of the nav', async () => {
+      const { host } = await open(`/accounting?course=${second.courseId}`);
+
+      expect(link(host, 'Billetera')?.getAttribute('href')).toContain(`course=${second.courseId}`);
+      expect(link(host, 'Inventario')?.getAttribute('href')).toContain(`course=${second.courseId}`);
+    });
+  });
+
   describe('truncated movements', () => {
     it('warns when a ledger has more movements than were loaded', async () => {
       const { host } = await open('/accounting', {

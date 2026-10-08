@@ -23,7 +23,10 @@
       </generic-button>
     </generic-callout>
   } @else if (course(); as current) {
-    <app-economy-nav [current]="isInventory() ? 'inventory' : 'wallet'" />
+    <app-economy-nav
+      [current]="isInventory() ? 'inventory' : 'wallet'"
+      [course]="current.courseId"
+    />
 
     <div class="tabs course-tabs">
       <generic-tabs

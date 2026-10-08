@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 /** Section of the Economía hub. */
@@ -6,7 +6,8 @@ export type EconomySection = 'wallet' | 'market' | 'inventory';
 
 /**
  * Tab nav shared by every Economía screen (wallet, market, inventory), so the
- * three sections look and behave the same wherever the student lands.
+ * three sections look and behave the same wherever the student lands. With a `course`, the wallet
+ * and inventory links carry it, so switching section keeps the course the student was looking at.
  */
 @Component({
   selector: 'app-economy-nav',
@@ -16,6 +17,7 @@ export type EconomySection = 'wallet' | 'market' | 'inventory';
       <a
         class="tpi-tab"
         routerLink="/accounting"
+        [queryParams]="params()"
         [attr.aria-current]="current() === 'wallet' ? 'page' : null"
       >
         <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -42,6 +44,7 @@ export type EconomySection = 'wallet' | 'market' | 'inventory';
       <a
         class="tpi-tab"
         routerLink="/accounting/inventory"
+        [queryParams]="params()"
         [attr.aria-current]="current() === 'inventory' ? 'page' : null"
       >
         <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -87,4 +90,11 @@ export type EconomySection = 'wallet' | 'market' | 'inventory';
 })
 export class EconomyNavComponent {
   readonly current = input.required<EconomySection>();
+  /** Course id to keep when moving between wallet and inventory. */
+  readonly course = input<string | null>(null);
+
+  protected readonly params = computed(() => {
+    const course = this.course();
+    return course ? { course } : null;
+  });
 }

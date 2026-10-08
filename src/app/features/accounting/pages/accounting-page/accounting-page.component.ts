@@ -93,12 +93,16 @@ export class AccountingPageComponent {
   );
   protected readonly period = signal('3');
   protected readonly resourceFilter = signal<MovementResourceFilter>('all');
-  private readonly pickedCourseId = signal<string | null>(null);
+  /** The course lives in the URL (`?course=`) so wallet and inventory share it and links keep it. */
+  private readonly courseParam = toSignal(
+    this.route.queryParamMap.pipe(map(params => params.get('course'))),
+    { initialValue: null },
+  );
 
-  /** The picked course, or the first one while nothing was picked (or it disappeared). */
+  /** The course named by the URL, or the first one while none is named (or it disappeared). */
   protected readonly course = computed((): CourseAccounting | undefined => {
     const courses = this.accounting.value()?.courses ?? [];
-    return courses.find(c => c.courseId === this.pickedCourseId()) ?? courses[0];
+    return courses.find(c => c.courseId === this.courseParam()) ?? courses[0];
   });
 
   protected readonly courseTabs = computed<GenericTabItem[]>(() =>
@@ -136,11 +140,18 @@ export class AccountingPageComponent {
   );
 
   protected goToInventory(): void {
-    void this.router.navigate(['/accounting/inventory']);
+    const courseId = this.course()?.courseId;
+    void this.router.navigate(['/accounting/inventory'], {
+      queryParams: courseId ? { course: courseId } : undefined,
+    });
   }
 
   protected onCourseChange(tab: GenericTabItem): void {
-    this.pickedCourseId.set(tab.id);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { course: tab.id },
+      queryParamsHandling: 'merge',
+    });
     this.resourceFilter.set('all');
   }
 
