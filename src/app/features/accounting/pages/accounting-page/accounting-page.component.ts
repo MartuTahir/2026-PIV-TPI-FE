@@ -146,6 +146,13 @@ export class AccountingPageComponent {
     });
   }
 
+  protected goToMarket(): void {
+    const courseId = this.course()?.courseId;
+    if (courseId) {
+      void this.router.navigate(['/marketplace/course', courseId]);
+    }
+  }
+
   protected onCourseChange(tab: GenericTabItem): void {
     void this.router.navigate([], {
       relativeTo: this.route,

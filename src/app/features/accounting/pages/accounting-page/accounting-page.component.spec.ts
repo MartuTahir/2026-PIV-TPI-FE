@@ -169,6 +169,18 @@ describe('AccountingPageComponent', () => {
       expect(crumb(host)).toContain(second.courseName);
     });
 
+    it('opens the market of the picked course from the inventory panel', async () => {
+      const { host, harness } = await open(`/accounting?course=${second.courseId}`);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      Array.from(host.querySelectorAll<HTMLElement>('app-wallet-inventory-panel generic-button'))
+        .find(button => button.textContent?.includes('Mercado'))
+        ?.click();
+      await settle(harness);
+
+      expect(navigate).toHaveBeenCalledWith(['/marketplace/course', second.courseId]);
+    });
+
     it('keeps the course in the Billetera and Inventario tabs of the nav', async () => {
       const { host } = await open(`/accounting?course=${second.courseId}`);
 

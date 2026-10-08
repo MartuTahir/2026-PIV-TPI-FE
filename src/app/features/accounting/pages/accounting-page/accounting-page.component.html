@@ -54,7 +54,11 @@
           [(period)]="period"
           (retry)="reloadMovements()"
         />
-        <app-wallet-inventory-panel [course]="current" (manage)="goToInventory()" />
+        <app-wallet-inventory-panel
+          [course]="current"
+          (manage)="goToInventory()"
+          (market)="goToMarket()"
+        />
       </div>
     }
   } @else {

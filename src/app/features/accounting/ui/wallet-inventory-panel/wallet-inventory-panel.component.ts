@@ -1,5 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  linkedSignal,
+  output,
+} from '@angular/core';
 
 import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
 
@@ -15,7 +21,7 @@ import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-
  */
 @Component({
   selector: 'app-wallet-inventory-panel',
-  imports: [RouterLink, GenericBadge, GenericButton, AccountingItemSlotComponent],
+  imports: [GenericBadge, GenericButton, AccountingItemSlotComponent],
   template: `
     <section class="panel" aria-labelledby="wallet-inventory-title">
       <header class="head">
@@ -96,12 +102,7 @@ import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-
       </p>
 
       <footer class="actions">
-        <generic-button
-          variant="secondary"
-          [routerLink]="['/marketplace/course', course().courseId]"
-        >
-          Mercado
-        </generic-button>
+        <generic-button variant="secondary" (click)="market.emit()">Mercado</generic-button>
         <generic-button variant="gold" (click)="manage.emit()">Equipar ítems</generic-button>
       </footer>
     </section>
@@ -114,10 +115,19 @@ export class WalletInventoryPanelComponent {
 
   /** Emitted by "Equipar ítems": the page opens the full inventory tab. */
   readonly manage = output<void>();
+  /** Emitted by "Mercado": the page opens the market of this course. */
+  readonly market = output<void>();
 
   protected readonly meta = CHALLENGE_TYPE_META;
   protected readonly sections = AVAILABLE_SECTIONS;
-  protected readonly selected = signal<AccountingItem | null>(null);
+  /** A computed so the reset below only follows the id, not every refresh of the course object. */
+  private readonly courseId = computed(() => this.course().courseId);
+
+  /** The picked item; it resets when the student moves to another course, not when it refreshes. */
+  protected readonly selected = linkedSignal<string, AccountingItem | null>({
+    source: this.courseId,
+    computation: () => null,
+  });
 
   protected readonly available = computed(() => getAvailableItems(this.course()));
 
