@@ -107,7 +107,7 @@ export class EconomyStatsComponent {
   /** Owned units of life items; the only life-related stock the inventory tracks. */
   protected readonly lifeItems = computed(() =>
     this.course()
-      .unlockedItems.filter(item => item.icon === 'heart')
+      .unlockedItems.filter(item => item.kind === 'LIFE')
       .reduce((total, item) => total + item.quantity, 0),
   );
 }
