@@ -28,14 +28,24 @@ const SECTIONS: BackofficeTab[] = [
     route: '/admin/parameters',
     capability: 'editGlobalConfig',
   },
-  { id: 'admins', label: 'Administradores', route: '/admin/admins' },
+  {
+    id: 'admins',
+    label: 'Administradores',
+    route: '/admin/admins',
+    capability: 'editGlobalConfig',
+  },
   {
     id: 'providers',
     label: 'Proveedores LLM',
     route: '/admin/llm/providers',
     capability: 'editGlobalConfig',
   },
-  { id: 'models', label: 'Modelos LLM', route: '/admin/llm/models' },
+  {
+    id: 'models',
+    label: 'Modelos LLM',
+    route: '/admin/llm/models',
+    capability: 'editGlobalConfig',
+  },
   {
     id: 'calibration',
     label: 'Calibración',
@@ -43,8 +53,13 @@ const SECTIONS: BackofficeTab[] = [
     match: '/admin/llm/golden-set',
     capability: 'editGlobalConfig',
   },
-  { id: 'audit', label: 'Auditoría', route: '/admin/audit' },
-  { id: 'ingestion', label: 'Monitor de datos', route: '/admin/ingestion' },
+  { id: 'audit', label: 'Auditoría', route: '/admin/audit', capability: 'editGlobalConfig' },
+  {
+    id: 'ingestion',
+    label: 'Monitor de datos',
+    route: '/admin/ingestion',
+    capability: 'editGlobalConfig',
+  },
   {
     id: 'teacher-panel',
     label: 'Panel docente',
@@ -103,13 +118,28 @@ const SUB_SCREENS: readonly {
 ];
 
 /**
+ * Decodes a URL segment; a badly encoded one (for example `%E0%A4%A`) is returned as it came,
+ * because `decodeURIComponent` throws on it and the breadcrumb must not break the layout.
+ *
+ * @param segment URL segment as it arrived.
+ * @returns the decoded segment, or the raw one when it cannot be decoded.
+ */
+function safeDecode(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
+/**
  * Matches a path against the location of a screen.
  *
  * @param path path of the current URL, without query or fragment.
  * @param segments location of the screen; a segment starting with a colon takes any value.
  * @returns the value of the colon segment ('' when there is none), or null when it does not match.
  */
-function matchScreen(path: string, segments: readonly string[]): string | null {
+export function matchScreen(path: string, segments: readonly string[]): string | null {
   const parts = path.split('/').filter(part => part !== '');
   if (parts.length !== segments.length) {
     return null;
@@ -117,7 +147,7 @@ function matchScreen(path: string, segments: readonly string[]): string | null {
   let param = '';
   for (let index = 0; index < segments.length; index++) {
     if (segments[index].startsWith(':')) {
-      param = decodeURIComponent(parts[index]);
+      param = safeDecode(parts[index]);
     } else if (segments[index] !== parts[index]) {
       return null;
     }
