@@ -129,6 +129,19 @@ describe('OrderStatusComponent', () => {
     expect(spinner()).toBeNull();
   });
 
+  it('shows a cancelled purchase with neutral explanation when reason is missing or unknown', () => {
+    show({ ...BASE_EVENT, status: 'CANCELLED' });
+
+    expect(host.querySelector('generic-badge')?.textContent).toContain('Cancelada');
+    expect(text()).toContain('La compra fue cancelada');
+    expect(text()).toContain('La compra no se pudo completar. Podés intentar de nuevo.');
+    expect(text()).not.toContain('devolvimos');
+    expect(text()).not.toContain('descontaron');
+
+    show({ ...BASE_EVENT, status: 'CANCELLED', reason: 'UNKNOWN_REASON' });
+    expect(text()).toContain('La compra no se pudo completar. Podés intentar de nuevo.');
+  });
+
   it('shows an expired purchase with its own badge and explanation', () => {
     show({ ...BASE_EVENT, status: 'EXPIRED' });
 
@@ -320,15 +333,38 @@ describe('describeOrderStatus', () => {
     expect(byReason.title).toBe('La compra fue cancelada');
     expect(byReason.detail).toBe('No se pudo entregar el ítem. Te devolvimos las monedas.');
 
+    const byReasonFundsReleased = describeOrderStatus({
+      ...BASE_EVENT,
+      status: 'CANCELLED',
+      reason: 'ITEM_PROVISION_FAILED_FUNDS_RELEASED',
+    });
+    expect(byReasonFundsReleased.detail).toBe(
+      'No se pudo entregar el ítem. Te devolvimos las monedas.',
+    );
+
     const byMessage = describeOrderStatus({
       ...BASE_EVENT,
       status: 'CANCELLED',
       message: 'No se pudo acreditar el ítem en tu inventario; se te devolvieron las monedas.',
     });
     expect(byMessage.detail).toBe('No se pudo entregar el ítem. Te devolvimos las monedas.');
+  });
 
+  it('describes CANCELLED without recognized reason with a neutral explanation without promising a refund', () => {
     const defaultCancelled = describeOrderStatus({ ...BASE_EVENT, status: 'CANCELLED' });
-    expect(defaultCancelled.detail).toBe('No se pudo entregar el ítem. Te devolvimos las monedas.');
+    expect(defaultCancelled.label).toBe('Cancelada');
+    expect(defaultCancelled.title).toBe('La compra fue cancelada');
+    expect(defaultCancelled.detail).toBe(
+      'La compra no se pudo completar. Podés intentar de nuevo.',
+    );
+    expect(defaultCancelled.detail).not.toContain('devolvimos');
+
+    const unknownReason = describeOrderStatus({
+      ...BASE_EVENT,
+      status: 'CANCELLED',
+      reason: 'UNKNOWN_CUSTOM_REASON',
+    });
+    expect(unknownReason.detail).toBe('La compra no se pudo completar. Podés intentar de nuevo.');
   });
 
   it('describes EXPIRED orders with their own specific explanation', () => {

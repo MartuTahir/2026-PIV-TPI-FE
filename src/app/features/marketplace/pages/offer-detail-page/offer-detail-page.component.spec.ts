@@ -2,7 +2,7 @@ import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { provideRouter, RouterLink } from '@angular/router';
 
 import { GenericCallout } from '@2026-p4-fe/ui';
 
@@ -194,6 +194,7 @@ describe('OfferDetailPageComponent', () => {
   });
 
   it('shows an empty state with a link back to vitrina on 404 item-not-found', () => {
+    fixture.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
     service.error.set(apiError('item-not-found', 404));
     render();
 
@@ -204,15 +205,26 @@ describe('OfferDetailPageComponent', () => {
     );
     const backBtn = host.querySelector('generic-empty-state generic-button');
     expect(backBtn?.textContent).toContain('Volver a la vitrina');
+
+    const emptyStateDe = fixture.debugElement.query(By.css('generic-empty-state'));
+    const routerLink = emptyStateDe?.query(By.directive(RouterLink))?.injector.get(RouterLink);
+    expect(routerLink?.urlTree?.toString()).toBe('/marketplace/course/COURSE_PROG4_2026');
+
     expect(host.querySelector('app-offer-detail')).toBeNull();
   });
 
-  it('shows an empty state on 404 offer-not-available', () => {
+  it('shows an empty state on 404 offer-not-available and links to /marketplace when courseId is absent', () => {
+    fixture.componentRef.setInput('courseId', undefined);
     service.error.set(apiError('offer-not-available', 404));
     render();
 
     expect(emptyState()).not.toBeNull();
     expect(emptyState()?.textContent).toContain('Oferta no disponible');
+
+    const emptyStateDe = fixture.debugElement.query(By.css('generic-empty-state'));
+    const routerLink = emptyStateDe?.query(By.directive(RouterLink))?.injector.get(RouterLink);
+    expect(routerLink?.urlTree?.toString()).toBe('/marketplace');
+
     expect(host.querySelector('app-offer-detail')).toBeNull();
     expect(findButton('Reintentar')).toBeUndefined();
   });

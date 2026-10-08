@@ -84,6 +84,15 @@ const CANCELLED_PROVISION_FAILED_VIEW: OrderStatusView = {
   busy: false,
 };
 
+const CANCELLED_GENERIC_VIEW: OrderStatusView = {
+  badgeTone: 'danger',
+  calloutTone: 'danger',
+  label: 'Cancelada',
+  title: 'La compra fue cancelada',
+  detail: 'La compra no se pudo completar. Podés intentar de nuevo.',
+  busy: false,
+};
+
 /** Coins were debited but the item was not credited, so the "nothing charged" copy would be false. */
 const SETTLED_UNCREDITED_VIEW: OrderStatusView = {
   badgeTone: 'danger',
@@ -134,7 +143,21 @@ export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView {
       (event.message != null &&
         (event.message.includes('no se descontaron monedas') ||
           event.message.includes('HOLD_NOT_SETTLED')));
-    return isHoldNotSettled ? CANCELLED_HOLD_NOT_SETTLED_VIEW : CANCELLED_PROVISION_FAILED_VIEW;
+    if (isHoldNotSettled) {
+      return CANCELLED_HOLD_NOT_SETTLED_VIEW;
+    }
+
+    const isProvisionFailed =
+      event.reason === 'ITEM_PROVISION_FAILED' ||
+      event.reason === 'ITEM_PROVISION_FAILED_FUNDS_RELEASED' ||
+      (event.message != null &&
+        (event.message.includes('devolvieron las monedas') ||
+          event.message.includes('ITEM_PROVISION_FAILED')));
+    if (isProvisionFailed) {
+      return CANCELLED_PROVISION_FAILED_VIEW;
+    }
+
+    return CANCELLED_GENERIC_VIEW;
   }
   return { ...REJECTED_VIEW, detail: failureDetail(event.reason) };
 }

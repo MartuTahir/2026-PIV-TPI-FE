@@ -108,7 +108,7 @@ export class OfferDetailPageComponent {
 
   protected readonly storefrontLink = computed(() => {
     const courseId = this.courseId();
-    return courseId ? ['/marketplace', courseId] : ['/marketplace'];
+    return courseId ? ['/marketplace', 'course', courseId] : ['/marketplace'];
   });
 
   /**
