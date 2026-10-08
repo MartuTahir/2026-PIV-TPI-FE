@@ -396,6 +396,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     ) {
       e.preventDefault();
       this.enterShop();
+    } else if (e.key === 'Escape' && this.inShop()) {
+      e.preventDefault();
+      this.closeShop();
     }
   }
 

@@ -682,6 +682,45 @@ describe('PlayComponent', () => {
       expect(navigate).not.toHaveBeenCalled();
     });
 
+    it('closes the 3D shop interior with the Escape key (T-40.7)', async () => {
+      const fixture = await openSection('u1');
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      await walkUpToMarket(fixture);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
+      await settle();
+      fixture.detectChanges();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-shop-interior'),
+      ).toBeTruthy();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await settle();
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-shop-interior')).toBeNull();
+      expect(fixture.componentInstance.inShop()).toBe(false);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('does nothing with the Escape key when the shop interior is not open (T-40.7)', async () => {
+      const fixture = await openSection('u1');
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      await settle();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await settle();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-shop-interior')).toBeNull();
+      expect(fixture.componentInstance.inShop()).toBe(false);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
     it('does not hijack the E key when the student is away from the market', async () => {
       const fixture = await openSection('u1');
       const router = TestBed.inject(Router);
