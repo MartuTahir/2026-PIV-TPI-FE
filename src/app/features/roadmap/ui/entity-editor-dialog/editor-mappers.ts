@@ -15,6 +15,8 @@ import type { EditorResult } from './entity-editor-dialog.component';
 export function toEditorBiome(biome: RoadmapBiome | undefined): EditorBiome {
   if (biome === 'Desert') return 'desert';
   if (biome === 'Snow') return 'snow';
+  if (biome === 'Nether') return 'lava';
+  if (biome === 'Space') return 'space';
   return 'meadow';
 }
 
@@ -23,6 +25,7 @@ export function toRoadmapBiome(biome: EditorBiome): RoadmapBiome {
   if (biome === 'desert') return 'Desert';
   if (biome === 'snow') return 'Snow';
   if (biome === 'lava') return 'Nether';
+  if (biome === 'space') return 'Space';
   return 'Forest';
 }
 
