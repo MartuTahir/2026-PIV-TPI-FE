@@ -1,10 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { catchError, of } from 'rxjs';
-import { AdminUsersService } from '../../data-access/admin-users.service';
-import { PermissionsService } from '../../../../core/services/permissions.service';
+
 import {
   GenericBadge,
   GenericButton,
@@ -13,6 +11,10 @@ import {
   GenericSpinner,
   GenericTitle,
 } from '@2026-p4-fe/ui';
+
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
+import { AdminUsersService } from '../../data-access/admin-users.service';
 
 @Component({
   selector: 'app-users-list-page',

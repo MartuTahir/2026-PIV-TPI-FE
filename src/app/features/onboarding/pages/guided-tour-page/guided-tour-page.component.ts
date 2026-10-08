@@ -20,7 +20,7 @@ import { GenericButton } from '@2026-p4-fe/ui';
       </div>
 
       <div class="actions">
-        <generic-button variant="cyan" size="md" (click)="finishTour()">
+        <generic-button variant="primary" size="md" (click)="finishTour()">
           Finalizar recorrido
         </generic-button>
       </div>
