@@ -1,55 +1,94 @@
-import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { HttpGenericService } from '../../../core/http/http-generic.service';
-import { StorefrontOffer } from './offer-detail.models';
+import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { OfferDetailService } from './offer-detail.service';
 
-class HttpGenericServiceStub {
-  readonly created = {} as HttpResourceRef<StorefrontOffer | undefined>;
-  request: string | HttpResourceRequest | undefined;
-
-  resource<T>(
-    urlOrRequestFn: () => string | HttpResourceRequest | undefined,
-  ): HttpResourceRef<T | undefined> {
-    this.request = urlOrRequestFn();
-    return this.created as unknown as HttpResourceRef<T | undefined>;
-  }
-}
+/** `StorefrontOfferDto` as tpi-market serializes it. */
+const BOOST_OFFER_WIRE = {
+  id: 42,
+  course_id: 'COURSE_PROG4_2026',
+  template_id: 'tpl-boost-xp',
+  item_type: 'BOOST_XP',
+  name: 'Doble XP',
+  description: 'Duplica la XP',
+  coin_price: 120,
+  total_stock: null,
+  available_stock: null,
+  limited_stock: false,
+  active: true,
+  configuration: {
+    multiplier: 2,
+    boost_mode: 'TTL',
+    duration_minutes: 60,
+    consumption_rule: 'ALWAYS_CONSUME',
+    effect_summary: 'x2 XP por 60 minutos',
+  },
+  updated_at: '2026-10-04T10:00:00',
+};
 
 describe('OfferDetailService', () => {
   let service: OfferDetailService;
-  let httpService: HttpGenericServiceStub;
+  let http: HttpTestingController;
 
   beforeEach(() => {
-    httpService = new HttpGenericServiceStub();
     TestBed.configureTestingModule({
-      providers: [{ provide: HttpGenericService, useValue: httpService }],
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
     });
     service = TestBed.inject(OfferDetailService);
+    http = TestBed.inject(HttpTestingController);
   });
 
-  it('builds the reactive query for the tpi-market offer detail endpoint', () => {
-    service.detail(() => '42');
+  afterEach(() => http.verify());
 
-    expect(httpService.request).toBe('/market/offers/42');
+  it('requests the tpi-market offer detail endpoint and reads the snake_case body as camelCase', async () => {
+    const resource = TestBed.runInInjectionContext(() => service.detail(() => '42'));
+    TestBed.tick();
+
+    const req = http.expectOne(r => r.url.endsWith('/market/offers/42'));
+    expect(req.request.method).toBe('GET');
+    req.flush(BOOST_OFFER_WIRE);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()).toEqual({
+      id: 42,
+      courseId: 'COURSE_PROG4_2026',
+      templateId: 'tpl-boost-xp',
+      itemType: 'BOOST_XP',
+      name: 'Doble XP',
+      description: 'Duplica la XP',
+      coinPrice: 120,
+      totalStock: null,
+      availableStock: null,
+      limitedStock: false,
+      active: true,
+      configuration: {
+        multiplier: 2,
+        boostMode: 'TTL',
+        durationMinutes: 60,
+        consumptionRule: 'ALWAYS_CONSUME',
+        effectSummary: 'x2 XP por 60 minutos',
+      },
+      updatedAt: '2026-10-04T10:00:00',
+    });
   });
 
   it('encodes the offer id before adding it to the URL', () => {
-    service.detail(() => 'a/b c');
+    TestBed.runInInjectionContext(() => service.detail(() => 'a/b c'));
+    TestBed.tick();
 
-    expect(httpService.request).toBe('/market/offers/a%2Fb%20c');
+    http.expectOne(r => r.url.endsWith('/market/offers/a%2Fb%20c')).flush(BOOST_OFFER_WIRE);
   });
 
   it('does not request anything while there is no offer id', () => {
-    service.detail(() => undefined);
+    TestBed.runInInjectionContext(() => service.detail(() => undefined));
+    TestBed.tick();
 
-    expect(httpService.request).toBeUndefined();
-  });
-
-  it('returns the resource created by the generic HTTP service', () => {
-    const resource: HttpResourceRef<StorefrontOffer | undefined> = service.detail(() => '42');
-
-    expect(resource).toBe(httpService.created);
+    http.expectNone(() => true);
   });
 });
