@@ -638,10 +638,18 @@ describe('OfferFormComponent', () => {
     }
 
     function control(label: string): HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement {
-      const field = Array.from(host().querySelectorAll('label.tpi-field')).find(l =>
+      // Kit inputs render `<div class="tpi-field"><label for=id> ... <input id=id>`;
+      // native fields of the form are `<label class="tpi-field"><span>...</span> <control>`.
+      const kitLabel = Array.from(host().querySelectorAll('div.tpi-field > label')).find(l =>
+        (l.textContent ?? '').trim().startsWith(label),
+      );
+      const forId = kitLabel?.getAttribute('for');
+      const nativeField = Array.from(host().querySelectorAll('label.tpi-field')).find(l =>
         (l.querySelector('span')?.textContent ?? '').trim().startsWith(label),
       );
-      const el = field?.querySelector('input, textarea, select');
+      const el = forId
+        ? kitLabel?.parentElement?.querySelector(`[id="${forId}"]`)
+        : nativeField?.querySelector('input, textarea, select');
       if (!el) throw new Error(`No field "${label}"`);
       return el as HTMLInputElement;
     }
