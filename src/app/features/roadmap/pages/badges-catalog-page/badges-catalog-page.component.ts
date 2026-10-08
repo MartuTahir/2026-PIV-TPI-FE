@@ -1,8 +1,10 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
-import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericCallout } from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../core/i18n';
 
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
@@ -24,6 +26,20 @@ import type { GenericIcon } from '../../ui/badge-icons/generic-icons';
 import { BADGE_ORIGIN_LABEL } from '../../ui/labels';
 import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
 
+const DUPLICATE_NAME_KEY = 'badges.catalog.errors.duplicateName';
+
+/** Maps a create failure to the i18n key of its message; anything unexpected gets the generic one. */
+function createErrorKey(err: unknown): string {
+  if (err instanceof BadgesApiError) {
+    if (err.status === 409 || err.code === 'badge.duplicate-name') return DUPLICATE_NAME_KEY;
+    if (err.status === 403 || err.code === 'course.not-owner') {
+      return 'badges.catalog.errors.forbidden';
+    }
+    if (err.status === 400) return 'badges.catalog.errors.invalid';
+  }
+  return 'badges.catalog.errors.generic';
+}
+
 /**
  * Badge catalog (PROFESOR — the student sees the ones earned from their row in the
  * ranking or their inventory, not this full catalog). Creating ("＋ Nueva insignia") is PROFESOR only
@@ -31,7 +47,15 @@ import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
  */
 @Component({
   selector: 'app-badges-catalog-page',
-  imports: [PixelIconComponent, FormsModule, RouterLink, GenericBadge, GenericButton],
+  imports: [
+    PixelIconComponent,
+    FormsModule,
+    RouterLink,
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    TPipe,
+  ],
   template: `
     <div class="catalog-bar">
       <div class="catalog-title-row">
@@ -49,18 +73,25 @@ import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
           <div class="catalog-form-body">
             <h3 class="catalog-form-title ui-font">Nueva insignia</h3>
 
-            @if (errorMessage()) {
-              <div class="form-error ui-font" role="alert">
-                {{ errorMessage() }}
-              </div>
+            @if (errorKey(); as key) {
+              <generic-callout
+                id="badge-form-error"
+                tone="danger"
+                [title]="'badges.catalog.errors.title' | t"
+              >
+                <p>{{ key | t }}</p>
+              </generic-callout>
             }
 
             <label class="field field-md">
               <span class="field-label ui-font">Nombre</span>
               <input
+                #nameInput
                 class="field-input"
                 name="nombre"
                 required
+                [attr.aria-invalid]="nameRejected() || null"
+                [attr.aria-describedby]="nameRejected() ? 'badge-form-error' : null"
                 [ngModel]="name()"
                 (ngModelChange)="name.set($event)"
               />
@@ -248,14 +279,6 @@ import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
     .catalog-form-title {
       font-size: 0.875rem;
     }
-    .form-error {
-      padding: 0.5rem 0.75rem;
-      border: 1px solid var(--tpi-danger, #ef4444);
-      border-radius: 0.25rem;
-      background: rgba(239, 68, 68, 0.1);
-      color: var(--tpi-danger, #ef4444);
-      font-size: 0.8125rem;
-    }
     .field {
       display: flex;
       flex-direction: column;
@@ -389,7 +412,11 @@ export class BadgesCatalogPageComponent {
   // ── creation ("＋ New badge") ──────────────────────────────
   protected readonly showForm = signal(false);
   protected readonly saving = signal(false);
-  protected readonly errorMessage = signal<string | null>(null);
+  /** i18n key of the last create error, shown in the form's danger callout. */
+  protected readonly errorKey = signal<string | null>(null);
+  /** The backend rejected the name (409): the Nombre field is marked invalid and linked to the error. */
+  protected readonly nameRejected = computed(() => this.errorKey() === DUPLICATE_NAME_KEY);
+  private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
   protected readonly name = signal('');
   protected readonly iconSel = signal<string | null>(null);
   protected readonly type = signal<BadgeType>('CROSS_CUTTING');
@@ -449,7 +476,7 @@ export class BadgesCatalogPageComponent {
     };
 
     this.saving.set(true);
-    this.errorMessage.set(null);
+    this.errorKey.set(null);
     this.data.create(this.courseCohortId, dto).subscribe({
       next: () => {
         this.saving.set(false);
@@ -458,7 +485,9 @@ export class BadgesCatalogPageComponent {
       },
       error: (err: unknown) => {
         this.saving.set(false);
-        this.errorMessage.set(this.formatErrorMessage(err));
+        this.errorKey.set(createErrorKey(err));
+        // Move focus to the field the error is about, so keyboard users can fix it right away.
+        if (this.nameRejected()) this.nameInput()?.nativeElement.focus();
       },
     });
   }
@@ -468,19 +497,19 @@ export class BadgesCatalogPageComponent {
     this.criterion.set(null);
     this.valueCriterion.set(null);
     this.nodeId.set(null);
-    this.errorMessage.set(null);
+    this.errorKey.set(null);
   }
 
   protected changeCriterion(c: BadgeCriterion): void {
     this.criterion.set(c);
     this.valueCriterion.set(null);
     this.nodeId.set(null);
-    this.errorMessage.set(null);
+    this.errorKey.set(null);
   }
 
   protected cancelForm(): void {
     this.showForm.set(false);
-    this.errorMessage.set(null);
+    this.errorKey.set(null);
     this.name.set('');
     this.iconSel.set(null);
     this.type.set('CROSS_CUTTING');
@@ -516,24 +545,5 @@ export class BadgesCatalogPageComponent {
       next: list => this._badges.set(list),
       error: () => this._badges.set([]),
     });
-  }
-
-  private formatErrorMessage(err: unknown): string {
-    if (err instanceof BadgesApiError) {
-      if (err.status === 409 || err.code === 'badge.duplicate-name') {
-        return 'Ya existe una insignia con este nombre en el curso.';
-      }
-      if (err.status === 403 || err.code === 'course.not-owner') {
-        return 'No tenés permisos de edición en este curso.';
-      }
-      if (err.status === 400) {
-        return 'Criterio, valor o ícono inválido.';
-      }
-      return err.message;
-    }
-    if (err instanceof Error && err.message) {
-      return err.message;
-    }
-    return 'No se pudo crear la insignia. Intentá nuevamente.';
   }
 }

@@ -5,6 +5,7 @@ import { ActivatedRoute, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import { BadgeCatalog, BadgeCriterion, BadgeType } from '../../data-access/badges/badges.models';
 import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
@@ -16,7 +17,6 @@ interface BadgesCatalogInternals {
   badges: Signal<BadgeCatalog[]>;
   showForm: WritableSignal<boolean>;
   saving: Signal<boolean>;
-  errorMessage: Signal<string | null>;
   name: WritableSignal<string>;
   iconSel: WritableSignal<string | null>;
   type: WritableSignal<BadgeType>;
@@ -68,6 +68,7 @@ describe('BadgesCatalogPageComponent', () => {
       imports: [BadgesCatalogPageComponent],
       providers: [
         provideRouter([]),
+        provideSpanishI18n(),
         { provide: BadgesDataPort, useValue: badgesDataMock },
         { provide: RoadmapRoleService, useValue: roleServiceMock },
         { provide: RoadmapStore, useValue: storeMock },
@@ -141,11 +142,34 @@ describe('BadgesCatalogPageComponent', () => {
 
     expect(comp.saving()).toBe(false);
     expect(comp.showForm()).toBe(true);
-    expect(comp.errorMessage()).toBe('Ya existe una insignia con este nombre en el curso.');
 
-    const alertEl = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
+    const el = fixture.nativeElement as HTMLElement;
+    const alertEl = el.querySelector('[role="alert"]');
     expect(alertEl).toBeTruthy();
     expect(alertEl?.textContent).toContain('Ya existe una insignia con este nombre en el curso.');
+  });
+
+  it('on 409 marks the name field invalid, links it to the error and moves focus to it', () => {
+    badgesDataMock.create = vi.fn(() =>
+      throwError(() => new BadgesApiError('create', 409, 'badge.duplicate-name', 'Duplicate name')),
+    );
+
+    const comp = component as unknown as BadgesCatalogInternals;
+    comp.showForm.set(true);
+    comp.name.set('Repetida');
+    comp.iconSel.set('GENERIC_STAR');
+    comp.criterion.set('ZONE_P90');
+    fixture.detectChanges();
+
+    comp.create(new Event('submit'));
+    fixture.detectChanges();
+
+    const nameInput = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'input[name="nombre"]',
+    );
+    expect(nameInput?.getAttribute('aria-invalid')).toBe('true');
+    expect(nameInput?.getAttribute('aria-describedby')).toBe('badge-form-error');
+    expect(document.activeElement).toBe(nameInput);
   });
 
   it('displays error message when create fails with 403 forbidden', () => {
@@ -165,6 +189,33 @@ describe('BadgesCatalogPageComponent', () => {
     fixture.detectChanges();
 
     expect(comp.saving()).toBe(false);
-    expect(comp.errorMessage()).toBe('No tenés permisos de edición en este curso.');
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      'No tenés permisos de edición en este curso.',
+    );
+    // A permission error is not about the name: the field stays valid.
+    expect(el.querySelector('input[name="nombre"]')?.hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  it('shows the generic message instead of the raw error for unexpected failures', () => {
+    badgesDataMock.create = vi.fn(() =>
+      throwError(() => new Error('Http failure 500 at /api/...')),
+    );
+
+    const comp = component as unknown as BadgesCatalogInternals;
+    comp.showForm.set(true);
+    comp.name.set('Otra');
+    comp.iconSel.set('GENERIC_STAR');
+    comp.criterion.set('ZONE_P90');
+    fixture.detectChanges();
+
+    comp.create(new Event('submit'));
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).querySelector(
+      '[role="alert"]',
+    )?.textContent;
+    expect(text).toContain('Algo falló al crear la insignia.');
+    expect(text).not.toContain('Http failure');
   });
 });
