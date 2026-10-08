@@ -45,15 +45,15 @@ describe('LlmProvidersService', () => {
   it('throws when creating credential with missing required fields', () => {
     expect(() =>
       service.createCredential({ providerKey: '', displayName: 'Test', apiKey: 'sk-123' }),
-    ).toThrow('Provider selection is required.');
+    ).toThrow('Seleccioná un proveedor.');
 
     expect(() =>
       service.createCredential({ providerKey: 'openai', displayName: '', apiKey: 'sk-123' }),
-    ).toThrow('Display name is required.');
+    ).toThrow('El nombre visible es obligatorio.');
 
     expect(() =>
       service.createCredential({ providerKey: 'openai', displayName: 'Test', apiKey: '' }),
-    ).toThrow('API key secret is required.');
+    ).toThrow('La clave secreta de la API es obligatoria.');
   });
 
   it('disables an active credential', () => {
@@ -64,6 +64,31 @@ describe('LlmProvidersService', () => {
 
     const updated = service.credentials().find(c => c.id === cred.id);
     expect(updated?.active).toBe(false);
+  });
+
+  it('refuses to disable the only active credential', () => {
+    const [first, second] = service.credentials();
+    service.disableCredential(first.id);
+
+    expect(() => service.disableCredential(second.id)).toThrow('única credencial activa');
+    expect(service.credentials().find(c => c.id === second.id)?.active).toBe(true);
+  });
+
+  it('enables a disabled credential again', () => {
+    const [first] = service.credentials();
+    service.disableCredential(first.id);
+
+    service.enableCredential(first.id);
+
+    expect(service.credentials().find(c => c.id === first.id)?.active).toBe(true);
+  });
+
+  it('keeps the discovered models of each credential for the table', () => {
+    const cred = service.credentials()[0];
+
+    service.discoverModels(cred.id);
+
+    expect(service.modelsByCredential()[cred.id].length).toBeGreaterThan(0);
   });
 
   it('discovers models for a valid credential and updates selected signals', () => {
@@ -80,7 +105,7 @@ describe('LlmProvidersService', () => {
 
   it('throws error when discovering models for non-existent credential', () => {
     expect(() => service.discoverModels('non-existent-id')).toThrow(
-      'Credential with id "non-existent-id" was not found.',
+      'No se encontró la credencial con id "non-existent-id".',
     );
   });
 
@@ -100,7 +125,7 @@ describe('LlmProvidersService', () => {
     service.disableCredential(cred.id);
 
     expect(() => service.testModel(cred.id, 'gpt-4o')).toThrow(
-      'Cannot test connectivity using a disabled credential.',
+      'No se puede probar la conectividad con una credencial deshabilitada.',
     );
   });
 

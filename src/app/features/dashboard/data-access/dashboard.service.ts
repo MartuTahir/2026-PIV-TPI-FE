@@ -1,30 +1,32 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { HttpResourceRef } from '@angular/common/http';
 
 import { HttpGenericService } from '../../../core/http';
+import { CourseCohortPageResponse } from '../../courses/data-access/course-cohort.models';
+
+/** Cards the home carousel shows at most. */
+const RECENT_COURSES_SIZE = 10;
 
 /**
- * Example data-access service for the Dashboard feature.
+ * Data access of the home (dashboard).
  *
- * This is intentionally a minimal scaffolding example. Replace the
- * placeholder endpoint and add real typed models once the actual API
- * contract for this feature is defined.
+ * There is no dashboard contract yet: the home reads what other services
+ * already expose. The course carousel comes from Cursos (Tema 02).
  */
 @Injectable({ providedIn: 'root' })
 export class DashboardService {
   private readonly httpService = inject(HttpGenericService);
 
   /**
-   * Example reactive query using httpResource. Replace '/v1/dashboard'
-   * with the real endpoint when it exists.
+   * Active cohorts of the authenticated user: GET /course/course-cohorts/me,
+   * which answers every role (see `MyCohortSummary`). Sends no request while
+   * `enabled()` is false, so roles that do not show the carousel skip it.
    */
-  readonly items = this.httpService.resource<unknown[]>(() => '/v1/dashboard');
-
-  /**
-   * Example imperative mutation. Replace with the real endpoint/payload
-   * type once the API contract is defined.
-   */
-  exampleCreate(payload: unknown): Observable<unknown> {
-    return this.httpService.post('/v1/dashboard', payload);
+  activeCohorts(enabled: () => boolean): HttpResourceRef<CourseCohortPageResponse | undefined> {
+    return this.httpService.resource<CourseCohortPageResponse>(() =>
+      enabled()
+        ? `/course/course-cohorts/me?page=0&size=${RECENT_COURSES_SIZE}&status=ACTIVE`
+        : undefined,
+    );
   }
 }

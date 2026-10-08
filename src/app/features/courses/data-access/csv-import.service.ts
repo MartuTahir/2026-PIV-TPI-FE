@@ -47,7 +47,7 @@ function toHttpErrorMessage(error: unknown): string {
     }
     return `${error.status} ${error.statusText}`.trim();
   }
-  return error instanceof Error ? error.message : 'Request failed.';
+  return error instanceof Error ? error.message : 'Falló la solicitud.';
 }
 
 /**

@@ -1,6 +1,9 @@
 /** Max length of `city`, counted after whitespace normalization (users-service `CITY_MAX_LENGTH`). */
 export const CITY_MAX_LENGTH = 100;
 
+/** Max length of `description`; longer texts get a `validation` problem from users-service. */
+export const DESCRIPTION_MAX_LENGTH = 250;
+
 /**
  * The caller's own extended profile, from GET /api/users/me/profile-details.
  *
@@ -14,7 +17,7 @@ export interface ProfileDetails {
   city: string | null;
   /** IANA time zone id, e.g. `America/Argentina/Cordoba`. */
   timeZone: string | null;
-  /** Part of the answer, but not shown or edited here yet: that is task #4489. */
+  /** Short bio, shown and edited in place on the identity card (task #4489). */
   description: string | null;
   emailVisibleToCourse: boolean;
   firstAccessAt: string | null;
@@ -23,12 +26,13 @@ export interface ProfileDetails {
 
 /**
  * Partial update for PATCH /api/users/me/profile-details: a field left out
- * keeps its current value. `city` is cleared by sending a blank string;
- * `country` and `timeZone` cannot be cleared, only changed.
+ * keeps its current value. `city` and `description` are cleared by sending a blank
+ * string; `country` and `timeZone` cannot be cleared, only changed.
  */
 export interface UpdateProfileDetailsRequest {
   country?: string;
   city?: string;
+  description?: string;
   timeZone?: string;
   emailVisibleToCourse?: boolean;
 }

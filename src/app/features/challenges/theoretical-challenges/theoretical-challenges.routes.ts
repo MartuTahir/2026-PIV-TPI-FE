@@ -4,6 +4,8 @@ import { Routes, Router, UrlTree } from '@angular/router';
 import { Role } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 
+import { unsavedCompositionGuard } from './data-access/unsaved-composition.guard';
+
 /**
  * Lets in only the given platform role. It reads the session claims
  * (`PROFESSOR`, `STUDENT`), not `AuthService.roles()`, which holds the legacy
@@ -65,6 +67,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
     // HU64: el motor redirige al profesor aca con el desafio que esta armando.
     path: 'authoring/:challengeId',
     canActivate: [localRoleGuard('PROFESSOR')],
+    canDeactivate: [unsavedCompositionGuard],
     loadComponent: () =>
       import('./pages/compose-quiz-page/compose-quiz-page.component').then(
         m => m.ComposeQuizPageComponent,
