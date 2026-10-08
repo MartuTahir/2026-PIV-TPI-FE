@@ -25,7 +25,8 @@ const SNAKE_CASE_WIRE = { context: new HttpContext().set(SKIP_CASE_CONVERSION, t
  * Data-access service for the academic content of a cohort (tpi-course).
  *
  * Wraps the endpoints:
- * - GET    /course/course-cohorts/{courseCohortId}/contents[?course_section_id=]
+ * - GET    /course/course-cohorts/{courseCohortId}/contents[?course_section_id=|?include_sections=true]
+ * - GET    /course/course-sections/{courseSectionId}/contents
  * - POST   /course/course-cohorts/{courseCohortId}/contents
  * - POST   /course/course-contents/{courseContentId}/confirm
  * - GET    /course/course-contents/{courseContentId}/download-url
@@ -42,15 +43,18 @@ export class CourseContentService {
 
   /**
    * Declarative query resource listing the available content of a cohort. With a
-   * section it lists that section's content; without it, the cohort's own. Paused
-   * while no cohort id is available.
+   * section it lists that section's content; without it, the cohort's own; with
+   * `includeSections` it lists everything at once (the cohort's own first, then
+   * each section the user can open). Paused while no cohort id is available.
    *
    * @param courseCohortId Signal returning the cohort identifier (or undefined).
    * @param courseSectionId Signal returning the section identifier, or undefined for the cohort's own.
+   * @param includeSections Signal returning true to list the cohort and all its sections.
    */
   listContents(
     courseCohortId: () => string | undefined,
     courseSectionId: () => string | undefined = () => undefined,
+    includeSections: () => boolean = () => false,
   ): HttpResourceRef<CourseContent[] | undefined> {
     return this.httpService.resource<CourseContent[]>(() => {
       const cohortId = courseCohortId();
@@ -58,9 +62,35 @@ export class CourseContentService {
         return undefined;
       }
       const sectionId = courseSectionId();
-      const query = sectionId ? `?course_section_id=${encodeURIComponent(sectionId)}` : '';
+      let query = '';
+      if (sectionId) {
+        query = `?course_section_id=${encodeURIComponent(sectionId)}`;
+      } else if (includeSections()) {
+        query = '?include_sections=true';
+      }
       return {
         url: `/course/course-cohorts/${cohortId}/contents${query}`,
+        context: SNAKE_CASE_WIRE.context,
+      };
+    });
+  }
+
+  /**
+   * Declarative query resource listing the available content of one section. Paused
+   * while no section id is available.
+   *
+   * @param courseSectionId Signal returning the section identifier (or undefined).
+   */
+  listSectionContents(
+    courseSectionId: () => string | undefined,
+  ): HttpResourceRef<CourseContent[] | undefined> {
+    return this.httpService.resource<CourseContent[]>(() => {
+      const sectionId = courseSectionId();
+      if (!sectionId) {
+        return undefined;
+      }
+      return {
+        url: `/course/course-sections/${sectionId}/contents`,
         context: SNAKE_CASE_WIRE.context,
       };
     });

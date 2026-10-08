@@ -142,8 +142,34 @@ describe('CourseContentService', () => {
       );
     });
 
+    it('lists the cohort and all its sections with include_sections', () => {
+      service.listContents(
+        () => 'c1',
+        () => undefined,
+        () => true,
+      );
+
+      expect(urlOf(http.resourceRequest)).toBe(
+        '/course/course-cohorts/c1/contents?include_sections=true',
+      );
+    });
+
     it('is paused while there is no cohort id', () => {
       service.listContents(() => undefined);
+
+      expect(http.resourceRequest).toBeUndefined();
+    });
+  });
+
+  describe('listSectionContents', () => {
+    it('lists the content of a section by its id', () => {
+      service.listSectionContents(() => 's1');
+
+      expect(urlOf(http.resourceRequest)).toBe('/course/course-sections/s1/contents');
+    });
+
+    it('is paused while there is no section id', () => {
+      service.listSectionContents(() => undefined);
 
       expect(http.resourceRequest).toBeUndefined();
     });
