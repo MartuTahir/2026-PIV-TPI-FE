@@ -3,13 +3,10 @@ import { Router } from '@angular/router';
 
 import { GenericButton } from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import { invitationErrorMessage } from '../../data-access/invitation-errors';
-import {
-  InvitationKind,
-  InvitationNextStep,
-  invitationRouteForNextStep,
-} from '../../data-access/invitation.models';
+import { InvitationKind, invitationRouteForNextStep } from '../../data-access/invitation.models';
 import { InvitationService } from '../../data-access/invitation.service';
 import { consumeInvitationToken } from '../../data-access/invitation-token';
 import { AuthShell } from '../../ui/auth-shell/auth-shell';
@@ -24,12 +21,17 @@ const KIND_COPY: Readonly<Record<InvitationKind, string>> = {
   RESUME: 'Tu registro quedó a medias. Retomalo donde lo dejaste para matricularte.',
 };
 
-/** Call to action that starts each next step. */
-const NEXT_STEP_LABELS: Readonly<Record<InvitationNextStep, string>> = {
-  REGISTER: 'Crear mi cuenta',
-  OTP: 'Verificar mi email',
-  REDEEM: 'Ingresar a la cohorte',
+/** Call to action of the classification: one button, no fallbacks. */
+const KIND_LABELS: Readonly<Record<InvitationKind, string>> = {
+  NEW: 'Crear mi cuenta',
+  EXISTING: 'Ya tengo cuenta, continuar',
+  RESUME: 'Continuar mi registro',
 };
+
+/** Case- and whitespace-insensitive email comparison. */
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
 
 /**
  * Acceptance screen of the public invitation flow.
@@ -50,13 +52,33 @@ const NEXT_STEP_LABELS: Readonly<Record<InvitationNextStep, string>> = {
 export class InvitationPageComponent {
   private readonly flow = inject(InvitationFlowState);
   private readonly invitationService = inject(InvitationService);
+  private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
 
   protected readonly status = signal<Status>('idle');
   protected readonly errorMessage = signal<string | null>(null);
+  protected readonly loggingOut = signal(false);
 
   /** Last `peek` answer; going back to this step reuses it instead of re-asking. */
   protected readonly peek = this.flow.peek;
+
+  /**
+   * Email of the session the browser already has, if any. The app initializer
+   * restores it with a silent `GET /me` on boot, so a 401 never touches this
+   * public route and simply leaves this signal null.
+   */
+  protected readonly sessionEmail = computed(() => this.authService.currentUser()?.email ?? null);
+
+  /** True when a different account is logged in than the one invited. */
+  protected readonly hasOtherSession = computed(() => {
+    const session = this.sessionEmail();
+    const invitation = this.peek()?.email;
+    return (
+      session !== null &&
+      invitation !== undefined &&
+      normalizeEmail(session) !== normalizeEmail(invitation)
+    );
+  });
 
   protected readonly kindCopy = computed(() => {
     const kind = this.peek()?.kind;
@@ -64,8 +86,8 @@ export class InvitationPageComponent {
   });
 
   protected readonly continueLabel = computed(() => {
-    const nextStep = this.peek()?.nextStep;
-    return nextStep ? NEXT_STEP_LABELS[nextStep] : '';
+    const kind = this.peek()?.kind;
+    return kind ? KIND_LABELS[kind] : '';
   });
 
   protected readonly courseName = computed(() => this.peek()?.courseName ?? '');
@@ -114,6 +136,21 @@ export class InvitationPageComponent {
     const nextStep = this.peek()?.nextStep;
     if (!nextStep) return;
     void this.router.navigateByUrl(invitationRouteForNextStep(nextStep));
+  }
+
+  /**
+   * Closes the other account's session and re-renders this same page. The
+   * invitation token stays where it always was — in `InvitationFlowState`
+   * memory — and never goes to a query parameter or to storage.
+   */
+  logoutAndContinue(): void {
+    if (this.loggingOut()) return;
+    this.loggingOut.set(true);
+    this.authService.logout().subscribe(() => {
+      this.loggingOut.set(false);
+      this.errorMessage.set(null);
+      this.status.set(this.flow.peek() ? 'ready' : 'idle');
+    });
   }
 
   goLogin(): void {

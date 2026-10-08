@@ -23,6 +23,20 @@
   word-break: break-all;
 }
 
+.session-warning {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--tpi-warning, #b54708);
+  border-radius: 0.5rem;
+  text-align: center;
+}
+
+.session-warning p {
+  margin: 0;
+}
+
 .submit {
   display: block;
   width: 100%;

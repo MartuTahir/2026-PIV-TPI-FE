@@ -1,9 +1,11 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import { InvitationPeek } from '../../data-access/invitation.models';
 import { InvitationService } from '../../data-access/invitation.service';
@@ -18,6 +20,17 @@ class InvitationServiceStub {
     this.peekCalls += 1;
     this.lastToken = token;
     return this.peekResult;
+  }
+}
+
+class AuthServiceStub {
+  readonly currentUser = signal<{ email: string } | null>(null);
+  logoutCalls = 0;
+
+  logout(): Observable<void> {
+    this.logoutCalls += 1;
+    this.currentUser.set(null);
+    return of(undefined);
   }
 }
 
@@ -47,6 +60,7 @@ function invalidInvitationError(): ApiError {
 
 describe('InvitationPageComponent', () => {
   let service: InvitationServiceStub;
+  let auth: AuthServiceStub;
 
   function setup(fragment: string): {
     fixture: ComponentFixture<InvitationPageComponent>;
@@ -57,9 +71,14 @@ describe('InvitationPageComponent', () => {
     sessionStorage.clear();
 
     service = new InvitationServiceStub();
+    auth = new AuthServiceStub();
     TestBed.configureTestingModule({
       imports: [InvitationPageComponent],
-      providers: [provideRouter([]), { provide: InvitationService, useValue: service }],
+      providers: [
+        provideRouter([]),
+        { provide: InvitationService, useValue: service },
+        { provide: AuthService, useValue: auth },
+      ],
     });
 
     const fixture = TestBed.createComponent(InvitationPageComponent);
@@ -71,6 +90,11 @@ describe('InvitationPageComponent', () => {
     return Array.from(host.querySelectorAll('button')).find(button =>
       button.textContent?.includes(text),
     );
+  }
+
+  function accept(host: HTMLElement, fixture: ComponentFixture<InvitationPageComponent>): void {
+    buttonByText(host, 'Continuar con mi invitación')?.click();
+    fixture.detectChanges();
   }
 
   it('reads the token from the fragment, wipes it and never persists it', () => {
@@ -87,60 +111,59 @@ describe('InvitationPageComponent', () => {
 
     expect(service.peekCalls).toBe(0);
 
-    buttonByText(host, 'Continuar con mi invitación')?.click();
-    fixture.detectChanges();
+    accept(host, fixture);
 
     expect(service.peekCalls).toBe(1);
     expect(service.lastToken).toBe('abc123');
     expect(host.textContent).toContain('Programación IV');
   });
 
-  it('shows the NEW copy and sends a new account to the registration step', () => {
+  it('offers only the NEW action: create the account', () => {
     const { fixture, host } = setup('#token=abc123');
     service.peekResult = of(peekResponse('NEW', 'REGISTER'));
 
-    buttonByText(host, 'Continuar con mi invitación')?.click();
-    fixture.detectChanges();
+    accept(host, fixture);
 
     expect(host.textContent).toContain('Todavía no tenés cuenta');
     expect(buttonByText(host, 'Crear mi cuenta')).toBeDefined();
+    expect(buttonByText(host, 'Ya tengo una cuenta activa')).toBeUndefined();
   });
 
-  it('shows the EXISTING copy and the cohort-code step', () => {
+  it('offers only the EXISTING action: continue with the account, never create it', () => {
     const { fixture, host } = setup('#token=abc123');
     service.peekResult = of(peekResponse('EXISTING', 'REDEEM'));
 
-    buttonByText(host, 'Continuar con mi invitación')?.click();
-    fixture.detectChanges();
+    accept(host, fixture);
 
     expect(host.textContent).toContain('Ya tenés una cuenta');
-    expect(buttonByText(host, 'Ingresar a la cohorte')).toBeDefined();
+    expect(buttonByText(host, 'Ya tengo cuenta, continuar')).toBeDefined();
+    expect(buttonByText(host, 'Crear mi cuenta')).toBeUndefined();
+    expect(buttonByText(host, 'Ya tengo una cuenta activa')).toBeUndefined();
   });
 
-  it('shows the RESUME copy and the OTP step', () => {
+  it('offers only the RESUME action: continue the registration', () => {
     const { fixture, host } = setup('#token=abc123');
     service.peekResult = of(peekResponse('RESUME', 'OTP'));
 
-    buttonByText(host, 'Continuar con mi invitación')?.click();
-    fixture.detectChanges();
+    accept(host, fixture);
 
     expect(host.textContent).toContain('Tu registro quedó a medias');
-    expect(buttonByText(host, 'Verificar mi email')).toBeDefined();
+    expect(buttonByText(host, 'Continuar mi registro')).toBeDefined();
+    expect(buttonByText(host, 'Ya tengo una cuenta activa')).toBeUndefined();
   });
 
-  it('shows the RESUME copy and goes straight to redeem for a PENDING_COURSE account', () => {
+  it('keeps the RESUME action and goes straight to redeem for a PENDING_COURSE account', () => {
     const { fixture, host } = setup('#token=abc123');
     service.peekResult = of(peekResponse('RESUME', 'REDEEM'));
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
 
-    buttonByText(host, 'Continuar con mi invitación')?.click();
-    fixture.detectChanges();
+    accept(host, fixture);
 
     expect(host.textContent).toContain('Tu registro quedó a medias');
-    expect(buttonByText(host, 'Ingresar a la cohorte')).toBeDefined();
+    expect(buttonByText(host, 'Continuar mi registro')).toBeDefined();
 
-    buttonByText(host, 'Ingresar a la cohorte')?.click();
+    buttonByText(host, 'Continuar mi registro')?.click();
 
     expect(navigateSpy).toHaveBeenCalledWith('/invitation/redeem');
   });
@@ -149,8 +172,7 @@ describe('InvitationPageComponent', () => {
     const { fixture, host } = setup('#token=abc123');
     service.peekResult = throwError(() => invalidInvitationError());
 
-    buttonByText(host, 'Continuar con mi invitación')?.click();
-    fixture.detectChanges();
+    accept(host, fixture);
 
     expect(host.textContent).toContain('La invitación no es válida o ya venció');
     expect(buttonByText(host, 'Continuar con mi invitación')).toBeUndefined();
@@ -168,9 +190,14 @@ describe('InvitationPageComponent', () => {
   it('reuses an already classified invitation when coming back to this step', () => {
     window.history.replaceState(null, '', '/invitation');
     service = new InvitationServiceStub();
+    auth = new AuthServiceStub();
     TestBed.configureTestingModule({
       imports: [InvitationPageComponent],
-      providers: [provideRouter([]), { provide: InvitationService, useValue: service }],
+      providers: [
+        provideRouter([]),
+        { provide: InvitationService, useValue: service },
+        { provide: AuthService, useValue: auth },
+      ],
     });
     TestBed.inject(InvitationFlowState).setToken('abc123');
     TestBed.inject(InvitationFlowState).setPeek(peekResponse('NEW', 'REGISTER'));
@@ -182,5 +209,54 @@ describe('InvitationPageComponent', () => {
     expect(host.textContent).toContain('Programación IV');
     expect(buttonByText(host, 'Crear mi cuenta')).toBeDefined();
     expect(service.peekCalls).toBe(0);
+  });
+
+  it('warns before the actions when another account is logged in', () => {
+    const { fixture, host } = setup('#token=abc123');
+    auth.currentUser.set({ email: 'otro@frc.utn.edu.ar' });
+
+    accept(host, fixture);
+
+    expect(host.textContent).toContain('Estás logueado como');
+    expect(host.textContent).toContain('otro@frc.utn.edu.ar');
+    expect(host.textContent).toContain('esta invitación es para');
+    expect(host.textContent).toContain('ana@frc.utn.edu.ar');
+    expect(buttonByText(host, 'Cerrar sesión y continuar')).toBeDefined();
+    expect(buttonByText(host, 'Crear mi cuenta')).toBeDefined();
+  });
+
+  it('does not warn when the session email matches the invitation (normalized)', () => {
+    const { fixture, host } = setup('#token=abc123');
+    auth.currentUser.set({ email: '  Ana@FRC.UTN.EDU.AR ' });
+
+    accept(host, fixture);
+
+    expect(host.textContent).not.toContain('Estás logueado como');
+    expect(buttonByText(host, 'Cerrar sesión y continuar')).toBeUndefined();
+  });
+
+  it('does not warn when there is no session at all', () => {
+    const { fixture, host } = setup('#token=abc123');
+
+    accept(host, fixture);
+
+    expect(host.textContent).not.toContain('Estás logueado como');
+  });
+
+  it('logs out and re-renders the same page keeping the token in memory', () => {
+    const { fixture, host } = setup('#token=abc123');
+    auth.currentUser.set({ email: 'otro@frc.utn.edu.ar' });
+    accept(host, fixture);
+
+    buttonByText(host, 'Cerrar sesión y continuar')?.click();
+    fixture.detectChanges();
+
+    expect(auth.logoutCalls).toBe(1);
+    expect(host.textContent).not.toContain('Estás logueado como');
+    expect(buttonByText(host, 'Crear mi cuenta')).toBeDefined();
+    expect(TestBed.inject(InvitationFlowState).token()).toBe('abc123');
+    expect(window.location.hash).toBe('');
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
   });
 });

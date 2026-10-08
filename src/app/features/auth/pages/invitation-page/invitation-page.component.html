@@ -11,11 +11,28 @@
           <p class="hint">Invitación para {{ invitation.email }}</p>
         }
       </div>
+      @if (hasOtherSession()) {
+        <div class="session-warning" role="status">
+          <p>
+            Estás logueado como
+            <strong>{{ sessionEmail() }}</strong>
+            ; esta invitación es para
+            <strong>{{ peek()?.email }}</strong>
+            .
+          </p>
+          <generic-button
+            variant="ghost"
+            size="md"
+            class="submit"
+            [disabled]="loggingOut()"
+            (click)="logoutAndContinue()"
+          >
+            {{ loggingOut() ? 'Cerrando sesión…' : 'Cerrar sesión y continuar' }}
+          </generic-button>
+        </div>
+      }
       <generic-button variant="cyan" size="lg" class="submit" (click)="continueToNextStep()">
         {{ continueLabel() }}
-      </generic-button>
-      <generic-button variant="ghost" size="lg" class="submit" (click)="goLogin()">
-        Ya tengo una cuenta activa
       </generic-button>
     }
     @case ('error') {
