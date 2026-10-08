@@ -17,11 +17,12 @@ const coin = (
   amount: number,
   at: string,
   description: string | null = null,
+  type?: BackendCoinsMovement['movementType'],
 ): BackendCoinsMovement => ({
   id,
   amount,
   balanceAfter: 0,
-  movementType: amount >= 0 ? 'CHALLENGE_CREDIT' : 'DIRECT_PURCHASE_DEBIT',
+  movementType: type ?? (amount >= 0 ? 'CHALLENGE_CREDIT' : 'DIRECT_PURCHASE_DEBIT'),
   sourceReferenceId: null,
   description,
   createdDatetime: at,
@@ -75,6 +76,44 @@ describe('accounting movements', () => {
     const groups = groupMovementsByDay(movements, new Date('2026-10-08T12:00:00'));
     expect(groups).toHaveLength(3);
     expect(groups[0].label).toBe('Ayer');
+  });
+});
+
+describe('summarizeMovements with reversals', () => {
+  const at = '2026-10-07T10:00:00';
+  const summary = (...coins: BackendCoinsMovement[]): ReturnType<typeof summarizeMovements> =>
+    summarizeMovements(toWalletMovements(coins, []));
+
+  it('marks reversals so they can be told apart from plain credits', () => {
+    const [refund, credit] = toWalletMovements(
+      [coin('r', 300, at, null, 'COINS_REVERSAL'), coin('a', 20, at)],
+      [],
+    );
+
+    expect(refund.reversal).toBe(true);
+    expect(credit.reversal).toBe(false);
+  });
+
+  it('nets a refund against what was spent instead of counting it as gained', () => {
+    expect(
+      summary(coin('a', 20, at), coin('b', -500, at), coin('r', 300, at, null, 'COINS_REVERSAL')),
+    ).toEqual({ coinsGained: 20, coinsSpent: -200, livesNet: 0 });
+  });
+
+  it('nets a reversed credit against what was gained', () => {
+    expect(summary(coin('a', 100, at), coin('r', -40, at, null, 'COINS_REVERSAL'))).toEqual({
+      coinsGained: 60,
+      coinsSpent: 0,
+      livesNet: 0,
+    });
+  });
+
+  it('never goes below zero when the reversed movement is outside the period', () => {
+    expect(summary(coin('r', 500, at, null, 'COINS_REVERSAL'))).toEqual({
+      coinsGained: 0,
+      coinsSpent: 0,
+      livesNet: 0,
+    });
   });
 });
 

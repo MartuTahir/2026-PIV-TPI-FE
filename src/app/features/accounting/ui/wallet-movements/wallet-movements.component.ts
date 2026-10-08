@@ -45,7 +45,7 @@ const PERIOD_OPTIONS: GenericSelectOption[] = MOVEMENT_PERIODS.map(({ value, lab
 
 /**
  * Wallet movements of one course: filters (resource, name, period), the totals
- * of the filtered list and the movements grouped by day. The resource and period
+ * of the whole period and the filtered movements grouped by day. The resource and period
  * are models so the page can drive them (shortcuts of the stats strip, fetch window).
  */
 @Component({
@@ -67,7 +67,7 @@ const PERIOD_OPTIONS: GenericSelectOption[] = MOVEMENT_PERIODS.map(({ value, lab
           label="Recurso"
           [options]="resourceOptions"
           [value]="resource()"
-          (valueChange)="resource.set($any($event))"
+          (valueChange)="onResourceChange($event)"
         />
         <generic-input
           label="Desafío o clase"
@@ -88,10 +88,10 @@ const PERIOD_OPTIONS: GenericSelectOption[] = MOVEMENT_PERIODS.map(({ value, lab
           En este período:
           <b class="up">+{{ format(totals().coinsGained) }}</b>
           /
-          <b class="down">−{{ format(-totals().coinsSpent) }}</b>
+          <b class="down">−{{ format(spentCoins()) }}</b>
           monedas ·
           <b [class]="totals().livesNet < 0 ? 'down' : 'up'">{{ signed(totals().livesNet) }}</b>
-          {{ Math.abs(totals().livesNet) === 1 ? 'vida' : 'vidas' }}
+          {{ livesUnit() }}
         </p>
       }
 
@@ -163,15 +163,25 @@ export class WalletMovementsComponent {
   readonly retry = output<void>();
 
   protected readonly query = signal('');
-  protected readonly Math = Math;
   protected readonly resourceOptions = RESOURCE_OPTIONS;
   protected readonly periodOptions = PERIOD_OPTIONS;
 
   private readonly filtered = computed(() =>
     filterMovements(this.movements(), this.resource(), this.query()),
   );
-  protected readonly totals = computed(() => summarizeMovements(this.filtered()));
+  /** The whole period, whatever the filters: the label says "En este período". */
+  protected readonly totals = computed(() => summarizeMovements(this.movements()));
+  protected readonly spentCoins = computed(() => Math.abs(this.totals().coinsSpent));
+  protected readonly livesUnit = computed(() =>
+    Math.abs(this.totals().livesNet) === 1 ? 'vida' : 'vidas',
+  );
   protected readonly groups = computed(() => groupMovementsByDay(this.filtered()));
+
+  protected onResourceChange(value: string): void {
+    if (value === 'all' || value === 'coins' || value === 'lives') {
+      this.resource.set(value);
+    }
+  }
 
   protected format(value: number): string {
     return NUMBER.format(value);

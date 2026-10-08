@@ -18,6 +18,8 @@ export interface WalletMovement {
   title: string;
   /** Kind of movement, shown under the title. */
   kindLabel: string;
+  /** True for a reversal entry: it undoes an earlier movement instead of being a new one. */
+  reversal: boolean;
   occurredAt: Date;
 }
 
@@ -84,6 +86,7 @@ export function toWalletMovements(
       amount: entry.amount,
       title: descriptionOr(entry.description, COIN_KIND_LABEL[entry.movementType]),
       kindLabel: COIN_KIND_LABEL[entry.movementType],
+      reversal: entry.movementType === 'COINS_REVERSAL',
       occurredAt: new Date(entry.createdDatetime),
     })),
     ...lives.map(entry => ({
@@ -92,6 +95,7 @@ export function toWalletMovements(
       amount: entry.quantity,
       title: descriptionOr(entry.description, LIFE_KIND_LABEL[entry.movementType]),
       kindLabel: LIFE_KIND_LABEL[entry.movementType],
+      reversal: entry.movementType === 'LIFE_REVERSAL',
       occurredAt: new Date(entry.createdDatetime),
     })),
   ];
@@ -112,19 +116,37 @@ export function filterMovements(
   );
 }
 
-/** Totals of the given movements. */
+/**
+ * Totals of the given movements. A coins reversal is not a new gain or spend: a refund (positive)
+ * is netted against what was spent and a reversed credit (negative) against what was gained. The
+ * reversed movement can fall outside the period, so neither side crosses zero.
+ */
 export function summarizeMovements(movements: readonly WalletMovement[]): MovementSummary {
-  const summary: MovementSummary = { coinsGained: 0, coinsSpent: 0, livesNet: 0 };
+  let gained = 0;
+  let spent = 0;
+  let refunded = 0;
+  let clawedBack = 0;
+  let livesNet = 0;
   for (const movement of movements) {
     if (movement.resource === 'lives') {
-      summary.livesNet += movement.amount;
+      livesNet += movement.amount;
+    } else if (movement.reversal) {
+      if (movement.amount >= 0) {
+        refunded += movement.amount;
+      } else {
+        clawedBack += movement.amount;
+      }
     } else if (movement.amount >= 0) {
-      summary.coinsGained += movement.amount;
+      gained += movement.amount;
     } else {
-      summary.coinsSpent += movement.amount;
+      spent += movement.amount;
     }
   }
-  return summary;
+  return {
+    coinsGained: Math.max(gained + clawedBack, 0),
+    coinsSpent: Math.min(spent + refunded, 0),
+    livesNet,
+  };
 }
 
 /**
