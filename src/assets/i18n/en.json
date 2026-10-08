@@ -345,6 +345,8 @@
       "submit": "Confirm code",
       "submitting": "Verifying…",
       "back": "Back to sign in",
+      "noPrimaryAccess": "I don't have access to my primary email, send it to the backup",
+      "sentToSecondary": "We sent the code to your backup email.",
       "sendSecondary": "Send to the backup address",
       "sendInstitutional": "Send to the institutional address",
       "errors": {
@@ -361,6 +363,7 @@
     },
     "passwordReset": {
       "email": "Institutional email",
+      "noPrimaryAccess": "I don't have access to my primary email, send it to the backup",
       "sendSecondary": "Send to the backup address",
       "sentTo": "We sent the link to {{ email }}.",
       "noAlternate": "There is no verified backup address. Contact support.",
@@ -386,6 +389,7 @@
       "success": "The backup email is verified.",
       "invalid": "The link is invalid, expired or already used.",
       "missing": "The link has no valid token.",
+      "backToPlatform": "Back to the platform",
       "login": "Sign in"
     }
   },
@@ -443,6 +447,9 @@
       "removeTitle": "Remove backup email",
       "removeText": "Do you want to remove the backup email?",
       "saved": "We saved the email. It still has to be verified from the link.",
+      "sentNoticeTitle": "Check your email",
+      "sentNoticeText": "We sent a verification link to {{ email }}.",
+      "sentNoticeClose": "Got it",
       "resent": "We resent the verification.",
       "removed": "We removed the backup email.",
       "fromGoogle": "This address comes from your Google account.",

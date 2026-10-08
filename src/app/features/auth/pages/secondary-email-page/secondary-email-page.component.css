@@ -2,8 +2,16 @@
   display: block;
 }
 
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  text-align: center;
+}
+
 .notice {
-  margin: 0 0 1rem;
+  margin: 0;
   color: var(--tpi-text-primary);
 }
 

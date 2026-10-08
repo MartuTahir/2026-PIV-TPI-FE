@@ -36,6 +36,8 @@ const ERROR_KEYS: Record<string, string> = {
       [googleLinked]="state.googleLinked()"
       [googleEmail]="state.googleEmail()"
       [unlinkRequired]="unlinkRequired()"
+      [sentNotice]="sentNotice()"
+      (noticeClosed)="sentNotice.set(null)"
       (opened)="outcome.set(null)"
       (emailSubmit)="request($event)"
       (unlinkAccepted)="request($event, true)"
@@ -54,7 +56,9 @@ export class SecondaryEmailPanelComponent {
   protected readonly busy = signal(false);
   protected readonly unlinkRequired = signal(false);
   protected readonly outcome = signal<SecondaryEmailResult | null>(null);
+  protected readonly sentNotice = signal<{ email: string; id: number } | null>(null);
   private pendingEmail = '';
+  private noticeSeq = 0;
 
   constructor() {
     this.reload();
@@ -70,7 +74,7 @@ export class SecondaryEmailPanelComponent {
         this.outcome.set(response.result);
         if (response.result === 'code_required') return;
         if (response.result === 'verification_resent') {
-          this.toast.success(this.i18n.t('profile.secondaryEmail.resent'));
+          this.showSentNotice(this.pendingEmail);
           this.reload();
         }
       },
@@ -92,7 +96,7 @@ export class SecondaryEmailPanelComponent {
       next: () => {
         this.busy.set(false);
         this.outcome.set(null);
-        this.toast.success(this.i18n.t('profile.secondaryEmail.saved'));
+        this.showSentNotice(this.pendingEmail);
         this.reload();
       },
       error: (error: unknown) => this.fail(error),
@@ -104,7 +108,7 @@ export class SecondaryEmailPanelComponent {
     this.api.resend().subscribe({
       next: () => {
         this.busy.set(false);
-        this.toast.success(this.i18n.t('profile.secondaryEmail.resent'));
+        this.showSentNotice(this.state.secondaryEmail() ?? '');
         this.reload();
       },
       error: (error: unknown) => this.fail(error),
@@ -123,6 +127,12 @@ export class SecondaryEmailPanelComponent {
       },
       error: (error: unknown) => this.fail(error),
     });
+  }
+
+  private showSentNotice(email: string): void {
+    if (!email) return;
+    this.noticeSeq += 1;
+    this.sentNotice.set({ email, id: this.noticeSeq });
   }
 
   private reload(): void {

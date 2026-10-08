@@ -32,27 +32,6 @@
       <generic-callout tone="danger">{{ message }}</generic-callout>
     }
 
-    @if (alternateAvailable()) {
-      <generic-button
-        type="button"
-        variant="secondary"
-        [block]="true"
-        [disabled]="loading()"
-        (click)="sendTo('SECONDARY')"
-      >
-        {{ 'auth.verify.sendSecondary' | t }}
-      </generic-button>
-      <generic-button
-        type="button"
-        variant="secondary"
-        [block]="true"
-        [disabled]="loading()"
-        (click)="sendTo('INSTITUTIONAL')"
-      >
-        {{ 'auth.verify.sendInstitutional' | t }}
-      </generic-button>
-    }
-
     <generic-button
       type="submit"
       variant="primary"
@@ -64,5 +43,11 @@
     <generic-button type="button" variant="ghost" [block]="true" (click)="backToLogin()">
       {{ 'auth.verify.back' | t }}
     </generic-button>
+
+    @if (alternateAvailable()) {
+      <button type="button" class="link" [disabled]="loading()" (click)="sendTo('SECONDARY')">
+        {{ 'auth.verify.noPrimaryAccess' | t }}
+      </button>
+    }
   </form>
 }

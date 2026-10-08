@@ -9,7 +9,6 @@ import {
   GenericInput,
   GenericSpinner,
   GenericSubtitle,
-  GenericText,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -30,7 +29,6 @@ import { ToastService } from '../../../../core/services/toast.service';
     GenericInput,
     GenericSpinner,
     GenericSubtitle,
-    GenericText,
     GenericTitle,
     TPipe,
   ],
@@ -62,6 +60,35 @@ import { ToastService } from '../../../../core/services/toast.service';
       display: flex;
       justify-content: center;
       margin-top: 0.5rem;
+    }
+
+    .alt-links {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .link {
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      font-size: var(--fs-small, 0.875rem);
+      font-weight: 600;
+      color: var(--accent-primary, #0b6bcb);
+      text-decoration: underline;
+      text-underline-offset: 0.22em;
+      cursor: pointer;
+    }
+
+    .link:hover {
+      text-decoration-thickness: 2px;
+    }
+
+    .link:disabled {
+      cursor: default;
+      opacity: 0.6;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

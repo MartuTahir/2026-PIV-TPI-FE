@@ -52,6 +52,10 @@ export class SecondaryEmailCardComponent {
   readonly googleEmail = input<string | null>(null);
   /** The backend asked for the unlink to be accepted first. */
   readonly unlinkRequired = input(false);
+  /** Set after the verification link is sent. A new object opens the notice again. */
+  readonly sentNotice = input<{ email: string; id: number } | null>(null);
+
+  readonly noticeClosed = output<void>();
 
   readonly emailSubmit = output<string>();
   /** The address, once the person accepted that saving it unlinks Google. */
@@ -66,6 +70,7 @@ export class SecondaryEmailCardComponent {
   protected readonly draft = signal('');
   protected readonly code = signal('');
   protected readonly unlinkNoticeOpen = signal(false);
+  protected readonly noticeOpen = signal(false);
   private pendingEmail = '';
 
   /** The stored address is the one Google reported. */
@@ -78,6 +83,11 @@ export class SecondaryEmailCardComponent {
       if (this.outcome() === 'verification_resent') {
         this.formOpen.set(false);
       }
+    });
+    effect(() => {
+      if (!this.sentNotice()) return;
+      this.formOpen.set(false);
+      this.noticeOpen.set(true);
     });
     effect(() => {
       if (this.unlinkRequired()) this.openUnlinkNotice(untracked(() => this.draft().trim()));
@@ -137,5 +147,10 @@ export class SecondaryEmailCardComponent {
   protected confirmRemove(): void {
     this.confirmOpen.set(false);
     this.remove.emit();
+  }
+
+  protected onNoticeOpen(open: boolean): void {
+    this.noticeOpen.set(open);
+    if (!open) this.noticeClosed.emit();
   }
 }

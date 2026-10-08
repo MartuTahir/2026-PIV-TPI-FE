@@ -82,8 +82,8 @@ describe('SecondaryEmailPanelComponent', () => {
     fixture.detectChanges();
     expect(text()).toContain('ada@gmail.com');
     expect(text()).toContain('Pendiente');
-    expect(toast.success).toHaveBeenCalled();
-    expect(String(toast.success.mock.calls[0][0])).not.toMatch(/ya está verificado/i);
+    expect(text()).toContain('Enviamos un enlace de verificación a ada@gmail.com');
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it('does not draw an action error on the card', () => {

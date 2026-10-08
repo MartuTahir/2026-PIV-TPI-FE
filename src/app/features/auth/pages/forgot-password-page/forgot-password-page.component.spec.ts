@@ -53,11 +53,12 @@ describe('ForgotPasswordPageComponent backup reset', () => {
   });
 
   it('shows send to the backup even when it is unknown whether one exists', () => {
-    expect(host.textContent).toContain('Enviar al secundario');
+    expect(host.textContent).toContain('enviar al secundario');
+    expect(host.textContent).toContain('Volver a iniciar sesión');
   });
 
   it('shows the mask on the page when sent is true', () => {
-    click('Enviar al secundario');
+    click('enviar al secundario');
     expect(host.textContent).toContain('m****@gmail.com');
     expect(toast.success).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
@@ -65,7 +66,7 @@ describe('ForgotPasswordPageComponent backup reset', () => {
 
   it('shows the support text without a toast when sent is false', () => {
     requestSecondaryPasswordReset.mockReturnValue(of({ sent: false }));
-    click('Enviar al secundario');
+    click('enviar al secundario');
     expect(host.textContent).toContain('Comunicate con el soporte');
     expect(toast.success).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
@@ -73,7 +74,7 @@ describe('ForgotPasswordPageComponent backup reset', () => {
 
   it('shows a toast when that request fails', () => {
     requestSecondaryPasswordReset.mockReturnValue(throwError(() => new Error('down')));
-    click('Enviar al secundario');
+    click('enviar al secundario');
     expect(toast.error).toHaveBeenCalledWith('No pudimos enviar el enlace');
   });
 

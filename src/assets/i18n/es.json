@@ -345,6 +345,8 @@
       "submit": "Confirmar código",
       "submitting": "Verificando…",
       "back": "Volver a ingresar",
+      "noPrimaryAccess": "No tengo acceso a mi mail principal, enviar al secundario",
+      "sentToSecondary": "Enviamos el código al correo secundario.",
       "sendSecondary": "Enviar al secundario",
       "sendInstitutional": "Enviar al institucional",
       "errors": {
@@ -361,6 +363,7 @@
     },
     "passwordReset": {
       "email": "Correo institucional",
+      "noPrimaryAccess": "No tengo acceso a mi mail principal, enviar al secundario",
       "sendSecondary": "Enviar al secundario",
       "sentTo": "Te enviamos el enlace a {{ email }}.",
       "noAlternate": "No hay un correo alternativo verificado. Comunicate con el soporte.",
@@ -386,6 +389,7 @@
       "success": "El correo secundario quedó verificado.",
       "invalid": "El enlace no es válido, venció o ya se usó.",
       "missing": "El enlace no tiene un token válido.",
+      "backToPlatform": "Volver a la plataforma",
       "login": "Iniciar sesión"
     }
   },
@@ -443,6 +447,9 @@
       "removeTitle": "Quitar correo secundario",
       "removeText": "¿Querés quitar el correo secundario?",
       "saved": "Guardamos el correo. Falta verificarlo desde el enlace.",
+      "sentNoticeTitle": "Revisá tu correo",
+      "sentNoticeText": "Enviamos un enlace de verificación a {{ email }}.",
+      "sentNoticeClose": "Entendido",
       "resent": "Reenviamos la verificación.",
       "removed": "Quitamos el correo secundario.",
       "fromGoogle": "Este correo viene de tu cuenta de Google.",

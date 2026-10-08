@@ -1,29 +1,31 @@
 <app-auth-shell [title]="'auth.secondaryEmailLink.title' | t">
-  @switch (status()) {
-    @case ('success') {
-      <p class="notice" role="status">{{ message() }}</p>
-      <generic-button variant="primary" size="lg" (click)="goLogin()">
-        {{ 'auth.secondaryEmailLink.login' | t }}
-      </generic-button>
+  <div class="body">
+    @switch (status()) {
+      @case ('success') {
+        <p class="notice" role="status">{{ message() }}</p>
+        <generic-button variant="primary" size="lg" (click)="goPlatform()">
+          {{ 'auth.secondaryEmailLink.backToPlatform' | t }}
+        </generic-button>
+      }
+      @case ('error') {
+        <p class="notice notice-error" role="alert">{{ message() }}</p>
+      }
+      @default {
+        <p class="notice">{{ 'auth.secondaryEmailLink.intro' | t }}</p>
+        <generic-button
+          variant="primary"
+          size="lg"
+          [disabled]="status() === 'loading'"
+          (click)="confirm()"
+        >
+          {{
+            (status() === 'loading'
+              ? 'auth.secondaryEmailLink.confirming'
+              : 'auth.secondaryEmailLink.confirm'
+            ) | t
+          }}
+        </generic-button>
+      }
     }
-    @case ('error') {
-      <p class="notice notice-error" role="alert">{{ message() }}</p>
-    }
-    @default {
-      <p class="notice">{{ 'auth.secondaryEmailLink.intro' | t }}</p>
-      <generic-button
-        variant="primary"
-        size="lg"
-        [disabled]="status() === 'loading'"
-        (click)="confirm()"
-      >
-        {{
-          (status() === 'loading'
-            ? 'auth.secondaryEmailLink.confirming'
-            : 'auth.secondaryEmailLink.confirm'
-          ) | t
-        }}
-      </generic-button>
-    }
-  }
+  </div>
 </app-auth-shell>

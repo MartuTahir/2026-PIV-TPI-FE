@@ -79,6 +79,9 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
         this.secondsLeft.set(CHALLENGE_TTL_SECONDS);
         this.errorMessage.set(null);
         this.startCountdown();
+        if (channel === 'SECONDARY') {
+          this.toast.success(this.i18n.t('auth.verify.sentToSecondary'));
+        }
       },
       error: (error: unknown) => {
         this.maskedEmail.set(previousMask);

@@ -29,14 +29,14 @@ describe('Verify2faPageComponent alternate mailbox', () => {
   let fixture: ComponentFixture<Verify2faPageComponent>;
   let host: HTMLElement;
   let sendAlternateCode: ReturnType<typeof vi.fn>;
-  let toast: { error: ReturnType<typeof vi.fn> };
+  let toast: { error: ReturnType<typeof vi.fn>; success: ReturnType<typeof vi.fn> };
   let profile: { me: ReturnType<typeof vi.fn> };
 
   function create(alternateAvailable: boolean): void {
     sendAlternateCode = vi.fn(() =>
       of({ maskedEmail: 'b****@gmail.com', channel: 'SECONDARY', alternateAvailable: true }),
     );
-    toast = { error: vi.fn() };
+    toast = { error: vi.fn(), success: vi.fn() };
     profile = { me: vi.fn() };
     TestBed.configureTestingModule({
       imports: [Verify2faPageComponent],
@@ -75,26 +75,16 @@ describe('Verify2faPageComponent alternate mailbox', () => {
     expect(host.textContent).toContain('a****@frc.utn.edu.ar');
   });
 
-  it('shows both requests when alternate is available and each sends its channel', () => {
+  it('sends the code to the backup from the text link and confirms it with a toast', () => {
     create(true);
-    const secondary = button('Enviar al secundario');
-    const institutional = button('Enviar al institucional');
+    const secondary = button('enviar al secundario');
     expect(secondary).toBeTruthy();
-    expect(institutional).toBeTruthy();
+    expect(button('Enviar al institucional')).toBeUndefined();
     secondary?.click();
+    fixture.detectChanges();
     expect(sendAlternateCode).toHaveBeenCalledWith({ challengeId: 'c-1', channel: 'SECONDARY' });
-    sendAlternateCode.mockReturnValue(
-      of({
-        maskedEmail: 'a****@frc.utn.edu.ar',
-        channel: 'INSTITUTIONAL',
-        alternateAvailable: true,
-      }),
-    );
-    institutional?.click();
-    expect(sendAlternateCode).toHaveBeenLastCalledWith({
-      challengeId: 'c-1',
-      channel: 'INSTITUTIONAL',
-    });
+    expect(toast.success).toHaveBeenCalledWith('Enviamos el código al correo secundario.');
+    expect(host.textContent).toContain('b****@gmail.com');
   });
 
   it('replaces the mask and the channel and restarts the five minutes', () => {
@@ -102,7 +92,7 @@ describe('Verify2faPageComponent alternate mailbox', () => {
     vi.advanceTimersByTime(60_000);
     fixture.detectChanges();
     expect(countdown()).toBe('4:00');
-    button('Enviar al secundario')?.click();
+    button('enviar al secundario')?.click();
     fixture.detectChanges();
     expect(host.textContent).toContain('b****@gmail.com');
     expect(countdown()).toBe('5:00');
@@ -110,8 +100,8 @@ describe('Verify2faPageComponent alternate mailbox', () => {
 
   it('sends SECONDARY again when the backup is requested once more', () => {
     create(true);
-    button('Enviar al secundario')?.click();
-    button('Enviar al secundario')?.click();
+    button('enviar al secundario')?.click();
+    button('enviar al secundario')?.click();
     expect(sendAlternateCode).toHaveBeenLastCalledWith({
       challengeId: 'c-1',
       channel: 'SECONDARY',
@@ -120,14 +110,14 @@ describe('Verify2faPageComponent alternate mailbox', () => {
 
   it('hides the requests when alternate is not available', () => {
     create(false);
-    expect(button('Enviar al secundario')).toBeUndefined();
+    expect(button('enviar al secundario')).toBeUndefined();
     expect(button('Enviar al institucional')).toBeUndefined();
   });
 
   it('shows a toast and keeps the mask when the backup is not verified', () => {
     create(true);
     sendAlternateCode.mockReturnValue(throwError(() => problem('secondary-not-verified')));
-    button('Enviar al secundario')?.click();
+    button('enviar al secundario')?.click();
     fixture.detectChanges();
     expect(toast.error).toHaveBeenCalledWith('No hay un correo secundario verificado');
     expect(host.textContent).toContain('a****@frc.utn.edu.ar');
