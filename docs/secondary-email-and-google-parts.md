@@ -4,14 +4,14 @@ Un solo trabajo, partido en dos. Cada parte implementa la suya y no la otra. El 
 
 Presupuesto de cada parte: **unas 4.300 líneas**. Si una se pasa, se borra lo que invadió a la otra y lo escribe el otro agente.
 
-| | Parte 1 | Parte 2 |
-|---|---:|---:|
-| Código backend | 1.450 | 1.450 |
-| Código frontend | 1.030 | 1.030 |
-| Tests backend | 880 | 880 |
-| Tests frontend | 800 | 800 |
-| Documentación | 150 | 150 |
-| **Total** | **4.310** | **4.310** |
+|                 |   Parte 1 |   Parte 2 |
+| --------------- | --------: | --------: |
+| Código backend  |     1.450 |     1.450 |
+| Código frontend |     1.030 |     1.030 |
+| Tests backend   |       880 |       880 |
+| Tests frontend  |       800 |       800 |
+| Documentación   |       150 |       150 |
+| **Total**       | **4.310** | **4.310** |
 
 Parte 1 es el respaldo: guardar el secundario, verificarlo, pedir ahí el código de acceso y el enlace de contraseña. Parte 2 es Google: vincular, entrar, y los avisos de que una cosa pisa a la otra. Las dos tienen backend, frontend, tests y un markdown.
 
@@ -41,18 +41,18 @@ Quitar el secundario no desvincula Google. Desvincular Google no borra el secund
 
 Cada parte solo agrega lo suyo. No se reescribe el método del otro. Si una parte escribió archivos de la otra, se borran.
 
-| Archivo | Parte 1 | Parte 2 |
-|---|---|---|
-| Migración | la suya, solo columnas del secundario | la suya, solo columnas de Google y los checks |
-| `User` | `replaceSecondaryEmail`, `markSecondaryEmailVerified`, `clearSecondaryEmail` | `linkGoogle`, `unlinkGoogle`, `moveGoogleEmail`, `updateGoogleEmail` |
-| `UserMeResponse` | `secondary_email`, `secondary_email_verified` | `google_linked`, `google_email` |
-| `ErrorTypes` | los de la parte 1 | los de la parte 2 |
-| `AuthService` / `AuthController` | el código de acceso y su alternate | el ingreso con Google |
-| `PasswordService` | el reset al secundario | no se toca |
-| `SecondaryEmailService` | alta, confirmación, baja y reenvío, sin ramas de Google | agrega el flag de desvincular y el caso del mismo `google_email` |
-| `profile-page` | no la arma | monta las dos cards |
-| `es.json` / `en.json` | claves `secondaryEmail` | claves `googleAccount` |
-| `KAFKA-EVENT-CONTRACTS.md` | sus dos mails | su mail y los tres eventos de dominio |
+| Archivo                          | Parte 1                                                                      | Parte 2                                                              |
+| -------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Migración                        | la suya, solo columnas del secundario                                        | la suya, solo columnas de Google y los checks                        |
+| `User`                           | `replaceSecondaryEmail`, `markSecondaryEmailVerified`, `clearSecondaryEmail` | `linkGoogle`, `unlinkGoogle`, `moveGoogleEmail`, `updateGoogleEmail` |
+| `UserMeResponse`                 | `secondary_email`, `secondary_email_verified`                                | `google_linked`, `google_email`                                      |
+| `ErrorTypes`                     | los de la parte 1                                                            | los de la parte 2                                                    |
+| `AuthService` / `AuthController` | el código de acceso y su alternate                                           | el ingreso con Google                                                |
+| `PasswordService`                | el reset al secundario                                                       | no se toca                                                           |
+| `SecondaryEmailService`          | alta, confirmación, baja y reenvío, sin ramas de Google                      | agrega el flag de desvincular y el caso del mismo `google_email`     |
+| `profile-page`                   | no la arma                                                                   | monta las dos cards                                                  |
+| `es.json` / `en.json`            | claves `secondaryEmail`                                                      | claves `googleAccount`                                               |
+| `KAFKA-EVENT-CONTRACTS.md`       | sus dos mails                                                                | su mail y los tres eventos de dominio                                |
 
 Migraciones: parte 1 usa el primer número libre. Parte 2 usa el siguiente. No comparten archivo. MySQL evalúa el check en cada UPDATE: las columnas que el check relaciona cambian en la misma escritura. Sin `saveAndFlush` entre medio.
 
@@ -64,11 +64,11 @@ No implementa el verifier de Google, ni `/me/google-link`, ni `/auth/google`, ni
 
 Migración sobre `users` y `users_audit`. El listener de auditoría copia las columnas mapeadas: si faltan en `users_audit`, el próximo update del perfil falla.
 
-| Columna | Tipo | Notas |
-|---|---|---|
-| `secondary_email` | `VARCHAR(255) NULL` | minúsculas |
-| `secondary_email_verified` | `BOOLEAN NOT NULL DEFAULT FALSE` | |
-| `active_secondary_email` | generada | `IF(deleted_at IS NULL, secondary_email, NULL)` STORED, unique |
+| Columna                    | Tipo                             | Notas                                                          |
+| -------------------------- | -------------------------------- | -------------------------------------------------------------- |
+| `secondary_email`          | `VARCHAR(255) NULL`              | minúsculas                                                     |
+| `secondary_email_verified` | `BOOLEAN NOT NULL DEFAULT FALSE` |                                                                |
+| `active_secondary_email`   | generada                         | `IF(deleted_at IS NULL, secondary_email, NULL)` STORED, unique |
 
 `users_audit` lleva las dos columnas reales, no la generada. El unique cubre verificado y sin verificar. La baja pone `deleted_at` y suelta el correo.
 
@@ -76,15 +76,15 @@ Migración sobre `users` y `users_audit`. El listener de auditoría copia las co
 
 Errores nuevos:
 
-| `type` | Cuándo | HTTP |
-|---|---|---|
-| `secondary-email-taken` | Ese correo es el secundario, verificado o no, de otra cuenta con `deleted_at` null | 409 |
-| `institutional-email` | Dominio institucional o subdominio, o el correo de la cuenta | 400 |
-| `secondary-already-verified` | Reenviar cuando ya está verificado | 409 |
-| `secondary-not-found` | Reenviar o confirmar y no hay secundario guardado | 404 |
-| `pending-mismatch` | El `email` del confirm no es el del intent. No se consume el código | 400 |
-| `secondary-not-verified` | El alternate pide `SECONDARY` y no hay secundario verificado. No gasta el cupo de `2fa` | 409 |
-| `invalid-link` | El enlace público está vencido, ya usado o no existe. El mismo de la activación. No crear otro | 400 |
+| `type`                       | Cuándo                                                                                         | HTTP |
+| ---------------------------- | ---------------------------------------------------------------------------------------------- | ---- |
+| `secondary-email-taken`      | Ese correo es el secundario, verificado o no, de otra cuenta con `deleted_at` null             | 409  |
+| `institutional-email`        | Dominio institucional o subdominio, o el correo de la cuenta                                   | 400  |
+| `secondary-already-verified` | Reenviar cuando ya está verificado                                                             | 409  |
+| `secondary-not-found`        | Reenviar o confirmar y no hay secundario guardado                                              | 404  |
+| `pending-mismatch`           | El `email` del confirm no es el del intent. No se consume el código                            | 400  |
+| `secondary-not-verified`     | El alternate pide `SECONDARY` y no hay secundario verificado. No gasta el cupo de `2fa`        | 409  |
+| `invalid-link`               | El enlace público está vencido, ya usado o no existe. El mismo de la activación. No crear otro | 400  |
 
 Rutas privadas, con sesión y gates. Prefijo `${app.api.private-path}/me/secondary-email`.
 
@@ -152,10 +152,10 @@ Se guarda en el desafío el canal del último envío.
 
 Bandeja de salida, en la misma transacción. Clave `userId`. No publicar tokens.
 
-| Evento | Cuándo | Variables |
-|---|---|---|
-| `EMAIL_SECONDARY_EMAIL_CHANGE_CODE` | Código al institucional para guardar un secundario | `firstNames`, `code`, `correo` |
-| `EMAIL_SECONDARY_EMAIL_VERIFICATION` | Hay que probar el buzón nuevo | `firstNames`, `enlace` |
+| Evento                               | Cuándo                                             | Variables                      |
+| ------------------------------------ | -------------------------------------------------- | ------------------------------ |
+| `EMAIL_SECONDARY_EMAIL_CHANGE_CODE`  | Código al institucional para guardar un secundario | `firstNames`, `code`, `correo` |
+| `EMAIL_SECONDARY_EMAIL_VERIFICATION` | Hay que probar el buzón nuevo                      | `firstNames`, `enlace`         |
 
 `payload.to` del código es el institucional. El de la verificación es el correo nuevo. El contrato dice el sentido del mail, no el HTML. Si `tpi-notifications` no está en el alcance, no escribir ahí la plantilla: el evento igual se publica.
 
@@ -234,16 +234,16 @@ Eso no es un toast. Un fallo HTTP sí.
 
 ### Errores de esta parte
 
-| `type` | Título en `es.json` |
-|---|---|
-| `secondary-email-taken` | Ese correo ya está usado |
-| `institutional-email` | Tiene que ser un correo personal |
-| `secondary-not-verified` | No hay un correo secundario verificado |
-| `secondary-already-verified` | Ese correo ya está verificado |
-| `secondary-not-found` | No hay un correo secundario |
-| `pending-mismatch` | El correo no coincide con el que pediste |
-| `invalid-code` | El código no es válido |
-| `too-many-attempts` | Esperá unos segundos y volvé a intentar |
+| `type`                       | Título en `es.json`                      |
+| ---------------------------- | ---------------------------------------- |
+| `secondary-email-taken`      | Ese correo ya está usado                 |
+| `institutional-email`        | Tiene que ser un correo personal         |
+| `secondary-not-verified`     | No hay un correo secundario verificado   |
+| `secondary-already-verified` | Ese correo ya está verificado            |
+| `secondary-not-found`        | No hay un correo secundario              |
+| `pending-mismatch`           | El correo no coincide con el que pediste |
+| `invalid-code`               | El código no es válido                   |
+| `too-many-attempts`          | Esperá unos segundos y volvé a intentar  |
 
 ### Pruebas de frontend
 
@@ -280,11 +280,11 @@ No implementa el alta del secundario, el enlace público, el reset ni el alterna
 
 Migración siguiente a la de la parte 1.
 
-| Columna | Tipo | Notas |
-|---|---|---|
-| `google_sub` | `VARCHAR(255) NULL` | el `sub` de Google |
-| `google_email` | `VARCHAR(255) NULL` | el correo que informó Google |
-| `active_google_sub` | generada | `IF(deleted_at IS NULL, google_sub, NULL)` STORED, unique |
+| Columna             | Tipo                | Notas                                                     |
+| ------------------- | ------------------- | --------------------------------------------------------- |
+| `google_sub`        | `VARCHAR(255) NULL` | el `sub` de Google                                        |
+| `google_email`      | `VARCHAR(255) NULL` | el correo que informó Google                              |
+| `active_google_sub` | generada            | `IF(deleted_at IS NULL, google_sub, NULL)` STORED, unique |
 
 `users_audit` lleva las dos columnas reales. Checks:
 
@@ -299,17 +299,17 @@ Exige firma válida, `aud` igual a `users.google.client-id`, `exp` vigente, `ema
 
 Errores nuevos:
 
-| `type` | Cuándo | HTTP |
-|---|---|---|
-| `replacement-required` | Falta aceptar el reemplazo del secundario | 409 |
-| `google-unlink-required` | Falta aceptar que Google se desvincula | 409 |
-| `google-already-linked` | La cuenta ya tiene Google | 409 |
-| `google-subject-taken` | Ese `sub` está en otra cuenta activa, al pedir o al confirmar | 409 |
-| `invalid-google-credential` | El token no verifica. En el vínculo y en el ingreso | 400 |
-| `google-not-linked` | Ingreso con un Google sin vínculo. No buscar por correo | 401 |
-| `google-not-linked` | DELETE cuando no hay vínculo | 404 |
-| `google-email-unusable` | En el ingreso, el correo nuevo no se puede guardar. No entra y no escribe | 409 |
-| `google-unavailable` | Falta `users.google.client-id` | 503 |
+| `type`                      | Cuándo                                                                    | HTTP |
+| --------------------------- | ------------------------------------------------------------------------- | ---- |
+| `replacement-required`      | Falta aceptar el reemplazo del secundario                                 | 409  |
+| `google-unlink-required`    | Falta aceptar que Google se desvincula                                    | 409  |
+| `google-already-linked`     | La cuenta ya tiene Google                                                 | 409  |
+| `google-subject-taken`      | Ese `sub` está en otra cuenta activa, al pedir o al confirmar             | 409  |
+| `invalid-google-credential` | El token no verifica. En el vínculo y en el ingreso                       | 400  |
+| `google-not-linked`         | Ingreso con un Google sin vínculo. No buscar por correo                   | 401  |
+| `google-not-linked`         | DELETE cuando no hay vínculo                                              | 404  |
+| `google-email-unusable`     | En el ingreso, el correo nuevo no se puede guardar. No entra y no escribe | 409  |
+| `google-unavailable`        | Falta `users.google.client-id`                                            | 503  |
 
 Cupo `google-link`, por usuario, misma ventana y mismo máximo que `activation`, para pedir el código de vínculo. Claves: `google-link-code:{userId}`, `google-link-intent:{userId}` con `sub`, correo y si el reemplazo fue aceptado. Mismo consumo de `OtpService` que la parte 1: se borra antes de escribir y `OnRollback` lo restaura con el TTL completo.
 
@@ -356,12 +356,12 @@ GitHub y Bitbucket se siguen vinculando sin estos códigos.
 
 ### Kafka, Javadoc y documentación
 
-| Evento | Cuándo | Payload |
-|---|---|---|
-| `EMAIL_GOOGLE_LINK_CODE` | Código al institucional para vincular | variables `firstNames`, `code`, `correo` |
-| `GOOGLE_ACCOUNT_LINKED` | El vínculo quedó guardado | `userId`, `googleSub`, `email`, `replacedSecondaryEmail` |
-| `GOOGLE_ACCOUNT_UNLINKED` | Se borra el vínculo, por el DELETE o por el reemplazo del secundario | `userId`, `googleSub`, `email` |
-| `GOOGLE_ACCOUNT_EMAIL_UPDATED` | El mismo `sub` cambió el correo guardado | `userId`, `googleSub`, `previousEmail`, `email` |
+| Evento                         | Cuándo                                                               | Payload                                                  |
+| ------------------------------ | -------------------------------------------------------------------- | -------------------------------------------------------- |
+| `EMAIL_GOOGLE_LINK_CODE`       | Código al institucional para vincular                                | variables `firstNames`, `code`, `correo`                 |
+| `GOOGLE_ACCOUNT_LINKED`        | El vínculo quedó guardado                                            | `userId`, `googleSub`, `email`, `replacedSecondaryEmail` |
+| `GOOGLE_ACCOUNT_UNLINKED`      | Se borra el vínculo, por el DELETE o por el reemplazo del secundario | `userId`, `googleSub`, `email`                           |
+| `GOOGLE_ACCOUNT_EMAIL_UPDATED` | El mismo `sub` cambió el correo guardado                             | `userId`, `googleSub`, `previousEmail`, `email`          |
 
 El `sub` va en los eventos de dominio, no en los mails. No publicar el credential. Javadoc igual que la parte 1.
 
@@ -435,17 +435,17 @@ Si el correo escrito es `googleEmail`, no hay aviso. Al confirmar el código que
 
 ### Errores de esta parte
 
-| `type` | Título en `es.json` |
-|---|---|
-| `replacement-required` | No se muestra: abre el aviso de reemplazo |
-| `google-unlink-required` | No se muestra: abre el aviso de desvincular. No es el modal de **Desvincular** |
-| `google-already-linked` | Google ya está vinculado |
-| `google-subject-taken` | Esa cuenta de Google ya está usada |
-| `invalid-google-credential` | No pudimos validar Google |
-| `google-not-linked` en el ingreso | Entrá con tu correo institucional y vinculá Google desde el perfil |
-| `google-not-linked` al desvincular | Google no está vinculado |
-| `google-email-unusable` | Google informó un correo que no se puede usar |
-| `google-unavailable` | Entrar con Google no está disponible |
+| `type`                             | Título en `es.json`                                                            |
+| ---------------------------------- | ------------------------------------------------------------------------------ |
+| `replacement-required`             | No se muestra: abre el aviso de reemplazo                                      |
+| `google-unlink-required`           | No se muestra: abre el aviso de desvincular. No es el modal de **Desvincular** |
+| `google-already-linked`            | Google ya está vinculado                                                       |
+| `google-subject-taken`             | Esa cuenta de Google ya está usada                                             |
+| `invalid-google-credential`        | No pudimos validar Google                                                      |
+| `google-not-linked` en el ingreso  | Entrá con tu correo institucional y vinculá Google desde el perfil             |
+| `google-not-linked` al desvincular | Google no está vinculado                                                       |
+| `google-email-unusable`            | Google informó un correo que no se puede usar                                  |
+| `google-unavailable`               | Entrar con Google no está disponible                                           |
 
 Un `type` desconocido: «No pudimos completar la acción».
 

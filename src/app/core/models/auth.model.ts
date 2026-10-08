@@ -24,6 +24,25 @@ export interface LoginRequest {
 export interface LoginChallengeResponse {
   challengeId: string;
   message: string;
+  maskedEmail: string;
+  channel: 'INSTITUTIONAL' | 'SECONDARY';
+  alternateAvailable: boolean;
+}
+
+export interface AlternateCodeRequest {
+  challengeId: string;
+  channel: 'INSTITUTIONAL' | 'SECONDARY';
+}
+
+export interface AlternateCodeResponse {
+  maskedEmail: string;
+  channel: 'INSTITUTIONAL' | 'SECONDARY';
+  alternateAvailable: boolean;
+}
+
+export interface SecondaryResetResponse {
+  sent: boolean;
+  maskedEmail?: string | null;
 }
 
 export interface Verify2faRequest {
@@ -113,6 +132,8 @@ export interface MeResponse {
   /** Presigned GET url (valid ~1h), or null when the user has no photo. */
   avatarUrl?: string | null;
   emailVerified: boolean;
+  secondaryEmail?: string | null;
+  secondaryEmailVerified?: boolean;
   createdAt?: string;
   termsAcceptedAt?: string;
   termsVersion?: string;

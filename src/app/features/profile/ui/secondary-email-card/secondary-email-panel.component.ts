@@ -1,0 +1,129 @@
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+
+import { I18nPort } from '../../../../core/i18n';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../core/services/toast.service';
+import { ProfileService } from '../../data-access/profile.service';
+import { SecondaryEmailApi, SecondaryEmailResult } from '../../data-access/secondary-email.api';
+import { SecondaryEmailCardComponent } from '../secondary-email-card/secondary-email-card.component';
+
+const ERROR_KEYS: Record<string, string> = {
+  'secondary-email-taken': 'profile.secondaryEmail.errors.taken',
+  'institutional-email': 'profile.secondaryEmail.errors.institutional',
+  'secondary-not-verified': 'profile.secondaryEmail.errors.notVerified',
+  'secondary-already-verified': 'profile.secondaryEmail.errors.alreadyVerified',
+  'secondary-not-found': 'profile.secondaryEmail.errors.notFound',
+  'pending-mismatch': 'profile.secondaryEmail.errors.mismatch',
+  'invalid-code': 'profile.secondaryEmail.errors.invalidCode',
+  'too-many-attempts': 'profile.secondaryEmail.errors.tooManyAttempts',
+};
+
+/**
+ * Owns the backup-email requests. The profile page is not assembled here;
+ * this panel is what gets mounted later, and it keeps the card free of HTTP.
+ */
+@Component({
+  selector: 'app-secondary-email-panel',
+  standalone: true,
+  imports: [SecondaryEmailCardComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <app-secondary-email-card
+      [email]="email()"
+      [verified]="verified()"
+      [busy]="busy()"
+      [outcome]="outcome()"
+      (opened)="outcome.set(null)"
+      (emailSubmit)="request($event)"
+      (codeSubmit)="confirm($event)"
+      (resend)="resend()"
+      (remove)="remove()"
+    />
+  `,
+})
+export class SecondaryEmailPanelComponent {
+  private readonly api = inject(SecondaryEmailApi);
+  private readonly profile = inject(ProfileService);
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
+
+  protected readonly email = signal<string | null>(null);
+  protected readonly verified = signal(false);
+  protected readonly busy = signal(false);
+  protected readonly outcome = signal<SecondaryEmailResult | null>(null);
+  private pendingEmail = '';
+
+  constructor() {
+    this.reload();
+  }
+
+  request(email: string): void {
+    this.pendingEmail = email;
+    this.busy.set(true);
+    this.api.request(email).subscribe({
+      next: response => {
+        this.busy.set(false);
+        this.outcome.set(response.result);
+        if (response.result === 'code_required') return;
+        if (response.result === 'verification_resent') {
+          this.toast.success(this.i18n.t('profile.secondaryEmail.resent'));
+          this.reload();
+        }
+      },
+      error: (error: unknown) => this.fail(error),
+    });
+  }
+
+  confirm(code: string): void {
+    this.busy.set(true);
+    this.api.confirm(this.pendingEmail, code).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.outcome.set(null);
+        this.toast.success(this.i18n.t('profile.secondaryEmail.saved'));
+        this.reload();
+      },
+      error: (error: unknown) => this.fail(error),
+    });
+  }
+
+  protected resend(): void {
+    this.busy.set(true);
+    this.api.resend().subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.toast.success(this.i18n.t('profile.secondaryEmail.resent'));
+        this.reload();
+      },
+      error: (error: unknown) => this.fail(error),
+    });
+  }
+
+  protected remove(): void {
+    this.busy.set(true);
+    this.api.remove().subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.email.set(null);
+        this.verified.set(false);
+        this.toast.success(this.i18n.t('profile.secondaryEmail.removed'));
+        this.reload();
+      },
+      error: (error: unknown) => this.fail(error),
+    });
+  }
+
+  private reload(): void {
+    this.profile.me().subscribe(me => {
+      this.email.set(me.secondaryEmail ?? null);
+      this.verified.set(Boolean(me.secondaryEmailVerified));
+    });
+  }
+
+  private fail(error: unknown): void {
+    this.busy.set(false);
+    const slug = error instanceof ApiError ? error.slug : null;
+    const key = (slug ? ERROR_KEYS[slug] : undefined) ?? 'profile.secondaryEmail.errors.unknown';
+    this.toast.error(this.i18n.t(key));
+  }
+}

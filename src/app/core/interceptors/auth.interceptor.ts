@@ -36,6 +36,12 @@ const INLINE_HANDLED = new Set([
   'provider-not-linked',
   'provider-unavailable',
   'provider-invalid-identity',
+  'secondary-email-taken',
+  'institutional-email',
+  'secondary-already-verified',
+  'secondary-not-found',
+  'pending-mismatch',
+  'secondary-not-verified',
   // Profile photo upload: the profile explains these next to the photo.
   'invalid-avatar',
   'avatar-not-uploaded',

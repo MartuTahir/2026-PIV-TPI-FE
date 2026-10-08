@@ -37,7 +37,13 @@ export type ErrorTypeSlug =
   | 'provider-already-linked'
   | 'provider-account-taken'
   | 'provider-not-linked'
-  | 'provider-unavailable';
+  | 'provider-unavailable'
+  | 'secondary-email-taken'
+  | 'institutional-email'
+  | 'secondary-already-verified'
+  | 'secondary-not-found'
+  | 'pending-mismatch'
+  | 'secondary-not-verified';
 
 export function problemTypeSlug(problem: ProblemDetails | null | undefined): ErrorTypeSlug | null {
   if (!problem?.type) return null;
