@@ -605,7 +605,7 @@ describe('WhitelistAdminPageComponent · expiration', () => {
     fixture.detectChanges();
     clickAction('Confirmar rechazo');
     const patch = http.expectOne('/api/users/whitelist/requests/request-1');
-    expect(patch.request.body).toEqual({ approve: false, rejectionReason: 'No corresponde' });
+    expect(patch.request.body).toEqual({ approve: false, rejection_reason: 'No corresponde' });
     patch.flush(null);
     fixture.detectChanges();
     expect(row().textContent).toContain('Rechazada');
