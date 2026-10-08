@@ -143,6 +143,9 @@ const TO_BACKEND_BIOME: Record<Biome, BackendBiome> = {
   Snow: 'SNOW',
   Nether: 'LAVA',
   Space: 'SPACE',
+  // ponytail: the backend enum has no CYBERPUNK yet, so it is saved as meadow (works in memory);
+  // map it to 'CYBERPUNK' once tpi-roadmap adds it to its biome enum.
+  Cyberpunk: 'MEADOW',
 };
 const FROM_BACKEND_BIOME: Record<BackendBiome, Biome> = {
   MEADOW: 'Forest',

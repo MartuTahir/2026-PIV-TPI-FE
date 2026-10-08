@@ -490,6 +490,30 @@ describe('world-gen v2 (world per section)', () => {
     for (const v of wL1.volcanoes) expect(rset.has(`${v.q},${v.r}`)).toBe(true);
   });
 
+  it('cyberpunk: deterministic, only kit GLBs on buildings/decor, floating decks, no volcanoes', () => {
+    expect(biomeOf({ biome: 'cyberpunk' })).toBe('cyberpunk');
+    const w1 = genSectionWorld(section({ biome: 'cyberpunk' }), 'a1');
+    const w2 = genSectionWorld(section({ biome: 'cyberpunk' }), 'a1');
+    expect(w1).toEqual(w2);
+    expect(w1.biome).toBe('cyberpunk');
+    const kit = [
+      w1.castle,
+      ...w1.modules,
+      ...w1.attachments,
+      ...w1.decor.filter(d => !d.model.startsWith('proc:')),
+      ...w1.ridge,
+    ];
+    expect(kit.every(p => p.model.includes('/gltf/cyberpunk/'))).toBe(true);
+    expect(w1.ridge.every(p => p.model.includes('/platform-'))).toBe(true);
+    expect(w1.volcanoes).toEqual([]);
+    // Challenge towers are platforms, each with at least 3 robots around/on it
+    const towers = w1.modules.filter(m => !m.moduleId.startsWith('__'));
+    expect(towers.every(m => m.model.includes('/platform-'))).toBe(true);
+    const robots = w1.decor.filter(d => d.model.includes('/robot-'));
+    expect(robots.length).toBeGreaterThanOrEqual(towers.length * 2);
+    expect(robots.filter(d => d.y !== undefined).length).toBe(towers.length);
+  });
+
   it('desert bones: 2+ proc:huesos in desert, nothing in meadow', () => {
     const wD = genSectionWorld(section({ biome: 'desert' }), 'a1');
     expect(wD.decor.filter(d => d.model === 'proc:huesos').length).toBeGreaterThanOrEqual(2);
