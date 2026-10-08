@@ -46,6 +46,12 @@ export class UserRolePageComponent {
       case 'ArrowUp':
         nextIndex = (currentIndex - 1 + roles.length) % roles.length;
         break;
+      case 'Home':
+        nextIndex = 0;
+        break;
+      case 'End':
+        nextIndex = roles.length - 1;
+        break;
       default:
         return;
     }
