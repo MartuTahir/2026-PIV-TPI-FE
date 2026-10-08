@@ -45,6 +45,7 @@ export interface EvidenceSummary {
   readonly chainVerdict: string;
   readonly gaps: readonly EvidenceGap[];
   readonly flags: readonly EvidenceFlag[];
+  readonly capturers: readonly EvidenceCapturerHealth[];
   readonly confidenceCounts: Readonly<Record<ConfidenceLabel, number>>;
   readonly anchors: readonly EvidenceAnchor[];
 }
@@ -63,6 +64,8 @@ export interface EvidenceGap {
   readonly kind: GapKind;
   readonly from: number;
   readonly to: number;
+  readonly fromAt: string | null;
+  readonly toAt: string | null;
   readonly status: GapStatus;
 }
 
@@ -80,6 +83,14 @@ export interface EvidenceAnchor {
   readonly status: AnchorStatus;
 }
 
+/** Health of a capture component (CON-502). */
+export interface EvidenceCapturerHealth {
+  readonly component: string;
+  readonly state: string;
+  readonly reason: string | null;
+  readonly observedAt: string;
+}
+
 /** One timeline item (CON-502). */
 export interface TimelineItem {
   readonly eventId: string;
@@ -88,6 +99,8 @@ export interface TimelineItem {
   readonly serverTs: string;
   readonly clientTs: string | null;
   readonly confidence: ConfidenceLabel;
+  readonly confidenceExplanation: string;
+  readonly confidenceReferences: readonly string[];
   readonly source: string;
   readonly summary: string;
   readonly payloadAvailable: boolean;

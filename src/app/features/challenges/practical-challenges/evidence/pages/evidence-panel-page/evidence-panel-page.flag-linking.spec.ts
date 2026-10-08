@@ -27,6 +27,7 @@ describe('EvidencePanelPageComponent flag linking', () => {
       { code: 'CLOCK_SKEW', severity: 'MEDIUM', evidenceEventIds: ['evt-1'], detail: null },
       { code: 'DEVICE_CHANGED', severity: 'HIGH', evidenceEventIds: ['evt-2'], detail: null },
     ],
+    capturers: [],
     confidenceCounts: { ATTESTED: 2, CORROBORATED: 0, CLIENT_REPORTED: 1 },
     anchors: [],
   };
@@ -56,7 +57,7 @@ describe('EvidencePanelPageComponent flag linking', () => {
     fixture = TestBed.createComponent(EvidencePanelPageComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('intentoId', 'intento-1');
-    serviceStub.summaryValue = { data: summary, success: true, timestamp: '' };
+    serviceStub.summaryValue = summary;
   });
 
   it('sets highlightEventId when a flag is clicked', () => {
@@ -93,6 +94,8 @@ describe('EvidencePanelPageComponent flag linking', () => {
         clientTs: null,
         summary: 'evento evt-1',
         confidence: 'ATTESTED',
+        confidenceExplanation: 'El servidor lo observó directamente.',
+        confidenceReferences: [],
         source: 'SERVER',
         payloadAvailable: false,
         payloadErased: false,

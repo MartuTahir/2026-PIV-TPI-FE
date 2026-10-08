@@ -40,11 +40,27 @@ export class EvidenceGapBlockComponent {
   /** Whether the gap was reconciled by a later arrival. */
   readonly isReconciled = computed(() => this.gap().status === 'RECONCILED');
 
-  /** The human text of the gap, distinct per status. */
+  /** Whether the gap is a silence (HEARTBEAT_GAP) rather than a missing sequence. */
+  readonly isSilence = computed(() => this.gap().kind === 'HEARTBEAT_GAP');
+
+  /**
+   * The human text of the gap, distinct per status and per kind.
+   *
+   * A silence carries no sequence range: the backend reports `from`/`to` as 0 and
+   * the two instants in `fromAt`/`toAt`, so naming "between 0 and 0" would be
+   * wrong. A sequence gap is named by its missing sequence range.
+   */
   readonly text = computed(() => {
     const gap = this.gap();
+    const reconciled = this.isReconciled();
+    if (this.isSilence()) {
+      const range = `${gap.fromAt ?? '?'} y ${gap.toAt ?? '?'}`;
+      return reconciled
+        ? `Hubo una interrupción de señales entre ${range}. Los eventos llegaron después.`
+        : `Faltan señales entre ${range}. Sin explicación registrada.`;
+    }
     const range = `${gap.from} y ${gap.to}`;
-    return this.isReconciled()
+    return reconciled
       ? `Hubo un corte entre los eventos ${range}. Los eventos llegaron después.`
       : `Faltan eventos entre los ${range}. Sin explicación registrada.`;
   });

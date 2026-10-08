@@ -14,7 +14,11 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
 
 import { ConfidenceLabel, EvidenceFlag, TimelineItem } from '../../evidence-panel.models';
 import { EvidencePanelService, EVIDENCE_DEFAULT_LIMIT } from '../../evidence-panel.service';
-import { resolveEvidencePanelState } from '../../evidence-panel.state';
+import {
+  evidenceErrorSlug,
+  evidenceErrorStatus,
+  resolveEvidencePanelState,
+} from '../../evidence-panel.state';
 import { EvidenceSummaryHeaderComponent } from '../../ui/evidence-summary-header/evidence-summary-header.component';
 import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-timeline.component';
 
@@ -83,6 +87,7 @@ import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-t
           (filtersChanged)="onFiltersChanged($event)"
           (loadMore)="loadNextPage()"
           (retryPage)="loadNextPage()"
+          (detailRequested)="onDetailRequested($event)"
         />
       }
     }
@@ -118,6 +123,12 @@ export class EvidencePanelPageComponent {
   readonly highlightEventId = signal<string | null>(null);
 
   /**
+   * The event id being searched. When set, the timeline effect checks after
+   * each page append whether the event is now loaded.
+   */
+  private searchTargetEventId: string | null = null;
+
+  /**
    * The cursor of the next page. `null` before the first page and after the last
    * one, so it cannot tell "not started" from "finished"; {@link exhausted} does.
    */
@@ -149,17 +160,11 @@ export class EvidencePanelPageComponent {
   });
 
   /** The current summary value, or undefined when the resource has no value. */
-  readonly summary = computed(() => this.service.summaryValue?.data);
+  readonly summary = computed(() => this.service.summaryValue);
 
-  private readonly errorStatus = computed(() => {
-    const error = this.service.summaryError as { status?: number } | undefined;
-    return error?.status;
-  });
+  private readonly errorStatus = computed(() => evidenceErrorStatus(this.service.summaryError));
 
-  private readonly errorType = computed(() => {
-    const error = this.service.summaryError as { type?: string } | undefined;
-    return error?.type;
-  });
+  private readonly errorType = computed(() => evidenceErrorSlug(this.service.summaryError));
 
   private readonly sessionCount = computed(() => {
     const value = this.summary();
@@ -168,7 +173,12 @@ export class EvidencePanelPageComponent {
 
   constructor() {
     effect(() => {
-      this.service.select(this.intentoId());
+      const attemptId = this.intentoId();
+      // Reset the timeline whenever the attempt changes: without this, a route
+      // change from one attempt to another would keep the previous attempt's
+      // items and cursor, mixing two attempts' evidence in one timeline.
+      untracked(() => this.resetTimeline());
+      this.service.select(attemptId);
     });
     // Load the first page once the summary is ready. `untracked` keeps the load
     // out of the effect's dependency set, so the signals it writes (loading,
@@ -184,15 +194,34 @@ export class EvidencePanelPageComponent {
     // context, so it is safe to call `effect()` here.
     effect(() => {
       const page = this.service.timelinePageValue;
+      const error = this.service.timelinePageError;
+      if (error && this.loading()) {
+        this.loading.set(false);
+        this.pageFailed.set(true);
+        return;
+      }
       if (!page || !this.loading()) {
         return;
       }
       this.timeline()?.savePosition();
-      this.items.update(current => [...current, ...page.data.items]);
-      this.cursor = page.data.nextCursor;
+      this.items.update(current => [...current, ...page.items]);
+      this.cursor = page.nextCursor;
       this.exhausted = this.cursor === null;
       this.hasMore.set(!this.exhausted);
       this.loading.set(false);
+      // If searching for a specific event, check if it is now loaded
+      if (this.searchTargetEventId) {
+        const found = this.items().some(item => item.eventId === this.searchTargetEventId);
+        if (found) {
+          const target = this.searchTargetEventId;
+          this.searchTargetEventId = null;
+          this.timeline()?.scrollToEvent(target);
+        } else if (!this.exhausted) {
+          this.loadNextPage();
+        } else {
+          this.searchTargetEventId = null;
+        }
+      }
     });
   }
 
@@ -250,6 +279,7 @@ export class EvidencePanelPageComponent {
     this.loading.set(false);
     this.hasMore.set(false);
     this.pageFailed.set(false);
+    this.searchTargetEventId = null;
   }
 
   /** Loads the first page of the current query, unless it is already started. */
@@ -261,9 +291,27 @@ export class EvidencePanelPageComponent {
   }
 
   /**
-   * Handles a flag click: scrolls the timeline to the first evidence event of
-   * the flag. If the event is not yet loaded, pages are fetched until it is
-   * found or the timeline is exhausted.
+   * Handles a request for the detail of a fact (#6437).
+   *
+   * Intentional no-op: #6437 belongs to the backend author, who owns the
+   * contract of `GET /events/{eventId}/payload` and the per-type detail
+   * (#6579). The endpoint returns a free-form `JsonNode` today, so there is no
+   * shape to render yet and inventing one would fabricate the contract.
+   *
+   * To finish: add the payload read to `EvidencePanelService` (lazy, on
+   * demand — never for every row) and open a detail view here. The control
+   * already emits this event with the item, so only this method changes.
+   * @param item the timeline item whose detail was requested
+   */
+  onDetailRequested(item: TimelineItem): void {
+    void item;
+  }
+
+  /**
+   * Handles a flag click: scrolls to the first evidence event of the flag. If
+   * the event is already loaded, scrolls immediately. Otherwise, starts a
+   * search that fetches pages until the event is found or the timeline is
+   * exhausted.
    * @param flag the flag that was clicked
    */
   onFlagClicked(flag: EvidenceFlag): void {
@@ -272,52 +320,14 @@ export class EvidencePanelPageComponent {
       return;
     }
     this.highlightEventId.set(targetEventId);
-    this.scrollToEvent(targetEventId);
-  }
-
-  /**
-   * Scrolls to the event with the given id. If the event is not in the loaded
-   * items, pages are fetched until it is found or the timeline is exhausted.
-   * @param eventId the event id to scroll to
-   */
-  private scrollToEvent(eventId: string): void {
-    const index = this.items().findIndex(item => item.eventId === eventId);
+    const index = this.items().findIndex(item => item.eventId === targetEventId);
     if (index !== -1) {
-      this.timeline()?.scrollToEvent(eventId);
+      this.timeline()?.scrollToEvent(targetEventId);
       return;
     }
-    // The event is not loaded yet; fetch pages until found or exhausted.
-    this.fetchUntilEvent(eventId, 0);
-  }
-
-  /**
-   * Fetches pages until the target event is found or the timeline is exhausted.
-   * A page limit prevents infinite loops if the event does not exist.
-   * @param eventId the event id to find
-   * @param pagesFetched the number of pages already fetched in this search
-   */
-  private fetchUntilEvent(eventId: string, pagesFetched: number): void {
-    const MAX_PAGES = 100;
-    if (pagesFetched >= MAX_PAGES || this.exhausted || this.loading()) {
-      return;
-    }
-    this.loading.set(true);
-    this.service.setTimelineQuery({
-      cursor: this.cursor,
-      limit: EVIDENCE_DEFAULT_LIMIT,
-      type: this.typeFilter(),
-      confidence: this.confidenceFilter(),
-    });
-    // The constructor's effect watches for the page response. When it arrives,
-    // we check if the target event is in it. If not, we fetch the next page.
-    const page = this.service.timelinePageValue;
-    if (page) {
-      const found = page.data.items.some(item => item.eventId === eventId);
-      if (found) {
-        this.timeline()?.scrollToEvent(eventId);
-      } else if (!this.exhausted) {
-        this.fetchUntilEvent(eventId, pagesFetched + 1);
-      }
-    }
+    // The event is not loaded yet; start a search. The constructor's effect
+    // watches for page responses and continues the search after each append.
+    this.searchTargetEventId = targetEventId;
+    this.loadNextPage();
   }
 }

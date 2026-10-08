@@ -105,6 +105,30 @@ const ANCHOR_TONES: Readonly<Record<string, 'green' | 'red' | 'neutral'>> = {
           </ul>
         }
       </div>
+
+      <div class="summary__block">
+        <h3 class="summary__title">Componentes de captura</h3>
+        @if (summary().capturers.length === 0) {
+          <p class="summary__empty">Este intento no tiene componentes de captura registrados.</p>
+        } @else {
+          <ul class="summary__capturers">
+            @for (capturer of summary().capturers; track capturer.component) {
+              <li>
+                <generic-badge
+                  [tone]="capturer.state === 'ACTIVE' ? 'green' : 'red'"
+                  appearance="outline"
+                  size="sm"
+                >
+                  {{ capturer.component }} · {{ capturer.state }}
+                </generic-badge>
+                @if (capturer.reason) {
+                  <span class="summary__capturer-reason">{{ capturer.reason }}</span>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </div>
     </section>
   `,
   styles: `
@@ -145,6 +169,18 @@ const ANCHOR_TONES: Readonly<Record<string, 'green' | 'red' | 'neutral'>> = {
       display: flex;
       flex-direction: column;
       gap: 0.375rem;
+    }
+    .summary__capturers {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.375rem;
+    }
+    .summary__capturer-reason {
+      color: var(--tpi-text-secondary, #4b5563);
+      font-size: 0.8125rem;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

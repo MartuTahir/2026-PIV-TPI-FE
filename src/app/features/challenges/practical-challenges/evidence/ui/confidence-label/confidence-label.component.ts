@@ -38,12 +38,12 @@ const CONFIDENCE_TONES: Readonly<Record<ConfidenceLabel, 'green' | 'gold' | 'neu
   selector: 'app-confidence-label',
   imports: [GenericBadge],
   template: `
-    <span class="confidence" [attr.title]="explanation()">
+    <span class="confidence" [attr.title]="explanationText()">
       <generic-badge [tone]="tone()" appearance="outline" size="sm">
         {{ labelText() }}
       </generic-badge>
       <span class="confidence__hint" aria-hidden="true">ℹ</span>
-      <span class="confidence__explanation">{{ explanation() }}</span>
+      <span class="confidence__explanation">{{ explanationText() }}</span>
     </span>
   `,
   styles: `
@@ -66,11 +66,19 @@ export class ConfidenceLabelComponent {
   /** The label to present. */
   readonly label = input.required<ConfidenceLabel>();
 
+  /**
+   * The backend's own explanation of the label (CON-500), authoritative when
+   * present: a CORROBORATED item names the rule that matched it, which the
+   * static text cannot know. Falls back to the local text when absent.
+   */
+  readonly explanation = input<string | null>(null);
+
   /** Human-readable text of the label. */
   readonly labelText = (): string => CONFIDENCE_LABELS[this.label()] ?? this.label();
 
   /** What the label means and what it cannot prove. */
-  readonly explanation = (): string => CONFIDENCE_EXPLANATIONS[this.label()] ?? '';
+  readonly explanationText = (): string =>
+    this.explanation() ?? CONFIDENCE_EXPLANATIONS[this.label()] ?? '';
 
   /** Institutional tone of the label. */
   readonly tone = (): 'green' | 'gold' | 'neutral' => CONFIDENCE_TONES[this.label()] ?? 'neutral';

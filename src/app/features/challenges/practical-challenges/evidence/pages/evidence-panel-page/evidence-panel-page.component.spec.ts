@@ -25,6 +25,7 @@ describe('EvidencePanelPageComponent', () => {
     chainVerdict: 'OK',
     gaps: [],
     flags: [],
+    capturers: [],
     confidenceCounts: { ATTESTED: 2, CORROBORATED: 0, CLIENT_REPORTED: 1 },
     anchors: [],
   };
@@ -57,7 +58,7 @@ describe('EvidencePanelPageComponent', () => {
   });
 
   it('reaches ready and loads the timeline from the summary alone', () => {
-    serviceStub.summaryValue = { data: summary, success: true, timestamp: '' };
+    serviceStub.summaryValue = summary;
 
     fixture.detectChanges();
 
@@ -68,7 +69,7 @@ describe('EvidencePanelPageComponent', () => {
   });
 
   it('does not loop when the attempt is ready but has no events', () => {
-    serviceStub.summaryValue = { data: summary, success: true, timestamp: '' };
+    serviceStub.summaryValue = summary;
 
     fixture.detectChanges();
 
@@ -76,8 +77,14 @@ describe('EvidencePanelPageComponent', () => {
     expect(serviceStub.setTimelineQuery).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the forbidden state without reading the resource value', () => {
-    serviceStub.summaryError = { status: 403, type: 'access-denied' };
+  it('shows the forbidden state for an ApiError carrying access-denied', () => {
+    // The real rejection is an ApiError: the status lives under `problem.status`,
+    // not on the error itself. Reading `error.status` would leave the panel
+    // stuck in `loading`.
+    serviceStub.summaryError = {
+      slug: 'access-denied',
+      problem: { status: 403, type: 'https://tpi.utn.frc/errors/access-denied' },
+    };
 
     fixture.detectChanges();
 
@@ -85,8 +92,11 @@ describe('EvidencePanelPageComponent', () => {
     expect(serviceStub.setTimelineQuery).not.toHaveBeenCalled();
   });
 
-  it('shows the disabled state for a retryable assessment-disabled error', () => {
-    serviceStub.summaryError = { status: 503, type: 'assessment-disabled' };
+  it('shows the disabled state for a retryable assessment-disabled ApiError', () => {
+    serviceStub.summaryError = {
+      slug: 'assessment-disabled',
+      problem: { status: 503, type: 'https://tpi.utn.frc/errors/assessment-disabled' },
+    };
 
     fixture.detectChanges();
 
@@ -94,8 +104,19 @@ describe('EvidencePanelPageComponent', () => {
     expect(nativeText()).toContain('Reintentar');
   });
 
+  it('shows the not-found state for an attempt-not-found ApiError', () => {
+    serviceStub.summaryError = {
+      slug: 'attempt-not-found',
+      problem: { status: 404, type: 'https://tpi.utn.frc/errors/attempt-not-found' },
+    };
+
+    fixture.detectChanges();
+
+    expect(nativeText()).toContain('Intento no encontrado');
+  });
+
   it('shows the empty state when the attempt has no sessions', () => {
-    serviceStub.summaryValue = { data: { ...summary, sessions: [] }, success: true, timestamp: '' };
+    serviceStub.summaryValue = { ...summary, sessions: [] };
 
     fixture.detectChanges();
 

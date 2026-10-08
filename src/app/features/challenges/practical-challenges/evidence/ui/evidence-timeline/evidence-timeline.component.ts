@@ -13,6 +13,7 @@ import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { ConfidenceLabel, TimelineItem } from '../../evidence-panel.models';
 import { ConfidenceLabelComponent } from '../confidence-label/confidence-label.component';
+import { EvidenceEntryDetailActionComponent } from '../evidence-entry-detail-action/evidence-entry-detail-action.component';
 
 /** One rendered row of the timeline. */
 interface TimelineRow {
@@ -20,20 +21,47 @@ interface TimelineRow {
   readonly item: TimelineItem;
 }
 
-/** The event type families of CON-100 to CON-111, offered as filters. */
+/**
+ * The event types of the assessment catalog, offered as filters.
+ *
+ * Mirrors the backend catalog: the client types of `AssessmentClientEventCatalog`
+ * (CON-100 to CON-110), the server session types of `SessionEventTypes` and the
+ * server types the timeline summary derivation handles. A type outside the
+ * catalog is accepted by the read (the filter is an exact match), but offering
+ * one that no producer writes would only return an empty page.
+ */
 export const TIMELINE_TYPE_FILTERS: readonly string[] = [
+  // Client types (AssessmentClientEventCatalog, CON-100 to CON-110).
+  'CLIENT_LOGOUT',
+  'HEARTBEAT',
+  'ENV_REPORTED',
   'FILE_CHANGED',
   'FILE_SNAPSHOT',
   'PTY_COMMAND',
   'PTY_OUTPUT',
   'RUN_STARTED',
   'RUN_FINISHED',
+  'EGRESS_BLOCKED',
+  'REDACTION_APPLIED',
+  'BUFFER_RESUMED',
+  'CAPTURE_INTERRUPTED',
+  'CAPTURE_RESUMED',
+  'EDITOR_COPY',
+  'EDITOR_PASTE',
+  // Server session types (SessionEventTypes, CON-100).
+  'SESSION_STARTED',
+  'SESSION_SUPERSEDED',
+  'SESSION_REVOKED',
+  'SESSION_ENDED',
+  'SESSION_STATE_CHANGED',
+  'SESSION_CONSENT_RECORDED',
+  // Server evidence types written by the git proxy and the tutor.
   'GIT_PUSH_ACCEPTED',
   'GIT_PUSH_REJECTED',
-  'SESSION_STARTED',
-  'SESSION_ENDED',
-  'HEARTBEAT',
+  'AI_REQUEST',
   'AI_RESPONSE',
+  'ATTEMPT_FROZEN',
+  'BATCH_REJECTED',
 ];
 
 /** The confidence filters (CON-500). */
@@ -44,7 +72,7 @@ export const TIMELINE_CONFIDENCE_FILTERS: readonly ConfidenceLabel[] = [
 ];
 
 /** Fixed row height, in pixels, for the virtual scroll viewport. */
-const ROW_HEIGHT_PX = 72;
+const ROW_HEIGHT_PX = 88;
 
 /**
  * How many rows before the end the next page is requested. It gives the request
@@ -64,6 +92,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
   imports: [
     ScrollingModule,
     ConfidenceLabelComponent,
+    EvidenceEntryDetailActionComponent,
     GenericButton,
     GenericCallout,
     GenericSpinner,
@@ -111,13 +140,26 @@ const PREFETCH_THRESHOLD_ROWS = 10;
         </div>
         <p class="timeline__summary">{{ row.item.summary }}</p>
         <div class="timeline__labels">
-          <app-confidence-label [label]="row.item.confidence" />
+          <app-confidence-label
+            [label]="row.item.confidence"
+            [explanation]="row.item.confidenceExplanation"
+          />
           @if (hasClockSkew(row.item)) {
             <span class="timeline__skew">Hora del equipo: {{ row.item.clientTs }}</span>
           }
           @if (row.item.flagCodes.length > 0) {
             <span class="timeline__flag">{{ row.item.flagCodes.length }} señal(es)</span>
           }
+          @if (row.item.payloadErased) {
+            <span class="timeline__payload timeline__payload--erased">Contenido borrado</span>
+          } @else if (row.item.payloadAvailable) {
+            <span class="timeline__payload">Contenido disponible</span>
+          }
+          <app-evidence-entry-detail-action
+            class="timeline__detail"
+            [available]="row.item.payloadAvailable && !row.item.payloadErased"
+            (detailRequested)="detailRequested.emit(row.item)"
+          />
         </div>
       </article>
     </cdk-virtual-scroll-viewport>
@@ -159,7 +201,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       border-radius: var(--tpi-radius-md, 0.375rem);
     }
     .timeline__row {
-      height: 72px;
+      height: 88px;
       box-sizing: border-box;
       padding: 0.375rem 0.75rem;
       border-bottom: 1px solid var(--tpi-border, #e5e7eb);
@@ -183,10 +225,20 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       gap: 0.5rem;
       align-items: center;
     }
+    .timeline__detail {
+      margin-left: auto;
+    }
     .timeline__skew,
     .timeline__flag {
       font-size: 0.75rem;
       color: var(--tpi-text-secondary, #4b5563);
+    }
+    .timeline__payload {
+      font-size: 0.75rem;
+      color: var(--tpi-text-secondary, #4b5563);
+    }
+    .timeline__payload--erased {
+      font-style: italic;
     }
     .timeline__pager {
       display: flex;
@@ -234,6 +286,15 @@ export class EvidenceTimelineComponent {
 
   /** Emitted when the user retries a failed page. */
   readonly retryPage = output<void>();
+
+  /**
+   * Emitted when the professor asks for the detail of a fact (#6437).
+   *
+   * The container currently ignores it: the payload contract belongs to the
+   * author of #6437 and is not defined yet. See
+   * {@link EvidenceEntryDetailActionComponent} for the wiring steps.
+   */
+  readonly detailRequested = output<TimelineItem>();
 
   /** The type families offered as filters. */
   readonly typeFilters = TIMELINE_TYPE_FILTERS;

@@ -2,7 +2,6 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpResourceRef } from '@angular/common/http';
 
 import { HttpGenericService } from '../../../../core/http';
-import { ApiResponse } from '../../../../core/models/api-response.model';
 
 import { PRACTICAL_CHALLENGE_API_PATH } from '../data-access/practical-challenges.service';
 import { ConfidenceLabel, EvidenceSummary, TimelinePage } from './evidence-panel.models';
@@ -47,8 +46,8 @@ export class EvidencePanelService {
    * The summary resource of the selected attempt, disabled while no attempt is
    * selected. It follows the repo pattern: created once, reloaded on demand.
    */
-  private readonly summaryResource: HttpResourceRef<ApiResponse<EvidenceSummary> | undefined> =
-    this.http.resource<ApiResponse<EvidenceSummary>>(() => {
+  private readonly summaryResource: HttpResourceRef<EvidenceSummary | undefined> =
+    this.http.resource<EvidenceSummary>(() => {
       const id = this.attemptId();
       return id ? { url: evidenceSummaryEndpoint(id) } : undefined;
     });
@@ -56,7 +55,7 @@ export class EvidencePanelService {
   /**
    * The current summary value, or undefined when not loaded.
    */
-  get summaryValue(): ApiResponse<EvidenceSummary> | undefined {
+  get summaryValue(): EvidenceSummary | undefined {
     return this.summaryResource.value();
   }
 
@@ -76,8 +75,8 @@ export class EvidencePanelService {
   /**
    * The timeline page resource. It re-fetches when `timelineQuery` changes.
    */
-  private readonly timelinePageResource: HttpResourceRef<ApiResponse<TimelinePage> | undefined> =
-    this.http.resource<ApiResponse<TimelinePage>>(() => {
+  private readonly timelinePageResource: HttpResourceRef<TimelinePage | undefined> =
+    this.http.resource<TimelinePage>(() => {
       const query = this.timelineQuery();
       if (!query) {
         return undefined;
@@ -95,7 +94,7 @@ export class EvidencePanelService {
   /**
    * The current timeline page value, or undefined when not loaded.
    */
-  get timelinePageValue(): ApiResponse<TimelinePage> | undefined {
+  get timelinePageValue(): TimelinePage | undefined {
     return this.timelinePageResource.value();
   }
 
