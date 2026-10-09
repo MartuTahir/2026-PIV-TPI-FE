@@ -5,6 +5,13 @@ import { Router } from '@angular/router';
 
 import { vi } from 'vitest';
 
+import { TokenStoreService } from '../../../../../../core/services/token-store.service';
+import { meWithRole } from '../../../../../../testing/me-with-role.testing';
+
+import {
+  CourseCohortPageResponse,
+  MyCohortSummary,
+} from '../../../../../courses/data-access/course-cohort.models';
 import { AdminUser } from '../../../../data-access/admin-users.model';
 import { StudentActivitySummary } from '../../../../data-access/reports.models';
 import { TeacherPanel } from '../../data-access/teacher-panel.models';
@@ -12,6 +19,24 @@ import { TeacherPanelPageComponent } from './teacher-panel-page.component';
 
 const PANEL_URL = '/api/backoffice/reports/courses/CURS-1/teacher';
 const USERS_URL = '/api/users';
+const MY_COURSES_URL = '/api/course/course-cohorts/me';
+
+const cohort = (overrides: Partial<MyCohortSummary> = {}): MyCohortSummary => ({
+  id: 'CURS-1',
+  courseBaseName: 'Programación IV',
+  status: 'ACTIVE',
+  startDate: '2026-08-03',
+  endDate: '2026-11-27',
+  ...overrides,
+});
+
+const cohortPage = (cohorts: MyCohortSummary[]): CourseCohortPageResponse => ({
+  content: cohorts as CourseCohortPageResponse['content'],
+  page: 0,
+  size: 100,
+  totalElements: cohorts.length,
+  totalPages: 1,
+});
 
 const student = (overrides: Partial<StudentActivitySummary>): StudentActivitySummary => ({
   courseId: 'CURS-1',
@@ -82,6 +107,9 @@ describe('TeacherPanelPageComponent', () => {
   });
 
   afterEach(() => {
+    // The courses of the picker are not what these tests are about: a test that never settles
+    // leaves that request open, and only the panel and directory requests must be accounted for.
+    answerMyCourses();
     http.verify();
   });
 
@@ -89,8 +117,19 @@ describe('TeacherPanelPageComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  /**
+   * Answers the request of the user's own courses, if it is still open. Every test opens the page,
+   * so settle() answers it with no courses unless a test answered it first with some.
+   */
+  function answerMyCourses(cohorts: MyCohortSummary[] = []): void {
+    http
+      .match(request => request.url.startsWith(MY_COURSES_URL))
+      .forEach(request => request.flush(cohortPage(cohorts)));
+  }
+
   async function settle(): Promise<void> {
     fixture.detectChanges();
+    answerMyCourses();
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -717,5 +756,113 @@ describe('TeacherPanelPageComponent', () => {
 
     // THEN
     expect(navigate).toHaveBeenCalledWith(['/admin/reports/teacher', 'CURS-9']);
+  });
+
+  it('should not ask an ADMIN for their cohorts, which T02 answers with a 403', async () => {
+    // GIVEN
+    TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+
+    // WHEN
+    await settle();
+
+    // THEN: no request at all, so no error toast; the course is typed as before
+    http.expectNone(req => req.url.startsWith(MY_COURSES_URL));
+    expect(element().querySelector('app-teacher-panel-course-form generic-input')).not.toBeNull();
+  });
+
+  describe('course picker', () => {
+    // A role T02 serves `/course-cohorts/me` to.
+    beforeEach(() => {
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
+    });
+
+    /** Texts of the options of the kit select, without its placeholder. */
+    const optionTexts = (): string[] =>
+      Array.from(element().querySelectorAll('generic-select option'))
+        .filter(option => (option as HTMLOptionElement).value !== '')
+        .map(option => option.textContent?.trim() ?? '');
+
+    it('should ask for the courses of the user once, whatever the route', async () => {
+      // GIVEN / WHEN
+      fixture.detectChanges();
+
+      // THEN: one request, every status, one page big enough for anyone
+      const request = http.expectOne(req => req.url.startsWith(MY_COURSES_URL));
+      expect(request.request.url).toContain('page=0');
+      expect(request.request.url).toContain('size=100');
+      expect(request.request.url).not.toContain('status=');
+      request.flush(cohortPage([]));
+      await settle();
+    });
+
+    it('should offer the courses of the user in a list, running ones first', async () => {
+      // GIVEN
+      fixture.detectChanges();
+      answerMyCourses([
+        cohort({ id: 'OLD', courseBaseName: 'Programación III', status: 'ARCHIVED' }),
+        cohort({ id: 'CURS-1', courseBaseName: 'Programación IV' }),
+      ]);
+
+      // WHEN
+      await settle();
+
+      // THEN
+      expect(optionTexts()).toEqual([
+        'Programación IV · En curso · 03/08/2026 – 27/11/2026',
+        'Programación III · Finalizado · 03/08/2026 – 27/11/2026',
+      ]);
+      expect(element().querySelector('app-teacher-panel-course-form generic-input')).toBeNull();
+      expect(element().textContent).toContain('Elegí uno de tus cursos o indicá su identificador');
+    });
+
+    it('should keep the typed identifier when the user has no courses', async () => {
+      // GIVEN / WHEN: settle() answers with no courses
+      await settle();
+
+      // THEN
+      const form = element().querySelector('app-teacher-panel-course-form');
+      expect(form?.querySelector('generic-input')).not.toBeNull();
+      expect(form?.querySelector('generic-select')).toBeNull();
+      expect(element().textContent).toContain(
+        'Indicá el identificador del curso para ver el panel de sus alumnos.',
+      );
+    });
+
+    it('should keep the typed identifier, and the panel working, when the courses cannot be read', async () => {
+      // GIVEN
+      openCourse();
+      http
+        .expectOne(req => req.url.startsWith(MY_COURSES_URL))
+        .flush({ message: 'down' }, { status: 503, statusText: 'x' });
+
+      // WHEN
+      await answer(panel());
+
+      // THEN
+      expect(element().querySelector('app-teacher-panel-course-form generic-input')).not.toBeNull();
+      expect(element().textContent).toContain('Panel cargado. Mostrando 3 de 3 alumnos.');
+    });
+
+    it('should navigate to the panel of the course picked in the list', async () => {
+      // GIVEN
+      fixture.detectChanges();
+      answerMyCourses([cohort({ id: 'CURS-5' })]);
+      await settle();
+      const select = element().querySelector<HTMLSelectElement>('generic-select select');
+      if (!select) {
+        throw new Error('The kit select was not rendered');
+      }
+
+      // WHEN
+      select.value = 'CURS-5';
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      element()
+        .querySelector<HTMLButtonElement>('app-teacher-panel-course-form button[type="submit"]')
+        ?.click();
+
+      // THEN
+      expect(navigate).toHaveBeenCalledWith(['/admin/reports/teacher', 'CURS-5']);
+    });
   });
 });
