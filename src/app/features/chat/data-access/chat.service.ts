@@ -4,7 +4,13 @@ import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
-import { ChatMessageDto, ChatRoom, SendChatMessageRequest } from './chat.models';
+import {
+  ChatAppealSubmissionRequest,
+  ChatAppealSubmissionResponse,
+  ChatMessageDto,
+  ChatRoom,
+  SendChatMessageRequest,
+} from './chat.models';
 
 /** tpi-notifications chat is camelCase-native (Java records). */
 const CHAT_REQUEST_OPTIONS = {
@@ -42,6 +48,15 @@ export class ChatService {
       `${CHAT_API}/messages`,
       payload,
       CHAT_REQUEST_OPTIONS,
+    );
+  }
+
+  /** Submits a student appeal for a persisted blocked message. */
+  submitAppeal(messageId: string, appealReason: string): Observable<ChatAppealSubmissionResponse> {
+    const payload: ChatAppealSubmissionRequest = { appealReason };
+    return this.http.post<ChatAppealSubmissionResponse, ChatAppealSubmissionRequest>(
+      `${CHAT_API}/messages/${messageId}/appeals`,
+      payload,
     );
   }
 }

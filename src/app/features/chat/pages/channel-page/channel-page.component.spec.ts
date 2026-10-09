@@ -4,6 +4,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
@@ -31,6 +32,15 @@ class MockChatService {
     status: signal('resolved'),
     reload: vi.fn(),
   } as unknown as HttpResourceRef<ChatRoom[]>;
+
+  submitAppeal = vi.fn(() =>
+    of({
+      appealId: 'appeal-1',
+      messageId: 'server-msg-1',
+      status: 'PENDING' as const,
+      createdAt: '2026-10-09T12:00:00Z',
+    }),
+  );
 }
 
 class MockAuthService {
@@ -272,6 +282,44 @@ describe('ChannelPageComponent (HU 4/4 & RF-CHT-12 UI Verification)', () => {
       expect(channelStateMock.discardMessage).toHaveBeenCalledWith('client-uuid-blocked-2');
       expect(component.editingClientMessageId()).toBeNull();
       expect(component.draft()).toBe('');
+    });
+
+    it('opens the appeal modal from a blocked message action', () => {
+      component.openAppeal(blockedMessage);
+      fixture.detectChanges();
+
+      expect(component.appealMessage()).toBe(blockedMessage);
+      expect(compiled.querySelector('generic-modal')).not.toBeNull();
+    });
+
+    it('submits an appeal with the backend message id and closes the modal', () => {
+      component.openAppeal(blockedMessage);
+
+      component.submitAppeal({
+        messageId: 'server-msg-2',
+        reason: 'Solicito revisión del bloqueo.',
+      });
+
+      expect(chatServiceMock.submitAppeal).toHaveBeenCalledWith(
+        'server-msg-2',
+        'Solicito revisión del bloqueo.',
+      );
+      expect(component.appealMessage()).toBeNull();
+      expect(component.appealSubmitting()).toBe(false);
+    });
+
+    it('keeps the appeal modal open and shows an error when submit fails', () => {
+      chatServiceMock.submitAppeal.mockReturnValueOnce(throwError(() => new Error('fail')));
+      component.openAppeal(blockedMessage);
+
+      component.submitAppeal({
+        messageId: 'server-msg-2',
+        reason: 'Solicito revisión del bloqueo.',
+      });
+
+      expect(component.appealMessage()).toBe(blockedMessage);
+      expect(component.appealError()).toBe('No se pudo enviar el pedido. Intentá nuevamente.');
+      expect(component.appealSubmitting()).toBe(false);
     });
   });
 

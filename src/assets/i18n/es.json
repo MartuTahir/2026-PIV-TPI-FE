@@ -882,10 +882,29 @@
       "statusFailed": "Error de envío",
       "actionRetry": "Reintentar",
       "actionEdit": "Editar",
+      "actionAppeal": "Pedir revisión",
       "actionDiscard": "Descartar",
       "actionRetryAria": "Reintentar envío de mensaje no entregado",
       "actionEditAria": "Editar mensaje no entregado",
+      "actionAppealAria": "Pedir revisión docente del mensaje no entregado",
       "actionDiscardAria": "Descartar mensaje no entregado"
+    },
+    "appeal": {
+      "title": "Pedir revisión",
+      "subtitle": "Un docente revisará el bloqueo del mensaje.",
+      "reviewNoticeTitle": "Antes de enviar",
+      "reviewNotice": "Explicá brevemente por qué creés que el mensaje debería revisarse. No incluyas datos sensibles.",
+      "reasonLabel": "Motivo de la revisión",
+      "reasonPlaceholder": "Ej.: El mensaje era parte de una explicación académica y no buscaba incumplir las normas.",
+      "help": "Usá entre 10 y 500 caracteres. Podés enviar con Ctrl + Enter.",
+      "cancel": "Cancelar",
+      "submit": "Enviar revisión",
+      "submitting": "Enviando...",
+      "errorTitle": "No se pudo pedir la revisión",
+      "errorTooShort": "Escribí al menos 10 caracteres.",
+      "errorTooLong": "El motivo puede tener hasta 500 caracteres.",
+      "errorConflict": "Ya existe una revisión pendiente para este mensaje.",
+      "errorGeneric": "No se pudo enviar el pedido. Intentá nuevamente."
     }
   }
 }
