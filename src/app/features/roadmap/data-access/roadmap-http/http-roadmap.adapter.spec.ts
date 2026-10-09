@@ -13,6 +13,7 @@ import {
   BackendStudentProgress,
 } from './backend-roadmap.dto';
 import { HttpRoadmapAdapter, RoadmapApiError } from './http-roadmap.adapter';
+import { CONTENT_LINK_FAILED } from '../roadmap/roadmap.models';
 import type { NodeDetail, Progress } from '../roadmap/roadmap.models';
 
 const ROADMAP: BackendRoadmapResponse = {
@@ -411,6 +412,51 @@ describe('HttpRoadmapAdapter', () => {
 
       expect(httpService.patchEndpoints).toEqual(['/roadmap/nodes/n-9/content']);
       expect(httpService.lastBody).toEqual({ contentId: 'mat-1' });
+    });
+
+    /** The node is saved, and only the content endpoint rejects the material. */
+    function rejectTheLink(): void {
+      httpService.patchHandler = (endpoint: string): Observable<never> =>
+        endpoint.endsWith('/content')
+          ? throwError(() => new HttpErrorResponse({ status: 409, error: { detail: 'Draft' } }))
+          : (of(wrap(ROADMAP.sections[0].nodes[0])) as unknown as Observable<never>);
+    }
+
+    it('tells a rejected material apart from a node that was not created', () => {
+      httpService.postResult = { ...ROADMAP.sections[0].nodes[0], id: 'n-9' };
+      rejectTheLink();
+      let failure: RoadmapApiError | undefined;
+
+      adapter
+        .addActivity('c-1', 's-1', { ...theory, contentId: 'mat-1' })
+        .subscribe({ error: (error: RoadmapApiError) => (failure = error) });
+
+      expect(failure?.code).toBe(CONTENT_LINK_FAILED);
+      expect(failure?.status).toBe(409);
+    });
+
+    it('tells a rejected material apart from an edit that was not saved', () => {
+      rejectTheLink();
+      let failure: RoadmapApiError | undefined;
+
+      adapter
+        .updateActivity('c-1', 's-1', 'n-1', { ...theory, contentId: 'mat-1' })
+        .subscribe({ error: (error: RoadmapApiError) => (failure = error) });
+
+      expect(failure?.code).toBe(CONTENT_LINK_FAILED);
+    });
+
+    it('does not report a material problem when it is the node that fails to save', () => {
+      httpService.patchHandler = (): Observable<never> =>
+        throwError(() => new HttpErrorResponse({ status: 500 }));
+      let failure: RoadmapApiError | undefined;
+
+      adapter
+        .updateActivity('c-1', 's-1', 'n-1', { ...theory, contentId: 'mat-1' })
+        .subscribe({ error: (error: RoadmapApiError) => (failure = error) });
+
+      expect(failure?.code).not.toBe(CONTENT_LINK_FAILED);
+      expect(httpService.patchEndpoints).toEqual(['/roadmap/nodes/n-1']);
     });
   });
 

@@ -3,6 +3,7 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, map, of, switchMap, type Observable } from 'rxjs';
 import { RoadmapDataPort } from './roadmap-data.port';
 import {
+  CONTENT_LINK_FAILED,
   CourseOverview,
   CourseSummary,
   MaterialChoices,
@@ -36,6 +37,16 @@ const noop = (): void => undefined;
  */
 function isNotFound(err: unknown): boolean {
   return typeof err === 'object' && err !== null && 'status' in err && err.status === 404;
+}
+
+/**
+ * Whether a port error means "the node was saved, only its material was not linked" (HU-04).
+ * The screen must then show the saved node instead of acting as if nothing had been stored.
+ */
+function isContentLinkFailure(err: unknown): boolean {
+  return (
+    typeof err === 'object' && err !== null && 'code' in err && err.code === CONTENT_LINK_FAILED
+  );
 }
 
 @Injectable({ providedIn: 'root' })
@@ -292,7 +303,18 @@ export class RoadmapStore {
         this.feedback.ok('Contenido agregado ✓');
         onOk();
       },
-      error: err => this.feedback.error(this.message(err, 'No se pudo agregar el contenido')),
+      error: err => {
+        if (isContentLinkFailure(err)) {
+          // The node exists: show it and close the form, so saving again does not duplicate it.
+          this.reload();
+          this.feedback.error(
+            'El nodo se creó, pero no se pudo vincular el material. Editalo para elegirlo de nuevo.',
+          );
+          onOk();
+          return;
+        }
+        this.feedback.error(this.message(err, 'No se pudo agregar el contenido'));
+      },
     });
   }
 
@@ -308,7 +330,15 @@ export class RoadmapStore {
         this.feedback.ok('Contenido guardado ✓');
         onOk();
       },
-      error: err => this.feedback.error(this.message(err, 'No se pudo guardar el contenido')),
+      error: err => {
+        if (isContentLinkFailure(err)) {
+          // The rest of the edit is stored: show it. The form stays open to pick the material again.
+          this.reload();
+          this.feedback.error('El nodo se guardó, pero no se pudo cambiar su material.');
+          return;
+        }
+        this.feedback.error(this.message(err, 'No se pudo guardar el contenido'));
+      },
     });
   }
 

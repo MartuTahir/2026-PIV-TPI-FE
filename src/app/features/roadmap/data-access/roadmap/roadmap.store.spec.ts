@@ -1,10 +1,10 @@
-import { firstValueFrom, of, Subject, throwError } from 'rxjs';
+import { firstValueFrom, of, Subject, switchMap, throwError } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoadmapStore } from './roadmap.store';
 import { RoadmapDataPort } from './roadmap-data.port';
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
-import { Roadmap } from './roadmap.models';
+import { CONTENT_LINK_FAILED, NewActivity, Roadmap } from './roadmap.models';
 import { COURSE_SEED_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 
@@ -278,6 +278,61 @@ describe('RoadmapStore', () => {
       store.open(OTHER_COURSE);
 
       expect(store.materialChoicesOf(sectionId).status).toBe('loading');
+    });
+  });
+
+  describe('node saved but material not linked (T-04.3)', () => {
+    const linkFailure = (): Error =>
+      Object.assign(new Error('material rejected'), { code: CONTENT_LINK_FAILED });
+    const reading = { name: 'Lectura', type: 'theory', isMandatory: true, allowedRetries: 0 };
+
+    it('shows the node that was created and closes the form, so saving again cannot duplicate it', () => {
+      store.open(COURSE_SEED_ID);
+      const sectionId = store.sections()[0].id;
+      const before = store.sectionById(sectionId)?.activities.length ?? 0;
+      const create = port.addActivity.bind(port);
+      vi.spyOn(port, 'addActivity').mockImplementation((course, section, dto) =>
+        create(course, section, dto).pipe(switchMap(() => throwError(linkFailure))),
+      );
+      const closed = vi.fn();
+
+      store.addActivity(sectionId, { ...reading, contentId: 'mat-1' } as NewActivity, closed);
+
+      const activities = store.sectionById(sectionId)?.activities ?? [];
+      expect(activities.length).toBe(before + 1);
+      expect(activities.at(-1)?.name).toBe('Lectura');
+      expect(closed).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the edit that was saved and keeps the form open to pick the material again', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const node = section.activities[0];
+      const update = port.updateActivity.bind(port);
+      vi.spyOn(port, 'updateActivity').mockImplementation((course, sectionId, nodeId, dto) =>
+        update(course, sectionId, nodeId, dto).pipe(switchMap(() => throwError(linkFailure))),
+      );
+      const closed = vi.fn();
+
+      store.editActivity(section.id, node.id, { ...node, name: 'Renombrado' }, closed);
+
+      expect(store.sectionById(section.id)?.activities[0].name).toBe('Renombrado');
+      expect(closed).not.toHaveBeenCalled();
+    });
+
+    it('keeps the form open and the list as it was when the node itself is not created', () => {
+      store.open(COURSE_SEED_ID);
+      const sectionId = store.sections()[0].id;
+      const before = store.sectionById(sectionId)?.activities.length ?? 0;
+      vi.spyOn(port, 'addActivity').mockReturnValue(throwError(() => new Error('rejected')));
+      const read = vi.spyOn(port, 'getRoadmap');
+      const closed = vi.fn();
+
+      store.addActivity(sectionId, reading as NewActivity, closed);
+
+      expect(store.sectionById(sectionId)?.activities.length).toBe(before);
+      expect(read).not.toHaveBeenCalled();
+      expect(closed).not.toHaveBeenCalled();
     });
   });
 });
