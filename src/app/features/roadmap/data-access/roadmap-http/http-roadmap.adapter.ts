@@ -7,6 +7,7 @@ import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { ApiResponse } from '../../../../core/models/api-response.model';
 import {
   Activity,
+  CONTENT_LINK_FAILED,
   Connection,
   CourseSummary,
   NewActivity,
@@ -96,13 +97,20 @@ function problemBody(
   return undefined;
 }
 
-function toRoadmapApiError(operation: string, error: unknown): RoadmapApiError {
+/** `forcedCode` replaces the code read from the problem+json, keeping its status and message. */
+function toRoadmapApiError(
+  operation: string,
+  error: unknown,
+  forcedCode?: string,
+): RoadmapApiError {
   const status = error instanceof HttpErrorResponse ? error.status : 0;
   const body = problemBody(error);
   const rawType = typeof body?.type === 'string' ? body.type : '';
-  const code = rawType.startsWith(PROBLEM_TYPE_PREFIX)
-    ? rawType.slice(PROBLEM_TYPE_PREFIX.length)
-    : rawType || 'unknown';
+  const code =
+    forcedCode ??
+    (rawType.startsWith(PROBLEM_TYPE_PREFIX)
+      ? rawType.slice(PROBLEM_TYPE_PREFIX.length)
+      : rawType || 'unknown');
   const detail = typeof body?.detail === 'string' ? body.detail : undefined;
   const title = typeof body?.title === 'string' ? body.title : undefined;
   const message = detail ?? title ?? (error instanceof Error ? error.message : 'Unknown error');
@@ -119,12 +127,17 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   private readonly http = inject(HttpGenericService);
 
   /**
-   * Catches HTTP failures and rethrows them as `RoadmapApiError`.
+   * Catches HTTP failures and rethrows them as `RoadmapApiError`. An error an inner step already
+   * translated goes through as it is, so its status and code are not lost.
    */
   private fail<T>(operation: string): (source: Observable<T>) => Observable<T> {
     return (source: Observable<T>): Observable<T> =>
       source.pipe(
-        catchError((error: unknown) => throwError(() => toRoadmapApiError(operation, error))),
+        catchError((error: unknown) =>
+          throwError(() =>
+            error instanceof RoadmapApiError ? error : toRoadmapApiError(operation, error),
+          ),
+        ),
       );
   }
 
@@ -346,7 +359,8 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   /**
    * Links a content node to a Courses material, or unlinks it with null (HU-04) — mirrors
    * PATCH /nodes/{nodeId}/content. The backend rejects a material that is not published in the
-   * Courses section of the unit.
+   * Courses section of the unit. It runs once the node is saved, so a failure here is reported
+   * with `CONTENT_LINK_FAILED`: the caller must not treat it as "nothing was saved".
    */
   private linkContent(nodeId: string, contentId: string | null): Observable<Activity> {
     const body: BackendContentLinkRequest = { contentId };
@@ -357,6 +371,9 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       )
       .pipe(
         map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
+        catchError((error: unknown) =>
+          throwError(() => toRoadmapApiError('linkContent', error, CONTENT_LINK_FAILED)),
+        ),
       );
   }
 

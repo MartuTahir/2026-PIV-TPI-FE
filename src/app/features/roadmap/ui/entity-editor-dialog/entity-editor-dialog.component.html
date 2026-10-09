@@ -92,16 +92,16 @@
             }
             @case ('error') {
               <generic-callout tone="danger" title="No se pudieron cargar los materiales">
-                Cursos no respondió. El material vinculado no se modifica hasta que se carguen.
+                Materias no respondió. El material vinculado no se modifica hasta que se carguen.
                 <generic-button action variant="ghost" size="sm" (click)="retryMaterials.emit()">
                   Reintentar
                 </generic-button>
               </generic-callout>
             }
             @case ('unmatched') {
-              <generic-callout tone="warning" title="Unidad sin sección en Cursos">
-                No hay una sección de Cursos con el nombre de esta unidad, así que no se puede
-                elegir material. Revisá que la unidad esté sincronizada con Cursos.
+              <generic-callout tone="warning" title="Unidad sin sección en Materias">
+                No hay una sección de Materias con el nombre de esta unidad, así que no se puede
+                elegir material. Revisá que la unidad esté sincronizada con Materias.
               </generic-callout>
             }
             @default {

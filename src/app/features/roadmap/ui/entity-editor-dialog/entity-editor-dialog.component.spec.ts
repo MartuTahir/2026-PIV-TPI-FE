@@ -77,7 +77,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
 
     expect(component.materialOptions().at(-1)).toEqual({
       value: 'mat-gone',
-      label: 'Material no disponible en Cursos',
+      label: 'Material no disponible en Materias',
     });
     expect(saved().contentId).toBe('mat-gone');
   });
@@ -85,7 +85,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
   it('explains that the unit has no files when Courses lists none', async () => {
     await open({ status: 'ready', materials: [] });
 
-    expect(component.materialHint()).toContain('no tiene archivos en Cursos');
+    expect(component.materialHint()).toContain('no tiene archivos en Materias');
   });
 
   it('does not touch the linked material while the list could not be loaded', async () => {
@@ -111,7 +111,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
   it('tells the teacher when the unit has no section in Courses', async () => {
     await open({ status: 'unmatched', materials: [] });
 
-    expect(text()).toContain('Unidad sin sección en Cursos');
+    expect(text()).toContain('Unidad sin sección en Materias');
     expect(saved().contentId).toBeUndefined();
   });
 

@@ -149,6 +149,13 @@ export interface MaterialChoices {
 export type SectionSyncState =
   { status: 'idle' | 'syncing' } | { status: 'error'; message: string; retryable: boolean };
 
+/**
+ * `code` of the error a port raises when a content node was saved but its material could not be
+ * linked or unlinked (HU-04): the two travel on separate endpoints, so the node is already
+ * stored when this fails.
+ */
+export const CONTENT_LINK_FAILED = 'node.content-link-failed';
+
 /** Mirror of the backend's PrerequisiteMode: all prerequisites (AND) or any one of them (OR). */
 export type PrerequisiteMode = 'AND' | 'OR';
 
