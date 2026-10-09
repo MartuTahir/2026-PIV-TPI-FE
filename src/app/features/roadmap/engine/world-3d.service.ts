@@ -3,34 +3,25 @@ import * as THREE from 'three';
 import { AssetCacheService } from './asset-cache.service';
 import { CameraController } from './camera-controller';
 import { CharacterController, type Collider, type FogFrontier } from './character-controller';
+import { NpcController, type NpcReaction } from './npc-controller';
 import type { AvatarBuild } from './avatar-modular.service';
 import { yawMovement, type View } from './camera-controller';
 import { TabletopBuilder, ArcadeBuilder } from './tabletop-props';
-import { buildDeadTree, buildFallenTrunk, buildWreckedCar, seededRand } from './zombie-props';
 import type { EnvironmentTheme } from '../data-access/theme/theme.service';
 import {
   ATTACHMENT_EMOJI,
   type AttachmentMarker,
   type Avatar,
   type Biome,
+  ADVENTURER_NPC_MODEL,
+  LIBRARY_ID,
   type ModulePlaced,
+  type NpcSpot,
   type WorldLayout,
 } from '../domain/world-gen/world-gen';
-import {
-  ZOMBIE_CAMPFIRE,
-  ZOMBIE_DEAD_TREE,
-  ZOMBIE_TRUNK,
-  ZOMBIE_WRECK,
-  ZOMBIE_WRECK_FIRE,
-  ZOMBIE_CITY_LOW,
-  ZOMBIE_CITY_TALL,
-  ZOMBIE_CONTAINER_STACK,
-  ZOMBIE_MODELS,
-  isZombieBuilding,
-  isZombieCharacter,
-  zombieFitOf,
-  type ZombieFit,
-} from '../domain/world-gen/zombie-assets';
+import { AvatarModularService } from './avatar-modular.service';
+import { sanitizeConfigModular } from './avatar-config';
+import type { NpcKind } from '../domain/npc/npc-dialogue';
 import { buildIconObject } from '../ui/icon-3d/icon-3d-geometries';
 
 interface VolcanoState {
@@ -47,27 +38,6 @@ interface VolcanoState {
     uTime: { value: number };
     uEruptionIntensity: { value: number };
   };
-}
-
-/** A rooted zombie: idles in place and reaches for the player when they walk past. */
-interface ZombieActor {
-  root: THREE.Group;
-  mixer: THREE.AnimationMixer;
-  idle: THREE.AnimationAction;
-  reach: THREE.AnimationAction;
-  baseYaw: number;
-  near: boolean;
-}
-
-/** Animated campfire: flickering flames, a warm light and rising sparks. */
-interface Campfire {
-  flames: THREE.Mesh[];
-  light?: THREE.PointLight;
-  sparks: THREE.Points;
-  smoke?: THREE.Points;
-  phase: number;
-  /** Group that owns it (the backdrop), so a rebuild can drop its fires. */
-  owner?: THREE.Object3D;
 }
 
 interface LavaBomb {
@@ -127,11 +97,6 @@ const TILE_WATER = `${G}/tiles/base/hex_water.gltf`;
 const TUMBLEWEED = `${G}/decoration/nature/tumbleweed_lowpoly.glb`;
 const TUMBLEWEED_SCALE = 0.2;
 // Scales normalized to equal height (~1.2u = 60% of the previous proportion)
-/** Faded paint jobs for the ruined city blocks (brick, mustard, teal, slate blue, olive...). */
-const ZOMBIE_PAINT = [
-  0xa5604f, 0xb8964f, 0x5c8c90, 0x7487aa, 0x869a5c, 0xb06e4e, 0x94739a, 0xa3a8a0,
-];
-
 const CACTUS_SCALE: Record<string, number> = {
   [`${G}/decoration/nature/cactus_1.glb`]: 0.06,
   [`${G}/decoration/nature/cactus_2.glb`]: 0.06,
@@ -156,6 +121,128 @@ const SNOW_LIFT: Record<string, number> = {
 };
 const isSnowProp = (m: string): boolean =>
   m.includes('/snowman') || m.includes('/pine_snow') || m.includes('/tree_snow');
+// Space kit (Quaternius) is 4-8x the hexagon pack: scales measured from each .glb's bounding box so
+// mountains match mountain_A's footprint (~1.9u), small rocks ~0.45u and buildings fit a tile.
+const SPACE = `${G}/decoration/space`;
+const SPACE_SCALE: Record<string, number> = {
+  [`${SPACE}/rock_large_1.glb`]: 0.245,
+  [`${SPACE}/rock_large_2.glb`]: 0.2, // tall spire: capped by height, not footprint
+  [`${SPACE}/rock_large_3.glb`]: 0.22,
+  [`${SPACE}/rock_1.glb`]: 0.164,
+  [`${SPACE}/rock_2.glb`]: 0.145,
+  [`${SPACE}/rock_3.glb`]: 0.136,
+  [`${SPACE}/rock_4.glb`]: 0.21,
+  [`${SPACE}/tree_light_1.glb`]: 0.48,
+  [`${SPACE}/solar_panel_ground_1.glb`]: 0.36,
+  [`${SPACE}/solar_panel_structure_1.glb`]: 0.3,
+  [`${SPACE}/geodesic_dome_1.glb`]: 0.176,
+  [`${SPACE}/house_cylinder_1.glb`]: 0.214,
+  [`${SPACE}/rover_1.glb`]: 0.174,
+  [`${SPACE}/round_rover_1.glb`]: 0.155,
+  [`${SPACE}/pickup_crate_1.glb`]: 0.45,
+  // Radar tower (world-gen BIOME_BUILDINGS): 4u wide module → a tower's footprint (~1.15u); its
+  // stilts and roof radar are children, scaled along
+  [`${SPACE}/house_single_1.glb`]: 0.29,
+};
+// Rocks sink a little on purpose (half-buried looks natural); the crate sits centered on its origin.
+const SPACE_LIFT: Record<string, number> = {
+  [`${SPACE}/pickup_crate_1.glb`]: 0.429,
+};
+const isSpaceProp = (m: string): boolean => m.startsWith(`${SPACE}/`);
+// Planets floating around the board (ambience only: no collision, not part of the seed).
+const SPACE_PLANETS = [
+  { model: `${SPACE}/planet_5.glb`, angle: 0.6, y: 6.5, scale: 1.1, spin: 0.08 },
+  { model: `${SPACE}/planet_2.glb`, angle: 2.7, y: 7.5, scale: 0.8, spin: -0.12 },
+  { model: `${SPACE}/planet_8.glb`, angle: 4.6, y: 6, scale: 1.2, spin: 0.05 },
+];
+const STAR_COUNT = 450;
+/** Space sky dome: radius (inside the camera's far plane) and color left when effects are off. */
+const SPACE_SKY_RADIUS = 150;
+const SPACE_SKY_COLOR = 0x020108;
+/** Earth hanging in the moon sky: direction (low over the horizon), distance and size. */
+const EARTH_DIRECTION = new THREE.Vector3(-0.62, 0.3, -0.72).normalize();
+const EARTH_DISTANCE = 120;
+const EARTH_RADIUS = 13;
+/** Value noise shared by the sky and the Earth shaders (3D hash + 4-octave fbm in 0..1). */
+const SKY_NOISE_GLSL = `
+  float skyHash(vec3 p) {
+    p = fract(p * 0.3183099 + 0.1);
+    p *= 17.0;
+    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+  }
+  float skyNoise(vec3 x) {
+    vec3 i = floor(x);
+    vec3 f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(mix(skyHash(i), skyHash(i + vec3(1, 0, 0)), f.x),
+          mix(skyHash(i + vec3(0, 1, 0)), skyHash(i + vec3(1, 1, 0)), f.x), f.y),
+      mix(mix(skyHash(i + vec3(0, 0, 1)), skyHash(i + vec3(1, 0, 1)), f.x),
+          mix(skyHash(i + vec3(0, 1, 1)), skyHash(i + vec3(1, 1, 1)), f.x), f.y),
+      f.z);
+  }
+  float skyFbm(vec3 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int k = 0; k < 4; k++) {
+      v += a * skyNoise(p);
+      p *= 2.03;
+      a *= 0.5;
+    }
+    return v / 0.9375;
+  }`;
+/** `0xRRGGBB` as a GLSL `vec3` body ("r, g, b" in 0..1). */
+const hexToGlsl = (hex: number): string =>
+  [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map(c => (c / 255).toFixed(4)).join(', ');
+/** The student asked the OS/browser for less motion (`prefers-reduced-motion: reduce`). */
+const prefersReducedMotion = (): boolean => {
+  try {
+    return (
+      typeof window !== 'undefined' &&
+      !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    );
+  } catch {
+    return false;
+  }
+};
+/** Moon dust puffs: how many at most, and how long each one lasts (seconds). */
+const MOON_DUST_MAX = 24;
+const MOON_DUST_LIFE = 0.9;
+/** How long the arrow over a character asked for stays up (seconds). */
+const NPC_HIGHLIGHT_SECONDS = 8;
+// Moon characters, all brought to ~1.45u (a bit taller than the student): the alien is ~3.8u
+// tall in the kit, the astronauts ~3.2u and the mechs ~3.5u
+const NPC_SCALE: Record<Exclude<NpcKind, 'adventurer'>, number> = {
+  alien: 0.38,
+  astronaut: 0.45,
+  mech: 0.41,
+};
+/** The librarian: always the same mage, built like the student's avatar (same KayKit pieces). */
+const LIBRARIAN_LOOK = sanitizeConfigModular({
+  characterClass: 'Mage',
+  headStyle: 'Mage',
+  topStyle: 'Mage',
+  pantsStyle: 'Mage',
+  shoesStyle: 'Mage',
+  hairColor: '#d4d4d8',
+  beardStyle: 'long',
+  beardColor: '#d4d4d8',
+  showCape: false,
+  backItem: 'none',
+  headItem: 'none',
+  pet: 'none',
+  rightHandItem: 'none',
+  leftHandItem: 'none',
+});
+const LIBRARIAN_BOOK =
+  '/assets/roadmap/world-3d/Assets/CharacterV2/Assets/gltf/spellbook_open.gltf';
+/** Animations of the student's avatar rig, shared by the librarian. */
+const ADVENTURER_CLIPS = [
+  '/assets/roadmap/world/characters/Rig_Medium_MovementBasic.glb',
+  '/assets/roadmap/world/characters/Rig_Medium_General.glb',
+];
+/** Distance at which "press E to talk" shows up. */
+const NPC_TALK_RADIUS = 2.6;
 
 const BIOME_STYLE: Record<
   Biome,
@@ -165,8 +252,7 @@ const BIOME_STYLE: Record<
   desert: { sky: 0xf2d8a0, hemiGround: 0xc2a06b, sand: 0xd3ac72, road: 0x8a5a2b, water: 0x6b4423 },
   snow: { sky: 0xdcecf5, hemiGround: 0xb9c8d4, sand: 0xeef3f6, road: 0x6b7280, water: 0xa8cdea },
   lava: { sky: 0x2b0f0a, hemiGround: 0x7a2d12, sand: 0x2e2a28, road: 0x5a514d, water: 0xff5a1a },
-  // Ruined city: muddy olive ground, light cracked-concrete trail and grass field instead of water.
-  zombie: { sky: 0x5b6b4f, hemiGround: 0x4a5240, sand: 0x5d634f, road: 0x959380, water: 0x6e8560 },
+  space: { sky: 0x0b1026, hemiGround: 0x3a3f4b, sand: 0xb8b8c0, road: 0x5c5f6b, water: 0x24124a },
 };
 
 const SNOW_COUNT = 500;
@@ -181,6 +267,8 @@ export interface WorldCallbacks {
   onNearMarket: (market: ModulePlaced | null) => void;
   onAtCastle: (atCastle: boolean) => void;
   onHitFogBarrier: () => void;
+  /** The student entered/left the talking range of a character (space only); null = none. */
+  onNearNpc?: (npc: NpcSpot | null) => void;
   isOpenGroup: (group: string) => boolean;
   unlockedCount: () => number;
   towerIds: () => string[];
@@ -190,6 +278,7 @@ export interface WorldCallbacks {
 export class World3dService {
   private ngZone = inject(NgZone);
   private assets = inject(AssetCacheService);
+  private avatarModular = inject(AvatarModularService);
 
   private renderer: THREE.WebGLRenderer | null = null;
   private scene = new THREE.Scene();
@@ -197,7 +286,6 @@ export class World3dService {
   private charController: CharacterController | null = null;
 
   private currentTheme: EnvironmentTheme = 'tabletop';
-  private zombieSkyline: THREE.Group | null = null;
   private tabletopBg: THREE.Texture | null = null;
   private arcadeBg: THREE.Texture | null = null;
 
@@ -227,12 +315,17 @@ export class World3dService {
   private embers: THREE.Points | null = null;
   private emberVel: Float32Array | null = null;
   private magmaMats: THREE.MeshStandardMaterial[] = [];
+  /** Space void shader (see `starryVoid`): time, and 1/0 for the effects toggle. */
+  private voidUniforms = { uVoidTime: { value: 0 }, uVoidOn: { value: 1 } };
+  /** Space: moon dust puffs at the student's feet while walking (pooled sprites). */
+  private dust: { s: THREE.Sprite; age: number; vx: number; vz: number }[] = [];
+  private dustTimer = 0;
+  private dustTex: THREE.Texture | null = null;
+  private lastCharXZ: { x: number; z: number } | null = null;
   private volcanoSmoke: { s: THREE.Sprite; seed: number; bx: number; by: number; bz: number }[] =
     [];
   private volcanoes: VolcanoState[] = [];
   private lavaBombs: LavaBomb[] = [];
-  private zombieActors: ZombieActor[] = [];
-  private campfires: Campfire[] = [];
   private bombGeo: THREE.BufferGeometry | null = null;
   private bombMat: THREE.Material | null = null;
   private eruptionSparks: THREE.Points | null = null;
@@ -248,6 +341,25 @@ export class World3dService {
   private rippleMat: THREE.Material | null = null;
   private nextFishJump = 0;
   private waterCoastData: WaterCoastSpot[] = [];
+  /** Talking characters; `top` is the height of their head (for the highlight arrow). */
+  private npcs: { ctl: NpcController; spot: NpcSpot; top: number }[] = [];
+  /** Character within talking range (outside a conversation), and the one being talked to. */
+  private nearNpc: { ctl: NpcController; spot: NpcSpot } | null = null;
+  /** Arrow bobbing over a character the student is told to talk to, until `until` (clock time). */
+  private npcArrow: { mesh: THREE.Mesh; npc: NpcController; top: number; until: number } | null =
+    null;
+  private talkingNpc: NpcController | null = null;
+  private stars: THREE.Points | null = null;
+  /** Space sky dome + Earth (space only): follows the camera so it reads as infinitely far. */
+  private spaceSky: THREE.Group | null = null;
+  private earth: THREE.Mesh | null = null;
+  private skyUniforms = { uSkyTime: { value: 0 }, uSkyOn: { value: 1 } };
+  /**
+   * The student prefers reduced motion (read when the world is built): the moon scenery (stars,
+   * planets, void, sky, Earth, guide arrow) stays still and there is no dust.
+   */
+  private reducedMotion = false;
+  private planets: { g: THREE.Group; baseY: number; spin: number; phase: number }[] = [];
   private effectsOn = true;
   private biome: Biome = 'meadow';
   private clickCleanups: (() => void)[] = [];
@@ -304,26 +416,9 @@ export class World3dService {
   }
 
   /** Narrow path over a flat base: remaps by luminance (dark→path, light→base). */
-  private trailRoad(
-    g: THREE.Group,
-    baseHex: number,
-    darkHex: number,
-    linear = false,
-    byHue = false,
-  ): void {
-    // The shader writes linear values: `linear` converts the sRGB hexes so a dark biome stays dark.
-    // `byHue` tells the trail (tan: red above green) from the hex body (green) instead of by
-    // luminance, which does not separate them once the colors are remapped to a dark palette.
-    const kExpr = byHue
-      ? 'float k = 1.0 - smoothstep(0.0, 0.08, diffuseColor.r - diffuseColor.g);'
-      : 'float k = smoothstep(0.32, 0.42, lum);';
-    const toVec = (h: number): string => {
-      if (linear) {
-        const c = new THREE.Color(h);
-        return `vec3(${c.r}, ${c.g}, ${c.b})`;
-      }
-      return `vec3(${((h >> 16) & 255) / 255}, ${((h >> 8) & 255) / 255}, ${(h & 255) / 255})`;
-    };
+  private trailRoad(g: THREE.Group, baseHex: number, darkHex: number): void {
+    const toVec = (h: number): string =>
+      `vec3(${((h >> 16) & 255) / 255}, ${((h >> 8) & 255) / 255}, ${(h & 255) / 255})`;
     g.traverse(o => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
@@ -340,7 +435,7 @@ export class World3dService {
             vec3 baseC = ${toVec(baseHex)};
             vec3 darkC = ${toVec(darkHex)};
             float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-            ${kExpr}
+            float k = smoothstep(0.32, 0.42, lum);
             diffuseColor.rgb = mix(darkC, baseC, k);
           }`,
         );
@@ -366,14 +461,56 @@ export class World3dService {
     });
   }
 
-  /** Paints a model with a faded `hex` (cloned materials; keeps the texture detail). */
-  private ruin(g: THREE.Group, hex: number): void {
-    const paint = new THREE.Color(hex);
+  /**
+   * Space void: near-black with a faint violet-blue nebula and twinkling stars, drawn by the shader from the
+   * world position, so neighbouring tiles join into one sky. Every tile shares `voidUniforms`
+   * (time from the loop; off with the effects, which leaves the plain dark color).
+   */
+  private starryVoid(g: THREE.Group): void {
     g.traverse(o => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
-      mat.color.copy(paint);
+      mat.map = null;
+      mat.color.setHex(0x040309); // near-black: the void is deep space, not neon
+      mat.roughness = 1; // matte: the tile's glossy finish turned the black into a lit grey
+      mat.onBeforeCompile = (shader): void => {
+        shader.uniforms['uVoidTime'] = this.voidUniforms.uVoidTime;
+        shader.uniforms['uVoidOn'] = this.voidUniforms.uVoidOn;
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vVoidPos;')
+          .replace(
+            '#include <begin_vertex>',
+            '#include <begin_vertex>\nvVoidPos = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+            varying vec3 vVoidPos;
+            uniform float uVoidTime;
+            uniform float uVoidOn;
+            float voidHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+            vec3 voidSky(vec2 p) {
+              float n = 0.5 + 0.5 * sin(p.x * 0.35 + uVoidTime * 0.25) * sin(p.y * 0.3 - uVoidTime * 0.18);
+              vec3 nebula = mix(vec3(0.035, 0.015, 0.06), vec3(0.01, 0.02, 0.055), n);
+              vec2 cell = floor(p * 3.0);
+              vec2 f = fract(p * 3.0) - 0.5;
+              float h = voidHash(cell);
+              float star = 0.0;
+              if (h > 0.82) {
+                vec2 off = vec2(voidHash(cell + 1.7), voidHash(cell + 4.3)) - 0.5;
+                float twinkle = 0.55 + 0.45 * sin(uVoidTime * (1.5 + h * 3.0) + h * 40.0);
+                star = (1.0 - smoothstep(0.0, 0.09, length(f - off * 0.6))) * twinkle;
+              }
+              return nebula + vec3(star);
+            }`,
+          )
+          .replace(
+            '#include <emissivemap_fragment>',
+            '#include <emissivemap_fragment>\ntotalEmissiveRadiance += voidSky(vVoidPos.xz) * uVoidOn;',
+          );
+      };
       mat.needsUpdate = true;
       mesh.material = mat;
     });
@@ -507,49 +644,6 @@ export class World3dService {
     });
   }
 
-  /**
-   * Loads a model for the world. Models of the zombie pack come from another kit, so they are
-   * normalized to the hex scale (wrapped in a group: callers set position/rotation/scale on it).
-   */
-  private async loadModel(model: string): Promise<THREE.Group> {
-    if (model === ZOMBIE_CONTAINER_STACK) return this.buildContainerStack();
-    const g = await this.assets.load(model);
-    const fit = zombieFitOf(model);
-    return fit ? this.fitToHex(g, model, fit) : g;
-  }
-
-  private fitToHex(g: THREE.Group, model: string, fit: ZombieFit): THREE.Group {
-    if (isZombieCharacter(model)) {
-      // Rigged meshes report a bogus rest-pose bounds: never cull them.
-      g.traverse(o => {
-        o.frustumCulled = false;
-      });
-    }
-    g.updateMatrixWorld(true);
-    const dim = new THREE.Box3().setFromObject(g, true).getSize(new THREE.Vector3());
-    const ref = fit.byHeight ? dim.y : Math.max(dim.x, dim.y, dim.z);
-    g.scale.setScalar(fit.size / (ref || 1));
-    g.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(g, true);
-    const center = box.getCenter(new THREE.Vector3());
-    g.position.set(-center.x, -box.min.y + (fit.lift ?? 0), -center.z);
-    const wrap = new THREE.Group();
-    wrap.add(g);
-    return wrap;
-  }
-
-  /** Challenge "tower" of the zombie biome: two shipping containers stacked crosswise. */
-  private async buildContainerStack(): Promise<THREE.Group> {
-    const bottom = await this.loadModel(ZOMBIE_MODELS.containerGreen);
-    const top = await this.loadModel(ZOMBIE_MODELS.containerRed);
-    const height = new THREE.Box3().setFromObject(bottom).getSize(new THREE.Vector3()).y;
-    top.position.set(0, height, 0);
-    top.rotation.y = Math.PI / 2;
-    const stack = new THREE.Group();
-    stack.add(bottom, top);
-    return stack;
-  }
-
   /** Procedural vegetation (`proc:` models — no assets). */
   private buildProcedural(model: string): THREE.Group {
     const g = new THREE.Group();
@@ -588,81 +682,6 @@ export class World3dService {
         leaf.rotation.x = -0.45;
         g.add(leaf);
       }
-    } else if (model === ZOMBIE_WRECK || model === ZOMBIE_WRECK_FIRE) {
-      const car = buildWreckedCar(Math.random, model === ZOMBIE_WRECK_FIRE);
-      car.scale.setScalar(1.5);
-      g.add(car);
-    } else if (model === ZOMBIE_DEAD_TREE) {
-      const tree = buildDeadTree(Math.random);
-      tree.scale.setScalar(1.3 + Math.random() * 0.6);
-      g.add(tree);
-    } else if (model === ZOMBIE_TRUNK) {
-      g.add(buildFallenTrunk(Math.random));
-    } else if (model === ZOMBIE_CAMPFIRE) {
-      const stoneMat = new THREE.MeshStandardMaterial({
-        color: 0x55595a,
-        flatShading: true,
-        roughness: 1,
-      });
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.13, 0), stoneMat);
-        stone.position.set(Math.cos(a) * 0.42, 0.07, Math.sin(a) * 0.42);
-        stone.scale.set(1, 0.7, 1);
-        g.add(stone);
-      }
-      const logMat = new THREE.MeshStandardMaterial({ color: 0x4a3322, roughness: 1 });
-      for (let i = 0; i < 3; i++) {
-        const log = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.7, 6), logMat);
-        log.rotation.z = Math.PI / 2;
-        log.rotation.y = (i / 3) * Math.PI;
-        log.position.y = 0.1;
-        g.add(log);
-      }
-      const flameDefs: [number, number, number][] = [
-        [0.55, 0.2, 0xff5a14],
-        [0.42, 0.15, 0xff9a1f],
-        [0.3, 0.1, 0xffe27a],
-      ];
-      for (const [h, r, color] of flameDefs) {
-        const flame = new THREE.Mesh(
-          new THREE.ConeGeometry(r, h, 7, 1, true),
-          new THREE.MeshBasicMaterial({
-            color,
-            transparent: true,
-            opacity: 0.85,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-            side: THREE.DoubleSide,
-          }),
-        );
-        flame.position.set(0, 0.12 + h / 2, 0);
-        flame.userData['flame'] = true;
-        g.add(flame);
-      }
-      const light = new THREE.PointLight(0xff8a2a, 7, 9, 1.6);
-      light.position.y = 0.7;
-      g.add(light);
-      const sparkGeo = new THREE.BufferGeometry();
-      const pos = new Float32Array(14 * 3);
-      for (let i = 0; i < 14; i++) {
-        pos[i * 3] = (Math.random() - 0.5) * 0.3;
-        pos[i * 3 + 1] = 0.45 + Math.random() * 1.7;
-        pos[i * 3 + 2] = (Math.random() - 0.5) * 0.3;
-      }
-      sparkGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const sparkPoints = new THREE.Points(
-        sparkGeo,
-        new THREE.PointsMaterial({
-          color: 0xffc04a,
-          size: 0.07,
-          transparent: true,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        }),
-      );
-      sparkPoints.userData['sparks'] = true;
-      g.add(sparkPoints);
     } else if (model === 'proc:huesos') {
       // skeleton: ivory skull + ribs, low profile over the sand
       const boneMat = new THREE.MeshStandardMaterial({
@@ -686,106 +705,29 @@ export class World3dService {
         rib.rotation.y = Math.PI / 2;
         g.add(rib);
       }
+    } else if (model === 'proc:crater') {
+      // moon crater: darker sunken floor, lighter raised rim; flat enough to walk over
+      const flat = (r: number, color: number, y: number): THREE.Mesh => {
+        const disc = new THREE.Mesh(
+          new THREE.CircleGeometry(r, 20),
+          new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true }),
+        );
+        disc.rotation.x = -Math.PI / 2;
+        disc.position.y = y;
+        disc.receiveShadow = true;
+        return disc;
+      };
+      g.add(flat(0.5, 0x8d8f99, 0.012), flat(0.34, 0x6c6e79, 0.016));
+      const rim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.5, 0.07, 6, 24),
+        new THREE.MeshStandardMaterial({ color: 0xc4c5cd, roughness: 1, flatShading: true }),
+      );
+      rim.rotation.x = -Math.PI / 2;
+      rim.scale.z = 0.55; // low, wide lip
+      rim.position.y = 0.02;
+      g.add(rim);
     }
     return g;
-  }
-
-  /** Gives a static zombie its idle loop and the arms-out reach used when the player is near. */
-  private async rootZombie(root: THREE.Group, model: string, yaw: number): Promise<void> {
-    const clips = await this.assets.loadClips(model);
-    const find = (...names: string[]): THREE.AnimationClip | undefined =>
-      clips.find(c => names.includes(c.name.split('|').pop() ?? ''));
-    const idleClip = find('Idle') ?? clips[0];
-    // The half-zombie has no attack clip: it drags itself toward you (Crawl) instead.
-    const reachClip = find('Idle_Attack', 'Crawl') ?? idleClip;
-    if (!idleClip || !reachClip || this.isDestroyed) return;
-    const mixer = new THREE.AnimationMixer(root);
-    const idle = mixer.clipAction(idleClip);
-    const reach = mixer.clipAction(reachClip);
-    idle.play();
-    // Desynchronize the idle loops so the pack does not sway in unison.
-    idle.time = Math.random() * idleClip.duration;
-    this.zombieActors.push({ root, mixer, idle, reach, baseYaw: yaw, near: false });
-  }
-
-  private updateZombies(dt: number, px: number, pz: number): void {
-    for (const z of this.zombieActors) {
-      const dx = px - z.root.position.x;
-      const dz = pz - z.root.position.z;
-      const d = Math.hypot(dx, dz);
-      if (d > 45) continue; // far away: not worth animating
-      const wasNear = z.near;
-      z.near = d < (wasNear ? 6.5 : 4.5); // hysteresis: no flicker at the edge
-      if (z.near !== wasNear) {
-        const [from, to] = z.near ? [z.idle, z.reach] : [z.reach, z.idle];
-        to.reset().play();
-        from.crossFadeTo(to, 0.25, false);
-      }
-      // Turn toward the player (fixed feet) or settle back to the original pose.
-      const target = z.near ? Math.atan2(dx, dz) : z.baseYaw;
-      let diff = target - z.root.rotation.y;
-      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-      z.root.rotation.y += diff * Math.min(1, dt * (z.near ? 6 : 2));
-      z.mixer.update(dt);
-    }
-  }
-
-  private registerCampfire(g: THREE.Object3D, owner?: THREE.Object3D): void {
-    const flames: THREE.Mesh[] = [];
-    let light: THREE.PointLight | undefined;
-    let sparks: THREE.Points | undefined;
-    let smoke: THREE.Points | undefined;
-    g.traverse(o => {
-      if (o.userData['flame']) flames.push(o as THREE.Mesh);
-      if ((o as THREE.PointLight).isPointLight) light = o as THREE.PointLight;
-      if (o.userData['sparks']) sparks = o as THREE.Points;
-      if (o.userData['smoke']) smoke = o as THREE.Points;
-    });
-    // Flames and sparks are emissive: they must not cast or receive shadows.
-    for (const f of flames) f.castShadow = false;
-    if (sparks) {
-      this.campfires.push({ flames, light, sparks, smoke, phase: Math.random() * 10, owner });
-    }
-  }
-
-  private updateCampfires(t: number, dt: number): void {
-    for (const c of this.campfires) {
-      const n = Math.sin(t * 13 + c.phase) * 0.5 + Math.sin(t * 7.3 + c.phase * 2) * 0.5;
-      c.flames.forEach((f, i) => {
-        const k = 1 + n * 0.22 + Math.sin(t * (9 + i * 3) + i) * 0.18;
-        f.scale.set(1 - n * 0.08, k, 1 - n * 0.08);
-        f.rotation.y += dt * (1.5 + i);
-      });
-      if (c.light) c.light.intensity = 7 + n * 2.2;
-      const sc = (c.sparks.userData['scale'] as number | undefined) ?? 1;
-      const attr = c.sparks.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const arr = attr.array as Float32Array;
-      for (let i = 0; i < arr.length; i += 3) {
-        arr[i + 1] += dt * (0.7 + (i % 5) * 0.12) * sc;
-        arr[i] += Math.sin(t * 3 + i) * dt * 0.15;
-        if (arr[i + 1] > 2.2 * sc) {
-          arr[i] = (Math.random() - 0.5) * 0.3 * sc;
-          arr[i + 1] = 0.45 * sc;
-          arr[i + 2] = (Math.random() - 0.5) * 0.3 * sc;
-        }
-      }
-      attr.needsUpdate = true;
-      if (c.smoke) {
-        const ssc = (c.smoke.userData['scale'] as number | undefined) ?? 1;
-        const sAttr = c.smoke.geometry.getAttribute('position') as THREE.BufferAttribute;
-        const sArr = sAttr.array as Float32Array;
-        for (let i = 0; i < sArr.length; i += 3) {
-          sArr[i + 1] += dt * (0.9 + (i % 4) * 0.15) * ssc;
-          sArr[i] += dt * 0.35 * ssc; // the wind leans the column over
-          if (sArr[i + 1] > 4 * ssc) {
-            sArr[i] = (Math.random() - 0.5) * 0.4 * ssc;
-            sArr[i + 1] = 0.5 * ssc;
-            sArr[i + 2] = (Math.random() - 0.5) * 0.4 * ssc;
-          }
-        }
-        sAttr.needsUpdate = true;
-      }
-    }
   }
 
   private twMinX = 0;
@@ -854,6 +796,12 @@ export class World3dService {
     this.effectsOn = on;
     if (this.snow) this.snow.visible = on;
     if (this.embers) this.embers.visible = on;
+    if (this.stars) this.stars.visible = on;
+    for (const p of this.planets) p.g.visible = on;
+    this.voidUniforms.uVoidOn.value = on ? 1 : 0;
+    this.skyUniforms.uSkyOn.value = on ? 1 : 0;
+    if (this.earth) this.earth.visible = on;
+    if (!on) for (const d of this.dust) d.s.visible = false;
     if (this.eruptionSparks) this.eruptionSparks.visible = on;
     for (const tw of this.tumbleweeds) tw.visible = on;
     for (const p of this.volcanoSmoke) p.s.visible = on;
@@ -873,408 +821,25 @@ export class World3dService {
     }
   }
 
-  /** Applies the biome atmosphere without overriding the background (the store image is kept). */
+  /**
+   * Applies the biome atmosphere without overriding the background (the store image is kept),
+   * except in space: the board floats in its own sky (`startSpaceSky`), with no table under it.
+   */
   private applyBiome(): void {
     const style = BIOME_STYLE[this.biome];
     if (!style || this.biome === 'meadow') return;
-    if (
-      this.biome === 'desert' ||
-      this.biome === 'snow' ||
-      this.biome === 'lava' ||
-      this.biome === 'zombie'
-    ) {
+    if (this.biome === 'space') {
+      if (this.environmentGroup) this.environmentGroup.visible = false;
+      this.scene.background = new THREE.Color(SPACE_SKY_COLOR);
+      this.scene.fog = new THREE.Fog(SPACE_SKY_COLOR, 50, 130);
+      this.hemiLight?.groundColor.setHex(style.hemiGround);
+      return;
+    }
+    if (this.biome === 'desert' || this.biome === 'snow' || this.biome === 'lava') {
       const fog = this.scene.fog as THREE.Fog | null;
       if (fog) fog.color.setHex(style.sky);
       else this.scene.fog = new THREE.Fog(style.sky, 50, 130);
       this.hemiLight?.groundColor.setHex(style.hemiGround);
-    }
-    if (this.biome === 'zombie') this.applyZombieBackdrop();
-  }
-
-  /**
-   * Zombie biome backdrop: no tabletop/arcade scenery, a black night and a ruined skyline
-   * standing on a dark plain around the island (the store image does not fit the apocalypse).
-   */
-  private applyZombieBackdrop(): void {
-    const haze = 0x6f7873;
-    this.scene.background = new THREE.Color(0x2a302e);
-    if (this.environmentGroup) this.environmentGroup.visible = false;
-    const radius = (this.layout?.boundR ?? 14) * this.sx * 1.7 + 12;
-    this.scene.fog = new THREE.Fog(haze, radius * 0.5, radius * 2.2);
-    if (this.zombieSkyline) {
-      const old = this.zombieSkyline;
-      this.campfires = this.campfires.filter(c => c.owner !== old);
-      this.scene.remove(old);
-      this.zombieSkyline = null;
-    }
-    const root = new THREE.Group();
-    this.zombieSkyline = root;
-    this.scene.add(root);
-    root.add(this.buildStormSky());
-    void this.buildZombieSkyline(root, radius);
-  }
-
-  /** Overcast storm sky: dark slate overhead, pale haze at the horizon, drifting clouds. */
-  private buildStormSky(): THREE.Mesh {
-    const mat = new THREE.ShaderMaterial({
-      side: THREE.BackSide,
-      depthWrite: false,
-      fog: false,
-      uniforms: { uTime: { value: 0 } },
-      vertexShader: `varying vec3 vDir;
-        void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `varying vec3 vDir; uniform float uTime;
-        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        float noise(vec2 p) {
-          vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-        }
-        float fbm(vec2 p) { float v = 0.0; float a = 0.5; for (int i = 0; i < 5; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; } return v; }
-        void main() {
-          float h = clamp(vDir.y, 0.0, 1.0);
-          vec3 zenith = vec3(0.10, 0.12, 0.12);
-          vec3 horizon = vec3(0.44, 0.47, 0.45);
-          vec3 col = mix(horizon, zenith, pow(h, 0.45));
-          vec2 uv = vDir.xz / (h + 0.28) * 1.4 + vec2(uTime * 0.004, 0.0);
-          float c = smoothstep(0.35, 0.8, fbm(uv));
-          vec3 cloudDark = vec3(0.07, 0.08, 0.08);
-          vec3 cloudLight = vec3(0.50, 0.53, 0.51);
-          vec3 cloud = mix(cloudDark, cloudLight, fbm(uv * 1.7 + 4.0));
-          col = mix(col, cloud, c * smoothstep(0.0, 0.18, h) * 0.9);
-          gl_FragColor = vec4(col, 1.0);
-        }`,
-    });
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(250, 32, 16), mat);
-    sky.renderOrder = -1;
-    sky.frustumCulled = false;
-    return sky;
-  }
-
-  /** Small canvas-drawn texture (the zombie backdrop is procedural: no extra image assets). */
-  private canvasTexture(
-    w: number,
-    h: number,
-    draw: (ctx: CanvasRenderingContext2D) => void,
-    repeat?: [number, number],
-  ): THREE.CanvasTexture {
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d');
-    if (ctx) draw(ctx);
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    if (repeat) {
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(repeat[0], repeat[1]);
-    }
-    return tex;
-  }
-
-  private async buildZombieSkyline(root: THREE.Group, radius: number): Promise<void> {
-    // Deterministic jitter (no Math.random): the skyline looks the same on every visit.
-    const jitter = (i: number, k: number): number => {
-      const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
-      return v - Math.floor(v);
-    };
-    const GROUND_Y = -0.3;
-
-    // Cracked asphalt instead of a flat plane
-    const asphalt = this.canvasTexture(
-      512,
-      512,
-      ctx => {
-        ctx.fillStyle = '#45494a';
-        ctx.fillRect(0, 0, 512, 512);
-        for (let i = 0; i < 2600; i++) {
-          const g = 55 + Math.floor(jitter(i, 11) * 40);
-          ctx.fillStyle = `rgba(${g},${g + 3},${g},0.55)`;
-          ctx.fillRect(jitter(i, 12) * 512, jitter(i, 13) * 512, 2, 2);
-        }
-        ctx.strokeStyle = 'rgba(15,17,16,0.7)';
-        ctx.lineWidth = 1.5;
-        for (let c = 0; c < 14; c++) {
-          let x = jitter(c, 21) * 512;
-          let y = jitter(c, 22) * 512;
-          ctx.beginPath();
-          ctx.moveTo(x, y);
-          for (let s = 0; s < 7; s++) {
-            x += (jitter(c * 9 + s, 23) - 0.5) * 70;
-            y += (jitter(c * 9 + s, 24) - 0.5) * 70;
-            ctx.lineTo(x, y);
-          }
-          ctx.stroke();
-        }
-      },
-      [26, 26],
-    );
-    const plain = new THREE.Mesh(
-      new THREE.CircleGeometry(radius * 3, 48),
-      new THREE.MeshStandardMaterial({ map: asphalt, roughness: 1 }),
-    );
-    plain.rotation.x = -Math.PI / 2;
-    plain.position.y = GROUND_Y;
-    plain.receiveShadow = true;
-    root.add(plain);
-
-    // Avenues running from the island out to the skyline: they tie ground and buildings together
-    const avenueAngles = [0.45, 0.45 + Math.PI / 2, 0.45 + Math.PI, 0.45 + (3 * Math.PI) / 2];
-    const avenueTex = this.canvasTexture(
-      64,
-      256,
-      ctx => {
-        ctx.fillStyle = '#2b2e2e';
-        ctx.fillRect(0, 0, 64, 256);
-        ctx.fillStyle = '#9a9a82';
-        ctx.fillRect(2, 0, 3, 256);
-        ctx.fillRect(59, 0, 3, 256);
-        ctx.fillStyle = '#b8b07a';
-        for (let y = 0; y < 256; y += 64) ctx.fillRect(30, y, 4, 32);
-      },
-      [1, radius / 10],
-    );
-    const r0 = radius * 0.3;
-    const r1 = radius * 2.4;
-    for (const ang of avenueAngles) {
-      const road = new THREE.Mesh(
-        new THREE.PlaneGeometry(7, r1 - r0),
-        new THREE.MeshStandardMaterial({ map: avenueTex, roughness: 1 }),
-      );
-      road.rotation.x = -Math.PI / 2;
-      road.rotation.z = Math.PI / 2 - ang;
-      road.position.set(
-        (Math.cos(ang) * (r0 + r1)) / 2,
-        GROUND_Y + 0.02,
-        (Math.sin(ang) * (r0 + r1)) / 2,
-      );
-      road.receiveShadow = true;
-      root.add(road);
-    }
-
-    // Contact shadow: soft dark pool under every building
-    const shadowTex = this.canvasTexture(128, 128, ctx => {
-      const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
-      g.addColorStop(0, 'rgba(0,0,0,0.85)');
-      g.addColorStop(0.6, 'rgba(0,0,0,0.5)');
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 128, 128);
-    });
-    const shadowMat = new THREE.MeshBasicMaterial({
-      map: shadowTex,
-      transparent: true,
-      depthWrite: false,
-    });
-    const rubbleMat = new THREE.MeshStandardMaterial({
-      color: 0x5a5d58,
-      flatShading: true,
-      roughness: 1,
-    });
-
-    const nudge = (a0: number): number => {
-      let a = a0;
-      for (const av of avenueAngles) {
-        const d = Math.atan2(Math.sin(a - av), Math.cos(a - av));
-        if (Math.abs(d) < 0.09) a = av + Math.sign(d || 1) * 0.09;
-      }
-      return a;
-    };
-
-    /** Places one city block: leaning and/or snapped, with a shadow pool and rubble at its base. */
-    const addBlock = async (
-      model: string,
-      x: number,
-      z: number,
-      scale: number,
-      yaw: number,
-      seed: number,
-      damage: number,
-    ): Promise<boolean> => {
-      const rnd = seededRand(seed);
-      const b = await this.loadModel(model);
-      if (this.isDestroyed || this.zombieSkyline !== root) return false;
-      const local = new THREE.Box3().setFromObject(b).getSize(new THREE.Vector3());
-      const lh = local.y;
-      const sunk = rnd() < damage * 0.5 ? 0.25 + rnd() * 0.5 : 0;
-      b.position.set(x, GROUND_Y - sunk, z);
-      b.rotation.order = 'YXZ';
-      b.rotation.y = yaw;
-      if (rnd() < damage) {
-        // leaning: it settled badly when the neighbours fell
-        b.rotation.x = (rnd() - 0.5) * 0.2;
-        b.rotation.z = (rnd() - 0.5) * 0.2;
-      }
-      b.scale.setScalar(scale);
-      this.ruin(b, ZOMBIE_PAINT[Math.floor(rnd() * ZOMBIE_PAINT.length)]);
-      root.add(b);
-
-      if (rnd() < damage) {
-        // snapped: clip the top off, cap it with a dark slab and bristle it with rebar
-        const frac = 0.45 + rnd() * 0.4;
-        const cutWorld = b.position.y + lh * scale * frac;
-        const plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), cutWorld);
-        b.traverse(o => {
-          const m = o as THREE.Mesh;
-          if (!m.isMesh) return;
-          const mat = m.material as THREE.MeshStandardMaterial;
-          mat.clippingPlanes = [plane];
-          mat.clipShadows = true;
-          mat.side = THREE.DoubleSide;
-        });
-        const slab = new THREE.Mesh(
-          new THREE.BoxGeometry(local.x * 0.9, 0.06, local.z * 0.9),
-          new THREE.MeshStandardMaterial({ color: 0x232524, roughness: 1 }),
-        );
-        slab.position.y = lh * frac - 0.02;
-        b.add(slab);
-        const rebar = new THREE.MeshStandardMaterial({ color: 0x5a3b2a, roughness: 0.9 });
-        for (let k = 0; k < 6; k++) {
-          const h = 0.25 + rnd() * 0.5;
-          const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, h, 4), rebar);
-          bar.position.set(
-            (rnd() - 0.5) * local.x * 0.8,
-            lh * frac + h / 2,
-            (rnd() - 0.5) * local.z * 0.8,
-          );
-          bar.rotation.set((rnd() - 0.5) * 0.5, 0, (rnd() - 0.5) * 0.5);
-          b.add(bar);
-        }
-      }
-
-      const foot = Math.max(local.x, local.z) * scale;
-      const pool2 = new THREE.Mesh(new THREE.PlaneGeometry(foot * 2.2, foot * 2.2), shadowMat);
-      pool2.rotation.x = -Math.PI / 2;
-      pool2.position.set(x, GROUND_Y + 0.03, z);
-      root.add(pool2);
-      for (let k = 0; k < 7; k++) {
-        const ra = rnd() * Math.PI * 2;
-        const rr = foot * (0.55 + rnd() * 0.35);
-        const s = 0.25 + rnd() * 0.5;
-        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), rubbleMat);
-        rock.position.set(x + Math.cos(ra) * rr, GROUND_Y + s * 0.35, z + Math.sin(ra) * rr);
-        rock.rotation.set(ra, ra * 2, 0);
-        rock.scale.y = 0.6;
-        root.add(rock);
-      }
-      return true;
-    };
-
-    // Far skyline (towers and blocks) and a nearer ring of low, heavily damaged blocks
-    const pool = [...ZOMBIE_CITY_LOW, ...ZOMBIE_CITY_TALL];
-    const count = 34;
-    for (let i = 0; i < count; i++) {
-      const model = pool[Math.floor(jitter(i, 1) * pool.length)];
-      const a = nudge((i / count) * Math.PI * 2 + (jitter(i, 2) - 0.5) * 0.12);
-      const r = radius * (1 + jitter(i, 3) * 0.55);
-      const ok = await addBlock(
-        model,
-        Math.cos(a) * r,
-        Math.sin(a) * r,
-        2.2 + jitter(i, 5) * 2.4,
-        -a + Math.PI / 2 + (jitter(i, 4) - 0.5) * 0.4,
-        100 + i,
-        0.4,
-      );
-      if (!ok) return;
-    }
-    const innerCount = 17;
-    for (let i = 0; i < innerCount; i++) {
-      const model = ZOMBIE_CITY_LOW[Math.floor(jitter(i, 41) * ZOMBIE_CITY_LOW.length)];
-      const a = nudge((i / innerCount) * Math.PI * 2 + (jitter(i, 42) - 0.5) * 0.25);
-      const r = radius * (0.64 + jitter(i, 43) * 0.22);
-      const ok = await addBlock(
-        model,
-        Math.cos(a) * r,
-        Math.sin(a) * r,
-        1.5 + jitter(i, 45) * 1.5,
-        -a + Math.PI / 2 + (jitter(i, 44) - 0.5) * 0.6,
-        500 + i,
-        0.65,
-      );
-      if (!ok) return;
-    }
-
-    // Wasteland dressing: wrecks, dead trees, fallen poles and junk, along the avenues and loose
-    const junk = [
-      ZOMBIE_MODELS.wheelsStack,
-      ZOMBIE_MODELS.trafficBarrier,
-      ZOMBIE_MODELS.plasticBarrier,
-      ZOMBIE_MODELS.containerRed,
-      ZOMBIE_MODELS.trashBags,
-      ZOMBIE_MODELS.bloodSplat,
-      ZOMBIE_MODELS.damagedCouch,
-      ZOMBIE_MODELS.palletBroken,
-      ZOMBIE_MODELS.trafficCone,
-      ZOMBIE_MODELS.barrel,
-    ];
-    const islandR = (this.layout?.boundR ?? 14) * this.sx;
-    let burning = 0;
-    for (let j = 0; j < 82; j++) {
-      const rnd = seededRand(900 + j);
-      let x: number;
-      let z: number;
-      if (rnd() < 0.45) {
-        // beside / on an avenue
-        const av = avenueAngles[Math.floor(rnd() * avenueAngles.length)];
-        const t = r0 + 6 + rnd() * (r1 * 0.75 - r0);
-        const lat = (rnd() - 0.5) * 6;
-        x = Math.cos(av) * t - Math.sin(av) * lat;
-        z = Math.sin(av) * t + Math.cos(av) * lat;
-      } else {
-        const a = rnd() * Math.PI * 2;
-        const rr = islandR * 1.2 + rnd() * (radius * 1.35 - islandR * 1.2);
-        x = Math.cos(a) * rr;
-        z = Math.sin(a) * rr;
-      }
-      if (Math.hypot(x, z) < islandR * 1.15) continue;
-      const kind = rnd();
-      let prop: THREE.Group;
-      if (kind < 0.3) {
-        const burn = burning < 7 && rnd() < 0.5;
-        if (burn) burning++;
-        prop = buildWreckedCar(rnd, burn, burn && burning <= 2);
-        prop.scale.setScalar(1.7);
-        if (burn) this.registerCampfire(prop, root);
-      } else if (kind < 0.5) {
-        prop = rnd() < 0.75 ? buildDeadTree(rnd) : buildFallenTrunk(rnd);
-        prop.scale.setScalar(1.6 + rnd() * 1.2);
-      } else if (kind < 0.62) {
-        // fallen lamp post: the pack's street light, lying down
-        prop = await this.loadModel(ZOMBIE_MODELS.streetLight);
-        prop.rotation.z = 1.38 + rnd() * 0.12;
-        prop.rotation.y = rnd() * Math.PI * 2;
-      } else {
-        prop = await this.loadModel(junk[Math.floor(rnd() * junk.length)]);
-        prop.rotation.y = rnd() * Math.PI * 2;
-        prop.scale.setScalar(1.2 + rnd() * 0.8);
-      }
-      if (this.isDestroyed || this.zombieSkyline !== root) return;
-      prop.position.set(x, GROUND_Y, z);
-      root.add(prop);
-    }
-
-    // Low ground mist hugging the base of the skyline (hides where buildings meet the plain)
-    const mistTex = this.canvasTexture(8, 128, ctx => {
-      const g = ctx.createLinearGradient(0, 0, 0, 128);
-      g.addColorStop(0, 'rgba(150,160,155,0)');
-      g.addColorStop(0.55, 'rgba(150,160,155,0.35)');
-      g.addColorStop(1, 'rgba(150,160,155,0.75)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 8, 128);
-    });
-    for (const k of [1.1, 1.45, 1.85]) {
-      const mist = new THREE.Mesh(
-        new THREE.CylinderGeometry(radius * k, radius * k, 8, 48, 1, true),
-        new THREE.MeshBasicMaterial({
-          map: mistTex,
-          transparent: true,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-          fog: false,
-        }),
-      );
-      mist.position.y = GROUND_Y + 4;
-      root.add(mist);
     }
   }
 
@@ -1290,6 +855,7 @@ export class World3dService {
     this.isDestroyed = false;
     this.currentTheme = initialTheme;
     this.biome = layout.biome ?? 'meadow';
+    this.reducedMotion = prefersReducedMotion();
     this.tumbleweeds = [];
     this.magmaMats = [];
     this.volcanoSmoke = [];
@@ -1300,7 +866,6 @@ export class World3dService {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setSize(w, h);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.localClippingEnabled = true; // snapped zombie-city buildings
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -1340,14 +905,15 @@ export class World3dService {
       tex.mapping = THREE.EquirectangularReflectionMapping;
       tex.colorSpace = THREE.SRGBColorSpace;
       this.tabletopBg = tex;
-      if (this.currentTheme === 'tabletop' && this.biome !== 'zombie') this.scene.background = tex;
+      // In space the sky is the background: the store image arrives later and must not cover it
+      if (this.currentTheme === 'tabletop' && this.biome !== 'space') this.scene.background = tex;
     });
 
     texLoader.load('/assets/roadmap/world/arcade_bg.jpg', tex => {
       tex.mapping = THREE.EquirectangularReflectionMapping;
       tex.colorSpace = THREE.SRGBColorSpace;
       this.arcadeBg = tex;
-      if (this.currentTheme === 'arcade' && this.biome !== 'zombie') this.scene.background = tex;
+      if (this.currentTheme === 'arcade' && this.biome !== 'space') this.scene.background = tex;
     });
 
     // Measure the tile's real dimensions
@@ -1416,8 +982,8 @@ export class World3dService {
 
     const snow = this.biome === 'snow';
     const lava = this.biome === 'lava';
-    const zombie = this.biome === 'zombie';
-    const tinted = this.biome === 'desert' || snow || lava || zombie;
+    const space = this.biome === 'space';
+    const tinted = this.biome === 'desert' || snow || lava || space;
     const style = BIOME_STYLE[this.biome];
 
     for (const t of layout.tiles) {
@@ -1432,12 +998,10 @@ export class World3dService {
 
     for (const t of layout.waters) {
       const [x, z] = this.ax(t.q, t.r);
-      // Zombie: a field of real grass tiles instead of water (same level as the island).
-      const m = await this.assets.load(zombie ? TILE_GRASS : TILE_WATER);
-      m.position.set(x, zombie ? -0.04 : -0.15, z);
+      const m = await this.assets.load(TILE_WATER);
+      m.position.set(x, -0.15, z);
       if (lava) this.magma(m);
-      else if (zombie)
-        this.sand(m, style.water, false); // real grass texture, darkened
+      else if (this.biome === 'space') this.starryVoid(m);
       else if (tinted) this.sand(m, style.water, true);
       shadowed(m);
       this.scene.add(m);
@@ -1462,17 +1026,12 @@ export class World3dService {
     }[] = [];
     for (const p of layout.ridge) {
       const [x, z] = this.ax(p.q, p.r, p.ox, p.oz);
-      const m = zombie ? await this.loadModel(p.model) : await this.assets.load(p.model);
+      const m = await this.assets.load(p.model);
       m.position.set(x, 0, z);
       m.rotation.y = p.rotY;
       if (p.s) m.scale.setScalar(p.s);
+      if (isSpaceProp(p.model)) this.normalizeSpaceProp(m, p.model);
       if (snow) this.snowcap(m);
-      if (zombie) {
-        // Dead skyline: city blocks wear faded paint; backdrop mountains get soot, not snow
-        if (isZombieBuilding(p.model))
-          this.ruin(m, ZOMBIE_PAINT[Math.abs(p.q * 7 + p.r * 13) % ZOMBIE_PAINT.length]);
-        else this.snowcap(m, 0x3f4538);
-      }
       if (lava) {
         const isVolcano = (layout.volcanoes ?? []).some(v => v.q === p.q && v.r === p.r);
         if (isVolcano) {
@@ -1502,23 +1061,11 @@ export class World3dService {
       const m = await this.assets.load(t.model);
       m.position.set(x, tinted ? 0.02 : 0, z);
       m.rotation.y = t.rotY;
-      // Zombie: light trail over the dark ground (the trail is the darker part of the road tile).
-      if (zombie) this.trailRoad(m, style.sand, style.road, true, true);
-      else if (tinted) this.trailRoad(m, style.sand, style.road);
+      if (tinted) this.trailRoad(m, style.sand, style.road);
       shadowed(m);
       this.scene.add(m);
       this.groupAdd(this.groupKey(t.group ?? '__start'), m);
       tick();
-    }
-
-    // Street pieces laid over the field (zombie): the junk and barricades stand on them.
-    for (const st of layout.streets ?? []) {
-      const [x, z] = this.ax(st.q, st.r, st.ox, st.oz);
-      const m = await this.loadModel(st.model);
-      m.position.set(x, 0, z);
-      m.rotation.y = st.rotY;
-      shadowed(m);
-      this.scene.add(m);
     }
 
     const solid = async (
@@ -1532,7 +1079,7 @@ export class World3dService {
       scale = 1,
     ): Promise<void> => {
       const [x, z] = this.ax(q, r, ox, oz);
-      const m = await this.loadModel(model);
+      const m = await this.assets.load(model);
       m.position.set(x, 0, z);
       m.rotation.y = rot;
       if (scale !== 1) m.scale.setScalar(scale);
@@ -1562,15 +1109,23 @@ export class World3dService {
     }
 
     for (const m of layout.modules) {
+      // Space: a theoretical challenge is its keeper character, standing on this tile instead
+      if (this.isNpcChallenge(m)) continue;
       const [x, z] = this.ax(m.q, m.r, m.ox, m.oz);
-      const g = await this.loadModel(m.model);
-      g.position.set(x, 0, z);
+      const g = await this.assets.load(m.model);
+      // Kit pieces that snap onto the building (moon radar tower): children in the kit's own
+      // units, so the building's normalization scales them along
+      for (const part of m.parts ?? []) g.add(await this.assets.load(part));
+      if (isSpaceProp(m.model)) this.normalizeSpaceProp(g, m.model);
+      g.position.x = x;
+      g.position.z = z;
       g.rotation.y = m.rotY;
       shadowed(g);
       this.scene.add(g);
       if (!m.moduleId.startsWith('__flag')) {
         this.colliders.push({ x, z, r: this.sx * 0.42 });
-        if (!m.moduleId.startsWith('__market')) this.groupAdd(m.moduleId, g);
+        // Market and Biblioteca live in the start stretch: never fogged
+        if (!m.moduleId.startsWith('__')) this.groupAdd(m.moduleId, g);
       }
       if (m.iconKey) {
         const topY = new THREE.Box3().setFromObject(g).max.y;
@@ -1582,11 +1137,12 @@ export class World3dService {
         this.groupAdd(m.moduleId, icon);
         this.iconFloaters.push({ obj: icon, baseY: iy, phase: Math.random() * 6 });
       }
-      if (m.moduleId.startsWith('__market')) {
+      if (m.moduleId.startsWith('__market') || m.moduleId === LIBRARY_ID) {
         const topY = new THREE.Box3().setFromObject(g).max.y;
         const my = topY + 0.35;
+        const sign = m.moduleId === LIBRARY_ID ? '📚' : '🏪';
         const spr = new THREE.Sprite(
-          new THREE.SpriteMaterial({ map: this.emojiTexture('🏪'), depthTest: false }),
+          new THREE.SpriteMaterial({ map: this.emojiTexture(sign), depthTest: false }),
         );
         spr.scale.set(0.6, 0.6, 1);
         spr.position.set(x, my, z);
@@ -1598,7 +1154,19 @@ export class World3dService {
 
     for (const x of layout.attachments) {
       const [px, pz] = this.ax(x.q, x.r, x.ox, x.oz);
-      const g = await this.loadModel(x.model);
+      // Space: characters hand the annexes, so their spot only gets scenery (no chest, no emoji)
+      if (layout.annexesByNpc) {
+        const prop = await this.assets.load(x.model);
+        if (isSpaceProp(x.model)) this.normalizeSpaceProp(prop, x.model);
+        prop.position.x += px;
+        prop.position.z += pz;
+        prop.rotation.y = x.rotY;
+        shadowed(prop);
+        this.scene.add(prop);
+        this.groupAdd(x.moduleId, prop);
+        continue;
+      }
+      const g = await this.assets.load(x.model);
       g.position.set(px, 0, pz);
       g.rotation.y = x.rotY;
       shadowed(g);
@@ -1626,7 +1194,7 @@ export class World3dService {
       const [x, z] = this.ax(d.q, d.r, d.ox, d.oz);
       const g = d.model.startsWith('proc:')
         ? this.buildProcedural(d.model)
-        : await this.loadModel(d.model);
+        : await this.assets.load(d.model);
       g.position.set(x, 0, z);
       g.rotation.y = d.rotY;
       if (d.s) g.scale.setScalar(d.s);
@@ -1637,6 +1205,8 @@ export class World3dService {
       } else if (isSnowProp(d.model)) {
         g.scale.multiplyScalar(SNOW_SCALE[d.model] ?? 1);
         g.position.y += (SNOW_LIFT[d.model] ?? 0) * g.scale.x;
+      } else if (isSpaceProp(d.model)) {
+        this.normalizeSpaceProp(g, d.model);
       } else if (snow && d.model.includes('rock_single_')) {
         this.snowcap(g);
       } else if (lava && d.model.includes('rock_single_')) {
@@ -1644,14 +1214,37 @@ export class World3dService {
       }
       shadowed(g);
       this.scene.add(g);
-      if (isZombieCharacter(d.model)) await this.rootZombie(g, d.model, d.rotY);
-      else if (d.model === ZOMBIE_CAMPFIRE || d.model === ZOMBIE_WRECK_FIRE)
-        this.registerCampfire(g);
     }
 
     // In the tabletop role-playing board aesthetic over a store table, exterior sky clouds are omitted
     for (const _c of layout.clouds) {
       // noop to keep the view of the table and the store clear
+    }
+
+    // Talking characters: the librarian (every biome) and, on the moon, a keeper per challenge,
+    // patrolling next to its stretch and fogged with it
+    for (const spot of layout.npcs) {
+      const { kind, tint, size } = spot.character;
+      const [model, clips] =
+        kind === 'adventurer' || spot.model === ADVENTURER_NPC_MODEL
+          ? await this.buildLibrarian()
+          : await Promise.all([this.assets.load(spot.model), this.assets.loadClips(spot.model)]);
+      if (kind !== 'adventurer') model.scale.setScalar(NPC_SCALE[kind] * (size ?? 1));
+      if (tint !== undefined) this.tintNpc(model, tint);
+      shadowed(model);
+      const [ax, az] = this.ax(spot.q, spot.r);
+      const [bx, bz] = this.ax(spot.patrolTo.q, spot.patrolTo.r);
+      const ctl = new NpcController(model, clips, [
+        new THREE.Vector3(ax, 0, az),
+        new THREE.Vector3(bx, 0, bz),
+      ]);
+      // Head height for the guide arrow. `precise` measures the skinned vertices with their bones:
+      // the space kit rigs carry a huge internal scale, so the rough box lands ±100 units off
+      model.updateMatrixWorld(true);
+      const top = new THREE.Box3().setFromObject(model, true).max.y;
+      this.npcs.push({ ctl, spot, top });
+      this.groupAdd(this.groupKey(spot.moduleId), model);
+      this.scene.add(model);
     }
 
     // Tumbleweeds with wind (desert only, ambience: no collision, no seed)
@@ -1680,6 +1273,18 @@ export class World3dService {
       const smokeTex = this.fogTexture();
       this.initVolcanoSystem(volcanoTops, smokeTex);
       this.startEmbers((layout.boundR ?? 14) * this.sx);
+    }
+
+    // Space: twinkling starfield + planets slowly spinning around the board
+    if (space) {
+      // Centered on the island itself: boundR is measured from the spawn, not from the island center
+      const pts = layout.tiles.map(t => this.ax(t.q, t.r));
+      const cx = pts.reduce((n, [x]) => n + x, 0) / pts.length;
+      const cz = pts.reduce((n, [, z]) => n + z, 0) / pts.length;
+      const radius = Math.max(...pts.map(([x, z]) => Math.hypot(x - cx, z - cz)));
+      this.startStarfield(cx, cz, radius);
+      this.startSpaceSky();
+      await this.addPlanets(cx, cz, radius);
     }
 
     // Meadow fauna: little fish jumping in the water and a flock of birds
@@ -1863,15 +1468,142 @@ export class World3dService {
     const chest = this.layout?.attachments.find(x => x.attachmentId === attachmentId);
     const char = this.charController?.char;
     if (!chest || !char || !this.callbacks?.isOpenGroup(chest.moduleId)) return false;
-    const [px, pz] = this.ax(chest.q, chest.r, chest.ox, chest.oz);
     this.charController?.clearTarget();
+    // Space: no chests; the student goes to the character holding the annex, which waves
+    if (this.layout?.annexesByNpc) {
+      const holder = this.holderOf(chest.moduleId);
+      if (!holder) return false;
+      const n = holder.ctl.root.position;
+      char.position.set(n.x + 0.9, 0, n.z + 0.9);
+      this.highlightNpc(holder.spot.moduleId);
+      return true;
+    }
+    const [px, pz] = this.ax(chest.q, chest.r, chest.ox, chest.oz);
     // A small offset: the chest collider pushes the character out to its edge.
     char.position.set(px + 0.05, 0, pz);
     return true;
   }
 
+  /** Space: theoretical challenges are characters, not towers. */
+  private isNpcChallenge(m: ModulePlaced): boolean {
+    return !!this.layout?.annexesByNpc && m.challenge === 'theoretical';
+  }
+
+  /** Character who hands the annexes of a stretch: its keeper, or the librarian if it has none. */
+  private holderOf(moduleId: string): (typeof this.npcs)[number] | undefined {
+    return (
+      this.npcs.find(n => n.spot.role === 'keeper' && n.spot.moduleId === moduleId) ??
+      this.npcs.find(n => n.spot.role === 'librarian')
+    );
+  }
+
+  /**
+   * Points a character out from afar: an arrow bobs over its head for a few seconds and it waves.
+   * `moduleId` is the challenge it guards (or `LIBRARY_ID`); false if there is no such character.
+   */
+  highlightNpc(moduleId: string): boolean {
+    const npc = this.npcs.find(n => n.spot.moduleId === moduleId);
+    if (!npc) return false;
+    npc.ctl.react('wave');
+    if (!this.npcArrow) {
+      const mesh = new THREE.Mesh(
+        new THREE.ConeGeometry(0.16, 0.36, 4),
+        new THREE.MeshBasicMaterial({ color: 0xffd23f, depthTest: false }),
+      );
+      mesh.rotation.x = Math.PI; // tip down, at the character's head
+      mesh.renderOrder = 999;
+      this.scene.add(mesh);
+      this.npcArrow = { mesh, npc: npc.ctl, top: npc.top, until: 0 };
+    }
+    this.npcArrow.npc = npc.ctl;
+    this.npcArrow.top = npc.top;
+    this.npcArrow.until = this.clock.elapsedTime + NPC_HIGHLIGHT_SECONDS;
+    this.npcArrow.mesh.visible = true;
+    return true;
+  }
+
   startReading(): void {
     this.camController?.startReading();
+  }
+
+  /**
+   * Starts a conversation with the character in range: both face each other, the camera frames the
+   * pair and the student cannot move until `finishDialogue`. Null if there is no one to talk to;
+   * otherwise the character's spot (who it is and which challenge it guards). `moduleId` picks a
+   * given character instead, e.g. to come back to it after reading the annex it handed.
+   */
+  startDialogue(moduleId?: string): NpcSpot | null {
+    const char = this.charController?.char;
+    const npc =
+      moduleId === undefined
+        ? this.nearNpc
+        : (this.npcs.find(n => n.spot.moduleId === moduleId) ?? null);
+    if (!npc || !char || !this.camController) return null;
+    // Found the character it was told to talk to: the arrow is done
+    if (this.npcArrow?.npc === npc.ctl) this.npcArrow.until = 0;
+    const n = npc.ctl.root.position;
+    this.charController?.clearTarget();
+    char.rotation.y = Math.atan2(n.x - char.position.x, n.z - char.position.z);
+    this.charController?.setViewFirst(false);
+    npc.ctl.startTalk();
+    this.camController.startDialogue(char, n);
+    this.talkingNpc = npc.ctl;
+    this.nearNpc = null;
+    return npc.spot;
+  }
+
+  finishDialogue(): void {
+    this.talkingNpc?.endTalk();
+    this.talkingNpc = null;
+    this.camController?.finishDialogue();
+    this.charController?.setViewFirst(this.camController?.view === 'first');
+  }
+
+  /** The character being talked to reacts (nodding / shaking its head / waving). */
+  npcReact(reaction: NpcReaction): void {
+    this.talkingNpc?.react(reaction);
+  }
+
+  /**
+   * The librarian, assembled like the student's avatar (same modular service and rig clips) with a
+   * fixed mage look and an open book in the left hand. Sized like the student, a bit taller.
+   */
+  private async buildLibrarian(): Promise<[THREE.Group, THREE.AnimationClip[]]> {
+    const [build, book, ...clipSets] = await Promise.all([
+      this.avatarModular.buildAvatar(LIBRARIAN_LOOK),
+      this.assets.load(LIBRARIAN_BOOK).catch(() => null),
+      ...ADVENTURER_CLIPS.map(url => this.assets.loadClips(url).catch(() => [])),
+    ]);
+    const g = build.group;
+    const h =
+      build.baseHeight > 0
+        ? build.baseHeight
+        : new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).y || 1;
+    g.scale.setScalar((this.sx / h) * 0.5625 * 1.1);
+    let hand: THREE.Object3D | null = null;
+    g.traverse(o => {
+      const n = o.name.toLowerCase();
+      if (!hand && n.includes('handslot') && n.endsWith('l')) hand = o;
+    });
+    if (book && hand) (hand as THREE.Object3D).add(book);
+    return [g, clipSets.flat()];
+  }
+
+  /** Multiplies a color over a character's texture (materials cloned: SkeletonUtils shares them). */
+  private tintNpc(model: THREE.Object3D, tint: number): void {
+    const color = new THREE.Color(tint);
+    model.traverse(o => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const tinted = (m: THREE.Material): THREE.Material => {
+        const c = m.clone();
+        (c as THREE.MeshStandardMaterial).color?.multiply(color);
+        return c;
+      };
+      mesh.material = Array.isArray(mesh.material)
+        ? mesh.material.map(tinted)
+        : tinted(mesh.material);
+    });
   }
   finishReading(): void {
     this.camController?.finishReading();
@@ -1997,8 +1729,6 @@ export class World3dService {
 
       this.camController.update(dt, char);
       this.charController.tickFx(t, dt);
-      this.updateZombies(dt, char.position.x, char.position.z);
-      this.updateCampfires(t, dt);
 
       // Environmental elements
       const maxR = layout.boundR * this.sx;
@@ -2060,6 +1790,22 @@ export class World3dService {
         }
         if (this.meadowFish.length || this.meadowBirds.length) {
           this.updateMeadowWildlife(t, dt);
+        }
+        // Space: the starfield turns very slowly and twinkles; planets spin and bob; the void,
+        // the sky and the Earth animate; dust rises at the student's feet. With reduced motion
+        // the whole scenery is shown but stays still, and there is no dust.
+        if (this.biome === 'space' && !this.reducedMotion) {
+          if (this.stars) {
+            this.stars.rotation.y += dt * 0.01;
+            (this.stars.material as THREE.PointsMaterial).opacity = 0.75 + Math.sin(t * 1.7) * 0.15;
+          }
+          for (const p of this.planets) {
+            p.g.rotation.y += dt * p.spin;
+            p.g.position.y = p.baseY + Math.sin(t * 0.4 + p.phase) * 0.3;
+          }
+          this.voidUniforms.uVoidTime.value = t;
+          this.skyUniforms.uSkyTime.value = t;
+          this.updateMoonDust(char.position, dt);
         }
         if (this.embers && this.emberVel) {
           const attr = this.embers.geometry.getAttribute('position') as THREE.BufferAttribute;
@@ -2158,7 +1904,7 @@ export class World3dService {
       let bestAttachment: AttachmentMarker | null = null;
       let bd = 1.7 * this.sx * 0.6;
       for (const x of layout.attachments) {
-        if (!this.callbacks?.isOpenGroup(x.moduleId)) continue;
+        if (layout.annexesByNpc || !this.callbacks?.isOpenGroup(x.moduleId)) continue;
         const [px, pz] = this.ax(x.q, x.r, x.ox, x.oz);
         const d = Math.hypot(char.position.x - px, char.position.z - pz);
         if (d < bd) {
@@ -2177,6 +1923,7 @@ export class World3dService {
       let td = 2.2;
       for (const m of layout.modules) {
         if (m.moduleId.startsWith('__') || !this.callbacks?.isOpenGroup(m.moduleId)) continue;
+        if (this.isNpcChallenge(m)) continue;
         const [px, pz] = this.ax(m.q, m.r, m.ox, m.oz);
         const d = Math.hypot(char.position.x - px, char.position.z - pz);
         if (d < td) {
@@ -2206,6 +1953,37 @@ export class World3dService {
       if (marketId !== this.lastNearMarketId) {
         this.lastNearMarketId = marketId;
         this.ngZone.run(() => this.callbacks?.onNearMarket(bestMarket));
+      }
+
+      // Talking characters: walk/greet on their own; "near" is the closest visible one in range,
+      // and only counts outside a conversation (fogged ones are hidden and cannot be talked to)
+      if (this.npcs.length) {
+        let closest: { ctl: NpcController; spot: NpcSpot } | null = null;
+        let cd = NPC_TALK_RADIUS;
+        for (const npc of this.npcs) {
+          npc.ctl.update(dt, char.position);
+          if (!npc.ctl.root.visible || this.camController.mode !== 'follow') continue;
+          const n = npc.ctl.root.position;
+          const d = Math.hypot(char.position.x - n.x, char.position.z - n.z);
+          if (d < cd) {
+            cd = d;
+            closest = npc;
+          }
+        }
+        if (closest !== this.nearNpc && !this.talkingNpc) {
+          this.nearNpc = closest;
+          this.ngZone.run(() => this.callbacks?.onNearNpc?.(closest?.spot ?? null));
+        }
+      }
+      // Arrow over the character the student was told to talk to: follows it and bobs
+      if (this.npcArrow) {
+        const { mesh, npc, top, until } = this.npcArrow;
+        mesh.visible = t < until && npc.root.visible;
+        const p = npc.root.position;
+        // Reduced motion: the arrow still points at the character, without bobbing or spinning
+        const bob = this.reducedMotion ? 0 : Math.sin(t * 4) * 0.12;
+        mesh.position.set(p.x, top + 0.45 + bob, p.z);
+        mesh.rotation.y = this.reducedMotion ? 0 : t * 2;
       }
 
       // Final castle
@@ -2366,6 +2144,271 @@ export class World3dService {
     mat.dispose();
     this.embers = null;
     this.emberVel = null;
+  }
+
+  /**
+   * Moon dust: while the student walks, small gray puffs rise from their feet, drift, grow and
+   * fade (low gravity: they float up slowly). Sprites are pooled and reused.
+   */
+  private updateMoonDust(pos: THREE.Vector3, dt: number): void {
+    const last = this.lastCharXZ;
+    const speed = last && dt > 0 ? Math.hypot(pos.x - last.x, pos.z - last.z) / dt : 0;
+    this.lastCharXZ = { x: pos.x, z: pos.z };
+    this.dustTimer -= dt;
+    if (speed > 0.6 && this.dustTimer <= 0) {
+      this.dustTimer = 0.07;
+      let puff = this.dust.find(d => !d.s.visible);
+      if (!puff && this.dust.length < MOON_DUST_MAX) {
+        const s = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: this.dustTexture(),
+            color: 0xf4f4f8,
+            transparent: true,
+            depthWrite: false,
+          }),
+        );
+        this.scene.add(s);
+        puff = { s, age: 0, vx: 0, vz: 0 };
+        this.dust.push(puff);
+      }
+      if (puff) {
+        const a = Math.random() * Math.PI * 2;
+        puff.s.position.set(pos.x + Math.cos(a) * 0.12, 0.05, pos.z + Math.sin(a) * 0.12);
+        puff.vx = Math.cos(a) * 0.25;
+        puff.vz = Math.sin(a) * 0.25;
+        puff.age = 0;
+        puff.s.visible = true;
+      }
+    }
+    for (const d of this.dust) {
+      if (!d.s.visible) continue;
+      d.age += dt;
+      const k = d.age / MOON_DUST_LIFE;
+      if (k >= 1) {
+        d.s.visible = false;
+        continue;
+      }
+      d.s.position.x += d.vx * dt;
+      d.s.position.z += d.vz * dt;
+      d.s.position.y += 0.22 * dt;
+      d.s.scale.setScalar(0.18 + k * 0.4);
+      d.s.material.opacity = 0.85 * (1 - k);
+    }
+  }
+
+  /** Soft round puff for the moon dust (canvas radial gradient, made once). */
+  private dustTexture(): THREE.Texture {
+    if (this.dustTex) return this.dustTex;
+    const c = document.createElement('canvas');
+    c.width = c.height = 32;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 32, 32);
+    }
+    this.dustTex = new THREE.CanvasTexture(c);
+    return this.dustTex;
+  }
+
+  /** Brings a space kit model to the hexagon pack's scale (on top of the layout's own `s`). */
+  private normalizeSpaceProp(g: THREE.Group, model: string): void {
+    g.scale.multiplyScalar(SPACE_SCALE[model] ?? 0.2);
+    g.position.y += (SPACE_LIFT[model] ?? 0) * g.scale.x;
+    // The kit's rocks are Mars-brown: moon rock is gray (big ring rocks a shade darker)
+    if (model.includes('/rock_large_')) this.sand(g, 0x7c7f8a, true);
+    else if (model.includes('/rock_')) this.sand(g, 0x9a9ca6, true);
+  }
+
+  /** Starfield (space only): points over the island; the loop twinkles and turns it on its center. */
+  private startStarfield(cx: number, cz: number, islandR: number): void {
+    this.stopStarfield();
+    const pos = new Float32Array(STAR_COUNT * 3);
+    const col = new Float32Array(STAR_COUNT * 3);
+    const radius = islandR * 1.3;
+    for (let i = 0; i < STAR_COUNT; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = radius * Math.sqrt(Math.random());
+      pos[i * 3] = Math.cos(a) * r;
+      pos[i * 3 + 1] = 1.5 + Math.random() * 8;
+      pos[i * 3 + 2] = Math.sin(a) * r;
+      // White with a few blue/yellow stars
+      const tint = Math.random();
+      col[i * 3] = tint < 0.15 ? 0.7 : 1;
+      col[i * 3 + 1] = tint > 0.9 ? 0.9 : 1;
+      col[i * 3 + 2] = tint > 0.9 ? 0.6 : 1;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const mat = new THREE.PointsMaterial({
+      map: this.snowTexture(),
+      size: 0.22,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      sizeAttenuation: true,
+      fog: false,
+    });
+    this.stars = new THREE.Points(geo, mat);
+    this.stars.position.set(cx, 0, cz);
+    this.stars.frustumCulled = false;
+    this.scene.add(this.stars);
+  }
+
+  private stopStarfield(): void {
+    if (!this.stars) return;
+    this.scene.remove(this.stars);
+    this.stars.geometry.dispose();
+    const mat = this.stars.material as THREE.PointsMaterial;
+    mat.map?.dispose();
+    mat.dispose();
+    this.stars = null;
+  }
+
+  /**
+   * Moon sky (space only): a dome with stars, a faint nebula and a Milky Way band, plus the Earth
+   * low over the horizon. Both are drawn by shader (no assets) and centered on the camera in the
+   * vertex shader, so they never get closer and nothing has to follow the camera. With effects
+   * off the dome is the plain background color and the Earth hides.
+   */
+  private startSpaceSky(): void {
+    this.stopSpaceSky();
+    this.skyUniforms.uSkyTime.value = 0;
+    const sky = new THREE.Mesh(
+      new THREE.SphereGeometry(SPACE_SKY_RADIUS, 48, 24),
+      new THREE.ShaderMaterial({
+        uniforms: this.skyUniforms,
+        vertexShader: `
+          varying vec3 vDir;
+          void main() {
+            vDir = normalize(position);
+            gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + position, 1.0);
+          }`,
+        fragmentShader: `${SKY_NOISE_GLSL}
+          varying vec3 vDir;
+          uniform float uSkyTime;
+          uniform float uSkyOn;
+          float starLayer(vec3 d, float density, float threshold, float size) {
+            vec3 p = d * density;
+            vec3 cell = floor(p);
+            float h = skyHash(cell);
+            if (h < threshold) return 0.0;
+            vec3 star = cell + 0.5 + (vec3(skyHash(cell + 1.3), skyHash(cell + 2.9), skyHash(cell + 5.1)) - 0.5) * 0.6;
+            float twinkle = 0.7 + 0.3 * sin(uSkyTime * (1.0 + h * 2.5) + h * 60.0);
+            return (1.0 - smoothstep(0.0, size, length(p - star))) * twinkle;
+          }
+          void main() {
+            vec3 base = vec3(${hexToGlsl(SPACE_SKY_COLOR)});
+            vec3 d = normalize(vDir);
+            // Milky Way: a soft band around a tilted great circle, with more stars inside it
+            float tilt = dot(d, normalize(vec3(0.35, 1.0, 0.25)));
+            float band = exp(-tilt * tilt * 22.0);
+            float cloud = skyFbm(d * 3.0);
+            vec3 nebula = mix(vec3(0.05, 0.02, 0.09), vec3(0.02, 0.05, 0.12), skyFbm(d * 1.7 + 4.0));
+            vec3 col = base + nebula * cloud * 0.9 + vec3(0.16, 0.12, 0.22) * band * (0.35 + 0.65 * cloud);
+            float stars = starLayer(d, 90.0, 0.93, 0.26) + starLayer(d, 45.0, 0.965, 0.18) * 1.3;
+            stars += starLayer(d, 160.0, 0.9, 0.35) * band * 0.8;
+            vec3 tint = mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.92, 0.8), skyHash(floor(d * 90.0)));
+            col += tint * stars;
+            gl_FragColor = vec4(mix(base, col, uSkyOn), 1.0);
+          }`,
+        side: THREE.BackSide,
+        depthWrite: false,
+        depthTest: false,
+        fog: false,
+      }),
+    );
+    sky.renderOrder = -2;
+    sky.frustumCulled = false;
+
+    const earth = new THREE.Mesh(
+      new THREE.SphereGeometry(EARTH_RADIUS, 64, 32),
+      new THREE.ShaderMaterial({
+        uniforms: {
+          ...this.skyUniforms,
+          uCenter: { value: EARTH_DIRECTION.clone().multiplyScalar(EARTH_DISTANCE) },
+        },
+        vertexShader: `
+          uniform vec3 uCenter;
+          uniform float uSkyTime;
+          varying vec3 vNormal;
+          varying vec3 vSurface;
+          varying vec3 vView;
+          void main() {
+            float a = uSkyTime * 0.015;
+            mat3 spin = mat3(cos(a), 0.0, -sin(a), 0.0, 1.0, 0.0, sin(a), 0.0, cos(a));
+            vSurface = spin * normalize(position);
+            vNormal = normalize(position);
+            vec3 world = cameraPosition + uCenter + position;
+            vView = normalize(cameraPosition - world);
+            gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+          }`,
+        fragmentShader: `${SKY_NOISE_GLSL}
+          varying vec3 vNormal;
+          varying vec3 vSurface;
+          varying vec3 vView;
+          void main() {
+            vec3 n = normalize(vNormal);
+            vec3 s = normalize(vSurface);
+            float land = smoothstep(0.5, 0.56, skyFbm(s * 2.2 + 7.0));
+            float ice = smoothstep(0.78, 0.86, abs(s.y));
+            vec3 ocean = mix(vec3(0.02, 0.1, 0.32), vec3(0.04, 0.22, 0.5), skyFbm(s * 6.0));
+            vec3 ground = mix(vec3(0.16, 0.34, 0.12), vec3(0.45, 0.38, 0.22), skyFbm(s * 5.0 + 3.0));
+            vec3 col = mix(mix(ocean, ground, land), vec3(0.92), ice);
+            float clouds = smoothstep(0.55, 0.7, skyFbm(s * 4.0 + 11.0));
+            col = mix(col, vec3(1.0), clouds * 0.8);
+            // Lit from the side: a crescent-like terminator, as seen from the Moon
+            float light = smoothstep(-0.15, 0.35, dot(n, normalize(vec3(0.9, 0.35, 0.6))));
+            col *= 0.04 + 0.96 * light;
+            float rim = pow(1.0 - max(dot(n, vView), 0.0), 3.0);
+            col += vec3(0.25, 0.5, 1.0) * rim * (0.25 + 0.75 * light);
+            gl_FragColor = vec4(col, 1.0);
+          }`,
+        depthWrite: false,
+        depthTest: false,
+        fog: false,
+      }),
+    );
+    earth.renderOrder = -1;
+    earth.frustumCulled = false;
+    earth.visible = this.effectsOn;
+
+    this.spaceSky = new THREE.Group();
+    this.spaceSky.add(sky, earth);
+    this.earth = earth;
+    this.scene.add(this.spaceSky);
+  }
+
+  private stopSpaceSky(): void {
+    if (!this.spaceSky) return;
+    this.scene.remove(this.spaceSky);
+    this.spaceSky.traverse(o => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.geometry.dispose();
+      (mesh.material as THREE.Material).dispose();
+    });
+    this.spaceSky = null;
+    this.earth = null;
+  }
+
+  /** Planets of the space kit floating around the board (fixed spots, slow spin and bob). */
+  private async addPlanets(cx: number, cz: number, islandR: number): Promise<void> {
+    this.planets = [];
+    for (const [i, p] of SPACE_PLANETS.entries()) {
+      const g = await this.assets.load(p.model);
+      // Just past the island's edge, so they frame the board without covering the road
+      const r = islandR + 5;
+      g.position.set(cx + Math.cos(p.angle) * r, p.y, cz + Math.sin(p.angle) * r);
+      g.scale.setScalar(p.scale);
+      g.visible = this.effectsOn;
+      this.scene.add(g);
+      this.planets.push({ g, baseY: p.y, spin: p.spin, phase: i * 2.1 });
+    }
   }
 
   private sparkTexture(): THREE.Texture {
@@ -3266,8 +3309,6 @@ export class World3dService {
       this.scene.remove(b.mesh);
     }
     this.lavaBombs = [];
-    this.zombieActors = [];
-    this.campfires = [];
     this.bombGeo?.dispose();
     this.bombGeo = null;
     if (this.bombMat) {
@@ -3306,6 +3347,15 @@ export class World3dService {
       this.rippleMat = null;
     }
     this.waterCoastData = [];
+    for (const npc of this.npcs) npc.ctl.dispose();
+    this.npcs = [];
+    if (this.npcArrow) {
+      this.npcArrow.mesh.geometry.dispose();
+      (this.npcArrow.mesh.material as THREE.Material).dispose();
+      this.npcArrow = null;
+    }
+    this.nearNpc = null;
+    this.talkingNpc = null;
 
     this.scene.clear();
     this.tabletopBg?.dispose();
@@ -3322,8 +3372,16 @@ export class World3dService {
     this.tumbleweeds = [];
     this.stopSnowfall();
     this.stopEmbers();
+    this.stopStarfield();
+    this.stopSpaceSky();
+    this.planets = [];
     this.volcanoSmoke = [];
     this.magmaMats = [];
+    for (const d of this.dust) d.s.material.dispose();
+    this.dust = [];
+    this.dustTex?.dispose();
+    this.dustTex = null;
+    this.lastCharXZ = null;
     this.clickCleanups.forEach(d => d());
     this.clickCleanups = [];
     this.spinners = [];

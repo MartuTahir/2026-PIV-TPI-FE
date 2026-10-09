@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export type CameraMode = 'follow' | 'reading' | 'returning';
+export type CameraMode = 'follow' | 'reading' | 'dialogue' | 'returning';
 
 /** Camera view: third (from behind), first (on the head) or free (orbital). */
 export type View = 'third' | 'first' | 'free';
@@ -31,6 +31,9 @@ export class CameraController {
   private returnT = 0;
   private fromPos = new THREE.Vector3();
   private savedCam = { yaw: -Math.PI / 2, dist: 10, height: 6 };
+  /** Who the character talks to (dialogue mode) and which side of the pair the camera takes. */
+  private talkTo = new THREE.Vector3();
+  private talkSide = 1;
   private disposers: (() => void)[] = [];
   /** Smoothed facing for third: the camera stays behind without whiplash. */
   private smoothYaw: number | null = null;
@@ -117,6 +120,27 @@ export class CameraController {
     this.mode = 'reading';
   }
 
+  /**
+   * Conversation framing: side shot of the character and `other` facing each other. The camera
+   * takes the side of the pair it is already on, so it does not swing across the board.
+   */
+  startDialogue(char: THREE.Object3D, other: THREE.Vector3): void {
+    this.savedCam = { yaw: this.yaw, dist: this.dist, height: this.height };
+    this.talkTo.copy(other);
+    const a = char.position;
+    const px = -(other.z - a.z);
+    const pz = other.x - a.x;
+    const cx = this.camera.position.x - (a.x + other.x) / 2;
+    const cz = this.camera.position.z - (a.z + other.z) / 2;
+    this.talkSide = px * cx + pz * cz >= 0 ? 1 : -1;
+    this.mode = 'dialogue';
+  }
+
+  /** Back to the normal view after a conversation (same smooth return as after reading). */
+  finishDialogue(): void {
+    this.finishReading();
+  }
+
   finishReading(): void {
     this.mode = 'returning';
     this.returnT = 0;
@@ -139,6 +163,19 @@ export class CameraController {
       cam.position.y += (charPos.y + 1.6 - cam.position.y) * k;
       cam.position.z += (charPos.z + fz * 2.6 - cam.position.z) * k;
       cam.lookAt(charPos.x, charPos.y + 1, charPos.z);
+    } else if (this.mode === 'dialogue') {
+      const b = this.talkTo;
+      const mx = (charPos.x + b.x) / 2;
+      const mz = (charPos.z + b.z) / 2;
+      const len = Math.hypot(b.x - charPos.x, b.z - charPos.z) || 1;
+      const px = (-(b.z - charPos.z) / len) * this.talkSide;
+      const pz = ((b.x - charPos.x) / len) * this.talkSide;
+      const dist = Math.max(3.2, len * 1.7);
+      const k = 1 - Math.exp(-4 * dt);
+      cam.position.x += (mx + px * dist - cam.position.x) * k;
+      cam.position.y += (charPos.y + 1.5 - cam.position.y) * k;
+      cam.position.z += (mz + pz * dist - cam.position.z) * k;
+      cam.lookAt(mx, charPos.y + 0.9, mz);
     } else if (this.mode === 'returning') {
       this.returnT = Math.min(1, this.returnT + dt / 0.9);
       const k = this.returnT * this.returnT * (3 - 2 * this.returnT); // smoothstep

@@ -17,7 +17,7 @@
           (click)="selectRole(role)"
           (keydown)="onRoleKeydown($event, role)"
         >
-          {{ role }}
+          {{ role | roleLabel }}
         </button>
       }
     </div>

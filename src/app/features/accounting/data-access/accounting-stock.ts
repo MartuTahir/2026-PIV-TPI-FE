@@ -19,6 +19,17 @@ export function countEquipped(course: CourseAccounting, itemId: string): number 
   );
 }
 
+/** How many equipped slots the course has in total and how many of them hold an item. */
+export function countSlots(course: CourseAccounting): { total: number; equipped: number } {
+  let total = 0;
+  let equipped = 0;
+  for (const group of course.equippedItems) {
+    total += group.slots.length;
+    equipped += group.slots.filter(slot => slot !== null).length;
+  }
+  return { total, equipped };
+}
+
 /** Units of an item that can still be equipped: `owned - equipped`, never negative. */
 export function getAvailableQuantity(course: CourseAccounting, itemId: string): number {
   const owned = course.unlockedItems.find(item => item.id === itemId)?.quantity ?? 0;

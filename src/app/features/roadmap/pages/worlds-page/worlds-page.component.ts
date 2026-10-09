@@ -613,13 +613,22 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
       animation: toast-bounce 1s infinite;
     }
 
+    /* Bounces with a transform so it never triggers layout. Each step repeats the
+       horizontal centering of .toast, which the animation would otherwise replace. */
     @keyframes toast-bounce {
       0%,
       100% {
-        margin-top: -0.25rem;
+        transform: translate(-50%, -0.25rem);
       }
       50% {
-        margin-top: 0;
+        transform: translate(-50%, 0);
+      }
+    }
+    /* The global reduced-motion baseline cannot override the animation shorthand above
+       (WCAG 2.2.2 / 2.3.3). The toast stays centred through its base transform. */
+    @media (prefers-reduced-motion: reduce) {
+      .toast {
+        animation: none;
       }
     }
     @media (min-width: 640px) {
@@ -924,15 +933,15 @@ export class WorldsPageComponent implements OnDestroy {
     if (b === 'desert') return '#f59e0b';
     if (b === 'snow') return '#e0f2fe';
     if (b === 'lava') return '#1f242d';
-    if (b === 'zombie') return '#5d634f';
+    if (b === 'space') return '#475569';
     return this.section(id)?.color ?? '#22c55e';
   }
 
   protected beachColor(id: string): string {
     const b = this.section(id)?.biome;
     if (b === 'lava') return '#44403c';
+    if (b === 'space') return '#9ca3af';
     if (b === 'snow') return '#bae6fd';
-    if (b === 'zombie') return '#4d5242';
     return '#fde68a';
   }
 
@@ -953,7 +962,7 @@ export class WorldsPageComponent implements OnDestroy {
     if (biome === 'desert') return '🏜️';
     if (biome === 'snow') return '❄️';
     if (biome === 'lava') return '🌋';
-    if (biome === 'zombie') return '🧟';
+    if (biome === 'space') return '🚀';
     return '🌿';
   }
 
@@ -961,7 +970,7 @@ export class WorldsPageComponent implements OnDestroy {
     if (biome === 'desert') return 'Desert';
     if (biome === 'snow') return 'Snow';
     if (biome === 'lava') return 'Lava';
-    if (biome === 'zombie') return 'Zombie';
+    if (biome === 'space') return 'Moon';
     return 'Pradera';
   }
 

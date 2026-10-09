@@ -1,0 +1,54 @@
+import { Injectable, Signal, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+
+import { TranslocoService } from '@jsverse/transloco';
+import { filter, firstValueFrom } from 'rxjs';
+
+import { I18nParams, LangCode, SUPPORTED_LANGS } from './i18n.models';
+import { I18nPort } from './i18n.port';
+
+/** `I18nPort` implementation backed by Transloco. The only file that talks to it. */
+@Injectable()
+export class TranslocoI18nAdapter extends I18nPort {
+  private readonly transloco = inject(TranslocoService);
+
+  /** Bumped whenever a dictionary finishes loading, so `translate()` re-evaluates. */
+  private readonly dictionaryVersion = signal(0);
+
+  readonly lang = toSignal(this.transloco.langChanges$, {
+    initialValue: this.transloco.getActiveLang(),
+  }) as Signal<LangCode>;
+
+  readonly availableLangs: readonly LangCode[] = SUPPORTED_LANGS;
+
+  constructor() {
+    super();
+    this.transloco.events$
+      .pipe(
+        filter(event => event.type === 'translationLoadSuccess'),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.dictionaryVersion.update(version => version + 1));
+  }
+
+  async setLang(lang: LangCode): Promise<void> {
+    await firstValueFrom(this.transloco.load(lang));
+    this.transloco.setActiveLang(lang);
+  }
+
+  t(key: string, params?: I18nParams): string {
+    return this.transloco.translate(key, params);
+  }
+
+  translate(key: string, params?: I18nParams): Signal<string> {
+    return computed(() => {
+      this.lang();
+      this.dictionaryVersion();
+      return this.t(key, params);
+    });
+  }
+
+  has(key: string): boolean {
+    return this.t(key) !== key;
+  }
+}

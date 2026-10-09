@@ -3,6 +3,7 @@ import { Router, provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -10,6 +11,14 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { AdminUser, ChangeRoleRequest } from '../../data-access/admin-users.model';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { UserRolePageComponent } from './user-role-page.component';
+
+/** Labels the role chips render (Spanish `navbar.roles.*`). */
+const ROLE_LABELS: Record<Role, string> = {
+  STUDENT: 'Alumno',
+  PROFESSOR: 'Profesor',
+  GESTOR: 'Gestor',
+  ADMIN: 'Administrador',
+};
 
 const USER: AdminUser = {
   id: 'u-1',
@@ -45,6 +54,7 @@ describe('UserRolePageComponent', () => {
       imports: [UserRolePageComponent],
       providers: [
         provideRouter([]),
+        provideSpanishI18n(),
         {
           provide: AdminUsersService,
           useValue: {
@@ -96,7 +106,7 @@ describe('UserRolePageComponent', () => {
   }
 
   function roleChip(role: Role): HTMLButtonElement {
-    return buttonByLabel(role);
+    return buttonByLabel(ROLE_LABELS[role]);
   }
 
   function select(role: Role): void {
@@ -171,6 +181,28 @@ describe('UserRolePageComponent', () => {
     expect(document.activeElement).toBe(roleChip('PROFESSOR'));
     expect(roleChip('PROFESSOR').getAttribute('aria-checked')).toBe('true');
     expect(roleChip('STUDENT').getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('jumps radio selection and focus to the last role with End', () => {
+    const professor = roleChip('PROFESSOR');
+    professor.focus();
+    professor.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(roleChip('ADMIN'));
+    expect(roleChip('ADMIN').getAttribute('aria-checked')).toBe('true');
+    expect(roleChip('PROFESSOR').getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('jumps radio selection and focus to the first role with Home', () => {
+    const admin = roleChip('ADMIN');
+    admin.focus();
+    admin.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(roleChip('STUDENT'));
+    expect(roleChip('STUDENT').getAttribute('aria-checked')).toBe('true');
+    expect(roleChip('ADMIN').getAttribute('aria-checked')).toBe('false');
   });
 
   it('shows the last-admin message and does not leave the page', () => {

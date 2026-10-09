@@ -1040,9 +1040,8 @@ export class Archipelago3dService {
     // Build each mini-island made of hexagons
     sections.forEach((u, i) => {
       const pos = defaultPositions[i];
-      const biome: Biome =
-        u.biome ??
-        (i % 4 === 0 ? 'meadow' : i % 4 === 1 ? 'desert' : i % 4 === 2 ? 'snow' : 'lava');
+      // The section's own biome (stored by the backend); none chosen = meadow, like its map
+      const biome: Biome = u.biome ?? 'meadow';
 
       const group = new THREE.Group();
       group.position.set(pos.x, 0, pos.z);
@@ -1127,8 +1126,8 @@ export class Archipelago3dService {
 
     // Colors according to the hexagon map biome
     const beachColor =
-      biome === 'zombie'
-        ? 0x4d5242 // Muddy olive shore
+      biome === 'space'
+        ? 0x9ca3af // Moon dust
         : biome === 'lava'
           ? 0x2e2a27
           : biome === 'snow'
@@ -1138,25 +1137,25 @@ export class Archipelago3dService {
               : 0xfae8b0;
 
     const cliffColor =
-      biome === 'zombie'
-        ? 0x3a3d35 // Soot-grey rubble
-        : biome === 'meadow'
-          ? 0xca6f3b // Warm terracotta / clay identical to the Kenney model
-          : biome === 'desert'
-            ? 0xba7032 // Canyon sandstone
-            : biome === 'snow'
-              ? 0x64748b // Frosted slate
+      biome === 'meadow'
+        ? 0xca6f3b // Warm terracotta / clay identical to the Kenney model
+        : biome === 'desert'
+          ? 0xba7032 // Canyon sandstone
+          : biome === 'snow'
+            ? 0x64748b // Frosted slate
+            : biome === 'space'
+              ? 0x374151 // Lunar bedrock
               : 0x1c1917; // Volcanic basalt
 
     const plateColor =
-      biome === 'zombie'
-        ? 0x5d634f // Dead grass
-        : biome === 'meadow'
-          ? 0x10b981 // Vibrant emerald green
-          : biome === 'desert'
-            ? 0xf59e0b // Golden sand
-            : biome === 'snow'
-              ? 0xf8fafc // White snow
+      biome === 'meadow'
+        ? 0x10b981 // Vibrant emerald green
+        : biome === 'desert'
+          ? 0xf59e0b // Golden sand
+          : biome === 'snow'
+            ? 0xf8fafc // White snow
+            : biome === 'space'
+              ? 0xc7c9d1 // Lunar regolith
               : 0x18181b; // Dark volcanic soil
 
     const beachMat = new THREE.MeshStandardMaterial({
@@ -1424,18 +1423,6 @@ export class Archipelago3dService {
           step.castShadow = true;
           group.add(step);
         }
-      } else if (biome === 'zombie') {
-        // Two shipping containers stacked crosswise, with a barricade cone on top
-        const greenMat = new THREE.MeshStandardMaterial({ color: 0x4d6b2f, flatShading: true });
-        const redMat = new THREE.MeshStandardMaterial({ color: 0x9f2f25, flatShading: true });
-        const low = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.8, 0.9), greenMat);
-        low.position.set(x, y + 0.4, z);
-        low.castShadow = true;
-        group.add(low);
-        const high = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.8, 2.1), redMat);
-        high.position.set(x, y + 1.2, z);
-        high.castShadow = true;
-        group.add(high);
       } else if (biome === 'snow') {
         // Crystalline glacier peak
         const iceMat = new THREE.MeshStandardMaterial({
@@ -1448,6 +1435,29 @@ export class Archipelago3dService {
         peak.position.set(x, y + 1.2, z);
         peak.castShadow = true;
         group.add(peak);
+      } else if (biome === 'space') {
+        // Moon base: metal ring with a faceted glass dome
+        const ring = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.0, 1.1, 0.3, 8),
+          new THREE.MeshStandardMaterial({ color: 0xe5e7eb, metalness: 0.4, flatShading: true }),
+        );
+        ring.position.set(x, y + 0.15, z);
+        ring.castShadow = true;
+        group.add(ring);
+        const dome = new THREE.Mesh(
+          new THREE.SphereGeometry(0.9, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2),
+          new THREE.MeshStandardMaterial({
+            color: 0x67e8f9,
+            transparent: true,
+            opacity: 0.75,
+            roughness: 0.1,
+            metalness: 0.3,
+            flatShading: true,
+          }),
+        );
+        dome.position.set(x, y + 0.3, z);
+        dome.castShadow = true;
+        group.add(dome);
       } else {
         // Lava island volcano with the hexagon map's volcano.glb asset
         const volHolder = new THREE.Group();
@@ -1506,24 +1516,18 @@ export class Archipelago3dService {
       } else if (biome === 'snow') {
         this.addKenneyPine(group, x - 0.3, y, z - 0.2, 1.2, true);
         this.addKenneyPine(group, x + 0.4, y, z + 0.3, 0.9, true);
-      } else if (biome === 'zombie') {
-        // Oil drums and a traffic cone
-        const drumMat = new THREE.MeshStandardMaterial({ color: 0x2f5d8a, flatShading: true });
-        for (const [dx, dz] of [
-          [-0.35, -0.2],
-          [0.3, 0.25],
+      } else if (biome === 'space') {
+        // Moon rocks
+        const moonRockMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, flatShading: true });
+        for (const [dx, dz, r] of [
+          [-0.3, -0.2, 0.45],
+          [0.4, 0.3, 0.3],
         ]) {
-          const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.7, 8), drumMat);
-          drum.position.set(x + dx, y + 0.35, z + dz);
-          drum.castShadow = true;
-          group.add(drum);
+          const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), moonRockMat);
+          rock.position.set(x + dx, y + r * 0.6, z + dz);
+          rock.castShadow = true;
+          group.add(rock);
         }
-        const cone = new THREE.Mesh(
-          new THREE.ConeGeometry(0.16, 0.45, 8),
-          new THREE.MeshStandardMaterial({ color: 0xea580c, flatShading: true }),
-        );
-        cone.position.set(x + 0.05, y + 0.22, z - 0.45);
-        group.add(cone);
       } else {
         // Basalt rocks
         const rock = new THREE.Mesh(
@@ -1539,7 +1543,7 @@ export class Archipelago3dService {
     } else if (tile.role === 'road') {
       // Dirt path / cobblestones connecting the hexagon
       const pathMat = new THREE.MeshStandardMaterial({
-        color: biome === 'snow' ? 0x94a3b8 : biome === 'zombie' ? 0x959380 : 0x78350f,
+        color: biome === 'snow' ? 0x94a3b8 : biome === 'space' ? 0x6b7280 : 0x78350f,
         roughness: 0.9,
         flatShading: true,
       });

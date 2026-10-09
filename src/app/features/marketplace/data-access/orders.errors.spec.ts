@@ -113,10 +113,21 @@ describe('purchaseErrorMessage', () => {
     expect(message).not.toContain('course-1');
   });
 
-  it('uses the generic message for an idempotency key conflict and validation errors', () => {
-    expect(purchaseErrorMessage(apiError('idempotency-key-conflict', 409, 'Clave usada.'))).toBe(
-      PURCHASE_ERROR_MESSAGES.GENERIC,
+  it('explains that the offer expired when tpi-market answers catalog-offer-expired', () => {
+    const message = purchaseErrorMessage(
+      apiError('catalog-offer-expired', 409, 'La oferta ha expirado.'),
     );
+
+    expect(message).toBe(PURCHASE_ERROR_MESSAGES.OFFER_EXPIRED);
+  });
+
+  it('explains an idempotency key conflict with its own specific message', () => {
+    expect(purchaseErrorMessage(apiError('idempotency-key-conflict', 409, 'Clave usada.'))).toBe(
+      PURCHASE_ERROR_MESSAGES.IDEMPOTENCY_CONFLICT,
+    );
+  });
+
+  it('uses the generic message for validation errors', () => {
     expect(purchaseErrorMessage(apiError('validation-error', 400, 'Campos inválidos.'))).toBe(
       PURCHASE_ERROR_MESSAGES.GENERIC,
     );

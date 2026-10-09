@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import {
   GenericButton,
@@ -6,14 +15,46 @@ import {
   GenericEmptyState,
   GenericSpinner,
   GenericSubtitle,
+  GenericTabs,
   GenericTitle,
 } from '@2026-p4-fe/ui';
+import type { GenericTabItem } from '@2026-p4-fe/ui';
 
+import { map } from 'rxjs';
+
+import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
+import {
+  MOVEMENT_PERIODS,
+  periodStart,
+  toWalletMovements,
+} from '../../data-access/accounting-movements';
+import type {
+  MovementResource,
+  MovementResourceFilter,
+} from '../../data-access/accounting-movements';
+import type { BackendHistoryPage } from '../../data-access/accounting-http/backend-accounting.dto';
+import type { CourseAccounting } from '../../data-access/accounting.models';
 import { AccountingService } from '../../data-access/accounting.service';
-import { CourseAccountingCardComponent } from '../../ui/course-accounting-card/course-accounting-card.component';
-import { UserAccountingSummaryComponent } from '../../ui/user-accounting-summary/user-accounting-summary.component';
+import { EconomyBreadcrumbComponent } from '../../../../core/layout/economy-breadcrumb/economy-breadcrumb.component';
+import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
+import { EconomyNavComponent } from '../../../../core/layout/economy-nav/economy-nav.component';
+import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.component';
+import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
+import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
 
-/** Container page: accounting of the current user, one full-width card per course. */
+/** Most movements requested per ledger; the list filters and groups them locally. */
+const MOVEMENTS_PAGE_SIZE = 200;
+
+/** True when the ledger holds more movements than the page received. */
+function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
+  return !!page && page.totalElements > page.content.length;
+}
+
+/**
+ * Container page: economy of the current user. A course switcher drives the
+ * lives / coins / XP strip, the wallet (movements + compact inventory) and the
+ * full inventory with drag and drop. "Mercado" leads to the market of the course.
+ */
 @Component({
   selector: 'app-accounting-page',
   imports: [
@@ -22,9 +63,14 @@ import { UserAccountingSummaryComponent } from '../../ui/user-accounting-summary
     GenericEmptyState,
     GenericSpinner,
     GenericSubtitle,
+    GenericTabs,
     GenericTitle,
-    CourseAccountingCardComponent,
-    UserAccountingSummaryComponent,
+    EconomyBreadcrumbComponent,
+    EconomyInventoryComponent,
+    EconomyNavComponent,
+    EconomyStatsComponent,
+    WalletInventoryPanelComponent,
+    WalletMovementsComponent,
   ],
   templateUrl: './accounting-page.component.html',
   styleUrl: './accounting-page.component.css',
@@ -32,5 +78,114 @@ import { UserAccountingSummaryComponent } from '../../ui/user-accounting-summary
 })
 export class AccountingPageComponent {
   protected readonly accountingService = inject(AccountingService);
+  private readonly api = inject(AccountingApiService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
   readonly accounting = this.accountingService.userAccounting;
+
+  private readonly viewData = toSignal(
+    this.route.data.pipe(map(data => data['view'] === 'inventory')),
+    {
+      initialValue: false,
+    },
+  );
+
+  /** Section of the route: `/accounting` is the wallet, `/accounting/inventory` the inventory. */
+  protected readonly isInventory = this.viewData;
+  protected readonly section = computed(() =>
+    this.isInventory()
+      ? { label: 'Inventario', href: '/accounting/inventory' }
+      : { label: 'Billetera', href: '/accounting' },
+  );
+  protected readonly period = signal('3');
+  /** The course lives in the URL (`?course=`) so wallet and inventory share it and links keep it. */
+  private readonly courseParam = toSignal(
+    this.route.queryParamMap.pipe(map(params => params.get('course'))),
+    { initialValue: null },
+  );
+
+  /** The course named by the URL, or the first one while none is named (or it disappeared). */
+  protected readonly course = computed((): CourseAccounting | undefined => {
+    const courses = this.accounting.value()?.courses ?? [];
+    return courses.find(c => c.courseId === this.courseParam()) ?? courses[0];
+  });
+
+  /** A computed so the filter below only resets when the id changes, not on every refresh. */
+  private readonly courseId = computed(() => this.course()?.courseId);
+
+  /** Narrowed by the stats shortcuts; goes back to "all" whenever the course changes, however it changed. */
+  protected readonly resourceFilter = linkedSignal<string | undefined, MovementResourceFilter>({
+    source: this.courseId,
+    computation: () => 'all',
+  });
+
+  protected readonly courseTabs = computed<GenericTabItem[]>(() =>
+    (this.accounting.value()?.courses ?? []).map(c => ({ id: c.courseId, label: c.courseName })),
+  );
+
+  private readonly movementsQuery = computed(() => {
+    const courseId = this.course()?.courseId;
+    const months = MOVEMENT_PERIODS.find(p => p.value === this.period())?.months ?? 3;
+    return courseId
+      ? { courseId, size: MOVEMENTS_PAGE_SIZE, from: periodStart(months) }
+      : undefined;
+  });
+
+  private readonly coinsResource = this.api.myCoinsMovementsResource(() => this.movementsQuery());
+  private readonly livesResource = this.api.myLivesMovementsResource(() => this.movementsQuery());
+
+  protected readonly movements = computed(() =>
+    toWalletMovements(
+      this.coinsResource.value()?.content ?? [],
+      this.livesResource.value()?.content ?? [],
+    ),
+  );
+  /** The count received when either ledger was cut, so the list states how many were shown. */
+  protected readonly truncatedAt = computed(() => {
+    const coins = this.coinsResource.value();
+    const lives = this.livesResource.value();
+    const cuts = [
+      isCut(coins) ? coins!.content.length : 0,
+      isCut(lives) ? lives!.content.length : 0,
+    ].filter(len => len > 0);
+    return cuts.length > 0 ? Math.max(...cuts) : null;
+  });
+  protected readonly movementsLoading = computed(
+    () => this.coinsResource.isLoading() || this.livesResource.isLoading(),
+  );
+  protected readonly movementsError = computed(
+    () => !!this.coinsResource.error() || !!this.livesResource.error(),
+  );
+
+  protected goToInventory(): void {
+    const courseId = this.course()?.courseId;
+    void this.router.navigate(['/accounting/inventory'], {
+      queryParams: courseId ? { course: courseId } : undefined,
+    });
+  }
+
+  protected goToMarket(): void {
+    const courseId = this.course()?.courseId;
+    if (courseId) {
+      void this.router.navigate(['/marketplace/course', courseId]);
+    }
+  }
+
+  protected onCourseChange(tab: GenericTabItem): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { course: tab.id },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  protected filterBy(resource: MovementResource): void {
+    this.resourceFilter.set(resource);
+  }
+
+  protected reloadMovements(): void {
+    this.coinsResource.reload();
+    this.livesResource.reload();
+  }
 }

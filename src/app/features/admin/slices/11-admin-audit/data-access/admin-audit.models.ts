@@ -1,10 +1,16 @@
 /** Page size requested to `GET /backoffice/audit` (the backend accepts 1 to 100). */
 export const AUDIT_PAGE_SIZE = 20;
 
+/** Page size of the export requests: the largest one the backend accepts. */
+export const AUDIT_EXPORT_PAGE_SIZE = 100;
+
+/** Most records one export downloads, so a broad filter cannot flood the browser. */
+export const MAX_EXPORT_ROWS = 1000;
+
 /**
  * One record of the administrative audit history, as returned by the
- * Backoffice, which reads it from the identity service (T01).
- * Only `eventId`, `eventType` and `occurredAt` are guaranteed by T01.
+ * Backoffice from its own history (FX-03). Only `eventId`, `eventType` and
+ * `occurredAt` are always present.
  */
 export interface AuditEntry {
   eventId: string;
@@ -21,7 +27,7 @@ export interface AuditEntry {
 /** One page of the history: `{ items, total, nextOffset }`. */
 export interface AuditPage {
   items: AuditEntry[] | null;
-  /** Total records matching the filters; `null` when T01 does not report it. */
+  /** Total records matching the filters; `null` when the backend does not report it. */
   total: number | null;
   /** Offset of the next page; `null` on the last page. */
   nextOffset: number | null;
@@ -52,4 +58,13 @@ export const EMPTY_AUDIT_FILTERS: AuditFilters = {
 export interface AuditQuery {
   filters: AuditFilters;
   offset: number;
+}
+
+/** File format of an audit export. */
+export type AuditExportFormat = 'json' | 'csv';
+
+/** Records of one export, and whether the {@link MAX_EXPORT_ROWS} cap cut it short. */
+export interface AuditExport {
+  entries: AuditEntry[];
+  truncated: boolean;
 }

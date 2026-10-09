@@ -37,6 +37,20 @@ describe('worldSectionOf (nodes → towers and chests)', () => {
     expect(world.modules[1].attachments.map(x => x.id)).toEqual(['c']);
   });
 
+  it('tags each tower with its kind of challenge (a boss is practical)', () => {
+    const world = worldSectionOf(
+      section([
+        node('t', 'theoretical-challenge'),
+        node('p', 'practical-challenge'),
+        node('b', 'boss'),
+      ]),
+    );
+
+    expect(world.modules.map(m => m.challenge)).toEqual(['theoretical', 'practical', 'practical']);
+    // The synthetic tower of a section without challenges is not a challenge
+    expect(worldSectionOf(section([node('a', 'theory')])).modules[0].challenge).toBeUndefined();
+  });
+
   it('keeps the section data the world uses', () => {
     const world = worldSectionOf(section([node('d1', 'practical-challenge')]));
 
@@ -113,8 +127,8 @@ describe('worldBiomeOf', () => {
     expect(worldBiomeOf('Desert')).toBe('desert');
     expect(worldBiomeOf('Snow')).toBe('snow');
     expect(worldBiomeOf('Nether')).toBe('lava');
-    expect(worldBiomeOf('Zombie')).toBe('zombie');
-    expect(worldBiomeOf('Space')).toBe('meadow');
+    expect(worldBiomeOf('Space')).toBe('space');
+    expect(worldBiomeOf('Forest')).toBe('meadow');
     expect(worldBiomeOf(undefined)).toBe('meadow');
   });
 });
