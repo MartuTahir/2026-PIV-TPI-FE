@@ -35,9 +35,7 @@
         <dd><generic-coin-counter [count]="course().coins" size="sm" /></dd>
         <dt>Nivel</dt>
         <dd>
-          <generic-badge tone="cyan" appearance="solid" size="sm">
-            NIV. {{ course().level }}
-          </generic-badge>
+          <generic-level-badge [level]="course().level" levelLabel="Niv." size="sm" />
         </dd>
         <dt>XP total</dt>
         <dd class="xp-total">
@@ -52,7 +50,7 @@
       [levelXp]="course().levelXp"
       [level]="null"
       caption="XP"
-      tone="cyan"
+      tone="primary"
     />
 
     <div class="accounting" cdkDropListGroup>

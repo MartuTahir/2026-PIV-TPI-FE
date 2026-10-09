@@ -31,7 +31,7 @@ describe('CourseAccountingCardComponent', () => {
       b.textContent?.trim(),
     );
     expect(kinds).toEqual(['Prácticos', 'Teóricos', 'LLM']);
-    expect(host.querySelector('.stats')?.textContent).toContain('NIV. 8');
+    expect(host.querySelector('generic-level-badge')?.getAttribute('aria-label')).toBe('Niv. 8');
     expect(host.querySelector('.xp-total')?.textContent).toContain('4.540');
     expect(host.querySelectorAll('.sector').length).toBe(3);
     expect(host.querySelectorAll('app-equipped-items-group').length).toBe(3);

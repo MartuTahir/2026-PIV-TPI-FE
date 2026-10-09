@@ -7,7 +7,7 @@
   @if (accounting.isLoading()) {
     <generic-spinner label="Cargando inventario..." />
   } @else if (accounting.error()) {
-    <generic-callout tone="red" title="Error">
+    <generic-callout tone="danger" title="Error">
       <p>No pudimos cargar tu inventario.</p>
       <generic-button variant="ghost" size="sm" (click)="accounting.reload()">
         Reintentar

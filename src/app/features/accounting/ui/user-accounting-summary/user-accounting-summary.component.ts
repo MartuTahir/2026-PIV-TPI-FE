@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-import { GenericAvatar, GenericBadge, GenericCard } from '@2026-p4-fe/ui';
+import { GenericAvatar, GenericCard, GenericLevelBadge } from '@2026-p4-fe/ui';
 
 import { UserAccounting } from '../../data-access/accounting.models';
 
@@ -10,7 +10,7 @@ import { UserAccounting } from '../../data-access/accounting.models';
  */
 @Component({
   selector: 'app-user-accounting-summary',
-  imports: [GenericAvatar, GenericBadge, GenericCard],
+  imports: [GenericAvatar, GenericCard, GenericLevelBadge],
   templateUrl: './user-accounting-summary.component.html',
   styleUrl: './user-accounting-summary.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

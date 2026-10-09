@@ -6,12 +6,10 @@
         [name]="user().name"
         [src]="user().avatarUrl"
         size="lg"
-        ring="cyan"
+        ring="primary"
       />
       <span class="name">{{ user().name }}</span>
-      <generic-badge tone="cyan" appearance="solid" size="md">
-        NIV. {{ user().level }}
-      </generic-badge>
+      <generic-level-badge [level]="user().level" />
     </div>
   </div>
 </generic-card>
