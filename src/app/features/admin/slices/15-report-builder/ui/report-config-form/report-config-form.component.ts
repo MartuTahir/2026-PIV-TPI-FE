@@ -60,17 +60,25 @@ interface Choice<T extends string> {
   description?: string;
 }
 
-/** Pattern matching internal team references (e.g., T01, T02, T11) that must not leak to end users. */
-const INTERNAL_TEAM_CODE_PATTERN = /\bT\d{2}\b/gi;
+/** Pattern matching internal team references (e.g., T01, T02, T2, Tema 02, Tema 2) that must not leak to end users. */
+const INTERNAL_TEAM_CODE_PATTERN = /\b(?:tema\s*\d{1,2}|t\d{1,2})\b/gi;
 
 /**
- * Sanitizes backend notes so internal team codes (e.g., T02) are replaced with user-friendly terms.
+ * Sanitizes backend notes so internal team codes (e.g., T02, T2, Tema 2) are replaced with user-friendly terms.
  *
  * @param note Raw note from the backend.
  * @returns Sanitized note safe for UI display.
  */
 export function sanitizeMetricNote(note: string): string {
-  return note.replace(INTERNAL_TEAM_CODE_PATTERN, 'La fuente de datos').trim();
+  const trimmed = note.trim();
+  if (trimmed === '') {
+    return '';
+  }
+  return trimmed
+    .replace(INTERNAL_TEAM_CODE_PATTERN, (_match, offset: number) =>
+      offset === 0 ? 'La fuente de datos' : 'la fuente de datos',
+    )
+    .trim();
 }
 
 /**
@@ -83,8 +91,9 @@ export function metricUnavailableReason(info: ReportMetricInfo): string {
   if (info.availability === 'AVAILABLE') {
     return '';
   }
-  if (info.note) {
-    return sanitizeMetricNote(info.note);
+  const sanitized = info.note ? sanitizeMetricNote(info.note) : '';
+  if (sanitized.length > 0) {
+    return sanitized;
   }
   return info.availability === 'AWAITING_CONTRACT'
     ? 'Próximamente disponible (integración en curso).'
