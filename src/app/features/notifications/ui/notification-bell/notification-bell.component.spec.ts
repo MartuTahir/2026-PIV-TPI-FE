@@ -7,6 +7,7 @@ import {
   HttpGenericService,
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import type {
   UnreadCountResponse,
   UserNotification,
@@ -104,6 +105,7 @@ describe('NotificationBellComponent', () => {
             },
           },
         },
+        { provide: ToastService, useValue: { info: () => '' } },
       ],
     }).compileComponents();
   });
@@ -134,6 +136,13 @@ describe('NotificationBellComponent', () => {
     clickTrigger();
 
     expect(host().textContent).toContain('Sin notificaciones');
+  });
+
+  it('announces panel updates politely', async () => {
+    await create();
+    clickTrigger();
+
+    expect(host().querySelector('.bell__panel')?.getAttribute('aria-live')).toBe('polite');
   });
 
   it('lists a notification and asks for the next page', async () => {

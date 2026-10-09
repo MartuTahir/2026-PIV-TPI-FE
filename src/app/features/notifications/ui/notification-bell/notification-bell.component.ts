@@ -58,7 +58,12 @@ const PANEL_PAGE_SIZE = 20;
           aria-label="Cerrar notificaciones"
           (click)="service.closePanel()"
         ></button>
-        <section class="bell__panel" role="dialog" aria-label="Notificaciones recientes">
+        <section
+          class="bell__panel"
+          role="dialog"
+          aria-label="Notificaciones recientes"
+          aria-live="polite"
+        >
           <header class="bell__header">
             <h2 class="bell__title">Notificaciones</h2>
             <generic-button
