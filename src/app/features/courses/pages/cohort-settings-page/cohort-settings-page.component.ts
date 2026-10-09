@@ -137,7 +137,7 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
       <article class="activation-card">
         <div class="card-copy">
           <div class="card-title">
-            <generic-icon name="check" [size]="20" label="Activación" />
+            <generic-icon name="check" [size]="20" />
             <h3>Activación</h3>
           </div>
           <p>

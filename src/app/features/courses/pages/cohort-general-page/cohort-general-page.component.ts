@@ -162,7 +162,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
         <header class="workspace-header">
           <div class="workspace-title">
             <span class="title-icon">
-              <generic-icon name="folder" [size]="20" label="Secciones" />
+              <generic-icon name="folder" [size]="20" />
             </span>
             <div>
               <h3 id="sections-title">Contenido del curso</h3>
@@ -283,13 +283,13 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                           [attr.aria-label]="'Restricciones de ' + section.title"
                         >
                           <span class="restriction-heading">
-                            <generic-icon name="lock" [size]="16" label="Restricciones" />
+                            <generic-icon name="lock" [size]="16" />
                             Restricciones de acceso
                           </span>
                           <ul>
                             @for (summary of restrictionSummaries(section); track summary) {
                               <li>
-                                <generic-icon name="lock" [size]="14" label="Bloqueada" />
+                                <generic-icon name="lock" [size]="14" />
                                 <span>{{ summary }}</span>
                               </li>
                             }

@@ -182,7 +182,7 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
             <div class="roster-modal-option">
               <div class="option-info">
                 <h3>
-                  <generic-icon name="upload" [size]="18" label="Importar" />
+                  <generic-icon name="upload" [size]="18" />
                   Importar padrón CSV
                 </h3>
                 <p>
@@ -199,7 +199,7 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
             <div class="roster-modal-option">
               <div class="option-info">
                 <h3>
-                  <generic-icon name="folder" [size]="18" label="Exportar" />
+                  <generic-icon name="folder" [size]="18" />
                   Exportar padrón a CSV
                 </h3>
                 <p>

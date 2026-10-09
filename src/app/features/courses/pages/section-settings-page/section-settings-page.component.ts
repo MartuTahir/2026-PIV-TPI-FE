@@ -127,7 +127,7 @@ function settingsErrorMessage(error: HttpErrorResponse): string {
             <p>Definí las condiciones que debe cumplir el estudiante para acceder a la sección.</p>
           </div>
           <generic-button variant="cyan" size="sm" (click)="openRestrictions()">
-            <generic-icon name="lock" [size]="14" label="Restricciones" />
+            <generic-icon name="lock" [size]="14" />
             Añadir restricción
           </generic-button>
         </footer>
