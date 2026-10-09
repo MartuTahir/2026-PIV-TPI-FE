@@ -22,6 +22,8 @@ import {
 import { AvatarModularService } from './avatar-modular.service';
 import { sanitizeConfigModular } from './avatar-config';
 import type { NpcKind } from '../domain/npc/npc-dialogue';
+import type { TileRef } from '../domain/world-gen/hex-math';
+import { hexPath } from '../domain/world-gen/hex-path';
 import { buildIconObject } from '../ui/icon-3d/icon-3d-geometries';
 
 interface VolcanoState {
@@ -210,6 +212,12 @@ const MOON_DUST_MAX = 24;
 const MOON_DUST_LIFE = 0.9;
 /** How long the arrow over a character asked for stays up (seconds). */
 const NPC_HIGHLIGHT_SECONDS = 8;
+
+/**
+ * What happened when the node list asked to go to a node: the character is walking there, the
+ * node's stretch is still under the fog, or the node has no place in this world (a milestone).
+ */
+export type NodeTrip = 'walking' | 'fogged' | 'nowhere';
 // Moon characters, all brought to ~1.45u (a bit taller than the student): the alien is ~3.8u
 // tall in the kit, the astronauts ~3.2u and the mechs ~3.5u
 const NPC_SCALE: Record<Exclude<NpcKind, 'adventurer'>, number> = {
@@ -299,6 +307,8 @@ export class World3dService {
   private sz = 1.73;
   private colliders: Collider[] = [];
   private walk = new Set<string>();
+  /** Road tiles (`q,r`): the route to a node prefers them. */
+  private roadKeys = new Set<string>();
   private castleXZ = { x: 0, z: 0 };
   private groups = new Map<string, THREE.Object3D[]>();
   private fogWall: THREE.Sprite[] = [];
@@ -1340,6 +1350,7 @@ export class World3dService {
 
     this.refreshVisibility();
     this.walk = new Set([...layout.tiles, ...layout.roads].map(t => `${t.q},${t.r}`));
+    this.roadKeys = new Set(layout.roads.map(t => `${t.q},${t.r}`));
 
     await this.charController.loadAnimations();
     await this.charController.setAvatar(avatar, this.scene);
@@ -1462,62 +1473,88 @@ export class World3dService {
   }
 
   /**
-   * Places the character next to a chest (HU-05, T-05.4: the unit's content list links to each
-   * node). The proximity check of the next frame then reports it, so the chest panel opens as if
-   * the student had walked there. Returns false when the chest is not in this world or its stretch
-   * is still under the fog.
+   * Walks the character to any node of the unit's list (HU-05, T-05.4), along the road: a content
+   * node to its chest (or, on the moon, to the character holding it); a challenge to its tower (or,
+   * on the moon, to the character that is the theoretical challenge). A character it goes to waves
+   * under the arrow. On arrival the proximity check opens the same panel as walking there by hand.
+   * Says why when it cannot go: the node's stretch is under the fog, or it has no place in this
+   * world (e.g. a milestone).
    */
-  goToAttachment(attachmentId: string): boolean {
-    const chest = this.layout?.attachments.find(x => x.attachmentId === attachmentId);
-    const char = this.charController?.char;
-    if (!chest || !char || !this.callbacks?.isOpenGroup(chest.moduleId)) return false;
-    this.charController?.clearTarget();
-    // Space: no chests; the student goes to the character holding the annex, which waves
-    if (this.layout?.annexesByNpc) {
-      const holder = this.holderOf(chest.moduleId);
-      if (!holder) return false;
-      const n = holder.ctl.root.position;
-      char.position.set(n.x + 0.9, 0, n.z + 0.9);
-      this.highlightNpc(holder.spot.moduleId);
-      return true;
-    }
-    const [px, pz] = this.ax(chest.q, chest.r, chest.ox, chest.oz);
-    // A small offset: the chest collider pushes the character out to its edge.
-    char.position.set(px + 0.05, 0, pz);
-    return true;
+  goToNode(nodeId: string): NodeTrip {
+    const spot = this.nodeSpot(nodeId);
+    if (!spot || !this.charController?.char) return 'nowhere';
+    if (!this.callbacks?.isOpenGroup(spot.group)) return 'fogged';
+    this.walkTo(spot.x, spot.z);
+    if (spot.npcModuleId) this.highlightNpc(spot.npcModuleId);
+    return 'walking';
   }
 
-  /**
-   * Takes the character to any node of the unit's list (HU-05, T-05.4): a content node goes to its
-   * chest (or, on the moon, to the character holding it); a challenge goes to its tower (or, on the
-   * moon, to the character that is the theoretical challenge, which waves under the arrow). The
-   * proximity check of the next frame then opens the same panel as walking there. False when the
-   * node is not in this world or its stretch is still under the fog.
-   */
-  goToNode(nodeId: string): boolean {
-    return this.goToAttachment(nodeId) || this.goToChallenge(nodeId);
-  }
-
-  /** Places the character next to a challenge: its tower, or its keeper character on the moon. */
-  private goToChallenge(moduleId: string): boolean {
-    const m = this.layout?.modules.find(x => x.moduleId === moduleId);
-    const char = this.charController?.char;
-    if (!m || moduleId.startsWith('__') || !char || !this.callbacks?.isOpenGroup(moduleId)) {
-      return false;
+  /** Where the character stands to reach a node, the fog stretch it belongs to and who to wave. */
+  private nodeSpot(
+    nodeId: string,
+  ): { group: string; x: number; z: number; npcModuleId?: string } | null {
+    const chest = this.layout?.attachments.find(x => x.attachmentId === nodeId);
+    if (chest) {
+      // Space: no chests; the student goes to the character holding the annex
+      if (this.layout?.annexesByNpc) {
+        const holder = this.holderOf(chest.moduleId);
+        if (!holder) return null;
+        const n = holder.ctl.root.position;
+        const npcModuleId = holder.spot.moduleId;
+        return { group: chest.moduleId, x: n.x + 0.9, z: n.z + 0.9, npcModuleId };
+      }
+      const [px, pz] = this.ax(chest.q, chest.r, chest.ox, chest.oz);
+      // A small offset: the chest collider pushes the character out to its edge.
+      return { group: chest.moduleId, x: px + 0.05, z: pz };
     }
-    this.charController?.clearTarget();
+    const m = this.layout?.modules.find(x => x.moduleId === nodeId);
+    if (!m || nodeId.startsWith('__')) return null;
     if (this.isNpcChallenge(m)) {
-      const keeper = this.npcs.find(n => n.spot.role === 'keeper' && n.spot.moduleId === moduleId);
-      if (!keeper) return false;
+      const keeper = this.npcs.find(n => n.spot.role === 'keeper' && n.spot.moduleId === nodeId);
+      if (!keeper) return null;
       const n = keeper.ctl.root.position;
-      char.position.set(n.x + 0.9, 0, n.z + 0.9);
-      this.highlightNpc(moduleId);
-      return true;
+      return { group: nodeId, x: n.x + 0.9, z: n.z + 0.9, npcModuleId: nodeId };
     }
     const [x, z] = this.ax(m.q, m.r, m.ox, m.oz);
     // Just outside the tower collider, well inside the 2.2 radius that opens the tower panel
-    char.position.set(x + this.sx * 0.42 + 0.3, 0, z);
-    return true;
+    return { group: nodeId, x: x + this.sx * 0.42 + 0.3, z };
+  }
+
+  /**
+   * Walks to a point following the hexes of the road (it prefers road tiles and never crosses the
+   * fog barrier), instead of a straight line that would get stuck on the void or a building. With
+   * no walkable way there it falls back to placing the character on the spot.
+   */
+  private walkTo(x: number, z: number): void {
+    const ctl = this.charController;
+    const char = ctl?.char;
+    if (!ctl || !char) return;
+    const tileAt = (px: number, pz: number): TileRef => {
+      const [q, r] = ctl.hexAt(px, pz).split(',').map(Number);
+      return { q, r };
+    };
+    const frontier = this.frontier;
+    const path = hexPath(tileAt(char.position.x, char.position.z), tileAt(x, z), {
+      walkable: this.walk,
+      road: this.roadKeys,
+      blocked: frontier
+        ? (t): boolean => {
+            const [cx, cz] = this.ax(t.q, t.r);
+            return (cx - frontier.x) * frontier.dx + (cz - frontier.z) * frontier.dz > 0;
+          }
+        : undefined,
+    });
+    if (!path) {
+      ctl.clearTarget();
+      char.position.set(x, 0, z);
+      return;
+    }
+    // Through the center of every hex on the way, and the exact spot at the end
+    const waypoints = path.slice(0, -1).map(t => {
+      const [px, pz] = this.ax(t.q, t.r);
+      return { x: px, z: pz };
+    });
+    ctl.setRoute([...waypoints, { x, z }]);
   }
 
   /** Space: theoretical challenges are characters, not towers. */
@@ -3427,5 +3464,6 @@ export class World3dService {
     this.groups.clear();
     this.colliders = [];
     this.walk.clear();
+    this.roadKeys.clear();
   }
 }

@@ -9,6 +9,7 @@ import type {
   WorldLayout,
 } from '../../domain/world-gen/world-gen';
 import { World3dService } from '../../engine/world-3d.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
@@ -585,7 +586,7 @@ describe('PlayComponent', () => {
   describe('unit content list panel (HU-05, T-05.4)', () => {
     const seedUnitSize = roadmapSeed().sections[0].activities.length;
 
-    const goToNode = vi.fn().mockReturnValue(true);
+    const goToNode = vi.fn().mockReturnValue('walking');
 
     async function openSection(
       sectionId: string,
@@ -708,6 +709,32 @@ describe('PlayComponent', () => {
       await settle();
 
       expect(goToNode).toHaveBeenCalledWith('u1-a3');
+    });
+
+    it('says the node is under the fog when the character cannot walk there yet', async () => {
+      const fixture = await openSection('u1');
+      const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+      goToNode.mockReturnValueOnce('fogged');
+
+      fixture.componentRef.setInput('node', 'u1-a4');
+      fixture.detectChanges();
+      await settle();
+
+      expect(info).toHaveBeenCalledWith(expect.stringContaining('bajo la niebla'));
+    });
+
+    it('says the node has no place in the map instead of doing nothing', async () => {
+      const fixture = await openSection('u1');
+      const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+      goToNode.mockReturnValueOnce('nowhere');
+
+      fixture.componentRef.setInput('node', 'u1-a1');
+      fixture.detectChanges();
+      await settle();
+
+      expect(info).toHaveBeenCalledWith(
+        '📍 «Introducción de la unidad» no tiene un lugar en este mapa.',
+      );
     });
 
     it('hides and shows the panel from the HUD button', async () => {
