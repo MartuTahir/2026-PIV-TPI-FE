@@ -24,6 +24,7 @@ import { sanitizeConfigModular } from './avatar-config';
 import type { NpcKind } from '../domain/npc/npc-dialogue';
 import type { TileRef } from '../domain/world-gen/hex-math';
 import { hexPath } from '../domain/world-gen/hex-path';
+import { insideAny, standSpot, type GroundPoint } from '../domain/world-gen/stand-spot';
 import { buildIconObject } from '../ui/icon-3d/icon-3d-geometries';
 
 interface VolcanoState {
@@ -212,6 +213,8 @@ const MOON_DUST_MAX = 24;
 const MOON_DUST_LIFE = 0.9;
 /** How long the arrow over a character asked for stays up (seconds). */
 const NPC_HIGHLIGHT_SECONDS = 8;
+/** How far from a character the node list leaves the student (characters have no collider). */
+const NPC_STAND_RING = 1.3;
 
 /**
  * What happened when the node list asked to go to a node: the character is walking there, the
@@ -1501,11 +1504,10 @@ export class World3dService {
         if (!holder) return null;
         const n = holder.ctl.root.position;
         const npcModuleId = holder.spot.moduleId;
-        return { group: chest.moduleId, x: n.x + 0.9, z: n.z + 0.9, npcModuleId };
+        return { group: chest.moduleId, ...this.standBy(n.x, n.z, NPC_STAND_RING), npcModuleId };
       }
       const [px, pz] = this.ax(chest.q, chest.r, chest.ox, chest.oz);
-      // A small offset: the chest collider pushes the character out to its edge.
-      return { group: chest.moduleId, x: px + 0.05, z: pz };
+      return { group: chest.moduleId, ...this.standBy(px, pz, this.outsideCollider()) };
     }
     const m = this.layout?.modules.find(x => x.moduleId === nodeId);
     if (!m || nodeId.startsWith('__')) return null;
@@ -1513,17 +1515,53 @@ export class World3dService {
       const keeper = this.npcs.find(n => n.spot.role === 'keeper' && n.spot.moduleId === nodeId);
       if (!keeper) return null;
       const n = keeper.ctl.root.position;
-      return { group: nodeId, x: n.x + 0.9, z: n.z + 0.9, npcModuleId: nodeId };
+      return { group: nodeId, ...this.standBy(n.x, n.z, NPC_STAND_RING), npcModuleId: nodeId };
     }
     const [x, z] = this.ax(m.q, m.r, m.ox, m.oz);
-    // Just outside the tower collider, well inside the 2.2 radius that opens the tower panel
-    return { group: nodeId, x: x + this.sx * 0.42 + 0.3, z };
+    return { group: nodeId, ...this.standBy(x, z, this.outsideCollider()) };
+  }
+
+  /** The character's own radius in the collision check (CharacterController pushes out to r + this). */
+  private charPad(): number {
+    return this.sx * 0.25;
+  }
+
+  /**
+   * Distance from a tower or chest center that the collision lets the character reach (collider
+   * `sx * 0.42` + its own radius + a margin): still inside the radius that opens their panel
+   * (2.2 for towers, `sx * 1.02` for chests).
+   */
+  private outsideCollider(): number {
+    return this.sx * 0.42 + this.charPad() + 0.15;
+  }
+
+  /**
+   * A point at `ring` from a target where the character can actually stand: on a walkable hex,
+   * outside every collider and on this side of the fog. Without one (should not happen) it falls
+   * back to the target itself, which `walkTo` never teleports onto when it is not walkable.
+   */
+  private standBy(x: number, z: number, ring: number): GroundPoint {
+    const ctl = this.charController;
+    const char = ctl?.char;
+    if (!ctl || !char) return { x, z };
+    const frontier = this.frontier;
+    const from = { x: char.position.x, z: char.position.z };
+    return (
+      standSpot({ x, z }, ring, from, p => {
+        if (!this.walk.has(ctl.hexAt(p.x, p.z))) return false;
+        if (insideAny(p, this.colliders, this.charPad())) return false;
+        return (
+          !frontier || (p.x - frontier.x) * frontier.dx + (p.z - frontier.z) * frontier.dz <= 0
+        );
+      }) ?? { x, z }
+    );
   }
 
   /**
    * Walks to a point following the hexes of the road (it prefers road tiles and never crosses the
    * fog barrier), instead of a straight line that would get stuck on the void or a building. With
-   * no walkable way there it falls back to placing the character on the spot.
+   * no walkable way there it places the character on the spot, but only if that spot is walkable:
+   * otherwise every step would be reverted and the character would stay stuck there.
    */
   private walkTo(x: number, z: number): void {
     const ctl = this.charController;
@@ -1546,14 +1584,18 @@ export class World3dService {
     });
     if (!path) {
       ctl.clearTarget();
-      char.position.set(x, 0, z);
+      if (this.walk.has(ctl.hexAt(x, z))) char.position.set(x, 0, z);
       return;
     }
-    // Through the center of every hex on the way, and the exact spot at the end
-    const waypoints = path.slice(0, -1).map(t => {
-      const [px, pz] = this.ax(t.q, t.r);
-      return { x: px, z: pz };
-    });
+    // Through the center of every hex on the way, and the exact spot at the end. A center inside a
+    // collider (a tower set off its hex center) is skipped: the character could never reach it.
+    const waypoints = path
+      .slice(0, -1)
+      .map((t): GroundPoint => {
+        const [px, pz] = this.ax(t.q, t.r);
+        return { x: px, z: pz };
+      })
+      .filter(p => !insideAny(p, this.colliders, this.charPad()));
     ctl.setRoute([...waypoints, { x, z }]);
   }
 
