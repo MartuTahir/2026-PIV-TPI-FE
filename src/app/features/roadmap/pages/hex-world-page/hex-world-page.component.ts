@@ -48,6 +48,7 @@ import { AudioService } from '../../engine/audio.service';
 import type { View } from '../../engine/camera-controller';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 
@@ -747,9 +748,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
             });
           }
         },
-        error: () => {
+        error: (err: unknown) => {
           this.openingAttempt.set(false);
-          this.showToast('⚠️ No se pudo abrir el intento. Intentá nuevamente.');
+          // Business refusals (cooldown, exhausted retries, unassigned course) already
+          // reach the student through the global error toast with their own message.
+          if (!(err instanceof ApiError)) {
+            this.showToast('⚠️ No se pudo abrir el intento. Intentá nuevamente.');
+          }
         },
       });
   }
