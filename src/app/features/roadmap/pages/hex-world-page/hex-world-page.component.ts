@@ -604,11 +604,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       (e.key === 'e' || e.key === 'E' || (e.key === 'Enter' && !onControl)) &&
       this.nearMarket() &&
       !this.reading() &&
-      !this.challenge() &&
-      // Enter already activates the focused button on its own, so honouring it here too
-      // would navigate to the Market twice. Only this key is skipped: V and X have no
-      // native meaning on a button and must keep working while it holds the focus.
-      !(e.key === 'Enter' && tag === 'BUTTON')
+      !this.challenge()
     ) {
       e.preventDefault();
       this.goToMarket();
