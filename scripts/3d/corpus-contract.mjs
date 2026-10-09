@@ -1,6 +1,16 @@
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstat, readFile, readdir, mkdir, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
+const runIdPattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/;
+const snapshotFile = 'corpus-snapshot.json';
+
+// Raised when the current inputs cannot seed a new run. Existing runs never hit it:
+// they always reuse the snapshot persisted when they were created.
+export class CorpusInputError extends Error {}
 
 export const digest = value => createHash('sha256').update(value).digest('hex');
 export const hashJson = value => digest(JSON.stringify(value));
@@ -37,24 +47,26 @@ export async function noSymlinks(root, file) {
   }
 }
 
-export function validateManifest(manifest) {
+export function validateSnapshot(snapshot) {
   if (
-    manifest.version !== 1 ||
-    !/^[a-z0-9-]+$/.test(manifest.corpusId) ||
-    !manifest.reference ||
-    !Array.isArray(manifest.models) ||
-    !manifest.models.length
+    snapshot?.version !== 1 ||
+    !/^[a-f0-9]{40,64}$/.test(snapshot.commit) ||
+    !Array.isArray(snapshot.models) ||
+    !snapshot.models.length ||
+    snapshot.count !== snapshot.models.length ||
+    !Number.isSafeInteger(snapshot.bytes) ||
+    snapshot.bytes < 0
   ) {
-    throw new Error('Invalid corpus manifest metadata');
+    throw new Error('Invalid corpus snapshot metadata');
   }
   const names = new Set();
-  for (const entry of manifest.models) {
+  for (const entry of snapshot.models) {
     if (!Array.isArray(entry) || entry.length !== 2) throw new Error('Invalid corpus entry');
     const [model, hash] = entry;
     if (
       typeof model !== 'string' ||
       !model.startsWith('src/assets/') ||
-      !model.endsWith('.glb') ||
+      !/\.glb$/i.test(model) ||
       model.includes('\\') ||
       model.split('/').some(part => !part || part === '.' || part === '..') ||
       !/^[a-f0-9]{64}$/.test(hash)
@@ -63,28 +75,116 @@ export function validateManifest(manifest) {
     if (names.has(model.toLowerCase())) throw new Error(`Duplicate corpus path: ${model}`);
     names.add(model.toLowerCase());
   }
-  return manifest;
+  return snapshot;
+}
+
+async function git(root, args) {
+  try {
+    const { stdout } = await execFileAsync('git', ['-C', root, ...args], {
+      maxBuffer: 16 * 1024 * 1024,
+    });
+    return stdout;
+  } catch (error) {
+    throw new CorpusInputError(`Unable to read the Git corpus (git ${args[0]}): ${error.message}`, {
+      cause: error,
+    });
+  }
+}
+
+// The current corpus is whatever GLB files HEAD tracks under src/assets. Nothing is
+// approved by hand: additions and removals between runs are legitimate. A run may only
+// start when those inputs are exactly the committed ones, so the recorded commit
+// identifies them.
+export async function discoverTrackedCorpus(root) {
+  const commit = (await git(root, ['rev-parse', '--verify', 'HEAD'])).trim();
+  const isModel = file => /\.glb$/i.test(file);
+  const status = await git(root, [
+    'status',
+    '--porcelain=v1',
+    '-z',
+    '--no-renames',
+    '--untracked-files=all',
+    '--ignored',
+    '--',
+    'src/assets',
+  ]);
+  const dirty = status
+    .split('\0')
+    .filter(entry => entry && isModel(entry.slice(3)))
+    .map(entry => `${entry.slice(0, 2).trim()} ${entry.slice(3)}`);
+  if (dirty.length) {
+    const shown = dirty.slice(0, 10).join(', ');
+    const more = dirty.length > 10 ? ` and ${dirty.length - 10} more` : '';
+    throw new CorpusInputError(
+      `${dirty.length} GLB input(s) differ from HEAD (${commit}); commit, stash or remove them before starting a run: ${shown}${more}`,
+    );
+  }
+  const tracked = (await git(root, ['ls-files', '-z', '--', 'src/assets']))
+    .split('\0')
+    .filter(file => file && isModel(file))
+    .sort();
+  if (!tracked.length) throw new CorpusInputError('No tracked GLB files under src/assets');
+  const models = [];
+  let bytes = 0;
+  for (const model of tracked) {
+    const buffer = await readFile(inside(root, model));
+    bytes += buffer.length;
+    models.push([model, digest(buffer)]);
+  }
+  return { version: 1, commit, count: models.length, bytes, models };
 }
 
 export function runIdFromArgs(args = process.argv.slice(2)) {
   const index = args.indexOf('--run-id');
   const runId = index < 0 ? null : args[index + 1];
-  if (runId !== null && !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(runId ?? '')) {
+  if (runId !== null && !runIdPattern.test(runId ?? '')) {
     throw new Error('Invalid --run-id; use 1–64 letters, digits, underscores or hyphens');
   }
   return runId;
 }
 
-export async function createContext(root, configurationSha256, runId) {
-  if (runId !== null && !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(runId ?? '')) {
+async function readIfPresent(file) {
+  try {
+    return await readJson(file);
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+export async function createContext(
+  root,
+  configurationSha256,
+  runId,
+  { discoverCorpus = discoverTrackedCorpus } = {},
+) {
+  if (runId !== null && !runIdPattern.test(runId ?? '')) {
     throw new Error('Invalid run ID');
   }
-  const manifest = validateManifest(
-    await readJson(path.join(root, 'scripts/3d/corpus-manifest.json')),
-  );
+  const runRoot = path.join(root, 'scripts/3d/generated', runId ?? 'DRY-RUN');
+  await noSymlinks(root, runRoot);
+  let snapshot = null;
+  let corpusError = null;
+  let snapshotSource = 'discovered';
+  const persisted = runId === null ? null : await readIfPresent(path.join(runRoot, snapshotFile));
+  if (persisted) {
+    // An existing run is bound to the corpus it started with. It is never rediscovered.
+    snapshot = validateSnapshot(persisted);
+    snapshotSource = 'run';
+  } else if (runId !== null && (await readIfPresent(path.join(runRoot, 'context.json')))) {
+    throw new Error(`Run ${runId} has no corpus snapshot; refusing to rediscover its corpus`);
+  } else {
+    try {
+      snapshot = validateSnapshot(await discoverCorpus(root));
+    } catch (error) {
+      if (!(error instanceof CorpusInputError)) throw error;
+      // Deferred: commands that do not need a corpus still work with unclean inputs.
+      corpusError = error;
+    }
+  }
   const context = {
-    corpusId: manifest.corpusId,
-    corpusSha256: hashJson(manifest),
+    commit: snapshot?.commit ?? null,
+    corpusSha256: snapshot ? hashJson(snapshot) : null,
     configurationSha256,
     configFileSha256: digest(
       (await readFile(path.join(root, 'scripts/3d/gltf-transform.config.mjs'), 'utf8')).replaceAll(
@@ -94,9 +194,19 @@ export async function createContext(root, configurationSha256, runId) {
     ),
     runId,
   };
-  const runRoot = path.join(root, 'scripts/3d/generated', manifest.corpusId, runId ?? 'DRY-RUN');
-  await noSymlinks(root, runRoot);
-  return { root, manifest, context, runRoot, outputRoot: path.join(runRoot, 'outputs') };
+  return {
+    root,
+    snapshot,
+    snapshotSource,
+    corpusError,
+    context,
+    runRoot,
+    outputRoot: path.join(runRoot, 'outputs'),
+  };
+}
+
+export function requireCorpus(scope) {
+  if (!scope.snapshot) throw scope.corpusError ?? new Error('No corpus snapshot is available');
 }
 
 export function requireRun(scope) {
@@ -112,19 +222,28 @@ export function assertContext(record, scope) {
 
 export async function initializeRun(scope) {
   requireRun(scope);
+  requireCorpus(scope);
   await noSymlinks(scope.root, scope.runRoot);
   await mkdir(path.dirname(scope.runRoot), { recursive: true });
   // Exclusive creation prevents overwriting or resuming another/partial execution.
   await mkdir(scope.runRoot);
+  await writeFile(path.join(scope.runRoot, snapshotFile), JSON.stringify(scope.snapshot) + '\n', {
+    flag: 'wx',
+  });
   await writeFile(path.join(scope.runRoot, 'context.json'), JSON.stringify(scope.context) + '\n', {
     flag: 'wx',
   });
+  scope.snapshotSource = 'run';
 }
 
 export async function assertRun(scope) {
   requireRun(scope);
   await noSymlinks(scope.root, scope.runRoot);
-  assertContext(await readJson(path.join(scope.runRoot, 'context.json')), scope);
+  const context = await readJson(path.join(scope.runRoot, 'context.json'));
+  if (scope.snapshotSource !== 'run') {
+    throw new Error(`Run ${scope.context.runId} has no persisted corpus snapshot`);
+  }
+  assertContext(context, scope);
 }
 
 export async function discover(root) {
@@ -138,13 +257,15 @@ export async function discover(root) {
   return result.sort();
 }
 
-export async function verifyCorpus(
+// Compares the files on disk with the run snapshot without judging the differences.
+export async function inspectCorpus(
   scope,
   { assetRoot = path.join(scope.root, 'src/assets'), hashes } = {},
 ) {
+  requireCorpus(scope);
   await noSymlinks(scope.root, assetRoot);
   const expected = new Map(
-    scope.manifest.models.map(([model, hash]) => [
+    scope.snapshot.models.map(([model, hash]) => [
       model.slice('src/assets/'.length),
       hashes?.get(model) ?? hash,
     ]),
@@ -153,15 +274,26 @@ export async function verifyCorpus(
   const actual = new Map(files.map(file => [relative(assetRoot, file), file]));
   const missing = [...expected.keys()].filter(file => !actual.has(file));
   const additional = [...actual.keys()].filter(file => !expected.has(file));
-  if (missing.length || additional.length)
-    throw new Error(`Corpus paths mismatch: ${JSON.stringify({ missing, additional })}`);
+  const modified = [];
+  let matching = 0;
   let bytes = 0;
   for (const [model, hash] of expected) {
+    if (!actual.has(model)) continue;
     const buffer = await readFile(actual.get(model));
-    if (digest(buffer) !== hash) throw new Error(`Corpus hash mismatch: src/assets/${model}`);
     bytes += buffer.length;
+    if (digest(buffer) === hash) matching += 1;
+    else modified.push(model);
   }
-  return { count: files.length, bytes };
+  return { count: files.length, bytes, matching, missing, additional, modified };
+}
+
+// Integrity of one run: any file added, removed or changed since its snapshot is rejected.
+export async function verifyCorpus(scope, options) {
+  const { count, bytes, missing, additional, modified } = await inspectCorpus(scope, options);
+  if (missing.length || additional.length)
+    throw new Error(`Corpus paths mismatch: ${JSON.stringify({ missing, additional })}`);
+  if (modified.length) throw new Error(`Corpus hash mismatch: src/assets/${modified[0]}`);
+  return { count, bytes };
 }
 
 export function expectedOutput(scope, model) {
@@ -170,8 +302,9 @@ export function expectedOutput(scope, model) {
 }
 
 export function validateModelSet(record, scope, hashKey) {
+  requireCorpus(scope);
   assertContext(record.context, scope);
-  const expected = new Map(scope.manifest.models);
+  const expected = new Map(scope.snapshot.models);
   if (record.models?.length !== expected.size) throw new Error('Report corpus count mismatch');
   const seen = new Set();
   for (const model of record.models) {
@@ -256,8 +389,9 @@ export async function assertRunArtifact(scope, file, contents) {
 }
 
 export async function verifyServedCorpus(scope, hashes, targetUrl) {
+  requireCorpus(scope);
   return verifyServedFiles(
-    scope.manifest.models.map(([model, hash]) => [
+    scope.snapshot.models.map(([model, hash]) => [
       '/' + model.replace(/^src\//, ''),
       hashes?.get(model) ?? hash,
     ]),
