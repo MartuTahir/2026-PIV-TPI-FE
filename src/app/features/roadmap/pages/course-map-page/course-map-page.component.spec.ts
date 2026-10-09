@@ -116,6 +116,24 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(saved?.type).toBe(activity.type);
   });
 
+  it('links a Courses material to a reading node and preloads it on reopen (T-04.3)', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const section = component.sections().find(s => s.activities.some(a => a.type === 'theory'));
+    const reading = section?.activities.find(a => a.type === 'theory');
+    if (!section || !reading) throw new Error('seed course without a reading node');
+    const material = component.store.materialChoicesOf(section.id).materials[0];
+
+    component.select(reading.id);
+    component.openEdit();
+    component.onSave({ title: reading.name, description: '', contentId: material.contentId });
+    fixture.detectChanges();
+    component.select(reading.id);
+    component.openEdit();
+
+    expect(component.dlg()?.contentId).toBe(material.contentId);
+  });
+
   it('removes the selected node and moves sections', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;

@@ -3,8 +3,8 @@ import { RouterLink } from '@angular/router';
 
 import { GenericBadge } from '@2026-p4-fe/ui';
 
-import type { NodeDetail } from '../../data-access/roadmap/roadmap.models';
-import { NODE_TYPE_LABEL } from '../labels';
+import type { UnitNodeEntry } from '../../data-access/roadmap/unit-content';
+import { NODE_BLOCK_REASON_LABEL, NODE_TYPE_LABEL } from '../labels';
 
 type StatusTone = 'green' | 'neutral' | 'gold';
 
@@ -14,17 +14,19 @@ interface NodeRow {
   locked: boolean;
   title: string;
   meta: string;
+  /** Why the node is locked, in words; empty when it is not. */
+  reason: string;
   statusLabel: string;
   statusTone: StatusTone;
   selected: boolean;
 }
 
 /**
- * Content nodes of a unit with their status (HU-05, T-05.4), shown as a panel of the unit's world:
- * the student's entry point to the detail. Each visible node links to the same world with
- * `?node=<id>`, which takes the character to that node's chest (where the detail and the reading
- * are). The status is always written ("Leído" / "Pendiente" / "Bloqueado"), never only a color.
- * A locked node only says that it exists — it has no title and no link (CA2).
+ * Every node of a unit with its status and, when locked, why (HU-05 T-05.4, HU-14 T-14.2): the
+ * student's entry point to each node of the unit's world. Each visible node links to the same world
+ * with `?node=<id>`, which takes the character to that node's chest. Status and reason are always
+ * written, never only a color or an icon. A locked node never reveals its title and has no link
+ * (HU-05 CA2), but it always says why it is locked: a missing reason reads as the generic one.
  */
 @Component({
   selector: 'app-unit-node-list',
@@ -51,8 +53,13 @@ interface NodeRow {
       text-decoration: none;
     }
     a.node-row:hover,
+    a.node-row:focus-visible,
     .node-row[aria-current='location'] {
       border-color: var(--accent-secondary);
+    }
+    a.node-row:focus-visible {
+      outline: 2px solid var(--accent-secondary);
+      outline-offset: 2px;
     }
     .node-row-locked {
       border-style: dashed;
@@ -73,15 +80,20 @@ interface NodeRow {
       font-size: 0.75rem;
       color: var(--text-muted);
     }
+    .node-reason {
+      font-size: 0.75rem;
+      color: var(--text-primary);
+    }
   `,
   template: `
-    <ul class="node-list" aria-label="Contenidos de la unidad">
+    <ul class="node-list" [attr.aria-label]="listLabel()">
       @for (row of rows(); track row.id) {
         <li>
           @if (row.locked) {
             <div class="node-row node-row-locked">
               <span class="node-main">
                 <span class="node-title">{{ row.title }}</span>
+                <span class="node-reason">Motivo: {{ row.reason }}</span>
               </span>
               <generic-badge [tone]="row.statusTone" size="sm">{{ row.statusLabel }}</generic-badge>
             </div>
@@ -105,11 +117,19 @@ interface NodeRow {
   `,
 })
 export class UnitNodeListComponent {
-  readonly nodes = input.required<readonly NodeDetail[]>();
+  readonly nodes = input.required<readonly UnitNodeEntry[]>();
   readonly courseCohortId = input.required<string>();
   readonly sectionId = input.required<string>();
   /** Node whose chest the character is at, if any. */
   readonly selectedNodeId = input<string | null>();
+  /** Name of the unit, so the list is announced as "Nodos de <name>"; optional. */
+  readonly unitName = input<string | null>();
+
+  /** Accessible name of the list: the unit's own name when it is known. */
+  protected readonly listLabel = computed(() => {
+    const name = this.unitName()?.trim();
+    return name ? `Nodos de ${name}` : 'Nodos de la unidad';
+  });
 
   /** The unit's world; each row adds `?node=<id>` so the character goes to that chest. */
   protected readonly worldLink = computed(() => [
@@ -118,28 +138,45 @@ export class UnitNodeListComponent {
     this.sectionId(),
   ]);
 
-  protected readonly rows = computed((): NodeRow[] =>
-    this.nodes().map((node, index): NodeRow => {
+  protected readonly rows = computed((): NodeRow[] => {
+    const lockedPerType = new Map<string, number>();
+    return this.nodes().map((node): NodeRow => {
       if (node.status === 'locked') {
+        const position = (lockedPerType.get(node.type) ?? 0) + 1;
+        lockedPerType.set(node.type, position);
         return {
           id: node.id,
           locked: true,
-          title: `Contenido ${index + 1} · bloqueado`,
+          title: `${NODE_TYPE_LABEL[node.type]} ${position} · bloqueado`,
           meta: '',
+          reason: NODE_BLOCK_REASON_LABEL[node.blockReason ?? 'unknown'],
           statusLabel: 'Bloqueado',
           statusTone: 'gold',
           selected: false,
         };
       }
+      const status = this.statusOf(node);
       return {
         id: node.id,
         locked: false,
-        title: node.title,
+        title: node.title ?? '',
         meta: `${NODE_TYPE_LABEL[node.type]} · ${node.isMandatory ? 'Obligatorio' : 'Opcional'}`,
-        statusLabel: node.readByMe ? 'Leído' : 'Pendiente',
-        statusTone: node.readByMe ? 'green' : 'neutral',
+        reason: '',
+        statusLabel: status.label,
+        statusTone: status.tone,
         selected: node.id === this.selectedNodeId(),
       };
-    }),
-  );
+    });
+  });
+
+  /** Written status of a visible node: content is read/pending, the rest available/done/failed. */
+  private statusOf(node: UnitNodeEntry): { label: string; tone: StatusTone } {
+    if (node.type === 'theory') {
+      const read = node.readByMe === true || node.status === 'completed';
+      return read ? { label: 'Leído', tone: 'green' } : { label: 'Pendiente', tone: 'neutral' };
+    }
+    if (node.status === 'completed') return { label: 'Completado', tone: 'green' };
+    if (node.status === 'failed') return { label: 'Fallido', tone: 'gold' };
+    return { label: 'Disponible', tone: 'neutral' };
+  }
 }

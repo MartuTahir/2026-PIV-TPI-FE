@@ -1,0 +1,118 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { Observable, of } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { NOTIFICATION_EVENT_SOURCE_FACTORY } from '../../../features/notifications/data-access/services/notifications.service';
+import { AuthService } from '../../auth/auth.service';
+import { provideSpanishI18n } from '../../i18n/i18n-testing';
+import { Role } from '../../models/auth.model';
+import { TokenStoreService } from '../../services/token-store.service';
+import { NAVIGATION_BY_ROLE } from '../navigation/navigation';
+import { MainLayoutComponent } from './main-layout.component';
+
+@Component({ standalone: true, template: '<p>page</p>' })
+class PageStub {}
+
+describe('MainLayoutComponent', () => {
+  let fixture: ComponentFixture<MainLayoutComponent>;
+  let host: HTMLElement;
+  let router: Router;
+  let logout: ReturnType<typeof vi.fn>;
+
+  const main = (): HTMLElement => host.querySelector('main#main')!;
+
+  function create(role: Role = 'STUDENT'): void {
+    logout = vi.fn((): Observable<void> => of(undefined));
+    TestBed.configureTestingModule({
+      imports: [MainLayoutComponent],
+      providers: [
+        provideRouter([
+          { path: 'one', component: PageStub },
+          { path: 'two', component: PageStub },
+          { path: 'login', component: PageStub },
+        ]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideSpanishI18n(),
+        {
+          // The bell in the top bar opens an SSE stream on creation; jsdom has no EventSource.
+          provide: NOTIFICATION_EVENT_SOURCE_FACTORY,
+          useValue: (): EventSource =>
+            ({
+              addEventListener: (): void => undefined,
+              close: (): void => undefined,
+            }) as unknown as EventSource,
+        },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ firstName: 'Ana', lastName: 'Perez', role }),
+            logout,
+          },
+        },
+        { provide: TokenStoreService, useValue: { roles: signal<Role[]>([role]) } },
+      ],
+    });
+    router = TestBed.inject(Router);
+    fixture = TestBed.createComponent(MainLayoutComponent);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it('offers a skip link that moves the focus to the main content', () => {
+    create();
+    const link = host.querySelector<HTMLAnchorElement>('a.skip-link');
+
+    expect(link?.getAttribute('href')).toBe('#main');
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    link?.dispatchEvent(click);
+
+    expect(click.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(main());
+  });
+
+  it('makes the main content programmatically focusable only', () => {
+    create();
+
+    expect(main().getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('leaves the focus alone on the first navigation and moves it on the next ones', async () => {
+    create();
+
+    await router.navigateByUrl('/one');
+    fixture.detectChanges();
+    expect(document.activeElement).not.toBe(main());
+
+    await router.navigateByUrl('/two');
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(main());
+  });
+
+  it('builds the navigation of the primary role of the user', () => {
+    create('PROFESSOR');
+
+    const links = Array.from(host.querySelectorAll('app-bottom-nav a.item')).map(link =>
+      link.getAttribute('href'),
+    );
+    expect(links).toEqual(NAVIGATION_BY_ROLE.PROFESSOR.primary.map(item => item.path));
+  });
+
+  it('signs out and goes to the login page', () => {
+    create();
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    (fixture.componentInstance as unknown as { signOut(): void }).signOut();
+
+    expect(logout).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith('/login');
+  });
+});

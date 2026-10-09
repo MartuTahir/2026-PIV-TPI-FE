@@ -137,7 +137,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       <footer class="card-footer">
         <div class="actions">
           <generic-button
-            variant="cyan"
+            variant="primary"
             size="sm"
             [attr.aria-label]="'Ver curso ' + displayName()"
             (click)="onViewCohort()"
@@ -157,6 +157,14 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
                 Dar de baja
               </generic-button>
             }
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [attr.aria-label]="'Clonar cohorte ' + displayName()"
+              (click)="onCloneCohort()"
+            >
+              Clonar
+            </generic-button>
             <generic-button
               variant="ghost"
               size="sm"
@@ -290,7 +298,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
     .course-base-name {
       margin: 0.15rem 0 0;
       font-size: 0.8rem;
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary);
     }
 
     .meta-chips-grid {
@@ -324,7 +332,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       font-size: 0.6875rem;
       text-transform: uppercase;
       letter-spacing: 0.04em;
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary);
       font-weight: 600;
     }
 
@@ -348,7 +356,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
     .invitation-hint,
     .read-only-indicator {
       font-size: 0.7rem;
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary);
       font-style: italic;
     }
 
@@ -370,6 +378,7 @@ export class CohortCardComponent {
 
   readonly viewCohort = output<CourseCohortItem>();
   readonly manageCohort = output<CourseCohortItem>();
+  readonly cloneCohort = output<CourseCohortItem>();
   readonly deleteCohort = output<CourseCohortItem>();
 
   readonly copySuccess = signal(false);
@@ -433,6 +442,12 @@ export class CohortCardComponent {
   onManageCohort(): void {
     if (this.canMutate()) {
       this.manageCohort.emit(this.cohort());
+    }
+  }
+
+  onCloneCohort(): void {
+    if (this.canMutate()) {
+      this.cloneCohort.emit(this.cohort());
     }
   }
 

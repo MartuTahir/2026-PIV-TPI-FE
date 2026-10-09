@@ -7,6 +7,16 @@ import { API } from '../../../core/config/api.config';
 export type GitLinkReturn = 'onboarding' | 'profile';
 
 const RETURN_KEY = 'fu.gitLinkReturn';
+const PROVIDER_KEY = 'fu.gitLinkProvider';
+const NOTICE_KEY = 'fu.gitLinkNotice';
+
+/** Shown inside the providers list after the OAuth return. Read once. */
+export interface GitLinkNotice {
+  kind: 'success' | 'error';
+  message: string;
+}
+
+export type GitLinkProvider = 'GITHUB' | 'BITBUCKET';
 
 export interface GitLinkStartResponse {
   authorizationUrl: string;
@@ -61,5 +71,48 @@ export class GitLinkService {
     const value = sessionStorage.getItem(RETURN_KEY);
     sessionStorage.removeItem(RETURN_KEY);
     return value === 'onboarding' || value === 'profile' ? value : null;
+  }
+
+  /**
+   * Which provider the tab is authorizing. Read-once, same lifetime as the
+   * return flag. Missing means GitHub, so the current onboarding keeps working.
+   */
+  rememberProvider(provider: GitLinkProvider): void {
+    sessionStorage.setItem(PROVIDER_KEY, provider);
+  }
+
+  takeProvider(): GitLinkProvider {
+    const value = sessionStorage.getItem(PROVIDER_KEY);
+    sessionStorage.removeItem(PROVIDER_KEY);
+    return value === 'BITBUCKET' ? 'BITBUCKET' : 'GITHUB';
+  }
+
+  /** True while a return notice is waiting for the providers list. */
+  hasNotice(): boolean {
+    return sessionStorage.getItem(NOTICE_KEY) !== null;
+  }
+
+  /** Written on our origin, after the provider redirect, then read by the list. */
+  rememberNotice(notice: GitLinkNotice): void {
+    sessionStorage.setItem(NOTICE_KEY, JSON.stringify(notice));
+  }
+
+  takeNotice(): GitLinkNotice | null {
+    const raw = sessionStorage.getItem(NOTICE_KEY);
+    sessionStorage.removeItem(NOTICE_KEY);
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw) as GitLinkNotice;
+      if (
+        (parsed.kind === 'success' || parsed.kind === 'error') &&
+        typeof parsed.message === 'string' &&
+        parsed.message.length > 0
+      ) {
+        return parsed;
+      }
+    } catch {
+      return null;
+    }
+    return null;
   }
 }

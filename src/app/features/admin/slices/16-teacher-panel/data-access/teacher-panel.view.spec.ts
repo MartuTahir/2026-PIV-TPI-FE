@@ -159,8 +159,8 @@ describe('toStudentRows', () => {
 
     // THEN
     expect(row.riskWords).toBe('Riesgo alto');
-    expect(row.riskTone).toBe('red');
-    expect(row.progressTone).toBe('red');
+    expect(row.riskTone).toBe('danger');
+    expect(row.progressTone).toBe('danger');
     expect(row.factorList).toEqual(['Más del 60 % de intentos fallidos', 'Se quedó sin vidas']);
   });
 
@@ -178,8 +178,8 @@ describe('toStudentRows', () => {
     const [row] = toStudentRows([student({ riskLevel: 'GREEN' })], identities());
 
     // THEN
-    expect(row.riskTone).toBe('green');
-    expect(row.progressTone).toBe('green');
+    expect(row.riskTone).toBe('success');
+    expect(row.progressTone).toBe('success');
   });
 
   it('toStudentRows_studentWithoutRisk_isNeutralAndSaysNotComputed', () => {
@@ -191,7 +191,7 @@ describe('toStudentRows', () => {
 
     // THEN
     expect(row.riskTone).toBe('neutral');
-    expect(row.progressTone).toBe('cyan');
+    expect(row.progressTone).toBe('primary');
     expect(row.riskWords).toBe(RISK_NOT_COMPUTED_WORDS);
     expect(row.factorList).toEqual([]);
     expect(row.evolution.trend).toBe('UNKNOWN');

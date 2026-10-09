@@ -38,7 +38,7 @@ import { TheoryBankTableComponent } from '../../ui/theory-bank-table/theory-bank
 export const ALL_TYPES = 'ALL';
 
 /** Order the backend applies when none is asked for: newest questions first. */
-export const DEFAULT_SORT = 'itemId,desc';
+export const DEFAULT_SORT = 'item_id,desc';
 
 /** Wait after the last keystroke before searching, so each letter is not a request. */
 export const SEARCH_DELAY_MS = 300;
@@ -50,12 +50,12 @@ export const SEARCH_DELAY_MS = 300;
  */
 export const SORT_OPTIONS: GenericSelectOption[] = [
   { value: DEFAULT_SORT, label: 'Más nuevas primero' },
-  { value: 'itemId,asc', label: 'Más antiguas primero' },
-  { value: 'updatedAt,desc', label: 'Editadas más recientemente' },
-  { value: 'updatedAt,asc', label: 'Editadas hace más tiempo' },
+  { value: 'item_id,asc', label: 'Más antiguas primero' },
+  { value: 'updated_at,desc', label: 'Editadas más recientemente' },
+  { value: 'updated_at,asc', label: 'Editadas hace más tiempo' },
   { value: 'statement,asc', label: 'Enunciado de la A a la Z' },
   { value: 'statement,desc', label: 'Enunciado de la Z a la A' },
-  { value: 'versionNumber,desc', label: 'Con más versiones primero' },
+  { value: 'version_number,desc', label: 'Con más versiones primero' },
 ];
 
 /**
@@ -100,7 +100,8 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
         <div>
           <generic-title [level]="2">Banco de preguntas</generic-title>
           <generic-subtitle>
-            Las preguntas que cargaste. Editar una crea una versión nueva sin tocar las anteriores.
+            Las preguntas que cargaste. Editar una crea una versión nueva sin tocar las anteriores
+            ni los cuestionarios que ya la usan: cada cuestionario guarda su propia copia.
           </generic-subtitle>
         </div>
         <div class="bank-header-actions">

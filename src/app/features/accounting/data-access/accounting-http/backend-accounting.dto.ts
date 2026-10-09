@@ -68,6 +68,7 @@ export type BackendCoinMovementType =
 /** One immutable coins ledger entry (`LedgerEntryView`). */
 export interface BackendCoinsMovement {
   id: string;
+  /** Signed coin delta: positive for credits, negative for debits (assumed by UI totals). */
   amount: number;
   balanceAfter: number;
   movementType: BackendCoinMovementType;
@@ -89,6 +90,7 @@ export type BackendLifeMovementType =
 /** One immutable lives ledger entry (`LivesLedgerEntryView`). */
 export interface BackendLivesMovement {
   id: string;
+  /** Signed lives delta: positive for credits/recovery, negative for deductions (assumed by UI totals). */
   quantity: number;
   livesAfter: number;
   movementType: BackendLifeMovementType;

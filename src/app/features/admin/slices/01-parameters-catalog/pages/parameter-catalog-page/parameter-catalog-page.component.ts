@@ -1,15 +1,21 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericCard,
   GenericIcon,
+  GenericSearchField,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericSpinner,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -21,12 +27,41 @@ import {
 } from '../../../02-parameter-mutation/data-access/parameter-mutation.models';
 import { ParameterMutationService } from '../../../02-parameter-mutation/data-access/parameter-mutation.service';
 import { ParameterEditModalComponent } from '../../../02-parameter-mutation/ui/parameter-edit-modal/parameter-edit-modal.component';
+import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
+import {
+  ExportFormat,
+  ExportToolsComponent,
+} from '../../../07-admin-dashboard-shell/ui/export-tools/export-tools.component';
 import { EXTERNAL_PARAMETERS, GlobalParameter } from '../../data-access/global-parameter.model';
 import { ParametersService } from '../../data-access/parameters.service';
+import {
+  ExportedParameter,
+  PARAMETER_CSV_COLUMNS,
+  parameterExportFilename,
+  toExportedParameter,
+} from '../../data-access/parameters-export.models';
 import { ParameterValueComponent } from '../../ui/parameter-value/parameter-value.component';
 
+/** Rows per page of the catalog table. */
+const PAGE_SIZE = 8;
+
+const COLUMNS: GenericTableColumn[] = [
+  { key: 'key', header: 'Clave' },
+  { key: 'name', header: 'Parámetro' },
+  { key: 'status', header: 'Estado' },
+  { key: 'value', header: 'Valor vigente' },
+  { key: 'actions', header: 'Acciones' },
+];
+
+type StatusTone = 'success' | 'gold' | 'neutral';
+
+const STATUS_VIEW: Record<string, { label: string; tone: StatusTone }> = {
+  CONFIRMED: { label: 'Confirmado', tone: 'success' },
+  CANDIDATE: { label: 'Candidato', tone: 'gold' },
+};
+
 /** Tab filter of the catalog. */
-export type CatalogTab = 'ALL' | 'CONFIRMED' | 'CANDIDATE' | 'EXTERNAL';
+export type CatalogTab = 'ALL' | 'CONFIRMED' | 'CANDIDATE';
 
 /**
  * Global parameters catalog (Slice 01, HU01): the Backoffice registry merged
@@ -37,15 +72,19 @@ export type CatalogTab = 'ALL' | 'CONFIRMED' | 'CANDIDATE' | 'EXTERNAL';
   selector: 'app-parameter-catalog-page',
   standalone: true,
   imports: [
-    FormsModule,
-    GenericCard,
-    GenericButton,
     GenericBadge,
+    GenericButton,
     GenericCallout,
     GenericIcon,
+    GenericSearchField,
+    GenericSegmented,
     GenericSpinner,
+    GenericTable,
+    GenericTableCell,
+    GenericTitle,
     ParameterEditModalComponent,
     ParameterValueComponent,
+    ExportToolsComponent,
   ],
   templateUrl: './parameter-catalog-page.component.html',
   styleUrl: './parameter-catalog-page.component.css',
@@ -56,8 +95,12 @@ export class ParameterCatalogPageComponent {
   private readonly mutationService = inject(ParameterMutationService);
   private readonly permissions = inject(PermissionsService);
   private readonly router = inject(Router);
+  private readonly exportService = inject(ExportService);
 
   readonly parametersResource = this.parametersService.parametersResource();
+
+  readonly columns = COLUMNS;
+  readonly pageSize = PAGE_SIZE;
 
   readonly searchQuery = signal('');
   readonly selectedTab = signal<CatalogTab>('ALL');
@@ -77,9 +120,18 @@ export class ParameterCatalogPageComponent {
       : null,
   );
 
+  /**
+   * Rows the registry holds. `value()` throws while the request is in the
+   * error state, so it is only read once the registry has a value; a failed
+   * request leaves the page on its error notice instead of breaking it.
+   */
+  private readonly registry = computed<GlobalParameter[]>(() =>
+    this.parametersResource.hasValue() ? this.parametersResource.value() : [],
+  );
+
   readonly allParameters = computed<GlobalParameter[]>(() => {
-    const combined = [...(this.parametersResource.value() ?? [])];
-    // The backend holds the 14 confirmed and 4 candidate parameters; the 6 external ones are static.
+    const combined = [...this.registry()];
+    // The backend holds the confirmed and candidate parameters; the static ones fill the gaps.
     for (const external of EXTERNAL_PARAMETERS) {
       if (!combined.some(param => param.key === external.key)) {
         combined.push(external);
@@ -110,12 +162,73 @@ export class ParameterCatalogPageComponent {
   readonly candidateCount = computed(
     () => this.allParameters().filter(param => param.status === 'CANDIDATE').length,
   );
-  readonly externalCount = computed(
-    () => this.allParameters().filter(param => isExternal(param)).length,
+  /** Rows of the table: the filtered parameters flattened for `generic-table`. */
+  readonly rows = computed<GenericTableRow[]>(() =>
+    this.filteredParameters().map(param => ({
+      key: param.key,
+      name: param.name ?? param.key,
+      description: param.description ?? '',
+      status: param.status,
+    })),
+  );
+
+  readonly stateOptions = computed<GenericSegmentedOption[]>(() => [
+    { value: 'ALL', label: 'Todos', count: this.totalCount() },
+    { value: 'CONFIRMED', label: 'Confirmados', count: this.confirmedCount() },
+    { value: 'CANDIDATE', label: 'Candidatos', count: this.candidateCount() },
+  ]);
+
+  selectTab(value: string): void {
+    if (value === 'ALL' || value === 'CONFIRMED' || value === 'CANDIDATE') {
+      this.selectedTab.set(value);
+    }
+  }
+
+  /** Current value of a parameter, looked up by key: table rows only carry simple values. */
+  valueOf(key: unknown): unknown {
+    return this.allParameters().find(param => param.key === key)?.value;
+  }
+
+  statusLabel(status: unknown): string {
+    return STATUS_VIEW[String(status)]?.label ?? String(status);
+  }
+
+  statusTone(status: unknown): StatusTone {
+    return STATUS_VIEW[String(status)]?.tone ?? 'neutral';
+  }
+
+  openEditByKey(key: unknown): void {
+    const param = this.allParameters().find(candidate => candidate.key === key);
+    if (param) {
+      this.openEditModal(param);
+    }
+  }
+
+  /**
+   * Rows of the JSON and CSV export: the whole catalog as the table lists it,
+   * whatever the search or the tab. None until the registry has loaded, so a
+   * failed request never exports the static parameters alone.
+   */
+  readonly exportableParameters = computed<ExportedParameter[]>(() =>
+    this.parametersResource.hasValue() ? this.allParameters().map(toExportedParameter) : [],
   );
 
   loadCatalog(): void {
     this.parametersResource.reload();
+  }
+
+  /** Downloads the catalog, built in the browser, in the format the admin chose. */
+  exportCatalog(format: ExportFormat): void {
+    const rows = this.exportableParameters();
+    if (rows.length === 0) {
+      return;
+    }
+    const filename = parameterExportFilename();
+    if (format === 'json') {
+      this.exportService.exportToJson(rows, filename);
+    } else {
+      this.exportService.exportToCsv(rows, filename, PARAMETER_CSV_COLUMNS);
+    }
   }
 
   openEditModal(param: GlobalParameter): void {
@@ -167,15 +280,11 @@ function keyNumber(key: string): number {
   return parseInt(key.replace(/\D/g, ''), 10) || 0;
 }
 
-function isExternal(param: GlobalParameter): boolean {
-  return param.status === 'EXTERNAL' || param.status === 'SUSPENDED';
-}
-
 function matchesTab(param: GlobalParameter, tab: CatalogTab): boolean {
   if (tab === 'ALL') {
     return true;
   }
-  return tab === 'EXTERNAL' ? isExternal(param) : param.status === tab;
+  return param.status === tab;
 }
 
 /** Searches key, name and description; the metadata may be missing on backend rows. */

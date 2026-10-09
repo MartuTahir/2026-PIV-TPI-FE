@@ -37,7 +37,7 @@ describe('ToastService', () => {
     const id = service.info('Notice', 'System updated');
 
     expect(uiToastSpy.show).toHaveBeenCalledWith('Notice: System updated', {
-      tone: 'cyan',
+      tone: 'info',
       duration: 6000,
     });
     expect(id).toBe('toast-1');
@@ -47,7 +47,7 @@ describe('ToastService', () => {
     service.success('Success', 'Profile saved');
 
     expect(uiToastSpy.show).toHaveBeenCalledWith('Success: Profile saved', {
-      tone: 'green',
+      tone: 'success',
       duration: 6000,
     });
   });
@@ -56,7 +56,7 @@ describe('ToastService', () => {
     service.warning('Warning', 'Low disk space');
 
     expect(uiToastSpy.show).toHaveBeenCalledWith('Warning: Low disk space', {
-      tone: 'gold',
+      tone: 'warning',
       duration: 6000,
     });
   });
@@ -65,7 +65,7 @@ describe('ToastService', () => {
     service.error('Error', 'Server unreachable');
 
     expect(uiToastSpy.show).toHaveBeenCalledWith('Error: Server unreachable', {
-      tone: 'red',
+      tone: 'danger',
       duration: 8000,
     });
   });
@@ -74,7 +74,7 @@ describe('ToastService', () => {
     service.success('Done');
 
     expect(uiToastSpy.show).toHaveBeenCalledWith('Done', {
-      tone: 'green',
+      tone: 'success',
       duration: 6000,
     });
   });
@@ -83,7 +83,7 @@ describe('ToastService', () => {
     service.error('', 'Unexpected failure');
 
     expect(uiToastSpy.show).toHaveBeenCalledWith('Unexpected failure', {
-      tone: 'red',
+      tone: 'danger',
       duration: 8000,
     });
   });
@@ -112,7 +112,7 @@ describe('ToastService', () => {
       {
         id: 'toast-1',
         message: 'Hello',
-        tone: 'cyan',
+        tone: 'info',
         duration: 4000,
       },
     ]);

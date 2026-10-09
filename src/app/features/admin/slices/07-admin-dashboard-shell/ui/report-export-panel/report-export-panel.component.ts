@@ -6,7 +6,13 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericInput,
+  GenericRadioGroup,
+  GenericRadioOption,
+  GenericSelect,
+  GenericSelectOption,
   GenericSpinner,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import {
@@ -43,7 +49,18 @@ const STATUS_VIEW: Record<ReportExportStatus, { label: string; tone: StatusTone 
 @Component({
   selector: 'app-report-export-panel',
   standalone: true,
-  imports: [DatePipe, GenericBadge, GenericButton, GenericCallout, GenericCard, GenericSpinner],
+  imports: [
+    DatePipe,
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericCard,
+    GenericInput,
+    GenericRadioGroup,
+    GenericSelect,
+    GenericSpinner,
+    GenericTitle,
+  ],
   templateUrl: './report-export-panel.component.html',
   styleUrl: './report-export-panel.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -70,6 +87,19 @@ export class ReportExportPanelComponent {
   /** Formats offered; the ones the backend does not generate yet are disabled. */
   readonly formats = REPORT_EXPORT_FORMATS;
 
+  /** Report types as options of the select. */
+  readonly typeOptions: GenericSelectOption[] = REPORT_EXPORT_OPTIONS.map(option => ({
+    value: option.type,
+    label: option.label,
+  }));
+
+  /** Formats as options of the radio group; the ones the server cannot generate are disabled. */
+  readonly formatOptions: GenericRadioOption[] = REPORT_EXPORT_FORMATS.map(option => ({
+    value: option.format,
+    label: option.label,
+    disabled: !option.available,
+  }));
+
   /** Format selected in the form. */
   readonly selectedFormat = signal<ReportExportFormat>('CSV');
 
@@ -94,14 +124,24 @@ export class ReportExportPanelComponent {
   /** Whether the selected report needs a course. */
   readonly courseRequired = computed(() => requiresCourse(this.selectedType()));
 
-  onTypeChange(event: Event): void {
-    this.selectedType.set((event.target as HTMLSelectElement).value as ReportExportType);
+  onTypeChange(value: string): void {
+    const known = this.options.find(option => option.type === value);
+    if (known) {
+      this.selectedType.set(known.type);
+      this.courseError.set(null);
+    }
+  }
+
+  onCourseInput(value: string): void {
+    this.courseId.set(value);
     this.courseError.set(null);
   }
 
-  onCourseInput(event: Event): void {
-    this.courseId.set((event.target as HTMLInputElement).value);
-    this.courseError.set(null);
+  onFormatChange(value: string | undefined): void {
+    const known = this.formats.find(option => option.format === value && option.available);
+    if (known) {
+      this.selectedFormat.set(known.format);
+    }
   }
 
   /**

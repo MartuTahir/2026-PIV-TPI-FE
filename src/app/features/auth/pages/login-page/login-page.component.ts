@@ -1,88 +1,67 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
-import { GenericButton, GenericInput, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { LoginFlowState } from '../../../../core/services/login-flow-state.service';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
+import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
+import { GoogleLoginComponent } from '../../ui/google-login/google-login.component';
+import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
 
-const REASON_MESSAGES: Record<string, string> = {
-  'session-superseded':
-    'Iniciaste sesión desde otro dispositivo, así que cerramos esta sesión acá.',
-  'session-closed': 'Tu sesión ya no existe. Iniciá sesión de nuevo.',
-  'not-authenticated': 'Necesitás iniciar sesión para continuar.',
-  'password-changed': 'Tu contraseña se actualizó. Iniciá sesión con la nueva.',
-  onboarded: 'Completaste el onboarding. Iniciá sesión de nuevo para continuar.',
+/** i18n keys of the banner shown when the user lands here after being signed out. */
+const REASON_KEYS: Record<string, string> = {
+  'session-superseded': 'auth.login.reasons.sessionSuperseded',
+  'session-closed': 'auth.login.reasons.sessionClosed',
+  'not-authenticated': 'auth.login.reasons.notAuthenticated',
+  'password-changed': 'auth.login.reasons.passwordChanged',
+  onboarded: 'auth.login.reasons.onboarded',
 };
+
+/** How long the mascot looks startled after a failed attempt. */
+const OOPS_MS = 700;
 
 /** Password step of the login and two-factor authentication flow. */
 @Component({
   selector: 'app-login-page',
   standalone: true,
-  imports: [GenericButton, GenericInput, GenericTitle, ReactiveFormsModule, RouterLink],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericInput,
+    ReactiveFormsModule,
+    RouterLink,
+    TPipe,
+    AuthCardHead,
+    GoogleLoginComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './login-page.component.html',
-  styles: `
-    .auth-page {
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      padding: 2rem 1rem;
-      background: var(--tpi-bg, #fafafa);
-    }
-    .auth-card {
-      width: min(100%, 28rem);
-      padding: 2rem;
-      border: 1px solid var(--tpi-border, #ddd);
-      border-radius: 1rem;
-      background: var(--tpi-surface, #fff);
-      box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 10%);
-    }
-    .auth-header {
-      margin-bottom: 1.5rem;
-      text-align: center;
-    }
-    .auth-header p,
-    .auth-footer {
-      color: var(--tpi-text-secondary, #666);
-    }
-    .auth-form {
-      display: grid;
-      gap: 1rem;
-    }
-    .alert--danger {
-      color: var(--tpi-danger, #b42318);
-    }
-    .alert {
-      padding: 0.75rem 1rem;
-      border-radius: 0.5rem;
-      background: color-mix(in srgb, currentColor 10%, transparent);
-    }
-    .alert--warning {
-      color: var(--tpi-warning, #8a4b08);
-    }
-    .actions-link {
-      justify-self: end;
-      font-size: 0.875rem;
-    }
-    generic-button {
-      width: 100%;
-    }
-    .auth-footer {
-      margin-top: 1.5rem;
-      text-align: center;
-      font-size: 0.875rem;
-    }
-  `,
+  styleUrl: './login-page.component.css',
 })
 export class LoginPageComponent {
   private readonly formBuilder = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly loginFlowState = inject(LoginFlowState);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly stage = inject(AuthStageController, { optional: true });
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly form = this.formBuilder.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
@@ -90,49 +69,71 @@ export class LoginPageComponent {
   });
 
   protected readonly loading = signal(false);
-  protected readonly errorMessage = signal<string | null>(null);
+  /** i18n key of the error to show, or `detail` to show the backend's own message. */
+  protected readonly errorKey = signal<string | null>(null);
+  protected readonly errorDetail = signal('');
   protected readonly retryAfter = signal<number | null>(null);
+  private readonly queryParams = toSignal(this.route.queryParamMap);
   protected readonly banner = computed(() => {
-    const reason = new URLSearchParams(window.location.search).get('reason');
-    return reason ? (REASON_MESSAGES[reason] ?? null) : null;
+    const reason = this.queryParams()?.get('reason');
+    return reason ? (REASON_KEYS[reason] ?? null) : null;
   });
 
   submit(): void {
-    if (this.form.invalid || this.loading()) {
+    if (this.loading()) return;
+    if (this.form.invalid) {
       this.form.markAllAsTouched();
+      this.stage?.react('oops', OOPS_MS);
+      afterNextRender(
+        () => this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+        { injector: this.injector },
+      );
       return;
     }
 
-    this.errorMessage.set(null);
+    this.errorKey.set(null);
     this.retryAfter.set(null);
     this.loading.set(true);
     const { email, password } = this.form.getRawValue();
 
     this.authService.login({ email, password }).subscribe({
       next: challenge => {
-        this.loading.set(false);
+        // Stays loading until the code screen opens, so a second submit can't start another challenge.
         this.loginFlowState.set({
           challengeId: challenge.challengeId,
           email,
-          returnUrl: safeReturnUrl(new URLSearchParams(window.location.search).get('returnUrl')),
+          returnUrl: safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl')),
+          maskedEmail: challenge.maskedEmail,
+          channel: challenge.channel,
+          alternateAvailable: challenge.alternateAvailable,
         });
-        void this.router.navigateByUrl('/verify-code');
+        const goToCode = (): void => {
+          void this.router.navigateByUrl('/verify-code').finally(() => this.loading.set(false));
+        };
+        if (this.stage) this.stage.turn(goToCode);
+        else goToCode();
       },
       error: (error: unknown) => {
         this.loading.set(false);
-        if (error instanceof ApiError) {
-          if (error.slug === 'invalid-credentials') {
-            this.errorMessage.set('Email o contraseña incorrectos.');
-          } else if (error.slug === 'too-many-attempts') {
+        this.stage?.react('oops', OOPS_MS);
+        if (!(error instanceof ApiError)) {
+          this.errorKey.set('auth.login.errors.network');
+          return;
+        }
+        switch (error.slug) {
+          case 'invalid-credentials':
+            this.errorKey.set('auth.login.errors.invalidCredentials');
+            break;
+          case 'too-many-attempts':
             this.retryAfter.set(error.problem.retryAfterSeconds ?? 60);
-            this.errorMessage.set('Demasiados intentos. Probá de nuevo en un rato.');
-          } else if (error.slug === 'validation') {
-            this.errorMessage.set('Revisá el email y la contraseña ingresados.');
-          } else {
-            this.errorMessage.set(error.problem.detail);
-          }
-        } else {
-          this.errorMessage.set('No pudimos conectar con el servidor. Probá de nuevo.');
+            this.errorKey.set('auth.login.errors.tooManyAttempts');
+            break;
+          case 'validation':
+            this.errorKey.set('auth.login.errors.validation');
+            break;
+          default:
+            this.errorDetail.set(error.message);
+            this.errorKey.set('detail');
         }
       },
     });

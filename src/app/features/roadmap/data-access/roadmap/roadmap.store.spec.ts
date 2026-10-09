@@ -1,12 +1,13 @@
-import { firstValueFrom, of, Subject, throwError } from 'rxjs';
+import { firstValueFrom, of, Subject, switchMap, throwError } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoadmapStore } from './roadmap.store';
 import { RoadmapDataPort } from './roadmap-data.port';
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
-import { Roadmap } from './roadmap.models';
+import { CONTENT_LINK_FAILED, NewActivity, Roadmap } from './roadmap.models';
 import { COURSE_SEED_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
+import { AuthService } from '../../../../core/auth/auth.service';
 
 const OTHER_COURSE = '22222222-2222-2222-2222-222222222222';
 
@@ -138,6 +139,108 @@ describe('RoadmapStore', () => {
     expect(store.roadmapMissing()).toBe(false);
   });
 
+  describe('syncSections() (HU-37, T-37.2)', () => {
+    function failWith(status: number): void {
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        throwError(() => Object.assign(new Error('sync failed'), { status })),
+      );
+    }
+
+    it('replaces the open roadmap with the one Courses reconciled, without reading it again', () => {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      const synced: Roadmap = {
+        ...current,
+        sections: [{ ...current.sections[0], name: 'Renombrada en Cursos' }],
+      };
+      vi.spyOn(port, 'syncSections').mockReturnValue(of(synced));
+      const read = vi.spyOn(port, 'getRoadmap');
+
+      store.syncSections();
+
+      expect(store.sections().map(s => s.name)).toEqual(['Renombrada en Cursos']);
+      expect(store.sectionSync()).toEqual({ status: 'idle' });
+      expect(read).not.toHaveBeenCalled();
+    });
+
+    it('shows a course without roadmap once the sync builds it from Courses', () => {
+      store.open(COURSE_SEED_ID);
+      const seed = store.roadmap();
+      if (!seed) throw new Error('The seed course has no roadmap');
+      store.open(OTHER_COURSE);
+      expect(store.roadmapMissing()).toBe(true);
+      vi.spyOn(port, 'syncSections').mockReturnValue(of({ ...seed, courseCohortId: OTHER_COURSE }));
+
+      store.syncSections();
+
+      expect(store.roadmap()?.courseCohortId).toBe(OTHER_COURSE);
+      expect(store.roadmapMissing()).toBe(false);
+    });
+
+    it('waits for the answer and ignores a second request meanwhile', () => {
+      store.open(COURSE_SEED_ID);
+      const pending = new Subject<Roadmap>();
+      const sync = vi.spyOn(port, 'syncSections').mockReturnValue(pending.asObservable());
+
+      store.syncSections();
+      store.syncSections();
+
+      expect(store.sectionSync()).toEqual({ status: 'syncing' });
+      expect(sync).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the units and offers a retry when Courses is down, and recovers on the retry', () => {
+      store.open(COURSE_SEED_ID);
+      const before = store.sections();
+      failWith(503);
+
+      store.syncSections();
+
+      expect(store.sectionSync()).toMatchObject({ status: 'error', retryable: true });
+      expect(store.sections()).toEqual(before);
+
+      vi.mocked(port.syncSections).mockRestore();
+      store.syncSections();
+
+      expect(store.sectionSync()).toEqual({ status: 'idle' });
+    });
+
+    it.each([409, 404, 403])('does not offer a retry on a %i, which would fail again', status => {
+      store.open(COURSE_SEED_ID);
+      failWith(status);
+
+      store.syncSections();
+
+      expect(store.sectionSync()).toMatchObject({ status: 'error', retryable: false });
+    });
+
+    it('forgets a failed sync when another course is opened', () => {
+      store.open(COURSE_SEED_ID);
+      failWith(503);
+      store.syncSections();
+
+      store.open(OTHER_COURSE);
+
+      expect(store.sectionSync()).toEqual({ status: 'idle' });
+    });
+
+    it('ignores a late answer for a course that is no longer open', () => {
+      store.open(COURSE_SEED_ID);
+      const late = new Subject<Roadmap>();
+      vi.spyOn(port, 'syncSections').mockReturnValue(late.asObservable());
+      store.syncSections();
+      const seed = store.roadmap();
+      if (!seed) throw new Error('The seed course has no roadmap');
+
+      store.open(OTHER_COURSE);
+      late.next(seed);
+
+      expect(store.roadmap()).toBeNull();
+      expect(store.sectionSync()).toEqual({ status: 'idle' });
+    });
+  });
+
   it('ignores a late answer for a course that is no longer open', () => {
     const late = new Subject<Roadmap>();
     const real = port.getRoadmap.bind(port);
@@ -189,6 +292,21 @@ describe('RoadmapStore', () => {
     expect(store.roadmap()).toEqual(before);
   });
 
+  it('updateAvailability saves the flag, reloads and calls onOk (T-41.3)', () => {
+    store.open(COURSE_SEED_ID);
+    const target = store.sections().flatMap(s => s.activities.map(a => a.id))[0];
+    const onOk = vi.fn();
+
+    store.updateAvailability(target, false, onOk);
+
+    expect(onOk).toHaveBeenCalledOnce();
+    const node = store
+      .sections()
+      .flatMap(s => s.activities)
+      .find(x => x.id === target);
+    expect(node?.available).toBe(false);
+  });
+
   it('completedNodeIds() keeps only the nodes the backend reports as completed', () => {
     vi.spyOn(port, 'getProgress').mockReturnValue(
       of({
@@ -209,5 +327,134 @@ describe('RoadmapStore', () => {
     TestBed.tick();
 
     expect([...store.completedNodeIds()]).toEqual(['read-content', 'approved-challenge']);
+  });
+
+  it('refetches progress when the signed-in student changes', () => {
+    const getProgress = vi
+      .spyOn(port, 'getProgress')
+      .mockImplementation((studentId, courseCohortId) =>
+        of({ studentId, courseCohortId, xpTotal: 0, currentLives: 3, nodes: [] }),
+      );
+    const auth = TestBed.inject(AuthService);
+    const user = { email: '', firstName: '', lastName: '', role: 'student' };
+
+    auth.currentUser.set({ ...user, id: 'student-a' });
+    store.open(OTHER_COURSE);
+    TestBed.tick();
+    auth.currentUser.set({ ...user, id: 'student-b' });
+    TestBed.tick();
+
+    expect(getProgress).toHaveBeenLastCalledWith('student-b', OTHER_COURSE);
+    expect(store.progress()?.studentId).toBe('student-b');
+  });
+
+  describe('materials of Courses (T-04.3)', () => {
+    it('offers the files of a unit once loaded, and their titles', () => {
+      store.open(COURSE_SEED_ID);
+      const sectionId = store.sections()[0].id;
+
+      expect(store.materialChoicesOf(sectionId).status).toBe('loading');
+      store.loadMaterials();
+
+      const choices = store.materialChoicesOf(sectionId);
+      expect(choices.status).toBe('ready');
+      expect(choices.materials).toHaveLength(2);
+      expect(store.materialTitle(sectionId, choices.materials[0].contentId)).toBe(
+        choices.materials[0].title,
+      );
+      expect(store.materialTitle(sectionId, 'unknown')).toBeUndefined();
+    });
+
+    it('reports a unit that has no Courses section as unmatched', () => {
+      store.open(COURSE_SEED_ID);
+      const sectionId = store.sections()[0].id;
+      vi.spyOn(port, 'listSectionMaterials').mockReturnValue(
+        of({ [sectionId]: { matched: false, materials: [] } }),
+      );
+
+      store.loadMaterials();
+
+      expect(store.materialChoicesOf(sectionId).status).toBe('unmatched');
+    });
+
+    it('reports a Courses failure as an error and recovers on retry', () => {
+      store.open(COURSE_SEED_ID);
+      const sectionId = store.sections()[0].id;
+      const list = vi
+        .spyOn(port, 'listSectionMaterials')
+        .mockReturnValueOnce(throwError(() => new Error('Courses down')));
+
+      store.loadMaterials();
+      expect(store.materialChoicesOf(sectionId).status).toBe('error');
+
+      list.mockRestore();
+      store.loadMaterials();
+      expect(store.materialChoicesOf(sectionId).status).toBe('ready');
+    });
+
+    it('forgets the materials of the previous course when another one is opened', () => {
+      store.open(COURSE_SEED_ID);
+      const sectionId = store.sections()[0].id;
+      store.loadMaterials();
+
+      store.open(OTHER_COURSE);
+
+      expect(store.materialChoicesOf(sectionId).status).toBe('loading');
+    });
+  });
+
+  describe('node saved but material not linked (T-04.3)', () => {
+    const linkFailure = (): Error =>
+      Object.assign(new Error('material rejected'), { code: CONTENT_LINK_FAILED });
+    const reading = { name: 'Lectura', type: 'theory', isMandatory: true, allowedRetries: 0 };
+
+    it('shows the node that was created and closes the form, so saving again cannot duplicate it', () => {
+      store.open(COURSE_SEED_ID);
+      const sectionId = store.sections()[0].id;
+      const before = store.sectionById(sectionId)?.activities.length ?? 0;
+      const create = port.addActivity.bind(port);
+      vi.spyOn(port, 'addActivity').mockImplementation((course, section, dto) =>
+        create(course, section, dto).pipe(switchMap(() => throwError(linkFailure))),
+      );
+      const closed = vi.fn();
+
+      store.addActivity(sectionId, { ...reading, contentId: 'mat-1' } as NewActivity, closed);
+
+      const activities = store.sectionById(sectionId)?.activities ?? [];
+      expect(activities.length).toBe(before + 1);
+      expect(activities.at(-1)?.name).toBe('Lectura');
+      expect(closed).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the edit that was saved and keeps the form open to pick the material again', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const node = section.activities[0];
+      const update = port.updateActivity.bind(port);
+      vi.spyOn(port, 'updateActivity').mockImplementation((course, sectionId, nodeId, dto) =>
+        update(course, sectionId, nodeId, dto).pipe(switchMap(() => throwError(linkFailure))),
+      );
+      const closed = vi.fn();
+
+      store.editActivity(section.id, node.id, { ...node, name: 'Renombrado' }, closed);
+
+      expect(store.sectionById(section.id)?.activities[0].name).toBe('Renombrado');
+      expect(closed).not.toHaveBeenCalled();
+    });
+
+    it('keeps the form open and the list as it was when the node itself is not created', () => {
+      store.open(COURSE_SEED_ID);
+      const sectionId = store.sections()[0].id;
+      const before = store.sectionById(sectionId)?.activities.length ?? 0;
+      vi.spyOn(port, 'addActivity').mockReturnValue(throwError(() => new Error('rejected')));
+      const read = vi.spyOn(port, 'getRoadmap');
+      const closed = vi.fn();
+
+      store.addActivity(sectionId, reading as NewActivity, closed);
+
+      expect(store.sectionById(sectionId)?.activities.length).toBe(before);
+      expect(read).not.toHaveBeenCalled();
+      expect(closed).not.toHaveBeenCalled();
+    });
   });
 });

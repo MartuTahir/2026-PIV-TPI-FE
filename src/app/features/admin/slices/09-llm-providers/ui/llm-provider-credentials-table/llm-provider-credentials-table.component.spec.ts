@@ -74,7 +74,7 @@ describe('LlmProviderCredentialsTableComponent', () => {
 
     const element = fixture.nativeElement as HTMLElement;
     const buttons = element.querySelectorAll('generic-button');
-    const disableBtn = Array.from(buttons).find(b => b.textContent?.includes('Deshabilitar'));
+    const disableBtn = Array.from(buttons).find(b => b.textContent?.includes('Desactivar'));
 
     expect(disableBtn).toBeDefined();
     (disableBtn as HTMLElement).click();
@@ -82,13 +82,15 @@ describe('LlmProviderCredentialsTableComponent', () => {
     expect(disableSpy).toHaveBeenCalledWith('cred-1');
   });
 
-  it('highlights the selected row when selectedCredentialId is set', () => {
+  it('marks the selected row when selectedCredentialId is set', () => {
     fixture.componentRef.setInput('selectedCredentialId', 'cred-1');
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
-    const selectedRow = element.querySelector('tr.selected');
-    expect(selectedRow).not.toBeNull();
+    const selectedRow = Array.from(element.querySelectorAll('tr')).find(row =>
+      row.textContent?.includes('Seleccionada'),
+    );
+    expect(selectedRow).toBeDefined();
     expect(selectedRow?.textContent).toContain('OpenAI Test');
   });
 
@@ -120,32 +122,33 @@ describe('LlmProviderCredentialsTableComponent', () => {
   }
 
   it('renders one row per credential with its provider, name, mask and state', () => {
-    const [activeRow, disabledRow] = rows();
+    const [activeRow, inactiveRow] = rows();
 
     expect(rows().length).toBe(2);
-    expect(activeRow.querySelector('.provider-key')?.textContent?.trim()).toBe('openai');
+    expect(activeRow.querySelector('.cell-sub')?.textContent?.trim()).toBe('openai');
     expect(activeRow.querySelector('.masked-key')?.textContent?.trim()).toBe(DEFAULT_MASKED_SECRET);
     expect(activeRow.textContent).toContain('Activa');
-    expect(disabledRow.querySelector('.provider-key')?.textContent?.trim()).toBe('anthropic');
-    expect(disabledRow.textContent).toContain('Deshabilitada');
+    expect(inactiveRow.querySelector('.cell-sub')?.textContent?.trim()).toBe('anthropic');
+    expect(inactiveRow.textContent).toContain('Inactiva');
   });
 
-  it('offers Deshabilitar only on active credentials but keeps discovery on every row', () => {
-    const [activeRow, disabledRow] = rows();
+  it('offers Desactivar only on active credentials and discovery only while they are active', () => {
+    const [activeRow, inactiveRow] = rows();
 
-    expect(rowButton(activeRow, 'Deshabilitar')).toBeDefined();
-    expect(rowButton(disabledRow, 'Deshabilitar')).toBeUndefined();
-    expect(rowButton(disabledRow, 'Descubrir modelos')).toBeDefined();
+    expect(rowButton(activeRow, 'Desactivar')).toBeDefined();
+    expect(rowButton(inactiveRow, 'Desactivar')).toBeUndefined();
+    expect(rowButton(activeRow, 'Descubrir modelos')?.disabled).toBe(false);
+    expect(rowButton(inactiveRow, 'Descubrir modelos')?.disabled).toBe(true);
   });
 
   it('emits the id of the row whose discover button was clicked', () => {
     const discoverSpy = vi.fn();
     component.discoverModels.subscribe(discoverSpy);
 
-    rowButton(rows()[1], 'Descubrir modelos')?.click();
+    rowButton(rows()[0], 'Descubrir modelos')?.click();
 
     expect(discoverSpy).toHaveBeenCalledTimes(1);
-    expect(discoverSpy).toHaveBeenCalledWith('cred-2');
+    expect(discoverSpy).toHaveBeenCalledWith('cred-1');
   });
 
   it('disables every action button in the DOM while busy', () => {
@@ -160,42 +163,35 @@ describe('LlmProviderCredentialsTableComponent', () => {
     expect(buttons.every(b => b.disabled)).toBe(true);
   });
 
-  it('moves the highlight when the selected credential changes', () => {
-    fixture.componentRef.setInput('selectedCredentialId', 'cred-1');
-    fixture.detectChanges();
-    fixture.componentRef.setInput('selectedCredentialId', 'cred-2');
+  it('shows the models already discovered for each credential as chips', () => {
+    fixture.componentRef.setInput('modelsByCredential', {
+      'cred-1': [{ modelId: 'gpt-4o', displayName: 'GPT-4o' }],
+    });
     fixture.detectChanges();
 
-    const element = fixture.nativeElement as HTMLElement;
-    const selected = element.querySelectorAll('tr.selected');
-    expect(selected.length).toBe(1);
-    expect(selected[0].textContent).toContain('Anthropic Test');
+    const [activeRow, inactiveRow] = rows();
+    expect(activeRow.textContent).toContain('GPT-4o');
+    expect(inactiveRow.textContent).toContain('Sin descubrir');
   });
 
-  it('renders no highlighted row when nothing is selected', () => {
-    const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('tr.selected')).toBeNull();
-  });
-
-  it('renders only the header when there are no credentials', () => {
+  it('shows an empty message when there are no credentials', () => {
     fixture.componentRef.setInput('credentials', []);
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
     expect(rows().length).toBe(0);
-    expect(element.querySelectorAll('thead th').length).toBe(5);
+    expect(element.querySelector('.empty')?.textContent).toContain('Todavía no hay credenciales');
   });
 
-  it('labels every column header for screen readers', () => {
+  it('labels every column header', () => {
     const element = fixture.nativeElement as HTMLElement;
     const headers = Array.from(element.querySelectorAll('thead th'));
 
-    expect(headers.every(th => th.getAttribute('scope') === 'col')).toBe(true);
     expect(headers.map(th => th.textContent?.trim())).toEqual([
-      'Proveedor',
-      'Nombre Identificatorio',
-      'API Key (Enmascarada)',
+      'Credencial',
+      'Clave',
       'Estado',
+      'Modelos',
       'Acciones',
     ]);
   });

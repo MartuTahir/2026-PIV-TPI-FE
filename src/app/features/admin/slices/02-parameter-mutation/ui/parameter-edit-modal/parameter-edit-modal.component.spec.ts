@@ -80,7 +80,7 @@ describe('ParameterEditModalComponent', () => {
 
   function renderedErrors(): string[] {
     return Array.from(
-      host.querySelectorAll('.error, .field-error-msg'),
+      host.querySelectorAll('.tpi-err, .error, .field-error-msg'),
       el => el.textContent?.trim() ?? '',
     );
   }

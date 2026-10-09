@@ -31,11 +31,12 @@ describe('CohortProfessorNavComponent', () => {
 
     const textContent = compiled.textContent;
     expect(textContent).toContain('General');
-    expect(textContent).toContain('Secciones');
+    expect(textContent).not.toContain('Secciones');
     expect(textContent).toContain('Padrón de Alumnos');
     expect(textContent).toContain('Solicitudes Pendientes');
     expect(textContent).toContain('Asistencias');
     expect(textContent).toContain('Calificaciones');
+    expect(textContent).toContain('Grupos');
     expect(textContent).toContain('Configuración');
   });
 

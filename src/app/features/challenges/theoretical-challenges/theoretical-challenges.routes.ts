@@ -1,4 +1,21 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Routes, Router, UrlTree } from '@angular/router';
+
+import { Role } from '../../../core/models/auth.model';
+import { TokenStoreService } from '../../../core/services/token-store.service';
+
+import { unsavedCompositionGuard } from './data-access/unsaved-composition.guard';
+
+/**
+ * Lets in only the given platform role. It reads the session claims
+ * (`PROFESSOR`, `STUDENT`), not `AuthService.roles()`, which holds the legacy
+ * names (`teacher`, `student`) and never matches.
+ */
+export const localRoleGuard =
+  (requiredRole: Role): (() => true | UrlTree) =>
+  () =>
+    inject(TokenStoreService).hasAnyRole([requiredRole]) ||
+    inject(Router).createUrlTree(['/dashboard']);
 
 /**
  * Routes for the theoretical challenges (Tema 04) slice, mounted by the
@@ -8,6 +25,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'quizzes' },
   {
     path: 'bank',
+    canActivate: [localRoleGuard('PROFESSOR')],
     loadComponent: () =>
       import('./pages/theory-bank-page/theory-bank-page.component').then(
         m => m.TheoryBankPageComponent,
@@ -15,6 +33,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   },
   {
     path: 'questions/new',
+    canActivate: [localRoleGuard('PROFESSOR')],
     loadComponent: () =>
       import('./pages/question-editor-page/question-editor-page.component').then(
         m => m.QuestionEditorPageComponent,
@@ -22,6 +41,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   },
   {
     path: 'questions/:itemId/edit',
+    canActivate: [localRoleGuard('PROFESSOR')],
     loadComponent: () =>
       import('./pages/question-editor-page/question-editor-page.component').then(
         m => m.QuestionEditorPageComponent,
@@ -30,6 +50,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
 
   {
     path: 'quizzes',
+    canActivate: [localRoleGuard('PROFESSOR')],
     pathMatch: 'full',
     loadComponent: () =>
       import('./pages/my-quizzes-page/my-quizzes-page.component').then(
@@ -37,6 +58,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
+    // Angular rejects a guard next to redirectTo; the authoring route guards it.
     path: 'quizzes/new',
     pathMatch: 'full',
     redirectTo: 'authoring/00000000-0000-0000-0000-000000000001',
@@ -44,6 +66,8 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   {
     // HU64: el motor redirige al profesor aca con el desafio que esta armando.
     path: 'authoring/:challengeId',
+    canActivate: [localRoleGuard('PROFESSOR')],
+    canDeactivate: [unsavedCompositionGuard],
     loadComponent: () =>
       import('./pages/compose-quiz-page/compose-quiz-page.component').then(
         m => m.ComposeQuizPageComponent,
@@ -52,11 +76,22 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   {
     // HU61/HU62: el motor abre el intento y redirige al alumno con su attemptId.
     path: 'attempts/:attemptId',
+    canActivate: [localRoleGuard('STUDENT')],
     loadComponent: () =>
       import('./pages/attempt-page/attempt-page.component').then(m => m.AttemptPageComponent),
   },
   {
+    // HU36/HU56: la cola de correccion manual del profesor, sin datos del alumno.
+    path: 'corrections',
+    canActivate: [localRoleGuard('PROFESSOR')],
+    loadComponent: () =>
+      import('./pages/manual-correction-page/manual-correction-page.component').then(
+        m => m.ManualCorrectionPageComponent,
+      ),
+  },
+  {
     path: 'quizzes/:contentId/preview',
+    canActivate: [localRoleGuard('PROFESSOR')],
     loadComponent: () =>
       import('./pages/quiz-preview-page/quiz-preview-page.component').then(
         m => m.QuizPreviewPageComponent,

@@ -39,6 +39,7 @@ export function backendItemsToAccountingItems(items: BackendInventoryItem[]): Ac
       id,
       name: instance.itemName,
       icon: ITEM_TYPE_ICONS[instance.itemType] ?? DEFAULT_ITEM_ICON,
+      kind: instance.itemType,
       type: 'general',
       quantity: 1,
       instanceIds: [instance.itemInstanceId],

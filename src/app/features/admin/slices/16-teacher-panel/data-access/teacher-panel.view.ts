@@ -57,19 +57,19 @@ const INSTANT_FORMAT = 'dd/MM/yyyy HH:mm';
 
 /** Tone of the status badge of every risk level; no risk is neutral. */
 const RISK_TONES: Readonly<Record<RiskLevel, ArcadeTone>> = {
-  RED: 'red',
+  RED: 'danger',
   YELLOW: 'gold',
-  GREEN: 'green',
+  GREEN: 'success',
 };
 
 /** Tones the kit progress bar accepts: it has no neutral one. */
-export type ProgressTone = 'cyan' | 'gold' | 'green' | 'red';
+export type ProgressTone = 'primary' | 'gold' | 'success' | 'danger';
 
 /** Tone of the progress bar of every risk level; no risk uses the neutral cyan. */
 const PROGRESS_TONES: Readonly<Record<RiskLevel, ProgressTone>> = {
-  RED: 'red',
+  RED: 'danger',
   YELLOW: 'gold',
-  GREEN: 'green',
+  GREEN: 'success',
 };
 
 /**
@@ -198,7 +198,9 @@ export function toStudentRows(
       legajo: identity?.legajo ?? NO_LEGAJO_LABEL,
       riskWords: riskWords(student.riskLevel),
       riskTone: student.riskLevel ? (RISK_TONES[student.riskLevel] ?? 'neutral') : 'neutral',
-      progressTone: student.riskLevel ? (PROGRESS_TONES[student.riskLevel] ?? 'cyan') : 'cyan',
+      progressTone: student.riskLevel
+        ? (PROGRESS_TONES[student.riskLevel] ?? 'primary')
+        : 'primary',
       factorList,
       evolution: evolutionOf(student),
       computedAt: activityText(student.riskComputedAt),

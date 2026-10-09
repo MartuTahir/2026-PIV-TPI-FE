@@ -12,7 +12,9 @@ import { vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { API } from '../../../../core/config/api.config';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { authInterceptor } from '../../../../core/interceptors/auth.interceptor';
+import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import {
@@ -73,6 +75,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
         provideRouter([]),
+        provideSpanishI18n(),
         { provide: AuthService, useValue: {} },
         {
           provide: ToastService,
@@ -234,11 +237,12 @@ describe('WhitelistAdminPageComponent pagination', () => {
 
   it('does not reload entries after rejecting a request', () => {
     loadPage(0);
+    click('Rechazar');
     fixture.debugElement
       .query(By.css('generic-textarea'))
       .triggerEventHandler('valueChange', 'Invalid invitation');
     fixture.detectChanges();
-    click('Rechazar');
+    click('Confirmar rechazo');
     http.expectOne(API.whitelistRequestById(pendingRequest.id)).flush(null);
     fixture.detectChanges();
     http.expectNone(request => request.url === API.whitelist);
@@ -280,10 +284,10 @@ describe('WhitelistAdminPageComponent pagination', () => {
       { status: 400, statusText: 'Bad Request' },
     );
     fixture.detectChanges();
-    expect(compiled.textContent).toContain('No pudimos cargar la whitelist.');
+    expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
     expect(button('Previous').disabled).toBe(true);
     expect(button('Next').disabled).toBe(true);
-    click('Retry');
+    click('Reintentar');
     loadPage(0);
     expect(button('Next').disabled).toBe(false);
   });
@@ -293,7 +297,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     click('Next');
     expectPage(1).flush(null, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
-    click('Retry');
+    click('Reintentar');
     loadPage(0);
     expect(compiled.querySelector('.pagination-info')?.textContent).toContain('Page 1 of 3');
     click('Next');
@@ -310,7 +314,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     expect(compiled.querySelector('.pagination-info')?.textContent).toContain('Page 1 of 2');
     expect(compiled.querySelector('.pagination-info')?.textContent).toContain('19 records');
     expect(information).toEqual(['The whitelist changed. Reloading the first page.']);
-    expect(compiled.textContent).not.toContain('No pudimos cargar la whitelist.');
+    expect(compiled.textContent).not.toContain('No pudimos cargar la lista blanca.');
     expect(compiled.textContent).not.toContain(outOfRangeProblem.detail);
     expect(button('Previous').disabled).toBe(true);
     http.expectNone(request => request.url === API.whitelist);
@@ -327,7 +331,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     );
     loadPage(0, 19);
     expect(compiled.querySelector('.pagination-info')?.textContent).toContain('Page 1 of 2');
-    expect(compiled.textContent).not.toContain('No pudimos cargar la whitelist.');
+    expect(compiled.textContent).not.toContain('No pudimos cargar la lista blanca.');
     expect(information.length).toBe(1);
     http.expectNone(request => request.url === API.whitelist);
   });
@@ -336,7 +340,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     expectPage(0).flush(outOfRangeProblem, { status: 400, statusText: 'Bad Request' });
     fixture.detectChanges();
     http.expectNone(request => request.url === API.whitelist);
-    expect(compiled.textContent).toContain('No pudimos cargar la whitelist.');
+    expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
     expect(compiled.textContent).toContain(outOfRangeProblem.detail);
     expect(information).toEqual([]);
     expect(button('Previous').disabled).toBe(true);
@@ -361,10 +365,10 @@ describe('WhitelistAdminPageComponent pagination', () => {
     expectPage(0).flush(outOfRangeProblem, { status: 400, statusText: 'Bad Request' });
     fixture.detectChanges();
     http.expectNone(request => request.url === API.whitelist);
-    expect(compiled.textContent).toContain('No pudimos cargar la whitelist.');
+    expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
     expect(compiled.textContent).toContain(outOfRangeProblem.detail);
     expect(information.length).toBe(1);
-    click('Retry');
+    click('Reintentar');
     loadPage(0);
   });
 
@@ -377,7 +381,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     );
     fixture.detectChanges();
     http.expectNone(request => request.url === API.whitelist);
-    expect(compiled.textContent).toContain('No pudimos cargar la whitelist.');
+    expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
     expect(compiled.textContent).toContain(outOfRangeProblem.detail);
     expect(information).toEqual([]);
     expect(button('Next').disabled).toBe(true);
@@ -492,4 +496,217 @@ describe('WhitelistAdminPageComponent pagination', () => {
     button('Previous').focus();
     expect(document.activeElement).toBe(button('Previous'));
   });
+});
+
+describe('WhitelistAdminPageComponent · expiration', () => {
+  let fixture: ComponentFixture<WhitelistAdminPageComponent>;
+  let http: HttpTestingController;
+  let toast: { error: ReturnType<typeof vi.fn>; success: ReturnType<typeof vi.fn> };
+
+  function request(status: WhitelistRequest['status'], id = 'request-1'): WhitelistRequest {
+    return {
+      id,
+      email: `${id}@utn.edu.ar`,
+      status,
+      reason: 'Designación de cátedra',
+      rejectionReason: status === 'REJECTED' ? 'No corresponde' : undefined,
+      createdAt: '2030-01-01T00:00:00Z',
+      expiresAt: '2030-01-08T00:00:00Z',
+    };
+  }
+
+  beforeEach(() => {
+    toast = { error: vi.fn(), success: vi.fn() };
+    TestBed.configureTestingModule({
+      imports: [WhitelistAdminPageComponent],
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor, caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: ToastService, useValue: toast },
+        { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(WhitelistAdminPageComponent);
+    http.expectOne(`${API.whitelist}?page=0&size=10`).flush(pageResponse(0, 0));
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
+      callback(0);
+      return 0;
+    });
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    http.verify();
+    vi.restoreAllMocks();
+  });
+
+  function load(rows: WhitelistRequest[]): void {
+    http.expectOne('/api/users/whitelist/requests').flush(rows);
+    fixture.detectChanges();
+  }
+
+  function row(id = 'request-1'): HTMLElement {
+    const root = fixture.nativeElement as HTMLElement;
+    const card = Array.from(root.querySelectorAll<HTMLElement>('generic-card')).find(
+      item => item.querySelector('.request-email')?.textContent?.trim() === `${id}@utn.edu.ar`,
+    );
+    if (!card) throw new Error(`Missing request card ${id}`);
+    return card;
+  }
+
+  function clickAction(label: string, id = 'request-1'): void {
+    const button = Array.from(
+      row(id).querySelectorAll<HTMLButtonElement>('generic-button button'),
+    ).find(item => item.textContent?.trim() === label);
+    if (!button) throw new Error(`Missing ${label} action`);
+    button.click();
+    fixture.detectChanges();
+  }
+
+  function expectExpiredCard(id = 'request-1'): void {
+    const card = row(id);
+    expect(card.querySelector('generic-badge')?.textContent?.trim()).toBe('Vencida');
+    expect(card.textContent).not.toContain('Pendiente');
+    expect(card.querySelector('generic-button')).toBeNull();
+    expect(card.querySelector('generic-textarea')).toBeNull();
+    expect(card.querySelector('.request-actions')).toBeNull();
+  }
+
+  it('shows explicit Vencida text with no review actions or rejection textarea', () => {
+    load([request('EXPIRED')]);
+    expectExpiredCard();
+    expect(row().textContent).toContain('Venció:');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Finalizadas');
+  });
+
+  it('preserves pending controls, deadline display, and approval behavior', () => {
+    load([request('PENDING')]);
+    expect(row().querySelector('generic-badge')).toBeNull();
+    expect(row().querySelector('generic-textarea')).toBeNull();
+    expect(row().textContent).toContain('Pide rol');
+    expect(row().textContent).toContain('Vence:');
+    clickAction('Aprobar');
+    const patch = http.expectOne('/api/users/whitelist/requests/request-1');
+    expect(patch.request.body).toEqual({ approve: true });
+    patch.flush(null);
+    http.expectOne(`${API.whitelist}?page=0&size=10`).flush(pageResponse(0, 0));
+    fixture.detectChanges();
+    expect(row().querySelector('generic-badge')?.textContent?.trim()).toBe('Aprobada');
+    expect(toast.success).toHaveBeenCalledWith('Solicitud aprobada');
+  });
+
+  it('preserves pending rejection with the existing reason payload', () => {
+    load([request('PENDING')]);
+    clickAction('Rechazar');
+    fixture.componentInstance.setRejectionReason('request-1', 'No corresponde');
+    fixture.detectChanges();
+    clickAction('Confirmar rechazo');
+    const patch = http.expectOne('/api/users/whitelist/requests/request-1');
+    expect(patch.request.body).toEqual({ approve: false, rejection_reason: 'No corresponde' });
+    patch.flush(null);
+    fixture.detectChanges();
+    expect(row().textContent).toContain('Rechazada');
+    expect(row().textContent).toContain('No corresponde');
+    expect(toast.success).toHaveBeenCalledWith('Solicitud rechazada');
+  });
+
+  it('asks for a reason before rejecting and does not send an empty one', () => {
+    load([request('PENDING')]);
+    clickAction('Rechazar');
+    expect(row().querySelector('generic-textarea')).not.toBeNull();
+    clickAction('Confirmar rechazo');
+    http.expectNone('/api/users/whitelist/requests/request-1');
+    expect(toast.error).toHaveBeenCalledWith('El rechazo exige un motivo');
+  });
+
+  it('closes the reason box when Rechazar is pressed again', () => {
+    load([request('PENDING')]);
+    clickAction('Rechazar');
+    clickAction('Rechazar');
+    expect(row().querySelector('generic-textarea')).toBeNull();
+  });
+
+  it('shows only the pending panel until another tab is selected', () => {
+    load([request('PENDING')]);
+    const root = fixture.nativeElement as HTMLElement;
+    const panels = Array.from(root.querySelectorAll<HTMLElement>('section.panel'));
+    expect(panels.map(panel => panel.hidden)).toEqual([false, true, true]);
+  });
+
+  it('loads the administrators only when their tab opens and lists just ADMIN accounts', () => {
+    load([]);
+    const user = (id: string, role: string, accountStatus = 'ACTIVE'): unknown => ({
+      id,
+      firstNames: id,
+      lastNames: 'Test',
+      email: `${id}@utn.edu.ar`,
+      role,
+      accountStatus,
+    });
+    http.expectNone(API.users);
+
+    const tabButton = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[role="tab"]'),
+    ).find(item => item.textContent?.includes('Administradores'));
+    tabButton!.click();
+    http
+      .expectOne(API.users)
+      .flush([user('ana', 'ADMIN'), user('beto', 'PROFESSOR'), user('carla', 'ADMIN', 'INACTIVE')]);
+    fixture.detectChanges();
+
+    const panel = (fixture.nativeElement as HTMLElement).querySelectorAll('section.panel')[2];
+    expect(panel.textContent).toContain('ana@utn.edu.ar');
+    expect(panel.textContent).toContain('carla@utn.edu.ar');
+    expect(panel.textContent).not.toContain('beto@utn.edu.ar');
+    expect(panel.querySelector('.admin-count')?.textContent).toContain('1');
+  });
+
+  for (const [status, label] of [
+    ['APPROVED', 'Aprobada'],
+    ['REJECTED', 'Rechazada'],
+  ] as const) {
+    it(`preserves ${status} rendering without resolution actions`, () => {
+      load([request(status)]);
+      expect(row().querySelector('generic-badge')?.textContent?.trim()).toBe(label);
+      expect(row().querySelector('generic-button')).toBeNull();
+      expect(row().querySelector('generic-textarea')).toBeNull();
+    });
+  }
+
+  for (const returnedStatus of ['EXPIRED', 'PENDING'] as const) {
+    it(`handles a stale expired-review error even when reload returns ${returnedStatus}`, () => {
+      load([request('PENDING')]);
+      clickAction('Aprobar');
+      expect(row().querySelector('.request-actions generic-spinner')).not.toBeNull();
+      const patch = http.expectOne('/api/users/whitelist/requests/request-1');
+      patch.flush(
+        {
+          type: 'https://tpi.utn.frc/errors/whitelist-request-expired',
+          title: 'Whitelist request expired',
+          status: 400,
+          detail: 'This text may change without changing client behavior.',
+          instance: '/api/users/whitelist/requests/request-1',
+        },
+        { status: 400, statusText: 'Bad Request' },
+      );
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      expect(toast.error).toHaveBeenCalledWith(
+        'La solicitud venció y ya no puede aprobarse ni rechazarse.',
+      );
+      load([request(returnedStatus), request('PENDING', 'request-2')]);
+      expectExpiredCard();
+      clickAction('Aprobar', 'request-2');
+      http.expectOne('/api/users/whitelist/requests/request-2').flush(
+        {
+          type: 'https://tpi.utn.frc/errors/validation',
+          status: 400,
+          detail: 'Other validation',
+        },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    });
+  }
 });

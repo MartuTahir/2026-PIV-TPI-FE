@@ -13,14 +13,17 @@ import {
   GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
+  GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { DEFAULT_GRADE_SCALE, GradeScale, formatInScale } from '../../data-access/grade-scale';
 import { THEORY_ITEM_TYPE_LABELS, TheoryItemType } from '../../data-access/theory-bank.models';
 import {
   MatchingPayload,
   MissingWordPayload,
   MissingWordSegment,
   MultipleChoicePayload,
+  OpenAnswerPayload,
   OrderingPayload,
   splitMissingWordText,
 } from '../theory-question-view/theory-question-view.models';
@@ -58,6 +61,7 @@ const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
     GenericMultipleChoice,
     GenericRadioGroup,
     GenericSelect,
+    GenericTextarea,
   ],
   template: `
     <generic-card padding="md">
@@ -68,7 +72,7 @@ const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
             {{ typeLabel() }}
           </generic-badge>
           <generic-badge tone="gold" appearance="outline" size="sm">
-            {{ points() }} pts
+            {{ pointsLabel() }} pts
           </generic-badge>
         </div>
       </header>
@@ -118,6 +122,18 @@ const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
               [disabled]="disabled()"
               [value]="textValue('answer')"
               (valueChange)="response.set({ answer: $event })"
+            />
+          }
+          @case ('OPEN_ANSWER') {
+            @if (openInstructions()) {
+              <p class="open-answer-instructions">{{ openInstructions() }}</p>
+            }
+            <generic-textarea
+              placeholder="Escribí tu respuesta"
+              [rows]="6"
+              [disabled]="disabled()"
+              [value]="textValue('answer')"
+              (valueChange)="setOpenAnswer($event)"
             />
           }
           @case ('NUMERIC') {
@@ -253,6 +269,11 @@ const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
         gap: 0.5rem;
       }
 
+      .open-answer-instructions {
+        margin: 0 0 0.75rem;
+        white-space: pre-line;
+      }
+
       .multiple-choice-checkboxes {
         display: flex;
         flex-direction: column;
@@ -279,8 +300,11 @@ export class TheoryQuestionAnswerComponent {
   /** The question data, without correction key. */
   readonly payload = input.required<unknown>();
 
-  /** How much the question is worth. */
+  /** How much the question is worth, on 100. */
   readonly points = input.required<number>();
+
+  /** The scale of the content, to show the points in it (HU71). */
+  readonly gradeScale = input<GradeScale>(DEFAULT_GRADE_SCALE);
 
   /** True once the attempt was submitted: the answer can no longer change. */
   readonly disabled = input(false);
@@ -295,6 +319,9 @@ export class TheoryQuestionAnswerComponent {
   protected readonly typeLabel = computed(
     () => THEORY_ITEM_TYPE_LABELS[this.type() as TheoryItemType] ?? this.type(),
   );
+
+  /** The points in the scale of the content, e.g. "2,50" for 25 on a scale of 10. */
+  protected readonly pointsLabel = computed(() => formatInScale(this.points(), this.gradeScale()));
 
   /** `MULTIPLE_CHOICE` options, identified by their index. */
   protected readonly choiceOptions = computed<GenericChoiceOption[]>(() =>
@@ -391,6 +418,20 @@ export class TheoryQuestionAnswerComponent {
   protected textValue(key: string): string {
     const value = responseField(this.response(), key);
     return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+  }
+
+  /** The instructions of an `OPEN_ANSWER` question (HU13); its rubric never gets here. */
+  protected readonly openInstructions = computed(
+    () => (this.payload() as Partial<OpenAnswerPayload> | null)?.instructions ?? '',
+  );
+
+  /**
+   * Sets an `OPEN_ANSWER` text. Only blanks count as not answered: the text is
+   * kept as typed, because a professor reads it.
+   * @param text what the student typed
+   */
+  protected setOpenAnswer(text: string): void {
+    this.response.set(text.trim() === '' ? undefined : { answer: text });
   }
 
   /**

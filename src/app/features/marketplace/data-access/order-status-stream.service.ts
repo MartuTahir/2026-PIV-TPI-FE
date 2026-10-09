@@ -17,6 +17,9 @@ export const EVENT_SOURCE_FACTORY = new InjectionToken<EventSourceFactory>('EVEN
       new EventSource(url),
 });
 
+/** Name of the SSE event tpi-market emits (`PurchaseOrderController.ORDER_STATUS_EVENT_NAME`). */
+const ORDER_STATUS_EVENT = 'order-status';
+
 /** Numeric value of `EventSource.CLOSED`, so tests do not depend on the browser global. */
 const EVENT_SOURCE_CLOSED = 2;
 
@@ -56,8 +59,9 @@ export class OrderStatusStreamService {
     return new Observable<OrderStatusEvent>(subscriber => {
       const source = this.createEventSource(`${this.streamBaseUrl}/${encodeURIComponent(orderId)}`);
 
-      source.onmessage = (message: MessageEvent<string>): void => {
-        const payload = this.parse(message.data);
+      // tpi-market sends a named event; `onmessage` only receives unnamed ones.
+      source.addEventListener(ORDER_STATUS_EVENT, (message: Event): void => {
+        const payload = this.parse((message as MessageEvent<string>).data);
         if (!payload) {
           subscriber.error(new Error(`Invalid SSE payload for order ${orderId}`));
           return;
@@ -66,7 +70,7 @@ export class OrderStatusStreamService {
         if (isFinalOrderStatus(payload.status)) {
           subscriber.complete();
         }
-      };
+      });
 
       source.onerror = (): void => {
         // A dropped connection is retried by EventSource itself.

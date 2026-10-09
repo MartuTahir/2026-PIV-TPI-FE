@@ -1,197 +1,105 @@
-<section class="parameter-catalog-container">
-  <!-- Header -->
-  <header class="catalog-header">
-    <div class="header-titles">
-      <div class="header-badges">
-        <generic-badge tone="cyan">Tema 12</generic-badge>
-        <generic-badge tone="gold">Gobernanza PAR-01..24</generic-badge>
-      </div>
-      <h1 class="catalog-title">Catálogo Unificado de Parámetros Globales</h1>
-      <p class="catalog-subtitle">
-        Catálogo de parámetros globales de la plataforma: 24 parámetros habilitados y versionados.
-      </p>
-    </div>
+<section class="parameter-catalog">
+  <header class="page-head">
+    <generic-title [level]="2">Parámetros globales</generic-title>
+    <p class="context">
+      Valores que usa toda la plataforma. Los cambios rigen desde ahora y quedan versionados con su
+      motivo.
+    </p>
   </header>
 
-  <!-- KPI grid -->
-  <div class="bento-kpi-grid">
-    <generic-card tone="cyan" padding="md" class="kpi-card">
-      <div class="kpi-content">
-        <div class="kpi-header">
-          <span class="kpi-title">Total Registrados</span>
-          <generic-icon name="folder"></generic-icon>
-        </div>
-        <div class="kpi-value">{{ totalCount() }}</div>
-        <div class="kpi-sub">Catálogo completo PAR-01..24</div>
-      </div>
-    </generic-card>
+  <!-- Export of the whole catalog (FX-01) -->
+  <app-export-tools
+    [loading]="parametersResource.isLoading()"
+    [parametersCount]="exportableParameters().length"
+    (exportRequested)="exportCatalog($event)"
+  />
 
-    <generic-card tone="green" padding="md" class="kpi-card">
-      <div class="kpi-content">
-        <div class="kpi-header">
-          <span class="kpi-title">Confirmados (DB)</span>
-          <generic-icon name="check"></generic-icon>
-        </div>
-        <div class="kpi-value">{{ confirmedCount() }}</div>
-        <div class="kpi-sub">Vigentes y versionados</div>
-      </div>
-    </generic-card>
-
-    <generic-card tone="gold" padding="md" class="kpi-card">
-      <div class="kpi-content">
-        <div class="kpi-header">
-          <span class="kpi-title">Candidatos (DB)</span>
-          <generic-icon name="clock"></generic-icon>
-        </div>
-        <div class="kpi-value">{{ candidateCount() }}</div>
-        <div class="kpi-sub">En evaluación T05/T07/T10</div>
-      </div>
-    </generic-card>
-
-    <generic-card tone="magenta" padding="md" class="kpi-card">
-      <div class="kpi-content">
-        <div class="kpi-header">
-          <span class="kpi-title">Parámetros Habilitados</span>
-          <generic-icon name="check"></generic-icon>
-        </div>
-        <div class="kpi-value">{{ totalCount() }}</div>
-        <div class="kpi-sub">100% operativos y editables</div>
-      </div>
-    </generic-card>
+  <div class="param-filters">
+    <generic-search-field
+      class="search"
+      label="Buscar parámetro"
+      placeholder="Buscar por clave, nombre o descripción"
+      [(value)]="searchQuery"
+    />
+    <generic-segmented
+      label="Filtrar por estado"
+      [options]="stateOptions()"
+      [value]="selectedTab()"
+      (valueChange)="selectTab($event)"
+    />
   </div>
 
-  <!-- Filters and search -->
-  <div class="toolbar-section">
-    <div class="search-box">
-      <generic-icon name="search" [size]="18"></generic-icon>
-      <input
-        type="text"
-        [ngModel]="searchQuery()"
-        (ngModelChange)="searchQuery.set($event)"
-        placeholder="Buscar por clave, nombre o descripción..."
-        class="search-input"
-        aria-label="Buscar parámetro"
-      />
-      @if (searchQuery()) {
-        <button
-          class="clear-search-btn"
-          (click)="searchQuery.set('')"
-          aria-label="Limpiar búsqueda"
-        >
-          <generic-icon name="close" [size]="16"></generic-icon>
-        </button>
-      }
-    </div>
-
-    <div class="tabs-filter">
-      <button
-        class="tab-btn"
-        [class.active]="selectedTab() === 'ALL'"
-        (click)="selectedTab.set('ALL')"
-      >
-        Todos ({{ totalCount() }})
-      </button>
-      <button
-        class="tab-btn"
-        [class.active]="selectedTab() === 'CONFIRMED'"
-        (click)="selectedTab.set('CONFIRMED')"
-      >
-        Confirmados ({{ confirmedCount() }})
-      </button>
-      <button
-        class="tab-btn"
-        [class.active]="selectedTab() === 'CANDIDATE'"
-        (click)="selectedTab.set('CANDIDATE')"
-      >
-        Candidatos ({{ candidateCount() }})
-      </button>
-    </div>
-  </div>
-
-  <!-- Loading / error feedback -->
-  @if (parametersResource.isLoading() && !parametersResource.value()) {
+  @if (parametersResource.isLoading() && !parametersResource.hasValue()) {
     <div class="loading-state">
-      <generic-spinner size="lg" label="Cargando catálogo de parámetros..."></generic-spinner>
+      <generic-spinner size="lg" label="Cargando catálogo de parámetros..." />
     </div>
   } @else if (errorMessage()) {
     <div class="error-state">
-      <generic-callout tone="red" title="Error al cargar parámetros">
+      <generic-callout tone="danger" title="Error al cargar parámetros">
         <p>{{ errorMessage() }}</p>
         <generic-button variant="ghost" size="sm" (click)="loadCatalog()">
           Reintentar
         </generic-button>
       </generic-callout>
     </div>
-  } @else if (filteredParameters().length === 0) {
-    <div class="empty-state">
-      <generic-callout tone="cyan" title="Sin resultados">
-        No se encontraron parámetros que coincidan con los filtros seleccionados.
-      </generic-callout>
-    </div>
   } @else {
-    <!-- Parameters table -->
-    <div class="table-container">
-      <table class="parameters-table">
-        <thead>
-          <tr>
-            <th>Clave</th>
-            <th>Nombre & Descripción</th>
-            <th>Valor Vigente</th>
-            <th class="actions-header">Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (param of filteredParameters(); track param.key) {
-            <tr class="param-row">
-              <!-- Key -->
-              <td class="key-cell">
-                <span class="param-key-tag">{{ param.key }}</span>
-              </td>
+    <generic-table
+      [columns]="columns"
+      [rows]="rows()"
+      [searchable]="false"
+      [pageSize]="pageSize"
+      emptyMessage="Ningún parámetro coincide con la búsqueda."
+    >
+      <ng-template genericTableCell="key" let-row>
+        <generic-badge class="param-key-tag" tone="secondary" size="sm">
+          {{ row.key }}
+        </generic-badge>
+      </ng-template>
 
-              <!-- Name and description -->
-              <td class="info-cell">
-                <div class="param-title">{{ param.name ?? param.key }}</div>
-                @if (param.description) {
-                  <div class="param-desc">{{ param.description }}</div>
-                }
-              </td>
+      <ng-template genericTableCell="name" let-row>
+        <div class="param-title">{{ row.name }}</div>
+        @if (row.description) {
+          <div class="param-desc">{{ row.description }}</div>
+        }
+      </ng-template>
 
-              <!-- Current value -->
-              <td class="value-cell">
-                <app-parameter-value [value]="param.value" [parameterKey]="param.key" />
-              </td>
+      <ng-template genericTableCell="status" let-row>
+        <generic-badge [tone]="statusTone(row.status)" size="sm">
+          {{ statusLabel(row.status) }}
+        </generic-badge>
+      </ng-template>
 
-              <!-- Actions -->
-              <td class="actions-cell">
-                <div class="action-buttons">
-                  @if (!isReadOnly()) {
-                    <generic-button
-                      variant="cyan"
-                      size="sm"
-                      (click)="openEditModal(param)"
-                      title="Modificar valor del parámetro"
-                    >
-                      <generic-icon name="scroll" [size]="14"></generic-icon>
-                      Editar
-                    </generic-button>
-                  }
+      <ng-template genericTableCell="value" let-row>
+        <app-parameter-value [value]="valueOf(row.key)" [parameterKey]="row.key" />
+      </ng-template>
 
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
-                    (click)="viewHistory(param.key)"
-                    title="Ver historial de auditoría"
-                  >
-                    <generic-icon name="clock" [size]="14"></generic-icon>
-                    Historial
-                  </generic-button>
-                </div>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
+      <ng-template genericTableCell="actions" let-row>
+        <div class="row-actions">
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [disabled]="isReadOnly()"
+            (click)="openEditByKey(row.key)"
+            [title]="
+              isReadOnly() ? 'Solo ADMIN puede editar parámetros' : 'Modificar valor del parámetro'
+            "
+          >
+            <generic-icon name="scroll" [size]="14" />
+            Editar
+          </generic-button>
+          <generic-button
+            variant="quiet"
+            size="sm"
+            [disabled]="isReadOnly()"
+            (click)="viewHistory(row.key)"
+            title="Ver historial de auditoría"
+          >
+            <generic-icon name="clock" [size]="14" />
+            Historial
+          </generic-button>
+        </div>
+      </ng-template>
+    </generic-table>
   }
 
   <!-- Parameter edit modal (Slice 02) -->

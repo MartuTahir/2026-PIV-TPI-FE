@@ -1,15 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { Router } from '@angular/router';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
   GenericCard,
-  GenericIcon,
   GenericSpinner,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { ParameterValueComponent } from '../../../01-parameters-catalog/ui/parameter-value/parameter-value.component';
@@ -26,12 +26,13 @@ import { ParameterHistoryService } from '../../data-access/parameter-history.ser
   standalone: true,
   imports: [
     DatePipe,
-    GenericCard,
-    GenericButton,
+    RouterLink,
     GenericBadge,
+    GenericButton,
     GenericCallout,
-    GenericIcon,
+    GenericCard,
     GenericSpinner,
+    GenericTitle,
     ParameterValueComponent,
   ],
   templateUrl: './parameter-history-page.component.html',
@@ -39,7 +40,6 @@ import { ParameterHistoryService } from '../../data-access/parameter-history.ser
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ParameterHistoryPageComponent {
-  private readonly router = inject(Router);
   private readonly historyService = inject(ParameterHistoryService);
 
   /** Parameter key from the `parameters/:key/history` route. */
@@ -50,6 +50,16 @@ export class ParameterHistoryPageComponent {
   readonly historyEntries = computed<ParameterHistoryEntry[]>(
     () => this.historyResource.value() ?? [],
   );
+  /** Newest version first; the first one is the value in force. */
+  readonly versions = computed<ParameterHistoryEntry[]>(() =>
+    [...this.historyEntries()].sort((a, b) => b.version - a.version),
+  );
+
+  readonly subtitle = computed(() => {
+    const count = this.historyEntries().length;
+    return `${count} ${count === 1 ? 'versión' : 'versiones'}. Quién cargó cada una y por qué; el historial no se puede editar.`;
+  });
+
   readonly errorMessage = computed(() => {
     const error = this.historyResource.error();
     if (!error) {
@@ -63,9 +73,5 @@ export class ParameterHistoryPageComponent {
 
   reload(): void {
     this.historyResource.reload();
-  }
-
-  goBack(): void {
-    void this.router.navigate(['/admin/parameters']);
   }
 }

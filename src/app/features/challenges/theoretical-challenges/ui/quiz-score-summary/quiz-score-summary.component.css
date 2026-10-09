@@ -1,0 +1,71 @@
+:host {
+  display: block;
+}
+
+.score-section {
+  display: grid;
+  grid-template-columns: minmax(10rem, auto) minmax(12rem, 1fr) auto;
+  gap: 1rem;
+  align-items: center;
+  padding: 1.25rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-lg);
+  background: var(--tpi-surface);
+}
+
+.score-copy {
+  display: flex;
+  gap: 1rem;
+  align-items: baseline;
+}
+
+.score-copy h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.15rem;
+}
+
+.score-copy strong {
+  color: var(--tpi-primary);
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.score-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.score-status {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: 0.875rem;
+}
+
+.score-section generic-callout {
+  grid-column: 1 / -1;
+}
+
+@media (width <= 64rem) {
+  .score-section {
+    grid-template-columns: 1fr;
+  }
+
+  .score-status,
+  .score-section generic-callout {
+    grid-column: auto;
+  }
+}
+
+@media (width <= 44rem) {
+  .score-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .score-copy {
+    justify-content: space-between;
+  }
+}

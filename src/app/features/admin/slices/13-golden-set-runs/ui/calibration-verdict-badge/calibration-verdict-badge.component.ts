@@ -40,14 +40,14 @@ export class CalibrationVerdictBadgeComponent {
   readonly label = computed(() => VERDICT_LABEL[this.verdict()] ?? this.verdict());
 
   /** Badge tone for the verdict, neutral when the value is unknown. */
-  readonly tone = computed<'cyan' | 'gold' | 'red' | 'green' | 'neutral'>(() => {
+  readonly tone = computed<'gold' | 'danger' | 'success' | 'neutral'>(() => {
     switch (this.verdict()) {
       case 'APPROVED':
       case 'PASSED':
-        return 'green';
+        return 'success';
       case 'DISAPPROVE':
       case 'FAILED':
-        return 'red';
+        return 'danger';
       case 'PENDING':
       case 'RUNNING':
       case 'QUEUED':
