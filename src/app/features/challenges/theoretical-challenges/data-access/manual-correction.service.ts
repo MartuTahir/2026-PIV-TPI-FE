@@ -43,7 +43,7 @@ export const correctionHistoryEndpoint = (correctionId: string): string =>
  */
 export const CORRECTION_HISTORY_AVAILABLE = new InjectionToken<boolean>(
   'CORRECTION_HISTORY_AVAILABLE',
-  { factory: () => false },
+  { factory: (): boolean => false },
 );
 
 /**
