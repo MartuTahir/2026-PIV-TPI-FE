@@ -4,7 +4,7 @@ import { TheoryItemType } from './theory-bank.models';
 /**
  * How a content gets corrected (CI-73), decided by the backend when composing.
  */
-export type CorrectionMode = 'INMEDIATA' | 'DIFERIDA';
+export type CorrectionMode = 'IMMEDIATE' | 'DEFERRED';
 
 /**
  * One row of the professor's "Mis cuestionarios" listing, as returned by
@@ -14,9 +14,9 @@ export type CorrectionMode = 'INMEDIATA' | 'DIFERIDA';
  * projection ({@link TeacherContent}).
  */
 export interface ContentSummary {
-  contenidoId: string;
-  puntajeTotal: number;
-  correccion: CorrectionMode;
+  contentId: string;
+  totalPoints: number;
+  correction: CorrectionMode;
   itemCount: number;
   createdAt: string;
   /** HU71: the scale points and grades show in; absent means 100 (`gradeScaleOf`). */
@@ -36,14 +36,13 @@ export interface ContentPage {
 }
 
 /**
- * One question inside a content being composed, as the public contract names
- * it (`ContentItemRequest`). The interceptor only changes casing style, never
- * vocabulary, so these keys stay in Spanish to match the backend contract.
+ * One question inside a content being composed (`ContentItemRequest`). It
+ * travels as `item_version_id`, `order` and `points`.
  */
 export interface ComposeQuestionRequest {
   itemVersionId: number;
-  orden: number;
-  puntaje: number;
+  order: number;
+  points: number;
 }
 
 /**
@@ -62,9 +61,9 @@ export interface ComposeContentRequest {
  * What a successful composition returns (`ComposedContentResponse`).
  */
 export interface ComposedContent {
-  contenidoId: string;
-  puntajeTotal: number;
-  correccion: CorrectionMode;
+  contentId: string;
+  totalPoints: number;
+  correction: CorrectionMode;
   /** HU71: the scale points and grades show in; absent means 100 (`gradeScaleOf`). */
   gradeScale?: GradeScale;
 }
@@ -81,14 +80,14 @@ export interface TeacherContentQuestion {
   type: TheoryItemType;
   points: number;
   payload: unknown;
-  criterio: unknown;
+  criterion: unknown;
 }
 
 /**
  * The professor's own view of a composed content (`TeacherContentResponse`).
  */
 export interface TeacherContent {
-  contenidoId: string;
+  contentId: string;
   questions: TeacherContentQuestion[];
   /** HU71: the scale points and grades show in; absent means 100 (`gradeScaleOf`). */
   gradeScale?: GradeScale;

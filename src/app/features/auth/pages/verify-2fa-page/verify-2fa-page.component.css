@@ -18,6 +18,29 @@
   }
 }
 
+.link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--accent-primary);
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration-thickness: 2px;
+}
+
+.link:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
 .countdown {
   font-size: var(--fs-small);
   color: var(--text-muted);
@@ -63,7 +86,7 @@
 }
 
 .done h1 {
-  font-family: var(--font-display);
+  font-family: var(--font-retro);
   font-size: var(--fs-h2-px);
   font-weight: 400;
   line-height: 1.5;

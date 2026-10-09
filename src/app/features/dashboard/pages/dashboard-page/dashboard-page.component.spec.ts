@@ -95,7 +95,7 @@ describe('DashboardPageComponent', () => {
 
     element().querySelector<HTMLElement>('.recent-foot button')?.click();
 
-    expect(navigate).toHaveBeenCalledWith(['/roadmap/student/course', 'cohort-prog4']);
+    expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'cohort-prog4']);
   });
 
   it('shows the loading and error states', () => {

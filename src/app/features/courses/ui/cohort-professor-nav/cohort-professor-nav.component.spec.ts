@@ -27,7 +27,7 @@ describe('CohortProfessorNavComponent', () => {
   it('renders all main cohort navigation links', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll('.nav-link');
-    expect(links.length).toBe(7);
+    expect(links.length).toBe(8);
 
     const textContent = compiled.textContent;
     expect(textContent).toContain('General');
@@ -37,6 +37,7 @@ describe('CohortProfessorNavComponent', () => {
     expect(textContent).toContain('Solicitudes Pendientes');
     expect(textContent).toContain('Asistencias');
     expect(textContent).toContain('Calificaciones');
+    expect(textContent).toContain('Grupos');
     expect(textContent).toContain('Configuración');
   });
 

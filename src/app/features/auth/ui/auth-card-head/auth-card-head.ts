@@ -15,7 +15,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     }
 
     h1 {
-      font-family: var(--font-display);
+      font-family: var(--font-retro);
       font-size: var(--fs-h2-px);
       font-weight: 400;
       line-height: 1.5;

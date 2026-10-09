@@ -108,6 +108,17 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
+        path: 'groups',
+        loadComponent: () =>
+          import('./pages/cohort-groups-page/cohort-groups-page.component').then(
+            m => m.CohortGroupsPageComponent,
+          ),
+        data: {
+          title: 'Grupos',
+          description: 'Creación de grupos y administración de sus estudiantes.',
+        },
+      },
+      {
         path: 'settings',
         loadComponent: () =>
           import('./pages/cohort-settings-page/cohort-settings-page.component').then(

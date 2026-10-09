@@ -10,6 +10,13 @@
   @if (errorMessage()) {
     <generic-callout tone="danger" title="Atención">
       <p>{{ errorMessage() }}</p>
+      @if (hasLoadError()) {
+        <div class="retry-action">
+          <generic-button variant="ghost" size="sm" (click)="loadInitialData()">
+            Reintentar
+          </generic-button>
+        </div>
+      }
     </generic-callout>
   }
 
@@ -28,6 +35,7 @@
           label="Proveedor"
           [required]="true"
           [options]="providerOptions()"
+          [error]="providerError()"
           [value]="form.controls.providerKey.value"
           (valueChange)="form.controls.providerKey.setValue($event)"
         />
@@ -36,6 +44,7 @@
           [required]="true"
           placeholder="Por ejemplo: OpenAI Producción"
           hint="Para reconocerla en la lista."
+          [error]="displayNameError()"
           [value]="form.controls.displayName.value"
           (valueChange)="form.controls.displayName.setValue($event)"
         />
@@ -43,46 +52,65 @@
           class="full-width"
           label="Clave de API"
           type="password"
+          autocomplete="new-password"
           [required]="true"
           placeholder="sk-…"
           hint="Por seguridad, no se vuelve a mostrar completa."
+          [error]="apiKeyError()"
           [value]="form.controls.apiKey.value"
           (valueChange)="form.controls.apiKey.setValue($event)"
         />
       </div>
       <div class="form-actions">
-        <generic-button variant="primary" size="md" (click)="submit()">
-          Guardar credencial
+        <generic-button type="submit" variant="primary" size="md" [disabled]="isSubmitting()">
+          {{ isSubmitting() ? 'Guardando…' : 'Guardar credencial' }}
         </generic-button>
       </div>
     </form>
   </generic-card>
 
   <!-- Section 2: configured credentials -->
-  <section class="section" aria-labelledby="h-creds">
+  <section class="section" aria-labelledby="h-creds" [attr.aria-busy]="isLoading()">
     <h3 id="h-creds" class="section-title">Credenciales configuradas</h3>
-    <app-llm-provider-credentials-table
-      [credentials]="credentials()"
-      [selectedCredentialId]="selectedCredentialId()"
-      [modelsByCredential]="modelsByCredential()"
-      (enableCredential)="onEnableCredential($event)"
-      (discoverModels)="onDiscoverModels($event)"
-      (disableCredential)="onDisableCredential($event)"
-    />
+    @if (isLoading() && credentials().length === 0) {
+      <div class="loading-state">
+        <generic-spinner size="lg" label="Cargando credenciales y proveedores…" />
+      </div>
+    } @else if (credentials().length === 0) {
+      <generic-empty-state
+        title="No hay credenciales configuradas"
+        description="Usá el formulario de arriba para registrar la primera credencial de acceso a un proveedor LLM."
+      />
+    } @else {
+      <app-llm-provider-credentials-table
+        [credentials]="credentials()"
+        [selectedCredentialId]="selectedCredentialId()"
+        [modelsByCredential]="modelsByCredential()"
+        [busy]="isDiscovering() || isDisabling()"
+        (discoverModels)="onDiscoverModels($event)"
+        (disableCredential)="onInitiateDisable($event)"
+      />
+    }
   </section>
 
-  <!-- Section 3: Modelos Descubiertos y Pruebas de Conectividad -->
-  @if (selectedCredentialId() && discoveredModels().length > 0) {
+  <!-- Section 3: discovered models and connectivity tests -->
+  @if (isDiscovering()) {
+    <generic-card padding="md" class="loading-card">
+      <div class="loading-state">
+        <generic-spinner size="md" label="Descubriendo modelos disponibles…" />
+      </div>
+    </generic-card>
+  } @else if (selectedCredentialId() && discoveredModels().length > 0) {
     <generic-card padding="md" class="models-card">
       <div class="models-header">
         <div>
-          <h3 class="card-title">Modelos Disponibles en el Proveedor</h3>
+          <h3 class="card-title">Modelos disponibles en el proveedor</h3>
           <p class="card-description">
             Modelos descubiertos a través de la credencial activa seleccionada. Puede ejecutar una
             prueba de latencia y conectividad.
           </p>
         </div>
-        <generic-badge tone="primary">Credencial: {{ selectedCredentialId() }}</generic-badge>
+        <generic-badge tone="primary">Credencial: {{ selectedCredentialName() }}</generic-badge>
       </div>
 
       <div class="models-grid">
@@ -99,22 +127,75 @@
             </div>
 
             <div class="model-actions">
-              <generic-button variant="ghost" size="sm" (click)="onTestModel(model)">
-                Probar Conectividad
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="testingModelId() !== null"
+                (click)="onTestModel(model)"
+              >
+                {{ testingModelId() === model.modelId ? 'Probando…' : 'Probar conectividad' }}
               </generic-button>
             </div>
           </div>
         }
       </div>
 
-      @if (testResult()) {
-        <div class="test-result-box">
-          <span class="test-label">Resultado de última prueba:</span>
-          <generic-badge tone="success">ESTADO: {{ testResult()?.status }}</generic-badge>
-          <span class="test-latency">Latencia: {{ testResult()?.latencyMs }} ms</span>
-          <span class="test-model-id">Modelo: {{ testResult()?.modelId }}</span>
+      @if (testResult(); as res) {
+        <div
+          class="test-result-box"
+          [class.test-result-error]="res.status !== 'OK' || !res.success"
+          role="status"
+          aria-live="polite"
+        >
+          <span class="test-label">Resultado de la última prueba:</span>
+          <generic-badge [tone]="res.status === 'OK' && res.success ? 'success' : 'danger'">
+            ESTADO: {{ res.status }}
+          </generic-badge>
+          <span class="test-latency">Latencia: {{ res.latencyMs }} ms</span>
+          <span class="test-model-id">Modelo: {{ res.modelId }}</span>
         </div>
       }
     </generic-card>
+  }
+
+  <!-- Section 4: confirmation modal to disable a credential -->
+  @if (pendingDisableCredential(); as target) {
+    <generic-modal
+      [open]="true"
+      title="Deshabilitar credencial"
+      subtitle="Esta acción es permanente y deshabilitará el acceso al proveedor"
+      size="sm"
+      [dismissable]="!isDisabling()"
+      (closed)="cancelDisable()"
+    >
+      <div class="confirm-content">
+        <p>
+          ¿Estás seguro de que querés deshabilitar la credencial
+          <strong>{{ target.displayName }}</strong>
+          ?
+        </p>
+        <p class="confirm-warning">
+          Los modelos asociados a este proveedor dejarán de estar disponibles para el sistema.
+        </p>
+      </div>
+      <div class="modal-footer" footer>
+        <generic-button
+          type="button"
+          variant="ghost"
+          [disabled]="isDisabling()"
+          (click)="cancelDisable()"
+        >
+          Cancelar
+        </generic-button>
+        <generic-button
+          type="button"
+          variant="danger"
+          [disabled]="isDisabling()"
+          (click)="confirmDisable()"
+        >
+          {{ isDisabling() ? 'Deshabilitando…' : 'Confirmar deshabilitación' }}
+        </generic-button>
+      </div>
+    </generic-modal>
   }
 </section>

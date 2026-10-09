@@ -3,6 +3,7 @@ import {
   isMarketplaceOfferAvailable,
 } from '../../data-access/marketplace.models';
 import { CatalogOfferView, TYPE_KINDS, TYPE_LABELS, TYPE_TONES, clamp } from './catalog-offer-view';
+import { formatPublicationExpiry } from '../../data-access/offer-detail.models';
 
 /** An offer of the student's shop with what its card needs to decide how to be bought. */
 export interface ShopOffer {
@@ -59,6 +60,7 @@ export function toShopOffer(
   const soldOut = offer.limitedStock && (offer.availableStock ?? 0) <= 0;
   const unavailable = !soldOut && !isMarketplaceOfferAvailable(offer);
   const stock = stockOf(offer, soldOut);
+  const expiry = formatPublicationExpiry(offer.publicationExpiresAt);
   return {
     offer,
     soldOut,
@@ -78,8 +80,8 @@ export function toShopOffer(
       paused: false,
       stock,
       sold: '',
-      validity: null,
-      facts: [stock],
+      validity: expiry,
+      facts: [stock, ...(expiry ? [expiry] : [])],
     },
   };
 }

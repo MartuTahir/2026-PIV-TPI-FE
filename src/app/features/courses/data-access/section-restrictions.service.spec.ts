@@ -16,6 +16,7 @@ class HttpGenericServiceStub {
   readonly put = vi.fn((_endpoint: string, _body: string, _options: unknown): Observable<unknown> =>
     of({}),
   );
+  readonly get = vi.fn((_endpoint: string): Observable<unknown> => of({}));
 }
 
 describe('SectionRestrictionsService', () => {
@@ -42,6 +43,12 @@ describe('SectionRestrictionsService', () => {
     const requestFactory = http.resource.mock.calls[0][0];
 
     expect(requestFactory()).toBe('/course/course-sections/section-1/restrictions');
+  });
+
+  it('retrieves restrictions by section id for read-only summaries', () => {
+    service.getRestrictions('section-1').subscribe();
+
+    expect(http.get).toHaveBeenCalledWith('/course/course-sections/section-1/restrictions');
   });
 
   it('sends the restriction configuration as an object for the interceptor to convert', () => {

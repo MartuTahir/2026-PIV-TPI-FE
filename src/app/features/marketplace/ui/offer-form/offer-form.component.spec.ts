@@ -637,11 +637,19 @@ describe('OfferFormComponent', () => {
       fixture.detectChanges();
     }
 
+    /** Finds a control by its label text, whether the label wraps it or points to it with `for`. */
     function control(label: string): HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement {
       const field = Array.from(
         host().querySelectorAll('generic-input, generic-textarea, generic-select'),
       ).find(field => (field.querySelector('label')?.textContent ?? '').trim().startsWith(label));
-      const el = field?.querySelector('input, textarea, select');
+      const labelEl = Array.from(host().querySelectorAll('label')).find(l =>
+        (l.textContent ?? '').trim().startsWith(label),
+      );
+      const el =
+        field?.querySelector('input, textarea, select') ??
+        (labelEl?.htmlFor
+          ? host().querySelector(`#${CSS.escape(labelEl.htmlFor)}`)
+          : labelEl?.querySelector('input, textarea, select'));
       if (!el) throw new Error(`No field "${label}"`);
       return el as HTMLInputElement;
     }

@@ -10,51 +10,67 @@ import { ERROR_TRANSLATIONS, parseBackendError } from './theory-bank.models';
  * true/false, matching and ordering payload validators, scoring included).
  */
 const BACKEND_KEYS_OF_EDITABLE_TYPES = [
-  'Statement must not be blank',
+  'item.statement.required',
   'item.type.required',
   'item.payload.required',
   'item.criterion.required',
   'item.payload.inconsistent',
-  'item.payload.multipleChoice.optionsMinSize',
-  'item.payload.multipleChoice.optionsMustBeText',
-  'item.payload.multipleChoice.optionsDuplicated',
-  'item.criterion.multipleChoice.correctIndexRequired',
-  'item.criterion.multipleChoice.correctIndexOutOfRange',
-  'item.criterion.multipleChoice.scoringModeInvalid',
-  'item.criterion.multipleChoice.weightsMustBeArray',
-  'item.criterion.multipleChoice.weightsCountMismatch',
-  'item.criterion.multipleChoice.weightsOutOfRange',
-  'item.criterion.multipleChoice.positiveWeightsMustSum100',
-  'item.criterion.multipleChoice.correctIndexesRequired',
-  'item.criterion.multipleChoice.correctIndexesOutOfRange',
-  'item.criterion.scoring.mustBeObject',
-  'item.criterion.scoring.floorInvalid',
-  'item.payload.trueFalse.mustBeObject',
-  'item.criterion.trueFalse.correctValueRequired',
-  'item.payload.matching.leftRequired',
-  'item.payload.matching.rightRequired',
-  'item.payload.matching.duplicateLeftElements',
-  'item.payload.matching.duplicateRightElements',
-  'item.payload.matching.elementsMustBeText',
-  'item.criterion.matching.pairsRequired',
-  'item.criterion.matching.duplicateLeft',
-  'item.criterion.matching.unknownLeftElement',
-  'item.criterion.matching.unknownRightElement',
-  'item.criterion.matching.unpairedLeftElement',
-  'item.payload.ordering.itemsMinSize',
-  'item.payload.ordering.itemsMustBeText',
-  'item.payload.ordering.itemsDuplicated',
-  'item.criterion.ordering.orderRequired',
-  'item.criterion.ordering.unknownElement',
-  'item.criterion.ordering.duplicateElement',
-  'item.criterion.ordering.missingElement',
-  'item.payload.openAnswer.instructionsRequired',
-  'item.criterion.openAnswer.mustBeObject',
-  'item.criterion.openAnswer.rubricMustBeText',
+  'item.payload.multiple_choice.options_min_size',
+  'item.payload.multiple_choice.options_must_be_text',
+  'item.payload.multiple_choice.options_duplicated',
+  'item.criterion.multiple_choice.correct_index_required',
+  'item.criterion.multiple_choice.correct_index_out_of_range',
+  'item.criterion.multiple_choice.scoring_mode_invalid',
+  'item.criterion.multiple_choice.weights_must_be_array',
+  'item.criterion.multiple_choice.weights_count_mismatch',
+  'item.criterion.multiple_choice.weights_out_of_range',
+  'item.criterion.multiple_choice.positive_weights_must_sum_100',
+  'item.criterion.multiple_choice.correct_indexes_required',
+  'item.criterion.multiple_choice.correct_indexes_out_of_range',
+  'item.criterion.scoring.must_be_object',
+  'item.criterion.scoring.floor_invalid',
+  'item.payload.true_false.must_be_object',
+  'item.criterion.true_false.correct_value_required',
+  'item.payload.matching.left_required',
+  'item.payload.matching.right_required',
+  'item.payload.matching.duplicate_left_elements',
+  'item.payload.matching.duplicate_right_elements',
+  'item.payload.matching.elements_must_be_text',
+  'item.criterion.matching.pairs_required',
+  'item.criterion.matching.duplicate_left',
+  'item.criterion.matching.unknown_left_element',
+  'item.criterion.matching.unknown_right_element',
+  'item.criterion.matching.unpaired_left_element',
+  'item.payload.ordering.items_min_size',
+  'item.payload.ordering.items_must_be_text',
+  'item.payload.ordering.items_duplicated',
+  'item.criterion.ordering.order_required',
+  'item.criterion.ordering.unknown_element',
+  'item.criterion.ordering.duplicate_element',
+  'item.criterion.ordering.missing_element',
+  'item.payload.open_answer.instructions_required',
+  'item.criterion.open_answer.must_be_object',
+  'item.criterion.open_answer.rubric_must_be_text',
   'item.type.deferred',
+  'item.payload.drag_and_drop_image.image_url_required',
+  'item.payload.drag_and_drop_image.image_url_invalid',
+  'item.edit.option_id_reused',
+  'item.edit.teacher_review_in_immediate_content',
+  'item.payload.colliding_keys',
+  'item.criterion.colliding_keys',
+  'item.payload.option_ids.must_be_text',
+  'item.payload.option_ids.size_mismatch',
+  'item.payload.option_ids.blank',
+  'item.payload.option_ids.too_long',
+  'item.payload.option_ids.duplicated',
 ];
 
 describe('ERROR_TRANSLATIONS', () => {
+  it('uses snake_case for every item error code segment', () => {
+    for (const key of Object.keys(ERROR_TRANSLATIONS).filter(key => key.startsWith('item.'))) {
+      expect(key).toMatch(/^item(\.[a-z0-9_]+)+$/);
+    }
+  });
   it.each(BACKEND_KEYS_OF_EDITABLE_TYPES)('translates the backend key %s', key => {
     expect(ERROR_TRANSLATIONS[key]).toBeTruthy();
   });
@@ -71,7 +87,7 @@ describe('parseBackendError', () => {
     new HttpErrorResponse({ status: 400, error: { status: 400, message } });
 
   it('maps a single field error to its i18n text', () => {
-    expect(parseBackendError(badRequest('statement: Statement must not be blank'))).toEqual({
+    expect(parseBackendError(badRequest('statement: item.statement.required'))).toEqual({
       fieldErrors: { statement: 'El enunciado no puede estar vacío' },
     });
   });
@@ -79,9 +95,9 @@ describe('parseBackendError', () => {
   it('maps every field of a multi-field message', () => {
     const parsed = parseBackendError(
       badRequest(
-        'criterion.pairs: item.criterion.matching.unpairedLeftElement; ' +
-          'payload.left: item.payload.matching.duplicateLeftElements; ' +
-          'payload.right: item.payload.matching.duplicateRightElements',
+        'criterion.pairs: item.criterion.matching.unpaired_left_element; ' +
+          'payload.left: item.payload.matching.duplicate_left_elements; ' +
+          'payload.right: item.payload.matching.duplicate_right_elements',
       ),
     );
 
@@ -133,7 +149,7 @@ describe('parseBackendError', () => {
   it('keeps the general problems of a message that also has field errors', () => {
     expect(
       parseBackendError(
-        badRequest('el cuerpo no es un JSON valido; statement: Statement must not be blank'),
+        badRequest('el cuerpo no es un JSON valido; statement: item.statement.required'),
       ),
     ).toEqual({
       fieldErrors: { statement: 'El enunciado no puede estar vacío' },

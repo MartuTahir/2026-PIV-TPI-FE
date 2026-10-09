@@ -31,6 +31,13 @@ export const API = {
   registerProfessor: `${API_BASE}/api/users/public/registration/professor`,
   registerGestor: `${API_BASE}/api/users/public/registration/gestor`,
   activate: `${API_BASE}/api/users/public/registration/activate`,
+  secondaryEmailConfirm: `${API_BASE}/api/users/public/registration/secondary-email/confirm`,
+  alternateCode: `${API_BASE}/api/users/public/auth/2fa/alternate`,
+  passwordResetSecondary: `${API_BASE}/api/users/public/auth/password/reset/secondary`,
+  secondaryEmail: `${API_BASE}/api/users/me/secondary-email`,
+  // Google account: sign in (public) and link / confirm / unlink (signed in).
+  googleLogin: `${API_BASE}/api/users/public/auth/google`,
+  googleLink: `${API_BASE}/api/users/me/google-link`,
   resendActivation: `${API_BASE}/api/users/public/registration/resend-activation`,
   terms: `${API_BASE}/api/users/public/legal/terms`,
   // Public cohort invitation flow. The invitation token travels in the URL

@@ -51,7 +51,7 @@ const AUTH_SCREENS = [
   '/forgot-password',
   '/resend-activation',
 ];
-const EMAIL_LINKS = ['/activate?token=abc', '/reset?token=abc'];
+const EMAIL_LINKS = ['/activate?token=abc', '/reset?token=abc', '/secondary-email?token=abc'];
 const GATE_SCREENS = ['/account-pending', '/change-password'];
 const GITHUB_RETURNS = [
   '/onboarding/github/callback?code=c&state=s',

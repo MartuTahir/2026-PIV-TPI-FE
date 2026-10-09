@@ -1,6 +1,8 @@
+import '@angular/compiler';
 import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
-import { TestBed } from '@angular/core/testing';
+import { Injector } from '@angular/core';
 import { Observable, of } from 'rxjs';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
@@ -40,10 +42,10 @@ describe('ChatService', () => {
 
   beforeEach(() => {
     httpStub = new HttpGenericServiceStub();
-    TestBed.configureTestingModule({
+    const injector = Injector.create({
       providers: [ChatService, { provide: HttpGenericService, useValue: httpStub }],
     });
-    service = TestBed.inject(ChatService);
+    service = injector.get(ChatService);
   });
 
   it('queries GET /chat/rooms without converting camelCase', () => {

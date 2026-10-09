@@ -30,7 +30,7 @@ export interface StudentDraft {
  * the questions in this student's own order, plus the draft if there is one.
  */
 export interface StudentContent {
-  contenidoId: string;
+  contentId: string;
   questions: StudentQuestion[];
   draft: StudentDraft | null;
   /** HU71: the scale points and grades show in; absent means 100 (`gradeScaleOf`). */
@@ -81,7 +81,7 @@ export interface AttemptResult {
   attemptId: string;
   status: AttemptResultStatus;
   submitted: boolean;
-  correction: 'INMEDIATA' | 'DIFERIDA' | null;
+  correction: 'IMMEDIATE' | 'DEFERRED' | null;
   grade: number | null;
   submittedAt: string | null;
   items: AttemptResultItem[];

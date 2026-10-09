@@ -129,6 +129,13 @@ export const AUTH_ROUTES: Routes = [
         m => m.InvitationRedeemPageComponent,
       ),
   },
+  {
+    path: 'secondary-email',
+    loadComponent: () =>
+      import('./pages/secondary-email-page/secondary-email-page.component').then(
+        m => m.SecondaryEmailPageComponent,
+      ),
+  },
 
   // ── Session required, gates skipped ────────────────────────────
   {
