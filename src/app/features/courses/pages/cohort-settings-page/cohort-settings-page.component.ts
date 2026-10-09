@@ -11,13 +11,20 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import {
+  archiveErrorMessage,
+  endsAfter,
+  toLocalIsoDate,
+} from '../../data-access/cohort-archive.models';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import {
   UpdateCohortConfigurationRequest,
+  cohortDisplayName,
   readCohortSettings,
 } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
+import { CohortArchiveCardComponent } from '../../ui/cohort-archive-card/cohort-archive-card.component';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 
 const ACTIVATION_ERROR_MESSAGES: Readonly<Record<string, string>> = {
@@ -80,6 +87,7 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
   selector: 'app-cohort-settings-page',
   standalone: true,
   imports: [
+    CohortArchiveCardComponent,
     CohortSettingsFormComponent,
     GenericBadge,
     GenericButton,
@@ -170,7 +178,30 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
         </div>
       </article>
 
+      @if (archiveSuccess()) {
+        <generic-callout tone="green" title="Cohorte archivada">
+          <p>La cohorte quedó archivada y en solo lectura.</p>
+        </generic-callout>
+      }
+
+      @if (archiveError()) {
+        <generic-callout tone="red" title="No se pudo archivar la cohorte">
+          <p>{{ archiveError() }}</p>
+        </generic-callout>
+      }
+
       @if (cohort(); as current) {
+        <app-cohort-archive-card
+          [status]="current.status"
+          [cohortName]="cohortName()"
+          [endDate]="current.endDate"
+          [endsInFuture]="endsInFuture()"
+          [canWrite]="facade.canWrite()"
+          [archiving]="isArchiving()"
+          [(confirmationOpen)]="isArchiveConfirmationOpen"
+          (archive)="archiveCohort()"
+        />
+
         <app-cohort-settings-form
           [settings]="settings()"
           [initialStartDate]="current.startDate"
@@ -341,7 +372,7 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortSettingsPageComponent {
-  private readonly facade = inject(CohortContextFacade);
+  protected readonly facade = inject(CohortContextFacade);
   private readonly service = inject(CoursesService);
   private readonly cohortList = inject(CohortFacade);
 
@@ -356,6 +387,18 @@ export class CohortSettingsPageComponent {
   readonly isActivating = signal(false);
   readonly errorMessage = signal('');
   readonly successMessage = signal('');
+
+  readonly isArchiveConfirmationOpen = signal(false);
+  readonly isArchiving = signal(false);
+  readonly archiveError = signal('');
+  readonly archiveSuccess = signal(false);
+  readonly cohortName = computed(() => {
+    const current = this.cohort();
+    return current ? cohortDisplayName(current) : '';
+  });
+  readonly endsInFuture = computed(() =>
+    endsAfter(this.cohort()?.endDate, toLocalIsoDate(new Date())),
+  );
 
   readonly isDraft = computed(() => this.cohort()?.status === 'DRAFT');
   readonly statusLabel = computed(() => {
@@ -429,6 +472,36 @@ export class CohortSettingsPageComponent {
         error: (error: HttpErrorResponse) => {
           this.isConfirmationOpen.set(false);
           this.errorMessage.set(activationErrorMessage(error));
+        },
+      });
+  }
+
+  archiveCohort(): void {
+    const currentCohort = this.cohort();
+    if (!currentCohort || this.isArchiving()) return;
+
+    this.isArchiving.set(true);
+    this.archiveError.set('');
+    this.archiveSuccess.set(false);
+
+    this.service
+      .archiveCourseCohort(currentCohort.id)
+      .pipe(finalize(() => this.isArchiving.set(false)))
+      .subscribe({
+        next: archivedCohort => {
+          this.isArchiveConfirmationOpen.set(false);
+          this.archiveSuccess.set(true);
+          this.facade.setCohort({
+            ...currentCohort,
+            ...archivedCohort,
+            courseBaseName: archivedCohort.courseBaseName ?? currentCohort.courseBaseName,
+            professorRole: currentCohort.professorRole,
+          });
+          this.cohortList.reload();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.isArchiveConfirmationOpen.set(false);
+          this.archiveError.set(archiveErrorMessage(error));
         },
       });
   }
