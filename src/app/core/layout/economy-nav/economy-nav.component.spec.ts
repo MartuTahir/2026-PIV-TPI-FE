@@ -1,0 +1,55 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+
+import { EconomyNavComponent } from './economy-nav.component';
+
+describe('EconomyNavComponent', () => {
+  let fixture: ComponentFixture<EconomyNavComponent>;
+  let host: HTMLElement;
+
+  const links = (): HTMLAnchorElement[] =>
+    Array.from(host.querySelectorAll<HTMLAnchorElement>('nav a.tpi-tab'));
+  const hrefOf = (label: string): string | null =>
+    links()
+      .find(link => link.textContent?.includes(label))
+      ?.getAttribute('href') ?? null;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [EconomyNavComponent],
+      providers: [provideRouter([])],
+    }).compileComponents();
+    fixture = TestBed.createComponent(EconomyNavComponent);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('current', 'wallet');
+    fixture.detectChanges();
+  });
+
+  it('links the three sections of Economía in order', () => {
+    expect(links().map(link => link.textContent?.trim())).toEqual([
+      'Billetera',
+      'Mercado',
+      'Inventario',
+    ]);
+    expect(hrefOf('Billetera')).toBe('/accounting');
+    expect(hrefOf('Mercado')).toBe('/marketplace');
+    expect(hrefOf('Inventario')).toBe('/accounting/inventory');
+  });
+
+  it('marks only the current section with aria-current', () => {
+    fixture.componentRef.setInput('current', 'inventory');
+    fixture.detectChanges();
+
+    const current = links().filter(link => link.getAttribute('aria-current') === 'page');
+    expect(current.map(link => link.textContent?.trim())).toEqual(['Inventario']);
+  });
+
+  it('carries the course in the wallet and inventory links but not in the market one', () => {
+    fixture.componentRef.setInput('course', 'course-node-api');
+    fixture.detectChanges();
+
+    expect(hrefOf('Billetera')).toBe('/accounting?course=course-node-api');
+    expect(hrefOf('Inventario')).toBe('/accounting/inventory?course=course-node-api');
+    expect(hrefOf('Mercado')).toBe('/marketplace');
+  });
+});

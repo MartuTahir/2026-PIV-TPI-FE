@@ -85,6 +85,40 @@ describe('ParameterHistoryPageComponent', () => {
     expect(element().textContent).toContain('PAR-13');
   });
 
+  it('should show the previous and the new value with the unit of the parameter', async () => {
+    await createFixture({ value: [entry] });
+
+    const values = Array.from(element().querySelectorAll('.value-box app-parameter-value'), node =>
+      node.textContent?.trim(),
+    );
+    expect(values).toEqual(['10 intentos', '12 intentos']);
+  });
+
+  it('should show object values as labelled values instead of JSON', async () => {
+    await createFixture({
+      value: [
+        {
+          ...entry,
+          value: { easy: 100, hard: 500, medium: 250 },
+          previousValue: { easy: 80, hard: 400, medium: 200 },
+        },
+      ],
+    });
+    fixture.componentRef.setInput('key', 'PAR-01');
+    fixture.detectChanges();
+
+    expect(element().querySelectorAll('.value-box dl').length).toBe(2);
+    expect(element().querySelector('.value-box')?.textContent).not.toContain('{');
+    expect(element().querySelector('pre')).toBeNull();
+  });
+
+  it('should show only the initial value for the first version', async () => {
+    await createFixture({ value: [{ ...entry, version: 1, previousValue: null }] });
+
+    expect(element().querySelector('.diff-col.previous')).toBeNull();
+    expect(element().querySelectorAll('.value-box app-parameter-value').length).toBe(1);
+  });
+
   it('should show the backend message and reload on retry', async () => {
     await createFixture({
       error: new HttpErrorResponse({ status: 404, error: { message: 'Parámetro inexistente' } }),

@@ -19,6 +19,8 @@ import { API } from '../config/api.config';
 import { SILENT_AUTH_CHECK } from '../interceptors/auth.interceptor';
 import {
   ActivateAccountRequest,
+  AlternateCodeRequest,
+  AlternateCodeResponse,
   GestorRegistrationRequest,
   LoginChallengeResponse,
   LoginRequest,
@@ -30,6 +32,7 @@ import {
   ProfessorRegistrationRequest,
   ResendActivationRequest,
   Role,
+  SecondaryResetResponse,
   SessionResponse,
   StudentRegistrationRequest,
   TermsOfService,
@@ -78,6 +81,17 @@ export class AuthService {
    */
   verify2fa(body: Verify2faRequest): Observable<SessionResponse> {
     return this.http.post<SessionResponse>(API.verify2fa, body).pipe(
+      tap(session => this.scheduleSilentRefresh(session.expiresIn)),
+      switchMap(session => this.populateClaims(session)),
+    );
+  }
+
+  /**
+   * Signs in with a Google account that is already linked. No code is sent: the
+   * session is the same one a correct second-factor code opens.
+   */
+  loginWithGoogle(credential: string): Observable<SessionResponse> {
+    return this.http.post<SessionResponse>(API.googleLogin, { credential }).pipe(
       tap(session => this.scheduleSilentRefresh(session.expiresIn)),
       switchMap(session => this.populateClaims(session)),
     );
@@ -210,6 +224,18 @@ export class AuthService {
 
   requestPasswordReset(body: PasswordResetRequest): Observable<void> {
     return this.http.post<void>(API.passwordReset, body);
+  }
+
+  requestSecondaryPasswordReset(body: PasswordResetRequest): Observable<SecondaryResetResponse> {
+    return this.http.post<SecondaryResetResponse>(API.passwordResetSecondary, body);
+  }
+
+  sendAlternateCode(body: AlternateCodeRequest): Observable<AlternateCodeResponse> {
+    return this.http.post<AlternateCodeResponse>(API.alternateCode, body);
+  }
+
+  confirmSecondaryEmailLink(body: { token: string }): Observable<void> {
+    return this.http.post<void>(API.secondaryEmailConfirm, body);
   }
 
   confirmPasswordReset(body: PasswordResetConfirmRequest): Observable<void> {

@@ -63,9 +63,7 @@ describe('ComposeQuizPageComponent', () => {
   beforeEach(async () => {
     compose = vi
       .fn()
-      .mockReturnValue(
-        of({ contenidoId: 'content-1', puntajeTotal: 100, correccion: 'INMEDIATA' }),
-      );
+      .mockReturnValue(of({ contentId: 'content-1', totalPoints: 100, correction: 'IMMEDIATE' }));
     reload = vi.fn();
     getItem = vi.fn().mockReturnValue(of(firstDetail));
     createItem = vi.fn().mockReturnValue(of(firstDetail));
@@ -223,8 +221,8 @@ describe('ComposeQuizPageComponent', () => {
     expect(compose).toHaveBeenCalledWith(
       challengeId,
       [
-        { itemVersionId: 10, orden: 1, puntaje: 50 },
-        { itemVersionId: 20, orden: 2, puntaje: 50 },
+        { itemVersionId: 10, order: 1, points: 50 },
+        { itemVersionId: 20, order: 2, points: 50 },
       ],
       100,
     );
@@ -247,14 +245,13 @@ describe('ComposeQuizPageComponent', () => {
 
     expect(createItem).toHaveBeenCalledWith({
       statement: 'HTTP is stateless',
-      itemType: 'TRUE_FALSE',
       type: 'TRUE_FALSE',
       payload: {},
       criterion: { correctValue: true },
     });
     expect(compose).toHaveBeenCalledWith(
       challengeId,
-      [{ itemVersionId: 10, orden: 1, puntaje: 100 }],
+      [{ itemVersionId: 10, order: 1, points: 100 }],
       100,
     );
   });
@@ -279,7 +276,7 @@ describe('ComposeQuizPageComponent', () => {
 
     expect(compose).toHaveBeenCalledWith(
       challengeId,
-      [{ itemVersionId: 10, orden: 1, puntaje: 100 }],
+      [{ itemVersionId: 10, order: 1, points: 100 }],
       100,
     );
   });
@@ -328,7 +325,7 @@ describe('ComposeQuizPageComponent', () => {
     page.setPoints(0, '100');
     compose.mockReturnValue(
       throwError(() => ({
-        error: { message: 'puntaje: content.points.total-mismatch;suma: 90.00' },
+        error: { message: 'points: content.points.total_mismatch;sum: 90.00' },
       })),
     );
 
@@ -361,8 +358,8 @@ describe('ComposeQuizPageComponent', () => {
     expect(compose).toHaveBeenCalledWith(
       challengeId,
       [
-        { itemVersionId: 10, orden: 1, puntaje: 50 },
-        { itemVersionId: 20, orden: 2, puntaje: 50 },
+        { itemVersionId: 10, order: 1, points: 50 },
+        { itemVersionId: 20, order: 2, points: 50 },
       ],
       10,
     );
@@ -423,7 +420,7 @@ describe('ComposeQuizPageComponent', () => {
 
     expect(pendingCompose.observed).toBe(false);
     expect(page.submitting()).toBe(false);
-    pendingCompose.next({ contenidoId: 'content-1', puntajeTotal: 100, correccion: 'INMEDIATA' });
+    pendingCompose.next({ contentId: 'content-1', totalPoints: 100, correction: 'IMMEDIATE' });
     expect(reload).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
   });
@@ -440,7 +437,7 @@ describe('ComposeQuizPageComponent', () => {
     fixture.destroy();
 
     expect(pendingCompose.observed).toBe(false);
-    pendingCompose.next({ contenidoId: 'content-1', puntajeTotal: 100, correccion: 'INMEDIATA' });
+    pendingCompose.next({ contentId: 'content-1', totalPoints: 100, correction: 'IMMEDIATE' });
     expect(navigate).not.toHaveBeenCalled();
   });
 
@@ -523,8 +520,8 @@ describe('ComposeQuizPageComponent', () => {
     expect(compose).toHaveBeenCalledWith(
       challengeId,
       [
-        { itemVersionId: 10, orden: 1, puntaje: 50 },
-        { itemVersionId: 20, orden: 2, puntaje: 50 },
+        { itemVersionId: 10, order: 1, points: 50 },
+        { itemVersionId: 20, order: 2, points: 50 },
       ],
       100,
     );

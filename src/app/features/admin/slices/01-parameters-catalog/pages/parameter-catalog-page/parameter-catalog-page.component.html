@@ -54,9 +54,6 @@
         @if (row.description) {
           <div class="param-desc">{{ row.description }}</div>
         }
-        @if (row.consumers) {
-          <div class="param-desc">Usado por {{ row.consumers }}</div>
-        }
       </ng-template>
 
       <ng-template genericTableCell="status" let-row>
@@ -66,39 +63,33 @@
       </ng-template>
 
       <ng-template genericTableCell="value" let-row>
-        <code class="value-box">{{ row.value }}</code>
+        <app-parameter-value [value]="valueOf(row.key)" [parameterKey]="row.key" />
       </ng-template>
 
       <ng-template genericTableCell="actions" let-row>
         <div class="row-actions">
-          @if (!row.external) {
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="isReadOnly()"
-              (click)="openEditByKey(row.key)"
-              [title]="
-                isReadOnly()
-                  ? 'Solo ADMIN puede editar parámetros'
-                  : 'Modificar valor del parámetro'
-              "
-            >
-              <generic-icon name="scroll" [size]="14" />
-              Editar
-            </generic-button>
-            <generic-button
-              variant="quiet"
-              size="sm"
-              [disabled]="isReadOnly()"
-              (click)="viewHistory(row.key)"
-              title="Ver historial de auditoría"
-            >
-              <generic-icon name="clock" [size]="14" />
-              Historial
-            </generic-button>
-          } @else {
-            <span class="owner">Lo gestiona {{ row.owner }}</span>
-          }
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [disabled]="isReadOnly()"
+            (click)="openEditByKey(row.key)"
+            [title]="
+              isReadOnly() ? 'Solo ADMIN puede editar parámetros' : 'Modificar valor del parámetro'
+            "
+          >
+            <generic-icon name="scroll" [size]="14" />
+            Editar
+          </generic-button>
+          <generic-button
+            variant="quiet"
+            size="sm"
+            [disabled]="isReadOnly()"
+            (click)="viewHistory(row.key)"
+            title="Ver historial de auditoría"
+          >
+            <generic-icon name="clock" [size]="14" />
+            Historial
+          </generic-button>
         </div>
       </ng-template>
     </generic-table>

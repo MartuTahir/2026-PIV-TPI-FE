@@ -29,6 +29,7 @@ import { ParameterMutationService } from '../../../02-parameter-mutation/data-ac
 import { ParameterEditModalComponent } from '../../../02-parameter-mutation/ui/parameter-edit-modal/parameter-edit-modal.component';
 import { EXTERNAL_PARAMETERS, GlobalParameter } from '../../data-access/global-parameter.model';
 import { ParametersService } from '../../data-access/parameters.service';
+import { ParameterValueComponent } from '../../ui/parameter-value/parameter-value.component';
 
 /** Rows per page of the catalog table. */
 const PAGE_SIZE = 8;
@@ -41,17 +42,15 @@ const COLUMNS: GenericTableColumn[] = [
   { key: 'actions', header: 'Acciones' },
 ];
 
-type StatusTone = 'success' | 'gold' | 'neutral' | 'danger';
+type StatusTone = 'success' | 'gold' | 'neutral';
 
 const STATUS_VIEW: Record<string, { label: string; tone: StatusTone }> = {
   CONFIRMED: { label: 'Confirmado', tone: 'success' },
   CANDIDATE: { label: 'Candidato', tone: 'gold' },
-  EXTERNAL: { label: 'Externo', tone: 'neutral' },
-  SUSPENDED: { label: 'Suspendido', tone: 'danger' },
 };
 
 /** Tab filter of the catalog. */
-export type CatalogTab = 'ALL' | 'CONFIRMED' | 'CANDIDATE' | 'EXTERNAL';
+export type CatalogTab = 'ALL' | 'CONFIRMED' | 'CANDIDATE';
 
 /**
  * Global parameters catalog (Slice 01, HU01): the Backoffice registry merged
@@ -73,6 +72,7 @@ export type CatalogTab = 'ALL' | 'CONFIRMED' | 'CANDIDATE' | 'EXTERNAL';
     GenericTableCell,
     GenericTitle,
     ParameterEditModalComponent,
+    ParameterValueComponent,
   ],
   templateUrl: './parameter-catalog-page.component.html',
   styleUrl: './parameter-catalog-page.component.css',
@@ -109,14 +109,20 @@ export class ParameterCatalogPageComponent {
 
   readonly allParameters = computed<GlobalParameter[]>(() => {
     const combined = [...(this.parametersResource.value() ?? [])];
-    // The backend holds the 14 confirmed and 4 candidate parameters; the 6 external ones are static.
+    // The backend holds the confirmed and candidate parameters; the static ones fill the gaps.
     for (const external of EXTERNAL_PARAMETERS) {
       if (!combined.some(param => param.key === external.key)) {
         combined.push(external);
       }
     }
-    // Natural order by key number (PAR-01..PAR-24).
-    return combined.sort((a, b) => keyNumber(a.key) - keyNumber(b.key));
+    // All 24 parameters are enabled in the unified catalog; normalize legacy external/suspended.
+    return combined
+      .map(param => ({
+        ...param,
+        status:
+          param.status === 'SUSPENDED' || param.status === 'EXTERNAL' ? 'CONFIRMED' : param.status,
+      }))
+      .sort((a, b) => keyNumber(a.key) - keyNumber(b.key));
   });
 
   readonly filteredParameters = computed<GlobalParameter[]>(() => {
@@ -134,21 +140,13 @@ export class ParameterCatalogPageComponent {
   readonly candidateCount = computed(
     () => this.allParameters().filter(param => param.status === 'CANDIDATE').length,
   );
-  readonly externalCount = computed(
-    () => this.allParameters().filter(param => isExternal(param)).length,
-  );
-
   /** Rows of the table: the filtered parameters flattened for `generic-table`. */
   readonly rows = computed<GenericTableRow[]>(() =>
     this.filteredParameters().map(param => ({
       key: param.key,
       name: param.name ?? param.key,
       description: param.description ?? '',
-      consumers: param.consumers?.join(', ') ?? '',
       status: param.status,
-      value: this.formatValue(param.value),
-      external: isExternal(param),
-      owner: param.sourceTeam ?? '',
     })),
   );
 
@@ -156,13 +154,17 @@ export class ParameterCatalogPageComponent {
     { value: 'ALL', label: 'Todos', count: this.totalCount() },
     { value: 'CONFIRMED', label: 'Confirmados', count: this.confirmedCount() },
     { value: 'CANDIDATE', label: 'Candidatos', count: this.candidateCount() },
-    { value: 'EXTERNAL', label: 'Externos', count: this.externalCount() },
   ]);
 
   selectTab(value: string): void {
-    if (value === 'ALL' || value === 'CONFIRMED' || value === 'CANDIDATE' || value === 'EXTERNAL') {
+    if (value === 'ALL' || value === 'CONFIRMED' || value === 'CANDIDATE') {
       this.selectedTab.set(value);
     }
+  }
+
+  /** Current value of a parameter, looked up by key: table rows only carry simple values. */
+  valueOf(key: unknown): unknown {
+    return this.allParameters().find(param => param.key === key)?.value;
   }
 
   statusLabel(status: unknown): string {
@@ -185,7 +187,7 @@ export class ParameterCatalogPageComponent {
   }
 
   openEditModal(param: GlobalParameter): void {
-    if (this.isReadOnly() || isExternal(param)) {
+    if (this.isReadOnly()) {
       return;
     }
     this.idempotencyKey = generateIdempotencyKey();
@@ -201,6 +203,9 @@ export class ParameterCatalogPageComponent {
   }
 
   saveParameter(payload: UpdateParameterPayload): void {
+    if (this.isReadOnly()) {
+      return;
+    }
     const param = this.selectedParamForEdit();
     if (!param) {
       return;
@@ -223,19 +228,6 @@ export class ParameterCatalogPageComponent {
   viewHistory(key: string): void {
     void this.router.navigate(['/admin/parameters', key, 'history']);
   }
-
-  formatValue(value: unknown): string {
-    if (value === null || value === undefined) {
-      return '—';
-    }
-    if (typeof value === 'string') {
-      return value;
-    }
-    if (typeof value === 'number' || typeof value === 'boolean') {
-      return value.toString();
-    }
-    return JSON.stringify(value);
-  }
 }
 
 /** Numeric part of a key such as "PAR-07"; keys without digits sort first. */
@@ -243,15 +235,11 @@ function keyNumber(key: string): number {
   return parseInt(key.replace(/\D/g, ''), 10) || 0;
 }
 
-function isExternal(param: GlobalParameter): boolean {
-  return param.status === 'EXTERNAL' || param.status === 'SUSPENDED';
-}
-
 function matchesTab(param: GlobalParameter, tab: CatalogTab): boolean {
   if (tab === 'ALL') {
     return true;
   }
-  return tab === 'EXTERNAL' ? isExternal(param) : param.status === tab;
+  return param.status === tab;
 }
 
 /** Searches key, name and description; the metadata may be missing on backend rows. */

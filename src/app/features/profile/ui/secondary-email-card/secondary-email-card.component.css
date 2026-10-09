@@ -1,0 +1,30 @@
+.stack,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.stack {
+  flex-direction: column;
+}
+
+.address {
+  margin: 0;
+  color: var(--tpi-text-primary);
+}
+
+.sent-notice {
+  margin: 0;
+  text-align: center;
+}
+
+:host {
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host {
+    scroll-behavior: auto;
+  }
+}
