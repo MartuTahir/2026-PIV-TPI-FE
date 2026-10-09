@@ -141,6 +141,14 @@ export interface MaterialChoices {
   materials: LinkableMaterial[];
 }
 
+/**
+ * Sync of the units with Courses, as the editor shows it (HU-37, T-37.2). `error` carries what
+ * to tell the teacher and whether asking again can help: Courses being down can, an archived
+ * course cannot.
+ */
+export type SectionSyncState =
+  { status: 'idle' | 'syncing' } | { status: 'error'; message: string; retryable: boolean };
+
 /** Mirror of the backend's PrerequisiteMode: all prerequisites (AND) or any one of them (OR). */
 export type PrerequisiteMode = 'AND' | 'OR';
 

@@ -13,6 +13,7 @@ import {
   Roadmap,
   Section,
   SectionMaterials,
+  SectionSyncState,
 } from './roadmap.models';
 import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
@@ -35,7 +36,56 @@ const noop = (): void => undefined;
  * `about:blank`), so the status is the only signal that the course has no roadmap yet.
  */
 function isNotFound(err: unknown): boolean {
-  return typeof err === 'object' && err !== null && 'status' in err && err.status === 404;
+  return statusOf(err) === 404;
+}
+
+function statusOf(err: unknown): number | undefined {
+  return typeof err === 'object' &&
+    err !== null &&
+    'status' in err &&
+    typeof err.status === 'number'
+    ? err.status
+    : undefined;
+}
+
+/**
+ * What to tell the teacher when the sync with Courses fails (HU-37, T-37.2). Only the status is
+ * read, for the same reason as `isNotFound`. Nothing was changed in any of these cases.
+ */
+function syncFailure(err: unknown): SectionSyncState {
+  switch (statusOf(err)) {
+    case 409:
+      return {
+        status: 'error',
+        message: 'El curso está archivado: sus unidades ya no se sincronizan con Cursos.',
+        retryable: false,
+      };
+    case 404:
+      return {
+        status: 'error',
+        message:
+          'No hay nada para sincronizar: la sincronización con Cursos no está habilitada, o el curso todavía no tiene unidades en Cursos.',
+        retryable: false,
+      };
+    case 403:
+      return {
+        status: 'error',
+        message: 'Solo el profesor a cargo del curso puede sincronizar sus unidades.',
+        retryable: false,
+      };
+    case 503:
+      return {
+        status: 'error',
+        message: 'Cursos no responde, así que las unidades quedaron como estaban.',
+        retryable: true,
+      };
+    default:
+      return {
+        status: 'error',
+        message: 'No se pudieron sincronizar las unidades con Cursos.',
+        retryable: true,
+      };
+  }
 }
 
 @Injectable({ providedIn: 'root' })
@@ -69,6 +119,9 @@ export class RoadmapStore {
   // the teacher's editor loads them, with `loadMaterials()`.
   private readonly _materials = signal<Record<string, SectionMaterials>>({});
   private readonly _materialsStatus = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  // Sync of the units with Courses (HU-37, T-37.2), asked by the teacher from the list editor.
+  private readonly _sectionSync = signal<SectionSyncState>({ status: 'idle' });
+  readonly sectionSync = this._sectionSync.asReadonly();
   // Bumped after addProgress()/markContentRead() so `progress` refetches without waiting for
   // open() to change the course. `courseCohortId` re-fetches it on its own when the course changes.
   private readonly _progressTick = signal(0);
@@ -163,7 +216,32 @@ export class RoadmapStore {
     this._roadmapMissing.set(false);
     this._materials.set({});
     this._materialsStatus.set('idle');
+    this._sectionSync.set({ status: 'idle' });
     this.reload();
+  }
+
+  /**
+   * Brings the units of the open course in line with the sections of Courses (HU-37, T-37.2).
+   * The answer is the roadmap already reconciled, so it replaces the open one without a second
+   * read. A failure is not a toast: the editor shows it next to the button, with a retry.
+   */
+  syncSections(): void {
+    if (this._sectionSync().status === 'syncing') return;
+    const courseCohortId = this.courseCohortId();
+    this._sectionSync.set({ status: 'syncing' });
+    this.port.syncSections(courseCohortId).subscribe({
+      next: roadmap => {
+        if (this.courseCohortId() !== courseCohortId) return;
+        this._roadmap.set(roadmap);
+        this._roadmapMissing.set(false);
+        this._sectionSync.set({ status: 'idle' });
+        this.feedback.ok('Unidades sincronizadas con Cursos ✓');
+      },
+      error: (err: unknown) => {
+        if (this.courseCohortId() !== courseCohortId) return;
+        this._sectionSync.set(syncFailure(err));
+      },
+    });
   }
 
   /**

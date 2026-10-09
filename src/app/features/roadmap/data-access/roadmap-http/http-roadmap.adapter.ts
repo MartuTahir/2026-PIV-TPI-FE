@@ -137,6 +137,21 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       );
   }
 
+  override syncSections(courseCohortId: string): Observable<Roadmap> {
+    return this.http
+      .post<ApiResponse<BackendRoadmapResponse>>(
+        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/sections/sync`,
+        {},
+      )
+      .pipe(
+        // POST /sections/sync returns the whole roadmap, already reconciled.
+        map((response: ApiResponse<BackendRoadmapResponse>) =>
+          backendRoadmapToRoadmap(courseCohortId, response.data),
+        ),
+        this.fail('syncSections'),
+      );
+  }
+
   override getRoadmap(courseCohortId: string): Observable<Roadmap> {
     return this.http
       .get<ApiResponse<BackendRoadmapResponse>>(`${ROADMAP_API_PREFIX}/courses/${courseCohortId}`)
