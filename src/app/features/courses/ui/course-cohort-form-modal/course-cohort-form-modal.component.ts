@@ -404,7 +404,7 @@ export interface ProfessorOption {
                   }
                 </div>
 
-                <div class="field-box ai-field">
+                <div class="field-box">
                   <span class="field-label" id="ai-enabled-label">Uso de IA</span>
                   <generic-switch
                     label="Usar IA en esta cohorte"
@@ -909,11 +909,13 @@ export interface ProfessorOption {
       min-height: 17rem;
     }
     .grid-2,
+    .grid-3,
     .modality-pills {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 0.5rem;
     }
+    .grid-3,
     .modality-pills {
       grid-template-columns: repeat(3, 1fr);
     }
@@ -1084,17 +1086,6 @@ export interface ProfessorOption {
     }
     .color-select-row {
       align-items: flex-end;
-    }
-    .grid-3 {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 0.5rem;
-      align-items: end;
-    }
-    .ai-field {
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
     }
     .swatch {
       width: 2rem;
