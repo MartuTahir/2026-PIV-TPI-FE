@@ -66,6 +66,13 @@ import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
         transform: translate(-50%, 0);
       }
     }
+    /* The global reduced-motion baseline cannot override the animation shorthand above
+       (WCAG 2.2.2 / 2.3.3). The prompt stays centred through its base transform. */
+    @media (prefers-reduced-motion: reduce) {
+      .market-access {
+        animation: none;
+      }
+    }
     .market-access-icon {
       font-size: 1.875rem;
     }

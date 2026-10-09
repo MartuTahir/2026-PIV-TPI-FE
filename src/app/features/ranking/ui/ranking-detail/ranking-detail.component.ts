@@ -185,6 +185,11 @@ function isIdentified(f: DetailRow): f is RankingRow {
       background: var(--rk-bg);
       transition: transform 0.3s ease;
     }
+    @media (prefers-reduced-motion: reduce) {
+      .rk-xpbar__mask {
+        transition: none;
+      }
+    }
 
     .rk-hud {
       display: flex;

@@ -624,6 +624,13 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
         transform: translate(-50%, 0);
       }
     }
+    /* The global reduced-motion baseline cannot override the animation shorthand above
+       (WCAG 2.2.2 / 2.3.3). The toast stays centred through its base transform. */
+    @media (prefers-reduced-motion: reduce) {
+      .toast {
+        animation: none;
+      }
+    }
     @media (min-width: 640px) {
       .worlds-header {
         padding-inline: 1.5rem;

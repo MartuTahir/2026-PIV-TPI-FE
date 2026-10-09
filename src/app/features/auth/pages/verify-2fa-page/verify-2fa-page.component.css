@@ -135,7 +135,9 @@
     animation: none;
   }
 
+  /* Shown complete at once instead of filling. */
   .progress i {
-    animation-duration: 0.01s;
+    animation: none;
+    transform: scaleX(1);
   }
 }
