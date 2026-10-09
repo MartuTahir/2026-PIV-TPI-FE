@@ -21,6 +21,7 @@ import {
   Progress,
   Roadmap,
   Section,
+  StudentLevel,
   UnitMaterial,
   CourseMaterials,
   prerequisiteModeOf,
@@ -41,6 +42,7 @@ import {
   BackendRulesResponse,
   BackendSectionRequest,
   BackendSectionResponse,
+  BackendStudentLevel,
   BackendStudentProgress,
 } from './backend-roadmap.dto';
 
@@ -291,6 +293,18 @@ export function backendProgressToProgress(dto: BackendStudentProgress): Progress
         ? { nodeId: node.nodeId, status: node.status, blockReason }
         : { nodeId: node.nodeId, status: node.status };
     }),
+  };
+}
+
+/** Backend level -> front level; an omitted next-level field means "no next level" (`null`). */
+export function backendLevelToStudentLevel(dto: BackendStudentLevel): StudentLevel {
+  return {
+    level: dto.level,
+    totalXp: dto.totalXp,
+    currentLevelXp: dto.currentLevelXp,
+    nextLevelXp: dto.nextLevelXp ?? null,
+    xpToNextLevel: dto.xpToNextLevel ?? null,
+    maxLevel: dto.maxLevel,
   };
 }
 

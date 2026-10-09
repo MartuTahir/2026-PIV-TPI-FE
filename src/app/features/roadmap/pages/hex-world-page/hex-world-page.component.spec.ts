@@ -13,6 +13,7 @@ import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 /** Lets the page finish finding its section, which waits for the data port. */
 async function settle(): Promise<void> {
@@ -20,6 +21,9 @@ async function settle(): Promise<void> {
 }
 
 describe('PlayComponent', () => {
+  // The HUD renders the level through the t pipe (HU-38).
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideSpanishI18n()] }));
+
   beforeEach(() => {
     localStorage.clear();
   });
