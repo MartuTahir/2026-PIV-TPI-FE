@@ -149,10 +149,16 @@
         <div class="hud-reading">
           {{ textReading(reading()!) }}
         </div>
-        @if (reading()!.url) {
-          <a [href]="reading()!.url" target="_blank" rel="noopener" class="hud-link">
-            Abrir recurso 🔗
-          </a>
+        @if (unlockedNodeDetail(); as d) {
+          <app-material-access
+            [material]="d.material"
+            [failed]="materialOpenFailed()"
+            (renewalRequested)="renewMaterial()"
+          />
+        } @else if (materialOpenFailed()) {
+          <p class="hud-wrong ui-font" role="alert">
+            No pudimos abrir el material, intentá de nuevo
+          </p>
         }
         <generic-button
           variant="cyan"
@@ -199,6 +205,11 @@
           } @else if (currentNodeDetail()) {
             <app-node-detail [detail]="currentNodeDetail()!" />
             @if (unlockedNodeDetail(); as d) {
+              <app-material-access
+                [material]="d.material"
+                [failed]="materialOpenFailed()"
+                (renewalRequested)="renewMaterial()"
+              />
               <generic-button
                 [variant]="d.readByMe ? 'gold' : 'cyan'"
                 size="sm"

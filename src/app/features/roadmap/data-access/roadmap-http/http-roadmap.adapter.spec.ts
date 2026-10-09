@@ -696,6 +696,31 @@ describe('HttpRoadmapAdapter', () => {
     expect(failure?.code).toBe('student.not-enrolled');
   });
 
+  it('maps the material block of an unlocked node detail (T-42.3)', () => {
+    httpService.nodeDetail = {
+      ...UNLOCKED_DETAIL,
+      material: {
+        contentId: 'c-1',
+        status: 'PUBLISHED',
+        title: 'Guía',
+        type: 'FILE',
+        accessUrl: 'https://files.example/guide',
+        accessUrlExpiresAt: '2099-01-01T00:00:00Z',
+      },
+    };
+    let detail: NodeDetail | undefined;
+    adapter.getNodeDetail('c-1', 'n-1').subscribe(d => (detail = d));
+
+    expect(detail?.status === 'unlocked' && detail.material).toEqual({
+      contentId: 'c-1',
+      status: 'published',
+      title: 'Guía',
+      type: 'FILE',
+      accessUrl: 'https://files.example/guide',
+      accessUrlExpiresAt: '2099-01-01T00:00:00Z',
+    });
+  });
+
   it('keeps only id and status for a locked node detail', () => {
     httpService.nodeDetail = { id: 'n-1', status: 'LOCKED' };
     let detail: NodeDetail | undefined;

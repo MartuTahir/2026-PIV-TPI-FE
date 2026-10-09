@@ -8,10 +8,12 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, of, Subscription, firstValueFrom } from 'rxjs';
@@ -30,6 +32,7 @@ import {
 } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
+import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
 import { worldSectionOf } from '../../domain/world-gen/from-nodes';
 import {
   ATTACHMENT_EMOJI,
@@ -78,6 +81,7 @@ import {
 
 /** Step of a talk: a line of it, back from reading an annex, or leaving for the challenge. */
 type TalkStep = number | { read: string } | 'going';
+import { MaterialAccessComponent } from '../../ui/material-access/material-access.component';
 import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import { UnitNodeListComponent } from '../../ui/unit-node-list/unit-node-list.component';
@@ -102,6 +106,7 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
     GenericCallout,
     GenericEmptyState,
     NodeDetailComponent,
+    MaterialAccessComponent,
     UnitNodeListComponent,
     Icon3dComponent,
   ],
@@ -123,6 +128,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private challengesService = inject(ChallengesService);
   private auth = inject(AuthService);
   private toastService = inject(ToastService);
+  private readonly document = inject(DOCUMENT);
   protected readonly openingAttempt = signal(false);
   private readonly cv = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
 
@@ -281,6 +287,49 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return detail?.status === 'unlocked' ? detail : undefined;
   });
 
+  /** Whether the last attempt to open the material of the shown node failed; resets per node. */
+  protected readonly materialOpenFailed = linkedSignal<string | undefined, boolean>({
+    source: () => this.currentNodeDetail()?.id,
+    computation: () => false,
+  });
+
+  /** Detail the student had when the URL was found expired; set while a fresh one is awaited. */
+  private readonly renewalBase = signal<{ detail: NodeDetail | undefined } | null>(null);
+
+  /**
+   * The signed URL of the material is expired or about to be (T-42.3): fetch the node detail again
+   * (the resource's `reload()`) and open the URL it brings. Ignored while a renewal is in flight.
+   */
+  protected renewMaterial(): void {
+    if (this.renewalBase()) return;
+    this.materialOpenFailed.set(false);
+    const base = { detail: this.currentNodeDetail() };
+    if (!this.nodeDetail.reload()) {
+      this.materialOpenFailed.set(true);
+      return;
+    }
+    this.renewalBase.set(base);
+  }
+
+  /** Opens the renewed URL in a new tab, or flags the failure when it is still expired or missing. */
+  private finishMaterialRenewal(): void {
+    this.renewalBase.set(null);
+    const material = this.unlockedNodeDetail()?.material;
+    const url = openableUrlOf(material);
+    if (!url || isMaterialUrlExpired(material?.accessUrlExpiresAt, Date.now())) {
+      this.materialOpenFailed.set(true);
+      return;
+    }
+    // Not `noopener` in the features string: it makes `open` return null, which hides a blocked
+    // pop-up. The opener is cut by hand instead.
+    const tab = this.document.defaultView?.open(url, '_blank');
+    if (!tab) {
+      this.materialOpenFailed.set(true);
+      return;
+    }
+    tab.opener = null;
+  }
+
   protected readonly nodeDetailErrorMessage = computed((): string => {
     const error: unknown = this.nodeDetail.error();
     const status =
@@ -393,6 +442,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private syncSub?: Subscription;
 
   constructor() {
+    // A renewal ends when the reload brings a new detail (or fails); `reload()` only schedules the
+    // request, so a still-resolved status with the old detail is not the end.
+    effect(() => {
+      const base = this.renewalBase();
+      if (!base) return;
+      const status = this.nodeDetail.status();
+      const done =
+        status === 'error' || (status === 'resolved' && this.nodeDetail.value() !== base.detail);
+      if (done) untracked(() => this.finishMaterialRenewal());
+    });
     effect(() => {
       const currentEnv = this.theme.environment();
       this.world3d.applyTheme(currentEnv);
