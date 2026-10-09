@@ -43,6 +43,8 @@ export interface BackendNodeResponse {
   available?: boolean;
   /** Icon chosen by the teacher (HU-43); absent means the front's default by node type. */
   iconKey?: BackendIconKey;
+  /** Courses material linked to a content node (HU-04); null or absent means none. */
+  contentId?: string | null;
 }
 
 /** Single section as returned by the backend (only what the backend owns). */
@@ -103,6 +105,11 @@ export interface BackendNodePatch {
 /** Body for `PATCH /nodes/{nodeId}/availability` (T-41.3). */
 export interface BackendAvailabilityRequest {
   available: boolean;
+}
+
+/** Body for `PATCH /nodes/{nodeId}/content` (HU-04): null unlinks the material. */
+export interface BackendContentLinkRequest {
+  contentId: string | null;
 }
 
 /** Body for `PATCH /nodes/{nodeId}/prerequisite-mode`. */

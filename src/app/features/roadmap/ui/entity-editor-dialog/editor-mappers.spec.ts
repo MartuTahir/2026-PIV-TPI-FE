@@ -142,6 +142,30 @@ describe('editedNodeFromEditor', () => {
   });
 });
 
+describe('material of a reading node (T-04.3)', () => {
+  it('carries the chosen material of a new reading node', () => {
+    const dto = newNodeFromEditor(result({ nodeType: 'theory', contentId: 'mat-1' }));
+    expect(dto.contentId).toBe('mat-1');
+  });
+
+  it('carries the change of an edited reading node: a material, unlink or keep', () => {
+    const current = activity({ contentId: 'mat-1' });
+    const edit = (contentId: string | null | undefined): string | null | undefined =>
+      editedNodeFromEditor(result({ nodeType: 'theory', contentId }), current).contentId;
+
+    expect(edit('mat-2')).toBe('mat-2');
+    expect(edit(null)).toBeNull();
+    expect(edit(undefined)).toBeUndefined();
+  });
+
+  it('never sends a material for a node that is not a reading', () => {
+    const chosen = result({ nodeType: 'practical-challenge', contentId: 'mat-1' });
+
+    expect(newNodeFromEditor(chosen).contentId).toBeUndefined();
+    expect(editedNodeFromEditor(chosen, activity()).contentId).toBeUndefined();
+  });
+});
+
 describe('biome round trip (editor <-> roadmap)', () => {
   it('keeps every editor biome when it is saved and reopened', () => {
     for (const biome of ['meadow', 'desert', 'snow', 'lava', 'space'] as const) {

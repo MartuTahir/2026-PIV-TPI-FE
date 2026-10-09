@@ -17,7 +17,7 @@ export type StudentCourseSort = 'recent' | 'name';
 
 /** Student course card of the grid and list views. */
 export interface StudentCourse {
-  /** Course cohort id; the `:id` of `/roadmap/student/course/:id`. */
+  /** Course cohort id; the `:id` of `/roadmap/play/:id`. */
   readonly id: string;
   /** Display name of the course (the base course name). */
   readonly name: string;
