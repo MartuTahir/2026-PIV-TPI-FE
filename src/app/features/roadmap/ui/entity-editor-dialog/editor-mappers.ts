@@ -60,6 +60,7 @@ export function newNodeFromEditor(r: EditorResult): NewActivity {
     livesPolicy: isChallengeType(nodeType) ? r.livesPolicy : undefined,
     available: r.available ?? true,
     iconKey: isChallengeType(nodeType) ? r.iconKey : undefined,
+    contentId: nodeType === 'theory' ? r.contentId : undefined,
   };
 }
 
@@ -88,5 +89,7 @@ export function editedNodeFromEditor(r: EditorResult, current: Activity): NewAct
     livesPolicy,
     available: r.available ?? current.available ?? true,
     iconKey,
+    // Only reading nodes link a Courses material (HU-04); absent keeps the current one.
+    contentId: nodeType === 'theory' ? r.contentId : undefined,
   };
 }

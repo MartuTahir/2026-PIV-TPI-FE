@@ -1,0 +1,179 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+
+import {
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericEmptyState,
+  GenericSpinner,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
+
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
+
+import {
+  ReportConfig,
+  ReportRunRequest,
+  ReportTemplate,
+} from '../../../../data-access/reports.models';
+import {
+  TemplateSaveRequest,
+  configRunRequest,
+  newTemplate,
+  rowsLabel,
+} from '../../data-access/report-builder.models';
+import { ReportBuilderService } from '../../data-access/report-builder.service';
+import { ReportConfigFormComponent } from '../../ui/report-config-form/report-config-form.component';
+import { ReportResultsComponent } from '../../ui/report-results/report-results.component';
+
+/** Shown when the run fails and the backend sent no ErrorApi message. */
+export const RUN_FAILED_MESSAGE = 'No se pudo generar el reporte.';
+
+/** Shown when saving a template fails and the backend sent no ErrorApi message. */
+export const SAVE_FAILED_MESSAGE = 'No se pudo guardar la plantilla.';
+
+/**
+ * Smart page of the dynamic report builder (US-15 phase 2, 15-T8). It loads
+ * the metrics catalog and the caller's templates, turns the form's definition
+ * into a run request, pages the result through the backend, loads a template
+ * into the form and saves definitions as templates.
+ */
+@Component({
+  selector: 'app-report-builder-page',
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericCard,
+    GenericTitle,
+    GenericEmptyState,
+    GenericSpinner,
+    ReportConfigFormComponent,
+    ReportResultsComponent,
+  ],
+  templateUrl: './report-builder-page.component.html',
+  styleUrl: './report-builder-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ReportBuilderPageComponent {
+  private readonly reportBuilder = inject(ReportBuilderService);
+  private readonly permissions = inject(PermissionsService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Only ADMIN may leave the course empty and read the whole platform. */
+  readonly requiresCourse = !this.permissions.can('editGlobalConfig');
+
+  readonly metricsResource = this.reportBuilder.metricsResource();
+
+  // value() throws while a resource is in error, so it is only read once hasValue() says so.
+  readonly metrics = computed(() =>
+    this.metricsResource.hasValue() ? this.metricsResource.value() : [],
+  );
+
+  /** Current request; undefined until the first run, so nothing is sent on load. */
+  readonly runRequest = signal<ReportRunRequest | undefined>(undefined);
+
+  readonly runResource = this.reportBuilder.runResource(this.runRequest);
+
+  readonly running = computed(() => this.runResource.isLoading());
+
+  /** Last successful page; undefined while nothing ran or the last run failed. */
+  readonly result = computed(() =>
+    this.runResource.hasValue() ? this.runResource.value() : undefined,
+  );
+
+  /**
+   * Short status for screen readers (aria-live): the results appear below the
+   * form without moving the focus, so the change is announced instead.
+   */
+  readonly runStatus = computed(() => {
+    if (this.running()) {
+      return 'Generando el reporte.';
+    }
+    const result = this.result();
+    if (result) {
+      return `Reporte generado: ${rowsLabel(result.totalElements)} en total.`;
+    }
+    return '';
+  });
+
+  /** Message of the last failed run: the backend ErrorApi message when there is one. */
+  readonly runError = computed(() => {
+    const error = this.runResource.error();
+    return error ? errorMessage(error, RUN_FAILED_MESSAGE) : null;
+  });
+
+  readonly templatesResource = this.reportBuilder.templatesResource();
+
+  readonly templates = computed(() =>
+    this.templatesResource.hasValue() ? this.templatesResource.value() : [],
+  );
+
+  /** True when the templates could not be loaded; the form offers a retry. */
+  readonly templatesUnavailable = computed(() => Boolean(this.templatesResource.error()));
+
+  /** Definition loaded from a template into the form; a new object refills it. */
+  readonly formPreset = signal<ReportConfig | null>(null);
+
+  readonly saving = signal(false);
+  readonly saveMessage = signal<string | null>(null);
+  readonly saveError = signal<string | null>(null);
+
+  onConfigSubmitted(config: ReportConfig): void {
+    this.runRequest.set(configRunRequest(config));
+  }
+
+  onPageRequested(page: number): void {
+    this.runRequest.update(request => (request ? { ...request, page } : request));
+  }
+
+  onTemplateApplied(template: ReportTemplate): void {
+    // A copy, so applying the same template twice still refills the form.
+    this.formPreset.set({ ...template.config });
+  }
+
+  onTemplateSaveRequested(request: TemplateSaveRequest): void {
+    this.saving.set(true);
+    this.saveMessage.set(null);
+    this.saveError.set(null);
+    this.reportBuilder
+      .saveTemplate(newTemplate(request))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: saved => {
+          this.saving.set(false);
+          this.saveMessage.set(`Plantilla «${saved.name}» guardada.`);
+          this.templatesResource.reload();
+        },
+        error: (error: unknown) => {
+          this.saving.set(false);
+          this.saveError.set(errorMessage(error, SAVE_FAILED_MESSAGE));
+        },
+      });
+  }
+}
+
+/**
+ * Reads the ErrorApi message of a failed request (e.g. a period longer than
+ * the backend allows), falling back to the given generic message.
+ */
+function errorMessage(error: unknown, fallback: string): string {
+  if (error instanceof HttpErrorResponse) {
+    const body: unknown = error.error;
+    if (typeof body === 'object' && body !== null && 'message' in body) {
+      const message = body.message;
+      if (typeof message === 'string' && message.trim() !== '') {
+        return message;
+      }
+    }
+  }
+  return fallback;
+}

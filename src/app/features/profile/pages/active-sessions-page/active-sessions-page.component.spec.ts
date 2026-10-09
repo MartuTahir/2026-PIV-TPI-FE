@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { Observable, of } from 'rxjs';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -43,12 +43,18 @@ describe('ActiveSessionsPageComponent', () => {
   let closeOtherSessions: ReturnType<typeof vi.fn>;
   let reload: ReturnType<typeof vi.fn>;
   let isLoading: ReturnType<typeof signal<boolean>>;
+  let hasValue: ReturnType<typeof signal<boolean>>;
+  let resourceError: ReturnType<typeof signal<unknown>>;
+  let resourceValue: ReturnType<typeof signal<ActiveSession[]>>;
 
   beforeEach(() => {
     closeSession = vi.fn((): Observable<void> => of(undefined));
     closeOtherSessions = vi.fn((): Observable<void> => of(undefined));
     reload = vi.fn();
     isLoading = signal(false);
+    hasValue = signal(true);
+    resourceError = signal<unknown>(null);
+    resourceValue = signal(sessions);
 
     TestBed.configureTestingModule({
       imports: [ActiveSessionsPageComponent],
@@ -59,10 +65,13 @@ describe('ActiveSessionsPageComponent', () => {
           provide: ActiveSessionsService,
           useValue: {
             activeSessionsResource: (): object => ({
-              value: signal(sessions),
+              value: (): ActiveSession[] => {
+                if (!hasValue()) throw new Error('Resource value is unavailable');
+                return resourceValue();
+              },
               isLoading,
-              hasValue: (): boolean => true,
-              error: signal(null),
+              hasValue,
+              error: resourceError,
               reload,
             }),
             closeSession,
@@ -111,7 +120,26 @@ describe('ActiveSessionsPageComponent', () => {
     expect(component.formatDateTime('1970-01-01T00:00:00Z')).toBe('Sin datos');
   });
 
-  it('confirms and closes one remote session', () => {
+  it('shows the retry state without reading a missing resource value', () => {
+    hasValue.set(false);
+    resourceError.set(new Error('Request failed'));
+
+    expect(() => fixture.detectChanges()).not.toThrow();
+    expect(host.querySelector('generic-callout')).not.toBeNull();
+    expect(host.textContent).toContain('Reintentar');
+  });
+
+  it('uses in-app navigation for an ordinary back-link click', () => {
+    const router = TestBed.inject(Router);
+    const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const backLink = host.querySelector<HTMLAnchorElement>('generic-back-link a');
+
+    backLink?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+
+    expect(navigateByUrl).toHaveBeenCalledWith('/profile');
+  });
+
+  it('confirms one remote session and restores focus to the page heading', async () => {
     const closeButton = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(
       button => button.textContent?.includes('Cerrar Android · Chrome'),
     );
@@ -124,8 +152,26 @@ describe('ActiveSessionsPageComponent', () => {
       .find(button => button.textContent?.trim() === 'Confirmar')
       ?.click();
     fixture.detectChanges();
+    await fixture.whenStable();
 
     expect(closeSession).toHaveBeenCalledWith('sid-phone');
     expect(reload).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(host.querySelector('generic-title'));
+  });
+
+  it('confirms and closes all other sessions', () => {
+    const closeAllButton = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(
+      button => button.textContent?.includes('Cerrar todas las demás'),
+    );
+    closeAllButton?.click();
+    fixture.detectChanges();
+
+    const dialog = host.querySelector('[role="dialog"]');
+    Array.from(dialog?.querySelectorAll('button') ?? [])
+      .find(button => button.textContent?.trim() === 'Confirmar')
+      ?.click();
+    fixture.detectChanges();
+
+    expect(closeOtherSessions).toHaveBeenCalledTimes(1);
   });
 });

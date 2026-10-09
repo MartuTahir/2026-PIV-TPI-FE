@@ -41,6 +41,7 @@ const ANGULAR_ITEMS = {
     quantity: 3,
     name: 'Poción de vida',
     icon: 'heart',
+    kind: 'LIFE',
     description: 'Recupera 1 vida',
   },
   shield: { id: 'ang-9', type: 'general', quantity: 1, name: 'Escudo', icon: 'lock' },

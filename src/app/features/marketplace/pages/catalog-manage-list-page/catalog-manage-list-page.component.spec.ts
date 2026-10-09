@@ -251,23 +251,25 @@ describe('CatalogManageListPageComponent', () => {
         return element().querySelector('nav[aria-label="Secciones de Economía"]');
       }
 
-      it('links the wallet and the market, marking the market as the current page', () => {
+      it('links the wallet, the market and the inventory, marking the market as current', () => {
         const links = Array.from(nav()?.querySelectorAll('a') ?? []);
 
-        expect(links.map(a => a.textContent?.trim())).toEqual(['Billetera', 'Mercado']);
-        expect(links[0]?.getAttribute('href')).toBe('/accounting');
-        expect(links[0]?.getAttribute('aria-current')).toBeNull();
-        expect(links[1]?.getAttribute('href')).toBe('/marketplace');
-        expect(links[1]?.getAttribute('aria-current')).toBe('page');
-      });
-
-      it('has no Inventario link: the inventory only exists per course', () => {
-        expect(nav()?.textContent).not.toContain('Inventario');
+        expect(links.map(a => a.textContent?.trim())).toEqual([
+          'Billetera',
+          'Mercado',
+          'Inventario',
+        ]);
+        expect(links.map(a => a.getAttribute('href'))).toEqual([
+          '/accounting',
+          '/marketplace',
+          '/accounting/inventory',
+        ]);
+        expect(links.map(a => a.getAttribute('aria-current'))).toEqual([null, 'page', null]);
       });
 
       it('uses the kit tab classes and icons hidden from assistive tech', () => {
         expect(nav()?.classList).toContain('tpi-tabs');
-        expect(nav()?.querySelectorAll('a.tpi-tab').length).toBe(2);
+        expect(nav()?.querySelectorAll('a.tpi-tab').length).toBe(3);
         nav()
           ?.querySelectorAll('svg')
           .forEach(icon => expect(icon.getAttribute('aria-hidden')).toBe('true'));

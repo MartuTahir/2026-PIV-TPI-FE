@@ -1,4 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { Router } from '@angular/router';
 import {
   GenericBadge,
   GenericBackLink,
@@ -40,6 +51,11 @@ export class ActiveSessionsPageComponent {
   private readonly sessionsService = inject(ActiveSessionsService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly heading = viewChild<unknown, ElementRef<HTMLElement>>('heading', {
+    read: ElementRef,
+  });
 
   protected readonly sessionsResource = this.sessionsService.activeSessionsResource();
   protected readonly closeConfirmOpen = signal(false);
@@ -47,7 +63,9 @@ export class ActiveSessionsPageComponent {
   protected readonly closeAllRequested = signal(false);
   protected readonly closing = signal(false);
 
-  protected readonly sessions = computed(() => this.sessionsResource.value() ?? []);
+  protected readonly sessions = computed(() =>
+    this.sessionsResource.hasValue() ? (this.sessionsResource.value() ?? []) : [],
+  );
   protected readonly otherSessions = computed(() =>
     this.sessions().filter(session => !session.current),
   );
@@ -104,6 +122,15 @@ export class ActiveSessionsPageComponent {
     this.closeAllRequested.set(false);
   }
 
+  /** Keeps ordinary clicks inside the SPA while preserving modified-link browser behaviour. */
+  protected navigateBack(event: MouseEvent): void {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    void this.router.navigateByUrl('/profile');
+  }
+
   protected confirmClose(): void {
     if (this.closing()) return;
     const selected = this.selectedSession();
@@ -120,6 +147,7 @@ export class ActiveSessionsPageComponent {
         this.closeAllRequested.set(false);
         this.closing.set(false);
         this.sessionsResource.reload();
+        afterNextRender(() => this.heading()?.nativeElement.focus(), { injector: this.injector });
         this.toast.success(
           this.i18n.t(
             selected ? 'profile.sessions.closedOneTitle' : 'profile.sessions.closedAllTitle',

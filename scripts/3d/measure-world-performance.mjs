@@ -12,6 +12,8 @@ import {
   verifyServedCorpus,
   hashJson,
   assertRunArtifact,
+  readJson,
+  requireCorpus,
 } from './corpus-contract.mjs';
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -28,6 +30,9 @@ const baselinePath = path.join(
   'evidence',
   'browser-baseline.json',
 );
+// Read-only: the T-08.3 analysis is the path/hash record of the corpus the historical
+// baseline was measured on (T-08.1 reports no additions or removals before it).
+const historicalCorpusSource = 'docs/performance/evidence/t-08-3/corpus-analysis.json';
 const viewport = { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false };
 const biomes = ['Desert', 'Forest', 'Sandstone', 'Snow', 'Nether', 'Space'];
 const sampleCount = 5;
@@ -414,6 +419,33 @@ function summarize(runs) {
   return summary;
 }
 
+// Timings are only attributable to the optimization when both measurements used the
+// same models. The corpus changes with the frontend, so this is reported, never assumed.
+export async function compareWithHistoricalCorpus(currentScope = scope) {
+  requireCorpus(currentScope);
+  const historical = await readJson(path.join(currentScope.root, historicalCorpusSource));
+  const before = new Map(historical.models.map(model => [model.model, model.sha256]));
+  const current = new Map(currentScope.snapshot.models);
+  const added = [...current.keys()].filter(model => !before.has(model));
+  const removed = [...before.keys()].filter(model => !current.has(model));
+  const modified = [...current.keys()].filter(
+    model => before.has(model) && before.get(model) !== current.get(model),
+  );
+  const sameCorpus = !added.length && !removed.length && !modified.length;
+  return {
+    source: historicalCorpusSource,
+    historicalModels: before.size,
+    currentModels: current.size,
+    added,
+    removed,
+    modified,
+    sameCorpus,
+    caveat: sameCorpus
+      ? null
+      : `The measured corpus differs from the historical baseline corpus (${added.length} added, ${removed.length} removed, ${modified.length} modified models); timing differences are not attributable solely to the optimization.`,
+  };
+}
+
 export async function measurementPreflight(currentScope = scope) {
   const report = await loadRunReport(currentScope);
   const originalGlbs = await verifyCorpus(currentScope);
@@ -430,6 +462,7 @@ async function main() {
   }
   const { report: optimizationReport, originalGlbs, optimizedGlbs } = await measurementPreflight();
   const baseline = JSON.parse(await readFile(baselinePath, 'utf8'));
+  const baselineCorpus = await compareWithHistoricalCorpus();
   await verifyServedCorpus(scope, appliedHashes(optimizationReport), targetUrl);
   const health = await fetch(new URL('/healthz', targetUrl));
   if (!health.ok) throw new Error(`Nginx health check failed with HTTP ${health.status}`);
@@ -440,8 +473,14 @@ async function main() {
   const report = {
     context: scope.context,
     optimizationReportSha256: hashJson(optimizationReport),
-    baselineCaveat:
-      'Historical T-08.1 includes five models retired by T-08.7; timing deltas are not attributable solely to quantization.',
+    corpus: {
+      commit: scope.snapshot.commit,
+      sha256: scope.context.corpusSha256,
+      models: scope.snapshot.count,
+      bytes: scope.snapshot.bytes,
+    },
+    baselineCorpus,
+    baselineCaveat: baselineCorpus.caveat,
     measuredAt: new Date().toISOString(),
     target: targetUrl,
     methodology: {
@@ -470,6 +509,8 @@ async function main() {
     coldSummary,
     warmSummary,
     comparison: {
+      sameCorpusAsBaseline: baselineCorpus.sameCorpus,
+      caveat: baselineCorpus.caveat,
       cold: {
         beforeMs: baseline.coldSummary.worldUsableMs.median,
         afterMs: coldSummary.worldUsableMs.median,
@@ -506,6 +547,7 @@ async function main() {
       2,
     ),
   );
+  if (baselineCorpus.caveat) console.warn(`WARNING: ${baselineCorpus.caveat}`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))

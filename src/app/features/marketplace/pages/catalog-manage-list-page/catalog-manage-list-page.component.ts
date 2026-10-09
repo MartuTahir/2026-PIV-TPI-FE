@@ -7,7 +7,6 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
@@ -18,6 +17,8 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { EconomyBreadcrumbComponent } from '../../../../core/layout/economy-breadcrumb/economy-breadcrumb.component';
+import { EconomyNavComponent } from '../../../../core/layout/economy-nav/economy-nav.component';
 import { CohortStatus } from '../../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import {
@@ -62,7 +63,8 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
   selector: 'app-catalog-manage-list-page',
   standalone: true,
   imports: [
-    RouterLink,
+    EconomyBreadcrumbComponent,
+    EconomyNavComponent,
     CohortManageCardSkeletonComponent,
     GenericButton,
     GenericEmptyState,
@@ -73,6 +75,10 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
   ],
   template: `
     <section class="catalog-manage-page">
+      @if (pickerMode() === 'enter') {
+        <app-economy-breadcrumb [section]="{ label: 'Mercado', href: '/marketplace' }" />
+      }
+
       <header class="page-header">
         <div class="head-text">
           <h1>{{ headingText() }}</h1>
@@ -96,26 +102,7 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
       <!-- Section nav and cards sit 18px apart, as in the mock; the page grid gap is wider. -->
       <div class="page-body">
         @if (pickerMode() === 'enter') {
-          <nav class="tpi-tabs" aria-label="Secciones de Economía">
-            <a class="tpi-tab" routerLink="/accounting">
-              <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="12" cy="12" r="9" />
-                <path d="M12 7v10" />
-                <path
-                  d="M15 9.5c-.6-.9-1.7-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.3 0-2.4-.6-3-1.5"
-                />
-              </svg>
-              Billetera
-            </a>
-            <a class="tpi-tab" routerLink="/marketplace" aria-current="page">
-              <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
-                <path d="M3 6h18" />
-                <path d="M16 10a4 4 0 0 1-8 0" />
-              </svg>
-              Mercado
-            </a>
-          </nav>
+          <app-economy-nav current="market" />
         }
 
         @if (pickerMode() === 'enter') {
@@ -326,32 +313,9 @@ const SCOPE_OPTIONS: GenericSegmentedOption[] = [
       border: 0;
     }
 
-    .tab-icon {
-      flex: none;
-      width: 1rem;
-      height: 1rem;
-      fill: none;
-      stroke: currentcolor;
-      stroke-width: 2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-
-    /* The kit styles the selected tab through aria-selected; a link marks the current page instead. */
-    .tpi-tab[aria-current='page'] {
-      color: var(--accent-primary);
-      font-weight: 700;
-      border-color: var(--accent-primary-fill);
-    }
-
     .page-body {
       display: grid;
       gap: 1.125rem;
-    }
-
-    .tpi-tabs {
-      justify-content: center;
-      margin-bottom: 0;
     }
 
     .pagination-bar {

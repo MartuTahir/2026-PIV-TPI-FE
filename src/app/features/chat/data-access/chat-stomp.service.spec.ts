@@ -1,0 +1,166 @@
+import '@angular/compiler';
+import { DestroyRef, Injector } from '@angular/core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ChatStompService } from './chat-stomp.service';
+
+describe('ChatStompService', () => {
+  let service: ChatStompService;
+
+  beforeEach(() => {
+    const injector = Injector.create({
+      providers: [ChatStompService, { provide: DestroyRef, useValue: { onDestroy: vi.fn() } }],
+    });
+    service = injector.get(ChatStompService);
+  });
+
+  afterEach(() => {
+    service.disconnect();
+  });
+
+  describe('STOMP 1.2 Frame Serialization & Parsing', () => {
+    it('formats a STOMP frame with escaped headers and null-byte termination', () => {
+      const formatted = service.formatFrame(
+        'SEND',
+        {
+          destination: '/app/channel/test:room/messages',
+          'custom-header': 'line1\nline2\\backslash',
+        },
+        '{"text":"hello"}',
+      );
+
+      expect(formatted).toContain('SEND\n');
+      expect(formatted).toContain('destination:/app/channel/test\\croom/messages\n');
+      expect(formatted).toContain('custom-header:line1\\nline2\\\\backslash\n');
+      expect(formatted).toContain('\n{"text":"hello"}\0');
+    });
+
+    it('parses raw incoming STOMP frames and unescapes header values correctly', () => {
+      const rawFrame =
+        'MESSAGE\n' +
+        'subscription:sub-0\n' +
+        'destination:/user/queue/chat-feedback\n' +
+        'header-with-colon:foo\\cbar\n' +
+        '\n' +
+        '{"delivery_status":"BLOCKED"}\0';
+
+      const frames = service.parseFrames(rawFrame);
+
+      expect(frames.length).toBe(1);
+      const frame = frames[0];
+      expect(frame.command).toBe('MESSAGE');
+      expect(frame.headers['subscription']).toBe('sub-0');
+      expect(frame.headers['destination']).toBe('/user/queue/chat-feedback');
+      expect(frame.headers['header-with-colon']).toBe('foo:bar');
+      expect(frame.body).toBe('{"delivery_status":"BLOCKED"}');
+    });
+
+    it('handles multiple STOMP frames concatenated in a single packet', () => {
+      const packet =
+        'CONNECTED\nversion:1.2\n\n\0' +
+        'MESSAGE\nsubscription:sub-1\ndestination:/topic/chat\n\n{"msg":1}\0';
+
+      const frames = service.parseFrames(packet);
+
+      expect(frames.length).toBe(2);
+      expect(frames[0].command).toBe('CONNECTED');
+      expect(frames[1].command).toBe('MESSAGE');
+      expect(frames[1].body).toBe('{"msg":1}');
+    });
+
+    it('ignores empty whitespace or keepalive heartbeat pulses', () => {
+      const emptyFrames = service.parseFrames('\n\r\n');
+      expect(emptyFrames.length).toBe(0);
+    });
+  });
+
+  describe('Subscriptions and Payload Routing', () => {
+    it('subscribes to a destination and delivers parsed JSON payloads', async () => {
+      const testDestination = '/user/queue/chat-feedback';
+      const mockPayload = {
+        message_id: 'm-1',
+        delivery_status: 'BLOCKED',
+        display_message: 'Tu mensaje fue bloqueado',
+      };
+
+      const payloadPromise = new Promise<typeof mockPayload>(resolve => {
+        service.subscribe<typeof mockPayload>(testDestination).subscribe({
+          next: (payload: typeof mockPayload): void => {
+            resolve(payload);
+          },
+        });
+      });
+
+      // Simulate incoming raw STOMP MESSAGE frame directed to that destination
+      const incomingRaw =
+        'MESSAGE\n' +
+        'destination:/user/queue/chat-feedback\n' +
+        'subscription:sub-0\n' +
+        '\n' +
+        JSON.stringify(mockPayload) +
+        '\0';
+
+      // Exercise frame processor
+      const parsed = service.parseFrames(incomingRaw);
+      expect(parsed.length).toBe(1);
+
+      // Access private handleIncomingRawData via reflection for testing
+      (
+        service as unknown as { handleIncomingRawData: (raw: string) => void }
+      ).handleIncomingRawData(incomingRaw);
+
+      const result = await payloadPromise;
+      expect(result).toEqual(mockPayload);
+    });
+
+    it('returns raw text if incoming message body is not valid JSON', async () => {
+      const textPromise = new Promise<string>(resolve => {
+        service.subscribe<string>('/topic/plain').subscribe({
+          next: (payload: string): void => {
+            resolve(payload);
+          },
+        });
+      });
+
+      const incomingRaw =
+        'MESSAGE\n' +
+        'destination:/topic/plain\n' +
+        'subscription:sub-0\n' +
+        '\n' +
+        'plain string\0';
+
+      (
+        service as unknown as { handleIncomingRawData: (raw: string) => void }
+      ).handleIncomingRawData(incomingRaw);
+
+      const result = await textPromise;
+      expect(result).toBe('plain string');
+    });
+  });
+
+  describe('Connection Lifecycle', () => {
+    it('initializes in DISCONNECTED status', () => {
+      expect(service.status()).toBe('DISCONNECTED');
+    });
+
+    it('transitions to CONNECTED and resets reconnect attempts when CONNECTED frame arrives', () => {
+      const connectedRaw = 'CONNECTED\nversion:1.2\nheart-beat:10000,10000\n\n\0';
+
+      (
+        service as unknown as { handleIncomingRawData: (raw: string) => void }
+      ).handleIncomingRawData(connectedRaw);
+
+      expect(service.status()).toBe('CONNECTED');
+    });
+
+    it('transitions to ERROR status when ERROR frame arrives', () => {
+      const errorRaw = 'ERROR\nmessage:Connection failed\n\n\0';
+
+      (
+        service as unknown as { handleIncomingRawData: (raw: string) => void }
+      ).handleIncomingRawData(errorRaw);
+
+      expect(service.status()).toBe('ERROR');
+    });
+  });
+});
