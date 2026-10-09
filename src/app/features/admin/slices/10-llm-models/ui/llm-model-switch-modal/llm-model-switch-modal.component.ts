@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericDrawer } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericModal } from '@2026-p4-fe/ui';
 
 import { LlmModel } from '../../data-access/llm-model.models';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
@@ -8,14 +8,16 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
 /**
  * Confirmation modal shown before switching the active model of a function.
  * It displays the current active model and the new one and requires an
- * explicit confirmation before the switch is executed (CA4).
+ * explicit confirmation before the switch is executed (CA4). Stays a
+ * `GenericModal` (not a drawer): it's a blocking confirmation, the only
+ * allowed exception in the `overlays-and-disclosure` skill.
  */
 @Component({
   selector: 'app-llm-model-switch-modal',
   standalone: true,
-  imports: [OverlayFocusDirective, GenericButton, GenericCallout, GenericDrawer],
+  imports: [OverlayFocusDirective, GenericButton, GenericCallout, GenericModal],
   template: `
-    <generic-drawer
+    <generic-modal
       [open]="true"
       title="Activar modelo"
       subtitle="La conmutación reemplaza el modelo activo de esta función."
@@ -72,7 +74,7 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
           {{ submitting() ? 'Activando...' : 'Activar y conmutar' }}
         </generic-button>
       </div>
-    </generic-drawer>
+    </generic-modal>
   `,
   styles: `
     .switch-summary {

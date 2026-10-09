@@ -7,6 +7,11 @@ import { GenericButton } from '@2026-p4-fe/ui';
 
 import { GrantAdminRoleRequest } from '../../data-access/admin-account.models';
 import { AdminAccountModalComponent } from './admin-account-modal.component';
+import {
+  mockOverlayLayout,
+  press,
+  settle,
+} from '../../../../../../core/a11y/testing/overlay-focus-test-helpers';
 
 /**
  * Stands in for the real trigger on `admin-accounts-page`
@@ -141,8 +146,7 @@ describe('AdminAccountModalComponent', () => {
     let host: HTMLElement;
 
     beforeEach(async () => {
-      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(10);
-      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(10);
+      mockOverlayLayout();
 
       TestBed.resetTestingModule();
       await TestBed.configureTestingModule({ imports: [HostComponent] }).compileComponents();
@@ -157,23 +161,11 @@ describe('AdminAccountModalComponent', () => {
       host.remove();
     });
 
-    async function settle(): Promise<void> {
-      hostFixture.detectChanges();
-      await hostFixture.whenStable();
-      hostFixture.detectChanges();
-      await new Promise(resolve => setTimeout(resolve));
-    }
-
-    function press(key: string): void {
-      const target = document.activeElement ?? document.body;
-      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
-    }
-
     it('opens with Enter, traps Tab, and Esc returns focus to the trigger', async () => {
       const trigger = host.querySelector<HTMLButtonElement>('#grant-trigger')!;
       trigger.focus();
       trigger.click(); // Enter/Space on a focused native <button> activates it the same way.
-      await settle();
+      await settle(hostFixture);
 
       const panel = host.querySelector('generic-drawer [role="dialog"]');
       expect(panel).not.toBeNull();
@@ -185,7 +177,7 @@ describe('AdminAccountModalComponent', () => {
       expect(panel?.contains(document.activeElement)).toBe(true);
 
       press('Escape');
-      await settle();
+      await settle(hostFixture);
 
       expect(host.querySelector('generic-drawer [role="dialog"]')).toBeNull();
       expect(document.activeElement).toBe(trigger);

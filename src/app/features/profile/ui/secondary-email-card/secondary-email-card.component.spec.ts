@@ -1,6 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  mockOverlayLayout,
+  press,
+  settle,
+} from '../../../../core/a11y/testing/overlay-focus-test-helpers';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { SecondaryEmailCardComponent } from './secondary-email-card.component';
 
@@ -115,24 +120,9 @@ describe('SecondaryEmailCardComponent', () => {
   // closes and returns focus to the trigger. jsdom has no layout, so CDK would
   // treat every element as hidden and find nothing to focus.
   describe('keyboard navigation', () => {
-    beforeEach(() => {
-      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(10);
-      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(10);
-    });
+    beforeEach(() => mockOverlayLayout());
 
     afterEach(() => vi.restoreAllMocks());
-
-    async function settle(): Promise<void> {
-      fixture.detectChanges();
-      await fixture.whenStable();
-      fixture.detectChanges();
-      await new Promise(resolve => setTimeout(resolve));
-    }
-
-    function press(key: string): void {
-      const target = document.activeElement ?? document.body;
-      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
-    }
 
     function buttonByLabel(label: string): HTMLButtonElement {
       const button = Array.from(host.querySelectorAll('button')).find(item =>
@@ -149,7 +139,7 @@ describe('SecondaryEmailCardComponent', () => {
       const trigger = buttonByLabel('Agregar correo');
       trigger.focus();
       trigger.click(); // Enter/Space on a focused native <button> activates it the same way.
-      await settle();
+      await settle(fixture);
 
       const panel = host.querySelector('generic-drawer [role="dialog"]');
       expect(panel).not.toBeNull();
@@ -159,7 +149,7 @@ describe('SecondaryEmailCardComponent', () => {
       expect(anchors.length).toBeGreaterThan(0);
 
       press('Escape');
-      await settle();
+      await settle(fixture);
 
       expect(host.querySelector('generic-drawer [role="dialog"]')).toBeNull();
       expect(document.activeElement).toBe(trigger);
@@ -173,7 +163,7 @@ describe('SecondaryEmailCardComponent', () => {
       const trigger = buttonByLabel('Quitar');
       trigger.focus();
       trigger.click();
-      await settle();
+      await settle(fixture);
 
       const panel = host.querySelector('generic-modal [role="dialog"]');
       expect(panel).not.toBeNull();
@@ -186,7 +176,7 @@ describe('SecondaryEmailCardComponent', () => {
       expect(panel?.contains(document.activeElement)).toBe(true);
 
       press('Escape');
-      await settle();
+      await settle(fixture);
 
       expect(host.querySelector('generic-modal [role="dialog"]')).toBeNull();
       expect(document.activeElement).toBe(trigger);

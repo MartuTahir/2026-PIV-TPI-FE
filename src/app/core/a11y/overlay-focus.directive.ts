@@ -13,6 +13,26 @@ import {
 import { GenericDrawer, GenericModal } from '@2026-p4-fe/ui';
 
 /**
+ * The element a pointer most recently went down on, anywhere in the app.
+ *
+ * Safari does not move focus to a `<button>` on click (only on `Tab` or an explicit
+ * `.focus()` call), so `document.activeElement` can still be `<body>` right when an
+ * overlay opens from a button click. `pointerdown` fires before that click, on the
+ * real target, so it survives Safari's quirk; it is also a cheaper, synchronous
+ * source of truth than trying to read focus back out of a `click` handler.
+ */
+let lastPointerTarget: HTMLElement | null = null;
+if (typeof document !== 'undefined') {
+  document.addEventListener(
+    'pointerdown',
+    event => {
+      lastPointerTarget = event.target instanceof HTMLElement ? event.target : null;
+    },
+    { capture: true },
+  );
+}
+
+/**
  * Focus management for `<generic-modal>` and `<generic-drawer>`.
  *
  * The library overlays set `role="dialog"` and close on `Esc`, but they do not move focus.
@@ -54,8 +74,11 @@ export class OverlayFocusDirective {
       return;
     }
     this.active = true;
-    // The trigger still owns focus here: the overlay has not rendered yet.
-    this.trigger = this.document.activeElement as HTMLElement | null;
+    // The trigger still owns focus here: the overlay has not rendered yet. Fall back to
+    // the last pointerdown target when activeElement is still <body> (Safari button
+    // clicks, a trigger row that re-rendered) so focus still has somewhere to return to.
+    const active = this.document.activeElement as HTMLElement | null;
+    this.trigger = active && active !== this.document.body ? active : lastPointerTarget;
     afterNextRender(
       () => {
         if (!this.active) {

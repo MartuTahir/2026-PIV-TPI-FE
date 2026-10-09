@@ -13,6 +13,11 @@ import {
   GitProviderLinkView,
 } from '../../../onboarding/data-access/git-link.service';
 import { LinkedProvidersComponent } from './linked-providers.component';
+import {
+  mockOverlayLayout,
+  press,
+  settle,
+} from '../../../../core/a11y/testing/overlay-focus-test-helpers';
 
 function apiError(slug: ErrorTypeSlug): ApiError {
   const problem: ProblemDetails = {
@@ -102,8 +107,7 @@ describe('LinkedProvidersComponent', () => {
   // treat every element as hidden and find nothing to focus.
   describe('keyboard navigation', () => {
     beforeEach(() => {
-      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(10);
-      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(10);
+      mockOverlayLayout();
 
       links = [{ provider: 'GITHUB', username: 'ada', linkedAt: '2026-01-01T00:00:00Z' }];
       fixture = TestBed.createComponent(LinkedProvidersComponent);
@@ -117,23 +121,11 @@ describe('LinkedProvidersComponent', () => {
       host.remove();
     });
 
-    async function settle(): Promise<void> {
-      fixture.detectChanges();
-      await fixture.whenStable();
-      fixture.detectChanges();
-      await new Promise(resolve => setTimeout(resolve));
-    }
-
-    function press(key: string): void {
-      const target = document.activeElement ?? document.body;
-      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
-    }
-
     it('opens the unlink-confirmation modal with Enter, traps Tab, and Esc returns focus to the trigger', async () => {
       const trigger = row('GitHub').querySelector<HTMLButtonElement>('button')!;
       trigger.focus();
       trigger.click(); // Enter/Space on a focused native <button> activates it the same way.
-      await settle();
+      await settle(fixture);
 
       const panel = host.querySelector('generic-modal [role="dialog"]');
       expect(panel).not.toBeNull();
@@ -145,7 +137,7 @@ describe('LinkedProvidersComponent', () => {
       expect(panel?.contains(document.activeElement)).toBe(true);
 
       press('Escape');
-      await settle();
+      await settle(fixture);
 
       expect(host.querySelector('generic-modal [role="dialog"]')).toBeNull();
       expect(document.activeElement).toBe(trigger);
