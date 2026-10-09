@@ -122,7 +122,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
               Asignar profesores
             </generic-button>
           }
-          @if (cohortId()) {
+          @if (cohortId() && !isArchived()) {
             <generic-button variant="gold" size="sm" (click)="openMarketplace()">
               Gestionar vitrina
             </generic-button>
@@ -630,6 +630,7 @@ export class CohortGeneralPageComponent {
   private readonly sectionsService = inject(SectionsService);
   readonly cohort = this.facade.cohort;
   readonly canWrite = this.facade.canWrite;
+  readonly isArchived = this.facade.isArchived;
   readonly roleLabel = this.facade.roleLabel;
   readonly courseBaseName = computed(() => {
     const cohort = this.cohort();

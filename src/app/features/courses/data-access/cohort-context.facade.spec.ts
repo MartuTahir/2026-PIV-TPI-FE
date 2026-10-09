@@ -140,6 +140,22 @@ describe('CohortContextFacade', () => {
     expect(facade.roleLabel()).toBe('Profesor');
   });
 
+  it('leaves an archived cohort read-only without changing the role shown (CA6)', () => {
+    facade.setCohort({ ...mockCohort, status: 'ARCHIVED' });
+    facade.setMembership({
+      courseCohortId: 'cohort-100',
+      role: 'PROFESSOR',
+      canRead: true,
+      canWrite: true,
+    });
+
+    expect(facade.isArchived()).toBe(true);
+    expect(facade.hasWriteRole()).toBe(true);
+    expect(facade.canWrite()).toBe(false);
+    expect(facade.isReadOnly()).toBe(true);
+    expect(facade.roleLabel()).toBe('Profesor');
+  });
+
   it('falls back to the cohort role while no membership is resolved', () => {
     facade.setCohort({ ...mockCohort, professorRole: 'PROFESSOR_READ_ONLY' });
 

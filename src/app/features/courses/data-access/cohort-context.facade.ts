@@ -36,11 +36,14 @@ export class CohortContextFacade {
   /** Whether a cohort is currently loaded in context. */
   readonly isLoaded = computed<boolean>(() => this.cohort() !== null);
 
+  /** Whether the cohort is archived, which leaves it read-only for everyone (US-06, CA6). */
+  readonly isArchived = computed<boolean>(() => this.cohort()?.status === 'ARCHIVED');
+
   /**
-   * Whether the authenticated professor holds write/mutation permissions.
+   * Whether the role of the authenticated professor allows changes.
    * True for GESTOR or PROFESSOR with write rights; false for PROFESSOR_READ_ONLY.
    */
-  readonly canWrite = computed<boolean>(() => {
+  readonly hasWriteRole = computed<boolean>(() => {
     const mem = this.membership();
     if (mem) {
       return mem.canWrite;
@@ -53,6 +56,9 @@ export class CohortContextFacade {
     return true;
   });
 
+  /** Whether the user can change the cohort: a write role on a cohort that is not archived. */
+  readonly canWrite = computed<boolean>(() => this.hasWriteRole() && !this.isArchived());
+
   /** Whether the authenticated professor is restricted to read-only mode. */
   readonly isReadOnly = computed<boolean>(() => !this.canWrite());
 
@@ -62,7 +68,7 @@ export class CohortContextFacade {
     if (memRole === MembershipRole.Manager) {
       return 'Gestor';
     }
-    if (memRole === MembershipRole.ReadOnlyProfessor || (!this.canWrite() && memRole)) {
+    if (memRole === MembershipRole.ReadOnlyProfessor || (!this.hasWriteRole() && memRole)) {
       return 'Profesor Solo Lectura';
     }
     if (memRole === MembershipRole.Professor) {
