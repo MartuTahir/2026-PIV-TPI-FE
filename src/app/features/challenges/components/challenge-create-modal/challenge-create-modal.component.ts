@@ -64,6 +64,8 @@ export class ChallengeCreateModalComponent {
   readonly mandatory = signal(true);
   readonly retries = signal('2');
   readonly approvalThreshold = signal('70');
+  /** Engine due date (HU33), as the local value a datetime-local input handles. */
+  readonly deadline = signal('');
 
   /** Submission state signals */
   readonly submitting = signal(false);
@@ -247,6 +249,7 @@ export class ChallengeCreateModalComponent {
       mandatory: this.mandatory(),
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
+      dueDate: this.deadline() || null,
     };
 
     this.submitting.set(true);
@@ -298,5 +301,6 @@ export class ChallengeCreateModalComponent {
     this.mandatory.set(true);
     this.retries.set('2');
     this.approvalThreshold.set('70');
+    this.deadline.set('');
   }
 }

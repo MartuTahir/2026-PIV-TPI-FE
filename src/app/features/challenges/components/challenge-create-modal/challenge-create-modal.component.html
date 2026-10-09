@@ -96,6 +96,15 @@
       />
       <span class="switch-hint">Si está marcado, los alumnos deben completarlo para avanzar.</span>
     </div>
+
+    <div class="form-group">
+      <generic-input
+        type="datetime-local"
+        label="Fecha límite de entrega"
+        [(value)]="deadline"
+        [disabled]="submitting()"
+      />
+    </div>
   </form>
 
   <div footer class="modal-actions">

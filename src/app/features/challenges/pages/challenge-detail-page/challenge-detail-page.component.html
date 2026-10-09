@@ -71,6 +71,17 @@
 
         <div class="form-col">
           <generic-input
+            type="datetime-local"
+            label="Fecha límite de entrega"
+            [(value)]="deadline"
+            [disabled]="isSubmitting()"
+          />
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-col">
+          <generic-input
             type="text"
             label="Reintentos permitidos *"
             placeholder="2"

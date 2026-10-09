@@ -143,6 +143,7 @@ describe('ChallengeCreateModalComponent', () => {
       mandatory: true,
       retries: 2,
       approvalThreshold: 70,
+      dueDate: null,
     });
     expect(emittedChallenge).toEqual(mockCreatedChallenge);
     expect(component.open()).toBe(false);

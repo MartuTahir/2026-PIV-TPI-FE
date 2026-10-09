@@ -83,6 +83,8 @@ export class ChallengeDetailPageComponent {
   readonly retries = signal<string>('2');
   readonly approvalThreshold = signal<string>('70');
   readonly baseVersion = signal<number>(1);
+  /** Engine due date (HU33), as the local value a datetime-local input handles. */
+  readonly deadline = signal<string>('');
 
   /** Form status and UX signals */
   readonly isSubmitting = signal<boolean>(false);
@@ -108,6 +110,7 @@ export class ChallengeDetailPageComponent {
         retries: number;
         approvalThreshold: number;
         maxScore: number;
+        deadline: string | null;
         currentVersion: number;
         /**
          * Only ever sourced from the challenges list resource: the versions
@@ -135,6 +138,7 @@ export class ChallengeDetailPageComponent {
         retries: latestVersion.retries,
         approvalThreshold: latestVersion.approvalThreshold,
         maxScore: latestVersion.settings?.maxScore ?? CHALLENGE_SETTINGS_DEFAULTS.maxScore,
+        deadline: latestVersion.dueDate ?? null,
         currentVersion: latestVersion.versionNumber,
         status: statusFromList,
       };
@@ -153,6 +157,7 @@ export class ChallengeDetailPageComponent {
           retries: fromList.retries,
           approvalThreshold: fromList.approvalThreshold,
           maxScore: fromList.settings?.maxScore ?? CHALLENGE_SETTINGS_DEFAULTS.maxScore,
+          deadline: fromList.dueDate ?? null,
           currentVersion: fromList.currentVersion,
           status: fromList.status,
         };
@@ -363,6 +368,7 @@ export class ChallengeDetailPageComponent {
         this.mandatory.set(challenge.mandatory);
         this.retries.set(String(challenge.retries));
         this.approvalThreshold.set(String(challenge.approvalThreshold));
+        this.deadline.set((challenge.deadline ?? '').slice(0, 16));
         this.baseVersion.set(challenge.currentVersion || 1);
         this.loadedChallengeId.set(id ?? null);
         this.isFormInitialized.set(true);
@@ -408,6 +414,7 @@ export class ChallengeDetailPageComponent {
       mandatory: this.mandatory(),
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
+      dueDate: this.deadline() || null,
       baseVersion: this.baseVersion(),
     };
 

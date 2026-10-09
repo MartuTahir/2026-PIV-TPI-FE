@@ -269,6 +269,26 @@ describe('ChallengeDetailPageComponent', () => {
     expect(component.isFormInitialized()).toBe(true);
   });
 
+  it('seeds the engine due date of the loaded version', () => {
+    serviceStub.mockVersions.set([
+      { ...serviceStub.mockVersions()![0], dueDate: '2026-10-20T18:30:00' },
+    ]);
+    fixture.destroy();
+    fixture = TestBed.createComponent(ChallengeDetailPageComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('challengeId', 'test-challenge-id');
+    fixture.detectChanges();
+
+    expect(component.deadline()).toBe('2026-10-20T18:30');
+  });
+
+  it('sends the due date back when editing', () => {
+    component.deadline.set('2026-11-01T09:00');
+    component.onSubmit();
+
+    expect(serviceStub.lastUpdatePayload?.dueDate).toBe('2026-11-01T09:00');
+  });
+
   it('navigates back to /challenges when clicking goBack()', () => {
     component.goBack();
     expect(routerStub.lastNavigatedCommands).toEqual(['/challenges']);
@@ -338,6 +358,7 @@ describe('ChallengeDetailPageComponent', () => {
       mandatory: true,
       retries: 3,
       approvalThreshold: 80,
+      dueDate: null,
       baseVersion: 1,
     });
 
