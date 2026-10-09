@@ -1,16 +1,36 @@
 <section class="admin-audit-page">
-  <header class="page-head">
+  <div class="visually-hidden">
     <generic-title [level]="2">Auditoría</generic-title>
-    <p class="context">
-      Historial de acciones administrativas. Cada registro lleva su identificador de traza para
-      seguirlo entre servicios.
-    </p>
-  </header>
+    <p>Historial de acciones administrativas.</p>
+  </div>
 
   <app-admin-audit-filters (filtersApplied)="applyFilters($event)" />
 
   @if (auditResource.isLoading()) {
-    <generic-spinner label="Cargando auditoría..." />
+    <div class="table-card" aria-busy="true">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Cuándo</th>
+              <th scope="col">Evento</th>
+              <th scope="col">Recurso y detalle</th>
+              <th scope="col">Traza</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of skeletonRows; track row) {
+              <tr>
+                <td><generic-skeleton variant="text" [lines]="1" /></td>
+                <td><generic-skeleton variant="text" [lines]="1" /></td>
+                <td><generic-skeleton variant="text" [lines]="1" /></td>
+                <td><generic-skeleton variant="text" [lines]="1" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
   } @else {
     @if (failure(); as error) {
       <generic-callout tone="danger" title="No se pudo cargar la auditoría">
@@ -23,7 +43,9 @@
         }
       </generic-callout>
     } @else {
-      <p class="result-line" aria-live="polite">{{ resultLabel() }}</p>
+      <div class="table-header">
+        <p class="result-line" aria-live="polite">{{ resultLabel() }}</p>
+      </div>
       <app-admin-audit-table [entries]="entries()" />
       <nav class="pagination" aria-label="Paginación de la auditoría">
         <span class="range">{{ rangeLabel() }}</span>

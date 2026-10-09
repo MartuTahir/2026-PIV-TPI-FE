@@ -1,20 +1,129 @@
-<generic-card padding="md">
-  <section class="audit-filters" role="search" aria-label="Filtros de la auditoría">
-    <generic-input label="Recurso" placeholder="PAR-13, un email…" [(value)]="resource" />
-    <generic-input label="Actor" placeholder="Identificador del usuario" [(value)]="actorId" />
-    <generic-select label="Tipo de evento" [options]="eventTypeOptions" [(value)]="eventType" />
-    <generic-input label="Desde" type="datetime-local" [(value)]="from" />
-    <generic-input label="Hasta" type="datetime-local" [(value)]="to" [error]="rangeError()" />
-    <div class="actions">
-      <generic-button variant="quiet" size="sm" (click)="clear()">Limpiar</generic-button>
+<div class="toolbar" role="search" aria-label="Filtros de la auditoría">
+  <div class="toolbar-grid">
+    <!-- 1. Search Field -->
+    <generic-search-field
+      class="toolbar-search"
+      label="Buscar en auditoría"
+      placeholder="Buscar por usuario, email o recurso…"
+      [value]="search()"
+      (valueChange)="search.set($event)"
+    />
+
+    <!-- 2. Event Type Multi-Select Dropdown -->
+    <div class="field-container event-field">
+      <span class="field-label" id="eventTypeLabel">Tipo de evento</span>
+      <button
+        type="button"
+        class="dropdown-trigger"
+        aria-labelledby="eventTypeLabel"
+        [attr.aria-expanded]="isEventMenuOpen()"
+        aria-haspopup="listbox"
+        (click)="toggleEventMenu($event)"
+      >
+        <span class="trigger-text">{{ eventTriggerLabel() }}</span>
+        <svg
+          class="chevron-icon"
+          [class.open]="isEventMenuOpen()"
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+
+      @if (isEventMenuOpen()) {
+        <div class="dropdown-popover" role="listbox" aria-multiselectable="true">
+          <div class="popover-header">
+            <label class="checkbox-option select-all-label">
+              <input
+                type="checkbox"
+                class="tpi-checkbox"
+                [checked]="isAllEventsSelected()"
+                (change)="toggleAllEvents()"
+              />
+              <span class="option-title">Seleccionar todos</span>
+            </label>
+            <button type="button" class="clear-link-btn" (click)="clearSelectedEvents($event)">
+              Limpiar
+            </button>
+          </div>
+
+          <div class="popover-body">
+            @for (category of groupedCategories; track category.name) {
+              <div class="category-header">── {{ category.name }} ──</div>
+              @for (item of category.events; track item.value) {
+                <label class="checkbox-option">
+                  <input
+                    type="checkbox"
+                    class="tpi-checkbox"
+                    [checked]="selectedEvents().includes(item.value)"
+                    (change)="toggleEvent(item.value)"
+                  />
+                  <span>{{ item.label }}</span>
+                </label>
+              }
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- 3. Period Select -->
+    <generic-select
+      label="Fecha"
+      [options]="periodOptions"
+      [value]="period()"
+      (valueChange)="setPeriod($event)"
+    />
+
+    <!-- 4. Action Buttons -->
+    <div class="toolbar-actions">
+      @if (hasFilters()) {
+        <generic-button variant="ghost" size="sm" (click)="clear()">Limpiar filtros</generic-button>
+      }
       <generic-button
         variant="primary"
         size="sm"
         [disabled]="rangeError() !== ''"
         (click)="apply()"
       >
-        Aplicar filtros
+        Aplicar
       </generic-button>
     </div>
-  </section>
-</generic-card>
+  </div>
+
+  <!-- Sub-row: Custom date range revealed ONLY when 'Personalizado...' is chosen -->
+  @if (isCustomPeriod()) {
+    <div class="custom-range-row">
+      <span class="custom-range-title">Rango personalizado:</span>
+      <div class="date-field">
+        <label for="customFrom" class="date-label">Desde:</label>
+        <input
+          id="customFrom"
+          type="date"
+          class="native-date-input"
+          [value]="customFrom()"
+          (input)="customFrom.set($any($event.target).value)"
+        />
+      </div>
+      <div class="date-field">
+        <label for="customTo" class="date-label">Hasta:</label>
+        <input
+          id="customTo"
+          type="date"
+          class="native-date-input"
+          [value]="customTo()"
+          (input)="customTo.set($any($event.target).value)"
+        />
+      </div>
+      @if (rangeError()) {
+        <span class="range-error" role="alert">{{ rangeError() }}</span>
+      }
+    </div>
+  }
+</div>

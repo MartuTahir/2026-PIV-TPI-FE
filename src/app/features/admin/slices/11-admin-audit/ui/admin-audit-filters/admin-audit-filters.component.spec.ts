@@ -5,6 +5,7 @@ import { AuditFilters, EMPTY_AUDIT_FILTERS } from '../../data-access/admin-audit
 import {
   AdminAuditFiltersComponent,
   INVERTED_RANGE_MESSAGE,
+  calculatePeriodBounds,
 } from './admin-audit-filters.component';
 
 describe('AdminAuditFiltersComponent', () => {
@@ -27,46 +28,89 @@ describe('AdminAuditFiltersComponent', () => {
     return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'));
   }
 
-  it('init_noValues_rendersFiveFieldsAndTwoActions', () => {
+  it('init_noValues_rendersToolbarControls', () => {
     // GIVEN / WHEN
     const element = fixture.nativeElement as HTMLElement;
 
     // THEN
-    expect(element.querySelectorAll('generic-input').length).toBe(4);
-    expect(element.querySelectorAll('generic-select').length).toBe(1);
-    expect(buttons().map(button => button.textContent?.trim())).toEqual([
-      'Limpiar',
-      'Aplicar filtros',
-    ]);
+    expect(element.querySelector('generic-search-field')).not.toBeNull();
+    expect(element.querySelector('.dropdown-trigger')).not.toBeNull();
+    expect(element.querySelector('generic-select')).not.toBeNull();
+    expect(buttons().map(button => button.textContent?.trim())).toEqual(['Aplicar']);
   });
 
-  it('apply_valuesTyped_emitsTrimmedFilters', () => {
+  it('apply_searchByResource_emitsResourceAndPeriodDates', () => {
     // GIVEN
-    component.resource.set('  PAR-13 ');
-    component.actorId.set(' usr-admin-1');
-    component.eventType.set('PARAMETER_CHANGED ');
-    component.from.set('2026-09-26T00:00');
-    component.to.set('2026-09-27T23:59');
+    component.search.set('  PAR-13 ');
+    component.selectedEvents.set(['PARAMETER_CHANGED']);
+    component.period.set('any');
 
     // WHEN
-    buttons()[1].click();
+    component.apply();
 
     // THEN
     expect(emitted).toEqual([
       {
         resource: 'PAR-13',
-        actorId: 'usr-admin-1',
+        actorId: '',
         eventType: 'PARAMETER_CHANGED',
-        from: '2026-09-26T00:00',
-        to: '2026-09-27T23:59',
+        from: '',
+        to: '',
       },
     ]);
   });
 
-  it('rangeError_fromAfterTo_showsMessageAndBlocksApply', () => {
+  it('apply_searchByActor_detectsActorAndEmitsActorId', () => {
     // GIVEN
-    component.from.set('2026-09-28T00:00');
-    component.to.set('2026-09-27T00:00');
+    component.search.set('usr-admin-1');
+    component.selectedEvents.set(['ADMIN_ASSIGNED', 'ADMIN_REVOKED']);
+    component.period.set('any');
+
+    // WHEN
+    component.apply();
+
+    // THEN
+    expect(emitted).toEqual([
+      {
+        resource: '',
+        actorId: 'usr-admin-1',
+        eventType: 'ADMIN_ASSIGNED,ADMIN_REVOKED',
+        from: '',
+        to: '',
+      },
+    ]);
+  });
+
+  it('eventMenu_toggleAndSelection_updatesTriggerLabel', () => {
+    // GIVEN
+    expect(component.eventTriggerLabel()).toBe('Todos los eventos');
+
+    // WHEN
+    component.toggleEvent('PARAMETER_CHANGED');
+    expect(component.eventTriggerLabel()).toBe('1 seleccionado');
+
+    component.toggleEvent('ADMIN_ASSIGNED');
+    expect(component.eventTriggerLabel()).toBe('2 seleccionados');
+
+    component.clearSelectedEvents();
+    expect(component.eventTriggerLabel()).toBe('Todos los eventos');
+  });
+
+  it('eventMenu_toggleAll_selectsAndDeselectsAll', () => {
+    // GIVEN / WHEN
+    component.toggleAllEvents();
+    expect(component.isAllEventsSelected()).toBe(true);
+
+    component.toggleAllEvents();
+    expect(component.isAllEventsSelected()).toBe(false);
+    expect(component.selectedEvents().length).toBe(0);
+  });
+
+  it('rangeError_customPeriodWithInvertedDates_blocksApply', () => {
+    // GIVEN
+    component.period.set('custom');
+    component.customFrom.set('2026-09-28');
+    component.customTo.set('2026-09-27');
 
     // WHEN
     component.apply();
@@ -76,31 +120,33 @@ describe('AdminAuditFiltersComponent', () => {
     expect(emitted).toEqual([]);
   });
 
-  it('rangeError_sameInstantOrOneSideEmpty_isValid', () => {
-    // GIVEN
-    component.from.set('2026-09-27T10:00');
-    component.to.set('2026-09-27T10:00');
-    const sameInstant = component.rangeError();
-
-    // WHEN
-    component.to.set('');
-
-    // THEN
-    expect(sameInstant).toBe('');
-    expect(component.rangeError()).toBe('');
-  });
-
   it('clear_valuesTyped_resetsFieldsAndEmitsEmptyFilters', () => {
     // GIVEN
-    component.resource.set('PAR-13');
-    component.from.set('2026-09-26T00:00');
+    component.search.set('PAR-13');
+    component.selectedEvents.set(['PARAMETER_CHANGED']);
+    component.period.set('30d');
+    fixture.detectChanges();
 
     // WHEN
-    buttons()[0].click();
+    component.clear();
 
     // THEN
-    expect(component.resource()).toBe('');
-    expect(component.from()).toBe('');
+    expect(component.search()).toBe('');
+    expect(component.selectedEvents()).toEqual([]);
+    expect(component.period()).toBe('');
     expect(emitted).toEqual([EMPTY_AUDIT_FILTERS]);
+  });
+
+  it('calculatePeriodBounds_variousOptions_returnsExpectedBounds', () => {
+    const fixedNow = new Date('2026-10-09T12:00:00');
+    expect(calculatePeriodBounds('any', '', '', fixedNow)).toEqual({ from: '', to: '' });
+    expect(calculatePeriodBounds('', '', '', fixedNow)).toEqual({ from: '', to: '' });
+
+    const today = calculatePeriodBounds('today', '', '', fixedNow);
+    expect(today.from.startsWith('2026-10-09T00:00')).toBe(true);
+    expect(today.to.startsWith('2026-10-09T23:59')).toBe(true);
+
+    const custom = calculatePeriodBounds('custom', '2026-03-15', '2026-03-20', fixedNow);
+    expect(custom).toEqual({ from: '2026-03-15T00:00', to: '2026-03-20T23:59' });
   });
 });

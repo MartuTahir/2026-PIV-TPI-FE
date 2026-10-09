@@ -5,6 +5,7 @@ import {
   computed,
   inject,
   input,
+  signal,
 } from '@angular/core';
 import { formatDate } from '@angular/common';
 
@@ -38,7 +39,7 @@ const TRACE_PREVIEW_LENGTH = 8;
 
 /**
  * Presentational table of one page of the administrative audit history
- * (S2, HU03): actor, action, resource and date, as the plan requires.
+ * (S2, HU03): actor, action, resource, date, and copyable trace.
  */
 @Component({
   selector: 'app-admin-audit-table',
@@ -66,7 +67,45 @@ const TRACE_PREVIEW_LENGTH = 8;
           <div class="cell-sub">{{ row.source }}</div>
         </ng-template>
         <ng-template genericTableCell="trace" let-row>
-          <span class="mono-id" [attr.title]="row.correlationId">{{ row.trace }}</span>
+          <div class="trace-cell">
+            <span class="mono-id" [attr.title]="row.correlationId">{{ row.trace }}</span>
+            @if (row.correlationId) {
+              <button
+                type="button"
+                class="copy-btn"
+                [attr.aria-label]="'Copiar traza ' + row.correlationId"
+                [attr.title]="copiedTrace() === row.correlationId ? 'Copiado' : 'Copiar traza'"
+                (click)="copyTrace(row.correlationId, $event)"
+              >
+                @if (copiedTrace() === row.correlationId) {
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="13"
+                    height="13"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                    aria-hidden="true"
+                  >
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                } @else {
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="13"
+                    height="13"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    aria-hidden="true"
+                  >
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                  </svg>
+                }
+              </button>
+            }
+          </div>
         </ng-template>
       </generic-table>
     }
@@ -85,6 +124,33 @@ const TRACE_PREVIEW_LENGTH = 8;
       font-size: 0.8125rem;
       color: var(--tpi-text-secondary);
     }
+    .trace-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+    }
+    .copy-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.25rem;
+      border: none;
+      background: transparent;
+      color: var(--tpi-text-secondary, #94a3b8);
+      border-radius: 0.25rem;
+      cursor: pointer;
+      transition:
+        color 0.15s,
+        background-color 0.15s;
+    }
+    .copy-btn:hover {
+      color: var(--tpi-text, #f8fafc);
+      background: color-mix(in srgb, var(--tpi-text) 10%, transparent);
+    }
+    .copy-btn:focus-visible {
+      outline: 2px solid var(--tpi-primary, #38bdf8);
+      outline-offset: 1px;
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -92,6 +158,7 @@ export class AdminAuditTableComponent {
   private readonly locale = inject(LOCALE_ID);
 
   readonly entries = input.required<AuditEntry[]>();
+  readonly copiedTrace = signal<string | null>(null);
 
   readonly columns = COLUMNS;
   protected readonly label = (type: unknown): string => eventLabel(String(type));
@@ -110,6 +177,19 @@ export class AdminAuditTableComponent {
       trace: traceOf(entry),
     })),
   );
+
+  copyTrace(trace: string, event?: Event): void {
+    event?.stopPropagation();
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      void navigator.clipboard.writeText(trace);
+      this.copiedTrace.set(trace);
+      setTimeout(() => {
+        if (this.copiedTrace() === trace) {
+          this.copiedTrace.set(null);
+        }
+      }, 2000);
+    }
+  }
 
   private formatTimestamp(value: string): string {
     // formatDate throws on an unparseable date: show the raw value instead.

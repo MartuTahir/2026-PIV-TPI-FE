@@ -10,21 +10,68 @@
   padding: 1.5rem;
 }
 
-.context {
-  margin: 0.25rem 0 0;
-  color: var(--tpi-text-secondary);
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
-.detail {
-  margin: 0.25rem 0 0.75rem;
-  color: var(--tpi-text-secondary);
+/* Stable height matching rows so pagination and layout do not jump during loading */
+.table-card {
+  min-height: 19.625rem;
+  overflow: hidden;
+  background: var(--tpi-surface, #1e293b);
+  border: 1px solid var(--tpi-border, rgb(255 255 255 / 12%));
+  border-radius: 0.75rem;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
   font-size: 0.875rem;
+  border-collapse: collapse;
+}
+
+th {
+  text-align: left;
+  padding: 0.75rem 1rem;
+  font-weight: 600;
+  color: var(--tpi-text-secondary, #94a3b8);
+  background: color-mix(in srgb, var(--tpi-surface) 60%, var(--tpi-bg));
+  border-bottom: 1px solid var(--tpi-border, rgb(255 255 255 / 10%));
+}
+
+td {
+  padding: 0.75rem 1rem;
+  vertical-align: middle;
+  border-top: 1px solid var(--tpi-border, rgb(255 255 255 / 8%));
+}
+
+.table-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .result-line {
   margin: 0;
   font-size: 0.875rem;
-  color: var(--tpi-text-secondary);
+  color: var(--tpi-text-secondary, #94a3b8);
+}
+
+.detail {
+  margin: 0.25rem 0 0.75rem;
+  color: var(--tpi-text-secondary, #94a3b8);
+  font-size: 0.875rem;
 }
 
 .pagination {
@@ -36,5 +83,5 @@
 .range {
   align-self: center;
   font-size: 0.875rem;
-  color: var(--tpi-text-secondary);
+  color: var(--tpi-text-secondary, #94a3b8);
 }

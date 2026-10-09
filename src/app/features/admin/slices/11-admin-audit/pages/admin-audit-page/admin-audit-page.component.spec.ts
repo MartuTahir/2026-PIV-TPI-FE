@@ -97,7 +97,7 @@ describe('AdminAuditPageComponent', () => {
 
     // THEN
     expect(capturedQuery?.()).toEqual({ filters: EMPTY_AUDIT_FILTERS, offset: 0 });
-    expect(element().querySelector('generic-spinner')).not.toBeNull();
+    expect(element().querySelector('.table-card[aria-busy="true"]')).not.toBeNull();
     expect(element().querySelector('app-admin-audit-table')).toBeNull();
   });
 

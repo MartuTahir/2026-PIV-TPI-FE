@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericSpinner, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericSkeleton, GenericTitle } from '@2026-p4-fe/ui';
 
 import { AuditFilters, EMPTY_AUDIT_FILTERS } from '../../data-access/admin-audit.models';
 import { AdminAuditService } from '../../data-access/admin-audit.service';
@@ -17,7 +17,7 @@ import { AdminAuditTableComponent } from '../../ui/admin-audit-table/admin-audit
   selector: 'app-admin-audit-page',
   standalone: true,
   imports: [
-    GenericSpinner,
+    GenericSkeleton,
     GenericCallout,
     GenericButton,
     GenericTitle,
@@ -31,6 +31,7 @@ import { AdminAuditTableComponent } from '../../ui/admin-audit-table/admin-audit
 export class AdminAuditPageComponent {
   private readonly service = inject(AdminAuditService);
 
+  readonly skeletonRows = [0, 1, 2, 3, 4];
   readonly appliedFilters = signal<AuditFilters>(EMPTY_AUDIT_FILTERS);
   readonly offset = signal(0);
   /**
