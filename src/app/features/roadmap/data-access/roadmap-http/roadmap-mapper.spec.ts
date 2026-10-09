@@ -203,6 +203,8 @@ describe('roadmap-mapper', () => {
     expect(toBackendBiome('Forest')).toBe('MEADOW');
     // Mock-only biome with no map of its own: drawn and saved as meadow
     expect(toBackendBiome('Sandstone')).toBe('MEADOW');
+    // Front-only until the backend has a ZOMBIE biome: saved as meadow
+    expect(toBackendBiome('Zombie')).toBe('MEADOW');
     expect(toBackendBiome(undefined)).toBeNull();
     expect(fromBackendBiome(null)).toBeUndefined();
     expect(fromBackendBiome(undefined)).toBeUndefined();

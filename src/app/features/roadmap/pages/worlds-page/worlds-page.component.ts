@@ -934,6 +934,7 @@ export class WorldsPageComponent implements OnDestroy {
     if (b === 'snow') return '#e0f2fe';
     if (b === 'lava') return '#1f242d';
     if (b === 'space') return '#475569';
+    if (b === 'zombie') return '#5d634f';
     return this.section(id)?.color ?? '#22c55e';
   }
 
@@ -942,6 +943,7 @@ export class WorldsPageComponent implements OnDestroy {
     if (b === 'lava') return '#44403c';
     if (b === 'space') return '#9ca3af';
     if (b === 'snow') return '#bae6fd';
+    if (b === 'zombie') return '#4d5242';
     return '#fde68a';
   }
 
@@ -963,6 +965,7 @@ export class WorldsPageComponent implements OnDestroy {
     if (biome === 'snow') return '❄️';
     if (biome === 'lava') return '🌋';
     if (biome === 'space') return '🚀';
+    if (biome === 'zombie') return '🧟';
     return '🌿';
   }
 
@@ -971,6 +974,7 @@ export class WorldsPageComponent implements OnDestroy {
     if (biome === 'snow') return 'Snow';
     if (biome === 'lava') return 'Lava';
     if (biome === 'space') return 'Moon';
+    if (biome === 'zombie') return 'Zombie';
     return 'Pradera';
   }
 

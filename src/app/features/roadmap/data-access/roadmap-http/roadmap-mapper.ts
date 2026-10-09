@@ -129,11 +129,13 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
 /**
  * Front biome (3D asset folder names, what the editor and the worlds read) <-> backend biome.
  * The editor only produces Forest (meadow), Desert, Snow, Nether (lava) and Space, so those
- * round-trip; Sandstone (mock data only) has no map of its own and is saved as meadow.
+ * round-trip; Sandstone (mock data only) and Zombie (front-only until the backend gets a ZOMBIE
+ * biome) have no map of their own and are saved as meadow.
  */
 const TO_BACKEND_BIOME: Record<Biome, BackendBiome> = {
   Forest: 'MEADOW',
   Sandstone: 'MEADOW',
+  Zombie: 'MEADOW',
   Desert: 'DESERT',
   Snow: 'SNOW',
   Nether: 'LAVA',

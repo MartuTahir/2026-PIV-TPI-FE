@@ -128,6 +128,7 @@ describe('worldBiomeOf', () => {
     expect(worldBiomeOf('Snow')).toBe('snow');
     expect(worldBiomeOf('Nether')).toBe('lava');
     expect(worldBiomeOf('Space')).toBe('space');
+    expect(worldBiomeOf('Zombie')).toBe('zombie');
     expect(worldBiomeOf('Forest')).toBe('meadow');
     expect(worldBiomeOf(undefined)).toBe('meadow');
   });

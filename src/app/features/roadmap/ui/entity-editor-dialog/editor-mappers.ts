@@ -17,6 +17,7 @@ export function toEditorBiome(biome: RoadmapBiome | undefined): EditorBiome {
   if (biome === 'Snow') return 'snow';
   if (biome === 'Nether') return 'lava';
   if (biome === 'Space') return 'space';
+  if (biome === 'Zombie') return 'zombie';
   return 'meadow';
 }
 
@@ -26,6 +27,7 @@ export function toRoadmapBiome(biome: EditorBiome): RoadmapBiome {
   if (biome === 'snow') return 'Snow';
   if (biome === 'lava') return 'Nether';
   if (biome === 'space') return 'Space';
+  if (biome === 'zombie') return 'Zombie';
   return 'Forest';
 }
 
