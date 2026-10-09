@@ -10,11 +10,13 @@ import {
   GenericCard,
   GenericSpinner,
   GenericTitle,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { ParameterValueComponent } from '../../../01-parameters-catalog/ui/parameter-value/parameter-value.component';
 import {
-  HistoryAuthorInfo,
+  HistoryUser,
+  HistoryVersionView,
   ParameterHistoryEntry,
 } from '../../data-access/parameter-history.model';
 import {
@@ -39,6 +41,7 @@ import {
     GenericCard,
     GenericSpinner,
     GenericTitle,
+    GenericTooltip,
     ParameterValueComponent,
   ],
   templateUrl: './parameter-history-page.component.html',
@@ -60,7 +63,7 @@ export class ParameterHistoryPageComponent {
 
   private readonly userMap = computed(() => {
     const users = this.usersResource.hasValue() ? (this.usersResource.value() ?? []) : [];
-    const map = new Map<string, { fullName: string; email: string }>();
+    const map = new Map<string, HistoryUser>();
     for (const u of users) {
       const name = [u.firstNames, u.lastNames].filter(Boolean).join(' ').trim();
       map.set(u.id, {
@@ -71,14 +74,15 @@ export class ParameterHistoryPageComponent {
     return map;
   });
 
-  /** Newest version first; the first one is the value in force. */
-  readonly versions = computed<ParameterHistoryEntry[]>(() =>
-    [...this.historyEntries()].sort((a, b) => b.version - a.version),
+  /**
+   * Newest version first; the first one is the value in force. Each version carries its
+   * resolved author, so the template reads it instead of calling a function per row.
+   */
+  readonly versions = computed<HistoryVersionView[]>(() =>
+    [...this.historyEntries()]
+      .sort((a, b) => b.version - a.version)
+      .map(entry => ({ ...entry, author: formatHistoryAuthor(entry.changedBy, this.userMap()) })),
   );
-
-  authorInfo(changedBy: string | null | undefined): HistoryAuthorInfo {
-    return formatHistoryAuthor(changedBy, this.userMap());
-  }
 
   readonly subtitle = computed(() => {
     const count = this.historyEntries().length;

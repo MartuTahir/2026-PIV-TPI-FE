@@ -5,7 +5,7 @@ import { API } from '../../../../../core/config/api.config';
 import { HttpGenericService } from '../../../../../core/http';
 
 import { AdminUser } from '../../../data-access/admin-users.model';
-import { HistoryAuthorInfo, ParameterHistoryEntry } from './parameter-history.model';
+import { HistoryAuthorInfo, HistoryUser, ParameterHistoryEntry } from './parameter-history.model';
 
 /** Builds the history endpoint of a parameter, or `undefined` when there is no key yet. */
 export function buildHistoryUrl(key: string): string | undefined {
@@ -17,15 +17,19 @@ export function buildHistoryUrl(key: string): string | undefined {
  */
 export function formatHistoryAuthor(
   changedBy: string | null | undefined,
-  userMap?: Map<string, { fullName: string; email: string }>,
+  userMap?: Map<string, HistoryUser>,
 ): HistoryAuthorInfo {
-  if (!changedBy || changedBy === 'SYSTEM' || changedBy === 'SYSTEM_SEED') {
+  if (!changedBy) {
     return { displayName: 'Sistema', tooltip: 'SYSTEM' };
+  }
+  if (changedBy === 'SYSTEM' || changedBy === 'SYSTEM_SEED') {
+    return { displayName: 'Sistema', tooltip: changedBy };
   }
   const user = userMap?.get(changedBy);
   if (user) {
     return {
       displayName: user.fullName,
+      // The directory falls back to the email when a user has no names: show it only once.
       email: user.email !== user.fullName ? user.email : undefined,
       tooltip: changedBy,
     };

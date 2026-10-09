@@ -29,12 +29,20 @@ class HttpGenericServiceStub {
 }
 
 describe('formatHistoryAuthor', () => {
-  it('should return Sistema for null, SYSTEM or SYSTEM_SEED', () => {
+  it('should return Sistema with the SYSTEM label when there is no author', () => {
     expect(formatHistoryAuthor(null)).toEqual({ displayName: 'Sistema', tooltip: 'SYSTEM' });
+    expect(formatHistoryAuthor(undefined)).toEqual({ displayName: 'Sistema', tooltip: 'SYSTEM' });
+    expect(formatHistoryAuthor('')).toEqual({ displayName: 'Sistema', tooltip: 'SYSTEM' });
+  });
+
+  it('should return Sistema and keep the original SYSTEM identifier', () => {
     expect(formatHistoryAuthor('SYSTEM')).toEqual({ displayName: 'Sistema', tooltip: 'SYSTEM' });
+  });
+
+  it('should return Sistema and keep SYSTEM_SEED apart from SYSTEM', () => {
     expect(formatHistoryAuthor('SYSTEM_SEED')).toEqual({
       displayName: 'Sistema',
-      tooltip: 'SYSTEM',
+      tooltip: 'SYSTEM_SEED',
     });
   });
 

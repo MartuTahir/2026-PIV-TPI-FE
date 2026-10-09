@@ -84,6 +84,10 @@ describe('ParameterHistoryPageComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  function authorName(): HTMLElement | null {
+    return element().querySelector<HTMLElement>('.version-meta strong[tabindex]');
+  }
+
   it('should query the history of the key from the route and follow its changes', async () => {
     await createFixture({ value: [entry] });
     expect(capturedKey?.()).toBe('PAR-13');
@@ -190,9 +194,99 @@ describe('ParameterHistoryPageComponent', () => {
     const meta = element().querySelector('.version-meta');
     expect(meta?.textContent).toContain('Luciano Paz');
     expect(meta?.textContent).toContain('(lpaz@example.com)');
-    expect(meta?.querySelector('strong[title="usr-admin-1"]')?.textContent?.trim()).toBe(
-      'Luciano Paz',
+    expect(authorName()?.textContent?.trim()).toBe('Luciano Paz');
+  });
+
+  describe('author identifier tooltip', () => {
+    const adminUser: AdminUser = {
+      id: 'usr-admin-1',
+      firstNames: 'Luciano',
+      lastNames: 'Paz',
+      email: 'lpaz@example.com',
+      role: 'ADMIN',
+      accountStatus: 'ACTIVE',
+    };
+
+    it('should not rely on the native title attribute, which keyboard and touch cannot reach', async () => {
+      await createFixture({ value: [entry], users: [adminUser] });
+
+      expect(authorName()?.hasAttribute('title')).toBe(false);
+    });
+
+    it('should keep the identifier hidden until the author is hovered or focused', async () => {
+      await createFixture({ value: [entry], users: [adminUser] });
+
+      expect(element().querySelector('[role="tooltip"]')).toBeNull();
+      expect(authorName()?.hasAttribute('aria-describedby')).toBe(false);
+    });
+
+    it('should show the original identifier when the author name receives keyboard focus', async () => {
+      await createFixture({ value: [entry], users: [adminUser] });
+      const name = authorName();
+
+      name?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      fixture.detectChanges();
+
+      const tooltip = element().querySelector('[role="tooltip"]');
+      expect(name?.getAttribute('tabindex')).toBe('0');
+      expect(tooltip?.textContent?.trim()).toBe('usr-admin-1');
+      expect(name?.getAttribute('aria-describedby')).toBe(tooltip?.id);
+    });
+
+    it('should show the original identifier on mouse hover', async () => {
+      await createFixture({ value: [entry], users: [adminUser] });
+
+      element()
+        .querySelector('generic-tooltip')
+        ?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
+      fixture.detectChanges();
+
+      expect(element().querySelector('[role="tooltip"]')?.textContent?.trim()).toBe('usr-admin-1');
+    });
+
+    it('should hide the identifier again when the focus leaves the author name', async () => {
+      await createFixture({ value: [entry], users: [adminUser] });
+      const name = authorName();
+      name?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      fixture.detectChanges();
+
+      name?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      fixture.detectChanges();
+
+      expect(element().querySelector('[role="tooltip"]')).toBeNull();
+      expect(name?.hasAttribute('aria-describedby')).toBe(false);
+    });
+
+    it('should keep SYSTEM_SEED apart from SYSTEM in the tooltip', async () => {
+      await createFixture({ value: [{ ...entry, changedBy: 'SYSTEM_SEED' }] });
+
+      authorName()?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      fixture.detectChanges();
+
+      expect(authorName()?.textContent?.trim()).toBe('Sistema');
+      expect(element().querySelector('[role="tooltip"]')?.textContent?.trim()).toBe('SYSTEM_SEED');
+    });
+  });
+
+  it('should resolve every author of the history once the users directory arrives', async () => {
+    await createFixture({
+      value: [entry, { ...entry, version: 1, previousValue: null, changedBy: 'SYSTEM_SEED' }],
+      users: [
+        {
+          id: 'usr-admin-1',
+          firstNames: 'Luciano',
+          lastNames: 'Paz',
+          email: 'lpaz@example.com',
+          role: 'ADMIN',
+          accountStatus: 'ACTIVE',
+        },
+      ],
+    });
+
+    const names = Array.from(element().querySelectorAll('.version-meta strong[tabindex]'), node =>
+      node.textContent?.trim(),
     );
+    expect(names).toEqual(['Luciano Paz', 'Sistema']);
   });
 
   it('should fallback to changedBy when author is not in users directory', async () => {

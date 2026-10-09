@@ -54,6 +54,11 @@
   color: var(--tpi-text);
 }
 
+.version-meta strong:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
 .author-email {
   margin-left: 0.25rem;
   font-weight: 400;

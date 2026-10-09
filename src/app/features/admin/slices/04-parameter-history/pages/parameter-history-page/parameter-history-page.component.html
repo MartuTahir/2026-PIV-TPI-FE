@@ -43,10 +43,16 @@
                     ·
                   }
                   Cargó
-                  @let author = authorInfo(entry.changedBy);
-                  <strong [attr.title]="author.tooltip">{{ author.displayName }}</strong>
-                  @if (author.email) {
-                    <span class="author-email">({{ author.email }})</span>
+                  <generic-tooltip #authorTip [text]="entry.author.tooltip" position="top">
+                    <strong
+                      tabindex="0"
+                      [attr.aria-describedby]="authorTip.visible() ? authorTip.tooltipId : null"
+                    >
+                      {{ entry.author.displayName }}
+                    </strong>
+                  </generic-tooltip>
+                  @if (entry.author.email) {
+                    <span class="author-email">({{ entry.author.email }})</span>
                   }
                 </span>
                 <span class="when">{{ entry.changedAt | date: 'dd/MM/yyyy HH:mm' }}</span>

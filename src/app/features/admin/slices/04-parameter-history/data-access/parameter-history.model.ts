@@ -7,8 +7,20 @@ export interface ParameterHistoryEntry {
   changedAt: string;
 }
 
+/** Name and email of a user of the directory, as the history shows them. */
+export interface HistoryUser {
+  fullName: string;
+  email: string;
+}
+
 export interface HistoryAuthorInfo {
   displayName: string;
   email?: string;
-  tooltip?: string;
+  /** Original identifier of the author, for audit traceability. */
+  tooltip: string;
+}
+
+/** A version of the history with its author already resolved for display. */
+export interface HistoryVersionView extends ParameterHistoryEntry {
+  author: HistoryAuthorInfo;
 }
