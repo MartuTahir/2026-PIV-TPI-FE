@@ -7,6 +7,7 @@ import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
 import { CONTENT_LINK_FAILED, NewActivity, Roadmap } from './roadmap.models';
 import { COURSE_SEED_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
+import { AuthService } from '../../../../core/auth/auth.service';
 
 const OTHER_COURSE = '22222222-2222-2222-2222-222222222222';
 
@@ -326,6 +327,25 @@ describe('RoadmapStore', () => {
     TestBed.tick();
 
     expect([...store.completedNodeIds()]).toEqual(['read-content', 'approved-challenge']);
+  });
+
+  it('refetches progress when the signed-in student changes', () => {
+    const getProgress = vi
+      .spyOn(port, 'getProgress')
+      .mockImplementation((studentId, courseCohortId) =>
+        of({ studentId, courseCohortId, xpTotal: 0, currentLives: 3, nodes: [] }),
+      );
+    const auth = TestBed.inject(AuthService);
+    const user = { email: '', firstName: '', lastName: '', role: 'student' };
+
+    auth.currentUser.set({ ...user, id: 'student-a' });
+    store.open(OTHER_COURSE);
+    TestBed.tick();
+    auth.currentUser.set({ ...user, id: 'student-b' });
+    TestBed.tick();
+
+    expect(getProgress).toHaveBeenLastCalledWith('student-b', OTHER_COURSE);
+    expect(store.progress()?.studentId).toBe('student-b');
   });
 
   describe('materials of Courses (T-04.3)', () => {
