@@ -22,6 +22,7 @@ import {
 
 import { ChallengesService } from '../../data-access/challenges.service';
 import { Challenge, ChallengeType, CreateChallengeRequest } from '../../types/challenge-response';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /**
  * Modal form component for creating a new challenge.
@@ -31,6 +32,7 @@ import { Challenge, ChallengeType, CreateChallengeRequest } from '../../types/ch
   selector: 'app-challenge-create-modal',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     GenericModal,
     GenericInput,
     GenericTextarea,

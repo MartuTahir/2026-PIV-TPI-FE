@@ -28,6 +28,7 @@ import type {
   Section,
 } from '../../data-access/roadmap/roadmap.models';
 import { XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 export type NodeWizardStepId = 'section' | 'type' | 'detail' | 'review';
 
@@ -89,6 +90,7 @@ const NAME_MAX = 80;
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    OverlayFocusDirective,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -104,7 +106,6 @@ const NAME_MAX = 80;
     <generic-modal
       [open]="true"
       size="lg"
-      tone="cyan"
       title="🧩 Asistente de nodo"
       subtitle="Unidad, tipo, detalle y revisión antes de guardar"
       (closed)="cancelled.emit()"

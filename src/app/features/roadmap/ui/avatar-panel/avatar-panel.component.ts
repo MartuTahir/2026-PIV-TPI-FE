@@ -3,7 +3,6 @@ import {
   computed,
   HostListener,
   inject,
-  input,
   OnDestroy,
   output,
   signal,
@@ -32,8 +31,6 @@ import {
   AvatarOption,
 } from '../../data-access/avatar/avatar-options';
 
-import { GenericModal } from '@2026-p4-fe/ui';
-
 /**
  * My character panel: modifies the 3D character with the same groups and values as
  * the city editor. Instant save (same `modular_character_config` key
@@ -41,25 +38,13 @@ import { GenericModal } from '@2026-p4-fe/ui';
  * reloads with debounce — that preview reads the config only on load).
  */
 @Component({
-  imports: [GenericModal, NgTemplateOutlet],
+  imports: [NgTemplateOutlet],
   selector: 'app-avatar-panel',
   standalone: true,
   template: `
-    @if (inline()) {
-      <div class="panel-wrap">
-        <ng-container *ngTemplateOutlet="grid" />
-      </div>
-    } @else {
-      <generic-modal
-        [open]="true"
-        size="xl"
-        tone="cyan"
-        title="🧍 Mi personaje 3D"
-        (closed)="closed.emit()"
-      >
-        <ng-container *ngTemplateOutlet="grid" />
-      </generic-modal>
-    }
+    <div class="panel-wrap">
+      <ng-container *ngTemplateOutlet="grid" />
+    </div>
 
     <ng-template #grid>
       <div class="panel-grid">
@@ -501,7 +486,6 @@ import { GenericModal } from '@2026-p4-fe/ui';
 export class AvatarPanelComponent implements OnDestroy {
   readonly closed = output<void>();
   /** True → renders the editor embedded in the page instead of inside a modal. */
-  readonly inline = input(false);
 
   private readonly avatarModular = inject(AvatarModularService);
   private readonly sanitizer = inject(DomSanitizer);

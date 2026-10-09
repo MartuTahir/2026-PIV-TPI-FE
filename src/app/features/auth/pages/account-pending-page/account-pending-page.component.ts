@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { GenericButton, GenericModal, GenericTitle } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 type CheckState = 'idle' | 'checking' | 'still-pending' | 'now-active';
 
@@ -14,7 +15,7 @@ type CheckState = 'idle' | 'checking' | 'still-pending' | 'now-active';
 @Component({
   selector: 'app-account-pending-page',
   standalone: true,
-  imports: [GenericButton, GenericModal, GenericTitle],
+  imports: [OverlayFocusDirective, GenericButton, GenericModal, GenericTitle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './account-pending-page.component.html',
   styles: [

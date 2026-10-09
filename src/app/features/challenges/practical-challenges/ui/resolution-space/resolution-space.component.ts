@@ -13,6 +13,7 @@ import { GenericButton, GenericModal } from '@2026-p4-fe/ui';
 
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 
 /**
  * Resolution space of a valid practical attempt: the integrated IDE area where
@@ -27,7 +28,7 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
 @Component({
   selector: 'app-resolution-space',
   standalone: true,
-  imports: [MonacoEditorComponent, GenericButton, GenericModal],
+  imports: [OverlayFocusDirective, MonacoEditorComponent, GenericButton, GenericModal],
   template: `
     <section class="resolution-space">
       <header class="resolution-space__header">
@@ -119,7 +120,6 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
         (openChange)="confirmOpen.set($event)"
         title="¿Entregar el intento?"
         subtitle="Esta acción es irreversible: no vas a poder volver a guardar después de entregar."
-        tone="gold"
       >
         <p>Se va a entregar el contenido actual de todos los archivos del workspace.</p>
         <div footer class="resolution-space__modal-actions">

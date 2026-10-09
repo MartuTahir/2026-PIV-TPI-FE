@@ -58,12 +58,9 @@ import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-impor
       />
 
       @if (importResult(); as result) {
-        <app-csv-import-summary
-          [result]="result"
-          [open]="isSummaryOpen()"
-          (openChange)="isSummaryOpen.set($event)"
-          (closed)="closeSummary()"
-        />
+        @if (isSummaryOpen()) {
+          <app-csv-import-summary [result]="result" (closed)="closeSummary()" />
+        }
       }
     </section>
   `,
@@ -173,10 +170,10 @@ export class CsvImportPageComponent {
   /** Success message shown after a completed import. */
   readonly successMessage = signal('');
 
-  /** Last import result, used to feed the summary modal. */
+  /** Last import result, used to feed the summary panel. */
   readonly importResult = signal<CsvImportResult | null>(null);
 
-  /** Whether the import summary modal is visible. */
+  /** Whether the import summary panel is visible. */
   readonly isSummaryOpen = signal(false);
 
   private get effectiveCohortId(): string {
@@ -250,7 +247,7 @@ export class CsvImportPageComponent {
       });
   }
 
-  /** Hides the import summary modal. */
+  /** Hides the import summary panel. */
   closeSummary(): void {
     this.isSummaryOpen.set(false);
   }

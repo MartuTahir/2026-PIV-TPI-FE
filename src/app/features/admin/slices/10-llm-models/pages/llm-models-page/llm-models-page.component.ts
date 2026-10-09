@@ -28,6 +28,7 @@ import { CreateLlmModelRequest, LlmFunction, LlmModel } from '../../data-access/
 import { LlmModelsService } from '../../data-access/llm-models.service';
 import { LlmModelStatusBadgeComponent } from '../../ui/llm-model-status-badge/llm-model-status-badge.component';
 import { LlmModelSwitchModalComponent } from '../../ui/llm-model-switch-modal/llm-model-switch-modal.component';
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 
 /**
  * Highest max tokens per call accepted by the backend (DeployModelRequestDto).
@@ -42,6 +43,7 @@ export const MAX_TOKENS_PER_CALL = 100_000;
   selector: 'app-llm-models-page',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     ReactiveFormsModule,
     GenericButton,
     GenericCallout,

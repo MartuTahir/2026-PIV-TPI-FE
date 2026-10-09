@@ -31,6 +31,7 @@ import {
   ManualCorrectionService,
 } from '../../data-access/manual-correction.service';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 
 /** The two decimals the service keeps for every score (CI-69). */
 const MAX_DECIMALS = 2;
@@ -112,6 +113,7 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
 @Component({
   selector: 'app-manual-correction-page',
   imports: [
+    OverlayFocusDirective,
     GenericBadge,
     GenericButton,
     GenericCallout,

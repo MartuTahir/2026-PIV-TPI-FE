@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { GenericButton, GenericCallout, GenericModal } from '@2026-p4-fe/ui';
 
 import { SectionResponse } from '../../data-access/section.models';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /**
  * Confirmation modal for the logical removal (baja) of a section (US #2197 — T3).
@@ -14,13 +15,12 @@ import { SectionResponse } from '../../data-access/section.models';
 @Component({
   selector: 'app-section-delete-confirm-modal',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericModal],
+  imports: [OverlayFocusDirective, GenericButton, GenericCallout, GenericModal],
   template: `
     <generic-modal
       [open]="true"
       title="Dar de baja la sección"
       [subtitle]="section().title"
-      tone="red"
       size="md"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericModal, GenericTextarea } from '@2026-p4-fe/ui';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /** Whether the modal resolves the pending enrollment as approved or rejected. */
 export type EnrollmentDecisionMode = 'approve' | 'reject';
@@ -12,13 +13,12 @@ export type EnrollmentDecisionMode = 'approve' | 'reject';
 @Component({
   selector: 'app-enrollment-decision-modal',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericModal, GenericTextarea],
+  imports: [OverlayFocusDirective, GenericButton, GenericCallout, GenericModal, GenericTextarea],
   template: `
     <generic-modal
       [open]="true"
       [title]="title()"
       [subtitle]="subtitle()"
-      [tone]="mode() === 'approve' ? 'success' : 'danger'"
       size="md"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"

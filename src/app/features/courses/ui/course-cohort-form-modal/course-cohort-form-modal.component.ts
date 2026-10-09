@@ -39,6 +39,7 @@ import {
   CourseCohortItem,
   CreateCourseCohortRequest,
 } from '../../data-access/course-cohort.models';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 export interface ProfessorOption {
   id: string;
@@ -51,6 +52,7 @@ export interface ProfessorOption {
   selector: 'app-course-cohort-form-modal',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -65,7 +67,6 @@ export interface ProfessorOption {
       [open]="true"
       [title]="modalTitle()"
       subtitle="Configuración académica integral de la cohorte y período de cursada."
-      tone="primary"
       size="xl"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"

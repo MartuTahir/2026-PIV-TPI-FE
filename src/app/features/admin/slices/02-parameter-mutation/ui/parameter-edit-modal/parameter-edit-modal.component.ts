@@ -22,6 +22,7 @@ import {
   UpdateParameterPayload,
 } from '../../data-access/parameter-mutation.models';
 import { validateParameterValue } from '../../data-access/parameter-value.validator';
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 
 const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
   { value: 'mensual', label: 'Mensual' },
@@ -42,13 +43,19 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
 @Component({
   selector: 'app-parameter-edit-modal',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericModal, GenericTextarea, ParameterValueComponent],
+  imports: [
+    OverlayFocusDirective,
+    GenericButton,
+    GenericCallout,
+    GenericModal,
+    GenericTextarea,
+    ParameterValueComponent,
+  ],
   template: `
     <generic-modal
       [open]="true"
       title="Modificar parámetro"
       [subtitle]="parameter().key"
-      tone="cyan"
       size="md"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"

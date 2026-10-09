@@ -34,6 +34,7 @@ import {
 } from '../../data-access/llm-provider.models';
 import { LlmProvidersService } from '../../data-access/llm-providers.service';
 import { LlmProviderCredentialsTableComponent } from '../../ui/llm-provider-credentials-table/llm-provider-credentials-table.component';
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 
 /**
  * Smart container page for managing LLM providers and credentials.
@@ -43,6 +44,7 @@ import { LlmProviderCredentialsTableComponent } from '../../ui/llm-provider-cred
   selector: 'app-llm-providers-page',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     ReactiveFormsModule,
     GenericBadge,
     GenericButton,
