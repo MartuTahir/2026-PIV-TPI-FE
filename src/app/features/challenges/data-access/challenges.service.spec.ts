@@ -288,18 +288,6 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
     expect(result?.content[0].approvalThreshold).toBe(70);
   });
 
-  it('deletes challenge via DELETE /engine-challenge/challenges/{id}', () => {
-    let completed = false;
-
-    service.deleteChallenge('chal-001').subscribe(() => (completed = true));
-
-    const req = httpTesting.expectOne('/api/engine-challenge/challenges/chal-001');
-    expect(req.request.method).toBe('DELETE');
-    req.flush(null);
-
-    expect(completed).toBe(true);
-  });
-
   // The shared caseConverterInterceptor converts problem+json error bodies too:
   // the engine's snake_case wire keys arrive as camelCase.
   it('converts snake_case problem+json error bodies to camelCase', () => {

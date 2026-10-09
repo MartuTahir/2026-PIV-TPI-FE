@@ -125,15 +125,6 @@ export class ChallengesService {
   }
 
   /**
-   * Deletes a challenge by its UUID.
-   *
-   * @param id The challenge UUID.
-   */
-  deleteChallenge(id: string): Observable<void> {
-    return this.httpService.delete<void>(`${this.endpoint}/${id}`);
-  }
-
-  /**
    * Updates the status of a challenge (e.g. ARCHIVED, PUBLISHED, DRAFT).
    * Calls PATCH /engine-challenge/challenges/{id}/estado.
    *
