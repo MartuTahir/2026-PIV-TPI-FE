@@ -1,319 +1,387 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
-import { expect, vi } from 'vitest';
-
-import { Role } from '../../../../core/models/auth.model';
-import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
 
 import {
-  EXTERNAL_PARAMETERS,
-  GlobalParameter,
-} from '../01-parameters-catalog/data-access/global-parameter.model';
-import { ParametersService } from '../01-parameters-catalog/data-access/parameters.service';
-import { Observable, Subject } from 'rxjs';
+  AdminDashboardHomeComponent,
+  BlockState,
+  blockStateOf,
+} from './admin-dashboard-home.component';
+import { BackofficeStatusService } from './data-access/backoffice-status.service';
 
-import { AdminDashboardHomeComponent } from './admin-dashboard-home.component';
-import { ExportService } from './services/export.service';
-import { ReportExportJob } from './services/report-export.models';
-import { ReportExportService } from './services/report-export.service';
-import { ExportToolsComponent } from './ui/export-tools/export-tools.component';
-import { ReportExportPanelComponent } from './ui/report-export-panel/report-export-panel.component';
+/** Marks an endpoint that answers with an error. */
+const FAIL = Symbol('fail');
 
-interface FakeResource<T> {
-  value: () => T | undefined;
-  isLoading: () => boolean;
-  error: () => unknown;
-  reload: () => boolean;
-  reloadCalls: number;
-}
+const ALERTS = '/backoffice/reports/alerts';
+const FRESHNESS = '/backoffice/reports/health/freshness';
+const PLATFORM = '/backoffice/reports/platform';
+const AUDIT = '/backoffice/audit';
+const panelOf = (course: string): string => `/backoffice/reports/courses/${course}/teacher`;
 
-const parameters: GlobalParameter[] = [
-  { key: 'PAR-01', name: 'Intentos diarios', value: 10, version: 1, status: 'CONFIRMED' },
-  { key: 'PAR-13', value: 3, version: 2, status: 'CONFIRMED' },
-  { key: 'PAR-19', value: 5, version: 1, status: 'CANDIDATE' },
-];
+const alert = (id: string, courseId: string, minutesAgo = 60): unknown => ({
+  id,
+  thresholdId: 't',
+  indicator: 'FAILURE_RATE',
+  courseId,
+  currentValue: 31,
+  status: 'ACTIVE',
+  triggeredAt: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
+  resolvedAt: null,
+  details: null,
+});
+
+const source = (name: string, stale: boolean, minutes: number): unknown => ({
+  sourceTeam: name,
+  lastEventAt: null,
+  eventsProcessed: 10,
+  duplicatesDiscarded: 0,
+  deadLettered: 0,
+  stale,
+  minutesSinceLastEvent: minutes,
+  thresholdMinutes: 30,
+});
+
+const kpi = (courseId: string | null, pct: number | null, insufficient = false): unknown => ({
+  courseId,
+  distribution: {},
+  responses: 312,
+  abstentions: 0,
+  satisfiedPct: pct,
+  detractorPct: 5,
+  insufficientSample: insufficient,
+  availableAfterCourseClose: false,
+});
+
+const panel = (courseId: string, red: number, yellow: number, green: number): unknown => ({
+  courseId,
+  students: [],
+  riskDistribution: { RED: red, YELLOW: yellow, GREEN: green },
+  courseApprovalRate: null,
+  freshness: null,
+});
+
+/** What the backend answers, by endpoint; anything not listed answers an empty list. */
+type Responses = Record<string, unknown>;
+
+const HEALTHY: Responses = {
+  [ALERTS]: [alert('a1', 'C-1', 120), alert('a2', 'C-1', 10), alert('a3', 'C-2', 5)],
+  [FRESHNESS]: [source('T02', false, 5), source('T03', true, 47)],
+  [PLATFORM]: [kpi(null, 82), kpi('C-1', 90), kpi('C-2', 70)],
+  [AUDIT]: {
+    items: [
+      { eventId: 'e1', eventType: 'PARAMETER_CONFIRMED', occurredAt: '2026-10-09T10:42:00Z' },
+      { eventId: 'e2', eventType: 'MODEL_RETIRED', occurredAt: '2026-10-09T09:15:00Z' },
+    ],
+    total: 2,
+    nextOffset: null,
+  },
+  [panelOf('C-1')]: panel('C-1', 6, 12, 102),
+  [panelOf('C-2')]: panel('C-2', 1, 2, 30),
+};
 
 describe('AdminDashboardHomeComponent', () => {
   let fixture: ComponentFixture<AdminDashboardHomeComponent>;
-  let resource: FakeResource<GlobalParameter[]>;
-  let resourceRequests: number;
-  let exportService: {
-    exportToJson: ReturnType<typeof vi.fn>;
-    exportToCsv: ReturnType<typeof vi.fn>;
-  };
-  let reportRequests: Subject<ReportExportJob>;
-  let reportExportApi: {
-    request: ReturnType<typeof vi.fn>;
-    track: ReturnType<typeof vi.fn>;
-    download: ReturnType<typeof vi.fn>;
-  };
+  let http: HttpTestingController;
 
-  async function createFixture(
-    state: {
-      value?: GlobalParameter[];
-      isLoading?: boolean;
-      error?: unknown;
-    },
-    roles: Role[] = ['ADMIN'],
-  ): Promise<void> {
-    resourceRequests = 0;
-    resource = {
-      value: (): GlobalParameter[] | undefined => state.value,
-      isLoading: (): boolean => state.isLoading ?? false,
-      error: (): unknown => state.error,
-      reload: (): boolean => {
-        resource.reloadCalls++;
-        return true;
-      },
-      reloadCalls: 0,
-    };
-    exportService = { exportToJson: vi.fn(), exportToCsv: vi.fn() };
-    reportRequests = new Subject<ReportExportJob>();
-    reportExportApi = {
-      request: vi.fn((): Observable<ReportExportJob> => reportRequests.asObservable()),
-      track: vi.fn((): Observable<ReportExportJob> => new Subject<ReportExportJob>()),
-      download: vi.fn(),
-    };
-    await TestBed.configureTestingModule({
+  function create(allowed: readonly Capability[] | 'all'): void {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
       imports: [AdminDashboardHomeComponent],
       providers: [
         provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideSpanishI18n(),
+        BackofficeStatusService,
         {
-          provide: ParametersService,
-          useValue: {
-            parametersResource: (): HttpResourceRef<GlobalParameter[] | undefined> => {
-              resourceRequests++;
-              return resource as unknown as HttpResourceRef<GlobalParameter[] | undefined>;
-            },
-          },
-        },
-        { provide: ExportService, useValue: exportService },
-        { provide: ReportExportService, useValue: reportExportApi },
-        {
-          provide: TokenStoreService,
-          useValue: {
-            roles: (): Role[] => roles,
-            isAdmin: (): boolean => roles.includes('ADMIN'),
-            hasAnyRole: (allowed: Role[]): boolean => roles.some(role => allowed.includes(role)),
-          },
+          provide: PermissionsService,
+          useValue: { can: (c: Capability): boolean => allowed === 'all' || allowed.includes(c) },
         },
       ],
-    }).compileComponents();
+    });
+    http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(AdminDashboardHomeComponent);
     fixture.detectChanges();
   }
 
-  function element(): HTMLElement {
-    return fixture.nativeElement as HTMLElement;
-  }
-
-  function exportTools(): ExportToolsComponent {
-    return fixture.debugElement.query(By.directive(ExportToolsComponent))
-      .componentInstance as ExportToolsComponent;
-  }
-
-  function reportExportPanel(): ReportExportPanelComponent | undefined {
-    return fixture.debugElement.query(By.directive(ReportExportPanelComponent))
-      ?.componentInstance as ReportExportPanelComponent | undefined;
-  }
-
-  it('should send the report export asked in the panel and list the accepted job (09-T2)', async () => {
-    await createFixture({ value: parameters });
-
-    reportExportPanel()?.exportRequested.emit({
-      exportType: 'COHORT_SUMMARY',
-      courseId: 'CURS-2W2',
-    });
-    reportRequests.next({
-      jobId: 'job-1',
-      status: 'PENDING',
-      exportType: 'COHORT_SUMMARY',
-      format: 'CSV',
-      courseId: 'CURS-2W2',
-      downloadUrl: null,
-      expiresAt: null,
-      createdAt: null,
-      completedAt: null,
-      errorMessage: null,
-    });
+  /** Lets the resources apply what they were answered and the effects ask for what comes next. */
+  async function tick(): Promise<void> {
+    await new Promise<void>(resolve => setTimeout(resolve));
     fixture.detectChanges();
-
-    expect(reportExportApi.request).toHaveBeenCalledWith({
-      exportType: 'COHORT_SUMMARY',
-      courseId: 'CURS-2W2',
-    });
-    expect(reportExportApi.track).toHaveBeenCalledWith('job-1');
-    expect(
-      reportExportPanel()
-        ?.jobs()
-        .map(job => job.jobId),
-    ).toEqual(['job-1']);
-    expect(element().textContent).toContain('Pendiente');
-  });
-
-  it('should not offer the report exports to a non-ADMIN role (05-N2)', async () => {
-    await createFixture({ value: parameters }, ['GESTOR']);
-
-    expect(reportExportPanel()).toBeUndefined();
-  });
-
-  it('should derive every KPI from the parameters registry', async () => {
-    await createFixture({ value: parameters });
-
-    const values = Object.fromEntries(
-      fixture.componentInstance.kpis().map(kpi => [kpi.id, kpi.value]),
-    );
-    expect(values).toEqual({
-      'kpi-params': 3,
-      'kpi-confirmed': 2,
-      'kpi-candidates': 1,
-      'kpi-external': EXTERNAL_PARAMETERS.length,
-    });
-  });
-
-  it('should tell the export tools how many parameters can be exported', async () => {
-    await createFixture({ value: parameters });
-
-    expect(exportTools().parametersCount()).toBe(3);
-    expect(exportTools().auditLogsCount()).toBe(0);
-  });
-
-  it('should download the real parameters as JSON', async () => {
-    await createFixture({ value: parameters });
-
-    exportTools().exportRequested.emit({ dataset: 'parameters', format: 'json' });
-
-    expect(exportService.exportToJson).toHaveBeenCalledWith(
-      [
-        { key: 'PAR-01', name: 'Intentos diarios', value: 10, version: 1 },
-        { key: 'PAR-13', name: '', value: 3, version: 2 },
-        { key: 'PAR-19', name: '', value: 5, version: 1 },
-      ],
-      expect.stringMatching(/^parametros-globales-\d{4}-\d{2}-\d{2}$/),
-    );
-  });
-
-  it('should download the real parameters as CSV with readable headers', async () => {
-    await createFixture({ value: parameters });
-
-    exportTools().exportRequested.emit({ dataset: 'parameters', format: 'csv' });
-
-    expect(exportService.exportToCsv).toHaveBeenCalledWith(
-      expect.any(Array),
-      expect.stringMatching(/^parametros-globales-/),
-      [
-        { key: 'key', header: 'Clave' },
-        { key: 'name', header: 'Nombre' },
-        { key: 'value', header: 'Valor' },
-        { key: 'version', header: 'Versión' },
-      ],
-    );
-  });
-
-  it('should never download the audit log while it has no data source', async () => {
-    await createFixture({ value: parameters });
-
-    fixture.componentInstance.onExport({ dataset: 'audit', format: 'json' });
-
-    expect(exportService.exportToJson).not.toHaveBeenCalled();
-    expect(exportService.exportToCsv).not.toHaveBeenCalled();
-  });
-
-  it('should only link to routes that exist in the Backoffice', async () => {
-    await createFixture({ value: parameters });
-
-    const routes = fixture.componentInstance.navCards().map(card => card.route);
-    expect(routes).toEqual([
-      '/admin/parameters',
-      '/admin/admins',
-      '/admin/audit',
-      '/admin/ingestion',
-      '/admin/reports/teacher',
-      '/admin/reports/kpis',
-      '/admin/reports/builder',
-      '/admin/alerts',
-      '/admin/llm/providers',
-      '/admin/llm/models',
-      '/admin/llm/golden-set/profile',
-      '/admin/users',
-      '/admin/whitelist',
-    ]);
-  });
-
-  function renderedModuleTitles(): string[] {
-    return Array.from(element().querySelectorAll('.module-title')).map(
-      title => title.textContent?.trim() ?? '',
-    );
   }
 
-  it('should offer every module and the governance block to an ADMIN (05-N2)', async () => {
-    await createFixture({ value: parameters });
+  /**
+   * Answers every open request and keeps going while answering opens new ones (the course panel is
+   * only asked for once the courses are known). It does not wait for the app to be stable: that
+   * would wait for the very request the next round has to answer.
+   */
+  async function settle(responses: Responses = HEALTHY): Promise<void> {
+    for (let round = 0; round < 8; round++) {
+      await tick();
+      const open = http.match(() => true);
+      if (open.length === 0) {
+        return;
+      }
+      for (const request of open) {
+        const path = Object.keys(responses).find(candidate =>
+          request.request.urlWithParams.includes(candidate),
+        );
+        const answer = path ? responses[path] : [];
+        if (answer === FAIL) {
+          request.flush('boom', { status: 500, statusText: 'Server Error' });
+        } else {
+          request.flush(answer as object);
+        }
+      }
+    }
+  }
 
-    expect(renderedModuleTitles()).toEqual([
-      'Parámetros Globales',
-      'Gestión de Administradores',
-      'Log de Auditoría',
-      'Monitor de datos',
-      'Panel Docente',
-      'KPIs de Encuestas',
-      'Constructor de Reportes',
-      'Alertas y Umbrales',
-      'Proveedores LLM',
-      'Modelos LLM',
-      'Calibración Institucional',
-      'Usuarios',
-      'Whitelist',
-    ]);
-    expect(element().querySelector('.bento-kpi-grid')).not.toBeNull();
-    expect(element().querySelector('.role-notice')).toBeNull();
-  });
-
-  it('should hide the ADMIN-only modules and governance block from a GESTOR (05-N2)', async () => {
-    await createFixture({ value: parameters }, ['GESTOR']);
-
-    expect(renderedModuleTitles()).toEqual(['Usuarios', 'Whitelist']);
-    expect(element().querySelector('.bento-kpi-grid')).toBeNull();
-    expect(element().querySelector('app-export-tools')).toBeNull();
-    expect(element().querySelector('.role-notice')?.textContent).toContain('exclusivos de ADMIN');
-  });
-
-  it('should not request the ADMIN-only registry for a GESTOR, so no 403 is shown (05-N2)', async () => {
-    await createFixture({ error: new Error('403') }, ['GESTOR']);
-
-    expect(resourceRequests).toBe(0);
-    expect(fixture.componentInstance.loading()).toBe(false);
-    expect(element().textContent).not.toContain(
-      'No se pudieron cargar los datos de la consola de administración.',
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const text = (): string => (host().textContent ?? '').replace(/\s+/g, ' ');
+  const statTexts = (): string[] =>
+    Array.from(host().querySelectorAll('a.stat')).map(stat =>
+      (stat.textContent ?? '').replace(/\s+/g, ' ').trim(),
     );
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  describe('for an ADMIN', () => {
+    it('shows the four readings of the platform, each one linking to its module', async () => {
+      create('all');
+      await settle();
+
+      const stats = statTexts();
+      expect(stats[0]).toContain('Alertas abiertas');
+      expect(stats[0]).toContain('3');
+      expect(stats[1]).toContain('Alumnos en riesgo alto');
+      expect(stats[1]).toContain('6');
+      expect(stats[1]).toContain('de 120');
+      expect(stats[2]).toContain('82%');
+      expect(stats[2]).toContain('312 respuestas');
+      expect(stats[3]).toContain('1');
+      expect(stats[3]).toContain('de 2 fuentes');
+      expect(
+        Array.from(host().querySelectorAll('a.stat')).map(link => link.getAttribute('href')),
+      ).toEqual([
+        '/admin/alerts',
+        '/admin/reports/teacher/C-1',
+        '/admin/reports/kpis',
+        '/admin/ingestion',
+      ]);
+    });
+
+    it('asks for the panel of the course with the most open alerts', async () => {
+      create('all');
+      await settle();
+
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
+    });
+
+    it('reads the panel of another course when the admin picks it', async () => {
+      create('all');
+      await settle();
+
+      fixture.componentInstance.selectCourse('C-2');
+      fixture.detectChanges();
+      await settle();
+
+      expect(statTexts()[1]).toContain('de 33');
+      expect(fixture.componentInstance.highRiskStudents()).toBe(1);
+    });
+
+    it('tells how many things need attention and lists them, the most urgent first', async () => {
+      create('all');
+      await settle();
+
+      // 3 open alerts + the students at risk + 1 stale source
+      expect(text()).toContain('5 cosas necesitan tu atención');
+      const rows = Array.from(host().querySelectorAll('app-attention-queue .row'));
+      expect(rows.length).toBe(5);
+      expect(rows[0].textContent).toContain('Tasa de reprobación fuera del umbral');
+      expect(rows[rows.length - 1].textContent).toContain('T03 no envía eventos');
+    });
+
+    it('says everything is fine when nothing needs attention', async () => {
+      create('all');
+      await settle({
+        ...HEALTHY,
+        [ALERTS]: [],
+        [FRESHNESS]: [source('T02', false, 5)],
+        [PLATFORM]: [kpi(null, 90)],
+      });
+
+      expect(text()).toContain('Todo en orden');
+      expect(host().querySelector('app-attention-queue .row')).toBeNull();
+    });
+
+    it('never shows a number the survey does not back: a small sample shows a dash', async () => {
+      create('all');
+      await settle({ ...HEALTHY, [PLATFORM]: [kpi(null, 82, true)] });
+
+      expect(statTexts()[2]).toContain('—');
+      expect(statTexts()[2]).toContain('Muestra insuficiente');
+    });
+
+    it('lists the latest changes of the audit', async () => {
+      create('all');
+      await settle();
+
+      expect(text()).toContain('PARAMETER_CONFIRMED');
+      expect(host().querySelectorAll('.feed li').length).toBe(2);
+    });
+
+    it('measures the risk of the course in three bars named and counted in text, not only in color', async () => {
+      create('all');
+      await settle();
+
+      const risk = host().querySelector('#risk-title')?.closest('section')?.textContent ?? '';
+      expect(risk).toContain('Alto');
+      expect(risk).toContain('6/120');
+      expect(risk).toContain('Medio');
+      expect(risk).toContain('12/120');
+      expect(risk).toContain('Bajo');
+      expect(risk).toContain('102/120');
+    });
+
+    it('lists the least satisfied courses first, with their percentage', async () => {
+      create('all');
+      await settle();
+
+      const rows = Array.from(
+        host()
+          .querySelector('#csat-title')
+          ?.closest('section')
+          ?.querySelectorAll('generic-progress') ?? [],
+      ).map(row => (row.textContent ?? '').replace(/\s+/g, ' ').trim());
+      expect(rows).toEqual(['C-270%', 'C-190%']);
+    });
+
+    it('shows a stale source with the word that says so', async () => {
+      create('all');
+      await settle();
+
+      const rows = Array.from(host().querySelectorAll('.fresh-row'));
+      expect(rows.map(row => row.querySelector('.late') !== null)).toEqual([false, true]);
+      expect(rows[1].textContent).toContain('Atrasada');
+    });
+
+    it('shows a loading state in each block until its data arrives', () => {
+      create('all');
+
+      expect(host().querySelectorAll('generic-skeleton').length).toBeGreaterThan(0);
+      expect(host().querySelector('section[aria-busy="true"]')).not.toBeNull();
+      expect(text()).toContain('Cargando datos');
+      http.match(() => true);
+    });
+
+    it('keeps the other blocks when one request fails, and offers to retry only that one', async () => {
+      create('all');
+      await settle({ ...HEALTHY, [PLATFORM]: FAIL });
+
+      const failed = host().querySelector('#csat-title')?.closest('section');
+      expect(failed?.textContent).toContain('No se pudieron cargar estos datos.');
+      // the rest of the screen still reads
+      expect(statTexts()[0]).toContain('3');
+      expect(host().querySelector('generic-progress')).not.toBeNull();
+
+      failed?.querySelector<HTMLElement>('generic-button')?.click();
+      fixture.detectChanges();
+      expect(http.match(req => req.urlWithParams.includes(PLATFORM)).length).toBe(1);
+      http.match(() => true);
+    });
+
+    it('fails the queue when the alerts cannot be read, rather than saying all is fine', async () => {
+      create('all');
+      await settle({ ...HEALTHY, [ALERTS]: FAIL });
+
+      const queue = host().querySelector('#attention-title')?.closest('section');
+      expect(queue?.textContent).toContain('No se pudieron cargar estos datos.');
+      expect(queue?.textContent).not.toContain('Todo en orden. No hay nada que atender.');
+    });
+
+    it('reads every block again from the refresh button', async () => {
+      create('all');
+      await settle();
+
+      host().querySelector<HTMLElement>('.controls generic-button')?.click();
+      fixture.detectChanges();
+
+      const again = http.match(() => true).map(req => req.request.url);
+      expect(again.some(url => url.endsWith(ALERTS) || url.includes(ALERTS))).toBe(true);
+      expect(again.some(url => url.includes(PLATFORM))).toBe(true);
+      expect(again.some(url => url.includes(AUDIT))).toBe(true);
+    });
+
+    it('explains there is no course to look at instead of drawing an empty chart', async () => {
+      create('all');
+      await settle({ ...HEALTHY, [ALERTS]: [], [PLATFORM]: [kpi(null, 90)] });
+
+      expect(text()).toContain('Sin cursos con datos');
+      expect(
+        host().querySelector('#risk-title')?.closest('section')?.querySelector('generic-progress'),
+      ).toBeNull();
+    });
   });
 
-  it('should say so when the role has no Backoffice module (05-N2)', async () => {
-    await createFixture({ value: parameters }, ['PROFESSOR']);
+  describe('for a GESTOR', () => {
+    it('shows only the links to the accounts, and asks the backend for nothing', () => {
+      create(['manageUsers', 'manageWhitelist']);
 
-    expect(renderedModuleTitles()).toEqual([]);
-    expect(element().querySelector('.modules-empty')?.textContent).toContain(
-      'Tu rol no tiene módulos del Backoffice disponibles.',
-    );
+      expect(
+        Array.from(host().querySelectorAll('.quick-links a')).map(link =>
+          link.getAttribute('href'),
+        ),
+      ).toEqual(['/admin/users', '/admin/whitelist']);
+      expect(host().querySelector('a.stat')).toBeNull();
+      http.expectNone(() => true);
+    });
+
+    it('does not list a link to a screen the role cannot open', () => {
+      create(['manageUsers']);
+
+      expect(
+        Array.from(host().querySelectorAll('.quick-links a')).map(link =>
+          link.getAttribute('href'),
+        ),
+      ).toEqual(['/admin/users']);
+    });
   });
 
-  it('should show a spinner while the data loads', async () => {
-    await createFixture({ isLoading: true });
+  it('says so when the role has no Backoffice section at all', () => {
+    create([]);
 
-    expect(element().querySelector('generic-spinner')).not.toBeNull();
-    expect(element().querySelector('app-export-tools')).toBeNull();
+    expect(text()).toContain('Tu rol no tiene secciones del Backoffice disponibles.');
+    http.expectNone(() => true);
+  });
+});
+
+describe('blockStateOf', () => {
+  const request = (
+    error: unknown,
+    isLoading: boolean,
+    hasValue: boolean,
+  ): Parameters<typeof blockStateOf>[0] => ({
+    error: (): unknown => error,
+    isLoading: (): boolean => isLoading,
+    hasValue: (): boolean => hasValue,
   });
 
-  it('should show the error and reload on retry (FE-5a)', async () => {
-    await createFixture({ error: new Error('boom') });
+  const CASES: readonly (readonly [string, Parameters<typeof blockStateOf>[0], BlockState])[] = [
+    ['no request (the role cannot read it)', undefined, 'ready'],
+    ['a failed request', request(new Error('x'), false, false), 'error'],
+    ['a failed reload that still has the old value', request(new Error('x'), false, true), 'error'],
+    ['the first read', request(undefined, true, false), 'loading'],
+    ['a reload with the old value on screen', request(undefined, true, true), 'ready'],
+    ['an idle request', request(undefined, false, false), 'ready'],
+  ];
 
-    expect(element().textContent).toContain(
-      'No se pudieron cargar los datos de la consola de administración.',
-    );
-    element().querySelector<HTMLElement>('.feedback-alert generic-button')?.click();
-
-    expect(resource.reloadCalls).toBe(1);
-  });
+  for (const [name, input, expected] of CASES) {
+    it(`blockStateOf_${name.replaceAll(' ', '_')}_returns_${expected}`, () => {
+      expect(blockStateOf(input)).toBe(expected);
+    });
+  }
 });

@@ -1,114 +1,339 @@
-<section class="admin-dashboard-shell">
-  <!-- Welcome header -->
-  <header class="dashboard-header">
-    <div class="header-main">
-      <div class="header-badge-row">
-        <generic-badge tone="primary">Tema 12</generic-badge>
-        <generic-badge tone="gold">Consola de administración</generic-badge>
+@if (isAdmin) {
+  <section class="overview">
+    <header class="head">
+      <div>
+        <h2>{{ 'admin.backoffice.home.title' | t }}</h2>
+        <p class="lede" role="status">{{ lede() }}</p>
       </div>
-      <generic-title class="dashboard-title" [level]="2">
-        Panel de control y gobernanza
-      </generic-title>
-      <p class="dashboard-subtitle">
-        Administración centralizada de parámetros globales, auditoría de plataforma y monitoreo de
-        eventos.
-      </p>
-    </div>
-  </header>
-
-  <!-- Error feedback (FE-5a) -->
-  @if (errorMessage()) {
-    <div class="feedback-alert">
-      <generic-callout tone="danger" title="Error de operación">
-        {{ errorMessage() }}
-        <div class="alert-actions">
-          <generic-button variant="ghost" size="sm" (click)="retry()">Reintentar</generic-button>
-        </div>
-      </generic-callout>
-    </div>
-  }
-
-  <!-- Loading feedback (FE-5a) -->
-  @if (loading()) {
-    <div class="loading-state">
-      <generic-spinner
-        size="lg"
-        label="Actualizando métricas de la consola de administración..."
-      ></generic-spinner>
-    </div>
-  } @else {
-    @if (canManageConfig) {
-      <!-- KPI grid -->
-      <div class="bento-kpi-grid">
-        @for (kpi of kpis(); track kpi.id) {
-          <generic-stat
-            [label]="kpi.title"
-            [value]="kpi.value"
-            [hint]="kpi.changeLabel ?? ''"
-            [tone]="kpi.tone"
-            [icon]="kpi.icon"
-          />
+      <div class="controls">
+        <generic-select
+          class="course"
+          [label]="'admin.backoffice.home.course.label' | t"
+          [options]="courseOptions()"
+          [value]="selectedCourse() ?? ''"
+          [disabled]="courseOptions().length === 0"
+          (valueChange)="selectCourse($event)"
+        />
+        @if (updatedAt(); as at) {
+          <span class="updated">
+            {{ 'admin.backoffice.home.updatedAt' | t: { time: (at | date: 'HH:mm') ?? '' } }}
+          </span>
         }
+        <generic-button variant="quiet" size="sm" [disabled]="loading()" (click)="reload()">
+          {{ 'admin.backoffice.home.refresh' | t }}
+        </generic-button>
       </div>
+    </header>
 
-      <!-- One-click export tools (Slice 07) -->
-      <div class="export-section">
-        <app-export-tools
-          [loading]="loading()"
-          [parametersCount]="exportableParameters().length"
-          (exportRequested)="onExport($event)"
+    <section class="band" [attr.aria-label]="'admin.backoffice.home.stats.label' | t">
+      <a class="stat" routerLink="/admin/alerts">
+        <generic-stat
+          icon="alert"
+          [label]="'admin.backoffice.home.stats.alerts.label' | t"
+          [value]="alertsState() === 'ready' ? activeAlertCount() : '—'"
+          [tone]="activeAlertCount() > 0 ? 'danger' : 'success'"
+          [hint]="
+            alertsState() === 'ready' && activeAlertCount() === 0
+              ? ('admin.backoffice.home.stats.alerts.none' | t)
+              : ''
+          "
         />
-      </div>
-
-      <!-- Asynchronous CSV export of the reports (HU09 · 09-T2) -->
-      <div class="export-section">
-        <app-report-export-panel
-          [jobs]="reportExports.jobs()"
-          [submitting]="reportExports.submitting()"
-          [downloadingJobId]="reportExports.downloadingJobId()"
-          [error]="reportExports.error()"
-          [readyJob]="reportExports.readyJob()"
-          (exportRequested)="reportExports.request($event)"
-          (downloadRequested)="reportExports.download($event)"
-          (readyDismissed)="reportExports.dismissReady()"
+      </a>
+      <a class="stat" [routerLink]="riskRoute()">
+        <generic-stat
+          icon="users"
+          [label]="'admin.backoffice.home.stats.risk.label' | t"
+          [value]="highRiskStudents() ?? '—'"
+          [of]="
+            highRiskStudents() === null
+              ? ''
+              : ('admin.backoffice.home.stats.risk.of' | t: { total: studentsInCourse() })
+          "
+          [tone]="(highRiskStudents() ?? 0) > 0 ? 'danger' : 'primary'"
+          [hint]="
+            selectedCourse()
+              ? ('admin.backoffice.home.stats.risk.hint' | t: { course: selectedCourse() ?? '' })
+              : ('admin.backoffice.home.stats.risk.noCourse' | t)
+          "
         />
-      </div>
-    } @else {
-      <!-- Governance is ADMIN-only: other roles only get their own modules (05-N2) -->
-      <div class="role-notice">
-        <generic-callout tone="info" title="Accesos según tu rol">
-          Los parámetros globales, la auditoría y los monitores son exclusivos de ADMIN. Debajo
-          están los módulos que podés usar.
-        </generic-callout>
-      </div>
-    }
+      </a>
+      <a class="stat" routerLink="/admin/reports/kpis">
+        <generic-stat
+          icon="star"
+          [label]="'admin.backoffice.home.stats.csat.label' | t"
+          [value]="satisfactionValue()"
+          tone="success"
+          [hint]="satisfactionHint()"
+        />
+      </a>
+      <a class="stat" routerLink="/admin/ingestion">
+        <generic-stat
+          icon="clock"
+          [label]="'admin.backoffice.home.stats.data.label' | t"
+          [value]="sourcesState() === 'ready' ? sourcesUpToDate() : '—'"
+          [of]="
+            sourcesState() === 'ready'
+              ? ('admin.backoffice.home.stats.data.of' | t: { total: sourceTotal() })
+              : ''
+          "
+          [tone]="staleSourceCount() > 0 ? 'gold' : 'success'"
+          [hint]="sourcesState() === 'ready' ? dataHint() : ''"
+        />
+      </a>
+    </section>
 
-    <!-- Module shortcuts, filtered by the capability each route requires (05-N2) -->
-    <div class="modules-section">
-      <generic-title class="section-title" [level]="3">Módulos del sistema</generic-title>
-      <div class="modules-grid">
-        @for (card of visibleNavCards(); track card.route) {
-          <generic-card padding="md" class="module-card">
-            <div class="module-card-body">
-              <div class="module-card-header">
-                <div class="module-icon-badge">
-                  <generic-icon [name]="card.icon"></generic-icon>
-                  <generic-badge [tone]="card.tone">{{ card.badgeText }}</generic-badge>
-                </div>
-                <generic-title class="module-title" [level]="3">{{ card.title }}</generic-title>
-              </div>
-              <p class="module-description">{{ card.description }}</p>
-              <div class="module-footer">
-                <generic-button [variant]="card.tone" size="sm" [routerLink]="card.route">
-                  Acceder al módulo →
-                </generic-button>
-              </div>
+    <div class="grid">
+      <generic-card padding="md">
+        <section
+          aria-labelledby="attention-title"
+          [attr.aria-busy]="attentionState() === 'loading'"
+        >
+          <div class="panel-head">
+            <h3 id="attention-title">{{ 'admin.backoffice.home.attention.title' | t }}</h3>
+            <span class="meta">{{ 'admin.backoffice.home.attention.sub' | t }}</span>
+          </div>
+          @switch (attentionState()) {
+            @case ('loading') {
+              <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 4 }" />
+            }
+            @case ('error') {
+              <ng-container
+                *ngTemplateOutlet="failedBlock; context: { $implicit: reloadAttention }"
+              />
+            }
+            @default {
+              <app-attention-queue [items]="attention().items" [hidden]="attention().hidden" />
+            }
+          }
+        </section>
+
+        <section class="changes" aria-labelledby="changes-title">
+          <div class="panel-head">
+            <h3 id="changes-title">{{ 'admin.backoffice.home.changes.title' | t }}</h3>
+            <a class="panel-link" routerLink="/admin/audit">
+              {{ 'admin.backoffice.home.changes.link' | t }}
+            </a>
+          </div>
+          @switch (changesState()) {
+            @case ('loading') {
+              <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 3 }" />
+            }
+            @case ('error') {
+              <ng-container
+                *ngTemplateOutlet="failedBlock; context: { $implicit: reloadChanges }"
+              />
+            }
+            @default {
+              @if (recentChanges().length === 0) {
+                <p class="muted">{{ 'admin.backoffice.home.changes.empty' | t }}</p>
+              } @else {
+                <ul class="feed">
+                  @for (entry of recentChanges(); track entry.eventId) {
+                    <li>
+                      <time [attr.datetime]="entry.occurredAt">
+                        {{ entry.occurredAt | date: 'dd/MM HH:mm' }}
+                      </time>
+                      <span>{{ entry.eventType }}</span>
+                    </li>
+                  }
+                </ul>
+              }
+            }
+          }
+        </section>
+      </generic-card>
+
+      <div class="stack">
+        <generic-card padding="md">
+          <section aria-labelledby="risk-title" [attr.aria-busy]="riskState() === 'loading'">
+            <div class="panel-head">
+              <h3 id="risk-title">{{ 'admin.backoffice.home.riskChart.title' | t }}</h3>
+              <a class="panel-link" [routerLink]="riskRoute()">
+                {{ 'admin.backoffice.home.riskChart.link' | t }}
+              </a>
             </div>
+            @if (courseOptions().length === 0) {
+              <generic-empty-state
+                [title]="'admin.backoffice.home.riskChart.emptyTitle' | t"
+                [description]="'admin.backoffice.home.riskChart.emptyDescription' | t"
+              />
+            } @else {
+              @switch (riskState()) {
+                @case ('loading') {
+                  <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 3 }" />
+                }
+                @case ('error') {
+                  <ng-container
+                    *ngTemplateOutlet="failedBlock; context: { $implicit: reloadRisk }"
+                  />
+                }
+                @default {
+                  <ul class="meters">
+                    @for (row of riskRows(); track row.key) {
+                      <li>
+                        <generic-progress
+                          size="sm"
+                          [label]="row.label"
+                          [tone]="row.tone"
+                          [value]="row.value"
+                          [max]="riskMax()"
+                          [showValue]="true"
+                        />
+                      </li>
+                    }
+                  </ul>
+                }
+              }
+            }
+          </section>
+        </generic-card>
+
+        <div class="pair">
+          <generic-card padding="md">
+            <section
+              aria-labelledby="csat-title"
+              [attr.aria-busy]="satisfactionState() === 'loading'"
+            >
+              <div class="panel-head">
+                <h3 id="csat-title">{{ 'admin.backoffice.home.csatChart.title' | t }}</h3>
+                <a class="panel-link" routerLink="/admin/reports/kpis">
+                  {{ 'admin.backoffice.home.csatChart.link' | t }}
+                </a>
+                <span class="meta sub">{{ 'admin.backoffice.home.csatChart.caption' | t }}</span>
+              </div>
+              @switch (satisfactionState()) {
+                @case ('loading') {
+                  <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 3 }" />
+                }
+                @case ('error') {
+                  <ng-container
+                    *ngTemplateOutlet="failedBlock; context: { $implicit: reloadSatisfaction }"
+                  />
+                }
+                @default {
+                  @if (satisfactionRows().length === 0) {
+                    <generic-empty-state
+                      [title]="'admin.backoffice.home.csatChart.emptyTitle' | t"
+                      [description]="'admin.backoffice.home.csatChart.emptyDescription' | t"
+                    />
+                  } @else {
+                    <ul class="meters">
+                      @for (row of satisfactionRows(); track row.key) {
+                        <li>
+                          <generic-progress
+                            size="sm"
+                            [label]="row.label"
+                            [tone]="row.tone"
+                            [value]="row.value"
+                            [max]="100"
+                            [showPercent]="true"
+                          />
+                        </li>
+                      }
+                    </ul>
+                  }
+                }
+              }
+            </section>
           </generic-card>
-        } @empty {
-          <p class="modules-empty">Tu rol no tiene módulos del Backoffice disponibles.</p>
-        }
+
+          <generic-card padding="md">
+            <section aria-labelledby="fresh-title" [attr.aria-busy]="sourcesState() === 'loading'">
+              <div class="panel-head">
+                <h3 id="fresh-title">{{ 'admin.backoffice.home.freshness.title' | t }}</h3>
+                <span class="meta">{{ 'admin.backoffice.home.freshness.sub' | t }}</span>
+              </div>
+              @switch (sourcesState()) {
+                @case ('loading') {
+                  <ng-container *ngTemplateOutlet="loadingBlock; context: { lines: 4 }" />
+                }
+                @case ('error') {
+                  <ng-container
+                    *ngTemplateOutlet="failedBlock; context: { $implicit: reloadAttention }"
+                  />
+                }
+                @default {
+                  @if (freshnessRows().length === 0) {
+                    <generic-empty-state
+                      [title]="'admin.backoffice.home.freshness.emptyTitle' | t"
+                      [description]="'admin.backoffice.home.freshness.emptyDescription' | t"
+                    />
+                  } @else {
+                    <ul class="fresh">
+                      @for (row of freshnessRows(); track row.name) {
+                        <li class="fresh-row">
+                          <span class="source">{{ row.name }}</span>
+                          <generic-progress
+                            aria-hidden="true"
+                            size="sm"
+                            [tone]="row.stale ? 'gold' : 'primary'"
+                            [value]="row.value"
+                            [max]="row.max"
+                          />
+                          <span class="reading">
+                            @if (row.minutes === null) {
+                              {{ 'admin.backoffice.home.freshness.never' | t }}
+                            } @else {
+                              {{
+                                'admin.backoffice.home.freshness.minutes'
+                                  | t: { count: row.minutes }
+                              }}
+                            }
+                            @if (row.stale) {
+                              <span class="late">
+                                <generic-icon name="clock" [size]="14" />
+                                <span class="visually-hidden">
+                                  {{ 'admin.backoffice.home.freshness.late' | t }}
+                                </span>
+                              </span>
+                            }
+                          </span>
+                        </li>
+                      }
+                    </ul>
+                  }
+                }
+              }
+            </section>
+          </generic-card>
+        </div>
       </div>
     </div>
-  }
-</section>
+  </section>
+} @else {
+  <section class="overview manager">
+    <h2>{{ 'admin.backoffice.home.title' | t }}</h2>
+    <p class="lede">{{ 'admin.backoffice.home.manager.lead' | t }}</p>
+    @if (canManageUsers || canManageWhitelist) {
+      <nav [attr.aria-label]="'admin.backoffice.home.manager.navLabel' | t">
+        <ul class="quick-links">
+          @if (canManageUsers) {
+            <li>
+              <a routerLink="/admin/users">{{ 'admin.backoffice.sections.users' | t }}</a>
+            </li>
+          }
+          @if (canManageWhitelist) {
+            <li>
+              <a routerLink="/admin/whitelist">{{ 'admin.backoffice.sections.whitelist' | t }}</a>
+            </li>
+          }
+        </ul>
+      </nav>
+    } @else {
+      <p class="muted">{{ 'admin.backoffice.home.manager.none' | t }}</p>
+    }
+  </section>
+}
+
+<ng-template #loadingBlock let-lines="lines">
+  <span class="visually-hidden">{{ 'admin.backoffice.home.state.loading' | t }}</span>
+  <generic-skeleton variant="text" [lines]="lines" />
+</ng-template>
+
+<ng-template #failedBlock let-retry>
+  <generic-empty-state [description]="'admin.backoffice.home.state.error' | t">
+    <generic-button action variant="ghost" size="sm" (click)="retry()">
+      {{ 'admin.backoffice.home.state.retry' | t }}
+    </generic-button>
+  </generic-empty-state>
+</ng-template>

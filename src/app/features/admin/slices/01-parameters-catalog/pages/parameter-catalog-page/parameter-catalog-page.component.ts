@@ -6,7 +6,9 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericDropdown,
   GenericIcon,
+  GenericMenuItem,
   GenericSearchField,
   GenericSegmented,
   GenericSegmentedOption,
@@ -18,6 +20,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
 import { generateIdempotencyKey } from '../../../02-parameter-mutation/data-access/idempotency-key';
@@ -26,8 +29,14 @@ import {
   UpdateParameterPayload,
 } from '../../../02-parameter-mutation/data-access/parameter-mutation.models';
 import { ParameterMutationService } from '../../../02-parameter-mutation/data-access/parameter-mutation.service';
+import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
 import { ParameterEditModalComponent } from '../../../02-parameter-mutation/ui/parameter-edit-modal/parameter-edit-modal.component';
 import { EXTERNAL_PARAMETERS, GlobalParameter } from '../../data-access/global-parameter.model';
+import {
+  PARAMETER_CSV_COLUMNS,
+  parameterExportFilename,
+  toExportRows,
+} from '../../data-access/parameter-export';
 import { ParametersService } from '../../data-access/parameters.service';
 import { ParameterValueComponent } from '../../ui/parameter-value/parameter-value.component';
 
@@ -64,6 +73,7 @@ export type CatalogTab = 'ALL' | 'CONFIRMED' | 'CANDIDATE';
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericDropdown,
     GenericIcon,
     GenericSearchField,
     GenericSegmented,
@@ -73,6 +83,7 @@ export type CatalogTab = 'ALL' | 'CONFIRMED' | 'CANDIDATE';
     GenericTitle,
     ParameterEditModalComponent,
     ParameterValueComponent,
+    TPipe,
   ],
   templateUrl: './parameter-catalog-page.component.html',
   styleUrl: './parameter-catalog-page.component.css',
@@ -83,8 +94,18 @@ export class ParameterCatalogPageComponent {
   private readonly mutationService = inject(ParameterMutationService);
   private readonly permissions = inject(PermissionsService);
   private readonly router = inject(Router);
+  private readonly exportService = inject(ExportService);
 
   readonly parametersResource = this.parametersService.parametersResource();
+
+  /** Formats the catalog can be downloaded in. */
+  readonly exportFormats: GenericMenuItem[] = [
+    { id: 'json', label: 'JSON' },
+    { id: 'csv', label: 'CSV' },
+  ];
+
+  /** What a download contains: the registry the backend returned, without the static references. */
+  readonly exportableRows = computed(() => toExportRows(this.parametersResource.value() ?? []));
 
   readonly columns = COLUMNS;
   readonly pageSize = PAGE_SIZE;
@@ -227,6 +248,24 @@ export class ParameterCatalogPageComponent {
 
   viewHistory(key: string): void {
     void this.router.navigate(['/admin/parameters', key, 'history']);
+  }
+
+  /**
+   * Downloads the registry in the chosen format; with nothing to export it does nothing.
+   *
+   * @param format id of the menu item picked: `json` or `csv`.
+   */
+  exportCatalog(format: string): void {
+    const rows = this.exportableRows();
+    if (rows.length === 0) {
+      return;
+    }
+    const filename = parameterExportFilename(new Date());
+    if (format === 'json') {
+      this.exportService.exportToJson(rows, filename);
+    } else if (format === 'csv') {
+      this.exportService.exportToCsv(rows, filename, PARAMETER_CSV_COLUMNS);
+    }
   }
 }
 

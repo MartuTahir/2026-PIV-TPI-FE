@@ -120,6 +120,8 @@ describe('ReportBuilderPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ReportBuilderPageComponent],
       providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
         { provide: ReportBuilderService, useValue: service },
         {
           provide: PermissionsService,
@@ -138,6 +140,24 @@ describe('ReportBuilderPageComponent', () => {
     fixture.detectChanges();
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   };
+
+  it('exportSection_admin_isOffered', async () => {
+    await render(true);
+
+    expect(component.canExportReports).toBe(true);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-report-export-section'),
+    ).not.toBeNull();
+  });
+
+  it('exportSection_nonAdmin_isNotOffered', async () => {
+    await render(false);
+
+    expect(component.canExportReports).toBe(false);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-report-export-section'),
+    ).toBeNull();
+  });
 
   it('requiresCourse_admin_isFalse', async () => {
     // GIVEN / WHEN

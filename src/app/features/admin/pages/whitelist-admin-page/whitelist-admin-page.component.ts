@@ -7,7 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, map, Observable, of, Subscription } from 'rxjs';
@@ -24,8 +24,6 @@ import {
 } from '../../data-access/admin-users.model';
 import {
   GenericBadge,
-  GenericBreadcrumb,
-  GenericBreadcrumbItem,
   GenericButton,
   GenericCard,
   GenericInput,
@@ -76,11 +74,6 @@ const ROLE_FILTER_OPTIONS: GenericSegmentedOption[] = [
   { value: 'GESTOR', label: 'Gestores' },
 ];
 
-const BREADCRUMB: GenericBreadcrumbItem[] = [
-  { id: 'backoffice', label: 'Backoffice' },
-  { id: 'access', label: 'Accesos' },
-];
-
 type AccessTab = 'pending' | 'enabled' | 'admins';
 
 const STATUS_LABELS: Record<WhitelistRequest['status'], string> = {
@@ -99,7 +92,6 @@ const STATUS_LABELS: Record<WhitelistRequest['status'], string> = {
     RoleLabelPipe,
     GenericSpinner,
     GenericBadge,
-    GenericBreadcrumb,
     GenericButton,
     GenericCard,
     GenericInput,
@@ -117,8 +109,6 @@ const STATUS_LABELS: Record<WhitelistRequest['status'], string> = {
 export class WhitelistAdminPageComponent {
   protected readonly roleOptions = ROLE_OPTIONS;
   protected readonly roleFilterOptions = ROLE_FILTER_OPTIONS;
-  protected readonly breadcrumb = BREADCRUMB;
-  private readonly router = inject(Router);
   private readonly adminService = inject(AdminUsersService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
@@ -189,10 +179,6 @@ export class WhitelistAdminPageComponent {
   protected selectTab(id: string): void {
     this.tab.set(id as AccessTab);
     if (id === 'admins' && this.admins() === undefined) this.loadAdmins();
-  }
-
-  protected onBreadcrumb(id: string): void {
-    if (id === 'backoffice') void this.router.navigateByUrl('/admin');
   }
 
   protected loadAdmins(): void {

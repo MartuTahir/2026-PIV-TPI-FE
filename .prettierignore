@@ -4,3 +4,5 @@ node_modules/
 .angular/
 .husky/
 package-lock.json
+# Prettier has no nginx parser: it would fold the directives of an include into one line.
+*.inc

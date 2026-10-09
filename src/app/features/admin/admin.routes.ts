@@ -13,40 +13,6 @@ export const ADMIN_ROUTES: Routes = [
   // Screens rendered outside the Backoffice shell. They are listed before it on purpose:
   // the shell's wildcard child would otherwise capture their paths.
   {
-    path: 'users',
-    loadComponent: () =>
-      import('./pages/users-list-page/users-list-page.component').then(
-        m => m.UsersListPageComponent,
-      ),
-  },
-  {
-    path: 'users/new',
-    canMatch: [permissionGuard('createUsers')],
-    loadComponent: () =>
-      import('./pages/user-create-page/user-create-page.component').then(
-        m => m.UserCreatePageComponent,
-      ),
-  },
-  {
-    path: 'users/:id/role',
-    loadComponent: () =>
-      import('./pages/user-role-page/user-role-page.component').then(m => m.UserRolePageComponent),
-  },
-  {
-    path: 'users/:id/delete',
-    loadComponent: () =>
-      import('./pages/user-delete-page/user-delete-page.component').then(
-        m => m.UserDeletePageComponent,
-      ),
-  },
-  {
-    path: 'whitelist',
-    loadComponent: () =>
-      import('./pages/whitelist-admin-page/whitelist-admin-page.component').then(
-        m => m.WhitelistAdminPageComponent,
-      ),
-  },
-  {
     path: 'settings',
     canMatch: [permissionGuard('editGlobalConfig')],
     loadComponent: () =>
@@ -95,7 +61,7 @@ export const ADMIN_ROUTES: Routes = [
             m => m.ParameterCatalogPageComponent,
           ),
       },
-      // 03-admin-accounts, ADMIN-only (/admin/users belongs to the user management screens above)
+      // 03-admin-accounts, ADMIN-only (/admin/users is the user management screen, listed further down)
       {
         path: 'admins',
         canMatch: [permissionGuard('editGlobalConfig')],
@@ -214,6 +180,43 @@ export const ADMIN_ROUTES: Routes = [
             m => m.AlertsPageComponent,
           ),
         data: { sectionTitle: 'Alertas' },
+      },
+      // Account screens live inside the shell so the Backoffice navigation stays visible
+      {
+        path: 'users',
+        loadComponent: () =>
+          import('./pages/users-list-page/users-list-page.component').then(
+            m => m.UsersListPageComponent,
+          ),
+      },
+      {
+        path: 'users/new',
+        canMatch: [permissionGuard('createUsers')],
+        loadComponent: () =>
+          import('./pages/user-create-page/user-create-page.component').then(
+            m => m.UserCreatePageComponent,
+          ),
+      },
+      {
+        path: 'users/:id/role',
+        loadComponent: () =>
+          import('./pages/user-role-page/user-role-page.component').then(
+            m => m.UserRolePageComponent,
+          ),
+      },
+      {
+        path: 'users/:id/delete',
+        loadComponent: () =>
+          import('./pages/user-delete-page/user-delete-page.component').then(
+            m => m.UserDeletePageComponent,
+          ),
+      },
+      {
+        path: 'whitelist',
+        loadComponent: () =>
+          import('./pages/whitelist-admin-page/whitelist-admin-page.component').then(
+            m => m.WhitelistAdminPageComponent,
+          ),
       },
       // Legacy paths kept as redirects to their new locations
       { path: 'llm-providers', redirectTo: 'llm/providers', pathMatch: 'full' },

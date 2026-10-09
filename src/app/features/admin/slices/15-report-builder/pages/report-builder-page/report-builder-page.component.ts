@@ -31,6 +31,7 @@ import {
   newTemplate,
   rowsLabel,
 } from '../../data-access/report-builder.models';
+import { ReportExportSectionComponent } from '../../../07-admin-dashboard-shell/pages/report-export-section/report-export-section.component';
 import { ReportBuilderService } from '../../data-access/report-builder.service';
 import { ReportConfigFormComponent } from '../../ui/report-config-form/report-config-form.component';
 import { ReportResultsComponent } from '../../ui/report-results/report-results.component';
@@ -57,6 +58,7 @@ export const SAVE_FAILED_MESSAGE = 'No se pudo guardar la plantilla.';
     GenericEmptyState,
     GenericSpinner,
     ReportConfigFormComponent,
+    ReportExportSectionComponent,
     ReportResultsComponent,
   ],
   templateUrl: './report-builder-page.component.html',
@@ -70,6 +72,9 @@ export class ReportBuilderPageComponent {
 
   /** Only ADMIN may leave the course empty and read the whole platform. */
   readonly requiresCourse = !this.permissions.can('editGlobalConfig');
+
+  /** Report files are generated on the server for the whole platform, so only an ADMIN asks for them. */
+  readonly canExportReports = !this.requiresCourse;
 
   readonly metricsResource = this.reportBuilder.metricsResource();
 

@@ -5,8 +5,9 @@ import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 
 import { Observable, of, Subject } from 'rxjs';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
 import {
@@ -14,6 +15,7 @@ import {
   UpdateParameterPayload,
 } from '../../../02-parameter-mutation/data-access/parameter-mutation.models';
 import { ParameterMutationService } from '../../../02-parameter-mutation/data-access/parameter-mutation.service';
+import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
 import { ParameterEditModalComponent } from '../../../02-parameter-mutation/ui/parameter-edit-modal/parameter-edit-modal.component';
 import { EXTERNAL_PARAMETERS, GlobalParameter } from '../../data-access/global-parameter.model';
 import { ParametersService } from '../../data-access/parameters.service';
@@ -76,6 +78,10 @@ describe('ParameterCatalogPageComponent', () => {
   let updateCalls: { key: string; payload: UpdateParameterPayload; idempotencyKey?: string }[];
   let updateResult: Observable<ParameterToEdit>;
   let navigate: ReturnType<typeof vi.fn>;
+  let exportService: {
+    exportToJson: ReturnType<typeof vi.fn>;
+    exportToCsv: ReturnType<typeof vi.fn>;
+  };
 
   async function createFixture(
     state: { value?: GlobalParameter[]; isLoading?: boolean; error?: unknown } = {
@@ -86,6 +92,8 @@ describe('ParameterCatalogPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ParameterCatalogPageComponent],
       providers: [
+        provideSpanishI18n(),
+        { provide: ExportService, useValue: exportService },
         {
           provide: ParametersService,
           useValue: {
@@ -124,6 +132,7 @@ describe('ParameterCatalogPageComponent', () => {
     updateCalls = [];
     updateResult = of({ key: 'PAR-01', value: 12, version: 2 });
     navigate = vi.fn();
+    exportService = { exportToJson: vi.fn(), exportToCsv: vi.fn() };
   });
 
   function element(): HTMLElement {
@@ -412,5 +421,63 @@ describe('ParameterCatalogPageComponent', () => {
     fixture.componentInstance.viewHistory('PAR-01');
 
     expect(navigate).toHaveBeenCalledWith(['/admin/parameters', 'PAR-01', 'history']);
+  });
+  describe('export', () => {
+    function pickFormat(label: string): void {
+      element().querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
+      fixture.detectChanges();
+      Array.from(
+        element().querySelectorAll<HTMLButtonElement>('generic-dropdown [role="menuitem"]'),
+      )
+        .find(item => item.textContent?.trim() === label)
+        ?.click();
+      fixture.detectChanges();
+    }
+
+    it('offers to export the catalog from the header, with the formats it can download', async () => {
+      await createFixture();
+
+      const trigger = element().querySelector('.page-head generic-dropdown');
+      expect(trigger?.textContent).toContain('Exportar');
+    });
+
+    it('downloads the real parameters as JSON, without the static references', async () => {
+      await createFixture();
+
+      pickFormat('JSON');
+
+      expect(exportService.exportToJson).toHaveBeenCalledWith(
+        [
+          { key: 'PAR-01', name: 'Intentos diarios', value: 10, version: 1 },
+          { key: 'PAR-19', name: '', value: 5, version: 2 },
+        ],
+        expect.stringMatching(/^parametros-globales-\d{4}-\d{2}-\d{2}$/),
+      );
+    });
+
+    it('downloads the real parameters as CSV with readable headers', async () => {
+      await createFixture();
+
+      pickFormat('CSV');
+
+      expect(exportService.exportToCsv).toHaveBeenCalledWith(
+        expect.any(Array),
+        expect.stringMatching(/^parametros-globales-/),
+        [
+          { key: 'key', header: 'Clave' },
+          { key: 'name', header: 'Nombre' },
+          { key: 'value', header: 'Valor' },
+          { key: 'version', header: 'Versión' },
+        ],
+      );
+    });
+
+    it('offers nothing to export while there is no data', async () => {
+      await createFixture({ value: [] });
+
+      expect(element().querySelector('.page-head generic-dropdown')).toBeNull();
+      fixture.componentInstance.exportCatalog('json');
+      expect(exportService.exportToJson).not.toHaveBeenCalled();
+    });
   });
 });

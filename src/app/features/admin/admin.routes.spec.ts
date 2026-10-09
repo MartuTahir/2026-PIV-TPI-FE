@@ -39,6 +39,11 @@ const REAL_ROUTE_PATHS = [
   'parameters',
   'parameters/:key/history',
   'admins',
+  'users',
+  'users/new',
+  'users/:id/role',
+  'users/:id/delete',
+  'whitelist',
   'alerts',
   'llm/providers',
   'llm/models',
@@ -155,6 +160,17 @@ describe('ADMIN_ROUTES', () => {
     const route = findRoute('audit');
 
     expect(await route.loadComponent?.()).toBe(AdminAuditPageComponent);
+  });
+
+  it('keeps the user and whitelist screens inside the shell, so the navigation stays visible', () => {
+    const outsideShell = ADMIN_ROUTES.filter(route => route !== BACKOFFICE_SHELL_ROUTE).map(
+      route => route.path,
+    );
+
+    for (const path of ['users', 'users/new', 'users/:id/role', 'users/:id/delete', 'whitelist']) {
+      expect(outsideShell).not.toContain(path);
+      expect(BACKOFFICE_ROUTES.some(route => route.path === path)).toBe(true);
+    }
   });
 
   it('keeps "parameters/:key/history" before "parameters"', () => {
