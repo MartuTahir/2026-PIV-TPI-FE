@@ -271,6 +271,26 @@ describe('HttpRoadmapAdapter', () => {
     expect(done).toBe(true);
   });
 
+  it('syncs the units through POST /sections/sync and maps the roadmap it answers (T-37.2)', () => {
+    httpService.postResult = ROADMAP;
+    let names: string[] = [];
+    adapter.syncSections('c-1').subscribe(roadmap => (names = roadmap.sections.map(s => s.name)));
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/sections/sync');
+    expect(httpService.lastBody).toEqual({});
+    expect(names).toEqual(['Unit']);
+  });
+
+  it('keeps the status of a failed sync, so the editor knows whether to offer a retry', () => {
+    httpService.post = <T>(): Observable<T> =>
+      throwError(() => new HttpErrorResponse({ status: 503 }));
+    let failure: unknown;
+    adapter.syncSections('c-1').subscribe({ error: (err: unknown) => (failure = err) });
+
+    expect(failure).toBeInstanceOf(RoadmapApiError);
+    expect((failure as RoadmapApiError).status).toBe(503);
+  });
+
   it('saves rules through PATCH /rules with mode and ids', () => {
     adapter.updateRules('c-1', 'n-2', 'OR', ['n-1']).subscribe(rules => {
       expect(rules).toEqual({ nodeId: 'n-2', mode: 'OR', prerequisiteNodeIds: ['n-1'] });

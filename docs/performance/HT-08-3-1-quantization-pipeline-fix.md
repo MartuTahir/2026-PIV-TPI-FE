@@ -49,7 +49,7 @@ The sample uses the same camera, scale, illumination, and transform for each ori
 - Reduction: 2,085,088 B (31.2274%).
 - Original asset hashes unchanged: 115/115.
 
-The validation also confirms preservation of geometry counts, material definitions, node and mesh names, images, animations, skin joint sets, and weight data where applicable. The complete compact results are in [`run-report.json`](evidence/t-08-3-1/run-report.json) and [`run-report.md`](evidence/t-08-3-1/run-report.md).
+The validation also confirms preservation of geometry counts, material definitions, node and mesh names, images, animations, skin joint sets, and weight data where applicable. The complete compact results are in [`run-report.json`](evidence/t-08-3-1/run-report.json) and [`run-report.md`](evidence/t-08-3-1/run-report.md). The JSON keeps the bounds tolerance and deltas of every quantized model; the raw original/output bounds were later removed and remain in Git history, as described in the evidence [`README.md`](evidence/README.md).
 
 ## Reproduction
 

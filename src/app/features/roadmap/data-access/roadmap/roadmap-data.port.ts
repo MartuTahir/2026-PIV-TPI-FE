@@ -33,6 +33,13 @@ export abstract class RoadmapDataPort {
    * already has a roadmap is left untouched.
    */
   abstract initFromTemplate(courseCohortId: string): Observable<void>;
+  /**
+   * Reconciles the units with the active sections of Courses (HU-37, T-37.2) and returns the
+   * roadmap as it is left — mirrors POST /courses/{courseId}/sections/sync. Idempotent: nodes,
+   * rules and student progress are kept. Fails with 503 when Courses does not answer (nothing is
+   * changed), 409 when the course is archived and 404 when the sync is turned off.
+   */
+  abstract syncSections(courseCohortId: string): Observable<Roadmap>;
   abstract addSection(courseCohortId: string, dto: NewSection): Observable<Section>;
   abstract updateSection(
     courseCohortId: string,

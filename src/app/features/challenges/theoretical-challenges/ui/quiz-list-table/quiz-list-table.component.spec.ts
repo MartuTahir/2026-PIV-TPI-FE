@@ -8,9 +8,9 @@ import { QuizListTableComponent, toQuizRows } from './quiz-list-table.component'
 
 describe('QuizListTableComponent', () => {
   const summary = (overrides: Partial<ContentSummary> = {}): ContentSummary => ({
-    contenidoId: 'content-1',
-    puntajeTotal: 100,
-    correccion: 'INMEDIATA',
+    contentId: 'content-1',
+    totalPoints: 100,
+    correction: 'IMMEDIATE',
     itemCount: 4,
     createdAt: '2026-10-04T12:00:00Z',
     ...overrides,
@@ -39,7 +39,7 @@ describe('QuizListTableComponent', () => {
     });
 
     it('keeps the content id and the rest of the columns', () => {
-      const [row] = toQuizRows([summary({ correccion: 'DIFERIDA', itemCount: 7 })]);
+      const [row] = toQuizRows([summary({ correction: 'DEFERRED', itemCount: 7 })]);
 
       expect(row.contentId).toBe('content-1');
       expect(row.correction).toBe('Diferida');

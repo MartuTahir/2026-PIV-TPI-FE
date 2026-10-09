@@ -86,3 +86,42 @@ a:hover {
     scroll-behavior: auto;
   }
 }
+
+/* Read-only restriction summaries shown in the cohort's General section list. */
+.general-page-container .section-restrictions {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--accent-primary);
+  border-radius: 0.5rem;
+  background: var(--bg-surface-alt);
+}
+
+.general-page-container .restriction-heading,
+.general-page-container .section-restrictions li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+}
+
+.general-page-container .restriction-heading {
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.general-page-container .section-restrictions ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.general-page-container .section-restrictions li {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  line-height: 1.35;
+}

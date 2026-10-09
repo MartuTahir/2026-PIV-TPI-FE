@@ -19,7 +19,7 @@
   @if (accounting.isLoading()) {
     <generic-spinner label="Cargando tu economía..." />
   } @else if (accounting.error()) {
-    <generic-callout tone="red" title="Error">
+    <generic-callout tone="danger" title="Error">
       <p>No pudimos cargar tu economía.</p>
       <generic-button variant="ghost" size="sm" (click)="accounting.reload()">
         Reintentar

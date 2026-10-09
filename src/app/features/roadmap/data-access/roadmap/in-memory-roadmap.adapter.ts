@@ -104,6 +104,11 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(void 0);
   }
 
+  syncSections(courseCohortId: string): Observable<Roadmap> {
+    // The mock has no Courses to reconcile with: the units are left as they are.
+    return this.getRoadmap(courseCohortId);
+  }
+
   listCourses(): Observable<CourseSummary[]> {
     const ids = [COURSE_SEED_ID, ...this.storedCourseIds().filter(id => id !== COURSE_SEED_ID)];
     const courses = ids

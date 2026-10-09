@@ -10,6 +10,8 @@ import { vi } from 'vitest';
 import { GenericSelect } from '@2026-p4-fe/ui';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CohortGroup } from '../../data-access/cohort-groups.models';
+import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import {
   CourseSectionPageResponse,
   EMPTY_SECTION_RESTRICTIONS,
@@ -133,14 +135,32 @@ class SectionRestrictionsServiceStub {
   );
 }
 
+class CohortGroupsServiceStub {
+  readonly groupListResource = {
+    value: signal<CohortGroup[] | undefined>([
+      {
+        id: '11111111-1111-4111-8111-111111111111',
+        courseCohortId: SECTION.courseCohortId,
+        name: 'Comisión 2W2',
+      },
+    ]),
+    isLoading: signal(false),
+    error: signal<unknown>(undefined),
+    reload: vi.fn<() => void>(),
+  } as unknown as HttpResourceRef<CohortGroup[] | undefined>;
+  readonly listGroups = vi.fn(() => this.groupListResource);
+}
+
 describe('SectionSettingsPageComponent', () => {
   let fixture: ComponentFixture<SectionSettingsPageComponent>;
   let service: SectionsServiceStub;
   let restrictionService: SectionRestrictionsServiceStub;
+  let groupsService: CohortGroupsServiceStub;
 
   beforeEach(async () => {
     service = new SectionsServiceStub();
     restrictionService = new SectionRestrictionsServiceStub();
+    groupsService = new CohortGroupsServiceStub();
     await TestBed.configureTestingModule({
       imports: [SectionSettingsPageComponent],
       providers: [
@@ -148,6 +168,7 @@ describe('SectionSettingsPageComponent', () => {
         { provide: CohortContextFacade, useValue: new FacadeStub() },
         { provide: SectionsService, useValue: service },
         { provide: SectionRestrictionsService, useValue: restrictionService },
+        { provide: CohortGroupsService, useValue: groupsService },
       ],
     }).compileComponents();
 
@@ -239,6 +260,9 @@ describe('SectionSettingsPageComponent', () => {
     expect(
       fixture.componentInstance.availablePrerequisiteSections().map(section => section.id),
     ).toEqual(['7aa28d82-c436-48e1-8181-c530ec214f89']);
+    expect(fixture.componentInstance.availableCohortGroups().map(group => group.id)).toEqual([
+      '11111111-1111-4111-8111-111111111111',
+    ]);
 
     fixture.componentInstance.saveRestrictions(configuration);
 
