@@ -87,14 +87,16 @@ export class RoadmapStore {
     toObservable(
       computed(() => ({
         courseCohortId: this._courseCohortId(),
+        // Tracked so switching accounts refetches instead of keeping the previous student's XP.
+        studentId: this.studentId,
         tick: this._progressTick(),
         opened: this._hasOpened(),
       })),
     ).pipe(
-      switchMap(({ courseCohortId, opened }) =>
+      switchMap(({ courseCohortId, studentId, opened }) =>
         !opened
           ? of(undefined)
-          : this.port.getProgress(this.studentId, courseCohortId).pipe(
+          : this.port.getProgress(studentId, courseCohortId).pipe(
               // A course with no progress yet (or, against the real backend, a
               // student.not-enrolled 403 until Cursos/Tema 02 exists) must not crash every
               // screen that reads `progress()`.
