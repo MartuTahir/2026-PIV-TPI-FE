@@ -20,9 +20,10 @@ import { HttpGenericService } from '../../../core/http';
 import { CourseCohortDetail } from '../../courses/data-access/cohort-detail.models';
 import { EnrollmentResponse } from '../../courses/data-access/enrollment.models';
 import { COHORT_ROSTER_ENDPOINT, RosterStudent } from '../../courses/data-access/roster.models';
-import { Challenge } from '../types/challenge-response';
+import { ChallengeCatalog, ChallengeVersion } from '../types/challenge-response';
 import {
   TrackingAttempt,
+  TrackingChallenge,
   TrackingContext,
   TrackingSnapshot,
   trackingStudentIds,
@@ -67,7 +68,7 @@ export class SubmissionTrackingService {
     const challengePath = this.challenges + '/' + encodeURIComponent(context.challengeId);
     const cohortPath = '/course/course-cohorts/' + encodeURIComponent(context.cohortId);
     return forkJoin({
-      challenge: this.http.get<Challenge>(challengePath),
+      challenge: this.challengeHeader(challengePath),
       cohort: this.http.get<CourseCohortDetail>(cohortPath),
       // Names are a nicety: a failing roster degrades to "name unavailable" instead of no screen.
       roster: this.allPages<RosterStudent>(
@@ -88,6 +89,27 @@ export class SubmissionTrackingService {
         roster: roster ?? [],
         rosterUnavailable: roster === null,
         ...students,
+      })),
+    );
+  }
+
+  /**
+   * Header data of the tracked challenge. The identity lookup never carries the
+   * title, so it is read from the owned version history; a professor who is not
+   * the author cannot read that history and the header degrades to no title.
+   */
+  private challengeHeader(challengePath: string): Observable<TrackingChallenge> {
+    return forkJoin({
+      catalog: this.http.get<ChallengeCatalog>(challengePath),
+      versions: this.http
+        .get<ChallengeVersion[]>(challengePath + '/versiones')
+        .pipe(catchError(() => of(null))),
+    }).pipe(
+      map(({ catalog, versions }) => ({
+        id: catalog.id,
+        title: versions?.[0]?.title ?? null,
+        currentVersion: catalog.currentVersion,
+        type: catalog.type,
       })),
     );
   }

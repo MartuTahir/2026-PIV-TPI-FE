@@ -30,7 +30,8 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
         {
           provide: ChallengesService,
           useValue: {
-            getChallengeById: (_id: string): Observable<{ retries: number }> => of({ retries: 2 }),
+            getChallengeVersions: (_id: string): Observable<{ retries: number }[]> =>
+              of([{ retries: 2 }]),
           },
         },
         {
@@ -362,9 +363,9 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
     const fixture = await create(COURSE_SEED_ID);
     const component = fixture.componentInstance;
     const challenges = TestBed.inject(ChallengesService) as unknown as {
-      getChallengeById: (id: string) => ReturnType<ChallengesService['getChallengeById']>;
+      getChallengeVersions: (id: string) => ReturnType<ChallengesService['getChallengeVersions']>;
     };
-    vi.spyOn(challenges, 'getChallengeById').mockReturnValue(
+    vi.spyOn(challenges, 'getChallengeVersions').mockReturnValue(
       throwError(() => new Error('motor down')),
     );
     const section = component.store.sections().find(s => s.activities.some(a => a.challengeId));

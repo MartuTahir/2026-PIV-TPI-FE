@@ -15,7 +15,10 @@
     <h1 id="tracking-title" #heading tabindex="-1">{{ 'submissionTracking.title' | t }}</h1>
     @if (snapshot(); as data) {
       <p class="context">
-        {{ data.challenge.title }} · v{{ data.challenge.currentVersion }} ·
+        @if (data.challenge.title) {
+          {{ data.challenge.title }} ·
+        }
+        v{{ data.challenge.currentVersion ?? '—' }} ·
         {{ 'submissionTracking.types.' + data.challenge.type | t }}
       </p>
       <p class="cohort" [attr.title]="data.context.cohortId">

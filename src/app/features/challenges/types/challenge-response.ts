@@ -37,6 +37,17 @@ export interface Challenge {
 }
 
 /**
+ * Identity and lifecycle view returned by GET /challenges/{id}.
+ * The engine deliberately leaves title, instructions and material out of it.
+ */
+export interface ChallengeCatalog {
+  id: string; // UUID
+  status: ChallengeStatus;
+  currentVersion: number | null;
+  type: ChallengeType;
+}
+
+/**
  * Paginated response structure returned by the challenges backend endpoint.
  */
 export interface ChallengeResponse {

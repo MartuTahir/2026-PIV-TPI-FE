@@ -542,8 +542,9 @@ export class CourseBuilderPageComponent {
   private loadRetriesFromMotor(challengeId: string | undefined): void {
     this.retriesFromMotor.set(null);
     if (!challengeId) return;
-    this.challenges.getChallengeById(challengeId).subscribe({
-      next: challenge => this.retriesFromMotor.set(challenge.retries),
+    // Retries live in the academic version; the identity lookup does not carry them.
+    this.challenges.getChallengeVersions(challengeId).subscribe({
+      next: versions => this.retriesFromMotor.set(versions[0]?.retries ?? null),
       error: () => this.retriesFromMotor.set(null),
     });
   }

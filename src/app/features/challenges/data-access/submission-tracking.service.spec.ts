@@ -29,7 +29,15 @@ describe('SubmissionTrackingService', () => {
   afterEach(() => http.verify({ ignoreCancelled: true }));
 
   function flushContext(): void {
-    http.expectOne(root).flush({ id: 'challenge-1', title: 'Real challenge' });
+    http.expectOne(root).flush({
+      id: 'challenge-1',
+      status: 'PUBLISHED',
+      current_version: 2,
+      type: 'PRACTICAL',
+    });
+    http
+      .expectOne(root + '/versiones')
+      .flush([{ id: 'version-2', version_number: 2, title: 'Real challenge' }]);
     http.expectOne(courses).flush({ id: 'cohort-1' });
   }
   function flushPage(suffix: string, content: unknown[]): void {
@@ -70,6 +78,7 @@ describe('SubmissionTrackingService', () => {
     http.expectNone(history('s3'));
     expect(result?.enrollments).toHaveLength(3);
     expect(result?.roster).toHaveLength(3);
+    expect(result?.challenge.title).toBe('Real challenge');
     expect(result?.failedStudentIds).toEqual([]);
     expect(result?.attempts).toEqual([
       expect.objectContaining({ attemptId: 'a2', studentId: 's1', courseId: 'cohort-1' }),
@@ -146,7 +155,8 @@ describe('SubmissionTrackingService', () => {
     selected.set(context);
     TestBed.tick();
     const pending = http.match(() => true);
-    expect(pending.length).toBe(4);
+    // Catalogue, version history, cohort, roster and enrollments.
+    expect(pending.length).toBe(5);
     selected.set(undefined);
     TestBed.tick();
     expect(pending.every(request => request.cancelled)).toBe(true);

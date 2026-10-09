@@ -5,6 +5,7 @@ import { Observable } from 'rxjs';
 import { HttpGenericService } from '../../../core/http';
 import {
   Challenge,
+  ChallengeCatalog,
   ChallengeQueryFilters,
   ChallengeResponse,
   ChallengeStatus,
@@ -59,17 +60,14 @@ export class ChallengesService {
   }
 
   /**
-   * Retrieves a single challenge by its UUID.
-   *
-   * @param id The challenge UUID.
+   * Reactive identity and lifecycle lookup for a single challenge.
+   * Academic content (title, instructions, material) must be read from the
+   * version history or the list, never from this endpoint.
    */
-  getChallengeById(id: string): Observable<Challenge> {
-    return this.httpService.get<Challenge>(`${this.endpoint}/${id}`);
-  }
-
-  /** Reactive form of the existing challenge lookup, including direct history links. */
-  getChallengeResource(idFn: () => string | undefined): HttpResourceRef<Challenge | undefined> {
-    return this.httpService.resource<Challenge>(() => {
+  getChallengeResource(
+    idFn: () => string | undefined,
+  ): HttpResourceRef<ChallengeCatalog | undefined> {
+    return this.httpService.resource<ChallengeCatalog>(() => {
       const id = idFn();
       return id ? `${this.endpoint}/${id}` : undefined;
     });

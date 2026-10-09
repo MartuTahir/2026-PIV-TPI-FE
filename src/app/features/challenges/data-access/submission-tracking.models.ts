@@ -1,7 +1,15 @@
 import { CourseCohortDetail } from '../../courses/data-access/cohort-detail.models';
 import { EnrollmentResponse } from '../../courses/data-access/enrollment.models';
 import { RosterStudent } from '../../courses/data-access/roster.models';
-import { Challenge } from '../types/challenge-response';
+import { ChallengeType } from '../types/challenge-response';
+
+/** Header of the tracked challenge, assembled from the catalogue and the owned versions. */
+export interface TrackingChallenge {
+  id: string;
+  title: string | null;
+  currentVersion: number | null;
+  type: ChallengeType;
+}
 
 export interface TrackingContext {
   challengeId: string;
@@ -26,7 +34,7 @@ export interface TrackingAttempt {
 
 export interface TrackingSnapshot {
   context: TrackingContext;
-  challenge: Challenge;
+  challenge: TrackingChallenge;
   cohort: CourseCohortDetail;
   attempts: TrackingAttempt[];
   enrollments: EnrollmentResponse[];
