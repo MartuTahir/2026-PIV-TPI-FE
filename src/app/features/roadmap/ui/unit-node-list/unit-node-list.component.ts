@@ -103,6 +103,7 @@ interface NodeRow {
               class="node-row"
               [routerLink]="worldLink()"
               [queryParams]="{ node: row.id }"
+              queryParamsHandling="merge"
               [attr.aria-current]="row.selected ? 'location' : null"
             >
               <span class="node-main">

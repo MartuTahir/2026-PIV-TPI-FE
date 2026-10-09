@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { NodeBlockReason } from '../../data-access/roadmap/roadmap.models';
@@ -68,12 +68,21 @@ describe('UnitNodeListComponent', () => {
     expect(el.querySelectorAll('ul > li').length).toBe(3);
   });
 
-  it('links every enabled or completed node to its chest in the unit world', () => {
+  it('links every enabled or completed node to its place in the unit world', () => {
     const links = [...render([read, pending, locked('n-3', 'no_lives')]).querySelectorAll('a')];
 
     expect(links.map(a => a.getAttribute('href'))).toEqual([
       '/roadmap/play/course-1/u1?node=n-1',
       '/roadmap/play/course-1/u1?node=n-2',
+    ]);
+  });
+
+  it('keeps the query params already in the URL, like a ?biome= preview', async () => {
+    await TestBed.inject(Router).navigateByUrl('/?biome=space');
+    const links = [...render([read]).querySelectorAll('a')];
+
+    expect(links.map(a => a.getAttribute('href'))).toEqual([
+      '/roadmap/play/course-1/u1?biome=space&node=n-1',
     ]);
   });
 

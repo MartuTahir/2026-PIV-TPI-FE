@@ -1238,8 +1238,11 @@ export class World3dService {
         new THREE.Vector3(ax, 0, az),
         new THREE.Vector3(bx, 0, bz),
       ]);
-      // Head height for the guide arrow. `precise` measures the skinned vertices with their bones:
-      // the space kit rigs carry a huge internal scale, so the rough box lands ±100 units off
+      // Head height for the guide arrow. updateMatrixWorld(true) is REQUIRED, do not remove it: a
+      // freshly cloned space kit rig has stale bone matrices and measures ~10 units tall instead
+      // of ~1.4 (its armature carries a huge internal scale). `precise` measures the skinned
+      // vertices with their bones, so the height also holds for a rig already posed (the rough
+      // box gave -121 there).
       model.updateMatrixWorld(true);
       const top = new THREE.Box3().setFromObject(model, true).max.y;
       this.npcs.push({ ctl, spot, top });
