@@ -1,0 +1,19 @@
+<ul class="summary" aria-label="Resumen del curso">
+  <li>
+    <generic-stat label="Alumnos" [value]="total()" />
+  </li>
+  @for (card of levels(); track card.level) {
+    <li>
+      <generic-stat [label]="card.words" [value]="card.count" [tone]="card.tone" />
+    </li>
+  }
+  <li>
+    <generic-stat label="Tasa de aprobación" [value]="approvalText()" tone="primary" />
+  </li>
+  <li>
+    <generic-stat label="Empeoraron" [value]="worsened()" tone="danger" />
+  </li>
+  <li>
+    <generic-stat label="Mejoraron" [value]="improved()" tone="success" />
+  </li>
+</ul>

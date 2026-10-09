@@ -1,0 +1,115 @@
+import { HttpResourceRef } from '@angular/common/http';
+import { Injectable, Signal, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+
+import { HttpGenericService } from '../../../../../core/http';
+import {
+  ALERT_THRESHOLDS_ENDPOINT,
+  ALERTS_ENDPOINT,
+  Alert,
+  AlertStatus,
+  AlertThreshold,
+  AlertThresholdRequest,
+} from './alerts.models';
+
+/**
+ * Service managing alert thresholds configuration and internal reporting alerts (HU14 / 14-T3).
+ * Reserved strictly to platform administrators (ADMIN).
+ */
+@Injectable({ providedIn: 'root' })
+export class AlertsService {
+  private readonly http = inject(HttpGenericService);
+
+  /**
+   * Reactive resource to list alert thresholds, optionally filtered by course identifier.
+   *
+   * @param courseId optional signal providing the course filter.
+   */
+  thresholdsResource(
+    courseId?: Signal<string | null>,
+  ): HttpResourceRef<AlertThreshold[] | undefined> {
+    return this.http.resource<AlertThreshold[]>(() => {
+      const course = courseId?.();
+      return course
+        ? `${ALERT_THRESHOLDS_ENDPOINT}?courseId=${encodeURIComponent(course)}`
+        : ALERT_THRESHOLDS_ENDPOINT;
+    });
+  }
+
+  /**
+   * Reactive resource to list internal alerts, optionally filtered by status and course identifier.
+   *
+   * @param status optional signal providing the alert status filter.
+   * @param courseId optional signal providing the course filter.
+   */
+  alertsResource(
+    status?: Signal<AlertStatus | null>,
+    courseId?: Signal<string | null>,
+  ): HttpResourceRef<Alert[] | undefined> {
+    return this.http.resource<Alert[]>(() => {
+      const params = new URLSearchParams();
+      const currentStatus = status?.();
+      const currentCourse = courseId?.();
+
+      if (currentStatus) {
+        params.set('status', currentStatus);
+      }
+      if (currentCourse) {
+        params.set('courseId', currentCourse);
+      }
+
+      const query = params.toString();
+      return query ? `${ALERTS_ENDPOINT}?${query}` : ALERTS_ENDPOINT;
+    });
+  }
+
+  /**
+   * Creates a new alert threshold.
+   *
+   * @param request threshold payload.
+   */
+  createThreshold(request: AlertThresholdRequest): Observable<AlertThreshold> {
+    return this.http.post<AlertThreshold, AlertThresholdRequest>(
+      ALERT_THRESHOLDS_ENDPOINT,
+      request,
+    );
+  }
+
+  /**
+   * Updates an existing alert threshold.
+   *
+   * @param id threshold unique identifier.
+   * @param request updated threshold payload.
+   */
+  updateThreshold(id: string, request: AlertThresholdRequest): Observable<AlertThreshold> {
+    return this.http.put<AlertThreshold, AlertThresholdRequest>(
+      `${ALERT_THRESHOLDS_ENDPOINT}/${id}`,
+      request,
+    );
+  }
+
+  /**
+   * Deletes an alert threshold by ID.
+   *
+   * @param id threshold unique identifier.
+   */
+  deleteThreshold(id: string): Observable<void> {
+    return this.http.delete<void>(`${ALERT_THRESHOLDS_ENDPOINT}/${id}`);
+  }
+
+  /**
+   * Triggers immediate threshold evaluation across all enabled indicators.
+   */
+  evaluateThresholds(): Observable<Alert[]> {
+    return this.http.post<Alert[], Record<string, never>>(`${ALERTS_ENDPOINT}/evaluate`, {});
+  }
+
+  /**
+   * Manually resolves an active alert.
+   *
+   * @param id alert unique identifier.
+   */
+  resolveAlert(id: string): Observable<Alert> {
+    return this.http.post<Alert, Record<string, never>>(`${ALERTS_ENDPOINT}/${id}/resolve`, {});
+  }
+}

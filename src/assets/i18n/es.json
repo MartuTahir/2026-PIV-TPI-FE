@@ -345,20 +345,130 @@
       "submit": "Confirmar código",
       "submitting": "Verificando…",
       "back": "Volver a ingresar",
+      "noPrimaryAccess": "No tengo acceso a mi mail principal, enviar al secundario",
+      "sentToSecondary": "Enviamos el código al correo secundario.",
+      "sendSecondary": "Enviar al secundario",
+      "sendInstitutional": "Enviar al institucional",
       "errors": {
         "expired": "El código venció. Volvé a ingresar para pedir uno nuevo.",
         "invalid": "Ese código no es el que te mandamos, o ya venció.",
         "tooManyAttempts": "Demasiados intentos. Esperá {{ seconds }} segundos y volvé a ingresar.",
-        "network": "No pudimos verificar el código. Probá de nuevo."
+        "network": "No pudimos verificar el código. Probá de nuevo.",
+        "secondaryNotVerified": "No hay un correo secundario verificado"
       },
       "done": {
         "title": "¡Hola de nuevo!",
         "text": "Entrando a tu inicio."
       }
+    },
+    "passwordReset": {
+      "email": "Correo institucional",
+      "noPrimaryAccess": "No tengo acceso a mi mail principal, enviar al secundario",
+      "sendSecondary": "Enviar al secundario",
+      "sentTo": "Te enviamos el enlace a {{ email }}.",
+      "noAlternate": "No hay un correo alternativo verificado. Comunicate con el soporte.",
+      "httpError": "No pudimos enviar el enlace"
+    },
+    "google": {
+      "or": "o",
+      "continue": "Continuar con Google",
+      "errors": {
+        "notLinked": "Entrá con tu correo institucional y vinculá Google desde el perfil",
+        "invalidCredential": "No pudimos validar Google",
+        "unavailable": "Entrar con Google no está disponible",
+        "emailUnusable": "Google informó un correo que no se puede usar",
+        "tooManyAttempts": "Esperá unos segundos y volvé a intentar",
+        "unknown": "No pudimos completar la acción"
+      }
+    },
+    "secondaryEmailLink": {
+      "title": "Confirmar correo secundario",
+      "intro": "Presioná el botón para confirmar el correo. Por seguridad, no lo confirmamos al abrir el enlace.",
+      "confirm": "Confirmar correo",
+      "confirming": "Confirmando…",
+      "success": "El correo secundario quedó verificado.",
+      "invalid": "El enlace no es válido, venció o ya se usó.",
+      "missing": "El enlace no tiene un token válido.",
+      "backToPlatform": "Volver a la plataforma",
+      "login": "Iniciar sesión"
     }
   },
   "profile": {
     "loading": "Cargando tu perfil…",
+    "googleAccount": {
+      "title": "Entrar con Google",
+      "emptyTitle": "Sin cuenta de Google vinculada",
+      "emptyDescription": "Vinculá tu cuenta de Google para entrar sin contraseña.",
+      "link": "Vincular Google",
+      "linked": "Vinculada",
+      "linkedHint": "Podés entrar con Continuar con Google. Ese correo también es tu correo secundario.",
+      "unlink": "Desvincular",
+      "unlinkTitle": "Desvincular Google",
+      "unlinkText": "Dejás de poder entrar con Google. El correo secundario sigue como está.",
+      "codeSent": "Te mandamos un código al correo institucional. Ingresalo para terminar de vincular.",
+      "codeLabel": "Código",
+      "confirm": "Confirmar",
+      "cancel": "Cancelar",
+      "replaceTitle": "Reemplazar correo secundario",
+      "replaceText": "Ya tenés otro correo secundario. Si seguís, se reemplaza por el de tu cuenta de Google.",
+      "replaceAccept": "Reemplazar y seguir",
+      "linkedToast": "Google quedó vinculado.",
+      "unlinkedToast": "Desvinculamos Google.",
+      "errors": {
+        "alreadyLinked": "Google ya está vinculado",
+        "subjectTaken": "Esa cuenta de Google ya está usada",
+        "emailTaken": "Ese correo ya está usado",
+        "institutional": "Tiene que ser un correo personal",
+        "invalidCredential": "No pudimos validar Google",
+        "unavailable": "Entrar con Google no está disponible",
+        "invalidCode": "El código no es válido",
+        "tooManyAttempts": "Esperá unos segundos y volvé a intentar",
+        "notLinked": "Google no está vinculado",
+        "unknown": "No pudimos completar la acción"
+      }
+    },
+    "secondaryEmail": {
+      "title": "Correo secundario",
+      "add": "Agregar correo",
+      "replace": "Reemplazar",
+      "remove": "Quitar",
+      "resend": "Reenviar verificación",
+      "pending": "Pendiente",
+      "verified": "Verificado",
+      "emptyTitle": "Sin correo secundario",
+      "emptyDescription": "Agregá un correo personal de respaldo.",
+      "verifiedHint": "En el inicio de sesión se puede pedir ahí el código y el restablecimiento si no entra al institucional.",
+      "modalTitle": "Correo secundario",
+      "emailLabel": "Correo personal",
+      "codeLabel": "Código",
+      "confirm": "Confirmar",
+      "cancel": "Cancelar",
+      "unchanged": "Ese correo ya está verificado y no se envió nada.",
+      "removeTitle": "Quitar correo secundario",
+      "removeText": "¿Querés quitar el correo secundario?",
+      "saved": "Guardamos el correo. Falta verificarlo desde el enlace.",
+      "savedFromGoogle": "Guardamos el correo. Quedó verificado con tu cuenta de Google.",
+      "sentNoticeTitle": "Revisá tu correo",
+      "sentNoticeText": "Enviamos un enlace de verificación a {{ email }}.",
+      "sentNoticeClose": "Entendido",
+      "resent": "Reenviamos la verificación.",
+      "removed": "Quitamos el correo secundario.",
+      "fromGoogle": "Este correo viene de tu cuenta de Google.",
+      "unlinkNoticeTitle": "Esto desvincula Google",
+      "unlinkNoticeText": "Si guardás este correo, tu cuenta de Google se desvincula y ya no vas a poder entrar con ella. Podés volver a vincularla después.",
+      "unlinkNoticeAccept": "Desvincular y seguir",
+      "errors": {
+        "taken": "Ese correo ya está usado",
+        "institutional": "Tiene que ser un correo personal",
+        "notVerified": "No hay un correo secundario verificado",
+        "alreadyVerified": "Ese correo ya está verificado",
+        "notFound": "No hay un correo secundario",
+        "mismatch": "El correo no coincide con el que pediste",
+        "invalidCode": "El código no es válido",
+        "tooManyAttempts": "Esperá unos segundos y volvé a intentar",
+        "unknown": "No pudimos completar la acción"
+      }
+    },
     "identity": {
       "verified": "Verificado",
       "unverified": "Mail sin verificar",

@@ -542,4 +542,84 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
       expect(sectionNames(fixture).length).toBe(component.counts().sections);
     });
   });
+
+  describe('material of a reading node (T-04.3)', () => {
+    /** First unit of the seed course and its first reading node. */
+    function reading(component: CourseBuilderPageComponent): { section: Section; nodeId: string } {
+      const section = component.store.sections().find(s => s.activities.some(isTheory));
+      const node = section?.activities.find(isTheory);
+      if (!section || !node) throw new Error('The seed course has no reading node');
+      return { section, nodeId: node.id };
+    }
+
+    function isTheory(activity: { type: string }): boolean {
+      return activity.type === 'theory';
+    }
+
+    it('links the material chosen in the dialog and shows the title Courses gives it', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      const component = fixture.componentInstance;
+      const { section, nodeId } = reading(component);
+      const material = component.store.materialChoicesOf(section.id).materials[0];
+      const node = section.activities.find(a => a.id === nodeId);
+      if (!node) throw new Error('Reading node not found');
+
+      expect(text(fixture)).toContain('Material: Sin material');
+      component.editNode(section.id, node);
+      component.onSave({
+        title: node.name,
+        description: '',
+        nodeType: 'theory',
+        contentId: material.contentId,
+      });
+      fixture.detectChanges();
+
+      const saved = component.store.sectionById(section.id)?.activities.find(a => a.id === nodeId);
+      expect(saved?.contentId).toBe(material.contentId);
+      expect(text(fixture)).toContain(`Material: ${material.title}`);
+    });
+
+    it('preloads the linked material into the dialog and unlinks it on request', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      const component = fixture.componentInstance;
+      const { section, nodeId } = reading(component);
+      const material = component.store.materialChoicesOf(section.id).materials[1];
+      const edit = (contentId: string | null): void => {
+        const node = component.store.sectionById(section.id)?.activities.find(a => a.id === nodeId);
+        if (!node) throw new Error('Reading node not found');
+        component.editNode(section.id, node);
+        if (contentId === null) expect(component.editing()?.contentId).toBe(material.contentId);
+        component.onSave({ title: node.name, description: '', nodeType: 'theory', contentId });
+      };
+
+      edit(material.contentId);
+      edit(null);
+
+      const saved = component.store.sectionById(section.id)?.activities.find(a => a.id === nodeId);
+      expect(saved?.contentId).toBeUndefined();
+    });
+
+    it('flags a linked material Courses no longer lists', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      const component = fixture.componentInstance;
+      const { section } = reading(component);
+
+      expect(component.materialLabel(section.id, 'mat-gone')).toBe('no disponible en Materias');
+    });
+
+    it('reads the materials once: editing a node does not ask Courses again', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      const component = fixture.componentInstance;
+      const { section, nodeId } = reading(component);
+      const node = section.activities.find(a => a.id === nodeId);
+      if (!node) throw new Error('Reading node not found');
+      const list = vi.spyOn(TestBed.inject(RoadmapDataPort), 'listSectionMaterials');
+
+      component.editNode(section.id, node);
+      component.onSave({ title: 'Otro nombre', description: '', nodeType: 'theory' });
+      fixture.detectChanges();
+
+      expect(list).not.toHaveBeenCalled();
+    });
+  });
 });

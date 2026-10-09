@@ -30,7 +30,7 @@ function setUp(role: Role): {
     providers: [
       provideRouter([
         { path: 'courses/:cohortId', component: PageStub },
-        { path: 'roadmap/student/course/:id', component: PageStub },
+        { path: 'roadmap/play/:id', component: PageStub },
       ]),
       provideSpanishI18n(),
       {
@@ -69,7 +69,7 @@ describe('ProfilePageComponent openCourse', () => {
     const page = setUp('STUDENT');
     page.openCourse('c-7');
 
-    expect(page.navigate).toHaveBeenCalledWith(['/roadmap/student/course', 'c-7']);
+    expect(page.navigate).toHaveBeenCalledWith(['/roadmap/play', 'c-7']);
     TestBed.resetTestingModule();
   });
 

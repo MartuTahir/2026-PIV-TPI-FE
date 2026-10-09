@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericButton, GenericCard, GenericIcon } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCard, GenericIcon, GenericTitle } from '@2026-p4-fe/ui';
 
 /** Data set the admin can download. */
 export type ExportDataset = 'parameters' | 'audit';
@@ -23,7 +23,7 @@ export interface ExportRequest {
 @Component({
   selector: 'app-export-tools',
   standalone: true,
-  imports: [GenericCard, GenericButton, GenericIcon],
+  imports: [GenericCard, GenericButton, GenericIcon, GenericTitle],
   templateUrl: './export-tools.component.html',
   styleUrl: './export-tools.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

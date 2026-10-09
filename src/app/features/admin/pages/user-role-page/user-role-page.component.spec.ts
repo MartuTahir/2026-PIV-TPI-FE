@@ -183,6 +183,28 @@ describe('UserRolePageComponent', () => {
     expect(roleChip('STUDENT').getAttribute('aria-checked')).toBe('false');
   });
 
+  it('jumps radio selection and focus to the last role with End', () => {
+    const professor = roleChip('PROFESSOR');
+    professor.focus();
+    professor.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(roleChip('ADMIN'));
+    expect(roleChip('ADMIN').getAttribute('aria-checked')).toBe('true');
+    expect(roleChip('PROFESSOR').getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('jumps radio selection and focus to the first role with Home', () => {
+    const admin = roleChip('ADMIN');
+    admin.focus();
+    admin.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(roleChip('STUDENT'));
+    expect(roleChip('STUDENT').getAttribute('aria-checked')).toBe('true');
+    expect(roleChip('ADMIN').getAttribute('aria-checked')).toBe('false');
+  });
+
   it('shows the last-admin message and does not leave the page', () => {
     changeRoleResult = throwError(() => new ApiError(LAST_ADMIN_PROBLEM, 'last-admin'));
     select('STUDENT');

@@ -13,14 +13,6 @@
   margin-bottom: 0.75rem;
 }
 
-.dashboard-header .dashboard-title {
-  font-size: 2rem;
-  font-weight: 800;
-  margin: 0;
-  letter-spacing: -0.02em;
-  color: var(--tpi-text);
-}
-
 .dashboard-header .dashboard-subtitle {
   margin: 0.5rem 0 0;
   font-size: 1rem;
@@ -45,38 +37,6 @@
   gap: 1.25rem;
 }
 
-.bento-kpi-grid .kpi-card-content {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.bento-kpi-grid .kpi-card-content .kpi-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.bento-kpi-grid .kpi-card-content .kpi-header .kpi-title {
-  font-size: 0.85rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--tpi-text-secondary, #cbd5e1);
-}
-
-.bento-kpi-grid .kpi-card-content .kpi-value {
-  font-size: 2.25rem;
-  font-weight: 800;
-  color: var(--tpi-text);
-  line-height: 1.1;
-}
-
-.bento-kpi-grid .kpi-card-content .kpi-sub {
-  font-size: 0.8rem;
-  color: var(--tpi-text-secondary);
-}
-
 .export-section {
   width: 100%;
 }
@@ -94,13 +54,6 @@
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
-}
-
-.modules-section .section-title {
-  font-size: 1.35rem;
-  font-weight: 700;
-  margin: 0;
-  color: var(--tpi-text);
 }
 
 .modules-section .modules-grid {

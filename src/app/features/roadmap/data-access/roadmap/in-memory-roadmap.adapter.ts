@@ -15,6 +15,7 @@ import {
   Progress,
   Roadmap,
   Section,
+  SectionMaterials,
   SectionReadingProgress,
 } from './roadmap.models';
 import {
@@ -269,6 +270,27 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     activity.available = available;
     this.save(roadmap);
     return of(structuredClone(activity));
+  }
+
+  /**
+   * Mock of the Courses material (HU-04, T-04.3): every unit offers two sample files, with ids
+   * derived from the unit so a linked node keeps pointing at the same one after a refresh.
+   */
+  override listSectionMaterials(
+    _courseCohortId: string,
+    sections: Pick<Section, 'id' | 'name'>[],
+  ): Observable<Record<string, SectionMaterials>> {
+    const bySection: Record<string, SectionMaterials> = {};
+    for (const section of sections) {
+      bySection[section.id] = {
+        matched: true,
+        materials: [
+          { contentId: `mat-${section.id}-1`, title: `Guía de lectura — ${section.name}` },
+          { contentId: `mat-${section.id}-2`, title: `Apunte teórico — ${section.name}` },
+        ],
+      };
+    }
+    return of(bySection);
   }
 
   moveNode(
@@ -597,7 +619,14 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       livesPolicy: isChallenge ? (dto.livesPolicy ?? previous?.livesPolicy) : undefined,
       available: dto.available ?? previous?.available ?? true,
       iconKey: dto.iconKey ?? previous?.iconKey,
+      contentId: isTheory ? this.contentIdOf(dto, previous) : undefined,
     };
+  }
+
+  /** Linked material after an edit (HU-04): null unlinks, absent keeps the previous one. */
+  private contentIdOf(dto: NewActivity, previous?: Activity): string | undefined {
+    if (dto.contentId === undefined) return previous?.contentId;
+    return dto.contentId ?? undefined;
   }
 
   private node(roadmap: Roadmap, activityId: string): Activity | undefined {

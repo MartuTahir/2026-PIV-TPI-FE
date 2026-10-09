@@ -1,9 +1,9 @@
 /**
- * Config of the modular 3D character (the one created in the city `/assets/roadmap/world-3d/index.html`).
+ * Config of the modular 3D character (the one created in the avatar editor, `/roadmap/student/avatar`).
  *
- * Same shape as `modular_character_config` in localStorage: the city is the one that
+ * Same shape as `modular_character_config` in localStorage: the avatar editor is the one that
  * writes, the hexagonal world only reads and reflects. The sanitizing replicates the
- * migrations of `index.html#loadSavedCharacterConfig` + `avatar-preview.html#leerConfig`.
+ * migrations of `avatar-preview.html#leerConfig`.
  */
 
 export const MODULAR_CONFIG_KEY = 'modular_character_config';
@@ -144,7 +144,7 @@ export function sanitizeConfigModular(
   return c;
 }
 
-/** Reads the config saved by the city; `null` if the student has not created their character yet. */
+/** Reads the config saved by the avatar editor; `null` if the student has not created their character yet. */
 export function readConfigModular(): AvatarModularConfig | null {
   try {
     const raw = localStorage.getItem(MODULAR_CONFIG_KEY);

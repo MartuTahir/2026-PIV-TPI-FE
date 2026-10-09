@@ -1,9 +1,22 @@
-import { Component, input, output, signal } from '@angular/core';
+import { Component, computed, input, output, signal } from '@angular/core';
 
-import { GenericButton, GenericCheckbox, GenericModal } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericCheckbox,
+  GenericModal,
+  GenericSelect,
+  type GenericSelectOption,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 import type { Biome, AttachmentType } from '../../domain/world-gen/world-types';
-import type { IconKey, LivesPolicy, NodeType } from '../../data-access/roadmap/roadmap.models';
+import type {
+  IconKey,
+  LivesPolicy,
+  MaterialChoices,
+  NodeType,
+} from '../../data-access/roadmap/roadmap.models';
 import { Icon3dComponent } from '../icon-3d/icon-3d.component';
 import {
   ATTACHMENT_TYPE_LABEL,
@@ -24,6 +37,9 @@ const ICON_KEYS: readonly IconKey[] = [
   'generic_skull',
 ];
 
+/** Value of the "no material" option of the selector (HU-04). */
+const NO_MATERIAL = '';
+
 export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
 
 export interface EditorResult {
@@ -42,12 +58,23 @@ export interface EditorResult {
   available?: boolean;
   // Icon chosen for a challenge node (HU-43, T-43.3). Absent means keep the current one.
   iconKey?: IconKey;
+  // Courses material chosen for a reading node (HU-04, T-04.3): null unlinks it. Absent means
+  // keep the current one — the materials could not be listed, so nothing was chosen.
+  contentId?: string | null;
 }
 
 @Component({
   selector: 'app-entity-editor-dialog',
   standalone: true,
-  imports: [GenericButton, GenericCheckbox, GenericModal, Icon3dComponent],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericCheckbox,
+    GenericModal,
+    GenericSelect,
+    GenericSpinner,
+    Icon3dComponent,
+  ],
   templateUrl: './entity-editor-dialog.component.html',
   styleUrl: './entity-editor-dialog.component.css',
 })
@@ -66,6 +93,10 @@ export class EntityEditorDialogComponent {
   readonly initialLivesPolicy = input<LivesPolicy>('STANDARD');
   readonly initialAvailable = input(true);
   readonly initialIconKey = input<IconKey | undefined>(undefined);
+  /** Courses material the reading node is linked to (HU-04); undefined when none. */
+  readonly initialContentId = input<string | undefined>(undefined);
+  /** Files of the unit the reading node can be linked to, as read from Courses (T-04.3). */
+  readonly materials = input<MaterialChoices>({ status: 'unmatched', materials: [] });
   /** Retries reported by the Motor (P-23): shown read-only, never edited here. */
   readonly retriesFromMotor = input<number | null>(null);
   /** New nodes are always created available (backend default); the flag is edited afterwards. */
@@ -73,6 +104,8 @@ export class EntityEditorDialogComponent {
 
   saveResult = output<EditorResult>();
   cancelled = output<void>();
+  /** The teacher asks to read the materials again after Courses failed. */
+  readonly retryMaterials = output<void>();
 
   readonly title = signal('');
   readonly description = signal('');
@@ -86,6 +119,30 @@ export class EntityEditorDialogComponent {
   readonly livesPolicy = signal<LivesPolicy>('STANDARD');
   readonly available = signal(true);
   readonly iconKey = signal<IconKey | undefined>(undefined);
+  readonly contentId = signal(NO_MATERIAL);
+
+  /**
+   * Options of the material selector: none, the files of the unit and, when the linked material
+   * is no longer listed by Courses, an entry for it so opening the dialog does not unlink it.
+   */
+  readonly materialOptions = computed<GenericSelectOption[]>(() => {
+    const options: GenericSelectOption[] = [
+      { value: NO_MATERIAL, label: 'Sin material' },
+      ...this.materials().materials.map(m => ({ value: m.contentId, label: m.title })),
+    ];
+    const current = this.contentId();
+    if (current !== NO_MATERIAL && !options.some(option => option.value === current)) {
+      options.push({ value: current, label: 'Material no disponible en Materias' });
+    }
+    return options;
+  });
+
+  /** Explains where the options come from, or why there are none. */
+  readonly materialHint = computed(() =>
+    this.materials().materials.length > 0
+      ? 'Archivos de la sección de esta unidad en Materias.'
+      : 'Esta unidad no tiene archivos en Materias. Cargalos en su sección para poder vincularlos.',
+  );
   typeLabel = ATTACHMENT_TYPE_LABEL;
   types: AttachmentType[] = ['document', 'video', 'link', 'image', 'exercise'];
   nodeTypeLabel = NODE_TYPE_LABEL;
@@ -109,6 +166,7 @@ export class EntityEditorDialogComponent {
       this.livesPolicy.set(this.initialLivesPolicy());
       this.available.set(this.initialAvailable());
       this.iconKey.set(this.initialIconKey());
+      this.contentId.set(this.initialContentId() ?? NO_MATERIAL);
     });
   }
 
@@ -137,6 +195,7 @@ export class EntityEditorDialogComponent {
     if (val === 'desert') return 'desert';
     if (val === 'snow') return 'snow';
     if (val === 'lava') return 'lava';
+    if (val === 'space') return 'space';
     return 'meadow';
   }
 
@@ -181,6 +240,8 @@ export class EntityEditorDialogComponent {
       livesPolicy: this.livesPolicy(),
       available: this.available(),
       iconKey: this.iconKey(),
+      // Without the list nothing was chosen: keep the current material instead of unlinking it.
+      contentId: this.materials().status === 'ready' ? this.contentId() || null : undefined,
     });
   }
 }

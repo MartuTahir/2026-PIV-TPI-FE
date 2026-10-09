@@ -475,9 +475,9 @@ export class CourseListPageComponent {
     this.facade.reload();
   }
 
-  /** Student card action: opens the course world, whose `:id` is the cohort id. */
+  /** Student card action: opens the course worlds hub, whose `:id` is the cohort id. */
   openStudentCourse(cohortId: string): void {
-    void this.router.navigate(['/roadmap/student/course', cohortId]);
+    void this.router.navigate(['/roadmap/play', cohortId]);
   }
 
   /** Navigates to the cohort detail overview page. */
