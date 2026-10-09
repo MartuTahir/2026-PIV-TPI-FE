@@ -43,17 +43,40 @@
     </div>
 
     <div class="field">
-      <generic-input label="Desde" type="date" [value]="from()" (valueChange)="from.set($event)" />
+      <label class="field-label" for="report-from">Desde</label>
+      <input
+        id="report-from"
+        class="field-input"
+        type="date"
+        [value]="from()"
+        [attr.max]="to() || today"
+        [attr.aria-invalid]="fromError() ? 'true' : null"
+        [attr.aria-describedby]="fromError() ? 'report-from-error' : null"
+        (input)="from.set(readDate($event))"
+      />
+      @if (fromError()) {
+        <small id="report-from-error" class="field-error" role="alert">{{ fromError() }}</small>
+      }
     </div>
 
     <div class="field">
-      <generic-input
-        label="Hasta"
+      <label class="field-label" for="report-to">Hasta</label>
+      <input
+        id="report-to"
+        class="field-input"
         type="date"
-        [error]="periodTooLong() ? 'El período supera el máximo permitido.' : ''"
         [value]="to()"
-        (valueChange)="to.set($event)"
+        [attr.min]="from()"
+        [attr.max]="today"
+        [attr.aria-invalid]="toError() || periodTooLong() ? 'true' : null"
+        [attr.aria-describedby]="toError() || periodTooLong() ? 'report-to-error' : null"
+        (input)="to.set(readDate($event))"
       />
+      @if (toError() || periodTooLong()) {
+        <small id="report-to-error" class="field-error" role="alert">
+          {{ toError() || 'El período supera el máximo permitido.' }}
+        </small>
+      }
     </div>
   </div>
 
