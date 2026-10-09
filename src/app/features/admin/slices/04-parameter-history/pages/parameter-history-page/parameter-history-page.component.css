@@ -54,6 +54,12 @@
   color: var(--tpi-text);
 }
 
+.author-email {
+  margin-left: 0.25rem;
+  font-weight: 400;
+  color: var(--tpi-text-secondary);
+}
+
 .version-reason {
   grid-column: 2;
   margin: 0;

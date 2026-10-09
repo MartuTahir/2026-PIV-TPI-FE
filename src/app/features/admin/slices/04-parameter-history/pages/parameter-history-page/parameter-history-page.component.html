@@ -43,7 +43,11 @@
                     ·
                   }
                   Cargó
-                  <strong>{{ entry.changedBy || 'SYSTEM' }}</strong>
+                  @let author = authorInfo(entry.changedBy);
+                  <strong [attr.title]="author.tooltip">{{ author.displayName }}</strong>
+                  @if (author.email) {
+                    <span class="author-email">({{ author.email }})</span>
+                  }
                 </span>
                 <span class="when">{{ entry.changedAt | date: 'dd/MM/yyyy HH:mm' }}</span>
               </div>

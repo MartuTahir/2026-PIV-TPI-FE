@@ -6,3 +6,9 @@ export interface ParameterHistoryEntry {
   changedBy: string;
   changedAt: string;
 }
+
+export interface HistoryAuthorInfo {
+  displayName: string;
+  email?: string;
+  tooltip?: string;
+}

@@ -13,8 +13,14 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { ParameterValueComponent } from '../../../01-parameters-catalog/ui/parameter-value/parameter-value.component';
-import { ParameterHistoryEntry } from '../../data-access/parameter-history.model';
-import { ParameterHistoryService } from '../../data-access/parameter-history.service';
+import {
+  HistoryAuthorInfo,
+  ParameterHistoryEntry,
+} from '../../data-access/parameter-history.model';
+import {
+  formatHistoryAuthor,
+  ParameterHistoryService,
+} from '../../data-access/parameter-history.service';
 
 /**
  * Change history of a single parameter (Slice 04, HU01). The `key` route
@@ -46,14 +52,33 @@ export class ParameterHistoryPageComponent {
   readonly key = input('');
 
   readonly historyResource = this.historyService.historyResource(() => this.key());
+  readonly usersResource = this.historyService.usersDirectoryResource();
 
   readonly historyEntries = computed<ParameterHistoryEntry[]>(
     () => this.historyResource.value() ?? [],
   );
+
+  private readonly userMap = computed(() => {
+    const users = this.usersResource.hasValue() ? (this.usersResource.value() ?? []) : [];
+    const map = new Map<string, { fullName: string; email: string }>();
+    for (const u of users) {
+      const name = [u.firstNames, u.lastNames].filter(Boolean).join(' ').trim();
+      map.set(u.id, {
+        fullName: name || u.email,
+        email: u.email,
+      });
+    }
+    return map;
+  });
+
   /** Newest version first; the first one is the value in force. */
   readonly versions = computed<ParameterHistoryEntry[]>(() =>
     [...this.historyEntries()].sort((a, b) => b.version - a.version),
   );
+
+  authorInfo(changedBy: string | null | undefined): HistoryAuthorInfo {
+    return formatHistoryAuthor(changedBy, this.userMap());
+  }
 
   readonly subtitle = computed(() => {
     const count = this.historyEntries().length;

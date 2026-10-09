@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 
 import { ParameterHistoryEntry } from '../../data-access/parameter-history.model';
 import { ParameterHistoryService } from '../../data-access/parameter-history.service';
+import { AdminUser } from '../../../../data-access/admin-users.model';
 import { ParameterHistoryPageComponent } from './parameter-history-page.component';
 
 interface FakeResource<T> {
@@ -12,6 +13,7 @@ interface FakeResource<T> {
   error: () => unknown;
   reload: () => boolean;
   reloadCalls: number;
+  hasValue?: () => boolean;
 }
 
 const entry: ParameterHistoryEntry = {
@@ -26,12 +28,14 @@ const entry: ParameterHistoryEntry = {
 describe('ParameterHistoryPageComponent', () => {
   let fixture: ComponentFixture<ParameterHistoryPageComponent>;
   let resource: FakeResource<ParameterHistoryEntry[]>;
+  let usersResource: FakeResource<AdminUser[]>;
   let capturedKey: (() => string) | undefined;
 
   async function createFixture(state: {
     value?: ParameterHistoryEntry[];
     isLoading?: boolean;
     error?: unknown;
+    users?: AdminUser[];
   }): Promise<void> {
     resource = {
       value: (): ParameterHistoryEntry[] | undefined => state.value,
@@ -42,6 +46,15 @@ describe('ParameterHistoryPageComponent', () => {
         return true;
       },
       reloadCalls: 0,
+      hasValue: (): boolean => state.value !== undefined,
+    };
+    usersResource = {
+      value: (): AdminUser[] | undefined => state.users,
+      isLoading: (): boolean => false,
+      error: (): unknown => null,
+      reload: (): boolean => true,
+      reloadCalls: 0,
+      hasValue: (): boolean => state.users !== undefined,
     };
     await TestBed.configureTestingModule({
       imports: [ParameterHistoryPageComponent],
@@ -55,6 +68,8 @@ describe('ParameterHistoryPageComponent', () => {
               capturedKey = key;
               return resource as unknown as HttpResourceRef<ParameterHistoryEntry[] | undefined>;
             },
+            usersDirectoryResource: (): HttpResourceRef<AdminUser[] | undefined> =>
+              usersResource as unknown as HttpResourceRef<AdminUser[] | undefined>,
           },
         },
         provideRouter([]),
@@ -155,5 +170,47 @@ describe('ParameterHistoryPageComponent', () => {
     await createFixture({ value: [entry] });
 
     expect(element().textContent).toContain('1 versión');
+  });
+
+  it('should render the author full name, email and tooltip when found in users directory', async () => {
+    await createFixture({
+      value: [entry],
+      users: [
+        {
+          id: 'usr-admin-1',
+          firstNames: 'Luciano',
+          lastNames: 'Paz',
+          email: 'lpaz@example.com',
+          role: 'ADMIN',
+          accountStatus: 'ACTIVE',
+        },
+      ],
+    });
+
+    const meta = element().querySelector('.version-meta');
+    expect(meta?.textContent).toContain('Luciano Paz');
+    expect(meta?.textContent).toContain('(lpaz@example.com)');
+    expect(meta?.querySelector('strong[title="usr-admin-1"]')?.textContent?.trim()).toBe(
+      'Luciano Paz',
+    );
+  });
+
+  it('should fallback to changedBy when author is not in users directory', async () => {
+    await createFixture({
+      value: [entry],
+      users: [],
+    });
+
+    const meta = element().querySelector('.version-meta');
+    expect(meta?.textContent).toContain('usr-admin-1');
+  });
+
+  it('should display Sistema when changedBy is SYSTEM or SYSTEM_SEED', async () => {
+    await createFixture({
+      value: [{ ...entry, changedBy: 'SYSTEM_SEED' }],
+    });
+
+    const meta = element().querySelector('.version-meta');
+    expect(meta?.textContent).toContain('Sistema');
   });
 });

@@ -1,13 +1,39 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
+import { API } from '../../../../../core/config/api.config';
 import { HttpGenericService } from '../../../../../core/http';
 
-import { ParameterHistoryEntry } from './parameter-history.model';
+import { AdminUser } from '../../../data-access/admin-users.model';
+import { HistoryAuthorInfo, ParameterHistoryEntry } from './parameter-history.model';
 
 /** Builds the history endpoint of a parameter, or `undefined` when there is no key yet. */
 export function buildHistoryUrl(key: string): string | undefined {
   return key ? `/backoffice/parameters/${encodeURIComponent(key)}/history` : undefined;
+}
+
+/**
+ * Resolves author identifier to human-readable information (full name, email and tooltip).
+ */
+export function formatHistoryAuthor(
+  changedBy: string | null | undefined,
+  userMap?: Map<string, { fullName: string; email: string }>,
+): HistoryAuthorInfo {
+  if (!changedBy || changedBy === 'SYSTEM' || changedBy === 'SYSTEM_SEED') {
+    return { displayName: 'Sistema', tooltip: 'SYSTEM' };
+  }
+  const user = userMap?.get(changedBy);
+  if (user) {
+    return {
+      displayName: user.fullName,
+      email: user.email !== user.fullName ? user.email : undefined,
+      tooltip: changedBy,
+    };
+  }
+  return {
+    displayName: changedBy,
+    tooltip: changedBy,
+  };
 }
 
 /**
@@ -26,5 +52,12 @@ export class ParameterHistoryService {
    */
   historyResource(key: () => string): HttpResourceRef<ParameterHistoryEntry[] | undefined> {
     return this.httpService.resource<ParameterHistoryEntry[]>(() => buildHistoryUrl(key()));
+  }
+
+  /**
+   * Users directory of T01, to resolve authors' names and emails for history entries.
+   */
+  usersDirectoryResource(): HttpResourceRef<AdminUser[] | undefined> {
+    return this.httpService.resource<AdminUser[]>(() => API.users);
   }
 }

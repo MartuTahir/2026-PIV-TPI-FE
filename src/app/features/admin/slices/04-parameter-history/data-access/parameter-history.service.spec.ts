@@ -11,7 +11,11 @@ import { TestBed } from '@angular/core/testing';
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
-import { buildHistoryUrl, ParameterHistoryService } from './parameter-history.service';
+import {
+  buildHistoryUrl,
+  formatHistoryAuthor,
+  ParameterHistoryService,
+} from './parameter-history.service';
 
 class HttpGenericServiceStub {
   readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
@@ -23,6 +27,45 @@ class HttpGenericServiceStub {
     return {} as HttpResourceRef<T | undefined>;
   }
 }
+
+describe('formatHistoryAuthor', () => {
+  it('should return Sistema for null, SYSTEM or SYSTEM_SEED', () => {
+    expect(formatHistoryAuthor(null)).toEqual({ displayName: 'Sistema', tooltip: 'SYSTEM' });
+    expect(formatHistoryAuthor('SYSTEM')).toEqual({ displayName: 'Sistema', tooltip: 'SYSTEM' });
+    expect(formatHistoryAuthor('SYSTEM_SEED')).toEqual({
+      displayName: 'Sistema',
+      tooltip: 'SYSTEM',
+    });
+  });
+
+  it('should resolve user info from userMap when present', () => {
+    const userMap = new Map([['u-123', { fullName: 'Luciano Paz', email: 'lpaz@example.com' }]]);
+    expect(formatHistoryAuthor('u-123', userMap)).toEqual({
+      displayName: 'Luciano Paz',
+      email: 'lpaz@example.com',
+      tooltip: 'u-123',
+    });
+  });
+
+  it('should omit email if fullName is already the email', () => {
+    const userMap = new Map([
+      ['u-123', { fullName: 'lpaz@example.com', email: 'lpaz@example.com' }],
+    ]);
+    expect(formatHistoryAuthor('u-123', userMap)).toEqual({
+      displayName: 'lpaz@example.com',
+      email: undefined,
+      tooltip: 'u-123',
+    });
+  });
+
+  it('should fallback to changedBy when user is not found in map', () => {
+    const userMap = new Map();
+    expect(formatHistoryAuthor('unknown-uuid', userMap)).toEqual({
+      displayName: 'unknown-uuid',
+      tooltip: 'unknown-uuid',
+    });
+  });
+});
 
 describe('buildHistoryUrl', () => {
   it('should build the history endpoint of a key', () => {
@@ -57,6 +100,12 @@ describe('ParameterHistoryService', () => {
     key.set('PAR-13');
 
     expect(httpService.capturedRequestFns[0]()).toBe('/backoffice/parameters/PAR-13/history');
+  });
+
+  it('should query the users directory', () => {
+    service.usersDirectoryResource();
+
+    expect(httpService.capturedRequestFns[0]()).toBe('/api/users');
   });
 });
 
