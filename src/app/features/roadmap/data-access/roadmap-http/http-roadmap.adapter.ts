@@ -9,6 +9,7 @@ import {
   Activity,
   CONTENT_LINK_FAILED,
   Connection,
+  CourseMaterials,
   CourseSummary,
   NewActivity,
   NewSection,
@@ -27,6 +28,7 @@ import {
   BackendAvailabilityRequest,
   BackendContentLinkRequest,
   BackendContentRead,
+  BackendCourseMaterials,
   BackendNodeDetail,
   BackendNodeResponse,
   BackendRoadmapResponse,
@@ -42,6 +44,7 @@ import {
   toLinkableMaterials,
 } from './courses-material';
 import {
+  backendCourseMaterialsToCourseMaterials,
   backendNodeDetailToNodeDetail,
   backendNodeToActivity,
   backendProgressToProgress,
@@ -688,6 +691,24 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           backendNodeDetailToNodeDetail(response.data),
         ),
         this.fail('getNodeDetail'),
+      );
+  }
+
+  /**
+   * T-46.2: theory material of the course grouped by unit. The backend takes the student from the
+   * Gateway principal (`hasRole('STUDENT')` only); a student who is not enrolled gets 403
+   * `student.not-enrolled`. It degrades to `NOT_AVAILABLE` per material when Courses fails, still 200.
+   */
+  override getUnitMaterials(courseCohortId: string): Observable<CourseMaterials> {
+    return this.http
+      .get<ApiResponse<BackendCourseMaterials>>(
+        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/materials`,
+      )
+      .pipe(
+        map((response: ApiResponse<BackendCourseMaterials>) =>
+          backendCourseMaterialsToCourseMaterials(courseCohortId, response.data),
+        ),
+        this.fail('getUnitMaterials'),
       );
   }
 
