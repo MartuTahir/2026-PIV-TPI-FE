@@ -785,5 +785,36 @@
       "backendMissing": "Scores add up to {{sum}} of {{total}}: {{amount}} are missing.",
       "backendOver": "Scores add up to {{sum}} of {{total}}: {{amount}} are over."
     }
+  },
+  "chat": {
+    "channel": {
+      "backToRooms": "Back to rooms",
+      "historyNotice": "Sent messages are visible in this session. The server does not yet provide chat history.",
+      "loadingRoom": "Loading room",
+      "errorTitle": "Error",
+      "loadError": "Could not load the room.",
+      "retry": "Retry",
+      "missingChannelTitle": "No room specified",
+      "missingChannelDescription": "Go back to the list and select a room.",
+      "placeholder": "Type a message…",
+      "send": "Send",
+      "editingTitle": "Editing undelivered message",
+      "cancelEdit": "Cancel edit",
+      "saveAndResend": "Save and resend",
+      "unauthenticated": "Sign in to send messages.",
+      "genericSendError": "Could not send message.",
+      "blockedBannerTitle": "Delivery notice",
+      "blockedNotice": "Your message could not be delivered due to community policies.",
+      "statusSending": "Sending…",
+      "statusDelivered": "Delivered",
+      "statusBlocked": "Undelivered",
+      "statusFailed": "Delivery error",
+      "actionRetry": "Retry",
+      "actionEdit": "Edit",
+      "actionDiscard": "Discard",
+      "actionRetryAria": "Retry sending undelivered message",
+      "actionEditAria": "Edit undelivered message",
+      "actionDiscardAria": "Discard undelivered message"
+    }
   }
 }

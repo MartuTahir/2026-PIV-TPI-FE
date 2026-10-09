@@ -785,5 +785,36 @@
       "backendMissing": "Los puntajes suman {{sum}} de {{total}}: faltan {{amount}}.",
       "backendOver": "Los puntajes suman {{sum}} de {{total}}: sobran {{amount}}."
     }
+  },
+  "chat": {
+    "channel": {
+      "backToRooms": "Volver a salas",
+      "historyNotice": "Los mensajes enviados se ven en esta sesión. El backend todavía no devuelve el historial.",
+      "loadingRoom": "Cargando sala",
+      "errorTitle": "Error",
+      "loadError": "No se pudo cargar la sala.",
+      "retry": "Reintentar",
+      "missingChannelTitle": "Sala no indicada",
+      "missingChannelDescription": "Volvé al listado y elegí una sala.",
+      "placeholder": "Escribí un mensaje…",
+      "send": "Enviar",
+      "editingTitle": "Editando mensaje no entregado",
+      "cancelEdit": "Cancelar edición",
+      "saveAndResend": "Guardar y reenviar",
+      "unauthenticated": "Iniciá sesión para enviar mensajes.",
+      "genericSendError": "No se pudo enviar el mensaje.",
+      "blockedBannerTitle": "Aviso de entrega",
+      "blockedNotice": "Tu mensaje no pudo ser entregado por las políticas de convivencia.",
+      "statusSending": "Enviando…",
+      "statusDelivered": "Entregado",
+      "statusBlocked": "No entregado",
+      "statusFailed": "Error de envío",
+      "actionRetry": "Reintentar",
+      "actionEdit": "Editar",
+      "actionDiscard": "Descartar",
+      "actionRetryAria": "Reintentar envío de mensaje no entregado",
+      "actionEditAria": "Editar mensaje no entregado",
+      "actionDiscardAria": "Descartar mensaje no entregado"
+    }
   }
 }

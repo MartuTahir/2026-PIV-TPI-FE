@@ -830,6 +830,35 @@ describe('PlayComponent', () => {
       expect(navigate).toHaveBeenCalledWith(['/marketplace']);
     });
 
+    it('reaches the Market with Enter when nothing else has the focus', async () => {
+      const fixture = await openSection('u1');
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      await walkUpToMarket(fixture);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+
+      expect(navigate).toHaveBeenCalledWith(['/marketplace']);
+    });
+
+    it('leaves Enter to a focused link instead of hijacking it for the Market (HU-14, T-14.3)', async () => {
+      const fixture = await openSection('u1');
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      await walkUpToMarket(fixture);
+
+      const link = document.createElement('a');
+      document.body.appendChild(link);
+      const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+      link.dispatchEvent(enter);
+      link.remove();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(enter.defaultPrevented).toBe(false);
+    });
+
     it('does not hijack the E key when the student is away from the market', async () => {
       const fixture = await openSection('u1');
       const router = TestBed.inject(Router);
