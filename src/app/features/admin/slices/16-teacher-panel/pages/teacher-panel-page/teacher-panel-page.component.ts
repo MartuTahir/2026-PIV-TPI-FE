@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  LOCALE_ID,
   computed,
   effect,
   inject,
@@ -85,6 +86,7 @@ import { TeacherPanelStudentDetailComponent } from '../../ui/student-detail/stud
 export class TeacherPanelPageComponent {
   private readonly router = inject(Router);
   private readonly teacherPanel = inject(TeacherPanelService);
+  private readonly locale = inject(LOCALE_ID);
 
   /** Course from the `reports/teacher/:courseId` route; absent on `reports/teacher`. */
   readonly courseId = input<string | undefined>(undefined);
@@ -108,6 +110,7 @@ export class TeacherPanelPageComponent {
   readonly courseOptions = computed(() =>
     toCourseOptions(
       this.myCoursesResource.hasValue() ? (this.myCoursesResource.value()?.content ?? []) : [],
+      this.locale,
     ),
   );
 

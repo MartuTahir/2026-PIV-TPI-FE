@@ -334,9 +334,9 @@ const COHORT_STATUS_ORDER: Readonly<Record<CohortStatus, number>> = {
 const COURSE_DATE_FORMAT = 'dd/MM/yyyy';
 
 /** A date of a cohort as dd/MM/yyyy; one that cannot be read is shown as it arrived. */
-function courseDateText(date: string): string {
+function courseDateText(date: string, locale: string): string {
   try {
-    return formatDate(date, COURSE_DATE_FORMAT, 'en-US');
+    return formatDate(date, COURSE_DATE_FORMAT, locale);
   } catch {
     return date;
   }
@@ -346,8 +346,13 @@ function courseDateText(date: string): string {
  * Options of the course picker: each cohort by its course name, status and dates, so two cohorts of
  * the same course can be told apart. Running courses come first and, within a status, the most
  * recent one; the value is the cohort id the panel asks for.
+ *
+ * @param locale the app `LOCALE_ID` the dates are formatted with
  */
-export function toCourseOptions(cohorts: readonly MyCohortSummary[]): GenericSelectOption[] {
+export function toCourseOptions(
+  cohorts: readonly MyCohortSummary[],
+  locale: string,
+): GenericSelectOption[] {
   // A status T02 adds later goes last and is shown as it arrives, instead of breaking the sort.
   const orderOf = (status: CohortStatus): number =>
     COHORT_STATUS_ORDER[status] ?? Object.keys(COHORT_STATUS_ORDER).length;
@@ -361,7 +366,7 @@ export function toCourseOptions(cohorts: readonly MyCohortSummary[]): GenericSel
       value: cohort.id,
       label:
         `${cohort.courseBaseName} · ${COHORT_STATUS_LABELS[cohort.status] ?? cohort.status} · ` +
-        `${courseDateText(cohort.startDate)} – ${courseDateText(cohort.endDate)}`,
+        `${courseDateText(cohort.startDate, locale)} – ${courseDateText(cohort.endDate, locale)}`,
     }));
 }
 

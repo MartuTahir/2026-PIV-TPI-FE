@@ -683,6 +683,9 @@ describe('describePanelFailure', () => {
 });
 
 describe('toCourseOptions', () => {
+  // The app keeps Angular's default LOCALE_ID; the page passes whatever it is.
+  const LOCALE = 'en-US';
+
   const cohort = (overrides: Partial<MyCohortSummary> = {}): MyCohortSummary => ({
     id: 'C-1',
     courseBaseName: 'Programación IV',
@@ -694,7 +697,7 @@ describe('toCourseOptions', () => {
 
   it('toCourseOptions_aCohort_isOfferedByItsIdWithNameStatusAndDates', () => {
     // GIVEN / WHEN
-    const options = toCourseOptions([cohort()]);
+    const options = toCourseOptions([cohort()], LOCALE);
 
     // THEN
     expect(options).toEqual([
@@ -711,7 +714,7 @@ describe('toCourseOptions', () => {
     ];
 
     // WHEN
-    const ids = toCourseOptions(cohorts).map(option => option.value);
+    const ids = toCourseOptions(cohorts, LOCALE).map(option => option.value);
 
     // THEN
     expect(ids).toEqual(['ACTIVE', 'DRAFT', 'ARCHIVED']);
@@ -725,7 +728,7 @@ describe('toCourseOptions', () => {
     ];
 
     // WHEN
-    const ids = toCourseOptions(cohorts).map(option => option.value);
+    const ids = toCourseOptions(cohorts, LOCALE).map(option => option.value);
 
     // THEN
     expect(ids).toEqual(['SECOND-HALF', 'FIRST-HALF']);
@@ -733,7 +736,7 @@ describe('toCourseOptions', () => {
 
   it('toCourseOptions_noCohorts_returnsNoOptions', () => {
     // GIVEN / WHEN / THEN
-    expect(toCourseOptions([])).toEqual([]);
+    expect(toCourseOptions([], LOCALE)).toEqual([]);
   });
 
   it('toCourseOptions_input_isNotReordered', () => {
@@ -741,7 +744,7 @@ describe('toCourseOptions', () => {
     const cohorts = [cohort({ id: 'B', status: 'ARCHIVED' }), cohort({ id: 'A' })];
 
     // WHEN
-    toCourseOptions(cohorts);
+    toCourseOptions(cohorts, LOCALE);
 
     // THEN: the list of the resource keeps its order
     expect(cohorts.map(item => item.id)).toEqual(['B', 'A']);
@@ -749,7 +752,7 @@ describe('toCourseOptions', () => {
 
   it('toCourseOptions_unreadableDate_isShownAsItArrived', () => {
     // GIVEN / WHEN
-    const [option] = toCourseOptions([cohort({ startDate: 'pronto' })]);
+    const [option] = toCourseOptions([cohort({ startDate: 'pronto' })], LOCALE);
 
     // THEN: formatDate would throw and take the whole picker down
     expect(option.label).toContain('pronto – 27/11/2026');
@@ -763,7 +766,7 @@ describe('toCourseOptions', () => {
     ];
 
     // WHEN
-    const options = toCourseOptions(cohorts);
+    const options = toCourseOptions(cohorts, LOCALE);
 
     // THEN
     expect(options.map(option => option.value)).toEqual(['ARCHIVED', 'NEW']);
