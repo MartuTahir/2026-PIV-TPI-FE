@@ -1,5 +1,6 @@
 import { Component, computed, HostListener, inject, output, signal, input } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { switchMap } from 'rxjs';
 import { RankingDataPort } from '../../data-access/ranking-data.port';
 import { RankingRow, RankingAnonRow } from '../../data-access/ranking.models';
 import { COURSE_SEED_ID } from '../../../roadmap/data-access/mocks/seed';
@@ -361,7 +362,12 @@ export class RankingPanelComponent {
 
   private readonly data = inject(RankingDataPort);
 
-  protected readonly view = toSignal(this.data.getRanking(COURSE_SEED_ID));
+  /** Course whose ranking is shown. Defaults to the seed course of the mock. */
+  readonly courseId = input(COURSE_SEED_ID);
+
+  protected readonly view = toSignal(
+    toObservable(this.courseId).pipe(switchMap(id => this.data.getRanking(id))),
+  );
   protected readonly loading = computed(() => this.view() === undefined);
   protected readonly selection = signal<RankingRow | RankingAnonRow | null>(null);
 

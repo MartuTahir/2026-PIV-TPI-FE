@@ -346,7 +346,7 @@ function isMessageOpenMaterials(data: unknown): data is { type: 'openMaterials' 
            as an overlay on top of the 3D iframe: tapping "Ver Ranking" on the podium next
            to the Trophy opens this instead of a separate screen. -->
       @if (rankingOpen()) {
-        <app-ranking-panel (closed)="rankingOpen.set(false)" />
+        <app-ranking-panel [courseId]="courseCohortId()" (closed)="rankingOpen.set(false)" />
       }
     </div>
   `,
@@ -560,6 +560,7 @@ export class World3dPageComponent implements OnInit, OnDestroy {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly roles = inject(RoadmapRoleService);
   private readonly store = inject(RoadmapStore);
+  protected readonly courseCohortId = this.store.courseCohortId;
   private readonly challengesService = inject(ChallengesService);
   private readonly auth = inject(AuthService);
   protected readonly openingAttempt = signal(false);

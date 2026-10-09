@@ -51,7 +51,7 @@ import { AvatarSpriteComponent } from '../../../roadmap/ui/avatar-sprite/avatar-
               <td class="tabular" style="text-align:right;color:var(--rk-yellow)">
                 {{ f.xpTotal }}
               </td>
-              <td class="tabular">{{ f.lostLives }}</td>
+              <td class="tabular">{{ f.lostLives ?? '—' }}</td>
               <td style="text-align:left">
                 @if (candidate(f)) {
                   <span class="tag tag--ok">promoción</span>

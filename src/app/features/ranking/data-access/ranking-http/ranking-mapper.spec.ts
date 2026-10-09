@@ -1,0 +1,194 @@
+import { describe, expect, it } from 'vitest';
+
+import { defaultAvatar } from '../../../roadmap/data-access/avatar/avatar.models';
+import { inRiskRegularity, isCandidatePromotion } from '../../domain/ranking.rules';
+import { placeholderAvatar } from '../placeholder-avatar';
+import { StaffRankingView, StudentRankingView } from '../ranking.models';
+import {
+  BackendRankingRow,
+  BackendStaffRankingView,
+  BackendStudentRankingView,
+} from './backend-ranking.dto';
+import { SelfProfile, toRankingView } from './ranking-mapper';
+
+const ME = '11111111-2222-3333-4444-555555555555';
+const OTHER = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+
+const SELF: SelfProfile = {
+  id: ME,
+  name: 'Camila',
+  lastName: 'Sosa',
+  fileNumber: '90001',
+  avatar: defaultAvatar('female'),
+};
+
+function row(position: number, over: Partial<BackendRankingRow> = {}): BackendRankingRow {
+  return {
+    pseudonym: `Estudiante #${String(position).padStart(2, '0')}`,
+    xpTotal: 1000 - position,
+    position,
+    percentile: 50,
+    zone: 'none',
+    stats: {
+      level: 3,
+      badges: 2,
+      lostLives: null,
+      completedExercises: 7,
+      mandatoryPassedPct: 100,
+      tiebreak: null,
+    },
+    ...over,
+  };
+}
+
+function own(position: number, over: Partial<BackendRankingRow> = {}): BackendRankingRow {
+  return { ...row(position, over), pseudonym: undefined, studentId: ME };
+}
+
+function studentView(over: Partial<BackendStudentRankingView> = {}): BackendStudentRankingView {
+  return {
+    role: 'STUDENT',
+    me: own(2),
+    top3: [row(1), row(2), row(3)],
+    bottom3: [row(1), row(2), row(3)],
+    cutoffs: null,
+    list: [row(1), own(2), row(3)],
+    totalEnrolled: 3,
+    ...over,
+  };
+}
+
+describe('toRankingView — student view', () => {
+  it('keeps every row anonymous except the own one', () => {
+    const view = toRankingView(studentView(), SELF) as StudentRankingView;
+
+    expect(view.role).toBe('STUDENT');
+    expect(view.list.filter(r => 'name' in r)).toHaveLength(1);
+    expect(view.list[0]).toMatchObject({ pseudonym: 'Estudiante #01', position: 1 });
+    expect(view.list[0]).not.toHaveProperty('studentId');
+    expect(view.top3.every(r => 'pseudonym' in r && !('name' in r))).toBe(true);
+    expect(view.totalEnrolled).toBe(3);
+  });
+
+  it('completes the own row with the session name, file number and avatar', () => {
+    const view = toRankingView(studentView(), SELF) as StudentRankingView;
+
+    expect(view.me).toMatchObject({
+      studentId: ME,
+      name: 'Camila',
+      lastName: 'Sosa',
+      fileNumber: '90001',
+      avatar: SELF.avatar,
+      position: 2,
+    });
+    expect(view.list[1]).toEqual(view.me);
+  });
+
+  it('recognises the own row by the response even if the session has no user id', () => {
+    const view = toRankingView(studentView(), { ...SELF, id: null }) as StudentRankingView;
+
+    expect(view.me?.name).toBe('Camila');
+    expect(view.list[1]).toMatchObject({ studentId: ME, name: 'Camila' });
+  });
+
+  it('maps stats, level and the tiebreak criterion', () => {
+    const tied = row(1, {
+      stats: {
+        level: 4,
+        badges: 5,
+        lostLives: null,
+        completedExercises: 9,
+        mandatoryPassedPct: 80,
+        tiebreak: 'completed_exercises',
+      },
+    });
+    const view = toRankingView(studentView({ list: [tied, own(2)] }), SELF) as StudentRankingView;
+
+    expect(view.list[0]).toMatchObject({
+      nodeLevel: 4,
+      badges: 5,
+      completedExercises: 9,
+      mandatoryPassedPct: 80,
+      tiebreak: 'completedExercises',
+    });
+    expect(view.list[1].tiebreak).toBeNull();
+  });
+
+  it('leaves what the endpoint does not bring as unavailable, never as zero', () => {
+    const noLevel = row(1, { stats: { ...row(1).stats, level: null } });
+    const view = toRankingView(
+      studentView({ list: [noLevel, own(2)] }),
+      SELF,
+    ) as StudentRankingView;
+
+    expect(view.list[0]).toMatchObject({
+      nodeLevel: null,
+      lostLives: null,
+      lives: null,
+      coins: null,
+    });
+  });
+
+  it('maps the anonymous cutoff rows, or null for a small cohort', () => {
+    const cutoffs = { p90: row(1, { zone: 'p90' }), p10: row(10, { zone: 'p10' }) };
+    const withCutoffs = toRankingView(studentView({ cutoffs }), SELF) as StudentRankingView;
+
+    expect(withCutoffs.cutoffs?.p90).toMatchObject({ pseudonym: 'Estudiante #01', zone: 'p90' });
+    expect(withCutoffs.cutoffs?.p10).toMatchObject({ pseudonym: 'Estudiante #10', zone: 'p10' });
+    expect((toRankingView(studentView(), SELF) as StudentRankingView).cutoffs).toBeNull();
+  });
+
+  it('gives each anonymous row a stable placeholder avatar', () => {
+    const view = toRankingView(studentView(), SELF) as StudentRankingView;
+
+    expect(view.list[0].avatar).toEqual(placeholderAvatar('Estudiante #01'));
+  });
+});
+
+describe('toRankingView — staff view', () => {
+  const staff: BackendStaffRankingView = {
+    role: 'STAFF',
+    rows: [
+      { ...row(1, { zone: 'p90' }), pseudonym: undefined, studentId: OTHER },
+      { ...row(2, { zone: 'p10' }), pseudonym: undefined, studentId: ME },
+    ],
+    cutoffs: { p90: 1, p10: 2 },
+    totalEnrolled: 2,
+  };
+
+  it('maps STAFF to the teacher view with every row identified', () => {
+    const view = toRankingView(staff, { ...SELF, id: null }) as StaffRankingView;
+
+    expect(view.role).toBe('TEACHER');
+    expect(view.rows.map(r => r.studentId)).toEqual([OTHER, ME]);
+    expect(view.cutoffs).toEqual({ p90: 1, p10: 2 });
+    expect(view.totalEnrolled).toBe(2);
+  });
+
+  it('labels rows with a short id until the profiles are available (T-24.3)', () => {
+    const view = toRankingView(staff, { ...SELF, id: null }) as StaffRankingView;
+
+    expect(view.rows[0]).toMatchObject({
+      name: 'Estudiante',
+      lastName: 'aaaaaaaa',
+      fileNumber: '',
+    });
+    expect(view.rows[0].avatar).toEqual(placeholderAvatar(OTHER));
+  });
+});
+
+describe('mapped rows against the ranking rules', () => {
+  it('nobody is a promotion candidate while lost lives are unavailable', () => {
+    const top = row(1, { zone: 'p90' });
+    const view = toRankingView(studentView({ list: [top, own(2)] }), SELF) as StudentRankingView;
+
+    expect(isCandidatePromotion(view.list[0])).toBe(false);
+  });
+
+  it('a P10 row with pending mandatory challenges is at risk', () => {
+    const last = row(3, { zone: 'p10', stats: { ...row(3).stats, mandatoryPassedPct: 40 } });
+    const view = toRankingView(studentView({ list: [own(2), last] }), SELF) as StudentRankingView;
+
+    expect(inRiskRegularity(view.list[1])).toBe(true);
+  });
+});
