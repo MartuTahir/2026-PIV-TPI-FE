@@ -46,7 +46,7 @@ Complements [`docs/design/SKILL.md`](../../design/SKILL.md), [`accessibility`](.
 
   If the library’s internal layout (summary line + size select + pager) can’t be centered through its host, **open a UI-kit issue** (“GenericPagination: expose centered layout”) and leave `// TODO(ui-kit#N)`.
 
-- Bind every input; none of the labels may be left at its default if the default isn’t translated:
+- Bind every input; none of the labels may be left at its default if the default isn’t translated. `common.pagination.*` below is illustrative — those keys don't exist yet in `es.json`/`en.json`; add them (in both files, or `dictionaries.spec.ts` fails) the first time you wire up `GenericPagination`:
 
   ```html
   @if (total() > 0) {

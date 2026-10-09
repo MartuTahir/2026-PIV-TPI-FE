@@ -38,7 +38,10 @@ Everything else — forms, "create X", "edit X", history, detail, file pickers w
 - Never open on page load or on a timer. Never stack modals.
 - Keep `dismissable` true unless the decision is truly blocking; `Esc`, backdrop and the close button must all work.
 - Accessibility (mandatory, see `accessibility` §3): focus moves in, is trapped, `Esc` closes, focus returns to the trigger, title is the accessible name, background is inert.
-- Focus handling comes from **`OverlayFocusDirective`** (`core/a11y/overlay-focus.directive.ts`): import it in the component and it is applied automatically to every `<generic-modal>` and `<generic-drawer>` in its template (initial focus, focus trap, focus returned to the trigger on close). Do not add `cdkTrapFocus` wrappers by hand. Mark the safe default with `cdkFocusInitial` (e.g. the cancel button of a destructive confirmation). The library overlays do not manage focus themselves yet (ui kit 0.6.0), so the directive carries a `TODO(ui-kit)`.
+- Focus handling comes from **`OverlayFocusDirective`** (`core/a11y/overlay-focus.directive.ts`, pending — see note below): import it in the component and it is applied automatically to every `<generic-modal>` and `<generic-drawer>` in its template (initial focus, focus trap, focus returned to the trigger on close). Do not add `cdkTrapFocus` wrappers by hand. Mark the safe default with `cdkFocusInitial` (e.g. the cancel button of a destructive confirmation). The library overlays do not manage focus themselves yet (ui kit 0.7.0), so the directive carries a `TODO(ui-kit)`.
+
+> **Pending**: `OverlayFocusDirective` is not in `develop` yet; it ships with the modal/drawer migration PR. Until that PR merges, keep using `cdkTrapFocus` manually per the [`accessibility`](../accessibility/SKILL.md) rules and switch to the directive once it lands.
+
 - Loading state: disable the confirm button and swap the label (`GenericButton` has no `loading` input); announce the result with a live region/toast.
 
 ## 2. Use disclosures when there is a lot of information

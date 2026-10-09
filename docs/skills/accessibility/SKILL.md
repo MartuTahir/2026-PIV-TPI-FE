@@ -73,8 +73,6 @@ The platform is used by students with diverse abilities. Every screen must be fu
 
 ---
 
----
-
 ## 2. Patterns specific to this project
 
 ### 2.1 Lists, cards and pagination (see [`list-views`](../list-views/SKILL.md))
@@ -87,7 +85,7 @@ The platform is used by students with diverse abilities. Every screen must be fu
 
 ### 2.2 Overlays and disclosures (see [`overlays-and-disclosure`](../overlays-and-disclosure/SKILL.md))
 
-- Prefer pages/drawers/inline over modals. When a modal/drawer is used: focus in → trap → `Esc` closes → focus back to the trigger → rest of the page inert. Focus in/trap/return come from `OverlayFocusDirective` (`core/a11y`), imported by the component that hosts the `<generic-modal>` / `<generic-drawer>`; do not hand-roll `cdkTrapFocus` wrappers.
+- Prefer pages/drawers/inline over modals. When a modal/drawer is used: focus in → trap → `Esc` closes → focus back to the trigger → rest of the page inert. Focus in/trap/return come from `OverlayFocusDirective` (`core/a11y`, pending — not in `develop` yet, see [`overlays-and-disclosure`](../overlays-and-disclosure/SKILL.md#12-if-you-must-use-genericmodal)), imported by the component that hosts the `<generic-modal>` / `<generic-drawer>`; until it lands, hand-roll `cdkTrapFocus` per the rules above.
 - `GenericDisclosure`: header is a real button with `aria-expanded` + `aria-controls`; a closed section holding an invalid field opens automatically and focus goes to that field.
 - Tooltips never hold essential info; they appear on focus as well as hover and are dismissible with `Esc`.
 
@@ -95,7 +93,7 @@ The platform is used by students with diverse abilities. Every screen must be fu
 
 - XP, coins, streaks, levels and rankings carry text values (“Level 4”, “+30 XP”), not only icons/colors/animation.
 - Rank changes, rewards and countdown thresholds are announced politely; celebratory animation honors `prefers-reduced-motion`.
-- Arcade mode and normal mode must meet the **same** contrast and focus requirements in light and dark (`PRODUCT.md` § Accessibility & Inclusion).
+- Arcade mode and normal mode must meet the **same** contrast and focus requirements in light and dark (`PRODUCT.md` § Accessibility & Inclusion — pending, not yet versioned in the repo).
 
 ### 2.4 Language
 
