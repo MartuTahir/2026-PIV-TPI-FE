@@ -11,17 +11,20 @@ import {
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericChat,
   GenericChatMessage,
   GenericEmptyState,
+  GenericIcon,
   GenericInput,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
 import { LocalChatMessage } from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
@@ -47,9 +50,11 @@ import {
     TPipe,
     GenericEmptyState,
     GenericCallout,
+    GenericBadge,
     GenericButton,
     GenericSpinner,
     GenericChat,
+    GenericIcon,
     GenericInput,
     ChatMessageAppealModalComponent,
   ],
@@ -118,15 +123,33 @@ import {
                       >
                         {{ 'chat.channel.actionEdit' | t }}
                       </generic-button>
-                      <generic-button
-                        variant="ghost"
-                        size="sm"
-                        type="button"
-                        [attr.aria-label]="'chat.channel.actionAppealAria' | t"
-                        (click)="openAppeal(blocked)"
-                      >
-                        {{ 'chat.channel.actionAppeal' | t }}
-                      </generic-button>
+                      @if (isAppealPending(blocked.id)) {
+                        <generic-badge
+                          tone="neutral"
+                          appearance="outline"
+                          size="sm"
+                          [attr.aria-label]="'chat.appeal.pendingAria' | t"
+                        >
+                          <span class="thread__appeal-badge">
+                            <generic-icon
+                              name="clock"
+                              [size]="14"
+                              [label]="'chat.appeal.pendingAria' | t"
+                            />
+                            <span>{{ 'chat.appeal.pendingLabel' | t }}</span>
+                          </span>
+                        </generic-badge>
+                      } @else {
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          type="button"
+                          [attr.aria-label]="'chat.channel.actionAppealAria' | t"
+                          (click)="openAppeal(blocked)"
+                        >
+                          {{ 'chat.channel.actionAppeal' | t }}
+                        </generic-button>
+                      }
                       <generic-button
                         variant="danger"
                         size="sm"
@@ -195,6 +218,10 @@ import {
             (cancelled)="cancelAppeal()"
           />
         }
+
+        <p class="thread__sr-status" role="status" aria-live="polite">
+          {{ appealAnnouncement() }}
+        </p>
       }
     </section>
   `,
@@ -254,6 +281,12 @@ import {
       align-items: center;
     }
 
+    .thread__appeal-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
     .thread__editing-bar {
       display: flex;
       justify-content: space-between;
@@ -276,6 +309,18 @@ import {
       gap: 0.75rem;
       align-items: end;
     }
+
+    .thread__sr-status {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -284,6 +329,7 @@ export class ChannelPageComponent {
   private readonly auth = inject(AuthService);
   private readonly channelState = inject(ChatChannelStateService);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
   private readonly route = inject(ActivatedRoute, { optional: true });
 
   readonly channelId = input<string | undefined>(
@@ -295,6 +341,8 @@ export class ChannelPageComponent {
   readonly appealMessage = signal<LocalChatMessage | null>(null);
   readonly appealSubmitting = signal(false);
   readonly appealError = signal('');
+  readonly appealedMessageIds = signal<readonly string[]>([]);
+  readonly appealAnnouncement = signal('');
 
   readonly authorId = computed<string | null>(() => this.auth.currentUser()?.id ?? null);
   readonly blockedMessages = this.channelState.blockedMessages;
@@ -394,6 +442,7 @@ export class ChannelPageComponent {
   }
 
   openAppeal(message: LocalChatMessage): void {
+    if (this.isAppealPending(message.id)) return;
     this.appealMessage.set(message);
     this.appealError.set('');
   }
@@ -410,6 +459,10 @@ export class ChannelPageComponent {
 
     this.chat.submitAppeal(payload.messageId, payload.reason).subscribe({
       next: () => {
+        this.markAppealPending(payload.messageId);
+        const message = this.i18n.t('chat.appeal.successToast');
+        this.toast.success(message);
+        this.appealAnnouncement.set(message);
         this.appealMessage.set(null);
       },
       error: (error: unknown) => {
@@ -427,5 +480,13 @@ export class ChannelPageComponent {
       return this.i18n.t('chat.appeal.errorConflict');
     }
     return this.i18n.t('chat.appeal.errorGeneric');
+  }
+
+  isAppealPending(messageId: string): boolean {
+    return this.appealedMessageIds().includes(messageId);
+  }
+
+  private markAppealPending(messageId: string): void {
+    this.appealedMessageIds.update(ids => (ids.includes(messageId) ? ids : [...ids, messageId]));
   }
 }
