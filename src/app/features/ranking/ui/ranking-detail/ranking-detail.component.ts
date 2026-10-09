@@ -72,7 +72,7 @@ function isIdentified(f: DetailRow): f is RankingRow {
             <span class="title-font tabular" style="font-size:0.7rem">{{ row().xpTotal }}</span>
           </div>
           <span class="rk-xpbar" aria-hidden="true">
-            <span class="rk-xpbar__fill" [style.transform]="xpFillTransform()"></span>
+            <span class="rk-xpbar__mask" [style.transform]="xpMaskTransform()"></span>
           </span>
         </div>
         <div class="rk-stat" style="align-items:center;justify-content:center;text-align:center">
@@ -171,17 +171,17 @@ function isIdentified(f: DetailRow): f is RankingRow {
       display: block;
       width: 100%;
       height: 6px;
-      background: var(--rk-bg);
+      background: repeating-linear-gradient(90deg, #075063 0 3px, var(--rk-cyan) 3px 6px);
       border: 1px solid var(--rk-bg3);
       overflow: hidden;
     }
-    /* Full-width fill revealed by sliding it inside the clipped track: a transform never
-       triggers layout, and unlike scaling it keeps the stripes at their real size. */
-    .rk-xpbar__fill {
+    /* A full-width cover slides right to reveal the track. This keeps the stripes anchored and
+       at their real size while progress remains a transform-only animation. */
+    .rk-xpbar__mask {
       display: block;
       width: 100%;
       height: 100%;
-      background: repeating-linear-gradient(90deg, #075063 0 3px, var(--rk-cyan) 3px 6px);
+      background: var(--rk-bg);
       transition: transform 0.3s ease;
     }
 
@@ -373,8 +373,8 @@ export class RankingDetailComponent {
     return Math.round(((xp % 700) / 700) * 100);
   });
 
-  /** Slides the full-width fill left so that only `xpPct` percent of it stays visible. */
-  protected readonly xpFillTransform = computed(() => `translateX(${this.xpPct() - 100}%)`);
+  /** Slides the cover right to reveal `xpPct` percent without moving or scaling the stripes. */
+  protected readonly xpMaskTransform = computed(() => `translateX(${this.xpPct()}%)`);
 
   protected readonly candidate = computed(() => {
     const f = this.identified();

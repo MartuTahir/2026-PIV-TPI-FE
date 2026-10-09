@@ -90,10 +90,11 @@ describe('LoginPageComponent', () => {
   it('tells the browser which field is the username and which the current password', () => {
     create();
 
-    const inputs = host.querySelectorAll<HTMLInputElement>('input');
+    const email = host.querySelector<HTMLInputElement>('input[type="email"]');
+    const password = host.querySelector<HTMLInputElement>('input[type="password"]');
 
-    expect(inputs[0].getAttribute('autocomplete')).toBe('username');
-    expect(inputs[1].getAttribute('autocomplete')).toBe('current-password');
+    expect(email?.getAttribute('autocomplete')).toBe('username');
+    expect(password?.getAttribute('autocomplete')).toBe('current-password');
   });
 
   it('does not submit an invalid form', () => {

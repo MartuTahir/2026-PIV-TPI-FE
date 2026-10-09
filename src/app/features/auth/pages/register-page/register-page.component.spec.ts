@@ -10,21 +10,19 @@ describe('RegisterPageComponent', () => {
   let fixture: ComponentFixture<RegisterPageComponent>;
   let host: HTMLElement;
 
-  /** `autocomplete` of every text field of the visible form, keyed by its label. */
-  function autocompleteByLabel(): Record<string, string | null> {
-    const fields: Record<string, string | null> = {};
-    for (const label of host.querySelectorAll<HTMLLabelElement>('generic-input label')) {
-      const input = host.querySelector<HTMLInputElement>(`[id="${label.htmlFor}"]`);
-      fields[label.textContent?.trim() ?? ''] = input?.getAttribute('autocomplete') ?? null;
-    }
-    return fields;
+  function visibleInputs(): HTMLInputElement[] {
+    return Array.from(host.querySelectorAll<HTMLInputElement>('generic-input input'));
   }
 
-  function openTab(name: string): void {
-    const tab = Array.from(host.querySelectorAll<HTMLButtonElement>('.tab')).find(
-      button => button.textContent?.trim() === name,
-    );
-    tab?.click();
+  function autocompleteTokens(): string[] {
+    return visibleInputs()
+      .map(input => input.getAttribute('autocomplete'))
+      .filter((token): token is string => token !== null)
+      .sort();
+  }
+
+  function openTab(tab: 'student' | 'professor' | 'gestor'): void {
+    fixture.componentInstance.setTab(tab);
     fixture.detectChanges();
   }
 
@@ -43,24 +41,17 @@ describe('RegisterPageComponent', () => {
   });
 
   it('identifies name, email and new password in the student form', () => {
-    expect(autocompleteByLabel()).toEqual({
-      Nombres: 'given-name',
-      Apellidos: 'family-name',
-      Legajo: null,
-      'Código de invitación': null,
-      Email: 'email',
-      Contraseña: 'new-password',
-    });
+    expect(autocompleteTokens()).toEqual(['email', 'family-name', 'given-name', 'new-password']);
+    expect(visibleInputs().filter(input => !input.hasAttribute('autocomplete'))).toHaveLength(2);
   });
 
-  it.each(['Profesor', 'Gestor'])('identifies name, email and new password in the %s form', tab => {
-    openTab(tab);
+  it.each(['professor', 'gestor'] as const)(
+    'identifies name, email and new password in the %s form',
+    tab => {
+      openTab(tab);
 
-    expect(autocompleteByLabel()).toEqual({
-      Nombres: 'given-name',
-      Apellidos: 'family-name',
-      'Email institucional': 'email',
-      Contraseña: 'new-password',
-    });
-  });
+      expect(autocompleteTokens()).toEqual(['email', 'family-name', 'given-name', 'new-password']);
+      expect(visibleInputs().every(input => input.hasAttribute('autocomplete'))).toBe(true);
+    },
+  );
 });

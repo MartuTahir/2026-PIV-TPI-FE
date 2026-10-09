@@ -28,13 +28,13 @@ describe('RankingDetailComponent', () => {
     };
   }
 
-  function fillTransform(xpTotal: number): string {
+  function maskTransform(xpTotal: number): string {
     fixture.componentRef.setInput('row', rowWithXp(xpTotal));
     fixture.detectChanges();
-    const fill = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
-      '.rk-xpbar__fill',
+    const mask = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '.rk-xpbar__mask',
     );
-    return fill?.style.transform ?? '';
+    return mask?.style.transform ?? '';
   }
 
   beforeEach(() => {
@@ -54,22 +54,22 @@ describe('RankingDetailComponent', () => {
     fixture = TestBed.createComponent(RankingDetailComponent);
   });
 
-  it('hides the whole XP fill at the start of a level', () => {
-    expect(fillTransform(0)).toBe('translateX(-100%)');
+  it('covers the whole XP track at the start of a level', () => {
+    expect(maskTransform(0)).toBe('translateX(0%)');
   });
 
-  it('reveals the share of the level already earned by sliding the fill, not by resizing it', () => {
+  it('reveals the earned share by sliding the cover without moving the stripe pattern', () => {
     // 350 of the 700 XP of a level.
-    expect(fillTransform(350)).toBe('translateX(-50%)');
-    expect(fillTransform(1050)).toBe('translateX(-50%)');
+    expect(maskTransform(350)).toBe('translateX(50%)');
+    expect(maskTransform(1050)).toBe('translateX(50%)');
   });
 
-  it('keeps the fill at its full width so progress never changes the layout', () => {
-    fillTransform(350);
-    const fill = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
-      '.rk-xpbar__fill',
+  it('keeps the cover at its full width so progress never changes the layout', () => {
+    maskTransform(350);
+    const mask = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '.rk-xpbar__mask',
     );
 
-    expect(fill?.style.width).toBe('');
+    expect(mask?.style.width).toBe('');
   });
 });
