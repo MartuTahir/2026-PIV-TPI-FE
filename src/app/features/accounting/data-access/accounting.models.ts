@@ -79,6 +79,11 @@ export interface AccountingItem {
   id: string;
   name: string;
   icon: GenericIconName;
+  /**
+   * What the item is for, as Accounting names it (`LIFE`, `SHIELD`, ...). The icon is only how it is
+   * drawn, so rules such as "how many life potions" must read this and never the icon.
+   */
+  kind?: string;
   /** Which challenge types the item can be equipped for (see `canEquipItem`). */
   type: AccountingItemType;
   description?: string;
