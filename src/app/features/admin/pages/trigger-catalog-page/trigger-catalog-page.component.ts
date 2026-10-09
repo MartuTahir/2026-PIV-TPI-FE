@@ -344,7 +344,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
       }
 
       .table-row:hover {
-        background-color: var(--tpi-surface-alt);
+        background-color: var(--tpi-bg);
       }
 
       .trigger-info-cell {

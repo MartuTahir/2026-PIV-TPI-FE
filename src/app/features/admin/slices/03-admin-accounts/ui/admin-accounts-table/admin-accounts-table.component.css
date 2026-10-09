@@ -28,7 +28,7 @@
 }
 
 .accounts-table tr:hover {
-  background-color: var(--tpi-surface-alt);
+  background-color: var(--tpi-bg);
 }
 
 .self-row {

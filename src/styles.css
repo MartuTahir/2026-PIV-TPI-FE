@@ -53,7 +53,7 @@ h6 {
    light-mode fallback color for each of these instead (wrong in dark mode). */
 :root {
   --tpi-surface-alt: var(--bg-surface-alt);
-  --tpi-shadow-modal: var(--shadow-card);
+  --tpi-shadow-modal: 0 16px 36px rgb(0 0 0 / 45%);
   --tpi-radius-sm: var(--radius-control);
   --tpi-radius-md: var(--radius-control);
   --tpi-radius-lg: var(--radius-card);
