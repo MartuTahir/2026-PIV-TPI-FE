@@ -48,9 +48,9 @@ export class LlmProviderCredentialsTableComponent {
   readonly modelsByCredential = input<Record<string, DiscoveredModel[]>>({});
 
   /**
-   * Emitted when user clicks to enable a disabled credential.
+   * Whether an action is in progress, preventing duplicate clicks.
    */
-  readonly enableCredential = output<string>();
+  readonly busy = input<boolean>(false);
 
   /**
    * Emitted when user clicks to discover models for a credential.
@@ -77,6 +77,9 @@ export class LlmProviderCredentialsTableComponent {
   );
 
   onDiscover(credentialId: unknown): void {
+    if (this.busy()) {
+      return;
+    }
     this.discoverModels.emit(String(credentialId));
   }
 
@@ -84,11 +87,10 @@ export class LlmProviderCredentialsTableComponent {
     return String(models).split('|').filter(Boolean);
   }
 
-  onEnable(credentialId: unknown): void {
-    this.enableCredential.emit(String(credentialId));
-  }
-
   onDisable(credentialId: unknown): void {
+    if (this.busy()) {
+      return;
+    }
     this.disableCredential.emit(String(credentialId));
   }
 }

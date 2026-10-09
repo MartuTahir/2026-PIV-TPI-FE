@@ -7,8 +7,11 @@ import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CohortGroupsService } from '../../data-access/cohort-groups.service';
+import { CohortGroup } from '../../data-access/cohort-groups.models';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CoursesService } from '../../data-access/courses.service';
+import { SectionRestrictionConfiguration } from '../../data-access/course-section.models';
 import {
   CourseCohortProfessorPageResponse,
   InviteProfessorRequest,
@@ -19,6 +22,7 @@ import {
   SectionResponse,
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
+import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { CohortGeneralPageComponent } from './cohort-general-page.component';
 
 class CoursesServiceStub {
@@ -87,11 +91,36 @@ class SectionsServiceStub {
   );
 }
 
+class CohortGroupsServiceStub {
+  readonly groupsValue = signal<CohortGroup[] | undefined>([
+    { id: 'group-1', courseCohortId: 'cohort-200', name: 'Comisión 2W2' },
+  ]);
+  readonly groupsResource = {
+    value: this.groupsValue,
+    isLoading: () => false,
+    error: () => undefined,
+  } as unknown as HttpResourceRef<CohortGroup[] | undefined>;
+
+  listGroups = vi.fn(() => this.groupsResource);
+}
+
+class SectionRestrictionsServiceStub {
+  readonly configuration: SectionRestrictionConfiguration = {
+    operator: 'ALL',
+    onUnmet: 'LOCKED',
+    conditions: [],
+  };
+
+  getRestrictions = vi.fn(() => of(this.configuration));
+}
+
 describe('CohortGeneralPageComponent', () => {
   let fixture: ComponentFixture<CohortGeneralPageComponent>;
   let facade: CohortContextFacade;
   let service: CoursesServiceStub;
   let sectionsService: SectionsServiceStub;
+  let groupsService: CohortGroupsServiceStub;
+  let restrictionsService: SectionRestrictionsServiceStub;
 
   const mockCohort: CourseCohortDetail = {
     id: 'cohort-200',
@@ -107,12 +136,16 @@ describe('CohortGeneralPageComponent', () => {
   beforeEach(async () => {
     service = new CoursesServiceStub();
     sectionsService = new SectionsServiceStub();
+    groupsService = new CohortGroupsServiceStub();
+    restrictionsService = new SectionRestrictionsServiceStub();
     await TestBed.configureTestingModule({
       imports: [CohortGeneralPageComponent],
       providers: [
         CohortContextFacade,
         { provide: CoursesService, useValue: service },
         { provide: SectionsService, useValue: sectionsService },
+        { provide: CohortGroupsService, useValue: groupsService },
+        { provide: SectionRestrictionsService, useValue: restrictionsService },
       ],
     }).compileComponents();
 
@@ -145,6 +178,33 @@ describe('CohortGeneralPageComponent', () => {
     expect(hostEl).toBeTruthy();
     expect(compiled.querySelector('.section-card')).toBeTruthy();
     expect(compiled.textContent).toContain('Unidad 1');
+  });
+
+  it('shows readable access restrictions to professors without entering settings', () => {
+    restrictionsService.getRestrictions.mockReturnValueOnce(
+      of({
+        operator: 'ALL',
+        onUnmet: 'LOCKED',
+        conditions: [
+          { type: 'GROUP', cohortGroupId: 'group-1' },
+          { type: 'DATE', from: '2026-10-10', until: '2026-10-20' },
+          { type: 'SECTION_COMPLETED', requiredSectionId: sectionsService.section.id },
+        ],
+      } satisfies SectionRestrictionConfiguration),
+    );
+
+    fixture.destroy();
+    fixture = TestBed.createComponent(CohortGeneralPageComponent);
+    fixture.detectChanges();
+
+    const restrictionText =
+      (fixture.nativeElement as HTMLElement).querySelector('.section-restrictions')?.textContent ??
+      '';
+    expect(restrictionText).toContain('Restricciones de acceso');
+    expect(restrictionText).toContain('Comisión 2W2');
+    expect(restrictionText).toContain('10/10/2026');
+    expect(restrictionText).toContain('20/10/2026');
+    expect(restrictionText).toContain('Unidad 1');
   });
 
   it('keeps the section description visible while its details are collapsed', () => {

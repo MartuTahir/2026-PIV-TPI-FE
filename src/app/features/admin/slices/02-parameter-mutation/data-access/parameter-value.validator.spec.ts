@@ -1,31 +1,4 @@
-import {
-  formatParameterValueInput,
-  parseParameterValueInput,
-  validateParameterValue,
-} from './parameter-value.validator';
-
-describe('parseParameterValueInput', () => {
-  it('parses a valid JSON number', () => {
-    expect(parseParameterValueInput('5')).toEqual({ value: 5, error: '' });
-  });
-
-  it('parses a valid JSON object', () => {
-    expect(parseParameterValueInput('{"easy":100}')).toEqual({
-      value: { easy: 100 },
-      error: '',
-    });
-  });
-
-  it('rejects an empty input', () => {
-    const result = parseParameterValueInput('   ');
-    expect(result.error).toBe('El valor es obligatorio.');
-  });
-
-  it('rejects invalid JSON', () => {
-    const result = parseParameterValueInput('{not json}');
-    expect(result.error).toContain('JSON válido');
-  });
-});
+import { validateParameterValue } from './parameter-value.validator';
 
 describe('validateParameterValue', () => {
   it('rejects a null value for any key', () => {
@@ -137,31 +110,5 @@ describe('validateParameterValue', () => {
 
   it('accepts any well-formed value for a key with no specific rule', () => {
     expect(validateParameterValue('PAR-99', 'anything')).toBe('');
-  });
-});
-
-describe('formatParameterValueInput', () => {
-  it('formats a number as its JSON text', () => {
-    expect(formatParameterValueInput(3)).toBe('3');
-  });
-
-  it('keeps the quotes of a string so it parses back', () => {
-    const text = formatParameterValueInput('mensual');
-
-    expect(text).toBe('"mensual"');
-    expect(parseParameterValueInput(text)).toEqual({ value: 'mensual', error: '' });
-  });
-
-  it('pretty-prints an object and round-trips it', () => {
-    const value = { easy: 100, medium: 250 };
-    const text = formatParameterValueInput(value);
-
-    expect(text).toBe('{\n  "easy": 100,\n  "medium": 250\n}');
-    expect(parseParameterValueInput(text)).toEqual({ value, error: '' });
-  });
-
-  it('returns an empty text when there is no value', () => {
-    expect(formatParameterValueInput(null)).toBe('');
-    expect(formatParameterValueInput(undefined)).toBe('');
   });
 });

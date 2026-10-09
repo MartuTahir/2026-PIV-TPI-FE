@@ -19,7 +19,7 @@ describe('AttemptPageComponent', () => {
     items: [],
   };
   const view = {
-    contenidoId: 'c-1',
+    contentId: 'c-1',
     questions: [
       {
         itemVersionId: 7,
@@ -110,7 +110,7 @@ describe('AttemptPageComponent', () => {
         ...open,
         status: 'GRADED',
         submitted: true,
-        correction: 'INMEDIATA',
+        correction: 'IMMEDIATE',
         grade: 100,
         items: [{ itemVersionId: 7, pointsObtained: 100, pointsPossible: 100 }],
       }),
@@ -155,7 +155,7 @@ describe('AttemptPageComponent', () => {
 
     it('still offers to submit, without saving, so the attempt gets closed', () => {
       service.submit.mockReturnValue(
-        of({ ...open, status: 'NO_ANSWERS', submitted: true, correction: 'INMEDIATA' }),
+        of({ ...open, status: 'NO_ANSWERS', submitted: true, correction: 'IMMEDIATE' }),
       );
       const page = render();
       expect(pageText()).toContain('Entregar');
@@ -174,7 +174,7 @@ describe('AttemptPageComponent', () => {
 
   it('shows the professor is grading and keeps the answers read-only (UNDER_REVIEW)', () => {
     service.result.mockReturnValue(
-      of({ ...open, status: 'UNDER_REVIEW', submitted: true, correction: 'DIFERIDA' }),
+      of({ ...open, status: 'UNDER_REVIEW', submitted: true, correction: 'DEFERRED' }),
     );
     const page = render();
 
@@ -196,7 +196,7 @@ describe('AttemptPageComponent', () => {
         ...open,
         status: 'UNDER_REVIEW',
         submitted: true,
-        correction: 'DIFERIDA',
+        correction: 'DEFERRED',
         items: [
           { itemVersionId: 7, pointsObtained: 25, pointsPossible: 25 },
           { itemVersionId: 8, pointsObtained: null, pointsPossible: 75 },
@@ -219,7 +219,7 @@ describe('AttemptPageComponent', () => {
 
   it('autosaves multipleAnswers question answers with selectedIndexes in the draft (HU70 #3473)', () => {
     const multipleChoiceView = {
-      contenidoId: 'c-2',
+      contentId: 'c-2',
       questions: [
         {
           itemVersionId: 42,
@@ -254,7 +254,7 @@ describe('AttemptPageComponent', () => {
     TestBed.tick();
     const page = fixture.componentInstance;
 
-    expect(page.view()?.contenidoId).toBe('dev-content');
+    expect(page.view()?.contentId).toBe('dev-content');
     expect(page.view()?.questions[0].payload).toEqual({
       options: ['Java', 'TypeScript', 'Python', 'Go'],
       multipleAnswers: true,
@@ -279,7 +279,7 @@ describe('AttemptPageComponent', () => {
         ...open,
         status: 'GRADED',
         submitted: true,
-        correction: 'INMEDIATA',
+        correction: 'IMMEDIATE',
         grade: 87.55,
         items: [{ itemVersionId: 7, pointsObtained: 87.55, pointsPossible: 100 }],
         gradeScale: 10,

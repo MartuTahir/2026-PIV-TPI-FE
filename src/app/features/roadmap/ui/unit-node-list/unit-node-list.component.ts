@@ -53,8 +53,13 @@ interface NodeRow {
       text-decoration: none;
     }
     a.node-row:hover,
+    a.node-row:focus-visible,
     .node-row[aria-current='location'] {
       border-color: var(--accent-secondary);
+    }
+    a.node-row:focus-visible {
+      outline: 2px solid var(--accent-secondary);
+      outline-offset: 2px;
     }
     .node-row-locked {
       border-style: dashed;
@@ -81,7 +86,7 @@ interface NodeRow {
     }
   `,
   template: `
-    <ul class="node-list" aria-label="Nodos de la unidad">
+    <ul class="node-list" [attr.aria-label]="listLabel()">
       @for (row of rows(); track row.id) {
         <li>
           @if (row.locked) {
@@ -117,6 +122,14 @@ export class UnitNodeListComponent {
   readonly sectionId = input.required<string>();
   /** Node whose chest the character is at, if any. */
   readonly selectedNodeId = input<string | null>();
+  /** Name of the unit, so the list is announced as "Nodos de <name>"; optional. */
+  readonly unitName = input<string | null>();
+
+  /** Accessible name of the list: the unit's own name when it is known. */
+  protected readonly listLabel = computed(() => {
+    const name = this.unitName()?.trim();
+    return name ? `Nodos de ${name}` : 'Nodos de la unidad';
+  });
 
   /** The unit's world; each row adds `?node=<id>` so the character goes to that chest. */
   protected readonly worldLink = computed(() => [

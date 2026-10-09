@@ -197,6 +197,31 @@ describe('caseConverterInterceptor', () => {
     expect(error?.error instanceof Blob).toBe(true);
   });
 
+  it('preserves a nested SyntaxError and its sibling text on an invalid-JSON parse error', () => {
+    const parseError = new SyntaxError('Unexpected token < in JSON at position 0');
+    let error: HttpErrorResponse | undefined;
+
+    caseConverterInterceptor(new HttpRequest('GET', '/api/x'), () =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            error: { error: parseError, text: '<html>not json</html>' },
+            status: 200,
+          }),
+      ),
+    ).subscribe({
+      error: (e: HttpErrorResponse): void => {
+        error = e;
+      },
+    });
+
+    const body = error?.error as { error: unknown; text: string };
+    expect(body.error).toBe(parseError);
+    expect(body.error).toBeInstanceOf(SyntaxError);
+    expect((body.error as SyntaxError).message).toBe('Unexpected token < in JSON at position 0');
+    expect(body.text).toBe('<html>not json</html>');
+  });
+
   it('does not convert the error body of a request that sets SKIP_CASE_CONVERSION', () => {
     const context = new HttpContext().set(SKIP_CASE_CONVERSION, true);
     let error: HttpErrorResponse | undefined;
