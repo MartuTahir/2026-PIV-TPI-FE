@@ -1,9 +1,9 @@
-<generic-card tone="cyan" padding="md">
+<generic-card padding="md">
   <div class="export-tools-container">
     <div class="export-header">
       <div class="header-title">
         <generic-icon name="scroll"></generic-icon>
-        <h3 class="title-text">Herramientas de Exportación</h3>
+        <generic-title class="title-text" [level]="3">Herramientas de exportación</generic-title>
       </div>
       <p class="subtitle-text">
         Descargá instantáneamente instantáneas del catálogo o auditoría en formato JSON o CSV (100%
@@ -16,7 +16,7 @@
         <span class="group-label">Catálogo de Parámetros:</span>
         <div class="buttons-row">
           <generic-button
-            variant="cyan"
+            variant="primary"
             size="sm"
             [disabled]="!canExportParameters()"
             (click)="requestExport('parameters', 'json')"
@@ -24,7 +24,7 @@
             Exportar JSON
           </generic-button>
           <generic-button
-            variant="cyan"
+            variant="primary"
             size="sm"
             [disabled]="!canExportParameters()"
             (click)="requestExport('parameters', 'csv')"

@@ -35,7 +35,7 @@ describe('AttemptResultComponent', () => {
     attemptId: 'a-1',
     status,
     submitted: status !== 'OPEN' && status !== 'DEADLINE_PASSED',
-    correction: 'INMEDIATA',
+    correction: 'IMMEDIATE',
     grade: null,
     submittedAt: null,
     items: [],
@@ -77,7 +77,7 @@ describe('AttemptResultComponent', () => {
     });
 
     it('shows "En corrección por el profesor" while a professor grades it', () => {
-      const shown = text(render(result('UNDER_REVIEW', { correction: 'DIFERIDA' })));
+      const shown = text(render(result('UNDER_REVIEW', { correction: 'DEFERRED' })));
 
       expect(shown).toContain('En corrección por el profesor');
       expect(shown).not.toContain('Tu nota');
@@ -95,7 +95,7 @@ describe('AttemptResultComponent', () => {
     it('shows partial scores and switches to the final grade after manual correction (HU33)', () => {
       const host = render(
         result('UNDER_REVIEW', {
-          correction: 'DIFERIDA',
+          correction: 'DEFERRED',
           items: [
             { itemVersionId: 10, pointsObtained: 25, pointsPossible: 25 },
             { itemVersionId: 20, pointsObtained: null, pointsPossible: 25 },

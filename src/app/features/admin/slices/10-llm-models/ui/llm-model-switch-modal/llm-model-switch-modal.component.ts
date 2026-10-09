@@ -34,7 +34,7 @@ import { LlmModel } from '../../data-access/llm-model.models';
           <span class="model-role">Modelo actual</span>
           @if (currentModel(); as current) {
             <span class="model-name">
-              {{ current.providerName }} · {{ current.modelName }} {{ current.modelVersion }}
+              {{ current.provider }} · {{ current.modelName }} {{ current.modelVersion }}
             </span>
           } @else {
             <span class="model-name">Sin modelo activo</span>
@@ -44,7 +44,7 @@ import { LlmModel } from '../../data-access/llm-model.models';
         <div class="model-box model-box--new">
           <span class="model-role">Nuevo modelo</span>
           <span class="model-name">
-            {{ targetModel().providerName }} · {{ targetModel().modelName }}
+            {{ targetModel().provider }} · {{ targetModel().modelName }}
             {{ targetModel().modelVersion }}
           </span>
         </div>

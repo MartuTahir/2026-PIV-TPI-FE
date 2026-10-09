@@ -1,0 +1,359 @@
+import { formatDate } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+
+import {
+  ArcadeTone,
+  GenericMenuItem,
+  GenericTableAction,
+  GenericTableColumn,
+  GenericTableRow,
+} from '@2026-p4-fe/ui';
+
+import { RiskLevel, StudentActivitySummary } from '../../../data-access/reports.models';
+import { RISK_LEVEL_LABELS } from '../../../data-access/risk-labels';
+
+import {
+  RISK_LEVELS_BY_SEVERITY,
+  RISK_TRENDS,
+  RISK_TREND_LABELS,
+  RiskFilter,
+  RiskTrend,
+  StudentIdentity,
+  TrendFilter,
+  countTrends,
+  describeRiskFactors,
+  riskTrendOf,
+} from './teacher-panel.models';
+
+/**
+ * Presentation of the teacher panel (HU12): what the screen prints, kept out of the components
+ * so it can be tested as plain functions.
+ */
+
+/** Semaphore of every risk level. It only accompanies the text, never replaces it. */
+export const RISK_SEMAPHORE: Readonly<Record<RiskLevel, string>> = {
+  RED: '🔴',
+  YELLOW: '🟡',
+  GREEN: '🟢',
+};
+
+/** Words of a student whose risk has not been computed yet. */
+export const RISK_NOT_COMPUTED_WORDS = 'Sin calcular';
+
+/** Shown in the activity column of a student who never acted. */
+export const NO_ACTIVITY_LABEL = 'Sin actividad';
+
+/** Shown where a student has no legajo, or the account is unknown. */
+export const NO_LEGAJO_LABEL = '—';
+
+/** Name shown for a student whose account the users directory does not know. */
+export const UNKNOWN_STUDENT_NAME = 'Alumno sin datos de cuenta';
+
+/** Students listed per page. */
+export const STUDENT_PAGE_SIZE = 10;
+
+/** Format of every instant on the panel; the numeric pattern does not depend on the locale. */
+const INSTANT_FORMAT = 'dd/MM/yyyy HH:mm';
+
+/** Tone of the status badge of every risk level; no risk is neutral. */
+const RISK_TONES: Readonly<Record<RiskLevel, ArcadeTone>> = {
+  RED: 'danger',
+  YELLOW: 'gold',
+  GREEN: 'success',
+};
+
+/** Tones the kit progress bar accepts: it has no neutral one. */
+export type ProgressTone = 'primary' | 'gold' | 'success' | 'danger';
+
+/** Tone of the progress bar of every risk level; no risk uses the neutral cyan. */
+const PROGRESS_TONES: Readonly<Record<RiskLevel, ProgressTone>> = {
+  RED: 'danger',
+  YELLOW: 'gold',
+  GREEN: 'success',
+};
+
+/**
+ * Words of a risk level. Everything that reaches a table cell or a menu item is plain text that a
+ * screen reader reads as it is, so it carries the words and never the semaphore emoji; the
+ * semaphore only lives where the component has its own markup to hide it.
+ */
+export function riskWords(level: RiskLevel | null): string {
+  return (level ? RISK_LEVEL_LABELS[level] : undefined) ?? RISK_NOT_COMPUTED_WORDS;
+}
+
+/**
+ * An instant as dd/MM/yyyy HH:mm in the browser time zone. Without an instant it says there is no
+ * activity; one that cannot be read is shown as it arrived, because formatDate would throw and
+ * take the whole table down with it.
+ */
+export function activityText(instant: string | null): string {
+  if (!instant) {
+    return NO_ACTIVITY_LABEL;
+  }
+  try {
+    return formatDate(instant, INSTANT_FORMAT, 'en-US');
+  } catch {
+    return instant;
+  }
+}
+
+/** Symbol that goes before the words of every trend. It never travels alone: the words say it. */
+const TREND_SYMBOLS: Readonly<Record<RiskTrend, string>> = {
+  WORSENED: '▼',
+  IMPROVED: '▲',
+  SAME: '=',
+  UNKNOWN: '•',
+};
+
+/** Words that name every group of the evolution filter, in the plural. */
+const TREND_GROUP_LABELS: Readonly<Record<RiskTrend, string>> = {
+  WORSENED: 'Empeoraron',
+  IMPROVED: 'Mejoraron',
+  SAME: 'Sin cambios',
+  UNKNOWN: 'Primera medición',
+};
+
+/** How the risk of a student moved, ready to print: the words, a symbol and from where to where. */
+export interface EvolutionView {
+  trend: RiskTrend;
+  words: string;
+  symbol: string;
+  /** Risk before the last computation with its semaphore, or null when there is no reference. */
+  from: string | null;
+  /** Risk now with its semaphore. */
+  to: string;
+}
+
+function evolutionOf(student: StudentActivitySummary): EvolutionView {
+  const trend = riskTrendOf(student);
+  return {
+    trend,
+    words: RISK_TREND_LABELS[trend],
+    symbol: TREND_SYMBOLS[trend],
+    from: trend === 'UNKNOWN' ? null : riskWords(student.previousRiskLevel),
+    to: riskWords(student.riskLevel),
+  };
+}
+
+/** "4 aprobados", "1 aprobado": the count with its noun in the right number. */
+export function countedText(count: number, singular: string, plural: string): string {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+/** One student of the table, with everything the screen prints already worked out. */
+export interface StudentRowView {
+  studentId: string;
+  /** Name of the account, or a notice that the account is unknown. */
+  name: string;
+  /** Email of the account; for an unknown account, the id, so the student can still be found. */
+  email: string;
+  /** False when the users directory does not know the account: the id is then all there is. */
+  hasAccount: boolean;
+  legajo: string;
+  /** Risk in words only, e.g. "Riesgo alto"; the semaphore emoji is never part of it. */
+  riskWords: string;
+  riskTone: ArcadeTone;
+  progressTone: ProgressTone;
+  /** Risk factors one by one, for the detail. */
+  factorList: string[];
+  evolution: EvolutionView;
+  /** When the risk was last computed. */
+  computedAt: string;
+  lastActivity: string;
+  attempts: number;
+  passed: number;
+  /** "4 aprobados" */
+  passedText: string;
+  /** Maximum of the progress bar: never zero, so a student without attempts shows an empty bar. */
+  progressMax: number;
+  failed: number;
+  /** "6 fallidos" */
+  failedText: string;
+  livesExhausted: number;
+  /** Times the lives of the student ran out, in words: "1 vez", "3 veces". */
+  livesExhaustedText: string;
+}
+
+/**
+ * Rows of the student table, in the order given. The panel carries ids and no names, so each row
+ * takes its name, email and legajo from the users directory; a student the directory does not know
+ * keeps its id where the email goes, so the teacher can still tell who it is.
+ *
+ * @param students students as the panel lists them
+ * @param identities users directory indexed by account id; empty when it could not be read
+ */
+export function toStudentRows(
+  students: readonly StudentActivitySummary[],
+  identities: ReadonlyMap<string, StudentIdentity>,
+): StudentRowView[] {
+  return students.map(student => {
+    const identity = identities.get(student.studentId);
+    const name = identity?.name ?? '';
+    const factorList = describeRiskFactors(student.riskFactors);
+    return {
+      studentId: student.studentId,
+      name: name === '' ? UNKNOWN_STUDENT_NAME : name,
+      email: identity?.email ?? student.studentId,
+      hasAccount: identity !== undefined,
+      legajo: identity?.legajo ?? NO_LEGAJO_LABEL,
+      riskWords: riskWords(student.riskLevel),
+      riskTone: student.riskLevel ? (RISK_TONES[student.riskLevel] ?? 'neutral') : 'neutral',
+      progressTone: student.riskLevel
+        ? (PROGRESS_TONES[student.riskLevel] ?? 'primary')
+        : 'primary',
+      factorList,
+      evolution: evolutionOf(student),
+      computedAt: activityText(student.riskComputedAt),
+      lastActivity: activityText(student.lastActivityAt),
+      attempts: student.attempts,
+      passed: student.passed,
+      passedText: countedText(student.passed, 'aprobado', 'aprobados'),
+      progressMax: Math.max(student.attempts, 1),
+      failed: student.failed,
+      failedText: countedText(student.failed, 'fallido', 'fallidos'),
+      livesExhausted: student.livesExhausted,
+      livesExhaustedText: countedText(student.livesExhausted, 'vez', 'veces'),
+    };
+  });
+}
+
+/**
+ * Items of the risk filter menu: everyone first, then each level from the most severe, every one
+ * with how many of the given students it holds. Pass the students the other filter lets through,
+ * so the numbers match what the table would show if the item were picked.
+ */
+export function riskFilterItems(students: readonly StudentActivitySummary[]): GenericMenuItem[] {
+  const all: GenericMenuItem = { id: 'ALL', label: `Todos (${students.length})` };
+  const levels = RISK_LEVELS_BY_SEVERITY.map(level => ({
+    id: level,
+    label: `${riskWords(level)} (${students.filter(student => student.riskLevel === level).length})`,
+  }));
+  return [all, ...levels];
+}
+
+/**
+ * Items of the evolution filter menu: everyone first, then each way a risk can move, every one with
+ * how many of the given students moved that way (the ones the risk filter lets through).
+ */
+export function trendFilterItems(students: readonly StudentActivitySummary[]): GenericMenuItem[] {
+  const counts = countTrends(students);
+  const all: GenericMenuItem = { id: 'ALL', label: `Todos (${students.length})` };
+  const groups = RISK_TRENDS.map(trend => ({
+    id: trend,
+    label: `${TREND_GROUP_LABELS[trend]} (${counts[trend]})`,
+  }));
+  return [all, ...groups];
+}
+
+/** Reads the id of a menu item back as an evolution filter; anything unknown means everyone. */
+export function toTrendFilter(value: string | undefined): TrendFilter {
+  return RISK_TRENDS.find(trend => trend === value) ?? 'ALL';
+}
+
+/** Reads the id of a menu item back as a filter; anything unknown means everyone. */
+export function toRiskFilter(value: string | undefined): RiskFilter {
+  return RISK_LEVELS_BY_SEVERITY.find(level => level === value) ?? 'ALL';
+}
+
+/** Page in force, first and last position (1-based) it shows, and the number of pages. */
+export interface PageWindow {
+  page: number;
+  from: number;
+  to: number;
+  pageCount: number;
+}
+
+/**
+ * Which rows a page shows. An empty list has one empty page, and a page outside the list is
+ * brought back to the nearest one, so a page that no longer exists never leaves the table empty.
+ *
+ * @param page 1-based page asked for
+ * @param pageSize rows per page
+ * @param total rows in the whole list
+ */
+export function pageWindow(page: number, pageSize: number, total: number): PageWindow {
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const current = Math.min(Math.max(page, 1), pageCount);
+  const from = total === 0 ? 0 : (current - 1) * pageSize + 1;
+  const to = Math.min(current * pageSize, total);
+  return { page: current, from, to, pageCount };
+}
+
+/** Columns of the student table. Every cell is plain text, which is all the kit table prints. */
+export const STUDENT_TABLE_COLUMNS: GenericTableColumn[] = [
+  { key: 'legajo', header: 'Legajo' },
+  { key: 'student', header: 'Alumno' },
+  { key: 'challenges', header: 'Desafíos' },
+  { key: 'status', header: 'Estado académico' },
+];
+
+/** Id of the row action that opens the detail of a student. */
+export const DETAIL_ACTION = 'detail';
+
+/** Row actions of the student table. */
+export const STUDENT_TABLE_ACTIONS: GenericTableAction[] = [
+  { id: DETAIL_ACTION, label: 'Detalle' },
+];
+
+/**
+ * Rows of the kit table, in the order given. The id travels in the row so the Detail action can say
+ * which student it was asked for; the rest is text: who, challenges passed and failed, and the
+ * risk. The reasons, how the risk moved and the last activity live in the detail.
+ */
+export function toTableRows(rows: readonly StudentRowView[]): GenericTableRow[] {
+  return rows.map(row => {
+    return {
+      id: row.studentId,
+      legajo: row.legajo,
+      student: `${row.name} · ${row.email}`,
+      challenges: `${row.passed}/${row.attempts} · ${row.passedText} · ${row.failedText}`,
+      status: row.riskWords,
+    };
+  });
+}
+
+/** What the screen says when the panel cannot be shown. */
+export interface PanelFailure {
+  title: string;
+  message: string;
+  /** True when trying again can help: a 403 or a 404 will answer the same next time. */
+  retryable: boolean;
+}
+
+const HTTP_BAD_REQUEST = 400;
+const HTTP_FORBIDDEN = 403;
+const HTTP_NOT_FOUND = 404;
+
+/**
+ * Turns a failed panel request into the message of the screen. A 403 never carries data and says
+ * so plainly; the backend text is not shown because it can name the rule that denied access.
+ */
+export function describePanelFailure(error: unknown): PanelFailure {
+  const status = error instanceof HttpErrorResponse ? error.status : null;
+  switch (status) {
+    case HTTP_FORBIDDEN:
+      return {
+        title: 'Sin acceso a este curso',
+        message: 'No tenés permiso para ver el panel de este curso.',
+        retryable: false,
+      };
+    case HTTP_NOT_FOUND:
+      return {
+        title: 'Curso no encontrado',
+        message: 'No existe un curso con ese identificador. Revisalo e intentá de nuevo.',
+        retryable: false,
+      };
+    case HTTP_BAD_REQUEST:
+      return {
+        title: 'Identificador de curso inválido',
+        message: 'El identificador del curso no es válido. Revisalo e intentá de nuevo.',
+        retryable: false,
+      };
+    default:
+      return {
+        title: 'No se pudo cargar el panel',
+        message: 'Hubo un problema al leer el panel del curso. Podés intentar de nuevo.',
+        retryable: true,
+      };
+  }
+}

@@ -17,7 +17,13 @@ describe('Verify2faPageComponent', () => {
       providers: [provideRouter([]), provideSpanishI18n(), { provide: AuthService, useValue: {} }],
     });
     if (withChallenge) {
-      TestBed.inject(LoginFlowState).set({ challengeId: 'c-1', email: 'ana@frc.utn.edu.ar' });
+      TestBed.inject(LoginFlowState).set({
+        challengeId: 'c-1',
+        email: 'ana@frc.utn.edu.ar',
+        maskedEmail: 'a****@frc.utn.edu.ar',
+        channel: 'INSTITUTIONAL',
+        alternateAvailable: false,
+      });
     }
     fixture = TestBed.createComponent(Verify2faPageComponent);
     host = fixture.nativeElement as HTMLElement;

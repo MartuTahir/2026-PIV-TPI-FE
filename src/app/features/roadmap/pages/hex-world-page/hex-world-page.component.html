@@ -47,7 +47,7 @@
       </generic-button>
       <span class="spacer"></span>
       @if (avatarName()) {
-        <span class="hex-pill hex-pill-violet" title="Tu personaje creado en la ciudad">
+        <span class="hex-pill hex-pill-violet" title="Tu personaje del editor de avatar">
           🧍 {{ avatarName() }}
         </span>
       }
@@ -107,6 +107,7 @@
               [courseCohortId]="aid()"
               [sectionId]="activeUnitId()"
               [selectedNodeId]="near()?.attachmentId"
+              [unitName]="title()"
             />
           }
         }

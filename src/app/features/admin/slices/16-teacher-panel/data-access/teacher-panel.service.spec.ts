@@ -1,0 +1,138 @@
+import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { HttpGenericService } from '../../../../../core/http/http-generic.service';
+
+import { TeacherPanelService } from './teacher-panel.service';
+
+class HttpGenericServiceStub {
+  readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
+
+  resource<T>(
+    urlOrRequestFn: () => string | HttpResourceRequest | undefined,
+  ): HttpResourceRef<T | undefined> {
+    this.capturedRequestFns.push(urlOrRequestFn);
+    return {} as HttpResourceRef<T | undefined>;
+  }
+}
+
+describe('TeacherPanelService', () => {
+  let httpService: HttpGenericServiceStub;
+  let service: TeacherPanelService;
+
+  beforeEach(() => {
+    httpService = new HttpGenericServiceStub();
+    TestBed.configureTestingModule({
+      providers: [{ provide: HttpGenericService, useValue: httpService }],
+    });
+    service = TestBed.inject(TeacherPanelService);
+  });
+
+  it('panelResource_withACourse_queriesThePanelOfThatCourse', () => {
+    // GIVEN
+    const courseId = signal<string | undefined>('CURS-2W2');
+
+    // WHEN
+    service.panelResource(courseId);
+
+    // THEN: HttpGenericService prepends "/api"
+    expect(httpService.capturedRequestFns[0]()).toBe(
+      '/backoffice/reports/courses/CURS-2W2/teacher',
+    );
+  });
+
+  it('panelResource_courseChanges_queriesTheNewCourse', () => {
+    // GIVEN
+    const courseId = signal<string | undefined>('CURS-A');
+    service.panelResource(courseId);
+
+    // WHEN
+    courseId.set('CURS-B');
+
+    // THEN: the request function reads the signal, which is what makes the resource re-fetch
+    expect(httpService.capturedRequestFns[0]()).toBe('/backoffice/reports/courses/CURS-B/teacher');
+  });
+
+  it('panelResource_courseWithSpaces_trimsTheId', () => {
+    // GIVEN
+    const courseId = signal<string | undefined>('  CURS-2W2  ');
+
+    // WHEN
+    service.panelResource(courseId);
+
+    // THEN
+    expect(httpService.capturedRequestFns[0]()).toBe(
+      '/backoffice/reports/courses/CURS-2W2/teacher',
+    );
+  });
+
+  it('panelResource_courseWithReservedCharacters_encodesThePath', () => {
+    // GIVEN: an id typed by hand must not be able to change the path
+    const courseId = signal<string | undefined>('a/b?c');
+
+    // WHEN
+    service.panelResource(courseId);
+
+    // THEN
+    expect(httpService.capturedRequestFns[0]()).toBe(
+      '/backoffice/reports/courses/a%2Fb%3Fc/teacher',
+    );
+  });
+
+  it('panelResource_withoutCourse_doesNotCallTheBackend', () => {
+    // GIVEN
+    const courseId = signal<string | undefined>(undefined);
+
+    // WHEN
+    service.panelResource(courseId);
+
+    // THEN: an idle resource sends nothing
+    expect(httpService.capturedRequestFns[0]()).toBeUndefined();
+  });
+
+  it('panelResource_blankCourse_doesNotCallTheBackend', () => {
+    // GIVEN
+    const courseId = signal<string | undefined>('   ');
+
+    // WHEN
+    service.panelResource(courseId);
+
+    // THEN
+    expect(httpService.capturedRequestFns[0]()).toBeUndefined();
+  });
+
+  it('directoryResource_enabled_queriesTheUsersDirectory', () => {
+    // GIVEN
+    const enabled = signal(true);
+
+    // WHEN
+    service.directoryResource(enabled);
+
+    // THEN
+    expect(httpService.capturedRequestFns[0]()).toBe('/api/users');
+  });
+
+  it('directoryResource_disabled_doesNotCallTheBackend', () => {
+    // GIVEN
+    const enabled = signal(false);
+
+    // WHEN
+    service.directoryResource(enabled);
+
+    // THEN: no course yet, so there are no students to name
+    expect(httpService.capturedRequestFns[0]()).toBeUndefined();
+  });
+
+  it('directoryResource_switchedOn_startsQuerying', () => {
+    // GIVEN
+    const enabled = signal(false);
+    service.directoryResource(enabled);
+
+    // WHEN
+    enabled.set(true);
+
+    // THEN
+    expect(httpService.capturedRequestFns[0]()).toBe('/api/users');
+  });
+});

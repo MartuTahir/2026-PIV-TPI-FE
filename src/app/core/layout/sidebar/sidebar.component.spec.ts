@@ -1,10 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Component } from '@angular/core';
+import { provideRouter, Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { provideFakeI18n } from '../../i18n/i18n-testing';
 import { NAVIGATION_BY_ROLE } from '../navigation/navigation';
 import { SidebarComponent } from './sidebar.component';
+
+@Component({ standalone: true, template: '' })
+class PageStub {}
 
 describe('SidebarComponent', () => {
   let fixture: ComponentFixture<SidebarComponent>;
@@ -17,7 +21,10 @@ describe('SidebarComponent', () => {
     TestBed.configureTestingModule({
       imports: [SidebarComponent],
       providers: [
-        provideRouter([]),
+        provideRouter([
+          { path: 'admin/audit', component: PageStub },
+          { path: 'admin/whitelist', component: PageStub },
+        ]),
         provideFakeI18n({
           'navbar.mainNav': 'Navegación principal',
           'navbar.items.courses': 'Cursos',
@@ -55,5 +62,24 @@ describe('SidebarComponent', () => {
 
     expect(host().querySelector('nav')?.getAttribute('aria-label')).toBe('Navegación principal');
     expect(host().querySelector('a.brand')?.getAttribute('href')).toBe('/admin');
+  });
+
+  it('marks the backoffice on its subpages but not on a sibling item route', async () => {
+    fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.ADMIN);
+    const current = (href: string): string | null =>
+      host().querySelector(`a.tpi-rail-item[href="${href}"]`)!.getAttribute('aria-current');
+    const router = TestBed.inject(Router);
+
+    await router.navigateByUrl('/admin/audit');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(current('/admin')).toBe('page');
+    expect(current('/admin/whitelist')).toBeNull();
+
+    await router.navigateByUrl('/admin/whitelist');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(current('/admin')).toBeNull();
+    expect(current('/admin/whitelist')).toBe('page');
   });
 });

@@ -13,9 +13,14 @@ import {
   GlobalParameter,
 } from '../01-parameters-catalog/data-access/global-parameter.model';
 import { ParametersService } from '../01-parameters-catalog/data-access/parameters.service';
+import { Observable, Subject } from 'rxjs';
+
 import { AdminDashboardHomeComponent } from './admin-dashboard-home.component';
 import { ExportService } from './services/export.service';
+import { ReportExportJob } from './services/report-export.models';
+import { ReportExportService } from './services/report-export.service';
 import { ExportToolsComponent } from './ui/export-tools/export-tools.component';
+import { ReportExportPanelComponent } from './ui/report-export-panel/report-export-panel.component';
 
 interface FakeResource<T> {
   value: () => T | undefined;
@@ -39,6 +44,12 @@ describe('AdminDashboardHomeComponent', () => {
     exportToJson: ReturnType<typeof vi.fn>;
     exportToCsv: ReturnType<typeof vi.fn>;
   };
+  let reportRequests: Subject<ReportExportJob>;
+  let reportExportApi: {
+    request: ReturnType<typeof vi.fn>;
+    track: ReturnType<typeof vi.fn>;
+    download: ReturnType<typeof vi.fn>;
+  };
 
   async function createFixture(
     state: {
@@ -60,6 +71,12 @@ describe('AdminDashboardHomeComponent', () => {
       reloadCalls: 0,
     };
     exportService = { exportToJson: vi.fn(), exportToCsv: vi.fn() };
+    reportRequests = new Subject<ReportExportJob>();
+    reportExportApi = {
+      request: vi.fn((): Observable<ReportExportJob> => reportRequests.asObservable()),
+      track: vi.fn((): Observable<ReportExportJob> => new Subject<ReportExportJob>()),
+      download: vi.fn(),
+    };
     await TestBed.configureTestingModule({
       imports: [AdminDashboardHomeComponent],
       providers: [
@@ -74,6 +91,7 @@ describe('AdminDashboardHomeComponent', () => {
           },
         },
         { provide: ExportService, useValue: exportService },
+        { provide: ReportExportService, useValue: reportExportApi },
         {
           provide: TokenStoreService,
           useValue: {
@@ -96,6 +114,51 @@ describe('AdminDashboardHomeComponent', () => {
     return fixture.debugElement.query(By.directive(ExportToolsComponent))
       .componentInstance as ExportToolsComponent;
   }
+
+  function reportExportPanel(): ReportExportPanelComponent | undefined {
+    return fixture.debugElement.query(By.directive(ReportExportPanelComponent))
+      ?.componentInstance as ReportExportPanelComponent | undefined;
+  }
+
+  it('should send the report export asked in the panel and list the accepted job (09-T2)', async () => {
+    await createFixture({ value: parameters });
+
+    reportExportPanel()?.exportRequested.emit({
+      exportType: 'COHORT_SUMMARY',
+      courseId: 'CURS-2W2',
+    });
+    reportRequests.next({
+      jobId: 'job-1',
+      status: 'PENDING',
+      exportType: 'COHORT_SUMMARY',
+      format: 'CSV',
+      courseId: 'CURS-2W2',
+      downloadUrl: null,
+      expiresAt: null,
+      createdAt: null,
+      completedAt: null,
+      errorMessage: null,
+    });
+    fixture.detectChanges();
+
+    expect(reportExportApi.request).toHaveBeenCalledWith({
+      exportType: 'COHORT_SUMMARY',
+      courseId: 'CURS-2W2',
+    });
+    expect(reportExportApi.track).toHaveBeenCalledWith('job-1');
+    expect(
+      reportExportPanel()
+        ?.jobs()
+        .map(job => job.jobId),
+    ).toEqual(['job-1']);
+    expect(element().textContent).toContain('Pendiente');
+  });
+
+  it('should not offer the report exports to a non-ADMIN role (05-N2)', async () => {
+    await createFixture({ value: parameters }, ['GESTOR']);
+
+    expect(reportExportPanel()).toBeUndefined();
+  });
 
   it('should derive every KPI from the parameters registry', async () => {
     await createFixture({ value: parameters });
@@ -168,6 +231,13 @@ describe('AdminDashboardHomeComponent', () => {
       '/admin/admins',
       '/admin/audit',
       '/admin/ingestion',
+      '/admin/reports/teacher',
+      '/admin/reports/kpis',
+      '/admin/reports/builder',
+      '/admin/alerts',
+      '/admin/llm/providers',
+      '/admin/llm/models',
+      '/admin/llm/golden-set/profile',
       '/admin/users',
       '/admin/whitelist',
     ]);
@@ -186,7 +256,14 @@ describe('AdminDashboardHomeComponent', () => {
       'Parámetros Globales',
       'Gestión de Administradores',
       'Log de Auditoría',
-      'Monitor de Ingesta',
+      'Monitor de datos',
+      'Panel Docente',
+      'KPIs de Encuestas',
+      'Constructor de Reportes',
+      'Alertas y Umbrales',
+      'Proveedores LLM',
+      'Modelos LLM',
+      'Calibración Institucional',
       'Usuarios',
       'Whitelist',
     ]);

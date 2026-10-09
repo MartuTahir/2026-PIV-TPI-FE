@@ -94,3 +94,25 @@ confirmation; AGENTS.md has not been changed.
 - External Playwright QA with a 900 ms delayed page response confirmed 8 rows, one pager, retained
   focus and identical 883.578125 px container height before, during and after loading. The script
   and evidence remain outside the repository.
+
+## Roadmap global theme rebase
+
+- Rebasing `fix/roadmap-global-theme` onto `origin/develop` at `bba99` completed without manual
+  conflicts. Git dropped the former global-write removal commit because `develop` already contained
+  that exact change.
+- Preserved the roadmap-local `environment()` (`tabletop`/`arcade`), effects, `.rm-scope`,
+  `.rm-dark`, biomes, maps and 3D engine. The UI kit theme service and `SkinService` were untouched.
+- Removed only the unconsumed legacy `_theme`, `toggle()`, `read()`, `arcade-dark`/`arcade-light`
+  state and persistence. The guarded `mock-theme` cleanup remains temporarily with a removal TODO.
+- Files changed by the functional work are
+  `src/app/features/roadmap/data-access/theme/theme.service.ts` and its new spec; this handoff records
+  the synchronization work.
+- A repository-wide search found no live consumers or orphaned `[data-theme="arcade-*"]` selectors.
+  Historical screenshot names under `docs/pr-146` and unrelated services with methods named
+  `toggle()`/`read()` were intentionally left unchanged.
+- Clean `origin/develop` baseline: 335 test files, 3460 passing tests, one expected failure. Branch:
+  336 test files, 3464 passing tests, one expected failure. `npm run verify` passed with Node 22.22.3;
+  lint has 32 pre-existing warnings and no errors. No `ng build` was run.
+- The rebased history was published using `--force-with-lease`. PR #301 remains a draft against
+  `develop`, is mergeable, and awaits its GitHub `lint-test-build` check. Visual QA remains deferred
+  until roadmap content is complete.

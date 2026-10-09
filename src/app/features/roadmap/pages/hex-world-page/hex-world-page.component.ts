@@ -359,7 +359,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly passedIds = computed(() =>
     this.mergeWithCompleted(this.localPassed(), this.layoutIds().towers),
   );
-  /** Class of the character created in the city (informative badge, no selector). */
+  /** Class of the character created in the avatar editor (informative badge, no selector). */
   readonly avatarName = signal('');
   /** Camera view: free (orbital), third (behind) or first (eyes). */
   readonly view = signal<View>('free');
@@ -464,7 +464,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.localVisited.set(this.visits.list(id));
     this.localPassed.set(this.visits.passed(id));
 
-    // Character created in the city (modular config); without config, legacy Knight.
+    // Character created in the avatar editor (modular config); without config, legacy Knight.
     let avatarSpec: Avatar | AvatarBuild = 'Knight';
     const saved = this.avatarModular.read();
     if (saved) {
@@ -532,6 +532,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected onKeyDown(e: KeyboardEvent): void {
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    // Enter on a link or a button belongs to that control (a node of the unit list), not to the market.
+    const onControl = tag === 'A' || tag === 'BUTTON';
     // While talking the dialogue box owns the keyboard: only Esc (leave) is handled here
     if (this.talk()) {
       if (e.key === 'Escape') this.closeTalk();
@@ -550,7 +552,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     } else if (e.key === 'x' || e.key === 'X') {
       this.toggleEffects();
     } else if (
-      (e.key === 'e' || e.key === 'E' || e.key === 'Enter') &&
+      (e.key === 'e' || e.key === 'E' || (e.key === 'Enter' && !onControl)) &&
       this.nearMarket() &&
       !this.reading() &&
       !this.challenge()
