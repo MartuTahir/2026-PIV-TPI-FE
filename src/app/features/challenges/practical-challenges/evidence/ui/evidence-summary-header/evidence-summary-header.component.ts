@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { GenericBadge } from '@2026-p4-fe/ui';
 
@@ -195,9 +195,10 @@ export class EvidenceSummaryHeaderComponent {
   /** The three labels, always present. */
   readonly labels = ALL_CONFIDENCE_LABELS;
 
-  /** The confidence counts, normalized to the three labels. */
-  readonly counts = (): Record<string, number> =>
-    normalizeConfidenceCounts(this.summary().confidenceCounts);
+  /**
+   * The confidence counts, normalized to the three labels.
+   */
+  readonly counts = computed(() => normalizeConfidenceCounts(this.summary().confidenceCounts));
 
   /**
    * The institutional tone of an anchor status.

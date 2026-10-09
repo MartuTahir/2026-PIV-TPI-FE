@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { GenericBadge } from '@2026-p4-fe/ui';
 
@@ -74,12 +74,13 @@ export class ConfidenceLabelComponent {
   readonly explanation = input<string | null>(null);
 
   /** Human-readable text of the label. */
-  readonly labelText = (): string => CONFIDENCE_LABELS[this.label()] ?? this.label();
+  readonly labelText = computed(() => CONFIDENCE_LABELS[this.label()] ?? this.label());
 
   /** What the label means and what it cannot prove. */
-  readonly explanationText = (): string =>
-    this.explanation() ?? CONFIDENCE_EXPLANATIONS[this.label()] ?? '';
+  readonly explanationText = computed(
+    () => this.explanation() ?? CONFIDENCE_EXPLANATIONS[this.label()] ?? '',
+  );
 
   /** Institutional tone of the label. */
-  readonly tone = (): 'green' | 'gold' | 'neutral' => CONFIDENCE_TONES[this.label()] ?? 'neutral';
+  readonly tone = computed(() => CONFIDENCE_TONES[this.label()] ?? 'neutral');
 }
