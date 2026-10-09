@@ -9,6 +9,7 @@ import {
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 
 import {
   GenericButton,
@@ -23,6 +24,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { DiscoveredModel } from '../../../09-llm-providers/data-access/llm-provider.models';
 import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
 import { CreateLlmModelRequest, LlmFunction, LlmModel } from '../../data-access/llm-model.models';
 import { LlmModelsService } from '../../data-access/llm-models.service';
@@ -64,6 +66,7 @@ export class LlmModelsPageComponent {
   private readonly providersService = inject(LlmProvidersService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
 
   /**
    * Full model catalog, loaded from the Backoffice facade.
@@ -103,6 +106,74 @@ export class LlmModelsPageComponent {
       ? 'No hay credenciales activas: registrá una en Proveedores LLM.'
       : '';
   });
+
+  /**
+   * Models discovered through the chosen credential, offered in the model picker.
+   */
+  readonly discoveredModels = signal<DiscoveredModel[]>([]);
+
+  /**
+   * Whether the models of the chosen credential are being discovered.
+   */
+  readonly isDiscovering = signal(false);
+
+  /**
+   * Whether the discovery of the chosen credential's models failed.
+   */
+  readonly discoverFailed = signal(false);
+
+  /**
+   * Model picked from the discovery; drives the read-only name/version and the token cap.
+   */
+  readonly selectedModel = signal<DiscoveredModel | null>(null);
+
+  /**
+   * Discovered models as options of the model select.
+   */
+  readonly modelOptions = computed<GenericSelectOption[]>(() =>
+    this.discoveredModels().map(model => ({
+      value: model.modelId,
+      label: model.description ? `${model.displayName} — ${model.description}` : model.displayName,
+    })),
+  );
+
+  /**
+   * Hint under the model select: what to do when there is nothing to pick yet.
+   */
+  readonly modelHint = computed(() => {
+    if (this.isDiscovering()) {
+      return 'Descubriendo los modelos de la credencial…';
+    }
+    if (this.discoverFailed()) {
+      return 'No se pudieron descubrir los modelos de la credencial.';
+    }
+    if (this.form.controls.credentialId.value === '') {
+      return 'Elegí primero una credencial para descubrir sus modelos.';
+    }
+    return this.discoveredModels().length === 0
+      ? 'La credencial no devolvió modelos.'
+      : 'Elegí un modelo para completar el nombre y la versión.';
+  });
+
+  /**
+   * Highest max tokens the picked model accepts, never above the backend ceiling.
+   */
+  readonly maxTokensLimit = computed(() => {
+    const reported = this.selectedModel()?.maxOutputTokens;
+    return reported && reported > 0 ? Math.min(reported, MAX_TOKENS_PER_CALL) : MAX_TOKENS_PER_CALL;
+  });
+
+  /**
+   * True once a model is picked: the name and the version come from it and cannot be edited.
+   */
+  readonly modelFieldsLocked = computed(() => this.selectedModel() !== null);
+
+  /**
+   * Error text of the max-tokens field, with the ceiling the picked model imposes.
+   */
+  readonly maxTokensError = computed(() =>
+    this.fieldError('maxTokens', `El máximo de tokens va de 1 a ${this.maxTokensLimit()}.`),
+  );
 
   /**
    * Set once the admin tried to submit an invalid form, so the fields show their error text.
@@ -210,7 +281,26 @@ export class LlmModelsPageComponent {
     this.providersService
       .loadCredentials()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({ error: () => this.credentialsLoadFailed.set(true) });
+      .subscribe({
+        error: () => this.credentialsLoadFailed.set(true),
+        next: () => this.applyPreselection(),
+      });
+  }
+
+  /**
+   * Applies the credential and model preselected by FX-08 (`?credentialId=&modelId=`).
+   */
+  private applyPreselection(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const credentialId = params.get('credentialId');
+    const known =
+      credentialId !== null &&
+      this.activeCredentials().some(credential => credential.id === credentialId);
+    if (!known || credentialId === null) {
+      return;
+    }
+    this.form.controls.credentialId.setValue(credentialId);
+    this.discoverCredentialModels(credentialId, params.get('modelId'));
   }
 
   /**
@@ -270,6 +360,105 @@ export class LlmModelsPageComponent {
   }
 
   /**
+   * Credential picked: discovers its models so the admin can choose one.
+   *
+   * @param credentialId id of the credential picked.
+   */
+  onCredentialChange(credentialId: string): void {
+    this.form.controls.credentialId.setValue(credentialId);
+    this.form.controls.modelName.setValue('');
+    this.form.controls.modelVersion.setValue('');
+    this.selectedModel.set(null);
+    this.restoreMaxTokensValidator();
+    this.discoveredModels.set([]);
+    this.discoverFailed.set(false);
+    if (credentialId !== '') {
+      this.discoverCredentialModels(credentialId);
+    }
+  }
+
+  /**
+   * Model picked from the discovery: fills the read-only name and version and caps the tokens.
+   *
+   * @param modelId id of the model picked.
+   */
+  onModelChange(modelId: string): void {
+    const model = this.discoveredModels().find(candidate => candidate.modelId === modelId);
+    if (model) {
+      this.applyModel(model);
+    }
+  }
+
+  /**
+   * Discovers the models of a credential, optionally picking one when it arrives.
+   *
+   * @param credentialId id of the credential.
+   * @param preselectedModelId model to pick once discovered (from FX-08), or null.
+   */
+  private discoverCredentialModels(
+    credentialId: string,
+    preselectedModelId: string | null = null,
+  ): void {
+    this.discoveredModels.set([]);
+    this.selectedModel.set(null);
+    this.discoverFailed.set(false);
+    this.isDiscovering.set(true);
+    this.providersService
+      .discoverModels(credentialId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: models => {
+          this.isDiscovering.set(false);
+          this.discoveredModels.set(models);
+          const preselected = preselectedModelId
+            ? models.find(model => model.modelId === preselectedModelId)
+            : undefined;
+          if (preselected) {
+            this.applyModel(preselected);
+          }
+        },
+        error: () => {
+          this.isDiscovering.set(false);
+          this.discoverFailed.set(true);
+        },
+      });
+  }
+
+  /**
+   * Picks a model: the name and version become read-only and the token cap follows the model.
+   *
+   * @param model the model picked.
+   */
+  private applyModel(model: DiscoveredModel): void {
+    this.selectedModel.set(model);
+    this.form.controls.modelName.setValue(model.displayName);
+    this.form.controls.modelVersion.setValue(model.modelId);
+    const limit = this.maxTokensLimit();
+    this.form.controls.maxTokens.setValidators([
+      Validators.required,
+      Validators.min(1),
+      Validators.max(limit),
+    ]);
+    const current = this.form.controls.maxTokens.value;
+    if (current === null || current > limit) {
+      this.form.controls.maxTokens.setValue(Math.min(800, limit));
+    }
+    this.form.controls.maxTokens.updateValueAndValidity();
+  }
+
+  /**
+   * Restores the default token ceiling for a form without a picked model.
+   */
+  private restoreMaxTokensValidator(): void {
+    this.form.controls.maxTokens.setValidators([
+      Validators.required,
+      Validators.min(1),
+      Validators.max(MAX_TOKENS_PER_CALL),
+    ]);
+    this.form.controls.maxTokens.updateValueAndValidity();
+  }
+
+  /**
    * Loads the model catalog again after a failed load.
    */
   reloadModels(): void {
@@ -287,7 +476,7 @@ export class LlmModelsPageComponent {
     if (this.form.invalid) {
       this.submitAttempted.set(true);
       this.errorMessage.set(
-        `Completá la credencial, el nombre y la versión del modelo, la temperatura (0 a 2) y el máximo de tokens (1 a ${MAX_TOKENS_PER_CALL}).`,
+        `Completá la credencial, el nombre y la versión del modelo, la temperatura (0 a 2) y el máximo de tokens (1 a ${this.maxTokensLimit()}).`,
       );
       return;
     }
