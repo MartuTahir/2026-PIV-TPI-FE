@@ -77,7 +77,7 @@
       <div class="form-col">
         <generic-input
           type="text"
-          [label]="'Puntaje de aprobación (0 a ' + maxThreshold + ') *'"
+          [label]="'Puntaje de aprobación (0 a ' + maximumThreshold() + ') *'"
           placeholder="70"
           [(value)]="approvalThreshold"
           (input)="onApprovalThresholdInput($event)"
@@ -105,6 +105,11 @@
         [disabled]="submitting()"
       />
     </div>
+
+    <section>
+      <h3>Configuración del desafío</h3>
+      <app-challenge-settings-form [(settings)]="settings" [disabled]="submitting()" />
+    </section>
   </form>
 
   <div footer class="modal-actions">

@@ -32,12 +32,17 @@ import {
   ChallengeStatus,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
-import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
+import {
+  ChallengeSettings,
+  CHALLENGE_SETTINGS_DEFAULTS,
+  resolveChallengeSettings,
+} from '../../types/challenge-settings';
 import { PublishDesafioRequest } from '../../types/desafio-publish.model';
 import {
   ChallengePublishMessageComponent,
   ChallengePublishMessagePayload,
 } from '../../ui/challenge-publish-message/challenge-publish-message.component';
+import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
 
 /**
  * Challenge detail and edition page.
@@ -48,6 +53,7 @@ import {
   standalone: true,
   imports: [
     ChallengePublishMessageComponent,
+    ChallengeSettingsFormComponent,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -85,6 +91,8 @@ export class ChallengeDetailPageComponent {
   readonly baseVersion = signal<number>(1);
   /** Engine due date (HU33), as the local value a datetime-local input handles. */
   readonly deadline = signal<string>('');
+  /** Configurable behavior of the loaded version (G09-HU37). */
+  readonly settings = signal<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
 
   /** Form status and UX signals */
   readonly isSubmitting = signal<boolean>(false);
@@ -109,7 +117,7 @@ export class ChallengeDetailPageComponent {
         mandatory: boolean;
         retries: number;
         approvalThreshold: number;
-        maxScore: number;
+        settings: ChallengeSettings;
         deadline: string | null;
         currentVersion: number;
         /**
@@ -137,7 +145,7 @@ export class ChallengeDetailPageComponent {
         mandatory: latestVersion.mandatory,
         retries: latestVersion.retries,
         approvalThreshold: latestVersion.approvalThreshold,
-        maxScore: latestVersion.settings?.maxScore ?? CHALLENGE_SETTINGS_DEFAULTS.maxScore,
+        settings: resolveChallengeSettings(latestVersion.settings),
         deadline: latestVersion.dueDate ?? null,
         currentVersion: latestVersion.versionNumber,
         status: statusFromList,
@@ -156,7 +164,7 @@ export class ChallengeDetailPageComponent {
           mandatory: fromList.mandatory,
           retries: fromList.retries,
           approvalThreshold: fromList.approvalThreshold,
-          maxScore: fromList.settings?.maxScore ?? CHALLENGE_SETTINGS_DEFAULTS.maxScore,
+          settings: resolveChallengeSettings(fromList.settings),
           deadline: fromList.dueDate ?? null,
           currentVersion: fromList.currentVersion,
           status: fromList.status,
@@ -333,10 +341,8 @@ export class ChallengeDetailPageComponent {
     return '';
   });
 
-  /** Score scale of the loaded version: the engine rejects a threshold above it. */
-  readonly maximumThreshold = computed(
-    () => this.resolvedChallenge()?.maxScore ?? CHALLENGE_SETTINGS_DEFAULTS.maxScore,
-  );
+  /** Score scale of the form (G09-HU37): the engine rejects a threshold above it. */
+  readonly maximumThreshold = computed(() => this.settings().maxScore);
 
   readonly approvalThresholdError = computed<string>(() => {
     if (!this.hasSubmitted()) {
@@ -369,6 +375,7 @@ export class ChallengeDetailPageComponent {
         this.retries.set(String(challenge.retries));
         this.approvalThreshold.set(String(challenge.approvalThreshold));
         this.deadline.set((challenge.deadline ?? '').slice(0, 16));
+        this.settings.set(challenge.settings);
         this.baseVersion.set(challenge.currentVersion || 1);
         this.loadedChallengeId.set(id ?? null);
         this.isFormInitialized.set(true);
@@ -415,6 +422,7 @@ export class ChallengeDetailPageComponent {
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
       dueDate: this.deadline() || null,
+      settings: this.settings(),
       baseVersion: this.baseVersion(),
     };
 
@@ -434,6 +442,8 @@ export class ChallengeDetailPageComponent {
         this.mandatory.set(updated.mandatory);
         this.retries.set(String(updated.retries));
         this.approvalThreshold.set(String(updated.approvalThreshold));
+        this.deadline.set((updated.dueDate ?? '').slice(0, 16));
+        this.settings.set(resolveChallengeSettings(updated.settings));
         this.hasSubmitted.set(false);
         this.versionsResource.reload();
         this.itemsResource.reload();

@@ -21,8 +21,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { ChallengesService } from '../../data-access/challenges.service';
-import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
+import { ChallengeSettings, CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
 import { Challenge, ChallengeType, CreateChallengeRequest } from '../../types/challenge-response';
+import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
 
 /**
  * Modal form component for creating a new challenge.
@@ -32,6 +33,7 @@ import { Challenge, ChallengeType, CreateChallengeRequest } from '../../types/ch
   selector: 'app-challenge-create-modal',
   standalone: true,
   imports: [
+    ChallengeSettingsFormComponent,
     GenericModal,
     GenericInput,
     GenericTextarea,
@@ -67,13 +69,16 @@ export class ChallengeCreateModalComponent {
   /** Engine due date (HU33), as the local value a datetime-local input handles. */
   readonly deadline = signal('');
 
+  /** Configurable behavior of the new challenge (G09-HU37). */
+  readonly settings = signal<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
+
   /** Submission state signals */
   readonly submitting = signal(false);
   readonly hasSubmitted = signal(false);
   readonly errorMessage = signal('');
 
-  /** Default engine score scale: the threshold has to stay inside it. */
-  readonly maxThreshold = CHALLENGE_SETTINGS_DEFAULTS.maxScore;
+  /** Score scale of the form: the threshold has to stay inside it. */
+  readonly maximumThreshold = computed(() => this.settings().maxScore);
 
   /** Type select options */
   readonly typeOptions: GenericSelectOption[] = [
@@ -154,7 +159,7 @@ export class ChallengeCreateModalComponent {
     if (raw === '') {
       return this.hasSubmitted() ? 'El puntaje de aprobación es obligatorio.' : '';
     }
-    const maximum = CHALLENGE_SETTINGS_DEFAULTS.maxScore;
+    const maximum = this.maximumThreshold();
     const num = Number(raw);
     if (isNaN(num) || !Number.isInteger(num) || num < 0 || num > maximum) {
       return `El puntaje de aprobación debe ser un número entero entre 0 y ${maximum}.`;
@@ -191,7 +196,7 @@ export class ChallengeCreateModalComponent {
       this.approvalThreshold.set('');
       return;
     }
-    const maximum = CHALLENGE_SETTINGS_DEFAULTS.maxScore;
+    const maximum = this.maximumThreshold();
     const num = Math.min(parseInt(cleanDigits, 10), maximum);
     const strVal = String(num);
     target.value = strVal;
@@ -223,7 +228,7 @@ export class ChallengeCreateModalComponent {
       isNaN(a) ||
       !Number.isInteger(a) ||
       a < 0 ||
-      a > CHALLENGE_SETTINGS_DEFAULTS.maxScore
+      a > this.maximumThreshold()
     ) {
       return false;
     }
@@ -250,6 +255,7 @@ export class ChallengeCreateModalComponent {
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
       dueDate: this.deadline() || null,
+      settings: this.settings(),
     };
 
     this.submitting.set(true);
@@ -302,5 +308,6 @@ export class ChallengeCreateModalComponent {
     this.retries.set('2');
     this.approvalThreshold.set('70');
     this.deadline.set('');
+    this.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS });
   }
 }

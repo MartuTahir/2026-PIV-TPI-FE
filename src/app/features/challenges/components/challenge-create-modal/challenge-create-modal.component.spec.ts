@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ChallengesService } from '../../data-access/challenges.service';
+import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
 import { Challenge, CreateChallengeRequest } from '../../types/challenge-response';
 import { ChallengeCreateModalComponent } from './challenge-create-modal.component';
 
@@ -43,7 +45,7 @@ describe('ChallengeCreateModalComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [ChallengeCreateModalComponent],
-      providers: [{ provide: ChallengesService, useValue: serviceStub }],
+      providers: [{ provide: ChallengesService, useValue: serviceStub }, provideFakeI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ChallengeCreateModalComponent);
@@ -109,6 +111,17 @@ describe('ChallengeCreateModalComponent', () => {
     expect(serviceStub.lastPayload?.retries).toBe(5);
   });
 
+  it('takes the threshold cap from the configured score scale', () => {
+    component.title.set('Algoritmos');
+    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, maxScore: 200 });
+    component.approvalThreshold.set('150');
+    component.onSubmit();
+
+    expect(component.approvalThresholdError()).toBe('');
+    expect(serviceStub.callCount).toBe(1);
+    expect(serviceStub.lastPayload?.approvalThreshold).toBe(150);
+  });
+
   it('validates approval threshold range between 0 and the score scale', () => {
     component.title.set('Algoritmos');
     component.approvalThreshold.set('150');
@@ -144,6 +157,7 @@ describe('ChallengeCreateModalComponent', () => {
       retries: 2,
       approvalThreshold: 70,
       dueDate: null,
+      settings: { ...CHALLENGE_SETTINGS_DEFAULTS },
     });
     expect(emittedChallenge).toEqual(mockCreatedChallenge);
     expect(component.open()).toBe(false);

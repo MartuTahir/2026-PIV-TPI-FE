@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { CourseCohortPageResponse } from '../../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
@@ -241,6 +242,7 @@ describe('ChallengeDetailPageComponent', () => {
         { provide: CoursesService, useValue: coursesServiceStub },
         { provide: DesafioPublishService, useValue: desafioPublishServiceStub },
         { provide: AuthService, useValue: authServiceStub },
+        provideFakeI18n(),
       ],
     }).compileComponents();
 
@@ -329,7 +331,11 @@ describe('ChallengeDetailPageComponent', () => {
         settings: { ...CHALLENGE_SETTINGS_DEFAULTS, maxScore: 200 },
       },
     ]);
-    TestBed.tick();
+    fixture.destroy();
+    fixture = TestBed.createComponent(ChallengeDetailPageComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('challengeId', 'test-challenge-id');
+    fixture.detectChanges();
 
     expect(component.maximumThreshold()).toBe(200);
     component.approvalThreshold.set('150');
@@ -359,6 +365,7 @@ describe('ChallengeDetailPageComponent', () => {
       retries: 3,
       approvalThreshold: 80,
       dueDate: null,
+      settings: { ...CHALLENGE_SETTINGS_DEFAULTS },
       baseVersion: 1,
     });
 
