@@ -24,7 +24,7 @@
 | Observed WebGL GPU                       | ANGLE on Intel UHD Graphics, Direct3D 11, WebGL 2.0                 |
 
 There was no conventional performance documentation directory. `docs/performance/` was created
-following the location proposed in the task. Raw data and screenshots are available in
+following the location proposed in the task. Measurement data and screenshots are available in
 [`evidence/`](./evidence/).
 
 ## Preparation and initial state
@@ -311,8 +311,12 @@ Definitions:
 - **logical resource size**: sum of Resource Timing `decodedBodySize`. The table shows
   subresources; navigation HTML adds 369.511 logical bytes in every run.
 
-The raw JSON containing requests, timings, states, cache, and console data is available in
-[`browser-baseline.json`](./evidence/browser-baseline.json).
+The JSON containing every run with its timings, states, counters, cache, and console data is
+available in [`browser-baseline.json`](./evidence/browser-baseline.json). Its per-request capture
+(2.932 entries) was later removed to keep the repository small: the file keeps a `requestDetail`
+block derived from it (request totals by type, host and run, and the 30 distinct model URLs) and
+records the commit and blob where the complete capture remains in Git history. No measured value
+in this document depends on the removed detail.
 
 This condition was not added for the measurement: it is part of the production world contract.
 Internally, `ready` requires the scene to have received `setSections`, the current `rebuildCity`
