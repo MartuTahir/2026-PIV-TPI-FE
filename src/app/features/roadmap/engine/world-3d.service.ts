@@ -194,6 +194,17 @@ const SKY_NOISE_GLSL = `
 /** `0xRRGGBB` as a GLSL `vec3` body ("r, g, b" in 0..1). */
 const hexToGlsl = (hex: number): string =>
   [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map(c => (c / 255).toFixed(4)).join(', ');
+/** The student asked the OS/browser for less motion (`prefers-reduced-motion: reduce`). */
+const prefersReducedMotion = (): boolean => {
+  try {
+    return (
+      typeof window !== 'undefined' &&
+      !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    );
+  } catch {
+    return false;
+  }
+};
 /** Moon dust puffs: how many at most, and how long each one lasts (seconds). */
 const MOON_DUST_MAX = 24;
 const MOON_DUST_LIFE = 0.9;
@@ -343,6 +354,11 @@ export class World3dService {
   private spaceSky: THREE.Group | null = null;
   private earth: THREE.Mesh | null = null;
   private skyUniforms = { uSkyTime: { value: 0 }, uSkyOn: { value: 1 } };
+  /**
+   * The student prefers reduced motion (read when the world is built): the moon scenery (stars,
+   * planets, void, sky, Earth, guide arrow) stays still and there is no dust.
+   */
+  private reducedMotion = false;
   private planets: { g: THREE.Group; baseY: number; spin: number; phase: number }[] = [];
   private effectsOn = true;
   private biome: Biome = 'meadow';
@@ -485,7 +501,7 @@ export class World3dService {
               if (h > 0.82) {
                 vec2 off = vec2(voidHash(cell + 1.7), voidHash(cell + 4.3)) - 0.5;
                 float twinkle = 0.55 + 0.45 * sin(uVoidTime * (1.5 + h * 3.0) + h * 40.0);
-                star = smoothstep(0.09, 0.0, length(f - off * 0.6)) * twinkle;
+                star = (1.0 - smoothstep(0.0, 0.09, length(f - off * 0.6))) * twinkle;
               }
               return nebula + vec3(star);
             }`,
@@ -839,6 +855,7 @@ export class World3dService {
     this.isDestroyed = false;
     this.currentTheme = initialTheme;
     this.biome = layout.biome ?? 'meadow';
+    this.reducedMotion = prefersReducedMotion();
     this.tumbleweeds = [];
     this.magmaMats = [];
     this.volcanoSmoke = [];
@@ -1771,16 +1788,18 @@ export class World3dService {
         if (this.meadowFish.length || this.meadowBirds.length) {
           this.updateMeadowWildlife(t, dt);
         }
-        // Space: the starfield turns very slowly and twinkles; planets spin and bob
-        if (this.stars) {
-          this.stars.rotation.y += dt * 0.01;
-          (this.stars.material as THREE.PointsMaterial).opacity = 0.75 + Math.sin(t * 1.7) * 0.15;
-        }
-        for (const p of this.planets) {
-          p.g.rotation.y += dt * p.spin;
-          p.g.position.y = p.baseY + Math.sin(t * 0.4 + p.phase) * 0.3;
-        }
-        if (this.biome === 'space') {
+        // Space: the starfield turns very slowly and twinkles; planets spin and bob; the void,
+        // the sky and the Earth animate; dust rises at the student's feet. With reduced motion
+        // the whole scenery is shown but stays still, and there is no dust.
+        if (this.biome === 'space' && !this.reducedMotion) {
+          if (this.stars) {
+            this.stars.rotation.y += dt * 0.01;
+            (this.stars.material as THREE.PointsMaterial).opacity = 0.75 + Math.sin(t * 1.7) * 0.15;
+          }
+          for (const p of this.planets) {
+            p.g.rotation.y += dt * p.spin;
+            p.g.position.y = p.baseY + Math.sin(t * 0.4 + p.phase) * 0.3;
+          }
           this.voidUniforms.uVoidTime.value = t;
           this.skyUniforms.uSkyTime.value = t;
           this.updateMoonDust(char.position, dt);
@@ -1958,8 +1977,10 @@ export class World3dService {
         const { mesh, npc, top, until } = this.npcArrow;
         mesh.visible = t < until && npc.root.visible;
         const p = npc.root.position;
-        mesh.position.set(p.x, top + 0.45 + Math.sin(t * 4) * 0.12, p.z);
-        mesh.rotation.y = t * 2;
+        // Reduced motion: the arrow still points at the character, without bobbing or spinning
+        const bob = this.reducedMotion ? 0 : Math.sin(t * 4) * 0.12;
+        mesh.position.set(p.x, top + 0.45 + bob, p.z);
+        mesh.rotation.y = this.reducedMotion ? 0 : t * 2;
       }
 
       // Final castle
@@ -2253,6 +2274,7 @@ export class World3dService {
    */
   private startSpaceSky(): void {
     this.stopSpaceSky();
+    this.skyUniforms.uSkyTime.value = 0;
     const sky = new THREE.Mesh(
       new THREE.SphereGeometry(SPACE_SKY_RADIUS, 48, 24),
       new THREE.ShaderMaterial({
@@ -2274,7 +2296,7 @@ export class World3dService {
             if (h < threshold) return 0.0;
             vec3 star = cell + 0.5 + (vec3(skyHash(cell + 1.3), skyHash(cell + 2.9), skyHash(cell + 5.1)) - 0.5) * 0.6;
             float twinkle = 0.7 + 0.3 * sin(uSkyTime * (1.0 + h * 2.5) + h * 60.0);
-            return smoothstep(size, 0.0, length(p - star)) * twinkle;
+            return (1.0 - smoothstep(0.0, size, length(p - star))) * twinkle;
           }
           void main() {
             vec3 base = vec3(${hexToGlsl(SPACE_SKY_COLOR)});
