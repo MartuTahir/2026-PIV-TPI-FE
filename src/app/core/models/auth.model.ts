@@ -159,4 +159,14 @@ export interface PublicProfile {
   email: string | null;
   legajo: string | null;
   accountStatus: AccountStatus | null;
+  role?: Role | null;
+  emailVerified?: boolean | null;
+  description?: string | null;
+  createdAt?: string | null;
+  country?: string | null;
+  city?: string | null;
+  timeZone?: string | null;
+  emailVisibleToCourse?: boolean | null;
+  firstAccessAt?: string | null;
+  lastAccessAt?: string | null;
 }
