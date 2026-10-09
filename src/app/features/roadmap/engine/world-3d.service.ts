@@ -1238,7 +1238,10 @@ export class World3dService {
         new THREE.Vector3(ax, 0, az),
         new THREE.Vector3(bx, 0, bz),
       ]);
-      const top = new THREE.Box3().setFromObject(model).max.y;
+      // Head height for the guide arrow. `precise` measures the skinned vertices with their bones:
+      // the space kit rigs carry a huge internal scale, so the rough box lands ±100 units off
+      model.updateMatrixWorld(true);
+      const top = new THREE.Box3().setFromObject(model, true).max.y;
       this.npcs.push({ ctl, spot, top });
       this.groupAdd(this.groupKey(spot.moduleId), model);
       this.scene.add(model);
