@@ -128,6 +128,7 @@ describe('PlayComponent', () => {
       providers: [
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -188,6 +189,7 @@ describe('PlayComponent', () => {
       providers: [
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -1140,6 +1142,7 @@ describe('PlayComponent', () => {
             provide: ActivatedRoute,
             useValue: {
               snapshot: {
+                queryParamMap: { get: (): string | null => null },
                 paramMap: {
                   get: (key: string): string | null =>
                     key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? sectionId : null,
@@ -1396,6 +1399,7 @@ describe('PlayComponent', () => {
             provide: ActivatedRoute,
             useValue: {
               snapshot: {
+                queryParamMap: { get: (): string | null => null },
                 paramMap: {
                   get: (key: string): string | null =>
                     key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
