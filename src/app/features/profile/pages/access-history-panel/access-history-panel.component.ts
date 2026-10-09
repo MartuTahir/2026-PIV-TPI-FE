@@ -1,6 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 
 import {
+  GenericButton,
   GenericCard,
   GenericEmptyState,
   GenericPagination,
@@ -12,7 +20,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HTML_LANG } from '../../../../core/i18n/i18n.models';
-import { AccessHistoryEntry } from '../../data-access/access-history.models';
+import { AccessHistoryEntry, AccessHistoryPage } from '../../data-access/access-history.models';
 import { AccessHistoryService } from '../../data-access/access-history.service';
 
 const PAGE_SIZE = 10;
@@ -25,7 +33,15 @@ const PAGE_SIZE = 10;
 @Component({
   selector: 'app-access-history-panel',
   standalone: true,
-  imports: [GenericCard, GenericEmptyState, GenericPagination, GenericSpinner, GenericTable, TPipe],
+  imports: [
+    GenericButton,
+    GenericCard,
+    GenericEmptyState,
+    GenericPagination,
+    GenericSpinner,
+    GenericTable,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <generic-card>
@@ -43,6 +59,9 @@ const PAGE_SIZE = 10;
             [title]="'profile.accessHistory.errorTitle' | t"
             [description]="'profile.accessHistory.errorDescription' | t"
           />
+          <generic-button variant="secondary" size="sm" (click)="retry()">
+            {{ 'profile.accessHistory.retry' | t }}
+          </generic-button>
         } @else if (entries().length === 0) {
           <p class="empty" role="status">{{ 'profile.accessHistory.empty' | t }}</p>
         } @else {
@@ -99,15 +118,25 @@ export class AccessHistoryPanelComponent {
     () => PAGE_SIZE,
   );
 
-  protected readonly entries = computed(() => this.resource.value()?.content ?? []);
-  /** `value()` throws while the resource is in error, so it is read only with a value. */
-  protected readonly retentionDays = computed(() =>
-    this.resource.hasValue() ? this.resource.value().retentionDays : undefined,
-  );
-  protected readonly total = computed(() => this.resource.value()?.totalElements ?? 0);
+  /**
+   * The last page that arrived. A new `page` makes the resource drop its value while it
+   * loads, so rendering from it would swap the table and the pager for a spinner and the
+   * focus on the button just pressed would be lost.
+   */
+  private readonly lastPage = linkedSignal<
+    AccessHistoryPage | undefined,
+    AccessHistoryPage | undefined
+  >({
+    source: () => (this.resource.hasValue() ? this.resource.value() : undefined),
+    computation: (next, previous) => next ?? previous?.value,
+  });
+
+  protected readonly entries = computed(() => this.lastPage()?.content ?? []);
+  protected readonly total = computed(() => this.lastPage()?.totalElements ?? 0);
+  protected readonly retentionDays = computed(() => this.lastPage()?.retentionDays);
 
   /** Only the first load blocks the table; changing page keeps the previous rows in place. */
-  protected readonly loading = computed(() => this.resource.isLoading() && !this.resource.value());
+  protected readonly loading = computed(() => this.resource.isLoading() && !this.lastPage());
   protected readonly failed = computed(() => !!this.resource.error());
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
@@ -127,6 +156,10 @@ export class AccessHistoryPanelComponent {
       ip: entry.ipAddress,
     }));
   });
+
+  protected retry(): void {
+    this.resource.reload();
+  }
 
   /** "City, CC"; just the part that is known; "unknown" when the IP could not be located. */
   private placeOf(entry: AccessHistoryEntry): string {

@@ -95,6 +95,35 @@ describe('AccessHistoryPanelComponent', () => {
     http.expectOne(URL_PAGE_1).flush({ ...PAGE_0, page: 1 });
   });
 
+  it('keeps the rows and the pager mounted while the next page loads', async () => {
+    await settle();
+    http.expectOne(URL_PAGE_0).flush(PAGE_0);
+    await settle();
+
+    host()
+      .querySelector<HTMLButtonElement>('button[aria-label="profile.accessHistory.next"]')
+      ?.click();
+    await settle();
+
+    // The request is still pending: the button that had the focus must not be replaced.
+    expect(host().querySelector('button[aria-label="profile.accessHistory.next"]')).not.toBeNull();
+    expect(host().textContent).toContain('190.1.2.3');
+    http.expectOne(URL_PAGE_1).flush({ ...PAGE_0, page: 1 });
+  });
+
+  it('lets the user retry after a failed request', async () => {
+    await settle();
+    http.expectOne(URL_PAGE_0).flush(null, { status: 500, statusText: 'Server Error' });
+    await settle();
+
+    host().querySelector<HTMLElement>('generic-button')?.click();
+    await settle();
+
+    http.expectOne(URL_PAGE_0).flush(PAGE_0);
+    await settle();
+    expect(host().textContent).toContain('190.1.2.3');
+  });
+
   it('shows the retention the backend reports, also when the history is empty', async () => {
     await settle();
     http

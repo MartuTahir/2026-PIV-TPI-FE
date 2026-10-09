@@ -655,6 +655,7 @@
       "lead": "Los inicios de sesión de tu cuenta, del más reciente al más antiguo. Si ves uno que no reconocés, cambiá tu contraseña.",
       "retention": "Guardamos tu historial durante {{ days }} días; los accesos más antiguos se eliminan.",
       "loading": "Cargando historial…",
+      "retry": "Reintentar",
       "errorTitle": "No pudimos traer el historial",
       "errorDescription": "Probá de nuevo en unos segundos.",
       "empty": "Todavía no hay accesos registrados.",
