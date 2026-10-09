@@ -259,7 +259,8 @@ describe('TeacherPanelCourseFormComponent', () => {
     });
   });
 
-  // --- What the user sees in the real field, which the specs above read from the signals ---
+  // --- What the user sees in the real typed field (no courses given, so there is no list), which
+  // the specs above read from the signals ---
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
