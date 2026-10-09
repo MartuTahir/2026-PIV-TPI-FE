@@ -1,0 +1,74 @@
+<generic-modal
+  [open]="isOpen()"
+  [title]="initialThreshold() ? 'Editar umbral de alerta' : 'Nuevo umbral de alerta'"
+  size="md"
+  (closed)="modalClosed.emit()"
+>
+  <form class="threshold-form" (submit)="$event.preventDefault(); onSave()">
+    @if (validationError(); as error) {
+      <generic-callout tone="danger">
+        {{ error }}
+      </generic-callout>
+    }
+
+    <generic-select
+      label="Indicador a monitorear"
+      [options]="indicatorOptions"
+      [disabled]="isEditing()"
+      [value]="indicator()"
+      (valueChange)="onIndicatorChange($event)"
+    />
+
+    <generic-input
+      label="ID de curso"
+      hint="Opcional. Vacío significa global."
+      placeholder="Ej: CURS-2W2"
+      [disabled]="isEditing()"
+      [value]="courseId()"
+      (valueChange)="courseId.set($event)"
+    />
+
+    <div class="form-row">
+      <generic-input
+        type="number"
+        inputmode="decimal"
+        [label]="'Límite mínimo (' + currentUnit() + ')'"
+        placeholder="Sin mínimo"
+        [value]="minText()"
+        (valueChange)="onMinChange($event)"
+      />
+
+      <generic-input
+        type="number"
+        inputmode="decimal"
+        [label]="'Límite máximo (' + currentUnit() + ')'"
+        placeholder="Sin máximo"
+        [value]="maxText()"
+        (valueChange)="onMaxChange($event)"
+      />
+    </div>
+
+    <generic-switch
+      label="Umbral habilitado"
+      [checked]="enabled()"
+      (checkedChange)="enabled.set($event)"
+    />
+
+    <div class="modal-actions" footer>
+      <generic-button variant="ghost" type="button" (click)="modalClosed.emit()">
+        Cancelar
+      </generic-button>
+      <generic-button
+        variant="primary"
+        type="submit"
+        [disabled]="validationError() !== null || isSaving()"
+      >
+        @if (isSaving()) {
+          Guardando…
+        } @else {
+          Guardar
+        }
+      </generic-button>
+    </div>
+  </form>
+</generic-modal>

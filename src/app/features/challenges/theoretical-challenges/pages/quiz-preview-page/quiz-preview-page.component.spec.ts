@@ -50,7 +50,7 @@ describe('QuizPreviewPageComponent', () => {
   it('renders questions via TheoryQuestionViewComponent and hides correct answers (vista previa sin clave)', () => {
     // Arrange: Mock backend response containing a multiple choice question (the payload comes with NO correct answer from the backend side usually, but we test that we pass it transparently to the view)
     contentValue.set({
-      contenidoId: 'c123',
+      contentId: 'c123',
       questions: [
         {
           itemVersionId: 42,
@@ -58,7 +58,7 @@ describe('QuizPreviewPageComponent', () => {
           statement: 'Cuanto es 2+2?',
           points: 100,
           payload: { options: ['3', '4', '5'] },
-          criterio: null,
+          criterion: null,
         },
       ],
     });
@@ -94,7 +94,7 @@ describe('QuizPreviewPageComponent', () => {
 
   describe('points in the scale of the content (HU71, CA5)', () => {
     const withPoints = (gradeScale?: 10 | 100): TeacherContent => ({
-      contenidoId: 'c123',
+      contentId: 'c123',
       questions: [
         {
           itemVersionId: 42,
@@ -102,7 +102,7 @@ describe('QuizPreviewPageComponent', () => {
           statement: 'Java compila a bytecode',
           points: 25,
           payload: {},
-          criterio: null,
+          criterion: null,
         },
       ],
       gradeScale,

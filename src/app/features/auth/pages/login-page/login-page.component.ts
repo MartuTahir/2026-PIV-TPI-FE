@@ -20,6 +20,7 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { LoginFlowState } from '../../../../core/services/login-flow-state.service';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
+import { GoogleLoginComponent } from '../../ui/google-login/google-login.component';
 import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
 
 /** i18n keys of the banner shown when the user lands here after being signed out. */
@@ -46,6 +47,7 @@ const OOPS_MS = 700;
     RouterLink,
     TPipe,
     AuthCardHead,
+    GoogleLoginComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './login-page.component.html',
@@ -101,6 +103,9 @@ export class LoginPageComponent {
           challengeId: challenge.challengeId,
           email,
           returnUrl: safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl')),
+          maskedEmail: challenge.maskedEmail,
+          channel: challenge.channel,
+          alternateAvailable: challenge.alternateAvailable,
         });
         const goToCode = (): void => {
           void this.router.navigateByUrl('/verify-code').finally(() => this.loading.set(false));

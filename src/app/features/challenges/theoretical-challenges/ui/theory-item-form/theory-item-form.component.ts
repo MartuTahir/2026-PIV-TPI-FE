@@ -694,7 +694,6 @@ export class TheoryItemFormComponent {
 
     return {
       statement: this.statement().trim(),
-      itemType: type,
       type,
       payload,
       ...(criterion === undefined ? {} : { criterion }),

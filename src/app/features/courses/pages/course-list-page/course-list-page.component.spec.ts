@@ -332,7 +332,7 @@ describe('CourseListPageComponent', () => {
 
       studentEl.querySelector<HTMLElement>('app-student-course-card generic-button')!.click();
 
-      expect(navigated).toEqual(['/roadmap/student/course', 'cohort-201']);
+      expect(navigated).toEqual(['/roadmap/play', 'cohort-201']);
     });
 
     it('shows the spinner while the cohorts load', () => {
