@@ -2,12 +2,16 @@ import { ChangeDetectionStrategy, Component, computed, input, output, signal } f
 
 import { GenericButton, GenericCallout, GenericModal, GenericTextarea } from '@2026-p4-fe/ui';
 
-/** Whether the modal resolves the pending enrollment as approved or rejected. */
-export type EnrollmentDecisionMode = 'approve' | 'reject';
+/**
+ * Decision taken from the modal: approve or reject a pending enrollment, or
+ * withdraw (dar de baja) a validated one.
+ */
+export type EnrollmentDecisionMode = 'approve' | 'reject' | 'withdraw';
 
 /**
- * Modal to approve by exception or reject a pending enrollment request.
- * The backend requires a mandatory, non-blank reason for either decision.
+ * Modal to approve by exception or reject a pending enrollment request, or to
+ * withdraw a validated enrollment. The backend requires a mandatory, non-blank
+ * reason for every decision.
  */
 @Component({
   selector: 'app-enrollment-decision-modal',
@@ -97,17 +101,38 @@ export class EnrollmentDecisionModalComponent {
   readonly reason = signal('');
   readonly hasSubmitted = signal(false);
 
-  readonly title = computed(() =>
-    this.mode() === 'approve' ? 'Aprobar matrícula por excepción' : 'Rechazar matrícula',
-  );
+  readonly title = computed(() => {
+    switch (this.mode()) {
+      case 'approve':
+        return 'Aprobar matrícula por excepción';
+      case 'withdraw':
+        return 'Dar de baja la matrícula';
+      default:
+        return 'Rechazar matrícula';
+    }
+  });
 
-  readonly subtitle = computed(() =>
-    this.mode() === 'approve'
-      ? 'El alumno quedará validado y habilitado para la cursada.'
-      : 'El alumno quedará con la matrícula rechazada.',
-  );
+  readonly subtitle = computed(() => {
+    switch (this.mode()) {
+      case 'approve':
+        return 'El alumno quedará validado y habilitado para la cursada.';
+      case 'withdraw':
+        return 'El alumno dejará de participar en la cohorte. La baja queda registrada con tu usuario, la fecha y el motivo.';
+      default:
+        return 'El alumno quedará con la matrícula rechazada.';
+    }
+  });
 
-  readonly confirmLabel = computed(() => (this.mode() === 'approve' ? 'Aprobar' : 'Rechazar'));
+  readonly confirmLabel = computed(() => {
+    switch (this.mode()) {
+      case 'approve':
+        return 'Aprobar';
+      case 'withdraw':
+        return 'Dar de baja';
+      default:
+        return 'Rechazar';
+    }
+  });
 
   readonly reasonError = computed(() => {
     if (!this.hasSubmitted()) return '';

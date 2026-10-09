@@ -251,6 +251,46 @@
       "CONTENT_REFERENCE": "content"
     }
   },
+  "badges": {
+    "catalog": {
+      "loadErrorTitle": "Could not load the catalog",
+      "loadErrorDescription": "An error occurred while loading course badges.",
+      "retry": "Retry",
+      "emptyTitle": "No badges created yet",
+      "emptyDescription": "Create the first badge for this course using the button above.",
+      "errors": {
+        "title": "The badge could not be created",
+        "duplicateName": "A badge with this name already exists in the course. Choose another name.",
+        "forbidden": "You do not have edit permissions in this course.",
+        "invalid": "The criterion, value or icon is not valid. Check them and try again.",
+        "generic": "Something went wrong while creating the badge. Try again in a few seconds."
+      }
+    },
+    "mine": {
+      "earned": "Earned badges",
+      "pending": "Pending badges",
+      "earnedOn": "Earned on {{ date }}",
+      "emptyTitle": "No badges earned in this course yet",
+      "emptyDescription": "They are earned by completing roadmap nodes and challenges.",
+      "errorTitle": "Could not load badges",
+      "errorDescription": "An error occurred while loading course badges.",
+      "retry": "Retry",
+      "otherStudentsUnavailable": "Other students' badges are not available yet",
+      "openFromCourse": "Open the ranking from one of your courses to see your badges"
+    },
+    "criteria": {
+      "MIN_XP": "Minimum accumulated XP",
+      "SECTION_NO_LIVES_LOST": "Section completed without losing lives",
+      "NODE_NO_RETRIES": "Node completed without retries",
+      "LIFE_RECOVERED": "Life recovered",
+      "LEVEL_REACHED": "Level reached",
+      "ZONE_P90": "Entered the P90 zone",
+      "SPECIFIC_MANDATORY_NODE": "Specific mandatory node completed",
+      "OPTIONAL_NODE_COMPLETED": "Optional node completed",
+      "SECTION_IN_ONE_DAY": "Section completed in one day",
+      "FIRST_ON_NODE": "First to complete a node"
+    }
+  },
   "navbar": {
     "language": "Language",
     "items": {
