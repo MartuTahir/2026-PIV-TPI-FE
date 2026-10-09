@@ -152,7 +152,7 @@
 </form>
 
 @if (saveDialogOpen()) {
-  <generic-modal
+  <generic-drawer
     [open]="true"
     title="Guardar como plantilla"
     subtitle="Guarda la definición actual para volver a generarla en un clic"
@@ -183,5 +183,5 @@
         Guardar plantilla
       </generic-button>
     </div>
-  </generic-modal>
+  </generic-drawer>
 }

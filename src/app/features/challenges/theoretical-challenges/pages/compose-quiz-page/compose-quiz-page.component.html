@@ -259,12 +259,12 @@
 </section>
 
 @if (bankModalOpen()) {
-  <generic-modal
+  <generic-drawer
     [(open)]="bankModalOpen"
     [title]="'myQuiz.bank.title' | t"
     [subtitle]="'myQuiz.bank.subtitle' | t"
     [closeLabel]="'myQuiz.bank.close' | t"
-    size="xl"
+    size="lg"
   >
     <div class="bank-tools">
       <generic-search-field
@@ -340,7 +340,7 @@
     <generic-button footer variant="quiet" (click)="closeBank()">
       {{ 'myQuiz.bank.back' | t }}
     </generic-button>
-  </generic-modal>
+  </generic-drawer>
 }
 
 @if (pendingNavigation()) {

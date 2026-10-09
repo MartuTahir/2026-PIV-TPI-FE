@@ -7,7 +7,7 @@ import {
   output,
 } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericModal, GenericTextarea } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericDrawer, GenericTextarea } from '@2026-p4-fe/ui';
 
 import {
   humanizeEntryKey,
@@ -47,12 +47,12 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
     OverlayFocusDirective,
     GenericButton,
     GenericCallout,
-    GenericModal,
+    GenericDrawer,
     GenericTextarea,
     ParameterValueComponent,
   ],
   template: `
-    <generic-modal
+    <generic-drawer
       [open]="true"
       title="Modificar parámetro"
       [subtitle]="parameter().key"
@@ -188,7 +188,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
           </generic-button>
         </div>
       </form>
-    </generic-modal>
+    </generic-drawer>
   `,
   styles: `
     .form {

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericModal } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericDrawer } from '@2026-p4-fe/ui';
 
 import { LlmModel } from '../../data-access/llm-model.models';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
@@ -13,9 +13,9 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
 @Component({
   selector: 'app-llm-model-switch-modal',
   standalone: true,
-  imports: [OverlayFocusDirective, GenericButton, GenericCallout, GenericModal],
+  imports: [OverlayFocusDirective, GenericButton, GenericCallout, GenericDrawer],
   template: `
-    <generic-modal
+    <generic-drawer
       [open]="true"
       title="Activar modelo"
       subtitle="La conmutación reemplaza el modelo activo de esta función."
@@ -72,7 +72,7 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
           {{ submitting() ? 'Activando...' : 'Activar y conmutar' }}
         </generic-button>
       </div>
-    </generic-modal>
+    </generic-drawer>
   `,
   styles: `
     .switch-summary {

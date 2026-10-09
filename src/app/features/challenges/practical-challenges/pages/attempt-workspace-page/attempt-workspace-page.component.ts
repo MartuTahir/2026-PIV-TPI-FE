@@ -15,6 +15,7 @@ import {
   GenericCallout,
   GenericChatMessage,
   GenericEmptyState,
+  GenericDrawer,
   GenericModal,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
@@ -109,6 +110,7 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericDrawer,
     GenericModal,
     GenericSpinner,
     AttemptContextPanelComponent,
@@ -297,19 +299,19 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
       }
     }
 
-    <generic-modal
+    <generic-drawer
       [open]="showChanges()"
       (openChange)="showChanges.set($event)"
       title="Cambios sin guardar"
       subtitle="Comparación entre tu borrador local y la última versión guardada."
-      size="xl"
+      size="lg"
     >
       <app-workspace-diff-viewer
         [original]="serverFiles()"
         [modified]="workingFiles()"
         [language]="workspaceLanguage()"
       />
-    </generic-modal>
+    </generic-drawer>
 
     <generic-modal
       [open]="pendingAction() !== null"

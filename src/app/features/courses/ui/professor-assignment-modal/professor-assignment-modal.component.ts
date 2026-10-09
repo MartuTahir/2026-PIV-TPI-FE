@@ -11,7 +11,7 @@ import {
 import {
   GenericButton,
   GenericCallout,
-  GenericModal,
+  GenericDrawer,
   GenericRadioGroup,
   GenericRadioOption,
   GenericTable,
@@ -65,12 +65,12 @@ function roleLabel(role: 'teacher' | 'student'): string {
     OverlayFocusDirective,
     GenericButton,
     GenericCallout,
-    GenericModal,
+    GenericDrawer,
     GenericRadioGroup,
     GenericTable,
   ],
   template: `
-    <generic-modal
+    <generic-drawer
       [open]="true"
       title="Asignar profesor"
       subtitle="Elegí un usuario y el rol que tendrá sobre la cohorte."
@@ -125,7 +125,7 @@ function roleLabel(role: 'teacher' | 'student'): string {
           </generic-button>
         </div>
       </form>
-    </generic-modal>
+    </generic-drawer>
   `,
   styles: `
     .form {

@@ -12,7 +12,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericInput,
-  GenericModal,
+  GenericDrawer,
   GenericSwitch,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
@@ -50,12 +50,12 @@ const DESCRIPTION_MAX_LENGTH = 1000;
     GenericButton,
     GenericCallout,
     GenericInput,
-    GenericModal,
+    GenericDrawer,
     GenericSwitch,
     GenericTextarea,
   ],
   template: `
-    <generic-modal
+    <generic-drawer
       [open]="true"
       [title]="modalTitle()"
       [subtitle]="modalSubtitle()"
@@ -109,7 +109,7 @@ const DESCRIPTION_MAX_LENGTH = 1000;
           </generic-button>
         </div>
       </form>
-    </generic-modal>
+    </generic-drawer>
   `,
   styles: `
     .form {

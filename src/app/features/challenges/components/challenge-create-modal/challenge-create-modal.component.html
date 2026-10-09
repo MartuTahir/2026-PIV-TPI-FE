@@ -1,4 +1,4 @@
-<generic-modal
+<generic-drawer
   [open]="open()"
   (openChange)="open.set($event)"
   (closed)="onCancel()"
@@ -121,4 +121,4 @@
       {{ submitting() ? 'Creando...' : 'Crear desafío' }}
     </generic-button>
   </div>
-</generic-modal>
+</generic-drawer>

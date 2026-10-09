@@ -13,7 +13,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericInput,
-  GenericModal,
+  GenericDrawer,
   GenericSelect,
   GenericSelectOption,
   GenericSwitch,
@@ -33,7 +33,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
   standalone: true,
   imports: [
     OverlayFocusDirective,
-    GenericModal,
+    GenericDrawer,
     GenericInput,
     GenericTextarea,
     GenericSelect,

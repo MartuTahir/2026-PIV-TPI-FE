@@ -4,7 +4,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericInput,
-  GenericModal,
+  GenericDrawer,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -19,11 +19,11 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
     GenericButton,
     GenericCallout,
     GenericInput,
-    GenericModal,
+    GenericDrawer,
     GenericTextarea,
   ],
   template: `
-    <generic-modal
+    <generic-drawer
       [open]="true"
       title="Crear curso base"
       subtitle="Definí la información común para las futuras cohortes."
@@ -87,7 +87,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
           </generic-button>
         </div>
       </form>
-    </generic-modal>
+    </generic-drawer>
   `,
   styles: `
     .form {

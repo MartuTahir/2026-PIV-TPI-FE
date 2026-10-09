@@ -125,7 +125,7 @@
   </div>
 </section>
 @if (selected(); as item) {
-  <generic-modal
+  <generic-drawer
     [open]="true"
     [title]="'challengeLibrary.preview' | t"
     [subtitle]="item.title"
@@ -152,5 +152,5 @@
       <p class="note">{{ 'challengeLibrary.previewScope' | t }}</p>
       <p class="note">{{ 'challengeLibrary.cloneSoon' | t }}</p>
     </div>
-  </generic-modal>
+  </generic-drawer>
 }

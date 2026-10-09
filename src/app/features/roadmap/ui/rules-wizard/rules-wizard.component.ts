@@ -13,7 +13,7 @@ import {
   GenericCallout,
   GenericCard,
   GenericCheckbox,
-  GenericModal,
+  GenericDrawer,
   GenericRadioGroup,
   GenericSelect,
   GenericStepper,
@@ -81,13 +81,13 @@ const MODE_DESCRIPTION: Record<PrerequisiteMode, string> = {
     GenericCallout,
     GenericCard,
     GenericCheckbox,
-    GenericModal,
+    GenericDrawer,
     GenericRadioGroup,
     GenericSelect,
     GenericStepper,
   ],
   template: `
-    <generic-modal
+    <generic-drawer
       [open]="true"
       size="lg"
       title="🔗 Asistente de reglas"
@@ -229,7 +229,7 @@ const MODE_DESCRIPTION: Record<PrerequisiteMode, string> = {
           </div>
         </div>
       }
-    </generic-modal>
+    </generic-drawer>
   `,
   styles: `
     :host {

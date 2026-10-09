@@ -14,7 +14,7 @@ import {
   GenericCard,
   GenericCheckbox,
   GenericInput,
-  GenericModal,
+  GenericDrawer,
   GenericRadioGroup,
   GenericSelect,
   GenericStepper,
@@ -96,14 +96,14 @@ const NAME_MAX = 80;
     GenericCard,
     GenericCheckbox,
     GenericInput,
-    GenericModal,
+    GenericDrawer,
     GenericRadioGroup,
     GenericSelect,
     GenericStepper,
     GenericTextarea,
   ],
   template: `
-    <generic-modal
+    <generic-drawer
       [open]="true"
       size="lg"
       title="🧩 Asistente de nodo"
@@ -287,7 +287,7 @@ const NAME_MAX = 80;
           </div>
         </div>
       }
-    </generic-modal>
+    </generic-drawer>
   `,
   styles: `
     :host {

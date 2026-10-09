@@ -17,7 +17,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericInput,
-  GenericModal,
+  GenericDrawer,
   GenericSelect,
   GenericSelectOption,
   GenericStep,
@@ -57,17 +57,17 @@ export interface ProfessorOption {
     GenericButton,
     GenericCallout,
     GenericInput,
-    GenericModal,
+    GenericDrawer,
     GenericSelect,
     GenericStepper,
     GenericTextarea,
   ],
   template: `
-    <generic-modal
+    <generic-drawer
       [open]="true"
       [title]="modalTitle()"
       subtitle="Configuración académica integral de la cohorte y período de cursada."
-      size="xl"
+      size="lg"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"
     >
@@ -872,7 +872,7 @@ export interface ProfessorOption {
           }
         </div>
       </form>
-    </generic-modal>
+    </generic-drawer>
   `,
   styles: `
     :host {

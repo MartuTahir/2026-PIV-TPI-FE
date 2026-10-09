@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { GenericModal } from '@2026-p4-fe/ui';
+import { GenericDrawer } from '@2026-p4-fe/ui';
 
 import { LlmModel } from '../../data-access/llm-model.models';
 import { LlmModelSwitchModalComponent } from './llm-model-switch-modal.component';
@@ -126,8 +126,9 @@ describe('LlmModelSwitchModalComponent', () => {
     expect(text).toContain('2026-06');
   });
 
-  function modal(): GenericModal {
-    return fixture.debugElement.query(By.directive(GenericModal)).componentInstance as GenericModal;
+  function modal(): GenericDrawer {
+    return fixture.debugElement.query(By.directive(GenericDrawer))
+      .componentInstance as GenericDrawer;
   }
 
   function host(): HTMLElement {

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
-import { GenericButton, GenericCallout, GenericModal } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericDrawer } from '@2026-p4-fe/ui';
 
 import { GrantAdminRoleRequest } from '../../data-access/admin-account.models';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
@@ -19,7 +19,7 @@ const UUID_PATTERN =
   standalone: true,
   imports: [
     OverlayFocusDirective,
-    GenericModal,
+    GenericDrawer,
     GenericButton,
     GenericCallout,
     ReactiveFormsModule,

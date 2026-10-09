@@ -8,7 +8,7 @@ import {
   GenericCard,
   GenericEmptyState,
   GenericInput,
-  GenericModal,
+  GenericDrawer,
   GenericSpinner,
   GenericSubtitle,
   GenericTextarea,
@@ -120,7 +120,7 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
     GenericCard,
     GenericEmptyState,
     GenericInput,
-    GenericModal,
+    GenericDrawer,
     GenericSpinner,
     GenericSubtitle,
     GenericTextarea,
@@ -255,7 +255,7 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
       }
 
       @if (selectedHistoryItem(); as selectedItem) {
-        <generic-modal
+        <generic-drawer
           [open]="true"
           title="Historial auditado de corrección"
           [subtitle]="selectedItem.statement"
@@ -314,7 +314,7 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
           }
 
           <generic-button footer variant="ghost" (click)="closeHistory()">Cerrar</generic-button>
-        </generic-modal>
+        </generic-drawer>
       }
     </section>
   `,
