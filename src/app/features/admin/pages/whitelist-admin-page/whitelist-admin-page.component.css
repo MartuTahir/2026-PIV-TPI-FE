@@ -1,269 +1,261 @@
-.page {
-  max-width: 48rem;
-  margin: 0 auto;
+.command {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
 }
 
-.lead {
-  font-size: 0.875rem;
-  color: var(--tpi-text-secondary, #666);
-}
-
-.direct-card {
-  margin: 0 0 1rem;
-}
-
-.direct-card generic-title {
-  margin-top: 0;
-}
-
-.direct-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin-top: 1rem;
-  align-items: flex-start;
-}
-
-@media (width >= 640px) {
-  .direct-form {
-    flex-direction: row;
-    align-items: flex-end;
+@media (width < 760px) {
+  .command {
+    grid-template-columns: 1fr;
   }
-
-  .direct-submit {
-    font-family: var(--font-arcade), sans-serif;
-    font-size: 1rem;
-    line-height: normal;
-    height: calc(1lh + 1rem + 2 * var(--border-width, 2px) - var(--press-y, 4px));
-    margin-bottom: var(--press-y, 4px);
-  }
-}
-
-.direct-email {
-  flex: 1;
-  width: 100%;
-}
-
-.direct-role {
-  width: 100%;
-}
-
-@media (width >= 640px) {
-  .direct-role {
-    width: 10rem;
-  }
-}
-
-.loading {
-  display: flex;
-  justify-content: center;
-  padding: 2rem 0;
-}
-
-.loading-lg {
-  padding: 4rem 0;
-}
-
-.empty-card {
-  text-align: center;
-}
-
-.table-card {
-  margin-bottom: 2rem;
-  overflow: hidden;
-}
-
-.table-scroll {
-  overflow-x: auto;
-}
-
-table {
-  width: 100%;
-  font-size: 0.875rem;
-  border-collapse: collapse;
-}
-
-th {
-  text-align: left;
-  padding: 0.75rem 1.25rem;
-  font-weight: 600;
-  color: var(--tpi-text-secondary, #666);
-  background: var(--tpi-bg, #efe6d4);
-}
-
-.actions-col {
-  text-align: right;
-}
-
-td {
-  padding: 0.75rem 1.25rem;
-  border-top: 1px solid var(--tpi-border, #ddd);
 }
 
 .break {
   overflow-wrap: anywhere;
 }
 
-td.primary {
-  color: var(--tpi-text, #1a1a2e);
-}
-
-td.muted {
-  color: var(--tpi-text-secondary, #666);
-}
-
-td.actions {
-  text-align: right;
-  white-space: nowrap;
-}
-
-.action-link {
-  font-size: 0.75rem;
-  font-weight: 600;
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 0;
-}
-
-.action-link:hover {
-  text-decoration: underline;
-}
-
-.action-link-danger {
-  color: var(--tpi-danger, #b42318);
-}
-
-.request-list {
+/* The row the field offers when the typed email is not in the list yet. */
+.propose {
   display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.request-list-tight {
-  gap: 0.75rem;
-}
-
-.request-header {
-  display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  padding: 0.5rem 1rem;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--tpi-primary) 14%, transparent);
 }
 
-.request-info {
-  min-width: 0;
-  flex: 1;
+.propose-text {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+  font-size: 0.875rem;
 }
 
-.request-email {
+.propose-text b {
+  color: var(--tpi-text, #1a1a2e);
+}
+
+.propose-text span {
+  color: var(--tpi-text-secondary, #666);
+}
+
+.propose-actions,
+.row-actions,
+.modal-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.row-actions {
+  justify-content: flex-end;
+}
+
+.modal-actions {
+  justify-content: flex-end;
+}
+
+.note {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+  color: var(--tpi-text-secondary, #666);
+}
+
+.note b {
+  color: var(--tpi-text, #1a1a2e);
+}
+
+.dialog-text {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--tpi-text-secondary, #666);
+}
+
+.dialog-text b {
+  color: var(--tpi-text, #1a1a2e);
+}
+
+/* Stable height matching 10 rows so pagination does not jump on pages with fewer records. */
+.list {
+  min-height: 19.625rem;
+  overflow: hidden;
+  background: var(--tpi-surface, #fff);
+  border: 1px solid var(--tpi-border, #ddd);
+  border-radius: 0.75rem;
+}
+
+/* Fixed proportions per view: no single column swallows the spare width. */
+table {
+  width: 100%;
+  font-size: 0.875rem;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.t-enabled col:nth-child(1) {
+  width: 44%;
+}
+
+.t-enabled col:nth-child(2) {
+  width: 18%;
+}
+
+.t-enabled col:nth-child(3) {
+  width: 22%;
+}
+
+.t-enabled col:nth-child(4) {
+  width: 16%;
+}
+
+.t-pending col:nth-child(1) {
+  width: 26%;
+}
+
+.t-pending col:nth-child(2) {
+  width: 30%;
+}
+
+.t-pending col:nth-child(3) {
+  width: 12%;
+}
+
+.t-pending col:nth-child(4) {
+  width: 10%;
+}
+
+.t-pending col:nth-child(5) {
+  width: 22%;
+}
+
+.t-done col:nth-child(1) {
+  width: 32%;
+}
+
+.t-done col:nth-child(2) {
+  width: 16%;
+}
+
+.t-done col:nth-child(3) {
+  width: 36%;
+}
+
+.t-done col:nth-child(4) {
+  width: 16%;
+}
+
+th {
+  padding: 0.5rem 1rem;
+  overflow: hidden;
   font-weight: 600;
-  color: var(--tpi-text, #1a1a2e);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tpi-text-secondary, #666);
+  background: var(--tpi-bg, #efe6d4);
 }
 
-.request-date {
-  margin-top: 0.25rem;
-  font-size: 0.75rem;
+td {
+  padding: 0.4375rem 1rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+  border-top: 1px solid var(--tpi-border, #ddd);
+}
+
+td.wrap {
+  white-space: normal;
+}
+
+td.actions-cell {
+  overflow: visible;
+}
+
+.end {
+  text-align: right;
+}
+
+.muted {
   color: var(--tpi-text-secondary, #666);
 }
 
-.request-reason {
-  margin: 0.75rem 0 0;
-  padding: 0.625rem 0.75rem;
-  border-radius: var(--radius-control, 6px);
-  background: var(--bg-surface-alt, rgb(0 0 0 / 6%));
-  font-size: 0.875rem;
-  color: var(--tpi-text, #1a1a2e);
+.date {
+  color: var(--tpi-text-secondary, #666);
+  font-variant-numeric: tabular-nums;
 }
 
-generic-textarea {
-  display: block;
-  margin-top: 1rem;
+tbody tr:hover {
+  background: color-mix(in srgb, var(--tpi-text, #1a1a2e) 4%, transparent);
 }
 
-.request-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
+/* Reject and approve weigh the same: one variant, one width; the label tells them apart. */
+.pair {
+  min-width: 6.5rem;
 }
 
-.resolved-title {
-  margin-top: 2rem;
-}
-
-.pagination-bar {
+.pager-row {
   display: grid;
-  grid-template-columns: 1fr auto auto;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 0.5rem;
-}
-
-.tabs {
-  display: block;
-  margin: 1.25rem 0 1rem;
-}
-
-.panel[hidden] {
-  display: none;
-}
-
-.request-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-  margin-top: 0.25rem;
-  font-size: 0.75rem;
-  color: var(--tpi-text-secondary, #666);
-}
-
-.request-reason-text {
-  margin-top: 0.25rem;
-  font-size: 0.875rem;
-  color: var(--tpi-text-secondary, #666);
-}
-
-.reject-box {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.5rem;
+  gap: 1rem;
   margin-top: 0.75rem;
 }
 
-.reject-box generic-textarea {
-  width: 100%;
-  margin-top: 0;
-}
-
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
-
-.filters .search {
-  flex: 1 1 16rem;
-}
-
-.admins-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
-}
-
-.admin-count {
-  display: block;
-  margin-bottom: 0.75rem;
+.pager-summary {
+  margin: 0;
   font-size: 0.875rem;
+  color: var(--tpi-text-secondary, #666);
+  font-variant-numeric: tabular-nums;
 }
 
-.cell-sub {
-  font-size: 0.75rem;
-  color: var(--tpi-text-secondary, #666);
+.pager-summary b {
+  color: var(--tpi-text, #1a1a2e);
+}
+
+@media (width < 760px) {
+  table {
+    table-layout: auto;
+  }
+
+  .t-enabled col,
+  .t-pending col,
+  .t-done col {
+    width: auto;
+  }
+
+  td {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .pager-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .pager-summary {
+    font-size: 0.75rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

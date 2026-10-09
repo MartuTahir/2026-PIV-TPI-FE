@@ -58,6 +58,13 @@
   border-top: 1px solid rgb(255 255 255 / 15%);
 }
 
+/* A rail that stands for a long list packs its icons at the top instead of spreading them. */
+.sidebar.dense .group:not(.secondary) {
+  justify-content: flex-start;
+  gap: 8px;
+  padding-top: 12px;
+}
+
 /* Keyboard users get the same label tooltip that pointer users get on hover. */
 .tpi-rail-item:focus-visible::after {
   opacity: 1;

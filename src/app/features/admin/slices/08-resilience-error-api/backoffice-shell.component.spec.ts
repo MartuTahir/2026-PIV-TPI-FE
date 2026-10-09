@@ -5,11 +5,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { matchScreen } from '../../../../core/layout/navigation/backoffice-catalog';
 import { Role } from '../../../../core/models/auth.model';
 import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 
-import { BackofficeShellComponent, matchScreen } from './backoffice-shell.component';
+import { BackofficeShellComponent } from './backoffice-shell.component';
 import { AdminErrorNotificationService } from './data-access/admin-error-notification.service';
 import { createErrorApiFixture } from './data-access/error-api.fixtures';
 
@@ -36,8 +37,6 @@ const allowing = (allowed: readonly Capability[] | 'all'): unknown => ({
   useValue: { can: (c: Capability): boolean => allowed === 'all' || allowed.includes(c) },
 });
 
-const NAV_LINKS = 'nav.side a.nav-link';
-
 /** Answers the health requests the shell makes for an ADMIN, so the app can become stable. */
 async function answerHealth(
   shell: ComponentFixture<BackofficeShellComponent>,
@@ -51,17 +50,35 @@ async function answerHealth(
   shell.detectChanges();
 }
 
-/** Name and target of every link of the navigation. */
-function navLinks(host: HTMLElement): Map<string, string | null> {
-  return new Map(
-    Array.from(host.querySelectorAll<HTMLAnchorElement>(NAV_LINKS)).map(link => [
-      link.querySelector(':scope > span')?.textContent?.trim() ??
-        link.childNodes[0]?.textContent?.trim() ??
-        '',
-      link.getAttribute('href'),
-    ]),
-  );
+/** Renders the shell at a URL, with the health requests answered. */
+async function renderAt(
+  url: string,
+  providers: unknown[],
+  health: { alerts?: unknown[]; sources?: unknown[] } = {},
+): Promise<{ shell: ComponentFixture<BackofficeShellComponent>; host: HTMLElement }> {
+  configure(providers);
+  await TestBed.inject(Router).navigateByUrl(url);
+  const shell = TestBed.createComponent(BackofficeShellComponent);
+  shell.detectChanges();
+  await answerHealth(shell, health.alerts, health.sources);
+  return { shell, host: shell.nativeElement as HTMLElement };
 }
+
+const tabButtons = (host: HTMLElement): HTMLButtonElement[] =>
+  Array.from(host.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+
+/** Visible name of a tab, without its counter. */
+function tabName(tab: HTMLElement): string {
+  const copy = tab.cloneNode(true) as HTMLElement;
+  copy.querySelector('.tpi-count')?.remove();
+  return (copy.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
+/** Names of the breadcrumb, from the Backoffice to the current screen, without the separators. */
+const trail = (shell: HTMLElement): string =>
+  Array.from(shell.querySelectorAll('nav.tpi-campus-breadcrumb > :not(.tpi-sep)'))
+    .map(crumb => crumb.textContent?.trim() ?? '')
+    .join(' / ');
 
 describe('BackofficeShellComponent', () => {
   let fixture: ComponentFixture<BackofficeShellComponent>;
@@ -93,51 +110,34 @@ describe('BackofficeShellComponent', () => {
     expect(text).toContain('El modelo no está aprobado');
   });
 
-  describe('navigation', () => {
-    function render(allowed: readonly Capability[] | 'all'): HTMLElement {
-      configure([allowing(allowed)]);
-      const shell = TestBed.createComponent(BackofficeShellComponent);
-      shell.detectChanges();
-      return shell.nativeElement as HTMLElement;
-    }
+  describe('tabs', () => {
+    it('offers the sections of the active group as tabs, with the current one selected', async () => {
+      const { host } = await renderAt('/admin/users', [allowing('all')]);
 
-    const ADMIN_LINKS: Record<string, string> = {
-      Resumen: '/admin',
-      Administradores: '/admin/admins',
-      Usuarios: '/admin/users',
-      Whitelist: '/admin/whitelist',
-      Parámetros: '/admin/parameters',
-      'Proveedores LLM': '/admin/llm/providers',
-      'Modelos LLM': '/admin/llm/models',
-      Calibración: '/admin/llm/golden-set/profile',
-      'Alertas y umbrales': '/admin/alerts',
-      'Monitor de datos': '/admin/ingestion',
-      'Panel docente': '/admin/reports/teacher',
-      'KPIs de encuestas': '/admin/reports/kpis',
-      'Constructor de reportes': '/admin/reports/builder',
-      Auditoría: '/admin/audit',
-    };
-
-    it('titles the page and offers every section of the Backoffice to an ADMIN, grouped by task', () => {
-      const host = render('all');
-
-      expect(host.querySelector('h1')?.textContent).toContain('Backoffice');
-      expect(Object.fromEntries(navLinks(host))).toEqual(ADMIN_LINKS);
-      expect(
-        Array.from(host.querySelectorAll('nav.side .group-label')).map(h => h.textContent?.trim()),
-      ).toEqual(['Cuentas', 'Configuración e IA', 'Monitoreo', 'Reportes y auditoría']);
+      expect(host.querySelector('.group-label')).toBeNull();
+      expect(tabButtons(host).map(tabName)).toEqual(['Administradores', 'Usuarios', 'Whitelist']);
+      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-selected') === 'true');
+      expect(selected.map(tabName)).toEqual(['Usuarios']);
     });
 
-    it('shows only the overview when the user has no capability, and hides the empty groups', () => {
-      const host = render([]);
+    it('shows no tabs on the overview, where no group is active', async () => {
+      const { host } = await renderAt('/admin', [allowing('all')]);
 
-      expect([...navLinks(host).keys()]).toEqual(['Resumen']);
-      expect(host.querySelectorAll('nav.side .group').length).toBe(0);
+      expect(host.querySelector('generic-tabs')).toBeNull();
+      expect(host.querySelector('[role="tabpanel"]')).toBeNull();
     });
 
-    it('shows a GESTOR the overview and the account screens they manage, nothing ADMIN only', () => {
+    it('keeps the group of a screen that hangs from one of its sections', async () => {
+      const { host } = await renderAt('/admin/llm/golden-set/runs', [allowing('all')]);
+
+      expect(trail(host)).toContain('Configuración e IA');
+      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-selected') === 'true');
+      expect(selected.map(tabName)).toEqual(['Calibración']);
+    });
+
+    it('shows a GESTOR only the account sections they manage, nothing ADMIN only', async () => {
       // GIVEN: the real permission rules, with a session whose only role is GESTOR
-      configure([
+      const { host } = await renderAt('/admin/users', [
         {
           provide: TokenStoreService,
           useValue: {
@@ -147,16 +147,8 @@ describe('BackofficeShellComponent', () => {
         },
       ]);
 
-      // WHEN
-      const shell = TestBed.createComponent(BackofficeShellComponent);
-      shell.detectChanges();
-
-      // THEN: no link leads to a route the GESTOR cannot open
-      expect([...navLinks(shell.nativeElement as HTMLElement).keys()]).toEqual([
-        'Resumen',
-        'Usuarios',
-        'Whitelist',
-      ]);
+      // THEN: no tab leads to a route the GESTOR cannot open
+      expect(tabButtons(host).map(tabName)).toEqual(['Usuarios', 'Whitelist']);
     });
 
     it('does not request health data for a user who cannot read it', () => {
@@ -167,113 +159,60 @@ describe('BackofficeShellComponent', () => {
       TestBed.inject(HttpTestingController).expectNone(() => true);
     });
 
-    it('shows the teacher panel on its own capability, without the governance sections', () => {
-      const links = navLinks(render(['viewTeacherPanel']));
+    it('shows the teacher panel on its own capability, without the governance sections', async () => {
+      const { host } = await renderAt('/admin/reports/teacher', [allowing(['viewTeacherPanel'])]);
 
-      expect(links.get('Panel docente')).toBe('/admin/reports/teacher');
-      expect(links.has('Alertas y umbrales')).toBe(false);
+      expect(tabButtons(host).map(tabName)).toEqual(['Panel docente']);
     });
 
-    it('marks the current section with aria-current and never with aria-selected', async () => {
-      configure([allowing('all')]);
+    it('links the routed screen to the selected tab', async () => {
+      const { host } = await renderAt('/admin/alerts', [allowing('all')]);
+      const selected = tabButtons(host).find(tab => tab.getAttribute('aria-selected') === 'true');
+      const panel = host.querySelector('[role="tabpanel"]');
+
+      expect(panel?.getAttribute('aria-labelledby')).toBe(selected?.id);
+      expect(selected?.getAttribute('aria-controls')).toBe(panel?.id);
+    });
+
+    it('goes to a section when its tab is clicked', async () => {
+      const { shell, host } = await renderAt('/admin/audit', [allowing('all')]);
       const router = TestBed.inject(Router);
-      await router.navigateByUrl('/admin/alerts');
-      const shell = TestBed.createComponent(BackofficeShellComponent);
-      shell.detectChanges();
 
-      const host = shell.nativeElement as HTMLElement;
-      const current = host.querySelectorAll(`${NAV_LINKS}[aria-current="page"]`);
-
-      expect(current.length).toBe(1);
-      expect(current[0].getAttribute('href')).toBe('/admin/alerts');
-      expect(host.querySelector('[aria-selected]')).toBeNull();
-    });
-
-    it('opens the group of the current section on arrival', async () => {
-      configure([allowing('all')]);
-      await TestBed.inject(Router).navigateByUrl('/admin/audit');
-      const shell = TestBed.createComponent(BackofficeShellComponent);
-      shell.detectChanges();
-
-      const open = Array.from(
-        (shell.nativeElement as HTMLElement).querySelectorAll(
-          'nav.side .group-toggle[aria-expanded="true"] .group-label',
-        ),
-      ).map(label => label.textContent?.trim());
-
-      expect(open).toEqual(['Reportes y auditoría']);
-    });
-
-    it('hides the whole navigation and shows it again from the toggle', () => {
-      const host = render('all');
-      const toggle = host.querySelector<HTMLButtonElement>('.nav-toggle');
-
-      toggle?.click();
-      TestBed.tick();
-
-      expect(host.querySelector<HTMLElement>('nav.side')?.hidden).toBe(true);
-      expect(toggle?.getAttribute('aria-expanded')).toBe('false');
-
-      toggle?.click();
-      TestBed.tick();
-
-      expect(host.querySelector<HTMLElement>('nav.side')?.hidden).toBe(false);
-    });
-
-    it('goes to a section from the "Go to" menu of narrow screens', async () => {
-      configure([allowing('all')]);
-      const router = TestBed.inject(Router);
-      const shell = TestBed.createComponent(BackofficeShellComponent);
-      shell.detectChanges();
-      const host = shell.nativeElement as HTMLElement;
-
-      await answerHealth(shell);
-
-      host.querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
-      shell.detectChanges();
-      const audit = Array.from(
-        host.querySelectorAll<HTMLButtonElement>('generic-dropdown [role="menuitem"]'),
-      ).find(item => item.textContent?.trim() === 'Auditoría');
-      audit?.click();
+      tabButtons(host)
+        .find(tab => tabName(tab) === 'Constructor de reportes')
+        ?.click();
       await shell.whenStable();
 
-      expect(router.url).toBe('/admin/audit');
+      expect(router.url).toBe('/admin/reports/builder');
     });
   });
 
   describe('counters', () => {
-    async function renderWithHealth(alerts: unknown[], sources: unknown[]): Promise<HTMLElement> {
-      configure([allowing('all')]);
-      const shell = TestBed.createComponent(BackofficeShellComponent);
-      shell.detectChanges();
-      await answerHealth(shell, alerts, sources);
-      return shell.nativeElement as HTMLElement;
-    }
+    const counterOf = (host: HTMLElement, name: string): string | undefined =>
+      tabButtons(host)
+        .find(tab => tabName(tab) === name)
+        ?.querySelector('.tpi-count')
+        ?.textContent?.trim();
 
-    const badgeOf = (host: HTMLElement, name: string): string | undefined =>
-      Array.from(host.querySelectorAll(NAV_LINKS))
-        .find(link => link.textContent?.includes(name))
-        ?.querySelector('generic-badge')
-        ?.textContent?.replace(/\s+/g, ' ')
-        .trim();
-
-    it('shows how many alerts are open and how many sources are stale, with text for screen readers', async () => {
-      const host = await renderWithHealth(
-        [{ id: 'a' }, { id: 'b' }],
-        [
+    it('shows how many alerts are open and how many sources are stale', async () => {
+      const { host } = await renderAt('/admin/alerts', [allowing('all')], {
+        alerts: [{ id: 'a' }, { id: 'b' }],
+        sources: [
           { sourceTeam: 'T03', stale: true },
           { sourceTeam: 'T02', stale: false },
         ],
-      );
+      });
 
-      expect(badgeOf(host, 'Alertas y umbrales')).toBe('2 2 alertas activas');
-      expect(badgeOf(host, 'Monitor de datos')).toBe('1 1 fuentes atrasadas');
+      expect(counterOf(host, 'Alertas y umbrales')).toBe('2');
+      expect(counterOf(host, 'Monitor de datos')).toBe('1');
     });
 
     it('shows no counter when nothing needs attention', async () => {
-      const host = await renderWithHealth([], [{ sourceTeam: 'T02', stale: false }]);
+      const { host } = await renderAt('/admin/alerts', [allowing('all')], {
+        sources: [{ sourceTeam: 'T02', stale: false }],
+      });
 
-      expect(host.querySelector('nav.side generic-badge')).toBeNull();
+      expect(host.querySelector('.tpi-count')).toBeNull();
     });
   });
 
@@ -297,35 +236,33 @@ describe('BackofficeShellComponent', () => {
       };
     }
 
-    /** Names of the breadcrumb, from the Backoffice to the current screen, without the separators. */
-    const trail = (shell: HTMLElement): string =>
-      Array.from(shell.querySelectorAll('nav.tpi-campus-breadcrumb > :not(.tpi-sep)'))
-        .map(crumb => crumb.textContent?.trim() ?? '')
-        .join(' / ');
-
     it('is not shown on the overview', async () => {
       const { shell } = await openAt('/admin');
 
       expect(shell.querySelector('nav.tpi-campus-breadcrumb')).toBeNull();
     });
 
-    it('is not shown on a section, where the navigation already marks the location', async () => {
-      const { shell } = await openAt('/admin/alerts');
+    it('names the group and the active tab on a section', async () => {
+      const { shell } = await openAt('/admin/users');
 
-      expect(shell.querySelector('nav.tpi-campus-breadcrumb')).toBeNull();
+      expect(trail(shell)).toBe('Backoffice / Cuentas / Usuarios');
+      expect(shell.querySelector('.tpi-current')?.getAttribute('aria-current')).toBe('page');
+      expect(shell.querySelector('.group-label')).toBeNull();
     });
 
     it('adds the screen that hangs from the section, with the section as a way back', async () => {
       const { shell } = await openAt('/admin/parameters/PAR-01/history');
 
-      expect(trail(shell)).toBe('Backoffice / Parámetros / Historial de PAR-01');
+      expect(trail(shell)).toBe(
+        'Backoffice / Configuración e IA / Parámetros / Historial de PAR-01',
+      );
       expect(shell.querySelector('.tpi-current')?.getAttribute('aria-current')).toBe('page');
     });
 
     it('keeps the user screens under the Users section', async () => {
       const { shell } = await openAt('/admin/users/new');
 
-      expect(trail(shell)).toBe('Backoffice / Usuarios / Nuevo administrador');
+      expect(trail(shell)).toBe('Backoffice / Cuentas / Usuarios / Nuevo administrador');
     });
 
     it('matchScreen_badlyEncodedSegment_returnsItRawInsteadOfThrowing', () => {
@@ -341,11 +278,22 @@ describe('BackofficeShellComponent', () => {
     it('keeps the calibration section as the parent of its runs', async () => {
       const { shell } = await openAt('/admin/llm/golden-set/runs');
 
-      expect(trail(shell)).toBe('Backoffice / Calibración / Corridas de calibración');
+      expect(trail(shell)).toBe(
+        'Backoffice / Configuración e IA / Calibración / Corridas de calibración',
+      );
     });
 
     it('goes back to the section when its crumb is clicked', async () => {
       const { shell, router, settle } = await openAt('/admin/parameters/PAR-01/history');
+
+      shell.querySelectorAll<HTMLButtonElement>('nav.tpi-campus-breadcrumb .crumb')[2]?.click();
+      await settle();
+
+      expect(router.url).toBe('/admin/parameters');
+    });
+
+    it('goes to the first section of the group when the group crumb is clicked', async () => {
+      const { shell, router, settle } = await openAt('/admin/llm/golden-set/runs');
 
       shell.querySelectorAll<HTMLButtonElement>('nav.tpi-campus-breadcrumb .crumb')[1]?.click();
       await settle();

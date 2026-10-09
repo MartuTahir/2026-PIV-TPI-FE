@@ -4,6 +4,8 @@ import { NavigationEnd, Router } from '@angular/router';
 import { filter, map } from 'rxjs';
 
 import { Role } from '../../models/auth.model';
+import type { Capability } from '../../services/permissions.service';
+import { GROUPS, HOME_SECTION, SECTIONS } from './backoffice-catalog';
 
 /** Icons available in the shell sprite (`nav-icon-sprite`). */
 export type NavIconName =
@@ -19,7 +21,9 @@ export type NavIconName =
   | 'survey'
   | 'sliders'
   | 'key'
-  | 'users';
+  | 'users'
+  | 'eye'
+  | 'scroll';
 
 /** One destination of the shell navigation. */
 export interface NavItem {
@@ -34,6 +38,8 @@ export interface NavItem {
    * outside the Backoffice shell, like `/admin/settings`) keeps the parent active.
    */
   readonly excludes?: readonly string[];
+  /** Further route prefixes that also keep the item active, for an item that stands for a group of screens. */
+  readonly match?: readonly string[];
 }
 
 const isUnder = (url: string, base: string): boolean => url === base || url.startsWith(`${base}/`);
@@ -41,7 +47,8 @@ const isUnder = (url: string, base: string): boolean => url === base || url.star
 /** Whether `url` is the item's route or one of its subpages, and not a sibling's route. */
 export function isNavItemActive(item: NavItem, url: string): boolean {
   const path = url.split(/[?#]/)[0];
-  return isUnder(path, item.path) && !item.excludes?.some(base => isUnder(path, base));
+  const owned = isUnder(path, item.path) || !!item.match?.some(base => isUnder(path, base));
+  return owned && !item.excludes?.some(base => isUnder(path, base));
 }
 
 /** Current router URL as a signal; call in an injection context. */
@@ -60,6 +67,8 @@ export function injectCurrentUrl(): Signal<string> {
 export interface RoleNavigation {
   readonly primary: readonly NavItem[];
   readonly secondary: readonly NavItem[];
+  /** Tighter rail without vertical centring, for roles whose rail stands for a long list. */
+  readonly dense?: boolean;
 }
 
 const dashboard: NavItem = { path: '/dashboard', labelKey: 'navbar.items.dashboard', icon: 'home' };
@@ -80,20 +89,37 @@ const roadmap: NavItem = { path: '/roadmap', labelKey: 'navbar.items.roadmap', i
 const aiTutor: NavItem = { path: '/ai-tutor', labelKey: 'navbar.items.aiTutor', icon: 'bot' };
 const surveys: NavItem = { path: '/surveys', labelKey: 'navbar.items.surveys', icon: 'survey' };
 
-const ADMIN_NAVIGATION: RoleNavigation = {
-  primary: [
-    {
-      path: '/admin',
-      labelKey: 'navbar.items.backoffice',
-      icon: 'sliders',
-      excludes: ['/admin/whitelist', '/admin/users'],
-    },
-    { path: '/admin/whitelist', labelKey: 'navbar.items.access', icon: 'key' },
-    courses,
-    challenges,
-  ],
-  secondary: [{ path: '/admin/users', labelKey: 'navbar.items.users', icon: 'users' }],
-};
+/**
+ * Navigation of the Backoffice roles: the overview, then one rail item per group of sections the
+ * role may open (it leads to the group's first section, the rest are tabs inside the screen).
+ * Courses and challenges stay reachable below.
+ *
+ * @param can whether the session holds a capability; groups left without sections are left out.
+ */
+export function backofficeNavigation(can: (capability: Capability) => boolean): RoleNavigation {
+  const permitted = GROUPS.map(group => ({
+    group,
+    sections: group.sections.filter(section => !section.capability || can(section.capability)),
+  })).filter(({ sections }) => sections.length > 0);
+  const groupItems = permitted.map(({ group, sections }): NavItem => ({
+    path: sections[0].route,
+    labelKey: group.labelKey,
+    icon: group.icon,
+    match: sections.map(section => section.match ?? section.route),
+  }));
+  const overview: NavItem = {
+    path: HOME_SECTION.route,
+    labelKey: HOME_SECTION.labelKey,
+    icon: 'home',
+    excludes: SECTIONS.filter(section => section !== HOME_SECTION).map(
+      section => section.match ?? section.route,
+    ),
+  };
+  return { primary: [overview, ...groupItems], secondary: [courses, challenges], dense: true };
+}
+
+/** Everything the Backoffice offers, for a role that may open it all. */
+const ADMIN_NAVIGATION: RoleNavigation = backofficeNavigation(() => true);
 
 /**
  * Shell navigation per global role, following the redesign mock: the primary items are

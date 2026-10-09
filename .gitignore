@@ -27,6 +27,9 @@ Thumbs.db
 # Docker
 docker-compose.yml
 
-# Local AI tool outputs
+# Local AI tool outputs & dev environments
 .impeccable/
 graphify-out/
+.claude/
+.skill-hub/
+front-local/

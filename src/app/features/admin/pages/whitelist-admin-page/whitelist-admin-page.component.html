@@ -1,344 +1,413 @@
 <div class="page">
-  <generic-title [level]="1">Accesos</generic-title>
-  <p class="lead">
-    Resolvé los pedidos de habilitación, gestioná qué emails de profesores y gestores pueden entrar
-    a la plataforma y quiénes son administradores.
-  </p>
+  <div class="visually-hidden">
+    <generic-title [level]="1">Whitelist</generic-title>
+  </div>
 
-  <generic-tabs
-    class="tabs"
-    [tabs]="tabs()"
-    [activeId]="tab()"
-    (activeIdChange)="selectTab($event)"
-  />
+  <div class="command">
+    <generic-search-field
+      label="Buscar o habilitar un email"
+      placeholder="Buscar o habilitar un email…"
+      clearLabel="Borrar búsqueda"
+      [value]="query()"
+      (valueChange)="onQueryChange($event)"
+    />
+    <generic-segmented
+      label="Vista"
+      [options]="viewOptions()"
+      [value]="view()"
+      (valueChange)="setView($event)"
+    />
+  </div>
 
-  <!-- ───────── Pendientes ───────── -->
-  <section class="panel" [hidden]="tab() !== 'pending'" aria-label="Solicitudes pendientes">
-    @if (requests() === undefined) {
-      <div class="loading loading-lg"><generic-spinner size="md" /></div>
-    } @else if (requests() === null) {
-      <generic-card tone="red" padding="md" class="empty-card">
-        No pudimos cargar las solicitudes de lista blanca. Revisá que el servicio esté activo.
-      </generic-card>
-    } @else {
-      <div class="request-list">
-        @for (request of pending(); track request.id) {
-          <generic-card padding="sm" class="request-card">
-            <div class="request-header">
-              <div class="request-info">
-                <p class="request-email break">{{ request.email }}</p>
-                <p class="request-meta">
-                  <span>
-                    Pide rol
-                    <b>Profesor</b>
-                  </span>
-                  @if (request.createdAt) {
-                    <span class="tpi-num">{{ request.createdAt | date: 'dd/MM/yyyy HH:mm' }}</span>
-                  }
-                  @if (request.expiresAt) {
-                    <span class="tpi-num">
-                      Vence: {{ request.expiresAt | date: 'dd/MM/yyyy HH:mm' }}
-                    </span>
-                  }
-                </p>
-                @if (request.reason) {
-                  <blockquote class="request-reason">{{ request.reason }}</blockquote>
-                }
-              </div>
-
-              @if (processingId() === request.id) {
-                <div class="request-actions"><generic-spinner size="sm" /></div>
-              } @else {
-                <div class="request-actions">
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
-                    [destructive]="true"
-                    [attr.aria-expanded]="rejectingId() === request.id"
-                    (click)="toggleReject(request)"
-                  >
-                    Rechazar
-                  </generic-button>
-                  <generic-button variant="primary" size="sm" (click)="approve(request)">
-                    Aprobar
-                  </generic-button>
-                </div>
-              }
-            </div>
-
-            @if (rejectingId() === request.id && processingId() !== request.id) {
-              <div class="reject-box">
-                <generic-textarea
-                  label="Motivo del rechazo (obligatorio)"
-                  [rows]="2"
-                  [value]="rejectionReasons()[request.id] ?? ''"
-                  (valueChange)="setRejectionReason(request.id, $event)"
-                  placeholder="ej. el email no corresponde a la cátedra"
-                />
-                <generic-button variant="danger" size="sm" (click)="reject(request)">
-                  Confirmar rechazo
-                </generic-button>
-              </div>
-            }
-          </generic-card>
-        } @empty {
-          <generic-card tone="default" padding="md" class="empty-card">
-            No hay solicitudes pendientes.
-          </generic-card>
-        }
-      </div>
-
-      @if (resolved().length) {
-        <generic-title [level]="2" class="resolved-title">Finalizadas</generic-title>
-        <div class="request-list request-list-tight">
-          @for (request of resolved(); track request.id) {
-            <generic-card
-              [tone]="
-                request.status === 'EXPIRED'
-                  ? 'default'
-                  : request.status === 'APPROVED'
-                    ? 'green'
-                    : 'red'
-              "
-              padding="sm"
-            >
-              <div class="request-header">
-                <div class="request-info">
-                  <p class="request-email break">{{ request.email }}</p>
-                  @if (request.status === 'EXPIRED' && request.expiresAt) {
-                    <p class="request-date">
-                      Venció: {{ request.expiresAt | date: 'dd/MM/yyyy HH:mm' }}
-                    </p>
-                  }
-                  @if (request.rejectionReason) {
-                    <p class="request-reason-text">Motivo: {{ request.rejectionReason }}</p>
-                  }
-                </div>
-                <generic-badge
-                  [tone]="
-                    request.status === 'EXPIRED'
-                      ? 'neutral'
-                      : request.status === 'APPROVED'
-                        ? 'green'
-                        : 'red'
-                  "
-                >
-                  {{ statusLabel(request.status) }}
-                </generic-badge>
-              </div>
-            </generic-card>
-          }
-        </div>
-      }
-    }
-  </section>
-
-  <!-- ───────── Habilitados ───────── -->
-  <section class="panel" [hidden]="tab() !== 'enabled'" aria-label="Emails habilitados">
-    <generic-card padding="sm" class="direct-card">
-      <div class="direct-form">
-        <generic-input
-          label="Habilitar email"
-          type="email"
-          placeholder="docente@frc.utn.edu.ar"
-          hint="Entra directo, sin esperar a que lo pida."
-          class="direct-email"
-          [value]="directEmail()"
-          (valueChange)="directEmail.set($event)"
-        />
-        <generic-select
-          label="Rol"
-          [options]="roleOptions"
-          class="direct-role"
-          [value]="directRole()"
-          (valueChange)="directRole.set($any($event))"
-        />
+  @if (proposedEmail(); as email) {
+    <div class="propose" role="group" aria-label="Habilitar email">
+      <p class="propose-text">
+        <b class="break">{{ email }}</b>
+        <span>no está en la lista</span>
+      </p>
+      <div class="propose-actions">
         <generic-button
           variant="primary"
           size="sm"
-          class="direct-submit"
-          [disabled]="adding()"
-          (click)="addDirect(directEmail())"
+          [disabled]="adding() !== null"
+          (click)="addDirect(email, 'PROFESSOR')"
         >
-          {{ adding() ? 'Agregando…' : 'Habilitar' }}
+          {{ adding() === 'PROFESSOR' ? 'Habilitando…' : 'Habilitar como Profesor' }}
+        </generic-button>
+        <generic-button
+          variant="secondary"
+          size="sm"
+          [disabled]="adding() !== null"
+          (click)="addDirect(email, 'GESTOR')"
+        >
+          {{ adding() === 'GESTOR' ? 'Habilitando…' : 'Habilitar como Gestor' }}
         </generic-button>
       </div>
-    </generic-card>
-
-    <div class="filters">
-      <generic-search-field
-        class="search"
-        label="Buscar email"
-        placeholder="Buscar email"
-        [value]="search()"
-        (valueChange)="search.set($event)"
-      />
-      <generic-segmented
-        size="sm"
-        label="Filtrar por rol"
-        [options]="roleFilterOptions"
-        [value]="roleFilter()"
-        (valueChange)="roleFilter.set($event)"
-      />
     </div>
+  }
 
-    @if (entries() === undefined) {
-      <div class="loading"><generic-spinner size="sm" /></div>
-    } @else if (entries() === null) {
-      <generic-card tone="red" padding="sm" class="empty-card">
-        No pudimos cargar la lista blanca.
-        <p>{{ entriesError() }}</p>
-        <generic-button variant="ghost" size="sm" (click)="retryEntries()">
-          Reintentar
-        </generic-button>
-      </generic-card>
-    } @else {
-      @if (entries()!.length === 0) {
-        <generic-card tone="default" padding="sm" class="empty-card">
-          Todavía no hay emails habilitados.
-        </generic-card>
-      } @else if (visibleEntries().length === 0) {
-        <generic-card tone="default" padding="sm" class="empty-card">
-          Ningún email de esta página coincide con el filtro.
-        </generic-card>
-      } @else {
-        <generic-card tone="default" padding="none" class="table-card">
-          <div class="table-scroll">
-            <table>
+  @switch (view()) {
+    <!-- ───────── Habilitados ───────── -->
+    @case ('enabled') {
+      @switch (enabledState()) {
+        @case ('loading') {
+          <div class="list" aria-busy="true">
+            <table class="t-enabled">
+              <colgroup>
+                <col />
+                <col />
+                <col />
+                <col />
+              </colgroup>
               <thead>
                 <tr>
-                  <th>Email</th>
-                  <th>Rol</th>
-                  <th>Agregado</th>
-                  <th class="actions-col">Acción</th>
+                  <th scope="col">Email</th>
+                  <th scope="col">Rol</th>
+                  <th scope="col">Agregado</th>
+                  <th scope="col" class="end">Acciones</th>
                 </tr>
               </thead>
               <tbody>
-                @for (entry of visibleEntries(); track entry.id) {
+                @for (row of skeletonRows; track row) {
                   <tr>
-                    <td class="primary break">{{ entry.email }}</td>
-                    <td>
-                      <generic-badge tone="cyan">{{ entry.role | roleLabel }}</generic-badge>
-                    </td>
-                    <td class="muted">
-                      @if (entry.createdAt) {
-                        {{ entry.createdAt | date: 'dd/MM/yyyy HH:mm' }}
-                      }
-                    </td>
-                    <td class="actions">
-                      @if (removingId() === entry.id) {
-                        <generic-spinner size="sm" />
-                      } @else {
-                        <button class="action-link action-link-danger" (click)="removeEntry(entry)">
-                          Quitar
-                        </button>
-                      }
-                    </td>
+                    <td><generic-skeleton variant="text" [lines]="1" /></td>
+                    <td><generic-skeleton variant="text" [lines]="1" /></td>
+                    <td><generic-skeleton variant="text" [lines]="1" /></td>
+                    <td></td>
                   </tr>
                 }
               </tbody>
             </table>
           </div>
-        </generic-card>
+        }
+        @case ('error') {
+          <generic-callout
+            tone="danger"
+            [title]="
+              searching() ? 'No pudimos buscar en la lista.' : 'No pudimos cargar la lista blanca.'
+            "
+          >
+            @if (!searching()) {
+              {{ entriesError() }}
+            }
+            <generic-button
+              action
+              variant="ghost"
+              size="sm"
+              (click)="searching() ? retryPool() : retryEntries()"
+            >
+              Reintentar
+            </generic-button>
+          </generic-callout>
+        }
+        @default {
+          @if (visibleEntries().length) {
+            <div class="list">
+              <table class="t-enabled">
+                <colgroup>
+                  <col />
+                  <col />
+                  <col />
+                  <col />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th scope="col">Email</th>
+                    <th scope="col">Rol</th>
+                    <th scope="col">Agregado</th>
+                    <th scope="col" class="end">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (entry of visibleEntries(); track entry.id) {
+                    <tr>
+                      <td [title]="entry.email">{{ entry.email }}</td>
+                      <td>{{ entry.role | roleLabel }}</td>
+                      <td class="date" [title]="entry.createdAt | date: 'dd/MM/yyyy HH:mm'">
+                        {{ entry.createdAt | date: 'dd/MM/yyyy' }}
+                      </td>
+                      <td class="end">
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          [destructive]="true"
+                          [disabled]="removingId() !== null"
+                          [ariaLabel]="'Quitar ' + entry.email"
+                          (click)="askRemove(entry, $event)"
+                        >
+                          Quitar
+                        </generic-button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else if (searching()) {
+            @if (!proposedEmail()) {
+              <generic-empty-state
+                title="Ningún email habilitado coincide."
+                description="Escribí el email completo para habilitarlo."
+              />
+            }
+          } @else {
+            <generic-empty-state title="Todavía no hay emails habilitados." />
+          }
+          @if (searching() && poolTotal() > poolSize) {
+            <p class="note">Se buscó entre los primeros {{ poolSize }} emails.</p>
+          }
+        }
+      }
+
+      <p class="visually-hidden page-status" role="status" aria-live="polite" aria-atomic="true">
+        @if (!entriesLoading() && entries() !== null && entries() !== undefined) {
+          Página {{ totalPages() === 0 ? 0 : page() + 1 }} de {{ totalPages() }} ·
+          {{ totalElements() }} emails
+        }
+      </p>
+
+      @if (showPager()) {
+        <div class="pager-row">
+          <p class="pager-summary">
+            Mostrando
+            <b>{{ rangeFrom() }}–{{ rangeTo() }}</b>
+            de
+            <b>{{ totalElements() }}</b>
+            emails
+          </p>
+          <!-- The kit has no centred layout: its summary is blanked and rendered on the left by this page. -->
+          <generic-pagination
+            noun="emails"
+            summaryText=" "
+            [page]="page()"
+            [pageSize]="pageSize"
+            [pageSizeOptions]="[]"
+            [total]="totalElements()"
+            (pageChange)="goToPage($event)"
+          />
+          <span></span>
+        </div>
       }
     }
 
-    <nav class="pagination-bar" aria-label="Whitelist pagination">
-      <span class="pagination-info lead" role="status" aria-live="polite" aria-atomic="true">
-        @if (!entriesLoading() && entries() !== null && entries() !== undefined) {
-          Page {{ totalPages() === 0 ? 0 : page() + 1 }} of {{ totalPages() }} ·
-          {{ totalElements() }} records
-        }
-      </span>
-      <generic-button
-        variant="ghost"
-        size="sm"
-        [disabled]="!canPrevious()"
-        aria-label="Previous whitelist page"
-        (click)="previousPage()"
-      >
-        Previous
-      </generic-button>
-      <generic-button
-        variant="ghost"
-        size="sm"
-        [disabled]="!canNext()"
-        aria-label="Next whitelist page"
-        (click)="nextPage()"
-      >
-        Next
-      </generic-button>
-    </nav>
-  </section>
-
-  <!-- ───────── Administradores ───────── -->
-  <section class="panel" [hidden]="tab() !== 'admins'" aria-label="Administradores">
-    <div class="admins-head">
-      <p class="lead">
-        Cuentas con rol de administrador. Siempre tiene que quedar al menos una activa.
-      </p>
-      <a class="tpi-btn tpi-btn-primary tpi-btn-sm" routerLink="/admin/users">
-        Asignar administrador
-      </a>
-    </div>
-
-    @if (admins() === undefined) {
-      <div class="loading"><generic-spinner size="sm" /></div>
-    } @else if (admins() === null) {
-      <generic-card tone="red" padding="sm" class="empty-card">
-        No pudimos cargar los administradores.
-        <generic-button variant="ghost" size="sm" (click)="loadAdmins()">Reintentar</generic-button>
-      </generic-card>
-    } @else if (admins()!.length === 0) {
-      <generic-card tone="default" padding="sm" class="empty-card">
-        No hay administradores para mostrar.
-      </generic-card>
-    } @else {
-      <generic-card padding="sm" class="admin-count">
-        <span>
-          Activos:
-          <b class="tpi-num">{{ activeAdmins() }}</b>
-        </span>
-      </generic-card>
-      <generic-card tone="default" padding="none" class="table-card">
-        <div class="table-scroll">
-          <table>
+    <!-- ───────── Pendientes ───────── -->
+    @case ('pending') {
+      @if (requests() === undefined) {
+        <div class="list" aria-busy="true">
+          <table class="t-pending">
+            <tbody>
+              @for (row of skeletonRows; track row) {
+                <tr>
+                  <td><generic-skeleton variant="text" [lines]="1" /></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else if (requests() === null) {
+        <generic-callout tone="danger" title="No pudimos cargar las solicitudes.">
+          Revisá que el servicio esté activo.
+          <generic-button action variant="ghost" size="sm" (click)="retryRequests()">
+            Reintentar
+          </generic-button>
+        </generic-callout>
+      } @else if (visiblePending().length) {
+        <p class="note">
+          Al aprobar, el email queda habilitado como
+          <b>Profesor</b>
+          .
+        </p>
+        <div class="list">
+          <table class="t-pending">
+            <colgroup>
+              <col />
+              <col />
+              <col />
+              <col />
+              <col />
+            </colgroup>
             <thead>
               <tr>
-                <th>Persona</th>
-                <th>Estado</th>
-                <th>Alta</th>
-                <th class="actions-col">Acción</th>
+                <th scope="col">Email</th>
+                <th scope="col">Motivo</th>
+                <th scope="col">Pedida</th>
+                <th scope="col">Vence</th>
+                <th scope="col" class="end">Acciones</th>
               </tr>
             </thead>
             <tbody>
-              @for (admin of admins(); track admin.id) {
+              @for (request of visiblePending(); track request.id) {
                 <tr>
-                  <td class="primary break">
-                    <div>{{ admin.firstNames }} {{ admin.lastNames }}</div>
-                    <div class="cell-sub">{{ admin.email }}</div>
-                  </td>
-                  <td>
-                    <generic-badge [tone]="admin.accountStatus === 'ACTIVE' ? 'green' : 'neutral'">
-                      {{ admin.accountStatus === 'ACTIVE' ? 'Activo' : 'Inactivo' }}
-                    </generic-badge>
-                  </td>
-                  <td class="muted">
-                    @if (admin.createdAt) {
-                      {{ admin.createdAt | date: 'dd/MM/yyyy' }}
+                  <td [title]="request.email">{{ request.email }}</td>
+                  <td class="wrap muted">{{ request.reason || '—' }}</td>
+                  <td class="date">{{ request.createdAt | date: 'dd/MM HH:mm' }}</td>
+                  <td class="date">
+                    @if (request.expiresAt) {
+                      <generic-badge tone="gold" size="sm">
+                        {{ request.expiresAt | date: 'dd/MM' }}
+                      </generic-badge>
                     }
                   </td>
-                  <td class="actions">
-                    <a class="action-link" [routerLink]="['/admin/users', admin.id, 'role']">
-                      Cambiar rol
-                    </a>
+                  <td class="end actions-cell">
+                    <div class="row-actions">
+                      <generic-button
+                        class="pair"
+                        variant="secondary"
+                        size="sm"
+                        [disabled]="processingId() !== null"
+                        (click)="askReject(request, $event)"
+                      >
+                        Rechazar
+                      </generic-button>
+                      <generic-button
+                        class="pair"
+                        variant="secondary"
+                        size="sm"
+                        [disabled]="processingId() !== null"
+                        (click)="approve(request)"
+                      >
+                        Aprobar
+                      </generic-button>
+                    </div>
                   </td>
                 </tr>
               }
             </tbody>
           </table>
         </div>
-      </generic-card>
+      } @else {
+        <generic-empty-state
+          [title]="searching() ? 'Ninguna solicitud coincide.' : 'No hay solicitudes pendientes.'"
+        />
+      }
     }
-  </section>
+
+    <!-- ───────── Finalizadas ───────── -->
+    @case ('done') {
+      @if (requests() === undefined) {
+        <div class="list" aria-busy="true">
+          <table class="t-done">
+            <tbody>
+              @for (row of skeletonRows; track row) {
+                <tr>
+                  <td><generic-skeleton variant="text" [lines]="1" /></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else if (requests() === null) {
+        <generic-callout tone="danger" title="No pudimos cargar las solicitudes.">
+          Revisá que el servicio esté activo.
+          <generic-button action variant="ghost" size="sm" (click)="retryRequests()">
+            Reintentar
+          </generic-button>
+        </generic-callout>
+      } @else if (visibleResolved().length) {
+        <div class="list">
+          <table class="t-done">
+            <colgroup>
+              <col />
+              <col />
+              <col />
+              <col />
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">Email</th>
+                <th scope="col">Resultado</th>
+                <th scope="col">Detalle</th>
+                <th scope="col">Fecha</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (request of visibleResolved(); track request.id) {
+                <tr>
+                  <td [title]="request.email">{{ request.email }}</td>
+                  <td>
+                    <generic-badge
+                      size="sm"
+                      [tone]="
+                        request.status === 'APPROVED'
+                          ? 'success'
+                          : request.status === 'REJECTED'
+                            ? 'danger'
+                            : 'neutral'
+                      "
+                      [appearance]="request.status === 'EXPIRED' ? 'outline' : 'soft'"
+                    >
+                      {{ statusLabel(request.status) }}
+                    </generic-badge>
+                  </td>
+                  <td class="wrap muted">
+                    @if (request.status === 'EXPIRED' && request.expiresAt) {
+                      Venció: {{ request.expiresAt | date: 'dd/MM/yyyy HH:mm' }}
+                    } @else {
+                      {{ request.rejectionReason || '—' }}
+                    }
+                  </td>
+                  <td class="date">
+                    {{
+                      request.reviewedAt ?? request.expiresAt ?? request.createdAt
+                        | date: 'dd/MM/yyyy'
+                    }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <generic-empty-state
+          [title]="
+            searching() ? 'Ninguna solicitud coincide.' : 'Todavía no hay solicitudes finalizadas.'
+          "
+        />
+      }
+    }
+  }
+
+  <generic-modal
+    size="sm"
+    title="Rechazar solicitud"
+    [subtitle]="rejectTarget()?.email ?? ''"
+    [open]="rejectTarget() !== null"
+    (closed)="closeReject()"
+  >
+    <generic-textarea
+      label="Motivo (obligatorio)"
+      placeholder="ej. el email no corresponde a la cátedra"
+      [rows]="3"
+      [value]="rejectReason()"
+      [error]="rejectError()"
+      (valueChange)="onRejectReason($event)"
+    />
+    <div footer class="modal-actions">
+      <generic-button variant="ghost" (click)="closeReject()">Cancelar</generic-button>
+      <generic-button
+        variant="danger"
+        [disabled]="processingId() !== null"
+        (click)="confirmReject()"
+      >
+        Rechazar
+      </generic-button>
+    </div>
+  </generic-modal>
+
+  <generic-modal
+    size="sm"
+    title="¿Quitar de la whitelist?"
+    [open]="removeTarget() !== null"
+    (closed)="cancelRemove()"
+  >
+    <p class="dialog-text">
+      <b class="break">{{ removeTarget()?.email }}</b>
+      ya no va a poder registrarse. Si ya tiene una cuenta creada, sigue activa: para desactivarla,
+      hacelo desde Usuarios.
+    </p>
+    <div footer class="modal-actions">
+      <generic-button variant="ghost" (click)="cancelRemove()">Cancelar</generic-button>
+      <generic-button variant="danger" (click)="confirmRemove()">Quitar</generic-button>
+    </div>
+  </generic-modal>
 </div>

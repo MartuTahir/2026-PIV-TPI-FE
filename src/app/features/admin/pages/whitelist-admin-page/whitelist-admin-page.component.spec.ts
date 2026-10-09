@@ -42,6 +42,10 @@ function pageResponse(page: number, totalElements = 21): WhitelistPageResponse {
   };
 }
 
+const POOL_URL = `${API.whitelist}?page=0&size=100`;
+const normalize = (text: string | null | undefined): string =>
+  (text ?? '').replace(/\s+/g, ' ').trim();
+
 describe('WhitelistAdminPageComponent pagination', () => {
   let fixture: ComponentFixture<WhitelistAdminPageComponent>;
   let http: HttpTestingController;
@@ -117,6 +121,16 @@ describe('WhitelistAdminPageComponent pagination', () => {
     fixture.detectChanges();
   }
 
+  /** The page opens on Pendientes while a request waits; these tests read the enabled list. */
+  function show(label: string): void {
+    const option = Array.from(
+      compiled.querySelectorAll<HTMLButtonElement>('generic-segmented button'),
+    ).find(item => item.textContent?.trim().startsWith(label));
+    expect(option).toBeDefined();
+    option!.click();
+    fixture.detectChanges();
+  }
+
   function button(label: string): HTMLButtonElement {
     const result = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button')).find(
       item => item.textContent?.trim() === label,
@@ -130,109 +144,267 @@ describe('WhitelistAdminPageComponent pagination', () => {
     fixture.detectChanges();
   }
 
-  function triggerNavigation(label: string): void {
-    const element = fixture.debugElement
-      .queryAll(By.css('.pagination-bar generic-button'))
-      .find(item => (item.nativeElement as HTMLElement).textContent?.trim() === label);
-    element!.triggerEventHandler('click', undefined);
+  function pagerButton(label: string): HTMLButtonElement | null {
+    return compiled.querySelector<HTMLButtonElement>(
+      `generic-pagination button[aria-label="${label}"]`,
+    );
+  }
+
+  function goNext(): void {
+    pagerButton('Página siguiente')!.click();
     fixture.detectChanges();
   }
 
+  function goPrevious(): void {
+    pagerButton('Página anterior')!.click();
+    fixture.detectChanges();
+  }
+
+  function emitPage(page: number): void {
+    fixture.debugElement
+      .query(By.css('generic-pagination'))
+      .triggerEventHandler('pageChange', page);
+    fixture.detectChanges();
+  }
+
+  /** Types in the single field of the page: it filters the lists and offers to enable new emails. */
+  function typeQuery(text: string): void {
+    fixture.debugElement
+      .query(By.css('generic-search-field'))
+      .triggerEventHandler('valueChange', text);
+    fixture.detectChanges();
+  }
+
+  function loadPool(totalElements = 21): void {
+    http.expectOne(POOL_URL).flush(pageResponse(0, totalElements));
+    fixture.detectChanges();
+  }
+
+  /** The dialog buttons, apart from the row buttons that share their labels. */
+  function dialogButton(label: string): HTMLButtonElement {
+    const result = Array.from(
+      compiled.querySelectorAll<HTMLButtonElement>('generic-modal button'),
+    ).find(item => item.textContent?.trim() === label);
+    expect(result).toBeDefined();
+    return result!;
+  }
+
+  function confirmRemove(): void {
+    dialogButton('Quitar').click();
+    fixture.detectChanges();
+  }
+
+  const status = (): string => normalize(compiled.querySelector('.page-status')?.textContent);
+  const summary = (): string => normalize(compiled.querySelector('.pager-summary')?.textContent);
+
   it('requests page zero with size ten and renders only its content and totals', () => {
     loadPage(0);
+    show('Habilitados');
     expect(compiled.querySelectorAll('tbody tr').length).toBe(10);
     expect(compiled.textContent).toContain('professor-0@example.com');
     expect(compiled.textContent).not.toContain('professor-10@example.com');
-    expect(compiled.querySelector('.pagination-info')?.textContent).toContain('Page 1 of 3');
-    expect(compiled.querySelector('.pagination-info')?.textContent).toContain('21 records');
-    expect(button('Previous').disabled).toBe(true);
-    expect(button('Next').disabled).toBe(false);
+    expect(summary()).toBe('Mostrando 1–10 de 21 emails');
+    expect(status()).toBe('Página 1 de 3 · 21 emails');
+    expect(pagerButton('Página anterior')!.disabled).toBe(true);
+    expect(pagerButton('Página siguiente')!.disabled).toBe(false);
+  });
+
+  it('counts each view next to its name', () => {
+    loadPage(0);
+    const labels = Array.from(compiled.querySelectorAll('generic-segmented button')).map(item =>
+      normalize(item.textContent),
+    );
+    expect(labels).toEqual(['Habilitados 21', 'Pendientes 1', 'Finalizadas 0']);
   });
 
   it('requests the following and previous backend pages when navigating', () => {
     loadPage(0);
-    click('Next');
+    show('Habilitados');
+    goNext();
     loadPage(1);
-    expect(compiled.querySelector('.pagination-info')?.textContent).toContain('Page 2 of 3');
+    expect(status()).toBe('Página 2 de 3 · 21 emails');
     expect(compiled.textContent).toContain('professor-10@example.com');
-    click('Previous');
+    goPrevious();
     loadPage(0);
-    expect(button('Previous').disabled).toBe(true);
+    expect(pagerButton('Página anterior')!.disabled).toBe(true);
   });
 
-  it('never requests negative pages or pages beyond the final page even if events are triggered', () => {
+  it('never requests negative pages or pages beyond the final page even if events are emitted', () => {
     loadPage(0);
-    triggerNavigation('Previous');
+    show('Habilitados');
+    emitPage(-1);
     http.expectNone(request => request.url === API.whitelist);
-    click('Next');
+    goNext();
     loadPage(1);
-    click('Next');
+    goNext();
     loadPage(2);
-    expect(button('Next').disabled).toBe(true);
-    triggerNavigation('Next');
+    expect(pagerButton('Página siguiente')!.disabled).toBe(true);
+    emitPage(3);
     http.expectNone(request => request.url === API.whitelist);
   });
 
-  it('disables navigation while a page is loading', () => {
+  it('takes the pager away while a page is loading', () => {
     loadPage(0);
-    click('Next');
+    show('Habilitados');
+    goNext();
     const request = expectPage(1);
-    expect(button('Previous').disabled).toBe(true);
-    expect(button('Next').disabled).toBe(true);
-    triggerNavigation('Next');
-    http.expectNone(item => item.url === API.whitelist);
+    expect(compiled.querySelector('generic-pagination')).toBeNull();
+    expect(compiled.querySelector('[aria-busy="true"]')).not.toBeNull();
     request.flush(pageResponse(1));
-  });
-
-  it('disables both controls for a single page while showing totals', () => {
-    loadPage(0, 3);
-    expect(button('Previous').disabled).toBe(true);
-    expect(button('Next').disabled).toBe(true);
-    expect(compiled.querySelector('.pagination-info')?.textContent).toContain('Page 1 of 1');
-    expect(compiled.querySelector('.pagination-info')?.textContent).toContain('3 records');
-  });
-
-  it('shows zero totals and disables navigation for an empty whitelist', () => {
-    loadPage(0, 0);
-    expect(compiled.querySelector('.pagination-info')?.textContent).toContain('Page 0 of 0');
-    expect(compiled.querySelector('.pagination-info')?.textContent).toContain('0 records');
-    expect(button('Previous').disabled).toBe(true);
-    expect(button('Next').disabled).toBe(true);
-  });
-
-  it('resets to page zero and reloads after adding an entry', () => {
-    loadPage(0);
-    click('Next');
-    loadPage(1);
-    fixture.debugElement
-      .query(By.css('generic-input'))
-      .triggerEventHandler('valueChange', 'new@example.com');
     fixture.detectChanges();
-    button('Habilitar').click();
-    const request = http.expectOne(
-      request => request.url === API.whitelist && request.method === 'POST',
-    );
+    expect(compiled.querySelector('generic-pagination')).not.toBeNull();
+  });
+
+  it('shows no pager for a single page, only the totals for screen readers', () => {
+    loadPage(0, 3);
+    show('Habilitados');
+    expect(compiled.querySelector('generic-pagination')).toBeNull();
+    expect(status()).toBe('Página 1 de 1 · 3 emails');
+  });
+
+  it('shows an empty state and zero totals for an empty whitelist', () => {
+    loadPage(0, 0);
+    show('Habilitados');
+    expect(compiled.querySelector('generic-pagination')).toBeNull();
+    expect(compiled.textContent).toContain('Todavía no hay emails habilitados.');
+    expect(status()).toBe('Página 0 de 0 · 0 emails');
+  });
+
+  it('resets to page zero and reloads after enabling an email from the field', () => {
+    loadPage(0);
+    show('Habilitados');
+    goNext();
+    loadPage(1);
+    typeQuery('new@example.com');
+    loadPool();
+    expect(compiled.textContent).toContain('new@example.com');
+    expect(compiled.textContent).toContain('no está en la lista');
+    click('Habilitar como Profesor');
+    const request = http.expectOne(item => item.url === API.whitelist && item.method === 'POST');
     expect(request.request.body).toEqual({ email: 'new@example.com', role: 'PROFESSOR' });
     request.flush({ id: 'new-entry' });
     loadPage(0, 22);
-    expect(button('Previous').disabled).toBe(true);
+    expect(pagerButton('Página anterior')!.disabled).toBe(true);
     expect(successes.length).toBe(1);
+    expect(
+      (
+        fixture.debugElement.query(By.css('generic-search-field')).componentInstance as {
+          value(): string;
+        }
+      ).value(),
+    ).toBe('');
   });
 
-  it('resets to page zero after approval and preserves the resolved request state', () => {
+  it('enables a Gestor with the second button', () => {
     loadPage(0);
-    click('Next');
+    show('Habilitados');
+    typeQuery('boss@example.com');
+    loadPool();
+    click('Habilitar como Gestor');
+    const request = http.expectOne(item => item.url === API.whitelist && item.method === 'POST');
+    expect(request.request.body).toEqual({ email: 'boss@example.com', role: 'GESTOR' });
+    request.flush({ id: 'new-entry' });
+    loadPage(0, 22);
+  });
+
+  it('says so when the email is already enabled', () => {
+    loadPage(0);
+    show('Habilitados');
+    typeQuery('new@example.com');
+    loadPool();
+    click('Habilitar como Profesor');
+    http
+      .expectOne(item => item.url === API.whitelist && item.method === 'POST')
+      .flush(
+        { type: 'https://tpi.utn.frc/errors/duplicate-email', title: 'Duplicate', status: 409 },
+        { status: 409, statusText: 'Conflict' },
+      );
+    fixture.detectChanges();
+    expect(errors).toEqual(['Ese email ya está habilitado.']);
+    http.expectNone(request => request.url === API.whitelist && request.method === 'GET');
+  });
+
+  describe('search', () => {
+    it('asks for the first hundred emails once and filters them on the client', () => {
+      loadPage(0);
+      show('Habilitados');
+      typeQuery('professor-1');
+      loadPool();
+      expect(compiled.querySelectorAll('tbody tr').length).toBe(1);
+      expect(compiled.textContent).toContain('professor-1@example.com');
+      expect(compiled.querySelector('generic-pagination')).toBeNull();
+      typeQuery('professor-2');
+      http.expectNone(POOL_URL);
+      expect(compiled.querySelectorAll('tbody tr').length).toBe(1);
+      expect(compiled.textContent).toContain('professor-2@example.com');
+    });
+
+    it('does not offer to enable an email that is already on the list', () => {
+      loadPage(0);
+      show('Habilitados');
+      typeQuery('professor-3@example.com');
+      loadPool();
+      expect(compiled.querySelector('.propose')).toBeNull();
+      expect(compiled.querySelectorAll('tbody tr').length).toBe(1);
+    });
+
+    it('explains how to enable an email when nothing matches', () => {
+      loadPage(0);
+      show('Habilitados');
+      typeQuery('zzz');
+      loadPool();
+      expect(compiled.textContent).toContain('Ningún email habilitado coincide.');
+    });
+
+    it('warns when the list is longer than what was searched', () => {
+      loadPage(0);
+      show('Habilitados');
+      typeQuery('professor');
+      loadPool(150);
+      expect(compiled.textContent).toContain('Se buscó entre los primeros 100 emails.');
+    });
+
+    it('goes back to the paged list when the field is emptied', () => {
+      loadPage(0);
+      show('Habilitados');
+      typeQuery('professor-1');
+      loadPool();
+      typeQuery('');
+      http.expectNone(request => request.url === API.whitelist);
+      expect(compiled.querySelectorAll('tbody tr').length).toBe(10);
+      expect(compiled.querySelector('generic-pagination')).not.toBeNull();
+    });
+
+    it('searches again after the list changed', () => {
+      loadPage(0);
+      show('Habilitados');
+      typeQuery('professor-1');
+      loadPool();
+      click('Quitar');
+      confirmRemove();
+      http.expectOne(`${API.whitelist}/entry-1`).flush(null);
+      loadPage(0, 20);
+      loadPool(20);
+    });
+  });
+
+  it('resets to page zero after approval and keeps the resolved request in Finalizadas', () => {
+    loadPage(0);
+    show('Habilitados');
+    goNext();
     loadPage(1);
+    show('Pendientes');
     click('Aprobar');
     http.expectOne(API.whitelistRequestById(pendingRequest.id)).flush(null);
     const response = pageResponse(0, 22);
     response.content[0].email = pendingRequest.email;
     expectPage(0).flush(response);
     fixture.detectChanges();
-    expect(button('Previous').disabled).toBe(true);
+    expect(pagerButton('Página anterior')!.disabled).toBe(true);
     expect(compiled.querySelector('tbody tr')?.textContent).toContain(pendingRequest.email);
-    expect(compiled.textContent).toContain('Aprobada');
     http.expectNone(API.whitelistRequests);
+    show('Finalizadas');
+    expect(compiled.textContent).toContain('Aprobada');
   });
 
   it('does not reload entries after rejecting a request', () => {
@@ -242,40 +414,74 @@ describe('WhitelistAdminPageComponent pagination', () => {
       .query(By.css('generic-textarea'))
       .triggerEventHandler('valueChange', 'Invalid invitation');
     fixture.detectChanges();
-    click('Confirmar rechazo');
+    dialogButton('Rechazar').click();
     http.expectOne(API.whitelistRequestById(pendingRequest.id)).flush(null);
     fixture.detectChanges();
     http.expectNone(request => request.url === API.whitelist);
+    show('Finalizadas');
     expect(compiled.textContent).toContain('Rechazada');
   });
 
   it('moves to the previous page after deleting the only row of a non-first page', () => {
     loadPage(0, 11);
-    click('Next');
+    show('Habilitados');
+    goNext();
     loadPage(1, 11);
     click('Quitar');
+    confirmRemove();
     http.expectOne(`${API.whitelist}/entry-10`).flush(null);
     loadPage(0, 10);
-    expect(button('Previous').disabled).toBe(true);
-    expect(button('Next').disabled).toBe(true);
+    expect(compiled.querySelector('generic-pagination')).toBeNull();
+    expect(status()).toBe('Página 1 de 1 · 10 emails');
   });
 
   it('stays on the current page after deleting one of several rows', () => {
     loadPage(0);
-    click('Next');
+    show('Habilitados');
+    goNext();
     loadPage(1);
     click('Quitar');
+    confirmRemove();
     http.expectOne(`${API.whitelist}/entry-10`).flush(null);
     loadPage(1, 20);
-    expect(compiled.querySelector('.pagination-info')?.textContent).toContain('Page 2 of 2');
+    expect(status()).toBe('Página 2 de 2 · 20 emails');
   });
 
   it('keeps page zero valid after deleting the final entry', () => {
     loadPage(0, 1);
+    show('Habilitados');
     click('Quitar');
+    confirmRemove();
     http.expectOne(`${API.whitelist}/entry-0`).flush(null);
     loadPage(0, 0);
-    expect(button('Previous').disabled).toBe(true);
+    expect(compiled.textContent).toContain('Todavía no hay emails habilitados.');
+  });
+
+  describe('removing an email', () => {
+    it('asks first, and says the account that already exists stays active', () => {
+      loadPage(0);
+      show('Habilitados');
+      click('Quitar');
+      const dialog = normalize(
+        Array.from(compiled.querySelectorAll('generic-modal'))
+          .map(item => item.textContent)
+          .join(' '),
+      );
+      expect(dialog).toContain('¿Quitar de la whitelist?');
+      expect(dialog).toContain('professor-0@example.com');
+      expect(dialog).toContain('sigue activa');
+      http.expectNone(`${API.whitelist}/entry-0`);
+    });
+
+    it('does nothing when the dialog is cancelled', () => {
+      loadPage(0);
+      show('Habilitados');
+      click('Quitar');
+      dialogButton('Cancelar').click();
+      fixture.detectChanges();
+      expect(compiled.querySelector('generic-modal [role="dialog"]')).toBeNull();
+      http.expectNone(`${API.whitelist}/entry-0`);
+    });
   });
 
   it('preserves the error state when a page request fails', () => {
@@ -284,53 +490,55 @@ describe('WhitelistAdminPageComponent pagination', () => {
       { status: 400, statusText: 'Bad Request' },
     );
     fixture.detectChanges();
+    show('Habilitados');
     expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
-    expect(button('Previous').disabled).toBe(true);
-    expect(button('Next').disabled).toBe(true);
+    expect(compiled.querySelector('generic-pagination')).toBeNull();
     click('Reintentar');
     loadPage(0);
-    expect(button('Next').disabled).toBe(false);
+    expect(pagerButton('Página siguiente')!.disabled).toBe(false);
   });
 
   it('does not advance the confirmed page after failed navigation and allows retry', () => {
     loadPage(0);
-    click('Next');
+    show('Habilitados');
+    goNext();
     expectPage(1).flush(null, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
     click('Reintentar');
     loadPage(0);
-    expect(compiled.querySelector('.pagination-info')?.textContent).toContain('Page 1 of 3');
-    click('Next');
+    expect(status()).toBe('Página 1 de 3 · 21 emails');
+    goNext();
     loadPage(1);
   });
 
   it('recovers once to page zero on validation regardless of the backend detail wording', () => {
     loadPage(0);
-    click('Next');
+    show('Habilitados');
+    goNext();
     loadPage(1);
-    click('Next');
+    goNext();
     expectPage(2).flush(outOfRangeProblem, { status: 400, statusText: 'Bad Request' });
     loadPage(0, 19);
-    expect(compiled.querySelector('.pagination-info')?.textContent).toContain('Page 1 of 2');
-    expect(compiled.querySelector('.pagination-info')?.textContent).toContain('19 records');
-    expect(information).toEqual(['The whitelist changed. Reloading the first page.']);
+    expect(status()).toBe('Página 1 de 2 · 19 emails');
+    expect(information).toEqual(['La lista cambió. Volvimos a la primera página.']);
     expect(compiled.textContent).not.toContain('No pudimos cargar la lista blanca.');
     expect(compiled.textContent).not.toContain(outOfRangeProblem.detail);
-    expect(button('Previous').disabled).toBe(true);
+    expect(pagerButton('Página anterior')!.disabled).toBe(true);
     http.expectNone(request => request.url === API.whitelist);
   });
 
   it('recovers to page zero when a validation response omits detail', () => {
     loadPage(0);
-    click('Next');
+    show('Habilitados');
+    goNext();
     loadPage(1);
-    click('Next');
+    goNext();
     expectPage(2).flush(
       { type: outOfRangeProblem.type, title: outOfRangeProblem.title, status: 400 },
       { status: 400, statusText: 'Bad Request' },
     );
     loadPage(0, 19);
-    expect(compiled.querySelector('.pagination-info')?.textContent).toContain('Page 1 of 2');
+    expect(status()).toBe('Página 1 de 2 · 19 emails');
     expect(compiled.textContent).not.toContain('No pudimos cargar la lista blanca.');
     expect(information.length).toBe(1);
     http.expectNone(request => request.url === API.whitelist);
@@ -339,28 +547,30 @@ describe('WhitelistAdminPageComponent pagination', () => {
   it('does not retry a validation error while requesting page zero', () => {
     expectPage(0).flush(outOfRangeProblem, { status: 400, statusText: 'Bad Request' });
     fixture.detectChanges();
+    show('Habilitados');
     http.expectNone(request => request.url === API.whitelist);
     expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
     expect(compiled.textContent).toContain(outOfRangeProblem.detail);
     expect(information).toEqual([]);
-    expect(button('Previous').disabled).toBe(true);
-    expect(button('Next').disabled).toBe(true);
+    expect(compiled.querySelector('generic-pagination')).toBeNull();
   });
 
   it('also handles direct HttpClient range errors without the application interceptor', () => {
     loadPage(0);
+    show('Habilitados');
     vi.spyOn(TestBed.inject(AdminUsersService), 'listWhitelist').mockReturnValueOnce(
       throwError(() => new HttpErrorResponse({ status: 400, error: outOfRangeProblem })),
     );
-    click('Next');
+    goNext();
     loadPage(0);
-    expect(button('Next').disabled).toBe(false);
+    expect(pagerButton('Página siguiente')!.disabled).toBe(false);
     expect(information.length).toBe(1);
   });
 
   it('does not loop if the page-zero recovery request also fails', () => {
     loadPage(0);
-    click('Next');
+    show('Habilitados');
+    goNext();
     expectPage(1).flush(outOfRangeProblem, { status: 400, statusText: 'Bad Request' });
     expectPage(0).flush(outOfRangeProblem, { status: 400, statusText: 'Bad Request' });
     fixture.detectChanges();
@@ -374,7 +584,8 @@ describe('WhitelistAdminPageComponent pagination', () => {
 
   it('does not retry non-validation errors on a non-zero page and shows their problem detail', () => {
     loadPage(0);
-    click('Next');
+    show('Habilitados');
+    goNext();
     expectPage(1).flush(
       { ...outOfRangeProblem, type: 'https://tpi.utn.edu.ar/errors/access-denied', status: 403 },
       { status: 403, statusText: 'Forbidden' },
@@ -384,18 +595,17 @@ describe('WhitelistAdminPageComponent pagination', () => {
     expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
     expect(compiled.textContent).toContain(outOfRangeProblem.detail);
     expect(information).toEqual([]);
-    expect(button('Next').disabled).toBe(true);
+    expect(compiled.querySelector('generic-pagination')).toBeNull();
   });
 
-  it('cancels an older navigation request when an added entry reloads page zero', () => {
+  it('cancels an older navigation request when an enabled email reloads page zero', () => {
     loadPage(0);
-    click('Next');
+    show('Habilitados');
+    goNext();
     const older = expectPage(1);
-    fixture.debugElement
-      .query(By.css('generic-input'))
-      .triggerEventHandler('valueChange', 'new@example.com');
-    fixture.detectChanges();
-    click('Habilitar');
+    typeQuery('new@example.com');
+    loadPool();
+    click('Habilitar como Profesor');
     http
       .expectOne(request => request.url === API.whitelist && request.method === 'POST')
       .flush({ id: 'new-entry' });
@@ -405,32 +615,36 @@ describe('WhitelistAdminPageComponent pagination', () => {
     expectPage(0).flush(response);
     fixture.detectChanges();
     expect(compiled.textContent).toContain('new@example.com');
-    expect(compiled.querySelector('.pagination-info')?.textContent).toContain('Page 1 of 3');
+    expect(status()).toBe('Página 1 de 3 · 22 emails');
   });
 
   it('cancels older navigation on approval and hides unconfirmed pagination status', () => {
     loadPage(0);
-    click('Next');
+    show('Habilitados');
+    goNext();
     const older = expectPage(1);
+    show('Pendientes');
     click('Aprobar');
     http.expectOne(API.whitelistRequestById(pendingRequest.id)).flush(null);
     fixture.detectChanges();
     expect(older.cancelled).toBe(true);
-    expect(compiled.querySelector('.pagination-info')?.textContent?.trim()).toBe('');
+    expect(status()).toBe('');
     loadPage(0, 22);
-    expect(compiled.querySelector('.pagination-info')?.textContent).toContain('Page 1 of 3');
+    expect(status()).toBe('Página 1 de 3 · 22 emails');
   });
 
   it('does not announce previous-page totals during an approval refresh', () => {
     loadPage(0);
-    click('Next');
+    show('Habilitados');
+    goNext();
     loadPage(1);
+    show('Pendientes');
     click('Aprobar');
     http.expectOne(API.whitelistRequestById(pendingRequest.id)).flush(null);
     fixture.detectChanges();
-    expect(compiled.querySelector('.pagination-info')?.textContent?.trim()).toBe('');
+    expect(status()).toBe('');
     loadPage(0, 22);
-    expect(compiled.querySelector('.pagination-info')?.textContent).toContain('22 records');
+    expect(status()).toContain('22 emails');
   });
 
   it('cancels pending whitelist GET requests when the component is destroyed', () => {
@@ -444,14 +658,15 @@ describe('WhitelistAdminPageComponent pagination', () => {
       loadPage(0);
       let request: TestRequest;
       if (action === 'add') {
-        fixture.debugElement
-          .query(By.css('generic-input'))
-          .triggerEventHandler('valueChange', 'new@example.com');
-        fixture.detectChanges();
-        click('Habilitar');
+        show('Habilitados');
+        typeQuery('new@example.com');
+        loadPool();
+        click('Habilitar como Profesor');
         request = http.expectOne(item => item.url === API.whitelist && item.method === 'POST');
       } else if (action === 'delete') {
+        show('Habilitados');
         click('Quitar');
+        confirmRemove();
         request = http.expectOne(`${API.whitelist}/entry-0`);
       } else {
         click('Aprobar');
@@ -465,43 +680,60 @@ describe('WhitelistAdminPageComponent pagination', () => {
 
   it('does not navigate or reload after a failed deletion', () => {
     loadPage(0, 11);
-    click('Next');
+    show('Habilitados');
+    goNext();
     loadPage(1, 11);
     click('Quitar');
+    confirmRemove();
     http
       .expectOne(`${API.whitelist}/entry-10`)
       .flush(null, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
     http.expectNone(request => request.url === API.whitelist);
-    expect(compiled.querySelector('.pagination-info')?.textContent).toContain('Page 2 of 2');
+    expect(status()).toBe('Página 2 de 2 · 11 emails');
     expect(errors.length).toBe(1);
   });
 
   it('keeps a persistent live status and native keyboard-accessible pagination buttons', () => {
     loadPage(0);
-    const nav = compiled.querySelector('nav.pagination-bar');
-    const status = compiled.querySelector('.pagination-info');
-    expect(nav?.getAttribute('aria-label')).toBe('Whitelist pagination');
-    expect(status?.getAttribute('role')).toBe('status');
-    expect(status?.getAttribute('aria-live')).toBe('polite');
-    expect(status?.getAttribute('aria-atomic')).toBe('true');
-    expect(button('Next').tabIndex).toBe(0);
-    expect(button('Next').type).toBe('button');
-    button('Next').focus();
-    expect(document.activeElement).toBe(button('Next'));
-    click('Next');
+    show('Habilitados');
+    const nav = compiled.querySelector('generic-pagination nav');
+    const live = compiled.querySelector('.page-status');
+    expect(nav?.getAttribute('aria-label')).toBe('Paginación de emails');
+    expect(live?.getAttribute('role')).toBe('status');
+    expect(live?.getAttribute('aria-live')).toBe('polite');
+    expect(live?.getAttribute('aria-atomic')).toBe('true');
+    const next = pagerButton('Página siguiente')!;
+    expect(next.tabIndex).toBe(0);
+    expect(next.type).toBe('button');
+    next.focus();
+    expect(document.activeElement).toBe(next);
+    goNext();
     loadPage(1);
-    expect(compiled.querySelector('.pagination-info')).toBe(status);
-    expect(status?.textContent).toContain('Page 2 of 3');
-    button('Previous').focus();
-    expect(document.activeElement).toBe(button('Previous'));
+    expect(compiled.querySelector('.page-status')).toBe(live);
+    expect(live?.textContent).toContain('Página 2 de 3');
+    const previous = pagerButton('Página anterior')!;
+    previous.focus();
+    expect(document.activeElement).toBe(previous);
+  });
+
+  it('has no inner tabs, no repeated title and no administrators section', () => {
+    loadPage(0);
+    expect(compiled.querySelector('generic-tabs')).toBeNull();
+    expect(compiled.textContent).not.toContain('Accesos');
+    expect(compiled.textContent).not.toContain('Administradores');
+    http.expectNone(API.users);
   });
 });
 
-describe('WhitelistAdminPageComponent · expiration', () => {
+describe('WhitelistAdminPageComponent · requests', () => {
   let fixture: ComponentFixture<WhitelistAdminPageComponent>;
   let http: HttpTestingController;
-  let toast: { error: ReturnType<typeof vi.fn>; success: ReturnType<typeof vi.fn> };
+  let toast: {
+    error: ReturnType<typeof vi.fn>;
+    success: ReturnType<typeof vi.fn>;
+    info: ReturnType<typeof vi.fn>;
+  };
 
   function request(status: WhitelistRequest['status'], id = 'request-1'): WhitelistRequest {
     return {
@@ -516,13 +748,14 @@ describe('WhitelistAdminPageComponent · expiration', () => {
   }
 
   beforeEach(() => {
-    toast = { error: vi.fn(), success: vi.fn() };
+    toast = { error: vi.fn(), success: vi.fn(), info: vi.fn() };
     TestBed.configureTestingModule({
       imports: [WhitelistAdminPageComponent],
       providers: [
         provideHttpClient(withInterceptors([authInterceptor, caseConverterInterceptor])),
         provideHttpClientTesting(),
         provideRouter([]),
+        provideSpanishI18n(),
         { provide: ToastService, useValue: toast },
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
       ],
@@ -543,57 +776,121 @@ describe('WhitelistAdminPageComponent · expiration', () => {
     vi.restoreAllMocks();
   });
 
+  const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
   function load(rows: WhitelistRequest[]): void {
     http.expectOne('/api/users/whitelist/requests').flush(rows);
     fixture.detectChanges();
   }
 
-  function row(id = 'request-1'): HTMLElement {
-    const root = fixture.nativeElement as HTMLElement;
-    const card = Array.from(root.querySelectorAll<HTMLElement>('generic-card')).find(
-      item => item.querySelector('.request-email')?.textContent?.trim() === `${id}@utn.edu.ar`,
-    );
-    if (!card) throw new Error(`Missing request card ${id}`);
-    return card;
-  }
-
-  function clickAction(label: string, id = 'request-1'): void {
-    const button = Array.from(
-      row(id).querySelectorAll<HTMLButtonElement>('generic-button button'),
-    ).find(item => item.textContent?.trim() === label);
-    if (!button) throw new Error(`Missing ${label} action`);
-    button.click();
+  function show(label: string): void {
+    const option = Array.from(
+      root().querySelectorAll<HTMLButtonElement>('generic-segmented button'),
+    ).find(item => item.textContent?.trim().startsWith(label));
+    if (!option) throw new Error(`Missing view ${label}`);
+    option.click();
     fixture.detectChanges();
   }
 
-  function expectExpiredCard(id = 'request-1'): void {
-    const card = row(id);
-    expect(card.querySelector('generic-badge')?.textContent?.trim()).toBe('Vencida');
-    expect(card.textContent).not.toContain('Pendiente');
-    expect(card.querySelector('generic-button')).toBeNull();
-    expect(card.querySelector('generic-textarea')).toBeNull();
-    expect(card.querySelector('.request-actions')).toBeNull();
+  const pressedView = (): string =>
+    normalize(
+      root().querySelector('generic-segmented button[aria-pressed="true"]')?.textContent,
+    ).replace(/\s*\d+$/, '');
+
+  function row(id = 'request-1'): HTMLElement {
+    const found = Array.from(root().querySelectorAll<HTMLElement>('tbody tr')).find(
+      item => item.querySelector('td')?.getAttribute('title') === `${id}@utn.edu.ar`,
+    );
+    if (!found) throw new Error(`Missing request row ${id}`);
+    return found;
   }
+
+  function clickAction(label: string, id = 'request-1'): void {
+    const target = Array.from(row(id).querySelectorAll<HTMLButtonElement>('button')).find(
+      item => item.textContent?.trim() === label,
+    );
+    if (!target) throw new Error(`Missing ${label} action`);
+    target.click();
+    fixture.detectChanges();
+  }
+
+  function dialogButton(label: string): HTMLButtonElement {
+    const target = Array.from(
+      root().querySelectorAll<HTMLButtonElement>('generic-modal button'),
+    ).find(item => item.textContent?.trim() === label);
+    if (!target) throw new Error(`Missing dialog button ${label}`);
+    return target;
+  }
+
+  function writeReason(text: string): void {
+    fixture.debugElement.query(By.css('generic-textarea')).triggerEventHandler('valueChange', text);
+    fixture.detectChanges();
+  }
+
+  function expectExpiredRow(id = 'request-1'): void {
+    const found = row(id);
+    expect(found.querySelector('generic-badge')?.textContent?.trim()).toBe('Vencida');
+    expect(found.textContent).not.toContain('Pendiente');
+    expect(found.querySelector('generic-button')).toBeNull();
+    expect(found.querySelector('generic-textarea')).toBeNull();
+  }
+
+  it('opens on Pendientes when a request is waiting', () => {
+    load([request('PENDING')]);
+    expect(pressedView()).toBe('Pendientes');
+  });
+
+  it('opens on Habilitados when nothing is waiting', () => {
+    load([request('APPROVED')]);
+    expect(pressedView()).toBe('Habilitados');
+  });
+
+  it('keeps the view the user picked when the requests are reloaded', () => {
+    load([request('PENDING')]);
+    show('Habilitados');
+    expect(pressedView()).toBe('Habilitados');
+  });
 
   it('shows explicit Vencida text with no review actions or rejection textarea', () => {
     load([request('EXPIRED')]);
-    expectExpiredCard();
+    show('Finalizadas');
+    expectExpiredRow();
     expect(row().textContent).toContain('Venció:');
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Finalizadas');
+  });
+
+  it('explains once that approving enables a Profesor, instead of repeating it per row', () => {
+    load([request('PENDING')]);
+    expect(normalize(root().querySelector('.note')?.textContent)).toContain(
+      'Al aprobar, el email queda habilitado como Profesor',
+    );
+    expect(row().textContent).not.toContain('Pide');
+  });
+
+  it('gives reject and approve the same look', () => {
+    load([request('PENDING')]);
+    const pair = fixture.debugElement.queryAll(By.css('generic-button.pair'));
+    expect(pair.map(item => normalize((item.nativeElement as HTMLElement).textContent))).toEqual([
+      'Rechazar',
+      'Aprobar',
+    ]);
+    const variants = pair.map(item => (item.componentInstance as { variant(): string }).variant());
+    expect(new Set(variants).size).toBe(1);
   });
 
   it('preserves pending controls, deadline display, and approval behavior', () => {
     load([request('PENDING')]);
-    expect(row().querySelector('generic-badge')).toBeNull();
     expect(row().querySelector('generic-textarea')).toBeNull();
-    expect(row().textContent).toContain('Pide rol');
-    expect(row().textContent).toContain('Vence:');
+    expect(row().textContent).toContain('Designación de cátedra');
+    expect(row().querySelector('generic-badge')).not.toBeNull();
+    expect(root().querySelector('thead')?.textContent).toContain('Vence');
     clickAction('Aprobar');
     const patch = http.expectOne('/api/users/whitelist/requests/request-1');
     expect(patch.request.body).toEqual({ approve: true });
     patch.flush(null);
     http.expectOne(`${API.whitelist}?page=0&size=10`).flush(pageResponse(0, 0));
     fixture.detectChanges();
+    expect(pressedView()).toBe('Habilitados');
+    show('Finalizadas');
     expect(row().querySelector('generic-badge')?.textContent?.trim()).toBe('Aprobada');
     expect(toast.success).toHaveBeenCalledWith('Solicitud aprobada');
   });
@@ -601,13 +898,13 @@ describe('WhitelistAdminPageComponent · expiration', () => {
   it('preserves pending rejection with the existing reason payload', () => {
     load([request('PENDING')]);
     clickAction('Rechazar');
-    fixture.componentInstance.setRejectionReason('request-1', 'No corresponde');
-    fixture.detectChanges();
-    clickAction('Confirmar rechazo');
+    writeReason('No corresponde');
+    dialogButton('Rechazar').click();
     const patch = http.expectOne('/api/users/whitelist/requests/request-1');
     expect(patch.request.body).toEqual({ approve: false, rejection_reason: 'No corresponde' });
     patch.flush(null);
     fixture.detectChanges();
+    show('Finalizadas');
     expect(row().textContent).toContain('Rechazada');
     expect(row().textContent).toContain('No corresponde');
     expect(toast.success).toHaveBeenCalledWith('Solicitud rechazada');
@@ -616,52 +913,50 @@ describe('WhitelistAdminPageComponent · expiration', () => {
   it('asks for a reason before rejecting and does not send an empty one', () => {
     load([request('PENDING')]);
     clickAction('Rechazar');
-    expect(row().querySelector('generic-textarea')).not.toBeNull();
-    clickAction('Confirmar rechazo');
+    expect(root().querySelector('generic-modal generic-textarea')).not.toBeNull();
+    dialogButton('Rechazar').click();
+    fixture.detectChanges();
     http.expectNone('/api/users/whitelist/requests/request-1');
     expect(toast.error).toHaveBeenCalledWith('El rechazo exige un motivo');
+    expect(root().querySelector('generic-modal')?.textContent).toContain(
+      'Escribí el motivo del rechazo.',
+    );
   });
 
-  it('closes the reason box when Rechazar is pressed again', () => {
+  it('closes the reason dialog when it is cancelled, without sending anything', () => {
     load([request('PENDING')]);
     clickAction('Rechazar');
-    clickAction('Rechazar');
-    expect(row().querySelector('generic-textarea')).toBeNull();
-  });
-
-  it('shows only the pending panel until another tab is selected', () => {
-    load([request('PENDING')]);
-    const root = fixture.nativeElement as HTMLElement;
-    const panels = Array.from(root.querySelectorAll<HTMLElement>('section.panel'));
-    expect(panels.map(panel => panel.hidden)).toEqual([false, true, true]);
-  });
-
-  it('loads the administrators only when their tab opens and lists just ADMIN accounts', () => {
-    load([]);
-    const user = (id: string, role: string, accountStatus = 'ACTIVE'): unknown => ({
-      id,
-      firstNames: id,
-      lastNames: 'Test',
-      email: `${id}@utn.edu.ar`,
-      role,
-      accountStatus,
-    });
-    http.expectNone(API.users);
-
-    const tabButton = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[role="tab"]'),
-    ).find(item => item.textContent?.includes('Administradores'));
-    tabButton!.click();
-    http
-      .expectOne(API.users)
-      .flush([user('ana', 'ADMIN'), user('beto', 'PROFESSOR'), user('carla', 'ADMIN', 'INACTIVE')]);
+    dialogButton('Cancelar').click();
     fixture.detectChanges();
+    expect(root().querySelector('generic-textarea')).toBeNull();
+    http.expectNone('/api/users/whitelist/requests/request-1');
+  });
 
-    const panel = (fixture.nativeElement as HTMLElement).querySelectorAll('section.panel')[2];
-    expect(panel.textContent).toContain('ana@utn.edu.ar');
-    expect(panel.textContent).toContain('carla@utn.edu.ar');
-    expect(panel.textContent).not.toContain('beto@utn.edu.ar');
-    expect(panel.querySelector('.admin-count')?.textContent).toContain('1');
+  it('disables both review buttons while a request is being sent', () => {
+    load([request('PENDING')]);
+    clickAction('Aprobar');
+    const buttons = Array.from(row().querySelectorAll<HTMLButtonElement>('button'));
+    expect(buttons.map(item => item.disabled)).toEqual([true, true]);
+    http.expectOne('/api/users/whitelist/requests/request-1');
+  });
+
+  it('lists the finished requests with their result and detail', () => {
+    load([request('PENDING', 'request-2'), request('REJECTED')]);
+    show('Finalizadas');
+    const cells = Array.from(row().querySelectorAll('td')).map(cell => normalize(cell.textContent));
+    expect(cells[1]).toBe('Rechazada');
+    expect(cells[2]).toBe('No corresponde');
+  });
+
+  it('filters the requests with the field of the page', () => {
+    load([request('PENDING'), request('PENDING', 'request-2')]);
+    fixture.debugElement
+      .query(By.css('generic-search-field'))
+      .triggerEventHandler('valueChange', 'request-2');
+    fixture.detectChanges();
+    http.expectOne(`${API.whitelist}?page=0&size=100`).flush(pageResponse(0, 0));
+    expect(root().querySelectorAll('tbody tr').length).toBe(1);
+    expect(row('request-2')).toBeTruthy();
   });
 
   for (const [status, label] of [
@@ -670,17 +965,31 @@ describe('WhitelistAdminPageComponent · expiration', () => {
   ] as const) {
     it(`preserves ${status} rendering without resolution actions`, () => {
       load([request(status)]);
+      show('Finalizadas');
       expect(row().querySelector('generic-badge')?.textContent?.trim()).toBe(label);
       expect(row().querySelector('generic-button')).toBeNull();
       expect(row().querySelector('generic-textarea')).toBeNull();
     });
   }
 
+  it('offers a retry when the requests cannot be loaded', () => {
+    http.expectOne('/api/users/whitelist/requests').flush(null, {
+      status: 500,
+      statusText: 'Server Error',
+    });
+    fixture.detectChanges();
+    show('Pendientes');
+    expect(root().textContent).toContain('No pudimos cargar las solicitudes.');
+    Array.from(root().querySelectorAll<HTMLButtonElement>('button'))
+      .find(item => item.textContent?.trim() === 'Reintentar')!
+      .click();
+    http.expectOne('/api/users/whitelist/requests').flush([]);
+  });
+
   for (const returnedStatus of ['EXPIRED', 'PENDING'] as const) {
     it(`handles a stale expired-review error even when reload returns ${returnedStatus}`, () => {
       load([request('PENDING')]);
       clickAction('Aprobar');
-      expect(row().querySelector('.request-actions generic-spinner')).not.toBeNull();
       const patch = http.expectOne('/api/users/whitelist/requests/request-1');
       patch.flush(
         {
@@ -697,7 +1006,10 @@ describe('WhitelistAdminPageComponent · expiration', () => {
         'La solicitud venció y ya no puede aprobarse ni rechazarse.',
       );
       load([request(returnedStatus), request('PENDING', 'request-2')]);
-      expectExpiredCard();
+      expect(root().querySelectorAll('tbody tr').length).toBe(1);
+      show('Finalizadas');
+      expectExpiredRow();
+      show('Pendientes');
       clickAction('Aprobar', 'request-2');
       http.expectOne('/api/users/whitelist/requests/request-2').flush(
         {

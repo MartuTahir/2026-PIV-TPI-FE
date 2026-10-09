@@ -276,10 +276,7 @@
       "profile": "Perfil",
       "economy": "Economía",
       "community": "Comunidad",
-      "gamification": "Gamificación",
-      "backoffice": "Backoffice",
-      "access": "Accesos",
-      "users": "Usuarios"
+      "gamification": "Gamificación"
     },
     "mainNav": "Navegación principal",
     "more": "Más",
@@ -828,13 +825,8 @@
     "backoffice": {
       "title": "Backoffice",
       "nav": {
-        "label": "Secciones del backoffice",
-        "goTo": "Ir a…",
-        "goToLabel": "Ir a una sección del backoffice",
         "home": "Resumen",
-        "location": "Ubicación en el Backoffice",
-        "hide": "Ocultar menú del Backoffice",
-        "show": "Mostrar menú del Backoffice"
+        "location": "Ubicación en el Backoffice"
       },
       "groups": {
         "accounts": "Cuentas",
@@ -865,10 +857,6 @@
         "userCreate": "Nuevo administrador",
         "userRole": "Cambiar rol",
         "userDelete": "Eliminar usuario"
-      },
-      "counts": {
-        "activeAlerts": "{{ count }} alertas activas",
-        "staleSources": "{{ count }} fuentes atrasadas"
       },
       "parameters": {
         "export": "Exportar"

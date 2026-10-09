@@ -1,0 +1,193 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { API } from '../../../../core/config/api.config';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { AdminUser } from '../../data-access/admin-users.model';
+import { UsersListPageComponent } from './users-list-page.component';
+
+/** User `i` was created on day `i + 1` of January, so a higher index is a newer account. */
+function buildUsers(count: number): AdminUser[] {
+  return Array.from({ length: count }, (_, i): AdminUser => ({
+    id: `u-${i}`,
+    firstNames: `Nombre${i}`,
+    lastNames: 'Apellido',
+    email: `user${i}@example.com`,
+    role: i % 5 === 0 ? 'ADMIN' : 'STUDENT',
+    accountStatus: i === 1 ? 'PENDING_EMAIL' : 'ACTIVE',
+    createdAt: `2026-01-${String(i + 1).padStart(2, '0')}T12:00:00Z`,
+  }));
+}
+
+function user(id: string, createdAt?: string): AdminUser {
+  return {
+    id,
+    firstNames: id,
+    lastNames: 'Test',
+    email: `${id}@example.com`,
+    role: 'STUDENT',
+    accountStatus: 'ACTIVE',
+    createdAt,
+  };
+}
+
+describe('UsersListPageComponent', () => {
+  let fixture: ComponentFixture<UsersListPageComponent>;
+  let http: HttpTestingController;
+  let canEdit: boolean;
+
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const rows = (): HTMLElement[] => Array.from(host().querySelectorAll<HTMLElement>('tbody tr'));
+  const firstCells = (): string[] =>
+    rows().map(row => row.querySelector('.user-name')?.textContent?.trim() ?? '');
+
+  async function load(users: AdminUser[]): Promise<void> {
+    http.expectOne(API.users).flush(users);
+    await fixture.whenStable();
+  }
+
+  beforeEach(() => {
+    canEdit = true;
+    TestBed.configureTestingModule({
+      imports: [UsersListPageComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        provideSpanishI18n(),
+        {
+          provide: PermissionsService,
+          useValue: { can: (): boolean => true, canEditUser: (): boolean => canEdit },
+        },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(UsersListPageComponent);
+    fixture.detectChanges();
+  });
+
+  it('renders one page of 10 rows out of 25 users', async () => {
+    await load(buildUsers(25));
+    expect(rows().length).toBe(10);
+    expect(host().textContent).toContain('25 usuarios');
+  });
+
+  it('filters by role', async () => {
+    await load(buildUsers(25));
+    fixture.componentRef.setInput('role', 'ADMIN');
+    await fixture.whenStable();
+    expect(rows().length).toBe(5);
+  });
+
+  it('shows the translated status label', async () => {
+    await load(buildUsers(25));
+    fixture.componentRef.setInput('status', 'PENDING_EMAIL');
+    await fixture.whenStable();
+    expect(rows().length).toBe(1);
+    expect(rows()[0].textContent).toContain('Pendiente de email');
+  });
+
+  it('offers a retry when loading fails', async () => {
+    http.expectOne(API.users).flush('boom', { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+    const text = host().textContent ?? '';
+    expect(text).toContain('No pudimos cargar los usuarios');
+    expect(text).toContain('Reintentar');
+  });
+
+  it('links the name of each user to their profile', async () => {
+    await load(buildUsers(25));
+    const link = rows()[0].querySelector<HTMLAnchorElement>('a.user-link');
+    expect(link?.getAttribute('href')).toBe('/profile/public/u-24');
+  });
+
+  it('puts the email in its own cell, with the full address as a tooltip', async () => {
+    await load(buildUsers(25));
+    const email = rows()[0].querySelector<HTMLElement>('.email');
+    expect(email?.textContent?.trim()).toBe('user24@example.com');
+    expect(email?.getAttribute('title')).toBe('user24@example.com');
+  });
+
+  it('says which rows are on screen, left of the page numbers', async () => {
+    await load(buildUsers(25));
+    const summary = host().querySelector('.pager-summary')?.textContent ?? '';
+    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–10 de 25 usuarios');
+  });
+
+  it('lets the user pick how many rows to show from the page size select', async () => {
+    await load(buildUsers(25));
+    expect(host().querySelector('.page-size')).not.toBeNull();
+    fixture.componentRef.setInput('size', '20');
+    await fixture.whenStable();
+    expect(rows().length).toBe(20);
+    const summary = host().querySelector('.pager-summary')?.textContent ?? '';
+    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–20 de 25 usuarios');
+  });
+
+  it('names the actions button of each row after its user', async () => {
+    await load(buildUsers(25));
+    const button = rows()[0].querySelector('generic-dropdown button');
+    expect(button?.textContent?.replace(/\s+/g, ' ')).toContain('Acciones para Nombre24 Apellido');
+  });
+
+  it('keeps the only h1 out of sight, since the tab already names the page', async () => {
+    await load(buildUsers(5));
+    const titles = Array.from(host().querySelectorAll('generic-title'));
+    expect(titles.length).toBe(1);
+    expect(titles[0].closest('.visually-hidden')).not.toBeNull();
+  });
+
+  it('offers only the profile in the menu of a user the session cannot edit', async () => {
+    canEdit = false;
+    await load(buildUsers(5));
+    rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
+    fixture.detectChanges();
+    const items = Array.from(rows()[0].querySelectorAll('generic-dropdown [role="menuitem"]')).map(
+      item => item.textContent?.trim(),
+    );
+    expect(items).toEqual(['Ver perfil']);
+  });
+
+  it('offers profile, role and delete in the menu of a user the session can edit', async () => {
+    await load(buildUsers(5));
+    rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
+    fixture.detectChanges();
+    const items = Array.from(rows()[0].querySelectorAll('generic-dropdown [role="menuitem"]')).map(
+      item => item.textContent?.trim(),
+    );
+    expect(items).toEqual(['Ver perfil', 'Cambiar rol', 'Eliminar']);
+  });
+
+  describe('sorting', () => {
+    it('lists the newest accounts first by default and says so in the header', async () => {
+      await load(buildUsers(25));
+      expect(firstCells()[0]).toContain('Nombre24');
+      const sorted = host().querySelectorAll('th[aria-sort]');
+      expect(sorted.length).toBe(1);
+      expect(sorted[0].getAttribute('aria-sort')).toBe('descending');
+      expect(sorted[0].textContent).toContain('Alta');
+    });
+
+    it('sorts by name when the route asks for it', async () => {
+      await load(buildUsers(25));
+      fixture.componentRef.setInput('sort', 'name');
+      fixture.componentRef.setInput('dir', 'asc');
+      await fixture.whenStable();
+      expect(firstCells()[0]).toContain('Nombre0');
+      expect(host().querySelector('th[aria-sort]')?.textContent).toContain('Usuario');
+    });
+
+    it('puts the accounts without a creation date last in both directions', async () => {
+      await load([user('a', '2026-01-01T00:00:00Z'), user('b'), user('c', '2026-02-01T00:00:00Z')]);
+      expect(firstCells().map(text => text.charAt(0))).toEqual(['c', 'a', 'b']);
+
+      fixture.componentRef.setInput('dir', 'asc');
+      await fixture.whenStable();
+      expect(firstCells().map(text => text.charAt(0))).toEqual(['a', 'c', 'b']);
+    });
+  });
+});

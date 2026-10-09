@@ -1,75 +1,203 @@
 <div class="page">
-  <div class="header">
-    <div>
-      <generic-title [level]="1">Usuarios</generic-title>
-      <p class="lead">Gestión de cuentas de la plataforma.</p>
+  <div class="visually-hidden">
+    <generic-title [level]="1">Usuarios</generic-title>
+  </div>
+
+  <div class="toolbar" role="search">
+    <generic-search-field
+      class="toolbar-search"
+      label="Buscar usuarios"
+      placeholder="Buscar por nombre o email…"
+      clearLabel="Borrar búsqueda"
+      [value]="query()"
+      (valueChange)="setQuery($event)"
+    />
+    <generic-select
+      label="Rol"
+      [options]="roleOptions()"
+      [value]="roleFilter()"
+      (valueChange)="setRole($event)"
+    />
+    <generic-select
+      label="Estado"
+      [options]="statusOptions"
+      [value]="statusFilter()"
+      (valueChange)="setStatus($event)"
+    />
+    <div class="toolbar-clear">
+      @if (hasFilters()) {
+        <generic-button variant="ghost" size="sm" (click)="clearFilters()">
+          Limpiar filtros
+        </generic-button>
+      }
     </div>
     @if (perms.can('createUsers')) {
-      <generic-button variant="cyan" routerLink="/admin/users/new">+ Nuevo usuario</generic-button>
+      <generic-button class="toolbar-new" variant="primary" routerLink="/admin/users/new">
+        + Nuevo usuario
+      </generic-button>
     }
   </div>
 
-  <generic-input
-    class="search"
-    placeholder="Buscar por nombre o email…"
-    [value]="search()"
-    (valueChange)="search.set($event)"
-  />
+  <p class="visually-hidden" role="status" aria-live="polite">
+    @if (users.hasValue()) {
+      {{ filtered().length }} {{ filtered().length === 1 ? 'usuario' : 'usuarios' }}
+    }
+  </p>
 
-  @if (users() === undefined) {
-    <div class="loading"><generic-spinner size="md" /></div>
-  } @else if (users() === null) {
-    <generic-card tone="red" padding="md" class="error-card">
-      No pudimos cargar la lista de usuarios.
-    </generic-card>
+  @if (users.error()) {
+    <generic-callout tone="danger" title="No pudimos cargar los usuarios">
+      Revisá tu conexión e intentá de nuevo.
+      <generic-button action variant="ghost" size="sm" (click)="users.reload()">
+        Reintentar
+      </generic-button>
+    </generic-callout>
+  } @else if (!users.hasValue()) {
+    <div class="table-card" aria-busy="true">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Usuario</th>
+            <th scope="col">Email</th>
+            <th scope="col" class="col-fit">Rol</th>
+            <th scope="col" class="col-fit">Estado</th>
+            <th scope="col" class="col-fit">Alta</th>
+            <th scope="col" class="col-fit"><span class="visually-hidden">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of skeletonRows; track row) {
+            <tr>
+              <td><generic-skeleton variant="text" [lines]="1" /></td>
+              <td><generic-skeleton variant="text" [lines]="1" /></td>
+              <td class="col-fit"><generic-skeleton variant="text" [lines]="1" /></td>
+              <td class="col-fit"><generic-skeleton variant="text" [lines]="1" /></td>
+              <td class="col-fit"><generic-skeleton variant="text" [lines]="1" /></td>
+              <td class="col-fit"></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else if (users.value().length === 0) {
+    <generic-empty-state title="Todavía no hay usuarios." />
+  } @else if (filtered().length === 0) {
+    <generic-empty-state
+      title="Ningún usuario coincide con los filtros."
+      description="Probá con otra búsqueda o quitá algún filtro."
+    >
+      <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
+        Limpiar filtros
+      </generic-button>
+    </generic-empty-state>
   } @else {
-    <generic-card tone="default" padding="none" class="table-card">
+    <div class="table-card">
       <div class="table-scroll">
         <table>
           <thead>
             <tr>
-              <th>Nombre</th>
-              <th>Email</th>
-              <th>Rol</th>
-              <th>Estado</th>
-              <th class="actions-col">Acciones</th>
+              <th scope="col" [attr.aria-sort]="ariaSort('name')">
+                <generic-button
+                  class="sort-button"
+                  variant="quiet"
+                  size="sm"
+                  (click)="toggleSort('name')"
+                >
+                  Usuario
+                  <span aria-hidden="true">{{ sortIcon('name') }}</span>
+                </generic-button>
+              </th>
+              <th scope="col">Email</th>
+              <th scope="col" class="col-fit">Rol</th>
+              <th scope="col" class="col-fit">Estado</th>
+              <th scope="col" class="col-fit" [attr.aria-sort]="ariaSort('createdAt')">
+                <generic-button
+                  class="sort-button"
+                  variant="quiet"
+                  size="sm"
+                  (click)="toggleSort('createdAt')"
+                >
+                  Alta
+                  <span aria-hidden="true">{{ sortIcon('createdAt') }}</span>
+                </generic-button>
+              </th>
+              <th scope="col" class="col-fit"><span class="visually-hidden">Acciones</span></th>
             </tr>
           </thead>
           <tbody>
-            @for (user of filtered(); track user.id) {
+            @for (user of pageRows(); track user.id) {
+              @let meta = statusMeta(user.accountStatus);
               <tr>
-                <td class="primary">{{ user.firstNames }} {{ user.lastNames }}</td>
-                <td class="muted">{{ user.email }}</td>
                 <td>
-                  <generic-badge tone="cyan">{{ user.role | roleLabel }}</generic-badge>
+                  <a class="user-link" [routerLink]="['/profile/public', user.id]">
+                    <generic-avatar
+                      size="xs"
+                      ring="none"
+                      aria-hidden="true"
+                      [name]="user.firstNames + ' ' + user.lastNames"
+                    />
+                    <span class="user-name">{{ user.firstNames }} {{ user.lastNames }}</span>
+                  </a>
                 </td>
                 <td>
-                  <generic-badge [tone]="user.accountStatus === 'ACTIVE' ? 'green' : 'gold'">
-                    {{ user.accountStatus }}
+                  <span class="email" [title]="user.email">{{ user.email }}</span>
+                </td>
+                <td class="col-fit">{{ user.role | roleLabel }}</td>
+                <td class="col-fit">
+                  <generic-badge size="md" [tone]="meta.tone" [appearance]="meta.appearance">
+                    {{ meta.label }}
                   </generic-badge>
                 </td>
-                <td class="actions">
-                  <a [routerLink]="['/profile/public', user.id]" class="action-link">Ver perfil</a>
-                  @if (perms.canEditUser(user)) {
-                    <a [routerLink]="['/admin/users', user.id, 'role']" class="action-link">Rol</a>
-                    <a
-                      [routerLink]="['/admin/users', user.id, 'delete']"
-                      [state]="{ email: user.email, name: user.firstNames + ' ' + user.lastNames }"
-                      class="action-link action-link-danger"
-                    >
-                      Eliminar
-                    </a>
-                  }
+                <td class="col-fit num">
+                  {{ user.createdAt ? (user.createdAt | date: 'dd/MM/yyyy') : '—' }}
                 </td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="5" class="empty">Sin resultados.</td>
+                <td class="col-fit actions">
+                  <generic-dropdown
+                    label=""
+                    align="right"
+                    [items]="menuFor(user)"
+                    (itemSelect)="onAction(user, $event)"
+                  >
+                    <span class="visually-hidden">
+                      Acciones para {{ user.firstNames }} {{ user.lastNames }}
+                    </span>
+                    <span class="more" aria-hidden="true">⋯</span>
+                  </generic-dropdown>
+                </td>
               </tr>
             }
           </tbody>
         </table>
       </div>
-    </generic-card>
+    </div>
+
+    @if (filtered().length > pageSizes[0]) {
+      <div class="pager-row">
+        <p class="pager-summary">
+          Mostrando
+          <b>{{ rangeFrom() }}–{{ rangeTo() }}</b>
+          de
+          <b>{{ filtered().length }}</b>
+          usuarios
+        </p>
+        <!-- The kit has no centred layout: its summary is blanked and rendered on the left by this page. -->
+        <generic-pagination
+          class="pager"
+          noun="usuarios"
+          summaryText=" "
+          [page]="pageIndex()"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="[]"
+          [total]="filtered().length"
+          (pageChange)="setPage($event)"
+        />
+        <generic-select
+          class="page-size"
+          label="Por página"
+          [options]="pageSizeOptions"
+          [value]="'' + pageSize()"
+          (valueChange)="onPageSizeSelect($event)"
+        />
+      </div>
+    }
   }
 </div>

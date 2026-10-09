@@ -64,7 +64,7 @@ describe('SidebarComponent', () => {
     expect(host().querySelector('a.brand')?.getAttribute('href')).toBe('/admin');
   });
 
-  it('marks the backoffice on its subpages but not on a sibling item route', async () => {
+  it('marks the group of the current screen and the overview only on its own screens', async () => {
     fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.ADMIN);
     const current = (href: string): string | null =>
       host().querySelector(`a.tpi-rail-item[href="${href}"]`)!.getAttribute('aria-current');
@@ -73,13 +73,26 @@ describe('SidebarComponent', () => {
     await router.navigateByUrl('/admin/audit');
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(current('/admin')).toBe('page');
-    expect(current('/admin/whitelist')).toBeNull();
+    expect(current('/admin/reports/builder')).toBe('page');
+    expect(current('/admin')).toBeNull();
+    expect(current('/admin/admins')).toBeNull();
 
     await router.navigateByUrl('/admin/whitelist');
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(current('/admin')).toBeNull();
-    expect(current('/admin/whitelist')).toBe('page');
+    expect(current('/admin/admins')).toBe('page');
+    expect(current('/admin/reports/builder')).toBeNull();
+  });
+
+  it('packs the rail only for a navigation that asks for it', () => {
+    const nav = (): HTMLElement => host().querySelector('nav.sidebar')!;
+
+    fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.ADMIN);
+    fixture.detectChanges();
+    expect(nav().classList.contains('dense')).toBe(true);
+
+    fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.STUDENT);
+    fixture.detectChanges();
+    expect(nav().classList.contains('dense')).toBe(false);
   });
 });

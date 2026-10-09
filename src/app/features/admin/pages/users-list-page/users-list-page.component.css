@@ -1,47 +1,52 @@
-.page {
-  max-width: 64rem;
-  margin: 0 auto;
-}
-
-.header {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+.toolbar {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
 }
 
 @media (width >= 640px) {
-  .header {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
+  .toolbar {
+    grid-template-columns: 11rem 12rem auto 1fr auto;
+    align-items: end;
+  }
+
+  .toolbar-search {
+    grid-column: 1 / -1;
+  }
+
+  .toolbar-new {
+    grid-column: 5;
   }
 }
 
-.lead {
-  margin-top: 0.25rem;
-  font-size: 0.875rem;
-  color: var(--tpi-text-secondary, #666);
+@media (width >= 900px) {
+  .toolbar {
+    grid-template-columns: minmax(16rem, 28rem) 11rem 12rem auto 1fr auto;
+  }
+
+  .toolbar-search {
+    grid-column: auto;
+  }
+
+  .toolbar-new {
+    grid-column: 6;
+  }
 }
 
-.search {
-  width: 100%;
-  max-width: 24rem;
-  margin-bottom: 1.5rem;
-}
-
-.loading {
+/* Always rendered, so the grid does not shift when the clear button appears. */
+.toolbar-clear {
   display: flex;
-  justify-content: center;
-  padding: 4rem 0;
+  align-items: center;
+  min-height: 2rem;
 }
 
-.error-card {
-  text-align: center;
-}
-
+/* Stable height matching 10 rows so pagination does not jump on pages with fewer records. */
 .table-card {
+  min-height: 19.625rem;
   overflow: hidden;
+  background: var(--tpi-surface, #fff);
+  border: 1px solid var(--tpi-border, #ddd);
+  border-radius: 0.75rem;
 }
 
 .table-scroll {
@@ -56,55 +61,144 @@ table {
 
 th {
   text-align: left;
-  padding: 0.75rem 1.25rem;
+  padding: 0.5rem 1rem;
   font-weight: 600;
   color: var(--tpi-text-secondary, #666);
   background: var(--tpi-bg, #efe6d4);
 }
 
-.actions-col {
-  text-align: right;
-}
-
 td {
-  padding: 0.75rem 1.25rem;
+  padding: 0.375rem 1rem;
+  vertical-align: middle;
   border-top: 1px solid var(--tpi-border, #ddd);
 }
 
-td.primary {
-  color: var(--tpi-text, #1a1a2e);
-}
-
-td.muted {
-  color: var(--tpi-text-secondary, #666);
-}
-
-td.actions {
-  text-align: right;
+/* Every column but the user takes only what it needs; the user column gets the rest. */
+.col-fit {
+  width: 1%;
   white-space: nowrap;
 }
 
-.action-link {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--tpi-primary, #0056b3);
-  margin-right: 0.75rem;
+.num {
+  color: var(--tpi-text-secondary, #666);
+  font-variant-numeric: tabular-nums;
 }
 
-.action-link:last-child {
-  margin-right: 0;
+tbody tr:hover {
+  background: color-mix(in srgb, var(--tpi-text, #1a1a2e) 4%, transparent);
 }
 
-.action-link:hover {
+/* Sort buttons sit flush with the header text instead of indenting it. */
+.sort-button {
+  display: inline-block;
+  margin-inline: -0.5rem;
+}
+
+.user-link {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 0.375rem;
+}
+
+.user-link:hover,
+.user-link:focus-visible {
   text-decoration: underline;
 }
 
-.action-link-danger {
-  color: var(--tpi-danger, #b42318);
+.user-link:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
 }
 
-.empty {
-  text-align: center;
-  padding: 2.5rem 0;
+.actions {
+  text-align: right;
+}
+
+.user-name {
+  font-weight: 600;
+  color: var(--tpi-text, #1a1a2e);
+  white-space: nowrap;
+}
+
+.email {
+  display: block;
+  max-width: 20rem;
+  overflow: hidden;
   color: var(--tpi-text-secondary, #666);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.more {
+  font-size: 1.125rem;
+  line-height: 1;
+}
+
+/* Summary left, page numbers centred, page size right. */
+.pager-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+.pager-summary {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--tpi-text-secondary, #666);
+  font-variant-numeric: tabular-nums;
+}
+
+.pager-summary b {
+  color: var(--tpi-text, #1a1a2e);
+}
+
+.pager {
+  display: block;
+}
+
+.page-size {
+  justify-self: end;
+  width: 7rem;
+}
+
+@media (width < 640px) {
+  .pager-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .pager-summary {
+    font-size: 0.75rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .pager {
+    flex-shrink: 0;
+  }
+
+  .page-size {
+    flex-shrink: 0;
+    justify-self: auto;
+    width: auto;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
