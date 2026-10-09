@@ -604,7 +604,7 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
       const component = fixture.componentInstance;
       const { section } = reading(component);
 
-      expect(component.materialLabel(section.id, 'mat-gone')).toBe('no disponible en Cursos');
+      expect(component.materialLabel(section.id, 'mat-gone')).toBe('no disponible en Materias');
     });
 
     it('reads the materials once: editing a node does not ask Courses again', async () => {

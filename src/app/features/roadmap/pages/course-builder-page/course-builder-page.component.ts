@@ -443,7 +443,7 @@ export class CourseBuilderPageComponent {
     if (title) return title;
     return this.store.materialChoicesOf(sectionId).status === 'loading'
       ? 'cargando…'
-      : 'no disponible en Cursos';
+      : 'no disponible en Materias';
   }
 
   biomeInfo(biome?: Biome): { icon: string; label: string } {

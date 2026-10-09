@@ -132,7 +132,7 @@ export class EntityEditorDialogComponent {
     ];
     const current = this.contentId();
     if (current !== NO_MATERIAL && !options.some(option => option.value === current)) {
-      options.push({ value: current, label: 'Material no disponible en Cursos' });
+      options.push({ value: current, label: 'Material no disponible en Materias' });
     }
     return options;
   });
@@ -140,8 +140,8 @@ export class EntityEditorDialogComponent {
   /** Explains where the options come from, or why there are none. */
   readonly materialHint = computed(() =>
     this.materials().materials.length > 0
-      ? 'Archivos de la sección de esta unidad en Cursos.'
-      : 'Esta unidad no tiene archivos en Cursos. Cargalos en su sección para poder vincularlos.',
+      ? 'Archivos de la sección de esta unidad en Materias.'
+      : 'Esta unidad no tiene archivos en Materias. Cargalos en su sección para poder vincularlos.',
   );
   typeLabel = ATTACHMENT_TYPE_LABEL;
   types: AttachmentType[] = ['document', 'video', 'link', 'image', 'exercise'];
