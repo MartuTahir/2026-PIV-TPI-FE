@@ -135,7 +135,7 @@ import { ChatService } from '../../data-access/chat.service';
           </generic-callout>
         }
 
-        @if (editingMessage(); as editItem) {
+        @if (editingMessage()) {
           <div class="thread__editing-bar" role="status">
             <span class="thread__editing-label">
               {{ 'chat.channel.editingTitle' | t }}
@@ -340,7 +340,7 @@ export class ChannelPageComponent {
       return;
     }
 
-    this.channelState.sendMessage(body, authorId);
+    this.channelState.sendMessage(authorId, body);
     this.draft.set('');
   }
 

@@ -283,8 +283,8 @@ describe('ChannelPageComponent (HU 4/4 & RF-CHT-12 UI Verification)', () => {
       component.send();
 
       expect(channelStateMock.sendMessage).toHaveBeenCalledWith(
-        'Hola a todos en la sala',
         'author-uuid-1',
+        'Hola a todos en la sala',
       );
       expect(component.draft()).toBe('');
     });

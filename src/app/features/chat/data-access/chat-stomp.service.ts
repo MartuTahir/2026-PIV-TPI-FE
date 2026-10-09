@@ -107,7 +107,7 @@ export class ChatStompService {
   }
 
   /**
-   * Subscribes to a given STOMP destination (e.g. `/user/queue/chat-feedback` or `/topic/channels.123`).
+   * Subscribes to a given STOMP destination (e.g. `/user/queue/chat-feedback` or `/topic/channel.${channelId}`).
    * Returns a cold Observable emitting parsed JSON payloads of type `T`.
    * Automatically handles STOMP `SUBSCRIBE` frames and unsubscription on disposal.
    *
@@ -461,8 +461,7 @@ export class ChatStompService {
         const colonIndex = line.indexOf(':');
         if (colonIndex !== -1) {
           const key = this.unescapeHeader(line.substring(0, colonIndex).trim());
-          const value = this.unescapeHeader(line.substring(colonIndex + 1).trim());
-          headers[key] = value;
+          headers[key] = this.unescapeHeader(line.substring(colonIndex + 1).trim());
         }
       }
 
