@@ -1,10 +1,16 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
+  effect,
   inject,
   linkedSignal,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -21,6 +27,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HTML_LANG } from '../../../../core/i18n/i18n.models';
 import { AccessHistoryEntry, AccessHistoryPage } from '../../data-access/access-history.models';
+import { isRejectedPage } from '../../data-access/access-history.errors';
 import { AccessHistoryService } from '../../data-access/access-history.service';
 
 const PAGE_SIZE = 10;
@@ -65,17 +72,20 @@ const PAGE_SIZE = 10;
         } @else if (entries().length === 0) {
           <p class="empty" role="status">{{ 'profile.accessHistory.empty' | t }}</p>
         } @else {
-          <generic-table
-            [columns]="columns()"
-            [rows]="rows()"
-            [searchable]="false"
-            [pageSize]="rows().length"
-          />
+          <div class="rows" [attr.aria-busy]="refreshing() ? 'true' : null">
+            <generic-table
+              [columns]="columns()"
+              [rows]="rows()"
+              [searchable]="false"
+              [pageSize]="rows().length"
+            />
+          </div>
 
           <generic-pagination
+            #pager
             [total]="total()"
             [page]="page()"
-            (pageChange)="page.set($event)"
+            (pageChange)="goTo($event)"
             [pageSize]="pageSize"
             [noun]="'profile.accessHistory.noun' | t"
             [showingLabel]="'profile.accessHistory.showing' | t"
@@ -105,10 +115,20 @@ const PAGE_SIZE = 10;
       text-align: center;
       color: var(--text-muted);
     }
+
+    /* The rows of the previous page stay until the new one arrives; this says they are stale. */
+    .rows[aria-busy='true'] {
+      opacity: 0.7;
+    }
   `,
 })
 export class AccessHistoryPanelComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
+  private readonly pager = viewChild<unknown, ElementRef<HTMLElement>>('pager', {
+    read: ElementRef,
+  });
 
   protected readonly pageSize = PAGE_SIZE;
   protected readonly page = signal(0);
@@ -127,7 +147,8 @@ export class AccessHistoryPanelComponent {
     AccessHistoryPage | undefined,
     AccessHistoryPage | undefined
   >({
-    source: () => (this.resource.hasValue() ? this.resource.value() : undefined),
+    source: () =>
+      this.resource.hasValue() && !this.pastTheEnd() ? this.resource.value() : undefined,
     computation: (next, previous) => next ?? previous?.value,
   });
 
@@ -137,7 +158,35 @@ export class AccessHistoryPanelComponent {
 
   /** Only the first load blocks the table; changing page keeps the previous rows in place. */
   protected readonly loading = computed(() => this.resource.isLoading() && !this.lastPage());
-  protected readonly failed = computed(() => !!this.resource.error());
+  /** A new page is on its way while the previous rows are still shown. */
+  protected readonly refreshing = computed(() => this.resource.isLoading() && !!this.lastPage());
+
+  /**
+   * users-service answers 400 (not an empty list) when the asked page no longer exists, e.g. the
+   * history shrank after the retention purge. Going back to the first page is the way out, so
+   * it is not shown as a failure.
+   */
+  private readonly rejectedPage = computed(
+    () => this.page() > 0 && isRejectedPage(this.resource.error()),
+  );
+
+  /** An older backend answers an empty page past the end instead of the 400. */
+  private readonly pastTheEnd = computed(() => {
+    const received = this.resource.hasValue() ? this.resource.value() : undefined;
+    return (
+      this.page() > 0 && !!received && received.content.length === 0 && received.totalElements > 0
+    );
+  });
+
+  protected readonly failed = computed(() => !!this.resource.error() && !this.rejectedPage());
+
+  constructor() {
+    effect(() => {
+      if (this.rejectedPage() || this.pastTheEnd()) {
+        this.page.set(0);
+      }
+    });
+  }
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
@@ -159,6 +208,33 @@ export class AccessHistoryPanelComponent {
 
   protected retry(): void {
     this.resource.reload();
+  }
+
+  /**
+   * Moves to `next`. The pager updates its own page on the click, so the arrow that was just
+   * pressed is disabled in that same render when the target is the first or the last page, and
+   * the browser drops the focus from a disabled button. The numbered buttons are never disabled,
+   * so the focus goes to the current one instead of being lost.
+   */
+  protected goTo(next: number): void {
+    const pager = this.pager()?.nativeElement;
+    const hadFocus = !!pager && pager.contains(this.document.activeElement);
+    this.page.set(next);
+    if (hadFocus) {
+      afterNextRender(() => this.keepFocusInPager(), { injector: this.injector });
+    }
+  }
+
+  private keepFocusInPager(): void {
+    const pager = this.pager()?.nativeElement;
+    const active = this.document.activeElement;
+    const usable =
+      active instanceof HTMLElement &&
+      !!pager?.contains(active) &&
+      !(active instanceof HTMLButtonElement && active.disabled);
+    if (!usable) {
+      pager?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
+    }
   }
 
   /** "City, CC"; just the part that is known; "unknown" when the IP could not be located. */

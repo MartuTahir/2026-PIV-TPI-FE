@@ -159,4 +159,150 @@ describe('AccessHistoryPanelComponent', () => {
 
     expect(host().textContent).toContain('profile.accessHistory.errorTitle');
   });
+
+  describe('a page that stops existing', () => {
+    const SHRUNK = { ...PAGE_0, total_elements: 4, total_pages: 1 };
+    const OUT_OF_RANGE = {
+      type: 'https://api.example/errors/validation',
+      title: 'Bad Request',
+      status: 400,
+      detail: 'Requested page is out of range.',
+      instance: '/api/users/me/access-history',
+    };
+
+    async function openSecondPage(): Promise<void> {
+      await settle();
+      http.expectOne(URL_PAGE_0).flush(PAGE_0);
+      await settle();
+      host()
+        .querySelector<HTMLButtonElement>('button[aria-label="profile.accessHistory.next"]')
+        ?.click();
+      await settle();
+    }
+
+    it('goes back to the first page instead of failing when the history shrank', async () => {
+      await openSecondPage();
+
+      http.expectOne(URL_PAGE_1).flush(OUT_OF_RANGE, { status: 400, statusText: 'Bad Request' });
+      await settle();
+      expect(host().textContent).not.toContain('profile.accessHistory.errorTitle');
+
+      http.expectOne(URL_PAGE_0).flush(SHRUNK);
+      await settle();
+      expect(host().textContent).toContain('190.1.2.3');
+      expect(host().textContent).not.toContain('profile.accessHistory.errorTitle');
+    });
+
+    it('also recovers when an older backend answers an empty page instead of a 400', async () => {
+      await openSecondPage();
+
+      http.expectOne(URL_PAGE_1).flush({ ...PAGE_0, page: 1, content: [] });
+      await settle();
+
+      http.expectOne(URL_PAGE_0).flush(SHRUNK);
+      await settle();
+      expect(host().textContent).toContain('190.1.2.3');
+    });
+
+    it('shows the error, without looping, when the first page itself is rejected', async () => {
+      await settle();
+      http.expectOne(URL_PAGE_0).flush(OUT_OF_RANGE, { status: 400, statusText: 'Bad Request' });
+      await settle();
+
+      expect(host().textContent).toContain('profile.accessHistory.errorTitle');
+      http.expectNone(URL_PAGE_0);
+    });
+
+    it('retries the same page after a transient failure on a later page', async () => {
+      await openSecondPage();
+      http.expectOne(URL_PAGE_1).flush(null, { status: 500, statusText: 'Server Error' });
+      await settle();
+
+      expect(host().textContent).toContain('profile.accessHistory.errorTitle');
+      host().querySelector<HTMLElement>('generic-button')?.click();
+      await settle();
+
+      http.expectOne(URL_PAGE_1).flush({ ...PAGE_0, page: 1 });
+    });
+  });
+
+  describe('keyboard focus in the pager', () => {
+    const THREE_PAGES = { ...PAGE_0, total_elements: 25, total_pages: 3 };
+    const arrow = (name: 'next' | 'previous'): HTMLButtonElement =>
+      host().querySelector<HTMLButtonElement>(
+        `button[aria-label="profile.accessHistory.${name}"]`,
+      )!;
+    const currentPage = (): HTMLElement | null => host().querySelector('[aria-current="page"]');
+
+    async function openFirstPage(body: object): Promise<void> {
+      await settle();
+      http.expectOne(URL_PAGE_0).flush(body);
+      await settle();
+    }
+
+    it('hands the focus to the current page when the next arrow is disabled at the last page', async () => {
+      await openFirstPage(PAGE_0);
+      arrow('next').focus();
+      expect(document.activeElement).toBe(arrow('next'));
+
+      arrow('next').click();
+      await settle();
+
+      expect(arrow('next').disabled).toBe(true);
+      expect(document.activeElement).toBe(currentPage());
+      expect(currentPage()?.getAttribute('aria-label')).toBe('profile.accessHistory.page 2');
+
+      http.expectOne(URL_PAGE_1).flush({ ...PAGE_0, page: 1 });
+      await settle();
+      expect(document.activeElement).toBe(currentPage());
+    });
+
+    it('does the same when the previous arrow is disabled at the first page', async () => {
+      await openFirstPage(PAGE_0);
+      arrow('next').click();
+      await settle();
+      http.expectOne(URL_PAGE_1).flush({ ...PAGE_0, page: 1 });
+      await settle();
+
+      arrow('previous').focus();
+      arrow('previous').click();
+      await settle();
+
+      expect(arrow('previous').disabled).toBe(true);
+      expect(document.activeElement).toBe(currentPage());
+      expect(currentPage()?.getAttribute('aria-label')).toBe('profile.accessHistory.page 1');
+      http.expectOne(URL_PAGE_0).flush(PAGE_0);
+    });
+
+    it('leaves the focus where it is while the pressed arrow stays enabled', async () => {
+      await openFirstPage(THREE_PAGES);
+      arrow('next').focus();
+
+      arrow('next').click();
+      await settle();
+
+      expect(arrow('next').disabled).toBe(false);
+      expect(document.activeElement).toBe(arrow('next'));
+      http.expectOne(URL_PAGE_1).flush({ ...THREE_PAGES, page: 1 });
+    });
+  });
+
+  describe('rows while the next page loads', () => {
+    it('marks the rows as busy until the new page arrives', async () => {
+      await settle();
+      http.expectOne(URL_PAGE_0).flush(PAGE_0);
+      await settle();
+      expect(host().querySelector('[aria-busy="true"]')).toBeNull();
+
+      host()
+        .querySelector<HTMLButtonElement>('button[aria-label="profile.accessHistory.next"]')
+        ?.click();
+      await settle();
+      expect(host().querySelector('[aria-busy="true"]')).not.toBeNull();
+
+      http.expectOne(URL_PAGE_1).flush({ ...PAGE_0, page: 1 });
+      await settle();
+      expect(host().querySelector('[aria-busy="true"]')).toBeNull();
+    });
+  });
 });
