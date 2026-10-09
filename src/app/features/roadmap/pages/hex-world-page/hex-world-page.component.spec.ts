@@ -737,6 +737,51 @@ describe('PlayComponent', () => {
       );
     });
 
+    it('walks again when the same node is tapped once more (its link leaves the URL as it is)', async () => {
+      const fixture = await openSection('u1');
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      fixture.componentRef.setInput('node', 'u1-a1');
+      fixture.detectChanges();
+      await settle();
+      expect(goToNode).toHaveBeenCalledTimes(1);
+
+      // e.g. the student cut the walk short with the keyboard and taps the node again
+      panelOf(fixture)?.querySelector<HTMLAnchorElement>('a[href$="node=u1-a1"]')?.click();
+      fixture.detectChanges();
+      await settle();
+
+      expect(goToNode).toHaveBeenCalledTimes(2);
+      expect(goToNode).toHaveBeenLastCalledWith('u1-a1');
+    });
+
+    it('leaves a tap on a different node to the URL change, so it does not walk twice', async () => {
+      const fixture = await openSection('u1');
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      fixture.componentRef.setInput('node', 'u1-a3');
+      fixture.detectChanges();
+      await settle();
+      goToNode.mockClear();
+
+      panelOf(fixture)?.querySelector<HTMLAnchorElement>('a[href$="node=u1-a1"]')?.click();
+      fixture.detectChanges();
+      await settle();
+
+      expect(goToNode).not.toHaveBeenCalled();
+    });
+
+    it('says nothing while the world or the character are still loading', async () => {
+      const fixture = await openSection('u1');
+      const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+      goToNode.mockReturnValueOnce('notReady');
+
+      fixture.componentRef.setInput('node', 'u1-a1');
+      fixture.detectChanges();
+      await settle();
+
+      expect(goToNode).toHaveBeenCalledWith('u1-a1');
+      expect(info).not.toHaveBeenCalled();
+    });
+
     it('hides and shows the panel from the HUD button', async () => {
       const fixture = await openSection('u1');
 

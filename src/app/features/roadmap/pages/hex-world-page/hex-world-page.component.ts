@@ -638,6 +638,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return i === 0 || (i > 0 && this.moduleComplete(ids[i - 1]));
   }
 
+  /**
+   * A tap on a node of the list. A different node changes `?node=` and the effect walks there; the
+   * same node again leaves the URL as it is, so here it walks again (e.g. after the student cut the
+   * walk short with the keyboard) and repeats the fog message.
+   */
+  protected pickNode(nodeId: string): void {
+    if (nodeId === this.node() && !this.loading()) this.goToNode(nodeId);
+  }
+
   /** Walks to a node of the list, or says why it cannot (fog or no place in the map). */
   private goToNode(nodeId: string): void {
     const trip = this.world3d.goToNode(nodeId);

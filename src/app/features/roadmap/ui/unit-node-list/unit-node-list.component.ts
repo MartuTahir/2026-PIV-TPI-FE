@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { GenericBadge } from '@2026-p4-fe/ui';
@@ -105,6 +105,7 @@ interface NodeRow {
               [queryParams]="{ node: row.id }"
               queryParamsHandling="merge"
               [attr.aria-current]="row.selected ? 'location' : null"
+              (click)="picked.emit(row.id)"
             >
               <span class="node-main">
                 <span class="node-title">{{ row.title }}</span>
@@ -126,6 +127,11 @@ export class UnitNodeListComponent {
   readonly selectedNodeId = input<string | null>();
   /** Name of the unit, so the list is announced as "Nodos de <name>"; optional. */
   readonly unitName = input<string | null>();
+  /**
+   * Fires on every tap of a node, also when its `?node=` is already in the URL: tapping the same
+   * node again does not change the URL, so the page would not notice it otherwise.
+   */
+  readonly picked = output<string>();
 
   /** Accessible name of the list: the unit's own name when it is known. */
   protected readonly listLabel = computed(() => {

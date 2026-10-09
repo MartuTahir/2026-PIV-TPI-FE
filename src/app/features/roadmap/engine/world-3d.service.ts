@@ -218,9 +218,10 @@ const NPC_STAND_RING = 1.3;
 
 /**
  * What happened when the node list asked to go to a node: the character is walking there, the
- * node's stretch is still under the fog, or the node has no place in this world (a milestone).
+ * node's stretch is still under the fog, the node has no place in this world (a milestone), or the
+ * world or the character are not loaded yet (nothing to say: the trip is just not possible yet).
  */
-export type NodeTrip = 'walking' | 'fogged' | 'nowhere';
+export type NodeTrip = 'walking' | 'fogged' | 'nowhere' | 'notReady';
 // Moon characters, all brought to ~1.45u (a bit taller than the student): the alien is ~3.8u
 // tall in the kit, the astronauts ~3.2u and the mechs ~3.5u
 const NPC_SCALE: Record<Exclude<NpcKind, 'adventurer'>, number> = {
@@ -1484,8 +1485,9 @@ export class World3dService {
    * world (e.g. a milestone).
    */
   goToNode(nodeId: string): NodeTrip {
+    if (!this.layout || !this.charController?.char) return 'notReady';
     const spot = this.nodeSpot(nodeId);
-    if (!spot || !this.charController?.char) return 'nowhere';
+    if (!spot) return 'nowhere';
     if (!this.callbacks?.isOpenGroup(spot.group)) return 'fogged';
     this.walkTo(spot.x, spot.z);
     if (spot.npcModuleId) this.highlightNpc(spot.npcModuleId);

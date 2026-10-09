@@ -109,6 +109,7 @@
               [sectionId]="activeUnitId()"
               [selectedNodeId]="near()?.attachmentId"
               [unitName]="title()"
+              (picked)="pickNode($event)"
             />
           }
         }
