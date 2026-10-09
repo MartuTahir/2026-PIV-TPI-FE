@@ -3,10 +3,10 @@
     <generic-title [level]="2">{{ 'profile.secondaryEmail.title' | t }}</generic-title>
 
     @if (!email()) {
-      <generic-empty-state
-        [title]="'profile.secondaryEmail.emptyTitle' | t"
-        [description]="'profile.secondaryEmail.emptyDescription' | t"
-      />
+      <generic-text size="sm">
+        <strong>{{ 'profile.secondaryEmail.emptyTitle' | t }}.</strong>
+        {{ 'profile.secondaryEmail.emptyDescription' | t }}
+      </generic-text>
       <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="openForm()">
         {{ 'profile.secondaryEmail.add' | t }}
       </generic-button>

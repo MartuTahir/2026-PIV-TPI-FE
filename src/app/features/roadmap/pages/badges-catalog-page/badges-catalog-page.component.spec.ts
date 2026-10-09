@@ -1,0 +1,319 @@
+import { Signal, WritableSignal, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+
+import { of, throwError } from 'rxjs';
+import { describe, expect, it, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
+import { BadgeCatalog, BadgeCriterion, BadgeType } from '../../data-access/badges/badges.models';
+import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
+import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
+import { BADGE_ICONS } from '../../ui/badge-icons/badge-icons';
+import { BadgesCatalogPageComponent } from './badges-catalog-page.component';
+
+interface BadgesCatalogInternals {
+  badges: Signal<BadgeCatalog[]>;
+  loading: Signal<boolean>;
+  loadError: Signal<boolean>;
+  showForm: WritableSignal<boolean>;
+  saving: Signal<boolean>;
+  name: WritableSignal<string>;
+  iconSel: WritableSignal<string | null>;
+  type: WritableSignal<BadgeType>;
+  criterion: WritableSignal<BadgeCriterion | null>;
+  create: (e: Event) => void;
+  icon: (i: BadgeCatalog) => unknown;
+}
+
+interface BadgesDataPortMock {
+  getCatalog: ReturnType<typeof vi.fn>;
+  create: ReturnType<typeof vi.fn>;
+  getStudentBadges: ReturnType<typeof vi.fn>;
+}
+
+describe('BadgesCatalogPageComponent', () => {
+  let harness: RouterTestingHarness;
+  let component: BadgesCatalogPageComponent;
+  let badgesDataMock: BadgesDataPortMock;
+  let storeCourseCohortIdSpy: ReturnType<typeof vi.fn>;
+
+  const COURSE_ID = 'cohort-abc-123';
+  const SAMPLE_BADGE: BadgeCatalog = {
+    badgeId: 'b-1',
+    code: 'GENERIC_STAR',
+    name: 'Pionero',
+    description: 'Insignia inicial',
+    type: 'CROSS_CUTTING',
+    origin: 'TEACHER',
+    pendingIcon: false,
+    criterion: 'MIN_XP',
+    valueCriterion: 100,
+  };
+
+  async function setup(initialBadges = [SAMPLE_BADGE]): Promise<void> {
+    badgesDataMock = {
+      getCatalog: vi.fn(() => of(initialBadges)),
+      create: vi.fn(() => of(SAMPLE_BADGE)),
+      getStudentBadges: vi.fn(() => of({ earned: [], pending: [] })),
+    };
+
+    const roleServiceMock = {
+      role: signal<'TEACHER' | 'STUDENT'>('TEACHER'),
+    };
+
+    storeCourseCohortIdSpy = vi.fn(() => 'fallback-should-not-be-called');
+    const storeMock = {
+      courseCohortId: storeCourseCohortIdSpy,
+      sections: signal([]),
+      open: vi.fn(),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [BadgesCatalogPageComponent],
+      providers: [
+        provideRouter([
+          { path: 'roadmap/badges/:id', component: BadgesCatalogPageComponent },
+          { path: 'badges/:id', component: BadgesCatalogPageComponent },
+          { path: 'badges', component: BadgesCatalogPageComponent },
+        ]),
+        provideSpanishI18n(),
+        { provide: BadgesDataPort, useValue: badgesDataMock },
+        { provide: RoadmapRoleService, useValue: roleServiceMock },
+        { provide: RoadmapStore, useValue: storeMock },
+      ],
+    }).compileComponents();
+
+    harness = await RouterTestingHarness.create();
+  }
+
+  it('loads catalog reading course from real route badges/:id on init', async () => {
+    await setup();
+    component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+    harness.detectChanges();
+
+    expect(badgesDataMock.getCatalog).toHaveBeenCalledWith(COURSE_ID);
+    const comp = component as unknown as BadgesCatalogInternals;
+    expect(comp.badges().length).toBe(1);
+    expect(comp.badges()[0].name).toBe('Pionero');
+
+    const compiled = harness.routeNativeElement!;
+    expect(compiled.textContent).toContain('Pionero');
+    expect(compiled.textContent).toContain('1 en total');
+  });
+
+  it('shows error state and does NOT call store fallback when route has no id', async () => {
+    await setup();
+    component = await harness.navigateByUrl('/badges', BadgesCatalogPageComponent);
+    harness.detectChanges();
+
+    expect(badgesDataMock.getCatalog).not.toHaveBeenCalled();
+    expect(storeCourseCohortIdSpy).not.toHaveBeenCalled();
+
+    const comp = component as unknown as BadgesCatalogInternals;
+    expect(comp.loadError()).toBe(true);
+
+    const compiled = harness.routeNativeElement!;
+    expect(compiled.textContent).toContain('No se pudo cargar el catálogo');
+    expect(compiled.textContent).toContain('Reintentar');
+    expect(compiled.textContent).not.toContain('en total');
+  });
+
+  it('shows error state with retry on 403 or 500 error instead of empty state', async () => {
+    await setup();
+    badgesDataMock.getCatalog.mockReturnValue(
+      throwError(() => new BadgesApiError('getCatalog', 403, 'course.not-owner', 'Forbidden')),
+    );
+
+    component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+    harness.detectChanges();
+
+    const comp = component as unknown as BadgesCatalogInternals;
+    expect(comp.loadError()).toBe(true);
+    expect(comp.badges().length).toBe(0);
+
+    const compiled = harness.routeNativeElement!;
+    expect(compiled.textContent).toContain('No se pudo cargar el catálogo');
+    expect(compiled.textContent).toContain('Reintentar');
+    expect(compiled.textContent).not.toContain('Todavía no hay insignias creadas');
+  });
+
+  it('shows empty state when catalog returns 0 badges without error', async () => {
+    await setup([]);
+    component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+    harness.detectChanges();
+
+    const comp = component as unknown as BadgesCatalogInternals;
+    expect(comp.loadError()).toBe(false);
+    expect(comp.badges().length).toBe(0);
+
+    const compiled = harness.routeNativeElement!;
+    expect(compiled.textContent).toContain('Todavía no hay insignias creadas');
+    expect(compiled.textContent).not.toContain('No se pudo cargar el catálogo');
+  });
+
+  it('resolves icon for uppercase BADGE_LEVEL_UP correctly via normalized lowercase lookup', async () => {
+    await setup();
+    component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+    const comp = component as unknown as BadgesCatalogInternals;
+
+    const icon = comp.icon({
+      badgeId: 'b-lvl',
+      code: 'BADGE_LEVEL_UP',
+      name: 'Nivel Up',
+      description: 'Desc',
+      type: 'CROSS_CUTTING',
+      origin: 'SYSTEM',
+      pendingIcon: false,
+    });
+
+    expect(icon).toEqual(BADGE_ICONS['badge_level_up']);
+  });
+
+  it('re-fetches catalog when route :id parameter changes', async () => {
+    await setup();
+    await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+    expect(badgesDataMock.getCatalog).toHaveBeenCalledWith(COURSE_ID);
+
+    await harness.navigateByUrl('/badges/other-course-789', BadgesCatalogPageComponent);
+    expect(badgesDataMock.getCatalog).toHaveBeenCalledWith('other-course-789');
+  });
+
+  it('creates badge and refreshes catalog upon successful submission', async () => {
+    await setup();
+    component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+    harness.detectChanges();
+
+    const comp = component as unknown as BadgesCatalogInternals;
+    comp.showForm.set(true);
+    comp.name.set('Nueva Medalla');
+    comp.iconSel.set('GENERIC_GEM');
+    comp.type.set('CROSS_CUTTING');
+    comp.criterion.set('ZONE_P90');
+    harness.detectChanges();
+
+    const fakeEvent = new Event('submit');
+    comp.create(fakeEvent);
+
+    expect(badgesDataMock.create).toHaveBeenCalledWith(COURSE_ID, {
+      name: 'Nueva Medalla',
+      icon: 'GENERIC_GEM',
+      type: 'CROSS_CUTTING',
+      criterion: 'ZONE_P90',
+      valueCriterion: undefined,
+      nodeId: undefined,
+    });
+    expect(comp.saving()).toBe(false);
+    expect(comp.showForm()).toBe(false);
+  });
+
+  it('displays role=alert error and keeps form open when create fails with conflict 409', async () => {
+    await setup();
+    badgesDataMock.create = vi.fn(() =>
+      throwError(() => new BadgesApiError('create', 409, 'badge.duplicate-name', 'Duplicate name')),
+    );
+
+    component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+    harness.detectChanges();
+
+    const comp = component as unknown as BadgesCatalogInternals;
+    comp.showForm.set(true);
+    comp.name.set('Repetida');
+    comp.iconSel.set('GENERIC_STAR');
+    comp.type.set('CROSS_CUTTING');
+    comp.criterion.set('ZONE_P90');
+    harness.detectChanges();
+
+    comp.create(new Event('submit'));
+    harness.detectChanges();
+
+    expect(comp.saving()).toBe(false);
+    expect(comp.showForm()).toBe(true);
+
+    const el = harness.routeNativeElement!;
+    const alertEl = el.querySelector('[role="alert"]');
+    expect(alertEl).toBeTruthy();
+    expect(alertEl?.textContent).toContain('Ya existe una insignia con este nombre en el curso.');
+  });
+
+  it('on 409 marks the name field invalid, links it to the error and moves focus to it', async () => {
+    await setup();
+    badgesDataMock.create = vi.fn(() =>
+      throwError(() => new BadgesApiError('create', 409, 'badge.duplicate-name', 'Duplicate name')),
+    );
+
+    component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+    harness.detectChanges();
+
+    const comp = component as unknown as BadgesCatalogInternals;
+    comp.showForm.set(true);
+    comp.name.set('Repetida');
+    comp.iconSel.set('GENERIC_STAR');
+    comp.criterion.set('ZONE_P90');
+    harness.detectChanges();
+
+    comp.create(new Event('submit'));
+    harness.detectChanges();
+
+    const nameInput =
+      harness.routeNativeElement!.querySelector<HTMLInputElement>('input[name="nombre"]');
+    expect(nameInput?.getAttribute('aria-invalid')).toBe('true');
+    expect(nameInput?.getAttribute('aria-describedby')).toBe('badge-form-error');
+    expect(document.activeElement).toBe(nameInput);
+  });
+
+  it('displays error message when create fails with 403 forbidden', async () => {
+    await setup();
+    badgesDataMock.create = vi.fn(() =>
+      throwError(() => new BadgesApiError('create', 403, 'course.not-owner', 'Forbidden')),
+    );
+
+    component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+    harness.detectChanges();
+
+    const comp = component as unknown as BadgesCatalogInternals;
+    comp.showForm.set(true);
+    comp.name.set('Ajena');
+    comp.iconSel.set('GENERIC_STAR');
+    comp.type.set('CROSS_CUTTING');
+    comp.criterion.set('ZONE_P90');
+    harness.detectChanges();
+
+    comp.create(new Event('submit'));
+    harness.detectChanges();
+
+    expect(comp.saving()).toBe(false);
+    const el = harness.routeNativeElement!;
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      'No tenés permisos de edición en este curso.',
+    );
+    expect(el.querySelector('input[name="nombre"]')?.hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  it('shows the generic message instead of the raw error for unexpected failures', async () => {
+    await setup();
+    badgesDataMock.create = vi.fn(() =>
+      throwError(() => new Error('Http failure 500 at /api/...')),
+    );
+
+    component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+    harness.detectChanges();
+
+    const comp = component as unknown as BadgesCatalogInternals;
+    comp.showForm.set(true);
+    comp.name.set('Otra');
+    comp.iconSel.set('GENERIC_STAR');
+    comp.criterion.set('ZONE_P90');
+    harness.detectChanges();
+
+    comp.create(new Event('submit'));
+    harness.detectChanges();
+
+    const text = harness.routeNativeElement!.querySelector('[role="alert"]')?.textContent;
+    expect(text).toContain('Algo falló al crear la insignia.');
+    expect(text).not.toContain('Http failure');
+  });
+});

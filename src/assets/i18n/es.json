@@ -251,6 +251,46 @@
       "CONTENT_REFERENCE": "contenido"
     }
   },
+  "badges": {
+    "catalog": {
+      "loadErrorTitle": "No se pudo cargar el catálogo",
+      "loadErrorDescription": "Ocurrió un error al cargar las insignias del curso.",
+      "retry": "Reintentar",
+      "emptyTitle": "Todavía no hay insignias creadas",
+      "emptyDescription": "Creá la primera insignia para este curso con el botón de arriba.",
+      "errors": {
+        "title": "No se pudo crear la insignia",
+        "duplicateName": "Ya existe una insignia con este nombre en el curso. Elegí otro nombre.",
+        "forbidden": "No tenés permisos de edición en este curso.",
+        "invalid": "El criterio, el valor o el ícono no son válidos. Revisalos y volvé a intentar.",
+        "generic": "Algo falló al crear la insignia. Intentá nuevamente en unos segundos."
+      }
+    },
+    "mine": {
+      "earned": "Insignias obtenidas",
+      "pending": "Insignias pendientes",
+      "earnedOn": "Obtenida el {{ date }}",
+      "emptyTitle": "Todavía no hay insignias obtenidas en este curso",
+      "emptyDescription": "Se consiguen completando nodos y desafíos del roadmap.",
+      "errorTitle": "No se pudieron cargar las insignias",
+      "errorDescription": "Ocurrió un error al consultar las insignias del curso.",
+      "retry": "Reintentar",
+      "otherStudentsUnavailable": "Las insignias de otros alumnos todavía no están disponibles",
+      "openFromCourse": "Abrí el ranking desde uno de tus cursos para ver tus insignias"
+    },
+    "criteria": {
+      "MIN_XP": "XP mínimo acumulado",
+      "SECTION_NO_LIVES_LOST": "Sección completada sin perder vidas",
+      "NODE_NO_RETRIES": "Nodo completado sin reintentos",
+      "LIFE_RECOVERED": "Vida recuperada",
+      "LEVEL_REACHED": "Nivel alcanzado",
+      "ZONE_P90": "Entrada a zona P90",
+      "SPECIFIC_MANDATORY_NODE": "Nodo obligatorio específico completado",
+      "OPTIONAL_NODE_COMPLETED": "Nodo opcional completado",
+      "SECTION_IN_ONE_DAY": "Sección completa en un día",
+      "FIRST_ON_NODE": "Primero en completar un nodo"
+    }
+  },
   "navbar": {
     "language": "Idioma",
     "items": {
@@ -737,6 +777,31 @@
       "title": "Actividad de la cuenta",
       "last": "Último acceso",
       "first": "Primer acceso"
+    },
+    "accessHistory": {
+      "title": "Historial de accesos",
+      "lead": "Los inicios de sesión de tu cuenta, del más reciente al más antiguo. Si ves uno que no reconocés, cambiá tu contraseña.",
+      "retention": "Guardamos tu historial durante {{ days }} días; los accesos más antiguos se eliminan.",
+      "retentionOne": "Guardamos tu historial durante {{ days }} día; los accesos más antiguos se eliminan.",
+      "loading": "Cargando historial…",
+      "retry": "Reintentar",
+      "errorTitle": "No pudimos traer el historial",
+      "errorDescription": "Probá de nuevo en unos segundos.",
+      "empty": "Todavía no hay accesos registrados.",
+      "unknownPlace": "Ubicación desconocida",
+      "unknownDate": "Fecha desconocida",
+      "noun": "accesos",
+      "showing": "Mostrando",
+      "of": "de",
+      "nav": "Paginación de",
+      "previous": "Página anterior",
+      "next": "Página siguiente",
+      "page": "Página",
+      "columns": {
+        "when": "Fecha y hora",
+        "place": "Ubicación",
+        "ip": "Dirección IP"
+      }
     },
     "details": {
       "errors": {
