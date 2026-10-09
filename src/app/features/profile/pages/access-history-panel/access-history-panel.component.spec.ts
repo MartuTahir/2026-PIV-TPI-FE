@@ -4,7 +4,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { I18nPort } from '../../../../core/i18n';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { HTML_LANG } from '../../../../core/i18n/i18n.models';
 import { AccessHistoryPanelComponent } from './access-history-panel.component';
 
 const URL_PAGE_0 = '/api/users/me/access-history?page=0&size=10';
@@ -55,7 +57,10 @@ describe('AccessHistoryPanelComponent', () => {
       providers: [
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
-        provideFakeI18n({ 'profile.accessHistory.retention': 'Kept {{ days }} days' }),
+        provideFakeI18n({
+          'profile.accessHistory.retention': 'Kept {{ days }} days',
+          'profile.accessHistory.retentionOne': 'Kept {{ days }} day',
+        }),
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -303,6 +308,63 @@ describe('AccessHistoryPanelComponent', () => {
       http.expectOne(URL_PAGE_1).flush({ ...PAGE_0, page: 1 });
       await settle();
       expect(host().querySelector('[aria-busy="true"]')).toBeNull();
+    });
+  });
+
+  describe('what is shown for each access', () => {
+    async function openWith(body: object): Promise<void> {
+      await settle();
+      http.expectOne(URL_PAGE_0).flush(body);
+      await settle();
+    }
+
+    it('formats the date with a short, locale-aware style', async () => {
+      await openWith(PAGE_0);
+
+      const locale = HTML_LANG[TestBed.inject(I18nPort).lang()];
+      const expected = new Date('2026-10-07T12:00:00Z').toLocaleString(locale, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      });
+      expect(host().textContent).toContain(expected);
+    });
+
+    it('does not print "Invalid Date" when an entry has no usable date', async () => {
+      await openWith({
+        ...PAGE_0,
+        content: [
+          { ...PAGE_0.content[0], logged_in_at: 'not-a-date' },
+          { ...PAGE_0.content[1], logged_in_at: null },
+        ],
+      });
+
+      expect(host().textContent).not.toContain('Invalid Date');
+      expect(host().textContent).toContain('profile.accessHistory.unknownDate');
+    });
+
+    it('says "day", not "days", when the backend keeps the history for one day', async () => {
+      await openWith({ ...PAGE_0, retention_days: 1 });
+
+      expect(host().textContent).toContain('Kept 1 day');
+      expect(host().textContent).not.toContain('Kept 1 days');
+    });
+
+    it('shows no retention line when an older backend leaves it out', async () => {
+      const { retention_days: omitted, ...withoutRetention } = PAGE_0;
+      expect(omitted).toBe(30);
+
+      await openWith(withoutRetention);
+
+      expect(host().textContent).not.toContain('Kept');
+      expect(host().textContent).toContain('190.1.2.3');
+    });
+
+    it('uses the shared empty state, announced politely, when there are no logins', async () => {
+      await openWith({ ...PAGE_0, content: [], total_elements: 0, total_pages: 0 });
+
+      const status = host().querySelector('[role="status"]');
+      expect(status?.querySelector('generic-empty-state')).not.toBeNull();
+      expect(status?.textContent).toContain('profile.accessHistory.empty');
     });
   });
 });

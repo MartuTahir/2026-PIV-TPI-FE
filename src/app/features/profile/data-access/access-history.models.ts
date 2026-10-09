@@ -14,6 +14,9 @@ export interface AccessHistoryPage {
   size: number;
   totalElements: number;
   totalPages: number;
-  /** Days a login is kept before users-service purges it (users.login-history.retention). */
-  retentionDays: number;
+  /**
+   * Days a login is kept before users-service purges it (users.login-history.retention). An older
+   * users-service leaves it out, and then the screen simply does not state a retention.
+   */
+  retentionDays?: number;
 }

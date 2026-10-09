@@ -56,7 +56,7 @@ const PAGE_SIZE = 10;
         <h2 id="profile-access-history-title">{{ 'profile.accessHistory.title' | t }}</h2>
         <p class="lead">{{ 'profile.accessHistory.lead' | t }}</p>
         @if (retentionDays(); as days) {
-          <p class="lead">{{ 'profile.accessHistory.retention' | t: { days } }}</p>
+          <p class="lead">{{ retentionKey() | t: { days } }}</p>
         }
 
         @if (loading()) {
@@ -70,7 +70,9 @@ const PAGE_SIZE = 10;
             {{ 'profile.accessHistory.retry' | t }}
           </generic-button>
         } @else if (entries().length === 0) {
-          <p class="empty" role="status">{{ 'profile.accessHistory.empty' | t }}</p>
+          <div role="status">
+            <generic-empty-state [description]="'profile.accessHistory.empty' | t" />
+          </div>
         } @else {
           <div class="rows" [attr.aria-busy]="refreshing() ? 'true' : null">
             <generic-table
@@ -107,12 +109,6 @@ const PAGE_SIZE = 10;
     .lead {
       margin-bottom: 12px;
       font-size: var(--fs-ui);
-      color: var(--text-muted);
-    }
-
-    .empty {
-      padding: 18px 0;
-      text-align: center;
       color: var(--text-muted);
     }
 
@@ -155,6 +151,12 @@ export class AccessHistoryPanelComponent {
   protected readonly entries = computed(() => this.lastPage()?.content ?? []);
   protected readonly total = computed(() => this.lastPage()?.totalElements ?? 0);
   protected readonly retentionDays = computed(() => this.lastPage()?.retentionDays);
+  /** There is no plural in the dictionaries, so "1 day" has its own sentence. */
+  protected readonly retentionKey = computed(() =>
+    this.retentionDays() === 1
+      ? 'profile.accessHistory.retentionOne'
+      : 'profile.accessHistory.retention',
+  );
 
   /** Only the first load blocks the table; changing page keeps the previous rows in place. */
   protected readonly loading = computed(() => this.resource.isLoading() && !this.lastPage());
@@ -200,7 +202,7 @@ export class AccessHistoryPanelComponent {
   protected readonly rows = computed<GenericTableRow[]>(() => {
     const locale = HTML_LANG[this.i18n.lang()];
     return this.entries().map(entry => ({
-      when: new Date(entry.loggedInAt).toLocaleString(locale),
+      when: this.whenOf(entry.loggedInAt, locale),
       place: this.placeOf(entry),
       ip: entry.ipAddress,
     }));
@@ -235,6 +237,15 @@ export class AccessHistoryPanelComponent {
     if (!usable) {
       pager?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
     }
+  }
+
+  /** Short date and time in the user's language; "unknown" for a missing or malformed value. */
+  private whenOf(value: string | null | undefined, locale: string): string {
+    const date = value ? new Date(value) : null;
+    if (!date || Number.isNaN(date.getTime())) {
+      return this.i18n.t('profile.accessHistory.unknownDate');
+    }
+    return date.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
   }
 
   /** "City, CC"; just the part that is known; "unknown" when the IP could not be located. */

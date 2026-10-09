@@ -22,7 +22,10 @@
   margin: 8px 0 4px;
 }
 
-/* `safe` keeps the first tab reachable when the strip scrolls on a narrow screen. */
+/*
+ * TODO(ui-kit#53): drop this ::ng-deep once GenericTabs supports centered alignment natively.
+ * `safe` keeps the first tab reachable when the strip scrolls on a narrow screen.
+ */
 .tabs ::ng-deep .tpi-tabs {
   justify-content: safe center;
 }
