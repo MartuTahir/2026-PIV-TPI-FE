@@ -527,19 +527,34 @@ describe('ReportConfigFormComponent', () => {
       expect(renderedText()).toContain('No disponibles todavía');
     });
 
-    it('prefers the note of the backend as the reason', () => {
+    it('prefers the note of the backend as the reason and sanitizes internal team codes', () => {
       fixture.componentRef.setInput('metrics', [
         {
           ...AWAITING,
           availability: 'NOT_PROVIDED',
-          note: 'Encuestas no habilitadas para este período.',
+          note: 'T02 no publica encuestas para este período.',
         },
       ]);
       fixture.detectChanges();
 
-      expect(metricCheckbox('CSAT: % satisfechos').textContent).toContain(
-        'Encuestas no habilitadas para este período.',
-      );
+      const text = metricCheckbox('CSAT: % satisfechos').textContent ?? '';
+      expect(text).toContain('La fuente de datos no publica encuestas para este período.');
+      expect(text).not.toMatch(/\bT02\b/);
+    });
+
+    it('renders unavailable metric as checked when preset includes it', () => {
+      fixture.componentRef.setInput('metrics', [...CATALOG, AWAITING]);
+      fixture.componentRef.setInput('preset', {
+        metrics: ['CSAT_SATISFIED_PCT'],
+        groupBy: [],
+        riskLevels: [],
+      });
+      fixture.detectChanges();
+
+      const box = metricCheckbox('CSAT: % satisfechos');
+      const input = box.querySelector<HTMLInputElement>('input');
+      expect(input?.disabled).toBe(true);
+      expect(input?.checked).toBe(true);
     });
 
     it('never selects a metric that is not available', () => {

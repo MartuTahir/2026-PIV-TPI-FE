@@ -60,6 +60,19 @@ interface Choice<T extends string> {
   description?: string;
 }
 
+/** Pattern matching internal team references (e.g., T01, T02, T11) that must not leak to end users. */
+const INTERNAL_TEAM_CODE_PATTERN = /\bT\d{2}\b/gi;
+
+/**
+ * Sanitizes backend notes so internal team codes (e.g., T02) are replaced with user-friendly terms.
+ *
+ * @param note Raw note from the backend.
+ * @returns Sanitized note safe for UI display.
+ */
+export function sanitizeMetricNote(note: string): string {
+  return note.replace(INTERNAL_TEAM_CODE_PATTERN, 'La fuente de datos').trim();
+}
+
 /**
  * Why a metric of the catalog cannot be used yet; the backend note wins when it sends one.
  *
@@ -71,7 +84,7 @@ export function metricUnavailableReason(info: ReportMetricInfo): string {
     return '';
   }
   if (info.note) {
-    return info.note;
+    return sanitizeMetricNote(info.note);
   }
   return info.availability === 'AWAITING_CONTRACT'
     ? 'Próximamente disponible (integración en curso).'

@@ -79,15 +79,14 @@
 
             @if (unavailableMetricChoices().length > 0) {
               <div class="unavailable-metrics-section">
-                <h4 class="metric-group-title">No disponibles todavía</h4>
+                <h3 class="metric-group-title">No disponibles todavía</h3>
                 <div class="choice-grid">
                   @for (choice of unavailableMetricChoices(); track choice.value) {
                     <generic-checkbox
                       [label]="choice.label"
                       [description]="choice.description ?? ''"
                       [disabled]="true"
-                      [checked]="false"
-                      (checkedChange)="toggleMetric(choice.value, $event)"
+                      [checked]="selectedMetrics().includes(choice.value)"
                     />
                   }
                 </div>
