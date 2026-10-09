@@ -1,34 +1,73 @@
 <section class="page">
+  <app-economy-breadcrumb
+    [section]="section()"
+    [course]="course()?.courseName ?? null"
+    [courseId]="course()?.courseId ?? null"
+  />
+
   <header class="page-header">
-    <generic-title [level]="1">Inventario por curso</generic-title>
-    <generic-subtitle>Vista por usuario y curso</generic-subtitle>
+    <generic-title [level]="1">Economía</generic-title>
+    <generic-subtitle>
+      @if (isInventory()) {
+        Equipá ítems en la maleta de cada curso. Los generales entran en cualquier ranura.
+      } @else {
+        Tus vidas, monedas, XP e ítems en cada curso, con el detalle de cada movimiento.
+      }
+    </generic-subtitle>
   </header>
 
   @if (accounting.isLoading()) {
-    <generic-spinner label="Cargando inventario..." />
+    <generic-spinner label="Cargando tu economía..." />
   } @else if (accounting.error()) {
     <generic-callout tone="red" title="Error">
-      <p>No pudimos cargar tu inventario.</p>
+      <p>No pudimos cargar tu economía.</p>
       <generic-button variant="ghost" size="sm" (click)="accounting.reload()">
         Reintentar
       </generic-button>
     </generic-callout>
-  } @else if (accounting.value(); as user) {
-    <app-user-accounting-summary [user]="user" />
+  } @else if (course(); as current) {
+    <app-economy-nav
+      [current]="isInventory() ? 'inventory' : 'wallet'"
+      [course]="current.courseId"
+    />
 
-    <div class="courses">
-      @for (course of user.courses; track course.courseId) {
-        <app-course-accounting-card
-          [course]="course"
-          (equip)="accountingService.equipItem($event)"
-          (unequip)="accountingService.unequipItem($event)"
-        />
-      } @empty {
-        <generic-empty-state
-          title="Sin cursos"
-          description="Cuando te matricules en un curso vas a ver acá su inventario."
-        />
-      }
+    <div class="tabs course-tabs">
+      <generic-tabs
+        [tabs]="courseTabs()"
+        [activeId]="current.courseId"
+        (tabChange)="onCourseChange($event)"
+      />
     </div>
+
+    @if (isInventory()) {
+      <app-economy-inventory
+        [course]="current"
+        (equip)="accountingService.equipItem($event)"
+        (unequip)="accountingService.unequipItem($event)"
+      />
+    } @else {
+      <app-economy-stats [course]="current" (filter)="filterBy($event)" />
+      <div class="wallet">
+        <app-wallet-movements
+          [movements]="movements()"
+          [loading]="movementsLoading()"
+          [error]="movementsError()"
+          [truncatedAt]="truncatedAt()"
+          [(resource)]="resourceFilter"
+          [(period)]="period"
+          (retry)="reloadMovements()"
+        />
+        <app-wallet-inventory-panel
+          [course]="current"
+          (manage)="goToInventory()"
+          (market)="goToMarket()"
+        />
+      </div>
+    }
+  } @else {
+    <generic-empty-state
+      title="Sin cursos"
+      description="Cuando te matricules en un curso vas a ver acá su economía."
+    />
   }
 </section>

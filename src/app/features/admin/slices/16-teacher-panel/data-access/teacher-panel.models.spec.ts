@@ -1,0 +1,604 @@
+import { AdminUser } from '../../../data-access/admin-users.model';
+import {
+  DataFreshness,
+  RiskLevel,
+  StudentActivitySummary,
+} from '../../../data-access/reports.models';
+
+import {
+  NO_DATA_LABEL,
+  RISK_FACTOR_LABELS,
+  RISK_TREND_LABELS,
+  RiskTrend,
+  approvalRateLabel,
+  countAtLevel,
+  countTrends,
+  filterByTrend,
+  describeRiskFactors,
+  filterStudents,
+  riskTrendOf,
+  toIdentityMap,
+  sortStudentsByUrgency,
+  teacherPanelEndpoint,
+  toFreshnessStats,
+} from './teacher-panel.models';
+
+const student = (overrides: Partial<StudentActivitySummary> = {}): StudentActivitySummary => ({
+  courseId: 'CURS-1',
+  studentId: 'stu-1',
+  lastActivityAt: '2026-10-01T10:00:00Z',
+  attempts: 10,
+  passed: 5,
+  failed: 5,
+  livesExhausted: 0,
+  riskLevel: 'GREEN',
+  riskFactors: null,
+  riskComputedAt: '2026-10-02T10:00:00Z',
+  previousRiskLevel: null,
+  ...overrides,
+});
+
+describe('toIdentityMap', () => {
+  const user = (overrides: Partial<AdminUser> = {}): AdminUser => ({
+    id: 'u-1',
+    firstNames: 'Ana María',
+    lastNames: 'Pérez',
+    email: 'ana@alumnos.frc.utn.edu.ar',
+    role: 'STUDENT',
+    accountStatus: 'ACTIVE',
+    legajo: '100001',
+    ...overrides,
+  });
+
+  it('toIdentityMap_users_indexesThemByAccountId', () => {
+    // GIVEN
+    const users = [user(), user({ id: 'u-2', firstNames: 'Luis', lastNames: 'Gómez' })];
+
+    // WHEN
+    const map = toIdentityMap(users);
+
+    // THEN
+    expect(map.get('u-1')).toEqual({
+      name: 'Ana María Pérez',
+      email: 'ana@alumnos.frc.utn.edu.ar',
+      legajo: '100001',
+    });
+    expect(map.get('u-2')?.name).toBe('Luis Gómez');
+  });
+
+  it('toIdentityMap_userWithoutLegajo_hasNullLegajo', () => {
+    // GIVEN
+    const users = [user({ legajo: undefined })];
+
+    // WHEN
+    const map = toIdentityMap(users);
+
+    // THEN
+    expect(map.get('u-1')?.legajo).toBeNull();
+  });
+
+  it('toIdentityMap_blankNames_givesAnEmptyNameNotASpace', () => {
+    // GIVEN
+    const users = [user({ firstNames: '', lastNames: '' })];
+
+    // WHEN
+    const map = toIdentityMap(users);
+
+    // THEN
+    expect(map.get('u-1')?.name).toBe('');
+  });
+
+  it('toIdentityMap_noUsers_returnsAnEmptyMap', () => {
+    // GIVEN / WHEN / THEN
+    expect(toIdentityMap([]).size).toBe(0);
+  });
+
+  it('toIdentityMap_sameIdTwice_keepsTheLastOne', () => {
+    // GIVEN
+    const users = [user({ firstNames: 'Old' }), user({ firstNames: 'New' })];
+
+    // WHEN
+    const map = toIdentityMap(users);
+
+    // THEN
+    expect(map.get('u-1')?.name).toBe('New Pérez');
+  });
+});
+
+describe('teacherPanelEndpoint', () => {
+  it('teacherPanelEndpoint_plainId_buildsThePanelPath', () => {
+    // GIVEN / WHEN
+    const endpoint = teacherPanelEndpoint('CURS-1');
+
+    // THEN
+    expect(endpoint).toBe('/backoffice/reports/courses/CURS-1/teacher');
+  });
+
+  it('teacherPanelEndpoint_idWithSlash_encodesIt', () => {
+    // GIVEN / WHEN
+    const endpoint = teacherPanelEndpoint('a/b');
+
+    // THEN
+    expect(endpoint).toBe('/backoffice/reports/courses/a%2Fb/teacher');
+  });
+});
+
+describe('describeRiskFactors', () => {
+  it('describeRiskFactors_null_returnsNoFactors', () => {
+    // GIVEN / WHEN / THEN
+    expect(describeRiskFactors(null)).toEqual([]);
+  });
+
+  it('describeRiskFactors_undefined_returnsNoFactors', () => {
+    // GIVEN: a backend that omits nulls
+    // WHEN / THEN
+    expect(describeRiskFactors(undefined as unknown as null)).toEqual([]);
+  });
+
+  it('describeRiskFactors_emptyString_returnsNoFactors', () => {
+    // GIVEN / WHEN / THEN
+    expect(describeRiskFactors('')).toEqual([]);
+  });
+
+  it('describeRiskFactors_commaSeparatedKnownCodes_returnsTheirTexts', () => {
+    // GIVEN
+    const raw = 'INACTIVITY_GT_10_DAYS,LIVES_EXHAUSTED';
+
+    // WHEN
+    const factors = describeRiskFactors(raw);
+
+    // THEN
+    expect(factors).toEqual(['Más de 10 días sin actividad', 'Se quedó sin vidas']);
+  });
+
+  it('describeRiskFactors_spacesAndEmptyItems_ignoresThem', () => {
+    // GIVEN
+    const raw = ' LIVES_EXHAUSTED , ,INSUFFICIENT_SAMPLE,';
+
+    // WHEN
+    const factors = describeRiskFactors(raw);
+
+    // THEN
+    expect(factors).toEqual(['Se quedó sin vidas', 'Pocos intentos para evaluar']);
+  });
+
+  it('describeRiskFactors_unknownCode_keepsTheCodeAsItArrives', () => {
+    // GIVEN: a factor the backend adds after this screen shipped
+    const raw = 'LIVES_EXHAUSTED,NEW_FACTOR';
+
+    // WHEN
+    const factors = describeRiskFactors(raw);
+
+    // THEN
+    expect(factors).toEqual(['Se quedó sin vidas', 'NEW_FACTOR']);
+  });
+
+  it('riskFactorLabels_everyBackendFactor_hasAText', () => {
+    // GIVEN: the eight codes of AcademicRiskClassifier
+    const backendCodes = [
+      'INACTIVITY_GT_10_DAYS',
+      'INACTIVITY_5_TO_10_DAYS',
+      'FAILURE_RATE_GT_60',
+      'FAILURE_RATE_40_TO_60',
+      'APPROVAL_RATE_GE_70',
+      'INSUFFICIENT_SAMPLE',
+      'LIVES_EXHAUSTED',
+      'MODERATE_PERFORMANCE_GAP',
+    ];
+
+    // WHEN
+    const withoutText = backendCodes.filter(code => !RISK_FACTOR_LABELS[code]);
+
+    // THEN
+    expect(withoutText).toEqual([]);
+  });
+});
+
+describe('filterStudents', () => {
+  const students = [
+    student({ studentId: 'r', riskLevel: 'RED' }),
+    student({ studentId: 'y', riskLevel: 'YELLOW' }),
+    student({ studentId: 'g', riskLevel: 'GREEN' }),
+    student({ studentId: 'n', riskLevel: null }),
+  ];
+
+  it('filterStudents_all_returnsEveryoneIncludingWithoutRisk', () => {
+    // GIVEN / WHEN
+    const result = filterStudents(students, 'ALL');
+
+    // THEN
+    expect(result.map(s => s.studentId)).toEqual(['r', 'y', 'g', 'n']);
+  });
+
+  it('filterStudents_all_returnsACopy', () => {
+    // GIVEN / WHEN
+    const result = filterStudents(students, 'ALL');
+
+    // THEN: sorting the result must not reorder the source
+    expect(result).not.toBe(students);
+  });
+
+  const levelCases: readonly (readonly [RiskLevel, string])[] = [
+    ['RED', 'r'],
+    ['YELLOW', 'y'],
+    ['GREEN', 'g'],
+  ];
+
+  for (const [level, expectedId] of levelCases) {
+    it(`filterStudents_${level}_returnsOnlyThatLevel`, () => {
+      // GIVEN / WHEN
+      const result = filterStudents(students, level);
+
+      // THEN
+      expect(result.map(s => s.studentId)).toEqual([expectedId]);
+    });
+  }
+
+  it('filterStudents_levelNobodyHas_returnsEmpty', () => {
+    // GIVEN
+    const onlyGreen = [student({ riskLevel: 'GREEN' })];
+
+    // WHEN
+    const result = filterStudents(onlyGreen, 'RED');
+
+    // THEN
+    expect(result).toEqual([]);
+  });
+});
+
+describe('sortStudentsByUrgency', () => {
+  it('sortStudentsByUrgency_mixedLevels_putsRedFirstAndNoRiskLast', () => {
+    // GIVEN
+    const students = [
+      student({ studentId: 'n', riskLevel: null }),
+      student({ studentId: 'g', riskLevel: 'GREEN' }),
+      student({ studentId: 'r', riskLevel: 'RED' }),
+      student({ studentId: 'y', riskLevel: 'YELLOW' }),
+    ];
+
+    // WHEN
+    const sorted = sortStudentsByUrgency(students);
+
+    // THEN
+    expect(sorted.map(s => s.studentId)).toEqual(['r', 'y', 'g', 'n']);
+  });
+
+  it('sortStudentsByUrgency_sameLevel_putsTheLongestInactiveFirst', () => {
+    // GIVEN
+    const students = [
+      student({ studentId: 'recent', riskLevel: 'RED', lastActivityAt: '2026-10-03T00:00:00Z' }),
+      student({ studentId: 'old', riskLevel: 'RED', lastActivityAt: '2026-09-01T00:00:00Z' }),
+    ];
+
+    // WHEN
+    const sorted = sortStudentsByUrgency(students);
+
+    // THEN
+    expect(sorted.map(s => s.studentId)).toEqual(['old', 'recent']);
+  });
+
+  it('sortStudentsByUrgency_sameLevelWithoutActivity_putsTheOneWhoNeverActedFirst', () => {
+    // GIVEN
+    const students = [
+      student({ studentId: 'acted', riskLevel: 'YELLOW', lastActivityAt: '2026-09-01T00:00:00Z' }),
+      student({ studentId: 'never', riskLevel: 'YELLOW', lastActivityAt: null }),
+    ];
+
+    // WHEN
+    const sorted = sortStudentsByUrgency(students);
+
+    // THEN
+    expect(sorted.map(s => s.studentId)).toEqual(['never', 'acted']);
+  });
+
+  it('sortStudentsByUrgency_unreadableActivity_countsAsTheOldestAndKeepsAConsistentOrder', () => {
+    // GIVEN: an instant that cannot be parsed must not make the comparison NaN
+    const students = [
+      student({ studentId: 'ok', riskLevel: 'RED', lastActivityAt: '2026-09-01T00:00:00Z' }),
+      student({ studentId: 'broken', riskLevel: 'RED', lastActivityAt: 'not-a-date' }),
+      student({ studentId: 'never', riskLevel: 'RED', lastActivityAt: null }),
+    ];
+
+    // WHEN
+    const sorted = sortStudentsByUrgency(students);
+
+    // THEN: the two without a usable instant come first, in their given order
+    expect(sorted.map(s => s.studentId)).toEqual(['broken', 'never', 'ok']);
+  });
+
+  it('sortStudentsByUrgency_fieldsMissingFromTheJson_doNotBreakTheOrder', () => {
+    // GIVEN: a backend that omits nulls sends undefined instead
+    const missing = student({ studentId: 'missing' }) as Partial<StudentActivitySummary>;
+    delete missing.riskLevel;
+    delete missing.lastActivityAt;
+    const students = [
+      student({ studentId: 'g', riskLevel: 'GREEN' }),
+      missing as StudentActivitySummary,
+    ];
+
+    // WHEN
+    const sorted = sortStudentsByUrgency(students);
+
+    // THEN: no risk goes after every level
+    expect(sorted.map(s => s.studentId)).toEqual(['g', 'missing']);
+  });
+
+  it('sortStudentsByUrgency_anyList_doesNotMutateTheSource', () => {
+    // GIVEN
+    const students = [
+      student({ studentId: 'g', riskLevel: 'GREEN' }),
+      student({ studentId: 'r', riskLevel: 'RED' }),
+    ];
+
+    // WHEN
+    sortStudentsByUrgency(students);
+
+    // THEN
+    expect(students.map(s => s.studentId)).toEqual(['g', 'r']);
+  });
+
+  it('sortStudentsByUrgency_emptyList_returnsEmpty', () => {
+    // GIVEN / WHEN / THEN
+    expect(sortStudentsByUrgency([])).toEqual([]);
+  });
+});
+
+describe('countAtLevel', () => {
+  it('countAtLevel_levelPresent_returnsItsCount', () => {
+    // GIVEN / WHEN / THEN
+    expect(countAtLevel({ riskDistribution: { RED: 3, GREEN: 1 } }, 'RED')).toBe(3);
+  });
+
+  it('countAtLevel_levelAbsent_returnsZero', () => {
+    // GIVEN / WHEN / THEN
+    expect(countAtLevel({ riskDistribution: { RED: 3 } }, 'YELLOW')).toBe(0);
+  });
+});
+
+describe('riskTrendOf', () => {
+  const trendCases: readonly (readonly [RiskLevel | null, RiskLevel | null, RiskTrend])[] = [
+    ['RED', 'YELLOW', 'WORSENED'],
+    ['RED', 'GREEN', 'WORSENED'],
+    ['YELLOW', 'GREEN', 'WORSENED'],
+    ['GREEN', 'RED', 'IMPROVED'],
+    ['YELLOW', 'RED', 'IMPROVED'],
+    ['GREEN', 'YELLOW', 'IMPROVED'],
+    ['RED', 'RED', 'SAME'],
+    ['GREEN', 'GREEN', 'SAME'],
+    ['RED', null, 'UNKNOWN'],
+    [null, 'RED', 'UNKNOWN'],
+    [null, null, 'UNKNOWN'],
+  ];
+
+  for (const [now, before, expected] of trendCases) {
+    it(`riskTrendOf_now${now}_before${before}_is${expected}`, () => {
+      // GIVEN
+      const summary = student({ riskLevel: now, previousRiskLevel: before });
+
+      // WHEN
+      const trend = riskTrendOf(summary);
+
+      // THEN
+      expect(trend).toBe(expected);
+    });
+  }
+
+  it('riskTrendOf_levelsMissingFromTheJson_isUnknown', () => {
+    // GIVEN
+    const missing = { ...student({}), riskLevel: undefined, previousRiskLevel: undefined };
+
+    // WHEN
+    const trend = riskTrendOf(missing as unknown as StudentActivitySummary);
+
+    // THEN
+    expect(trend).toBe('UNKNOWN');
+  });
+
+  it('riskTrendLabels_everyTrend_isSpelledOutInWords', () => {
+    // GIVEN: the trend never relies on an arrow or a color alone
+    const trends: RiskTrend[] = ['WORSENED', 'IMPROVED', 'SAME', 'UNKNOWN'];
+
+    // WHEN
+    const withoutWords = trends.filter(trend => !/\p{L}{3,}/u.test(RISK_TREND_LABELS[trend]));
+
+    // THEN
+    expect(withoutWords).toEqual([]);
+  });
+});
+
+describe('approvalRateLabel', () => {
+  it('approvalRateLabel_null_returnsNoData', () => {
+    // GIVEN / WHEN / THEN
+    expect(approvalRateLabel(null)).toBe(NO_DATA_LABEL);
+  });
+
+  it('approvalRateLabel_zero_isARealRateNotNoData', () => {
+    // GIVEN / WHEN / THEN: 0 % is a measured rate, only null means "not computable"
+    expect(approvalRateLabel(0)).toBe('0 %');
+  });
+
+  it('approvalRateLabel_decimals_usesTheArgentineFormatWithTwoDecimals', () => {
+    // GIVEN / WHEN / THEN
+    expect(approvalRateLabel(46.67)).toBe('46,67 %');
+  });
+
+  it('approvalRateLabel_moreThanTwoDecimals_roundsToTwo', () => {
+    // GIVEN / WHEN / THEN
+    expect(approvalRateLabel(46.666)).toBe('46,67 %');
+  });
+
+  it('approvalRateLabel_hundred_hasNoDecimals', () => {
+    // GIVEN / WHEN / THEN
+    expect(approvalRateLabel(100)).toBe('100 %');
+  });
+});
+
+describe('toFreshnessStats', () => {
+  const freshness = (overrides: Partial<DataFreshness> = {}): DataFreshness => ({
+    asOf: '2026-10-04T10:00:00Z',
+    stale: false,
+    thresholdMinutes: 15,
+    sources: [
+      {
+        sourceTeam: 'T03',
+        status: 'FRESH',
+        lastEventAt: '2026-10-04T10:00:00Z',
+        minutesSinceLastEvent: 3,
+      },
+    ],
+    ...overrides,
+  });
+
+  it('toFreshnessStats_nullFreshness_returnsNoStats', () => {
+    // GIVEN: the backend does not fill the freshness of the panel yet
+    // WHEN / THEN
+    expect(toFreshnessStats(null)).toEqual([]);
+  });
+
+  it('toFreshnessStats_undefinedFreshness_returnsNoStats', () => {
+    // GIVEN: a backend that omits nulls
+    // WHEN / THEN
+    expect(toFreshnessStats(undefined as unknown as null)).toEqual([]);
+  });
+
+  it('toFreshnessStats_freshSource_isNotStale', () => {
+    // GIVEN / WHEN
+    const [stats] = toFreshnessStats(freshness());
+
+    // THEN
+    expect(stats).toEqual({
+      sourceTeam: 'T03',
+      lastEventAt: '2026-10-04T10:00:00Z',
+      eventsProcessed: 0,
+      duplicatesDiscarded: 0,
+      deadLettered: 0,
+      stale: false,
+      minutesSinceLastEvent: 3,
+      thresholdMinutes: 15,
+    });
+  });
+
+  it('toFreshnessStats_staleSource_isStale', () => {
+    // GIVEN
+    const data = freshness({
+      sources: [
+        { sourceTeam: 'T05', status: 'STALE', lastEventAt: null, minutesSinceLastEvent: 40 },
+      ],
+    });
+
+    // WHEN
+    const [stats] = toFreshnessStats(data);
+
+    // THEN
+    expect(stats.stale).toBe(true);
+    expect(stats.minutesSinceLastEvent).toBe(40);
+  });
+
+  it('toFreshnessStats_sourceThatNeverPublished_isStaleWithoutMinutes', () => {
+    // GIVEN
+    const data = freshness({
+      sources: [
+        { sourceTeam: 'T08', status: 'NO_EVENTS', lastEventAt: null, minutesSinceLastEvent: null },
+      ],
+    });
+
+    // WHEN
+    const [stats] = toFreshnessStats(data);
+
+    // THEN
+    expect(stats.stale).toBe(true);
+    expect(stats.lastEventAt).toBeNull();
+    expect(stats.minutesSinceLastEvent).toBeNull();
+  });
+
+  it('toFreshnessStats_severalSources_keepsTheDeclaredOrderAndTheThreshold', () => {
+    // GIVEN
+    const data = freshness({
+      thresholdMinutes: 20,
+      sources: [
+        { sourceTeam: 'T03', status: 'FRESH', lastEventAt: null, minutesSinceLastEvent: 1 },
+        { sourceTeam: 'T08', status: 'STALE', lastEventAt: null, minutesSinceLastEvent: 30 },
+      ],
+    });
+
+    // WHEN
+    const stats = toFreshnessStats(data);
+
+    // THEN
+    expect(stats.map(s => s.sourceTeam)).toEqual(['T03', 'T08']);
+    expect(stats.every(s => s.thresholdMinutes === 20)).toBe(true);
+  });
+
+  it('toFreshnessStats_noSources_returnsNoStats', () => {
+    // GIVEN / WHEN / THEN
+    expect(toFreshnessStats(freshness({ sources: [] }))).toEqual([]);
+  });
+});
+
+describe('filterByTrend', () => {
+  const moved = (
+    id: string,
+    now: RiskLevel | null,
+    before: RiskLevel | null,
+  ): StudentActivitySummary =>
+    student({ studentId: id, riskLevel: now, previousRiskLevel: before });
+
+  const students = [
+    moved('worse', 'RED', 'GREEN'),
+    moved('better', 'GREEN', 'RED'),
+    moved('same', 'YELLOW', 'YELLOW'),
+    moved('first', 'RED', null),
+  ];
+
+  it('filterByTrend_all_returnsEveryoneInACopy', () => {
+    // GIVEN / WHEN
+    const result = filterByTrend(students, 'ALL');
+
+    // THEN
+    expect(result.map(s => s.studentId)).toEqual(['worse', 'better', 'same', 'first']);
+    expect(result).not.toBe(students);
+  });
+
+  it('filterByTrend_worsened_returnsOnlyThoseWhoGotWorse', () => {
+    // GIVEN / WHEN / THEN
+    expect(filterByTrend(students, 'WORSENED').map(s => s.studentId)).toEqual(['worse']);
+  });
+
+  it('filterByTrend_improved_returnsOnlyThoseWhoGotBetter', () => {
+    // GIVEN / WHEN / THEN
+    expect(filterByTrend(students, 'IMPROVED').map(s => s.studentId)).toEqual(['better']);
+  });
+
+  it('filterByTrend_same_returnsOnlyThoseWhoDidNotMove', () => {
+    // GIVEN / WHEN / THEN
+    expect(filterByTrend(students, 'SAME').map(s => s.studentId)).toEqual(['same']);
+  });
+
+  it('filterByTrend_unknown_returnsOnlyThoseWithoutAReference', () => {
+    // GIVEN / WHEN / THEN
+    expect(filterByTrend(students, 'UNKNOWN').map(s => s.studentId)).toEqual(['first']);
+  });
+});
+
+describe('countTrends', () => {
+  it('countTrends_students_countsEachWay', () => {
+    // GIVEN
+    const students = [
+      student({ riskLevel: 'RED', previousRiskLevel: 'GREEN' }),
+      student({ riskLevel: 'RED', previousRiskLevel: 'YELLOW' }),
+      student({ riskLevel: 'GREEN', previousRiskLevel: 'RED' }),
+      student({ riskLevel: 'GREEN', previousRiskLevel: null }),
+    ];
+
+    // WHEN
+    const counts = countTrends(students);
+
+    // THEN
+    expect(counts).toEqual({ WORSENED: 2, IMPROVED: 1, SAME: 0, UNKNOWN: 1 });
+  });
+
+  it('countTrends_noStudents_isAllZeros', () => {
+    // GIVEN / WHEN / THEN
+    expect(countTrends([])).toEqual({ WORSENED: 0, IMPROVED: 0, SAME: 0, UNKNOWN: 0 });
+  });
+});

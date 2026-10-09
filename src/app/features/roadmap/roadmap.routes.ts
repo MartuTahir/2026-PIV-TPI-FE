@@ -59,44 +59,12 @@ export const ROADMAP_ROUTES: Routes = [
             m => m.MyCoursesPageComponent,
           ),
       },
-      // 3D world city+islands of a course. The :id is the courseCohortId in RoadmapStore; the
-      // component calls store.open(id).
-      {
-        path: 'student/course/:id',
-        loadComponent: () =>
-          import('./pages/world-3d-page/world-3d-page.component').then(m => m.World3dPageComponent),
-      },
       // Customization of the avatar that walks the section board.
       {
         path: 'student/avatar',
         loadComponent: () =>
           import('./pages/avatar-editor-page/avatar-editor-page.component').then(
             m => m.AvatarEditorPageComponent,
-          ),
-      },
-      // Internal board of the section (Mario 3 style) — entered from a house in the 3D world.
-      {
-        path: 'student/section/:id',
-        loadComponent: () =>
-          import('./pages/section-map-page/section-map-page.component').then(
-            m => m.SectionMapPageComponent,
-          ),
-      },
-      // Theory material of a course (T-46.2): entered from the Temple in the 3D world via the
-      // postMessage `openMaterials`; the :id is the courseCohortId, like `student/course/:id`.
-      {
-        path: 'student/materials/:id',
-        loadComponent: () =>
-          import('./pages/materials-page/materials-page.component').then(
-            m => m.MaterialsPageComponent,
-          ),
-      },
-      // Old entry without a course: the page shows an empty state with a link back.
-      {
-        path: 'student/materials',
-        loadComponent: () =>
-          import('./pages/materials-page/materials-page.component').then(
-            m => m.MaterialsPageComponent,
           ),
       },
       // Worlds hub of the course

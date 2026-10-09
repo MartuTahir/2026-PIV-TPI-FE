@@ -9,21 +9,6 @@ import type {
 import type { AttachmentType } from '../domain/world-gen/world-types';
 import type { Biome } from '../data-access/roadmap/biomes';
 
-/** Known Courses material types; `type` is opaque, so anything else reads as the generic label. */
-const MATERIAL_TYPE_LABEL: Record<string, string> = {
-  FILE: 'Archivo',
-  LINK: 'Enlace',
-  GITHUB_REPO: 'Repositorio de GitHub',
-  QUIZ: 'Cuestionario',
-};
-
-export const GENERIC_MATERIAL_TYPE_LABEL = 'Material';
-
-/** Label of a material type from Courses; an unknown or absent type gets the generic label. */
-export function materialTypeLabel(type: string | undefined): string {
-  return (type ? MATERIAL_TYPE_LABEL[type] : undefined) ?? GENERIC_MATERIAL_TYPE_LABEL;
-}
-
 /** Biome of a section (3D world setting), as the teacher sees it in the list editor. */
 export const BIOME_LABEL: Record<Biome, { icon: string; label: string }> = {
   Desert: { icon: '🏜️', label: 'Desierto' },

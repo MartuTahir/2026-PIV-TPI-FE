@@ -85,15 +85,35 @@
         </select>
       </label>
       @if (nodeType() === 'theory') {
-        <label class="field">
-          URL del recurso
-          <input
-            [value]="url()"
-            (input)="url.set(inputValue($event))"
-            placeholder="https://…"
-            class="field-input"
-          />
-        </label>
+        <div class="field-full">
+          @switch (materials().status) {
+            @case ('loading') {
+              <generic-spinner size="sm" label="Cargando los materiales de la unidad" />
+            }
+            @case ('error') {
+              <generic-callout tone="danger" title="No se pudieron cargar los materiales">
+                Materias no respondió. El material vinculado no se modifica hasta que se carguen.
+                <generic-button action variant="ghost" size="sm" (click)="retryMaterials.emit()">
+                  Reintentar
+                </generic-button>
+              </generic-callout>
+            }
+            @case ('unmatched') {
+              <generic-callout tone="warning" title="Unidad sin sección en Materias">
+                No hay una sección de Materias con el nombre de esta unidad, así que no se puede
+                elegir material. Revisá que la unidad esté sincronizada con Materias.
+              </generic-callout>
+            }
+            @default {
+              <generic-select
+                label="Material de la unidad"
+                [options]="materialOptions()"
+                [hint]="materialHint()"
+                [(value)]="contentId"
+              />
+            }
+          }
+        </div>
         <div class="field-full">
           <generic-checkbox
             label="Lectura obligatoria"

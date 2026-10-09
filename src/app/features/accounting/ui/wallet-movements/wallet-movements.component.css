@@ -1,0 +1,126 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.title {
+  margin: 0;
+  padding: 1.25rem 1.5rem 0.75rem;
+  color: var(--text-primary);
+  font-family: var(--font-retro);
+  font-size: 1.25rem;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0 1.5rem 1.25rem;
+}
+
+.summary {
+  margin: 0;
+  padding: 0.75rem 1.5rem;
+  background: var(--bg-app);
+  border-block: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+}
+
+.up {
+  color: var(--accent-green, var(--tpi-success));
+}
+
+.down {
+  color: var(--accent-red, var(--tpi-danger));
+}
+
+.state {
+  display: flex;
+  justify-content: center;
+  padding: 3rem 1rem;
+}
+
+.day {
+  margin: 0;
+  padding: 0.75rem 1.5rem;
+  background: var(--bg-app);
+  border-block: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.875rem 1.5rem;
+}
+
+.row + .row {
+  border-block-start: 1px solid var(--border-subtle);
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  background: var(--bg-app);
+  border: 1px solid var(--border-subtle);
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  margin: 0.125rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.amount {
+  margin: 0;
+  color: var(--text-muted);
+  font-weight: 700;
+  text-align: end;
+  white-space: nowrap;
+}
+
+@media (width < 720px) {
+  .filters {
+    grid-template-columns: 1fr;
+  }
+}
+
+.notice {
+  margin: 0;
+  padding: 0.5rem 1.5rem;
+  font-size: 0.8125rem;
+  color: var(--tpi-text-secondary);
+  border-bottom: 1px solid var(--tpi-border);
+}

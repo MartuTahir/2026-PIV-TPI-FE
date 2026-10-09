@@ -122,6 +122,7 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     livesPolicy: node.livesPolicy,
     available: node.available ?? true,
     iconKey: backendIconKeyToFront(node.iconKey),
+    contentId: node.contentId ?? undefined,
   };
 }
 

@@ -79,6 +79,28 @@ describe('roadmap-mapper', () => {
     expect(activity.available).toBe(false);
   });
 
+  it('carries the linked Courses material of a content node (HU-04)', () => {
+    const linked = backendNodeToActivity({
+      id: 'n-1',
+      type: 'CONTENT',
+      name: 'Intro',
+      sortOrder: 1,
+      mandatory: true,
+      contentId: 'mat-1',
+    });
+    const unlinked = backendNodeToActivity({
+      id: 'n-2',
+      type: 'CONTENT',
+      name: 'Intro',
+      sortOrder: 2,
+      mandatory: true,
+      contentId: null,
+    });
+
+    expect(linked.contentId).toBe('mat-1');
+    expect(unlinked.contentId).toBeUndefined();
+  });
+
   it('translates every front icon key to its backend counterpart and back (HU-43)', () => {
     expect(frontIconKeyToBackend('generic_sword')).toBe('GENERIC_SWORD');
     expect(backendIconKeyToFront('GENERIC_SWORD')).toBe('generic_sword');
